@@ -121,7 +121,7 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
     (hE : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .expression expression.parse_expression c) :
     RuleSpec st toks src .assignment_expression expression.parse_assignment_expression b := by
-  intro seeds s pos hfit hg hp hm hms
+  intro seeds s pos he hfit hg hp hml hm hms
   have ht := hg.1
   unfold expression.parse_assignment_expression
   step with descend_full as ⟨r0, hr0⟩
@@ -148,8 +148,8 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
           have hk2' := kindAt_of_at toks s i.val _ ht hlt2 hk2
           rw [hi] at hk2'
           step as ⟨i1, hi1⟩
-          step with hE _ hx seeds s i1 (SeedsFit.later hfit (by scalar_tac)) hg
-            (by rw [← ht, hi1]; rw [hi] at hlt2; exact hlt2) hm hms as ⟨r1, s1, h1⟩
+          step with hE _ hx seeds s i1 he (SeedsFit.later hfit (by scalar_tac)) hg
+            (by have h := next_lt_at he ht hlt2 hk2 (by simp); scalar_tac) hml hm hms as ⟨r1, s1, h1⟩
           obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
           have hi1' : i1.val = pos.val + 2 := by scalar_tac
           step as ⟨cf1, hcf1⟩

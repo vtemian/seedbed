@@ -207,10 +207,23 @@ def RulePost {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Ve
     Agrees st (specSrc src) (specToks toks) rule pos.val fuel s'.nodes.val r ∧
     IfOk r (MemoSolid toks s'.memo.val)
 
+def EndsEof (toks : alloc.vec.Vec token.Token) : Prop :=
+  ∃ h : 0 < toks.val.length, (toks.val[toks.val.length - 1]).kind = .EndOfFile
+
+theorem next_lt_at {toks : alloc.vec.Vec token.Token} {s : Parser} (he : EndsEof toks)
+    (ht : s.tokens = toks) {p : Nat} (hlt : p < s.tokens.val.length) {k : token.TokenKind}
+    (hk : (s.tokens.val[p]).kind = k) (hne : k ≠ .EndOfFile) : p + 1 < toks.val.length := by
+  subst ht
+  obtain ⟨h0, hl⟩ := he
+  by_contra hc
+  have hp : p = s.tokens.val.length - 1 := by scalar_tac
+  subst hp
+  exact hne (hk ▸ hl)
+
 def RuleSpec {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (rule : Spec.Rule X) (f : RuleFn) (b : Usize) : Prop :=
-  ∀ seeds s pos, SeedsFit rule seeds pos.val → Good toks s → pos.val ≤ toks.val.length →
-    MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val →
+  ∀ seeds s pos, EndsEof toks → SeedsFit rule seeds pos.val → Good toks s →
+    pos.val < toks.val.length → s.memo.val.length = toks.val.length → MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val →
     MemoSolid toks s.memo.val →
     f src s pos b ⦃ r s' => RulePost st toks src seeds rule pos (b.val / 2) s r s' ⦄
 

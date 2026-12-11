@@ -338,7 +338,7 @@ theorem unary_operator_exact (which : expression.Unary) :
 theorem unary_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (s : Parser) (pos b : Usize) (which : expression.Unary)
     (hw : which = .Plus ∨ which = .Minus ∨ which = .Invert) (hfit : SeedsFit (X := X) .factor seeds pos.val)
-    (hg : Good toks s) (hr : Room toks)
+    (he : EndsEof toks) (hml : s.memo.val.length = toks.val.length) (hg : Good toks s) (hr : Room toks)
     (hm : MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (hF : ∀ b', b'.val + 1 = b.val → RuleSpec st toks src .factor expression.parse_factor b') :
@@ -369,7 +369,8 @@ theorem unary_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.
         all_goals
           have hk' := kindAt_of_at toks s pos.val _ ht hlt hk
           step as ⟨i, hi⟩
-          step with hF _ hx seeds s i (SeedsFit.later hfit (by scalar_tac)) hg (by rw [hi, ← ht]; exact hlt) hm hms as
+          step with hF _ hx seeds s i he (SeedsFit.later hfit (by scalar_tac)) hg
+            (by rw [hi]; exact next_lt_at he ht hlt hk (by simp [unaryKind])) hml hm hms as
             ⟨r1, s1, h1⟩
           step as ⟨cf1, hcf1⟩
           obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
@@ -499,8 +500,8 @@ theorem unary_none_alt {X : Type} [DecidableEq X] (st : Spec.Stubs X)
 
 theorem factor_raw_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds) (s : Parser) (pos b : Usize)
-    (hg : Good toks s) (hr : Room toks) (hp : pos.val ≤ toks.val.length)
-    (hfit : SeedsFit (X := X) .factor seeds pos.val)
+    (hg : Good toks s) (hr : Room toks) (hp : pos.val < toks.val.length)
+    (hml : s.memo.val.length = toks.val.length) (he : EndsEof toks) (hfit : SeedsFit (X := X) .factor seeds pos.val)
     (hm : MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (hF : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .factor expression.parse_factor c)
@@ -508,7 +509,7 @@ theorem factor_raw_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
     expression.factor_raw src s pos b ⦃ r s' =>
       RulePost st toks src seeds .factor pos ((b.val + 1) / 2) s r s' ⦄ := by
   unfold expression.factor_raw
-  step with unary_step st toks src seeds s pos b .Plus (Or.inl rfl) hfit hg hr hm hms hF as
+  step with unary_step st toks src seeds s pos b .Plus (Or.inl rfl) hfit he hml hg hr hm hms hF as
     ⟨r1, s1, a1, a2, a3, a4, a5, a6, a7⟩
   step as ⟨cf, hcf⟩
   cases cf with
@@ -531,7 +532,7 @@ theorem factor_raw_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
       exact ⟨a1, a2, a3, a4, a5, unary_exit st toks src .Plus (Or.inl rfl) _ _ _ _ a6 (by simp), a7⟩
     | none =>
       simp only []
-      step with unary_step st toks src seeds s1 pos b .Minus (Or.inr (Or.inl rfl)) hfit a1 hr a5 a7 hF as
+      step with unary_step st toks src seeds s1 pos b .Minus (Or.inr (Or.inl rfl)) hfit he (by rw [a2.1]; exact hml) a1 hr a5 a7 hF as
         ⟨r2, s2, c1, c2, c3, c4, c5, c6, c7⟩
       step as ⟨cf2, hcf2⟩
       cases cf2 with
@@ -555,7 +556,7 @@ theorem factor_raw_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
             _ _ _ _ c6 (by simp), c7⟩
         | none =>
           simp only []
-          step with unary_step st toks src seeds s2 pos b .Invert (Or.inr (Or.inr rfl)) hfit c1 hr c5 c7 hF as
+          step with unary_step st toks src seeds s2 pos b .Invert (Or.inr (Or.inr rfl)) hfit he (by rw [c2.1, a2.1]; exact hml) c1 hr c5 c7 hF as
             ⟨r3, s3, d1, d2, d3, d4, d5, d6, d7⟩
           step as ⟨cf3, hcf3⟩
           cases cf3 with
@@ -579,7 +580,8 @@ theorem factor_raw_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
                 (Or.inr (Or.inr rfl)) _ _ _ _ d6 (by simp), d7⟩
             | none =>
               simp only []
-              step with hP seeds s3 pos (SeedsFit.lower hfit (by simp [rank])) d1 hp d5 d7 as ⟨r4, s4, e1⟩
+              step with hP seeds s3 pos he (SeedsFit.lower hfit (by simp [rank])) d1 hp
+                (by rw [d2.1, c2.1, a2.1]; exact hml) d5 d7 as ⟨r4, s4, e1⟩
               obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := e1
               exact ⟨e1, a2.trans (c2.trans (d2.trans e2)), e3, e4, e5,
                 factor_from_power st _ _ pos.val b.val _ _
@@ -590,7 +592,7 @@ theorem parse_factor_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
     (hF : ∀ c, c.val + 2 = b.val → RuleSpec st toks src .factor expression.parse_factor c)
     (hP : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .power expression.parse_power c) :
     RuleSpec st toks src .factor expression.parse_factor b := by
-  intro seeds s pos hfit hg hp hm hms
+  intro seeds s pos he hfit hg hp hml hm hms
   unfold expression.parse_factor
   step with descend_full as ⟨r0, hr0⟩
   step as ⟨cf, hcf⟩
@@ -609,7 +611,7 @@ theorem parse_factor_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
       step with memo_get_exact as ⟨m, hm1, hm2⟩
       split
       · unfold memo_dispatch
-        step with factor_raw_step st toks src seeds s pos x hg hr hp hfit hm hms
+        step with factor_raw_step st toks src seeds s pos x hg hr hp hml he hfit hm hms
           (fun c hc => hF c (by scalar_tac)) (hP x hx) as ⟨r1, s1, h1⟩
         obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
         rw [hfuel] at g6
