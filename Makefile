@@ -1,10 +1,12 @@
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 
 PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
+AENEAS_TAG := nightly-2026.12.11-0a8562f
+AENEAS := .tools/aeneas
 
-.PHONY: check toolchain format clippy test core tokens fmt
+.PHONY: check toolchain format clippy test core tokens fmt tools translate verify
 
-check: toolchain format clippy test core tokens
+check: toolchain format clippy test core tokens verify
 	@echo "all checks passed"
 
 toolchain:
@@ -28,3 +30,17 @@ tokens:
 
 fmt:
 	cargo fmt --all
+
+tools:
+	tools/install_aeneas.sh $(AENEAS_TAG) $(AENEAS)
+
+translate: tools
+	cd crates/seedbed_python && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_python.llbc
+	rm -rf lean/SeedbedPython
+	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_python.llbc -dest lean/SeedbedPython -split-files -loops-to-rec
+
+verify: translate
+	git diff --exit-code -- lean/SeedbedPython
+	test -z "$$(git ls-files --others --exclude-standard -- lean/SeedbedPython)"
+	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/Proofs lean/SeedbedPython
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail

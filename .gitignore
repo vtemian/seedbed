@@ -2,3 +2,6 @@ target/
 corpus/
 attic/
 __pycache__/
+.tools/
+lean/.lake/
+lean/llbc/

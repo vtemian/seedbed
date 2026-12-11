@@ -6,8 +6,12 @@ pub(crate) fn is_name_start(byte: u8) -> bool {
     matches!(byte, b'a'..=b'z' | b'A'..=b'Z' | b'_')
 }
 
+#[expect(
+    clippy::manual_is_ascii_check,
+    reason = "Aeneas has no model for is_ascii_digit"
+)]
 pub(crate) fn is_digit(byte: u8) -> bool {
-    byte.is_ascii_digit()
+    matches!(byte, b'0'..=b'9')
 }
 
 pub(crate) fn is_name_continue(byte: u8) -> bool {
