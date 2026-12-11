@@ -40,7 +40,7 @@ theorem at_pass_spec (s : Parser) (pos : Usize) :
     scalar_tac
 
 theorem descend_exact (s : Parser) (pos : Usize) (budget : Usize) :
-    descend s pos budget ⦃ r => (∃ v, r = .Ok v) ∨ ∃ o, r = .Err (.TooDeep o) ⦄ := by
+    descend s pos budget ⦃ r => (∃ v, r = .Ok v) ∨ (budget.val = 0 ∧ ∃ o, r = .Err (.TooDeep o)) ⦄ := by
   unfold descend
   split
   · step*
@@ -69,7 +69,7 @@ theorem add_node_next (toks : alloc.vec.Vec token.Token) (s : Parser) (kind : tr
     (pos e : Usize) (hg : Good toks s) (hr : Room toks) (h : pos.val < s.tokens.val.length)
     (he : e.val = pos.val + 1) :
     action.add_node s kind pos e ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
-      (r = .Err .TooLarge ∨ ∃ id, r = .Ok id ∧ id.val = s.nodes.val.length ∧
+      ((r = .Err .TooLarge ∧ U32.max < s'.nodes.val.length) ∨ ∃ id, r = .Ok id ∧ id.val = s.nodes.val.length ∧
         s'.nodes.val = s.nodes.val ++ [⟨kind, (s.tokens.val[pos.val]).range⟩]) ⦄ := by
   unfold action.add_node
   step with start_offset_exact s pos h as ⟨a, ha⟩
@@ -91,7 +91,11 @@ theorem add_node_next (toks : alloc.vec.Vec token.Token) (s : Parser) (kind : tr
     rw [hv, ha, hc]
   | Err e =>
     simp only [WP.spec_ok]
-    exact ⟨hg, Grow.refl s, rfl, Or.inl rfl⟩
+    have hgt : U32.max < s.nodes.val.length := by
+      by_contra hc'
+      obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
+      cases hx
+    exact ⟨hg, Grow.refl s, rfl, Or.inl ⟨rfl, hgt⟩⟩
 
 theorem kindAt_specToks (toks : alloc.vec.Vec token.Token) (p : Nat) :
     Spec.kindAt (specToks toks) p = (toks.val[p]?).map (fun t => t.kind) := by
@@ -113,17 +117,24 @@ theorem extra_pass (toks : alloc.vec.Vec token.Token) (p : Nat) (hp : p < toks.v
   rw [Spec.extra_of_solid hq (by simp [specTok, hk, Spec.isLayoutKind])]
   simp [Spec.startOf, specToks, specTok, specSpan, hp]
 
+theorem pass_ans {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
+    (toks : List Spec.Tok) (p : Nat) :
+    SpecAns st src toks .pass_stmt p (if Spec.kindAt toks p = some .KwPass
+      then .matched (.node (.pass (Spec.extra toks p (p + 1)))) (p + 1) else .noMatch) :=
+  SpecAns.of_fuel (spec_pass_stmt st src toks 0 p)
+
 theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser) (pos b : Usize)
-    (hg : Good toks s) (hr : Room toks) :
+    (seeds : Seeds) (hg : Good toks s) (hr : Room toks)
+    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val) :
     statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
-      ∀ n, ∃ o, Spec.parseRule (Spec.grammar st) (specSrc src) (specToks toks) (n + 1)
-        .pass_stmt pos.val = some o ∧ Agrees s'.nodes.val r o ⦄ := by
+      MemoCorrect st (specSrc src) (specToks toks) seeds s'.nodes.val s'.memo.val ∧
+      Agrees st (specSrc src) (specToks toks) .pass_stmt pos.val b.val s'.nodes.val r ⦄ := by
   have ht := hg.1
   unfold statement.parse_pass_stmt
   step with descend_exact as ⟨r, hr0⟩
   step as ⟨cf, hcf⟩
-  rcases hr0 with ⟨v, rfl⟩ | ⟨o, rfl⟩
+  rcases hr0 with ⟨v, rfl⟩ | ⟨hb0, o, rfl⟩
   · cases cf with
     | Break e => cases e with
       | Ok x => exact nomatch x
@@ -137,11 +148,13 @@ theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
         step as ⟨i, hi⟩
         unfold action.finish
         step with add_node_next toks s tree.NodeKind.Pass pos i hg hr hlt hi as ⟨r2, s2, g1, g2, g3, g4⟩
-        rcases g4 with rfl | ⟨id, rfl, hid, hn⟩
+        have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds s2.nodes.val s2.memo.val := by
+          rw [g3]; exact hm.grow g2.2
+        rcases g4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hn⟩
         · step*
           all_goals first
             | (simp_all [unbranch]; done)
-            | (refine ⟨g1, g2, g3, fun n => ⟨_, spec_pass_stmt st _ _ n pos.val, ?_⟩⟩
+            | (refine ⟨g1, g2, g3, hm2, ?_⟩
                cases residual with
                | Ok x => exact nomatch x
                | Err e =>
@@ -150,7 +163,7 @@ theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
                  simp only [unbranch, core.result.Result.Err.injEq] at cf_post
                  subst cf_post
                  subst r1_post
-                 split <;> simp [Agrees, resErr])
+                 simpa [Agrees, resErr] using hlen)
         · have hlt' : pos.val < toks.val.length := by rw [← ht]; exact hlt
           have hk2 : (toks.val[pos.val]).kind = .KwPass := by simp only [← ht]; exact hk
           have hk' : Spec.kindAt (specToks toks) pos.val = some .KwPass := by
@@ -164,21 +177,23 @@ theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
                cases ‹core.result.Result Never error.ParseError› with
                | Ok x => exact nomatch x
                | Err e => simp [unbranch] at cf_post)
-            | (refine ⟨g1, g2, g3, fun n => ⟨_, spec_pass_stmt st _ _ n pos.val, ?_⟩⟩
-               simp only [hk', ↓reduceIte]
+            | (refine ⟨g1, g2, g3, hm2, ?_⟩
                have hc := ‹cf = core.ops.control_flow.ControlFlow.Continue _›
                subst hc
                simp only [unbranch, core.result.Result.Ok.injEq] at cf_post
                subst cf_post
                subst r1_post
-               simp only [Agrees]
-               refine ⟨hi, _, rfl, ?_⟩
-               rw [extra_pass toks pos.val hlt' hk2]
-               subst ht
-               exact pass_means _ _ _ _ hid hn)
+               have ha := pass_ans st (specSrc src) (specToks toks) pos.val
+               simp only [hk', ↓reduceIte] at ha
+               refine ⟨.pass (Spec.extra (specToks toks) pos.val (pos.val + 1)), ?_, ?_⟩
+               · rw [hi]; exact ha
+               · rw [extra_pass toks pos.val hlt' hk2]
+                 subst ht
+                 exact pass_means _ _ _ _ hid hn)
       · rename_i hb
         step*
-        refine ⟨hg, Grow.refl s, fun n => ⟨_, spec_pass_stmt st _ _ n pos.val, ?_⟩⟩
+        refine ⟨hg, Grow.refl s, ?_⟩
+        refine ⟨hm, ?_⟩
         have hk' : Spec.kindAt (specToks toks) pos.val ≠ some .KwPass := by
           rw [kindAt_specToks]
           intro h
@@ -193,9 +208,10 @@ theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
           simp [hl] at ht1
           rw [ht1]
           exact ht2
-        simp only [hk', ↓reduceIte]
+        have ha := pass_ans st (specSrc src) (specToks toks) pos.val
+        simp only [hk', ↓reduceIte] at ha
         subst r1_post
-        simp [Agrees]
+        exact ha
   · cases cf with
     | Continue x => simp [unbranch] at hcf
     | Break e =>
@@ -205,8 +221,11 @@ theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
         simp [unbranch] at hcf
         subst hcf
         step*
-        refine ⟨hg, Grow.refl s, fun n => ⟨_, spec_pass_stmt st _ _ n pos.val, ?_⟩⟩
+        refine ⟨hg, Grow.refl s, ?_⟩
+        refine ⟨hm, ?_⟩
         subst r1_post
-        split <;> simp [Agrees, resErr]
+        have hb' : b.val = 0 := hb0
+        simp only [resErr, Agrees, hb']
+        exact parseRule_zero st _ _ _ _
 
 end seedbed_python.parser

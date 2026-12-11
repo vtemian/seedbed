@@ -1,5 +1,6 @@
 import Proofs.Parser.Basic
 import Spec.Actions
+import Spec.PegLemmas
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -47,13 +48,162 @@ def meaning (nodes : List tree.Node) : Nat → tree.NodeId → Option Spec.Node
 def Means (nodes : List tree.Node) (id : tree.NodeId) (n : Spec.Node) : Prop :=
   ∃ k, meaning nodes k id = some n
 
-def Agrees (nodes : List tree.Node) :
-    core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Spec.Outcome Spec.Value → Prop
-  | .Ok none, .noMatch => True
-  | .Ok (some hit), .matched v q => hit.«end».val = q ∧ ∃ n, v = .node n ∧ Means nodes hit.value n
-  | .Err (.TooDeep _), _ => True
-  | .Err .TooLarge, _ => True
-  | .Err .InvalidSyntax, .error => True
+theorem listMapM_le {α β : Type} {f g : α → Option β} (h : ∀ a, Spec.Le (f a) (g a)) :
+    ∀ l : List α, Spec.Le (l.mapM f) (l.mapM g)
+  | [] => Spec.Le.refl _
+  | a :: l => by
+    simp only [List.mapM_cons]
+    exact Spec.Le.bind (h a) (fun b => Spec.Le.bind (listMapM_le h l) (fun bs => Spec.Le.refl _))
+
+theorem optionMapM_le {α β : Type} {f g : α → Option β} (h : ∀ a, Spec.Le (f a) (g a)) :
+    ∀ o : Option α, Spec.Le (o.mapM f) (o.mapM g)
+  | none => Spec.Le.refl _
+  | some a => by
+    simp only [Option.mapM_some]
+    exact Spec.Le.map _ (h a)
+
+theorem meaning_le {l l' : List tree.Node} (hp : l <+: l') :
+    ∀ k id, Spec.Le (meaning l k id) (meaning l' k id)
+  | 0, _ => Spec.Le.refl _
+  | k + 1, id => by
+    have ih := meaning_le hp k
+    have ihm : ∀ ids : alloc.vec.Vec tree.NodeId,
+        Spec.Le (ids.val.mapM (meaning l k)) (ids.val.mapM (meaning l' k)) :=
+      fun ids => listMapM_le ih ids.val
+    intro n h
+    unfold meaning at h ⊢
+    cases hl : l[id.val]? with
+    | none => rw [hl] at h; cases h
+    | some x =>
+      rw [hl] at h
+      obtain ⟨t, ht⟩ := hp
+      have hl' : l'[id.val]? = some x := by rw [← ht, List.getElem?_append_left ((Spec.lt_of_getElem?_some hl))]; exact hl
+      rw [hl']
+      rcases x with ⟨kind, range⟩
+      cases kind <;> simp only [] at h ⊢
+      all_goals first
+        | exact h
+        | exact Spec.Le.map _ (ih _) _ h
+        | exact Spec.Le.map _ (ihm _) _ h
+        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _)) _ h
+        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _))) _ h
+        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
+        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
+        | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
+
+theorem Means.grow {l l' : List tree.Node} {id : tree.NodeId} {n : Spec.Node} (h : Means l id n)
+    (hp : l <+: l') : Means l' id n := by
+  obtain ⟨k, hk⟩ := h
+  exact ⟨k, meaning_le hp k id n hk⟩
+
+def SpecAns {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
+    (rule : Spec.Rule X) (p : Nat) (o : Spec.Outcome Spec.Value) : Prop :=
+  ∃ n₀, ∀ n, n₀ ≤ n → Spec.parseRule (Spec.grammar st) src toks n rule p = some o
+
+theorem SpecAns.of_fuel {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
+    {toks : List Spec.Tok} {rule : Spec.Rule X} {p n : Nat} {o : Spec.Outcome Spec.Value}
+    (h : Spec.parseRule (Spec.grammar st) src toks n rule p = some o) :
+    SpecAns st src toks rule p o :=
+  ⟨n, fun _ hm => Spec.parseRule_mono src toks _ hm h⟩
+
+theorem SpecAns.unique {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
+    {toks : List Spec.Tok} {rule : Spec.Rule X} {p : Nat} {o o' : Spec.Outcome Spec.Value}
+    (h : SpecAns st src toks rule p o) (h' : SpecAns st src toks rule p o') : o = o' := by
+  obtain ⟨n, hn⟩ := h
+  obtain ⟨n', hn'⟩ := h'
+  have e := (hn (max n n') (Nat.le_max_left _ _)).symm.trans (hn' (max n n') (Nat.le_max_right _ _))
+  exact Option.some.inj e
+
+theorem parseRule_zero {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
+    (toks : List Spec.Tok) (rule : Spec.Rule X) (p : Nat) :
+    Spec.parseRule (Spec.grammar st) src toks 0 rule p = none := by
+  simp [Spec.parseRule, Spec.run]
+
+def Agrees {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
+    (rule : Spec.Rule X) (p b : Nat) (nodes : List tree.Node) :
+    core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
+  | .Ok none => SpecAns st src toks rule p .noMatch
+  | .Ok (some hit) => ∃ v, SpecAns st src toks rule p (.matched (.node v) hit.«end».val) ∧
+    Means nodes hit.value v
+  | .Err .InvalidSyntax => SpecAns st src toks rule p .error
+  | .Err (.TooDeep _) => Spec.parseRule (Spec.grammar st) src toks b rule p = none
+  | .Err .TooLarge => U32.max < nodes.length
+
+def specRule {X : Type} : Memoized → Spec.Rule X
+  | .SimpleStmt => .simple_stmt
+  | .StarExpression => .star_expression
+  | .Expression => .expression
+  | .Disjunction => .disjunction
+  | .Conjunction => .conjunction
+  | .Inversion => .inversion
+  | .Factor => .factor
+  | .AwaitPrimary => .await_primary
+  | .BitwiseOr => .bitwise_or
+  | .BitwiseXor => .bitwise_xor
+  | .BitwiseAnd => .bitwise_and
+  | .ShiftExpr => .shift_expr
+  | .Sum => .sum
+  | .Term => .term
+  | .Primary => .primary
+
+abbrev Seeds := Memoized → Nat → Option (Spec.Res Spec.Value)
+
+def noSeeds : Seeds := fun _ _ => none
+
+def EntryOk {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
+    (nodes : List tree.Node) (rule : Memoized) (i : Nat) : Memo → Prop
+  | .Unknown => True
+  | .NoMatch => SpecAns st src toks (specRule rule) i .noMatch
+  | .Matched node e => ∃ v, SpecAns st src toks (specRule rule) i (.matched (.node v) e.val) ∧
+    Means nodes node v
+
+def SeedOk (nodes : List tree.Node) : Spec.Res Spec.Value → Memo → Prop
+  | .fail, .NoMatch => True
+  | .ok (.val (.node v)) q, .Matched node e => e.val = q ∧ Means nodes node v
   | _, _ => False
+
+def MemoCorrect {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
+    (toks : List Spec.Tok) (seeds : Seeds) (nodes : List tree.Node) (memo : List MemoRow) : Prop :=
+  (∀ rule i best, seeds rule i = some best → (specRule (X := X) rule).leftRecursive = true) ∧
+  ∀ i (h : i < memo.length) rule,
+    match seeds rule i with
+    | some best => SeedOk nodes best (memoAt memo[i] rule)
+    | none => EntryOk st src toks nodes rule i (memoAt memo[i] rule)
+
+theorem EntryOk.grow {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
+    {toks : List Spec.Tok} {l l' : List tree.Node} {rule : Memoized} {i : Nat} {e : Memo}
+    (h : EntryOk st src toks l rule i e) (hp : l <+: l') : EntryOk st src toks l' rule i e := by
+  cases e with
+  | Unknown => trivial
+  | NoMatch => exact h
+  | Matched node q =>
+    obtain ⟨v, h1, h2⟩ := h
+    exact ⟨v, h1, h2.grow hp⟩
+
+theorem SeedOk.grow {l l' : List tree.Node} {best : Spec.Res Spec.Value} {e : Memo}
+    (h : SeedOk l best e) (hp : l <+: l') : SeedOk l' best e := by
+  match best, e, h with
+  | .fail, .NoMatch, _ => trivial
+  | .ok (.val (.node v)) q, .Matched node e, ⟨h1, h2⟩ => exact ⟨h1, h2.grow hp⟩
+
+theorem MemoCorrect.grow {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
+    {toks : List Spec.Tok} {seeds : Seeds} {l l' : List tree.Node} {memo : List MemoRow}
+    (h : MemoCorrect st src toks seeds l memo) (hp : l <+: l') :
+    MemoCorrect st src toks seeds l' memo := by
+  refine ⟨h.1, fun i hi rule => ?_⟩
+  have h2 := h.2 i hi rule
+  revert h2
+  cases seeds rule i with
+  | some best => exact fun h2 => h2.grow hp
+  | none => exact fun h2 => h2.grow hp
+
+theorem MemoCorrect.unknown {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
+    (toks : List Spec.Tok) (nodes : List tree.Node) (memo : List MemoRow)
+    (hu : ∀ i (h : i < memo.length) rule, memoAt memo[i] rule = .Unknown) :
+    MemoCorrect st src toks noSeeds nodes memo := by
+  refine ⟨fun _ _ _ h => by simp [noSeeds] at h, fun i hi rule => ?_⟩
+  simp only [noSeeds]
+  rw [hu i hi rule]
+  trivial
 
 end seedbed_python.parser

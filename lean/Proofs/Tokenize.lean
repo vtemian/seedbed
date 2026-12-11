@@ -595,7 +595,7 @@ theorem finish_spec (source : Slice U8) (state : Lexer)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hend : state.pos.val = source.length) :
     finish source state ⦃ r => match r with
-      | .Ok tokens => WellFormed source tokens.val
+      | .Ok tokens => WellFormed source tokens.val ∧ tokens.val.length ≤ 2 * source.length + 2
       | .Err _ => True ⦄ := by
   have hi' := hi
   obtain ⟨hb, hp, hd, hc, hpre⟩ := hi'
@@ -624,9 +624,11 @@ theorem finish_spec (source : Slice U8) (state : Lexer)
         subst hcf
         step as ⟨st2, w, hw, hst2⟩
         subst hst2
-        show WellFormed source w.val
+        show WellFormed source w.val ∧ w.val.length ≤ 2 * source.length + 2
         rw [hw]
-        exact wellFormed_of_prefix source _ _ (g2' ▸ g5) (by scalar_tac)
+        refine ⟨wellFormed_of_prefix source _ _ (g2' ▸ g5) (by scalar_tac), ?_⟩
+        simp only [List.length_append, List.length_singleton]
+        scalar_tac
       · step as ⟨cf, hcf⟩
         subst hcf
         simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
@@ -639,9 +641,11 @@ theorem finish_spec (source : Slice U8) (state : Lexer)
         subst hcf
         step as ⟨st2, w, hw, hst2⟩
         subst hst2
-        show WellFormed source w.val
+        show WellFormed source w.val ∧ w.val.length ≤ 2 * source.length + 2
         rw [hw]
-        exact wellFormed_of_prefix source _ _ (g2' ▸ g5) (by scalar_tac)
+        refine ⟨wellFormed_of_prefix source _ _ (g2' ▸ g5) (by scalar_tac), ?_⟩
+        simp only [List.length_append, List.length_singleton]
+        scalar_tac
       · step as ⟨cf, hcf⟩
         subst hcf
         simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
@@ -649,7 +653,7 @@ theorem finish_spec (source : Slice U8) (state : Lexer)
 theorem tokenize_loop_spec (source : Slice U8) (state : Lexer)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state) :
     tokenize_loop source state ⦃ r => match r with
-      | .Ok tokens => WellFormed source tokens.val
+      | .Ok tokens => WellFormed source tokens.val ∧ tokens.val.length ≤ 2 * source.length + 2
       | .Err _ => True ⦄ := by
   have hi' := hi
   obtain ⟨_, _, _, _, _⟩ := hi'
@@ -671,16 +675,27 @@ theorem tokenize_loop_spec (source : Slice U8) (state : Lexer)
 termination_by source.length - state.pos.val
 decreasing_by scalar_decr_tac
 
-theorem tokenize_well_formed (source : Slice U8)
+theorem tokenize_count (source : Slice U8)
     (hsize : 2 * source.length + 2 ≤ Usize.max) :
     tokenize source ⦃ r =>
       match r with
-      | .Ok tokens => WellFormed source tokens.val
+      | .Ok tokens => WellFormed source tokens.val ∧ tokens.val.length ≤ 2 * source.length + 2
       | .Err _ => True ⦄ := by
   unfold tokenize
   apply tokenize_loop_spec source _ hsize
   refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ⟨?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩⟩
   all_goals simp [InBounds, Ordered, lastEnd]
+
+theorem tokenize_well_formed (source : Slice U8)
+    (hsize : 2 * source.length + 2 ≤ Usize.max) :
+    tokenize source ⦃ r =>
+      match r with
+      | .Ok tokens => WellFormed source tokens.val
+      | .Err _ => True ⦄ :=
+  WP.spec_mono (tokenize_count source hsize) (fun r h => by
+    cases r with
+    | Ok tokens => exact h.1
+    | Err _ => trivial)
 
 theorem tokenize_total (source : Slice U8)
     (hsize : 2 * source.length + 2 ≤ Usize.max) :
