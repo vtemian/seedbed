@@ -37,7 +37,7 @@ theorem is_line_end_spec (byte : U8) :
   unfold is_line_end
   split <;> simp
 
-theorem getElem!_of_lt (l : List U8) (i : Nat) (h : i < l.length) : l[i]! = l[i] := by
+private theorem getElem!_of_lt (l : List U8) (i : Nat) (h : i < l.length) : l[i]! = l[i] := by
   simp [h]
 
 @[step]
