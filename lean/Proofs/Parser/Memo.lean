@@ -3,8 +3,6 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-deriving instance DecidableEq for Memoized
-
 def entryOf : Option (Hit tree.NodeId) → Memo
   | none => .NoMatch
   | some hit => .Matched hit.value hit.«end»
@@ -123,5 +121,41 @@ theorem memo_update {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc
         obtain ⟨rfl, rfl⟩ := he
         exact hsol
     · exact hms i _ r node e he
+
+theorem MemoCorrect.seed {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
+    {toks : List Spec.Tok} {seeds : Seeds} {nodes : List tree.Node} {memo memo' : List MemoRow}
+    {m : Memoized} {pos : Nat} {best : Spec.Res Spec.Value} {e : Memo}
+    (hm : MemoCorrect st src toks seeds nodes memo) (hlr : (specRule (X := X) m).leftRecursive = true)
+    (hs : SeedOk nodes best e) (hl : memo'.length = memo.length)
+    (he : ∀ i (h : i < memo'.length) r, memoAt memo'[i] r =
+      if i = pos ∧ r = m then e else memoAt (memo[i]'(hl ▸ h)) r) :
+    MemoCorrect st src toks (addSeed seeds m pos best) nodes memo' := by
+  refine ⟨fun r i b hb => ?_, fun i hi r => ?_⟩
+  · simp only [addSeed] at hb
+    split at hb
+    · rename_i hc
+      obtain ⟨rfl, -⟩ := hc
+      exact hlr
+    · exact hm.1 r i b hb
+  · have h2 := hm.2 i (hl ▸ hi) r
+    simp only [addSeed]
+    rw [he i hi r]
+    by_cases hc : r = m ∧ i = pos
+    · obtain ⟨rfl, rfl⟩ := hc
+      simp only [and_self, ↓reduceIte]
+      exact hs
+    · have hc' : ¬ (i = pos ∧ r = m) := fun h => hc ⟨h.2, h.1⟩
+      simp only [hc, hc', ↓reduceIte]
+      exact h2
+
+theorem seeds_fit_while_growing {X : Type} (m : Memoized) (pos : Nat) (best : Spec.Res Spec.Value)
+    (callee : Spec.Rule X) (hr : rank callee < rank (specRule (X := X) m)) :
+    SeedsFit callee (addSeed noSeeds m pos best) pos :=
+  SeedsFit.add best (SeedsFit.empty _ _) hr
+
+theorem seeds_fit_excludes_earlier_call {X : Type} (best : Spec.Res Spec.Value) :
+    ¬ SeedsFit (X := X) .power (addSeed noSeeds .Term 1 best) 0 := by
+  intro h
+  rcases h .Term 1 best (by simp [addSeed]) with h1 | ⟨h1, -⟩ <;> simp at h1
 
 end seedbed_python.parser

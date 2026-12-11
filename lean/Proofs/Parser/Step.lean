@@ -88,17 +88,128 @@ def MemoSolid (toks : alloc.vec.Vec token.Token) (memo : List MemoRow) : Prop :=
 abbrev RuleFn := Slice U8 → Parser → Usize → Usize →
   Result (core.result.Result (Option (Hit tree.NodeId)) error.ParseError × Parser)
 
+abbrev IfOk {T E : Type} (r : core.result.Result T E) (P : Prop) : Prop :=
+  match r with
+  | .Ok _ => P
+  | .Err _ => True
+
+def rank {X : Type} : Spec.Rule X → Nat
+  | .file => 50
+  | .statements => 49
+  | .statement => 48
+  | .compound_stmt => 47
+  | .simple_stmts => 47
+  | .simple_stmt => 46
+  | .pass_stmt => 45
+  | .raise_stmt => 45
+  | .assignment => 45
+  | .type_alias => 45
+  | .return_stmt => 45
+  | .import_stmt => 45
+  | .del_stmt => 45
+  | .yield_stmt => 45
+  | .assert_stmt => 45
+  | .break_stmt => 45
+  | .continue_stmt => 45
+  | .global_stmt => 45
+  | .nonlocal_stmt => 45
+  | .star_expressions => 44
+  | .yield_expr => 44
+  | .star_expression => 43
+  | .named_expression => 42
+  | .assignment_expression => 41
+  | .expression => 40
+  | .lambdef => 39
+  | .disjunction => 38
+  | .conjunction => 37
+  | .inversion => 36
+  | .comparison => 35
+  | .bitwise_or => 34
+  | .compare_op_bitwise_or_pair => 34
+  | .bitwise_xor => 33
+  | .bitwise_and => 32
+  | .shift_expr => 31
+  | .sum => 30
+  | .term => 29
+  | .factor => 28
+  | .power => 27
+  | .await_primary => 26
+  | .primary => 25
+  | .atom => 24
+  | .group => 23
+  | .strings => 23
+  | .tuple => 23
+  | .genexp => 23
+  | .list => 23
+  | .listcomp => 23
+  | .dict => 23
+  | .set => 23
+  | .dictcomp => 23
+  | .setcomp => 23
+  | .arguments => 23
+  | .slices => 23
+  | .ext _ => 0
+
+def SeedsFit {X : Type} (rule : Spec.Rule X) (seeds : Seeds) (pos : Nat) : Prop :=
+  ∀ m i best, seeds m i = some best →
+    i < pos ∨ (i = pos ∧ rank rule < rank (specRule (X := X) m))
+
+deriving instance DecidableEq for Memoized
+
+def addSeed (seeds : Seeds) (m : Memoized) (pos : Nat) (best : Spec.Res Spec.Value) : Seeds :=
+  fun m' i => if m' = m ∧ i = pos then some best else seeds m' i
+
+theorem SeedsFit.empty {X : Type} (rule : Spec.Rule X) (pos : Nat) : SeedsFit rule noSeeds pos :=
+  fun _ _ _ h => nomatch h
+
+theorem SeedsFit.later {X : Type} {rule rule' : Spec.Rule X} {seeds : Seeds} {pos q : Nat}
+    (h : SeedsFit rule seeds pos) (hq : pos < q) : SeedsFit rule' seeds q := by
+  intro m i best hs
+  rcases h m i best hs with hi | ⟨hi, -⟩
+  · exact Or.inl (Nat.lt_trans hi hq)
+  · exact Or.inl (hi ▸ hq)
+
+theorem SeedsFit.lower {X : Type} {rule rule' : Spec.Rule X} {seeds : Seeds} {pos : Nat}
+    (h : SeedsFit rule seeds pos) (hr : rank rule' < rank rule) : SeedsFit rule' seeds pos := by
+  intro m i best hs
+  rcases h m i best hs with hi | ⟨hi, hk⟩
+  · exact Or.inl hi
+  · exact Or.inr ⟨hi, Nat.lt_trans hr hk⟩
+
+theorem SeedsFit.none_at {X : Type} {rule : Spec.Rule X} {seeds : Seeds} {pos : Nat} {m : Memoized}
+    (h : SeedsFit rule seeds pos) (hr : ¬ rank rule < rank (specRule (X := X) m)) :
+    seeds m pos = none := by
+  cases hs : seeds m pos with
+  | none => rfl
+  | some best =>
+    rcases h m pos best hs with hi | ⟨-, hk⟩
+    · exact absurd hi (Nat.lt_irrefl _)
+    · exact absurd hk hr
+
+theorem SeedsFit.add {X : Type} {rule : Spec.Rule X} {seeds : Seeds} {pos : Nat} {m : Memoized}
+    (best : Spec.Res Spec.Value) (h : SeedsFit (specRule (X := X) m) seeds pos)
+    (hr : rank rule < rank (specRule (X := X) m)) : SeedsFit rule (addSeed seeds m pos best) pos := by
+  intro m' i b hs
+  simp only [addSeed] at hs
+  split at hs
+  · rename_i hc
+    obtain ⟨rfl, rfl⟩ := hc
+    exact Or.inr ⟨rfl, hr⟩
+  · rcases h m' i b hs with hi | ⟨hi, hk⟩
+    · exact Or.inl hi
+    · exact Or.inr ⟨hi, Nat.lt_trans hr hk⟩
+
 def RulePost {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (rule : Spec.Rule X) (pos : Usize) (fuel : Nat) (s : Parser)
     (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) (s' : Parser) : Prop :=
   Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧ Solid toks r ∧
-    MemoCorrect st (specSrc src) (specToks toks) seeds s'.nodes.val s'.memo.val ∧
+    IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds s'.nodes.val s'.memo.val) ∧
     Agrees st (specSrc src) (specToks toks) rule pos.val fuel s'.nodes.val r ∧
-    MemoSolid toks s'.memo.val
+    IfOk r (MemoSolid toks s'.memo.val)
 
 def RuleSpec {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
-    (src : Slice U8) (seeds : Seeds) (rule : Spec.Rule X) (f : RuleFn) (b : Usize) : Prop :=
-  ∀ s pos, Good toks s → pos.val ≤ toks.val.length →
+    (src : Slice U8) (rule : Spec.Rule X) (f : RuleFn) (b : Usize) : Prop :=
+  ∀ seeds s pos, SeedsFit rule seeds pos.val → Good toks s → pos.val ≤ toks.val.length →
     MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val →
     MemoSolid toks s.memo.val →
     f src s pos b ⦃ r s' => RulePost st toks src seeds rule pos (b.val / 2) s r s' ⦄

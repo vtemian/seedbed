@@ -118,11 +118,10 @@ theorem tokSpan_spec (toks : alloc.vec.Vec token.Token) (p : Nat) (hp : p < toks
   simp [Spec.tokSpan, specToks, specTok, specSpan, hp]
 
 theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
-    (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds) (b : Usize) (hr : Room toks)
-    (hE : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src seeds .expression expression.parse_expression c) :
-    RuleSpec st toks src seeds .assignment_expression expression.parse_assignment_expression b := by
-  intro s pos hg hp hm hms
+    (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
+    (hE : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .expression expression.parse_expression c) :
+    RuleSpec st toks src .assignment_expression expression.parse_assignment_expression b := by
+  intro seeds s pos hfit hg hp hm hms
   have ht := hg.1
   unfold expression.parse_assignment_expression
   step with descend_full as ⟨r0, hr0⟩
@@ -149,7 +148,8 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
           have hk2' := kindAt_of_at toks s i.val _ ht hlt2 hk2
           rw [hi] at hk2'
           step as ⟨i1, hi1⟩
-          step with hE _ hx s i1 hg (by rw [← ht, hi1]; rw [hi] at hlt2; exact hlt2) hm hms as ⟨r1, s1, h1⟩
+          step with hE _ hx seeds s i1 (SeedsFit.later hfit (by scalar_tac)) hg
+            (by rw [← ht, hi1]; rw [hi] at hlt2; exact hlt2) hm hms as ⟨r1, s1, h1⟩
           obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
           have hi1' : i1.val = pos.val + 2 := by scalar_tac
           step as ⟨cf1, hcf1⟩
@@ -172,7 +172,7 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
               step with store_name_exact toks s1 pos g1 hr (by rw [ht1, ← ht]; exact hlt) as
                 ⟨r2, s2, k1, k2, k3, k4⟩
               have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds s2.nodes.val s2.memo.val := by
-                rw [k3]; exact g5.grow k2.2
+                rw [k3]; exact MemoCorrect.grow g5 k2.2
               rcases k4 with ⟨rfl, hlen⟩ | ⟨tid, rfl, htid, hn2⟩
               · step*
                 all_goals first
@@ -181,7 +181,7 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
                      | Ok y => exact nomatch y
                      | Err e =>
                        subst_vars
-                       refine ⟨k1, g2.trans k2, trivial, trivial, hm2, ?_, by rw [k3]; exact g7⟩
+                       refine ⟨k1, g2.trans k2, trivial, trivial, trivial, ?_, trivial⟩
                        cases e <;> simp_all [Agrees, resErr, unbranch])
               · step as ⟨cf2, hcf2⟩
                 simp only [unbranch] at hcf2
@@ -202,7 +202,7 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
                     rw [f3]; exact hm2.grow f2.2
                   have hms3 : MemoSolid toks s3.memo.val := by rw [f3, k3]; exact g7
                   rcases f4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hpl, hel, hn3⟩
-                  · exact ⟨f1, g2.trans (k2.trans f2), trivial, trivial, hm3, hlen, hms3⟩
+                  · exact ⟨f1, g2.trans (k2.trans f2), trivial, trivial, trivial, hlen, trivial⟩
                   · obtain ⟨v, hsa, hmv⟩ := g6
                     obtain ⟨hs0, hs1, hs2⟩ := g4
                     refine ⟨f1, g2.trans (k2.trans f2), ⟨by scalar_tac, g3.2.1, by rw [hn3]; simp [hid]⟩,
@@ -261,7 +261,7 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
         subst hcf
         step*
         subst r1_post
-        refine ⟨hg, Grow.refl s, trivial, trivial, hm, ?_, hms⟩
+        refine ⟨hg, Grow.refl s, trivial, trivial, trivial, ?_, trivial⟩
         simp only [resErr, Agrees, hb0, Nat.zero_div]
         exact parseRule_zero st _ _ _ _
 
