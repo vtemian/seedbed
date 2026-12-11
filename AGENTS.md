@@ -38,9 +38,9 @@ make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aene
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
 denied, tests, `tools/check_core.py`, `make tokens`, which compares our tokens with CPython's
 `tokenize` on the files in `crates/seedbed_python/resources/tokens/`, and `make verify`, which
-retranslates the crate, fails if the generated Lean changed or the word `sorry`, `axiom`, `admit` or `native_decide` appears in
-`lean/Proofs` or `lean/SeedbedPython`, and
-builds the Lean project with warnings as errors. The pre-commit hook runs the same target
+retranslates the crate, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit`
+or `native_decide` appears in `lean/Proofs` or `lean/SeedbedPython`, or if `omega`, `set_option` or
+a comment appears in `lean/Proofs`, and builds the Lean project with warnings as errors. The pre-commit hook runs the same target
 (`git config core.hooksPath .githooks`).
 
 The Makefile puts rustup's cargo first on `PATH`: only rustup honours `rust-toolchain.toml`.
@@ -247,7 +247,8 @@ only `propext`, `Classical.choice` and `Quot.sound`):
   token is `EndOfFile` with range `source.len()..source.len()`; and every byte before the first
   token or between two neighbouring tokens is a space (`0x20`). So every byte of the source is
   inside exactly one token or is a space in a gap, and the source can be rebuilt from the tokens.
-- `lean/Proofs/Cursor.lean`: the byte scanners stay inside the source.
+- `lean/Proofs/Cursor.lean`: the byte scanners stay inside the source, and `scan_spaces` skips
+  only spaces and stops at a byte that is not a space.
 
 Not proved: that the tokens agree with Python's lexical rules (the token kinds, `Indent` and
 `Dedent`, `Newline` against `NonLogicalNewline`, which inputs are errors). That is only tested,
