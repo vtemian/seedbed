@@ -1,12 +1,14 @@
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 
+PYTHON := python3.14
+
 PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 
-.PHONY: check toolchain format clippy test core tokens fmt tools translate verify
+.PHONY: check toolchain format clippy test core grammar tokens fmt tools translate verify
 
-check: toolchain format clippy test core tokens verify
+check: toolchain format clippy test core grammar tokens verify
 	@echo "all checks passed"
 
 toolchain:
@@ -22,11 +24,14 @@ test:
 	cargo test --workspace --all-features --locked --quiet
 
 core:
-	python3 tools/check_core.py
+	$(PYTHON) tools/check_core.py
+
+grammar:
+	$(PYTHON) tools/check_grammar.py
 
 tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens
-	python3 tools/diff_tokens.py
+	$(PYTHON) tools/diff_tokens.py
 
 fmt:
 	cargo fmt --all

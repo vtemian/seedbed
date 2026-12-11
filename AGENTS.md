@@ -36,12 +36,19 @@ make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aene
 ```
 
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
-denied, tests, `tools/check_core.py`, `make tokens`, which compares our tokens with CPython's
-`tokenize` on the files in `crates/seedbed_python/resources/tokens/`, and `make verify`, which
+denied, tests, `tools/check_core.py`, `make grammar`, `make tokens`, which compares our tokens
+with CPython's `tokenize` on the files in `crates/seedbed_python/resources/tokens/`, and
+`make verify`, which
 retranslates the crate, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit`
 or `native_decide` appears in `lean/Proofs` or `lean/SeedbedPython`, or if `omega`, `set_option` or
 a comment appears in `lean/Proofs`, and builds the Lean project with warnings as errors. The pre-commit hook runs the same target
 (`git config core.hooksPath .githooks`).
+
+`make grammar` checks that every rule of `crates/seedbed_python/grammar/python.gram` reachable from
+`file` (without the `invalid_*` rules) has a `parse_<rule>` function and a `parse_<rule>_spec`
+theorem, or is listed in `pending_functions.txt` or `pending_proofs.txt` in the same folder. A rule
+must leave a list when it is done, and `theorems.txt` names the top-level theorems that must stay.
+The oracle is `python3.14`.
 
 The Makefile puts rustup's cargo first on `PATH`: only rustup honours `rust-toolchain.toml`.
 
@@ -82,7 +89,7 @@ src/
   tree.rs                       Tree, NodeId, generated node types
   parser.rs                     Parser state and the at, eat, expect, bump, peek primitives
   parser/statement.rs           statements and blocks
-  parser/expression.rs          the precedence loop, atoms, calls, comprehensions
+  parser/expression.rs          expression rules, atoms, calls, comprehensions
   parser/pattern.rs             match patterns
   error.rs                      LexError, ParseError
 ```
@@ -103,18 +110,15 @@ A file is added when its part of the grammar is implemented, not before.
   whitespace.
 - f-strings are split into start, middle and end tokens with ordinary tokens for the expressions
   between them, driven by a stack of string contexts.
-- Soft keywords (`match`, `case`, `type`, `_`) are lexed as keywords and demoted to identifiers by
-  the parser, using lookahead.
+- Hard keywords are their own token kinds; the four soft keywords (`match`, `case`, `type`, `_`)
+  are `Name` tokens that the parser recognises by their source text, as CPython does.
 - The parser sees only significant tokens; comments and non-logical newlines stay in the list for
   everything built on top.
 
 ### Parser
 
-- Statements are parsed by recursive descent, one `parse_<grammar rule>` function per rule in
-  CPython's `python.gram`.
-- Expressions are parsed by one precedence-climbing loop driven by a precedence table, with an
-  explicit right-associativity flag. Prefix operators and atoms sit below the loop; calls,
-  subscripts and attributes are a postfix loop on the atom.
+- One `parse_<rule>` function per rule of `python.gram`, alternatives tried in grammar order, in the
+  manner of CPython's generated parser; the parser is hand-written and proved rule by rule.
 - A node's range starts at its first token and ends at the end of the last significant token
   consumed, so trailing newlines are never part of a node.
 - Every loop consumes at least one token per iteration, so the token index is the termination
@@ -127,7 +131,7 @@ A file is added when its part of the grammar is implemented, not before.
   `usize` or `u32` as an id.
 - Node kinds are enums of plain structs matched exhaustively. There are no visitor traits; a
   traversal is a plain function over the tree.
-- Node types are generated from one declarative file, as ruff does with `ast.toml`. The same file
+- Node types are generated from CPython's `Python.asdl`. The same file
   will generate the Lean definitions, so the Rust tree and the specification cannot drift apart.
   Generated files are committed and `make check` fails when they are stale.
 
