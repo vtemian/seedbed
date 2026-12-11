@@ -81,7 +81,7 @@ source bytes -> tokenize -> token list -> parse -> tree
 src/
   lib.rs                        entry functions, nothing else
   text.rs                       TextSize, TextRange
-  token.rs                      TokenKind, TokenFlags, Token, Tokens, TokenId
+  token.rs                      TokenKind, TokenFlags, Token, Tokens
   lexer.rs                      tokenize and the per-token dispatch
   lexer/cursor.rs               position over &[u8], peeking, advancing
   lexer/indentation.rs          indentation stack, Indent and Dedent
@@ -130,10 +130,23 @@ A file is added when its part of the grammar is implemented, not before.
   manner of CPython's generated parser; the parser is hand-written and proved rule by rule.
 - A node's range starts at its first token and ends at the end of the last significant token
   consumed, so trailing newlines are never part of a node.
+- A position in the parser is a `usize` index into the significant tokens, a cursor like the
+  lexer's byte index. Rules take it and return the index after the last token they consumed. It
+  is never stored in the tree: nodes keep byte ranges.
 - Every loop consumes at least one token per iteration, so the token index is the termination
-  measure. Recursion is bounded by an explicit depth counter that fails with an error value.
-- `parse` may recurse 6000 rule calls deep before it fails with `TooDeep`: call it on a thread
-  with a large stack (the unit tests use 256 MiB).
+  measure. Recursion is bounded by a depth budget, `MAX_DEPTH` in `parser.rs`, that fails with
+  `TooDeep` as an error value. Every function on a recursion cycle of the call graph calls
+  `descend`, or sits a constant number of frames below one that does.
+- The parser state is passed as `&mut Parser` and a rule returns `Result<Option<Hit<T>>, _>`, so
+  a frame holds no copy of the state.
+- `MAX_DEPTH` is 864, measured so that `parse` fits in the smallest default stack, a 2 MiB
+  spawned or `cargo test` thread, in a debug build, with half of it to spare. The costliest cycle
+  is a parenthesized atom: 19 budget units and about 21 KiB of stack per level in debug (1111
+  bytes a unit), 7.4 KiB in release (387 bytes a unit); unary operators, `not`, `**` and
+  conditional expressions cost 2 units and at most 1 KiB a level. The deepest accepted input
+  needs at most 916 KiB of stack in debug, 308 KiB in release. So 44 nested parentheses are
+  accepted, where CPython 3.14 accepts 200, and 420 nested unary operators. The tests in
+  `parser.rs` run on default test threads; re-measure when a rule joins a cycle.
 
 ### Tree
 

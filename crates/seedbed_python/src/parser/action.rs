@@ -6,29 +6,28 @@ use crate::text::TextRange;
 use crate::tree::{ExprContext, Node, NodeId, NodeKind};
 
 pub(super) fn add_node(
-    state: Parser,
+    state: &mut Parser,
     kind: NodeKind,
     start: usize,
     end: usize,
-) -> Result<(Parser, NodeId), ParseError> {
-    let mut state = state;
+) -> Result<NodeId, ParseError> {
     let range = TextRange {
-        start: start_offset(&state, start),
-        end: end_offset(&state, start, end),
+        start: start_offset(state, start),
+        end: end_offset(state, start, end),
     };
     let Ok(index) = u32::try_from(state.nodes.len()) else {
         return Err(ParseError::TooLarge);
     };
     state.nodes.push(Node { kind, range });
-    Ok((state, NodeId(index)))
+    Ok(NodeId(index))
 }
 
-pub(super) fn finish(state: Parser, kind: NodeKind, start: usize, end: usize) -> Step<NodeId> {
-    let (state, node) = add_node(state, kind, start, end)?;
-    matched(state, node, end)
+pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usize) -> Step<NodeId> {
+    let node = add_node(state, kind, start, end)?;
+    matched(node, end)
 }
 
-pub(super) fn store_name(state: Parser, pos: usize) -> Result<(Parser, NodeId), ParseError> {
+pub(super) fn store_name(state: &mut Parser, pos: usize) -> Result<NodeId, ParseError> {
     add_node(
         state,
         NodeKind::Name {

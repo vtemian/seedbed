@@ -9,7 +9,7 @@ use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use crate::tree::{Node, NodeId, Tree};
 
-const MAX_DEPTH: usize = 6000;
+const MAX_DEPTH: usize = 864;
 
 struct Parser {
     tokens: Vec<Token>,
@@ -22,7 +22,7 @@ struct Hit<T> {
     end: usize,
 }
 
-type Step<T> = Result<(Parser, Option<Hit<T>>), ParseError>;
+type Step<T> = Result<Option<Hit<T>>, ParseError>;
 
 struct Sequence {
     items: Vec<NodeId>,
@@ -85,12 +85,12 @@ enum Separated {
 pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
     let significant = significant_tokens(tokens);
     let memo = empty_memo(significant.len());
-    let state = Parser {
+    let mut state = Parser {
         tokens: significant,
         nodes: Vec::new(),
         memo,
     };
-    let (state, found) = statement::parse_file(source, state, 0, MAX_DEPTH)?;
+    let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
     match found {
         Some(hit) => Ok(Tree {
             nodes: state.nodes,
@@ -201,20 +201,20 @@ fn descend(state: &Parser, pos: usize, budget: usize) -> Result<usize, ParseErro
     clippy::unnecessary_wraps,
     reason = "every rule returns a Step, and so do the helpers that build one"
 )]
-fn no_match<T>(state: Parser) -> Step<T> {
-    Ok((state, None))
+fn no_match<T>() -> Step<T> {
+    Ok(None)
 }
 
-fn not_yet<T>(state: Parser) -> Step<T> {
-    no_match(state)
+fn not_yet<T>() -> Step<T> {
+    no_match()
 }
 
 #[expect(
     clippy::unnecessary_wraps,
     reason = "every rule returns a Step, and so do the helpers that build one"
 )]
-fn matched<T>(state: Parser, value: T, end: usize) -> Step<T> {
-    Ok((state, Some(Hit { value, end })))
+fn matched<T>(value: T, end: usize) -> Step<T> {
+    Ok(Some(Hit { value, end }))
 }
 
 fn row_get(row: MemoRow, rule: Memoized) -> Memo {
@@ -267,71 +267,78 @@ fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
     }
 }
 
-fn memo_put(state: Parser, pos: usize, rule: Memoized, entry: Memo) -> Parser {
-    let mut state = state;
+fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo) {
     if pos < state.memo.len() {
         state.memo[pos] = row_put(state.memo[pos], rule, entry);
     }
-    state
 }
 
-fn remember(state: Parser, pos: usize, rule: Memoized, found: Option<Hit<NodeId>>) -> Step<NodeId> {
+fn remember(
+    state: &mut Parser,
+    pos: usize,
+    rule: Memoized,
+    found: Option<Hit<NodeId>>,
+) -> Step<NodeId> {
     let Some(hit) = found else {
-        let state = memo_put(state, pos, rule, Memo::NoMatch);
-        return no_match(state);
+        memo_put(state, pos, rule, Memo::NoMatch);
+        return no_match();
     };
     let entry = Memo::Matched {
         node: hit.value,
         end: hit.end,
     };
-    let state = memo_put(state, pos, rule, entry);
-    matched(state, hit.value, hit.end)
+    memo_put(state, pos, rule, entry);
+    matched(hit.value, hit.end)
 }
 
-fn memo_found(state: Parser, entry: Memo) -> Step<NodeId> {
+fn memo_found(entry: Memo) -> Step<NodeId> {
     match entry {
-        Memo::Matched { node, end } => matched(state, node, end),
-        Memo::NoMatch | Memo::Unknown => no_match(state),
+        Memo::Matched { node, end } => matched(node, end),
+        Memo::NoMatch | Memo::Unknown => no_match(),
     }
 }
 
 fn memoized(
     source: &[u8],
-    state: Parser,
+    state: &mut Parser,
     pos: usize,
     budget: usize,
     rule: Memoized,
 ) -> Step<NodeId> {
-    match memo_get(&state, pos, rule) {
+    match memo_get(state, pos, rule) {
         Memo::Unknown => {
-            let (state, found) = parse_raw(source, state, pos, budget, rule)?;
+            let found = parse_raw(source, state, pos, budget, rule)?;
             remember(state, pos, rule, found)
         }
-        entry @ (Memo::NoMatch | Memo::Matched { .. }) => memo_found(state, entry),
+        entry @ (Memo::NoMatch | Memo::Matched { .. }) => memo_found(entry),
     }
 }
 
 fn left_recursive(
     source: &[u8],
-    state: Parser,
+    state: &mut Parser,
     pos: usize,
     budget: usize,
     rule: Memoized,
 ) -> Step<NodeId> {
-    match memo_get(&state, pos, rule) {
+    match memo_get(state, pos, rule) {
         Memo::Unknown => grow(source, state, pos, budget, rule),
-        entry @ (Memo::NoMatch | Memo::Matched { .. }) => memo_found(state, entry),
+        entry @ (Memo::NoMatch | Memo::Matched { .. }) => memo_found(entry),
     }
 }
 
-fn grow(source: &[u8], state: Parser, pos: usize, budget: usize, rule: Memoized) -> Step<NodeId> {
-    let mut state = state;
+fn grow(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    rule: Memoized,
+) -> Step<NodeId> {
     let mut best = Memo::NoMatch;
     let mut best_end = pos;
     loop {
-        state = memo_put(state, pos, rule, best);
-        let (next, found) = parse_raw(source, state, pos, budget, rule)?;
-        state = next;
+        memo_put(state, pos, rule, best);
+        let found = parse_raw(source, state, pos, budget, rule)?;
         match found {
             Some(hit) if hit.end > best_end => {
                 best = Memo::Matched {
@@ -340,14 +347,14 @@ fn grow(source: &[u8], state: Parser, pos: usize, budget: usize, rule: Memoized)
                 };
                 best_end = hit.end;
             }
-            Some(_) | None => return memo_found(state, best),
+            Some(_) | None => return memo_found(best),
         }
     }
 }
 
 fn parse_raw(
     source: &[u8],
-    state: Parser,
+    state: &mut Parser,
     pos: usize,
     budget: usize,
     rule: Memoized,
@@ -382,13 +389,13 @@ fn separator(which: Separated) -> TokenKind {
 
 fn separated_item(
     source: &[u8],
-    state: Parser,
+    state: &mut Parser,
     pos: usize,
     budget: usize,
     which: Separated,
 ) -> Step<NodeId> {
-    if !at(&state, pos, separator(which)) {
-        return no_match(state);
+    if !at(state, pos, separator(which)) {
+        return no_match();
     }
     let next = pos + 1;
     match which {
@@ -410,30 +417,26 @@ fn first_item(value: NodeId, end: usize) -> Sequence {
 
 fn repeat_separated(
     source: &[u8],
-    state: Parser,
+    state: &mut Parser,
     budget: usize,
     which: Separated,
     sequence: Sequence,
-) -> Result<(Parser, Sequence), ParseError> {
-    let mut state = state;
+) -> Result<Sequence, ParseError> {
     let mut sequence = sequence;
     loop {
-        let (next, found) = separated_item(source, state, sequence.end, budget, which)?;
-        state = next;
+        let found = separated_item(source, state, sequence.end, budget, which)?;
         match found {
             Some(hit) if hit.end > sequence.end => {
                 sequence.items.push(hit.value);
                 sequence.end = hit.end;
             }
-            Some(_) | None => return Ok((state, sequence)),
+            Some(_) | None => return Ok(sequence),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    extern crate std;
-
     use alloc::format;
     use alloc::string::String;
     use alloc::vec::Vec;
@@ -529,6 +532,17 @@ mod tests {
             NodeKind::Module { body } => return format!("Module({})", list(source, parsed, body)),
             NodeKind::Expr { value } => format!("Expr({})", render(source, parsed, *value)),
             NodeKind::Pass => String::from("Pass"),
+            NodeKind::Raise { exc, cause } => {
+                let shown: Vec<String> = [exc, cause]
+                    .iter()
+                    .filter_map(|part| part.map(|id| render(source, parsed, id)))
+                    .collect();
+                if shown.is_empty() {
+                    String::from("Raise")
+                } else {
+                    format!("Raise({})", shown.join(", "))
+                }
+            }
             NodeKind::BoolOp { op, values } => {
                 let op = match op {
                     BoolOperator::And => "And",
@@ -612,17 +626,26 @@ mod tests {
         format!("{shown}@{start}..{end}")
     }
 
+    const ACCEPTED: usize = 44;
+
     fn nested(depth: usize) -> String {
         format!("{}x{}\n", "(".repeat(depth), ")".repeat(depth))
     }
 
-    fn dump_on_large_stack(source: String) -> String {
-        std::thread::Builder::new()
-            .stack_size(256 * 1024 * 1024)
-            .spawn(move || dump(&source))
-            .unwrap()
-            .join()
-            .unwrap()
+    fn outcome(source: &str) -> &'static str {
+        let Ok(tokens) = tokenize(source.as_bytes()) else {
+            return "lex error";
+        };
+        match parse(source.as_bytes(), &tokens) {
+            Ok(_) => "ok",
+            Err(ParseError::InvalidSyntax) => "invalid syntax",
+            Err(ParseError::TooDeep { .. }) => "too deep",
+            Err(ParseError::TooLarge) => "too large",
+        }
+    }
+
+    fn prefixed(prefix: &str, count: usize) -> String {
+        format!("{}x\n", prefix.repeat(count))
     }
 
     #[test]
@@ -799,15 +822,122 @@ mod tests {
     }
 
     #[test]
+    fn bare_raise() {
+        assert_eq!(dump("raise\n"), "Module([Raise@0..5])");
+    }
+
+    #[test]
+    fn bare_raise_before_another_statement() {
+        assert_eq!(dump("raise; pass\n"), "Module([Raise@0..5, Pass@7..11])");
+    }
+
+    #[test]
+    fn raise_with_a_cause() {
+        assert_eq!(
+            dump("raise a from b\n"),
+            "Module([Raise(Name(a, Load)@6..7, Name(b, Load)@13..14)@0..14])"
+        );
+    }
+
+    #[test]
+    fn raise_with_a_dangling_from_is_refused() {
+        assert_eq!(dump("raise a from\n"), "invalid syntax");
+    }
+
+    #[test]
+    fn empty_statement_between_semicolons_is_refused() {
+        assert_eq!(dump("a;;b\n"), "invalid syntax");
+    }
+
+    #[test]
+    fn assignment_expression_as_a_statement_is_refused() {
+        assert_eq!(dump("x := 1\n"), "invalid syntax");
+    }
+
+    #[test]
+    fn chained_assignment_expression_is_refused() {
+        assert_eq!(dump("(a := 1 := 2)\n"), "invalid syntax");
+    }
+
+    #[test]
+    fn trailing_semicolon_takes_the_gathered_alternative() {
+        assert_eq!(dump("pass;\n"), "Module([Pass@0..4])");
+    }
+
+    #[test]
     fn moderate_nesting_is_accepted() {
         assert_eq!(
-            dump_on_large_stack(nested(50)),
-            "Module([Expr(Name(x, Load)@50..51)@0..101])"
+            dump(&nested(ACCEPTED)),
+            format!(
+                "Module([Expr(Name(x, Load)@{ACCEPTED}..{})@0..{}])",
+                ACCEPTED + 1,
+                2 * ACCEPTED + 1
+            )
         );
     }
 
     #[test]
     fn nesting_past_the_depth_limit_is_refused() {
-        assert_eq!(dump_on_large_stack(nested(1000)), "too deep");
+        assert_eq!(outcome(&nested(ACCEPTED + 1)), "too deep");
+    }
+
+    #[test]
+    fn deepest_accepted_prefix_chains_fit_a_default_thread() {
+        assert_eq!(outcome(&prefixed("-", 420)), "ok");
+        assert_eq!(outcome(&prefixed("not ", 420)), "ok");
+        assert_eq!(outcome(&prefixed("x if x else ", 420)), "ok");
+        assert_eq!(outcome(&prefixed("x ** ", 420)), "ok");
+        assert_eq!(outcome(&prefixed("-", 421)), "too deep");
+    }
+
+    #[test]
+    fn thousands_of_parentheses_are_refused() {
+        assert_eq!(outcome(&nested(5000)), "too deep");
+    }
+
+    #[test]
+    fn thousands_of_unary_minus_are_refused() {
+        assert_eq!(outcome(&prefixed("-", 5000)), "too deep");
+    }
+
+    #[test]
+    fn thousands_of_inversions_are_refused() {
+        assert_eq!(outcome(&prefixed("~", 5000)), "too deep");
+    }
+
+    #[test]
+    fn thousands_of_not_are_refused() {
+        assert_eq!(outcome(&prefixed("not ", 5000)), "too deep");
+    }
+
+    #[test]
+    fn thousands_of_conditional_expressions_are_refused() {
+        assert_eq!(outcome(&prefixed("x if x else ", 5000)), "too deep");
+    }
+
+    #[test]
+    fn thousands_of_powers_are_refused() {
+        assert_eq!(outcome(&prefixed("x ** ", 5000)), "too deep");
+    }
+
+    #[test]
+    fn thousands_of_await_are_refused() {
+        assert_eq!(outcome(&prefixed("await ", 5000)), "invalid syntax");
+    }
+
+    #[test]
+    fn long_attribute_chain_is_accepted() {
+        assert_eq!(outcome(&format!("a{}\n", ".b".repeat(5000))), "ok");
+    }
+
+    #[test]
+    fn long_sum_is_accepted() {
+        assert_eq!(outcome(&prefixed("x + ", 5000)), "ok");
+    }
+
+    #[test]
+    fn nested_parentheses_inside_a_long_sum_are_refused() {
+        let inner = nested(5000);
+        assert_eq!(outcome(&format!("x + {inner}")), "too deep");
     }
 }

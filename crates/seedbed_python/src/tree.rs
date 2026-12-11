@@ -73,6 +73,10 @@ pub enum NodeKind {
         value: NodeId,
     },
     Pass,
+    Raise {
+        exc: Option<NodeId>,
+        cause: Option<NodeId>,
+    },
     BoolOp {
         op: BoolOperator,
         values: Vec<NodeId>,

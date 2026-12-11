@@ -249,13 +249,14 @@ inductive tree.ExprContext where
 def tree.NodeId := Std.U32
 
 /-- [seedbed_python::tree::NodeKind]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 68:0-135:1
+    Source: 'crates/seedbed_python/src/tree.rs', lines 68:0-139:1
     Visibility: public -/
 @[discriminant isize]
 inductive tree.NodeKind where
 | Module : alloc.vec.Vec tree.NodeId → tree.NodeKind
 | Expr : tree.NodeId → tree.NodeKind
 | Pass : tree.NodeKind
+| Raise : Option tree.NodeId → Option tree.NodeId → tree.NodeKind
 | BoolOp : tree.BoolOperator → alloc.vec.Vec tree.NodeId → tree.NodeKind
 | NamedExpr : tree.NodeId → tree.NodeId → tree.NodeKind
 | BinOp : tree.NodeId → tree.Operator → tree.NodeId → tree.NodeKind
@@ -288,7 +289,7 @@ inductive tree.NodeKind where
 | Tuple : alloc.vec.Vec tree.NodeId → tree.ExprContext → tree.NodeKind
 
 /-- [seedbed_python::tree::Node]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 137:0-140:1
+    Source: 'crates/seedbed_python/src/tree.rs', lines 141:0-144:1
     Visibility: public -/
 structure tree.Node where
   kind : tree.NodeKind
@@ -419,7 +420,7 @@ inductive parser.statement.KeywordStatement where
 | Nonlocal : parser.statement.KeywordStatement
 
 /-- [seedbed_python::tree::Tree]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 142:0-145:1
+    Source: 'crates/seedbed_python/src/tree.rs', lines 146:0-149:1
     Visibility: public -/
 structure tree.Tree where
   nodes : alloc.vec.Vec tree.Node
