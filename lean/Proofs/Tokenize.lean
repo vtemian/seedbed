@@ -1,5 +1,7 @@
 import Proofs.Spec
 import Proofs.Cursor
+import Proofs.Keywords
+import Proofs.Operator
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.lexer
@@ -233,6 +235,27 @@ theorem lex_newline_spec (source : Slice U8) (state : Lexer)
       exact ⟨inv_token source state _ _ hi (by scalar_tac) (by scalar_tac) (Nat.le_succ _) hv rfl rfl rfl,
         by scalar_tac⟩
 
+theorem fits_end (source : Slice U8) (pos e1 e2 : Usize) (second third : U8) (width : Usize)
+    (hp : pos.val < source.length) (h1 : e1.val = pos.val + 1) (h2 : e2.val = pos.val + 2)
+    (hs : source.length ≤ e1.val → second = 0#u8) (ht : source.length ≤ e2.val → third = 0#u8)
+    (hf : Fits second third width) :
+    pos.val < pos.val + width.val ∧ pos.val + width.val ≤ source.length := by
+  obtain ⟨f1, f2, f3, f4⟩ := hf
+  refine ⟨by scalar_tac, ?_⟩
+  rcases Nat.lt_or_ge width.val 2 with hw | hw
+  · scalar_tac
+  · have g1 : e1.val < source.length := by
+      rcases Nat.lt_or_ge e1.val source.length with g | g
+      · exact g
+      · exact absurd (hs g) (f3 hw)
+    rcases Nat.lt_or_ge width.val 3 with hw3 | hw3
+    · scalar_tac
+    · have g2 : e2.val < source.length := by
+        rcases Nat.lt_or_ge e2.val source.length with g | g
+        · exact g
+        · exact absurd (ht g) (f4 hw3)
+      scalar_tac
+
 theorem lex_operator_spec (source : Slice U8) (state : Lexer)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) :
@@ -244,31 +267,24 @@ theorem lex_operator_spec (source : Slice U8) (state : Lexer)
   unfold lex_operator
   step as ⟨b, hb⟩
   split
-  all_goals first
+  all_goals try first
     | exact close_spec source state _ hsize hi hp
     | (step with open_spec source state _ hsize hi hp as ⟨st, h1, h2⟩
        exact ⟨h1, h2⟩)
-    | (step as ⟨i1, hi1⟩
-       step with emit_inv source state state _ i1 hsize hi rfl rfl rfl rfl rfl (Nat.le_succ _)
-         (by scalar_tac) (by scalar_tac) as ⟨st, h1, h2⟩
-       exact ⟨h1, h2⟩)
-    | (step as ⟨i1, hi1⟩
-       step with cursor.byte_at_val_spec as ⟨i2, hb1, hb2⟩
-       split
-       · next h10 =>
-         have h1 : i1.val < source.length := by
-           rcases Nat.lt_or_ge i1.val source.length with h1 | h1
-           · exact h1
-           · rw [hb2 h1] at h10
-             exact absurd h10 (by decide)
-         step as ⟨i3, hi3⟩
-         step with emit_inv source state state _ i3 hsize hi rfl rfl rfl rfl rfl (Nat.le_succ _)
-           (by scalar_tac) (by scalar_tac) as ⟨st, h1, h2⟩
-         exact ⟨h1, h2⟩
-       · step with emit_inv source state state _ i1 hsize hi rfl rfl rfl rfl rfl (Nat.le_succ _)
-           (by scalar_tac) (by scalar_tac) as ⟨st, h1, h2⟩
-         exact ⟨h1, h2⟩)
-    | simp
+  step as ⟨i1, hi1⟩
+  step with cursor.byte_at_val_spec as ⟨second, hs1, hs2⟩
+  step as ⟨i2, hi2⟩
+  step with cursor.byte_at_val_spec as ⟨third, ht1, ht2⟩
+  step with operator_spec b second third as ⟨o, ho⟩
+  split
+  · simp
+  · next p =>
+    obtain ⟨kind, width⟩ := p
+    obtain ⟨g1, g2⟩ := fits_end source state.pos i1 i2 second third width hp hi1 hi2 hs2 ht2 ho
+    step as ⟨i3, hi3⟩
+    step with emit_inv source state state kind i3 hsize hi rfl rfl rfl rfl rfl (Nat.le_succ _)
+      (by scalar_tac) (by scalar_tac) as ⟨st, h1, h2⟩
+    exact ⟨h1, h2⟩
 
 theorem lex_token_spec (source : Slice U8) (state : Lexer)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
@@ -284,6 +300,7 @@ theorem lex_token_spec (source : Slice U8) (state : Lexer)
   split
   · step as ⟨i, hi1⟩
     step as ⟨i1, h1, h2⟩
+    step with keywords.keyword_spec source state.pos i1 (by scalar_tac) h2 as ⟨tk⟩
     step with emit_inv source state state _ i1 hsize hi rfl rfl rfl rfl rfl (Nat.le_succ _)
       (by scalar_tac) h2 as ⟨st, s1, s2⟩
     exact ⟨s1, s2⟩

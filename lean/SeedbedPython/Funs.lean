@@ -200,8 +200,330 @@ def lexer.cursor.scan_comment
   (source : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
   lexer.cursor.scan_comment_loop source start
 
+/-- [seedbed_python::lexer::keywords::word_is]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 127:4-134:1 -/
+@[rust_loop]
+def lexer.keywords.word_is_loop
+  (source : Slice Std.U8) (start : Std.Usize) (word : Slice Std.U8)
+  (index : Std.Usize) :
+  Result Bool
+  := do
+  let i := Slice.len word
+  if index < i
+  then
+    let i1 ← start + index
+    let i2 ← Slice.index_usize source i1
+    let i3 ← Slice.index_usize word index
+    if i2 != i3
+    then ok false
+    else
+      let index1 ← index + 1#usize
+      lexer.keywords.word_is_loop source start word index1
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_python::lexer::keywords::word_is]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 122:0-134:1 -/
+def lexer.keywords.word_is
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (word : Slice Std.U8) :
+  Result Bool
+  := do
+  let i ← «end» - start
+  let i1 := Slice.len word
+  if i != i1
+  then ok false
+  else lexer.keywords.word_is_loop source start word 0#usize
+
+/-- [seedbed_python::lexer::keywords::one]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 28:0-34:1 -/
+def lexer.keywords.one
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize)
+  (word : Slice Std.U8) (kind : token.TokenKind) :
+  Result token.TokenKind
+  := do
+  let b ← lexer.keywords.word_is source start «end» word
+  if b
+  then ok kind
+  else ok token.TokenKind.Name
+
+/-- [seedbed_python::lexer::keywords::keyword_w]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 114:0-120:1 -/
+def lexer.keywords.keyword_w
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result token.TokenKind
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 119#u8, 104#u8, 105#u8, 108#u8, 101#u8 ]))
+  let b ← lexer.keywords.word_is source start «end» s
+  if b
+  then ok token.TokenKind.KwWhile
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 119#u8, 105#u8, 116#u8, 104#u8 ]))
+    lexer.keywords.one source start «end» s1 token.TokenKind.KwWith
+
+/-- [seedbed_python::lexer::keywords::keyword_r]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 106:0-112:1 -/
+def lexer.keywords.keyword_r
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result token.TokenKind
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 114#u8, 97#u8, 105#u8, 115#u8, 101#u8 ]))
+  let b ← lexer.keywords.word_is source start «end» s
+  if b
+  then ok token.TokenKind.KwRaise
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 6#usize [ 114#u8, 101#u8, 116#u8, 117#u8, 114#u8, 110#u8 ]))
+    lexer.keywords.one source start «end» s1 token.TokenKind.KwReturn
+
+/-- [seedbed_python::lexer::keywords::keyword_n]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 98:0-104:1 -/
+def lexer.keywords.keyword_n
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result token.TokenKind
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 8#usize [
+        110#u8, 111#u8, 110#u8, 108#u8, 111#u8, 99#u8, 97#u8, 108#u8
+        ]))
+  let b ← lexer.keywords.word_is source start «end» s
+  if b
+  then ok token.TokenKind.KwNonlocal
+  else
+    let s1 ←
+      lift (Array.to_slice (Array.make 3#usize [ 110#u8, 111#u8, 116#u8 ]))
+    lexer.keywords.one source start «end» s1 token.TokenKind.KwNot
+
+/-- [seedbed_python::lexer::keywords::keyword_i]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 86:0-96:1 -/
+def lexer.keywords.keyword_i
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result token.TokenKind
+  := do
+  let s ← lift (Array.to_slice (Array.make 2#usize [ 105#u8, 102#u8 ]))
+  let b ← lexer.keywords.word_is source start «end» s
+  if b
+  then ok token.TokenKind.KwIf
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 6#usize [ 105#u8, 109#u8, 112#u8, 111#u8, 114#u8, 116#u8 ]))
+    let b1 ← lexer.keywords.word_is source start «end» s1
+    if b1
+    then ok token.TokenKind.KwImport
+    else
+      let s2 ← lift (Array.to_slice (Array.make 2#usize [ 105#u8, 110#u8 ]))
+      let b2 ← lexer.keywords.word_is source start «end» s2
+      if b2
+      then ok token.TokenKind.KwIn
+      else
+        let s3 ←
+          lift (Array.to_slice (Array.make 2#usize [ 105#u8, 115#u8 ]))
+        lexer.keywords.one source start «end» s3 token.TokenKind.KwIs
+
+/-- [seedbed_python::lexer::keywords::keyword_f]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 76:0-84:1 -/
+def lexer.keywords.keyword_f
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result token.TokenKind
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 7#usize [
+        102#u8, 105#u8, 110#u8, 97#u8, 108#u8, 108#u8, 121#u8
+        ]))
+  let b ← lexer.keywords.word_is source start «end» s
+  if b
+  then ok token.TokenKind.KwFinally
+  else
+    let s1 ←
+      lift (Array.to_slice (Array.make 3#usize [ 102#u8, 111#u8, 114#u8 ]))
+    let b1 ← lexer.keywords.word_is source start «end» s1
+    if b1
+    then ok token.TokenKind.KwFor
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 4#usize [ 102#u8, 114#u8, 111#u8, 109#u8 ]))
+      lexer.keywords.one source start «end» s2 token.TokenKind.KwFrom
+
+/-- [seedbed_python::lexer::keywords::keyword_e]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 66:0-74:1 -/
+def lexer.keywords.keyword_e
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result token.TokenKind
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 101#u8, 108#u8, 105#u8, 102#u8 ]))
+  let b ← lexer.keywords.word_is source start «end» s
+  if b
+  then ok token.TokenKind.KwElif
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 101#u8, 108#u8, 115#u8, 101#u8 ]))
+    let b1 ← lexer.keywords.word_is source start «end» s1
+    if b1
+    then ok token.TokenKind.KwElse
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 6#usize [
+            101#u8, 120#u8, 99#u8, 101#u8, 112#u8, 116#u8
+            ]))
+      lexer.keywords.one source start «end» s2 token.TokenKind.KwExcept
+
+/-- [seedbed_python::lexer::keywords::keyword_d]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 58:0-64:1 -/
+def lexer.keywords.keyword_d
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result token.TokenKind
+  := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 100#u8, 101#u8, 102#u8 ]))
+  let b ← lexer.keywords.word_is source start «end» s
+  if b
+  then ok token.TokenKind.KwDef
+  else
+    let s1 ←
+      lift (Array.to_slice (Array.make 3#usize [ 100#u8, 101#u8, 108#u8 ]))
+    lexer.keywords.one source start «end» s1 token.TokenKind.KwDel
+
+/-- [seedbed_python::lexer::keywords::keyword_c]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 50:0-56:1 -/
+def lexer.keywords.keyword_c
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result token.TokenKind
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 99#u8, 108#u8, 97#u8, 115#u8, 115#u8 ]))
+  let b ← lexer.keywords.word_is source start «end» s
+  if b
+  then ok token.TokenKind.KwClass
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 8#usize [
+          99#u8, 111#u8, 110#u8, 116#u8, 105#u8, 110#u8, 117#u8, 101#u8
+          ]))
+    lexer.keywords.one source start «end» s1 token.TokenKind.KwContinue
+
+/-- [seedbed_python::lexer::keywords::keyword_a]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 36:0-48:1 -/
+def lexer.keywords.keyword_a
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result token.TokenKind
+  := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 97#u8, 110#u8, 100#u8 ]))
+  let b ← lexer.keywords.word_is source start «end» s
+  if b
+  then ok token.TokenKind.KwAnd
+  else
+    let s1 ← lift (Array.to_slice (Array.make 2#usize [ 97#u8, 115#u8 ]))
+    let b1 ← lexer.keywords.word_is source start «end» s1
+    if b1
+    then ok token.TokenKind.KwAs
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 6#usize [
+            97#u8, 115#u8, 115#u8, 101#u8, 114#u8, 116#u8
+            ]))
+      let b2 ← lexer.keywords.word_is source start «end» s2
+      if b2
+      then ok token.TokenKind.KwAssert
+      else
+        let s3 ←
+          lift (Array.to_slice
+            (Array.make 5#usize [ 97#u8, 115#u8, 121#u8, 110#u8, 99#u8 ]))
+        let b3 ← lexer.keywords.word_is source start «end» s3
+        if b3
+        then ok token.TokenKind.KwAsync
+        else
+          let s4 ←
+            lift (Array.to_slice
+              (Array.make 5#usize [ 97#u8, 119#u8, 97#u8, 105#u8, 116#u8 ]))
+          lexer.keywords.one source start «end» s4 token.TokenKind.KwAwait
+
+/-- [seedbed_python::lexer::keywords::keyword]:
+    Source: 'crates/seedbed_python/src/lexer/keywords.rs', lines 3:0-26:1 -/
+def lexer.keywords.keyword
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result token.TokenKind
+  := do
+  let i ← Slice.index_usize source start
+  match i with
+  | 70#uscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 70#u8, 97#u8, 108#u8, 115#u8, 101#u8 ]))
+    lexer.keywords.one source start «end» s token.TokenKind.KwFalse
+  | 78#uscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 78#u8, 111#u8, 110#u8, 101#u8 ]))
+    lexer.keywords.one source start «end» s token.TokenKind.KwNone
+  | 84#uscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 84#u8, 114#u8, 117#u8, 101#u8 ]))
+    lexer.keywords.one source start «end» s token.TokenKind.KwTrue
+  | 97#uscalar => lexer.keywords.keyword_a source start «end»
+  | 98#uscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 98#u8, 114#u8, 101#u8, 97#u8, 107#u8 ]))
+    lexer.keywords.one source start «end» s token.TokenKind.KwBreak
+  | 99#uscalar => lexer.keywords.keyword_c source start «end»
+  | 100#uscalar => lexer.keywords.keyword_d source start «end»
+  | 101#uscalar => lexer.keywords.keyword_e source start «end»
+  | 102#uscalar => lexer.keywords.keyword_f source start «end»
+  | 103#uscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 6#usize [ 103#u8, 108#u8, 111#u8, 98#u8, 97#u8, 108#u8 ]))
+    lexer.keywords.one source start «end» s token.TokenKind.KwGlobal
+  | 105#uscalar => lexer.keywords.keyword_i source start «end»
+  | 108#uscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 6#usize [ 108#u8, 97#u8, 109#u8, 98#u8, 100#u8, 97#u8 ]))
+    lexer.keywords.one source start «end» s token.TokenKind.KwLambda
+  | 110#uscalar => lexer.keywords.keyword_n source start «end»
+  | 111#uscalar =>
+    let s ← lift (Array.to_slice (Array.make 2#usize [ 111#u8, 114#u8 ]))
+    lexer.keywords.one source start «end» s token.TokenKind.KwOr
+  | 112#uscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 112#u8, 97#u8, 115#u8, 115#u8 ]))
+    lexer.keywords.one source start «end» s token.TokenKind.KwPass
+  | 114#uscalar => lexer.keywords.keyword_r source start «end»
+  | 116#uscalar =>
+    let s ←
+      lift (Array.to_slice (Array.make 3#usize [ 116#u8, 114#u8, 121#u8 ]))
+    lexer.keywords.one source start «end» s token.TokenKind.KwTry
+  | 119#uscalar => lexer.keywords.keyword_w source start «end»
+  | 121#uscalar =>
+    let s ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 121#u8, 105#u8, 101#u8, 108#u8, 100#u8 ]))
+    lexer.keywords.one source start «end» s token.TokenKind.KwYield
+  | _ => ok token.TokenKind.Name
+
 /-- [seedbed_python::lexer::restore_indent]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 114:0-122:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 116:0-124:1 -/
 def lexer.restore_indent (state : lexer.Lexer) : Result lexer.Lexer := do
   if state.levels = 0#usize
   then ok { state with indent := 0#usize }
@@ -213,7 +535,7 @@ def lexer.restore_indent (state : lexer.Lexer) : Result lexer.Lexer := do
     ok { state with indent := i1, levels := i }
 
 /-- [seedbed_python::lexer::push]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 41:0-47:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 43:0-49:1 -/
 def lexer.push
   (state : lexer.Lexer) (kind : token.TokenKind) (start : Std.Usize)
   («end» : Std.Usize) :
@@ -225,7 +547,7 @@ def lexer.push
   ok { state with tokens := v }
 
 /-- [seedbed_python::lexer::lex_dedents]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 93:4-96:5 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 95:4-98:5 -/
 @[rust_loop]
 def lexer.lex_dedents_loop
   (state : lexer.Lexer) (width : Std.Usize) («at» : Std.Usize) :
@@ -243,7 +565,7 @@ def lexer.lex_dedents_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::lex_dedents]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 92:0-102:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 94:0-104:1 -/
 def lexer.lex_dedents
   (state : lexer.Lexer) (width : Std.Usize) («at» : Std.Usize) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -266,7 +588,7 @@ def lexer.lex_dedents
   else ok (core.result.Result.Err (error.LexError.InconsistentDedent «at»))
 
 /-- [seedbed_python::lexer::finish]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 212:0-224:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 324:0-336:1 -/
 def lexer.finish
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result (alloc.vec.Vec token.Token) error.LexError)
@@ -291,7 +613,7 @@ def lexer.finish
         residual
 
 /-- [seedbed_python::lexer::emit]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 49:0-55:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 51:0-57:1 -/
 def lexer.emit
   (state : lexer.Lexer) (kind : token.TokenKind) («end» : Std.Usize) :
   Result lexer.Lexer
@@ -300,7 +622,7 @@ def lexer.emit
   ok { state1 with pos := «end», line_has_token := true }
 
 /-- [seedbed_python::lexer::close]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 203:0-210:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 315:0-322:1 -/
 def lexer.close
   (state : lexer.Lexer) (kind : token.TokenKind) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -314,15 +636,178 @@ def lexer.close
     ok (core.result.Result.Ok l)
 
 /-- [seedbed_python::lexer::open]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 197:0-201:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 309:0-313:1 -/
 def lexer.open
   (state : lexer.Lexer) (kind : token.TokenKind) : Result lexer.Lexer := do
   let i ← state.depth + 1#usize
   let «end» ← state.pos + 1#usize
   lexer.emit { state with depth := i } kind «end»
 
+/-- [seedbed_python::lexer::exclamation]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 301:0-307:1 -/
+def lexer.exclamation
+  (second : Std.U8) : Result (Option (token.TokenKind × Std.Usize)) := do
+  if second = 61#u8
+  then ok (some (token.TokenKind.NotEqual, 2#usize))
+  else ok none
+
+/-- [seedbed_python::lexer::with_equal]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 240:0-246:1 -/
+def lexer.with_equal
+  (next : Std.U8) (plain : token.TokenKind) (equal : token.TokenKind)
+  (width : Std.Usize) :
+  Result (token.TokenKind × Std.Usize)
+  := do
+  if next = 61#u8
+  then let i ← width + 1#usize
+       ok (equal, i)
+  else ok (plain, width)
+
+/-- [seedbed_python::lexer::greater]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 293:0-299:1 -/
+def lexer.greater
+  (second : Std.U8) (third : Std.U8) :
+  Result (token.TokenKind × Std.Usize)
+  := do
+  if second = 62#u8
+  then
+    lexer.with_equal third token.TokenKind.RightShift
+      token.TokenKind.RightShiftEqual 2#usize
+  else
+    lexer.with_equal second token.TokenKind.Greater
+      token.TokenKind.GreaterEqual 1#usize
+
+/-- [seedbed_python::lexer::less]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 285:0-291:1 -/
+def lexer.less
+  (second : Std.U8) (third : Std.U8) :
+  Result (token.TokenKind × Std.Usize)
+  := do
+  if second = 60#u8
+  then
+    lexer.with_equal third token.TokenKind.LeftShift
+      token.TokenKind.LeftShiftEqual 2#usize
+  else
+    lexer.with_equal second token.TokenKind.Less token.TokenKind.LessEqual
+      1#usize
+
+/-- [seedbed_python::lexer::slash]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 272:0-283:1 -/
+def lexer.slash
+  (second : Std.U8) (third : Std.U8) :
+  Result (token.TokenKind × Std.Usize)
+  := do
+  if second = 47#u8
+  then
+    lexer.with_equal third token.TokenKind.DoubleSlash
+      token.TokenKind.DoubleSlashEqual 2#usize
+  else
+    lexer.with_equal second token.TokenKind.Slash token.TokenKind.SlashEqual
+      1#usize
+
+/-- [seedbed_python::lexer::star]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 264:0-270:1 -/
+def lexer.star
+  (second : Std.U8) (third : Std.U8) :
+  Result (token.TokenKind × Std.Usize)
+  := do
+  if second = 42#u8
+  then
+    lexer.with_equal third token.TokenKind.DoubleStar
+      token.TokenKind.DoubleStarEqual 2#usize
+  else
+    lexer.with_equal second token.TokenKind.Star token.TokenKind.StarEqual
+      1#usize
+
+/-- [seedbed_python::lexer::minus]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 256:0-262:1 -/
+def lexer.minus (second : Std.U8) : Result (token.TokenKind × Std.Usize) := do
+  if second = 62#u8
+  then ok (token.TokenKind.Rarrow, 2#usize)
+  else
+    lexer.with_equal second token.TokenKind.Minus token.TokenKind.MinEqual
+      1#usize
+
+/-- [seedbed_python::lexer::dot]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 248:0-254:1 -/
+def lexer.dot
+  (second : Std.U8) (third : Std.U8) :
+  Result (token.TokenKind × Std.Usize)
+  := do
+  if second = 46#u8
+  then
+    if third = 46#u8
+    then ok (token.TokenKind.Ellipsis, 3#usize)
+    else ok (token.TokenKind.Dot, 1#usize)
+  else ok (token.TokenKind.Dot, 1#usize)
+
+/-- [seedbed_python::lexer::operator]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 196:0-238:1 -/
+def lexer.operator
+  (first : Std.U8) (second : Std.U8) (third : Std.U8) :
+  Result (Option (token.TokenKind × Std.Usize))
+  := do
+  match first with
+  | 58#uscalar =>
+    let p ←
+      lexer.with_equal second token.TokenKind.Colon token.TokenKind.ColonEqual
+        1#usize
+    ok (some p)
+  | 44#uscalar => ok (some (token.TokenKind.Comma, 1#usize))
+  | 59#uscalar => ok (some (token.TokenKind.Semi, 1#usize))
+  | 46#uscalar => let p ← lexer.dot second third
+                  ok (some p)
+  | 43#uscalar =>
+    let p ←
+      lexer.with_equal second token.TokenKind.Plus token.TokenKind.PlusEqual
+        1#usize
+    ok (some p)
+  | 45#uscalar => let p ← lexer.minus second
+                  ok (some p)
+  | 42#uscalar => let p ← lexer.star second third
+                  ok (some p)
+  | 47#uscalar => let p ← lexer.slash second third
+                  ok (some p)
+  | 60#uscalar => let p ← lexer.less second third
+                  ok (some p)
+  | 62#uscalar => let p ← lexer.greater second third
+                  ok (some p)
+  | 61#uscalar =>
+    let p ←
+      lexer.with_equal second token.TokenKind.Equal token.TokenKind.EqEqual
+        1#usize
+    ok (some p)
+  | 37#uscalar =>
+    let p ←
+      lexer.with_equal second token.TokenKind.Percent
+        token.TokenKind.PercentEqual 1#usize
+    ok (some p)
+  | 38#uscalar =>
+    let p ←
+      lexer.with_equal second token.TokenKind.Amper token.TokenKind.AmperEqual
+        1#usize
+    ok (some p)
+  | 124#uscalar =>
+    let p ←
+      lexer.with_equal second token.TokenKind.Vbar token.TokenKind.VbarEqual
+        1#usize
+    ok (some p)
+  | 94#uscalar =>
+    let p ←
+      lexer.with_equal second token.TokenKind.Circumflex
+        token.TokenKind.CircumflexEqual 1#usize
+    ok (some p)
+  | 64#uscalar =>
+    let p ←
+      lexer.with_equal second token.TokenKind.At token.TokenKind.AtEqual
+        1#usize
+    ok (some p)
+  | 126#uscalar => ok (some (token.TokenKind.Tilde, 1#usize))
+  | 33#uscalar => lexer.exclamation second
+  | _ => ok none
+
 /-- [seedbed_python::lexer::lex_operator]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 173:0-195:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 176:0-194:1 -/
 def lexer.lex_operator
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -341,49 +826,23 @@ def lexer.lex_operator
   | 41#uscalar => lexer.close state token.TokenKind.Rpar
   | 93#uscalar => lexer.close state token.TokenKind.Rsqb
   | 125#uscalar => lexer.close state token.TokenKind.Rbrace
-  | 58#uscalar =>
+  | _ =>
     let i1 ← state.pos + 1#usize
-    let l ← lexer.emit state token.TokenKind.Colon i1
-    ok (core.result.Result.Ok l)
-  | 44#uscalar =>
-    let i1 ← state.pos + 1#usize
-    let l ← lexer.emit state token.TokenKind.Comma i1
-    ok (core.result.Result.Ok l)
-  | 46#uscalar =>
-    let i1 ← state.pos + 1#usize
-    let l ← lexer.emit state token.TokenKind.Dot i1
-    ok (core.result.Result.Ok l)
-  | 43#uscalar =>
-    let i1 ← state.pos + 1#usize
-    let l ← lexer.emit state token.TokenKind.Plus i1
-    ok (core.result.Result.Ok l)
-  | 45#uscalar =>
-    let i1 ← state.pos + 1#usize
-    let l ← lexer.emit state token.TokenKind.Minus i1
-    ok (core.result.Result.Ok l)
-  | 42#uscalar =>
-    let i1 ← state.pos + 1#usize
-    let l ← lexer.emit state token.TokenKind.Star i1
-    ok (core.result.Result.Ok l)
-  | 47#uscalar =>
-    let i1 ← state.pos + 1#usize
-    let l ← lexer.emit state token.TokenKind.Slash i1
-    ok (core.result.Result.Ok l)
-  | 61#uscalar =>
-    let i1 ← state.pos + 1#usize
-    let i2 ← lexer.cursor.byte_at source i1
-    if i2 = 61#u8
-    then
-      let i3 ← state.pos + 2#usize
-      let l ← lexer.emit state token.TokenKind.EqEqual i3
+    let second ← lexer.cursor.byte_at source i1
+    let i2 ← state.pos + 2#usize
+    let third ← lexer.cursor.byte_at source i2
+    let o ← lexer.operator i second third
+    match o with
+    | none =>
+      ok (core.result.Result.Err (error.LexError.UnexpectedByte state.pos))
+    | some p =>
+      let (kind, width) := p
+      let i3 ← state.pos + width
+      let l ← lexer.emit state kind i3
       ok (core.result.Result.Ok l)
-    else
-      let l ← lexer.emit state token.TokenKind.Equal i1
-      ok (core.result.Result.Ok l)
-  | _ => ok (core.result.Result.Err (error.LexError.UnexpectedByte state.pos))
 
 /-- [seedbed_python::lexer::lex_newline]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 154:0-171:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 157:0-174:1 -/
 def lexer.lex_newline
   (source : Slice Std.U8) (state : lexer.Lexer) : Result lexer.Lexer := do
   let i ← Slice.index_usize source state.pos
@@ -413,7 +872,7 @@ def lexer.lex_newline
     }
 
 /-- [seedbed_python::lexer::lex_comment]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 146:0-152:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 149:0-155:1 -/
 def lexer.lex_comment
   (source : Slice Std.U8) (state : lexer.Lexer) : Result lexer.Lexer := do
   let i ← state.pos + 1#usize
@@ -422,7 +881,7 @@ def lexer.lex_comment
   ok { state1 with pos := «end» }
 
 /-- [seedbed_python::lexer::lex_token]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 124:0-144:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 126:0-147:1 -/
 def lexer.lex_token
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -432,8 +891,9 @@ def lexer.lex_token
   if b
   then
     let i ← state.pos + 1#usize
-    let i1 ← lexer.cursor.scan_name source i
-    let l ← lexer.emit state token.TokenKind.Name i1
+    let «end» ← lexer.cursor.scan_name source i
+    let tk ← lexer.keywords.keyword source state.pos «end»
+    let l ← lexer.emit state tk «end»
     ok (core.result.Result.Ok l)
   else
     let b1 ← lexer.cursor.is_digit byte
@@ -457,7 +917,7 @@ def lexer.lex_token
         else lexer.lex_operator source state
 
 /-- [seedbed_python::lexer::save_indent]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 104:0-112:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 106:0-114:1 -/
 def lexer.save_indent (state : lexer.Lexer) : Result lexer.Lexer := do
   let i := alloc.vec.Vec.len state.outer_indents
   let v ←
@@ -473,7 +933,7 @@ def lexer.save_indent (state : lexer.Lexer) : Result lexer.Lexer := do
   ok { state with outer_indents := v, levels := i1 }
 
 /-- [seedbed_python::lexer::lex_line_start]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 72:0-90:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 74:0-92:1 -/
 def lexer.lex_line_start
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -506,7 +966,7 @@ def lexer.lex_line_start
           else lexer.lex_dedents { state with pos := «end» } width «end»
 
 /-- [seedbed_python::lexer::lex_step]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 57:0-70:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 59:0-72:1 -/
 def lexer.lex_step
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -547,7 +1007,7 @@ def lexer.lex_step
     else ok (core.result.Result.Ok { state with pos := i })
 
 /-- [seedbed_python::lexer::tokenize]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 35:4-39:1
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 37:4-41:1
     Visibility: public -/
 @[rust_loop]
 def lexer.tokenize_loop
@@ -570,7 +1030,7 @@ def lexer.tokenize_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::tokenize]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 24:0-39:1
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 26:0-41:1
     Visibility: public -/
 @[reducible]
 def lexer.tokenize
@@ -634,7 +1094,7 @@ def token.TokenKind.Insts.CoreMarkerCopy : core.marker.Copy token.TokenKind
 }
 
 /-- [seedbed_python::token::{seedbed_python::token::TokenKind}::name]:
-    Source: 'crates/seedbed_python/src/token.rs', lines 32:4-58:5
+    Source: 'crates/seedbed_python/src/token.rs', lines 107:4-208:5
     Visibility: public -/
 def token.TokenKind.name (self : token.TokenKind) : Result Str := do
   match self with
@@ -646,6 +1106,13 @@ def token.TokenKind.name (self : token.TokenKind) : Result Str := do
   | token.TokenKind.Comment => ok (toStr "Comment")
   | token.TokenKind.Name => ok (toStr "Name")
   | token.TokenKind.Number => ok (toStr "Number")
+  | token.TokenKind.String => ok (toStr "String")
+  | token.TokenKind.FstringStart => ok (toStr "FstringStart")
+  | token.TokenKind.FstringMiddle => ok (toStr "FstringMiddle")
+  | token.TokenKind.FstringEnd => ok (toStr "FstringEnd")
+  | token.TokenKind.TstringStart => ok (toStr "TstringStart")
+  | token.TokenKind.TstringMiddle => ok (toStr "TstringMiddle")
+  | token.TokenKind.TstringEnd => ok (toStr "TstringEnd")
   | token.TokenKind.Lpar => ok (toStr "Lpar")
   | token.TokenKind.Rpar => ok (toStr "Rpar")
   | token.TokenKind.Lsqb => ok (toStr "Lsqb")
@@ -654,30 +1121,98 @@ def token.TokenKind.name (self : token.TokenKind) : Result Str := do
   | token.TokenKind.Rbrace => ok (toStr "Rbrace")
   | token.TokenKind.Colon => ok (toStr "Colon")
   | token.TokenKind.Comma => ok (toStr "Comma")
-  | token.TokenKind.Dot => ok (toStr "Dot")
+  | token.TokenKind.Semi => ok (toStr "Semi")
   | token.TokenKind.Plus => ok (toStr "Plus")
   | token.TokenKind.Minus => ok (toStr "Minus")
   | token.TokenKind.Star => ok (toStr "Star")
   | token.TokenKind.Slash => ok (toStr "Slash")
+  | token.TokenKind.Vbar => ok (toStr "Vbar")
+  | token.TokenKind.Amper => ok (toStr "Amper")
+  | token.TokenKind.Less => ok (toStr "Less")
+  | token.TokenKind.Greater => ok (toStr "Greater")
   | token.TokenKind.Equal => ok (toStr "Equal")
+  | token.TokenKind.Dot => ok (toStr "Dot")
+  | token.TokenKind.Percent => ok (toStr "Percent")
   | token.TokenKind.EqEqual => ok (toStr "EqEqual")
+  | token.TokenKind.NotEqual => ok (toStr "NotEqual")
+  | token.TokenKind.LessEqual => ok (toStr "LessEqual")
+  | token.TokenKind.GreaterEqual => ok (toStr "GreaterEqual")
+  | token.TokenKind.Tilde => ok (toStr "Tilde")
+  | token.TokenKind.Circumflex => ok (toStr "Circumflex")
+  | token.TokenKind.LeftShift => ok (toStr "LeftShift")
+  | token.TokenKind.RightShift => ok (toStr "RightShift")
+  | token.TokenKind.DoubleStar => ok (toStr "DoubleStar")
+  | token.TokenKind.PlusEqual => ok (toStr "PlusEqual")
+  | token.TokenKind.MinEqual => ok (toStr "MinEqual")
+  | token.TokenKind.StarEqual => ok (toStr "StarEqual")
+  | token.TokenKind.SlashEqual => ok (toStr "SlashEqual")
+  | token.TokenKind.PercentEqual => ok (toStr "PercentEqual")
+  | token.TokenKind.AmperEqual => ok (toStr "AmperEqual")
+  | token.TokenKind.VbarEqual => ok (toStr "VbarEqual")
+  | token.TokenKind.CircumflexEqual => ok (toStr "CircumflexEqual")
+  | token.TokenKind.LeftShiftEqual => ok (toStr "LeftShiftEqual")
+  | token.TokenKind.RightShiftEqual => ok (toStr "RightShiftEqual")
+  | token.TokenKind.DoubleStarEqual => ok (toStr "DoubleStarEqual")
+  | token.TokenKind.DoubleSlash => ok (toStr "DoubleSlash")
+  | token.TokenKind.DoubleSlashEqual => ok (toStr "DoubleSlashEqual")
+  | token.TokenKind.At => ok (toStr "At")
+  | token.TokenKind.AtEqual => ok (toStr "AtEqual")
+  | token.TokenKind.Rarrow => ok (toStr "Rarrow")
+  | token.TokenKind.Ellipsis => ok (toStr "Ellipsis")
+  | token.TokenKind.ColonEqual => ok (toStr "ColonEqual")
+  | token.TokenKind.Exclamation => ok (toStr "Exclamation")
+  | token.TokenKind.KwFalse => ok (toStr "KwFalse")
+  | token.TokenKind.KwNone => ok (toStr "KwNone")
+  | token.TokenKind.KwTrue => ok (toStr "KwTrue")
+  | token.TokenKind.KwAnd => ok (toStr "KwAnd")
+  | token.TokenKind.KwAs => ok (toStr "KwAs")
+  | token.TokenKind.KwAssert => ok (toStr "KwAssert")
+  | token.TokenKind.KwAsync => ok (toStr "KwAsync")
+  | token.TokenKind.KwAwait => ok (toStr "KwAwait")
+  | token.TokenKind.KwBreak => ok (toStr "KwBreak")
+  | token.TokenKind.KwClass => ok (toStr "KwClass")
+  | token.TokenKind.KwContinue => ok (toStr "KwContinue")
+  | token.TokenKind.KwDef => ok (toStr "KwDef")
+  | token.TokenKind.KwDel => ok (toStr "KwDel")
+  | token.TokenKind.KwElif => ok (toStr "KwElif")
+  | token.TokenKind.KwElse => ok (toStr "KwElse")
+  | token.TokenKind.KwExcept => ok (toStr "KwExcept")
+  | token.TokenKind.KwFinally => ok (toStr "KwFinally")
+  | token.TokenKind.KwFor => ok (toStr "KwFor")
+  | token.TokenKind.KwFrom => ok (toStr "KwFrom")
+  | token.TokenKind.KwGlobal => ok (toStr "KwGlobal")
+  | token.TokenKind.KwIf => ok (toStr "KwIf")
+  | token.TokenKind.KwImport => ok (toStr "KwImport")
+  | token.TokenKind.KwIn => ok (toStr "KwIn")
+  | token.TokenKind.KwIs => ok (toStr "KwIs")
+  | token.TokenKind.KwLambda => ok (toStr "KwLambda")
+  | token.TokenKind.KwNonlocal => ok (toStr "KwNonlocal")
+  | token.TokenKind.KwNot => ok (toStr "KwNot")
+  | token.TokenKind.KwOr => ok (toStr "KwOr")
+  | token.TokenKind.KwPass => ok (toStr "KwPass")
+  | token.TokenKind.KwRaise => ok (toStr "KwRaise")
+  | token.TokenKind.KwReturn => ok (toStr "KwReturn")
+  | token.TokenKind.KwTry => ok (toStr "KwTry")
+  | token.TokenKind.KwWhile => ok (toStr "KwWhile")
+  | token.TokenKind.KwWith => ok (toStr "KwWith")
+  | token.TokenKind.KwYield => ok (toStr "KwYield")
 
 /-- [seedbed_python::token::{impl core::clone::Clone for seedbed_python::token::Token}::clone]:
-    Source: 'crates/seedbed_python/src/token.rs', lines 61:9-61:14
+    Source: 'crates/seedbed_python/src/token.rs', lines 211:9-211:14
     Visibility: public -/
 def token.Token.Insts.CoreCloneClone.clone
   (self : token.Token) : Result token.Token := do
   ok self
 
 /-- Trait implementation: [seedbed_python::token::{impl core::clone::Clone for seedbed_python::token::Token}]
-    Source: 'crates/seedbed_python/src/token.rs', lines 61:9-61:14 -/
+    Source: 'crates/seedbed_python/src/token.rs', lines 211:9-211:14 -/
 @[reducible]
 def token.Token.Insts.CoreCloneClone : core.clone.Clone token.Token := {
   clone := token.Token.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_python::token::{impl core::marker::Copy for seedbed_python::token::Token}]
-    Source: 'crates/seedbed_python/src/token.rs', lines 61:16-61:20 -/
+    Source: 'crates/seedbed_python/src/token.rs', lines 211:16-211:20 -/
 @[reducible]
 def token.Token.Insts.CoreMarkerCopy : core.marker.Copy token.Token := {
   cloneInst := token.Token.Insts.CoreCloneClone

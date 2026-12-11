@@ -37,8 +37,9 @@ make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aene
 
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
 denied, tests, `tools/check_core.py`, `make grammar`, `make tokens`, which compares our tokens
-with CPython's `tokenize` on the files in `crates/seedbed_python/resources/tokens/`, and
-`make verify`, which
+with CPython's `tokenize` on the files in `crates/seedbed_python/resources/tokens/` and checks
+that both seedbed and CPython (`tokenize` or `compile`) refuse every file in
+`crates/seedbed_python/resources/tokens_reject/`, and `make verify`, which
 retranslates the crate, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit`
 or `native_decide` appears in `lean/Proofs` or `lean/SeedbedPython`, or if `omega`, `set_option` or
 a comment appears in `lean/Proofs`, and builds the Lean project with warnings as errors. The pre-commit hook runs the same target
@@ -101,6 +102,11 @@ A file is added when its part of the grammar is implemented, not before.
 - A token is `kind`, `range` and `flags`, never text. Names, numbers and string contents are read
   from the source through the range when needed.
 - Token kinds follow CPython's `Grammar/Tokens` names: `Lpar`, `Rpar`, `Lsqb`, `Rsqb`, `Lbrace`.
+  `tools/diff_tokens.py` maps `token.EXACT_TOKEN_TYPES` to them.
+- The longest operator wins: `**=` is one token, `....` is `Ellipsis` then `Dot`. `<>` is `Less`
+  then `Greater`. A lone `!` is an error; `Exclamation` is kept for f-string replacement fields.
+- `String`, `FstringStart`, `FstringMiddle`, `FstringEnd`, `TstringStart`, `TstringMiddle` and
+  `TstringEnd` exist as kinds and are not lexed yet.
 - Comments are tokens. Whitespace is the gap between two neighbouring token ranges. Every byte of
   the input belongs to exactly one token or one gap, so the source can always be rebuilt.
 - `Newline` ends a logical line; `NonLogicalNewline` is a blank line or a newline inside brackets.
@@ -110,7 +116,8 @@ A file is added when its part of the grammar is implemented, not before.
   whitespace.
 - f-strings are split into start, middle and end tokens with ordinary tokens for the expressions
   between them, driven by a stack of string contexts.
-- Hard keywords are their own token kinds; the four soft keywords (`match`, `case`, `type`, `_`)
+- Hard keywords are their own token kinds, `Kw` plus the capitalised word (`KwPass`, `KwFalse`),
+  looked up in `lexer/keywords.rs` after the name is scanned; the four soft keywords (`match`, `case`, `type`, `_`)
   are `Name` tokens that the parser recognises by their source text, as CPython does.
 - The parser sees only significant tokens; comments and non-logical newlines stay in the list for
   everything built on top.
@@ -187,7 +194,8 @@ Enforced by `tools/check_core.py` on non-test code.
 - Call only standard library functions the Aeneas Lean library models. Any other call is emitted
   as an `axiom` in a `FunsExternal_Template.lean`, which `make verify` rejects. Observed:
   `u8::is_ascii_digit` and `Vec::pop` have no model; `matches!` with range patterns, slice `len`
-  and indexing, `Vec::new`, `push`, `len` and indexing, and `&'static str` returns translate.
+  and indexing, `Vec::new`, `push`, `len` and indexing, `&'static str` returns, byte string literals passed
+  as `&[u8]` (an `Array.to_slice` of the bytes) and `Option` of a tuple translate.
 - No closures, no `Fn`/`FnMut`/`FnOnce`, no `dyn`. Dispatch with an enum and `match`.
 - No loop inside a loop in one function. Move the inner loop into its own function. This is a
   project choice: Aeneas translates a loop inside a loop into two recursive functions as long as
@@ -253,6 +261,9 @@ only `propext`, `Classical.choice` and `Quot.sound`):
   inside exactly one token or is a space in a gap, and the source can be rebuilt from the tokens.
 - `lean/Proofs/Cursor.lean`: the byte scanners stay inside the source, and `scan_spaces` skips
   only spaces and stops at a byte that is not a space.
+- `lean/Proofs/Keywords.lean`: the keyword lookup never panics on a name inside the source.
+- `lean/Proofs/Operator.lean`: an operator is 1 to 3 bytes, and a byte it reads past the first is
+  not the `0` that `byte_at` returns past the end, so the operator ends inside the source.
 
 Not proved: that the tokens agree with Python's lexical rules (the token kinds, `Indent` and
 `Dedent`, `Newline` against `NonLogicalNewline`, which inputs are errors). That is only tested,
@@ -261,13 +272,13 @@ returns `Err`.
 
 ## Proof cost
 
-- Rust in the verified crate `crates/seedbed_python/src`: 372 lines outside `#[cfg(test)]`
-  modules, 510 in total.
-- Generated Lean: 775 lines (`Funs.lean` 686, `Types.lean` 89).
-- Hand-written Lean: 883 lines (`Proofs/Spec.lean` 27, `Proofs/Cursor.lean` 183,
-  `Proofs/Tokenize.lean` 673).
+- Rust in the verified crate `crates/seedbed_python/src`: 768 lines outside `#[cfg(test)]`
+  modules, 1013 in total.
+- Generated Lean: 1385 lines (`Funs.lean` 1221, `Types.lean` 164).
+- Hand-written Lean: 1156 lines (`Proofs/Spec.lean` 27, `Proofs/Cursor.lean` 183,
+  `Proofs/Keywords.lean` 118, `Proofs/Operator.lean` 138, `Proofs/Tokenize.lean` 690).
 - `make verify` (retranslation with Charon and Aeneas, then `lake build --wfail`) on an Apple
-  silicon Mac: 26 s cold, 3 s warm. Cold means after `rm -rf lean/.lake/build` only, with the
+  silicon Mac: 44 s cold, 6 s warm. Cold means after `rm -rf lean/.lake/build` only, with the
   Mathlib and Aeneas builds in `lean/.lake/packages` and the Charon cargo cache kept; warm means
   nothing changed since the last run.
 - Changes the Rust needed: the three listed in Status above (a variable renamed from `lexer` to
