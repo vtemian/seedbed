@@ -36,8 +36,9 @@ make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aene
 ```
 
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
-denied, tests, `tools/check_core.py`, `make grammar`, `make tokens`, which compares our tokens with CPython's
-`tokenize` on the files in `crates/seedbed_python/resources/tokens/`, and `make verify`, which
+denied, tests, `tools/check_core.py`, `make grammar`, `make tokens`, which compares our tokens
+with CPython's `tokenize` on the files in `crates/seedbed_python/resources/tokens/`, and
+`make verify`, which
 retranslates the crate, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit`
 or `native_decide` appears in `lean/Proofs` or `lean/SeedbedPython`, or if `omega`, `set_option` or
 a comment appears in `lean/Proofs`, and builds the Lean project with warnings as errors. The pre-commit hook runs the same target
@@ -88,7 +89,7 @@ src/
   tree.rs                       Tree, NodeId, generated node types
   parser.rs                     Parser state and the at, eat, expect, bump, peek primitives
   parser/statement.rs           statements and blocks
-  parser/expression.rs          the precedence loop, atoms, calls, comprehensions
+  parser/expression.rs          expression rules, atoms, calls, comprehensions
   parser/pattern.rs             match patterns
   error.rs                      LexError, ParseError
 ```
