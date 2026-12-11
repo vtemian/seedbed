@@ -62,13 +62,14 @@ theorem optionMapM_le {α β : Type} {f g : α → Option β} (h : ∀ a, Spec.L
     simp only [Option.mapM_some]
     exact Spec.Le.map _ (h a)
 
-theorem meaning_le {l l' : List tree.Node} (hp : l <+: l') :
-    ∀ k id, Spec.Le (meaning l k id) (meaning l' k id)
-  | 0, _ => Spec.Le.refl _
-  | k + 1, id => by
-    have ih := meaning_le hp k
+theorem meaning_le_gen {l l' : List tree.Node} (hp : l <+: l') :
+    ∀ k k', k ≤ k' → ∀ id, Spec.Le (meaning l k id) (meaning l' k' id)
+  | 0, _, _, _ => Spec.Le.none _
+  | k + 1, 0, hk, _ => absurd hk (Nat.not_succ_le_zero k)
+  | k + 1, k' + 1, hk, id => by
+    have ih := meaning_le_gen hp k k' (Nat.le_of_succ_le_succ hk)
     have ihm : ∀ ids : alloc.vec.Vec tree.NodeId,
-        Spec.Le (ids.val.mapM (meaning l k)) (ids.val.mapM (meaning l' k)) :=
+        Spec.Le (ids.val.mapM (meaning l k)) (ids.val.mapM (meaning l' k')) :=
       fun ids => listMapM_le ih ids.val
     intro n h
     unfold meaning at h ⊢
@@ -90,6 +91,10 @@ theorem meaning_le {l l' : List tree.Node} (hp : l <+: l') :
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
+
+theorem meaning_le {l l' : List tree.Node} (hp : l <+: l') (k : Nat) (id : tree.NodeId) :
+    Spec.Le (meaning l k id) (meaning l' k id) :=
+  meaning_le_gen hp k k (Nat.le_refl k) id
 
 theorem Means.grow {l l' : List tree.Node} {id : tree.NodeId} {n : Spec.Node} (h : Means l id n)
     (hp : l <+: l') : Means l' id n := by
