@@ -1,0 +1,130 @@
+import Proofs.Parser.Top
+import Proofs.Parser.Step
+import Proofs.Tokenize
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_python.parser
+
+def AllUnknown (rows : List MemoRow) : Prop :=
+  ∀ i (h : i < rows.length) rule, memoAt rows[i] rule = .Unknown
+
+@[step]
+theorem is_significant_spec (kind : token.TokenKind) : is_significant kind ⦃ _ => True ⦄ := by
+  unfold is_significant core.cmp.PartialEq.ne.trait_default
+  simp [core.cmp.PartialEq.ne.default, token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq]
+  split <;> simp
+
+theorem push_if_spec (b : Bool) (kept : alloc.vec.Vec token.Token) (t : token.Token)
+    (h : kept.val.length < Usize.max) :
+    (if b = true then alloc.vec.Vec.push kept t else ok kept) ⦃ k =>
+      k.val.length ≤ kept.val.length + 1 ⦄ := by
+  split
+  · step*
+    simp_all
+  · simp
+
+@[step]
+theorem significant_tokens_loop_spec (tokens : Slice token.Token) (kept : alloc.vec.Vec token.Token)
+    (index : Usize) (hi : index.val ≤ tokens.length) (hk : kept.val.length ≤ index.val) :
+    significant_tokens_loop tokens kept index ⦃ v => v.val.length ≤ tokens.length ⦄ := by
+  unfold significant_tokens_loop
+  dsimp only
+  split
+  · step as ⟨t, ht⟩
+    step as ⟨bb⟩
+    step with push_if_spec bb kept t (by scalar_tac) as ⟨kept1, hk1⟩
+    step*
+  · step*
+termination_by tokens.length - index.val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem empty_row_spec : empty_row ⦃ row => ∀ rule, memoAt row rule = .Unknown ⦄ := by
+  unfold empty_row
+  simp only [WP.spec_ok]
+  intro rule
+  cases rule <;> rfl
+
+@[step]
+theorem empty_memo_loop_spec (count : Usize) (rows : alloc.vec.Vec MemoRow)
+    (hr : rows.val.length ≤ count.val) (hu : AllUnknown rows.val) :
+    empty_memo_loop count rows ⦃ v => v.val.length = count.val ∧ AllUnknown v.val ⦄ := by
+  unfold empty_memo_loop
+  step*
+  · simp only [rows1_post, List.length_append, List.length_singleton]
+    scalar_tac
+  · intro i hi rule
+    simp only [rows1_post, List.length_append, List.length_singleton] at hi
+    simp only [rows1_post, List.getElem_append]
+    split
+    · exact hu i (by assumption) rule
+    · simp_all
+termination_by count.val - rows.val.length
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem significant_tokens_spec (tokens : Slice token.Token) :
+    significant_tokens tokens ⦃ v => v.val.length ≤ tokens.length ⦄ := by
+  unfold significant_tokens
+  step*
+
+@[step]
+theorem empty_memo_spec (count : Usize) :
+    empty_memo count ⦃ v => v.val.length = count.val ∧ AllUnknown v.val ⦄ := by
+  unfold empty_memo
+  step*
+  intro i hi; simp at hi
+
+@[step]
+theorem ends_with_end_of_file_spec (tokens : Slice token.Token) :
+    ends_with_end_of_file tokens ⦃ _ => True ⦄ := by
+  unfold ends_with_end_of_file
+  step*
+  simp [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq]
+
+theorem start_state {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : Slice U8)
+    (tokens : alloc.vec.Vec token.Token) (memo : alloc.vec.Vec MemoRow)
+    (hu : AllUnknown memo.val)
+    (h32 : U32.max < Usize.max) (hlen : tokens.val.length + 2 ≤ Usize.max) :
+    let s : Parser := { tokens := tokens, nodes := alloc.vec.Vec.new tree.Node, memo := memo }
+    Good tokens s ∧ Room tokens ∧
+      MemoCorrect st (specSrc src) (specToks tokens) noSeeds s.nodes.val s.memo.val ∧
+      MemoSolid tokens s.memo.val := by
+  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, hlen⟩, MemoCorrect.unknown _ _ _ _ _ hu,
+    fun i hi rule node e he => ?_⟩
+  · simp only [] at hi ⊢
+    rw [hu i hi rule]
+    trivial
+  · rw [hu i hi rule] at he
+    cases he
+
+theorem parse_returns (source : Slice U8) (tokens : Slice token.Token)
+    (h32 : U32.max < Usize.max) (hlen : tokens.length + 2 ≤ Usize.max) :
+    parse source tokens ⦃ r => ∀ t, r = .Ok t → t.root.val < t.nodes.val.length ⦄ := by
+  unfold parse
+  step as ⟨k, hk⟩
+  step*
+  · obtain ⟨hg, hr, _, _⟩ := start_state (X := Empty) Spec.noMatchStubs source k memo memo_post1 h32 (by scalar_tac)
+    step with parse_file_total k MAX_DEPTH source _ 0#usize hg hr (by simp) as ⟨r, s', g1, g2, g3⟩
+    step*
+    first
+      | (simp_all [unbranch]; done)
+      | (intro t ht; simp_all [unbranch, HitOk]; subst_vars; exact g3.2)
+
+theorem tokenize_then_parse (source : Slice U8) (h32 : U32.max < Usize.max)
+    (hsize : 2 * source.length + 4 ≤ Usize.max) :
+    lexer.tokenize source ⦃ r => match r with
+      | .Ok tokens => WellFormed source tokens.val ∧
+        parse source (alloc.vec.Vec.deref tokens) ⦃ t =>
+          ∀ tree, t = .Ok tree → tree.root.val < tree.nodes.val.length ⦄
+      | .Err _ => True ⦄ :=
+  WP.spec_mono (lexer.tokenize_count source (by scalar_tac)) (fun r h => by
+    cases r with
+    | Ok tokens =>
+      refine ⟨h.1, parse_returns source _ h32 ?_⟩
+      have h2 := h.2
+      simp only [Slice.length, vec_deref_length]
+      scalar_tac
+    | Err _ => trivial)
+
+end seedbed_python.parser

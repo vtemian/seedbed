@@ -1,2 +1,10 @@
 tokenize_total
 tokenize_well_formed
+parse_total
+parse_file_total
+tokenize_count
+parse_returns
+tokenize_then_parse
+parse_factor_step
+parse_assignment_expression_step
+parse_sum_step

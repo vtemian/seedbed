@@ -9,7 +9,6 @@ annotated_rhs
 augassign
 return_stmt
 raise_stmt
-pass_stmt
 break_stmt
 continue_stmt
 global_stmt
