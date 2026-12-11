@@ -10,3 +10,6 @@ package «seedbed» {}
 
 @[default_target] lean_lib Proofs where
   globs := #[.submodules `Proofs]
+
+@[default_target] lean_lib Spec where
+  globs := #[.submodules `Spec]

@@ -1,0 +1,303 @@
+import Spec.Grammar
+
+namespace Spec
+
+open seedbed_python
+
+abbrev Operator := tree.Operator
+abbrev UnaryOperator := tree.UnaryOperator
+abbrev BoolOperator := tree.BoolOperator
+abbrev CmpOperator := tree.CmpOperator
+abbrev ExprContext := tree.ExprContext
+abbrev Constant := tree.Constant
+
+structure Span where
+  start : Nat
+  stop : Nat
+
+inductive Node where
+  | module (body : List Node)
+  | expr (value : Node) (span : Span)
+  | pass (span : Span)
+  | raise (exc cause : Option Node) (span : Span)
+  | boolOp (op : BoolOperator) (values : List Node) (span : Span)
+  | namedExpr (target value : Node) (span : Span)
+  | binOp (left : Node) (op : Operator) (right : Node) (span : Span)
+  | unaryOp (op : UnaryOperator) (operand : Node) (span : Span)
+  | ifExp (test body orelse : Node) (span : Span)
+  | await (value : Node) (span : Span)
+  | compare (left : Node) (ops : List CmpOperator) (comparators : List Node) (span : Span)
+  | call (func : Node) (args keywords : List Node) (span : Span)
+  | constant (value : Constant) (span : Span)
+  | attribute (value : Node) (attr : Span) (ctx : ExprContext) (span : Span)
+  | subscript (value slice : Node) (ctx : ExprContext) (span : Span)
+  | starred (value : Node) (ctx : ExprContext) (span : Span)
+  | name (ctx : ExprContext) (span : Span)
+  | tuple (elts : List Node) (ctx : ExprContext) (span : Span)
+  | ext (kind : String) (children : List Node) (span : Span)
+
+inductive Value where
+  | node (n : Node)
+  | nodes (ns : List Node)
+  | cmp (op : CmpOperator) (n : Node)
+  | args (args keywords : List Node)
+  | none
+
+def isLayoutKind : TokenKind → Bool
+  | .EndOfFile => true
+  | .Newline => true
+  | .Indent => true
+  | .Dedent => true
+  | _ => false
+
+def startOf (toks : List Tok) (p : Nat) : Nat :=
+  match toks[p]? with
+  | some t => t.start
+  | none => 0
+
+def lastSolid (toks : List Tok) : Nat → Option Tok
+  | 0 => none
+  | 1 => toks[0]?
+  | m + 2 =>
+    match toks[m + 1]? with
+    | some t => if isLayoutKind t.kind then lastSolid toks (m + 1) else some t
+    | none => lastSolid toks (m + 1)
+
+def extra (toks : List Tok) (p q : Nat) : Span :=
+  match lastSolid toks q with
+  | some t => ⟨startOf toks p, t.stop⟩
+  | none => ⟨startOf toks p, startOf toks p⟩
+
+theorem extra_of_solid {toks : List Tok} {p q : Nat} {t : Tok} (hq : toks[q]? = some t)
+    (ht : isLayoutKind t.kind = false) : extra toks p (q + 1) = ⟨startOf toks p, t.stop⟩ := by
+  unfold extra
+  cases q with
+  | zero => simp only [lastSolid, hq]
+  | succ m => simp only [lastSolid, hq, ht, Bool.false_eq_true, ↓reduceIte]
+
+def tokSpan (toks : List Tok) (i : Nat) : Span :=
+  match toks[i]? with
+  | some t => ⟨t.start, t.stop⟩
+  | none => ⟨0, 0⟩
+
+def nodesOf : List (PTree Value) → List Node
+  | [] => []
+  | .val (.node n) :: rest => n :: nodesOf rest
+  | _ :: rest => nodesOf rest
+
+def flatten : List (PTree Value) → List Node
+  | [] => []
+  | .val (.nodes ns) :: rest => ns ++ flatten rest
+  | _ :: rest => flatten rest
+
+def seconds : List (PTree Value) → List Node
+  | [] => []
+  | .seq [_, .val (.node n)] :: rest => n :: seconds rest
+  | _ :: rest => seconds rest
+
+def cmpOps : List (PTree Value) → List CmpOperator
+  | [] => []
+  | .val (.cmp op _) :: rest => op :: cmpOps rest
+  | _ :: rest => cmpOps rest
+
+def cmpExprs : List (PTree Value) → List Node
+  | [] => []
+  | .val (.cmp _ n) :: rest => n :: cmpExprs rest
+  | _ :: rest => cmpExprs rest
+
+def binary (sp : Span) (op : Operator) : PTree Value → Value
+  | .seq [.val (.node l), .tok _, .val (.node r)] => .node (.binOp l op r sp)
+  | _ => .none
+
+def unary (sp : Span) (op : UnaryOperator) : PTree Value → Value
+  | .seq [.tok _, .val (.node a)] => .node (.unaryOp op a sp)
+  | _ => .none
+
+def passOn : PTree Value → Value
+  | .seq [.val v] => v
+  | .seq [.empty, .val v] => v
+  | .seq [.empty, .alt _ (.val v)] => v
+  | _ => .none
+
+def binaryRule (sp : Span) (ops : List Operator) : PTree Value → Value
+  | .alt i t =>
+    match ops[i]? with
+    | some op => binary sp op t
+    | none => passOn t
+  | _ => .none
+
+def unaryRule (sp : Span) (ops : List UnaryOperator) : PTree Value → Value
+  | .alt i t =>
+    match ops[i]? with
+    | some op => unary sp op t
+    | none => passOn t
+  | _ => .none
+
+def fileAction : PTree Value → Value
+  | .alt 0 (.seq [.opt (some (.val (.nodes ns))), .tok _]) => .node (.module ns)
+  | .alt 0 (.seq [.opt none, .tok _]) => .node (.module [])
+  | _ => .none
+
+def statementsAction : PTree Value → Value
+  | .alt 0 (.seq [.list items]) => .nodes (flatten items)
+  | _ => .none
+
+def statementAction : PTree Value → Value
+  | .alt 0 (.seq [.val (.node s)]) => .nodes [s]
+  | .alt 1 (.seq [.val v]) => v
+  | _ => .none
+
+def simpleStmtsAction : PTree Value → Value
+  | .alt 0 (.seq [.val (.node s), .empty, .tok _]) => .nodes [s]
+  | .alt 1 (.seq [.list items, .opt _, .tok _]) => .nodes (nodesOf items)
+  | _ => .none
+
+def simpleStmtAction (sp : Span) : PTree Value → Value
+  | .alt 2 (.seq [.val (.node e)]) => .node (.expr e sp)
+  | .alt _ t => passOn t
+  | _ => .none
+
+def passAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _]) => .node (.pass sp)
+  | _ => .none
+
+def raiseAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node a), .opt none]) => .node (.raise (some a) none sp)
+  | .alt 0 (.seq [.tok _, .val (.node a), .opt (some (.seq [.tok _, .val (.node b)]))]) =>
+    .node (.raise (some a) (some b) sp)
+  | .alt 1 (.seq [.tok _]) => .node (.raise none none sp)
+  | _ => .none
+
+def starExpressionsAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .list items, .opt _]) => .node (.tuple (a :: seconds items) .Load sp)
+  | .alt 1 (.seq [.val (.node a), .tok _]) => .node (.tuple [a] .Load sp)
+  | .alt 2 t => passOn t
+  | _ => .none
+
+def starExpressionAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node a)]) => .node (.starred a .Load sp)
+  | .alt 1 t => passOn t
+  | _ => .none
+
+def expressionAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .tok _, .val (.node b), .tok _, .val (.node c)]) =>
+    .node (.ifExp b a c sp)
+  | .alt 1 t => passOn t
+  | .alt 2 t => passOn t
+  | _ => .none
+
+def namedExpressionAction : PTree Value → Value
+  | .alt 0 t => passOn t
+  | .alt 1 (.seq [.val v, .empty]) => v
+  | _ => .none
+
+def assignmentExpressionAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok i, .tok _, .empty, .val (.node b)]) =>
+    .node (.namedExpr (.name .Store (tokSpan toks i)) b sp)
+  | _ => .none
+
+def boolAction (sp : Span) (op : BoolOperator) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .list items]) => .node (.boolOp op (a :: seconds items) sp)
+  | .alt 1 t => passOn t
+  | _ => .none
+
+def comparisonAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .list pairs]) => .node (.compare a (cmpOps pairs) (cmpExprs pairs) sp)
+  | .alt 1 t => passOn t
+  | _ => .none
+
+def awaitPrimaryAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node a)]) => .node (.await a sp)
+  | .alt 1 t => passOn t
+  | _ => .none
+
+def primaryAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .tok _, .tok i]) => .node (.attribute a (tokSpan toks i) .Load sp)
+  | .alt 1 (.seq [.val (.node a), .val (.node b)]) => .node (.call a [b] [] sp)
+  | .alt 2 (.seq [.val (.node a), .tok _, .opt none, .tok _]) => .node (.call a [] [] sp)
+  | .alt 2 (.seq [.val (.node a), .tok _, .opt (some (.val (.args xs ks))), .tok _]) =>
+    .node (.call a xs ks sp)
+  | .alt 3 (.seq [.val (.node a), .tok _, .val (.node b), .tok _]) => .node (.subscript a b .Load sp)
+  | .alt 4 t => passOn t
+  | _ => .none
+
+def atomAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok i]) => .node (.name .Load (tokSpan toks i))
+  | .alt 1 (.seq [.tok _]) => .node (.constant .True sp)
+  | .alt 2 (.seq [.tok _]) => .node (.constant .False sp)
+  | .alt 3 (.seq [.tok _]) => .node (.constant .None sp)
+  | .alt 5 (.seq [.tok i]) => .node (.constant .Number (tokSpan toks i))
+  | .alt 9 (.seq [.tok _]) => .node (.constant .Ellipsis sp)
+  | .alt _ t => passOn t
+  | _ => .none
+
+def groupAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .alt _ (.val v), .tok _]) => v
+  | _ => .none
+
+def spineAction {X : Type} (toks : List Tok) (r : Rule X) (p q : Nat) (t : PTree Value) : Value :=
+  let sp := extra toks p q
+  match r with
+  | .file => fileAction t
+  | .statements => statementsAction t
+  | .statement => statementAction t
+  | .simple_stmts => simpleStmtsAction t
+  | .simple_stmt => simpleStmtAction sp t
+  | .pass_stmt => passAction sp t
+  | .raise_stmt => raiseAction sp t
+  | .star_expressions => starExpressionsAction sp t
+  | .star_expression => starExpressionAction sp t
+  | .expression => expressionAction sp t
+  | .named_expression => namedExpressionAction t
+  | .assignment_expression => assignmentExpressionAction toks sp t
+  | .disjunction => boolAction sp .Or t
+  | .conjunction => boolAction sp .And t
+  | .inversion => unaryRule sp [.Not] t
+  | .comparison => comparisonAction sp t
+  | .bitwise_or => binaryRule sp [.BitOr] t
+  | .bitwise_xor => binaryRule sp [.BitXor] t
+  | .bitwise_and => binaryRule sp [.BitAnd] t
+  | .shift_expr => binaryRule sp [.LShift, .RShift] t
+  | .sum => binaryRule sp [.Add, .Sub] t
+  | .term => binaryRule sp [.Mult, .Div, .FloorDiv, .Mod, .MatMult] t
+  | .factor => unaryRule sp [.UAdd, .USub, .Invert] t
+  | .power => binaryRule sp [.Pow] t
+  | .await_primary => awaitPrimaryAction sp t
+  | .primary => primaryAction toks sp t
+  | .atom => atomAction toks sp t
+  | .group => groupAction t
+  | _ => .none
+
+structure Stubs (X : Type) where
+  body : Rule X → Peg (Rule X)
+  leftRec : Rule X → Bool
+  action : List Tok → Rule X → Nat → Nat → PTree Value → Value
+
+def grammar {X : Type} (s : Stubs X) : Grammar (Rule X) Value where
+  body := spine s.body
+  leftRec r := if r.isStub then s.leftRec r else r.leftRecursive
+  action toks r p q t := if r.isStub then s.action toks r p q t else spineAction toks r p q t
+
+def noMatchStubs {X : Type} : Stubs X where
+  body := noMatchBodies
+  leftRec _ := false
+  action _ _ _ _ _ := .none
+
+def stubbedGrammar : Grammar (Rule Empty) Value := grammar noMatchStubs
+
+def isSignificant (t : Tok) : Bool :=
+  match t.kind with
+  | .Comment => false
+  | .NonLogicalNewline => false
+  | _ => true
+
+def endsWithEndOfFile (toks : List Tok) : Bool :=
+  match toks.getLast? with
+  | some t => decide (t.kind = .EndOfFile)
+  | none => false
+
+def parseFile {X : Type} [DecidableEq X] (s : Stubs X) (src : List Nat) (raw : List Tok) (fuel : Nat) : Option (Outcome Value) :=
+  let toks := raw.filter isSignificant
+  if endsWithEndOfFile toks then parseRule (grammar s) src toks fuel .file 0 else some .noMatch
+
+end Spec

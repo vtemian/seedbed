@@ -47,6 +47,6 @@ translate: tools
 verify: translate
 	git diff --exit-code -- lean/SeedbedPython
 	test -z "$$(git ls-files --others --exclude-standard -- lean/SeedbedPython)"
-	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/Proofs lean/SeedbedPython
-	! grep -rnE '\bomega\b|set_option|--|/-' lean/Proofs
+	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/Proofs lean/Spec lean/SeedbedPython
+	! grep -rnE '\bomega\b|set_option|--|/-' lean/Proofs lean/Spec
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail
