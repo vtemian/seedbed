@@ -1,5 +1,5 @@
 [package]
-name = "seedbed_syntax"
+name = "seedbed_python"
 version = "0.0.0"
 description = "Python tokenizer and parser: the core that is translated to Lean and proved"
 edition = { workspace = true }

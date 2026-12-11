@@ -19,7 +19,7 @@ A crate is verified when its `Cargo.toml` has:
 verified = true
 ```
 
-`crates/seedbed_syntax` (tokenizer and parser) is the only verified crate today.
+`crates/seedbed_python` (tokenizer and parser) is the only verified crate today.
 
 ## Commands
 
@@ -33,6 +33,106 @@ denied, tests, and `tools/check_core.py`. The pre-commit hook runs the same targ
 (`git config core.hooksPath .githooks`).
 
 The Makefile puts rustup's cargo first on `PATH`: only rustup honours `rust-toolchain.toml`.
+
+## Architecture
+
+The shape follows ruff's hand-written lexer and parser and ty's data conventions, except in the
+three places marked "differs from ruff", where a simpler design makes the proofs tractable.
+
+### Pipeline
+
+```text
+source bytes -> tokenize -> token list -> parse -> tree
+```
+
+- Each stage is one module with one entry function, and a pure function of its input.
+- `tokenize(source) -> Result<Tokens, LexError>` produces the whole token list before parsing
+  starts. Differs from ruff, which lexes on demand and rewinds the lexer for lookahead. Here
+  lookahead is reading `tokens[i + 1]`, and "the tokens rebuild the source" is a theorem about the
+  tokenizer alone.
+- `parse(source, tokens) -> Result<Tree, ParseError>` walks the token list by index and never
+  calls back into the tokenizer.
+- Valid Python only: the first error is returned as a value. Differs from ruff, which recovers
+  from errors and re-lexes. There is no recovery context, no re-lexing and no partial tree.
+- Files, threads, caching and the command line live in other crates, outside the verified core.
+
+### Module layout of `seedbed_python`
+
+```text
+src/
+  lib.rs                        entry functions, nothing else
+  text.rs                       TextSize, TextRange
+  token.rs                      TokenKind, TokenFlags, Token, Tokens, TokenId
+  lexer.rs                      tokenize and the per-token dispatch
+  lexer/cursor.rs               position over &[u8], peeking, advancing
+  lexer/indentation.rs          indentation stack, Indent and Dedent
+  lexer/interpolated_string.rs  f-string and t-string context stack
+  lexer/keywords.rs             keyword lookup
+  tree.rs                       Tree, NodeId, generated node types
+  parser.rs                     Parser state and the at, eat, expect, bump, peek primitives
+  parser/statement.rs           statements and blocks
+  parser/expression.rs          the precedence loop, atoms, calls, comprehensions
+  parser/pattern.rs             match patterns
+  error.rs                      LexError, ParseError
+```
+
+A file is added when its part of the grammar is implemented, not before.
+
+### Tokens
+
+- A token is `kind`, `range` and `flags`, never text. Names, numbers and string contents are read
+  from the source through the range when needed.
+- Token kinds follow CPython's `Grammar/Tokens` names: `Lpar`, `Rpar`, `Lsqb`, `Rsqb`, `Lbrace`.
+- Comments are tokens. Whitespace is the gap between two neighbouring token ranges. Every byte of
+  the input belongs to exactly one token or one gap, so the source can always be rebuilt.
+- `Newline` ends a logical line; `NonLogicalNewline` is a blank line or a newline inside brackets.
+  The tokenizer decides between them from the bracket nesting depth.
+- `Indent` and `Dedent` come from an indentation stack that tracks columns and characters
+  separately, so inconsistent tabs and spaces are an error. Their ranges include the leading
+  whitespace.
+- f-strings are split into start, middle and end tokens with ordinary tokens for the expressions
+  between them, driven by a stack of string contexts.
+- Soft keywords (`match`, `case`, `type`, `_`) are lexed as keywords and demoted to identifiers by
+  the parser, using lookahead.
+- The parser sees only significant tokens; comments and non-logical newlines stay in the list for
+  everything built on top.
+
+### Parser
+
+- Statements are parsed by recursive descent, one `parse_<grammar rule>` function per rule in
+  CPython's `python.gram`.
+- Expressions are parsed by one precedence-climbing loop driven by a precedence table, with an
+  explicit right-associativity flag. Prefix operators and atoms sit below the loop; calls,
+  subscripts and attributes are a postfix loop on the atom.
+- A node's range starts at its first token and ends at the end of the last significant token
+  consumed, so trailing newlines are never part of a node.
+- Every loop consumes at least one token per iteration, so the token index is the termination
+  measure. Recursion is bounded by an explicit depth counter that fails with an error value.
+
+### Tree
+
+- Nodes live in one flat `Vec` inside `Tree` and refer to each other by `NodeId(u32)`. Differs
+  from ruff, which uses `Box` chains. Tokens are referred to by `TokenId(u32)`. Never pass a bare
+  `usize` or `u32` as an id.
+- Node kinds are enums of plain structs matched exhaustively. There are no visitor traits; a
+  traversal is a plain function over the tree.
+- Node types are generated from one declarative file, as ruff does with `ast.toml`. The same file
+  will generate the Lean definitions, so the Rust tree and the specification cannot drift apart.
+  Generated files are committed and `make check` fails when they are stale.
+
+### Coding style inside the core
+
+- Work on `&[u8]` with an index. Decode UTF-8 only where the grammar needs it.
+- Prefer `while` with an index over iterator adaptors.
+- Functions are named `lex_<thing>` in the lexer and `parse_<grammar rule>` in the parser.
+- Indexing and integer arithmetic can still panic in Rust. Each such site is a proof obligation in
+  Lean, so keep them few and obviously in range.
+
+### Rules, later
+
+Built on top of the verified core, following ty: each rule is one declaration (kebab-case name,
+summary, default level) listed in a single registry, with a test that fails when a rule is
+declared but not registered.
 
 ## Rules for every crate
 
@@ -77,34 +177,6 @@ Enforced by `tools/check_core.py` on non-test code.
 - No `#[cfg(...)]` other than `#[cfg(test)]`.
 - No imports inside functions.
 - No `Cell`, `RefCell`, `Rc`, `Arc` or atomics (clippy `disallowed-types`).
-
-Design consequences, not machine-checked:
-
-- The core is a pure function from source bytes to tokens and a tree. Files, threads, caching and
-  the command line live in other crates.
-- Work on `&[u8]` with an index. Decode UTF-8 only where the grammar needs it.
-- Prefer `while` with an index over iterator adaptors.
-- Refer to tokens and nodes by typed index (`TokenId(u32)`, `NodeId(u32)`) into a `Vec`, not by
-  reference or `Box` chains. Never pass a bare `usize` or `u32` as an id.
-- Tokens carry kind, range and flags, never text. Names and literals are ranges into the source.
-- Every byte of the input belongs to exactly one token or to the gap between two tokens, so the
-  source can always be rebuilt. Comments are tokens.
-- Valid Python only. There is no error recovery: the first error is returned as a value.
-- Bound recursion with an explicit depth counter that fails with an error value.
-- Indexing and integer arithmetic can still panic in Rust. Each such site is a proof obligation in
-  Lean, so keep them few and obviously in range.
-
-## Conventions borrowed from ruff's parser
-
-- Token kinds follow CPython's `Grammar/Tokens` names: `Lpar`, `Rpar`, `Lsqb`, `Rsqb`, `Lbrace`.
-- Lexer functions are `lex_<thing>`; parser functions are `parse_<grammar rule>`, named after the
-  rule in CPython's `python.gram`.
-- Parser primitives are `at`, `eat`, `expect`, `bump`, `peek`.
-- `Newline` ends a logical line; `NonLogicalNewline` is a blank line or a newline inside brackets.
-- `Indent` and `Dedent` are emitted one per call from an indentation stack that tracks columns and
-  characters separately, so inconsistent tabs and spaces are an error.
-- Soft keywords (`match`, `case`, `type`, `_`) are lexed as keywords and demoted to identifiers by
-  the parser.
 
 ## Testing
 
