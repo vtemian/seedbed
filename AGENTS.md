@@ -117,8 +117,9 @@ A file is added when its part of the grammar is implemented, not before.
 - f-strings are split into start, middle and end tokens with ordinary tokens for the expressions
   between them, driven by a stack of string contexts.
 - Hard keywords are their own token kinds, `Kw` plus the capitalised word (`KwPass`, `KwFalse`),
-  looked up in `lexer/keywords.rs` after the name is scanned; the four soft keywords (`match`, `case`, `type`, `_`)
-  are `Name` tokens that the parser recognises by their source text, as CPython does.
+  looked up in `lexer/keywords.rs` after the name is scanned; the four soft keywords (`match`,
+  `case`, `type`, `_`) are `Name` tokens that the parser recognises by their source text, as
+  CPython does.
 - The parser sees only significant tokens; comments and non-logical newlines stay in the list for
   everything built on top.
 
@@ -194,8 +195,8 @@ Enforced by `tools/check_core.py` on non-test code.
 - Call only standard library functions the Aeneas Lean library models. Any other call is emitted
   as an `axiom` in a `FunsExternal_Template.lean`, which `make verify` rejects. Observed:
   `u8::is_ascii_digit` and `Vec::pop` have no model; `matches!` with range patterns, slice `len`
-  and indexing, `Vec::new`, `push`, `len` and indexing, `&'static str` returns, byte string literals passed
-  as `&[u8]` (an `Array.to_slice` of the bytes) and `Option` of a tuple translate.
+  and indexing, `Vec::new`, `push`, `len` and indexing, `&'static str` returns, byte string
+  literals passed as `&[u8]` (an `Array.to_slice` of the bytes) and `Option` of a tuple translate.
 - No closures, no `Fn`/`FnMut`/`FnOnce`, no `dyn`. Dispatch with an enum and `match`.
 - No loop inside a loop in one function. Move the inner loop into its own function. This is a
   project choice: Aeneas translates a loop inside a loop into two recursive functions as long as

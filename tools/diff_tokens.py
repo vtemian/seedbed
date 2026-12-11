@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BINARY = ROOT / "target" / "debug" / "examples" / "tokens"
 FIXTURES = ROOT / "crates" / "seedbed_python" / "resources" / "tokens"
+LEX_ERROR_EXIT = 1
 REJECTS = ROOT / "crates" / "seedbed_python" / "resources" / "tokens_reject"
 KINDS = {
     tokenize.NAME: "Name",
@@ -141,8 +142,9 @@ def refusals(path: Path) -> list[str]:
     name = path.relative_to(ROOT)
     if not python_refuses(path.read_bytes(), path):
         rows.append(f"{name}: python accepts it")
-    if run(path).returncode == 0:
-        rows.append(f"{name}: seedbed accepts it")
+    code = run(path).returncode
+    if code != LEX_ERROR_EXIT:
+        rows.append(f"{name}: seedbed exits {code}, not the lex error exit {LEX_ERROR_EXIT}")
     return rows
 
 
