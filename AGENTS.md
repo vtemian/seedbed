@@ -29,7 +29,8 @@ make fmt      # fix formatting
 ```
 
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
-denied, tests, and `tools/check_core.py`. The pre-commit hook runs the same target
+denied, tests, `tools/check_core.py`, and `make tokens`, which compares our tokens with CPython's
+`tokenize` on the files in `crates/seedbed_python/resources/tokens/`. The pre-commit hook runs the same target
 (`git config core.hooksPath .githooks`).
 
 The Makefile puts rustup's cargo first on `PATH`: only rustup honours `rust-toolchain.toml`.
