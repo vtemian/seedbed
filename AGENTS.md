@@ -12,6 +12,11 @@ parser.
 turns it into pure Lean functions, and we prove theorems about those functions. The proofs are about
 the translated code, so the Rust in a verified crate must stay inside what Charon and Aeneas accept.
 
+The generated Lean under `lean/SeedbedPython/` (`Types.lean`, `Funs.lean`) is committed. Never edit
+it by hand: change the Rust and run `make translate`. `make verify` fails when a fresh translation
+changes a committed file or adds a file git does not track. Hand-written proofs live in
+`lean/Proofs/`.
+
 A crate is verified when its `Cargo.toml` has:
 
 ```toml
@@ -26,11 +31,15 @@ verified = true
 ```sh
 make check    # every check below; run it before you say a task is done
 make fmt      # fix formatting
+make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library) into .tools/aeneas
+make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aeneas
 ```
 
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
-denied, tests, `tools/check_core.py`, and `make tokens`, which compares our tokens with CPython's
-`tokenize` on the files in `crates/seedbed_python/resources/tokens/`. The pre-commit hook runs the same target
+denied, tests, `tools/check_core.py`, `make tokens`, which compares our tokens with CPython's
+`tokenize` on the files in `crates/seedbed_python/resources/tokens/`, and `make verify`, which
+retranslates the crate, fails if the generated Lean changed or any `sorry` or `axiom` appears, and
+builds the Lean project with warnings as errors. The pre-commit hook runs the same target
 (`git config core.hooksPath .githooks`).
 
 The Makefile puts rustup's cargo first on `PATH`: only rustup honours `rust-toolchain.toml`.
@@ -168,12 +177,21 @@ Not enforced, still expected:
 
 Enforced by `tools/check_core.py` on non-test code.
 
-- `#![no_std]`, no dependencies, no build script. Only `core` and `alloc`.
+- `#![no_std]`, no dependencies, no build script. Only `core` and `alloc`. Charon accepts
+  `#![no_std]` with `extern crate alloc`.
+- Call only standard library functions the Aeneas Lean library models. Any other call is emitted
+  as an `axiom` in a `FunsExternal_Template.lean`, which `make verify` rejects. Observed:
+  `u8::is_ascii_digit` and `Vec::pop` have no model; `matches!` with range patterns, slice `len`
+  and indexing, `Vec::new`, `push`, `len` and indexing, and `&'static str` returns translate.
 - No closures, no `Fn`/`FnMut`/`FnOnce`, no `dyn`. Dispatch with an enum and `match`.
-- No loop inside a loop in one function. Move the inner loop into its own function. This also
-  removes `return` from nested loops, which Aeneas cannot translate.
-- No loop labels.
-- No `assert!` or `debug_assert!` family. A failure is an error value; an invariant is a Lean lemma.
+- No loop inside a loop in one function. Move the inner loop into its own function. This is a
+  project choice: Aeneas translates a loop inside a loop into two recursive functions as long as
+  nothing jumps to the outer loop, but one loop per function keeps one invariant per proof.
+- No loop labels. Observed: `break 'outer` fails with "Breaks to outer loops are not supported
+  yet", Aeneas exits 1 and the function becomes an `axiom`.
+- No `assert!` or `debug_assert!` family. This is a project choice: Aeneas translates `assert!` to
+  `massert`, a proof obligation, but a failure should be an error value and an invariant a Lean
+  lemma.
 - No `macro_rules!`, no `async`.
 - No `#[cfg(...)]` other than `#[cfg(test)]`.
 - No imports inside functions.
@@ -189,8 +207,28 @@ Enforced by `tools/check_core.py` on non-test code.
 
 ## Status
 
-Not set up yet: Lean, Charon and Aeneas are not installed, so no proof has run. The Aeneas-driven
-rules above come from its documented limits and must be confirmed against the real toolchain. When
-they are confirmed or corrected, update `tools/check_core.py` and this file together.
+Pinned toolchain for verification:
+
+- Aeneas release `nightly-2026.12.11-0a8562f` (`AENEAS_TAG` in the `Makefile`), which bundles
+  Charon `0.1.338` (`3f69bd9`) and the Aeneas Lean library.
+- Charon builds the crate with Rust `nightly-2026-11-25`, installed by rustup on first use.
+- Lean `v4.36.0` through elan (`lean/lean-toolchain`), Mathlib `v4.36.0`.
+
+The crate translates with no external functions and no `axiom`. Changes the toolchain forced on
+the Rust:
+
+- No variable may share a name with a module. Aeneas names definitions after their module path
+  (`lexer.Lexer`, `lexer.push`), and Lean reads `lexer.push` as a field of a variable called
+  `lexer`, so `Funs.lean` failed to compile. The `Lexer` value in `lexer.rs` is called `state`.
+- `is_digit` uses `matches!(byte, b'0'..=b'9')` instead of `u8::is_ascii_digit`, which has no
+  Lean model, with `#[expect(clippy::manual_is_ascii_check)]`.
+- The indentation stack no longer uses `Vec::pop`, which has no Lean model. `Lexer.levels` counts
+  the live entries of `outer_indents`: `save_indent` overwrites or pushes at `levels`,
+  `restore_indent` reads `outer_indents[levels - 1]` and decreases `levels`. `levels` is the
+  termination measure of the loop in `lex_dedents`: each iteration decreases it, or finds it at 0
+  and sets `indent` to 0, which ends the loop.
+
+No proof has been written yet. When a rule above is confirmed or corrected against the toolchain,
+update `tools/check_core.py` and this file together.
 
 `attic/` holds an earlier throwaway spike built on ruff and oxc. Do not build on it.
