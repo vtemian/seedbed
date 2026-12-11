@@ -210,7 +210,9 @@ Enforced by `tools/check_core.py` on non-test code.
 Pinned toolchain for verification:
 
 - Aeneas release `nightly-2026.12.11-0a8562f` (`AENEAS_TAG` in the `Makefile`), which bundles
-  Charon `0.1.338` (`3f69bd9`) and the Aeneas Lean library.
+  Charon `0.1.338` (`3f69bd9`) and the Aeneas Lean library. `make tools` installs a release asset
+  only if its SHA-256 matches the line for `AENEAS_TAG` in `tools/aeneas.sha256`; bumping
+  `AENEAS_TAG` means adding the new hashes there.
 - Charon builds the crate with Rust `nightly-2026-11-25`, installed by rustup on first use.
 - Lean `v4.36.0` through elan (`lean/lean-toolchain`), Mathlib `v4.36.0`.
 
