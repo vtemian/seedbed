@@ -238,7 +238,8 @@ Enforced by `tools/check_core.py` on non-test code.
 
 ## Parser template
 
-Every rule is one function in `parser/statement.rs` or `parser/expression.rs` with this signature:
+Every rule is one function, in the file under `parser/` that the plan's batch names
+(`statement.rs` and `expression.rs` today), with this signature:
 
 ```rust
 pub(super) fn parse_<rule>(
@@ -273,7 +274,7 @@ type Step<T> = Result<Option<Hit<T>>, ParseError>;
   budget, or `TooLarge` when the arena outgrows `u32`.
 
 `T` is `NodeId`, or `Vec<NodeId>` for `statements`, `statement` and `simple_stmts`, whose CPython
-actions return a list. `state.tokens` holds the significant tokens only (no `Comment`, no
+actions return a list; these list rules have no correctness template yet (see Proof template). `state.tokens` holds the significant tokens only (no `Comment`, no
 `NonLogicalNewline`), `state.nodes` is the arena, and `state.memo` has one `MemoRow` per
 significant token with one `Memo` field per memoised or left-recursive rule.
 
@@ -302,7 +303,8 @@ The shape of a rule:
 
 - It calls `descend` first and passes the smaller budget to every call. A helper that is not a
   rule only descends when it is on a cycle the rules' own `descend` does not cover (`conditional`
-  and `unary` do).
+  and `unary` do). Between two rule calls of the specification there are at most two `descend`
+  calls (see the depth budget below).
 - It tries the alternatives in grammar order. The first alternatives are helpers returning
   `Step<NodeId>`, each followed by `if let Some(hit) = found { return Ok(Some(hit)); }`; the last
   alternative is returned directly.
@@ -589,10 +591,15 @@ fn binary(
 ```
 
 A new memoised or left-recursive rule adds a `Memoized` variant and a `MemoRow` field, with arms
-in `empty_row`, `row_get`, `row_put` and `memo_dispatch`, and in Lean `memoAt`
-(`lean/Proofs/Parser/Basic.lean`) and `specRule` (`lean/Proofs/Parser/Bridge.lean`).
+in `empty_row`, `row_get`, `row_put` and `memo_dispatch`; in Lean, arms in `memoAt`
+(`lean/Proofs/Parser/Basic.lean`) and `specRule` (`lean/Proofs/Parser/Bridge.lean`), and in
+`Spec.Rule.memoised` or `Spec.Rule.leftRecursive` (`lean/Spec/Grammar.lean`), whose catch-all
+`_ => false` gives no compile error when an arm is missing; and its `rank`.
 
-A stub, for a rule that is called but not written yet:
+A stub, for a rule that is called but not written yet. Each stub also needs its Lean entries: a
+`Spec.Rule` constructor, a `none` arm in `Rule.written`, a `rank`, and a `_total` lemma in
+`lean/Proofs/Parser/Helpers.lean` (and an entry in `Returns` if it joins the mutual group). This
+applies to every stub the plan's stub batch adds.
 
 ```rust
 pub(super) fn parse_compound_stmt(
@@ -605,21 +612,30 @@ pub(super) fn parse_compound_stmt(
 }
 ```
 
-Pending lists (convention D of the plan). `make grammar` reads the source of
-`crates/seedbed_python/src` and `lean/Proofs`:
+Pending lists (convention D of the plan: two files list the rules whose function or proof is not
+done, and names only leave them). `make grammar` reads the source of `crates/seedbed_python/src`
+and `lean/Proofs`:
 
 - A required rule with no `parse_<rule>` function, or whose body is `not_yet()`, must be listed in
   `crates/seedbed_python/grammar/pending_functions.txt`. A function with any other body must not
   be listed, so the check cannot see a rule with missing alternatives: replace a stub only with
   every alternative that is not `invalid_*`, calling stubs for the rules it needs that are not
-  written yet, and remove the name in the same change.
+  written yet, and remove the name in the same change. The rules of the spine are already
+  written in full this way, so the plan's batch that "writes every remaining alternative" of the
+  spine has nothing left in them: what remains is the stubbed rules they call.
 - A required rule with no `theorem parse_<rule>_spec` must be listed in `pending_proofs.txt`; a
-  proved one must not be.
+  proved one must not be. The check reads only the name, so a rule leaves the list only with the
+  finished statement defined in Proof template; until then it stays listed.
 - Names are only ever removed. `theorems.txt` lists the theorems that must stay.
 
 The depth budget. `MAX_DEPTH` (see Parser above) bounds the stack only if every function on a
 recursion cycle of the call graph calls `descend`, or sits a constant number of frames below one
-that does. A rule that joins a cycle, or makes a new one, needs a new measurement: the debug stack
+that does. The proofs rely on more: `Agrees` excuses `TooDeep` against the specification at fuel
+`b / 2`, which holds only while one level of rule calls in the specification costs at most two
+`descend` calls in Rust (today a rule plus `unary` or `conditional`, the `+ 2` in
+`parse_factor_step`). A new cycle that needs more must stop and be reported; never change the
+fuel fraction or the statement to fit it. A rule that joins a cycle, or makes a new one, needs a
+new measurement: the debug stack
 cost of one level of the new cycle against a 2 MiB thread. There is no committed probe; measure
 with a throwaway test that parses the deepest accepted input of the cycle on a default test
 thread, then set `MAX_DEPTH`, `ACCEPTED` and the counts in
@@ -627,23 +643,44 @@ thread, then set `MAX_DEPTH`, `ACCEPTED` and the counts in
 above.
 
 `rank` (`lean/Proofs/Parser/Step.lean`). Every rule and every stub has a rank, and a rule must rank
-above every rule it can call at its own position without consuming a token (`sum` 30 above `term`
-29, `atom` 24 above `group` 23; the stubs `arguments` and `slices` are 44). The memo proofs use
-it: a rule never finds its own seed, because seeds on the stack at the same position belong to
-rules of higher rank. Give each new rule or stub its rank when it is added.
+above every other rule it can call at its own position without consuming a token (`sum` 30 above
+`term` 29, `atom` 24 above `group` 23; the stubs `arguments` and `slices` are 44). A
+left-recursive rule's call to itself is exempt: it reads its own seed. Rules added later through
+`ext _` all rank 100, so they need their own ranks once they call each other at one position. The
+memo proofs use it: a rule never finds another rule's seed by mistake, because seeds on the stack
+at the same position belong to rules of higher rank. Give each new rule or stub its rank when it
+is added.
 
 ## Proof template
 
-What is proved for the parser and what is not, by shape:
+Known gaps, in short (details at the end of this section): `Room` assumes a `usize` wider than
+32 bits; the `TooDeep` excuse is loose for long flat inputs; the list rules and `file` have no
+correctness statement; there is no template for repetition or lookahead; the induction that
+assembles step lemmas into `parse_<rule>_spec` is not written; `parse_file_correct` is not proved.
+
+Convention C of the plan asks of every rule that it returns, that the arena only grows, that the
+memo stays correct and that the result equals the specification's. For a rule returning `NodeId`
+this is `RuleSpec` below. A finished `parse_<rule>_spec` states, with no hypothesis about any other
+rule's function, generic in `st : Spec.Stubs X` (never fixed to `Spec.noMatchStubs`), the rule's
+`RuleSpec st toks src .<rule> parse_<rule> b` for every budget `b`. Only such a theorem takes the
+rule off `pending_proofs.txt`.
+
+What is proved for the parser, by shape:
 
 - Every function returns (all shapes): `parse_total` in `lean/Proofs/Parser/Total.lean`.
-- Plain alternatives: `parse_pass_stmt_spec`, the full convention C theorem.
-- Memoised: `parse_factor_step`. Cut: `parse_assignment_expression_step`. Left recursion:
-  `parse_sum_step`. These are step lemmas: they prove the rule from hypotheses about its callees.
-- Repetition and lookahead: no proved template yet. The other 24 written rules, among them
-  `statements`, `conjunction`, `named_expression` and `primary`, are proved only to return.
+- `parse_pass_stmt_spec`: `pass_stmt` calls no rule, so its theorem needs no hypothesis about
+  other rules and no induction: it holds for any `st` and every `b`, which is why `pass_stmt` left
+  `pending_proofs.txt`. It is not in `RuleSpec` form (no `HitOk`, `Solid` or `MemoSolid`, none of
+  `RuleSpec`'s hypotheses) and works only for a rule that calls nothing. The assembly must restate
+  it as `RuleSpec`; state every new plain rule as `RuleSpec`, through a step lemma.
+- Step lemmas, which prove `RuleSpec` of a rule from `RuleSpec` of its callees: memoised
+  `parse_factor_step`; plain alternatives with a cut `parse_assignment_expression_step`, the
+  pattern for plain rules (no plain step lemma without a cut exists yet); left recursion
+  `parse_sum_step`.
+- The other 24 written rules, among them `statements`, `conjunction`, `named_expression` and
+  `primary`, are proved only to return.
 
-The plain shape, complete:
+The plain shape for a rule that calls nothing, complete:
 
 ```lean
 theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
@@ -895,8 +932,10 @@ The method for the mutual group:
   smaller budget; the proofs are a strong induction on `b.val`. Loops are measured by
   `termination_by Usize.max - end`, because they continue only when the end moves right.
 - Totality. `AllD toks b` bundles, at one budget, the totality statement (`Good`, `Grow`,
-  `HitOk`) of the 25 functions that call `descend`: the descending rules plus `conditional` and
-  `unary`. Each `<f>_total` takes `ih : ∀ b' < b, AllD toks b'`, steps over `descend`, obtains
+  `HitOk`) of the 25 descending functions on the recursion cycle, `conditional` and `unary`
+  among them. 30 functions call `descend`; `file`, `statements`, `statement`, `simple_stmts` and
+  `pass_stmt` are not on the cycle and are proved after it. A function joins `AllD` when it is
+  on the cycle. Each `<f>_total` takes `ih : ∀ b' < b, AllD toks b'`, steps over `descend`, obtains
   `AllD` at the smaller budget from `ih`, and closes the body with `auto_total` (`step*`); the
   calls reach the induction hypothesis through the `@[step]` lemmas `<f>_of`, which read a field
   of `AllD`. Functions that do not descend (the `_raw` bodies, helpers, loops, `memoized`,
@@ -916,25 +955,35 @@ The method for the mutual group:
   own entry is not a seed. `MemoSolid`: a memoised match never ends right after a layout token.
   `IfOk r P`: `MemoCorrect` and `MemoSolid` are promised only when the result is `Ok`; an `Err`
   ends the parse and the memo is never read again.
-- Stubs. The specification is `Spec.grammar st` for any `st : Spec.Stubs X` (the bodies, left
-  recursion and actions of the stub rules), and `Spec.Rule X` has `ext (x : X)` for rules added
-  later, so every theorem holds whatever the stubs turn out to be. `Spec.noMatchStubs` is the
-  instance that matches the Rust stubs (`not_yet` never matches); `parse_returns` uses it, and a
-  step lemma for a rule that calls a stub must use it or assume the stub's answer. No such step
-  lemma exists yet. When a stub is replaced: its `_total` lemma in `Helpers.lean` becomes a real
-  proof, and joins `AllD` and `Returns` if the function descends; the rule moves from
-  `noMatchBodies` into `Rule.written` and `Spec/Actions.lean`; every step lemma of a caller that
-  relied on the stub not matching is re-proved; its `rank` is checked.
+- Stubs. The specification is `Spec.grammar st` for `st : Spec.Stubs X`, which gives the bodies,
+  left recursion and actions of the stub rules only; for a written rule `Spec.grammar st` ignores
+  `st`. `Spec.Rule X` has `ext (x : X)` for rules added later. A theorem generic in `st` holds
+  whatever the stubs turn out to be. `Spec.noMatchStubs` matches the Rust stubs (`not_yet` never
+  matches); `parse_returns` uses it. Step lemmas take their callees' `RuleSpec` as hypotheses for
+  any `st`, so they never depend on a stub. What depends on a stub is the stub function's own
+  `RuleSpec`, the assembly induction (not written yet) and every assembled `_spec` above it: those
+  are redone when a stub is replaced. Replacing a stub also needs, in Lean: `Body.<rule>` and its
+  `some` arm in `Rule.written`; the arms in `Rule.leftRecursive` and `Rule.memoised` (catch-all
+  `_ => false`, no compile error when missing); the `spineAction` arm in `Spec/Actions.lean`
+  (catch-all `.none`); new `Spec.Rule` constructors for the stubs the new body calls; their
+  `rank`s; the real `_total` lemma, and the `Returns` or `AllD` entry.
 
 Known gaps:
 
 - `Room` assumes `U32.max < Usize.max`, a `usize` wider than 32 bits.
 - `Agrees` excuses `TooDeep` when the specification runs out of fuel at `b / 2`, and the
-  specification's fuel counts repetitions as well as rule calls. So for a file of more than about
-  416 flat statements the specification runs out at `b / 2` and the theorem would excuse a
-  `TooDeep` that the nesting of the input does not explain.
-- `file` does not fit `RulePost`: its match ends after `EndOfFile`, a layout token, which `Solid`
-  excludes. `parse_file_correct` is not proved.
+  specification's fuel also bounds repetitions and the rounds of `growLoop`. So for a file of more
+  than about 416 flat statements, or a flat chain of about 416 `+` operands, the specification
+  runs out at `b / 2` and the theorem would excuse a `TooDeep` that the nesting of the input does
+  not explain.
+- The list rules `statements`, `statement` and `simple_stmts` (returning `Vec<NodeId>`) have no
+  correctness statement, only totality (`HitList` in `lean/Proofs/Parser/Top.lean`). `file` does
+  not fit `RulePost`: its match ends after `EndOfFile`, a layout token, which `Solid` excludes.
+  `parse_file_correct` is not proved. An agent that reaches these rules writes the variant of
+  `RuleSpec` first and gets it reviewed, or stops and reports; it never improvises a weaker one.
+- Repetition and lookahead have no template. The first batch that needs one writes the template
+  and gets it reviewed before proving other rules with it.
+- The induction that assembles the step lemmas into `parse_<rule>_spec` is not written.
 
 ## Testing
 
@@ -1001,14 +1050,16 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
 - `parse_returns` (`lean/Proofs/Parser/Entry.lean`): `parse` never panics, and a tree it returns
   has its root inside the arena. `tokenize_then_parse`: tokenizing and then parsing never panics,
   for every source of `n` bytes with `2 * n + 4 ≤ Usize.max` on a `usize` wider than `u32`.
-- `parse_pass_stmt_spec`: the full statement of convention C for `pass_stmt`: it returns, the
-  arena only grows, the memo is untouched and stays correct, and the result agrees with the
-  specification (see Proof template).
+- `parse_pass_stmt_spec`: for any stubs and every budget, `pass_stmt` returns, the arena only
+  grows, the memo is untouched and stays correct, and the result agrees with the specification.
+  It is not yet in the `RuleSpec` form of Proof template.
 - `parse_factor_step`, `parse_assignment_expression_step`, `parse_sum_step`: `factor`,
   `assignment_expression` and `sum` agree with the specification, given that the rules they call
   do at a smaller budget.
-- `lean/Spec/Examples.lean`: 45 examples, checked by `decide +kernel`, where the specification
-  parses a small program into the tree `ast.parse` gives.
+- `lean/Spec/Examples.lean`: 45 checks by `decide +kernel`, 44 examples and the theorem
+  `call_with_argument_refused_while_arguments_is_stubbed`, where the specification parses a small
+  program into the tree `ast.parse` gives, or refuses it; most run with `noMatchStubs`, six with
+  `testStubs`, which give some stubs a body.
 
 Not proved: that the tokens agree with Python's lexical rules (the token kinds, `Indent` and
 `Dedent`, `Newline` against `NonLogicalNewline`, which inputs are errors). That is only tested,
