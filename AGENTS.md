@@ -38,9 +38,9 @@ make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aene
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
 denied, tests, `tools/check_core.py`, `make tokens`, which compares our tokens with CPython's
 `tokenize` on the files in `crates/seedbed_python/resources/tokens/`, and `make verify`, which
-retranslates the crate, fails if the generated Lean changed or the word `sorry`, `axiom`, `admit` or `native_decide` appears in
-`lean/Proofs` or `lean/SeedbedPython`, and
-builds the Lean project with warnings as errors. The pre-commit hook runs the same target
+retranslates the crate, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit`
+or `native_decide` appears in `lean/Proofs` or `lean/SeedbedPython`, or if `omega`, `set_option` or
+a comment appears in `lean/Proofs`, and builds the Lean project with warnings as errors. The pre-commit hook runs the same target
 (`git config core.hooksPath .githooks`).
 
 The Makefile puts rustup's cargo first on `PATH`: only rustup honours `rust-toolchain.toml`.
@@ -231,7 +231,48 @@ the Rust:
   termination measure of the loop in `lex_dedents`: each iteration decreases it, or finds it at 0
   and sets `indent` to 0, which ends the loop.
 
-No proof has been written yet. When a rule above is confirmed or corrected against the toolchain,
-update `tools/check_core.py` and this file together.
+When a rule above is confirmed or corrected against the toolchain, update `tools/check_core.py`
+and this file together.
+
+Proved, in `lean/Proofs` (no `sorry`, no new axiom; `#print axioms` on both theorems below lists
+only `propext`, `Classical.choice` and `Quot.sound`):
+
+- `tokenize_total`: for every source of `n` bytes with `2 * n + 2 ≤ Usize.max`, `tokenize`
+  returns `Ok` or `Err`. It never panics: no integer overflow, no index out of bounds, no failed
+  `Vec::push`, and every loop terminates. The size hypothesis is the only one: `Vec::push` fails
+  when the vector is full, and the proof bounds the token count by `2 * n + 1`.
+- `tokenize_well_formed`: under the same hypothesis, when `tokenize` returns `Ok tokens`, then
+  `WellFormed source tokens` (`lean/Proofs/Spec.lean`): every token has
+  `start ≤ end ≤ source.len()`; each token ends at or before the start of the next; the last
+  token is `EndOfFile` with range `source.len()..source.len()`; and every byte before the first
+  token or between two neighbouring tokens is a space (`0x20`). So every byte of the source is
+  inside exactly one token or is a space in a gap, and the source can be rebuilt from the tokens.
+- `lean/Proofs/Cursor.lean`: the byte scanners stay inside the source, and `scan_spaces` skips
+  only spaces and stops at a byte that is not a space.
+
+Not proved: that the tokens agree with Python's lexical rules (the token kinds, `Indent` and
+`Dedent`, `Newline` against `NonLogicalNewline`, which inputs are errors). That is only tested,
+by the unit tests and by `make tokens` against CPython. Nothing is proved about when `tokenize`
+returns `Err`.
+
+## Proof cost
+
+- Rust in the verified crate `crates/seedbed_python/src`: 372 lines outside `#[cfg(test)]`
+  modules, 510 in total.
+- Generated Lean: 775 lines (`Funs.lean` 686, `Types.lean` 89).
+- Hand-written Lean: 883 lines (`Proofs/Spec.lean` 27, `Proofs/Cursor.lean` 183,
+  `Proofs/Tokenize.lean` 673).
+- `make verify` (retranslation with Charon and Aeneas, then `lake build --wfail`) on an Apple
+  silicon Mac: 26 s cold, 3 s warm. Cold means after `rm -rf lean/.lake/build` only, with the
+  Mathlib and Aeneas builds in `lean/.lake/packages` and the Charon cargo cache kept; warm means
+  nothing changed since the last run.
+- Changes the Rust needed: the three listed in Status above (a variable renamed from `lexer` to
+  `state`, `is_digit` without `u8::is_ascii_digit`, the `levels` count instead of `Vec::pop`), all
+  forced by the toolchain. The proofs needed no further change to the Rust.
+- Hardest steps: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the measure and the
+  token count bound needs two facts about the indentation stack that only hold together
+  (`levels = 0` implies `indent = 0`, and `outer_indents[0] = 0` while `levels > 0`), so that a
+  `Dedent` token never grows `tokens.len() + levels`; and `Ordered` and `GapsAreSpaces` over a
+  pushed token, which are statements about neighbouring list indices.
 
 `attic/` holds an earlier throwaway spike built on ruff and oxc. Do not build on it.
