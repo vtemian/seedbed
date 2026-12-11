@@ -16,6 +16,8 @@ unreachable_pub = "warn"
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -2 }
 module_name_repetitions = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
 match_same_arms = "allow"
 unwrap_used = "warn"
 expect_used = "warn"
