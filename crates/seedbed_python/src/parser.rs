@@ -9,7 +9,7 @@ use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use crate::tree::{Node, NodeId, Tree};
 
-const MAX_DEPTH: usize = 864;
+const MAX_DEPTH: usize = 832;
 
 struct Parser {
     tokens: Vec<Token>,
@@ -84,6 +84,9 @@ enum Separated {
 
 pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
     let significant = significant_tokens(tokens);
+    if !ends_with_end_of_file(&significant) {
+        return Err(ParseError::InvalidSyntax);
+    }
     let memo = empty_memo(significant.len());
     let mut state = Parser {
         tokens: significant,
@@ -102,6 +105,11 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
 
 fn is_significant(kind: TokenKind) -> bool {
     kind != TokenKind::Comment && kind != TokenKind::NonLogicalNewline
+}
+
+fn ends_with_end_of_file(tokens: &[Token]) -> bool {
+    let count = tokens.len();
+    count > 0 && tokens[count - 1].kind == TokenKind::EndOfFile
 }
 
 fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
@@ -307,7 +315,7 @@ fn memoized(
 ) -> Step<NodeId> {
     match memo_get(state, pos, rule) {
         Memo::Unknown => {
-            let found = parse_raw(source, state, pos, budget, rule)?;
+            let found = memo_dispatch(source, state, pos, budget, rule)?;
             remember(state, pos, rule, found)
         }
         entry @ (Memo::NoMatch | Memo::Matched { .. }) => memo_found(entry),
@@ -338,7 +346,7 @@ fn grow(
     let mut best_end = pos;
     loop {
         memo_put(state, pos, rule, best);
-        let found = parse_raw(source, state, pos, budget, rule)?;
+        let found = memo_dispatch(source, state, pos, budget, rule)?;
         match found {
             Some(hit) if hit.end > best_end => {
                 best = Memo::Matched {
@@ -352,7 +360,7 @@ fn grow(
     }
 }
 
-fn parse_raw(
+fn memo_dispatch(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
@@ -626,7 +634,7 @@ mod tests {
         format!("{shown}@{start}..{end}")
     }
 
-    const ACCEPTED: usize = 44;
+    const ACCEPTED: usize = 42;
 
     fn nested(depth: usize) -> String {
         format!("{}x{}\n", "(".repeat(depth), ")".repeat(depth))
@@ -821,6 +829,33 @@ mod tests {
         assert_eq!(dump("..."), "Module([Expr(Constant(Ellipsis)@0..3)@0..3])");
     }
 
+    fn truncated(source: &str, keep: usize) -> &'static str {
+        let Ok(tokens) = tokenize(source.as_bytes()) else {
+            return "lex error";
+        };
+        match parse(source.as_bytes(), &tokens[..keep]) {
+            Ok(_) => "ok",
+            Err(ParseError::InvalidSyntax) => "invalid syntax",
+            Err(ParseError::TooDeep { .. }) => "too deep",
+            Err(ParseError::TooLarge) => "too large",
+        }
+    }
+
+    #[test]
+    fn empty_token_list_is_refused() {
+        assert!(matches!(parse(b"", &[]), Err(ParseError::InvalidSyntax)));
+    }
+
+    #[test]
+    fn token_list_without_end_of_file_is_refused() {
+        assert_eq!(truncated("x\n", 2), "invalid syntax");
+    }
+
+    #[test]
+    fn token_list_ending_in_an_open_parenthesis_is_refused() {
+        assert_eq!(truncated("(x)\n", 1), "invalid syntax");
+    }
+
     #[test]
     fn bare_raise() {
         assert_eq!(dump("raise\n"), "Module([Raise@0..5])");
@@ -883,11 +918,11 @@ mod tests {
 
     #[test]
     fn deepest_accepted_prefix_chains_fit_a_default_thread() {
-        assert_eq!(outcome(&prefixed("-", 420)), "ok");
-        assert_eq!(outcome(&prefixed("not ", 420)), "ok");
-        assert_eq!(outcome(&prefixed("x if x else ", 420)), "ok");
-        assert_eq!(outcome(&prefixed("x ** ", 420)), "ok");
-        assert_eq!(outcome(&prefixed("-", 421)), "too deep");
+        assert_eq!(outcome(&prefixed("-", 404)), "ok");
+        assert_eq!(outcome(&prefixed("not ", 404)), "ok");
+        assert_eq!(outcome(&prefixed("x if x else ", 404)), "ok");
+        assert_eq!(outcome(&prefixed("x ** ", 404)), "ok");
+        assert_eq!(outcome(&prefixed("-", 405)), "too deep");
     }
 
     #[test]

@@ -139,14 +139,19 @@ A file is added when its part of the grammar is implemented, not before.
   `descend`, or sits a constant number of frames below one that does.
 - The parser state is passed as `&mut Parser` and a rule returns `Result<Option<Hit<T>>, _>`, so
   a frame holds no copy of the state.
-- `MAX_DEPTH` is 864, measured so that `parse` fits in the smallest default stack, a 2 MiB
-  spawned or `cargo test` thread, in a debug build, with half of it to spare. The costliest cycle
-  is a parenthesized atom: 19 budget units and about 21 KiB of stack per level in debug (1111
-  bytes a unit), 7.4 KiB in release (387 bytes a unit); unary operators, `not`, `**` and
-  conditional expressions cost 2 units and at most 1 KiB a level. The deepest accepted input
-  needs at most 916 KiB of stack in debug, 308 KiB in release. So 44 nested parentheses are
-  accepted, where CPython 3.14 accepts 200, and 420 nested unary operators. The tests in
-  `parser.rs` run on default test threads; re-measure when a rule joins a cycle.
+- `parse` refuses a token list that is empty or does not end with `EndOfFile`. Then every rule
+  is entered at a position below `memo.len()`: a rule only steps past a token it has checked,
+  and no rule but `file` steps past `EndOfFile`.
+- `MAX_DEPTH` is 832, measured so that `parse` fits in the smallest default stack, a 2 MiB
+  spawned or `cargo test` thread, in a debug build, with more than half of it to spare. In
+  debug, a level of plain parentheses costs 19 budget units and 20.6 KiB of stack (1111 bytes a
+  unit); the costliest cycle is a binary operator around parentheses, `x | (x | (...))`, also
+  19 units, 21.3 KiB a level (1146 bytes a unit). A level of `-`, `not`, `**` or a conditional
+  expression costs 2 units and 1.44 to 1.92 KiB (736 to 984 bytes a unit). In release a
+  parenthesized level costs 7.2 to 7.4 KiB (387 to 400 bytes a unit). The deepest accepted
+  input needs at most 916 KiB of stack in debug and 308 KiB in release. So 42 nested
+  parentheses are accepted, where CPython 3.14 accepts 200, and 404 nested unary operators. The
+  tests in `parser.rs` run on default test threads; re-measure when a rule joins a cycle.
 
 ### Tree
 
@@ -156,8 +161,9 @@ A file is added when its part of the grammar is implemented, not before.
 - Node kinds are enums of plain structs matched exhaustively. There are no visitor traits; a
   traversal is a plain function over the tree.
 - Node types will be generated from CPython's `Python.asdl`; until then `tree.rs` holds, written
-  by hand, only the kinds that written rules build. The same file will generate the Lean definitions, so the Rust tree and the specification cannot drift apart.
-  Generated files are committed and `make check` fails when they are stale.
+  by hand, only the kinds that written rules build. The same file will generate the Lean
+  definitions, so the Rust tree and the specification cannot drift apart. Generated files are
+  committed and `make check` fails when they are stale.
 
 ### Coding style inside the core
 
