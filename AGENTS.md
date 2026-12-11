@@ -14,8 +14,10 @@ the translated code, so the Rust in a verified crate must stay inside what Charo
 
 The generated Lean under `lean/SeedbedPython/` (`Types.lean`, `Funs.lean`) is committed. Never edit
 it by hand: change the Rust and run `make translate`. `make verify` fails when a fresh translation
-changes a committed file, adds a file git does not track, or no longer produces a committed file. Hand-written proofs live in
-`lean/Proofs/`.
+changes a committed file, adds a file git does not track, or no longer produces a committed
+file. Hand-written Lean lives in two places: the specification of the grammar in `lean/Spec/` (a
+PEG semantics, the grammar, the tree actions, examples checked against CPython's trees) and the
+proofs in `lean/Proofs/`, with the parser's under `lean/Proofs/Parser/`.
 
 A crate is verified when its `Cargo.toml` has:
 
@@ -39,11 +41,12 @@ make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aene
 denied, tests, `tools/check_core.py`, `make grammar`, `make tokens`, which compares our tokens
 with CPython's `tokenize` on the files in `crates/seedbed_python/resources/tokens/` and checks
 that both seedbed and CPython (`tokenize` or `compile`) refuse every file in
-`crates/seedbed_python/resources/tokens_reject/`, and `make verify`, which
-retranslates the crate, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit`
-or `native_decide` appears in `lean/Proofs` or `lean/SeedbedPython`, or if `omega`, `set_option` or
-a comment appears in `lean/Proofs`, and builds the Lean project with warnings as errors. The pre-commit hook runs the same target
-(`git config core.hooksPath .githooks`).
+`crates/seedbed_python/resources/tokens_reject/`, and `make verify`, which retranslates the
+crate, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit` or
+`native_decide` appears in `lean/Proofs`, `lean/Spec` or `lean/SeedbedPython`, or if `omega`,
+`set_option` or a comment appears in `lean/Proofs` or `lean/Spec`, and builds the three Lean
+libraries `SeedbedPython`, `Spec` and `Proofs` with `lake build --wfail`, warnings as errors. The
+pre-commit hook runs the same target (`git config core.hooksPath .githooks`).
 
 `make grammar` checks that every rule of `crates/seedbed_python/grammar/python.gram` reachable from
 `file` (without the `invalid_*` rules) has a `parse_<rule>` function and a `parse_<rule>_spec`
@@ -233,6 +236,706 @@ Enforced by `tools/check_core.py` on non-test code.
 - No imports inside functions.
 - No `Cell`, `RefCell`, `Rc`, `Arc` or atomics (clippy `disallowed-types`).
 
+## Parser template
+
+Every rule is one function in `parser/statement.rs` or `parser/expression.rs` with this signature:
+
+```rust
+pub(super) fn parse_<rule>(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId>
+```
+
+`Step<T>` is `Result<Option<Hit<T>>, ParseError>`, defined in `parser.rs` with the state:
+
+```rust
+struct Parser {
+    tokens: Vec<Token>,
+    nodes: Vec<Node>,
+    memo: Vec<MemoRow>,
+}
+
+struct Hit<T> {
+    value: T,
+    end: usize,
+}
+
+type Step<T> = Result<Option<Hit<T>>, ParseError>;
+```
+
+- `Ok(Some(Hit { value, end }))`: matched; `end` is the index of the first significant token the
+  rule did not consume.
+- `Ok(None)`: no match; the caller's position is unchanged, because a position is a value.
+- `Err(_)`: hard failure, passed up with `?`: `InvalidSyntax`, `TooDeep { offset }` from the depth
+  budget, or `TooLarge` when the arena outgrows `u32`.
+
+`T` is `NodeId`, or `Vec<NodeId>` for `statements`, `statement` and `simple_stmts`, whose CPython
+actions return a list. `state.tokens` holds the significant tokens only (no `Comment`, no
+`NonLogicalNewline`), `state.nodes` is the arena, and `state.memo` has one `MemoRow` per
+significant token with one `Memo` field per memoised or left-recursive rule.
+
+Helpers, in `parser.rs` unless named otherwise:
+
+- `at(state, pos, kind)`: the token at `pos` has kind `kind` (`false` past the end). Hard keywords
+  are kinds (`KwPass`, `KwIf`).
+- `at_soft_keyword(source, state, pos, word)`: a `Name` token whose text is `word` (`b"type"`).
+- `optional(state, pos, kind)`: `[tok]`, returns `pos + 1` or `pos`.
+- `descend(state, pos, budget)`: `Err(TooDeep)` when `budget` is 0, otherwise `Ok(budget - 1)`.
+- `no_match()`, `matched(value, end)`, and `not_yet()`, the stub body, which is `no_match()`.
+- `memoized(source, state, pos, budget, Memoized::X)`: returns the memo entry, or on `Unknown`
+  runs `memo_dispatch`, which calls `x_raw`, and stores the result with `remember`.
+- `left_recursive(source, state, pos, budget, Memoized::X)`: returns the memo entry, or on
+  `Unknown` runs `grow`: store the seed (first `NoMatch`), run `x_raw`, and repeat while the match
+  ends further right than the seed; the last seed is the answer.
+- `repeat_separated(source, state, budget, Separated::X, first_item(value, end))`: the rest of a
+  gather `sep.e+` after its first element. `Separated` names the separator and the element rule
+  (`separator`, `separated_item`); add a variant for a new gather.
+- In `parser/action.rs`: `finish(state, kind, start, end)` pushes a node whose range runs from the
+  start of token `start` to the end of token `end - 1` and returns `matched(node, end)`;
+  `add_node`, `store_name` (a `Name` in `Store` context), `singleton_seq`, `seq_extend`. Port
+  CPython's `_PyPegen_*` helpers here.
+
+The shape of a rule:
+
+- It calls `descend` first and passes the smaller budget to every call. A helper that is not a
+  rule only descends when it is on a cycle the rules' own `descend` does not cover (`conditional`
+  and `unary` do).
+- It tries the alternatives in grammar order. The first alternatives are helpers returning
+  `Step<NodeId>`, each followed by `if let Some(hit) = found { return Ok(Some(hit)); }`; the last
+  alternative is returned directly.
+- An alternative tests tokens with `at` and returns `no_match()` on a mismatch, calls rules and
+  returns `no_match()` on `None`, and ends with `finish`.
+- A loop is in its own function, and it continues only while the end moves right
+  (`hit.end > sequence.end`), so the token index bounds it.
+
+Plain alternatives, one token (`pass_stmt: 'pass'`):
+
+```rust
+pub(super) fn parse_pass_stmt(
+    _source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::KwPass) {
+        return no_match();
+    }
+    finish(state, NodeKind::Pass, pos, pos + 1)
+}
+```
+
+Plain alternatives, two of them (`raise_stmt: 'raise' expression ['from' expression] | 'raise'`):
+
+```rust
+pub(super) fn parse_raise_stmt(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    let found = raise_with_exception(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    if !at(state, pos, TokenKind::KwRaise) {
+        return no_match();
+    }
+    let kind = NodeKind::Raise {
+        exc: None,
+        cause: None,
+    };
+    finish(state, kind, pos, pos + 1)
+}
+
+fn raise_with_exception(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwRaise) {
+        return no_match();
+    }
+    let found = parse_expression(source, state, pos + 1, budget)?;
+    let Some(exc) = found else {
+        return no_match();
+    };
+    let found = raise_cause(source, state, exc.end, budget)?;
+    let (cause, end) = match found {
+        Some(hit) => (Some(hit.value), hit.end),
+        None => (None, exc.end),
+    };
+    let kind = NodeKind::Raise {
+        exc: Some(exc.value),
+        cause,
+    };
+    finish(state, kind, pos, end)
+}
+
+fn raise_cause(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwFrom) {
+        return no_match();
+    }
+    parse_expression(source, state, pos + 1, budget)
+}
+```
+
+A repetition (`statements: statement+`), with its loop in its own function:
+
+```rust
+pub(super) fn parse_statements(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<Vec<NodeId>> {
+    let budget = descend(state, pos, budget)?;
+    let empty = Sequence {
+        items: Vec::new(),
+        end: pos,
+    };
+    let sequence = repeat_statement(source, state, budget, empty)?;
+    if sequence.end == pos {
+        return no_match();
+    }
+    matched(sequence.items, sequence.end)
+}
+
+fn repeat_statement(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError> {
+    let mut sequence = sequence;
+    loop {
+        let found = parse_statement(source, state, sequence.end, budget)?;
+        match found {
+            Some(hit) if hit.end > sequence.end => {
+                sequence.items = seq_extend(sequence.items, &hit.value);
+                sequence.end = hit.end;
+            }
+            Some(_) | None => return Ok(sequence),
+        }
+    }
+}
+```
+
+A lookahead (`named_expression: assignment_expression | expression !':='`): the lookahead tests a
+token after the match and never moves the position.
+
+```rust
+pub(super) fn parse_named_expression(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    let found = parse_assignment_expression(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    expression_without_walrus(source, state, pos, budget)
+}
+
+fn expression_without_walrus(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = parse_expression(source, state, pos, budget)?;
+    let Some(hit) = found else {
+        return no_match();
+    };
+    if at(state, hit.end, TokenKind::ColonEqual) {
+        return no_match();
+    }
+    Ok(Some(hit))
+}
+```
+
+A cut (`assignment_expression: NAME ':=' ~ expression`). After the cut a failure returns
+`no_match()` from the whole rule instead of trying a later alternative. This rule has one
+alternative, so the cut has no code of its own; no rule with a cut before a later alternative is
+written yet, and neither is a forced token (`&&':'`), which returns `Err(ParseError::InvalidSyntax)`
+on a mismatch.
+
+```rust
+pub(super) fn parse_assignment_expression(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Name) || !at(state, pos + 1, TokenKind::ColonEqual) {
+        return no_match();
+    }
+    let found = parse_expression(source, state, pos + 2, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    let target = store_name(state, pos)?;
+    let kind = NodeKind::NamedExpr {
+        target,
+        value: value.value,
+    };
+    finish(state, kind, pos, value.end)
+}
+```
+
+A memoised rule (`factor (memo)`): `parse_factor` descends and calls `memoized`, and the
+alternatives are in `factor_raw`.
+
+```rust
+pub(super) fn parse_factor(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    memoized(source, state, pos, budget, Memoized::Factor)
+}
+
+pub(super) fn factor_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = unary(source, state, pos, budget, Unary::Plus)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = unary(source, state, pos, budget, Unary::Minus)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = unary(source, state, pos, budget, Unary::Invert)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_power(source, state, pos, budget)
+}
+```
+
+A left-recursive rule (`sum: sum '+' term | sum '-' term | term`): the same with
+`left_recursive`. The left operand calls `parse_sum` again at the same position, which reads the
+seed from the memo.
+
+```rust
+pub(super) fn parse_sum(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    left_recursive(source, state, pos, budget, Memoized::Sum)
+}
+
+pub(super) fn sum_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = binary(source, state, pos, budget, Binary::Add)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = binary(source, state, pos, budget, Binary::Subtract)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_term(source, state, pos, budget)
+}
+```
+
+```rust
+fn binary(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    which: Binary,
+) -> Step<NodeId> {
+    let found = binary_left(source, state, pos, budget, which)?;
+    let Some(left) = found else {
+        return no_match();
+    };
+    if !at(state, left.end, binary_token(which)) {
+        return no_match();
+    }
+    let found = binary_right(source, state, left.end + 1, budget, which)?;
+    let Some(right) = found else {
+        return no_match();
+    };
+    let kind = NodeKind::BinOp {
+        left: left.value,
+        op: binary_operator(which),
+        right: right.value,
+    };
+    finish(state, kind, pos, right.end)
+}
+```
+
+A new memoised or left-recursive rule adds a `Memoized` variant and a `MemoRow` field, with arms
+in `empty_row`, `row_get`, `row_put` and `memo_dispatch`, and in Lean `memoAt`
+(`lean/Proofs/Parser/Basic.lean`) and `specRule` (`lean/Proofs/Parser/Bridge.lean`).
+
+A stub, for a rule that is called but not written yet:
+
+```rust
+pub(super) fn parse_compound_stmt(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+```
+
+Pending lists (convention D of the plan). `make grammar` reads the source of
+`crates/seedbed_python/src` and `lean/Proofs`:
+
+- A required rule with no `parse_<rule>` function, or whose body is `not_yet()`, must be listed in
+  `crates/seedbed_python/grammar/pending_functions.txt`. A function with any other body must not
+  be listed, so the check cannot see a rule with missing alternatives: replace a stub only with
+  every alternative that is not `invalid_*`, calling stubs for the rules it needs that are not
+  written yet, and remove the name in the same change.
+- A required rule with no `theorem parse_<rule>_spec` must be listed in `pending_proofs.txt`; a
+  proved one must not be.
+- Names are only ever removed. `theorems.txt` lists the theorems that must stay.
+
+The depth budget. `MAX_DEPTH` (see Parser above) bounds the stack only if every function on a
+recursion cycle of the call graph calls `descend`, or sits a constant number of frames below one
+that does. A rule that joins a cycle, or makes a new one, needs a new measurement: the debug stack
+cost of one level of the new cycle against a 2 MiB thread. There is no committed probe; measure
+with a throwaway test that parses the deepest accepted input of the cycle on a default test
+thread, then set `MAX_DEPTH`, `ACCEPTED` and the counts in
+`deepest_accepted_prefix_chains_fit_a_default_thread` in `parser.rs`, and the figures in Parser
+above.
+
+`rank` (`lean/Proofs/Parser/Step.lean`). Every rule and every stub has a rank, and a rule must rank
+above every rule it can call at its own position without consuming a token (`sum` 30 above `term`
+29, `atom` 24 above `group` 23; the stubs `arguments` and `slices` are 44). The memo proofs use
+it: a rule never finds its own seed, because seeds on the stack at the same position belong to
+rules of higher rank. Give each new rule or stub its rank when it is added.
+
+## Proof template
+
+What is proved for the parser and what is not, by shape:
+
+- Every function returns (all shapes): `parse_total` in `lean/Proofs/Parser/Total.lean`.
+- Plain alternatives: `parse_pass_stmt_spec`, the full convention C theorem.
+- Memoised: `parse_factor_step`. Cut: `parse_assignment_expression_step`. Left recursion:
+  `parse_sum_step`. These are step lemmas: they prove the rule from hypotheses about its callees.
+- Repetition and lookahead: no proved template yet. The other 24 written rules, among them
+  `statements`, `conjunction`, `named_expression` and `primary`, are proved only to return.
+
+The plain shape, complete:
+
+```lean
+theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
+    (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser) (pos b : Usize)
+    (seeds : Seeds) (hg : Good toks s) (hr : Room toks)
+    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val) :
+    statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
+      MemoCorrect st (specSrc src) (specToks toks) seeds s'.nodes.val s'.memo.val ∧
+      Agrees st (specSrc src) (specToks toks) .pass_stmt pos.val (b.val / 2) s'.nodes.val r ⦄ := by
+  have ht := hg.1
+  unfold statement.parse_pass_stmt
+  step with descend_exact as ⟨r, hr0⟩
+  step as ⟨cf, hcf⟩
+  rcases hr0 with ⟨v, rfl⟩ | ⟨hb0, o, rfl⟩
+  · cases cf with
+    | Break e => cases e with
+      | Ok x => exact nomatch x
+      | Err e => simp [unbranch] at hcf
+    | Continue x =>
+      simp only []
+      step with at_pass_spec s pos as ⟨bb, hbb⟩
+      split
+      · rename_i hb
+        obtain ⟨hlt, hk⟩ := hbb.mp hb
+        step as ⟨i, hi⟩
+        unfold action.finish
+        step with add_node_next toks s tree.NodeKind.Pass pos i hg hr hlt hi as ⟨r2, s2, g1, g2, g3, g4⟩
+        have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds s2.nodes.val s2.memo.val := by
+          rw [g3]; exact hm.grow g2.2
+        rcases g4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hn⟩
+        · step*
+          all_goals first
+            | (simp_all [unbranch]; done)
+            | (refine ⟨g1, g2, g3, hm2, ?_⟩
+               cases residual with
+               | Ok x => exact nomatch x
+               | Err e =>
+                 have hc := ‹cf = core.ops.control_flow.ControlFlow.Break _›
+                 subst hc
+                 simp only [unbranch, core.result.Result.Err.injEq] at cf_post
+                 subst cf_post
+                 subst r1_post
+                 simpa [Agrees, resErr] using hlen)
+        · have hlt' : pos.val < toks.val.length := by rw [← ht]; exact hlt
+          have hk2 : (toks.val[pos.val]).kind = .KwPass := by simp only [← ht]; exact hk
+          have hk' : Spec.kindAt (specToks toks) pos.val = some .KwPass := by
+            rw [kindAt_specToks]
+            simp [hlt', hk2]
+          step*
+          all_goals first
+            | (simp_all [unbranch]; done)
+            | (have hc := ‹cf = core.ops.control_flow.ControlFlow.Break _›
+               subst hc
+               cases ‹core.result.Result Never error.ParseError› with
+               | Ok x => exact nomatch x
+               | Err e => simp [unbranch] at cf_post)
+            | (refine ⟨g1, g2, g3, hm2, ?_⟩
+               have hc := ‹cf = core.ops.control_flow.ControlFlow.Continue _›
+               subst hc
+               simp only [unbranch, core.result.Result.Ok.injEq] at cf_post
+               subst cf_post
+               subst r1_post
+               have ha := pass_ans st (specSrc src) (specToks toks) pos.val
+               simp only [hk', ↓reduceIte] at ha
+               refine ⟨.pass (Spec.extra (specToks toks) pos.val (pos.val + 1)), ?_, ?_⟩
+               · rw [hi]; exact ha
+               · rw [extra_pass toks pos.val hlt' hk2]
+                 subst ht
+                 exact pass_means _ _ _ _ hid hn)
+      · rename_i hb
+        step*
+        refine ⟨hg, Grow.refl s, ?_⟩
+        refine ⟨hm, ?_⟩
+        have hk' : Spec.kindAt (specToks toks) pos.val ≠ some .KwPass := by
+          rw [kindAt_specToks]
+          intro h
+          apply hb
+          apply hbb.mpr
+          simp only [← ht, Option.map_eq_some_iff] at h
+          obtain ⟨t, ht1, ht2⟩ := h
+          have hl : pos.val < s.tokens.val.length := by
+            by_contra hc
+            simp [hc] at ht1
+          refine ⟨hl, ?_⟩
+          simp [hl] at ht1
+          rw [ht1]
+          exact ht2
+        have ha := pass_ans st (specSrc src) (specToks toks) pos.val
+        simp only [hk', ↓reduceIte] at ha
+        subst r1_post
+        exact ha
+  · cases cf with
+    | Continue x => simp [unbranch] at hcf
+    | Break e =>
+      cases e with
+      | Ok x => exact nomatch x
+      | Err e =>
+        simp [unbranch] at hcf
+        subst hcf
+        step*
+        refine ⟨hg, Grow.refl s, ?_⟩
+        refine ⟨hm, ?_⟩
+        subst r1_post
+        have hb' : b.val = 0 := hb0
+        simp only [resErr, Agrees, hb', Nat.zero_div]
+        exact parseRule_zero st _ _ _ _
+```
+
+`Agrees` (`Bridge.lean`) ties a Rust result to the specification at fuel `b / 2`:
+
+```lean
+def SpecAns {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
+    (rule : Spec.Rule X) (p : Nat) (o : Spec.Outcome Spec.Value) : Prop :=
+  ∃ n₀, ∀ n, n₀ ≤ n → Spec.parseRule (Spec.grammar st) src toks n rule p = some o
+```
+
+```lean
+def Agrees {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
+    (rule : Spec.Rule X) (p fuel : Nat) (nodes : List tree.Node) :
+    core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
+  | .Ok none => SpecAns st src toks rule p .noMatch
+  | .Ok (some hit) => ∃ v, SpecAns st src toks rule p (.matched (.node v) hit.«end».val) ∧
+    Means nodes hit.value v
+  | .Err .InvalidSyntax => SpecAns st src toks rule p .error
+  | .Err (.TooDeep _) => Spec.parseRule (Spec.grammar st) src toks fuel rule p = none
+  | .Err .TooLarge => U32.max < nodes.length
+```
+
+A step lemma proves `RuleSpec` (`Step.lean`), the convention C statement for a rule that returns a
+`NodeId`:
+
+```lean
+def RulePost {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
+    (src : Slice U8) (seeds : Seeds) (rule : Spec.Rule X) (pos : Usize) (fuel : Nat) (s : Parser)
+    (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) (s' : Parser) : Prop :=
+  Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧ Solid toks r ∧
+    IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds s'.nodes.val s'.memo.val) ∧
+    Agrees st (specSrc src) (specToks toks) rule pos.val fuel s'.nodes.val r ∧
+    IfOk r (MemoSolid toks s'.memo.val)
+```
+
+```lean
+def RuleSpec {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
+    (src : Slice U8) (rule : Spec.Rule X) (f : RuleFn) (b : Usize) : Prop :=
+  ∀ seeds s pos, EndsEof toks → SeedsFit rule seeds pos.val → Good toks s →
+    pos.val < toks.val.length → s.memo.val.length = toks.val.length → MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val →
+    MemoSolid toks s.memo.val →
+    f src s pos b ⦃ r s' => RulePost st toks src seeds rule pos (b.val / 2) s r s' ⦄
+```
+
+The left-recursive shape, complete; the seed-growing loop itself is `left_recursive_step` in
+`Grow.lean`, shared by every left-recursive rule, which matches Rust's `grow_loop` with
+`Spec.growLoop`, so a new left-recursive rule proves only its `<rule>_dispatch` (one round of its
+raw body against `roundOf`) and copies this:
+
+```lean
+theorem parse_sum_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
+    (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
+    (hT : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .term expression.parse_term c) :
+    RuleSpec st toks src .sum expression.parse_sum b := by
+  intro seeds s pos he hfit hg hp hml hm hms
+  unfold expression.parse_sum
+  step with descend_full as ⟨r0, hr0⟩
+  step as ⟨cf, hcf⟩
+  rcases hr0 with ⟨x, rfl, hx⟩ | ⟨hb0, o, rfl⟩
+  · cases cf with
+    | Break e => cases e with
+      | Ok y => exact nomatch y
+      | Err e => simp [unbranch] at hcf
+    | Continue y =>
+      simp only [unbranch, core.result.Result.Ok.injEq] at hcf
+      subst hcf
+      simp only []
+      have hfuel : (x.val + 1) / 2 = b.val / 2 := by rw [hx]
+      rw [← hfuel]
+      exact left_recursive_step st toks src seeds .Sum s pos x rfl
+        (by simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, specRule,
+          Spec.Rule.leftRecursive])
+        hfit hg hp hml hm hms (sum_dispatch st toks src seeds pos x he hr hfit hp (hT x hx))
+  · cases cf with
+    | Continue y => simp [unbranch] at hcf
+    | Break e =>
+      cases e with
+      | Ok y => exact nomatch y
+      | Err e =>
+        simp [unbranch] at hcf
+        subst hcf
+        step*
+        subst r1_post
+        refine ⟨hg, Grow.refl s, trivial, trivial, trivial, ?_, trivial⟩
+        simp only [resErr, Agrees, hb0, Nat.zero_div]
+        exact parseRule_zero st _ _ _ _
+```
+
+The memoised shape (proof: `lean/Proofs/Parser/Factor.lean`, `parse_factor_step`, about 85 lines:
+look the entry up, on `Unknown` run `factor_raw_step` and store with `memo_update`, otherwise read
+the entry back through `MemoCorrect`):
+
+```lean
+theorem parse_factor_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
+    (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
+    (hF : ∀ c, c.val + 2 = b.val → RuleSpec st toks src .factor expression.parse_factor c)
+    (hP : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .power expression.parse_power c) :
+    RuleSpec st toks src .factor expression.parse_factor b := by
+```
+
+The cut shape (proof: `lean/Proofs/Parser/Assign.lean`, `parse_assignment_expression_step`; the
+specification's cut is local, `Spec.execSeq` turns a failure after it into `cutFail` and
+`Spec.execChoice` into a failure of the choice):
+
+```lean
+theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
+    (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
+    (hE : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .expression expression.parse_expression c) :
+    RuleSpec st toks src .assignment_expression expression.parse_assignment_expression b := by
+```
+
+Totality of a descending function, and of a loop, from `Total.lean`:
+
+```lean
+theorem parse_sum_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_sum src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.parse_sum
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+```
+
+```lean
+@[step]
+theorem repeat_separated_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (which : Separated) (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (hq : SeqOk toks q) :
+    repeat_separated_loop src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold repeat_separated_loop
+  auto_total
+termination_by Usize.max - q.«end».val
+decreasing_by scalar_decr_tac
+```
+
+The method for the mutual group:
+
+- The measure is the budget. Every rule calls `descend` before any call, so its callees run at a
+  smaller budget; the proofs are a strong induction on `b.val`. Loops are measured by
+  `termination_by Usize.max - end`, because they continue only when the end moves right.
+- Totality. `AllD toks b` bundles, at one budget, the totality statement (`Good`, `Grow`,
+  `HitOk`) of the 25 functions that call `descend`: the descending rules plus `conditional` and
+  `unary`. Each `<f>_total` takes `ih : ∀ b' < b, AllD toks b'`, steps over `descend`, obtains
+  `AllD` at the smaller budget from `ih`, and closes the body with `auto_total` (`step*`); the
+  calls reach the induction hypothesis through the `@[step]` lemmas `<f>_of`, which read a field
+  of `AllD`. Functions that do not descend (the `_raw` bodies, helpers, loops, `memoized`,
+  `grow`) get one lemma each under `hD : AllD toks b`, proved in call-graph order before their
+  callers. `allD` is the induction, and `parse_total` gives `Returns toks b`, all 71 functions.
+  Most of these lemmas are mechanical and alike: write a new one by copying its neighbour.
+- Correctness. A step lemma assumes `RuleSpec` of each callee at the budget it is called with
+  (`c.val + 1 = b.val`, or `+ 2` when a helper descends in between) and proves `RuleSpec` of the
+  rule at `b`. The induction that assembles the step lemmas into unconditional
+  `parse_<rule>_spec` theorems is not written yet.
+- The memo invariant is carried in `RuleSpec`'s hypotheses and `RulePost`. `MemoCorrect st src
+  toks seeds nodes memo`: every memo entry is `Unknown` or the specification's answer
+  (`EntryOk`), except entries in `seeds`, which hold the current seed of a left-recursive rule
+  being grown there (`SeedOk`). `Seeds` is the set of those seeds, the growing calls on the stack;
+  `addSeed` adds one around a dispatch. `SeedsFit rule seeds pos`: every seed is at an earlier
+  position, or at `pos` for a rule of higher `rank`, so `SeedsFit.none_at` shows that the rule's
+  own entry is not a seed. `MemoSolid`: a memoised match never ends right after a layout token.
+  `IfOk r P`: `MemoCorrect` and `MemoSolid` are promised only when the result is `Ok`; an `Err`
+  ends the parse and the memo is never read again.
+- Stubs. The specification is `Spec.grammar st` for any `st : Spec.Stubs X` (the bodies, left
+  recursion and actions of the stub rules), and `Spec.Rule X` has `ext (x : X)` for rules added
+  later, so every theorem holds whatever the stubs turn out to be. `Spec.noMatchStubs` is the
+  instance that matches the Rust stubs (`not_yet` never matches); `parse_returns` uses it, and a
+  step lemma for a rule that calls a stub must use it or assume the stub's answer. No such step
+  lemma exists yet. When a stub is replaced: its `_total` lemma in `Helpers.lean` becomes a real
+  proof, and joins `AllD` and `Returns` if the function descends; the rule moves from
+  `noMatchBodies` into `Rule.written` and `Spec/Actions.lean`; every step lemma of a caller that
+  relied on the stub not matching is re-proved; its `rank` is checked.
+
+Known gaps:
+
+- `Room` assumes `U32.max < Usize.max`, a `usize` wider than 32 bits.
+- `Agrees` excuses `TooDeep` when the specification runs out of fuel at `b / 2`, and the
+  specification's fuel counts repetitions as well as rule calls. So for a file of more than about
+  416 flat statements the specification runs out at `b / 2` and the theorem would excuse a
+  `TooDeep` that the nesting of the input does not explain.
+- `file` does not fit `RulePost`: its match ends after `EndOfFile`, a layout token, which `Solid`
+  excludes. `parse_file_correct` is not proved.
+
 ## Testing
 
 - The oracle is CPython. Token streams are compared with `tokenize`, trees with `ast.dump`, on the
@@ -269,8 +972,10 @@ the Rust:
 When a rule above is confirmed or corrected against the toolchain, update `tools/check_core.py`
 and this file together.
 
-Proved, in `lean/Proofs` (no `sorry`, no new axiom; `#print axioms` on both theorems below lists
-only `propext`, `Classical.choice` and `Quot.sound`):
+Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print axioms` on
+`tokenize_total`, `tokenize_well_formed`, `parse_total`, `parse_file_total`,
+`tokenize_then_parse`, `parse_pass_stmt_spec` and the three step lemmas below lists only
+`propext`, `Classical.choice` and `Quot.sound`):
 
 - `tokenize_total`: for every source of `n` bytes with `2 * n + 2 ≤ Usize.max`, `tokenize`
   returns `Ok` or `Err`. It never panics: no integer overflow, no index out of bounds, no failed
@@ -282,35 +987,84 @@ only `propext`, `Classical.choice` and `Quot.sound`):
   token is `EndOfFile` with range `source.len()..source.len()`; and every byte before the first
   token or between two neighbouring tokens is a space (`0x20`). So every byte of the source is
   inside exactly one token or is a space in a gap, and the source can be rebuilt from the tokens.
+  `tokenize_count` adds that there are at most `2 * n + 2` tokens.
 - `lean/Proofs/Cursor.lean`: the byte scanners stay inside the source, and `scan_spaces` skips
   only spaces and stops at a byte that is not a space.
 - `lean/Proofs/Keywords.lean`: the keyword lookup never panics on a name inside the source.
 - `lean/Proofs/Operator.lean`: an operator is 1 to 3 bytes, and a byte it reads past the first is
   not the `0` that `byte_at` returns past the end, so the operator ends inside the source.
+- `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
+  wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
+  the parser's mutual group returns; the arena only grows by appending, the memo keeps its
+  length, and every match ends inside the token list and names a node in the arena.
+  `parse_file_total` is the same for `parse_file`.
+- `parse_returns` (`lean/Proofs/Parser/Entry.lean`): `parse` never panics, and a tree it returns
+  has its root inside the arena. `tokenize_then_parse`: tokenizing and then parsing never panics,
+  for every source of `n` bytes with `2 * n + 4 ≤ Usize.max` on a `usize` wider than `u32`.
+- `parse_pass_stmt_spec`: the full statement of convention C for `pass_stmt`: it returns, the
+  arena only grows, the memo is untouched and stays correct, and the result agrees with the
+  specification (see Proof template).
+- `parse_factor_step`, `parse_assignment_expression_step`, `parse_sum_step`: `factor`,
+  `assignment_expression` and `sum` agree with the specification, given that the rules they call
+  do at a smaller budget.
+- `lean/Spec/Examples.lean`: 45 examples, checked by `decide +kernel`, where the specification
+  parses a small program into the tree `ast.parse` gives.
 
 Not proved: that the tokens agree with Python's lexical rules (the token kinds, `Indent` and
 `Dedent`, `Newline` against `NonLogicalNewline`, which inputs are errors). That is only tested,
 by the unit tests and by `make tokens` against CPython. Nothing is proved about when `tokenize`
-returns `Err`.
+returns `Err`. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
+for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
+lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
+with CPython is only tested, by the unit tests in `parser.rs` and the examples in
+`lean/Spec/Examples.lean`.
 
 ## Proof cost
 
-- Rust in the verified crate `crates/seedbed_python/src`: 768 lines outside `#[cfg(test)]`
-  modules, 1013 in total.
-- Generated Lean: 1385 lines (`Funs.lean` 1221, `Types.lean` 164).
-- Hand-written Lean: 1156 lines (`Proofs/Spec.lean` 27, `Proofs/Cursor.lean` 183,
-  `Proofs/Keywords.lean` 118, `Proofs/Operator.lean` 138, `Proofs/Tokenize.lean` 690).
-- `make verify` (retranslation with Charon and Aeneas, then `lake build --wfail`) on an Apple
-  silicon Mac: 44 s cold, 6 s warm. Cold means after `rm -rf lean/.lake/build` only, with the
-  Mathlib and Aeneas builds in `lean/.lake/packages` and the Charon cargo cache kept; warm means
-  nothing changed since the last run.
-- Changes the Rust needed: the three listed in Status above (a variable renamed from `lexer` to
-  `state`, `is_digit` without `u8::is_ascii_digit`, the `levels` count instead of `Vec::pop`), all
-  forced by the toolchain. The proofs needed no further change to the Rust.
-- Hardest steps: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the measure and the
-  token count bound needs two facts about the indentation stack that only hold together
-  (`levels = 0` implies `indent = 0`, and `outer_indents[0] = 0` while `levels > 0`), so that a
-  `Dedent` token never grows `tokens.len() + levels`; and `Ordered` and `GapsAreSpaces` over a
-  pushed token, which are statements about neighbouring list indices.
+Measured at the merge of the spine parser, its specification and its proofs (Batch 2) and the
+tokenizer's operators and keywords (Batch 3). Lines are `wc -l`; "outside tests" stops each file at
+its `#[cfg(test)]` line.
+
+- Rust in the verified crate `crates/seedbed_python/src`: 3127 lines outside `#[cfg(test)]`
+  modules, 3905 in total. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 2345 and 2878 of
+  them: 28 rules written, 26 stubs.
+- Generated Lean: 6087 lines (`Funs.lean` 5658, `Types.lean` 429).
+- Hand-written Lean: 7712 lines. Specification `lean/Spec`: 1639 (`Peg.lean` 210,
+  `PegLemmas.lean` 551, `Grammar.lean` 295, `Actions.lean` 303, `Examples.lean` 280). Proofs
+  `lean/Proofs`: 6073, of which the tokenizer 1171 (`Spec.lean` 27, `Cursor.lean` 183,
+  `Keywords.lean` 118, `Operator.lean` 138, `Tokenize.lean` 705) and the parser,
+  `lean/Proofs/Parser`, 4902 (`Total.lean` 1103, `Factor.lean` 676, `Sum.lean` 653, `Grow.lean`
+  438, `Helpers.lean` 363, `Basic.lean` 319, `Assign.lean` 268, `Pass.lean` 231, `Step.lean` 230,
+  `Bridge.lean` 214, `Top.lean` 142, `Memo.lean` 135, `Entry.lean` 130).
+- `make verify` on an Apple silicon Mac: 106 s cold (`rm -rf lean/.lake/build && time make
+  verify`), 38 s warm (`time make verify` again, nothing changed). Cold means after
+  `rm -rf lean/.lake/build` only, with Mathlib in `lean/.lake/packages`, the Aeneas library build
+  in `.tools/aeneas` and the Charon cargo cache kept. Most of the warm time is Aeneas:
+  `time make translate` takes 31 s, nearly all of it in Aeneas, against about 1.6 s reported for
+  the tokenizer alone. `lake build --wfail` alone, warm, takes 4 s. The slowest modules cold:
+  `Proofs.Parser.Total` 22 s, `Proofs.Parser.Basic` 10 s, `Spec.Peg` 10 s, `SeedbedPython.Funs`
+  9.8 s, `Spec.Examples` 9.4 s, `Proofs.Parser.Factor` 8.4 s, `SeedbedPython.Types` 7.8 s.
+- Translation of the parser (Task 2.2 of the plan): every function translates, with no external
+  function and no `axiom`. The recursive functions form one `mutual` block in `Funs.lean` of 71
+  `partial_fixpoint` definitions and 2703 lines (84 `partial_fixpoint` in the file), which
+  `lake build` checks in 9.8 s cold. A loop whose body calls its own enclosing recursion
+  (`repeat_separated_loop`, which calls `separated_item` and through it the rules) translates as
+  a member of that block. No construct had to change for Aeneas after it was written; the parser
+  was written inside the known limits from the start (`vec!` has no model, so `singleton_seq`
+  pushes into `Vec::new()`), and neither fallback of Task 2.2 was needed.
+- Changes the Rust needed for the tokenizer: the three listed in Status above (a variable renamed
+  from `lexer` to `state`, `is_digit` without `u8::is_ascii_digit`, the `levels` count instead of
+  `Vec::pop`), all forced by the toolchain. The parser proofs needed no change to the Rust.
+- Agent effort, in tool calls from the agents' reports. Batch 2: the parser, its translation, the
+  stack bound and the end-marker fix 83; the specification with two review fixes 67; the proofs,
+  three agents, 317; reviews about 165; about 632 in all. Batch 3 (tokenizer operators and
+  keywords): 45, and 30 for reviews.
+- Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
+  measure and the token count bound needs two facts about the indentation stack that only hold
+  together (`levels = 0` implies `indent = 0`, and `outer_indents[0] = 0` while `levels > 0`), so
+  that a `Dedent` token never grows `tokens.len() + levels`; and `Ordered` and `GapsAreSpaces`
+  over a pushed token, which are statements about neighbouring list indices. In the parser: the
+  memo invariant under seed growing (`Seeds`, `SeedsFit`, `rank`), and matching Rust's
+  `grow_loop` with `Spec.growLoop` (`Grow.lean`).
 
 `attic/` holds an earlier throwaway spike built on ruff and oxc. Do not build on it.
