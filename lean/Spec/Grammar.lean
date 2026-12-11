@@ -2,7 +2,7 @@ import Spec.Peg
 
 namespace Spec
 
-inductive Rule where
+inductive Rule (X : Type) where
   | file
   | statements
   | statement
@@ -57,6 +57,7 @@ inductive Rule where
   | arguments
   | slices
   | yield_expr
+  | ext (x : X)
   deriving DecidableEq, Repr
 
 namespace Body
@@ -65,19 +66,19 @@ open Peg
 
 def word (s : String) : List Nat := s.toList.map Char.toNat
 
-def rule (alts : List (List (Peg Rule))) : Peg Rule := .choice (alts.map .seq)
+def rule {X : Type} (alts : List (List (Peg (Rule X)))) : Peg (Rule X) := .choice (alts.map .seq)
 
-def file : Peg Rule := rule [[opt (ref .statements), tok .EndOfFile]]
+def file {X : Type} : Peg (Rule X) := rule [[opt (ref .statements), tok .EndOfFile]]
 
-def statements : Peg Rule := rule [[plus (ref .statement)]]
+def statements {X : Type} : Peg (Rule X) := rule [[plus (ref .statement)]]
 
-def statement : Peg Rule := rule [[ref .compound_stmt], [ref .simple_stmts]]
+def statement {X : Type} : Peg (Rule X) := rule [[ref .compound_stmt], [ref .simple_stmts]]
 
-def simple_stmts : Peg Rule := rule
+def simple_stmts {X : Type} : Peg (Rule X) := rule
   [ [ref .simple_stmt, notAhead (tok .Semi), tok .Newline]
   , [gather (tok .Semi) (ref .simple_stmt), opt (tok .Semi), tok .Newline] ]
 
-def simple_stmt : Peg Rule := rule
+def simple_stmt {X : Type} : Peg (Rule X) := rule
   [ [ref .assignment]
   , [ahead (soft (word "type")), ref .type_alias]
   , [ref .star_expressions]
@@ -93,72 +94,72 @@ def simple_stmt : Peg Rule := rule
   , [ahead (tok .KwGlobal), ref .global_stmt]
   , [ahead (tok .KwNonlocal), ref .nonlocal_stmt] ]
 
-def pass_stmt : Peg Rule := rule [[tok .KwPass]]
+def pass_stmt {X : Type} : Peg (Rule X) := rule [[tok .KwPass]]
 
-def raise_stmt : Peg Rule := rule
+def raise_stmt {X : Type} : Peg (Rule X) := rule
   [ [tok .KwRaise, ref .expression, opt (seq [tok .KwFrom, ref .expression])]
   , [tok .KwRaise] ]
 
-def star_expressions : Peg Rule := rule
+def star_expressions {X : Type} : Peg (Rule X) := rule
   [ [ref .star_expression, plus (seq [tok .Comma, ref .star_expression]), opt (tok .Comma)]
   , [ref .star_expression, tok .Comma]
   , [ref .star_expression] ]
 
-def star_expression : Peg Rule := rule
+def star_expression {X : Type} : Peg (Rule X) := rule
   [ [tok .Star, ref .bitwise_or]
   , [ref .expression] ]
 
-def expression : Peg Rule := rule
+def expression {X : Type} : Peg (Rule X) := rule
   [ [ref .disjunction, tok .KwIf, ref .disjunction, tok .KwElse, ref .expression]
   , [ref .disjunction]
   , [ref .lambdef] ]
 
-def named_expression : Peg Rule := rule
+def named_expression {X : Type} : Peg (Rule X) := rule
   [ [ref .assignment_expression]
   , [ref .expression, notAhead (tok .ColonEqual)] ]
 
-def assignment_expression : Peg Rule := rule
+def assignment_expression {X : Type} : Peg (Rule X) := rule
   [[tok .Name, tok .ColonEqual, cut, ref .expression]]
 
-def disjunction : Peg Rule := rule
+def disjunction {X : Type} : Peg (Rule X) := rule
   [ [ref .conjunction, plus (seq [tok .KwOr, ref .conjunction])]
   , [ref .conjunction] ]
 
-def conjunction : Peg Rule := rule
+def conjunction {X : Type} : Peg (Rule X) := rule
   [ [ref .inversion, plus (seq [tok .KwAnd, ref .inversion])]
   , [ref .inversion] ]
 
-def inversion : Peg Rule := rule
+def inversion {X : Type} : Peg (Rule X) := rule
   [ [tok .KwNot, ref .inversion]
   , [ref .comparison] ]
 
-def comparison : Peg Rule := rule
+def comparison {X : Type} : Peg (Rule X) := rule
   [ [ref .bitwise_or, plus (ref .compare_op_bitwise_or_pair)]
   , [ref .bitwise_or] ]
 
-def bitwise_or : Peg Rule := rule
+def bitwise_or {X : Type} : Peg (Rule X) := rule
   [ [ref .bitwise_or, tok .Vbar, ref .bitwise_xor]
   , [ref .bitwise_xor] ]
 
-def bitwise_xor : Peg Rule := rule
+def bitwise_xor {X : Type} : Peg (Rule X) := rule
   [ [ref .bitwise_xor, tok .Circumflex, ref .bitwise_and]
   , [ref .bitwise_and] ]
 
-def bitwise_and : Peg Rule := rule
+def bitwise_and {X : Type} : Peg (Rule X) := rule
   [ [ref .bitwise_and, tok .Amper, ref .shift_expr]
   , [ref .shift_expr] ]
 
-def shift_expr : Peg Rule := rule
+def shift_expr {X : Type} : Peg (Rule X) := rule
   [ [ref .shift_expr, tok .LeftShift, ref .sum]
   , [ref .shift_expr, tok .RightShift, ref .sum]
   , [ref .sum] ]
 
-def sum : Peg Rule := rule
+def sum {X : Type} : Peg (Rule X) := rule
   [ [ref .sum, tok .Plus, ref .term]
   , [ref .sum, tok .Minus, ref .term]
   , [ref .term] ]
 
-def term : Peg Rule := rule
+def term {X : Type} : Peg (Rule X) := rule
   [ [ref .term, tok .Star, ref .factor]
   , [ref .term, tok .Slash, ref .factor]
   , [ref .term, tok .DoubleSlash, ref .factor]
@@ -166,28 +167,28 @@ def term : Peg Rule := rule
   , [ref .term, tok .At, ref .factor]
   , [ref .factor] ]
 
-def factor : Peg Rule := rule
+def factor {X : Type} : Peg (Rule X) := rule
   [ [tok .Plus, ref .factor]
   , [tok .Minus, ref .factor]
   , [tok .Tilde, ref .factor]
   , [ref .power] ]
 
-def power : Peg Rule := rule
+def power {X : Type} : Peg (Rule X) := rule
   [ [ref .await_primary, tok .DoubleStar, ref .factor]
   , [ref .await_primary] ]
 
-def await_primary : Peg Rule := rule
+def await_primary {X : Type} : Peg (Rule X) := rule
   [ [tok .KwAwait, ref .primary]
   , [ref .primary] ]
 
-def primary : Peg Rule := rule
+def primary {X : Type} : Peg (Rule X) := rule
   [ [ref .primary, tok .Dot, tok .Name]
   , [ref .primary, ref .genexp]
   , [ref .primary, tok .Lpar, opt (ref .arguments), tok .Rpar]
   , [ref .primary, tok .Lsqb, ref .slices, tok .Rsqb]
   , [ref .atom] ]
 
-def atom : Peg Rule := rule
+def atom {X : Type} : Peg (Rule X) := rule
   [ [tok .Name]
   , [tok .KwTrue]
   , [tok .KwFalse]
@@ -199,12 +200,12 @@ def atom : Peg Rule := rule
   , [ahead (tok .Lbrace), choice [ref .dict, ref .set, ref .dictcomp, ref .setcomp]]
   , [tok .Ellipsis] ]
 
-def group : Peg Rule := rule
+def group {X : Type} : Peg (Rule X) := rule
   [[tok .Lpar, choice [ref .yield_expr, ref .named_expression], tok .Rpar]]
 
 end Body
 
-def Rule.written : Rule → Option (Peg Rule)
+def Rule.written {X : Type} : Rule X → Option (Peg (Rule X))
   | .file => some Body.file
   | .statements => some Body.statements
   | .statement => some Body.statement
@@ -259,10 +260,11 @@ def Rule.written : Rule → Option (Peg Rule)
   | .arguments => none
   | .slices => none
   | .yield_expr => none
+  | .ext _ => none
 
-def Rule.isStub (r : Rule) : Bool := r.written.isNone
+def Rule.isStub {X : Type} (r : Rule X) : Bool := r.written.isNone
 
-def Rule.leftRecursive : Rule → Bool
+def Rule.leftRecursive {X : Type} : Rule X → Bool
   | .bitwise_or => true
   | .bitwise_xor => true
   | .bitwise_and => true
@@ -272,7 +274,7 @@ def Rule.leftRecursive : Rule → Bool
   | .primary => true
   | _ => false
 
-def Rule.memoised : Rule → Bool
+def Rule.memoised {X : Type} : Rule X → Bool
   | .simple_stmt => true
   | .star_expression => true
   | .expression => true
@@ -283,11 +285,11 @@ def Rule.memoised : Rule → Bool
   | .await_primary => true
   | _ => false
 
-def spine (stub : Rule → Peg Rule) (r : Rule) : Peg Rule :=
+def spine {X : Type} (stub : Rule X → Peg (Rule X)) (r : Rule X) : Peg (Rule X) :=
   match r.written with
   | some body => body
   | none => stub r
 
-def noMatchBodies : Rule → Peg Rule := fun _ => Peg.never
+def noMatchBodies {X : Type} : Rule X → Peg (Rule X) := fun _ => Peg.never
 
 end Spec

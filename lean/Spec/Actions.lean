@@ -34,6 +34,7 @@ inductive Node where
   | starred (value : Node) (ctx : ExprContext) (span : Span)
   | name (ctx : ExprContext) (span : Span)
   | tuple (elts : List Node) (ctx : ExprContext) (span : Span)
+  | ext (kind : String) (children : List Node) (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -234,7 +235,7 @@ def groupAction : PTree Value → Value
   | .alt 0 (.seq [.tok _, .alt _ (.val v), .tok _]) => v
   | _ => .none
 
-def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
+def spineAction {X : Type} (toks : List Tok) (r : Rule X) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
   | .file => fileAction t
@@ -267,20 +268,22 @@ def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Val
   | .group => groupAction t
   | _ => .none
 
-structure Stubs where
-  body : Rule → Peg Rule
-  action : List Tok → Rule → Nat → Nat → PTree Value → Value
+structure Stubs (X : Type) where
+  body : Rule X → Peg (Rule X)
+  leftRec : Rule X → Bool
+  action : List Tok → Rule X → Nat → Nat → PTree Value → Value
 
-def grammar (s : Stubs) : Grammar Rule Value where
+def grammar {X : Type} (s : Stubs X) : Grammar (Rule X) Value where
   body := spine s.body
-  leftRec := Rule.leftRecursive
+  leftRec r := if r.isStub then s.leftRec r else r.leftRecursive
   action toks r p q t := if r.isStub then s.action toks r p q t else spineAction toks r p q t
 
-def noMatchStubs : Stubs where
+def noMatchStubs {X : Type} : Stubs X where
   body := noMatchBodies
+  leftRec _ := false
   action _ _ _ _ _ := .none
 
-def stubbedGrammar : Grammar Rule Value := grammar noMatchStubs
+def stubbedGrammar : Grammar (Rule Empty) Value := grammar noMatchStubs
 
 def isSignificant (t : Tok) : Bool :=
   match t.kind with
@@ -293,7 +296,7 @@ def endsWithEndOfFile (toks : List Tok) : Bool :=
   | some t => decide (t.kind = .EndOfFile)
   | none => false
 
-def parseFile (s : Stubs) (src : List Nat) (raw : List Tok) (fuel : Nat) : Option (Outcome Value) :=
+def parseFile {X : Type} [DecidableEq X] (s : Stubs X) (src : List Nat) (raw : List Tok) (fuel : Nat) : Option (Outcome Value) :=
   let toks := raw.filter isSignificant
   if endsWithEndOfFile toks then parseRule (grammar s) src toks fuel .file 0 else some .noMatch
 

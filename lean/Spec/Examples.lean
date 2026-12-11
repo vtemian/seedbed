@@ -8,7 +8,39 @@ def lex (ts : List (TokenKind × Nat × Nat)) : List Tok :=
   ts.map fun (k, s, e) => ⟨k, s, e⟩
 
 def check (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome Value) :=
-  parseFile noMatchStubs (Body.word src) (lex ts) 1000
+  parseFile (noMatchStubs (X := Empty)) (Body.word src) (lex ts) 1000
+
+def testBody : Rule Empty → Peg (Rule Empty)
+  | .compare_op_bitwise_or_pair => .choice [.seq [.tok .Less, .ref .bitwise_or]]
+  | .arguments => .choice [.seq [.ref .expression, .ahead (.tok .Rpar)]]
+  | .slices => .choice [.seq [.ref .expression]]
+  | .genexp => .choice [.seq [.tok .Lpar, .ref .named_expression, .tok .KwFor, .tok .Name,
+      .tok .KwIn, .ref .disjunction, .tok .Rpar]]
+  | .compound_stmt => .choice [.seq [.tok .KwIf, .ref .named_expression, .tok .Colon,
+      .ref .simple_stmts]]
+  | .yield_expr => .choice [.seq [.tok .KwYield]]
+  | _ => Peg.never
+
+def testAction (toks : List Tok) (r : Rule Empty) (p q : Nat) (t : PTree Value) : Value :=
+  let sp := extra toks p q
+  match r, t with
+  | .compare_op_bitwise_or_pair, .alt 0 (.seq [.tok _, .val (.node n)]) => .cmp .Lt n
+  | .arguments, .alt 0 (.seq [.val (.node n), .empty]) => .args [n] []
+  | .slices, .alt 0 (.seq [.val v]) => v
+  | .genexp, .alt 0 (.seq [.tok _, .val (.node e), .tok _, .tok i, .tok _, .val (.node it), .tok _]) =>
+    .node (.ext "GeneratorExp" [e, .name .Store (tokSpan toks i), it] sp)
+  | .compound_stmt, .alt 0 (.seq [.tok _, .val (.node c), .tok _, .val (.nodes b)]) =>
+    .node (.ext "If" (c :: b) sp)
+  | .yield_expr, .alt 0 (.seq [.tok _]) => .node (.ext "Yield" [] sp)
+  | _, _ => .none
+
+def testStubs : Stubs Empty where
+  body := testBody
+  leftRec _ := false
+  action := testAction
+
+def checkStubs (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome Value) :=
+  parseFile testStubs (Body.word src) (lex ts) 1000
 
 example : (match check "pass" [(.KwPass, 0, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
     | some (.matched (.node (.module [.pass ⟨0, 4⟩])) 3) => true
@@ -191,7 +223,7 @@ theorem call_with_argument_refused_while_arguments_is_stubbed :
 
 def cutToks : List Tok := [⟨.Name, 0, 1⟩, ⟨.EndOfFile, 1, 1⟩]
 
-def noRules : Nat → Rule → Option (Res Value) := fun _ _ => none
+def noRules : Nat → Rule Empty → Option (Res Value) := fun _ _ => none
 
 example : (match exec [120] cutToks noRules 10 none
     (.choice [.seq [.seq [.tok .Name, .cut, .tok .Plus], .tok .Minus], .seq [.tok .Name]]) 0 with
@@ -202,6 +234,46 @@ example : (match exec [120] cutToks noRules 10 none
 example : (match exec [120] cutToks noRules 10 none
     (.choice [.seq [.tok .Name, .cut, .tok .Plus], .seq [.tok .Name]]) 0 with
     | some .fail => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "a | b & c" [(.Name, 0, 1), (.Vbar, 2, 3), (.Name, 4, 5), (.Amper, 6, 7), (.Name, 8, 9), (.Newline, 9, 9), (.EndOfFile, 9, 9)] with
+    | some (.matched (.node (.module [.expr (.binOp (.name .Load ⟨0, 1⟩) .BitOr (.binOp (.name .Load ⟨4, 5⟩) .BitAnd (.name .Load ⟨8, 9⟩) ⟨4, 9⟩) ⟨0, 9⟩) ⟨0, 9⟩])) 7) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "a ^ b" [(.Name, 0, 1), (.Circumflex, 2, 3), (.Name, 4, 5), (.Newline, 5, 5), (.EndOfFile, 5, 5)] with
+    | some (.matched (.node (.module [.expr (.binOp (.name .Load ⟨0, 1⟩) .BitXor (.name .Load ⟨4, 5⟩) ⟨0, 5⟩) ⟨0, 5⟩])) 5) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match checkStubs "a < b" [(.Name, 0, 1), (.Less, 2, 3), (.Name, 4, 5), (.Newline, 5, 5), (.EndOfFile, 5, 5)] with
+    | some (.matched (.node (.module [.expr (.compare (.name .Load ⟨0, 1⟩) [.Lt] [.name .Load ⟨4, 5⟩] ⟨0, 5⟩) ⟨0, 5⟩])) 5) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match checkStubs "a[b]" [(.Name, 0, 1), (.Lsqb, 1, 2), (.Name, 2, 3), (.Rsqb, 3, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
+    | some (.matched (.node (.module [.expr (.subscript (.name .Load ⟨0, 1⟩) (.name .Load ⟨2, 3⟩) .Load ⟨0, 4⟩) ⟨0, 4⟩])) 6) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match checkStubs "f(x)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.Rpar, 3, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
+    | some (.matched (.node (.module [.expr (.call (.name .Load ⟨0, 1⟩) [.name .Load ⟨2, 3⟩] [] ⟨0, 4⟩) ⟨0, 4⟩])) 6) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match checkStubs "f(x for y in z)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.KwFor, 4, 7), (.Name, 8, 9), (.KwIn, 10, 12), (.Name, 13, 14), (.Rpar, 14, 15), (.Newline, 15, 15), (.EndOfFile, 15, 15)] with
+    | some (.matched (.node (.module [.expr (.call (.name .Load ⟨0, 1⟩) [.ext "GeneratorExp" [.name .Load ⟨2, 3⟩, .name .Store ⟨8, 9⟩, .name .Load ⟨13, 14⟩] ⟨1, 15⟩] [] ⟨0, 15⟩) ⟨0, 15⟩])) 10) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match checkStubs "if x: pass" [(.KwIf, 0, 2), (.Name, 3, 4), (.Colon, 4, 5), (.KwPass, 6, 10), (.Newline, 10, 10), (.EndOfFile, 10, 10)] with
+    | some (.matched (.node (.module [.ext "If" [.name .Load ⟨3, 4⟩, .pass ⟨6, 10⟩] ⟨0, 10⟩])) 6) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match checkStubs "(yield)" [(.Lpar, 0, 1), (.KwYield, 1, 6), (.Rpar, 6, 7), (.Newline, 7, 7), (.EndOfFile, 7, 7)] with
+    | some (.matched (.node (.module [.expr (.ext "Yield" [] ⟨1, 6⟩) ⟨0, 7⟩])) 5) => true
     | _ => false) = true := by
   decide +kernel
 
