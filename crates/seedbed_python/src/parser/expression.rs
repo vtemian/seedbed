@@ -1,0 +1,1221 @@
+use alloc::vec::Vec;
+
+use super::action::{finish, singleton_seq, store_name};
+use super::{
+    Memoized, Parser, Separated, Step, at, descend, first_item, left_recursive, matched, memoized,
+    no_match, not_yet, optional, repeat_separated,
+};
+use crate::error::ParseError;
+use crate::token::TokenKind;
+use crate::tree::{
+    BoolOperator, CmpOperator, Constant, ExprContext, NodeId, NodeKind, Operator, UnaryOperator,
+};
+
+#[derive(Clone, Copy)]
+enum Binary {
+    BitwiseOr,
+    BitwiseXor,
+    BitwiseAnd,
+    LeftShift,
+    RightShift,
+    Add,
+    Subtract,
+    Multiply,
+    Divide,
+    FloorDivide,
+    Modulo,
+    MatrixMultiply,
+}
+
+#[derive(Clone, Copy)]
+enum Unary {
+    Not,
+    Plus,
+    Minus,
+    Invert,
+}
+
+struct Comparisons {
+    ops: Vec<CmpOperator>,
+    comparators: Vec<NodeId>,
+    end: usize,
+}
+
+pub(super) fn parse_star_expressions(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    let found = star_expressions_tuple(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = star_expressions_single(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_star_expression(source, state, pos, budget)
+}
+
+fn star_expressions_tuple(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = parse_star_expression(source, state, pos, budget)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    let after_first = first.end;
+    let sequence = repeat_separated(
+        source,
+        state,
+        budget,
+        Separated::CommaStarExpression,
+        first_item(first.value, first.end),
+    )?;
+    if sequence.end == after_first {
+        return no_match();
+    }
+    let end = optional(state, sequence.end, TokenKind::Comma);
+    let elts = sequence.items;
+    let ctx = ExprContext::Load;
+    finish(state, NodeKind::Tuple { elts, ctx }, pos, end)
+}
+
+fn star_expressions_single(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = parse_star_expression(source, state, pos, budget)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    if !at(state, first.end, TokenKind::Comma) {
+        return no_match();
+    }
+    let elts = singleton_seq(first.value);
+    let ctx = ExprContext::Load;
+    finish(state, NodeKind::Tuple { elts, ctx }, pos, first.end + 1)
+}
+
+pub(super) fn parse_star_expression(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    memoized(source, state, pos, budget, Memoized::StarExpression)
+}
+
+pub(super) fn star_expression_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = starred(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_expression(source, state, pos, budget)
+}
+
+fn starred(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::Star) {
+        return no_match();
+    }
+    let found = parse_bitwise_or(source, state, pos + 1, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    let ctx = ExprContext::Load;
+    finish(
+        state,
+        NodeKind::Starred {
+            value: value.value,
+            ctx,
+        },
+        pos,
+        value.end,
+    )
+}
+
+pub(super) fn parse_expression(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    memoized(source, state, pos, budget, Memoized::Expression)
+}
+
+pub(super) fn expression_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = conditional(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_disjunction(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_lambdef(source, state, pos, budget)
+}
+
+fn conditional(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    let found = parse_disjunction(source, state, pos, budget)?;
+    let Some(body) = found else {
+        return no_match();
+    };
+    if !at(state, body.end, TokenKind::KwIf) {
+        return no_match();
+    }
+    let found = parse_disjunction(source, state, body.end + 1, budget)?;
+    let Some(test) = found else {
+        return no_match();
+    };
+    if !at(state, test.end, TokenKind::KwElse) {
+        return no_match();
+    }
+    let found = parse_expression(source, state, test.end + 1, budget)?;
+    let Some(orelse) = found else {
+        return no_match();
+    };
+    let kind = NodeKind::IfExp {
+        test: test.value,
+        body: body.value,
+        orelse: orelse.value,
+    };
+    finish(state, kind, pos, orelse.end)
+}
+
+pub(super) fn parse_named_expression(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    let found = parse_assignment_expression(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    expression_without_walrus(source, state, pos, budget)
+}
+
+fn expression_without_walrus(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = parse_expression(source, state, pos, budget)?;
+    let Some(hit) = found else {
+        return no_match();
+    };
+    if at(state, hit.end, TokenKind::ColonEqual) {
+        return no_match();
+    }
+    Ok(Some(hit))
+}
+
+pub(super) fn parse_assignment_expression(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Name) || !at(state, pos + 1, TokenKind::ColonEqual) {
+        return no_match();
+    }
+    let found = parse_expression(source, state, pos + 2, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    let target = store_name(state, pos)?;
+    let kind = NodeKind::NamedExpr {
+        target,
+        value: value.value,
+    };
+    finish(state, kind, pos, value.end)
+}
+
+pub(super) fn parse_disjunction(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    memoized(source, state, pos, budget, Memoized::Disjunction)
+}
+
+pub(super) fn disjunction_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = bool_op(source, state, pos, budget, BoolOperator::Or)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_conjunction(source, state, pos, budget)
+}
+
+pub(super) fn parse_conjunction(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    memoized(source, state, pos, budget, Memoized::Conjunction)
+}
+
+pub(super) fn conjunction_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = bool_op(source, state, pos, budget, BoolOperator::And)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_inversion(source, state, pos, budget)
+}
+
+fn bool_operand(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    op: BoolOperator,
+) -> Step<NodeId> {
+    match op {
+        BoolOperator::And => parse_inversion(source, state, pos, budget),
+        BoolOperator::Or => parse_conjunction(source, state, pos, budget),
+    }
+}
+
+fn bool_separator(op: BoolOperator) -> Separated {
+    match op {
+        BoolOperator::And => Separated::AndInversion,
+        BoolOperator::Or => Separated::OrConjunction,
+    }
+}
+
+fn bool_op(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    op: BoolOperator,
+) -> Step<NodeId> {
+    let found = bool_operand(source, state, pos, budget, op)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    let sequence = repeat_separated(
+        source,
+        state,
+        budget,
+        bool_separator(op),
+        first_item(first.value, first.end),
+    )?;
+    if sequence.items.len() < 2 {
+        return no_match();
+    }
+    let end = sequence.end;
+    let values = sequence.items;
+    finish(state, NodeKind::BoolOp { op, values }, pos, end)
+}
+
+pub(super) fn parse_inversion(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    memoized(source, state, pos, budget, Memoized::Inversion)
+}
+
+pub(super) fn inversion_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = unary(source, state, pos, budget, Unary::Not)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_comparison(source, state, pos, budget)
+}
+
+fn unary_token(which: Unary) -> TokenKind {
+    match which {
+        Unary::Not => TokenKind::KwNot,
+        Unary::Plus => TokenKind::Plus,
+        Unary::Minus => TokenKind::Minus,
+        Unary::Invert => TokenKind::Tilde,
+    }
+}
+
+fn unary_operator(which: Unary) -> UnaryOperator {
+    match which {
+        Unary::Not => UnaryOperator::Not,
+        Unary::Plus => UnaryOperator::UAdd,
+        Unary::Minus => UnaryOperator::USub,
+        Unary::Invert => UnaryOperator::Invert,
+    }
+}
+
+fn unary(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    which: Unary,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, unary_token(which)) {
+        return no_match();
+    }
+    let found = match which {
+        Unary::Not => parse_inversion(source, state, pos + 1, budget)?,
+        Unary::Plus | Unary::Minus | Unary::Invert => parse_factor(source, state, pos + 1, budget)?,
+    };
+    let Some(operand) = found else {
+        return no_match();
+    };
+    let kind = NodeKind::UnaryOp {
+        op: unary_operator(which),
+        operand: operand.value,
+    };
+    finish(state, kind, pos, operand.end)
+}
+
+pub(super) fn parse_comparison(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    let found = compare(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_bitwise_or(source, state, pos, budget)
+}
+
+fn compare(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parse_bitwise_or(source, state, pos, budget)?;
+    let Some(left) = found else {
+        return no_match();
+    };
+    let empty = Comparisons {
+        ops: Vec::new(),
+        comparators: Vec::new(),
+        end: left.end,
+    };
+    let pairs = repeat_compare_pair(source, state, budget, empty)?;
+    if pairs.end == left.end {
+        return no_match();
+    }
+    let kind = NodeKind::Compare {
+        left: left.value,
+        ops: pairs.ops,
+        comparators: pairs.comparators,
+    };
+    finish(state, kind, pos, pairs.end)
+}
+
+fn repeat_compare_pair(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    pairs: Comparisons,
+) -> Result<Comparisons, ParseError> {
+    let mut pairs = pairs;
+    loop {
+        let found = parse_compare_op_bitwise_or_pair(source, state, pairs.end, budget)?;
+        match found {
+            Some(hit) if hit.end > pairs.end => {
+                pairs.ops.push(hit.value.0);
+                pairs.comparators.push(hit.value.1);
+                pairs.end = hit.end;
+            }
+            Some(_) | None => return Ok(pairs),
+        }
+    }
+}
+
+fn binary_token(which: Binary) -> TokenKind {
+    match which {
+        Binary::BitwiseOr => TokenKind::Vbar,
+        Binary::BitwiseXor => TokenKind::Circumflex,
+        Binary::BitwiseAnd => TokenKind::Amper,
+        Binary::LeftShift => TokenKind::LeftShift,
+        Binary::RightShift => TokenKind::RightShift,
+        Binary::Add => TokenKind::Plus,
+        Binary::Subtract => TokenKind::Minus,
+        Binary::Multiply => TokenKind::Star,
+        Binary::Divide => TokenKind::Slash,
+        Binary::FloorDivide => TokenKind::DoubleSlash,
+        Binary::Modulo => TokenKind::Percent,
+        Binary::MatrixMultiply => TokenKind::At,
+    }
+}
+
+fn binary_operator(which: Binary) -> Operator {
+    match which {
+        Binary::BitwiseOr => Operator::BitOr,
+        Binary::BitwiseXor => Operator::BitXor,
+        Binary::BitwiseAnd => Operator::BitAnd,
+        Binary::LeftShift => Operator::LShift,
+        Binary::RightShift => Operator::RShift,
+        Binary::Add => Operator::Add,
+        Binary::Subtract => Operator::Sub,
+        Binary::Multiply => Operator::Mult,
+        Binary::Divide => Operator::Div,
+        Binary::FloorDivide => Operator::FloorDiv,
+        Binary::Modulo => Operator::Mod,
+        Binary::MatrixMultiply => Operator::MatMult,
+    }
+}
+
+fn binary_left(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    which: Binary,
+) -> Step<NodeId> {
+    match which {
+        Binary::BitwiseOr => parse_bitwise_or(source, state, pos, budget),
+        Binary::BitwiseXor => parse_bitwise_xor(source, state, pos, budget),
+        Binary::BitwiseAnd => parse_bitwise_and(source, state, pos, budget),
+        Binary::LeftShift | Binary::RightShift => parse_shift_expr(source, state, pos, budget),
+        Binary::Add | Binary::Subtract => parse_sum(source, state, pos, budget),
+        Binary::Multiply
+        | Binary::Divide
+        | Binary::FloorDivide
+        | Binary::Modulo
+        | Binary::MatrixMultiply => parse_term(source, state, pos, budget),
+    }
+}
+
+fn binary_right(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    which: Binary,
+) -> Step<NodeId> {
+    match which {
+        Binary::BitwiseOr => parse_bitwise_xor(source, state, pos, budget),
+        Binary::BitwiseXor => parse_bitwise_and(source, state, pos, budget),
+        Binary::BitwiseAnd => parse_shift_expr(source, state, pos, budget),
+        Binary::LeftShift | Binary::RightShift => parse_sum(source, state, pos, budget),
+        Binary::Add | Binary::Subtract => parse_term(source, state, pos, budget),
+        Binary::Multiply
+        | Binary::Divide
+        | Binary::FloorDivide
+        | Binary::Modulo
+        | Binary::MatrixMultiply => parse_factor(source, state, pos, budget),
+    }
+}
+
+fn binary(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    which: Binary,
+) -> Step<NodeId> {
+    let found = binary_left(source, state, pos, budget, which)?;
+    let Some(left) = found else {
+        return no_match();
+    };
+    if !at(state, left.end, binary_token(which)) {
+        return no_match();
+    }
+    let found = binary_right(source, state, left.end + 1, budget, which)?;
+    let Some(right) = found else {
+        return no_match();
+    };
+    let kind = NodeKind::BinOp {
+        left: left.value,
+        op: binary_operator(which),
+        right: right.value,
+    };
+    finish(state, kind, pos, right.end)
+}
+
+pub(super) fn parse_bitwise_or(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    left_recursive(source, state, pos, budget, Memoized::BitwiseOr)
+}
+
+pub(super) fn bitwise_or_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = binary(source, state, pos, budget, Binary::BitwiseOr)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_bitwise_xor(source, state, pos, budget)
+}
+
+pub(super) fn parse_bitwise_xor(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    left_recursive(source, state, pos, budget, Memoized::BitwiseXor)
+}
+
+pub(super) fn bitwise_xor_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = binary(source, state, pos, budget, Binary::BitwiseXor)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_bitwise_and(source, state, pos, budget)
+}
+
+pub(super) fn parse_bitwise_and(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    left_recursive(source, state, pos, budget, Memoized::BitwiseAnd)
+}
+
+pub(super) fn bitwise_and_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = binary(source, state, pos, budget, Binary::BitwiseAnd)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_shift_expr(source, state, pos, budget)
+}
+
+pub(super) fn parse_shift_expr(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    left_recursive(source, state, pos, budget, Memoized::ShiftExpr)
+}
+
+pub(super) fn shift_expr_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = binary(source, state, pos, budget, Binary::LeftShift)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = binary(source, state, pos, budget, Binary::RightShift)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_sum(source, state, pos, budget)
+}
+
+pub(super) fn parse_sum(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    left_recursive(source, state, pos, budget, Memoized::Sum)
+}
+
+pub(super) fn sum_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = binary(source, state, pos, budget, Binary::Add)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = binary(source, state, pos, budget, Binary::Subtract)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_term(source, state, pos, budget)
+}
+
+pub(super) fn parse_term(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    left_recursive(source, state, pos, budget, Memoized::Term)
+}
+
+pub(super) fn term_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = binary(source, state, pos, budget, Binary::Multiply)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = binary(source, state, pos, budget, Binary::Divide)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = binary(source, state, pos, budget, Binary::FloorDivide)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = binary(source, state, pos, budget, Binary::Modulo)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = binary(source, state, pos, budget, Binary::MatrixMultiply)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_factor(source, state, pos, budget)
+}
+
+pub(super) fn parse_factor(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    memoized(source, state, pos, budget, Memoized::Factor)
+}
+
+pub(super) fn factor_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = unary(source, state, pos, budget, Unary::Plus)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = unary(source, state, pos, budget, Unary::Minus)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = unary(source, state, pos, budget, Unary::Invert)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_power(source, state, pos, budget)
+}
+
+pub(super) fn parse_power(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    let found = power_operator(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_await_primary(source, state, pos, budget)
+}
+
+fn power_operator(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parse_await_primary(source, state, pos, budget)?;
+    let Some(left) = found else {
+        return no_match();
+    };
+    if !at(state, left.end, TokenKind::DoubleStar) {
+        return no_match();
+    }
+    let found = parse_factor(source, state, left.end + 1, budget)?;
+    let Some(right) = found else {
+        return no_match();
+    };
+    let kind = NodeKind::BinOp {
+        left: left.value,
+        op: Operator::Pow,
+        right: right.value,
+    };
+    finish(state, kind, pos, right.end)
+}
+
+pub(super) fn parse_await_primary(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    memoized(source, state, pos, budget, Memoized::AwaitPrimary)
+}
+
+pub(super) fn await_primary_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = awaited(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_primary(source, state, pos, budget)
+}
+
+fn awaited(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwAwait) {
+        return no_match();
+    }
+    let found = parse_primary(source, state, pos + 1, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    finish(
+        state,
+        NodeKind::Await { value: value.value },
+        pos,
+        value.end,
+    )
+}
+
+pub(super) fn parse_primary(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    left_recursive(source, state, pos, budget, Memoized::Primary)
+}
+
+pub(super) fn primary_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = attribute(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = call_with_generator(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = call(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = subscript(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_atom(source, state, pos, budget)
+}
+
+fn attribute(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parse_primary(source, state, pos, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    if !at(state, value.end, TokenKind::Dot) || !at(state, value.end + 1, TokenKind::Name) {
+        return no_match();
+    }
+    let attr = state.tokens[value.end + 1].range;
+    let kind = NodeKind::Attribute {
+        value: value.value,
+        attr,
+        ctx: ExprContext::Load,
+    };
+    finish(state, kind, pos, value.end + 2)
+}
+
+fn call_with_generator(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = parse_primary(source, state, pos, budget)?;
+    let Some(func) = found else {
+        return no_match();
+    };
+    let found = parse_genexp(source, state, func.end, budget)?;
+    let Some(generator) = found else {
+        return no_match();
+    };
+    let kind = NodeKind::Call {
+        func: func.value,
+        args: singleton_seq(generator.value),
+        keywords: Vec::new(),
+    };
+    finish(state, kind, pos, generator.end)
+}
+
+fn call(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parse_primary(source, state, pos, budget)?;
+    let Some(func) = found else {
+        return no_match();
+    };
+    if !at(state, func.end, TokenKind::Lpar) {
+        return no_match();
+    }
+    let found = parse_arguments(source, state, func.end + 1, budget)?;
+    let (args, keywords, after) = match found {
+        Some(hit) => (hit.value.0, hit.value.1, hit.end),
+        None => (Vec::new(), Vec::new(), func.end + 1),
+    };
+    if !at(state, after, TokenKind::Rpar) {
+        return no_match();
+    }
+    let kind = NodeKind::Call {
+        func: func.value,
+        args,
+        keywords,
+    };
+    finish(state, kind, pos, after + 1)
+}
+
+fn subscript(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parse_primary(source, state, pos, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    if !at(state, value.end, TokenKind::Lsqb) {
+        return no_match();
+    }
+    let found = parse_slices(source, state, value.end + 1, budget)?;
+    let Some(slice) = found else {
+        return no_match();
+    };
+    if !at(state, slice.end, TokenKind::Rsqb) {
+        return no_match();
+    }
+    let kind = NodeKind::Subscript {
+        value: value.value,
+        slice: slice.value,
+        ctx: ExprContext::Load,
+    };
+    finish(state, kind, pos, slice.end + 1)
+}
+
+fn constant(state: &mut Parser, value: Constant, pos: usize) -> Step<NodeId> {
+    finish(state, NodeKind::Constant { value }, pos, pos + 1)
+}
+
+pub(super) fn parse_atom(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    if at(state, pos, TokenKind::Name) {
+        let ctx = ExprContext::Load;
+        return finish(state, NodeKind::Name { ctx }, pos, pos + 1);
+    }
+    if at(state, pos, TokenKind::KwTrue) {
+        return constant(state, Constant::True, pos);
+    }
+    if at(state, pos, TokenKind::KwFalse) {
+        return constant(state, Constant::False, pos);
+    }
+    if at(state, pos, TokenKind::KwNone) {
+        return constant(state, Constant::None, pos);
+    }
+    let found = atom_strings(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    if at(state, pos, TokenKind::Number) {
+        return constant(state, Constant::Number, pos);
+    }
+    let found = atom_parenthesized(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = atom_bracketed(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = atom_braced(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    if at(state, pos, TokenKind::Ellipsis) {
+        return constant(state, Constant::Ellipsis, pos);
+    }
+    no_match()
+}
+
+fn atom_strings(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::String)
+        && !at(state, pos, TokenKind::FstringStart)
+        && !at(state, pos, TokenKind::TstringStart)
+    {
+        return no_match();
+    }
+    parse_strings(source, state, pos, budget)
+}
+
+fn atom_parenthesized(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::Lpar) {
+        return no_match();
+    }
+    let found = parse_tuple(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_group(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_genexp(source, state, pos, budget)
+}
+
+fn atom_bracketed(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::Lsqb) {
+        return no_match();
+    }
+    let found = parse_list(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_listcomp(source, state, pos, budget)
+}
+
+fn atom_braced(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::Lbrace) {
+        return no_match();
+    }
+    let found = parse_dict(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_set(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_dictcomp(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_setcomp(source, state, pos, budget)
+}
+
+pub(super) fn parse_group(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lpar) {
+        return no_match();
+    }
+    let found = group_inner(source, state, pos + 1, budget)?;
+    let Some(inner) = found else {
+        return no_match();
+    };
+    if !at(state, inner.end, TokenKind::Rpar) {
+        return no_match();
+    }
+    matched(inner.value, inner.end + 1)
+}
+
+fn group_inner(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parse_yield_expr(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_named_expression(source, state, pos, budget)
+}
+
+pub(super) fn parse_lambdef(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+pub(super) fn parse_compare_op_bitwise_or_pair(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<(CmpOperator, NodeId)> {
+    not_yet()
+}
+
+pub(super) fn parse_strings(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+pub(super) fn parse_tuple(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+pub(super) fn parse_genexp(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+pub(super) fn parse_list(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+pub(super) fn parse_listcomp(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+pub(super) fn parse_dict(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+pub(super) fn parse_set(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+pub(super) fn parse_dictcomp(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+pub(super) fn parse_setcomp(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+pub(super) fn parse_arguments(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<(Vec<NodeId>, Vec<NodeId>)> {
+    not_yet()
+}
+
+pub(super) fn parse_slices(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+pub(super) fn parse_yield_expr(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}

@@ -81,14 +81,15 @@ source bytes -> tokenize -> token list -> parse -> tree
 src/
   lib.rs                        entry functions, nothing else
   text.rs                       TextSize, TextRange
-  token.rs                      TokenKind, TokenFlags, Token, Tokens, TokenId
+  token.rs                      TokenKind, TokenFlags, Token, Tokens
   lexer.rs                      tokenize and the per-token dispatch
   lexer/cursor.rs               position over &[u8], peeking, advancing
   lexer/indentation.rs          indentation stack, Indent and Dedent
   lexer/interpolated_string.rs  f-string and t-string context stack
   lexer/keywords.rs             keyword lookup
-  tree.rs                       Tree, NodeId, generated node types
-  parser.rs                     Parser state and the at, eat, expect, bump, peek primitives
+  tree.rs                       Tree, NodeId, node types
+  parser.rs                     parse, Parser state, memo table, at, descend, seed growing, gathers
+  parser/action.rs              node building, ported from CPython's action helpers
   parser/statement.rs           statements and blocks
   parser/expression.rs          expression rules, atoms, calls, comprehensions
   parser/pattern.rs             match patterns
@@ -129,19 +130,40 @@ A file is added when its part of the grammar is implemented, not before.
   manner of CPython's generated parser; the parser is hand-written and proved rule by rule.
 - A node's range starts at its first token and ends at the end of the last significant token
   consumed, so trailing newlines are never part of a node.
+- A position in the parser is a `usize` index into the significant tokens, a cursor like the
+  lexer's byte index. Rules take it and return the index after the last token they consumed. It
+  is never stored in the tree: nodes keep byte ranges.
 - Every loop consumes at least one token per iteration, so the token index is the termination
-  measure. Recursion is bounded by an explicit depth counter that fails with an error value.
+  measure. Recursion is bounded by a depth budget, `MAX_DEPTH` in `parser.rs`, that fails with
+  `TooDeep` as an error value. Every function on a recursion cycle of the call graph calls
+  `descend`, or sits a constant number of frames below one that does.
+- The parser state is passed as `&mut Parser` and a rule returns `Result<Option<Hit<T>>, _>`, so
+  a frame holds no copy of the state.
+- `parse` refuses a token list that is empty or does not end with `EndOfFile`. Then every rule
+  is entered at a position below `memo.len()`: a rule only steps past a token it has checked,
+  and no rule but `file` steps past `EndOfFile`.
+- `MAX_DEPTH` is 832, measured so that `parse` fits in the smallest default stack, a 2 MiB
+  spawned or `cargo test` thread, in a debug build, with more than half of it to spare. In
+  debug, a level of plain parentheses costs 19 budget units and 20.6 KiB of stack (1111 bytes a
+  unit); the costliest cycle is a binary operator around parentheses, `x | (x | (...))`, also
+  19 units, 21.3 KiB a level (1146 bytes a unit). A level of `-`, `not`, `**` or a conditional
+  expression costs 2 units and 1.44 to 1.92 KiB (736 to 984 bytes a unit). In release a
+  parenthesized level costs 7.2 to 7.4 KiB (387 to 400 bytes a unit). The deepest accepted
+  input needs at most 916 KiB of stack in debug and 308 KiB in release. So 42 nested
+  parentheses are accepted, where CPython 3.14 accepts 200, and 404 nested unary operators. The
+  tests in `parser.rs` run on default test threads; re-measure when a rule joins a cycle.
 
 ### Tree
 
 - Nodes live in one flat `Vec` inside `Tree` and refer to each other by `NodeId(u32)`. Differs
-  from ruff, which uses `Box` chains. Tokens are referred to by `TokenId(u32)`. Never pass a bare
-  `usize` or `u32` as an id.
+  from ruff, which uses `Box` chains. An identifier is the `TextRange` of its `Name` token. Never
+  pass a bare `usize` or `u32` as an id.
 - Node kinds are enums of plain structs matched exhaustively. There are no visitor traits; a
   traversal is a plain function over the tree.
-- Node types are generated from CPython's `Python.asdl`. The same file
-  will generate the Lean definitions, so the Rust tree and the specification cannot drift apart.
-  Generated files are committed and `make check` fails when they are stale.
+- Node types will be generated from CPython's `Python.asdl`; until then `tree.rs` holds, written
+  by hand, only the kinds that written rules build. The same file will generate the Lean
+  definitions, so the Rust tree and the specification cannot drift apart. Generated files are
+  committed and `make check` fails when they are stale.
 
 ### Coding style inside the core
 

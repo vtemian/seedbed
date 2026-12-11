@@ -31,6 +31,15 @@ inductive error.LexError where
 | UnmatchedBracket : Std.Usize → error.LexError
 | UnclosedBracket : Std.Usize → error.LexError
 
+/-- [seedbed_python::error::ParseError]
+    Source: 'crates/seedbed_python/src/error.rs', lines 11:0-15:1
+    Visibility: public -/
+@[discriminant isize]
+inductive error.ParseError where
+| InvalidSyntax : error.ParseError
+| TooDeep : Std.Usize → error.ParseError
+| TooLarge : error.ParseError
+
 /-- [seedbed_python::token::TokenKind]
     Source: 'crates/seedbed_python/src/token.rs', lines 4:0-103:1
     Visibility: public -/
@@ -160,5 +169,261 @@ structure lexer.Lexer where
   outer_indents : alloc.vec.Vec Std.Usize
   levels : Std.Usize
   tokens : alloc.vec.Vec token.Token
+
+/-- [seedbed_python::tree::Constant]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 60:0-66:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.Constant where
+| True : tree.Constant
+| False : tree.Constant
+| None : tree.Constant
+| Ellipsis : tree.Constant
+| Number : tree.Constant
+
+/-- [seedbed_python::tree::CmpOperator]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 46:0-57:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.CmpOperator where
+| Eq : tree.CmpOperator
+| NotEq : tree.CmpOperator
+| Lt : tree.CmpOperator
+| LtE : tree.CmpOperator
+| Gt : tree.CmpOperator
+| GtE : tree.CmpOperator
+| Is : tree.CmpOperator
+| IsNot : tree.CmpOperator
+| In : tree.CmpOperator
+| NotIn : tree.CmpOperator
+
+/-- [seedbed_python::tree::BoolOperator]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 40:0-43:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.BoolOperator where
+| And : tree.BoolOperator
+| Or : tree.BoolOperator
+
+/-- [seedbed_python::tree::UnaryOperator]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 32:0-37:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.UnaryOperator where
+| Invert : tree.UnaryOperator
+| Not : tree.UnaryOperator
+| UAdd : tree.UnaryOperator
+| USub : tree.UnaryOperator
+
+/-- [seedbed_python::tree::Operator]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 15:0-29:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.Operator where
+| Add : tree.Operator
+| Sub : tree.Operator
+| Mult : tree.Operator
+| MatMult : tree.Operator
+| Div : tree.Operator
+| Mod : tree.Operator
+| Pow : tree.Operator
+| LShift : tree.Operator
+| RShift : tree.Operator
+| BitOr : tree.Operator
+| BitXor : tree.Operator
+| BitAnd : tree.Operator
+| FloorDiv : tree.Operator
+
+/-- [seedbed_python::tree::ExprContext]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 9:0-12:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.ExprContext where
+| Load : tree.ExprContext
+| Store : tree.ExprContext
+
+/-- [seedbed_python::tree::NodeId]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 6:0-6:27
+    Visibility: public -/
+@[reducible]
+def tree.NodeId := Std.U32
+
+/-- [seedbed_python::tree::NodeKind]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 68:0-139:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.NodeKind where
+| Module : alloc.vec.Vec tree.NodeId → tree.NodeKind
+| Expr : tree.NodeId → tree.NodeKind
+| Pass : tree.NodeKind
+| Raise : Option tree.NodeId → Option tree.NodeId → tree.NodeKind
+| BoolOp : tree.BoolOperator → alloc.vec.Vec tree.NodeId → tree.NodeKind
+| NamedExpr : tree.NodeId → tree.NodeId → tree.NodeKind
+| BinOp : tree.NodeId → tree.Operator → tree.NodeId → tree.NodeKind
+| UnaryOp : tree.UnaryOperator → tree.NodeId → tree.NodeKind
+| IfExp : tree.NodeId → tree.NodeId → tree.NodeId → tree.NodeKind
+| Await : tree.NodeId → tree.NodeKind
+| Compare :
+  tree.NodeId →
+  alloc.vec.Vec tree.CmpOperator →
+  alloc.vec.Vec tree.NodeId →
+  tree.NodeKind
+| Call :
+  tree.NodeId →
+  alloc.vec.Vec tree.NodeId →
+  alloc.vec.Vec tree.NodeId →
+  tree.NodeKind
+| Constant : tree.Constant → tree.NodeKind
+| Attribute :
+  tree.NodeId →
+  text.TextRange →
+  tree.ExprContext →
+  tree.NodeKind
+| Subscript :
+  tree.NodeId →
+  tree.NodeId →
+  tree.ExprContext →
+  tree.NodeKind
+| Starred : tree.NodeId → tree.ExprContext → tree.NodeKind
+| Name : tree.ExprContext → tree.NodeKind
+| Tuple : alloc.vec.Vec tree.NodeId → tree.ExprContext → tree.NodeKind
+
+/-- [seedbed_python::tree::Node]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 141:0-144:1
+    Visibility: public -/
+structure tree.Node where
+  kind : tree.NodeKind
+  range : text.TextRange
+
+/-- [seedbed_python::parser::Memo]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 33:0-37:1 -/
+@[discriminant isize]
+inductive parser.Memo where
+| Unknown : parser.Memo
+| NoMatch : parser.Memo
+| Matched : tree.NodeId → Std.Usize → parser.Memo
+
+/-- [seedbed_python::parser::MemoRow]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 59:0-75:1 -/
+structure parser.MemoRow where
+  simple_stmt : parser.Memo
+  star_expression : parser.Memo
+  expression : parser.Memo
+  disjunction : parser.Memo
+  conjunction : parser.Memo
+  inversion : parser.Memo
+  factor : parser.Memo
+  await_primary : parser.Memo
+  bitwise_or : parser.Memo
+  bitwise_xor : parser.Memo
+  bitwise_and : parser.Memo
+  shift_expr : parser.Memo
+  sum : parser.Memo
+  term : parser.Memo
+  primary : parser.Memo
+
+/-- [seedbed_python::parser::Parser]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 14:0-18:1 -/
+structure parser.Parser where
+  tokens : alloc.vec.Vec token.Token
+  nodes : alloc.vec.Vec tree.Node
+  memo : alloc.vec.Vec parser.MemoRow
+
+/-- [seedbed_python::parser::Hit]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 20:0-23:1 -/
+structure parser.Hit (T : Type _) where
+  value : T
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::expression::Binary]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 15:0-28:1 -/
+@[discriminant isize]
+inductive parser.expression.Binary where
+| BitwiseOr : parser.expression.Binary
+| BitwiseXor : parser.expression.Binary
+| BitwiseAnd : parser.expression.Binary
+| LeftShift : parser.expression.Binary
+| RightShift : parser.expression.Binary
+| Add : parser.expression.Binary
+| Subtract : parser.expression.Binary
+| Multiply : parser.expression.Binary
+| Divide : parser.expression.Binary
+| FloorDivide : parser.expression.Binary
+| Modulo : parser.expression.Binary
+| MatrixMultiply : parser.expression.Binary
+
+/-- [seedbed_python::parser::expression::Unary]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 31:0-36:1 -/
+@[discriminant isize]
+inductive parser.expression.Unary where
+| Not : parser.expression.Unary
+| Plus : parser.expression.Unary
+| Minus : parser.expression.Unary
+| Invert : parser.expression.Unary
+
+/-- [seedbed_python::parser::expression::Comparisons]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 38:0-42:1 -/
+structure parser.expression.Comparisons where
+  ops : alloc.vec.Vec tree.CmpOperator
+  comparators : alloc.vec.Vec tree.NodeId
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::Sequence]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 27:0-30:1 -/
+structure parser.Sequence where
+  items : alloc.vec.Vec tree.NodeId
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::Separated]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 78:0-83:1 -/
+@[discriminant isize]
+inductive parser.Separated where
+| CommaStarExpression : parser.Separated
+| OrConjunction : parser.Separated
+| AndInversion : parser.Separated
+| SemiSimpleStmt : parser.Separated
+
+/-- [seedbed_python::parser::Memoized]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 40:0-56:1 -/
+@[discriminant isize]
+inductive parser.Memoized where
+| SimpleStmt : parser.Memoized
+| StarExpression : parser.Memoized
+| Expression : parser.Memoized
+| Disjunction : parser.Memoized
+| Conjunction : parser.Memoized
+| Inversion : parser.Memoized
+| Factor : parser.Memoized
+| AwaitPrimary : parser.Memoized
+| BitwiseOr : parser.Memoized
+| BitwiseXor : parser.Memoized
+| BitwiseAnd : parser.Memoized
+| ShiftExpr : parser.Memoized
+| Sum : parser.Memoized
+| Term : parser.Memoized
+| Primary : parser.Memoized
+
+/-- [seedbed_python::parser::statement::KeywordStatement]
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 14:0-26:1 -/
+@[discriminant isize]
+inductive parser.statement.KeywordStatement where
+| Return : parser.statement.KeywordStatement
+| Import : parser.statement.KeywordStatement
+| Raise : parser.statement.KeywordStatement
+| Pass : parser.statement.KeywordStatement
+| Del : parser.statement.KeywordStatement
+| Yield : parser.statement.KeywordStatement
+| Assert : parser.statement.KeywordStatement
+| Break : parser.statement.KeywordStatement
+| Continue : parser.statement.KeywordStatement
+| Global : parser.statement.KeywordStatement
+| Nonlocal : parser.statement.KeywordStatement
+
+/-- [seedbed_python::tree::Tree]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 146:0-149:1
+    Visibility: public -/
+structure tree.Tree where
+  nodes : alloc.vec.Vec tree.Node
+  root : tree.NodeId
 
 end seedbed_python
