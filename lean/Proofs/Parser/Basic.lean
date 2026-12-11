@@ -21,8 +21,8 @@ def memoAt (row : MemoRow) : Memoized → Memo
   | .Term => row.term
   | .Primary => row.primary
 
-def MemoFits (len count : Nat) : Memo → Prop
-  | .Matched node e => node.val < count ∧ e.val ≤ len
+def MemoFits (len count i : Nat) : Memo → Prop
+  | .Matched node e => node.val < count ∧ i ≤ e.val ∧ e.val ≤ len
   | .NoMatch => True
   | .Unknown => True
 
@@ -31,54 +31,63 @@ def Room (toks : alloc.vec.Vec token.Token) : Prop :=
 
 def Good (toks : alloc.vec.Vec token.Token) (s : Parser) : Prop :=
   s.tokens = toks ∧ ∀ i (h : i < s.memo.val.length) rule,
-    MemoFits toks.val.length s.nodes.val.length (memoAt s.memo.val[i] rule)
+    MemoFits toks.val.length s.nodes.val.length i (memoAt s.memo.val[i] rule)
 
 def Grow (s s' : Parser) : Prop :=
   s'.memo.val.length = s.memo.val.length ∧ s.nodes.val <+: s'.nodes.val
 
-def HitOk (toks : alloc.vec.Vec token.Token) (s : Parser) :
+def HitOk (toks : alloc.vec.Vec token.Token) (pos : Usize) (s : Parser) :
     core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
-  | .Ok (some hit) => hit.«end».val ≤ toks.val.length ∧ hit.value.val < s.nodes.val.length
+  | .Ok (some hit) => pos.val ≤ hit.«end».val ∧ hit.«end».val ≤ toks.val.length ∧
+    hit.value.val < s.nodes.val.length
   | .Ok none => True
   | .Err _ => True
 
-def HitEnd {T : Type} (toks : alloc.vec.Vec token.Token) :
+def HitEnd {T : Type} (toks : alloc.vec.Vec token.Token) (pos : Usize) :
     core.result.Result (Option (Hit T)) error.ParseError → Prop
-  | .Ok (some hit) => hit.«end».val ≤ toks.val.length
+  | .Ok (some hit) => pos.val ≤ hit.«end».val ∧ hit.«end».val ≤ toks.val.length
   | .Ok none => True
   | .Err _ => True
 
-def Post (toks : alloc.vec.Vec token.Token) (s : Parser)
+def Post (toks : alloc.vec.Vec token.Token) (pos : Usize) (s : Parser)
     (out : core.result.Result (Option (Hit tree.NodeId)) error.ParseError × Parser) : Prop :=
-  Good toks out.2 ∧ Grow s out.2 ∧ HitOk toks out.2 out.1
+  Good toks out.2 ∧ Grow s out.2 ∧ HitOk toks pos out.2 out.1
 
 theorem Grow.refl (s : Parser) : Grow s s := ⟨rfl, List.prefix_refl _⟩
 
 theorem Grow.trans {s1 s2 s3 : Parser} (h1 : Grow s1 s2) (h2 : Grow s2 s3) : Grow s1 s3 :=
   ⟨h2.1.trans h1.1, h1.2.trans h2.2⟩
 
-theorem HitOk.mono {toks : alloc.vec.Vec token.Token} {s s' : Parser}
+theorem HitOk.mono {toks : alloc.vec.Vec token.Token} {pos : Usize} {s s' : Parser}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (h : HitOk toks s r) (g : Grow s s') : HitOk toks s' r := by
+    (h : HitOk toks pos s r) (g : Grow s s') : HitOk toks pos s' r := by
   match r with
-  | .Ok (some hit) => exact ⟨h.1, Nat.lt_of_lt_of_le h.2 g.2.length_le⟩
+  | .Ok (some hit) => exact ⟨h.1, h.2.1, Nat.lt_of_lt_of_le h.2.2 g.2.length_le⟩
   | .Ok none => trivial
   | .Err _ => trivial
 
-theorem Post.stay {toks : alloc.vec.Vec token.Token} {s : Parser}
+theorem HitOk.shift {toks : alloc.vec.Vec token.Token} {pos i : Usize} {s : Parser}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (hg : Good toks s) (hr : HitOk toks s r) : Post toks s (r, s) :=
+    (h : HitOk toks i s r) (hp : pos.val ≤ i.val) : HitOk toks pos s r := by
+  match r with
+  | .Ok (some hit) => exact ⟨Nat.le_trans hp h.1, h.2⟩
+  | .Ok none => trivial
+  | .Err _ => trivial
+
+theorem Post.stay {toks : alloc.vec.Vec token.Token} {pos : Usize} {s : Parser}
+    {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
+    (hg : Good toks s) (hr : HitOk toks pos s r) : Post toks pos s (r, s) :=
   ⟨hg, Grow.refl s, hr⟩
 
-theorem Post.after {toks : alloc.vec.Vec token.Token} {s s1 : Parser}
+theorem Post.after {toks : alloc.vec.Vec token.Token} {pos : Usize} {s s1 : Parser}
     {out : core.result.Result (Option (Hit tree.NodeId)) error.ParseError × Parser}
-    (g : Grow s s1) (h : Post toks s1 out) : Post toks s out :=
+    (g : Grow s s1) (h : Post toks pos s1 out) : Post toks pos s out :=
   ⟨h.1, g.trans h.2.1, h.2.2⟩
 
-theorem Post.keep {toks : alloc.vec.Vec token.Token} {s s1 : Parser}
+theorem Post.keep {toks : alloc.vec.Vec token.Token} {pos : Usize} {s s1 : Parser}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
     {r1 : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (h : Post toks s (r1, s1)) (hr : HitOk toks s1 r) : Post toks s (r, s1) :=
+    (h : Post toks pos s (r1, s1)) (hr : HitOk toks pos s1 r) : Post toks pos s (r, s1) :=
   ⟨h.1, h.2.1, hr⟩
 
 @[step]
@@ -136,7 +145,7 @@ theorem matched_spec {T : Type} (value : T) (e : Usize) :
 @[step]
 theorem memo_get_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
     (rule : Memoized) (hg : Good toks s) :
-    memo_get s pos rule ⦃ m => MemoFits toks.val.length s.nodes.val.length m ⦄ := by
+    memo_get s pos rule ⦃ m => MemoFits toks.val.length s.nodes.val.length pos.val m ⦄ := by
   unfold memo_get
   dsimp only
   split
@@ -156,15 +165,15 @@ theorem memo_found_spec (e : Memo) : memo_found e ⦃ r => r = memoRes e ⦄ := 
   unfold memo_found
   cases e <;> simp [no_match, matched, memoRes]
 
-theorem hitOk_memoRes {toks : alloc.vec.Vec token.Token} {s : Parser} {e : Memo}
-    (h : MemoFits toks.val.length s.nodes.val.length e) : HitOk toks s (memoRes e) := by
+theorem hitOk_memoRes {toks : alloc.vec.Vec token.Token} {pos : Usize} {s : Parser} {e : Memo}
+    (h : MemoFits toks.val.length s.nodes.val.length pos.val e) : HitOk toks pos s (memoRes e) := by
   cases e with
-  | Matched node e => exact ⟨h.2, h.1⟩
+  | Matched node e => exact ⟨h.2.1, h.2.2, h.1⟩
   | NoMatch => trivial
   | Unknown => trivial
 
-theorem MemoFits.mono {len count count' : Nat} {e : Memo} (h : MemoFits len count e)
-    (hc : count ≤ count') : MemoFits len count' e := by
+theorem MemoFits.mono {len count count' i : Nat} {e : Memo} (h : MemoFits len count i e)
+    (hc : count ≤ count') : MemoFits len count' i e := by
   cases e with
   | Matched node e => exact ⟨Nat.lt_of_lt_of_le h.1 hc, h.2⟩
   | NoMatch => trivial
@@ -196,14 +205,14 @@ theorem row_put_spec (P : Memo → Prop) (row : MemoRow) (rule : Memoized) (e : 
 @[step]
 theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
     (rule : Memoized) (e : Memo) (hg : Good toks s)
-    (he : MemoFits toks.val.length s.nodes.val.length e) :
+    (he : MemoFits toks.val.length s.nodes.val.length pos.val e) :
     memo_put s pos rule e ⦃ s' => Good toks s' ∧ Grow s s' ∧ s'.nodes = s.nodes ⦄ := by
   unfold memo_put
   dsimp only
   split
   · rename_i hlt
     step as ⟨mr, hmr⟩
-    step with row_put_spec (MemoFits toks.val.length s.nodes.val.length) mr rule e
+    step with row_put_spec (MemoFits toks.val.length s.nodes.val.length pos.val) mr rule e
       (by rw [hmr]; exact fun r => hg.2 pos.val (by scalar_tac) r) he as ⟨mr1, hmr1⟩
     step as ⟨x, back, hx, hback⟩
     subst hback
@@ -212,7 +221,9 @@ theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usi
     simp only [alloc.vec.Vec.set_val_eq, List.length_set] at hi ⊢
     rw [List.getElem_set]
     split
-    · exact hmr1 rule'
+    · rename_i heq
+      subst heq
+      exact hmr1 rule'
     · exact hg.2 i hi rule'
   · simp only [WP.spec_ok]
     exact ⟨hg, Grow.refl s, by trivial⟩
@@ -220,8 +231,8 @@ theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usi
 @[step]
 theorem remember_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
     (rule : Memoized) (found : Option (Hit tree.NodeId)) (hg : Good toks s)
-    (hf : HitOk toks s (.Ok found)) :
-    remember s pos rule found ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    (hf : HitOk toks pos s (.Ok found)) :
+    remember s pos rule found ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold remember
   cases found with
   | none =>
@@ -231,7 +242,7 @@ theorem remember_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usi
       exact ⟨state1_post, state1_post1, trivial⟩
   | some hit =>
     step*
-    · exact ⟨hf.2, hf.1⟩
+    · exact ⟨hf.2.2, hf.1, hf.2.1⟩
     · subst r_post
       refine ⟨state1_post, state1_post1, ?_⟩
       simp only [HitOk]
@@ -300,6 +311,9 @@ macro_rules
 macro "close_post" : tactic => `(tactic| (refine ⟨by assumption, by grow_chain, ?_⟩; first
   | assumption
   | exact HitOk.mono (by assumption) (by grow_chain)
-  | (simp_all [HitOk, HitEnd, unbranch, MemoFits, memoRes]; done)))
+  | exact HitOk.shift (by assumption) (by scalar_tac)
+  | (simp_all [HitOk, HitEnd, unbranch, MemoFits, memoRes]; done)
+  | (simp_all [HitOk, HitEnd, unbranch, MemoFits, memoRes]; and_intros <;> scalar_tac)
+  | (intro q hq; simp_all [HitOk, HitEnd, unbranch, MemoFits, memoRes]; and_intros <;> scalar_tac)))
 
 end seedbed_python.parser

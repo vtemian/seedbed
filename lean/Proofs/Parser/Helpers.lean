@@ -14,7 +14,8 @@ syntax "close_side" : tactic
 macro_rules
   | `(tactic| close_side) => `(tactic| first
     | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, MemoFits]; done)
-    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, MemoFits]; scalar_tac))
+    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, MemoFits]; scalar_tac)
+    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, MemoFits]; and_intros <;> scalar_tac))
 
 syntax "auto_total" : tactic
 macro_rules
@@ -22,8 +23,9 @@ macro_rules
 
 @[step]
 theorem finish_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (kind : tree.NodeKind)
-    (start e : Usize) (hg : Good toks s) (hr : Room toks) (he : e.val ≤ toks.val.length) :
-    action.finish s kind start e ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    (start e : Usize) (hg : Good toks s) (hr : Room toks) (hse : start.val ≤ e.val)
+    (he : e.val ≤ toks.val.length) :
+    action.finish s kind start e ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks start s' r ⦄ := by
   unfold action.finish
   auto_total
 
@@ -38,7 +40,7 @@ theorem store_name_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : U
 @[step]
 theorem constant_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (value : tree.Constant)
     (pos : Usize) (hg : Good toks s) (hr : Room toks) (hp : pos.val < toks.val.length) :
-    expression.constant s value pos ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.constant s value pos ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.constant
   step*
 
@@ -57,7 +59,7 @@ theorem first_item_spec (value : tree.NodeId) (e : Usize) :
 @[step]
 theorem optional_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
     (kind : token.TokenKind) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    optional s pos kind ⦃ q => q.val ≤ toks.val.length ⦄ := by
+    optional s pos kind ⦃ q => pos.val ≤ q.val ∧ q.val ≤ toks.val.length ⦄ := by
   unfold optional
   step*
 
@@ -123,217 +125,217 @@ theorem at_soft_keyword_spec (toks : alloc.vec.Vec token.Token) (source : Slice 
 @[step]
 theorem parse_nonlocal_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_nonlocal_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_nonlocal_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_nonlocal_stmt
   auto_total
 
 @[step]
 theorem parse_global_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_global_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_global_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_global_stmt
   auto_total
 
 @[step]
 theorem parse_continue_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_continue_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_continue_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_continue_stmt
   auto_total
 
 @[step]
 theorem parse_break_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_break_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_break_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_break_stmt
   auto_total
 
 @[step]
 theorem parse_assert_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_assert_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_assert_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_assert_stmt
   auto_total
 
 @[step]
 theorem parse_yield_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_yield_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_yield_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_yield_stmt
   auto_total
 
 @[step]
 theorem parse_del_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_del_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_del_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_del_stmt
   auto_total
 
 @[step]
 theorem parse_import_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_import_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_import_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_import_stmt
   auto_total
 
 @[step]
 theorem parse_return_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_return_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_return_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_return_stmt
   auto_total
 
 @[step]
 theorem parse_assignment_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_assignment src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_assignment src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_assignment
   auto_total
 
 @[step]
 theorem parse_type_alias_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_type_alias src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_type_alias src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_type_alias
   auto_total
 
 @[step]
 theorem parse_compound_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_compound_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_compound_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_compound_stmt
   auto_total
 
 @[step]
 theorem parse_yield_expr_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_yield_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_yield_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_yield_expr
   auto_total
 
 @[step]
 theorem parse_slices_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_slices src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_slices src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_slices
   auto_total
 
 @[step]
 theorem parse_arguments_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_arguments src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks r ⦄ := by
+    expression.parse_arguments src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
   unfold expression.parse_arguments
   auto_total
 
 @[step]
 theorem parse_genexp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_genexp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_genexp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_genexp
   auto_total
 
 @[step]
 theorem parse_tuple_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_tuple
   auto_total
 
 @[step]
 theorem parse_lambdef_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_lambdef src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_lambdef src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_lambdef
   auto_total
 
 @[step]
 theorem parse_setcomp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_setcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_setcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_setcomp
   auto_total
 
 @[step]
 theorem parse_dictcomp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_dictcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_dictcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_dictcomp
   auto_total
 
 @[step]
 theorem parse_set_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_set src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_set src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_set
   auto_total
 
 @[step]
 theorem parse_dict_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_dict src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_dict src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_dict
   auto_total
 
 @[step]
 theorem parse_listcomp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_listcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_listcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_listcomp
   auto_total
 
 @[step]
 theorem parse_list_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_list src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_list src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_list
   auto_total
 
 @[step]
 theorem parse_strings_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_strings
   auto_total
 
 @[step]
 theorem parse_compare_op_bitwise_or_pair_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks r ⦄ := by
+    expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
   unfold expression.parse_compare_op_bitwise_or_pair
   auto_total
 
 @[step]
 theorem parse_pass_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) (hr : Room toks) :
-    statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_pass_stmt
   auto_total
 
 @[step]
 theorem type_alias_statement_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    statement.type_alias_statement src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.type_alias_statement src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.type_alias_statement
   auto_total
 
 @[step]
 theorem atom_braced_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.atom_braced src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.atom_braced src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.atom_braced
   auto_total
 
 @[step]
 theorem atom_bracketed_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.atom_bracketed src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.atom_bracketed src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.atom_bracketed
   auto_total
 
 @[step]
 theorem atom_strings_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.atom_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.atom_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.atom_strings
   auto_total
 
@@ -342,11 +344,10 @@ theorem repeat_compare_pair_loop_total (toks : alloc.vec.Vec token.Token) (src :
     (s : Parser) (b : Usize) (pairs : expression.Comparisons) (hg : Good toks s)
     (hr : Room toks) (hq : PairsOk toks pairs) :
     expression.repeat_compare_pair_loop src s b pairs ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      ∀ q, r = .Ok q → PairsOk toks q ⦄ := by
+      ∀ q, r = .Ok q → PairsOk toks q ∧ pairs.«end».val ≤ q.«end».val ⦄ := by
   unfold expression.repeat_compare_pair_loop
   step*
-  rcases hit with ⟨⟨co, ni⟩, e⟩
-  auto_total
+  all_goals first | close_post | close_side | (rcases hit with ⟨⟨co, ni⟩, e⟩; auto_total)
 termination_by Usize.max - pairs.«end».val
 decreasing_by scalar_decr_tac
 
@@ -355,7 +356,7 @@ theorem repeat_compare_pair_total (toks : alloc.vec.Vec token.Token) (src : Slic
     (s : Parser) (b : Usize) (pairs : expression.Comparisons) (hg : Good toks s)
     (hr : Room toks) (hq : PairsOk toks pairs) :
     expression.repeat_compare_pair src s b pairs ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      ∀ q, r = .Ok q → PairsOk toks q ⦄ := by
+      ∀ q, r = .Ok q → PairsOk toks q ∧ pairs.«end».val ≤ q.«end».val ⦄ := by
   unfold expression.repeat_compare_pair
   exact repeat_compare_pair_loop_total toks src s b pairs hg hr hq
 

@@ -5,287 +5,287 @@ namespace seedbed_python.parser
 
 structure AllD (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
   parse_star_expressions : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_star_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_star_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_star_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_star_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_star_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   conditional : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.conditional src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.conditional src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_named_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_assignment_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_assignment_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_assignment_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_disjunction : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_disjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_disjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_conjunction : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_conjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_conjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_inversion : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_inversion src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_inversion src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   unary : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Unary), Good toks s →
-    pos.val ≤ toks.val.length → expression.unary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.unary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_comparison : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_comparison src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_comparison src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_bitwise_or : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_bitwise_or src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_bitwise_or src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_bitwise_xor : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_bitwise_xor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_bitwise_xor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_bitwise_and : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_bitwise_and src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_bitwise_and src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_shift_expr : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_shift_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_shift_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_sum : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_sum src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_sum src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_term : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_term src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_term src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_factor : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_factor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_factor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_power : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_power src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_power src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_await_primary : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_await_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_await_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_primary : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_atom : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_group : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_simple_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
 
 @[step]
 theorem parse_star_expressions_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_star_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_star_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_star_expressions src s pos hg hp
 
 @[step]
 theorem parse_star_expression_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_star_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_star_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_star_expression src s pos hg hp
 
 @[step]
 theorem parse_expression_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_expression src s pos hg hp
 
 @[step]
 theorem conditional_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.conditional src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.conditional src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.conditional src s pos hg hp
 
 @[step]
 theorem parse_named_expression_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_named_expression src s pos hg hp
 
 @[step]
 theorem parse_assignment_expression_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_assignment_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_assignment_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_assignment_expression src s pos hg hp
 
 @[step]
 theorem parse_disjunction_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_disjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_disjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_disjunction src s pos hg hp
 
 @[step]
 theorem parse_conjunction_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_conjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_conjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_conjunction src s pos hg hp
 
 @[step]
 theorem parse_inversion_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_inversion src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_inversion src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_inversion src s pos hg hp
 
 @[step]
 theorem unary_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Unary)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.unary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.unary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.unary src s pos which hg hp
 
 @[step]
 theorem parse_comparison_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_comparison src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_comparison src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_comparison src s pos hg hp
 
 @[step]
 theorem parse_bitwise_or_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_bitwise_or src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_bitwise_or src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_bitwise_or src s pos hg hp
 
 @[step]
 theorem parse_bitwise_xor_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_bitwise_xor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_bitwise_xor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_bitwise_xor src s pos hg hp
 
 @[step]
 theorem parse_bitwise_and_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_bitwise_and src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_bitwise_and src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_bitwise_and src s pos hg hp
 
 @[step]
 theorem parse_shift_expr_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_shift_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_shift_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_shift_expr src s pos hg hp
 
 @[step]
 theorem parse_sum_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_sum src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_sum src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_sum src s pos hg hp
 
 @[step]
 theorem parse_term_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_term src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_term src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_term src s pos hg hp
 
 @[step]
 theorem parse_factor_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_factor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_factor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_factor src s pos hg hp
 
 @[step]
 theorem parse_power_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_power src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_power src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_power src s pos hg hp
 
 @[step]
 theorem parse_await_primary_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_await_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_await_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_await_primary src s pos hg hp
 
 @[step]
 theorem parse_primary_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_primary src s pos hg hp
 
 @[step]
 theorem parse_atom_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_atom src s pos hg hp
 
 @[step]
 theorem parse_group_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    expression.parse_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_group src s pos hg hp
 
 @[step]
 theorem parse_simple_stmt_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_simple_stmt src s pos hg hp
 
 @[step]
 theorem parse_raise_stmt_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
-    statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ :=
+    statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_raise_stmt src s pos hg hp
 
 @[step]
 theorem star_expressions_single_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.star_expressions_single src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.star_expressions_single src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.star_expressions_single
   auto_total
 
 @[step]
 theorem starred_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
-    expression.starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.starred
   auto_total
 
 @[step]
 theorem expression_without_walrus_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.expression_without_walrus src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.expression_without_walrus src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.expression_without_walrus
   auto_total
 
 @[step]
 theorem bool_operand_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (op : tree.BoolOperator)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.bool_operand src s pos b op ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.bool_operand src s pos b op ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.bool_operand
   cases op <;> auto_total
 
 @[step]
 theorem compare_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.compare src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.compare src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.compare
   auto_total
 
 @[step]
 theorem binary_left_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.binary_left src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.binary_left src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.binary_left
   cases which <;> auto_total
 
 @[step]
 theorem binary_right_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.binary_right src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.binary_right src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.binary_right
   cases which <;> auto_total
 
 @[step]
 theorem power_operator_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.power_operator src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.power_operator src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.power_operator
   auto_total
 
 @[step]
 theorem awaited_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
-    expression.awaited src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.awaited src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.awaited
   auto_total
 
 @[step]
 theorem attribute_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.attribute src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.attribute src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.attribute
   auto_total
 
 @[step]
 theorem call_with_generator_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.call_with_generator src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.call_with_generator src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.call_with_generator
   auto_total
 
 @[step]
 theorem call_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.call src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.call src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.call
   step*
   all_goals first
@@ -296,77 +296,77 @@ theorem call_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U
 @[step]
 theorem subscript_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.subscript src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.subscript src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.subscript
   auto_total
 
 @[step]
 theorem atom_parenthesized_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.atom_parenthesized src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.atom_parenthesized src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.atom_parenthesized
   auto_total
 
 @[step]
 theorem group_inner_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.group_inner src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.group_inner src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.group_inner
   auto_total
 
 @[step]
 theorem expression_statement_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    statement.expression_statement src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.expression_statement src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.expression_statement
   auto_total
 
 @[step]
 theorem keyword_statement_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (which : statement.KeywordStatement)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    statement.keyword_statement src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.keyword_statement src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.keyword_statement
   cases which <;> auto_total
 
 @[step]
 theorem raise_cause_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
-    statement.raise_cause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.raise_cause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.raise_cause
   auto_total
 
 @[step]
 theorem separated_item_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (which : Separated)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
-    separated_item src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    separated_item src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold separated_item
   cases which <;> auto_total
 
 @[step]
 theorem expression_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.expression_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.expression_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.expression_raw
   auto_total
 
 @[step]
 theorem inversion_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.inversion_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.inversion_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.inversion_raw
   auto_total
 
 @[step]
 theorem factor_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.factor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.factor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.factor_raw
   auto_total
 
 @[step]
 theorem binary_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.binary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.binary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.binary
   cases which <;> auto_total
 
@@ -374,7 +374,7 @@ theorem binary_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice
 theorem repeat_separated_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
     (which : Separated) (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
     (hq : SeqOk toks q) :
-    repeat_separated_loop src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q, r = .Ok q → SeqOk toks q ⦄ := by
+    repeat_separated_loop src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
   unfold repeat_separated_loop
   auto_total
 termination_by Usize.max - q.«end».val
@@ -383,35 +383,35 @@ decreasing_by scalar_decr_tac
 @[step]
 theorem keyword_statements_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    statement.keyword_statements src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.keyword_statements src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.keyword_statements
   auto_total
 
 @[step]
 theorem raise_with_exception_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
-    statement.raise_with_exception src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.raise_with_exception src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.raise_with_exception
   auto_total
 
 @[step]
 theorem star_expression_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.star_expression_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.star_expression_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.star_expression_raw
   auto_total
 
 @[step]
 theorem await_primary_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.await_primary_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.await_primary_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.await_primary_raw
   auto_total
 
 @[step]
 theorem primary_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.primary_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.primary_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.primary_raw
   auto_total
 
@@ -419,98 +419,98 @@ theorem primary_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : 
 theorem repeat_separated_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
     (which : Separated) (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
     (hq : SeqOk toks q) :
-    repeat_separated src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q, r = .Ok q → SeqOk toks q ⦄ := by
+    repeat_separated src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
   unfold repeat_separated
   auto_total
 
 @[step]
 theorem bitwise_or_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.bitwise_or_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.bitwise_or_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.bitwise_or_raw
   auto_total
 
 @[step]
 theorem bitwise_xor_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.bitwise_xor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.bitwise_xor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.bitwise_xor_raw
   auto_total
 
 @[step]
 theorem bitwise_and_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.bitwise_and_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.bitwise_and_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.bitwise_and_raw
   auto_total
 
 @[step]
 theorem shift_expr_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.shift_expr_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.shift_expr_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.shift_expr_raw
   auto_total
 
 @[step]
 theorem sum_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.sum_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.sum_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.sum_raw
   auto_total
 
 @[step]
 theorem term_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.term_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.term_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.term_raw
   auto_total
 
 @[step]
 theorem simple_stmt_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    statement.simple_stmt_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.simple_stmt_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.simple_stmt_raw
   auto_total
 
 @[step]
 theorem bool_op_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (op : tree.BoolOperator)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.bool_op src s pos b op ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.bool_op src s pos b op ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.bool_op
   cases op <;> auto_total
 
 @[step]
 theorem star_expressions_tuple_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.star_expressions_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.star_expressions_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.star_expressions_tuple
   auto_total
 
 @[step]
 theorem disjunction_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.disjunction_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.disjunction_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.disjunction_raw
   auto_total
 
 @[step]
 theorem conjunction_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.conjunction_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.conjunction_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.conjunction_raw
   auto_total
 
 @[step]
 theorem memo_dispatch_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    memo_dispatch src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    memo_dispatch src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold memo_dispatch
   cases rule <;> auto_total
 
 @[step]
 theorem memoized_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    memoized src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    memoized src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold memoized
   cases rule <;> auto_total
 
@@ -518,8 +518,8 @@ theorem memoized_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Sli
 theorem grow_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (rule : Memoized) (best : Memo) (best_end : Usize) (hg : Good toks s) (hD : AllD toks b)
     (hr : Room toks) (hp : pos.val ≤ toks.val.length)
-    (hbest : MemoFits toks.val.length s.nodes.val.length best) :
-    grow_loop src s pos b rule best best_end ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    (hbest : MemoFits toks.val.length s.nodes.val.length pos.val best) :
+    grow_loop src s pos b rule best best_end ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold grow_loop
   step*
   all_goals first
@@ -534,21 +534,21 @@ decreasing_by scalar_decr_tac
 @[step]
 theorem grow_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    grow src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    grow src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold grow
   cases rule <;> auto_total
 
 @[step]
 theorem left_recursive_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    left_recursive src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    left_recursive src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold left_recursive
   cases rule <;> auto_total
 
 theorem parse_star_expressions_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_star_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_star_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_star_expressions
   step as ⟨r, hr0⟩
   cases r with
@@ -560,7 +560,7 @@ theorem parse_star_expressions_total (toks : alloc.vec.Vec token.Token) (b : Usi
 theorem parse_star_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_star_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_star_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_star_expression
   step as ⟨r, hr0⟩
   cases r with
@@ -572,7 +572,7 @@ theorem parse_star_expression_total (toks : alloc.vec.Vec token.Token) (b : Usiz
 theorem parse_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_expression
   step as ⟨r, hr0⟩
   cases r with
@@ -584,7 +584,7 @@ theorem parse_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize) (h
 theorem conditional_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.conditional src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.conditional src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.conditional
   step as ⟨r, hr0⟩
   cases r with
@@ -596,7 +596,7 @@ theorem conditional_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : R
 theorem parse_named_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_named_expression
   step as ⟨r, hr0⟩
   cases r with
@@ -608,7 +608,7 @@ theorem parse_named_expression_total (toks : alloc.vec.Vec token.Token) (b : Usi
 theorem parse_assignment_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_assignment_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_assignment_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_assignment_expression
   step as ⟨r, hr0⟩
   cases r with
@@ -620,7 +620,7 @@ theorem parse_assignment_expression_total (toks : alloc.vec.Vec token.Token) (b 
 theorem parse_disjunction_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_disjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_disjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_disjunction
   step as ⟨r, hr0⟩
   cases r with
@@ -632,7 +632,7 @@ theorem parse_disjunction_total (toks : alloc.vec.Vec token.Token) (b : Usize) (
 theorem parse_conjunction_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_conjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_conjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_conjunction
   step as ⟨r, hr0⟩
   cases r with
@@ -644,7 +644,7 @@ theorem parse_conjunction_total (toks : alloc.vec.Vec token.Token) (b : Usize) (
 theorem parse_inversion_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_inversion src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_inversion src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_inversion
   step as ⟨r, hr0⟩
   cases r with
@@ -656,7 +656,7 @@ theorem parse_inversion_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr
 theorem unary_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Unary)
     (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
-    expression.unary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.unary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.unary
   step as ⟨r, hr0⟩
   cases r with
@@ -668,7 +668,7 @@ theorem unary_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room to
 theorem parse_comparison_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_comparison src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_comparison src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_comparison
   step as ⟨r, hr0⟩
   cases r with
@@ -680,7 +680,7 @@ theorem parse_comparison_total (toks : alloc.vec.Vec token.Token) (b : Usize) (h
 theorem parse_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_bitwise_or src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_bitwise_or src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_bitwise_or
   step as ⟨r, hr0⟩
   cases r with
@@ -692,7 +692,7 @@ theorem parse_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize) (h
 theorem parse_bitwise_xor_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_bitwise_xor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_bitwise_xor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_bitwise_xor
   step as ⟨r, hr0⟩
   cases r with
@@ -704,7 +704,7 @@ theorem parse_bitwise_xor_total (toks : alloc.vec.Vec token.Token) (b : Usize) (
 theorem parse_bitwise_and_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_bitwise_and src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_bitwise_and src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_bitwise_and
   step as ⟨r, hr0⟩
   cases r with
@@ -716,7 +716,7 @@ theorem parse_bitwise_and_total (toks : alloc.vec.Vec token.Token) (b : Usize) (
 theorem parse_shift_expr_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_shift_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_shift_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_shift_expr
   step as ⟨r, hr0⟩
   cases r with
@@ -728,7 +728,7 @@ theorem parse_shift_expr_total (toks : alloc.vec.Vec token.Token) (b : Usize) (h
 theorem parse_sum_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_sum src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_sum src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_sum
   step as ⟨r, hr0⟩
   cases r with
@@ -740,7 +740,7 @@ theorem parse_sum_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Roo
 theorem parse_term_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_term src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_term src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_term
   step as ⟨r, hr0⟩
   cases r with
@@ -752,7 +752,7 @@ theorem parse_term_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Ro
 theorem parse_factor_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_factor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_factor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_factor
   step as ⟨r, hr0⟩
   cases r with
@@ -764,7 +764,7 @@ theorem parse_factor_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : 
 theorem parse_power_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_power src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_power src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_power
   step as ⟨r, hr0⟩
   cases r with
@@ -776,7 +776,7 @@ theorem parse_power_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : R
 theorem parse_await_primary_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_await_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_await_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_await_primary
   step as ⟨r, hr0⟩
   cases r with
@@ -788,7 +788,7 @@ theorem parse_await_primary_total (toks : alloc.vec.Vec token.Token) (b : Usize)
 theorem parse_primary_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_primary
   step as ⟨r, hr0⟩
   cases r with
@@ -800,7 +800,7 @@ theorem parse_primary_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr :
 theorem parse_atom_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    expression.parse_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_atom
   step as ⟨r, hr0⟩
   cases r with
@@ -812,7 +812,7 @@ theorem parse_atom_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Ro
 theorem parse_group_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
-    expression.parse_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    expression.parse_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_group
   step as ⟨r, hr0⟩
   cases r with
@@ -824,7 +824,7 @@ theorem parse_group_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : R
 theorem parse_simple_stmt_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_simple_stmt
   step as ⟨r, hr0⟩
   cases r with
@@ -836,7 +836,7 @@ theorem parse_simple_stmt_total (toks : alloc.vec.Vec token.Token) (b : Usize) (
 theorem parse_raise_stmt_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
-    statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄ := by
+    statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_raise_stmt
   step as ⟨r, hr0⟩
   cases r with
@@ -880,149 +880,149 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
 
 structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
   parse_star_expressions : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_star_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_star_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_star_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_star_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_star_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   conditional : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.conditional src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.conditional src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_named_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_assignment_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_assignment_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_assignment_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_disjunction : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_disjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_disjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_conjunction : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_conjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_conjunction src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_inversion : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_inversion src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_inversion src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   unary : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Unary), Good toks s →
-    pos.val ≤ toks.val.length → expression.unary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.unary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_comparison : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_comparison src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_comparison src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_bitwise_or : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_bitwise_or src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_bitwise_or src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_bitwise_xor : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_bitwise_xor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_bitwise_xor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_bitwise_and : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_bitwise_and src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_bitwise_and src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_shift_expr : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_shift_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_shift_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_sum : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_sum src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_sum src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_term : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_term src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_term src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_factor : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_factor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_factor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_power : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_power src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_power src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_await_primary : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_await_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_await_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_primary : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_atom : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_group : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.parse_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.parse_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_simple_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   star_expressions_single : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.star_expressions_single src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.star_expressions_single src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   starred : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   expression_without_walrus : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.expression_without_walrus src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.expression_without_walrus src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   bool_operand : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (op : tree.BoolOperator), Good toks s →
-    pos.val ≤ toks.val.length → expression.bool_operand src s pos b op ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.bool_operand src s pos b op ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   compare : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.compare src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.compare src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   binary_left : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary), Good toks s →
-    pos.val ≤ toks.val.length → expression.binary_left src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.binary_left src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   binary_right : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary), Good toks s →
-    pos.val ≤ toks.val.length → expression.binary_right src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.binary_right src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   power_operator : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.power_operator src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.power_operator src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   awaited : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.awaited src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.awaited src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   «attribute» : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.attribute src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.attribute src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   call_with_generator : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.call_with_generator src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.call_with_generator src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   call : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.call src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.call src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   subscript : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.subscript src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.subscript src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   atom_parenthesized : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.atom_parenthesized src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.atom_parenthesized src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   group_inner : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.group_inner src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.group_inner src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   expression_statement : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → statement.expression_statement src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → statement.expression_statement src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   keyword_statement : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : statement.KeywordStatement), Good toks s →
-    pos.val ≤ toks.val.length → statement.keyword_statement src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → statement.keyword_statement src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   raise_cause : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → statement.raise_cause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → statement.raise_cause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   separated_item : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : Separated), Good toks s →
-    pos.val ≤ toks.val.length → separated_item src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → separated_item src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   expression_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.expression_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.expression_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   inversion_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.inversion_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.inversion_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   factor_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.factor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.factor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   binary : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary), Good toks s →
-    pos.val ≤ toks.val.length → expression.binary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.binary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   repeat_separated_loop : ∀ (src : Slice U8) (s : Parser) (which : Separated) (q : Sequence), Good toks s → SeqOk toks q →
-    repeat_separated_loop src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q, r = .Ok q → SeqOk toks q ⦄
+    repeat_separated_loop src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
   keyword_statements : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → statement.keyword_statements src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → statement.keyword_statements src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   raise_with_exception : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → statement.raise_with_exception src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → statement.raise_with_exception src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   star_expression_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.star_expression_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.star_expression_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   await_primary_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.await_primary_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.await_primary_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   primary_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.primary_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.primary_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   repeat_separated : ∀ (src : Slice U8) (s : Parser) (which : Separated) (q : Sequence), Good toks s → SeqOk toks q →
-    repeat_separated src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q, r = .Ok q → SeqOk toks q ⦄
+    repeat_separated src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
   bitwise_or_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.bitwise_or_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.bitwise_or_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   bitwise_xor_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.bitwise_xor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.bitwise_xor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   bitwise_and_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.bitwise_and_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.bitwise_and_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   shift_expr_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.shift_expr_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.shift_expr_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   sum_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.sum_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.sum_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   term_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.term_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.term_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   simple_stmt_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → statement.simple_stmt_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → statement.simple_stmt_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   bool_op : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (op : tree.BoolOperator), Good toks s →
-    pos.val ≤ toks.val.length → expression.bool_op src s pos b op ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.bool_op src s pos b op ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   star_expressions_tuple : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.star_expressions_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.star_expressions_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   disjunction_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.disjunction_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.disjunction_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   conjunction_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.conjunction_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → expression.conjunction_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   memo_dispatch : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized), Good toks s →
-    pos.val ≤ toks.val.length → memo_dispatch src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → memo_dispatch src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   memoized : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized), Good toks s →
-    pos.val ≤ toks.val.length → memoized src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → memoized src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   grow_loop : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized) (best : Memo)
     (best_end : Usize), Good toks s → pos.val ≤ toks.val.length →
-    MemoFits toks.val.length s.nodes.val.length best →
-    grow_loop src s pos b rule best best_end ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    MemoFits toks.val.length s.nodes.val.length pos.val best →
+    grow_loop src s pos b rule best best_end ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   grow : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized), Good toks s →
-    pos.val ≤ toks.val.length → grow src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → grow src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   left_recursive : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized), Good toks s →
-    pos.val ≤ toks.val.length → left_recursive src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks s' r ⦄
+    pos.val ≤ toks.val.length → left_recursive src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
 
 theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usize) : Returns toks b := by
   have hD := allD toks hr b.val b rfl
