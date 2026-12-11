@@ -14,7 +14,7 @@ the translated code, so the Rust in a verified crate must stay inside what Charo
 
 The generated Lean under `lean/SeedbedPython/` (`Types.lean`, `Funs.lean`) is committed. Never edit
 it by hand: change the Rust and run `make translate`. `make verify` fails when a fresh translation
-changes a committed file or adds a file git does not track. Hand-written proofs live in
+changes a committed file, adds a file git does not track, or no longer produces a committed file. Hand-written proofs live in
 `lean/Proofs/`.
 
 A crate is verified when its `Cargo.toml` has:
@@ -38,7 +38,8 @@ make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aene
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
 denied, tests, `tools/check_core.py`, `make tokens`, which compares our tokens with CPython's
 `tokenize` on the files in `crates/seedbed_python/resources/tokens/`, and `make verify`, which
-retranslates the crate, fails if the generated Lean changed or any `sorry` or `axiom` appears, and
+retranslates the crate, fails if the generated Lean changed or the word `sorry`, `axiom`, `admit` or `native_decide` appears in
+`lean/Proofs` or `lean/SeedbedPython`, and
 builds the Lean project with warnings as errors. The pre-commit hook runs the same target
 (`git config core.hooksPath .githooks`).
 

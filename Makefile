@@ -36,10 +36,11 @@ tools:
 
 translate: tools
 	cd crates/seedbed_python && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_python.llbc
+	rm -rf lean/SeedbedPython
 	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_python.llbc -dest lean/SeedbedPython -split-files -loops-to-rec
 
 verify: translate
 	git diff --exit-code -- lean/SeedbedPython
 	test -z "$$(git ls-files --others --exclude-standard -- lean/SeedbedPython)"
-	! grep -rnE '\bsorry\b|^axiom\b' lean/Proofs lean/SeedbedPython
+	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/Proofs lean/SeedbedPython
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail
