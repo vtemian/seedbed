@@ -277,14 +277,18 @@ theorem branch_spec {T E : Type} (r : core.result.Result T E) :
     core.result.Result.Insts.CoreOpsTry.branch r ⦃ cf => r = unbranch cf ⦄ := by
   cases r <;> simp [core.result.Result.Insts.CoreOpsTry.branch, unbranch]
 
+def resErr {E : Type} : core.result.Result Never E → E
+  | .Ok x => nomatch x
+  | .Err e => e
+
 @[step]
 theorem from_residual_spec (T : Type) {E : Type} (x : core.result.Result Never E) :
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual T
-      (core.convert.FromSame E) x ⦃ r => ∃ e, r = .Err e ⦄ := by
+      (core.convert.FromSame E) x ⦃ r => r = .Err (resErr x) ⦄ := by
   cases x with
   | Ok x => exact nomatch x
   | Err e =>
-    simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+    simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, resErr]
 
 syntax "grow_chain" : tactic
 macro_rules
