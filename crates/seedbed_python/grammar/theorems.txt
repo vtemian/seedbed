@@ -1,3 +1,4 @@
 tokenize_total
 tokenize_well_formed
 parse_total
+parse_file_total
