@@ -146,9 +146,9 @@ def rank {X : Type} : Spec.Rule X → Nat
   | .set => 23
   | .dictcomp => 23
   | .setcomp => 23
-  | .arguments => 23
-  | .slices => 23
-  | .ext _ => 0
+  | .arguments => 44
+  | .slices => 44
+  | .ext _ => 100
 
 def SeedsFit {X : Type} (rule : Spec.Rule X) (seeds : Seeds) (pos : Nat) : Prop :=
   ∀ m i best, seeds m i = some best →
