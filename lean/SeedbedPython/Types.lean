@@ -32,7 +32,7 @@ inductive error.LexError where
 | UnclosedBracket : Std.Usize → error.LexError
 
 /-- [seedbed_python::token::TokenKind]
-    Source: 'crates/seedbed_python/src/token.rs', lines 4:0-28:1
+    Source: 'crates/seedbed_python/src/token.rs', lines 4:0-103:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.TokenKind where
@@ -44,6 +44,13 @@ inductive token.TokenKind where
 | Comment : token.TokenKind
 | Name : token.TokenKind
 | Number : token.TokenKind
+| String : token.TokenKind
+| FstringStart : token.TokenKind
+| FstringMiddle : token.TokenKind
+| FstringEnd : token.TokenKind
+| TstringStart : token.TokenKind
+| TstringMiddle : token.TokenKind
+| TstringEnd : token.TokenKind
 | Lpar : token.TokenKind
 | Rpar : token.TokenKind
 | Lsqb : token.TokenKind
@@ -52,13 +59,81 @@ inductive token.TokenKind where
 | Rbrace : token.TokenKind
 | Colon : token.TokenKind
 | Comma : token.TokenKind
-| Dot : token.TokenKind
+| Semi : token.TokenKind
 | Plus : token.TokenKind
 | Minus : token.TokenKind
 | Star : token.TokenKind
 | Slash : token.TokenKind
+| Vbar : token.TokenKind
+| Amper : token.TokenKind
+| Less : token.TokenKind
+| Greater : token.TokenKind
 | Equal : token.TokenKind
+| Dot : token.TokenKind
+| Percent : token.TokenKind
 | EqEqual : token.TokenKind
+| NotEqual : token.TokenKind
+| LessEqual : token.TokenKind
+| GreaterEqual : token.TokenKind
+| Tilde : token.TokenKind
+| Circumflex : token.TokenKind
+| LeftShift : token.TokenKind
+| RightShift : token.TokenKind
+| DoubleStar : token.TokenKind
+| PlusEqual : token.TokenKind
+| MinEqual : token.TokenKind
+| StarEqual : token.TokenKind
+| SlashEqual : token.TokenKind
+| PercentEqual : token.TokenKind
+| AmperEqual : token.TokenKind
+| VbarEqual : token.TokenKind
+| CircumflexEqual : token.TokenKind
+| LeftShiftEqual : token.TokenKind
+| RightShiftEqual : token.TokenKind
+| DoubleStarEqual : token.TokenKind
+| DoubleSlash : token.TokenKind
+| DoubleSlashEqual : token.TokenKind
+| At : token.TokenKind
+| AtEqual : token.TokenKind
+| Rarrow : token.TokenKind
+| Ellipsis : token.TokenKind
+| ColonEqual : token.TokenKind
+| Exclamation : token.TokenKind
+| KwFalse : token.TokenKind
+| KwNone : token.TokenKind
+| KwTrue : token.TokenKind
+| KwAnd : token.TokenKind
+| KwAs : token.TokenKind
+| KwAssert : token.TokenKind
+| KwAsync : token.TokenKind
+| KwAwait : token.TokenKind
+| KwBreak : token.TokenKind
+| KwClass : token.TokenKind
+| KwContinue : token.TokenKind
+| KwDef : token.TokenKind
+| KwDel : token.TokenKind
+| KwElif : token.TokenKind
+| KwElse : token.TokenKind
+| KwExcept : token.TokenKind
+| KwFinally : token.TokenKind
+| KwFor : token.TokenKind
+| KwFrom : token.TokenKind
+| KwGlobal : token.TokenKind
+| KwIf : token.TokenKind
+| KwImport : token.TokenKind
+| KwIn : token.TokenKind
+| KwIs : token.TokenKind
+| KwLambda : token.TokenKind
+| KwNonlocal : token.TokenKind
+| KwNot : token.TokenKind
+| KwOr : token.TokenKind
+| KwPass : token.TokenKind
+| KwRaise : token.TokenKind
+| KwReturn : token.TokenKind
+| KwTry : token.TokenKind
+| KwWhile : token.TokenKind
+| KwWith : token.TokenKind
+| KwYield : token.TokenKind
 
 /-- [seedbed_python::text::TextRange]
     Source: 'crates/seedbed_python/src/text.rs', lines 2:0-5:1
@@ -68,14 +143,14 @@ structure text.TextRange where
   «end» : Std.Usize
 
 /-- [seedbed_python::token::Token]
-    Source: 'crates/seedbed_python/src/token.rs', lines 62:0-65:1
+    Source: 'crates/seedbed_python/src/token.rs', lines 212:0-215:1
     Visibility: public -/
 structure token.Token where
   kind : token.TokenKind
   range : text.TextRange
 
 /-- [seedbed_python::lexer::Lexer]
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 13:0-22:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 15:0-24:1 -/
 structure lexer.Lexer where
   pos : Std.Usize
   depth : Std.Usize

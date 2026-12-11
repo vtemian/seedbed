@@ -1,0 +1,17 @@
+passx = 1
+Truex = 2
+xpass = 3
+_if = 4
+if_ = 5
+iff = 6
+Nonee = 7
+none = 8
+true = 9
+PASS = 10
+el = 11
+i = 12
+asyncx = 13
+awaited = 14
+nonlocals = 15
+continue_ = 16
+x = passx if Truex else iff or Nonee and el is not none

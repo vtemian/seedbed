@@ -1,41 +1,89 @@
 from __future__ import annotations
 
 import io
+import keyword
 import subprocess
 import sys
+import token
 import tokenize
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BINARY = ROOT / "target" / "debug" / "examples" / "tokens"
 FIXTURES = ROOT / "crates" / "seedbed_python" / "resources" / "tokens"
+LEX_ERROR_EXIT = 1
+REJECTS = ROOT / "crates" / "seedbed_python" / "resources" / "tokens_reject"
 KINDS = {
     tokenize.NAME: "Name",
     tokenize.NUMBER: "Number",
+    tokenize.STRING: "String",
     tokenize.NEWLINE: "Newline",
     tokenize.NL: "NonLogicalNewline",
     tokenize.INDENT: "Indent",
     tokenize.DEDENT: "Dedent",
     tokenize.COMMENT: "Comment",
     tokenize.ENDMARKER: "EndOfFile",
+    tokenize.FSTRING_START: "FstringStart",
+    tokenize.FSTRING_MIDDLE: "FstringMiddle",
+    tokenize.FSTRING_END: "FstringEnd",
+    tokenize.TSTRING_START: "TstringStart",
+    tokenize.TSTRING_MIDDLE: "TstringMiddle",
+    tokenize.TSTRING_END: "TstringEnd",
+}
+OPERATOR_NAMES = {
+    "LPAR": "Lpar",
+    "RPAR": "Rpar",
+    "LSQB": "Lsqb",
+    "RSQB": "Rsqb",
+    "LBRACE": "Lbrace",
+    "RBRACE": "Rbrace",
+    "COLON": "Colon",
+    "COMMA": "Comma",
+    "SEMI": "Semi",
+    "PLUS": "Plus",
+    "MINUS": "Minus",
+    "STAR": "Star",
+    "SLASH": "Slash",
+    "VBAR": "Vbar",
+    "AMPER": "Amper",
+    "LESS": "Less",
+    "GREATER": "Greater",
+    "EQUAL": "Equal",
+    "DOT": "Dot",
+    "PERCENT": "Percent",
+    "EQEQUAL": "EqEqual",
+    "NOTEQUAL": "NotEqual",
+    "LESSEQUAL": "LessEqual",
+    "GREATEREQUAL": "GreaterEqual",
+    "TILDE": "Tilde",
+    "CIRCUMFLEX": "Circumflex",
+    "LEFTSHIFT": "LeftShift",
+    "RIGHTSHIFT": "RightShift",
+    "DOUBLESTAR": "DoubleStar",
+    "PLUSEQUAL": "PlusEqual",
+    "MINEQUAL": "MinEqual",
+    "STAREQUAL": "StarEqual",
+    "SLASHEQUAL": "SlashEqual",
+    "PERCENTEQUAL": "PercentEqual",
+    "AMPEREQUAL": "AmperEqual",
+    "VBAREQUAL": "VbarEqual",
+    "CIRCUMFLEXEQUAL": "CircumflexEqual",
+    "LEFTSHIFTEQUAL": "LeftShiftEqual",
+    "RIGHTSHIFTEQUAL": "RightShiftEqual",
+    "DOUBLESTAREQUAL": "DoubleStarEqual",
+    "DOUBLESLASH": "DoubleSlash",
+    "DOUBLESLASHEQUAL": "DoubleSlashEqual",
+    "AT": "At",
+    "ATEQUAL": "AtEqual",
+    "RARROW": "Rarrow",
+    "ELLIPSIS": "Ellipsis",
+    "COLONEQUAL": "ColonEqual",
+    "EXCLAMATION": "Exclamation",
 }
 OPERATORS = {
-    "(": "Lpar",
-    ")": "Rpar",
-    "[": "Lsqb",
-    "]": "Rsqb",
-    "{": "Lbrace",
-    "}": "Rbrace",
-    ":": "Colon",
-    ",": "Comma",
-    ".": "Dot",
-    "+": "Plus",
-    "-": "Minus",
-    "*": "Star",
-    "/": "Slash",
-    "=": "Equal",
-    "==": "EqEqual",
+    text: OPERATOR_NAMES[token.tok_name[kind]] for text, kind in token.EXACT_TOKEN_TYPES.items()
 }
+KEYWORDS = {word: f"Kw{word[0].upper()}{word[1:]}" for word in keyword.kwlist}
 
 
 def line_starts(source: bytes) -> list[int]:
@@ -52,27 +100,52 @@ def offset(starts: list[int], position: tuple[int, int], size: int) -> int:
     return min(starts[row - 1] + column, size)
 
 
-def kind(token: tokenize.TokenInfo) -> str:
-    if token.type == tokenize.OP:
-        return OPERATORS.get(token.string, f"Operator({token.string})")
-    return KINDS.get(token.type, tokenize.tok_name[token.type])
+def kind(info: tokenize.TokenInfo) -> str:
+    if info.type == tokenize.OP:
+        return OPERATORS.get(info.string, f"Operator({info.string})")
+    if info.type == tokenize.NAME:
+        return KEYWORDS.get(info.string, "Name")
+    return KINDS.get(info.type, tokenize.tok_name[info.type])
 
 
 def expected(source: bytes) -> list[str]:
     starts = line_starts(source)
     rows = []
-    for token in tokenize.tokenize(io.BytesIO(source).readline):
-        if token.type == tokenize.ENCODING:
+    for info in tokenize.tokenize(io.BytesIO(source).readline):
+        if info.type == tokenize.ENCODING:
             continue
-        start = offset(starts, token.start, len(source))
-        end = offset(starts, token.end, len(source))
-        rows.append(f"{kind(token)} {start} {end}")
+        start = offset(starts, info.start, len(source))
+        end = offset(starts, info.end, len(source))
+        rows.append(f"{kind(info)} {start} {end}")
     return rows
 
 
+def run(path: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([BINARY, path], capture_output=True, text=True, check=False)
+
+
 def actual(path: Path) -> list[str]:
-    result = subprocess.run([BINARY, path], capture_output=True, text=True, check=False)
-    return result.stdout.splitlines()
+    return run(path).stdout.splitlines()
+
+
+def python_refuses(source: bytes, path: Path) -> bool:
+    try:
+        list(tokenize.tokenize(io.BytesIO(source).readline))
+        compile(source, str(path), "exec")
+    except (SyntaxError, tokenize.TokenError):
+        return True
+    return False
+
+
+def refusals(path: Path) -> list[str]:
+    rows = []
+    name = path.relative_to(ROOT)
+    if not python_refuses(path.read_bytes(), path):
+        rows.append(f"{name}: python accepts it")
+    code = run(path).returncode
+    if code != LEX_ERROR_EXIT:
+        rows.append(f"{name}: seedbed exits {code}, not the lex error exit {LEX_ERROR_EXIT}")
+    return rows
 
 
 def differences(path: Path) -> list[str]:
@@ -89,11 +162,13 @@ def differences(path: Path) -> list[str]:
 
 def main() -> int:
     fixtures = sorted(FIXTURES.glob("*.py"))
+    rejects = sorted(REJECTS.glob("*.py"))
     rows = [row for path in fixtures for row in differences(path)]
+    rows += [row for path in rejects for row in refusals(path)]
     for row in rows:
         print(row)
     if not rows:
-        print(f"{len(fixtures)} fixtures match python tokenize")
+        print(f"{len(fixtures)} fixtures match python tokenize, {len(rejects)} refused by both")
     return 1 if rows else 0
 
 

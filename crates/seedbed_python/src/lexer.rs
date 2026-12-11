@@ -1,4 +1,5 @@
 mod cursor;
+mod keywords;
 
 use alloc::vec::Vec;
 
@@ -9,6 +10,7 @@ use cursor::{
     byte_at, is_digit, is_line_end, is_name_start, scan_comment, scan_digits, scan_name,
     scan_spaces,
 };
+use keywords::keyword;
 
 struct Lexer {
     pos: usize,
@@ -125,7 +127,8 @@ fn lex_token(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
     let start = state.pos;
     let byte = source[start];
     if is_name_start(byte) {
-        return Ok(emit(state, TokenKind::Name, scan_name(source, start + 1)));
+        let end = scan_name(source, start + 1);
+        return Ok(emit(state, keyword(source, start, end), end));
     }
     if is_digit(byte) {
         return Ok(emit(
@@ -179,18 +182,127 @@ fn lex_operator(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
         b')' => close(state, TokenKind::Rpar),
         b']' => close(state, TokenKind::Rsqb),
         b'}' => close(state, TokenKind::Rbrace),
-        b':' => Ok(emit(state, TokenKind::Colon, start + 1)),
-        b',' => Ok(emit(state, TokenKind::Comma, start + 1)),
-        b'.' => Ok(emit(state, TokenKind::Dot, start + 1)),
-        b'+' => Ok(emit(state, TokenKind::Plus, start + 1)),
-        b'-' => Ok(emit(state, TokenKind::Minus, start + 1)),
-        b'*' => Ok(emit(state, TokenKind::Star, start + 1)),
-        b'/' => Ok(emit(state, TokenKind::Slash, start + 1)),
-        b'=' if byte_at(source, start + 1) == b'=' => {
-            Ok(emit(state, TokenKind::EqEqual, start + 2))
+        first => {
+            let second = byte_at(source, start + 1);
+            let third = byte_at(source, start + 2);
+            match operator(first, second, third) {
+                Some((kind, width)) => Ok(emit(state, kind, start + width)),
+                None => Err(LexError::UnexpectedByte { offset: start }),
+            }
         }
-        b'=' => Ok(emit(state, TokenKind::Equal, start + 1)),
-        _ => Err(LexError::UnexpectedByte { offset: start }),
+    }
+}
+
+fn operator(first: u8, second: u8, third: u8) -> Option<(TokenKind, usize)> {
+    match first {
+        b':' => Some(with_equal(
+            second,
+            TokenKind::Colon,
+            TokenKind::ColonEqual,
+            1,
+        )),
+        b',' => Some((TokenKind::Comma, 1)),
+        b';' => Some((TokenKind::Semi, 1)),
+        b'.' => Some(dot(second, third)),
+        b'+' => Some(with_equal(second, TokenKind::Plus, TokenKind::PlusEqual, 1)),
+        b'-' => Some(minus(second)),
+        b'*' => Some(star(second, third)),
+        b'/' => Some(slash(second, third)),
+        b'<' => Some(less(second, third)),
+        b'>' => Some(greater(second, third)),
+        b'=' => Some(with_equal(second, TokenKind::Equal, TokenKind::EqEqual, 1)),
+        b'%' => Some(with_equal(
+            second,
+            TokenKind::Percent,
+            TokenKind::PercentEqual,
+            1,
+        )),
+        b'&' => Some(with_equal(
+            second,
+            TokenKind::Amper,
+            TokenKind::AmperEqual,
+            1,
+        )),
+        b'|' => Some(with_equal(second, TokenKind::Vbar, TokenKind::VbarEqual, 1)),
+        b'^' => Some(with_equal(
+            second,
+            TokenKind::Circumflex,
+            TokenKind::CircumflexEqual,
+            1,
+        )),
+        b'@' => Some(with_equal(second, TokenKind::At, TokenKind::AtEqual, 1)),
+        b'~' => Some((TokenKind::Tilde, 1)),
+        b'!' => exclamation(second),
+        _ => None,
+    }
+}
+
+fn with_equal(next: u8, plain: TokenKind, equal: TokenKind, width: usize) -> (TokenKind, usize) {
+    if next == b'=' {
+        (equal, width + 1)
+    } else {
+        (plain, width)
+    }
+}
+
+fn dot(second: u8, third: u8) -> (TokenKind, usize) {
+    if second == b'.' && third == b'.' {
+        (TokenKind::Ellipsis, 3)
+    } else {
+        (TokenKind::Dot, 1)
+    }
+}
+
+fn minus(second: u8) -> (TokenKind, usize) {
+    if second == b'>' {
+        (TokenKind::Rarrow, 2)
+    } else {
+        with_equal(second, TokenKind::Minus, TokenKind::MinEqual, 1)
+    }
+}
+
+fn star(second: u8, third: u8) -> (TokenKind, usize) {
+    if second == b'*' {
+        with_equal(third, TokenKind::DoubleStar, TokenKind::DoubleStarEqual, 2)
+    } else {
+        with_equal(second, TokenKind::Star, TokenKind::StarEqual, 1)
+    }
+}
+
+fn slash(second: u8, third: u8) -> (TokenKind, usize) {
+    if second == b'/' {
+        with_equal(
+            third,
+            TokenKind::DoubleSlash,
+            TokenKind::DoubleSlashEqual,
+            2,
+        )
+    } else {
+        with_equal(second, TokenKind::Slash, TokenKind::SlashEqual, 1)
+    }
+}
+
+fn less(second: u8, third: u8) -> (TokenKind, usize) {
+    if second == b'<' {
+        with_equal(third, TokenKind::LeftShift, TokenKind::LeftShiftEqual, 2)
+    } else {
+        with_equal(second, TokenKind::Less, TokenKind::LessEqual, 1)
+    }
+}
+
+fn greater(second: u8, third: u8) -> (TokenKind, usize) {
+    if second == b'>' {
+        with_equal(third, TokenKind::RightShift, TokenKind::RightShiftEqual, 2)
+    } else {
+        with_equal(second, TokenKind::Greater, TokenKind::GreaterEqual, 1)
+    }
+}
+
+fn exclamation(second: u8) -> Option<(TokenKind, usize)> {
+    if second == b'=' {
+        Some((TokenKind::NotEqual, 2))
+    } else {
+        None
     }
 }
 
@@ -245,6 +357,19 @@ mod tests {
                     ));
                 }
                 lines.concat()
+            }
+            Err(error) => failure(error),
+        }
+    }
+
+    fn kinds(source: &str) -> String {
+        match tokenize(source.as_bytes()) {
+            Ok(tokens) => {
+                let mut names = Vec::new();
+                for token in &tokens {
+                    names.push(token.kind.name());
+                }
+                names.join(" ")
             }
             Err(error) => failure(error),
         }
@@ -333,5 +458,99 @@ mod tests {
         assert_eq!(lex("a:\n    b\n  c\n"), "InconsistentDedent 11\n");
         assert_eq!(lex("x)"), "UnmatchedBracket 1\n");
         assert_eq!(lex("f(x"), "UnclosedBracket 3\n");
+    }
+
+    #[test]
+    fn every_operator() {
+        assert_eq!(
+            kinds(
+                "( ) [ ] { } : , ; + - * / | & < > = . % == != <= >= ~ ^ << >> ** += -= *= /= %= &= |= ^= <<= >>= **= // //= @ @= -> ... :="
+            ),
+            "Lpar Rpar Lsqb Rsqb Lbrace Rbrace Colon Comma Semi Plus Minus Star Slash Vbar Amper Less Greater Equal Dot Percent EqEqual NotEqual LessEqual GreaterEqual Tilde Circumflex LeftShift RightShift DoubleStar PlusEqual MinEqual StarEqual SlashEqual PercentEqual AmperEqual VbarEqual CircumflexEqual LeftShiftEqual RightShiftEqual DoubleStarEqual DoubleSlash DoubleSlashEqual At AtEqual Rarrow Ellipsis ColonEqual Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn longest_operator_wins() {
+        assert_eq!(
+            lex("a**=b//=c<<=d>>=e"),
+            "Name 0..1\nDoubleStarEqual 1..4\nName 4..5\nDoubleSlashEqual 5..8\nName 8..9\nLeftShiftEqual 9..12\nName 12..13\nRightShiftEqual 13..16\nName 16..17\nNewline 17..17\nEndOfFile 17..17\n"
+        );
+        assert_eq!(
+            kinds("a->b:=c!=d<=e>=f"),
+            "Name Rarrow Name ColonEqual Name NotEqual Name LessEqual Name GreaterEqual Name Newline EndOfFile"
+        );
+        assert_eq!(
+            kinds("a**-b//c"),
+            "Name DoubleStar Minus Name DoubleSlash Name Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn dots_group_by_three() {
+        assert_eq!(kinds(".."), "Dot Dot Newline EndOfFile");
+        assert_eq!(kinds("...."), "Ellipsis Dot Newline EndOfFile");
+        assert_eq!(kinds("......"), "Ellipsis Ellipsis Newline EndOfFile");
+    }
+
+    #[test]
+    fn operators_at_the_end_of_input() {
+        assert_eq!(kinds("*"), "Star Newline EndOfFile");
+        assert_eq!(kinds("**"), "DoubleStar Newline EndOfFile");
+        assert_eq!(kinds("<<"), "LeftShift Newline EndOfFile");
+        assert_eq!(kinds("-"), "Minus Newline EndOfFile");
+        assert_eq!(kinds(".."), "Dot Dot Newline EndOfFile");
+    }
+
+    #[test]
+    fn lone_exclamation_is_an_error() {
+        assert_eq!(lex("a ! b"), "UnexpectedByte 2\n");
+        assert_eq!(lex("!a"), "UnexpectedByte 0\n");
+        assert_eq!(lex("a !"), "UnexpectedByte 2\n");
+        assert_eq!(
+            kinds("a !== b"),
+            "Name NotEqual Equal Name Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn less_greater_is_two_tokens() {
+        assert_eq!(
+            lex("a <> b"),
+            "Name 0..1\nLess 2..3\nGreater 3..4\nName 5..6\nNewline 6..6\nEndOfFile 6..6\n"
+        );
+    }
+
+    #[test]
+    fn every_hard_keyword() {
+        assert_eq!(
+            kinds(
+                "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield"
+            ),
+            "KwFalse KwNone KwTrue KwAnd KwAs KwAssert KwAsync KwAwait KwBreak KwClass KwContinue KwDef KwDel KwElif KwElse KwExcept KwFinally KwFor KwFrom KwGlobal KwIf KwImport KwIn KwIs KwLambda KwNonlocal KwNot KwOr KwPass KwRaise KwReturn KwTry KwWhile KwWith KwYield Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn keyword_ranges_cover_the_word() {
+        assert_eq!(lex("pass"), "KwPass 0..4\nNewline 4..4\nEndOfFile 4..4\n");
+    }
+
+    #[test]
+    fn soft_keywords_stay_names() {
+        assert_eq!(
+            kinds("match case type _"),
+            "Name Name Name Name Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn keyword_prefixes_and_suffixes_stay_names() {
+        assert_eq!(
+            kinds(
+                "passx Truex xpass _if if_ iff i Nonee Non true none PASS el elsee nonlocals continu awaited"
+            ),
+            "Name Name Name Name Name Name Name Name Name Name Name Name Name Name Name Name Name Newline EndOfFile"
+        );
     }
 }
