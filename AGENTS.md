@@ -87,8 +87,9 @@ src/
   lexer/indentation.rs          indentation stack, Indent and Dedent
   lexer/interpolated_string.rs  f-string and t-string context stack
   lexer/keywords.rs             keyword lookup
-  tree.rs                       Tree, NodeId, generated node types
-  parser.rs                     Parser state and the at, eat, expect, bump, peek primitives
+  tree.rs                       Tree, NodeId, node types
+  parser.rs                     parse, Parser state, memo table, at, descend, seed growing, gathers
+  parser/action.rs              node building, ported from CPython's action helpers
   parser/statement.rs           statements and blocks
   parser/expression.rs          expression rules, atoms, calls, comprehensions
   parser/pattern.rs             match patterns
@@ -131,16 +132,18 @@ A file is added when its part of the grammar is implemented, not before.
   consumed, so trailing newlines are never part of a node.
 - Every loop consumes at least one token per iteration, so the token index is the termination
   measure. Recursion is bounded by an explicit depth counter that fails with an error value.
+- `parse` may recurse 6000 rule calls deep before it fails with `TooDeep`: call it on a thread
+  with a large stack (the unit tests use 256 MiB).
 
 ### Tree
 
 - Nodes live in one flat `Vec` inside `Tree` and refer to each other by `NodeId(u32)`. Differs
-  from ruff, which uses `Box` chains. Tokens are referred to by `TokenId(u32)`. Never pass a bare
-  `usize` or `u32` as an id.
+  from ruff, which uses `Box` chains. An identifier is the `TextRange` of its `Name` token. Never
+  pass a bare `usize` or `u32` as an id.
 - Node kinds are enums of plain structs matched exhaustively. There are no visitor traits; a
   traversal is a plain function over the tree.
-- Node types are generated from CPython's `Python.asdl`. The same file
-  will generate the Lean definitions, so the Rust tree and the specification cannot drift apart.
+- Node types will be generated from CPython's `Python.asdl`; until then `tree.rs` holds, written
+  by hand, only the kinds that written rules build. The same file will generate the Lean definitions, so the Rust tree and the specification cannot drift apart.
   Generated files are committed and `make check` fails when they are stale.
 
 ### Coding style inside the core

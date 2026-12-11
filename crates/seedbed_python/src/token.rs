@@ -1,6 +1,6 @@
 use crate::text::TextRange;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TokenKind {
     EndOfFile,
     Newline,

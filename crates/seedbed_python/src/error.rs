@@ -6,3 +6,10 @@ pub enum LexError {
     UnmatchedBracket { offset: usize },
     UnclosedBracket { offset: usize },
 }
+
+#[derive(Clone, Copy)]
+pub enum ParseError {
+    InvalidSyntax,
+    TooDeep { offset: usize },
+    TooLarge,
+}
