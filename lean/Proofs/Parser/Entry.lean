@@ -1,5 +1,5 @@
 import Proofs.Parser.Top
-import Proofs.Parser.Bridge
+import Proofs.Parser.Step
 import Proofs.Tokenize
 open Aeneas Aeneas.Std Result
 
@@ -88,11 +88,15 @@ theorem start_state {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : Slice 
     (h32 : U32.max < Usize.max) (hlen : tokens.val.length + 2 ≤ Usize.max) :
     let s : Parser := { tokens := tokens, nodes := alloc.vec.Vec.new tree.Node, memo := memo }
     Good tokens s ∧ Room tokens ∧
-      MemoCorrect st (specSrc src) (specToks tokens) noSeeds s.nodes.val s.memo.val := by
-  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, hlen⟩, MemoCorrect.unknown _ _ _ _ _ hu⟩
-  simp only [] at hi ⊢
-  rw [hu i hi rule]
-  trivial
+      MemoCorrect st (specSrc src) (specToks tokens) noSeeds s.nodes.val s.memo.val ∧
+      MemoSolid tokens s.memo.val := by
+  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, hlen⟩, MemoCorrect.unknown _ _ _ _ _ hu,
+    fun i hi rule node e he => ?_⟩
+  · simp only [] at hi ⊢
+    rw [hu i hi rule]
+    trivial
+  · rw [hu i hi rule] at he
+    cases he
 
 theorem parse_returns (source : Slice U8) (tokens : Slice token.Token)
     (h32 : U32.max < Usize.max) (hlen : tokens.length + 2 ≤ Usize.max) :
@@ -100,7 +104,7 @@ theorem parse_returns (source : Slice U8) (tokens : Slice token.Token)
   unfold parse
   step as ⟨k, hk⟩
   step*
-  · obtain ⟨hg, hr, _⟩ := start_state (X := Empty) Spec.noMatchStubs source k memo memo_post1 h32 (by scalar_tac)
+  · obtain ⟨hg, hr, _, _⟩ := start_state (X := Empty) Spec.noMatchStubs source k memo memo_post1 h32 (by scalar_tac)
     step with parse_file_total k MAX_DEPTH source _ 0#usize hg hr (by simp) as ⟨r, s', g1, g2, g3⟩
     step*
     first

@@ -120,13 +120,13 @@ theorem parseRule_zero {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : Lis
   simp [Spec.parseRule, Spec.run]
 
 def Agrees {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
-    (rule : Spec.Rule X) (p b : Nat) (nodes : List tree.Node) :
+    (rule : Spec.Rule X) (p fuel : Nat) (nodes : List tree.Node) :
     core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
   | .Ok none => SpecAns st src toks rule p .noMatch
   | .Ok (some hit) => ∃ v, SpecAns st src toks rule p (.matched (.node v) hit.«end».val) ∧
     Means nodes hit.value v
   | .Err .InvalidSyntax => SpecAns st src toks rule p .error
-  | .Err (.TooDeep _) => Spec.parseRule (Spec.grammar st) src toks b rule p = none
+  | .Err (.TooDeep _) => Spec.parseRule (Spec.grammar st) src toks fuel rule p = none
   | .Err .TooLarge => U32.max < nodes.length
 
 def specRule {X : Type} : Memoized → Spec.Rule X

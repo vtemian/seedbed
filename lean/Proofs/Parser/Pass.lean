@@ -129,7 +129,7 @@ theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
     (hm : MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val) :
     statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
       MemoCorrect st (specSrc src) (specToks toks) seeds s'.nodes.val s'.memo.val ∧
-      Agrees st (specSrc src) (specToks toks) .pass_stmt pos.val b.val s'.nodes.val r ⦄ := by
+      Agrees st (specSrc src) (specToks toks) .pass_stmt pos.val (b.val / 2) s'.nodes.val r ⦄ := by
   have ht := hg.1
   unfold statement.parse_pass_stmt
   step with descend_exact as ⟨r, hr0⟩
@@ -225,7 +225,7 @@ theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
         refine ⟨hm, ?_⟩
         subst r1_post
         have hb' : b.val = 0 := hb0
-        simp only [resErr, Agrees, hb']
+        simp only [resErr, Agrees, hb', Nat.zero_div]
         exact parseRule_zero st _ _ _ _
 
 end seedbed_python.parser

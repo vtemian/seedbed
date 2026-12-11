@@ -5,3 +5,4 @@ parse_file_total
 tokenize_count
 parse_returns
 tokenize_then_parse
+parse_factor_step
