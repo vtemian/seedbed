@@ -1,0 +1,21 @@
+too-many-lines-threshold = 100
+too-many-arguments-threshold = 5
+excessive-nesting-threshold = 4
+cognitive-complexity-threshold = 20
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+
+disallowed-types = [
+    { path = "core::cell::Cell", reason = "no interior mutability: Aeneas cannot translate it" },
+    { path = "core::cell::RefCell", reason = "no interior mutability: Aeneas cannot translate it" },
+    { path = "core::cell::UnsafeCell", reason = "no interior mutability: Aeneas cannot translate it" },
+    { path = "core::cell::OnceCell", reason = "no interior mutability: Aeneas cannot translate it" },
+    { path = "alloc::rc::Rc", reason = "no shared ownership: use owned values or indices" },
+    { path = "alloc::sync::Arc", reason = "no shared ownership: use owned values or indices" },
+    { path = "core::sync::atomic::AtomicBool", reason = "no concurrency in the verified core" },
+    { path = "core::sync::atomic::AtomicU32", reason = "no concurrency in the verified core" },
+    { path = "core::sync::atomic::AtomicU64", reason = "no concurrency in the verified core" },
+    { path = "core::sync::atomic::AtomicUsize", reason = "no concurrency in the verified core" },
+]

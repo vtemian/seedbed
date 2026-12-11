@@ -1,0 +1,16 @@
+[package]
+name = "seedbed_syntax"
+version = "0.0.0"
+description = "Python tokenizer and parser: the core that is translated to Lean and proved"
+edition = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+publish = { workspace = true }
+
+[package.metadata.seedbed]
+verified = true
+
+[dependencies]
+
+[lints]
+workspace = true

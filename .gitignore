@@ -1,0 +1,4 @@
+target/
+corpus/
+attic/
+__pycache__/

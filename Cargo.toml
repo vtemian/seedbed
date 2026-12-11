@@ -1,0 +1,53 @@
+[workspace]
+members = ["crates/*"]
+exclude = ["attic"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.96"
+license = "MIT"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -2 }
+module_name_repetitions = "allow"
+match_same_arms = "allow"
+unwrap_used = "warn"
+expect_used = "warn"
+get_unwrap = "warn"
+panic = "warn"
+unreachable = "warn"
+todo = "warn"
+unimplemented = "warn"
+panic_in_result_fn = "warn"
+exit = "warn"
+mem_forget = "warn"
+infinite_loop = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+wildcard_enum_match_arm = "warn"
+as_conversions = "warn"
+float_arithmetic = "warn"
+impl_trait_in_params = "warn"
+rest_pat_in_fully_bound_structs = "warn"
+mod_module_files = "warn"
+multiple_inherent_impl = "warn"
+tests_outside_test_module = "warn"
+redundant_test_prefix = "warn"
+empty_structs_with_brackets = "warn"
+str_to_string = "warn"
+redundant_clone = "warn"
+debug_assert_with_mut_call = "warn"
+unused_peekable = "warn"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
