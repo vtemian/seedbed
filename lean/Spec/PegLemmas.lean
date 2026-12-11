@@ -479,7 +479,7 @@ theorem execSeq_fits {call : Nat → R → Option (Res V)}
       exact Fits.widen hq.1 (execSeq_fits hc fuel hs rest _ _ q hq.2)
     | error => exact Fits.some ResFits.error
     | fail => exact Fits.some (by split <;> first | exact ResFits.cutFail | exact ResFits.fail)
-    | cutFail => exact Fits.some ResFits.cutFail
+    | cutFail => exact Fits.some (by split <;> first | exact ResFits.cutFail | exact ResFits.fail)
 termination_by structural items
 
 theorem execChoice_fits {call : Nat → R → Option (Res V)}

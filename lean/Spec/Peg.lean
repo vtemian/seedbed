@@ -176,7 +176,7 @@ def execSeq (items : List (Peg R)) (cut : Bool) (acc : List (PTree V)) (p : Nat)
   | e :: rest => (exec e p).bind fun
     | .ok t q => execSeq rest (cut || e.isCut) (acc ++ [t]) q
     | .fail => some (if cut then .cutFail else .fail)
-    | .cutFail => some .cutFail
+    | .cutFail => some (if cut then .cutFail else .fail)
     | .error => some .error
 termination_by structural items
 

@@ -90,4 +90,119 @@ example : (match check "x" [(.Name, 0, 1), (.Newline, 1, 1)] with
     | _ => false) = true := by
   decide +kernel
 
+example : (match check "a," [(.Name, 0, 1), (.Comma, 1, 2), (.Newline, 2, 2), (.EndOfFile, 2, 2)] with
+    | some (.matched (.node (.module [.expr (.tuple [.name .Load ⟨0, 1⟩] .Load ⟨0, 2⟩) ⟨0, 2⟩])) 4) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "a, b," [(.Name, 0, 1), (.Comma, 1, 2), (.Name, 3, 4), (.Comma, 4, 5), (.Newline, 5, 5), (.EndOfFile, 5, 5)] with
+    | some (.matched (.node (.module [.expr (.tuple [.name .Load ⟨0, 1⟩, .name .Load ⟨3, 4⟩] .Load ⟨0, 5⟩) ⟨0, 5⟩])) 6) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "*a, b" [(.Star, 0, 1), (.Name, 1, 2), (.Comma, 2, 3), (.Name, 4, 5), (.Newline, 5, 5), (.EndOfFile, 5, 5)] with
+    | some (.matched (.node (.module [.expr (.tuple [.starred (.name .Load ⟨1, 2⟩) .Load ⟨0, 2⟩, .name .Load ⟨4, 5⟩] .Load ⟨0, 5⟩) ⟨0, 5⟩])) 6) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "a; b;" [(.Name, 0, 1), (.Semi, 1, 2), (.Name, 3, 4), (.Semi, 4, 5), (.Newline, 5, 5), (.EndOfFile, 5, 5)] with
+    | some (.matched (.node (.module [.expr (.name .Load ⟨0, 1⟩) ⟨0, 1⟩, .expr (.name .Load ⟨3, 4⟩) ⟨3, 4⟩])) 6) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "raise X from Y" [(.KwRaise, 0, 5), (.Name, 6, 7), (.KwFrom, 8, 12), (.Name, 13, 14), (.Newline, 14, 14), (.EndOfFile, 14, 14)] with
+    | some (.matched (.node (.module [.raise (some (.name .Load ⟨6, 7⟩)) (some (.name .Load ⟨13, 14⟩)) ⟨0, 14⟩])) 6) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "True" [(.KwTrue, 0, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
+    | some (.matched (.node (.module [.expr (.constant .True ⟨0, 4⟩) ⟨0, 4⟩])) 3) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "False" [(.KwFalse, 0, 5), (.Newline, 5, 5), (.EndOfFile, 5, 5)] with
+    | some (.matched (.node (.module [.expr (.constant .False ⟨0, 5⟩) ⟨0, 5⟩])) 3) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "None" [(.KwNone, 0, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
+    | some (.matched (.node (.module [.expr (.constant .None ⟨0, 4⟩) ⟨0, 4⟩])) 3) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "..." [(.Ellipsis, 0, 3), (.Newline, 3, 3), (.EndOfFile, 3, 3)] with
+    | some (.matched (.node (.module [.expr (.constant .Ellipsis ⟨0, 3⟩) ⟨0, 3⟩])) 3) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "await x" [(.KwAwait, 0, 5), (.Name, 6, 7), (.Newline, 7, 7), (.EndOfFile, 7, 7)] with
+    | some (.matched (.node (.module [.expr (.await (.name .Load ⟨6, 7⟩) ⟨0, 7⟩) ⟨0, 7⟩])) 4) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "~x" [(.Tilde, 0, 1), (.Name, 1, 2), (.Newline, 2, 2), (.EndOfFile, 2, 2)] with
+    | some (.matched (.node (.module [.expr (.unaryOp .Invert (.name .Load ⟨1, 2⟩) ⟨0, 2⟩) ⟨0, 2⟩])) 4) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "+x" [(.Plus, 0, 1), (.Name, 1, 2), (.Newline, 2, 2), (.EndOfFile, 2, 2)] with
+    | some (.matched (.node (.module [.expr (.unaryOp .UAdd (.name .Load ⟨1, 2⟩) ⟨0, 2⟩) ⟨0, 2⟩])) 4) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "a << b >> c" [(.Name, 0, 1), (.LeftShift, 2, 4), (.Name, 5, 6), (.RightShift, 7, 9), (.Name, 10, 11), (.Newline, 11, 11), (.EndOfFile, 11, 11)] with
+    | some (.matched (.node (.module [.expr (.binOp (.binOp (.name .Load ⟨0, 1⟩) .LShift (.name .Load ⟨5, 6⟩) ⟨0, 6⟩) .RShift (.name .Load ⟨10, 11⟩) ⟨0, 11⟩) ⟨0, 11⟩])) 7) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "a @ b // c % d" [(.Name, 0, 1), (.At, 2, 3), (.Name, 4, 5), (.DoubleSlash, 6, 8), (.Name, 9, 10), (.Percent, 11, 12), (.Name, 13, 14), (.Newline, 14, 14), (.EndOfFile, 14, 14)] with
+    | some (.matched (.node (.module [.expr (.binOp (.binOp (.binOp (.name .Load ⟨0, 1⟩) .MatMult (.name .Load ⟨4, 5⟩) ⟨0, 5⟩) .FloorDiv (.name .Load ⟨9, 10⟩) ⟨0, 10⟩) .Mod (.name .Load ⟨13, 14⟩) ⟨0, 14⟩) ⟨0, 14⟩])) 9) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "type" [(.Name, 0, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
+    | some (.matched (.node (.module [.expr (.name .Load ⟨0, 4⟩) ⟨0, 4⟩])) 3) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "type.x" [(.Name, 0, 4), (.Dot, 4, 5), (.Name, 5, 6), (.Newline, 6, 6), (.EndOfFile, 6, 6)] with
+    | some (.matched (.node (.module [.expr (.attribute (.name .Load ⟨0, 4⟩) ⟨5, 6⟩ .Load ⟨0, 6⟩) ⟨0, 6⟩])) 5) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "(y)" [(.Lpar, 0, 1), (.Name, 1, 2), (.Rpar, 2, 3), (.Newline, 3, 3), (.EndOfFile, 3, 3)] with
+    | some (.matched (.node (.module [.expr (.name .Load ⟨1, 2⟩) ⟨0, 3⟩])) 5) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "(a := 1 := 2)" [(.Lpar, 0, 1), (.Name, 1, 2), (.ColonEqual, 3, 5),
+    (.Number, 6, 7), (.ColonEqual, 8, 10), (.Number, 11, 12), (.Rpar, 12, 13), (.Newline, 13, 13),
+    (.EndOfFile, 13, 13)] with
+    | some .noMatch => true
+    | _ => false) = true := by
+  decide +kernel
+
+theorem call_with_argument_refused_while_arguments_is_stubbed :
+    (match check "f(x)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.Rpar, 3, 4),
+      (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
+    | some .noMatch => true
+    | _ => false) = true := by
+  decide +kernel
+
+def cutToks : List Tok := [⟨.Name, 0, 1⟩, ⟨.EndOfFile, 1, 1⟩]
+
+def noRules : Nat → Rule → Option (Res Value) := fun _ _ => none
+
+example : (match exec [120] cutToks noRules 10 none
+    (.choice [.seq [.seq [.tok .Name, .cut, .tok .Plus], .tok .Minus], .seq [.tok .Name]]) 0 with
+    | some (.ok (.alt 1 (.seq [.tok 0])) 1) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match exec [120] cutToks noRules 10 none
+    (.choice [.seq [.tok .Name, .cut, .tok .Plus], .seq [.tok .Name]]) 0 with
+    | some .fail => true
+    | _ => false) = true := by
+  decide +kernel
+
 end Spec.Examples
