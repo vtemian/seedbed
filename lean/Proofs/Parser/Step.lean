@@ -203,8 +203,8 @@ def RulePost {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Ve
     (src : Slice U8) (seeds : Seeds) (rule : Spec.Rule X) (pos : Usize) (fuel : Nat) (s : Parser)
     (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) (s' : Parser) : Prop :=
   Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧ Solid toks r ∧
-    IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds s'.nodes.val s'.memo.val) ∧
-    Agrees st (specSrc src) (specToks toks) rule pos.val fuel s'.nodes.val r ∧
+    IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
+    Agrees st (specSrc src) (specToks toks) rule pos.val fuel (viewOf s') r ∧
     IfOk r (MemoSolid toks s'.memo.val)
 
 def EndsEof (toks : alloc.vec.Vec token.Token) : Prop :=
@@ -223,7 +223,7 @@ theorem next_lt_at {toks : alloc.vec.Vec token.Token} {s : Parser} (he : EndsEof
 def RuleSpec {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (rule : Spec.Rule X) (f : RuleFn) (b : Usize) : Prop :=
   ∀ seeds s pos, EndsEof toks → SeedsFit rule seeds pos.val → Good toks s →
-    pos.val < toks.val.length → s.memo.val.length = toks.val.length → MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val →
+    pos.val < toks.val.length → s.memo.val.length = toks.val.length → MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
     f src s pos b ⦃ r s' => RulePost st toks src seeds rule pos (b.val / 2) s r s' ⦄
 

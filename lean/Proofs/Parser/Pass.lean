@@ -69,45 +69,31 @@ theorem add_node_next (toks : alloc.vec.Vec token.Token) (s : Parser) (kind : tr
     (pos e : Usize) (hg : Good toks s) (hr : Room toks) (h : pos.val < s.tokens.val.length)
     (he : e.val = pos.val + 1) :
     action.add_node s kind pos e ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
-      ((r = .Err .TooLarge ∧ U32.max < s'.nodes.val.length) ∨ ∃ id, r = .Ok id ∧ id.val = s.nodes.val.length ∧
-        s'.nodes.val = s.nodes.val ++ [⟨kind, (s.tokens.val[pos.val]).range⟩]) ⦄ := by
-  unfold action.add_node
+      ((r = .Err .TooLarge ∧ (viewOf s').Big) ∨ ∃ id, r = .Ok id ∧ id.val = s.arena.nodes.val.length ∧
+        viewOf s' = (viewOf s).push ⟨kind, (s.tokens.val[pos.val]).range⟩) ⦄ := by
+  unfold action.add_node action.node_range
   step with start_offset_exact s pos h as ⟨a, ha⟩
   step with end_offset_next s pos e h he as ⟨c, hc⟩
-  step as ⟨r, hr1, hr2⟩
-  cases r with
-  | Ok index =>
-    simp only []
-    have hle : s.nodes.len.val ≤ U32.max := by
-      by_contra hc'
-      have h2 := hr2 (by scalar_tac)
-      cases h2
-    obtain ⟨x, hx, hxv⟩ := hr1 hle
-    injection hx with hx
-    subst hx
-    step as ⟨v, hv⟩
-    refine ⟨Good.more hg rfl rfl (by rw [hv]; simp), ⟨rfl, by rw [hv]; exact List.prefix_append _ _⟩,
-      Or.inr ⟨index, rfl, by scalar_tac, ?_⟩⟩
+  step with tree_push_spec s.arena _ hr.1 as ⟨r, t', hp⟩
+  have hq := push_post toks s _ hg r t' hp
+  rcases hp with ⟨rfl, rfl, hgt⟩ | ⟨id, rfl, hid, hv⟩
+  · exact ⟨hq.1, hq.2.1, Or.inl ⟨rfl, Or.inl hgt⟩⟩
+  · refine ⟨hq.1, hq.2.1, Or.inr ⟨id, rfl, hid, ?_⟩⟩
+    show treeView t' = _
     rw [hv, ha, hc]
-  | Err e =>
-    simp only [WP.spec_ok]
-    have hgt : U32.max < s.nodes.val.length := by
-      by_contra hc'
-      obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
-      cases hx
-    exact ⟨hg, Grow.refl s, rfl, Or.inl ⟨rfl, hgt⟩⟩
+    rfl
 
 theorem kindAt_specToks (toks : alloc.vec.Vec token.Token) (p : Nat) :
     Spec.kindAt (specToks toks) p = (toks.val[p]?).map (fun t => t.kind) := by
   simp only [Spec.kindAt, specToks, List.getElem?_map, Option.map_map]
   rfl
 
-theorem pass_means (l nodes : List tree.Node) (id : tree.NodeId) (range : text.TextRange)
-    (hid : id.val = l.length) (hn : nodes = l ++ [⟨tree.NodeKind.Pass, range⟩]) :
-    Means nodes id (.pass (specSpan range)) := by
+theorem pass_means (l v : View) (id : tree.NodeId) (range : text.TextRange)
+    (hid : id.val = l.nodes.length) (hn : v = l.push ⟨.Stmt .Pass, range⟩) :
+    Means v id (.pass (specSpan range)) := by
   refine ⟨1, ?_⟩
   subst hn
-  simp [meaning, hid]
+  simp [meaning, View.push, hid]
 
 theorem extra_pass (toks : alloc.vec.Vec token.Token) (p : Nat) (hp : p < toks.val.length)
     (hk : (toks.val[p]).kind = .KwPass) :
@@ -126,10 +112,10 @@ theorem pass_ans {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
 theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser) (pos b : Usize)
     (seeds : Seeds) (hg : Good toks s) (hr : Room toks)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val) :
+    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val) :
     statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
-      MemoCorrect st (specSrc src) (specToks toks) seeds s'.nodes.val s'.memo.val ∧
-      Agrees st (specSrc src) (specToks toks) .pass_stmt pos.val (b.val / 2) s'.nodes.val r ⦄ := by
+      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      Agrees st (specSrc src) (specToks toks) .pass_stmt pos.val (b.val / 2) (viewOf s') r ⦄ := by
   have ht := hg.1
   unfold statement.parse_pass_stmt
   step with descend_exact as ⟨r, hr0⟩
@@ -147,8 +133,8 @@ theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
         obtain ⟨hlt, hk⟩ := hbb.mp hb
         step as ⟨i, hi⟩
         unfold action.finish
-        step with add_node_next toks s tree.NodeKind.Pass pos i hg hr hlt hi as ⟨r2, s2, g1, g2, g3, g4⟩
-        have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds s2.nodes.val s2.memo.val := by
+        step with add_node_next toks s (.Stmt .Pass) pos i hg hr hlt hi as ⟨r2, s2, g1, g2, g3, g4⟩
+        have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val := by
           rw [g3]; exact hm.grow g2.2
         rcases g4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hn⟩
         · step*
@@ -189,7 +175,7 @@ theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
                · rw [hi]; exact ha
                · rw [extra_pass toks pos.val hlt' hk2]
                  subst ht
-                 exact pass_means _ _ _ _ hid hn)
+                 exact pass_means (viewOf s) _ _ _ hid hn)
       · rename_i hb
         step*
         refine ⟨hg, Grow.refl s, ?_⟩

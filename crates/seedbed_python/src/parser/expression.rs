@@ -1,6 +1,9 @@
 use alloc::vec::Vec;
 
-use super::action::{finish, singleton_seq, store_name};
+use super::action::{
+    add_cmp_operators, add_constant, add_list, add_name, add_number, finish, singleton_seq,
+    store_name,
+};
 use super::{
     Memoized, Parser, Separated, Step, at, descend, first_item, left_recursive, matched, memoized,
     no_match, not_yet, optional, repeat_separated,
@@ -8,7 +11,8 @@ use super::{
 use crate::error::ParseError;
 use crate::token::TokenKind;
 use crate::tree::{
-    BoolOperator, CmpOperator, Constant, ExprContext, NodeId, NodeKind, Operator, UnaryOperator,
+    BoolOperator, CmpOperator, Expr, ExprContext, LiteralKind, NodeId, NodeKind, Operator,
+    UnaryOperator,
 };
 
 #[derive(Clone, Copy)]
@@ -81,9 +85,9 @@ fn star_expressions_tuple(
         return no_match();
     }
     let end = optional(state, sequence.end, TokenKind::Comma);
-    let elts = sequence.items;
+    let elts = add_list(state, &sequence.items)?;
     let ctx = ExprContext::Load;
-    finish(state, NodeKind::Tuple { elts, ctx }, pos, end)
+    finish(state, NodeKind::Expr(Expr::Tuple { elts, ctx }), pos, end)
 }
 
 fn star_expressions_single(
@@ -99,9 +103,14 @@ fn star_expressions_single(
     if !at(state, first.end, TokenKind::Comma) {
         return no_match();
     }
-    let elts = singleton_seq(first.value);
+    let elts = add_list(state, &singleton_seq(first.value))?;
     let ctx = ExprContext::Load;
-    finish(state, NodeKind::Tuple { elts, ctx }, pos, first.end + 1)
+    finish(
+        state,
+        NodeKind::Expr(Expr::Tuple { elts, ctx }),
+        pos,
+        first.end + 1,
+    )
 }
 
 pub(super) fn parse_star_expression(
@@ -138,10 +147,10 @@ fn starred(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step
     let ctx = ExprContext::Load;
     finish(
         state,
-        NodeKind::Starred {
+        NodeKind::Expr(Expr::Starred {
             value: value.value,
             ctx,
-        },
+        }),
         pos,
         value.end,
     )
@@ -194,11 +203,11 @@ fn conditional(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> 
     let Some(orelse) = found else {
         return no_match();
     };
-    let kind = NodeKind::IfExp {
+    let kind = NodeKind::Expr(Expr::IfExp {
         test: test.value,
         body: body.value,
         orelse: orelse.value,
-    };
+    });
     finish(state, kind, pos, orelse.end)
 }
 
@@ -247,10 +256,10 @@ pub(super) fn parse_assignment_expression(
         return no_match();
     };
     let target = store_name(state, pos)?;
-    let kind = NodeKind::NamedExpr {
+    let kind = NodeKind::Expr(Expr::NamedExpr {
         target,
         value: value.value,
-    };
+    });
     finish(state, kind, pos, value.end)
 }
 
@@ -342,8 +351,8 @@ fn bool_op(
         return no_match();
     }
     let end = sequence.end;
-    let values = sequence.items;
-    finish(state, NodeKind::BoolOp { op, values }, pos, end)
+    let values = add_list(state, &sequence.items)?;
+    finish(state, NodeKind::Expr(Expr::BoolOp { op, values }), pos, end)
 }
 
 pub(super) fn parse_inversion(
@@ -405,10 +414,10 @@ fn unary(
     let Some(operand) = found else {
         return no_match();
     };
-    let kind = NodeKind::UnaryOp {
+    let kind = NodeKind::Expr(Expr::UnaryOp {
         op: unary_operator(which),
         operand: operand.value,
-    };
+    });
     finish(state, kind, pos, operand.end)
 }
 
@@ -440,11 +449,13 @@ fn compare(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step
     if pairs.end == left.end {
         return no_match();
     }
-    let kind = NodeKind::Compare {
+    let ops = add_cmp_operators(state, &pairs.ops)?;
+    let comparators = add_list(state, &pairs.comparators)?;
+    let kind = NodeKind::Expr(Expr::Compare {
         left: left.value,
-        ops: pairs.ops,
-        comparators: pairs.comparators,
-    };
+        ops,
+        comparators,
+    });
     finish(state, kind, pos, pairs.end)
 }
 
@@ -562,11 +573,11 @@ fn binary(
     let Some(right) = found else {
         return no_match();
     };
-    let kind = NodeKind::BinOp {
+    let kind = NodeKind::Expr(Expr::BinOp {
         left: left.value,
         op: binary_operator(which),
         right: right.value,
-    };
+    });
     finish(state, kind, pos, right.end)
 }
 
@@ -789,11 +800,11 @@ fn power_operator(source: &[u8], state: &mut Parser, pos: usize, budget: usize) 
     let Some(right) = found else {
         return no_match();
     };
-    let kind = NodeKind::BinOp {
+    let kind = NodeKind::Expr(Expr::BinOp {
         left: left.value,
         op: Operator::Pow,
         right: right.value,
-    };
+    });
     finish(state, kind, pos, right.end)
 }
 
@@ -830,7 +841,7 @@ fn awaited(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step
     };
     finish(
         state,
-        NodeKind::Await { value: value.value },
+        NodeKind::Expr(Expr::Await { value: value.value }),
         pos,
         value.end,
     )
@@ -880,11 +891,11 @@ fn attribute(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> St
         return no_match();
     }
     let attr = state.tokens[value.end + 1].range;
-    let kind = NodeKind::Attribute {
+    let kind = NodeKind::Expr(Expr::Attribute {
         value: value.value,
         attr,
         ctx: ExprContext::Load,
-    };
+    });
     finish(state, kind, pos, value.end + 2)
 }
 
@@ -902,11 +913,13 @@ fn call_with_generator(
     let Some(generator) = found else {
         return no_match();
     };
-    let kind = NodeKind::Call {
+    let args = add_list(state, &singleton_seq(generator.value))?;
+    let keywords = add_list(state, &Vec::new())?;
+    let kind = NodeKind::Expr(Expr::Call {
         func: func.value,
-        args: singleton_seq(generator.value),
-        keywords: Vec::new(),
-    };
+        args,
+        keywords,
+    });
     finish(state, kind, pos, generator.end)
 }
 
@@ -926,11 +939,13 @@ fn call(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<No
     if !at(state, after, TokenKind::Rpar) {
         return no_match();
     }
-    let kind = NodeKind::Call {
+    let args = add_list(state, &args)?;
+    let keywords = add_list(state, &keywords)?;
+    let kind = NodeKind::Expr(Expr::Call {
         func: func.value,
         args,
         keywords,
-    };
+    });
     finish(state, kind, pos, after + 1)
 }
 
@@ -949,16 +964,12 @@ fn subscript(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> St
     if !at(state, slice.end, TokenKind::Rsqb) {
         return no_match();
     }
-    let kind = NodeKind::Subscript {
+    let kind = NodeKind::Expr(Expr::Subscript {
         value: value.value,
         slice: slice.value,
         ctx: ExprContext::Load,
-    };
+    });
     finish(state, kind, pos, slice.end + 1)
-}
-
-fn constant(state: &mut Parser, value: Constant, pos: usize) -> Step<NodeId> {
-    finish(state, NodeKind::Constant { value }, pos, pos + 1)
 }
 
 pub(super) fn parse_atom(
@@ -969,24 +980,24 @@ pub(super) fn parse_atom(
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
     if at(state, pos, TokenKind::Name) {
-        let ctx = ExprContext::Load;
-        return finish(state, NodeKind::Name { ctx }, pos, pos + 1);
+        let node = add_name(state, ExprContext::Load, pos)?;
+        return matched(node, pos + 1);
     }
     if at(state, pos, TokenKind::KwTrue) {
-        return constant(state, Constant::True, pos);
+        return add_constant(state, LiteralKind::True, pos);
     }
     if at(state, pos, TokenKind::KwFalse) {
-        return constant(state, Constant::False, pos);
+        return add_constant(state, LiteralKind::False, pos);
     }
     if at(state, pos, TokenKind::KwNone) {
-        return constant(state, Constant::None, pos);
+        return add_constant(state, LiteralKind::None, pos);
     }
     let found = atom_strings(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
     }
     if at(state, pos, TokenKind::Number) {
-        return constant(state, Constant::Number, pos);
+        return add_number(source, state, pos);
     }
     let found = atom_parenthesized(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -1001,7 +1012,7 @@ pub(super) fn parse_atom(
         return Ok(Some(hit));
     }
     if at(state, pos, TokenKind::Ellipsis) {
-        return constant(state, Constant::Ellipsis, pos);
+        return add_constant(state, LiteralKind::Ellipsis, pos);
     }
     no_match()
 }

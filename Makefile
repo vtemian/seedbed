@@ -31,10 +31,11 @@ grammar:
 
 generate:
 	$(PYTHON) tools/gen_xid.py
+	$(PYTHON) tools/gen_tree.py
 
 generated: generate
-	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs
-	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs
+	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs
+	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs
 
 tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens

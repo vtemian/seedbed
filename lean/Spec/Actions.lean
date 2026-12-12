@@ -9,7 +9,12 @@ abbrev UnaryOperator := tree.UnaryOperator
 abbrev BoolOperator := tree.BoolOperator
 abbrev CmpOperator := tree.CmpOperator
 abbrev ExprContext := tree.ExprContext
-abbrev Constant := tree.Constant
+inductive Constant where
+  | True
+  | False
+  | None
+  | Ellipsis
+  | Number
 
 structure Span where
   start : Nat
