@@ -41,7 +41,7 @@ make generate   # rewrite crates/seedbed_python/src/lexer/xid.rs with tools/gen_
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
 denied, tests, `tools/check_core.py`, `make grammar`, `make generated`, which runs
 `make generate` and fails if `lexer/xid.rs` then differs from the file in the index or is
-untracked, `make tokens`, which compares our tokens with CPython's `tokenize` on the files in
+not tracked, `make tokens`, which compares our tokens with CPython's `tokenize` on the files in
 `crates/seedbed_python/resources/tokens/` and checks
 that both seedbed and CPython (`tokenize` or `compile`) refuse every file in
 `crates/seedbed_python/resources/tokens_reject/`, and `make verify`, which retranslates the
@@ -134,8 +134,9 @@ A file is added when its part of the grammar is implemented, not before.
   about 120 elements (`Array.make` proves its length with `simp`, which hits the recursion limit),
   so each table is split into constants of 100 ranges, and a generated `if` chain picks the one
   constant whose ranges can hold the code point before the binary search. Keywords are looked up
-  on the whole name, so `ifé` is a `Name`. After a number, a byte at or above `0x80` counts as a
-  name character, as in `verify_end_of_number`, so `1é` is an error. Names are not normalised to
+  on the whole name, so `ifé` is a `Name`. After a number, only an ASCII name character is an
+  error, as in `verify_end_of_number`: a byte at or above `0x80` ends the number and starts the
+  next token, so `1é` is a `Number` then a `Name`. Names are not normalised to
   NFKC: `ﬁ` is a `Name` of its own three bytes, as `tokenize` gives it. Out of scope here:
   invalid UTF-8 inside a comment is accepted (CPython refuses the whole file), and a byte order
   mark at the start is not handled.
@@ -1070,8 +1071,8 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
 - `lean/Proofs/Cursor.lean`: the byte scanners stay inside the source, and `scan_spaces` skips
   only spaces and stops at a byte that is not a space.
 - `lean/Proofs/Keywords.lean`: the keyword lookup never panics on a name inside the source.
-- `lean/Proofs/Name.lean`: the UTF-8 decoder never panics and a sequence it accepts is 2 to 4
-  bytes inside the source; the binary search stays inside its table and terminates with
+- `lean/Proofs/Name.lean`: the UTF-8 decoder never panics and a sequence it accepts is at
+  least one byte long and ends inside the source; the binary search stays inside its table and terminates with
   `high - low` as the measure; a name it accepts ends after its first byte and inside the source.
   Nothing is proved about the tables themselves.
 - `lean/Proofs/Number.lean`: the number scanner never panics, and a number it accepts ends after

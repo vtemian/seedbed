@@ -34,7 +34,7 @@ generate:
 
 generated: generate
 	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs
-	test -z "$$(git ls-files --others --exclude-standard -- crates/seedbed_python/src/lexer/xid.rs)"
+	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs
 
 tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens

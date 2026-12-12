@@ -1504,7 +1504,7 @@ def lexer.number.starts_number
     else ok false
 
 /-- [seedbed_python::lexer::number::starts_with]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 194:4-201:1 -/
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 193:4-200:1 -/
 @[rust_loop]
 def lexer.number.starts_with_loop
   (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8)
@@ -1526,7 +1526,7 @@ def lexer.number.starts_with_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::number::starts_with]:
-    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 189:0-201:1 -/
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 188:0-200:1 -/
 def lexer.number.starts_with
   (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8) :
   Result Bool
@@ -1543,7 +1543,7 @@ def lexer.number.starts_with
     else lexer.number.starts_with_loop source pos word 0#usize
 
 /-- [seedbed_python::lexer::number::word_at]:
-    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 181:0-187:1 -/
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 180:0-186:1 -/
 def lexer.number.word_at
   (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8) :
   Result Bool
@@ -1561,7 +1561,7 @@ def lexer.number.word_at
   else ok false
 
 /-- [seedbed_python::lexer::number::keyword_follows]:
-    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 170:0-179:1 -/
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 169:0-178:1 -/
 def lexer.number.keyword_follows
   (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
   let s ←
@@ -1617,26 +1617,21 @@ def lexer.number.invalid (offset : Std.Usize) : Result error.LexError := do
   ok (error.LexError.UnexpectedByte offset)
 
 /-- [seedbed_python::lexer::number::end_of_number]:
-    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 161:0-168:1 -/
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 161:0-167:1 -/
 def lexer.number.end_of_number
   (source : Slice Std.U8) («end» : Std.Usize) :
   Result (core.result.Result Std.Usize error.LexError)
   := do
-  let next ← lexer.cursor.byte_at source «end»
   let b ← lexer.number.keyword_follows source «end»
   if b
   then ok (core.result.Result.Ok «end»)
   else
-    if next < 128#u8
-    then
-      let b1 ← lexer.cursor.is_name_continue next
-      if b1
-      then
-        let le ← lexer.number.invalid «end»
-        ok (core.result.Result.Err le)
-      else ok (core.result.Result.Ok «end»)
-    else let le ← lexer.number.invalid «end»
+    let i ← lexer.cursor.byte_at source «end»
+    let b1 ← lexer.cursor.is_name_continue i
+    if b1
+    then let le ← lexer.number.invalid «end»
          ok (core.result.Result.Err le)
+    else ok (core.result.Result.Ok «end»)
 
 /-- [seedbed_python::lexer::number::skip_byte]:
     Source: 'crates/seedbed_python/src/lexer/number.rs', lines 82:0-88:1 -/

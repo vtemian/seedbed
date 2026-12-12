@@ -758,6 +758,34 @@ mod tests {
     }
 
     #[test]
+    fn start_table_chunk_boundaries() {
+        assert_eq!(lex("\u{b82}"), "UnexpectedByte 0\n");
+        assert_eq!(lex("\u{b83}"), one_name("\u{b83}"));
+        assert_eq!(lex("\u{175f}"), "UnexpectedByte 0\n");
+        assert_eq!(lex("\u{1760}"), one_name("\u{1760}"));
+        assert_eq!(lex("\u{a4ff}"), "UnexpectedByte 0\n");
+        assert_eq!(lex("\u{a500}"), one_name("\u{a500}"));
+    }
+
+    #[test]
+    fn continue_table_chunk_boundaries() {
+        assert_eq!(lex("a\u{ae5}"), "UnexpectedByte 1\n");
+        assert_eq!(lex("a\u{ae6}"), one_name("a\u{ae6}"));
+        assert_eq!(lex("a\u{f3d}"), "UnexpectedByte 1\n");
+        assert_eq!(lex("a\u{f3e}"), one_name("a\u{f3e}"));
+        assert_eq!(lex("a\u{200b}"), "UnexpectedByte 1\n");
+        assert_eq!(lex("a\u{200c}"), one_name("a\u{200c}"));
+    }
+
+    #[test]
+    fn a_byte_order_mark_or_line_separator_inside_a_line_is_an_error() {
+        assert_eq!(lex("a\u{feff}b"), "UnexpectedByte 1\n");
+        assert_eq!(lex("a = 1\u{feff}"), "UnexpectedByte 5\n");
+        assert_eq!(lex("a\u{2028}b"), "UnexpectedByte 1\n");
+        assert_eq!(lex("a = 1\u{2028}"), "UnexpectedByte 5\n");
+    }
+
+    #[test]
     fn invalid_utf8_is_an_error() {
         assert_eq!(lex_bytes(b"x\xff"), "UnexpectedByte 1\n");
         assert_eq!(lex_bytes(b"\x80"), "UnexpectedByte 0\n");
@@ -799,9 +827,19 @@ mod tests {
     }
 
     #[test]
-    fn a_non_ascii_name_character_after_a_number_is_an_error() {
-        assert_eq!(number("1é"), "UnexpectedByte 1\n");
-        assert_eq!(number("0x1é"), "UnexpectedByte 3\n");
+    fn a_non_ascii_name_character_ends_a_number_before_a_name() {
+        assert_eq!(
+            number("1é"),
+            "Number 0..1\nName 1..3\nNewline 3..3\nEndOfFile 3..3\n"
+        );
+        assert_eq!(
+            number("0x1é"),
+            "Number 0..3\nName 3..5\nNewline 5..5\nEndOfFile 5..5\n"
+        );
+        assert_eq!(
+            number("1.5é"),
+            "Number 0..3\nName 3..5\nNewline 5..5\nEndOfFile 5..5\n"
+        );
         assert_eq!(number("1.5€"), "UnexpectedByte 3\n");
         assert_eq!(number("1andé"), "UnexpectedByte 1\n");
         assert_eq!(kinds("1ifé"), "Number Name Newline EndOfFile");
