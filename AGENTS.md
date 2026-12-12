@@ -1238,7 +1238,7 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
 - `lean/Proofs/Name.lean`: the UTF-8 decoder never panics and a sequence it accepts is at
   least one byte long and ends inside the source; the binary search stays inside its table and terminates with
   `high - low` as the measure; a name it accepts ends after its first byte and inside the source.
-  Nothing is proved about the tables themselves.
+  What the tables hold and what the search returns is in `lean/Proofs/Lexical/` (part 2 below).
 - `lean/Proofs/String.lean`: the string scanner never panics, a string it accepts ends after its
   first byte and inside the source, and `scan_prefix` stops inside the source.
 - `lean/Proofs/Number.lean`: the number scanner never panics, and a number it accepts ends after
@@ -1259,6 +1259,24 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   for every first byte other than `()[]{}:!`; `longest_symbol_window` and `operators_window`, the
   longest symbol depends only on three bytes padded with `0`; and the answers for the brackets,
   `:` and `!` that `lex_operator` handles itself.
+- `lean/Proofs/Lexical/` (Batch 11, part 2, names), against `lean/Spec/Lexical/Names.lean` and
+  `SourceCharacter.lean`; `#print axioms` on the four theorems below lists only `propext`,
+  `Classical.choice` and `Quot.sound`. `Decode.lean`: `decode_spec_eq`, for a position inside the
+  source whose byte is at least `0x80`, `name::decode` returns, with its values as `Nat`, exactly
+  `Spec.Lexical.decode` of the rest of the source, `none` included; `decode_some_bytes` gives the
+  bytes of every character `decode` accepts. `Xid.lean`: each of the 15 table constants lies
+  between the two thresholds of the `if` chain that chooses it and is sorted with a gap between
+  neighbouring ranges, and every `XID_Start` range lies inside one `XID_Continue` range, all three
+  by `decide +kernel`; from them `in_ranges_eq` (the binary search returns whether some range of a
+  sorted table holds the code point), `xid_start_eq` and `xid_continue_eq` (the chosen chunk holds
+  the code point exactly when `Spec.Lexical.xid_start`, resp. `xid_continue`, does) and
+  `xid_continue_of_start`. `Names.lean`: `start_width_eq` and `continue_width_eq`, for a position
+  inside the source the width is `n` when the first entry of `characters` of the rest of the
+  source is `(c, n)` with `name_start c` (resp. `name_continue c`), and 0 otherwise or when
+  there is none; `scan_name_loop_eq`, the scan ends after the widths of the leading characters
+  that are `name_continue`, for every position; and `lex_name_eq`, for a start inside the
+  source, `specEnd (lex_name source start) = (identifiers (specSrc source) start).map Tok.stop`,
+  the `UnexpectedByte` error included.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1283,7 +1301,8 @@ Not proved: that the tokens agree with Python's lexical rules (the token kinds, 
 by the unit tests and by `make tokens` against CPython. Nothing is proved about when `tokenize`
 returns `Err`. The rules for names, keywords, numbers and operators are specified in
 `lean/Spec/Lexical/` (Lexical specification), with 84 checks in `lean/Spec/Lexical/Examples.lean`;
-of them only the keyword lookup and `operator` are proved equal to the Rust so far. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
+of them the keyword lookup, `operator` and the name scanner (`decode`, `start_width`,
+`continue_width`, `lex_name`) are proved equal to the Rust so far, numbers are not. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
 for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
 lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
 with CPython is only tested, by the unit tests in `parser.rs` and the examples in
@@ -1405,6 +1424,15 @@ its `#[cfg(test)]` line.
   byte lists once by `decide +kernel` (`keyword_bytes_eq`, `op_bytes_eq`), and each branch of the
   Rust then meets a table filtered by its first byte, which keeps `simp` inside the heartbeat
   limit without `set_option`.
+- Batch 11 proofs, part 2 (names), added 1065 lines to `lean/Proofs/Lexical/`: `Decode.lean`
+  354, `Xid.lean` 423, `Names.lean` 288. No Rust, no specification and no earlier proof changed.
+  The table facts are 16 `decide +kernel` theorems (15 chunks and the `XID_Start` inside
+  `XID_Continue` check) and take most of `Xid.lean`'s time. `Xid.lean` names the thresholds of
+  the `if` chains in `lexer/xid.rs` once per chunk (`xid_start_chunk_0` to `_6` and
+  `xid_continue_chunk_0` to `_7` each rewrite every other chunk to `false`), so when `tools/gen_xid.py` moves a threshold those theorems change with it.
+  Module times, measured with the machine under load: `Proofs.Lexical.Decode` 5.6 s,
+  `Proofs.Lexical.Xid` 20 s, `Proofs.Lexical.Names` 17 to 24 s. The plan's statements for items 2
+  to 4 held as written; `scan_name_loop_eq` needs no bound on the position.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
