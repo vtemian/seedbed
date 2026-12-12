@@ -112,7 +112,7 @@ A file is added when its part of the grammar is implemented, not before.
 
 ### Tokens
 
-- A token is `kind`, `range` and `flags`, never text. Names, numbers and string contents are read
+- A token is `kind` and `range`, never text. Names, numbers and string contents are read
   from the source through the range when needed.
 - Token kinds follow CPython's `Grammar/Tokens` names: `Lpar`, `Rpar`, `Lsqb`, `Rsqb`, `Lbrace`.
   `tools/diff_tokens.py` maps `token.EXACT_TOKEN_TYPES` to them.
@@ -196,8 +196,15 @@ A file is added when its part of the grammar is implemented, not before.
   `utf-8-sig`, and starts line 1 after the mark, because CPython's columns on that line do not
   count it.
 - An encoding declaration is read on line 1, and on line 2 only when line 1 is blank or a comment
-  (after spaces, tabs and form feeds it ends, or holds `#`, `\r` or `\n`). Lines end at `\n`
-  only, as CPython reads them, so `# x\r# coding: latin-1` is one line and its declaration counts.
+  (after spaces, tabs and form feeds it ends, or holds `#`, `\r` or `\n`). For this check lines
+  end at `\n` only, as `tokenize.detect_encoding` (the oracle of `make tokens`) reads them, so
+  `# x\r# coding: latin-1` is one line and its declaration counts. The interpreter differs: it
+  ends a line at a lone `\r` first, so `\r# coding: ascii\nx = "é"\n` is accepted here and by
+  `detect_encoding` (UTF-8) but refused by python3.14 ("'ascii' codec can't decode"), and
+  `#!\r#\r# coding: latin-1\nprint("ok")\n` is refused here (`UnsupportedEncoding` at 15, the
+  declaration being on line 1) and read as `iso-8859-1` by `detect_encoding`, but python3.14 runs
+  it, its declaration being on line 3. Both differences are intended. The token stream is not read
+  this way: there a lone `\r` does end a line (below).
   The line must hold, after blanks, `#`, and then the first `coding` followed by `:` or `=`, any
   spaces or tabs, and at least one ASCII letter, digit, `-`, `_` or `.` gives the name, which is
   CPython's `^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)` with ASCII `\w`. Accepted names are the ones
@@ -214,7 +221,8 @@ A file is added when its part of the grammar is implemented, not before.
 - `Newline` ends a logical line; `NonLogicalNewline` is a blank line or a newline inside brackets.
   The tokenizer decides between them from the bracket nesting depth, the fields of f-strings
   included (CPython's `tok->level`), and from whether the logical line has a token other than a
-  comment. A line end is `\n`, `\r\n` or a lone `\r`. A backslash followed by a line end joins two
+  comment. In the token stream a line end is `\n`, `\r\n` or a lone `\r`, as the interpreter reads
+  them; only the encoding declaration above is looked for on lines ending at `\n`. A backslash followed by a line end joins two
   lines, between tokens and in the leading whitespace; any other backslash outside a string or a
   comment is `UnexpectedByte` at the backslash, and so is a joining after which the input ends
   (CPython's "unexpected EOF"). At the end of the input an open f-string or t-string is refused at
@@ -1264,7 +1272,9 @@ may stay in `Spec` namespaces for dot notation.
   the `Re` of a backslash and a `newline`. `implicit_joining` holds while a bracket or a field is
   open (`0 < depth`); it decides the kind of a line end in `logical_lines` (`Newline` when no
   bracket is open and the logical line has a token, else `NonLogicalNewline`) and whether a line's
-  indentation is read. `blank_lines`: after the leading whitespace the line ends, at a line end, a
+  indentation is read. Their inputs, `line_has_token` and the depth of the `Stack`, are state of
+  the mirrored loop of `Tokens.lean`, so where `Newline`, `NonLogicalNewline`, `Indent` and
+  `Dedent` fall is decided in that loop, not by these definitions alone. `blank_lines`: after the leading whitespace the line ends, at a line end, a
   `#` or the end of the input. `dedents_at_end` is a `Dedent` for each column on the stack above
   zero, the reference's sentence. `source_character` is any code point but NUL, and
   `lexical_source_character` decodes the source with `characters`: the first NUL character is
@@ -1272,7 +1282,8 @@ may stay in `Spec` namespaces for dot notation.
   `byte_order_mark` is the three bytes. `encodings` reads CPython's pattern
   `^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)` as plain predicates (`encoding_declaration` finds the
   leftmost `coding_at` after the `#`) on line 1, and on line 2 after a `comment_only_line`
-  (`tokenize`'s `blank_re`), with lines ending at `\n` only; the name must be accepted by
+  (`tokenize`'s `blank_re`), with lines ending at `\n` only, as `tokenize.detect_encoding` reads
+  them and the interpreter does not (Tokens); the name must be accepted by
   `normal_utf_8`, an `Re` for the names CPython's `get_normal_name` folds to `utf-8`, or, without
   a byte order mark, by `utf8_alias`.
 - CPython's rules that the reference does not state, each its own definition: `line_joining`
@@ -1310,6 +1321,9 @@ may stay in `Spec` namespaces for dot notation.
   line rules above in this loop, not that the loop was found apart from the Rust. One definition
   follows the reference rather than the Rust: `dedents_at_end` counts the columns above zero where
   `finish` pops while the top is above zero; the two agree on every stack `indentation` builds.
+  Possible future work: `between_tokens` and the extent of `leading_whitespace` could be restated
+  as the longest match of `(whitespace | explicit_joining)*` plus two refusals, and the column as a
+  fold of `next_column`, which would make more of line structure declarative.
 - `TokenExamples.lean`: 41 checks by `decide +kernel`, which build in about 24 s: 37 of `tokens`
   on whole inputs of at most 20 bytes (indents and dedents, inconsistent tabs and dedents, a form
   feed, a joining in the leading whitespace, blank and comment lines, joinings, brackets across
@@ -1766,8 +1780,12 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   `OP_outside_fields`, `strings`, `FSTRING_START` and `TSTRING_START`, the middle's
   alternatives), `comments`, `newline`, `whitespace`, `explicit_joining`, `line_joining`,
   `implicit_terminator`, `blank_lines`, `logical_lines`, `dedents_at_end`,
-  `lexical_source_character` and `encodings`. That the specification agrees with CPython is
-  tested, not proved: the examples in `lean/Spec/Lexical/`, `make tokens` and
+  `lexical_source_character` and `encodings`. The inputs of `logical_lines` and
+  `implicit_joining`, `line_has_token` and the depth of Batch 12's `Stack`, are state of the
+  mirrored main loop, so where `Newline`, `NonLogicalNewline`, `Indent` and `Dedent` fall is
+  decided in the mirror loop: `tokenize_correct` certifies that placement as a change of
+  representation, and its agreement with CPython is tested (`make tokens`, `make corpus-tokens`),
+  not proved. That the specification agrees with CPython is tested, not proved: the examples in `lean/Spec/Lexical/`, `make tokens` and
   `make corpus-tokens`.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
@@ -1814,16 +1832,18 @@ its `#[cfg(test)]` line.
 - Rust in the verified crate `crates/seedbed_python/src`: 3127 lines outside `#[cfg(test)]`
   modules, 3905 in total. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 2345 and 2878 of
   them: 28 rules written, 26 stubs.
-- Generated Lean, recounted at Batch 12: 9702 lines (`Funs.lean` 9195, `Types.lean` 507).
-- Hand-written Lean, recounted at Batch 12: 23647 lines. Specification `lean/Spec`: 2737, of
+- Generated Lean, recounted at Batch 13: 9702 lines (`Funs.lean` 9195, `Types.lean` 507).
+- Hand-written Lean, recounted at Batch 13: 27451 lines. Specification `lean/Spec`: 3208, of
   which the grammar 1639 (`Peg.lean` 210, `PegLemmas.lean` 551, `Grammar.lean` 295,
-  `Actions.lean` 303, `Examples.lean` 280) and the lexical rules, `lean/Spec/Lexical`, 1098.
-  Proofs `lean/Proofs`: 20910, of which the tokenizer's totality and well-formedness 3607 (the
+  `Actions.lean` 303, `Examples.lean` 280) and the lexical rules, `lean/Spec/Lexical`, 1569.
+  Proofs `lean/Proofs`: 24243, of which the tokenizer's totality and well-formedness 3607 (the
   files directly in `lean/Proofs`, `Tokenize.lean` 1214 the largest), the parser,
   `lean/Proofs/Parser`, 4903 (`Total.lean` 1103, `Factor.lean` 676, `Sum.lean` 653, `Grow.lean`
   438, `Helpers.lean` 363, `Basic.lean` 319, `Assign.lean` 268, `Pass.lean` 231, `Step.lean` 230,
   `Bridge.lean` 214, `Top.lean` 142, `Memo.lean` 135, `Entry.lean` 131), and the lexical proofs,
-  `lean/Proofs/Lexical`, 12400.
+  `lean/Proofs/Lexical`, 15733.
+- The whole lexical effort, Batches 11 to 13: 17302 lines of Lean, 1569 of specification
+  (`lean/Spec/Lexical`) and 15733 of proofs (`lean/Proofs/Lexical`), with no change to the Rust.
 - `make verify` on an Apple silicon Mac: 106 s cold (`rm -rf lean/.lake/build && time make
   verify`), 38 s warm (`time make verify` again, nothing changed). Cold means after
   `rm -rf lean/.lake/build` only, with Mathlib in `lean/.lake/packages`, the Aeneas library build
