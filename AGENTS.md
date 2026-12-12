@@ -1110,7 +1110,10 @@ may stay in `Spec` namespaces for dot notation.
   for `e1 e2`, `alts` for `|`, `star`, `plus`, `opt` for `[e]`, `range` for `"a"..."z"`, `lit`,
   and `char p` for a class such as `<non-ASCII character>`), with Brzozowski derivatives:
   `Re.accepts` is membership, and `Re.longest r w` the length of the longest prefix of `w` that
-  `r` accepts, the rule of "Other tokens". Neither is written from the Rust.
+  `r` accepts, the rule of "Other tokens". `Re.scanned r w` is the length of the longest prefix
+  after which `r` can still match (its derivative is `live`, a syntactic check that is exact for
+  rules whose character classes are not empty): how far CPython reads a string it then finds
+  unterminated. None of them is written from the Rust.
 - A token is the longest match of the reference's grammar, then CPython's refusals, each its own
   definition. Names (`Names.lean`): `NAME` over code points, which `SourceCharacter.lean` decodes
   (`decode` keeps a candidate only when `scalar_value` holds, which refuses surrogates and values
@@ -1136,21 +1139,76 @@ may stay in `Spec` namespaces for dot notation.
   refusals are refused by `compile` (10 also by `tokenize`, which skips CPython's literal and
   identifier checks), and 4 differ from `tokenize` only as described (`<>` twice, a `€` after a
   name, bytes that are not UTF-8).
-- The rest is a plan; none of these files or definitions exists yet. Batch 12 will add
-  `Strings.lean` and `FStrings.lean`: string literals as `Re` (a backslash hides the next
-  character) with the refusals as named rules. The f-string and t-string token sequences are
-  CPython's tokenizer modes, which the reference does not state (`{{` in a format specification,
-  the 149 and 3 nesting limits), so they will be an executable mirror of the stack of string
-  contexts, declared as such. Inside a field, `!` alone will be `Exclamation`, and a `:` at the
-  field's own bracket depth `Colon`, which starts the format specification.
+- Strings (`Strings.lean`, "String and Bytes literals"): `stringprefix`, `fstringprefix`,
+  `tstringprefix` (any letter case), `string_quote`, `shortstring`, `longstring`, `stringitem`,
+  `longstringitem`, `stringchar` and `stringescapeseq` are `Re` over bytes. A byte at or above
+  `0x80` is never a quote, a backslash or a line end, so a character's bytes are read one by one
+  and whether they form characters is a refusal of its own. `longstring`'s lookahead
+  `!"'''"` is written as items that may follow one or two quotes. The quote is the longest
+  `string_quote` (`opening`), as CPython reads it, and chooses between `longstring` and
+  `shortstring`: the longest match over both would read `'''abc` as `''`. `string_prefix` is
+  CPython's prefix scan, the longest run of letters from `bBrRuUfFtT` with none repeated in any
+  case; a string starts only where a quote follows it (`starts_quoted`). `strings` refuses with
+  the first of `incompatible_prefix` (at the prefix: a prefix `stringprefix` does not accept,
+  CPython's `maybe_raise_syntax_error_for_string_prefixes`), `held_characters` (at the byte:
+  `not_utf8` in a `str`, `not_ascii` in bytes, over the bytes the reader reaches, `reach`: the
+  longest match, or `Re.scanned` when there is none) and `unterminated` (at the quote).
+- f-strings and t-strings (`FStrings.lean`): `FSTRING_START` and `TSTRING_START` are `Re`; the
+  rest is an executable mirror of CPython's tokenizer modes (`tok_get_fstring_mode`,
+  `in_format_spec` and the `INSIDE_FSTRING` tests in `Parser/lexer/lexer.c`, `state.h`), declared
+  as one. The reference gives the grammar of a replacement field but not how the tokenizer splits
+  it: which braces are doubled depends on `in_format_spec`, `\N{` lets one `}` through, a quote
+  ends the text only when it closes the string, and `MAXLEVEL` 200, `MAXFSTRINGLEVEL` 150 and
+  `MAX_EXPR_NESTING` 3 are CPython constants. The mirror is `Stack`, a list of `Open`, innermost
+  first: `.bracket` is an entry of `tok->parenstack`, `.string` of `tok_mode_stack`, `.field` one
+  unit of `curly_bracket_expr_start_depth`, its `Field` being `expression` (regular mode inside
+  the field), `format_spec` (`in_format_spec`) or `resumed_format_spec` (a specification whose
+  nested field has closed: CPython clears `in_format_spec` when the nested field opens and does
+  not set it again). `depth` is `tok->level`, `open_strings` the mode stack index, `open_fields`
+  the fields of the innermost string. The steps are `text_mode` (whether the next token is text,
+  and how it treats braces), `interpolated_text` (the closing quote, `open_field`, a `}` that
+  closes a field, or `middle_token`), `quoted` (`fstring_start` or `strings`), `operators_in`
+  (brackets move the stack; a `:` or `:=` right inside a field is `Colon` and starts the
+  specification, as `lex_colon` does; a lone `!` is `Exclamation` only when `inside_fstring`, as
+  `lex_exclamation` does) and `open_string_at_end`. These are the specification of `lex_colon`,
+  `lex_exclamation`, `lex_closing_brace` and `lex_closing_bracket`, which Batch 11 left out.
+- The text of a middle token is the reference's `FSTRING_MIDDLE` alternatives
+  (`middle_character`, `middle_escape`, `doubled_brace`, `middle_newline`) read by
+  `middle_length`, a loop with CPython's `unicode_escape` flag, not a longest match: they need
+  lookahead (`{` against `{{`, the closing quote against more quotes, the `}` that ends `\N{...}`),
+  and a longest match reads too far on `\N{{x}`, `a''''`, `a'{x}` and `\N{a}}x`. A middle is a
+  token only when the loop stops where CPython does (`middle_refusal`): at the closing quote, a
+  `{` that opens a field or a `}` that closes one. Otherwise a lone `}` and a line end inside a
+  specification are refused at that byte, anything else (a line end in single-quoted text, the
+  end of the input) at the opening quote, after a check for invalid UTF-8 in the text read.
+- `StringExamples.lean`: 92 checks by `decide +kernel` (one by `decide`): 33 of `strings`, 45 of
+  `line`, and 14 single steps at the limits (148 and 149 open strings, 199 and 200 open brackets,
+  a fourth field) and on the stack. `line` is a harness for one line, not Batch 13's `tokens`: it
+  skips spaces and calls `interpolated_text`, `quoted`, `identifiers`, `numbers` and
+  `operators_in`, with no line structure. All 78 `strings` and `line` checks were run through
+  python3.14: the 47 accepted give `tokenize`'s tokens after `tools/diff_tokens.py` joins the
+  middles; the 31 refused are refused by `compile`, 27 of them by `tokenize` too. The four that
+  `tokenize` lets through are `f'{x:'}`, a lone `!` and `b'é'`, described above, and `'a\rb'`,
+  which `tokenize` reads as one string because its lines end only at `\n`. One offset differs:
+  `f'{x:{y}a\nb}'` is refused here at the line end (9), as `line_end_error` in the Rust does, and
+  by CPython as an unterminated f-string at its start, because `in_format_spec` was cleared by
+  `{y}`.
+- Batch 12's proofs will show `lex_string`, `lex_string_start`, `lex_text`, `lex_operator` and
+  `strings_closed` equal to `strings`, `fstring_start`, `interpolated_text`, `operators_in` and
+  `open_string_at_end` through a map from the Rust's `brackets`, `depth`, `contexts` and
+  `context_levels` to one `Stack`.
 - Batch 13 will add `LineStructure.lean`, `Encoding.lean` and `Tokens.lean`: the source checks,
   physical lines, comments, joining, blank lines, indentation and the end marker, then
   `Spec.Lexical.tokens (s : List Nat) : Except LexError (List Tok)`: a fold over positions whose
-  state (indentation stack, bracket stack, string contexts, whether the line has a token) is the
-  reference's own procedure, dispatching on the next character as the table at the top of the
-  chapter does (a string prefix and quote, a name start, a digit or `.` and a digit, `#`, a line
-  end, anything else to `operators`, brackets also moving the bracket stack). The fold will mirror
-  `lexer.rs`; the per-token functions are the declarative part.
+  state is the indentation stack, one `Stack` (brackets, fields and strings, so `depth` decides
+  `Newline` against `NonLogicalNewline`), whether the line has a token and whether it is at a
+  line start. A step is `interpolated_text` when `text_mode` is `some`; otherwise the line start
+  and the gap, then a dispatch on the next character as the table at the top of the chapter does:
+  `starts_quoted` to `quoted`, a name start or a byte at or above `0x80` to `identifiers`, a digit
+  or `.` and a digit to `numbers`, `#` to a comment, a line end, anything else to `operators_in`.
+  At the end of the input, `open_string_at_end`, then `UnclosedBracket` while `depth` is not 0,
+  as `finish` in `lexer.rs` does. The fold will mirror `lexer.rs`; the per-token functions are
+  the declarative part, the `Stack` steps the declared mirror of CPython's modes.
 - Batch 13 will then prove `tokenize_correct (source : Slice U8)
   (hsize : 2 * source.length + 2 ≤ Usize.max) : tokenize source ⦃ r => specResult r =
   Spec.Lexical.tokens (specSrc source) ⦄`, where `specResult` maps `Ok tokens` to
@@ -1159,7 +1217,8 @@ may stay in `Spec` namespaces for dot notation.
 - Evaluating the specification is quadratic per file: `Re.longest` derives through dead states
   to the end of the input, `characters` decodes the whole rest of the source, and `committed`
   runs `longest` twice more. One call of `identifiers` and `numbers` took about 52 ms with 1 KB
-  after the token and 546 ms with 10 KB. Batch 13's whole-file examples must stay small unless
+  after the token and 546 ms with 10 KB. `strings` has the same cost, and `middle_length` calls
+  `longest` once per character of the text. Batch 13's whole-file examples must stay small unless
   these definitions gain an early stop.
 
 ## Testing
@@ -1277,6 +1336,7 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   `:` and `!` that `lex_operator` handles itself. Not yet proved: `operator_eq` excludes
   `()[]{}:!`, and the Rust side of `:`, `:=` and `!=` (`lex_colon`, `lex_exclamation`) and of the
   brackets has no equality proof against the specification; that is left for Batches 12 and 13.
+  Their specification is `operators_in` in `lean/Spec/Lexical/FStrings.lean` (Batch 12).
 - `lean/Proofs/Lexical/` (Batch 11, part 2, names), against `lean/Spec/Lexical/Names.lean` and
   `SourceCharacter.lean`; `#print axioms` on the four theorems below lists only `propext`,
   `Classical.choice` and `Quot.sound`. `Decode.lean`: `decode_spec_eq`, for a position inside the
@@ -1341,9 +1401,11 @@ by the unit tests and by `make tokens` against CPython. Nothing is proved about 
 returns `Err`. The rules for names, keywords, numbers and operators are specified in
 `lean/Spec/Lexical/` (Lexical specification), with 84 checks in `lean/Spec/Lexical/Examples.lean`;
 of them the keyword lookup, `operator` and the name scanner (`decode`, `start_width`,
-`continue_width`, `lex_name`) and the number scanner (`lex_number`) are proved equal to the Rust;
-that `tokenize` as a whole equals `Spec.Lexical.tokens` is not, and `Spec.Lexical.tokens` does
-not exist yet. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
+`continue_width`, `lex_name`) and the number scanner (`lex_number`) are proved equal to the Rust.
+Strings, f-strings and t-strings are specified in `Strings.lean` and `FStrings.lean`, with 92
+checks in `lean/Spec/Lexical/StringExamples.lean`, and none of them is proved equal to the Rust
+yet. That `tokenize` as a whole equals `Spec.Lexical.tokens` is not proved, and
+`Spec.Lexical.tokens` does not exist yet. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
 for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
 lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
 with CPython is only tested, by the unit tests in `parser.rs` and the examples in
@@ -1487,6 +1549,14 @@ its `#[cfg(test)]` line.
   (`starts_number_word`). The model was checked against the specification by evaluation on every
   word of up to 4 bytes over `01789_.eE+jxbolsifrnaX` before the proof (58310 words, no
   difference).
+- Batch 12 specification (Task 12.1) added to `lean/Spec/Lexical/` `Strings.lean` 97,
+  `FStrings.lean` 215 and `StringExamples.lean` 272 lines, and `Re.live` and `Re.scanned` (12
+  lines) to `Notation.lean`. `Strings` and `FStrings` build in about 2.5 s each,
+  `StringExamples` in 32 s. No Rust and no proof changed. Before the examples, the `line`
+  harness was run against the Rust tokenizer on 34014 generated inputs (prefixes, quotes, nested
+  fields and specifications, escapes, line ends, invalid UTF-8, the three limits); the only
+  differences came from what the harness leaves out, line ends and backslash joins in code and
+  the Rust's UTF-8 check of the whole source before the first token.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of

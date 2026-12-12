@@ -55,6 +55,18 @@ def longest (r : Re) : List Nat → Option Nat
     | some n => some (n + 1)
     | none => if r.nullable then some 0 else none
 
+def live : Re → Bool
+  | nothing => false
+  | empty => true
+  | char _ => true
+  | seq a b => a.live && b.live
+  | alt a b => a.live || b.live
+  | star _ => true
+
+def scanned (r : Re) : List Nat → Nat
+  | [] => 0
+  | c :: w => if (r.deriv c).live then (r.deriv c).scanned w + 1 else 0
+
 end Re
 
 end Spec.Lexical
