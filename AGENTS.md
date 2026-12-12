@@ -1096,7 +1096,7 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   `high - low` as the measure; a name it accepts ends after its first byte and inside the source.
   Nothing is proved about the tables themselves.
 - `lean/Proofs/String.lean`: the string scanner never panics, a string it accepts ends after its
-  opening quote and inside the source, and `scan_prefix` stops inside the source.
+  first byte and inside the source, and `scan_prefix` stops inside the source.
 - `lean/Proofs/Number.lean`: the number scanner never panics, and a number it accepts ends after
   its first byte and inside the source.
 - `lean/Proofs/Operator.lean`: an operator is 1 to 3 bytes, and a byte it reads past the first is
