@@ -21,11 +21,13 @@ set_option maxRecDepth 2048
 namespace seedbed_python
 
 /-- [seedbed_python::error::LexError]
-    Source: 'crates/seedbed_python/src/error.rs', lines 2:0-13:1
+    Source: 'crates/seedbed_python/src/error.rs', lines 2:0-15:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
 | UnexpectedByte : Std.Usize → error.LexError
+| NullByte : Std.Usize → error.LexError
+| UnsupportedEncoding : Std.Usize → error.LexError
 | InconsistentTabs : Std.Usize → error.LexError
 | TooManyIndentLevels : Std.Usize → error.LexError
 | IndentTooWide : Std.Usize → error.LexError
@@ -37,13 +39,22 @@ inductive error.LexError where
 | TooManyNestedFields : Std.Usize → error.LexError
 
 /-- [seedbed_python::error::ParseError]
-    Source: 'crates/seedbed_python/src/error.rs', lines 16:0-20:1
+    Source: 'crates/seedbed_python/src/error.rs', lines 18:0-22:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where
 | InvalidSyntax : error.ParseError
 | TooDeep : Std.Usize → error.ParseError
 | TooLarge : error.ParseError
+
+/-- [seedbed_python::lexer::encoding::Run]
+    Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 8:0-13:1 -/
+@[discriminant isize]
+inductive lexer.encoding.Run where
+| LineBlank : lexer.encoding.Run
+| SpaceOrTab : lexer.encoding.Run
+| EncodingName : lexer.encoding.Run
+| LineText : lexer.encoding.Run
 
 /-- [seedbed_python::lexer::indentation::Column]
     Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 11:0-14:1 -/
@@ -60,7 +71,7 @@ structure lexer.indentation.Scan where
   joined : Std.Usize
 
 /-- [seedbed_python::token::TokenKind]
-    Source: 'crates/seedbed_python/src/token.rs', lines 4:0-103:1
+    Source: 'crates/seedbed_python/src/token.rs', lines 4:0-104:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.TokenKind where
@@ -70,6 +81,7 @@ inductive token.TokenKind where
 | Indent : token.TokenKind
 | Dedent : token.TokenKind
 | Comment : token.TokenKind
+| ByteOrderMark : token.TokenKind
 | Name : token.TokenKind
 | Number : token.TokenKind
 | String : token.TokenKind
@@ -171,7 +183,7 @@ structure text.TextRange where
   «end» : Std.Usize
 
 /-- [seedbed_python::token::Token]
-    Source: 'crates/seedbed_python/src/token.rs', lines 212:0-215:1
+    Source: 'crates/seedbed_python/src/token.rs', lines 215:0-218:1
     Visibility: public -/
 structure token.Token where
   kind : token.TokenKind
@@ -206,7 +218,7 @@ structure lexer.interpolated_string.Context where
   part : lexer.interpolated_string.Part
 
 /-- [seedbed_python::lexer::Lexer]
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 28:0-40:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 30:0-42:1 -/
 structure lexer.Lexer where
   pos : Std.Usize
   depth : Std.Usize

@@ -90,6 +90,7 @@ src/
   token.rs                      TokenKind, TokenFlags, Token, Tokens
   lexer.rs                      tokenize and the per-token dispatch
   lexer/cursor.rs               position over &[u8], peeking, advancing
+  lexer/encoding.rs             byte order mark, NUL and UTF-8 check, encoding declaration
   lexer/indentation.rs          indentation stack, Indent and Dedent
   lexer/interpolated_string.rs  f-string and t-string context stack
   lexer/keywords.rs             keyword lookup
@@ -138,9 +139,7 @@ A file is added when its part of the grammar is implemented, not before.
   on the whole name, so `ifé` is a `Name`. After a number, only an ASCII name character is an
   error, as in `verify_end_of_number`: a byte at or above `0x80` ends the number and starts the
   next token, so `1é` is a `Number` then a `Name`. Names are not normalised to
-  NFKC: `ﬁ` is a `Name` of its own three bytes, as `tokenize` gives it. Out of scope here:
-  invalid UTF-8 inside a comment is accepted (CPython refuses the whole file), and a byte order
-  mark at the start is not handled.
+  NFKC: `ﬁ` is a `Name` of its own three bytes, as `tokenize` gives it.
 - A `String` is one token from its prefix to its closing quote. The prefix is `r`, `u`, `b`,
   `br` or `rb` in any letter case, or none; the quote is `'`, `"`, `'''` or `"""`. As in
   CPython's lexer, `scan_prefix` reads letters from `bBrRuUfFtT` while none repeats, and only a
@@ -155,8 +154,7 @@ A file is added when its part of the grammar is implemented, not before.
   or a backslash as the last byte of the input is `UnexpectedByte` at the opening quote. Outside
   ASCII, a `str` literal must hold valid UTF-8 (decoded with `name::decode`), and a bytes literal
   may hold only ASCII bytes (`b'é'` is refused here, where python3.14 refuses it only in
-  `compile`); both errors are at the offending byte. Out of scope here: a NUL byte inside a string
-  is accepted (CPython refuses NUL anywhere in the file, Batch 9).
+  `compile`); both errors are at the offending byte.
 - An f-string (prefix `f`, `fr` or `rf` in any letter case) is `FstringStart` (prefix and opening
   quote), `FstringMiddle` for each run of literal text, the ordinary tokens of each replacement
   field from `Lbrace` to `Rbrace`, and `FstringEnd` (the closing quote); a t-string the same with
@@ -185,6 +183,31 @@ A file is added when its part of the grammar is implemented, not before.
   t-string: CPython's positions count it as a line break and every later range in that string
   ends short (`x = rf'''\t\r=\n'''` has the middle at 9..12 in CPython, 9..14 here). The fixtures
   avoid that case.
+- The source text is checked in `lexer/encoding.rs` before the first token, as CPython's
+  `Parser/tokenizer/helpers.c` and `tokenize.detect_encoding` do. A NUL byte anywhere is `NullByte`
+  at that byte. Every byte belongs to valid UTF-8, comments included (`name::decode`); the first
+  byte of a bad sequence is `UnexpectedByte`. So a byte at or above `0x80` outside a name, a
+  string or a comment is still `UnexpectedByte` from the dispatch, as before.
+- A UTF-8 byte order mark as the first three bytes is a `ByteOrderMark` token (`0..3`), not
+  significant, so the parser skips it like a comment; line 1 and its indentation start after it.
+  U+FEFF anywhere else is `UnexpectedByte`: `compile` refuses it, though `tokenize` lets it
+  through. `tools/diff_tokens.py` expects the token when `tokenize.detect_encoding` reports
+  `utf-8-sig`, and starts line 1 after the mark, because CPython's columns on that line do not
+  count it.
+- An encoding declaration is read on line 1, and on line 2 only when line 1 is blank or a comment
+  (after spaces, tabs and form feeds it ends, or holds `#`, `\r` or `\n`). Lines end at `\n`
+  only, as CPython reads them, so `# x\r# coding: latin-1` is one line and its declaration counts.
+  The line must hold, after blanks, `#`, and then the first `coding` followed by `:` or `=`, any
+  spaces or tabs, and at least one ASCII letter, digit, `-`, `_` or `.` gives the name, which is
+  CPython's `^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)` with ASCII `\w`. Accepted names are the ones
+  CPython reads as UTF-8 under the plan's spelling: `utf-8` or `utf_8` in any case, alone or
+  followed by `-` or `_` and anything (`utf-8-unix`, `utf_8_sig`, as CPython's `get_normal_name`
+  folds them), and `utf8` in any case. After a byte order mark only the first form is accepted,
+  because CPython refuses `utf8` there ("encoding problem: utf8 with BOM"). Any other name is
+  `UnsupportedEncoding` at its first byte. That is by design, seedbed reads UTF-8 only: CPython
+  accepts `latin-1`, `ascii` and the UTF-8 aliases `u8`, `utf`, `cp65001`, `utf8_ucs2` and
+  `utf8_ucs4`, which are refused here. Those cases are unit tests in `lexer.rs`, not fixtures,
+  since `tokens_reject/` holds only files both refuse.
 - Comments are tokens. Whitespace is the gap between two neighbouring token ranges. Every byte of
   the input belongs to exactly one token or one gap, so the source can always be rebuilt.
 - `Newline` ends a logical line; `NonLogicalNewline` is a blank line or a newline inside brackets.
@@ -198,8 +221,10 @@ A file is added when its part of the grammar is implemented, not before.
   looked up in `lexer/keywords.rs` after the name is scanned; the four soft keywords (`match`,
   `case`, `type`, `_`) are `Name` tokens that the parser recognises by their source text, as
   CPython does.
-- The parser sees only significant tokens; comments and non-logical newlines stay in the list for
-  everything built on top.
+- The parser sees only significant tokens; comments, non-logical newlines and the byte order mark
+  stay in the list for everything built on top.
+- `TokenKind::name` has one arm per kind and passed 100 lines with `ByteOrderMark`; it carries
+  `#[expect(clippy::too_many_lines)]`, since a match without a wildcard arm cannot be split.
 
 ### Parser
 
@@ -1258,6 +1283,16 @@ its `#[cfg(test)]` line.
   the leading whitespace, so the gap before it is `Blank` up to that point. No theorem statement
   changed and the token count bound is unchanged. No Rust changed for the proofs. `make verify`
   warm: 41 s.
+- Batch 9 (source text rules) added `lexer/encoding.rs` (147 lines, no test), 478 net lines of
+  generated Lean (`Funs.lean` 9195, `Types.lean` 507), `lean/Proofs/Encoding.lean` (246 lines),
+  and changed `Tokenize.lean` (62 added, 9 removed) and `Parser/Entry.lean` (2 added, 1
+  removed). `check_text` runs before the main loop and only returns `Ok` or `Err`, so its proof
+  is totality alone; `check_declaration` is three scanning loops over one `Run` enum and a search
+  loop, each with a measure of the bytes left. The byte order mark is a token so that the gap
+  before the first token stays empty: `start_state` returns the state with that token and `pos`
+  3, and `Inv` holds there with one token against `2 * 3`. `Spec.lean` and the statements of
+  `tokenize_total`, `tokenize_well_formed`, `tokenize_count` and `tokenize_then_parse` did not
+  change. No Rust changed for the proofs. `make verify` warm: 39 s.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of

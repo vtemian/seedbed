@@ -86,17 +86,20 @@ OPERATORS = {
 KEYWORDS = {word: f"Kw{word[0].upper()}{word[1:]}" for word in keyword.kwlist}
 MIDDLES = {"FstringMiddle", "TstringMiddle"}
 BRACES = {ord("{"), ord("}")}
+BYTE_ORDER_MARK = b"\xef\xbb\xbf"
+MARKED_ENCODING = "utf-8-sig"
 
 
 def line_starts(source: bytes) -> list[int]:
-    starts = [0]
-    for line in source.splitlines(keepends=True):
+    starts = [len(BYTE_ORDER_MARK) if source.startswith(BYTE_ORDER_MARK) else 0]
+    for line in source.removeprefix(BYTE_ORDER_MARK).splitlines(keepends=True):
         starts.append(starts[-1] + len(line))
     return starts
 
 
 def line_texts(source: bytes) -> list[str]:
-    return [line.decode("utf-8") for line in source.splitlines(keepends=True)]
+    lines = source.removeprefix(BYTE_ORDER_MARK).splitlines(keepends=True)
+    return [line.decode("utf-8") for line in lines]
 
 
 def offset(starts: list[int], texts: list[str], position: tuple[int, int], size: int) -> int:
@@ -136,6 +139,8 @@ def expected(source: bytes) -> list[str]:
     starts = line_starts(source)
     texts = line_texts(source)
     rows = []
+    if tokenize.detect_encoding(io.BytesIO(source).readline)[0] == MARKED_ENCODING:
+        rows.append(("ByteOrderMark", 0, len(BYTE_ORDER_MARK)))
     for info in tokenize.tokenize(io.BytesIO(source).readline):
         if info.type == tokenize.ENCODING:
             continue

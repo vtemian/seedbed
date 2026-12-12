@@ -12,7 +12,8 @@ def AllUnknown (rows : List MemoRow) : Prop :=
 theorem is_significant_spec (kind : token.TokenKind) : is_significant kind ⦃ _ => True ⦄ := by
   unfold is_significant core.cmp.PartialEq.ne.trait_default
   simp [core.cmp.PartialEq.ne.default, token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq]
-  split <;> simp
+  repeat' split
+  all_goals simp
 
 theorem push_if_spec (b : Bool) (kept : alloc.vec.Vec token.Token) (t : token.Token)
     (h : kept.val.length < Usize.max) :

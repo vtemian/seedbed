@@ -104,7 +104,9 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
 }
 
 fn is_significant(kind: TokenKind) -> bool {
-    kind != TokenKind::Comment && kind != TokenKind::NonLogicalNewline
+    kind != TokenKind::Comment
+        && kind != TokenKind::NonLogicalNewline
+        && kind != TokenKind::ByteOrderMark
 }
 
 fn ends_with_end_of_file(tokens: &[Token]) -> bool {

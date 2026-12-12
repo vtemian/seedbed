@@ -7,6 +7,7 @@ import Proofs.Name
 import Proofs.String
 import Proofs.InterpolatedString
 import Proofs.Indentation
+import Proofs.Encoding
 open Aeneas Aeneas.Std Result
 open seedbed_python.lexer.interpolated_string (Quoted)
 open seedbed_python.lexer.cursor (Blank blank_trans blank_empty)
@@ -1032,10 +1033,13 @@ theorem wellFormed_of_prefix (source : Slice U8) (tokens : List token.Token) (e 
 theorem ends_inside_a_line_spec (source : Slice U8) :
     ends_inside_a_line source ⦃ _ => True ⦄ := by
   unfold ends_inside_a_line
-  dsimp only
+  step with encoding.has_byte_order_mark_spec as ⟨ b, hb ⟩
   split
-  · step*
-  · simp
+  all_goals
+    simp only [Std.bind_ok]
+    split
+    · step*
+    · simp
 
 theorem finish_spec (source : Slice U8) (state : Lexer)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
@@ -1128,6 +1132,46 @@ theorem tokenize_loop_spec (source : Slice U8) (state : Lexer)
 termination_by source.length - state.pos.val
 decreasing_by scalar_decr_tac
 
+theorem start_state_spec (source : Slice U8) :
+    start_state source ⦃ r => match r with
+      | .Ok st => Inv source st
+      | .Err _ => True ⦄ := by
+  unfold start_state
+  step as ⟨c, hc1, hc2⟩
+  step with encoding.has_byte_order_mark_spec as ⟨ b, hb ⟩
+  have hw : encoding.BYTE_ORDER_MARK_WIDTH.val = 3 := by simp [encoding.BYTE_ORDER_MARK_WIDTH]
+  split
+  next hbt =>
+    have h3 := hb hbt
+    step with encoding.check_declaration_spec source encoding.BYTE_ORDER_MARK_WIDTH true
+      (by rw [hw]; exact h3) as ⟨ r ⟩
+    rcases r with _ | err
+    · step as ⟨ cf, hcf ⟩
+      subst hcf
+      step as ⟨ st, v, hv, hst ⟩
+      subst hst
+      have hl : lastEnd v.val = 3 := by simp [lastEnd, hv, hw]
+      refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ⟨?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩, ?_⟩
+      all_goals first
+        | (simp only [hl, hw]; exact blank_empty source _)
+        | simp [InBounds, Ordered, Quoted, lastEnd, hc1, hv, hw, h3]
+    · step as ⟨ cf, hcf ⟩
+      subst hcf
+      simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+  next =>
+    step with encoding.check_declaration_spec source 0#usize false (by scalar_tac) as ⟨ r ⟩
+    rcases r with _ | err
+    · step as ⟨ cf, hcf ⟩
+      subst hcf
+      simp only [WP.spec_ok]
+      refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ⟨?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩, ?_⟩
+      all_goals first
+        | exact blank_empty source _
+        | simp [InBounds, Ordered, lastEnd, Quoted, hc1]
+    · step as ⟨ cf, hcf ⟩
+      subst hcf
+      simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+
 theorem tokenize_count (source : Slice U8)
     (hsize : 2 * source.length + 2 ≤ Usize.max) :
     tokenize source ⦃ r =>
@@ -1135,12 +1179,21 @@ theorem tokenize_count (source : Slice U8)
       | .Ok tokens => WellFormed source tokens.val ∧ tokens.val.length ≤ 2 * source.length + 2
       | .Err _ => True ⦄ := by
   unfold tokenize
-  step as ⟨c, hc1, hc2⟩
-  apply tokenize_loop_spec source _ hsize
-  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_, ?_, ⟨?_, ?_, ⟨?_, ?_⟩, ?_, ?_⟩, ?_⟩
-  all_goals first
-    | exact blank_empty source _
-    | simp [InBounds, Ordered, lastEnd, Quoted, hc1]
+  step as ⟨ r ⟩
+  rcases r with _ | err
+  · step as ⟨ cf, hcf ⟩
+    subst hcf
+    step with start_state_spec source as ⟨ r1, hr1 ⟩
+    rcases r1 with st | err
+    · step as ⟨ cf, hcf ⟩
+      subst hcf
+      exact tokenize_loop_spec source st hsize hr1
+    · step as ⟨ cf, hcf ⟩
+      subst hcf
+      simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+  · step as ⟨ cf, hcf ⟩
+    subst hcf
+    simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
 theorem tokenize_well_formed (source : Slice U8)
     (hsize : 2 * source.length + 2 ≤ Usize.max) :

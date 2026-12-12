@@ -1,4 +1,5 @@
 mod cursor;
+mod encoding;
 mod indentation;
 mod interpolated_string;
 mod keywords;
@@ -13,6 +14,7 @@ use crate::error::LexError;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use cursor::{byte_at, is_line_end, line_end_width, scan_blanks, scan_comment};
+use encoding::{BYTE_ORDER_MARK_WIDTH, check_declaration, check_text, has_byte_order_mark};
 use indentation::{Column, lex_dedents, lex_line_start, zero_column};
 use interpolated_string::{
     Context, lex_closing_brace, lex_closing_bracket, lex_colon, lex_exclamation, lex_string_start,
@@ -40,7 +42,16 @@ struct Lexer {
 }
 
 pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError> {
-    let mut state = Lexer {
+    check_text(source)?;
+    let mut state = start_state(source)?;
+    while state.pos < source.len() {
+        state = lex_step(source, state)?;
+    }
+    finish(source, state)
+}
+
+fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
+    let state = Lexer {
         pos: 0,
         depth: 0,
         at_line_start: true,
@@ -53,10 +64,14 @@ pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError> {
         context_levels: 0,
         tokens: Vec::new(),
     };
-    while state.pos < source.len() {
-        state = lex_step(source, state)?;
+    if !has_byte_order_mark(source) {
+        check_declaration(source, 0, false)?;
+        return Ok(state);
     }
-    finish(source, state)
+    check_declaration(source, BYTE_ORDER_MARK_WIDTH, true)?;
+    let mut state = push(state, TokenKind::ByteOrderMark, 0, BYTE_ORDER_MARK_WIDTH);
+    state.pos = BYTE_ORDER_MARK_WIDTH;
+    Ok(state)
 }
 
 fn push(mut state: Lexer, kind: TokenKind, start: usize, end: usize) -> Lexer {
@@ -305,7 +320,12 @@ fn close(mut state: Lexer, kind: TokenKind, closing: u8) -> Result<Lexer, LexErr
 
 fn ends_inside_a_line(source: &[u8]) -> bool {
     let len = source.len();
-    len > 0 && !is_line_end(source[len - 1])
+    let text_start = if has_byte_order_mark(source) {
+        BYTE_ORDER_MARK_WIDTH
+    } else {
+        0
+    };
+    len > text_start && !is_line_end(source[len - 1])
 }
 
 fn finish(source: &[u8], state: Lexer) -> Result<Vec<Token>, LexError> {
@@ -372,6 +392,8 @@ mod tests {
     fn failure(error: LexError) -> String {
         match error {
             LexError::UnexpectedByte { offset } => format!("UnexpectedByte {offset}\n"),
+            LexError::NullByte { offset } => format!("NullByte {offset}\n"),
+            LexError::UnsupportedEncoding { offset } => format!("UnsupportedEncoding {offset}\n"),
             LexError::InconsistentTabs { offset } => format!("InconsistentTabs {offset}\n"),
             LexError::TooManyIndentLevels { offset } => format!("TooManyIndentLevels {offset}\n"),
             LexError::IndentTooWide { offset } => format!("IndentTooWide {offset}\n"),
@@ -802,6 +824,207 @@ mod tests {
         assert_eq!(lex_bytes(b"a\xed\xa0\x80"), "UnexpectedByte 1\n");
         assert_eq!(lex_bytes(b"\xf4\x90\x80\x80"), "UnexpectedByte 0\n");
         assert_eq!(lex_bytes(b"\xf5\x80\x80\x80"), "UnexpectedByte 0\n");
+    }
+
+    #[test]
+    fn a_byte_order_mark_at_the_start_is_a_token() {
+        assert_eq!(
+            lex("\u{feff}x\n"),
+            "ByteOrderMark 0..3\nName 3..4\nNewline 4..5\nEndOfFile 5..5\n"
+        );
+        assert_eq!(lex("\u{feff}"), "ByteOrderMark 0..3\nEndOfFile 3..3\n");
+        assert_eq!(
+            lex("\u{feff}\n"),
+            "ByteOrderMark 0..3\nNonLogicalNewline 3..4\nEndOfFile 4..4\n"
+        );
+        assert_eq!(
+            lex("\u{feff}  x"),
+            "ByteOrderMark 0..3\nIndent 3..5\nName 5..6\nNewline 6..6\nDedent 6..6\nEndOfFile 6..6\n"
+        );
+    }
+
+    #[test]
+    fn a_byte_order_mark_after_the_start_is_an_error() {
+        assert_eq!(lex("\u{feff}\u{feff}x"), "UnexpectedByte 3\n");
+        assert_eq!(lex("\n\u{feff}x"), "UnexpectedByte 1\n");
+        assert_eq!(lex_bytes(b"\xef\xbb"), "UnexpectedByte 0\n");
+    }
+
+    #[test]
+    fn a_null_byte_is_an_error_anywhere() {
+        assert_eq!(lex_bytes(b"x = 1\x00\n"), "NullByte 5\n");
+        assert_eq!(lex_bytes(b"# \x00\n"), "NullByte 2\n");
+        assert_eq!(lex_bytes(b"'\x00'\n"), "NullByte 1\n");
+        assert_eq!(lex_bytes(b"b'''\x00'''\n"), "NullByte 4\n");
+        assert_eq!(lex_bytes(b"f'{x}\x00'\n"), "NullByte 5\n");
+        assert_eq!(lex_bytes(b"\x00"), "NullByte 0\n");
+        assert_eq!(lex_bytes(b"\xef\xbb\xbf\x00"), "NullByte 3\n");
+    }
+
+    #[test]
+    fn comments_must_be_valid_utf8() {
+        assert_eq!(lex_bytes(b"# \xff\n"), "UnexpectedByte 2\n");
+        assert_eq!(lex_bytes(b"x  # \xc0\x80\n"), "UnexpectedByte 5\n");
+        assert_eq!(lex_bytes(b"# \xed\xa0\x80"), "UnexpectedByte 2\n");
+        assert_eq!(lex_bytes(b"# \xe2\x82"), "UnexpectedByte 2\n");
+        assert_eq!(
+            lex("# é € 𝑥\n"),
+            "Comment 0..13\nNonLogicalNewline 13..14\nEndOfFile 14..14\n"
+        );
+    }
+
+    #[test]
+    fn a_declaration_of_utf8_is_accepted_in_any_spelling() {
+        for name in [
+            "utf-8",
+            "UTF-8",
+            "utf_8",
+            "Utf_8",
+            "utf8",
+            "UTF8",
+            "utf-8-unix",
+            "utf_8_sig",
+            "UTF-8-",
+            "utf-8-whatever-follows",
+        ] {
+            let source = format!("# coding: {name}\nx\n");
+            assert_eq!(
+                kinds(&source),
+                "Comment NonLogicalNewline Name Newline EndOfFile",
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_declaration_of_any_other_encoding_is_an_error() {
+        for name in [
+            "latin-1",
+            "ascii",
+            "bogus",
+            "u8",
+            "utf",
+            "cp65001",
+            "utf8_ucs2",
+            "utf-8.x",
+            "utf-8x",
+            "utf-16",
+            "utf8-unix",
+            "xutf-8",
+        ] {
+            let source = format!("# coding: {name}\nx\n");
+            assert_eq!(kinds(&source), "UnsupportedEncoding 10\n", "{name}");
+        }
+    }
+
+    #[test]
+    fn the_declaration_follows_cpythons_pattern() {
+        assert_eq!(lex("# -*- coding: latin-1 -*-"), "UnsupportedEncoding 14\n");
+        assert_eq!(lex("#coding=latin-1"), "UnsupportedEncoding 8\n");
+        assert_eq!(lex("#coding:\t latin-1"), "UnsupportedEncoding 10\n");
+        assert_eq!(lex(" \t\x0c# coding: latin-1"), "UnsupportedEncoding 13\n");
+        assert_eq!(
+            lex("# vim: set fileencoding=latin-1 :"),
+            "UnsupportedEncoding 24\n"
+        );
+        assert_eq!(lex("# codingx coding: latin-1"), "UnsupportedEncoding 18\n");
+        assert_eq!(
+            lex("# coding: \n"),
+            "Comment 0..10\nNonLogicalNewline 10..11\nEndOfFile 11..11\n"
+        );
+        assert_eq!(
+            kinds("# CODING: latin-1"),
+            "Comment NonLogicalNewline EndOfFile"
+        );
+        assert_eq!(
+            kinds("# coding latin-1"),
+            "Comment NonLogicalNewline EndOfFile"
+        );
+        assert_eq!(
+            kinds("# coding:\x0clatin-1"),
+            "Comment NonLogicalNewline EndOfFile"
+        );
+        assert_eq!(
+            kinds("# coding: utf-8é"),
+            "Comment NonLogicalNewline EndOfFile"
+        );
+        assert_eq!(lex("# coding: latin-1é"), "UnsupportedEncoding 10\n");
+    }
+
+    #[test]
+    fn a_declaration_on_line_two_counts_after_a_blank_or_comment_line() {
+        assert_eq!(lex("\n# coding: latin-1\n"), "UnsupportedEncoding 11\n");
+        assert_eq!(
+            lex(" \t\x0c\n# coding: latin-1\n"),
+            "UnsupportedEncoding 14\n"
+        );
+        assert_eq!(
+            lex("#!python\n# coding: latin-1\n"),
+            "UnsupportedEncoding 19\n"
+        );
+        assert_eq!(
+            lex("# coding: \n# coding: latin-1\n"),
+            "UnsupportedEncoding 21\n"
+        );
+        assert_eq!(lex("\r\n# coding: latin-1\n"), "UnsupportedEncoding 12\n");
+    }
+
+    #[test]
+    fn a_carriage_return_does_not_end_the_declaration_line() {
+        assert_eq!(lex("# x\r# coding: latin-1\n"), "UnsupportedEncoding 14\n");
+        assert_eq!(
+            kinds("x\r# coding: latin-1\n"),
+            "Name Newline Comment NonLogicalNewline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn a_declaration_anywhere_else_is_ignored() {
+        assert_eq!(
+            kinds("x\n# coding: latin-1\n"),
+            "Name Newline Comment NonLogicalNewline EndOfFile"
+        );
+        assert_eq!(
+            kinds("\n\n# coding: latin-1\n"),
+            "NonLogicalNewline NonLogicalNewline Comment NonLogicalNewline EndOfFile"
+        );
+        assert_eq!(
+            kinds("x = '# coding: latin-1'\n"),
+            "Name Equal String Newline EndOfFile"
+        );
+        assert_eq!(
+            kinds("x  # coding: latin-1\n"),
+            "Name Comment Newline EndOfFile"
+        );
+        assert_eq!(
+            kinds("\\\n# coding: latin-1\n"),
+            "Comment NonLogicalNewline EndOfFile"
+        );
+        assert_eq!(
+            kinds("# coding: utf-8\n# coding: latin-1\n"),
+            "Comment NonLogicalNewline Comment NonLogicalNewline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn a_byte_order_mark_allows_only_the_utf_8_spelling() {
+        assert_eq!(
+            kinds("\u{feff}# coding: utf-8\n"),
+            "ByteOrderMark Comment NonLogicalNewline EndOfFile"
+        );
+        assert_eq!(
+            kinds("\u{feff}#!python\n# coding: UTF_8_sig\n"),
+            "ByteOrderMark Comment NonLogicalNewline Comment NonLogicalNewline EndOfFile"
+        );
+        assert_eq!(lex("\u{feff}# coding: utf8\n"), "UnsupportedEncoding 13\n");
+        assert_eq!(
+            lex("\u{feff}# coding: latin-1\n"),
+            "UnsupportedEncoding 13\n"
+        );
+        assert_eq!(
+            lex("\u{feff}\n# coding: latin-1\n"),
+            "UnsupportedEncoding 14\n"
+        );
     }
 
     #[test]

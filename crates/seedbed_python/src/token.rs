@@ -8,6 +8,7 @@ pub enum TokenKind {
     Indent,
     Dedent,
     Comment,
+    ByteOrderMark,
     Name,
     Number,
     String,
@@ -104,6 +105,7 @@ pub enum TokenKind {
 
 impl TokenKind {
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one arm per token kind")]
     pub fn name(self) -> &'static str {
         match self {
             Self::EndOfFile => "EndOfFile",
@@ -112,6 +114,7 @@ impl TokenKind {
             Self::Indent => "Indent",
             Self::Dedent => "Dedent",
             Self::Comment => "Comment",
+            Self::ByteOrderMark => "ByteOrderMark",
             Self::Name => "Name",
             Self::Number => "Number",
             Self::String => "String",

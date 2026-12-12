@@ -1,6 +1,8 @@
 #[derive(Clone, Copy)]
 pub enum LexError {
     UnexpectedByte { offset: usize },
+    NullByte { offset: usize },
+    UnsupportedEncoding { offset: usize },
     InconsistentTabs { offset: usize },
     TooManyIndentLevels { offset: usize },
     IndentTooWide { offset: usize },
