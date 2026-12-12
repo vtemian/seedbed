@@ -20,11 +20,14 @@ theorem grammar_body (r : Spec.Rule) : (Spec.grammar st).body r = Spec.spine st.
 theorem grammar_leftRec (r : Spec.Rule) :
     (Spec.grammar st).leftRec r = if r.isStub then st.leftRec r else r.leftRecursive := rfl
 
+theorem grammar_leader (r : Spec.Rule) :
+    (Spec.grammar st).leader r = if r.isStub then st.leader r else r.leader := rfl
+
 theorem grammar_action (r : Spec.Rule) (tk : List Spec.Tok) (p q : Nat) (t : Spec.PTree Spec.Value) :
     (Spec.grammar st).action tk r p q t =
       if r.isStub then st.action tk r p q t else Spec.spineAction tk r p q t := rfl
 
-macro "spec_unfold" : tactic => `(tactic| simp [Spec.parseRule, Spec.run,
+macro "spec_unfold" : tactic => `(tactic| simp [Spec.parseRule, Spec.run_succ,
   grammar_body, grammar_leftRec, grammar_action, Spec.spine, Spec.Rule.isStub,
   Spec.Rule.leftRecursive, Spec.Rule.written, Spec.Body.factor, Spec.Body.rule,
   Spec.exec, Spec.execChoice, Spec.execSeq, Spec.ruleRes, Spec.spineAction, Spec.unaryRule,
@@ -34,7 +37,7 @@ macro "spec_close" : tactic => `(tactic| (spec_unfold <;> simp [*] <;> try spec_
 
 theorem spec_factor_hit (n p : Nat) (k : token.TokenKind) (op : tree.UnaryOperator)
     (hop : UnaryAlt k op) (hk : Spec.kindAt toks p = some k) (v : Spec.Node) (q : Nat)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 1) .factor = some (.ok (.val (.node v)) q)) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor = some (.ok (.val (.node v)) q)) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .factor p =
       some (.matched (.node (.unaryOp op v (Spec.extra toks p q))) q) := by
   cases k <;> cases op <;> simp only [UnaryAlt] at hop <;> spec_unfold <;> simp [hk, hres] <;>
@@ -42,28 +45,28 @@ theorem spec_factor_hit (n p : Nat) (k : token.TokenKind) (op : tree.UnaryOperat
 
 theorem spec_factor_err (n p : Nat) (k : token.TokenKind) (op : tree.UnaryOperator)
     (hop : UnaryAlt k op) (hk : Spec.kindAt toks p = some k)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 1) .factor = some .error) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor = some .error) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .factor p = some .error := by
   cases k <;> cases op <;> simp only [UnaryAlt] at hop <;> spec_unfold <;> simp [hk, hres] <;>
     spec_unfold
 
 theorem spec_factor_none (n p : Nat) (k : token.TokenKind) (op : tree.UnaryOperator)
     (hop : UnaryAlt k op) (hk : Spec.kindAt toks p = some k)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 1) .factor = none) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor = none) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .factor p = none := by
   cases k <;> cases op <;> simp only [UnaryAlt] at hop <;> spec_unfold <;> simp [hk, hres]
 
 theorem spec_factor_fail (n p : Nat) (k : token.TokenKind) (op : tree.UnaryOperator)
     (hop : UnaryAlt k op) (hk : Spec.kindAt toks p = some k)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 1) .factor = some .fail) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor = some .fail) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .factor p =
       Spec.parseRule (Spec.grammar st) src toks n .power p := by
   cases k <;> cases op <;> simp only [UnaryAlt] at hop
   all_goals
-    cases hpw : Spec.run (Spec.grammar st) src toks n p .power with
+    cases hpw : Spec.run (Spec.grammar st) src toks n [] p .power with
     | none => spec_close
     | some r =>
-      have hs := run_shaped _ _ _ _ _ _ _ hpw
+      have hs := run_shaped _ _ _ _ _ _ _ _ hpw
       match r, hs with
       | .ok (.val v) q, _ => spec_close
       | .fail, _ => spec_close
@@ -77,10 +80,10 @@ theorem spec_factor_plain (n p : Nat)
   have h2 := hk .Minus .USub trivial
   have h3 := hk .Tilde .Invert trivial
   clear hk
-  cases hpw : Spec.run (Spec.grammar st) src toks n p .power with
+  cases hpw : Spec.run (Spec.grammar st) src toks n [] p .power with
   | none => spec_close
   | some r =>
-    have hs := run_shaped _ _ _ _ _ _ _ hpw
+    have hs := run_shaped _ _ _ _ _ _ _ _ hpw
     match r, hs with
     | .ok (.val v) q, _ => spec_close
     | .fail, _ => spec_close
@@ -127,10 +130,10 @@ theorem factor_reduce (p : Nat)
   · obtain ⟨k, op, hop, hkk⟩ := hk
     rcases hF k op hop with hne | ⟨_, n₀, hn₀⟩
     · exact absurd hkk hne
-    · have hfail : ∀ n, n₀ ≤ n → Spec.run (Spec.grammar st) src toks n (p + 1) .factor = some .fail :=
+    · have hfail : ∀ n, n₀ ≤ n → Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor = some .fail :=
         fun n hn => run_of_parseRule (hn₀ n hn)
       refine ⟨fun n hpw => ?_, n₀, fun n hn => spec_factor_fail st src toks n p k op hop hkk (hfail n hn)⟩
-      cases hr : Spec.run (Spec.grammar st) src toks n (p + 1) .factor with
+      cases hr : Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor with
       | none => exact spec_factor_none st src toks n p k op hop hkk hr
       | some r =>
         have h1 := Spec.run_mono src toks _ (Nat.le_max_left n n₀) hr

@@ -40,10 +40,10 @@ theorem ruleRes_shaped (g : Spec.Grammar Spec.Rule Spec.Value) (toks : List Spec
 
 theorem run_shaped (g : Spec.Grammar Spec.Rule Spec.Value)
     (src : List Nat) (toks : List Spec.Tok) :
-    ∀ n p r res, Spec.run g src toks n p r = some res → Shaped res
-  | 0, _, _, _, h => by simp [Spec.run] at h
-  | n + 1, p, r, res, h => by
-    simp only [Spec.run] at h
+    ∀ n seeds p r res, Spec.run g src toks n seeds p r = some res → Shaped res
+  | 0, _, _, _, _, h => by simp [Spec.run] at h
+  | n + 1, seeds, p, r, res, h => by
+    rw [Spec.run_succ] at h
     split at h
     · refine growLoop_shaped (fun b x hx => ?_) _ _ _ _ h trivial
       obtain ⟨y, _, rfl⟩ := Option.map_eq_some_iff.mp hx
@@ -54,10 +54,10 @@ theorem run_shaped (g : Spec.Grammar Spec.Rule Spec.Value)
 theorem run_of_parseRule {g : Spec.Grammar Spec.Rule Spec.Value}
     {src : List Nat} {toks : List Spec.Tok} {n p : Nat} {r : Spec.Rule}
     {o : Spec.Outcome Spec.Value} (h : Spec.parseRule g src toks n r p = some o) :
-    Spec.run g src toks n p r = some (resOf o) := by
+    Spec.run g src toks n [] p r = some (resOf o) := by
   obtain ⟨res, hres, ho⟩ := Option.map_eq_some_iff.mp h
   rw [hres]
-  have hs := run_shaped g src toks n p r res hres
+  have hs := run_shaped g src toks n [] p r res hres
   subst ho
   match res, hs with
   | .ok (.val v) q, _ => rfl
@@ -66,12 +66,12 @@ theorem run_of_parseRule {g : Spec.Grammar Spec.Rule Spec.Value}
 
 theorem parseRule_of_run {g : Spec.Grammar Spec.Rule Spec.Value}
     {src : List Nat} {toks : List Spec.Tok} {n p : Nat} {r : Spec.Rule}
-    (h : Spec.run g src toks n p r = none) : Spec.parseRule g src toks n r p = none := by
+    (h : Spec.run g src toks n [] p r = none) : Spec.parseRule g src toks n r p = none := by
   simp [Spec.parseRule, h]
 
 theorem run_none_of_parseRule {g : Spec.Grammar Spec.Rule Spec.Value}
     {src : List Nat} {toks : List Spec.Tok} {n p : Nat} {r : Spec.Rule}
-    (h : Spec.parseRule g src toks n r p = none) : Spec.run g src toks n p r = none := by
+    (h : Spec.parseRule g src toks n r p = none) : Spec.run g src toks n [] p r = none := by
   simpa [Spec.parseRule] using h
 
 def Solid (toks : alloc.vec.Vec token.Token) :

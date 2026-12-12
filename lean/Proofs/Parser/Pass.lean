@@ -10,7 +10,7 @@ theorem spec_pass_stmt (st : Spec.Stubs) (src : List Nat)
       some (if Spec.kindAt toks p = some .KwPass
         then .matched (.node (.pass (Spec.extra toks p (p + 1)))) (p + 1) else .noMatch) := by
   by_cases h : Spec.kindAt toks p = some .KwPass <;>
-    simp [Spec.parseRule, Spec.run, Spec.grammar, Spec.spine, Spec.Rule.written, Spec.Rule.isStub,
+    simp [Spec.parseRule, Spec.run_succ, Spec.grammar, Spec.spine, Spec.Rule.written, Spec.Rule.isStub,
       Spec.Rule.leftRecursive, Spec.Body.pass_stmt, Spec.Body.rule, Spec.exec, Spec.execChoice,
       Spec.execSeq, Spec.ruleRes, Spec.spineAction, Spec.passAction, Spec.Res.outcome,
       h]

@@ -812,7 +812,9 @@ above.
 `rank` (`lean/Proofs/Parser/Step.lean`). Every rule and every stub has a rank, and a rule must rank
 above every other rule it can call at its own position without consuming a token (`sum` 30 above
 `term` 29, `atom` 24 above `group` 23; the stubs `arguments` and `slices` are 44). A
-left-recursive rule's call to itself is exempt: it reads its own seed. Every other rule of
+left-recursive rule's call to itself is exempt: it reads its own seed. `attr` and `name_or_attr`
+call each other at one position, so no rank orders them: whoever writes them extends `SeedsFit`
+to let a rule of a cycle read its leader's seed. Every other rule of
 `Spec.Rule` ranks 100 through the catch-all arm, so it needs its own rank once it is written or
 called at one position by a written rule. The
 memo proofs use it: a rule never finds another rule's seed by mistake, because seeds on the stack
@@ -829,7 +831,9 @@ writes:
 
 - `Spec.Rule`, an enumeration with one constructor per required rule, in grammar order;
 - `Spec.Body.<rule> : Peg Rule` for each, and `Spec.Rule.body` mapping each rule to it;
-- `Spec.Rule.leftRecursive` (the left-recursion leaders) and `Spec.Rule.memoised` (`(memo)`),
+- `Spec.Rule.leftRecursive` (the left-recursion leaders), `Spec.Rule.leader` (for a rule in a
+  left-recursive cycle the leader of that cycle, `some .attr` for `attr` and `name_or_attr`,
+  `some .sum` for `sum`; `none` for every rule in no cycle) and `Spec.Rule.memoised` (`(memo)`),
   with one arm per rule.
 
 The mapping, in `lean/Spec/Peg.lean` terms:
@@ -860,6 +864,24 @@ The mapping, in `lean/Spec/Peg.lean` terms:
   `attr` and `name_or_attr`; `attr` leads, and `name_or_attr` is a plain rule, as in pegen.
   Dropping the `invalid_*` alternatives first gives the same leaders.
 
+Fuel and seeds in `lean/Spec/Peg.lean`. `run g src toks n seeds p r` spends one unit of fuel `n`
+per rule call and nothing else: `exec` has no fuel, lookaheads, `opt`, `forced` and `cut` cost
+nothing, and repetitions (`iterate`, for `star`, `plus` and `gather`) and the seed-growing rounds
+(`growLoop`) are bounded by `toks.length + 1` steps, which never runs out because both continue
+only while the position or the end moves right and positions stay at most `toks.length`
+(`run_fits`). So running out of fuel means nesting deeper than the fuel. `seeds : Seeds R V` is
+the list of seeds of the leaders being grown on the call stack, `(rule, position, best so far)`,
+newest first, as pegen keeps them in its memo keyed by rule and position. A `ref` to a rule that
+has a seed at that position returns the seed (`seedFor`); any other `ref` calls `run` with the
+caller's seeds, and `run` keeps only the seeds of the callee's cycle (`Grammar.keep`: the seeds of
+`g.leader r`, none when the callee is in no cycle). A leader adds its own seed and grows; every
+other rule runs its body once. `parseRule` starts with no seed. So `name_or_attr`, called while
+`attr` grows at the same position, reads `attr`'s seed, as in pegen; and a rule outside the cycle
+never sees it, which is pegen's result too, because a rule reachable at the same position from a
+leader, and reaching that leader back at the same position, is in its cycle. Dropping the seeds
+of other cycles also keeps the kernel's evaluation of `Examples.lean` fast: a callee outside every
+cycle runs with the literal `[]`, so the kernel shares its result across the rounds of a growth.
+
 `lean/Spec/Spine.lean` is hand-written: `Rule.written` has a `some Body.<rule>` arm for each rule
 the Rust writes in full (the 28 of the spine) and `none` for the rest, the stubs; `Rule.isStub`,
 `spine` and `noMatchBodies` build `Spec.grammar st` from it (see Stubs under Proof template).
@@ -869,9 +891,10 @@ was checked equal to the generated one by `rfl`; none differed.
 ## Proof template
 
 Known gaps, in short (details at the end of this section): `Room` assumes a `usize` wider than
-32 bits; the `TooDeep` excuse is loose for long flat inputs; the list rules and `file` have no
-correctness statement; there is no template for repetition or lookahead; the induction that
-assembles step lemmas into `parse_<rule>_spec` is not written; `parse_file_correct` is not proved.
+32 bits; the specification's fuel is not yet proved enough for every input (Task 16.2); the list
+rules and `file` have no correctness statement; there is no template for repetition or lookahead;
+the induction that assembles step lemmas into `parse_<rule>_spec` is not written;
+`parse_file_correct` is not proved.
 
 Convention C of the plan asks of every rule that it returns, that the arena only grows, that the
 memo stays correct and that the result equals the specification's. For a rule returning `NodeId`
@@ -1178,7 +1201,13 @@ The method for the mutual group:
   position, or at `pos` for a rule of higher `rank`, so `SeedsFit.none_at` shows that the rule's
   own entry is not a seed. `MemoSolid`: a memoised match never ends right after a layout token.
   `IfOk r P`: `MemoCorrect` and `MemoSolid` are promised only when the result is `Ok`; an `Err`
-  ends the parse and the memo is never read again.
+  ends the parse and the memo is never read again. The Rust `Seeds` live in the proofs only; the
+  specification's `Agrees` and `SpecAns` read `parseRule`, which starts with no seed. One round
+  of a leader's growth is `roundOf` (`Grow.lean`), its body run with the seed list
+  `[(rule, pos, best)]`; a callee outside the leader's cycle gets back to `parseRule`'s empty list
+  through `Spec.run_drop` (`term_drop` in `Sum.lean`), so its `RuleSpec` applies unchanged. A
+  callee inside the cycle (`name_or_attr` for `attr`) sees the seed and needs a `RuleSpec` variant
+  that states it; none is written yet.
 - Stubs. The specification is `Spec.grammar st` for `st : Spec.Stubs`, which gives the bodies,
   left recursion and actions of the stub rules only; for a written rule `Spec.grammar st` ignores
   `st`. A stub rule is any rule of `Spec.Rule` (all 199 required rules) without a `some` arm in
@@ -1198,11 +1227,12 @@ The method for the mutual group:
 Known gaps:
 
 - `Room` assumes `U32.max < Usize.max`, a `usize` wider than 32 bits.
-- `Agrees` excuses `TooDeep` when the specification runs out of fuel at `b / 2`, and the
-  specification's fuel also bounds repetitions and the rounds of `growLoop`. So for a file of more
-  than about 416 flat statements, or a flat chain of about 416 `+` operands, the specification
-  runs out at `b / 2` and the theorem would excuse a `TooDeep` that the nesting of the input does
-  not explain.
+- `Agrees` excuses `TooDeep` when the specification runs out of fuel at `b / 2`. The
+  specification's fuel counts only nested rule calls (see Fuel and seeds under The grammar in
+  Lean), and the Rust spends budget only in `descend`, never per round of `grow` or per item of
+  `repeat_separated`, so the excuse holds only for inputs nested deeper than about `b / 2` rule
+  levels. That the specification never runs out of fuel for a bound in the token count and the
+  number of rules is not proved yet (Task 16.2).
 - The list rules `statements`, `statement` and `simple_stmts` (returning `Vec<NodeId>`) have no
   correctness statement, only totality (`HitList` in `lean/Proofs/Parser/Top.lean`). `file` does
   not fit `RulePost`: its match ends after `EndOfFile`, a layout token, which `Solid` excludes.
@@ -1989,6 +2019,18 @@ its `#[cfg(test)]` line.
   dropping the type parameter `X` of `Spec.Rule` and `Spec.Stubs`. `Spec.Grammar` builds in
   4.4 s and `lean Spec/Grammar.lean` takes 3.8 s of CPU, against 2.2 s for the hand version;
   `make verify` warm stays at 78 s, cold after a change to `Spec.Peg` 206 s.
+- Fuel by nesting depth and seeds shared with nested calls (Part B1 of Batch 16): `Peg.lean`
+  228 lines (+10: `Seeds`, `Grammar.leader`, `Grammar.keep`, `run` with a seed list),
+  `PegLemmas.lean` 598 (+47: `run_succ`, `run_keep`, `run_drop`, `keep_nil`, `SeedFits` over a
+  list), `Grammar.lean` 1825 (+201, `Rule.leader`), `gen_lean_grammar.py` 400 (+12), the parser
+  proofs 86 lines added and 72 removed (no theorem statement and none of `Agrees`,
+  `SpecAns`, `RuleSpec`, `RulePost`, `MemoCorrect`, `SeedOk` changed; `LoopAns` in `Grow.lean`
+  now bounds the rounds by the token count), `Examples.lean` +75 (a flat file of 50 `pass` and a
+  flat sum of 30 operands at fuel 40, `attr` and `name_or_attr` on the whole generated grammar).
+  No Rust changed: `grow` and `repeat_separated` never spend budget per round or per item.
+  `Spec.Examples` builds in about 30 s alone, 52 s inside `make verify`, against 9.4 s before:
+  the new examples are long and the kernel evaluates the specification without a memo.
+  `make verify` warm: 51 s.
 - Translation of the parser (Task 2.2 of the plan): every function translates, with no external
   function and no `axiom`. The recursive functions form one `mutual` block in `Funs.lean` of 71
   `partial_fixpoint` definitions and 2703 lines (84 `partial_fixpoint` in the file), which

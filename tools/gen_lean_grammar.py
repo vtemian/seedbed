@@ -331,8 +331,8 @@ def cycles(graph: dict[str, set[str]], part: set[str], start: str) -> list[list[
     return out
 
 
-def leaders(graph: dict[str, set[str]]) -> set[str]:
-    chosen: set[str] = set()
+def leaders(graph: dict[str, set[str]]) -> dict[str, str]:
+    chosen: dict[str, str] = {}
     for part in components(graph):
         if len(part) > 1:
             candidates = set(part)
@@ -341,12 +341,22 @@ def leaders(graph: dict[str, set[str]]) -> set[str]:
                     candidates -= part - set(cycle)
             if not candidates:
                 raise ValueError(f"no leader for {sorted(part)}")
-            chosen.add(min(candidates))
+            leader = min(candidates)
+            chosen.update(dict.fromkeys(part, leader))
         else:
             (name,) = part
             if name in graph[name]:
-                chosen.add(name)
+                chosen[name] = name
     return chosen
+
+
+def target(name: str | None) -> str:
+    return "none" if name is None else f"some .{name}"
+
+
+def leader_of(rules: list[Rule], chosen: dict[str, str]) -> str:
+    rows = [f"  | .{rule.name} => {target(chosen.get(rule.name))}" for rule in rules]
+    return "def Rule.leader : Rule → Option Rule\n" + "\n".join(rows) + "\n"
 
 
 def flags(name: str, rules: list[Rule], marked: set[str]) -> str:
@@ -371,7 +381,9 @@ def render() -> str:
         "\nend Body\n\ndef Rule.body : Rule → Peg Rule\n",
         "".join(f"  | .{rule.name} => Body.{rule.name}\n" for rule in rules),
         "\n",
-        flags("leftRecursive", rules, chosen & names),
+        flags("leftRecursive", rules, {name for name, lead in chosen.items() if name == lead} & names),
+        "\n",
+        leader_of(rules, chosen),
         "\n",
         flags("memoised", rules, {rule.name for rule in rules if rule.memo}),
         "\nend Spec\n",

@@ -108,7 +108,7 @@ theorem agree_tail {F : Nat → Option (Spec.Res Spec.Value)} {f : Nat} {k : Spe
 
 theorem ev_run {st : Spec.Stubs} {src : List Nat} {toks : List Spec.Tok}
     {r : Spec.Rule} {q : Nat} {o : Spec.Outcome Spec.Value} (h : SpecAns st src toks r q o) :
-    Eventually (fun n => Spec.run (Spec.grammar st) src toks n q r) (resOf o) := by
+    Eventually (fun n => Spec.run (Spec.grammar st) src toks n [] q r) (resOf o) := by
   obtain ⟨n₀, hn⟩ := h
   exact ⟨n₀, fun n h => run_of_parseRule (hn n h)⟩
 
@@ -118,7 +118,7 @@ theorem agree_of_agrees {st : Spec.Stubs} {src : List Nat}
     {res : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
     (h : Agrees st src toks r q f nodes res)
     (hq : ∀ v hit, Means nodes hit.value v → Q (.val (.node v)) hit) :
-    Agree (fun n => Spec.run (Spec.grammar st) src toks n q r) f Q (nodes.Big) res := by
+    Agree (fun n => Spec.run (Spec.grammar st) src toks n [] q r) f Q (nodes.Big) res := by
   match res, h with
   | .Ok none, h => exact ev_run h
   | .Ok (some hit), ⟨v, h1, h2⟩ => exact ⟨_, ev_run h1, hq v hit h2⟩
@@ -154,11 +154,11 @@ theorem round_of_agree {st : Spec.Stubs} {src : List Nat}
   | .Err .TooLarge, h => exact h
 
 theorem execChoice_cons {R V : Type} [DecidableEq R] (src : List Nat) (toks : List Spec.Tok)
-    (call : Nat → R → Option (Spec.Res V)) (fuel : Nat) (seed : Spec.Seed R V) (a : Spec.Peg R)
+    (call : Nat → R → Option (Spec.Res V)) (seeds : Spec.Seeds R V) (a : Spec.Peg R)
     (rest : List (Spec.Peg R)) (i p : Nat) :
-    Spec.execChoice src toks call fuel seed (a :: rest) i p =
-      (Spec.exec src toks call fuel seed a p).bind
-        (chooseNext i (Spec.execChoice src toks call fuel seed rest (i + 1) p)) := by
+    Spec.execChoice src toks call seeds (a :: rest) i p =
+      (Spec.exec src toks call seeds a p).bind
+        (chooseNext i (Spec.execChoice src toks call seeds rest (i + 1) p)) := by
   simp only [Spec.execChoice]
   congr 1
 
@@ -171,10 +171,16 @@ def sumAlt (op : token.TokenKind) : Spec.Peg Spec.Rule := .seq [.ref .sum, .tok 
 def termAlt : Spec.Peg Spec.Rule := .seq [.ref .term]
 
 def sx (n : Nat) (e : Spec.Peg Spec.Rule) : Option (Spec.Res Spec.Value) :=
-  Spec.exec src toks (Spec.run (Spec.grammar st) src toks n) n (some (.sum, p, b)) e p
+  Spec.exec src toks (Spec.run (Spec.grammar st) src toks n [(.sum, p, b)]) [(.sum, p, b)] e p
 
 theorem sx_mono (e : Spec.Peg Spec.Rule) : Mono (fun n => sx st src toks p b n e) :=
-  fun n m h => Spec.exec_le src toks (fun q r' => Spec.run_le src toks (Spec.grammar st) n m h q r') h _ e p
+  fun n m h => Spec.exec_le src toks (fun q r' => Spec.run_le src toks (Spec.grammar st) n m h _ q r') _ e p
+
+theorem term_drop (n q : Nat) :
+    Spec.run (Spec.grammar st) src toks n [(.sum, p, b)] q .term =
+      Spec.run (Spec.grammar st) src toks n [] q .term :=
+  Spec.run_drop src toks _ (by simp [Spec.Grammar.keep, grammar_leader, Spec.Rule.isStub, Spec.Rule.written,
+    Spec.Rule.leader]) q
 
 theorem sum_round (n : Nat) : roundOf st src toks .sum p n b =
     ((sx st src toks p b n (sumAlt .Plus)).bind (chooseNext 0 ((sx st src toks p b n (sumAlt .Minus)).bind
@@ -194,18 +200,18 @@ theorem sumAlt_no (op : token.TokenKind) (n q : Nat) (t : Spec.PTree Spec.Value)
 
 theorem sumAlt_yes (op : token.TokenKind) (n q : Nat) (t : Spec.PTree Spec.Value)
     (hk : Spec.kindAt toks q = some op) : sx st src toks p (.ok t q) n (sumAlt op) =
-      (Spec.run (Spec.grammar st) src toks n (q + 1) .term).bind
+      (Spec.run (Spec.grammar st) src toks n [] (q + 1) .term).bind
         (tailRes (fun tr => .seq [t, .tok q, tr])) := by
   simp only [sx, sumAlt, Spec.exec, Spec.execSeq, Spec.seedFor, Spec.Peg.isCut]
   simp only [and_self, ↓reduceIte, Option.bind_some, Bool.or_false, List.nil_append,
-    List.cons_append, reduceCtorEq, false_and]
+    List.cons_append, reduceCtorEq, false_and, term_drop]
   rw [ite_eq_left_iff.mpr (fun h => absurd hk h)]
   congr 1
 
 theorem termAlt_exec (n : Nat) : sx st src toks p b n termAlt =
-    (Spec.run (Spec.grammar st) src toks n p .term).bind (tailRes (fun tr => .seq [tr])) := by
+    (Spec.run (Spec.grammar st) src toks n [] p .term).bind (tailRes (fun tr => .seq [tr])) := by
   simp only [sx, termAlt, Spec.exec, Spec.execSeq, Spec.seedFor]
-  simp only [reduceCtorEq, false_and, ↓reduceIte, List.nil_append]
+  simp only [reduceCtorEq, false_and, ↓reduceIte, List.nil_append, term_drop]
   congr 1
 
 theorem sum_action_bin (q k : Nat) (l r : Spec.Node) (i : Nat) (op : tree.Operator)
@@ -413,7 +419,7 @@ theorem binary_sum_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
         obtain ⟨hlt, hk⟩ := hbb.mp hb
         have hk' := kindAt_of_at toks s q.val op ht hlt hk
         have hF : (fun n => sx st (specSrc src) (specToks toks) pos.val (.ok (.val (.node lv)) q.val) n
-            (sumAlt op)) = fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n (q.val + 1)
+            (sumAlt op)) = fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (q.val + 1)
               .term).bind (tailRes (fun tr => .seq [.val (.node lv), .tok q.val, tr])) :=
           funext (fun n => sumAlt_yes st _ _ _ op n q.val _ hk')
         have hnext := next_lt_at he ht hlt hk hne
@@ -488,7 +494,7 @@ theorem round_sum_zero (st : Spec.Stubs) (src : List Nat)
     roundOf st src toks .sum p 0 b = none := by
   rw [sum_round]
   have h3 : sx st src toks p b 0 termAlt = none := by rw [termAlt_exec]; rfl
-  have hr0 : ∀ q, Spec.run (Spec.grammar st) src toks 0 q .term = none := fun _ => rfl
+  have hr0 : ∀ q, Spec.run (Spec.grammar st) src toks 0 [] q .term = none := fun _ => rfl
   rcases hb with rfl | ⟨t, q, rfl⟩
   · simp [sumAlt_fail, chooseNext, h3]
   · by_cases hk1 : Spec.kindAt toks q = some .Plus
@@ -591,7 +597,7 @@ theorem sum_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
               (by rw [b2.1, a2.1]; exact hml) b5.1 b5.2 as ⟨r3, s3, hpost⟩
             obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := hpost
             have hF3 : (fun n => sx st (specSrc src) (specToks toks) pos.val b n termAlt) = fun n =>
-                (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n pos.val .term).bind
+                (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .term).bind
                   (tailRes (fun tr => .seq [tr])) :=
               funext (fun n => termAlt_exec st _ _ _ b n)
             have hA3 := agree_tail (k := fun tr => .seq [tr])

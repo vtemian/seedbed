@@ -6,7 +6,7 @@ namespace seedbed_python.parser
 section
 variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
 
-macro "assign_unfold" : tactic => `(tactic| simp [Spec.parseRule, Spec.run,
+macro "assign_unfold" : tactic => `(tactic| simp [Spec.parseRule, Spec.run_succ,
   grammar_body, grammar_leftRec, grammar_action, Spec.spine, Spec.Rule.isStub,
   Spec.Rule.leftRecursive, Spec.Rule.written, Spec.Body.assignment_expression, Spec.Body.rule,
   Spec.exec, Spec.execChoice, Spec.execSeq, Spec.ruleRes, Spec.spineAction,
@@ -23,7 +23,7 @@ theorem spec_assign_no (n p : Nat)
 
 theorem spec_assign_hit (n p : Nat) (h1 : Spec.kindAt toks p = some .Name)
     (h2 : Spec.kindAt toks (p + 1) = some .ColonEqual) (v : Spec.Node) (q : Nat)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 2) .expression = some (.ok (.val (.node v)) q)) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 2) .expression = some (.ok (.val (.node v)) q)) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .assignment_expression p =
       some (.matched (.node (.namedExpr (.name .Store (Spec.tokSpan toks p)) v
         (Spec.extra toks p q))) q) := by
@@ -31,19 +31,19 @@ theorem spec_assign_hit (n p : Nat) (h1 : Spec.kindAt toks p = some .Name)
 
 theorem spec_assign_fail (n p : Nat) (h1 : Spec.kindAt toks p = some .Name)
     (h2 : Spec.kindAt toks (p + 1) = some .ColonEqual)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 2) .expression = some .fail) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 2) .expression = some .fail) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .assignment_expression p = some .noMatch := by
   assign_close
 
 theorem spec_assign_err (n p : Nat) (h1 : Spec.kindAt toks p = some .Name)
     (h2 : Spec.kindAt toks (p + 1) = some .ColonEqual)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 2) .expression = some .error) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 2) .expression = some .error) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .assignment_expression p = some .error := by
   assign_close
 
 theorem spec_assign_none (n p : Nat) (h1 : Spec.kindAt toks p = some .Name)
     (h2 : Spec.kindAt toks (p + 1) = some .ColonEqual)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 2) .expression = none) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 2) .expression = none) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .assignment_expression p = none := by
   assign_close
 

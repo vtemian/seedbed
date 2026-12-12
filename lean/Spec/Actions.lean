@@ -276,16 +276,19 @@ def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Val
 structure Stubs where
   body : Rule → Peg Rule
   leftRec : Rule → Bool
+  leader : Rule → Option Rule
   action : List Tok → Rule → Nat → Nat → PTree Value → Value
 
 def grammar (s : Stubs) : Grammar Rule Value where
   body := spine s.body
   leftRec r := if r.isStub then s.leftRec r else r.leftRecursive
+  leader r := if r.isStub then s.leader r else r.leader
   action toks r p q t := if r.isStub then s.action toks r p q t else spineAction toks r p q t
 
 def noMatchStubs : Stubs where
   body := noMatchBodies
   leftRec _ := false
+  leader _ := none
   action _ _ _ _ _ := .none
 
 def stubbedGrammar : Grammar Rule Value := grammar noMatchStubs
