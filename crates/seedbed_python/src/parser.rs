@@ -927,7 +927,8 @@ mod tests {
 
     #[test]
     fn thousands_of_parentheses_are_refused() {
-        assert_eq!(outcome(&nested(5000)), "too deep");
+        assert_eq!(outcome(&nested(200)), "too deep");
+        assert_eq!(outcome(&nested(5000)), "lex error");
     }
 
     #[test]
@@ -972,7 +973,7 @@ mod tests {
 
     #[test]
     fn nested_parentheses_inside_a_long_sum_are_refused() {
-        let inner = nested(5000);
+        let inner = nested(200);
         assert_eq!(outcome(&format!("x + {inner}")), "too deep");
     }
 }

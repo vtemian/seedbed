@@ -1089,11 +1089,13 @@ the Rust:
   `lexer`, so `Funs.lean` failed to compile. The `Lexer` value in `lexer.rs` is called `state`.
 - `is_digit` uses `matches!(byte, b'0'..=b'9')` instead of `u8::is_ascii_digit`, which has no
   Lean model, with `#[expect(clippy::manual_is_ascii_check)]`.
-- The indentation stack no longer uses `Vec::pop`, which has no Lean model. `Lexer.levels` counts
-  the live entries of `outer_indents`: `save_indent` overwrites or pushes at `levels`,
-  `restore_indent` reads `outer_indents[levels - 1]` and decreases `levels`. `levels` is the
-  termination measure of the loop in `lex_dedents`: each iteration decreases it, or finds it at 0
-  and sets `indent` to 0, which ends the loop.
+- The indentation stack, in `lexer/indentation.rs`, no longer uses `Vec::pop`, which has no Lean
+  model. It holds `Column` values, a column where a tab moves to the next multiple of 8 and one
+  where a tab counts as 1. `Lexer.levels` counts the live entries of `outer_indents`:
+  `save_indent` overwrites or pushes at `levels`, `restore_indent` reads
+  `outer_indents[levels - 1]` and decreases `levels`. `levels` is the termination measure of the
+  loop in `lex_dedents`: each iteration decreases it, or finds it at 0 and sets `indent` to the
+  zero column, which ends the loop.
 
 When a rule above is confirmed or corrected against the toolchain, update `tools/check_core.py`
 and this file together.
@@ -1111,11 +1113,18 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   `WellFormed source tokens` (`lean/Proofs/Spec.lean`): every token has
   `start ≤ end ≤ source.len()`; each token ends at or before the start of the next; the last
   token is `EndOfFile` with range `source.len()..source.len()`; and every byte before the first
-  token or between two neighbouring tokens is a space (`0x20`). So every byte of the source is
-  inside exactly one token or is a space in a gap, and the source can be rebuilt from the tokens.
+  token or between two neighbouring tokens is a `GapByte` of that gap: a space, a tab, a form
+  feed, or a byte of a backslash continuation (`\` followed by `\n`, `\r\n`, or a `\r` not
+  followed by `\n`) that lies wholly inside the gap. So every byte of the source is inside
+  exactly one token or is blank space in a gap, and the source can be rebuilt from the tokens.
   `tokenize_count` adds that there are at most `2 * n + 2` tokens.
-- `lean/Proofs/Cursor.lean`: the byte scanners stay inside the source, and `scan_spaces` skips
-  only spaces and stops at a byte that is not a space.
+- `lean/Proofs/Cursor.lean`: the byte scanners stay inside the source, and what `scan_blanks`
+  skips is `Blank`: every byte is a `GapByte` of the skipped range. `continuation_end` returns
+  the end of one backslash continuation, at least two bytes long and inside the source.
+- `lean/Proofs/Indentation.lean`: the leading whitespace scanner never panics (`advance` checks
+  both columns before adding at most 8), what it skips and the part before the last continuation
+  are `Blank`, and a scan that consumed nothing has column 0, so an `Indent` always follows at
+  least one byte and the token count bound holds.
 - `lean/Proofs/Keywords.lean`: the keyword lookup never panics on a name inside the source.
 - `lean/Proofs/Name.lean`: the UTF-8 decoder never panics and a sequence it accepts is at
   least one byte long and ends inside the source; the binary search stays inside its table and terminates with
@@ -1237,9 +1246,22 @@ its `#[cfg(test)]` line.
   the `fields` argument of `with_part`, `open_field` now returning a `Result`, the subtraction in
   `close_field` and the new arm of `lex_string_end`. No theorem statement changed. `make verify`
   warm: 99 s, nearly all of it Charon and Aeneas.
+- Batch 8 (line structure in full) added `lexer/indentation.rs` (158 lines with tests), about 460
+  net lines of generated Lean (`Funs.lean` 8729, `Types.lean` 495), `lean/Proofs/Indentation.lean`
+  (145 lines), and changed `Cursor.lean` (249 added, 43 removed), `Tokenize.lean` (328 added, 243
+  removed) and `Spec.lean` (11 added, 2 removed). The specification changed in one place, as the
+  batch asked: `GapsAreSpaces` now allows a `GapByte`, a space, tab or form feed, or a byte of a
+  backslash continuation that lies inside the gap; the condition is stated over the gap's two
+  ends, so a gap is exactly a sequence of blanks and whole continuations. `Prefix` keeps the
+  pending gap as `Blank`, which composes across the line start scan and `scan_blanks`. `Book`
+  talks about the `tab_to_eight` column. The `Indent` token starts after the last continuation in
+  the leading whitespace, so the gap before it is `Blank` up to that point. No theorem statement
+  changed and the token count bound is unchanged. No Rust changed for the proofs. `make verify`
+  warm: 41 s.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
-  together (`levels = 0` implies `indent = 0`, and `outer_indents[0] = 0` while `levels > 0`), so
+  together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
+  `outer_indents[0]` is 0 while `levels > 0`), so
   that a `Dedent` token never grows `tokens.len() + levels`; and `Ordered` and `GapsAreSpaces`
   over a pushed token, which are statements about neighbouring list indices. In the parser: the
   memo invariant under seed growing (`Seeds`, `SeedsFit`, `rank`), and matching Rust's

@@ -43,14 +43,14 @@ def error.LexError.Insts.CoreMarkerCopy : core.marker.Copy error.LexError := {
 }
 
 /-- [seedbed_python::error::{impl core::clone::Clone for seedbed_python::error::ParseError}::clone]:
-    Source: 'crates/seedbed_python/src/error.rs', lines 12:9-12:14
+    Source: 'crates/seedbed_python/src/error.rs', lines 15:9-15:14
     Visibility: public -/
 def error.ParseError.Insts.CoreCloneClone.clone
   (self : error.ParseError) : Result error.ParseError := do
   ok self
 
 /-- Trait implementation: [seedbed_python::error::{impl core::clone::Clone for seedbed_python::error::ParseError}]
-    Source: 'crates/seedbed_python/src/error.rs', lines 12:9-12:14 -/
+    Source: 'crates/seedbed_python/src/error.rs', lines 15:9-15:14 -/
 @[reducible]
 def error.ParseError.Insts.CoreCloneClone : core.clone.Clone error.ParseError
   := {
@@ -58,15 +58,19 @@ def error.ParseError.Insts.CoreCloneClone : core.clone.Clone error.ParseError
 }
 
 /-- Trait implementation: [seedbed_python::error::{impl core::marker::Copy for seedbed_python::error::ParseError}]
-    Source: 'crates/seedbed_python/src/error.rs', lines 12:16-12:20 -/
+    Source: 'crates/seedbed_python/src/error.rs', lines 15:16-15:20 -/
 @[reducible]
 def error.ParseError.Insts.CoreMarkerCopy : core.marker.Copy error.ParseError
   := {
   cloneInst := error.ParseError.Insts.CoreCloneClone
 }
 
+/-- [seedbed_python::lexer::cursor::FORM_FEED]
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 3:0-3:38 -/
+@[global_simps, irreducible] def lexer.cursor.FORM_FEED : Std.U8 := 12#u8
+
 /-- [seedbed_python::lexer::cursor::byte_at]:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 1:0-3:1 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 5:0-7:1 -/
 def lexer.cursor.byte_at
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
   let i := Slice.len source
@@ -75,7 +79,7 @@ def lexer.cursor.byte_at
   else ok 0#u8
 
 /-- [seedbed_python::lexer::cursor::is_name_start]:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 5:0-7:1 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 9:0-11:1 -/
 def lexer.cursor.is_name_start (byte : Std.U8) : Result Bool := do
   if 97#u8 <= byte
   then
@@ -105,7 +109,7 @@ def lexer.cursor.is_name_start (byte : Std.U8) : Result Bool := do
          | _ => ok false
 
 /-- [seedbed_python::lexer::cursor::is_digit]:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 13:0-15:1 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 17:0-19:1 -/
 def lexer.cursor.is_digit (byte : Std.U8) : Result Bool := do
   if 48#u8 <= byte
   then if byte <= 57#u8
@@ -114,7 +118,7 @@ def lexer.cursor.is_digit (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_python::lexer::cursor::is_name_continue]:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 17:0-19:1 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 21:0-23:1 -/
 def lexer.cursor.is_name_continue (byte : Std.U8) : Result Bool := do
   let b ← lexer.cursor.is_name_start byte
   if b
@@ -122,37 +126,117 @@ def lexer.cursor.is_name_continue (byte : Std.U8) : Result Bool := do
   else lexer.cursor.is_digit byte
 
 /-- [seedbed_python::lexer::cursor::is_line_end]:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 21:0-23:1 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 25:0-27:1 -/
 def lexer.cursor.is_line_end (byte : Std.U8) : Result Bool := do
   if byte = 10#u8
   then ok true
   else ok (byte = 13#u8)
 
-/-- [seedbed_python::lexer::cursor::scan_spaces]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 27:4-29:5 -/
-@[rust_loop]
-def lexer.cursor.scan_spaces_loop
+/-- [seedbed_python::lexer::cursor::is_blank]:
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 29:0-31:1 -/
+def lexer.cursor.is_blank (byte : Std.U8) : Result Bool := do
+  if byte = 32#u8
+  then ok true
+  else if byte = 9#u8
+       then ok true
+       else ok (byte = lexer.cursor.FORM_FEED)
+
+/-- [seedbed_python::lexer::cursor::line_end_width]:
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 33:0-42:1 -/
+def lexer.cursor.line_end_width
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let byte ← lexer.cursor.byte_at source pos
+  if byte = 13#u8
+  then
+    let i ← pos + 1#usize
+    let i1 ← lexer.cursor.byte_at source i
+    if i1 = 10#u8
+    then ok 2#usize
+    else
+      let b ← lexer.cursor.is_line_end byte
+      if b
+      then ok 1#usize
+      else ok 0#usize
+  else
+    let b ← lexer.cursor.is_line_end byte
+    if b
+    then ok 1#usize
+    else ok 0#usize
+
+/-- [seedbed_python::lexer::cursor::continuation_end]:
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 44:0-52:1 -/
+def lexer.cursor.continuation_end
+  (source : Slice Std.U8) (backslash : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let i ← backslash + 1#usize
+  let width ← lexer.cursor.line_end_width source i
+  let «end» ← i + width
+  if width = 0#usize
+  then ok (core.result.Result.Err (error.LexError.UnexpectedByte backslash))
+  else
+    let i1 := Slice.len source
+    if «end» >= i1
+    then ok (core.result.Result.Err (error.LexError.UnexpectedByte backslash))
+    else ok (core.result.Result.Ok «end»)
+
+/-- [seedbed_python::lexer::cursor::starts_gap]:
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 54:0-56:1 -/
+def lexer.cursor.starts_gap (byte : Std.U8) : Result Bool := do
+  let b ← lexer.cursor.is_blank byte
+  if b
+  then ok true
+  else ok (byte = 92#u8)
+
+/-- [seedbed_python::lexer::cursor::skip_blank]:
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 58:0-64:1 -/
+def lexer.cursor.skip_blank
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let i ← Slice.index_usize source pos
+  if i = 92#u8
+  then lexer.cursor.continuation_end source pos
+  else let i1 ← pos + 1#usize
+       ok (core.result.Result.Ok i1)
+
+/-- [seedbed_python::lexer::cursor::scan_blanks]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 68:4-72:1 -/
+@[rust_loop]
+def lexer.cursor.scan_blanks_loop
+  (source : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
   let i := Slice.len source
   if pos < i
   then
     let i1 ← Slice.index_usize source pos
-    if i1 = 32#u8
-    then let pos1 ← pos + 1#usize
-         lexer.cursor.scan_spaces_loop source pos1
-    else ok pos
-  else ok pos
+    let b ← lexer.cursor.starts_gap i1
+    if b
+    then
+      let r ← lexer.cursor.skip_blank source pos
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        lexer.cursor.scan_blanks_loop source val
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Std.Usize (core.convert.FromSame error.LexError) residual
+    else ok (core.result.Result.Ok pos)
+  else ok (core.result.Result.Ok pos)
 partial_fixpoint
 
-/-- [seedbed_python::lexer::cursor::scan_spaces]:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 25:0-31:1 -/
+/-- [seedbed_python::lexer::cursor::scan_blanks]:
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 66:0-72:1 -/
 @[reducible]
-def lexer.cursor.scan_spaces
-  (source : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
-  lexer.cursor.scan_spaces_loop source start
+def lexer.cursor.scan_blanks
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  lexer.cursor.scan_blanks_loop source start
 
 /-- [seedbed_python::lexer::cursor::scan_comment]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 35:4-37:5 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 76:4-78:5 -/
 @[rust_loop]
 def lexer.cursor.scan_comment_loop
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
@@ -169,11 +253,332 @@ def lexer.cursor.scan_comment_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::cursor::scan_comment]:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 33:0-39:1 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 74:0-80:1 -/
 @[reducible]
 def lexer.cursor.scan_comment
   (source : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
   lexer.cursor.scan_comment_loop source start
+
+/-- [seedbed_python::lexer::indentation::MAX_LEVELS]
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 6:0-6:29 -/
+@[global_simps, irreducible]
+def lexer.indentation.MAX_LEVELS : Std.Usize := 99#usize
+
+/-- [seedbed_python::lexer::indentation::MAX_COLUMN]
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 7:0-7:40 -/
+@[global_simps, irreducible]
+def lexer.indentation.MAX_COLUMN : Std.Usize := 2147483647#usize
+
+/-- [seedbed_python::lexer::indentation::TAB_SIZE]
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 8:0-8:26 -/
+@[global_simps, irreducible]
+def lexer.indentation.TAB_SIZE : Std.Usize := 8#usize
+
+/-- [seedbed_python::lexer::indentation::{impl core::clone::Clone for seedbed_python::lexer::indentation::Column}::clone]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 10:9-10:14
+    Visibility: public -/
+def lexer.indentation.Column.Insts.CoreCloneClone.clone
+  (self : lexer.indentation.Column) : Result lexer.indentation.Column := do
+  ok self
+
+/-- Trait implementation: [seedbed_python::lexer::indentation::{impl core::clone::Clone for seedbed_python::lexer::indentation::Column}]
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 10:9-10:14 -/
+@[reducible]
+def lexer.indentation.Column.Insts.CoreCloneClone : core.clone.Clone
+  lexer.indentation.Column := {
+  clone := lexer.indentation.Column.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_python::lexer::indentation::{impl core::marker::Copy for seedbed_python::lexer::indentation::Column}]
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 10:16-10:20 -/
+@[reducible]
+def lexer.indentation.Column.Insts.CoreMarkerCopy : core.marker.Copy
+  lexer.indentation.Column := {
+  cloneInst := lexer.indentation.Column.Insts.CoreCloneClone
+}
+
+/-- [seedbed_python::lexer::indentation::{impl core::clone::Clone for seedbed_python::lexer::indentation::Scan}::clone]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 16:9-16:14
+    Visibility: public -/
+def lexer.indentation.Scan.Insts.CoreCloneClone.clone
+  (self : lexer.indentation.Scan) : Result lexer.indentation.Scan := do
+  ok self
+
+/-- Trait implementation: [seedbed_python::lexer::indentation::{impl core::clone::Clone for seedbed_python::lexer::indentation::Scan}]
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 16:9-16:14 -/
+@[reducible]
+def lexer.indentation.Scan.Insts.CoreCloneClone : core.clone.Clone
+  lexer.indentation.Scan := {
+  clone := lexer.indentation.Scan.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_python::lexer::indentation::{impl core::marker::Copy for seedbed_python::lexer::indentation::Scan}]
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 16:16-16:20 -/
+@[reducible]
+def lexer.indentation.Scan.Insts.CoreMarkerCopy : core.marker.Copy
+  lexer.indentation.Scan := {
+  cloneInst := lexer.indentation.Scan.Insts.CoreCloneClone
+}
+
+/-- [seedbed_python::lexer::indentation::zero_column]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 24:0-29:1 -/
+def lexer.indentation.zero_column : Result lexer.indentation.Column := do
+  ok { tab_to_eight := 0#usize, tab_as_one := 0#usize }
+
+/-- [seedbed_python::lexer::indentation::advance]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 31:0-47:1 -/
+def lexer.indentation.advance
+  (column : lexer.indentation.Column) (byte : Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result lexer.indentation.Column error.LexError)
+  := do
+  if column.tab_to_eight > lexer.indentation.MAX_COLUMN
+  then ok (core.result.Result.Err (error.LexError.IndentTooWide pos))
+  else
+    if column.tab_as_one > lexer.indentation.MAX_COLUMN
+    then ok (core.result.Result.Err (error.LexError.IndentTooWide pos))
+    else
+      if byte = lexer.cursor.FORM_FEED
+      then let c ← lexer.indentation.zero_column
+           ok (core.result.Result.Ok c)
+      else
+        let tab_to_eight ←
+          if byte = 9#u8
+          then
+            do
+            let i ← column.tab_to_eight + lexer.indentation.TAB_SIZE
+            let i1 ← column.tab_to_eight % lexer.indentation.TAB_SIZE
+            i - i1
+          else column.tab_to_eight + 1#usize
+        let i ← column.tab_as_one + 1#usize
+        ok (core.result.Result.Ok { tab_to_eight, tab_as_one := i })
+
+/-- [seedbed_python::lexer::indentation::scan_step]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 49:0-72:1 -/
+def lexer.indentation.scan_step
+  (source : Slice Std.U8) (scan : lexer.indentation.Scan) :
+  Result (core.result.Result lexer.indentation.Scan error.LexError)
+  := do
+  let i ← Slice.index_usize source scan.end
+  if i = 92#u8
+  then
+    let r ← lexer.cursor.continuation_end source scan.end
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      if scan.joined = 0#usize
+      then
+        ok (core.result.Result.Ok
+          {
+            scan
+              with
+              «end» := val, line := val, joined := scan.column.tab_to_eight
+          })
+      else ok (core.result.Result.Ok { scan with «end» := val, line := val })
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        lexer.indentation.Scan (core.convert.FromSame error.LexError) residual
+  else
+    let r ← lexer.indentation.advance scan.column i scan.end
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let i1 ← scan.end + 1#usize
+      ok (core.result.Result.Ok { scan with «end» := i1, column := val })
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        lexer.indentation.Scan (core.convert.FromSame error.LexError) residual
+
+/-- [seedbed_python::lexer::indentation::scan_indentation]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 81:4-85:1 -/
+@[rust_loop]
+def lexer.indentation.scan_indentation_loop
+  (source : Slice Std.U8) (scan : lexer.indentation.Scan) :
+  Result (core.result.Result lexer.indentation.Scan error.LexError)
+  := do
+  let i := Slice.len source
+  if scan.end < i
+  then
+    let i1 ← Slice.index_usize source scan.end
+    let b ← lexer.cursor.starts_gap i1
+    if b
+    then
+      let r ← lexer.indentation.scan_step source scan
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        lexer.indentation.scan_indentation_loop source val
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          lexer.indentation.Scan (core.convert.FromSame error.LexError)
+          residual
+    else ok (core.result.Result.Ok scan)
+  else ok (core.result.Result.Ok scan)
+partial_fixpoint
+
+/-- [seedbed_python::lexer::indentation::scan_indentation]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 74:0-85:1 -/
+def lexer.indentation.scan_indentation
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (core.result.Result lexer.indentation.Scan error.LexError)
+  := do
+  let c ← lexer.indentation.zero_column
+  lexer.indentation.scan_indentation_loop source
+    { «end» := start, line := start, column := c, joined := 0#usize }
+
+/-- [seedbed_python::lexer::indentation::final_column]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 87:0-96:1 -/
+def lexer.indentation.final_column
+  (scan : lexer.indentation.Scan) : Result lexer.indentation.Column := do
+  if scan.joined = 0#usize
+  then ok scan.column
+  else ok { tab_to_eight := scan.joined, tab_as_one := scan.joined }
+
+/-- [seedbed_python::lexer::push]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 62:0-68:1 -/
+def lexer.push
+  (state : lexer.Lexer) (kind : token.TokenKind) (start : Std.Usize)
+  («end» : Std.Usize) :
+  Result lexer.Lexer
+  := do
+  let v ←
+    alloc.vec.Vec.push state.tokens ({ kind, range := { start, «end» } } :
+      token.Token)
+  ok { state with tokens := v }
+
+/-- [seedbed_python::lexer::indentation::restore_indent]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 150:0-158:1 -/
+def lexer.indentation.restore_indent
+  (state : lexer.Lexer) : Result lexer.Lexer := do
+  if state.levels = 0#usize
+  then let c ← lexer.indentation.zero_column
+       ok { state with indent := c }
+  else
+    let i ← state.levels - 1#usize
+    let c ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        lexer.indentation.Column) state.outer_indents i
+    ok { state with indent := c, levels := i }
+
+/-- [seedbed_python::lexer::indentation::lex_dedents]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 127:4-130:5 -/
+@[rust_loop]
+def lexer.indentation.lex_dedents_loop
+  (state : lexer.Lexer) (column : lexer.indentation.Column)
+  («at» : Std.Usize) :
+  Result (Std.Usize × Std.Usize × Bool × Bool × Std.Usize × Std.Usize ×
+    (alloc.vec.Vec lexer.indentation.Column) × Std.Usize × (alloc.vec.Vec
+    Std.U8) × (alloc.vec.Vec lexer.interpolated_string.Context) × Std.Usize
+    × (alloc.vec.Vec token.Token) × Std.Usize × Std.Usize)
+  := do
+  if state.indent.tab_to_eight > column.tab_to_eight
+  then
+    let state1 ← lexer.indentation.restore_indent state
+    let state2 ← lexer.push state1 token.TokenKind.Dedent «at» «at»
+    lexer.indentation.lex_dedents_loop state2 column «at»
+  else
+    ok (state.pos, state.depth, state.at_line_start, state.line_has_token,
+      state.indent.tab_to_eight, state.indent.tab_as_one, state.outer_indents,
+      state.levels, state.brackets, state.contexts, state.context_levels,
+      state.tokens, column.tab_to_eight, column.tab_as_one)
+partial_fixpoint
+
+/-- [seedbed_python::lexer::indentation::lex_dedents]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 126:0-138:1 -/
+def lexer.indentation.lex_dedents
+  (state : lexer.Lexer) (column : lexer.indentation.Column)
+  («at» : Std.Usize) :
+  Result (core.result.Result lexer.Lexer error.LexError)
+  := do
+  let (i, i1, b, b1, i2, i3, v, i4, v1, v2, i5, v3, i6, i7) ←
+    lexer.indentation.lex_dedents_loop state column «at»
+  if i2 != i6
+  then ok (core.result.Result.Err (error.LexError.InconsistentDedent «at»))
+  else
+    if i3 != i7
+    then ok (core.result.Result.Err (error.LexError.InconsistentTabs «at»))
+    else
+      ok (core.result.Result.Ok
+        {
+          pos := i,
+          depth := i1,
+          at_line_start := b,
+          line_has_token := b1,
+          indent := { tab_to_eight := i2, tab_as_one := i3 },
+          outer_indents := v,
+          levels := i4,
+          brackets := v1,
+          contexts := v2,
+          context_levels := i5,
+          tokens := v3
+        })
+
+/-- [seedbed_python::lexer::indentation::save_indent]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 140:0-148:1 -/
+def lexer.indentation.save_indent
+  (state : lexer.Lexer) : Result lexer.Lexer := do
+  let i := alloc.vec.Vec.len state.outer_indents
+  let v ←
+    if state.levels < i
+    then
+      do
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          lexer.indentation.Column) state.outer_indents state.levels
+      ok (index_mut_back state.indent)
+    else alloc.vec.Vec.push state.outer_indents state.indent
+  let i1 ← state.levels + 1#usize
+  ok { state with outer_indents := v, levels := i1 }
+
+/-- [seedbed_python::lexer::indentation::lex_indent]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 113:0-124:1 -/
+def lexer.indentation.lex_indent
+  (state : lexer.Lexer) (column : lexer.indentation.Column) (start : Std.Usize)
+  («end» : Std.Usize) :
+  Result (core.result.Result lexer.Lexer error.LexError)
+  := do
+  if state.levels >= lexer.indentation.MAX_LEVELS
+  then ok (core.result.Result.Err (error.LexError.TooManyIndentLevels «end»))
+  else
+    if column.tab_as_one <= state.indent.tab_as_one
+    then ok (core.result.Result.Err (error.LexError.InconsistentTabs «end»))
+    else
+      let state1 ← lexer.indentation.save_indent state
+      let l ←
+        lexer.push { state1 with pos := «end», indent := column }
+          token.TokenKind.Indent start «end»
+      ok (core.result.Result.Ok l)
+
+/-- [seedbed_python::lexer::indentation::lex_line_start]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 98:0-111:1 -/
+def lexer.indentation.lex_line_start
+  (source : Slice Std.U8) (state : lexer.Lexer) :
+  Result (core.result.Result lexer.Lexer error.LexError)
+  := do
+  let r ← lexer.indentation.scan_indentation source state.pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let next ← lexer.cursor.byte_at source val.end
+    let i := Slice.len source
+    if val.end >= i
+    then ok (core.result.Result.Ok { state with pos := val.end })
+    else
+      let b ← lexer.cursor.is_line_end next
+      if b
+      then ok (core.result.Result.Ok { state with pos := val.end })
+      else
+        if next = 35#u8
+        then ok (core.result.Result.Ok { state with pos := val.end })
+        else
+          let column ← lexer.indentation.final_column val
+          if column.tab_to_eight > state.indent.tab_to_eight
+          then lexer.indentation.lex_indent state column val.line val.end
+          else
+            lexer.indentation.lex_dedents { state with pos := val.end } column
+              val.end
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      lexer.Lexer (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_python::lexer::interpolated_string::MAX_NESTED_STRINGS]
     Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 7:0-7:38 -/
@@ -478,20 +883,8 @@ def lexer.interpolated_string.strings_closed
     let le ← lexer.interpolated_string.unterminated context
     ok (core.result.Result.Err le)
 
-/-- [seedbed_python::lexer::push]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 56:0-62:1 -/
-def lexer.push
-  (state : lexer.Lexer) (kind : token.TokenKind) (start : Std.Usize)
-  («end» : Std.Usize) :
-  Result lexer.Lexer
-  := do
-  let v ←
-    alloc.vec.Vec.push state.tokens ({ kind, range := { start, «end» } } :
-      token.Token)
-  ok { state with tokens := v }
-
 /-- [seedbed_python::lexer::emit]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 64:0-70:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 70:0-76:1 -/
 def lexer.emit
   (state : lexer.Lexer) (kind : token.TokenKind) («end» : Std.Usize) :
   Result lexer.Lexer
@@ -1109,19 +1502,37 @@ def lexer.interpolated_string.scan_text
   := do
   lexer.interpolated_string.scan_text_loop source context start false
 
+/-- [seedbed_python::lexer::closes_last_open]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 289:0-295:1 -/
+def lexer.closes_last_open
+  (state : lexer.Lexer) (closing : Std.U8) : Result Bool := do
+  if state.depth = 0#usize
+  then ok false
+  else
+    let i := alloc.vec.Vec.len state.brackets
+    if state.depth > i
+    then ok false
+    else
+      let i1 ← state.depth - 1#usize
+      let i2 ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.U8)
+          state.brackets i1
+      ok (i2 = closing)
+
 /-- [seedbed_python::lexer::close]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 331:0-338:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 297:0-304:1 -/
 def lexer.close
-  (state : lexer.Lexer) (kind : token.TokenKind) :
+  (state : lexer.Lexer) (kind : token.TokenKind) (closing : Std.U8) :
   Result (core.result.Result lexer.Lexer error.LexError)
   := do
-  if state.depth = 0#usize
-  then ok (core.result.Result.Err (error.LexError.UnmatchedBracket state.pos))
-  else
+  let b ← lexer.closes_last_open state closing
+  if b
+  then
     let i ← state.depth - 1#usize
     let «end» ← state.pos + 1#usize
     let l ← lexer.emit { state with depth := i } kind «end»
     ok (core.result.Result.Ok l)
+  else ok (core.result.Result.Err (error.LexError.UnmatchedBracket state.pos))
 
 /-- [seedbed_python::lexer::interpolated_string::close_field]:
     Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 256:0-267:1 -/
@@ -1129,7 +1540,7 @@ def lexer.interpolated_string.close_field
   (state : lexer.Lexer) (context : lexer.interpolated_string.Context) :
   Result (core.result.Result lexer.Lexer error.LexError)
   := do
-  let r ← lexer.close state token.TokenKind.Rbrace
+  let r ← lexer.close state token.TokenKind.Rbrace 125#u8
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
@@ -1151,13 +1562,35 @@ def lexer.interpolated_string.close_field
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       lexer.Lexer (core.convert.FromSame error.LexError) residual
 
+/-- [seedbed_python::lexer::MAX_BRACKETS]
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 26:0-26:32 -/
+@[global_simps, irreducible] def lexer.MAX_BRACKETS : Std.Usize := 200#usize
+
 /-- [seedbed_python::lexer::open]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 325:0-329:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 275:0-287:1 -/
 def lexer.open
-  (state : lexer.Lexer) (kind : token.TokenKind) : Result lexer.Lexer := do
-  let i ← state.depth + 1#usize
-  let «end» ← state.pos + 1#usize
-  lexer.emit { state with depth := i } kind «end»
+  (state : lexer.Lexer) (kind : token.TokenKind) (closing : Std.U8) :
+  Result (core.result.Result lexer.Lexer error.LexError)
+  := do
+  if state.depth >= lexer.MAX_BRACKETS
+  then
+    ok (core.result.Result.Err (error.LexError.TooManyNestedBrackets
+      state.pos))
+  else
+    let i := alloc.vec.Vec.len state.brackets
+    let v ←
+      if state.depth < i
+      then
+        do
+        let (_, index_mut_back) ←
+          alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+            Std.U8) state.brackets state.depth
+        ok (index_mut_back closing)
+      else alloc.vec.Vec.push state.brackets closing
+    let i1 ← state.depth + 1#usize
+    let «end» ← state.pos + 1#usize
+    let l ← lexer.emit { state with depth := i1, brackets := v } kind «end»
+    ok (core.result.Result.Ok l)
 
 /-- [seedbed_python::lexer::interpolated_string::open_field]:
     Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 243:0-254:1 -/
@@ -1170,12 +1603,18 @@ def lexer.interpolated_string.open_field
     ok (core.result.Result.Err (error.LexError.TooManyNestedFields state.pos))
   else
     let fields ← context.fields + 1#usize
-    let state1 ← lexer.open state token.TokenKind.Lbrace
-    let c ←
-      lexer.interpolated_string.with_part context state1.depth fields
-        lexer.interpolated_string.Part.Field
-    let l ← lexer.interpolated_string.replace_top state1 c
-    ok (core.result.Result.Ok l)
+    let r ← lexer.open state token.TokenKind.Lbrace 125#u8
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let c ←
+        lexer.interpolated_string.with_part context val.depth fields
+          lexer.interpolated_string.Part.Field
+      let l ← lexer.interpolated_string.replace_top val c
+      ok (core.result.Result.Ok l)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        lexer.Lexer (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_python::lexer::interpolated_string::lex_string_end]:
     Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 229:0-241:1 -/
@@ -1237,7 +1676,7 @@ def lexer.interpolated_string.lex_text
             lexer.Lexer (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_python::lexer::with_equal]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 264:0-270:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 214:0-220:1 -/
 def lexer.with_equal
   (next : Std.U8) (plain : token.TokenKind) (equal : token.TokenKind)
   (width : Std.Usize) :
@@ -1298,18 +1737,18 @@ def lexer.interpolated_string.lex_closing_brace
   := do
   let o ← lexer.interpolated_string.field_context state
   match o with
-  | none => lexer.close state token.TokenKind.Rbrace
+  | none => lexer.close state token.TokenKind.Rbrace 125#u8
   | some context => lexer.interpolated_string.close_field state context
 
 /-- [seedbed_python::lexer::interpolated_string::lex_closing_bracket]:
-    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 384:0-389:1 -/
+    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 384:0-393:1 -/
 def lexer.interpolated_string.lex_closing_bracket
-  (state : lexer.Lexer) (kind : token.TokenKind) :
+  (state : lexer.Lexer) (kind : token.TokenKind) (closing : Std.U8) :
   Result (core.result.Result lexer.Lexer error.LexError)
   := do
   let o ← lexer.interpolated_string.field_context state
   match o with
-  | none => lexer.close state kind
+  | none => lexer.close state kind closing
   | some _ =>
     ok (core.result.Result.Err (error.LexError.UnmatchedBracket state.pos))
 
@@ -3255,66 +3694,20 @@ def lexer.string.lex_string
       else lexer.string.scan_single source quote_at kind
     else lexer.string.scan_single source quote_at kind
 
-/-- [seedbed_python::lexer::restore_indent]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 136:0-144:1 -/
-def lexer.restore_indent (state : lexer.Lexer) : Result lexer.Lexer := do
-  if state.levels = 0#usize
-  then ok { state with indent := 0#usize }
-  else
-    let i ← state.levels - 1#usize
-    let i1 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Std.Usize)
-        state.outer_indents i
-    ok { state with indent := i1, levels := i }
-
-/-- [seedbed_python::lexer::lex_dedents]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 115:4-118:5 -/
-@[rust_loop]
-def lexer.lex_dedents_loop
-  (state : lexer.Lexer) (width : Std.Usize) («at» : Std.Usize) :
-  Result (Std.Usize × Std.Usize × Bool × Bool × Std.Usize × (alloc.vec.Vec
-    Std.Usize) × Std.Usize × (alloc.vec.Vec
-    lexer.interpolated_string.Context) × Std.Usize × (alloc.vec.Vec
-    token.Token))
-  := do
-  if state.indent > width
+/-- [seedbed_python::lexer::ends_inside_a_line]:
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 306:0-309:1 -/
+def lexer.ends_inside_a_line (source : Slice Std.U8) : Result Bool := do
+  let len := Slice.len source
+  if len > 0#usize
   then
-    let state1 ← lexer.restore_indent state
-    let state2 ← lexer.push state1 token.TokenKind.Dedent «at» «at»
-    lexer.lex_dedents_loop state2 width «at»
-  else
-    ok (state.pos, state.depth, state.at_line_start, state.line_has_token,
-      state.indent, state.outer_indents, state.levels, state.contexts,
-      state.context_levels, state.tokens)
-partial_fixpoint
-
-/-- [seedbed_python::lexer::lex_dedents]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 114:0-124:1 -/
-def lexer.lex_dedents
-  (state : lexer.Lexer) (width : Std.Usize) («at» : Std.Usize) :
-  Result (core.result.Result lexer.Lexer error.LexError)
-  := do
-  let (i, i1, b, b1, i2, v, i3, v1, i4, v2) ←
-    lexer.lex_dedents_loop state width «at»
-  if i2 = width
-  then
-    ok (core.result.Result.Ok
-      {
-        pos := i,
-        depth := i1,
-        at_line_start := b,
-        line_has_token := b1,
-        indent := i2,
-        outer_indents := v,
-        levels := i3,
-        contexts := v1,
-        context_levels := i4,
-        tokens := v2
-      })
-  else ok (core.result.Result.Err (error.LexError.InconsistentDedent «at»))
+    let i ← len - 1#usize
+    let i1 ← Slice.index_usize source i
+    let b ← lexer.cursor.is_line_end i1
+    ok (¬ b)
+  else ok false
 
 /-- [seedbed_python::lexer::finish]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 340:0-353:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 311:0-326:1 -/
 def lexer.finish
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result (alloc.vec.Vec token.Token) error.LexError)
@@ -3330,8 +3723,15 @@ def lexer.finish
       let state1 ←
         if state.line_has_token
         then lexer.push state token.TokenKind.Newline «end» «end»
-        else ok state
-      let r1 ← lexer.lex_dedents state1 0#usize «end»
+        else
+          do
+          let b ← lexer.ends_inside_a_line source
+          if b
+          then
+            lexer.push state token.TokenKind.NonLogicalNewline «end» «end»
+          else ok state
+      let c ← lexer.indentation.zero_column
+      let r1 ← lexer.indentation.lex_dedents state1 c «end»
       let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
       match cf1 with
       | core.ops.control_flow.ControlFlow.Continue val =>
@@ -3347,7 +3747,7 @@ def lexer.finish
       residual
 
 /-- [seedbed_python::lexer::greater]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 317:0-323:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 267:0-273:1 -/
 def lexer.greater
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -3361,7 +3761,7 @@ def lexer.greater
       token.TokenKind.GreaterEqual 1#usize
 
 /-- [seedbed_python::lexer::less]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 309:0-315:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 259:0-265:1 -/
 def lexer.less
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -3375,7 +3775,7 @@ def lexer.less
       1#usize
 
 /-- [seedbed_python::lexer::slash]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 296:0-307:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 246:0-257:1 -/
 def lexer.slash
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -3389,7 +3789,7 @@ def lexer.slash
       1#usize
 
 /-- [seedbed_python::lexer::star]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 288:0-294:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 238:0-244:1 -/
 def lexer.star
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -3403,7 +3803,7 @@ def lexer.star
       1#usize
 
 /-- [seedbed_python::lexer::minus]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 280:0-286:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 230:0-236:1 -/
 def lexer.minus (second : Std.U8) : Result (token.TokenKind × Std.Usize) := do
   if second = 62#u8
   then ok (token.TokenKind.Rarrow, 2#usize)
@@ -3412,7 +3812,7 @@ def lexer.minus (second : Std.U8) : Result (token.TokenKind × Std.Usize) := do
       1#usize
 
 /-- [seedbed_python::lexer::dot]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 272:0-278:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 222:0-228:1 -/
 def lexer.dot
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -3425,7 +3825,7 @@ def lexer.dot
   else ok (token.TokenKind.Dot, 1#usize)
 
 /-- [seedbed_python::lexer::operator]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 227:0-262:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 177:0-212:1 -/
 def lexer.operator
   (first : Std.U8) (second : Std.U8) (third : Std.U8) :
   Result (Option (token.TokenKind × Std.Usize))
@@ -3484,26 +3884,22 @@ def lexer.operator
   | _ => ok none
 
 /-- [seedbed_python::lexer::lex_operator]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 205:0-225:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 155:0-175:1 -/
 def lexer.lex_operator
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
   := do
   let i ← Slice.index_usize source state.pos
   match i with
-  | 40#uscalar =>
-    let l ← lexer.open state token.TokenKind.Lpar
-    ok (core.result.Result.Ok l)
-  | 91#uscalar =>
-    let l ← lexer.open state token.TokenKind.Lsqb
-    ok (core.result.Result.Ok l)
-  | 123#uscalar =>
-    let l ← lexer.open state token.TokenKind.Lbrace
-    ok (core.result.Result.Ok l)
+  | 40#uscalar => lexer.open state token.TokenKind.Lpar 41#u8
+  | 91#uscalar => lexer.open state token.TokenKind.Lsqb 93#u8
+  | 123#uscalar => lexer.open state token.TokenKind.Lbrace 125#u8
   | 41#uscalar =>
     lexer.interpolated_string.lex_closing_bracket state token.TokenKind.Rpar
+      41#u8
   | 93#uscalar =>
     lexer.interpolated_string.lex_closing_bracket state token.TokenKind.Rsqb
+      93#u8
   | 125#uscalar => lexer.interpolated_string.lex_closing_brace state
   | 58#uscalar =>
     let l ← lexer.interpolated_string.lex_colon source state
@@ -3525,20 +3921,11 @@ def lexer.lex_operator
       ok (core.result.Result.Ok l)
 
 /-- [seedbed_python::lexer::lex_newline]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 186:0-203:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 140:0-153:1 -/
 def lexer.lex_newline
   (source : Slice Std.U8) (state : lexer.Lexer) : Result lexer.Lexer := do
-  let i ← Slice.index_usize source state.pos
-  let «end» ←
-    if i = 13#u8
-    then
-      do
-      let i1 ← state.pos + 1#usize
-      let i2 ← lexer.cursor.byte_at source i1
-      if i2 = 10#u8
-      then state.pos + 2#usize
-      else ok i1
-    else state.pos + 1#usize
+  let i ← lexer.cursor.line_end_width source state.pos
+  let «end» ← state.pos + i
   let kind ←
     if state.depth = 0#usize
     then
@@ -3555,7 +3942,7 @@ def lexer.lex_newline
     }
 
 /-- [seedbed_python::lexer::lex_comment]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 178:0-184:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 132:0-138:1 -/
 def lexer.lex_comment
   (source : Slice Std.U8) (state : lexer.Lexer) : Result lexer.Lexer := do
   let i ← state.pos + 1#usize
@@ -3564,7 +3951,7 @@ def lexer.lex_comment
   ok { state1 with pos := «end» }
 
 /-- [seedbed_python::lexer::lex_quoted]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 170:0-176:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 124:0-130:1 -/
 def lexer.lex_quoted
   (source : Slice Std.U8) (state : lexer.Lexer) (quote_at : Std.Usize)
   («prefix» : Std.U8) :
@@ -3587,7 +3974,7 @@ def lexer.lex_quoted
     lexer.interpolated_string.lex_string_start source state quote_at kind raw
 
 /-- [seedbed_python::lexer::lex_token]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 146:0-168:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 100:0-122:1 -/
 def lexer.lex_token
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -3638,57 +4025,8 @@ def lexer.lex_token
             ok (core.result.Result.Ok l)
           else lexer.lex_operator source state
 
-/-- [seedbed_python::lexer::save_indent]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 126:0-134:1 -/
-def lexer.save_indent (state : lexer.Lexer) : Result lexer.Lexer := do
-  let i := alloc.vec.Vec.len state.outer_indents
-  let v ←
-    if state.levels < i
-    then
-      do
-      let (_, index_mut_back) ←
-        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
-          Std.Usize) state.outer_indents state.levels
-      ok (index_mut_back state.indent)
-    else alloc.vec.Vec.push state.outer_indents state.indent
-  let i1 ← state.levels + 1#usize
-  ok { state with outer_indents := v, levels := i1 }
-
-/-- [seedbed_python::lexer::lex_line_start]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 94:0-112:1 -/
-def lexer.lex_line_start
-  (source : Slice Std.U8) (state : lexer.Lexer) :
-  Result (core.result.Result lexer.Lexer error.LexError)
-  := do
-  let «end» ← lexer.cursor.scan_spaces source state.pos
-  let next ← lexer.cursor.byte_at source «end»
-  let i := Slice.len source
-  if «end» >= i
-  then ok (core.result.Result.Ok state)
-  else
-    let b ← lexer.cursor.is_line_end next
-    if b
-    then ok (core.result.Result.Ok state)
-    else
-      if next = 35#u8
-      then ok (core.result.Result.Ok state)
-      else
-        if next = 9#u8
-        then
-          ok (core.result.Result.Err (error.LexError.TabInIndentation «end»))
-        else
-          let width ← «end» - state.pos
-          if width > state.indent
-          then
-            let state1 ← lexer.save_indent { state with pos := «end» }
-            let l ←
-              lexer.push { state1 with indent := width } token.TokenKind.Indent
-                state.pos «end»
-            ok (core.result.Result.Ok l)
-          else lexer.lex_dedents { state with pos := «end» } width «end»
-
 /-- [seedbed_python::lexer::lex_code]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 79:0-92:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 85:0-98:1 -/
 def lexer.lex_code
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -3697,39 +4035,59 @@ def lexer.lex_code
   then
     if state.depth = 0#usize
     then
-      let r ← lexer.lex_line_start source state
+      let r ← lexer.indentation.lex_line_start source state
       let cf ← core.result.Result.Insts.CoreOpsTry.branch r
       match cf with
       | core.ops.control_flow.ControlFlow.Continue val =>
-        let i ← lexer.cursor.scan_spaces source val.pos
-        let i1 := Slice.len source
-        if i < i1
-        then
-          lexer.lex_token source { val with pos := i, at_line_start := false }
-        else
-          ok (core.result.Result.Ok
-            { val with pos := i, at_line_start := false })
+        let r1 ← lexer.cursor.scan_blanks source val.pos
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let i := Slice.len source
+          if val1 < i
+          then
+            lexer.lex_token source
+              { val with pos := val1, at_line_start := false }
+          else
+            ok (core.result.Result.Ok
+              { val with pos := val1, at_line_start := false })
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            lexer.Lexer (core.convert.FromSame error.LexError) residual
       | core.ops.control_flow.ControlFlow.Break residual =>
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
           lexer.Lexer (core.convert.FromSame error.LexError) residual
     else
-      let i ← lexer.cursor.scan_spaces source state.pos
-      let i1 := Slice.len source
-      if i < i1
-      then
-        lexer.lex_token source { state with pos := i, at_line_start := false }
-      else
-        ok (core.result.Result.Ok
-          { state with pos := i, at_line_start := false })
+      let r ← lexer.cursor.scan_blanks source state.pos
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let i := Slice.len source
+        if val < i
+        then
+          lexer.lex_token source
+            { state with pos := val, at_line_start := false }
+        else
+          ok (core.result.Result.Ok
+            { state with pos := val, at_line_start := false })
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          lexer.Lexer (core.convert.FromSame error.LexError) residual
   else
-    let i ← lexer.cursor.scan_spaces source state.pos
-    let i1 := Slice.len source
-    if i < i1
-    then lexer.lex_token source { state with pos := i }
-    else ok (core.result.Result.Ok { state with pos := i })
+    let r ← lexer.cursor.scan_blanks source state.pos
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let i := Slice.len source
+      if val < i
+      then lexer.lex_token source { state with pos := val }
+      else ok (core.result.Result.Ok { state with pos := val })
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        lexer.Lexer (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_python::lexer::lex_step]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 72:0-77:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 78:0-83:1 -/
 def lexer.lex_step
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -3740,7 +4098,7 @@ def lexer.lex_step
   | some context => lexer.interpolated_string.lex_text source state context
 
 /-- [seedbed_python::lexer::tokenize]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 50:4-54:1
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 56:4-60:1
     Visibility: public -/
 @[rust_loop]
 def lexer.tokenize_loop
@@ -3763,22 +4121,23 @@ def lexer.tokenize_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::tokenize]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 37:0-54:1
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 42:0-60:1
     Visibility: public -/
-@[reducible]
 def lexer.tokenize
   (source : Slice Std.U8) :
   Result (core.result.Result (alloc.vec.Vec token.Token) error.LexError)
   := do
+  let c ← lexer.indentation.zero_column
   lexer.tokenize_loop source
     {
       pos := 0#usize,
       depth := 0#usize,
       at_line_start := true,
       line_has_token := false,
-      indent := 0#usize,
-      outer_indents := (alloc.vec.Vec.new Std.Usize),
+      indent := c,
+      outer_indents := (alloc.vec.Vec.new lexer.indentation.Column),
       levels := 0#usize,
+      brackets := (alloc.vec.Vec.new Std.U8),
       contexts := (alloc.vec.Vec.new lexer.interpolated_string.Context),
       context_levels := 0#usize,
       tokens := (alloc.vec.Vec.new token.Token)
