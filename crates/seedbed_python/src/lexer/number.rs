@@ -159,7 +159,8 @@ fn lex_imaginary(source: &[u8], start: usize) -> Result<usize, LexError> {
 }
 
 fn end_of_number(source: &[u8], end: usize) -> Result<usize, LexError> {
-    if keyword_follows(source, end) || !is_name_continue(byte_at(source, end)) {
+    let next = byte_at(source, end);
+    if keyword_follows(source, end) || (next < 0x80 && !is_name_continue(next)) {
         Ok(end)
     } else {
         Err(invalid(end))

@@ -1,14 +1,17 @@
 mod cursor;
 mod keywords;
+mod name;
 mod number;
+mod xid;
 
 use alloc::vec::Vec;
 
 use crate::error::LexError;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
-use cursor::{byte_at, is_line_end, is_name_start, scan_comment, scan_name, scan_spaces};
+use cursor::{byte_at, is_line_end, scan_comment, scan_spaces};
 use keywords::keyword;
+use name::{lex_name, starts_name};
 use number::{lex_number, starts_number};
 
 struct Lexer {
@@ -125,8 +128,8 @@ fn restore_indent(mut state: Lexer) -> Lexer {
 fn lex_token(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
     let start = state.pos;
     let byte = source[start];
-    if is_name_start(byte) {
-        let end = scan_name(source, start + 1);
+    if starts_name(byte) {
+        let end = lex_name(source, start)?;
         return Ok(emit(state, keyword(source, start, end), end));
     }
     if starts_number(source, start) {
@@ -341,7 +344,11 @@ mod tests {
     use crate::error::LexError;
 
     fn lex(source: &str) -> String {
-        match tokenize(source.as_bytes()) {
+        lex_bytes(source.as_bytes())
+    }
+
+    fn lex_bytes(source: &[u8]) -> String {
+        match tokenize(source) {
             Ok(tokens) => {
                 let mut lines = Vec::new();
                 for token in &tokens {
@@ -702,5 +709,101 @@ mod tests {
             kinds("x[1:.5]"),
             "Name Lsqb Number Colon Number Rsqb Newline EndOfFile"
         );
+    }
+
+    fn one_name(source: &str) -> String {
+        let end = source.len();
+        format!("Name 0..{end}\nNewline {end}..{end}\nEndOfFile {end}..{end}\n")
+    }
+
+    #[test]
+    fn a_name_starts_with_an_xid_start_character() {
+        for source in ["é", "État", "α", "привет", "变量", "𝑥", "𠀀"] {
+            assert_eq!(lex(source), one_name(source), "{source}");
+        }
+    }
+
+    #[test]
+    fn a_name_may_start_with_an_underscore_before_non_ascii() {
+        assert_eq!(lex("_é"), one_name("_é"));
+        assert_eq!(lex("__привет__"), one_name("__привет__"));
+    }
+
+    #[test]
+    fn a_name_continues_with_xid_continue_characters() {
+        for source in ["café", "a·", "a\u{301}", "x\u{301}y", "x٣", "名前2", "a𝑥b"] {
+            assert_eq!(lex(source), one_name(source), "{source}");
+        }
+    }
+
+    #[test]
+    fn other_id_start_characters_start_a_name() {
+        assert_eq!(lex("℘"), one_name("℘"));
+        assert_eq!(lex("℮"), one_name("℮"));
+    }
+
+    #[test]
+    fn a_continue_only_character_cannot_start_a_name() {
+        assert_eq!(lex("·a"), "UnexpectedByte 0\n");
+        assert_eq!(lex("\u{301}a"), "UnexpectedByte 0\n");
+        assert_eq!(lex("٣"), "UnexpectedByte 0\n");
+        assert_eq!(lex("x = ·"), "UnexpectedByte 4\n");
+    }
+
+    #[test]
+    fn a_non_identifier_character_is_an_error() {
+        assert_eq!(lex("€ = 1"), "UnexpectedByte 0\n");
+        assert_eq!(lex("a€ = 1"), "UnexpectedByte 1\n");
+        assert_eq!(lex("x\u{a0}= 1"), "UnexpectedByte 1\n");
+    }
+
+    #[test]
+    fn invalid_utf8_is_an_error() {
+        assert_eq!(lex_bytes(b"x\xff"), "UnexpectedByte 1\n");
+        assert_eq!(lex_bytes(b"\x80"), "UnexpectedByte 0\n");
+        assert_eq!(lex_bytes(b"x\xc3"), "UnexpectedByte 1\n");
+        assert_eq!(lex_bytes(b"\xc3x"), "UnexpectedByte 0\n");
+        assert_eq!(lex_bytes(b"\xe5\x8f"), "UnexpectedByte 0\n");
+        assert_eq!(lex_bytes(b"\xf0\x9d\x91"), "UnexpectedByte 0\n");
+        assert_eq!(lex_bytes(b"\xc0\x80"), "UnexpectedByte 0\n");
+        assert_eq!(lex_bytes(b"\xc1\xbf"), "UnexpectedByte 0\n");
+        assert_eq!(lex_bytes(b"\xe0\x80\xaf"), "UnexpectedByte 0\n");
+        assert_eq!(lex_bytes(b"\xf0\x80\x80\xaf"), "UnexpectedByte 0\n");
+        assert_eq!(lex_bytes(b"a\xed\xa0\x80"), "UnexpectedByte 1\n");
+        assert_eq!(lex_bytes(b"\xf4\x90\x80\x80"), "UnexpectedByte 0\n");
+        assert_eq!(lex_bytes(b"\xf5\x80\x80\x80"), "UnexpectedByte 0\n");
+    }
+
+    #[test]
+    fn a_keyword_followed_by_non_ascii_is_one_name() {
+        for source in ["ifé", "foré", "Noneé", "notα", "éif", "passß"] {
+            assert_eq!(lex(source), one_name(source), "{source}");
+        }
+    }
+
+    #[test]
+    fn names_are_not_normalised() {
+        assert_eq!(lex("ﬁ"), one_name("ﬁ"));
+        assert_eq!(
+            lex("ℌ = ﬁ"),
+            "Name 0..3\nEqual 4..5\nName 6..9\nNewline 9..9\nEndOfFile 9..9\n"
+        );
+    }
+
+    #[test]
+    fn ranges_count_bytes_not_characters() {
+        assert_eq!(
+            lex("é = ü # ä\n"),
+            "Name 0..2\nEqual 3..4\nName 5..7\nComment 8..12\nNewline 12..13\nEndOfFile 13..13\n"
+        );
+    }
+
+    #[test]
+    fn a_non_ascii_name_character_after_a_number_is_an_error() {
+        assert_eq!(number("1é"), "UnexpectedByte 1\n");
+        assert_eq!(number("0x1é"), "UnexpectedByte 3\n");
+        assert_eq!(number("1.5€"), "UnexpectedByte 3\n");
+        assert_eq!(number("1andé"), "UnexpectedByte 1\n");
+        assert_eq!(kinds("1ifé"), "Number Name Newline EndOfFile");
     }
 }
