@@ -116,8 +116,8 @@ A file is added when its part of the grammar is implemented, not before.
   zero (`00` is fine, `012` is an error, `012.5` and `012j` are fine). After a number, a name
   character is an error, except where `verify_end_of_number` lets a keyword follow directly: the
   words `and`, `else`, `for`, `not`, `or` ending there, or a word starting with `if`, `in` or
-  `is` (`1if x else 2`, `[1for y in z]`). Every number error is `UnexpectedByte` at the
-  offending byte.
+  `is` (`1if x else 2`, `[1for y in z]`). Every number error is `UnexpectedByte`, at the
+  offending byte, or at the start of the number for a leading zero (`012`).
 - `String`, `FstringStart`, `FstringMiddle`, `FstringEnd`, `TstringStart`, `TstringMiddle` and
   `TstringEnd` exist as kinds and are not lexed yet.
 - Comments are tokens. Whitespace is the gap between two neighbouring token ranges. Every byte of
