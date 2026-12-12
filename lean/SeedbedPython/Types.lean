@@ -168,7 +168,7 @@ structure token.Token where
   range : text.TextRange
 
 /-- [seedbed_python::lexer::Lexer]
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 14:0-23:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 17:0-26:1 -/
 structure lexer.Lexer where
   pos : Std.Usize
   depth : Std.Usize

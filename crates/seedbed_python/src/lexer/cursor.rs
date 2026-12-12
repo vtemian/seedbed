@@ -22,14 +22,6 @@ pub(crate) fn is_line_end(byte: u8) -> bool {
     byte == b'\n' || byte == b'\r'
 }
 
-pub(crate) fn scan_name(source: &[u8], start: usize) -> usize {
-    let mut pos = start;
-    while pos < source.len() && is_name_continue(source[pos]) {
-        pos += 1;
-    }
-    pos
-}
-
 pub(crate) fn scan_spaces(source: &[u8], start: usize) -> usize {
     let mut pos = start;
     while pos < source.len() && source[pos] == b' ' {
@@ -48,7 +40,7 @@ pub(crate) fn scan_comment(source: &[u8], start: usize) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{byte_at, scan_comment, scan_name, scan_spaces};
+    use super::{byte_at, scan_comment, scan_spaces};
 
     #[test]
     fn byte_at_is_zero_past_the_end() {
@@ -58,14 +50,12 @@ mod tests {
 
     #[test]
     fn scanners_stop_at_the_first_other_byte() {
-        assert_eq!(scan_name(b"ab_1 = 2", 0), 4);
         assert_eq!(scan_spaces(b"   x", 0), 3);
         assert_eq!(scan_comment(b"# hi\nx", 0), 4);
     }
 
     #[test]
     fn scanners_stop_at_the_end_of_input() {
-        assert_eq!(scan_name(b"abc", 1), 3);
         assert_eq!(scan_spaces(b"  ", 0), 2);
         assert_eq!(scan_comment(b"# hi", 0), 4);
     }

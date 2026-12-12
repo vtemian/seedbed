@@ -6,9 +6,9 @@ PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 
-.PHONY: check toolchain format clippy test core grammar tokens fmt tools translate verify
+.PHONY: check toolchain format clippy test core grammar generated tokens fmt generate tools translate verify
 
-check: toolchain format clippy test core grammar tokens verify
+check: toolchain format clippy test core grammar generated tokens verify
 	@echo "all checks passed"
 
 toolchain:
@@ -28,6 +28,13 @@ core:
 
 grammar:
 	$(PYTHON) tools/check_grammar.py
+
+generate:
+	$(PYTHON) tools/gen_xid.py
+
+generated: generate
+	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs
+	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs
 
 tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens

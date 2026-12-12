@@ -93,11 +93,16 @@ def line_starts(source: bytes) -> list[int]:
     return starts
 
 
-def offset(starts: list[int], position: tuple[int, int], size: int) -> int:
+def line_texts(source: bytes) -> list[str]:
+    return [line.decode("utf-8") for line in source.splitlines(keepends=True)]
+
+
+def offset(starts: list[int], texts: list[str], position: tuple[int, int], size: int) -> int:
     row, column = position
     if row > len(starts):
         return size
-    return min(starts[row - 1] + column, size)
+    text = texts[row - 1] if row <= len(texts) else ""
+    return min(starts[row - 1] + len(text[:column].encode("utf-8")), size)
 
 
 def kind(info: tokenize.TokenInfo) -> str:
@@ -110,12 +115,13 @@ def kind(info: tokenize.TokenInfo) -> str:
 
 def expected(source: bytes) -> list[str]:
     starts = line_starts(source)
+    texts = line_texts(source)
     rows = []
     for info in tokenize.tokenize(io.BytesIO(source).readline):
         if info.type == tokenize.ENCODING:
             continue
-        start = offset(starts, info.start, len(source))
-        end = offset(starts, info.end, len(source))
+        start = offset(starts, texts, info.start, len(source))
+        end = offset(starts, texts, info.end, len(source))
         rows.append(f"{kind(info)} {start} {end}")
     return rows
 
