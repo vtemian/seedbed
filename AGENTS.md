@@ -1094,6 +1094,17 @@ Known gaps:
 - Each grammar construct has a small Python fixture, accepted or rejected, next to an expected
   output file. Never edit an expected file by hand: regenerate it and review the diff.
 - A test belongs in an existing file when one covers the behaviour.
+- `make corpus-tokens` (not part of `make check`) runs `tools/corpus_tokens.py`, which compares
+  seedbed's tokens with `tokenize`'s on every `.py` file under `sysconfig.get_path("stdlib")` of
+  `python3.14`, `site-packages` excluded: 1870 files, about 5 s on an Apple silicon Mac with one
+  seedbed process per file across all cores. Each file falls in one class: 1863 match; 3 are
+  refused by both (`test/tokenizedata/bad_coding.py`, `bad_coding2.py`, `badsyntax_pep3120.py`);
+  3 are refused by design because they are not UTF-8 or declare another encoding
+  (`test/encoded_modules/module_iso_8859_1.py`, `module_koi8_r.py`,
+  `test/tokenizedata/coding20731.py`); 1 is refused by design because `tokenize` accepts it but
+  `compile` refuses it on the line seedbed refuses (`test/tokenizedata/badsyntax_3131.py`, a `€`
+  in a name, which `tokenize` passes as an error token); 0 differ. A file that seedbed refuses and
+  `tokenize` accepts counts as a difference unless it is one of the two by-design cases.
 
 ## Status
 
