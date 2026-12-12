@@ -843,7 +843,9 @@ The mapping, in `lean/Spec/Peg.lean` terms:
 
 - A rule is `rule [[...], ...]`, a `choice` of one `seq` per alternative. Actions and item names
   are dropped. An alternative that mentions an `invalid_*` rule anywhere, inside a group too, is
-  dropped, as pegen guards it with `p->call_invalid_rules` and skips it in the first pass.
+  dropped. Pegen guards with `p->call_invalid_rules`, and so skips in its first pass, only an
+  alternative whose single item is an `invalid_*` rule; see Known differences below for the one
+  required alternative this drops that pegen tries.
 - A group `( ... )` stays inline (pegen's generated sub-rules are not rules): one alternative of
   one item is that item, of several items a `seq`, several alternatives a `choice`. `[e]` and `e?`
   are `opt`, `e*` `star`, `e+` `plus`, `s.e+` `gather s e`, `&e` `ahead`, `!e` `notAhead`, `~`
@@ -860,7 +862,9 @@ The mapping, in `lean/Spec/Peg.lean` terms:
   `[TYPE_COMMENT]` is `opt never`, which always matches nothing.
 - Left-recursion leaders are computed as pegen's `compute_left_recursives` does, on the whole
   grammar, `invalid_*` rules included: the graph of rules each rule can call before consuming a
-  token (through nullable items), its strongly connected components, a component of one rule
+  token (through nullable items, with pegen's `NullableVisitor`: lookaheads, `&&`, `opt` and `*`
+  are nullable, `~`, `+`, `s.e+`, tokens and keywords are not, a rule is when one of its
+  alternatives is), its strongly connected components, a component of one rule
   when the rule calls itself, and for a larger component the smallest name lying on every cycle.
   The leaders are `dotted_name`, `attr`, `bitwise_or`, `bitwise_xor`, `bitwise_and`,
   `shift_expr`, `sum`, `term`, `primary` and `t_primary`. The only mutual left recursion is
@@ -928,8 +932,28 @@ other stubs (`noMatchStubs`) has other leaders and needs its own ranks.
 `lean/Spec/Spine.lean` is hand-written: `Rule.written` has a `some Body.<rule>` arm for each rule
 the Rust writes in full (the 28 of the spine) and `none` for the rest, the stubs; `Rule.isStub`,
 `spine` and `noMatchBodies` build `Spec.grammar st` from it (see Stubs under Proof template).
-Before the generated file replaced the hand transcription of Phase 1, each of the 28 hand bodies
-was checked equal to the generated one by `rfl`; none differed.
+`lean/Spec/Phase1.lean` keeps the 28 hand bodies of Phase 1 as `Spec.Phase1.<rule>`, copied from
+`lean/Spec/Grammar.lean` at `ce4915d` with only the parameter `{X : Type}` removed (`Rule X` is now
+`Rule`), and `phase1_agrees` proves each equal to the generated `Body.<rule>` by `rfl`.
+
+Known differences from pegen, none of which `phase1_agrees` or the fuel theorems cover:
+
+- One required alternative is dropped that pegen tries in its first pass: `dict`'s
+  `'{' invalid_double_starred_kvpairs '}'` (listing, with the generator's parse of the 199 rules,
+  every dropped alternative that is not a single `invalid_*` item gives only this one). Every alternative of
+  `invalid_double_starred_kvpairs` ends in an action that raises a syntax error, directly or
+  through `invalid_kvpair`, so in pegen the alternative either fails or raises. The spec cannot
+  express a failing action, so it drops the alternative: at that position `dict` gives no match
+  where pegen raises `.error`. Not observed to change which files are accepted.
+- `iterate`, for `star`, `plus` and `gather`, stops when a repetition matches without advancing,
+  where pegen would loop forever. No repetition in `python.gram` can match empty, so it never
+  shows.
+- Rejections made by actions are not modelled: an alternative matches whenever its items do. For
+  example `_PyPegen_concatenate_strings` refuses `b"a" "a"` and `_PyPegen_check_barry_as_flufl`
+  refuses a `NOTEQUAL` token spelled `<>` (and `!=` under `barry_as_FLUFL`); the spec checks
+  neither.
+- The spec has no memoisation, so evaluating it is exponential in the worst case. It serves the
+  proofs and the small `Examples.lean`, not differential testing on large inputs.
 
 ## Proof template
 

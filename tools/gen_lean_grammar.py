@@ -240,14 +240,14 @@ def first_names(item: Node, nullable: set[str]) -> tuple[set[str], bool]:
         return {item.value}, item.value in nullable
     if item.kind == "string":
         return set(), False
-    if item.kind in ("cut", "ahead", "notAhead"):
-        return set(), True
-    if item.kind == "forced":
+    if item.kind == "cut":
+        return set(), False
+    if item.kind in ("ahead", "notAhead", "forced"):
         return set(), True
     if item.kind in ("opt", "star"):
         return first_names(item.items[0], nullable)[0], True
     if item.kind == "plus":
-        return first_names(item.items[0], nullable)
+        return first_names(item.items[0], nullable)[0], False
     if item.kind == "gather":
         return first_names(item.items[1], nullable)[0], False
     names: set[str] = set()
