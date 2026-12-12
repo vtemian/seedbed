@@ -32,10 +32,11 @@ grammar:
 generate:
 	$(PYTHON) tools/gen_xid.py
 	$(PYTHON) tools/gen_tree.py
+	$(PYTHON) tools/gen_lean_grammar.py
 
 generated: generate
-	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/examples/tree/fields.rs
-	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/examples/tree/fields.rs
+	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/examples/tree/fields.rs lean/Spec/Grammar.lean
+	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/examples/tree/fields.rs lean/Spec/Grammar.lean
 
 tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens

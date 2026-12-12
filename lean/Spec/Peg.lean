@@ -30,6 +30,14 @@ inductive Peg (R : Type) where
 
 def Peg.never {R : Type} : Peg R := .choice []
 
+namespace Body
+
+def word (s : String) : List Nat := s.toList.map Char.toNat
+
+def rule {R : Type} (alts : List (List (Peg R))) : Peg R := .choice (alts.map .seq)
+
+end Body
+
 def Peg.isCut {R : Type} : Peg R → Bool
   | .cut => true
   | _ => false
@@ -65,9 +73,10 @@ def Res.outcome {V : Type} : Res V → Outcome V
 structure Grammar (R V : Type) where
   body : R → Peg R
   leftRec : R → Bool
+  leader : R → Option R
   action : List Tok → R → Nat → Nat → PTree V → V
 
-abbrev Seed (R V : Type) := Option (R × Nat × Res V)
+abbrev Seeds (R V : Type) := List (R × Nat × Res V)
 
 def kindAt (toks : List Tok) (p : Nat) : Option TokenKind :=
   (toks[p]?).map Tok.kind
@@ -82,10 +91,15 @@ def softAt (src : List Nat) (toks : List Tok) (p : Nat) (word : List Nat) : Bool
       decide (textOf src t = word)
   | none => false
 
-def seedFor {R V : Type} [DecidableEq R] (seed : Seed R V) (r : R) (p : Nat) : Option (Res V) :=
-  match seed with
-  | some (r0, p0, s) => if r0 = r ∧ p0 = p then some s else none
-  | none => none
+def seedFor {R V : Type} [DecidableEq R] : Seeds R V → R → Nat → Option (Res V)
+  | [], _, _ => none
+  | (r0, p0, s) :: rest, r, p => if r0 = r ∧ p0 = p then some s else seedFor rest r p
+
+def Grammar.keep {R V : Type} [DecidableEq R] (g : Grammar R V) (r : R) (seeds : Seeds R V) :
+    Seeds R V :=
+  match g.leader r with
+  | none => []
+  | some l => seeds.filter fun s => decide (s.1 = l)
 
 def optRes {V : Type} (p : Nat) : Res V → Res V
   | .ok t q => .ok (.opt (some t)) q
@@ -141,7 +155,7 @@ def growLoop {V : Type} (round : Res V → Option (Res V)) : Nat → Res V → N
 section
 
 variable {R V : Type} [DecidableEq R] (src : List Nat) (toks : List Tok)
-  (call : Nat → R → Option (Res V)) (fuel : Nat) (seed : Seed R V)
+  (call : Nat → R → Option (Res V)) (seeds : Seeds R V)
 
 mutual
 
@@ -152,16 +166,16 @@ def exec (e : Peg R) (p : Nat) : Option (Res V) :=
   | .forced k => some (if kindAt toks p = some k then .ok (.tok p) (p + 1) else .error)
   | .cut => some (.ok .empty p)
   | .ref r =>
-    match seedFor seed r p with
+    match seedFor seeds r p with
     | some s => some s
     | none => call p r
   | .seq items => execSeq items false [] p
   | .choice alts => execChoice alts 0 p
   | .opt e => (exec e p).map (optRes p)
-  | .star e => iterate (fun q => exec e q) fuel p []
-  | .plus e => (iterate (fun q => exec e q) fuel p []).map plusRes
+  | .star e => iterate (fun q => exec e q) (toks.length + 1) p []
+  | .plus e => (iterate (fun q => exec e q) (toks.length + 1) p []).map plusRes
   | .gather sep e => (exec e p).bind fun
-    | .ok t q => iterate (fun q => afterSep (exec sep q) (fun q' => exec e q')) fuel q [t]
+    | .ok t q => iterate (fun q => afterSep (exec sep q) (fun q' => exec e q')) (toks.length + 1) q [t]
     | .error => some .error
     | .fail => some .fail
     | .cutFail => some .fail
@@ -195,16 +209,20 @@ end
 end
 
 def run {R V : Type} [DecidableEq R] (g : Grammar R V) (src : List Nat) (toks : List Tok) :
-    Nat → Nat → R → Option (Res V)
-  | 0, _, _ => none
-  | n + 1, p, r =>
-    if g.leftRec r then
-      growLoop (fun best => (exec src toks (run g src toks n) n (some (r, p, best)) (g.body r) p).map
-        (ruleRes g toks r p)) n .fail p
-    else (exec src toks (run g src toks n) n none (g.body r) p).map (ruleRes g toks r p)
+    Nat → Seeds R V → Nat → R → Option (Res V)
+  | 0, _, _, _ => none
+  | n + 1, seeds, p, r =>
+    let go := fun kept =>
+      if g.leftRec r then
+        growLoop (fun best => (exec src toks (run g src toks n ((r, p, best) :: kept))
+          ((r, p, best) :: kept) (g.body r) p).map (ruleRes g toks r p)) (toks.length + 1) .fail p
+      else (exec src toks (run g src toks n kept) kept (g.body r) p).map (ruleRes g toks r p)
+    match g.leader r with
+    | none => go []
+    | some l => go (seeds.filter fun s => decide (s.1 = l))
 
 def parseRule {R V : Type} [DecidableEq R] (g : Grammar R V) (src : List Nat) (toks : List Tok)
     (fuel : Nat) (r : R) (p : Nat) : Option (Outcome V) :=
-  (run g src toks fuel p r).map Res.outcome
+  (run g src toks fuel [] p r).map Res.outcome
 
 end Spec

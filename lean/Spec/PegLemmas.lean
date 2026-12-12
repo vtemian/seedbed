@@ -86,8 +86,8 @@ variable {R V : Type} [DecidableEq R] (src : List Nat) (toks : List Tok)
 mutual
 
 theorem exec_le {call call' : Nat → R → Option (Res V)} (hc : ∀ q r, Le (call q r) (call' q r))
-    {fuel fuel' : Nat} (hf : fuel ≤ fuel') (seed : Seed R V) (e : Peg R) (p : Nat) :
-    Le (exec src toks call fuel seed e p) (exec src toks call' fuel' seed e p) :=
+    (seeds : Seeds R V) (e : Peg R) (p : Nat) :
+    Le (exec src toks call seeds e p) (exec src toks call' seeds e p) :=
   match e with
   | .tok _ => by simp only [exec]; exact Le.refl _
   | .soft _ => by simp only [exec]; exact Le.refl _
@@ -95,67 +95,67 @@ theorem exec_le {call call' : Nat → R → Option (Res V)} (hc : ∀ q r, Le (c
   | .cut => by simp only [exec]; exact Le.refl _
   | .ref r => by
     simp only [exec]
-    cases seedFor seed r p with
+    cases seedFor seeds r p with
     | some s => exact Le.refl _
     | none => exact hc p r
-  | .seq items => by simp only [exec]; exact execSeq_le hc hf seed items false [] p
-  | .choice alts => by simp only [exec]; exact execChoice_le hc hf seed alts 0 p
-  | .opt e => by simp only [exec]; exact Le.map _ (exec_le hc hf seed e p)
+  | .seq items => by simp only [exec]; exact execSeq_le hc seeds items false [] p
+  | .choice alts => by simp only [exec]; exact execChoice_le hc seeds alts 0 p
+  | .opt e => by simp only [exec]; exact Le.map _ (exec_le hc seeds e p)
   | .star e => by
     simp only [exec]
-    exact iterate_le (fun q => exec_le hc hf seed e q) _ _ hf p []
+    exact iterate_le (fun q => exec_le hc seeds e q) _ _ (Nat.le_refl _) p []
   | .plus e => by
     simp only [exec]
-    exact Le.map _ (iterate_le (fun q => exec_le hc hf seed e q) _ _ hf p [])
+    exact Le.map _ (iterate_le (fun q => exec_le hc seeds e q) _ _ (Nat.le_refl _) p [])
   | .gather sep e => by
     simp only [exec]
-    apply Le.bind (exec_le hc hf seed e p)
+    apply Le.bind (exec_le hc seeds e p)
     intro a
     cases a with
     | ok t q =>
       exact iterate_le
-        (fun q => afterSep_le (exec_le hc hf seed sep q) (fun q' => exec_le hc hf seed e q'))
-        _ _ hf q [t]
+        (fun q => afterSep_le (exec_le hc seeds sep q) (fun q' => exec_le hc seeds e q'))
+        _ _ (Nat.le_refl _) q [t]
     | error => exact Le.refl _
     | fail => exact Le.refl _
     | cutFail => exact Le.refl _
-  | .ahead e => by simp only [exec]; exact Le.map _ (exec_le hc hf seed e p)
-  | .notAhead e => by simp only [exec]; exact Le.map _ (exec_le hc hf seed e p)
+  | .ahead e => by simp only [exec]; exact Le.map _ (exec_le hc seeds e p)
+  | .notAhead e => by simp only [exec]; exact Le.map _ (exec_le hc seeds e p)
 termination_by structural e
 
 theorem execSeq_le {call call' : Nat → R → Option (Res V)}
-    (hc : ∀ q r, Le (call q r) (call' q r)) {fuel fuel' : Nat} (hf : fuel ≤ fuel')
-    (seed : Seed R V) (items : List (Peg R)) (cut : Bool) (acc : List (PTree V)) (p : Nat) :
-    Le (execSeq src toks call fuel seed items cut acc p)
-      (execSeq src toks call' fuel' seed items cut acc p) :=
+    (hc : ∀ q r, Le (call q r) (call' q r))
+    (seeds : Seeds R V) (items : List (Peg R)) (cut : Bool) (acc : List (PTree V)) (p : Nat) :
+    Le (execSeq src toks call seeds items cut acc p)
+      (execSeq src toks call' seeds items cut acc p) :=
   match items with
   | [] => by simp only [execSeq]; exact Le.refl _
   | e :: rest => by
     simp only [execSeq]
-    apply Le.bind (exec_le hc hf seed e p)
+    apply Le.bind (exec_le hc seeds e p)
     intro a
     cases a with
-    | ok t q => exact execSeq_le hc hf seed rest _ _ q
+    | ok t q => exact execSeq_le hc seeds rest _ _ q
     | error => exact Le.refl _
     | fail => exact Le.refl _
     | cutFail => exact Le.refl _
 termination_by structural items
 
 theorem execChoice_le {call call' : Nat → R → Option (Res V)}
-    (hc : ∀ q r, Le (call q r) (call' q r)) {fuel fuel' : Nat} (hf : fuel ≤ fuel')
-    (seed : Seed R V) (alts : List (Peg R)) (i : Nat) (p : Nat) :
-    Le (execChoice src toks call fuel seed alts i p)
-      (execChoice src toks call' fuel' seed alts i p) :=
+    (hc : ∀ q r, Le (call q r) (call' q r))
+    (seeds : Seeds R V) (alts : List (Peg R)) (i : Nat) (p : Nat) :
+    Le (execChoice src toks call seeds alts i p)
+      (execChoice src toks call' seeds alts i p) :=
   match alts with
   | [] => by simp only [execChoice]; exact Le.refl _
   | a :: rest => by
     simp only [execChoice]
-    apply Le.bind (exec_le hc hf seed a p)
+    apply Le.bind (exec_le hc seeds a p)
     intro x
     cases x with
     | ok t q => exact Le.refl _
     | error => exact Le.refl _
-    | fail => exact execChoice_le hc hf seed rest _ p
+    | fail => exact execChoice_le hc seeds rest _ p
     | cutFail => exact Le.refl _
 termination_by structural alts
 
@@ -163,29 +163,64 @@ end
 
 variable (g : Grammar R V)
 
-theorem run_le : ∀ n m, n ≤ m → ∀ p r, Le (run g src toks n p r) (run g src toks m p r) := by
+theorem run_succ (n : Nat) (seeds : Seeds R V) (p : Nat) (r : R) :
+    run g src toks (n + 1) seeds p r =
+      if g.leftRec r then
+        growLoop (fun best => (exec src toks (run g src toks n ((r, p, best) :: g.keep r seeds))
+          ((r, p, best) :: g.keep r seeds) (g.body r) p).map (ruleRes g toks r p))
+          (toks.length + 1) .fail p
+      else (exec src toks (run g src toks n (g.keep r seeds)) (g.keep r seeds) (g.body r) p).map
+        (ruleRes g toks r p) := by
+  unfold run Grammar.keep
+  cases g.leader r <;> rfl
+
+theorem run_le : ∀ n m, n ≤ m → ∀ seeds p r,
+    Le (run g src toks n seeds p r) (run g src toks m seeds p r) := by
   intro n
   induction n with
-  | zero => intro m _ p r; exact Le.none _
+  | zero => intro m _ seeds p r; exact Le.none _
   | succ n ih =>
-    intro m hm p r
+    intro m hm seeds p r
     cases m with
     | zero => exact absurd hm (Nat.not_succ_le_zero n)
     | succ m =>
       have hnm : n ≤ m := Nat.le_of_succ_le_succ hm
-      have hc : ∀ q r, Le (run g src toks n q r) (run g src toks m q r) := ih m hnm
-      simp only [run]
+      rw [run_succ, run_succ]
       apply Le.ite
-      · exact growLoop_le (fun best => Le.map _ (exec_le src toks hc hnm _ _ p)) _ _ hnm _ _
-      · exact Le.map _ (exec_le src toks hc hnm none _ p)
+      · exact growLoop_le (fun best => Le.map _ (exec_le src toks (ih m hnm _) _ _ p)) _ _
+          (Nat.le_refl _) _ _
+      · exact Le.map _ (exec_le src toks (ih m hnm _) _ _ p)
 
-theorem run_mono {n m : Nat} (hnm : n ≤ m) {p : Nat} {r : R} {res : Res V}
-    (h : run g src toks n p r = some res) : run g src toks m p r = some res :=
-  run_le src toks g n m hnm p r res h
+theorem run_mono {n m : Nat} (hnm : n ≤ m) {seeds : Seeds R V} {p : Nat} {r : R} {res : Res V}
+    (h : run g src toks n seeds p r = some res) : run g src toks m seeds p r = some res :=
+  run_le src toks g n m hnm seeds p r res h
 
 theorem parseRule_mono {n m : Nat} (hnm : n ≤ m) {r : R} {p : Nat} {o : Outcome V}
     (h : parseRule g src toks n r p = some o) : parseRule g src toks m r p = some o :=
-  Le.map Res.outcome (run_le src toks g n m hnm p r) o h
+  Le.map Res.outcome (run_le src toks g n m hnm [] p r) o h
+
+@[simp] theorem keep_nil (r : R) : g.keep r ([] : Seeds R V) = [] := by
+  unfold Grammar.keep
+  cases g.leader r <;> rfl
+
+theorem keep_keep (r : R) (seeds : Seeds R V) : g.keep r (g.keep r seeds) = g.keep r seeds := by
+  unfold Grammar.keep
+  cases g.leader r with
+  | none => rfl
+  | some l => simp only [List.filter_filter, Bool.and_self]
+
+theorem run_keep (n : Nat) (seeds : Seeds R V) (p : Nat) (r : R) :
+    run g src toks n (g.keep r seeds) p r = run g src toks n seeds p r := by
+  cases n with
+  | zero => rfl
+  | succ n => simp only [run_succ, keep_keep]
+
+theorem run_drop {n : Nat} {seeds : Seeds R V} {r : R} (h : g.keep r seeds = []) (p : Nat) :
+    run g src toks n seeds p r = run g src toks n [] p r := by
+  rw [← run_keep src toks g n seeds p r, h]
+
+theorem keep_none {r : R} (h : g.leader r = none) (seeds : Seeds R V) : g.keep r seeds = [] := by
+  simp only [Grammar.keep, h]
 
 end
 
@@ -375,24 +410,37 @@ theorem ruleRes_fits {R V : Type} {len p : Nat} (g : Grammar R V) (toks : List T
   | fail => exact ResFits.fail
   | cutFail => exact ResFits.fail
 
-def SeedFits {R V : Type} (len : Nat) (seed : Seed R V) : Prop :=
-  ∀ r p s, seed = some (r, p, s) → ResFits len p s
+def SeedFits {R V : Type} (len : Nat) (seeds : Seeds R V) : Prop :=
+  ∀ x ∈ seeds, ResFits len x.2.1 x.2.2
 
-theorem seedFor_fits {R V : Type} [DecidableEq R] {len : Nat} {seed : Seed R V} {r : R} {p : Nat}
-    {s : Res V} (hs : SeedFits len seed) (h : seedFor seed r p = some s) : ResFits len p s := by
-  unfold seedFor at h
-  cases seed with
-  | none => cases h
-  | some x =>
-    obtain ⟨r0, p0, s0⟩ := x
+theorem seedFor_fits {R V : Type} [DecidableEq R] {len : Nat} :
+    ∀ {seeds : Seeds R V} {r : R} {p : Nat} {s : Res V}, SeedFits len seeds →
+      seedFor seeds r p = some s → ResFits len p s
+  | [], _, _, _, _, h => nomatch h
+  | (r0, p0, s0) :: rest, r, p, s, hs, h => by
+    unfold seedFor at h
     by_cases he : r0 = r ∧ p0 = p
     · simp only [he, and_self, ↓reduceIte, Option.some.injEq] at h
       obtain ⟨_, hp⟩ := he
       subst hp
       subst h
-      exact hs r0 p0 s0 rfl
+      exact hs _ List.mem_cons_self
     · simp only [he, ↓reduceIte] at h
-      cases h
+      exact seedFor_fits (fun x hx => hs x (List.mem_cons_of_mem _ hx)) h
+
+theorem SeedFits.keep {R V : Type} [DecidableEq R] {len : Nat} {seeds : Seeds R V}
+    (g : Grammar R V) (r : R) (h : SeedFits len seeds) : SeedFits len (g.keep r seeds) := by
+  unfold Grammar.keep
+  cases g.leader r with
+  | none => exact fun x hx => by cases hx
+  | some l => exact fun x hx => h x (List.mem_filter.mp hx).1
+
+theorem SeedFits.cons {R V : Type} {len : Nat} {seeds : Seeds R V} {r : R} {p : Nat} {s : Res V}
+    (hs : ResFits len p s) (h : SeedFits len seeds) : SeedFits len ((r, p, s) :: seeds) := by
+  intro x hx
+  rcases List.mem_cons.mp hx with rfl | hx
+  · exact hs
+  · exact h x hx
 
 section
 
@@ -401,9 +449,9 @@ variable {R V : Type} [DecidableEq R] (src : List Nat) (toks : List Tok)
 mutual
 
 theorem exec_fits {call : Nat → R → Option (Res V)}
-    (hc : ∀ q r, q ≤ toks.length → Fits toks.length q (call q r)) (fuel : Nat) {seed : Seed R V}
-    (hs : SeedFits toks.length seed) (e : Peg R) (p : Nat) (hp : p ≤ toks.length) :
-    Fits toks.length p (exec src toks call fuel seed e p) :=
+    (hc : ∀ q r, q ≤ toks.length → Fits toks.length q (call q r)) {seeds : Seeds R V}
+    (hs : SeedFits toks.length seeds) (e : Peg R) (p : Nat) (hp : p ≤ toks.length) :
+    Fits toks.length p (exec src toks call seeds e p) :=
   match e with
   | .tok k => by
     simp only [exec]
@@ -426,77 +474,77 @@ theorem exec_fits {call : Nat → R → Option (Res V)}
   | .cut => by simp only [exec]; exact Fits.some (ResFits.stay hp _)
   | .ref r => by
     simp only [exec]
-    cases hseed : seedFor seed r p with
+    cases hseed : seedFor seeds r p with
     | some s => exact Fits.some (seedFor_fits hs hseed)
     | none => exact hc p r hp
-  | .seq items => by simp only [exec]; exact execSeq_fits hc fuel hs items false [] p hp
-  | .choice alts => by simp only [exec]; exact execChoice_fits hc fuel hs alts 0 p hp
+  | .seq items => by simp only [exec]; exact execSeq_fits hc hs items false [] p hp
+  | .choice alts => by simp only [exec]; exact execChoice_fits hc hs alts 0 p hp
   | .opt e => by
     simp only [exec]
-    exact Fits.map (exec_fits hc fuel hs e p hp) (optRes_fits hp)
+    exact Fits.map (exec_fits hc hs e p hp) (optRes_fits hp)
   | .star e => by
     simp only [exec]
-    exact iterate_fits (fun q hq => exec_fits hc fuel hs e q hq) fuel p [] hp
+    exact iterate_fits (fun q hq => exec_fits hc hs e q hq) (toks.length + 1) p [] hp
   | .plus e => by
     simp only [exec]
-    exact Fits.map (iterate_fits (fun q hq => exec_fits hc fuel hs e q hq) fuel p [] hp)
+    exact Fits.map (iterate_fits (fun q hq => exec_fits hc hs e q hq) (toks.length + 1) p [] hp)
       plusRes_fits
   | .gather sep e => by
     simp only [exec]
-    apply Fits.bind (exec_fits hc fuel hs e p hp)
+    apply Fits.bind (exec_fits hc hs e p hp)
     intro a ha
     cases a with
     | ok t q =>
       have hq := ha t q rfl
       exact Fits.widen hq.1 (iterate_fits
-        (fun q hq => afterSep_fits (exec_fits hc fuel hs sep q hq)
-          (fun q' _ hq' => exec_fits hc fuel hs e q' hq')) fuel q [t] hq.2)
+        (fun q hq => afterSep_fits (exec_fits hc hs sep q hq)
+          (fun q' _ hq' => exec_fits hc hs e q' hq')) (toks.length + 1) q [t] hq.2)
     | error => exact Fits.some ResFits.error
     | fail => exact Fits.some ResFits.fail
     | cutFail => exact Fits.some ResFits.fail
   | .ahead e => by
     simp only [exec]
-    exact Fits.map (exec_fits hc fuel hs e p hp) (fun r _ => aheadRes_fits hp r)
+    exact Fits.map (exec_fits hc hs e p hp) (fun r _ => aheadRes_fits hp r)
   | .notAhead e => by
     simp only [exec]
-    exact Fits.map (exec_fits hc fuel hs e p hp) (fun r _ => notAheadRes_fits hp r)
+    exact Fits.map (exec_fits hc hs e p hp) (fun r _ => notAheadRes_fits hp r)
 termination_by structural e
 
 theorem execSeq_fits {call : Nat → R → Option (Res V)}
-    (hc : ∀ q r, q ≤ toks.length → Fits toks.length q (call q r)) (fuel : Nat) {seed : Seed R V}
-    (hs : SeedFits toks.length seed) (items : List (Peg R)) (cut : Bool) (acc : List (PTree V))
+    (hc : ∀ q r, q ≤ toks.length → Fits toks.length q (call q r)) {seeds : Seeds R V}
+    (hs : SeedFits toks.length seeds) (items : List (Peg R)) (cut : Bool) (acc : List (PTree V))
     (p : Nat) (hp : p ≤ toks.length) :
-    Fits toks.length p (execSeq src toks call fuel seed items cut acc p) :=
+    Fits toks.length p (execSeq src toks call seeds items cut acc p) :=
   match items with
   | [] => by simp only [execSeq]; exact Fits.some (ResFits.stay hp _)
   | e :: rest => by
     simp only [execSeq]
-    apply Fits.bind (exec_fits hc fuel hs e p hp)
+    apply Fits.bind (exec_fits hc hs e p hp)
     intro a ha
     cases a with
     | ok t q =>
       have hq := ha t q rfl
-      exact Fits.widen hq.1 (execSeq_fits hc fuel hs rest _ _ q hq.2)
+      exact Fits.widen hq.1 (execSeq_fits hc hs rest _ _ q hq.2)
     | error => exact Fits.some ResFits.error
     | fail => exact Fits.some (by split <;> first | exact ResFits.cutFail | exact ResFits.fail)
     | cutFail => exact Fits.some (by split <;> first | exact ResFits.cutFail | exact ResFits.fail)
 termination_by structural items
 
 theorem execChoice_fits {call : Nat → R → Option (Res V)}
-    (hc : ∀ q r, q ≤ toks.length → Fits toks.length q (call q r)) (fuel : Nat) {seed : Seed R V}
-    (hs : SeedFits toks.length seed) (alts : List (Peg R)) (i : Nat) (p : Nat)
+    (hc : ∀ q r, q ≤ toks.length → Fits toks.length q (call q r)) {seeds : Seeds R V}
+    (hs : SeedFits toks.length seeds) (alts : List (Peg R)) (i : Nat) (p : Nat)
     (hp : p ≤ toks.length) :
-    Fits toks.length p (execChoice src toks call fuel seed alts i p) :=
+    Fits toks.length p (execChoice src toks call seeds alts i p) :=
   match alts with
   | [] => by simp only [execChoice]; exact Fits.some ResFits.fail
   | a :: rest => by
     simp only [execChoice]
-    apply Fits.bind (exec_fits hc fuel hs a p hp)
+    apply Fits.bind (exec_fits hc hs a p hp)
     intro x hx
     cases x with
     | ok t q => exact Fits.some (ResFits.retag hx _)
     | error => exact Fits.some ResFits.error
-    | fail => exact execChoice_fits hc fuel hs rest _ p hp
+    | fail => exact execChoice_fits hc hs rest _ p hp
     | cutFail => exact Fits.some ResFits.fail
 termination_by structural alts
 
@@ -504,40 +552,39 @@ end
 
 variable (g : Grammar R V)
 
-theorem run_fits : ∀ n p r, p ≤ toks.length → Fits toks.length p (run g src toks n p r) := by
+theorem run_fits : ∀ n seeds p r, SeedFits toks.length seeds → p ≤ toks.length →
+    Fits toks.length p (run g src toks n seeds p r) := by
   intro n
   induction n with
-  | zero => intro p r _; exact Fits.none
+  | zero => intro seeds p r _ _; exact Fits.none
   | succ n ih =>
-    intro p r hp
-    have hc : ∀ q r, q ≤ toks.length → Fits toks.length q (run g src toks n q r) :=
-      fun q r hq => ih q r hq
-    simp only [run]
+    intro seeds p r hs hp
+    rw [run_succ src toks g]
     split
-    · apply growLoop_fits _ n .fail p ResFits.fail
+    · apply growLoop_fits _ _ .fail p ResFits.fail
       intro best hb
-      have hseed : SeedFits toks.length (some (r, p, best)) := by
-        intro r0 p0 s0 he
-        cases he
-        exact hb
-      exact Fits.map (exec_fits src toks hc n hseed _ p hp) (ruleRes_fits g toks r)
-    · have hseed : SeedFits (R := R) (V := V) toks.length none := fun _ _ _ he => nomatch he
-      exact Fits.map (exec_fits src toks hc n hseed _ p hp) (ruleRes_fits g toks r)
+      have hseed := SeedFits.cons (r := r) hb (hs.keep g r)
+      exact Fits.map (exec_fits src toks (fun q r' hq => ih _ q r' hseed hq) hseed _ p hp)
+        (ruleRes_fits g toks r)
+    · have hseed := hs.keep g r
+      exact Fits.map (exec_fits src toks (fun q r' hq => ih _ q r' hseed hq) hseed _ p hp)
+        (ruleRes_fits g toks r)
 
-theorem run_bounds {n p : Nat} {r : R} {t : PTree V} {q : Nat} (hp : p ≤ toks.length)
-    (h : run g src toks n p r = some (.ok t q)) : p ≤ q ∧ q ≤ toks.length :=
-  run_fits src toks g n p r hp _ h t q rfl
+theorem run_bounds {n p : Nat} {seeds : Seeds R V} {r : R} {t : PTree V} {q : Nat}
+    (hs : SeedFits toks.length seeds) (hp : p ≤ toks.length)
+    (h : run g src toks n seeds p r = some (.ok t q)) : p ≤ q ∧ q ≤ toks.length :=
+  run_fits src toks g n seeds p r hs hp _ h t q rfl
 
 theorem parseRule_bounds {n p : Nat} {r : R} {v : V} {q : Nat} (hp : p ≤ toks.length)
     (h : parseRule g src toks n r p = some (.matched v q)) : p ≤ q ∧ q ≤ toks.length := by
   unfold parseRule at h
-  cases hr : run g src toks n p r with
+  cases hr : run g src toks n [] p r with
   | none => rw [hr] at h; cases h
   | some res =>
     rw [hr] at h
     cases res with
     | ok t q' =>
-      have hb := run_bounds src toks g hp hr
+      have hb := run_bounds src toks g (fun _ hx => by cases hx) hp hr
       cases t <;> simp only [Option.map_some, Res.outcome, Option.some.injEq,
         reduceCtorEq] at h
       cases h

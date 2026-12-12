@@ -87,7 +87,7 @@ abbrev emptyTree : tree.Tree :=
   ⟨alloc.vec.Vec.new tree.Node, alloc.vec.Vec.new tree.NodeId, alloc.vec.Vec.new text.TextRange,
     alloc.vec.Vec.new (Option tree.NodeId), alloc.vec.Vec.new tree.CmpOperator, 0#u32⟩
 
-theorem start_state {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : Slice U8)
+theorem start_state (st : Spec.Stubs) (src : Slice U8)
     (tokens : alloc.vec.Vec token.Token) (memo : alloc.vec.Vec MemoRow)
     (hu : AllUnknown memo.val)
     (h32 : U32.max < Usize.max) (hlen : tokens.val.length + 2 ≤ Usize.max) :
@@ -109,7 +109,7 @@ theorem parse_returns (source : Slice U8) (tokens : Slice token.Token)
   unfold parse
   step as ⟨k, hk⟩
   step*
-  · obtain ⟨hg, hr, _, _⟩ := start_state (X := Empty) Spec.noMatchStubs source k memo memo_post1 h32 (by scalar_tac)
+  · obtain ⟨hg, hr, _, _⟩ := start_state Spec.noMatchStubs source k memo memo_post1 h32 (by scalar_tac)
     step with parse_file_total k MAX_DEPTH source _ 0#usize hg hr (by simp) as ⟨r, s', g1, g2, g3⟩
     step*
     first

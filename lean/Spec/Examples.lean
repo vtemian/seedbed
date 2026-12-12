@@ -8,9 +8,9 @@ def lex (ts : List (TokenKind × Nat × Nat)) : List Tok :=
   ts.map fun (k, s, e) => ⟨k, s, e⟩
 
 def check (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome Value) :=
-  parseFile (noMatchStubs (X := Empty)) (Body.word src) (lex ts) 1000
+  parseFile (noMatchStubs) (Body.word src) (lex ts) 1000
 
-def testBody : Rule Empty → Peg (Rule Empty)
+def testBody : Rule → Peg Rule
   | .compare_op_bitwise_or_pair => .choice [.seq [.tok .Less, .ref .bitwise_or]]
   | .arguments => .choice [.seq [.ref .expression, .ahead (.tok .Rpar)]]
   | .slices => .choice [.seq [.ref .expression]]
@@ -21,7 +21,7 @@ def testBody : Rule Empty → Peg (Rule Empty)
   | .yield_expr => .choice [.seq [.tok .KwYield]]
   | _ => Peg.never
 
-def testAction (toks : List Tok) (r : Rule Empty) (p q : Nat) (t : PTree Value) : Value :=
+def testAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r, t with
   | .compare_op_bitwise_or_pair, .alt 0 (.seq [.tok _, .val (.node n)]) => .cmp .Lt n
@@ -34,9 +34,10 @@ def testAction (toks : List Tok) (r : Rule Empty) (p q : Nat) (t : PTree Value) 
   | .yield_expr, .alt 0 (.seq [.tok _]) => .node (.ext "Yield" [] sp)
   | _, _ => .none
 
-def testStubs : Stubs Empty where
+def testStubs : Stubs where
   body := testBody
   leftRec _ := false
+  leader _ := none
   action := testAction
 
 def checkStubs (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome Value) :=
@@ -223,15 +224,15 @@ theorem call_with_argument_refused_while_arguments_is_stubbed :
 
 def cutToks : List Tok := [⟨.Name, 0, 1⟩, ⟨.EndOfFile, 1, 1⟩]
 
-def noRules : Nat → Rule Empty → Option (Res Value) := fun _ _ => none
+def noRules : Nat → Rule → Option (Res Value) := fun _ _ => none
 
-example : (match exec [120] cutToks noRules 10 none
+example : (match exec [120] cutToks noRules []
     (.choice [.seq [.seq [.tok .Name, .cut, .tok .Plus], .tok .Minus], .seq [.tok .Name]]) 0 with
     | some (.ok (.alt 1 (.seq [.tok 0])) 1) => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match exec [120] cutToks noRules 10 none
+example : (match exec [120] cutToks noRules []
     (.choice [.seq [.tok .Name, .cut, .tok .Plus], .seq [.tok .Name]]) 0 with
     | some .fail => true
     | _ => false) = true := by
@@ -274,6 +275,74 @@ example : (match checkStubs "if x: pass" [(.KwIf, 0, 2), (.Name, 3, 4), (.Colon,
 
 example : (match checkStubs "(yield)" [(.Lpar, 0, 1), (.KwYield, 1, 6), (.Rpar, 6, 7), (.Newline, 7, 7), (.EndOfFile, 7, 7)] with
     | some (.matched (.node (.module [.expr (.ext "Yield" [] ⟨1, 6⟩) ⟨0, 7⟩])) 5) => true
+    | _ => false) = true := by
+  decide +kernel
+
+def flatPasses : List (TokenKind × Nat × Nat) :=
+  [(.KwPass, 0, 4), (.Newline, 4, 5), (.KwPass, 5, 9), (.Newline, 9, 10), (.KwPass, 10, 14), (.Newline, 14, 15),
+    (.KwPass, 15, 19), (.Newline, 19, 20), (.KwPass, 20, 24), (.Newline, 24, 25), (.KwPass, 25, 29), (.Newline, 29, 30),
+    (.KwPass, 30, 34), (.Newline, 34, 35), (.KwPass, 35, 39), (.Newline, 39, 40), (.KwPass, 40, 44), (.Newline, 44, 45),
+    (.KwPass, 45, 49), (.Newline, 49, 50), (.KwPass, 50, 54), (.Newline, 54, 55), (.KwPass, 55, 59), (.Newline, 59, 60),
+    (.KwPass, 60, 64), (.Newline, 64, 65), (.KwPass, 65, 69), (.Newline, 69, 70), (.KwPass, 70, 74), (.Newline, 74, 75),
+    (.KwPass, 75, 79), (.Newline, 79, 80), (.KwPass, 80, 84), (.Newline, 84, 85), (.KwPass, 85, 89), (.Newline, 89, 90),
+    (.KwPass, 90, 94), (.Newline, 94, 95), (.KwPass, 95, 99), (.Newline, 99, 100), (.KwPass, 100, 104), (.Newline, 104, 105),
+    (.KwPass, 105, 109), (.Newline, 109, 110), (.KwPass, 110, 114), (.Newline, 114, 115), (.KwPass, 115, 119), (.Newline, 119, 120),
+    (.KwPass, 120, 124), (.Newline, 124, 125), (.KwPass, 125, 129), (.Newline, 129, 130), (.KwPass, 130, 134), (.Newline, 134, 135),
+    (.KwPass, 135, 139), (.Newline, 139, 140), (.KwPass, 140, 144), (.Newline, 144, 145), (.KwPass, 145, 149), (.Newline, 149, 150),
+    (.KwPass, 150, 154), (.Newline, 154, 155), (.KwPass, 155, 159), (.Newline, 159, 160), (.KwPass, 160, 164), (.Newline, 164, 165),
+    (.KwPass, 165, 169), (.Newline, 169, 170), (.KwPass, 170, 174), (.Newline, 174, 175), (.KwPass, 175, 179), (.Newline, 179, 180),
+    (.KwPass, 180, 184), (.Newline, 184, 185), (.KwPass, 185, 189), (.Newline, 189, 190), (.KwPass, 190, 194), (.Newline, 194, 195),
+    (.KwPass, 195, 199), (.Newline, 199, 200), (.KwPass, 200, 204), (.Newline, 204, 205), (.KwPass, 205, 209), (.Newline, 209, 210),
+    (.KwPass, 210, 214), (.Newline, 214, 215), (.KwPass, 215, 219), (.Newline, 219, 220), (.KwPass, 220, 224), (.Newline, 224, 225),
+    (.KwPass, 225, 229), (.Newline, 229, 230), (.KwPass, 230, 234), (.Newline, 234, 235), (.KwPass, 235, 239), (.Newline, 239, 240),
+    (.KwPass, 240, 244), (.Newline, 244, 245), (.KwPass, 245, 249), (.Newline, 249, 250),
+    (.EndOfFile, 250, 250)]
+
+example : (match parseFile noMatchStubs (Body.word (String.join (List.replicate 50 "pass\n")))
+    (lex flatPasses) 40 with
+    | some (.matched _ 101) => true
+    | _ => false) = true := by
+  decide +kernel
+
+def flatSum : List (TokenKind × Nat × Nat) :=
+  [(.Name, 0, 1), (.Plus, 2, 3), (.Name, 4, 5), (.Plus, 6, 7), (.Name, 8, 9), (.Plus, 10, 11),
+    (.Name, 12, 13), (.Plus, 14, 15), (.Name, 16, 17), (.Plus, 18, 19), (.Name, 20, 21), (.Plus, 22, 23),
+    (.Name, 24, 25), (.Plus, 26, 27), (.Name, 28, 29), (.Plus, 30, 31), (.Name, 32, 33), (.Plus, 34, 35),
+    (.Name, 36, 37), (.Plus, 38, 39), (.Name, 40, 41), (.Plus, 42, 43), (.Name, 44, 45), (.Plus, 46, 47),
+    (.Name, 48, 49), (.Plus, 50, 51), (.Name, 52, 53), (.Plus, 54, 55), (.Name, 56, 57), (.Plus, 58, 59),
+    (.Name, 60, 61), (.Plus, 62, 63), (.Name, 64, 65), (.Plus, 66, 67), (.Name, 68, 69), (.Plus, 70, 71),
+    (.Name, 72, 73), (.Plus, 74, 75), (.Name, 76, 77), (.Plus, 78, 79), (.Name, 80, 81), (.Plus, 82, 83),
+    (.Name, 84, 85), (.Plus, 86, 87), (.Name, 88, 89), (.Plus, 90, 91), (.Name, 92, 93), (.Plus, 94, 95),
+    (.Name, 96, 97), (.Plus, 98, 99), (.Name, 100, 101), (.Plus, 102, 103), (.Name, 104, 105), (.Plus, 106, 107),
+    (.Name, 108, 109), (.Plus, 110, 111), (.Name, 112, 113), (.Plus, 114, 115), (.Name, 116, 117),
+    (.Newline, 117, 117), (.EndOfFile, 117, 117)]
+
+example : (match parseFile noMatchStubs (Body.word (" + ".intercalate (List.replicate 30 "a")))
+    (lex flatSum) 40 with
+    | some (.matched _ 61) => true
+    | _ => false) = true := by
+  decide +kernel
+
+def dotted : List Tok := lex [(.Name, 0, 1), (.Dot, 1, 2), (.Name, 2, 3), (.Dot, 3, 4), (.Name, 4, 5),
+  (.Lpar, 5, 6), (.EndOfFile, 6, 6)]
+
+example : (match parseRule (grammar pegenStubs) (Body.word "a.b.c(") dotted 6 .name_or_attr 0 with
+    | some (.matched _ 5) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match parseRule (grammar pegenStubs) (Body.word "a.b.c(") dotted 6 .attr 0 with
+    | some (.matched _ 5) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match parseRule (grammar pegenStubs) (Body.word "a.b.c(") dotted 6 .attr 4 with
+    | some .noMatch => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match parseRule (grammar pegenStubs) (Body.word "a.b.c(") dotted 6 .name_or_attr 4 with
+    | some (.matched _ 5) => true
     | _ => false) = true := by
   decide +kernel
 

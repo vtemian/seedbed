@@ -4,9 +4,9 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_python.parser
 
 section
-variable {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
+variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
 
-macro "assign_unfold" : tactic => `(tactic| simp [Spec.parseRule, Spec.run,
+macro "assign_unfold" : tactic => `(tactic| simp [Spec.parseRule, Spec.run_succ,
   grammar_body, grammar_leftRec, grammar_action, Spec.spine, Spec.Rule.isStub,
   Spec.Rule.leftRecursive, Spec.Rule.written, Spec.Body.assignment_expression, Spec.Body.rule,
   Spec.exec, Spec.execChoice, Spec.execSeq, Spec.ruleRes, Spec.spineAction,
@@ -23,7 +23,7 @@ theorem spec_assign_no (n p : Nat)
 
 theorem spec_assign_hit (n p : Nat) (h1 : Spec.kindAt toks p = some .Name)
     (h2 : Spec.kindAt toks (p + 1) = some .ColonEqual) (v : Spec.Node) (q : Nat)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 2) .expression = some (.ok (.val (.node v)) q)) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 2) .expression = some (.ok (.val (.node v)) q)) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .assignment_expression p =
       some (.matched (.node (.namedExpr (.name .Store (Spec.tokSpan toks p)) v
         (Spec.extra toks p q))) q) := by
@@ -31,23 +31,23 @@ theorem spec_assign_hit (n p : Nat) (h1 : Spec.kindAt toks p = some .Name)
 
 theorem spec_assign_fail (n p : Nat) (h1 : Spec.kindAt toks p = some .Name)
     (h2 : Spec.kindAt toks (p + 1) = some .ColonEqual)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 2) .expression = some .fail) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 2) .expression = some .fail) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .assignment_expression p = some .noMatch := by
   assign_close
 
 theorem spec_assign_err (n p : Nat) (h1 : Spec.kindAt toks p = some .Name)
     (h2 : Spec.kindAt toks (p + 1) = some .ColonEqual)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 2) .expression = some .error) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 2) .expression = some .error) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .assignment_expression p = some .error := by
   assign_close
 
 theorem spec_assign_none (n p : Nat) (h1 : Spec.kindAt toks p = some .Name)
     (h2 : Spec.kindAt toks (p + 1) = some .ColonEqual)
-    (hres : Spec.run (Spec.grammar st) src toks n (p + 2) .expression = none) :
+    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 2) .expression = none) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .assignment_expression p = none := by
   assign_close
 
-theorem ans_lift {r r' : Spec.Rule X} {p p' : Nat} {o o' : Spec.Outcome Spec.Value}
+theorem ans_lift {r r' : Spec.Rule} {p p' : Nat} {o o' : Spec.Outcome Spec.Value}
     (hstep : ∀ n, Spec.parseRule (Spec.grammar st) src toks n r' p' = some o →
       Spec.parseRule (Spec.grammar st) src toks (n + 1) r p = some o')
     (h : SpecAns st src toks r' p' o) : SpecAns st src toks r p o' := by
@@ -129,7 +129,7 @@ theorem tokSpan_spec (toks : alloc.vec.Vec token.Token) (p : Nat) (hp : p < toks
     Spec.tokSpan (specToks toks) p = specSpan (toks.val[p]).range := by
   simp [Spec.tokSpan, specToks, specTok, specSpan, hp]
 
-theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
+theorem parse_assignment_expression_step (st : Spec.Stubs)
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
     (hE : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .expression expression.parse_expression c) :
     RuleSpec st toks src .assignment_expression expression.parse_assignment_expression b := by

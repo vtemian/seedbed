@@ -142,31 +142,31 @@ theorem Means.grow {l l' : View} {id : tree.NodeId} {n : Spec.Node} (h : Means l
   obtain ⟨k, hk⟩ := h
   exact ⟨k, meaning_le hp k id n hk⟩
 
-def SpecAns {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
-    (rule : Spec.Rule X) (p : Nat) (o : Spec.Outcome Spec.Value) : Prop :=
+def SpecAns (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+    (rule : Spec.Rule) (p : Nat) (o : Spec.Outcome Spec.Value) : Prop :=
   ∃ n₀, ∀ n, n₀ ≤ n → Spec.parseRule (Spec.grammar st) src toks n rule p = some o
 
-theorem SpecAns.of_fuel {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
-    {toks : List Spec.Tok} {rule : Spec.Rule X} {p n : Nat} {o : Spec.Outcome Spec.Value}
+theorem SpecAns.of_fuel {st : Spec.Stubs} {src : List Nat}
+    {toks : List Spec.Tok} {rule : Spec.Rule} {p n : Nat} {o : Spec.Outcome Spec.Value}
     (h : Spec.parseRule (Spec.grammar st) src toks n rule p = some o) :
     SpecAns st src toks rule p o :=
   ⟨n, fun _ hm => Spec.parseRule_mono src toks _ hm h⟩
 
-theorem SpecAns.unique {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
-    {toks : List Spec.Tok} {rule : Spec.Rule X} {p : Nat} {o o' : Spec.Outcome Spec.Value}
+theorem SpecAns.unique {st : Spec.Stubs} {src : List Nat}
+    {toks : List Spec.Tok} {rule : Spec.Rule} {p : Nat} {o o' : Spec.Outcome Spec.Value}
     (h : SpecAns st src toks rule p o) (h' : SpecAns st src toks rule p o') : o = o' := by
   obtain ⟨n, hn⟩ := h
   obtain ⟨n', hn'⟩ := h'
   have e := (hn (max n n') (Nat.le_max_left _ _)).symm.trans (hn' (max n n') (Nat.le_max_right _ _))
   exact Option.some.inj e
 
-theorem parseRule_zero {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
-    (toks : List Spec.Tok) (rule : Spec.Rule X) (p : Nat) :
+theorem parseRule_zero (st : Spec.Stubs) (src : List Nat)
+    (toks : List Spec.Tok) (rule : Spec.Rule) (p : Nat) :
     Spec.parseRule (Spec.grammar st) src toks 0 rule p = none := by
   simp [Spec.parseRule, Spec.run]
 
-def Agrees {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
-    (rule : Spec.Rule X) (p fuel : Nat) (nodes : View) :
+def Agrees (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+    (rule : Spec.Rule) (p fuel : Nat) (nodes : View) :
     core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
   | .Ok none => SpecAns st src toks rule p .noMatch
   | .Ok (some hit) => ∃ v, SpecAns st src toks rule p (.matched (.node v) hit.«end».val) ∧
@@ -175,7 +175,7 @@ def Agrees {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks
   | .Err (.TooDeep _) => Spec.parseRule (Spec.grammar st) src toks fuel rule p = none
   | .Err .TooLarge => nodes.Big
 
-def specRule {X : Type} : Memoized → Spec.Rule X
+def specRule : Memoized → Spec.Rule
   | .SimpleStmt => .simple_stmt
   | .StarExpression => .star_expression
   | .Expression => .expression
@@ -196,7 +196,7 @@ abbrev Seeds := Memoized → Nat → Option (Spec.Res Spec.Value)
 
 def noSeeds : Seeds := fun _ _ => none
 
-def EntryOk {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
+def EntryOk (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
     (nodes : View) (rule : Memoized) (i : Nat) : Memo → Prop
   | .Unknown => True
   | .NoMatch => SpecAns st src toks (specRule rule) i .noMatch
@@ -208,15 +208,15 @@ def SeedOk (nodes : View) : Spec.Res Spec.Value → Memo → Prop
   | .ok (.val (.node v)) q, .Matched node e => e.val = q ∧ Means nodes node v
   | _, _ => False
 
-def MemoCorrect {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
+def MemoCorrect (st : Spec.Stubs) (src : List Nat)
     (toks : List Spec.Tok) (seeds : Seeds) (nodes : View) (memo : List MemoRow) : Prop :=
-  (∀ rule i best, seeds rule i = some best → (specRule (X := X) rule).leftRecursive = true) ∧
+  (∀ rule i best, seeds rule i = some best → (specRule rule).leftRecursive = true) ∧
   ∀ i (h : i < memo.length) rule,
     match seeds rule i with
     | some best => SeedOk nodes best (memoAt memo[i] rule)
     | none => EntryOk st src toks nodes rule i (memoAt memo[i] rule)
 
-theorem EntryOk.grow {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
+theorem EntryOk.grow {st : Spec.Stubs} {src : List Nat}
     {toks : List Spec.Tok} {l l' : View} {rule : Memoized} {i : Nat} {e : Memo}
     (h : EntryOk st src toks l rule i e) (hp : l.Sub l') : EntryOk st src toks l' rule i e := by
   cases e with
@@ -232,7 +232,7 @@ theorem SeedOk.grow {l l' : View} {best : Spec.Res Spec.Value} {e : Memo}
   | .fail, .NoMatch, _ => trivial
   | .ok (.val (.node v)) q, .Matched node e, ⟨h1, h2⟩ => exact ⟨h1, h2.grow hp⟩
 
-theorem MemoCorrect.grow {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
+theorem MemoCorrect.grow {st : Spec.Stubs} {src : List Nat}
     {toks : List Spec.Tok} {seeds : Seeds} {l l' : View} {memo : List MemoRow}
     (h : MemoCorrect st src toks seeds l memo) (hp : l.Sub l') :
     MemoCorrect st src toks seeds l' memo := by
@@ -243,7 +243,7 @@ theorem MemoCorrect.grow {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : L
   | some best => exact fun h2 => h2.grow hp
   | none => exact fun h2 => h2.grow hp
 
-theorem MemoCorrect.unknown {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
+theorem MemoCorrect.unknown (st : Spec.Stubs) (src : List Nat)
     (toks : List Spec.Tok) (nodes : View) (memo : List MemoRow)
     (hu : ∀ i (h : i < memo.length) rule, memoAt memo[i] rule = .Unknown) :
     MemoCorrect st src toks noSeeds nodes memo := by
