@@ -1458,8 +1458,18 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   closing brace of both `interpolated_text` and `close_bracket` on `.field .expression`);
   `lex_string_end_eq` (`interpolated_text`'s closing-quote branch); and `lex_string_start_stack`
   (`fstring_start (stack state) (templateOf kind) s pos`, `TooManyNestedStrings` included), given
-  the quote at `pos + (string_prefix (s.drop pos)).length`, `raw = raw_prefix p`, and `hn`, the
-  length of the `FSTRING_START` or `TSTRING_START` longest match, not proved yet.
+  `source.len() + 3 ≤ usize::MAX`, the quote at `quote_at = pos + p.length` for
+  `p = string_prefix (s.drop pos)`, `raw = raw_prefix p`, and that the kind's prefix rule
+  (`fstringprefix`, or `tstringprefix` for a template) accepts `p`. The length of the
+  `FSTRING_START` or `TSTRING_START` match is `start_longest` (`StringStart.lean`): when that
+  prefix rule accepts `p = string_prefix w` and a quote `q` follows `p`, the longest match is
+  `p.length` plus 3 if the two bytes after `q` are `q`, else 1. `interpolation_prefix_eq`: when
+  `prefix = prefix_bits p`, `string.interpolation prefix` gives `(Format, raw_prefix p)` exactly
+  when `fstringprefix` accepts `p`, `(Template, raw_prefix p)` exactly when `tstringprefix` does,
+  and `none` otherwise. `lex_quoted_stack` (`StackQuoted.lean`): when `scan_prefix source pos`
+  returns `(quote_at, prefix)` and a quote sits at `quote_at`, in code mode (`text_mode (stack
+  state) = none`), `lex_quoted` moves as the specification's `quoted (stack state) s pos`, its
+  choice between `strings` (stack unchanged) and `fstring_start`.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1489,13 +1499,10 @@ of them the keyword lookup, `operator` and the name scanner (`decode`, `start_wi
 Strings, f-strings and t-strings are specified in `Strings.lean` and `FStrings.lean`, with 92
 checks in `lean/Spec/Lexical/StringExamples.lean`; of them the prefix scanner (`scan_prefix`)
 and plain string and bytes literals (`lex_string`) are proved equal to the Rust, and so is the
-f-string and t-string middle scanner (`scan_text`); the rest of f-strings and t-strings
-(`lex_quoted` with an interpolation prefix, `lex_text` and `lex_operator` as a whole) is not
-yet; the context stack's steps are (part (c1) above), except two lemmas `lex_string_start`
-needs: `hn` of `lex_string_start_stack`, that `(seqs [fstringprefix, string_quote]).longest w`
-(or `tstringprefix`) is `p.length` plus the opening quote's width when that prefix rule accepts
-`p = string_prefix w` and a quote follows `p`, and the link from `string.interpolation prefix =
-some (kind, raw)` to that acceptance and to `raw = raw_prefix p`. That `tokenize` as a whole equals `Spec.Lexical.tokens` is not proved, and
+f-string and t-string middle scanner (`scan_text`), and so is `lex_quoted`, the choice between a
+plain string and an f-string or t-string start (part (c1) above); the rest of f-strings and
+t-strings (`lex_text` and `lex_operator` as a whole) is not yet, though the context stack's
+steps they need are (part (c1) above). That `tokenize` as a whole equals `Spec.Lexical.tokens` is not proved, and
 `Spec.Lexical.tokens` does not exist yet. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
 for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
 lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
@@ -1671,6 +1678,15 @@ its `#[cfg(test)]` line.
   this import set `branch` arrives as `r = unbranch cf` (`cases cf`); `scalar_tac` loops when two
   hypotheses rewrite into each other (`l = levels - 1` and `levels = l + 1`); `step` already
   closes the trivial parts of a post such as `Emitted`.
+- Batch 12 proofs, part (c1), second commit (the f-string start without an assumed match length),
+  added 378 lines to `lean/Proofs/Lexical/`: `StringStart.lean` 267, `StackQuoted.lean` 111, and
+  changed `StackStart.lean` (184 to 191 lines): its hypothesis on the `FSTRING_START` match length
+  became the hypothesis that the prefix rule accepts the prefix, which `lex_quoted_stack` derives
+  from `string.interpolation`. No Rust, no specification and no other proof changed. Each new
+  module builds in under 10 s. The core step: a prefix accepted by `fstringprefix` or
+  `tstringprefix` is made of distinct prefix letters, and a quote is not a prefix letter, so
+  `string_prefix` of the input is exactly that prefix (`string_prefix_letters`); the dispatch
+  uses the `words 5` table and `decide +kernel`, as `prefix_kind` does.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of

@@ -1,15 +1,12 @@
 import Proofs.Lexical.StackEnd
 import Proofs.Lexical.StringLex
+import Proofs.Lexical.StringStart
 open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
 
 open Spec.Lexical seedbed_python seedbed_python.lexer seedbed_python.lexer.interpolated_string
   Proofs.Lexical.Middles seedbed_python.parser Proofs.Lexical.Strings
-
-def templateOf : Interpolation → Bool
-  | .Format => false
-  | .Template => true
 
 theorem code_all (state : Lexer) (hs : StackInv state) (hcode : text_mode (stack state) = none) :
     ∀ d ∈ live state, d.part = .Field := by
@@ -99,12 +96,8 @@ theorem lex_string_start_stack (source : Slice U8) (state : Lexer) (quote_at : U
       (string_prefix ((specSrc source).drop state.pos.val)).length)
     (hq : (specSrc source).getD quote_at.val 0 = 39 ∨ (specSrc source).getD quote_at.val 0 = 34)
     (hraw : raw = raw_prefix (string_prefix ((specSrc source).drop state.pos.val)))
-    (hn : (if templateOf kind then TSTRING_START else FSTRING_START).longest
-        ((specSrc source).drop state.pos.val) =
-      some ((string_prefix ((specSrc source).drop state.pos.val)).length +
-        if (specSrc source).getD (quote_at.val + 1) 0 = (specSrc source).getD quote_at.val 0 ∧
-          (specSrc source).getD (quote_at.val + 2) 0 = (specSrc source).getD quote_at.val 0
-        then 3 else 1)) :
+    (hp : (if templateOf kind then tstringprefix else fstringprefix).accepts
+      (string_prefix ((specSrc source).drop state.pos.val)) = true) :
     lex_string_start source state quote_at kind raw ⦃ r => Moves state r
       (fstring_start (stack state) (templateOf kind) (specSrc source) state.pos.val) ⦄ := by
   have hlt : quote_at.val < source.length :=
@@ -118,6 +111,20 @@ theorem lex_string_start_stack (source : Slice U8) (state : Lexer) (quote_at : U
       (specSrc source).getD quote_at.val 0 :: (specSrc source).drop (quote_at.val + 1) := by
     rw [List.drop_eq_getElem_cons hsl]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hsl]
+  have hn : (if templateOf kind then TSTRING_START else FSTRING_START).longest
+        ((specSrc source).drop state.pos.val) =
+      some ((string_prefix ((specSrc source).drop state.pos.val)).length +
+        if (specSrc source).getD (quote_at.val + 1) 0 = (specSrc source).getD quote_at.val 0 ∧
+          (specSrc source).getD (quote_at.val + 2) 0 = (specSrc source).getD quote_at.val 0
+        then 3 else 1) := by
+    have hw : ((specSrc source).drop state.pos.val).drop
+        (string_prefix ((specSrc source).drop state.pos.val)).length =
+        (specSrc source).getD quote_at.val 0 :: (specSrc source).drop (quote_at.val + 1) := by
+      rw [List.drop_drop, ← hqa]
+      exact hdrop
+    have h := start_longest (templateOf kind) _ _ _ hq hw hp
+    rw [Spec.Lexical.drop_getD, Spec.Lexical.drop_getD] at h
+    exact h
   have hopen := opening_eq _ hq ((specSrc source).drop (quote_at.val + 1))
   rw [← hdrop, Spec.Lexical.drop_getD, Spec.Lexical.drop_getD] at hopen
   unfold interpolated_string.lex_string_start fstring_start
