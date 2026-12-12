@@ -1,0 +1,12 @@
+a = 1if x else 2
+b = [1for y in z]
+c = 1or 2
+d = 0x1if 1 else 2
+e = 1in x
+f = 1is x
+g = 1not in x
+h = 1and 2
+i = 0b1if 1 else 2
+j = 1.5if x else 2.j
+k = 1jif x else 0
+l = 1if 1else 2

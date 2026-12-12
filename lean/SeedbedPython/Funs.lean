@@ -152,32 +152,8 @@ def lexer.cursor.scan_name
   (source : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
   lexer.cursor.scan_name_loop source start
 
-/-- [seedbed_python::lexer::cursor::scan_digits]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 35:4-37:5 -/
-@[rust_loop]
-def lexer.cursor.scan_digits_loop
-  (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  let i := Slice.len source
-  if pos < i
-  then
-    let i1 ← Slice.index_usize source pos
-    let b ← lexer.cursor.is_digit i1
-    if b
-    then let pos1 ← pos + 1#usize
-         lexer.cursor.scan_digits_loop source pos1
-    else ok pos
-  else ok pos
-partial_fixpoint
-
-/-- [seedbed_python::lexer::cursor::scan_digits]:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 33:0-39:1 -/
-@[reducible]
-def lexer.cursor.scan_digits
-  (source : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
-  lexer.cursor.scan_digits_loop source start
-
 /-- [seedbed_python::lexer::cursor::scan_spaces]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 43:4-45:5 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 35:4-37:5 -/
 @[rust_loop]
 def lexer.cursor.scan_spaces_loop
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
@@ -193,14 +169,14 @@ def lexer.cursor.scan_spaces_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::cursor::scan_spaces]:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 41:0-47:1 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 33:0-39:1 -/
 @[reducible]
 def lexer.cursor.scan_spaces
   (source : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
   lexer.cursor.scan_spaces_loop source start
 
 /-- [seedbed_python::lexer::cursor::scan_comment]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 51:4-53:5 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 43:4-45:5 -/
 @[rust_loop]
 def lexer.cursor.scan_comment_loop
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
@@ -217,7 +193,7 @@ def lexer.cursor.scan_comment_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::cursor::scan_comment]:
-    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 49:0-55:1 -/
+    Source: 'crates/seedbed_python/src/lexer/cursor.rs', lines 41:0-47:1 -/
 @[reducible]
 def lexer.cursor.scan_comment
   (source : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
@@ -545,8 +521,530 @@ def lexer.keywords.keyword
     lexer.keywords.one source start «end» s token.TokenKind.KwYield
   | _ => ok token.TokenKind.Name
 
+/-- [seedbed_python::lexer::number::{impl core::clone::Clone for seedbed_python::lexer::number::Radix}::clone]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 4:9-4:14
+    Visibility: public -/
+def lexer.number.Radix.Insts.CoreCloneClone.clone
+  (self : lexer.number.Radix) : Result lexer.number.Radix := do
+  ok self
+
+/-- Trait implementation: [seedbed_python::lexer::number::{impl core::clone::Clone for seedbed_python::lexer::number::Radix}]
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 4:9-4:14 -/
+@[reducible]
+def lexer.number.Radix.Insts.CoreCloneClone : core.clone.Clone
+  lexer.number.Radix := {
+  clone := lexer.number.Radix.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_python::lexer::number::{impl core::marker::Copy for seedbed_python::lexer::number::Radix}]
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 4:16-4:20 -/
+@[reducible]
+def lexer.number.Radix.Insts.CoreMarkerCopy : core.marker.Copy
+  lexer.number.Radix := {
+  cloneInst := lexer.number.Radix.Insts.CoreCloneClone
+}
+
+/-- [seedbed_python::lexer::number::starts_number]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 12:0-15:1 -/
+def lexer.number.starts_number
+  (source : Slice Std.U8) (start : Std.Usize) : Result Bool := do
+  let first ← Slice.index_usize source start
+  let b ← lexer.cursor.is_digit first
+  if b
+  then ok true
+  else
+    if first = 46#u8
+    then
+      let i ← start + 1#usize
+      let i1 ← lexer.cursor.byte_at source i
+      lexer.cursor.is_digit i1
+    else ok false
+
+/-- [seedbed_python::lexer::number::starts_with]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 193:4-200:1 -/
+@[rust_loop]
+def lexer.number.starts_with_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8)
+  (index : Std.Usize) :
+  Result Bool
+  := do
+  let i := Slice.len word
+  if index < i
+  then
+    let i1 ← pos + index
+    let i2 ← Slice.index_usize source i1
+    let i3 ← Slice.index_usize word index
+    if i2 != i3
+    then ok false
+    else
+      let index1 ← index + 1#usize
+      lexer.number.starts_with_loop source pos word index1
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_python::lexer::number::starts_with]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 188:0-200:1 -/
+def lexer.number.starts_with
+  (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len source
+  if pos > i
+  then ok false
+  else
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    let i3 := Slice.len word
+    if i2 < i3
+    then ok false
+    else lexer.number.starts_with_loop source pos word 0#usize
+
+/-- [seedbed_python::lexer::number::word_at]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 180:0-186:1 -/
+def lexer.number.word_at
+  (source : Slice Std.U8) (pos : Std.Usize) (word : Slice Std.U8) :
+  Result Bool
+  := do
+  let b ← lexer.number.starts_with source pos word
+  if b
+  then
+    let i := Slice.len word
+    let i1 ← pos + i
+    let next ← lexer.cursor.byte_at source i1
+    if next < 128#u8
+    then let b1 ← lexer.cursor.is_name_continue next
+         ok (¬ b1)
+    else ok false
+  else ok false
+
+/-- [seedbed_python::lexer::number::keyword_follows]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 169:0-178:1 -/
+def lexer.number.keyword_follows
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  let s ←
+    lift (Array.to_slice (Array.make 3#usize [ 97#u8, 110#u8, 100#u8 ]))
+  let b ← lexer.number.word_at source pos s
+  if b
+  then ok true
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 101#u8, 108#u8, 115#u8, 101#u8 ]))
+    let b1 ← lexer.number.word_at source pos s1
+    if b1
+    then ok true
+    else
+      let s2 ←
+        lift (Array.to_slice (Array.make 3#usize [ 102#u8, 111#u8, 114#u8 ]))
+      let b2 ← lexer.number.word_at source pos s2
+      if b2
+      then ok true
+      else
+        let s3 ←
+          lift (Array.to_slice (Array.make 3#usize [ 110#u8, 111#u8, 116#u8 ]))
+        let b3 ← lexer.number.word_at source pos s3
+        if b3
+        then ok true
+        else
+          let s4 ←
+            lift (Array.to_slice (Array.make 2#usize [ 111#u8, 114#u8 ]))
+          let b4 ← lexer.number.word_at source pos s4
+          if b4
+          then ok true
+          else
+            let s5 ←
+              lift (Array.to_slice (Array.make 2#usize [ 105#u8, 102#u8 ]))
+            let b5 ← lexer.number.starts_with source pos s5
+            if b5
+            then ok true
+            else
+              let s6 ←
+                lift (Array.to_slice (Array.make 2#usize [ 105#u8, 110#u8 ]))
+              let b6 ← lexer.number.starts_with source pos s6
+              if b6
+              then ok true
+              else
+                let s7 ←
+                  lift (Array.to_slice (Array.make 2#usize [ 105#u8, 115#u8 ]))
+                lexer.number.starts_with source pos s7
+
+/-- [seedbed_python::lexer::number::invalid]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 33:0-35:1 -/
+def lexer.number.invalid (offset : Std.Usize) : Result error.LexError := do
+  ok (error.LexError.UnexpectedByte offset)
+
+/-- [seedbed_python::lexer::number::end_of_number]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 161:0-167:1 -/
+def lexer.number.end_of_number
+  (source : Slice Std.U8) («end» : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let b ← lexer.number.keyword_follows source «end»
+  if b
+  then ok (core.result.Result.Ok «end»)
+  else
+    let i ← lexer.cursor.byte_at source «end»
+    let b1 ← lexer.cursor.is_name_continue i
+    if b1
+    then let le ← lexer.number.invalid «end»
+         ok (core.result.Result.Err le)
+    else ok (core.result.Result.Ok «end»)
+
+/-- [seedbed_python::lexer::number::skip_byte]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 82:0-88:1 -/
+def lexer.number.skip_byte
+  (source : Slice Std.U8) (pos : Std.Usize) (lower : Std.U8) (upper : Std.U8) :
+  Result Std.Usize
+  := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 ← Slice.index_usize source pos
+    if i1 = lower
+    then pos + 1#usize
+    else if i1 = upper
+         then pos + 1#usize
+         else ok pos
+  else ok pos
+
+/-- [seedbed_python::lexer::number::lex_imaginary]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 157:0-159:1 -/
+def lexer.number.lex_imaginary
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let i ← lexer.number.skip_byte source start 106#u8 74#u8
+  lexer.number.end_of_number source i
+
+/-- [seedbed_python::lexer::number::is_hex_digit]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 59:0-61:1 -/
+def lexer.number.is_hex_digit (byte : Std.U8) : Result Bool := do
+  if 48#u8 <= byte
+  then
+    if byte <= 57#u8
+    then ok true
+    else
+      if 97#u8 <= byte
+      then
+        if byte <= 102#u8
+        then ok true
+        else
+          if 65#u8 <= byte
+          then if byte <= 70#u8
+               then ok true
+               else ok false
+          else ok false
+      else
+        if 65#u8 <= byte
+        then if byte <= 70#u8
+             then ok true
+             else ok false
+        else ok false
+  else
+    if 97#u8 <= byte
+    then
+      if byte <= 102#u8
+      then ok true
+      else
+        if 65#u8 <= byte
+        then if byte <= 70#u8
+             then ok true
+             else ok false
+        else ok false
+    else
+      if 65#u8 <= byte
+      then if byte <= 70#u8
+           then ok true
+           else ok false
+      else ok false
+
+/-- [seedbed_python::lexer::number::in_radix]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 46:0-53:1 -/
+def lexer.number.in_radix
+  (radix : lexer.number.Radix) (byte : Std.U8) : Result Bool := do
+  match radix with
+  | lexer.number.Radix.Binary =>
+    if 48#u8 <= byte
+    then if byte <= 49#u8
+         then ok true
+         else ok false
+    else ok false
+  | lexer.number.Radix.Octal =>
+    if 48#u8 <= byte
+    then if byte <= 55#u8
+         then ok true
+         else ok false
+    else ok false
+  | lexer.number.Radix.Decimal => lexer.cursor.is_digit byte
+  | lexer.number.Radix.Hex => lexer.number.is_hex_digit byte
+
+/-- [seedbed_python::lexer::number::scan_radix]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 65:4-67:5 -/
+@[rust_loop]
+def lexer.number.scan_radix_loop
+  (source : Slice Std.U8) (radix : lexer.number.Radix) (pos : Std.Usize) :
+  Result Std.Usize
+  := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 ← Slice.index_usize source pos
+    let b ← lexer.number.in_radix radix i1
+    if b
+    then
+      let pos1 ← pos + 1#usize
+      lexer.number.scan_radix_loop source radix pos1
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_python::lexer::number::scan_radix]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 63:0-69:1 -/
+@[reducible]
+def lexer.number.scan_radix
+  (source : Slice Std.U8) (start : Std.Usize) (radix : lexer.number.Radix) :
+  Result Std.Usize
+  := do
+  lexer.number.scan_radix_loop source radix start
+
+/-- [seedbed_python::lexer::number::scan_groups]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 73:4-80:1 -/
+@[rust_loop]
+def lexer.number.scan_groups_loop
+  (source : Slice Std.U8) (radix : lexer.number.Radix) (pos : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 ← Slice.index_usize source pos
+    if i1 = 95#u8
+    then
+      let i2 ← pos + 1#usize
+      let i3 ← lexer.cursor.byte_at source i2
+      let b ← lexer.number.in_radix radix i3
+      if b
+      then
+        let pos1 ← lexer.number.scan_radix source i2 radix
+        lexer.number.scan_groups_loop source radix pos1
+      else let le ← lexer.number.invalid pos
+           ok (core.result.Result.Err le)
+    else ok (core.result.Result.Ok pos)
+  else ok (core.result.Result.Ok pos)
+partial_fixpoint
+
+/-- [seedbed_python::lexer::number::scan_groups]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 71:0-80:1 -/
+def lexer.number.scan_groups
+  (source : Slice Std.U8) (start : Std.Usize) (radix : lexer.number.Radix) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let pos ← lexer.number.scan_radix source start radix
+  lexer.number.scan_groups_loop source radix pos
+
+/-- [seedbed_python::lexer::number::lex_exponent]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 141:0-155:1 -/
+def lexer.number.lex_exponent
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let after ← lexer.number.skip_byte source start 101#u8 69#u8
+  if after = start
+  then lexer.number.lex_imaginary source start
+  else
+    let digits ← lexer.number.skip_byte source after 43#u8 45#u8
+    let i ← lexer.cursor.byte_at source digits
+    let b ← lexer.cursor.is_digit i
+    if b
+    then
+      let r ←
+        lexer.number.scan_groups source digits lexer.number.Radix.Decimal
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        lexer.number.lex_imaginary source val
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Std.Usize (core.convert.FromSame error.LexError) residual
+    else
+      if digits > after
+      then
+        let le ← lexer.number.invalid digits
+        ok (core.result.Result.Err le)
+      else lexer.number.end_of_number source start
+
+/-- [seedbed_python::lexer::number::lex_fraction]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 132:0-139:1 -/
+def lexer.number.lex_fraction
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let i ← lexer.cursor.byte_at source start
+  let b ← lexer.cursor.is_digit i
+  if b
+  then
+    let r ← lexer.number.scan_groups source start lexer.number.Radix.Decimal
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      lexer.number.lex_exponent source val
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Std.Usize (core.convert.FromSame error.LexError) residual
+  else lexer.number.lex_exponent source start
+
+/-- [seedbed_python::lexer::number::only_zeros]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 123:4-130:1 -/
+@[rust_loop]
+def lexer.number.only_zeros_loop
+  (source : Slice Std.U8) («end» : Std.Usize) (pos : Std.Usize) :
+  Result Bool
+  := do
+  if pos < «end»
+  then
+    let i ← Slice.index_usize source pos
+    if i != 48#u8
+    then
+      if i != 95#u8
+      then ok false
+      else
+        let pos1 ← pos + 1#usize
+        lexer.number.only_zeros_loop source «end» pos1
+    else
+      let pos1 ← pos + 1#usize
+      lexer.number.only_zeros_loop source «end» pos1
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_python::lexer::number::only_zeros]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 121:0-130:1 -/
+@[reducible]
+def lexer.number.only_zeros
+  (source : Slice Std.U8) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  lexer.number.only_zeros_loop source «end» start
+
+/-- [seedbed_python::lexer::number::is_float_tail]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 117:0-119:1 -/
+def lexer.number.is_float_tail (byte : Std.U8) : Result Bool := do
+  match byte with
+  | 46#uscalar => ok true
+  | 101#uscalar => ok true
+  | 69#uscalar => ok true
+  | 106#uscalar => ok true
+  | 74#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_python::lexer::number::lex_decimal]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 102:0-115:1 -/
+def lexer.number.lex_decimal
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let i ← start + 1#usize
+  let r ← lexer.number.scan_groups source i lexer.number.Radix.Decimal
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let i1 ← lexer.cursor.byte_at source val
+    let b ← lexer.number.is_float_tail i1
+    if b
+    then
+      let after ← lexer.number.skip_byte source val 46#u8 46#u8
+      if after > val
+      then lexer.number.lex_fraction source after
+      else lexer.number.lex_exponent source val
+    else
+      let i2 ← Slice.index_usize source start
+      if i2 = 48#u8
+      then
+        let b1 ← lexer.number.only_zeros source start val
+        if b1
+        then
+          let after ← lexer.number.skip_byte source val 46#u8 46#u8
+          if after > val
+          then lexer.number.lex_fraction source after
+          else lexer.number.lex_exponent source val
+        else
+          let le ← lexer.number.invalid start
+          ok (core.result.Result.Err le)
+      else
+        let after ← lexer.number.skip_byte source val 46#u8 46#u8
+        if after > val
+        then lexer.number.lex_fraction source after
+        else lexer.number.lex_exponent source val
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Std.Usize (core.convert.FromSame error.LexError) residual
+
+/-- [seedbed_python::lexer::number::lex_prefixed]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 90:0-100:1 -/
+def lexer.number.lex_prefixed
+  (source : Slice Std.U8) (start : Std.Usize) (radix : lexer.number.Radix) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let first ← lexer.number.skip_byte source start 95#u8 95#u8
+  let i ← lexer.cursor.byte_at source first
+  let b ← lexer.number.in_radix radix i
+  if b
+  then
+    let r ← lexer.number.scan_groups source first radix
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let i1 ← lexer.cursor.byte_at source val
+      let b1 ← lexer.cursor.is_digit i1
+      if b1
+      then let le ← lexer.number.invalid val
+           ok (core.result.Result.Err le)
+      else lexer.number.end_of_number source val
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        Std.Usize (core.convert.FromSame error.LexError) residual
+  else let le ← lexer.number.invalid first
+       ok (core.result.Result.Err le)
+
+/-- [seedbed_python::lexer::number::prefix_radix]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 37:0-44:1 -/
+def lexer.number.prefix_radix
+  (byte : Std.U8) : Result (Option lexer.number.Radix) := do
+  match byte with
+  | 98#uscalar => ok (some lexer.number.Radix.Binary)
+  | 66#uscalar => ok (some lexer.number.Radix.Binary)
+  | 111#uscalar => ok (some lexer.number.Radix.Octal)
+  | 79#uscalar => ok (some lexer.number.Radix.Octal)
+  | 120#uscalar => ok (some lexer.number.Radix.Hex)
+  | 88#uscalar => ok (some lexer.number.Radix.Hex)
+  | _ => ok none
+
+/-- [seedbed_python::lexer::number::lex_number]:
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 17:0-31:1 -/
+def lexer.number.lex_number
+  (source : Slice Std.U8) (start : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let first ← Slice.index_usize source start
+  if first = 46#u8
+  then let i ← start + 1#usize
+       lexer.number.lex_fraction source i
+  else
+    let radix ←
+      if first = 48#u8
+      then
+        do
+        let i ← start + 1#usize
+        let i1 ← lexer.cursor.byte_at source i
+        lexer.number.prefix_radix i1
+      else ok none
+    match radix with
+    | none => lexer.number.lex_decimal source start
+    | some radix1 =>
+      let i ← start + 2#usize
+      lexer.number.lex_prefixed source i radix1
+
 /-- [seedbed_python::lexer::restore_indent]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 116:0-124:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 115:0-123:1 -/
 def lexer.restore_indent (state : lexer.Lexer) : Result lexer.Lexer := do
   if state.levels = 0#usize
   then ok { state with indent := 0#usize }
@@ -558,7 +1056,7 @@ def lexer.restore_indent (state : lexer.Lexer) : Result lexer.Lexer := do
     ok { state with indent := i1, levels := i }
 
 /-- [seedbed_python::lexer::push]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 43:0-49:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 42:0-48:1 -/
 def lexer.push
   (state : lexer.Lexer) (kind : token.TokenKind) (start : Std.Usize)
   («end» : Std.Usize) :
@@ -570,7 +1068,7 @@ def lexer.push
   ok { state with tokens := v }
 
 /-- [seedbed_python::lexer::lex_dedents]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 95:4-98:5 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 94:4-97:5 -/
 @[rust_loop]
 def lexer.lex_dedents_loop
   (state : lexer.Lexer) (width : Std.Usize) («at» : Std.Usize) :
@@ -588,7 +1086,7 @@ def lexer.lex_dedents_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::lex_dedents]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 94:0-104:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 93:0-103:1 -/
 def lexer.lex_dedents
   (state : lexer.Lexer) (width : Std.Usize) («at» : Std.Usize) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -611,7 +1109,7 @@ def lexer.lex_dedents
   else ok (core.result.Result.Err (error.LexError.InconsistentDedent «at»))
 
 /-- [seedbed_python::lexer::finish]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 324:0-336:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 320:0-332:1 -/
 def lexer.finish
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result (alloc.vec.Vec token.Token) error.LexError)
@@ -636,7 +1134,7 @@ def lexer.finish
         residual
 
 /-- [seedbed_python::lexer::emit]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 51:0-57:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 50:0-56:1 -/
 def lexer.emit
   (state : lexer.Lexer) (kind : token.TokenKind) («end» : Std.Usize) :
   Result lexer.Lexer
@@ -645,7 +1143,7 @@ def lexer.emit
   ok { state1 with pos := «end», line_has_token := true }
 
 /-- [seedbed_python::lexer::close]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 315:0-322:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 311:0-318:1 -/
 def lexer.close
   (state : lexer.Lexer) (kind : token.TokenKind) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -659,7 +1157,7 @@ def lexer.close
     ok (core.result.Result.Ok l)
 
 /-- [seedbed_python::lexer::open]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 309:0-313:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 305:0-309:1 -/
 def lexer.open
   (state : lexer.Lexer) (kind : token.TokenKind) : Result lexer.Lexer := do
   let i ← state.depth + 1#usize
@@ -667,7 +1165,7 @@ def lexer.open
   lexer.emit { state with depth := i } kind «end»
 
 /-- [seedbed_python::lexer::exclamation]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 301:0-307:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 297:0-303:1 -/
 def lexer.exclamation
   (second : Std.U8) : Result (Option (token.TokenKind × Std.Usize)) := do
   if second = 61#u8
@@ -675,7 +1173,7 @@ def lexer.exclamation
   else ok none
 
 /-- [seedbed_python::lexer::with_equal]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 240:0-246:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 236:0-242:1 -/
 def lexer.with_equal
   (next : Std.U8) (plain : token.TokenKind) (equal : token.TokenKind)
   (width : Std.Usize) :
@@ -687,7 +1185,7 @@ def lexer.with_equal
   else ok (plain, width)
 
 /-- [seedbed_python::lexer::greater]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 293:0-299:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 289:0-295:1 -/
 def lexer.greater
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -701,7 +1199,7 @@ def lexer.greater
       token.TokenKind.GreaterEqual 1#usize
 
 /-- [seedbed_python::lexer::less]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 285:0-291:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 281:0-287:1 -/
 def lexer.less
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -715,7 +1213,7 @@ def lexer.less
       1#usize
 
 /-- [seedbed_python::lexer::slash]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 272:0-283:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 268:0-279:1 -/
 def lexer.slash
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -729,7 +1227,7 @@ def lexer.slash
       1#usize
 
 /-- [seedbed_python::lexer::star]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 264:0-270:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 260:0-266:1 -/
 def lexer.star
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -743,7 +1241,7 @@ def lexer.star
       1#usize
 
 /-- [seedbed_python::lexer::minus]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 256:0-262:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 252:0-258:1 -/
 def lexer.minus (second : Std.U8) : Result (token.TokenKind × Std.Usize) := do
   if second = 62#u8
   then ok (token.TokenKind.Rarrow, 2#usize)
@@ -752,7 +1250,7 @@ def lexer.minus (second : Std.U8) : Result (token.TokenKind × Std.Usize) := do
       1#usize
 
 /-- [seedbed_python::lexer::dot]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 248:0-254:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 244:0-250:1 -/
 def lexer.dot
   (second : Std.U8) (third : Std.U8) :
   Result (token.TokenKind × Std.Usize)
@@ -765,7 +1263,7 @@ def lexer.dot
   else ok (token.TokenKind.Dot, 1#usize)
 
 /-- [seedbed_python::lexer::operator]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 196:0-238:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 192:0-234:1 -/
 def lexer.operator
   (first : Std.U8) (second : Std.U8) (third : Std.U8) :
   Result (Option (token.TokenKind × Std.Usize))
@@ -830,7 +1328,7 @@ def lexer.operator
   | _ => ok none
 
 /-- [seedbed_python::lexer::lex_operator]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 176:0-194:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 172:0-190:1 -/
 def lexer.lex_operator
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -865,7 +1363,7 @@ def lexer.lex_operator
       ok (core.result.Result.Ok l)
 
 /-- [seedbed_python::lexer::lex_newline]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 157:0-174:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 153:0-170:1 -/
 def lexer.lex_newline
   (source : Slice Std.U8) (state : lexer.Lexer) : Result lexer.Lexer := do
   let i ← Slice.index_usize source state.pos
@@ -895,7 +1393,7 @@ def lexer.lex_newline
     }
 
 /-- [seedbed_python::lexer::lex_comment]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 149:0-155:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 145:0-151:1 -/
 def lexer.lex_comment
   (source : Slice Std.U8) (state : lexer.Lexer) : Result lexer.Lexer := do
   let i ← state.pos + 1#usize
@@ -904,7 +1402,7 @@ def lexer.lex_comment
   ok { state1 with pos := «end» }
 
 /-- [seedbed_python::lexer::lex_token]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 126:0-147:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 125:0-143:1 -/
 def lexer.lex_token
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -919,13 +1417,18 @@ def lexer.lex_token
     let l ← lexer.emit state tk «end»
     ok (core.result.Result.Ok l)
   else
-    let b1 ← lexer.cursor.is_digit byte
+    let b1 ← lexer.number.starts_number source state.pos
     if b1
     then
-      let i ← state.pos + 1#usize
-      let i1 ← lexer.cursor.scan_digits source i
-      let l ← lexer.emit state token.TokenKind.Number i1
-      ok (core.result.Result.Ok l)
+      let r ← lexer.number.lex_number source state.pos
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        let l ← lexer.emit state token.TokenKind.Number val
+        ok (core.result.Result.Ok l)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          lexer.Lexer (core.convert.FromSame error.LexError) residual
     else
       if byte = 35#u8
       then
@@ -940,7 +1443,7 @@ def lexer.lex_token
         else lexer.lex_operator source state
 
 /-- [seedbed_python::lexer::save_indent]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 106:0-114:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 105:0-113:1 -/
 def lexer.save_indent (state : lexer.Lexer) : Result lexer.Lexer := do
   let i := alloc.vec.Vec.len state.outer_indents
   let v ←
@@ -956,7 +1459,7 @@ def lexer.save_indent (state : lexer.Lexer) : Result lexer.Lexer := do
   ok { state with outer_indents := v, levels := i1 }
 
 /-- [seedbed_python::lexer::lex_line_start]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 74:0-92:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 73:0-91:1 -/
 def lexer.lex_line_start
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -989,7 +1492,7 @@ def lexer.lex_line_start
           else lexer.lex_dedents { state with pos := «end» } width «end»
 
 /-- [seedbed_python::lexer::lex_step]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 59:0-72:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 58:0-71:1 -/
 def lexer.lex_step
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result (core.result.Result lexer.Lexer error.LexError)
@@ -1030,7 +1533,7 @@ def lexer.lex_step
     else ok (core.result.Result.Ok { state with pos := i })
 
 /-- [seedbed_python::lexer::tokenize]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 37:4-41:1
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 36:4-40:1
     Visibility: public -/
 @[rust_loop]
 def lexer.tokenize_loop
@@ -1053,7 +1556,7 @@ def lexer.tokenize_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::tokenize]:
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 26:0-41:1
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 25:0-40:1
     Visibility: public -/
 @[reducible]
 def lexer.tokenize

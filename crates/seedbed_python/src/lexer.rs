@@ -1,16 +1,15 @@
 mod cursor;
 mod keywords;
+mod number;
 
 use alloc::vec::Vec;
 
 use crate::error::LexError;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
-use cursor::{
-    byte_at, is_digit, is_line_end, is_name_start, scan_comment, scan_digits, scan_name,
-    scan_spaces,
-};
+use cursor::{byte_at, is_line_end, is_name_start, scan_comment, scan_name, scan_spaces};
 use keywords::keyword;
+use number::{lex_number, starts_number};
 
 struct Lexer {
     pos: usize,
@@ -130,12 +129,9 @@ fn lex_token(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
         let end = scan_name(source, start + 1);
         return Ok(emit(state, keyword(source, start, end), end));
     }
-    if is_digit(byte) {
-        return Ok(emit(
-            state,
-            TokenKind::Number,
-            scan_digits(source, start + 1),
-        ));
+    if starts_number(source, start) {
+        let end = lex_number(source, start)?;
+        return Ok(emit(state, TokenKind::Number, end));
     }
     if byte == b'#' {
         return Ok(lex_comment(source, state));
@@ -551,6 +547,160 @@ mod tests {
                 "passx Truex xpass _if if_ iff i Nonee Non true none PASS el elsee nonlocals continu awaited"
             ),
             "Name Name Name Name Name Name Name Name Name Name Name Name Name Name Name Name Name Newline EndOfFile"
+        );
+    }
+
+    fn number(source: &str) -> String {
+        lex(source)
+    }
+
+    fn one_number(source: &str) -> String {
+        let end = source.len();
+        format!("Number 0..{end}\nNewline {end}..{end}\nEndOfFile {end}..{end}\n")
+    }
+
+    #[test]
+    fn decimal_integers_with_single_underscores() {
+        for source in ["7", "1234567890", "1_000_000", "9_9"] {
+            assert_eq!(number(source), one_number(source), "{source}");
+        }
+    }
+
+    #[test]
+    fn zero_may_repeat_but_a_non_zero_decimal_has_no_leading_zero() {
+        for source in ["0", "00", "0_0", "000_0"] {
+            assert_eq!(number(source), one_number(source), "{source}");
+        }
+        assert_eq!(number("012"), "UnexpectedByte 0\n");
+        assert_eq!(number("0_5"), "UnexpectedByte 0\n");
+    }
+
+    #[test]
+    fn binary_octal_and_hexadecimal_integers() {
+        for source in [
+            "0b1010",
+            "0B1",
+            "0b_1_0",
+            "0o17",
+            "0O7",
+            "0o_7_7",
+            "0x1F",
+            "0XdeadBEEF",
+            "0x_ff_ff",
+        ] {
+            assert_eq!(number(source), one_number(source), "{source}");
+        }
+    }
+
+    #[test]
+    fn a_base_prefix_needs_a_digit_of_its_base() {
+        assert_eq!(number("0x"), "UnexpectedByte 2\n");
+        assert_eq!(number("0x_"), "UnexpectedByte 3\n");
+        assert_eq!(number("0b12"), "UnexpectedByte 3\n");
+        assert_eq!(number("0b2"), "UnexpectedByte 2\n");
+        assert_eq!(number("0o8"), "UnexpectedByte 2\n");
+        assert_eq!(number("0o78"), "UnexpectedByte 3\n");
+        assert_eq!(number("0x1g"), "UnexpectedByte 3\n");
+    }
+
+    #[test]
+    fn an_underscore_must_sit_between_digits() {
+        assert_eq!(number("1__0"), "UnexpectedByte 1\n");
+        assert_eq!(number("0_"), "UnexpectedByte 1\n");
+        assert_eq!(number("1_"), "UnexpectedByte 1\n");
+        assert_eq!(number("0b1_"), "UnexpectedByte 3\n");
+        assert_eq!(number("0x__1"), "UnexpectedByte 3\n");
+    }
+
+    #[test]
+    fn floats() {
+        for source in [
+            "1.",
+            ".5",
+            "1.5e-3",
+            "1e10",
+            "1E+5",
+            "1_0.0_1e1_0",
+            "012.5",
+            "09.5",
+            "1.e5",
+            "012e1",
+            "0.0",
+            "00.",
+        ] {
+            assert_eq!(number(source), one_number(source), "{source}");
+        }
+    }
+
+    #[test]
+    fn an_exponent_needs_digits() {
+        assert_eq!(number("1e"), "UnexpectedByte 1\n");
+        assert_eq!(number("1e+"), "UnexpectedByte 3\n");
+        assert_eq!(number("1e-x"), "UnexpectedByte 3\n");
+        assert_eq!(number("0e"), "UnexpectedByte 1\n");
+        assert_eq!(number("1e5e"), "UnexpectedByte 3\n");
+    }
+
+    #[test]
+    fn imaginary_numbers() {
+        for source in ["1j", "1.5J", ".5j", "0j", "012j", "0_5j", "1e5j", "1.j"] {
+            assert_eq!(number(source), one_number(source), "{source}");
+        }
+        assert_eq!(number("1j2"), "UnexpectedByte 2\n");
+        assert_eq!(number("0x1j"), "UnexpectedByte 3\n");
+    }
+
+    #[test]
+    fn a_name_character_after_a_number_is_an_error() {
+        assert_eq!(number("1abc"), "UnexpectedByte 1\n");
+        assert_eq!(number("1as"), "UnexpectedByte 1\n");
+        assert_eq!(number("1lambda"), "UnexpectedByte 1\n");
+        assert_eq!(number("1_if"), "UnexpectedByte 1\n");
+        assert_eq!(number("1.5x"), "UnexpectedByte 3\n");
+        assert_eq!(number("1._5"), "UnexpectedByte 2\n");
+        assert_eq!(number("1andy"), "UnexpectedByte 1\n");
+        assert_eq!(number("1fork"), "UnexpectedByte 1\n");
+    }
+
+    #[test]
+    fn some_keywords_may_follow_a_number_directly() {
+        assert_eq!(
+            kinds("1if x else 2"),
+            "Number KwIf Name KwElse Number Newline EndOfFile"
+        );
+        assert_eq!(
+            kinds("[1for y in z]"),
+            "Lsqb Number KwFor Name KwIn Name Rsqb Newline EndOfFile"
+        );
+        assert_eq!(kinds("1or 2"), "Number KwOr Number Newline EndOfFile");
+        assert_eq!(
+            kinds("0x1if 1 else 2"),
+            "Number KwIf Number KwElse Number Newline EndOfFile"
+        );
+        assert_eq!(kinds("1and 2"), "Number KwAnd Number Newline EndOfFile");
+        assert_eq!(kinds("1in x"), "Number KwIn Name Newline EndOfFile");
+        assert_eq!(kinds("1is x"), "Number KwIs Name Newline EndOfFile");
+        assert_eq!(
+            kinds("1not in x"),
+            "Number KwNot KwIn Name Newline EndOfFile"
+        );
+        assert_eq!(kinds("1else"), "Number KwElse Newline EndOfFile");
+        assert_eq!(kinds("1ifx"), "Number Name Newline EndOfFile");
+        assert_eq!(kinds("0x1for"), "Number KwOr Newline EndOfFile");
+    }
+
+    #[test]
+    fn a_dot_before_a_digit_starts_a_number() {
+        assert_eq!(
+            lex("1..real"),
+            "Number 0..2\nDot 2..3\nName 3..7\nNewline 7..7\nEndOfFile 7..7\n"
+        );
+        assert_eq!(kinds("x.y"), "Name Dot Name Newline EndOfFile");
+        assert_eq!(kinds("..."), "Ellipsis Newline EndOfFile");
+        assert_eq!(kinds("....5"), "Ellipsis Number Newline EndOfFile");
+        assert_eq!(
+            kinds("x[1:.5]"),
+            "Name Lsqb Number Colon Number Rsqb Newline EndOfFile"
         );
     }
 }

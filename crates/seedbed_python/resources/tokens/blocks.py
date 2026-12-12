@@ -1,6 +1,6 @@
-a:
+if a:
     b = 1
-    c:
+    if c:
         d = 2
 
         # deep comment

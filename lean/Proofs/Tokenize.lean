@@ -2,6 +2,7 @@ import Proofs.Spec
 import Proofs.Cursor
 import Proofs.Keywords
 import Proofs.Operator
+import Proofs.Number
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.lexer
@@ -304,13 +305,19 @@ theorem lex_token_spec (source : Slice U8) (state : Lexer)
     step with emit_inv source state state _ i1 hsize hi rfl rfl rfl rfl rfl (Nat.le_succ _)
       (by scalar_tac) h2 as ⟨st, s1, s2⟩
     exact ⟨s1, s2⟩
-  · step
+  · step with number.starts_number_spec source state.pos hp
     split
-    · step as ⟨i, hi1⟩
-      step as ⟨i1, h1, h2⟩
-      step with emit_inv source state state _ i1 hsize hi rfl rfl rfl rfl rfl (Nat.le_succ _)
-        (by scalar_tac) h2 as ⟨st, s1, s2⟩
-      exact ⟨s1, s2⟩
+    · step with number.lex_number_spec source state.pos hp as ⟨r, hr⟩
+      rcases r with e | err
+      · obtain ⟨h1, h2⟩ := hr e rfl
+        step as ⟨cf, hcf⟩
+        subst hcf
+        step with emit_inv source state state _ e hsize hi rfl rfl rfl rfl rfl (Nat.le_succ _)
+          h1 h2 as ⟨st, s1, s2⟩
+        exact ⟨s1, s2⟩
+      · step as ⟨cf, hcf⟩
+        subst hcf
+        simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     · split
       · step with lex_comment_spec source state hsize hi hp as ⟨st, s1, s2⟩
         exact ⟨s1, s2⟩
