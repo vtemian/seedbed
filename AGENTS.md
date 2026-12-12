@@ -205,8 +205,8 @@ A file is added when its part of the grammar is implemented, not before.
   folds them), and `utf8` in any case. After a byte order mark only the first form is accepted,
   because CPython refuses `utf8` there ("encoding problem: utf8 with BOM"). Any other name is
   `UnsupportedEncoding` at its first byte. That is by design, seedbed reads UTF-8 only: CPython
-  accepts `latin-1`, `ascii` and the UTF-8 aliases `u8`, `utf`, `cp65001`, `utf8_ucs2` and
-  `utf8_ucs4`, which are refused here. Those cases are unit tests in `lexer.rs`, not fixtures,
+  accepts `latin-1`, `ascii` and the UTF-8 aliases `u8`, `utf`, `utf-`, `utf--8`, `cp65001`,
+  `utf8_ucs2` and `utf8_ucs4`, which are refused here. Those cases are unit tests in `lexer.rs`, not fixtures,
   since `tokens_reject/` holds only files both refuse.
 - Comments are tokens. Whitespace is the gap between two neighbouring token ranges. Every byte of
   the input belongs to exactly one token or one gap, so the source can always be rebuilt.
