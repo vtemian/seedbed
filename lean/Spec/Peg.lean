@@ -30,6 +30,14 @@ inductive Peg (R : Type) where
 
 def Peg.never {R : Type} : Peg R := .choice []
 
+namespace Body
+
+def word (s : String) : List Nat := s.toList.map Char.toNat
+
+def rule {R : Type} (alts : List (List (Peg R))) : Peg R := .choice (alts.map .seq)
+
+end Body
+
 def Peg.isCut {R : Type} : Peg R → Bool
   | .cut => true
   | _ => false

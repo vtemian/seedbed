@@ -8,9 +8,9 @@ def lex (ts : List (TokenKind × Nat × Nat)) : List Tok :=
   ts.map fun (k, s, e) => ⟨k, s, e⟩
 
 def check (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome Value) :=
-  parseFile (noMatchStubs (X := Empty)) (Body.word src) (lex ts) 1000
+  parseFile (noMatchStubs) (Body.word src) (lex ts) 1000
 
-def testBody : Rule Empty → Peg (Rule Empty)
+def testBody : Rule → Peg Rule
   | .compare_op_bitwise_or_pair => .choice [.seq [.tok .Less, .ref .bitwise_or]]
   | .arguments => .choice [.seq [.ref .expression, .ahead (.tok .Rpar)]]
   | .slices => .choice [.seq [.ref .expression]]
@@ -21,7 +21,7 @@ def testBody : Rule Empty → Peg (Rule Empty)
   | .yield_expr => .choice [.seq [.tok .KwYield]]
   | _ => Peg.never
 
-def testAction (toks : List Tok) (r : Rule Empty) (p q : Nat) (t : PTree Value) : Value :=
+def testAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r, t with
   | .compare_op_bitwise_or_pair, .alt 0 (.seq [.tok _, .val (.node n)]) => .cmp .Lt n
@@ -34,7 +34,7 @@ def testAction (toks : List Tok) (r : Rule Empty) (p q : Nat) (t : PTree Value) 
   | .yield_expr, .alt 0 (.seq [.tok _]) => .node (.ext "Yield" [] sp)
   | _, _ => .none
 
-def testStubs : Stubs Empty where
+def testStubs : Stubs where
   body := testBody
   leftRec _ := false
   action := testAction
@@ -223,7 +223,7 @@ theorem call_with_argument_refused_while_arguments_is_stubbed :
 
 def cutToks : List Tok := [⟨.Name, 0, 1⟩, ⟨.EndOfFile, 1, 1⟩]
 
-def noRules : Nat → Rule Empty → Option (Res Value) := fun _ _ => none
+def noRules : Nat → Rule → Option (Res Value) := fun _ _ => none
 
 example : (match exec [120] cutToks noRules 10 none
     (.choice [.seq [.seq [.tok .Name, .cut, .tok .Plus], .tok .Minus], .seq [.tok .Name]]) 0 with

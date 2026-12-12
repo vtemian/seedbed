@@ -106,14 +106,14 @@ theorem agree_tail {F : Nat → Option (Spec.Res Spec.Value)} {f : Nat} {k : Spe
     rfl
   | .Err .TooLarge, h => exact h
 
-theorem ev_run {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat} {toks : List Spec.Tok}
-    {r : Spec.Rule X} {q : Nat} {o : Spec.Outcome Spec.Value} (h : SpecAns st src toks r q o) :
+theorem ev_run {st : Spec.Stubs} {src : List Nat} {toks : List Spec.Tok}
+    {r : Spec.Rule} {q : Nat} {o : Spec.Outcome Spec.Value} (h : SpecAns st src toks r q o) :
     Eventually (fun n => Spec.run (Spec.grammar st) src toks n q r) (resOf o) := by
   obtain ⟨n₀, hn⟩ := h
   exact ⟨n₀, fun n h => run_of_parseRule (hn n h)⟩
 
-theorem agree_of_agrees {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
-    {toks : List Spec.Tok} {r : Spec.Rule X} {q f : Nat} {nodes : View}
+theorem agree_of_agrees {st : Spec.Stubs} {src : List Nat}
+    {toks : List Spec.Tok} {r : Spec.Rule} {q f : Nat} {nodes : View}
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
     {res : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
     (h : Agrees st src toks r q f nodes res)
@@ -126,8 +126,8 @@ theorem agree_of_agrees {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : Li
   | .Err (.TooDeep _), h => exact run_none_of_parseRule h
   | .Err .TooLarge, h => exact h
 
-theorem round_of_agree {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
-    {toks : List Spec.Tok} {r : Spec.Rule X} {p f : Nat} {b : Spec.Res Spec.Value}
+theorem round_of_agree {st : Spec.Stubs} {src : List Nat}
+    {toks : List Spec.Tok} {r : Spec.Rule} {p f : Nat} {b : Spec.Res Spec.Value}
     {nodes : View} {C : Nat → Option (Spec.Res Spec.Value)}
     {res : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
     (hC : ∀ n, roundOf st src toks r p n b = (C n).map (Spec.ruleRes (Spec.grammar st) toks r p))
@@ -163,17 +163,17 @@ theorem execChoice_cons {R V : Type} [DecidableEq R] (src : List Nat) (toks : Li
   congr 1
 
 section
-variable {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
+variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
   (p : Nat) (b : Spec.Res Spec.Value)
 
-def sumAlt (op : token.TokenKind) : Spec.Peg (Spec.Rule X) := .seq [.ref .sum, .tok op, .ref .term]
+def sumAlt (op : token.TokenKind) : Spec.Peg Spec.Rule := .seq [.ref .sum, .tok op, .ref .term]
 
-def termAlt : Spec.Peg (Spec.Rule X) := .seq [.ref .term]
+def termAlt : Spec.Peg Spec.Rule := .seq [.ref .term]
 
-def sx (n : Nat) (e : Spec.Peg (Spec.Rule X)) : Option (Spec.Res Spec.Value) :=
+def sx (n : Nat) (e : Spec.Peg Spec.Rule) : Option (Spec.Res Spec.Value) :=
   Spec.exec src toks (Spec.run (Spec.grammar st) src toks n) n (some (.sum, p, b)) e p
 
-theorem sx_mono (e : Spec.Peg (Spec.Rule X)) : Mono (fun n => sx st src toks p b n e) :=
+theorem sx_mono (e : Spec.Peg Spec.Rule) : Mono (fun n => sx st src toks p b n e) :=
   fun n m h => Spec.exec_le src toks (fun q r' => Spec.run_le src toks (Spec.grammar st) n m h q r') h _ e p
 
 theorem sum_round (n : Nat) : roundOf st src toks .sum p n b =
@@ -208,7 +208,6 @@ theorem termAlt_exec (n : Nat) : sx st src toks p b n termAlt =
   simp only [reduceCtorEq, false_and, ↓reduceIte, List.nil_append]
   congr 1
 
-omit [DecidableEq X] in
 theorem sum_action_bin (q k : Nat) (l r : Spec.Node) (i : Nat) (op : tree.Operator)
     (hi : [tree.Operator.Add, tree.Operator.Sub][i]? = some op) :
     (Spec.grammar st).action toks .sum p q (.alt i (.seq [.val (.node l), .tok k, .val (.node r)])) =
@@ -216,7 +215,6 @@ theorem sum_action_bin (q k : Nat) (l r : Spec.Node) (i : Nat) (op : tree.Operat
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.binaryRule, hi,
     Spec.binary]
 
-omit [DecidableEq X] in
 theorem sum_action_term (q : Nat) (v : Spec.Node) :
     (Spec.grammar st).action toks .sum p q (.alt 2 (.seq [.val (.node v)])) = .node v := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.binaryRule,
@@ -224,7 +222,7 @@ theorem sum_action_term (q : Nat) (v : Spec.Node) :
 
 end
 
-def SumQ {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : List Spec.Tok)
+def SumQ (st : Spec.Stubs) (toks : List Spec.Tok)
     (p : Nat) (nodes : View) (t : Spec.PTree Spec.Value) (hit : Hit tree.NodeId) : Prop :=
   ∃ v, (Spec.grammar st).action toks .sum p hit.«end».val t = .node v ∧ Means nodes hit.value v
 
@@ -339,12 +337,12 @@ theorem binary_right_sum (src : Slice U8) (s : Parser) (pos x : Usize) (which : 
     expression.binary_right src s pos x which = expression.parse_term src s pos x := by
   rcases hw with rfl | rfl <;> simp [expression.binary_right]
 
-theorem binary_sum_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
+theorem binary_sum_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (b : Spec.Res Spec.Value) (s : Parser) (pos x : Usize)
     (which : expression.Binary) (op : token.TokenKind) (bop : tree.Operator) (i : Nat)
     (hw : (which = .Add ∧ op = .Plus ∧ bop = .Add ∧ i = 0) ∨
       (which = .Subtract ∧ op = .Minus ∧ bop = .Sub ∧ i = 1))
-    (hx : 0 < x.val) (he : EndsEof toks) (hr : Room toks) (hfit : SeedsFit (X := X) .sum seeds pos.val)
+    (hx : 0 < x.val) (he : EndsEof toks) (hr : Room toks) (hfit : SeedsFit .sum seeds pos.val)
     (hg : Good toks s) (hp : pos.val < toks.val.length) (hml : s.memo.val.length = toks.val.length)
     (hm : MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds .Sum pos.val b) (viewOf s)
       s.memo.val)
@@ -422,7 +420,7 @@ theorem binary_sum_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : a
         step as ⟨i1, hi1⟩
         rw [binary_right_sum src s i1 x which hw2]
         step with hT (addSeed seeds .Sum pos.val (.ok (.val (.node lv)) q.val)) s i1 he
-          (SeedsFit.later (SeedsFit.add (rule := (.term : Spec.Rule X)) _ hfit (by simp [rank, specRule]))
+          (SeedsFit.later (SeedsFit.add (rule := (.term : Spec.Rule)) _ hfit (by simp [rank, specRule]))
             (by scalar_tac)) hg
           (by scalar_tac) hml hm hms as ⟨r2, s2, hpost⟩
         obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := hpost
@@ -485,7 +483,7 @@ theorem IfOk.and {T E : Type} {r : core.result.Result T E} {A B : Prop} (ha : If
   | Ok _ => exact ⟨ha, hb⟩
   | Err _ => trivial
 
-theorem round_sum_zero {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
+theorem round_sum_zero (st : Spec.Stubs) (src : List Nat)
     (toks : List Spec.Tok) (p : Nat) (b : Spec.Res Spec.Value) (hb : b = .fail ∨ ∃ t q, b = .ok t q) :
     roundOf st src toks .sum p 0 b = none := by
   rw [sum_round]
@@ -499,9 +497,9 @@ theorem round_sum_zero {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : Lis
       · simp [sumAlt_no _ _ _ _ _ _ _ _ hk1, sumAlt_yes _ _ _ _ _ _ _ _ hk2, chooseNext, hr0]
       · simp [sumAlt_no _ _ _ _ _ _ _ _ hk1, sumAlt_no _ _ _ _ _ _ _ _ hk2, chooseNext, h3]
 
-theorem sum_raw_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
+theorem sum_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (b : Spec.Res Spec.Value) (s : Parser) (pos x : Usize)
-    (he : EndsEof toks) (hr : Room toks) (hfit : SeedsFit (X := X) .sum seeds pos.val)
+    (he : EndsEof toks) (hr : Room toks) (hfit : SeedsFit .sum seeds pos.val)
     (hg : Good toks s) (hp : pos.val < toks.val.length) (hml : s.memo.val.length = toks.val.length)
     (hm : MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds .Sum pos.val b) (viewOf s)
       s.memo.val)
@@ -589,7 +587,7 @@ theorem sum_raw_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : allo
           | none =>
             simp only []
             step with hT (addSeed seeds .Sum pos.val b) s2 pos he
-              (SeedsFit.add (rule := (.term : Spec.Rule X)) _ hfit (by simp [rank, specRule])) b1 hp
+              (SeedsFit.add (rule := (.term : Spec.Rule)) _ hfit (by simp [rank, specRule])) b1 hp
               (by rw [b2.1, a2.1]; exact hml) b5.1 b5.2 as ⟨r3, s3, hpost⟩
             obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := hpost
             have hF3 : (fun n => sx st (specSrc src) (specToks toks) pos.val b n termAlt) = fun n =>
@@ -606,16 +604,16 @@ theorem sum_raw_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : allo
               (fun n => sum_round st _ _ _ _ n) (agree_next (sx_mono st _ _ _ _ _) a6
                 (agree_next (sx_mono st _ _ _ _ _) b6 (agree_last hA3)))⟩
 
-theorem sum_dispatch {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
+theorem sum_dispatch (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (pos x : Usize) (he : EndsEof toks) (hr : Room toks)
-    (hfit : SeedsFit (X := X) .sum seeds pos.val) (hp : pos.val < toks.val.length)
+    (hfit : SeedsFit .sum seeds pos.val) (hp : pos.val < toks.val.length)
     (hT : RuleSpec st toks src .term expression.parse_term x) :
     DispatchSpec st toks src seeds .Sum pos x := by
   intro s b hg hml hm hms
   unfold memo_dispatch
   exact sum_raw_step st toks src seeds b s pos x he hr hfit hg hp hml hm hms hT
 
-theorem parse_sum_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
+theorem parse_sum_step (st : Spec.Stubs)
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
     (hT : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .term expression.parse_term c) :
     RuleSpec st toks src .sum expression.parse_sum b := by

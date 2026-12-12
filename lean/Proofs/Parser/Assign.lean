@@ -4,7 +4,7 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_python.parser
 
 section
-variable {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
+variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
 
 macro "assign_unfold" : tactic => `(tactic| simp [Spec.parseRule, Spec.run,
   grammar_body, grammar_leftRec, grammar_action, Spec.spine, Spec.Rule.isStub,
@@ -47,7 +47,7 @@ theorem spec_assign_none (n p : Nat) (h1 : Spec.kindAt toks p = some .Name)
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .assignment_expression p = none := by
   assign_close
 
-theorem ans_lift {r r' : Spec.Rule X} {p p' : Nat} {o o' : Spec.Outcome Spec.Value}
+theorem ans_lift {r r' : Spec.Rule} {p p' : Nat} {o o' : Spec.Outcome Spec.Value}
     (hstep : ∀ n, Spec.parseRule (Spec.grammar st) src toks n r' p' = some o →
       Spec.parseRule (Spec.grammar st) src toks (n + 1) r p = some o')
     (h : SpecAns st src toks r' p' o) : SpecAns st src toks r p o' := by
@@ -129,7 +129,7 @@ theorem tokSpan_spec (toks : alloc.vec.Vec token.Token) (p : Nat) (hp : p < toks
     Spec.tokSpan (specToks toks) p = specSpan (toks.val[p]).range := by
   simp [Spec.tokSpan, specToks, specTok, specSpan, hp]
 
-theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
+theorem parse_assignment_expression_step (st : Spec.Stubs)
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
     (hE : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .expression expression.parse_expression c) :
     RuleSpec st toks src .assignment_expression expression.parse_assignment_expression b := by

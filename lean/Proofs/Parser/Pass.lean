@@ -4,7 +4,7 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem spec_pass_stmt {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
+theorem spec_pass_stmt (st : Spec.Stubs) (src : List Nat)
     (toks : List Spec.Tok) (n p : Nat) :
     Spec.parseRule (Spec.grammar st) src toks (n + 1) .pass_stmt p =
       some (if Spec.kindAt toks p = some .KwPass
@@ -103,13 +103,13 @@ theorem extra_pass (toks : alloc.vec.Vec token.Token) (p : Nat) (hp : p < toks.v
   rw [Spec.extra_of_solid hq (by simp [specTok, hk, Spec.isLayoutKind])]
   simp [Spec.startOf, specToks, specTok, specSpan, hp]
 
-theorem pass_ans {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
+theorem pass_ans (st : Spec.Stubs) (src : List Nat)
     (toks : List Spec.Tok) (p : Nat) :
     SpecAns st src toks .pass_stmt p (if Spec.kindAt toks p = some .KwPass
       then .matched (.node (.pass (Spec.extra toks p (p + 1)))) (p + 1) else .noMatch) :=
   SpecAns.of_fuel (spec_pass_stmt st src toks 0 p)
 
-theorem parse_pass_stmt_spec {X : Type} [DecidableEq X] (st : Spec.Stubs X)
+theorem parse_pass_stmt_spec (st : Spec.Stubs)
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser) (pos b : Usize)
     (seeds : Seeds) (hg : Good toks s) (hr : Room toks)
     (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val) :

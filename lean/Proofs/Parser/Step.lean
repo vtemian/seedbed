@@ -34,11 +34,11 @@ theorem growLoop_shaped {round : Spec.Res Spec.Value → Option (Spec.Res Spec.V
       | .fail, _ => cases h; exact hb
       | .error, _ => cases h; trivial
 
-theorem ruleRes_shaped {X : Type} (g : Spec.Grammar (Spec.Rule X) Spec.Value) (toks : List Spec.Tok)
-    (r : Spec.Rule X) (p : Nat) (x : Spec.Res Spec.Value) : Shaped (Spec.ruleRes g toks r p x) := by
+theorem ruleRes_shaped (g : Spec.Grammar Spec.Rule Spec.Value) (toks : List Spec.Tok)
+    (r : Spec.Rule) (p : Nat) (x : Spec.Res Spec.Value) : Shaped (Spec.ruleRes g toks r p x) := by
   cases x <;> trivial
 
-theorem run_shaped {X : Type} [DecidableEq X] (g : Spec.Grammar (Spec.Rule X) Spec.Value)
+theorem run_shaped (g : Spec.Grammar Spec.Rule Spec.Value)
     (src : List Nat) (toks : List Spec.Tok) :
     ∀ n p r res, Spec.run g src toks n p r = some res → Shaped res
   | 0, _, _, _, h => by simp [Spec.run] at h
@@ -51,8 +51,8 @@ theorem run_shaped {X : Type} [DecidableEq X] (g : Spec.Grammar (Spec.Rule X) Sp
     · obtain ⟨y, _, rfl⟩ := Option.map_eq_some_iff.mp h
       exact ruleRes_shaped _ _ _ _ _
 
-theorem run_of_parseRule {X : Type} [DecidableEq X] {g : Spec.Grammar (Spec.Rule X) Spec.Value}
-    {src : List Nat} {toks : List Spec.Tok} {n p : Nat} {r : Spec.Rule X}
+theorem run_of_parseRule {g : Spec.Grammar Spec.Rule Spec.Value}
+    {src : List Nat} {toks : List Spec.Tok} {n p : Nat} {r : Spec.Rule}
     {o : Spec.Outcome Spec.Value} (h : Spec.parseRule g src toks n r p = some o) :
     Spec.run g src toks n p r = some (resOf o) := by
   obtain ⟨res, hres, ho⟩ := Option.map_eq_some_iff.mp h
@@ -64,13 +64,13 @@ theorem run_of_parseRule {X : Type} [DecidableEq X] {g : Spec.Grammar (Spec.Rule
   | .fail, _ => rfl
   | .error, _ => rfl
 
-theorem parseRule_of_run {X : Type} [DecidableEq X] {g : Spec.Grammar (Spec.Rule X) Spec.Value}
-    {src : List Nat} {toks : List Spec.Tok} {n p : Nat} {r : Spec.Rule X}
+theorem parseRule_of_run {g : Spec.Grammar Spec.Rule Spec.Value}
+    {src : List Nat} {toks : List Spec.Tok} {n p : Nat} {r : Spec.Rule}
     (h : Spec.run g src toks n p r = none) : Spec.parseRule g src toks n r p = none := by
   simp [Spec.parseRule, h]
 
-theorem run_none_of_parseRule {X : Type} [DecidableEq X] {g : Spec.Grammar (Spec.Rule X) Spec.Value}
-    {src : List Nat} {toks : List Spec.Tok} {n p : Nat} {r : Spec.Rule X}
+theorem run_none_of_parseRule {g : Spec.Grammar Spec.Rule Spec.Value}
+    {src : List Nat} {toks : List Spec.Tok} {n p : Nat} {r : Spec.Rule}
     (h : Spec.parseRule g src toks n r p = none) : Spec.run g src toks n p r = none := by
   simpa [Spec.parseRule] using h
 
@@ -93,7 +93,7 @@ abbrev IfOk {T E : Type} (r : core.result.Result T E) (P : Prop) : Prop :=
   | .Ok _ => P
   | .Err _ => True
 
-def rank {X : Type} : Spec.Rule X → Nat
+def rank : Spec.Rule → Nat
   | .file => 50
   | .statements => 49
   | .statement => 48
@@ -148,36 +148,36 @@ def rank {X : Type} : Spec.Rule X → Nat
   | .setcomp => 23
   | .arguments => 44
   | .slices => 44
-  | .ext _ => 100
+  | _ => 100
 
-def SeedsFit {X : Type} (rule : Spec.Rule X) (seeds : Seeds) (pos : Nat) : Prop :=
+def SeedsFit (rule : Spec.Rule) (seeds : Seeds) (pos : Nat) : Prop :=
   ∀ m i best, seeds m i = some best →
-    i < pos ∨ (i = pos ∧ rank rule < rank (specRule (X := X) m))
+    i < pos ∨ (i = pos ∧ rank rule < rank (specRule m))
 
 deriving instance DecidableEq for Memoized
 
 def addSeed (seeds : Seeds) (m : Memoized) (pos : Nat) (best : Spec.Res Spec.Value) : Seeds :=
   fun m' i => if m' = m ∧ i = pos then some best else seeds m' i
 
-theorem SeedsFit.empty {X : Type} (rule : Spec.Rule X) (pos : Nat) : SeedsFit rule noSeeds pos :=
+theorem SeedsFit.empty (rule : Spec.Rule) (pos : Nat) : SeedsFit rule noSeeds pos :=
   fun _ _ _ h => nomatch h
 
-theorem SeedsFit.later {X : Type} {rule rule' : Spec.Rule X} {seeds : Seeds} {pos q : Nat}
+theorem SeedsFit.later {rule rule' : Spec.Rule} {seeds : Seeds} {pos q : Nat}
     (h : SeedsFit rule seeds pos) (hq : pos < q) : SeedsFit rule' seeds q := by
   intro m i best hs
   rcases h m i best hs with hi | ⟨hi, -⟩
   · exact Or.inl (Nat.lt_trans hi hq)
   · exact Or.inl (hi ▸ hq)
 
-theorem SeedsFit.lower {X : Type} {rule rule' : Spec.Rule X} {seeds : Seeds} {pos : Nat}
+theorem SeedsFit.lower {rule rule' : Spec.Rule} {seeds : Seeds} {pos : Nat}
     (h : SeedsFit rule seeds pos) (hr : rank rule' < rank rule) : SeedsFit rule' seeds pos := by
   intro m i best hs
   rcases h m i best hs with hi | ⟨hi, hk⟩
   · exact Or.inl hi
   · exact Or.inr ⟨hi, Nat.lt_trans hr hk⟩
 
-theorem SeedsFit.none_at {X : Type} {rule : Spec.Rule X} {seeds : Seeds} {pos : Nat} {m : Memoized}
-    (h : SeedsFit rule seeds pos) (hr : ¬ rank rule < rank (specRule (X := X) m)) :
+theorem SeedsFit.none_at {rule : Spec.Rule} {seeds : Seeds} {pos : Nat} {m : Memoized}
+    (h : SeedsFit rule seeds pos) (hr : ¬ rank rule < rank (specRule m)) :
     seeds m pos = none := by
   cases hs : seeds m pos with
   | none => rfl
@@ -186,9 +186,9 @@ theorem SeedsFit.none_at {X : Type} {rule : Spec.Rule X} {seeds : Seeds} {pos : 
     · exact absurd hi (Nat.lt_irrefl _)
     · exact absurd hk hr
 
-theorem SeedsFit.add {X : Type} {rule : Spec.Rule X} {seeds : Seeds} {pos : Nat} {m : Memoized}
-    (best : Spec.Res Spec.Value) (h : SeedsFit (specRule (X := X) m) seeds pos)
-    (hr : rank rule < rank (specRule (X := X) m)) : SeedsFit rule (addSeed seeds m pos best) pos := by
+theorem SeedsFit.add {rule : Spec.Rule} {seeds : Seeds} {pos : Nat} {m : Memoized}
+    (best : Spec.Res Spec.Value) (h : SeedsFit (specRule m) seeds pos)
+    (hr : rank rule < rank (specRule m)) : SeedsFit rule (addSeed seeds m pos best) pos := by
   intro m' i b hs
   simp only [addSeed] at hs
   split at hs
@@ -199,8 +199,8 @@ theorem SeedsFit.add {X : Type} {rule : Spec.Rule X} {seeds : Seeds} {pos : Nat}
     · exact Or.inl hi
     · exact Or.inr ⟨hi, Nat.lt_trans hr hk⟩
 
-def RulePost {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
-    (src : Slice U8) (seeds : Seeds) (rule : Spec.Rule X) (pos : Usize) (fuel : Nat) (s : Parser)
+def RulePost (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+    (src : Slice U8) (seeds : Seeds) (rule : Spec.Rule) (pos : Usize) (fuel : Nat) (s : Parser)
     (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) (s' : Parser) : Prop :=
   Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧ Solid toks r ∧
     IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
@@ -220,8 +220,8 @@ theorem next_lt_at {toks : alloc.vec.Vec token.Token} {s : Parser} (he : EndsEof
   subst hp
   exact hne (hk ▸ hl)
 
-def RuleSpec {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
-    (src : Slice U8) (rule : Spec.Rule X) (f : RuleFn) (b : Usize) : Prop :=
+def RuleSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+    (src : Slice U8) (rule : Spec.Rule) (f : RuleFn) (b : Usize) : Prop :=
   ∀ seeds s pos, EndsEof toks → SeedsFit rule seeds pos.val → Good toks s →
     pos.val < toks.val.length → s.memo.val.length = toks.val.length → MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →

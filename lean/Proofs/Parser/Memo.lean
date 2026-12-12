@@ -72,7 +72,7 @@ theorem remember_exact (s : Parser) (pos : Usize) (rule : Memoized) (found : Opt
     step*
     exact ⟨by simp_all, h1, h2, h3, h4⟩
 
-theorem memo_update {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
+theorem memo_update (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (s s' : Parser) (pos : Usize) (rule : Memoized)
     (found : Option (Hit tree.NodeId)) (fuel : Nat)
     (hg : Good toks s) (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
@@ -122,13 +122,13 @@ theorem memo_update {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc
         exact hsol
     · exact hms i _ r node e he
 
-theorem seeds_fit_while_growing {X : Type} (m : Memoized) (pos : Nat) (best : Spec.Res Spec.Value)
-    (callee : Spec.Rule X) (hr : rank callee < rank (specRule (X := X) m)) :
+theorem seeds_fit_while_growing (m : Memoized) (pos : Nat) (best : Spec.Res Spec.Value)
+    (callee : Spec.Rule) (hr : rank callee < rank (specRule m)) :
     SeedsFit callee (addSeed noSeeds m pos best) pos :=
   SeedsFit.add best (SeedsFit.empty _ _) hr
 
-theorem seeds_fit_excludes_earlier_call {X : Type} (best : Spec.Res Spec.Value) :
-    ¬ SeedsFit (X := X) .power (addSeed noSeeds .Term 1 best) 0 := by
+theorem seeds_fit_excludes_earlier_call (best : Spec.Res Spec.Value) :
+    ¬ SeedsFit .power (addSeed noSeeds .Term 1 best) 0 := by
   intro h
   rcases h .Term 1 best (by simp [addSeed]) with h1 | ⟨h1, -⟩ <;> simp at h1
 
