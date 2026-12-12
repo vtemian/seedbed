@@ -1822,4 +1822,409 @@ def Rule.memoised : Rule → Bool
   | .del_t_atom => false
   | .func_type_comment => false
 
+def Rule.all : List Rule :=
+  [ .file
+  , .statements
+  , .statement
+  , .simple_stmts
+  , .simple_stmt
+  , .compound_stmt
+  , .assignment
+  , .annotated_rhs
+  , .augassign
+  , .return_stmt
+  , .raise_stmt
+  , .pass_stmt
+  , .break_stmt
+  , .continue_stmt
+  , .global_stmt
+  , .nonlocal_stmt
+  , .del_stmt
+  , .yield_stmt
+  , .assert_stmt
+  , .import_stmt
+  , .import_name
+  , .import_from
+  , .import_from_targets
+  , .import_from_as_names
+  , .import_from_as_name
+  , .dotted_as_names
+  , .dotted_as_name
+  , .dotted_name
+  , .block
+  , .decorators
+  , .class_def
+  , .class_def_raw
+  , .function_def
+  , .function_def_raw
+  , .params
+  , .parameters
+  , .slash_no_default
+  , .slash_with_default
+  , .star_etc
+  , .kwds
+  , .param_no_default
+  , .param_no_default_star_annotation
+  , .param_with_default
+  , .param_maybe_default
+  , .param
+  , .param_star_annotation
+  , .annotation
+  , .star_annotation
+  , .default
+  , .if_stmt
+  , .elif_stmt
+  , .else_block
+  , .while_stmt
+  , .for_stmt
+  , .with_stmt
+  , .with_item
+  , .try_stmt
+  , .except_block
+  , .except_star_block
+  , .finally_block
+  , .match_stmt
+  , .subject_expr
+  , .case_block
+  , .guard
+  , .patterns
+  , .pattern
+  , .as_pattern
+  , .or_pattern
+  , .closed_pattern
+  , .literal_pattern
+  , .literal_expr
+  , .complex_number
+  , .signed_number
+  , .signed_real_number
+  , .real_number
+  , .imaginary_number
+  , .capture_pattern
+  , .pattern_capture_target
+  , .wildcard_pattern
+  , .value_pattern
+  , .attr
+  , .name_or_attr
+  , .group_pattern
+  , .sequence_pattern
+  , .open_sequence_pattern
+  , .maybe_sequence_pattern
+  , .maybe_star_pattern
+  , .star_pattern
+  , .mapping_pattern
+  , .items_pattern
+  , .key_value_pattern
+  , .double_star_pattern
+  , .class_pattern
+  , .positional_patterns
+  , .keyword_patterns
+  , .keyword_pattern
+  , .type_alias
+  , .type_params
+  , .type_param_seq
+  , .type_param
+  , .type_param_bound
+  , .type_param_default
+  , .type_param_starred_default
+  , .expressions
+  , .expression
+  , .yield_expr
+  , .star_expressions
+  , .star_expression
+  , .star_named_expressions
+  , .star_named_expression
+  , .assignment_expression
+  , .named_expression
+  , .disjunction
+  , .conjunction
+  , .inversion
+  , .comparison
+  , .compare_op_bitwise_or_pair
+  , .eq_bitwise_or
+  , .noteq_bitwise_or
+  , .lte_bitwise_or
+  , .lt_bitwise_or
+  , .gte_bitwise_or
+  , .gt_bitwise_or
+  , .notin_bitwise_or
+  , .in_bitwise_or
+  , .isnot_bitwise_or
+  , .is_bitwise_or
+  , .bitwise_or
+  , .bitwise_xor
+  , .bitwise_and
+  , .shift_expr
+  , .sum
+  , .term
+  , .factor
+  , .power
+  , .await_primary
+  , .primary
+  , .slices
+  , .slice
+  , .atom
+  , .group
+  , .lambdef
+  , .lambda_params
+  , .lambda_parameters
+  , .lambda_slash_no_default
+  , .lambda_slash_with_default
+  , .lambda_star_etc
+  , .lambda_kwds
+  , .lambda_param_no_default
+  , .lambda_param_with_default
+  , .lambda_param_maybe_default
+  , .lambda_param
+  , .fstring_middle
+  , .fstring_replacement_field
+  , .fstring_conversion
+  , .fstring_full_format_spec
+  , .fstring_format_spec
+  , .fstring
+  , .tstring_format_spec_replacement_field
+  , .tstring_format_spec
+  , .tstring_full_format_spec
+  , .tstring_replacement_field
+  , .tstring_middle
+  , .tstring
+  , .string
+  , .strings
+  , .list
+  , .tuple
+  , .set
+  , .dict
+  , .double_starred_kvpairs
+  , .double_starred_kvpair
+  , .kvpair
+  , .for_if_clauses
+  , .for_if_clause
+  , .listcomp
+  , .setcomp
+  , .genexp
+  , .dictcomp
+  , .arguments
+  , .args
+  , .kwargs
+  , .starred_expression
+  , .kwarg_or_starred
+  , .kwarg_or_double_starred
+  , .star_targets
+  , .star_targets_list_seq
+  , .star_targets_tuple_seq
+  , .star_target
+  , .target_with_star_atom
+  , .star_atom
+  , .single_target
+  , .single_subscript_attribute_target
+  , .t_primary
+  , .t_lookahead
+  , .del_targets
+  , .del_target
+  , .del_t_atom
+  , .func_type_comment ]
+
+def Rule.count : Nat := Rule.all.length
+
+def Rule.rank : Rule → Bool → Nat
+  | .file, _ => 26
+  | .statements, _ => 25
+  | .statement, _ => 24
+  | .simple_stmts, _ => 23
+  | .simple_stmt, _ => 22
+  | .compound_stmt, _ => 2
+  | .assignment, _ => 21
+  | .annotated_rhs, _ => 20
+  | .augassign, _ => 0
+  | .return_stmt, _ => 0
+  | .raise_stmt, _ => 0
+  | .pass_stmt, _ => 0
+  | .break_stmt, _ => 0
+  | .continue_stmt, _ => 0
+  | .global_stmt, _ => 0
+  | .nonlocal_stmt, _ => 0
+  | .del_stmt, _ => 0
+  | .yield_stmt, _ => 1
+  | .assert_stmt, _ => 0
+  | .import_stmt, _ => 1
+  | .import_name, _ => 0
+  | .import_from, _ => 0
+  | .import_from_targets, _ => 2
+  | .import_from_as_names, _ => 1
+  | .import_from_as_name, _ => 0
+  | .dotted_as_names, _ => 2
+  | .dotted_as_name, _ => 1
+  | .dotted_name, _ => 0
+  | .block, _ => 24
+  | .decorators, _ => 0
+  | .class_def, _ => 1
+  | .class_def_raw, _ => 0
+  | .function_def, _ => 1
+  | .function_def_raw, _ => 0
+  | .params, _ => 4
+  | .parameters, _ => 3
+  | .slash_no_default, _ => 2
+  | .slash_with_default, _ => 2
+  | .star_etc, _ => 1
+  | .kwds, _ => 0
+  | .param_no_default, _ => 1
+  | .param_no_default_star_annotation, _ => 1
+  | .param_with_default, _ => 1
+  | .param_maybe_default, _ => 1
+  | .param, _ => 0
+  | .param_star_annotation, _ => 0
+  | .annotation, _ => 0
+  | .star_annotation, _ => 0
+  | .default, _ => 0
+  | .if_stmt, _ => 0
+  | .elif_stmt, _ => 0
+  | .else_block, _ => 0
+  | .while_stmt, _ => 0
+  | .for_stmt, _ => 0
+  | .with_stmt, _ => 0
+  | .with_item, _ => 18
+  | .try_stmt, _ => 0
+  | .except_block, _ => 0
+  | .except_star_block, _ => 0
+  | .finally_block, _ => 0
+  | .match_stmt, _ => 0
+  | .subject_expr, _ => 20
+  | .case_block, _ => 0
+  | .guard, _ => 0
+  | .patterns, _ => 10
+  | .pattern, _ => 7
+  | .as_pattern, _ => 6
+  | .or_pattern, _ => 5
+  | .closed_pattern, _ => 4
+  | .literal_pattern, _ => 3
+  | .literal_expr, _ => 3
+  | .complex_number, _ => 2
+  | .signed_number, _ => 0
+  | .signed_real_number, _ => 1
+  | .real_number, _ => 0
+  | .imaginary_number, _ => 0
+  | .capture_pattern, _ => 1
+  | .pattern_capture_target, _ => 0
+  | .wildcard_pattern, _ => 0
+  | .value_pattern, _ => 2
+  | .attr, _ => 1
+  | .name_or_attr, false => 2
+  | .name_or_attr, true => 0
+  | .group_pattern, _ => 0
+  | .sequence_pattern, _ => 0
+  | .open_sequence_pattern, _ => 9
+  | .maybe_sequence_pattern, _ => 9
+  | .maybe_star_pattern, _ => 8
+  | .star_pattern, _ => 0
+  | .mapping_pattern, _ => 0
+  | .items_pattern, _ => 5
+  | .key_value_pattern, _ => 4
+  | .double_star_pattern, _ => 0
+  | .class_pattern, _ => 3
+  | .positional_patterns, _ => 8
+  | .keyword_patterns, _ => 1
+  | .keyword_pattern, _ => 0
+  | .type_alias, _ => 0
+  | .type_params, _ => 0
+  | .type_param_seq, _ => 1
+  | .type_param, _ => 0
+  | .type_param_bound, _ => 0
+  | .type_param_default, _ => 0
+  | .type_param_starred_default, _ => 0
+  | .expressions, _ => 18
+  | .expression, _ => 17
+  | .yield_expr, _ => 0
+  | .star_expressions, _ => 19
+  | .star_expression, _ => 18
+  | .star_named_expressions, _ => 20
+  | .star_named_expression, _ => 19
+  | .assignment_expression, _ => 0
+  | .named_expression, _ => 18
+  | .disjunction, _ => 16
+  | .conjunction, _ => 15
+  | .inversion, _ => 14
+  | .comparison, _ => 13
+  | .compare_op_bitwise_or_pair, _ => 1
+  | .eq_bitwise_or, _ => 0
+  | .noteq_bitwise_or, _ => 0
+  | .lte_bitwise_or, _ => 0
+  | .lt_bitwise_or, _ => 0
+  | .gte_bitwise_or, _ => 0
+  | .gt_bitwise_or, _ => 0
+  | .notin_bitwise_or, _ => 0
+  | .in_bitwise_or, _ => 0
+  | .isnot_bitwise_or, _ => 0
+  | .is_bitwise_or, _ => 0
+  | .bitwise_or, _ => 12
+  | .bitwise_xor, _ => 11
+  | .bitwise_and, _ => 10
+  | .shift_expr, _ => 9
+  | .sum, _ => 8
+  | .term, _ => 7
+  | .factor, _ => 6
+  | .power, _ => 5
+  | .await_primary, _ => 4
+  | .primary, _ => 3
+  | .slices, _ => 20
+  | .slice, _ => 19
+  | .atom, _ => 2
+  | .group, _ => 0
+  | .lambdef, _ => 0
+  | .lambda_params, _ => 4
+  | .lambda_parameters, _ => 3
+  | .lambda_slash_no_default, _ => 2
+  | .lambda_slash_with_default, _ => 2
+  | .lambda_star_etc, _ => 1
+  | .lambda_kwds, _ => 0
+  | .lambda_param_no_default, _ => 1
+  | .lambda_param_with_default, _ => 1
+  | .lambda_param_maybe_default, _ => 1
+  | .lambda_param, _ => 0
+  | .fstring_middle, _ => 1
+  | .fstring_replacement_field, _ => 0
+  | .fstring_conversion, _ => 0
+  | .fstring_full_format_spec, _ => 0
+  | .fstring_format_spec, _ => 1
+  | .fstring, _ => 0
+  | .tstring_format_spec_replacement_field, _ => 0
+  | .tstring_format_spec, _ => 1
+  | .tstring_full_format_spec, _ => 0
+  | .tstring_replacement_field, _ => 0
+  | .tstring_middle, _ => 1
+  | .tstring, _ => 0
+  | .string, _ => 0
+  | .strings, _ => 1
+  | .list, _ => 0
+  | .tuple, _ => 0
+  | .set, _ => 0
+  | .dict, _ => 0
+  | .double_starred_kvpairs, _ => 20
+  | .double_starred_kvpair, _ => 19
+  | .kvpair, _ => 18
+  | .for_if_clauses, _ => 1
+  | .for_if_clause, _ => 0
+  | .listcomp, _ => 0
+  | .setcomp, _ => 0
+  | .genexp, _ => 0
+  | .dictcomp, _ => 0
+  | .arguments, _ => 19
+  | .args, _ => 18
+  | .kwargs, _ => 2
+  | .starred_expression, _ => 0
+  | .kwarg_or_starred, _ => 1
+  | .kwarg_or_double_starred, _ => 0
+  | .star_targets, _ => 6
+  | .star_targets_list_seq, _ => 6
+  | .star_targets_tuple_seq, _ => 6
+  | .star_target, _ => 5
+  | .target_with_star_atom, _ => 4
+  | .star_atom, _ => 0
+  | .single_target, _ => 5
+  | .single_subscript_attribute_target, _ => 4
+  | .t_primary, _ => 3
+  | .t_lookahead, _ => 0
+  | .del_targets, _ => 5
+  | .del_target, _ => 4
+  | .del_t_atom, _ => 0
+  | .func_type_comment, _ => 0
+
 end Spec

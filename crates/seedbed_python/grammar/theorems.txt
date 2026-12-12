@@ -9,3 +9,6 @@ parse_factor_step
 parse_assignment_expression_step
 parse_sum_step
 tokenize_correct
+grammar_fuel_enough
+grammar_fuel_stable
+parseRule_fuel_stable

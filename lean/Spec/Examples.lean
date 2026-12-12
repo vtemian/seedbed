@@ -323,12 +323,6 @@ example : (match parseFile noMatchStubs (Body.word (" + ".intercalate (List.repl
     | _ => false) = true := by
   decide +kernel
 
-def pegenStubs : Stubs where
-  body := Rule.body
-  leftRec := Rule.leftRecursive
-  leader := Rule.leader
-  action _ _ _ _ _ := .none
-
 def dotted : List Tok := lex [(.Name, 0, 1), (.Dot, 1, 2), (.Name, 2, 3), (.Dot, 3, 4), (.Name, 4, 5),
   (.Lpar, 5, 6), (.EndOfFile, 6, 6)]
 

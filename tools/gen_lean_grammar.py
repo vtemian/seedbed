@@ -350,6 +350,87 @@ def leaders(graph: dict[str, set[str]]) -> dict[str, str]:
     return chosen
 
 
+def may_stay(item: Node, rules: set[str]) -> bool:
+    if item.kind == "name":
+        return item.value in rules
+    if item.kind in ("string", "forced"):
+        return False
+    if item.kind in ("cut", "opt", "star", "ahead", "notAhead"):
+        return True
+    if item.kind in ("plus", "gather"):
+        return may_stay(item.items[-1], rules)
+    return any(all(may_stay(child, rules) for child in alt.items) for alt in item.items if keep(alt.items))
+
+
+def left_calls(item: Node, rules: set[str]) -> set[str]:
+    if item.kind == "name":
+        return {item.value} & rules
+    if item.kind in ("string", "forced", "cut"):
+        return set()
+    if item.kind == "gather":
+        found = left_calls(item.items[1], rules)
+        return found | left_calls(item.items[0], rules) if may_stay(item.items[1], rules) else found
+    if item.kind in ("opt", "star", "plus", "ahead", "notAhead"):
+        return left_calls(item.items[0], rules)
+    found: set[str] = set()
+    for alt in item.items:
+        if keep(alt.items):
+            found |= left_calls_of(alt.items, rules)
+    return found
+
+
+def left_calls_of(items: tuple[Node, ...] | list[Node], rules: set[str]) -> set[str]:
+    found: set[str] = set()
+    for item in items:
+        found |= left_calls(item, rules)
+        if not may_stay(item, rules):
+            break
+    return found
+
+
+def ranks(rules: list[Rule], chosen: dict[str, str]) -> dict[tuple[str, bool], int]:
+    names = {rule.name for rule in rules}
+    lead = {name: chosen.get(name) for name in names}
+    calls = {
+        rule.name: set().union(*(left_calls_of(alt, names) for alt in parse_rule(rule) if keep(alt)))
+        for rule in rules
+    }
+
+    def seeded(name: str, mode: bool, other: str) -> bool:
+        return (lead[name] == name and other == name) or (mode and lead[name] == other)
+
+    def after(name: str, mode: bool, other: str) -> bool:
+        found = lead[other]
+        return found is not None and seeded(name, mode, found)
+
+    edges = {
+        (name, mode): [(other, after(name, mode, other)) for other in calls[name] if not seeded(name, mode, other)]
+        for name in names
+        for mode in (False, True)
+    }
+    found: dict[tuple[str, bool], int] = {}
+    order = sorted(edges)
+    while len(found) < len(order):
+        ready = [key for key in order if key not in found and all(edge in found for edge in edges[key])]
+        if not ready:
+            raise ValueError("a rule can call itself at the same position without a seed")
+        for key in ready:
+            found[key] = max((found[edge] + 1 for edge in edges[key]), default=0)
+    return found
+
+
+def rank_of(rules: list[Rule], found: dict[tuple[str, bool], int]) -> str:
+    rows: list[str] = []
+    for rule in rules:
+        plain, seeded = found[(rule.name, False)], found[(rule.name, True)]
+        if plain == seeded:
+            rows.append(f"  | .{rule.name}, _ => {plain}")
+        else:
+            rows.append(f"  | .{rule.name}, false => {plain}")
+            rows.append(f"  | .{rule.name}, true => {seeded}")
+    return "def Rule.rank : Rule → Bool → Nat\n" + "\n".join(rows) + "\n"
+
+
 def target(name: str | None) -> str:
     return "none" if name is None else f"some .{name}"
 
@@ -386,6 +467,10 @@ def render() -> str:
         leader_of(rules, chosen),
         "\n",
         flags("memoised", rules, {rule.name for rule in rules if rule.memo}),
+        "\ndef Rule.all : List Rule :=\n  [ ",
+        "\n  , ".join(f".{rule.name}" for rule in rules),
+        " ]\n\ndef Rule.count : Nat := Rule.all.length\n\n",
+        rank_of(rules, ranks(rules, chosen)),
         "\nend Spec\n",
     ]
     return "".join(parts)

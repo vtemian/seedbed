@@ -293,6 +293,16 @@ def noMatchStubs : Stubs where
 
 def stubbedGrammar : Grammar Rule Value := grammar noMatchStubs
 
+def pegenStubs : Stubs where
+  body := Rule.body
+  leftRec := Rule.leftRecursive
+  leader := Rule.leader
+  action _ _ _ _ _ := .none
+
+def pythonGrammar : Grammar Rule Value := grammar pegenStubs
+
+def fuelBound (tokens : Nat) : Nat := (tokens + 1) * Rule.count
+
 def isSignificant (t : Tok) : Bool :=
   match t.kind with
   | .Comment => false

@@ -834,7 +834,10 @@ writes:
 - `Spec.Rule.leftRecursive` (the left-recursion leaders), `Spec.Rule.leader` (for a rule in a
   left-recursive cycle the leader of that cycle, `some .attr` for `attr` and `name_or_attr`,
   `some .sum` for `sum`; `none` for every rule in no cycle) and `Spec.Rule.memoised` (`(memo)`),
-  with one arm per rule.
+  with one arm per rule;
+- `Spec.Rule.all`, the list of every rule in grammar order, `Spec.Rule.count`, its length (199),
+  and `Spec.Rule.rank : Rule → Bool → Nat`, the grammar fact behind `grammar_fuel_enough` (see
+  Fuel and seeds below).
 
 The mapping, in `lean/Spec/Peg.lean` terms:
 
@@ -882,6 +885,46 @@ leader, and reaching that leader back at the same position, is in its cycle. Dro
 of other cycles also keeps the kernel's evaluation of `Examples.lean` fast: a callee outside every
 cycle runs with the literal `[]`, so the kernel shares its result across the rounds of a growth.
 
+The fuel is enough (`lean/Proofs/Grammar.lean`). `Spec.pythonGrammar` is `Spec.grammar
+pegenStubs`, every rule with its `python.gram` body (`pegenStubs` and `pythonGrammar` are in
+`lean/Spec/Actions.lean`), and `Spec.fuelBound n` is `(n + 1) * Rule.count`:
+
+```lean
+theorem grammar_fuel_enough (src : List Nat) (toks : List Tok) (r : Rule) (p fuel : Nat)
+    (hp : p ≤ toks.length) (hfuel : fuelBound toks.length ≤ fuel) :
+    (run pythonGrammar src toks fuel [] p r).isSome = true
+
+theorem grammar_fuel_stable (src : List Nat) (toks : List Tok) (r : Rule) (p fuel : Nat)
+    (hp : p ≤ toks.length) (hfuel : fuelBound toks.length ≤ fuel) :
+    run pythonGrammar src toks fuel [] p r =
+      run pythonGrammar src toks (fuelBound toks.length) [] p r
+
+theorem parseRule_fuel_stable (src : List Nat) (toks : List Tok) (r : Rule) (p fuel : Nat)
+    (hp : p ≤ toks.length) (hfuel : fuelBound toks.length ≤ fuel) :
+    (parseRule pythonGrammar src toks fuel r p).isSome = true ∧
+      parseRule pythonGrammar src toks fuel r p =
+        parseRule pythonGrammar src toks (fuelBound toks.length) r p
+```
+
+So from `fuelBound` on, more fuel changes nothing and "out of fuel" never decides a result. The
+proof: along nested calls the position never decreases, and at one position the calls follow
+`Rule.rank`, which decreases on every call that does not read a seed. `Peg.mayStay e` is false
+only when every match of `e` consumes a token (a `ref` counts as possibly empty), and
+`Peg.leftCalls e` lists the rules `e` can call at its start position, through items that may
+stay; `exec_adv` and `exec_some` prove both against `exec`. A call is described by the rule and
+one bit, `seeded`: whether the seeds the callee keeps hold a seed of its leader at that position.
+`RankStep body leftRec leader rank r b` checks, for each `x` in `leftCalls (body r)`, that `x`
+reads a seed (`seedAt`: `r` is a leader and `x = r`, or `b` and `x` is the leader of `r`) or that
+`rank x b' < rank r b`, with `b'` the callee's bit (`modeAfter`). `rule_ranks` checks it for all
+199 rules and both bits, and `rank < Rule.count`, by `decide +kernel` (plain `decide` hits the
+recursion limit). The only rule whose rank depends on the bit is `name_or_attr` (2 without the
+seed of `attr`, 0 with it); the largest rank is 26. `run_some` is the induction on fuel with the
+measure `(toks.length - p) * K + rank r b`, and `iterate_some` and `growLoop_some` show that the
+`toks.length + 1` bound of the loops is never reached. The generator computes the same
+`mayStay`, `leftCalls` and bit graph in Python, takes as rank the longest path below each node,
+and fails if the graph has a cycle. The theorem is about `pythonGrammar` only: a grammar with
+other stubs (`noMatchStubs`) has other leaders and needs its own ranks.
+
 `lean/Spec/Spine.lean` is hand-written: `Rule.written` has a `some Body.<rule>` arm for each rule
 the Rust writes in full (the 28 of the spine) and `none` for the rest, the stubs; `Rule.isStub`,
 `spine` and `noMatchBodies` build `Spec.grammar st` from it (see Stubs under Proof template).
@@ -891,7 +934,7 @@ was checked equal to the generated one by `rfl`; none differed.
 ## Proof template
 
 Known gaps, in short (details at the end of this section): `Room` assumes a `usize` wider than
-32 bits; the specification's fuel is not yet proved enough for every input (Task 16.2); the list
+32 bits; `Agrees` excuses `TooDeep` below the proved fuel bound; the list
 rules and `file` have no correctness statement; there is no template for repetition or lookahead;
 the induction that assembles step lemmas into `parse_<rule>_spec` is not written;
 `parse_file_correct` is not proved.
@@ -1231,8 +1274,11 @@ Known gaps:
   specification's fuel counts only nested rule calls (see Fuel and seeds under The grammar in
   Lean), and the Rust spends budget only in `descend`, never per round of `grow` or per item of
   `repeat_separated`, so the excuse holds only for inputs nested deeper than about `b / 2` rule
-  levels. That the specification never runs out of fuel for a bound in the token count and the
-  number of rules is not proved yet (Task 16.2).
+  levels. `grammar_fuel_enough` shows that the specification on the full grammar never runs out
+  at fuel `fuelBound n = (n + 1) * 199` for `n` tokens, but the Rust budget is a constant, so for
+  `b / 2 < fuelBound n` an excused `TooDeep` can still stand where the specification, given more
+  fuel, has an answer. Closing it needs a Rust budget that grows with the token count, or a
+  depth bound on the specification's nesting tighter than the token count.
 - The list rules `statements`, `statement` and `simple_stmts` (returning `Vec<NodeId>`) have no
   correctness statement, only totality (`HitList` in `lean/Proofs/Parser/Top.lean`). `file` does
   not fit `RulePost`: its match ends after `EndOfFile`, a layout token, which `Solid` excludes.
@@ -1581,7 +1627,8 @@ and this file together.
 
 Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print axioms` on
 `tokenize_total`, `tokenize_well_formed`, `tokenize_correct`, `parse_total`, `parse_file_total`,
-`tokenize_then_parse`, `parse_pass_stmt_spec` and the three step lemmas below lists only
+`tokenize_then_parse`, `parse_pass_stmt_spec`, `grammar_fuel_enough`, `parseRule_fuel_stable`
+and the three step lemmas below lists only
 `propext`, `Classical.choice` and `Quot.sound`):
 
 - `tokenize_total`: for every source of `n` bytes with `2 * n + 2 ≤ Usize.max`, `tokenize`
@@ -1960,6 +2007,10 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
 - `parse_factor_step`, `parse_assignment_expression_step`, `parse_sum_step`: `factor`,
   `assignment_expression` and `sum` agree with the specification, given that the rules they call
   do at a smaller budget.
+- `grammar_fuel_enough`, `grammar_fuel_stable`, `parseRule_fuel_stable`
+  (`lean/Proofs/Grammar.lean`, statements under The grammar in Lean): on the full grammar,
+  every rule at every position up to `toks.length` returns a result at fuel
+  `(toks.length + 1) * Rule.count`, and any larger fuel gives the same result.
 - `lean/Spec/Examples.lean`: 45 checks by `decide +kernel`, 44 examples and the theorem
   `call_with_argument_refused_while_arguments_is_stubbed`, where the specification parses a small
   program into the tree `ast.parse` gives, or refuses it; most run with `noMatchStubs`, six with
@@ -2031,6 +2082,13 @@ its `#[cfg(test)]` line.
   `Spec.Examples` builds in about 30 s alone, 52 s inside `make verify`, against 9.4 s before:
   the new examples are long and the kernel evaluates the specification without a memo.
   `make verify` warm: 51 s.
+- The fuel bound (Part B2 of Batch 16): `lean/Proofs/Grammar.lean` 663 hand-written lines
+  (`mayStay`, `leftCalls`, `RankStep`, the `_adv` and `_some` lemmas, `run_some`, the three
+  theorems); `Grammar.lean` 2230 generated (+405: `Rule.all`, `Rule.count`, `Rule.rank`);
+  `gen_lean_grammar.py` 485 (+85); `Actions.lean` +10 and `Examples.lean` -6 (`pegenStubs` moved,
+  `pythonGrammar`, `fuelBound`). No Rust changed. `lean Proofs/Grammar.lean` takes 6.4 s of CPU,
+  most of it `rule_ranks` by `decide +kernel`. `make verify` after the change to `Spec.Grammar`:
+  268 s; warm: 72 s.
 - Translation of the parser (Task 2.2 of the plan): every function translates, with no external
   function and no `axiom`. The recursive functions form one `mutual` block in `Funs.lean` of 71
   `partial_fixpoint` definitions and 2703 lines (84 `partial_fixpoint` in the file), which
