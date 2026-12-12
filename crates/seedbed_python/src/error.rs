@@ -1,10 +1,13 @@
 #[derive(Clone, Copy)]
 pub enum LexError {
     UnexpectedByte { offset: usize },
-    TabInIndentation { offset: usize },
+    InconsistentTabs { offset: usize },
+    TooManyIndentLevels { offset: usize },
+    IndentTooWide { offset: usize },
     InconsistentDedent { offset: usize },
     UnmatchedBracket { offset: usize },
     UnclosedBracket { offset: usize },
+    TooManyNestedBrackets { offset: usize },
     TooManyNestedStrings { offset: usize },
     TooManyNestedFields { offset: usize },
 }

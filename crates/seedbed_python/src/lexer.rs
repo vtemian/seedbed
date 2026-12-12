@@ -1,4 +1,5 @@
 mod cursor;
+mod indentation;
 mod interpolated_string;
 mod keywords;
 mod name;
@@ -11,7 +12,8 @@ use alloc::vec::Vec;
 use crate::error::LexError;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
-use cursor::{byte_at, is_line_end, scan_comment, scan_spaces};
+use cursor::{byte_at, is_line_end, line_end_width, scan_blanks, scan_comment};
+use indentation::{Column, lex_dedents, lex_line_start, zero_column};
 use interpolated_string::{
     Context, lex_closing_brace, lex_closing_bracket, lex_colon, lex_exclamation, lex_string_start,
     lex_text, strings_closed, text_context,
@@ -21,14 +23,17 @@ use name::{lex_name, starts_name};
 use number::{lex_number, starts_number};
 use string::{interpolation, is_quote, lex_string, scan_prefix};
 
+const MAX_BRACKETS: usize = 200;
+
 struct Lexer {
     pos: usize,
     depth: usize,
     at_line_start: bool,
     line_has_token: bool,
-    indent: usize,
-    outer_indents: Vec<usize>,
+    indent: Column,
+    outer_indents: Vec<Column>,
     levels: usize,
+    brackets: Vec<u8>,
     contexts: Vec<Context>,
     context_levels: usize,
     tokens: Vec<Token>,
@@ -40,9 +45,10 @@ pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError> {
         depth: 0,
         at_line_start: true,
         line_has_token: false,
-        indent: 0,
+        indent: zero_column(),
         outer_indents: Vec::new(),
         levels: 0,
+        brackets: Vec::new(),
         contexts: Vec::new(),
         context_levels: 0,
         tokens: Vec::new(),
@@ -83,64 +89,12 @@ fn lex_code(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
         state
     };
     state.at_line_start = false;
-    state.pos = scan_spaces(source, state.pos);
+    state.pos = scan_blanks(source, state.pos)?;
     if state.pos < source.len() {
         lex_token(source, state)
     } else {
         Ok(state)
     }
-}
-
-fn lex_line_start(source: &[u8], mut state: Lexer) -> Result<Lexer, LexError> {
-    let start = state.pos;
-    let end = scan_spaces(source, start);
-    let next = byte_at(source, end);
-    if end >= source.len() || is_line_end(next) || next == b'#' {
-        return Ok(state);
-    }
-    if next == b'\t' {
-        return Err(LexError::TabInIndentation { offset: end });
-    }
-    let width = end - start;
-    state.pos = end;
-    if width > state.indent {
-        let mut state = save_indent(state);
-        state.indent = width;
-        return Ok(push(state, TokenKind::Indent, start, end));
-    }
-    lex_dedents(state, width, end)
-}
-
-fn lex_dedents(mut state: Lexer, width: usize, at: usize) -> Result<Lexer, LexError> {
-    while state.indent > width {
-        state = restore_indent(state);
-        state = push(state, TokenKind::Dedent, at, at);
-    }
-    if state.indent == width {
-        Ok(state)
-    } else {
-        Err(LexError::InconsistentDedent { offset: at })
-    }
-}
-
-fn save_indent(mut state: Lexer) -> Lexer {
-    if state.levels < state.outer_indents.len() {
-        state.outer_indents[state.levels] = state.indent;
-    } else {
-        state.outer_indents.push(state.indent);
-    }
-    state.levels += 1;
-    state
-}
-
-fn restore_indent(mut state: Lexer) -> Lexer {
-    if state.levels == 0 {
-        state.indent = 0;
-        return state;
-    }
-    state.levels -= 1;
-    state.indent = state.outer_indents[state.levels];
-    state
 }
 
 fn lex_token(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
@@ -185,11 +139,7 @@ fn lex_comment(source: &[u8], state: Lexer) -> Lexer {
 
 fn lex_newline(source: &[u8], state: Lexer) -> Lexer {
     let start = state.pos;
-    let end = if source[start] == b'\r' && byte_at(source, start + 1) == b'\n' {
-        start + 2
-    } else {
-        start + 1
-    };
+    let end = start + line_end_width(source, start);
     let kind = if state.depth == 0 && state.line_has_token {
         TokenKind::Newline
     } else {
@@ -205,11 +155,11 @@ fn lex_newline(source: &[u8], state: Lexer) -> Lexer {
 fn lex_operator(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
     let start = state.pos;
     match source[start] {
-        b'(' => Ok(open(state, TokenKind::Lpar)),
-        b'[' => Ok(open(state, TokenKind::Lsqb)),
-        b'{' => Ok(open(state, TokenKind::Lbrace)),
-        b')' => lex_closing_bracket(state, TokenKind::Rpar),
-        b']' => lex_closing_bracket(state, TokenKind::Rsqb),
+        b'(' => open(state, TokenKind::Lpar, b')'),
+        b'[' => open(state, TokenKind::Lsqb, b']'),
+        b'{' => open(state, TokenKind::Lbrace, b'}'),
+        b')' => lex_closing_bracket(state, TokenKind::Rpar, b')'),
+        b']' => lex_closing_bracket(state, TokenKind::Rsqb, b']'),
         b'}' => lex_closing_brace(state),
         b':' => Ok(lex_colon(source, state)),
         b'!' => lex_exclamation(source, state),
@@ -322,19 +272,40 @@ fn greater(second: u8, third: u8) -> (TokenKind, usize) {
     }
 }
 
-fn open(mut state: Lexer, kind: TokenKind) -> Lexer {
+fn open(mut state: Lexer, kind: TokenKind, closing: u8) -> Result<Lexer, LexError> {
+    if state.depth >= MAX_BRACKETS {
+        return Err(LexError::TooManyNestedBrackets { offset: state.pos });
+    }
+    if state.depth < state.brackets.len() {
+        state.brackets[state.depth] = closing;
+    } else {
+        state.brackets.push(closing);
+    }
     state.depth += 1;
     let end = state.pos + 1;
-    emit(state, kind, end)
+    Ok(emit(state, kind, end))
 }
 
-fn close(mut state: Lexer, kind: TokenKind) -> Result<Lexer, LexError> {
-    if state.depth == 0 {
+fn closes_last_open(state: &Lexer, closing: u8) -> bool {
+    let depth = state.depth;
+    if depth == 0 || depth > state.brackets.len() {
+        return false;
+    }
+    state.brackets[depth - 1] == closing
+}
+
+fn close(mut state: Lexer, kind: TokenKind, closing: u8) -> Result<Lexer, LexError> {
+    if !closes_last_open(&state, closing) {
         return Err(LexError::UnmatchedBracket { offset: state.pos });
     }
     state.depth -= 1;
     let end = state.pos + 1;
     Ok(emit(state, kind, end))
+}
+
+fn ends_inside_a_line(source: &[u8]) -> bool {
+    let len = source.len();
+    len > 0 && !is_line_end(source[len - 1])
 }
 
 fn finish(source: &[u8], state: Lexer) -> Result<Vec<Token>, LexError> {
@@ -345,10 +316,12 @@ fn finish(source: &[u8], state: Lexer) -> Result<Vec<Token>, LexError> {
     }
     let state = if state.line_has_token {
         push(state, TokenKind::Newline, end, end)
+    } else if ends_inside_a_line(source) {
+        push(state, TokenKind::NonLogicalNewline, end, end)
     } else {
         state
     };
-    let state = lex_dedents(state, 0, end)?;
+    let state = lex_dedents(state, zero_column(), end)?;
     Ok(push(state, TokenKind::EndOfFile, end, end).tokens)
 }
 
@@ -399,7 +372,12 @@ mod tests {
     fn failure(error: LexError) -> String {
         match error {
             LexError::UnexpectedByte { offset } => format!("UnexpectedByte {offset}\n"),
-            LexError::TabInIndentation { offset } => format!("TabInIndentation {offset}\n"),
+            LexError::InconsistentTabs { offset } => format!("InconsistentTabs {offset}\n"),
+            LexError::TooManyIndentLevels { offset } => format!("TooManyIndentLevels {offset}\n"),
+            LexError::IndentTooWide { offset } => format!("IndentTooWide {offset}\n"),
+            LexError::TooManyNestedBrackets { offset } => {
+                format!("TooManyNestedBrackets {offset}\n")
+            }
             LexError::InconsistentDedent { offset } => format!("InconsistentDedent {offset}\n"),
             LexError::UnmatchedBracket { offset } => format!("UnmatchedBracket {offset}\n"),
             LexError::UnclosedBracket { offset } => format!("UnclosedBracket {offset}\n"),
@@ -481,7 +459,7 @@ mod tests {
     #[test]
     fn errors_carry_the_offset() {
         assert_eq!(lex("x = $"), "UnexpectedByte 4\n");
-        assert_eq!(lex("a:\n\tb\n"), "TabInIndentation 3\n");
+        assert_eq!(lex("a:\n\tb\n        c\n"), "InconsistentTabs 14\n");
         assert_eq!(lex("a:\n    b\n  c\n"), "InconsistentDedent 11\n");
         assert_eq!(lex("x)"), "UnmatchedBracket 1\n");
         assert_eq!(lex("f(x"), "UnclosedBracket 3\n");
@@ -1346,5 +1324,220 @@ mod tests {
         assert_eq!(lex_bytes(b"'a\xc3'"), "UnexpectedByte 2\n");
         assert_eq!(lex_bytes(b"'\xed\xa0\x80'"), "UnexpectedByte 1\n");
         assert_eq!(lex_bytes(b"'\\\xff'"), "UnexpectedByte 2\n");
+    }
+
+    #[test]
+    fn tabs_indent_blocks() {
+        assert_eq!(
+            lex("if 1:\n\tif 2:\n\t\tx\n\ty\n"),
+            "KwIf 0..2\nNumber 3..4\nColon 4..5\nNewline 5..6\nIndent 6..7\nKwIf 7..9\nNumber 10..11\nColon 11..12\nNewline 12..13\nIndent 13..15\nName 15..16\nNewline 16..17\nDedent 18..18\nName 18..19\nNewline 19..20\nDedent 20..20\nEndOfFile 20..20\n"
+        );
+    }
+
+    #[test]
+    fn a_tab_advances_the_column_to_the_next_multiple_of_eight() {
+        assert_eq!(
+            lex("if 1:\n   \tx\n"),
+            "KwIf 0..2\nNumber 3..4\nColon 4..5\nNewline 5..6\nIndent 6..10\nName 10..11\nNewline 11..12\nDedent 12..12\nEndOfFile 12..12\n"
+        );
+        assert_eq!(
+            lex("if 1:\n\tif 2:\n\t\tx\n    y\n"),
+            "InconsistentDedent 21\n"
+        );
+    }
+
+    #[test]
+    fn tabs_and_spaces_that_disagree_about_a_level_line_are_an_error() {
+        assert_eq!(lex("if 1:\n\tx\n        y\n"), "InconsistentTabs 17\n");
+        assert_eq!(lex("if 1:\n  \tx\n\ty\n"), "InconsistentTabs 12\n");
+    }
+
+    #[test]
+    fn tabs_and_spaces_that_disagree_about_a_deeper_line_are_an_error() {
+        assert_eq!(lex("if 1:\n        x\n\t y\n"), "InconsistentTabs 18\n");
+    }
+
+    #[test]
+    fn tabs_and_spaces_that_disagree_about_a_shallower_line_are_an_error() {
+        assert_eq!(
+            lex("if 1:\n        if 2:\n        \tx\n\ty\n"),
+            "InconsistentTabs 32\n"
+        );
+    }
+
+    #[test]
+    fn a_form_feed_resets_both_columns() {
+        assert_eq!(
+            lex("if 1:\n  \u{c}x\n"),
+            "KwIf 0..2\nNumber 3..4\nColon 4..5\nNewline 5..6\nName 9..10\nNewline 10..11\nEndOfFile 11..11\n"
+        );
+        assert_eq!(
+            lex("if 1:\n\u{c}\tx\n\ty\n"),
+            "KwIf 0..2\nNumber 3..4\nColon 4..5\nNewline 5..6\nIndent 6..8\nName 8..9\nNewline 9..10\nName 11..12\nNewline 12..13\nDedent 13..13\nEndOfFile 13..13\n"
+        );
+    }
+
+    #[test]
+    fn tabs_and_form_feeds_separate_tokens() {
+        assert_eq!(
+            lex("x\t=\u{c}1"),
+            "Name 0..1\nEqual 2..3\nNumber 4..5\nNewline 5..5\nEndOfFile 5..5\n"
+        );
+    }
+
+    #[test]
+    fn a_backslash_joins_lines() {
+        assert_eq!(
+            lex("x = 1 + \\\n    2\n"),
+            "Name 0..1\nEqual 2..3\nNumber 4..5\nPlus 6..7\nNumber 14..15\nNewline 15..16\nEndOfFile 16..16\n"
+        );
+        assert_eq!(
+            lex("(\\\n)"),
+            "Lpar 0..1\nRpar 3..4\nNewline 4..4\nEndOfFile 4..4\n"
+        );
+    }
+
+    #[test]
+    fn a_backslash_before_a_blank_or_comment_line_keeps_the_logical_line() {
+        assert_eq!(
+            lex("x = 1 \\\n\n"),
+            "Name 0..1\nEqual 2..3\nNumber 4..5\nNewline 8..9\nEndOfFile 9..9\n"
+        );
+        assert_eq!(
+            lex("x = 1 \\\n# c\n"),
+            "Name 0..1\nEqual 2..3\nNumber 4..5\nComment 8..11\nNewline 11..12\nEndOfFile 12..12\n"
+        );
+        assert_eq!(
+            lex("x\n\\\n\n"),
+            "Name 0..1\nNewline 1..2\nNonLogicalNewline 4..5\nEndOfFile 5..5\n"
+        );
+    }
+
+    #[test]
+    fn a_backslash_joins_lines_inside_leading_whitespace() {
+        assert_eq!(
+            lex("if 1:\n  \\\n  x\n"),
+            "KwIf 0..2\nNumber 3..4\nColon 4..5\nNewline 5..6\nIndent 10..12\nName 12..13\nNewline 13..14\nDedent 14..14\nEndOfFile 14..14\n"
+        );
+        assert_eq!(
+            lex("  \\\nx"),
+            "Indent 4..4\nName 4..5\nNewline 5..5\nDedent 5..5\nEndOfFile 5..5\n"
+        );
+    }
+
+    #[test]
+    fn the_first_backslash_in_leading_whitespace_sets_both_columns() {
+        assert_eq!(
+            lex("if 1:\n \\\n    x\n"),
+            "KwIf 0..2\nNumber 3..4\nColon 4..5\nNewline 5..6\nIndent 9..13\nName 13..14\nNewline 14..15\nDedent 15..15\nEndOfFile 15..15\n"
+        );
+        assert_eq!(lex("if 1:\n\t\\\n x\n\ty\n"), "InconsistentTabs 13\n");
+    }
+
+    #[test]
+    fn a_backslash_followed_by_anything_else_is_an_error() {
+        assert_eq!(lex("x \\ y"), "UnexpectedByte 2\n");
+        assert_eq!(lex("x\\# c\n"), "UnexpectedByte 1\n");
+        assert_eq!(lex("if 1:\n  \\ x\n"), "UnexpectedByte 8\n");
+    }
+
+    #[test]
+    fn a_backslash_at_the_end_of_input_is_an_error() {
+        assert_eq!(lex("x\\"), "UnexpectedByte 1\n");
+        assert_eq!(lex("x\\\n"), "UnexpectedByte 1\n");
+        assert_eq!(lex("\\\n"), "UnexpectedByte 0\n");
+        assert_eq!(lex("x = (1,\\\r\n"), "UnexpectedByte 7\n");
+    }
+
+    #[test]
+    fn a_backslash_before_crlf_or_a_lone_carriage_return_joins_lines() {
+        assert_eq!(
+            lex("x\\\r\ny"),
+            "Name 0..1\nName 4..5\nNewline 5..5\nEndOfFile 5..5\n"
+        );
+        assert_eq!(
+            lex("x\\\ry"),
+            "Name 0..1\nName 3..4\nNewline 4..4\nEndOfFile 4..4\n"
+        );
+    }
+
+    #[test]
+    fn a_backslash_joins_lines_inside_an_fstring_field() {
+        assert_eq!(
+            lex("f\"{x\\\n}\""),
+            "FstringStart 0..2\nLbrace 2..3\nName 3..4\nRbrace 6..7\nFstringEnd 7..8\nNewline 8..8\nEndOfFile 8..8\n"
+        );
+    }
+
+    fn indented(levels: usize) -> String {
+        let mut source = String::new();
+        let mut level = 0;
+        while level < levels {
+            source.push_str(&" ".repeat(level));
+            source.push_str("if a:\n");
+            level += 1;
+        }
+        source.push_str(&" ".repeat(levels));
+        source.push_str("b\n");
+        source
+    }
+
+    #[test]
+    fn at_most_99_indentation_levels() {
+        let deepest = indented(99);
+        let end = deepest.len();
+        assert!(lex(&deepest).ends_with(&format!("Dedent {end}..{end}\nEndOfFile {end}..{end}\n")));
+        let too_deep = indented(100);
+        let offset = too_deep.len() - 2;
+        assert_eq!(lex(&too_deep), format!("TooManyIndentLevels {offset}\n"));
+    }
+
+    #[test]
+    fn at_most_200_open_brackets() {
+        assert!(!lex(&format!("{}{}", "(".repeat(200), ")".repeat(200))).starts_with("TooMany"));
+        assert_eq!(
+            lex(&format!("{}{}", "(".repeat(201), ")".repeat(201))),
+            "TooManyNestedBrackets 200\n"
+        );
+        assert_eq!(
+            lex(&format!("{}f'{{(x)}}'{}", "(".repeat(199), ")".repeat(199))),
+            "TooManyNestedBrackets 202\n"
+        );
+    }
+
+    #[test]
+    fn a_closing_bracket_must_match_the_last_open_one() {
+        assert_eq!(lex("(]"), "UnmatchedBracket 1\n");
+        assert_eq!(lex("[(1])"), "UnmatchedBracket 3\n");
+        assert_eq!(lex("{1: (2})"), "UnmatchedBracket 6\n");
+        assert_eq!(lex("f'{[a)}'"), "UnmatchedBracket 5\n");
+    }
+
+    #[test]
+    fn a_last_line_with_only_a_comment_gets_a_non_logical_newline() {
+        assert_eq!(
+            lex("# c"),
+            "Comment 0..3\nNonLogicalNewline 3..3\nEndOfFile 3..3\n"
+        );
+        assert_eq!(
+            lex("x\n  # c"),
+            "Name 0..1\nNewline 1..2\nComment 4..7\nNonLogicalNewline 7..7\nEndOfFile 7..7\n"
+        );
+    }
+
+    #[test]
+    fn a_last_line_with_only_whitespace_gets_a_non_logical_newline() {
+        assert_eq!(
+            lex("x\n  "),
+            "Name 0..1\nNewline 1..2\nNonLogicalNewline 4..4\nEndOfFile 4..4\n"
+        );
+        assert_eq!(
+            lex("x\n\u{c}"),
+            "Name 0..1\nNewline 1..2\nNonLogicalNewline 3..3\nEndOfFile 3..3\n"
+        );
+        assert_eq!(
+            lex("if 1:\n    x\n  "),
+            "KwIf 0..2\nNumber 3..4\nColon 4..5\nNewline 5..6\nIndent 6..10\nName 10..11\nNewline 11..12\nNonLogicalNewline 14..14\nDedent 14..14\nEndOfFile 14..14\n"
+        );
     }
 }

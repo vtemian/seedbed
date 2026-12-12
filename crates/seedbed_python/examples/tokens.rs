@@ -7,10 +7,13 @@ use seedbed_python::{LexError, tokenize};
 fn offset(error: LexError) -> usize {
     match error {
         LexError::UnexpectedByte { offset }
-        | LexError::TabInIndentation { offset }
+        | LexError::InconsistentTabs { offset }
+        | LexError::TooManyIndentLevels { offset }
+        | LexError::IndentTooWide { offset }
         | LexError::InconsistentDedent { offset }
         | LexError::UnmatchedBracket { offset }
         | LexError::UnclosedBracket { offset }
+        | LexError::TooManyNestedBrackets { offset }
         | LexError::TooManyNestedStrings { offset }
         | LexError::TooManyNestedFields { offset } => offset,
     }

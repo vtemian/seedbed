@@ -245,7 +245,7 @@ fn open_field(state: Lexer, context: Context) -> Result<Lexer, LexError> {
         return Err(LexError::TooManyNestedFields { offset: state.pos });
     }
     let fields = context.fields + 1;
-    let state = open(state, TokenKind::Lbrace);
+    let state = open(state, TokenKind::Lbrace, b'}')?;
     let depth = state.depth;
     Ok(replace_top(
         state,
@@ -254,7 +254,7 @@ fn open_field(state: Lexer, context: Context) -> Result<Lexer, LexError> {
 }
 
 fn close_field(state: Lexer, context: Context) -> Result<Lexer, LexError> {
-    let state = close(state, TokenKind::Rbrace)?;
+    let state = close(state, TokenKind::Rbrace, b'}')?;
     let depth = state.depth;
     if context.fields <= 1 {
         return Ok(replace_top(state, with_part(context, depth, 0, Part::Text)));
@@ -377,13 +377,17 @@ pub(crate) fn lex_exclamation(source: &[u8], state: Lexer) -> Result<Lexer, LexE
 pub(crate) fn lex_closing_brace(state: Lexer) -> Result<Lexer, LexError> {
     match field_context(&state) {
         Some(context) => close_field(state, context),
-        None => close(state, TokenKind::Rbrace),
+        None => close(state, TokenKind::Rbrace, b'}'),
     }
 }
 
-pub(crate) fn lex_closing_bracket(state: Lexer, kind: TokenKind) -> Result<Lexer, LexError> {
+pub(crate) fn lex_closing_bracket(
+    state: Lexer,
+    kind: TokenKind,
+    closing: u8,
+) -> Result<Lexer, LexError> {
     match field_context(&state) {
         Some(_) => Err(LexError::UnmatchedBracket { offset: state.pos }),
-        None => close(state, kind),
+        None => close(state, kind, closing),
     }
 }
