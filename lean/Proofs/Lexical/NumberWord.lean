@@ -1,8 +1,8 @@
 import Proofs.Lexical.NumberMain
 
-namespace Spec.Lexical.NumberCanon
+namespace Proofs.Lexical.NumberCanon
 
-open Re Model
+open Spec.Lexical Re Model
 
 theorem letter_facts (l : Nat) (hl : letterP l = true) :
     dec_digit l = false ∧ is '_' l = false ∧ eP l = false ∧ jP l = false ∧ dotP l = false ∧ l ≠ 95 := by
@@ -215,4 +215,4 @@ theorem numbers_spec (s : List Nat) (i : Nat) :
     simp only [numbers, spec_w, h]
     cases number_refusal (s.drop i) n <;> rfl
 
-end Spec.Lexical.NumberCanon
+end Proofs.Lexical.NumberCanon

@@ -4,12 +4,20 @@ import Proofs.Name
 import Spec.Lexical.Names
 open Aeneas Aeneas.Std Result
 
-namespace Spec.Lexical
+namespace Proofs.Lexical
+
+open Spec Spec.Lexical
 
 def fits (lo hi : Nat) (l : List (Nat × Nat)) : Bool :=
   l.all fun r => lo ≤ r.1 && r.1 ≤ r.2 && r.2 < hi
 
 def hits (c : Nat) (l : List (Nat × Nat)) : Bool := l.any fun r => r.1 ≤ c && c ≤ r.2
+
+end Proofs.Lexical
+
+namespace Spec.Lexical
+
+open Proofs.Lexical
 
 theorem hits_append (c : Nat) (l m : List (Nat × Nat)) : hits c (l ++ m) = (hits c l || hits c m) :=
   List.any_append
@@ -286,7 +294,8 @@ end Spec.Lexical
 
 namespace seedbed_python.lexer.name
 
-open Spec.Lexical (fits hits table_ranges)
+open Spec.Lexical (table_ranges)
+open Proofs.Lexical (fits hits)
 
 def nat_ranges (rs : List (U32 × U32)) : List (Nat × Nat) := rs.map fun r => (r.1.val, r.2.val)
 

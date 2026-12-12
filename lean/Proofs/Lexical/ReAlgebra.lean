@@ -1,7 +1,9 @@
 import Proofs.Lexical.Re
 import Proofs.Lexical.NumberModel
 
-namespace Spec.Lexical.Re
+namespace Proofs.Lexical.Re
+
+open Spec.Lexical Spec.Lexical.Re
 
 structure Lang where
   mem : List Nat → Prop

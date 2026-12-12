@@ -1096,7 +1096,11 @@ be proved equal to them (Batches 11 to 13 of the plan). A definition that transc
 named after the section's label (`.. _identifiers:` gives `identifiers`), one that transcribes a
 grammar rule after its nonterminal (`decinteger`, `NAME`); a CPython behaviour the reference does
 not state is named after what it is (`end_of_number`, `leading_zeros`). The Tokens section above
-says what each rule does; this section says how the Lean is shaped.
+says what each rule does; this section says how the Lean is shaped. Every `def`, `abbrev`,
+`inductive`, `structure` and `instance` written in `lean/Proofs` lives outside the `Spec`
+namespace (`Proofs.Lexical`, `Proofs.Lexical.Model`, `Proofs.Lexical.NumberCanon`,
+`Proofs.Lexical.Re`), so `Spec` holds only the specification; theorems about `Spec` definitions
+may stay in `Spec` namespaces for dot notation.
 
 - A token category is a function `(s : List Nat) (i : Nat) : Except LexError Tok`: the token that
   starts at byte `i`, or the error with the constructor and offset `tokenize` returns. `Tok` is the
@@ -1109,8 +1113,9 @@ says what each rule does; this section says how the Lean is shaped.
   `r` accepts, the rule of "Other tokens". Neither is written from the Rust.
 - A token is the longest match of the reference's grammar, then CPython's refusals, each its own
   definition. Names (`Names.lean`): `NAME` over code points, which `SourceCharacter.lean` decodes
-  (`decode` keeps a candidate only when `utf8`, the encoding of RFC 3629, gives back the same
-  bytes, so overlong forms, surrogates and values above U+10FFFF need no table); `xid_start` and
+  (`decode` keeps a candidate only when `scalar_value` holds, which refuses surrogates and values
+  above U+10FFFF, and `utf8`, the encoding of RFC 3629, gives back the same bytes, which refuses
+  overlong forms; `utf8 0xD800` and `utf8 0x110000` do round-trip); `xid_start` and
   `xid_continue` are membership in the union of the ranges of `lexer/xid.rs`, read from the
   generated constants `seedbed_python.lexer.xid.XID_START_0` to `XID_CONTINUE_7`: the same tables
   as the Rust, without its chunks and binary search; `name_kind` looks a name up in `keywords`.
@@ -1120,31 +1125,42 @@ says what each rule does; this section says how the Lean is shaped.
   `underscore_between_digits`, `leading_zeros` (at the start, unless `.eEjJ` follows: `09else` is
   `09` then `else`) and `end_of_number` (CPython's `verify_end_of_number`). Operators
   (`Operators.lean`): the longest string of `OP_outside_fields`, which is `OP` without the lone
-  `!` that CPython reads only inside a replacement field. `<>` follows the reference, `Less` then
-  `Greater`; CPython's `tokenize` gives one `OP '<>'`, which `compile` refuses.
+  `!`: seedbed's tokenizer refuses a lone `!` outside a replacement field, which python3.14's
+  `tokenize` lets through as `OP '!'` and `compile` refuses. `<>` follows the reference, `Less`
+  then `Greater`, and the parser will refuse it; CPython's `tokenize` gives one `OP '<>'`, which
+  `compile` accepts after `from __future__ import barry_as_FLUFL` (`1 <> 2` compiles on
+  python3.14) and refuses otherwise. That difference is intended: seedbed does not support
+  `barry_as_FLUFL`.
 - `Examples.lean`: 81 examples and 3 theorems, by `decide` or `decide +kernel`, accepted and
   refused for every category. All 81 were run through python3.14: 48 give `tokenize`'s token, 29
   refusals are refused by `compile` (10 also by `tokenize`, which skips CPython's literal and
   identifier checks), and 4 differ from `tokenize` only as described (`<>` twice, a `€` after a
   name, bytes that are not UTF-8).
-- Batch 12 (`Strings.lean`, `FStrings.lean`): string literals as `Re` (a backslash hides the next
+- The rest is a plan; none of these files or definitions exists yet. Batch 12 will add
+  `Strings.lean` and `FStrings.lean`: string literals as `Re` (a backslash hides the next
   character) with the refusals as named rules. The f-string and t-string token sequences are
   CPython's tokenizer modes, which the reference does not state (`{{` in a format specification,
-  the 149 and 3 nesting limits), so they are an executable mirror of the stack of string contexts
-  and are declared as such. Inside a field, `!` alone is `Exclamation`, and a `:` at the field's
-  own bracket depth is `Colon` and starts the format specification.
-- Batch 13 (`LineStructure.lean`, `Encoding.lean`, `Tokens.lean`): the source checks, physical
-  lines, comments, joining, blank lines, indentation and the end marker, then
+  the 149 and 3 nesting limits), so they will be an executable mirror of the stack of string
+  contexts, declared as such. Inside a field, `!` alone will be `Exclamation`, and a `:` at the
+  field's own bracket depth `Colon`, which starts the format specification.
+- Batch 13 will add `LineStructure.lean`, `Encoding.lean` and `Tokens.lean`: the source checks,
+  physical lines, comments, joining, blank lines, indentation and the end marker, then
   `Spec.Lexical.tokens (s : List Nat) : Except LexError (List Tok)`: a fold over positions whose
   state (indentation stack, bracket stack, string contexts, whether the line has a token) is the
   reference's own procedure, dispatching on the next character as the table at the top of the
   chapter does (a string prefix and quote, a name start, a digit or `.` and a digit, `#`, a line
-  end, anything else to `operators`, brackets also moving the bracket stack). The fold mirrors
+  end, anything else to `operators`, brackets also moving the bracket stack). The fold will mirror
   `lexer.rs`; the per-token functions are the declarative part.
-- The theorem is `tokenize_correct (source : Slice U8) (hsize : 2 * source.length + 2 ≤ Usize.max) :
-  tokenize source ⦃ r => specResult r = Spec.Lexical.tokens (specSrc source) ⦄`, where
-  `specResult` maps `Ok tokens` to `.ok (specToks tokens)` (`Proofs/Parser/Bridge.lean`) and
-  `Err e` to the same constructor with the offset's value. It is injective, so this is equality.
+- Batch 13 will then prove `tokenize_correct (source : Slice U8)
+  (hsize : 2 * source.length + 2 ≤ Usize.max) : tokenize source ⦃ r => specResult r =
+  Spec.Lexical.tokens (specSrc source) ⦄`, where `specResult` maps `Ok tokens` to
+  `.ok (specToks tokens)` (`Proofs/Parser/Bridge.lean`) and `Err e` to the same constructor with
+  the offset's value. It is injective, so this will be equality.
+- Evaluating the specification is quadratic per file: `Re.longest` derives through dead states
+  to the end of the input, `characters` decodes the whole rest of the source, and `committed`
+  runs `longest` twice more. One call of `identifiers` and `numbers` took about 52 ms with 1 KB
+  after the token and 546 ms with 10 KB. Batch 13's whole-file examples must stay small unless
+  these definitions gain an early stop.
 
 ## Testing
 
@@ -1258,7 +1274,9 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   `operator` returns the kind and width of `longest_symbol OP_outside_fields` on its three bytes
   for every first byte other than `()[]{}:!`; `longest_symbol_window` and `operators_window`, the
   longest symbol depends only on three bytes padded with `0`; and the answers for the brackets,
-  `:` and `!` that `lex_operator` handles itself.
+  `:` and `!` that `lex_operator` handles itself. Not yet proved: `operator_eq` excludes
+  `()[]{}:!`, and the Rust side of `:`, `:=` and `!=` (`lex_colon`, `lex_exclamation`) and of the
+  brackets has no equality proof against the specification; that is left for Batches 12 and 13.
 - `lean/Proofs/Lexical/` (Batch 11, part 2, names), against `lean/Spec/Lexical/Names.lean` and
   `SourceCharacter.lean`; `#print axioms` on the four theorems below lists only `propext`,
   `Classical.choice` and `Quot.sound`. `Decode.lean`: `decode_spec_eq`, for a position inside the
@@ -1282,8 +1300,8 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   `lex_number_eq` (`NumberCorrect.lean`): for `start.val < source.length` and
   `starts_number source start = ok true`, `specEnd (lex_number source start) =
   (numbers (specSrc source) start.val).map Tok.stop`, errors included (the same `UnexpectedByte`
-  offset). The proof goes through `Spec.Lexical.Model` (`NumberModel.lean`), a list-level mirror of
-  the Rust that is part of the proof, not of the specification. `NumberScan.lean`:
+  offset). The proof goes through `Proofs.Lexical.Model` (`NumberModel.lean`), a list-level mirror
+  of the Rust that is part of the proof, not of the specification. `NumberScan.lean`:
   `lex_number_model`, the Rust equals `to_spec start (number_m (drop start))`, with one lemma per
   function (`lex_decimal_eq`, `lex_prefixed_eq`, `lex_exponent_eq`, `lex_fraction_eq`,
   `lex_imaginary_eq`, `end_of_number_eq`, `keyword_follows_eq` against `keyword_after_number`,
@@ -1324,7 +1342,8 @@ returns `Err`. The rules for names, keywords, numbers and operators are specifie
 `lean/Spec/Lexical/` (Lexical specification), with 84 checks in `lean/Spec/Lexical/Examples.lean`;
 of them the keyword lookup, `operator` and the name scanner (`decode`, `start_width`,
 `continue_width`, `lex_name`) and the number scanner (`lex_number`) are proved equal to the Rust;
-that `tokenize` as a whole equals `Spec.Lexical.tokens` is not. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
+that `tokenize` as a whole equals `Spec.Lexical.tokens` is not, and `Spec.Lexical.tokens` does
+not exist yet. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
 for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
 lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
 with CPython is only tested, by the unit tests in `parser.rs` and the examples in
@@ -1451,7 +1470,8 @@ its `#[cfg(test)]` line.
   The table facts are 16 `decide +kernel` theorems (15 chunks and the `XID_Start` inside
   `XID_Continue` check) and take most of `Xid.lean`'s time. `Xid.lean` names the thresholds of
   the `if` chains in `lexer/xid.rs` once per chunk (`xid_start_chunk_0` to `_6` and
-  `xid_continue_chunk_0` to `_7` each rewrite every other chunk to `false`), so when `tools/gen_xid.py` moves a threshold those theorems change with it.
+  `xid_continue_chunk_0` to `_7` each rewrite every other chunk to `false`), so when
+  `tools/gen_xid.py` moves a threshold those theorems change with it.
   Module times, measured with the machine under load: `Proofs.Lexical.Decode` 5.6 s,
   `Proofs.Lexical.Xid` 20 s, `Proofs.Lexical.Names` 17 to 24 s. The plan's statements for items 2
   to 4 held as written; `scan_name_loop_eq` needs no bound on the position.

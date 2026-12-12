@@ -1,8 +1,8 @@
 import Proofs.Lexical.NumberFacts
 
-namespace Spec.Lexical.NumberCanon
+namespace Proofs.Lexical.NumberCanon
 
-open Re Model
+open Spec.Lexical Re Model
 
 def ESe : Re := seq (char eP) (char sP)
 
@@ -245,4 +245,4 @@ theorem map_add_eq (o : Option Nat) (f g : Nat → Nat) (h : ∀ k, f k = g k) :
   | none => rfl
   | some k => exact congrArg some (h k)
 
-end Spec.Lexical.NumberCanon
+end Proofs.Lexical.NumberCanon

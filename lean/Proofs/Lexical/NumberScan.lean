@@ -7,7 +7,9 @@ import Proofs.Lexical.Names
 import Proofs.Lexical.NumberModel
 open Aeneas Aeneas.Std Result
 
-namespace Spec.Lexical.Model
+namespace Proofs.Lexical.Model
+
+open Spec Spec.Lexical
 
 theorem run_cons_pos (p : Nat → Bool) (c : Nat) (w : List Nat) (h : p c = true) :
     run p (c :: w) = run p w + 1 := by
@@ -63,11 +65,11 @@ theorem groups_to_spec (p : Nat → Bool) (s : List Nat) (pos e : Nat) (next : L
   · simp only [to_spec, he]
   · rw [to_spec_shift, ← he]
 
-end Spec.Lexical.Model
+end Proofs.Lexical.Model
 
 namespace seedbed_python.lexer.number
 
-open parser Spec.Lexical.Model
+open parser Proofs.Lexical.Model
 
 def radix_pred : Radix → Nat → Bool
   | .Binary => bin_digit
@@ -861,7 +863,9 @@ theorem only_zeros_eq (source : Slice U8) (start e : Usize) (h : e.val ≤ sourc
 
 end seedbed_python.lexer.number
 
-namespace Spec.Lexical.Model
+namespace Proofs.Lexical.Model
+
+open Spec Spec.Lexical
 
 def point_m (v : List Nat) : Except Nat Nat :=
   if is '.' (v.getD 0 0) then shift 1 (fraction_m (v.drop 1)) else exponent_m v
@@ -869,11 +873,11 @@ def point_m (v : List Nat) : Except Nat Nat :=
 theorem shift_shift (a b : Nat) (m : Except Nat Nat) : shift a (shift b m) = shift (a + b) m := by
   cases m <;> simp [shift, Nat.add_assoc]
 
-end Spec.Lexical.Model
+end Proofs.Lexical.Model
 
 namespace seedbed_python.lexer.number
 
-open parser Spec.Lexical.Model
+open parser Proofs.Lexical.Model
 
 theorem decimal_tail_eq (source : Slice U8) (val : Usize) (h : val.val ≤ source.length) :
     (do
@@ -914,7 +918,7 @@ end seedbed_python.lexer.number
 
 namespace seedbed_python.lexer.number
 
-open parser Spec.Lexical.Model
+open parser Proofs.Lexical.Model
 
 theorem lex_decimal_eq (source : Slice U8) (start : Usize) (h : start.val < source.length) :
     lex_decimal source start ⦃ r =>

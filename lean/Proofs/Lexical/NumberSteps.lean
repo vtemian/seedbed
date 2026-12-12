@@ -1,8 +1,8 @@
 import Proofs.Lexical.NumberPrefix
 
-namespace Spec.Lexical.NumberCanon
+namespace Proofs.Lexical.NumberCanon
 
-open Re Model
+open Spec.Lexical Re Model
 
 theorem getD_drop (w : List Nat) (a i : Nat) : (w.drop a).getD i 0 = w.getD (a + i) 0 := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_drop]
@@ -287,4 +287,4 @@ theorem key (w : List Nat) (a : Nat)
     simp only [number_refusal, hb, hc]
     rw [tail_eq w _ _ (hL hs), hm, shift_shift, List.drop_drop]
 
-end Spec.Lexical.NumberCanon
+end Proofs.Lexical.NumberCanon

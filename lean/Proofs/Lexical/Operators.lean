@@ -3,7 +3,9 @@ import SeedbedPython.Funs
 import Spec.Lexical.Operators
 open Aeneas Aeneas.Std Result
 
-namespace Spec.Lexical
+namespace Proofs.Lexical
+
+open Spec Spec.Lexical
 
 def longest_bytes (t : List (List Nat × TokenKind)) (w : List Nat) : Option (List Nat × TokenKind) :=
   (t.filter fun op => w.take op.1.length == op.1).foldl
@@ -58,6 +60,12 @@ def op_bytes : List (List Nat × TokenKind) :=
   , ([46], .Dot)
   , ([64], .At) ]
 
+end Proofs.Lexical
+
+namespace Spec.Lexical
+
+open Proofs.Lexical
+
 theorem op_bytes_eq : OP_outside_fields.map (fun op => (ascii op.1, op.2)) = op_bytes := by
   decide +kernel
 
@@ -109,8 +117,20 @@ theorem longest_symbol_bytes (w : List Nat) :
   funext op
   simp [ascii_length]
 
+end Spec.Lexical
+
+namespace Proofs.Lexical
+
+open Spec Spec.Lexical
+
 def op_firsts : List Nat :=
   [44, 59, 46, 43, 45, 42, 47, 60, 62, 61, 37, 38, 124, 94, 64, 126, 40, 41, 91, 93, 123, 125, 58, 33]
+
+end Proofs.Lexical
+
+namespace Spec.Lexical
+
+open Proofs.Lexical
 
 theorem longest_bytes_other (x : Nat) (rest : List Nat) (hx : x ∉ op_firsts) :
     longest_bytes op_bytes (x :: rest) = none := by
@@ -302,7 +322,7 @@ end Spec.Lexical
 
 namespace seedbed_python.lexer
 
-open Spec.Lexical
+open Spec.Lexical Proofs.Lexical
 
 theorem with_equal_eq (next : U8) (plain equal : token.TokenKind) (width : Usize)
     (hw : width.val ≤ 2) :

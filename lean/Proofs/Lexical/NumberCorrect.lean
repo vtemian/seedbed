@@ -5,7 +5,7 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.lexer.number
 
-open parser Spec.Lexical.Model Spec.Lexical.NumberCanon
+open parser Proofs.Lexical.Model Proofs.Lexical.NumberCanon
 
 theorem starts_number_word (source : Slice U8) (start : Usize) (h : start.val < source.length) :
     starts_number source start ⦃ b => b = true →

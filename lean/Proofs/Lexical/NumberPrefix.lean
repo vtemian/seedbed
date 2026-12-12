@@ -1,8 +1,8 @@
 import Proofs.Lexical.NumberCanon
 
-namespace Spec.Lexical.NumberCanon
+namespace Proofs.Lexical.NumberCanon
 
-open Re Model
+open Spec.Lexical Re Model
 
 theorem den_char_ext {p q : Nat → Bool} (h : ∀ x, p x = q x) : den (char p) = den (char q) := by
   have : p = q := funext h
@@ -216,4 +216,4 @@ theorem longest_base_prefix (w : List Nat) : base_prefix.longest w = basePrefixL
       · simp [hc, hr]
     · simp [hc]
 
-end Spec.Lexical.NumberCanon
+end Proofs.Lexical.NumberCanon

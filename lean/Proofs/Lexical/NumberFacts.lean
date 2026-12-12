@@ -1,8 +1,8 @@
 import Proofs.Lexical.NumberSteps
 
-namespace Spec.Lexical.NumberCanon
+namespace Proofs.Lexical.NumberCanon
 
-open Re Model
+open Spec.Lexical Re Model
 
 def AllL (P : Nat → Prop) (L : Lang) : Prop := ∀ w, L.mem w → ∀ x ∈ w, P x
 
@@ -227,4 +227,4 @@ theorem lz_not_number (u : List Nat) (hall : ∀ x ∈ u, good x) (h0 : u.getD 0
       radixP_cons _ _ d v hgd.2.2]
     rfl
 
-end Spec.Lexical.NumberCanon
+end Proofs.Lexical.NumberCanon

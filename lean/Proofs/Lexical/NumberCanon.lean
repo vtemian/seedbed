@@ -1,8 +1,8 @@
 import Proofs.Lexical.ReAlgebra
 
-namespace Spec.Lexical.NumberCanon
+namespace Proofs.Lexical.NumberCanon
 
-open Re Model
+open Spec.Lexical Re Model
 
 def jP (x : Nat) : Bool := x == 106 || x == 74
 
@@ -344,4 +344,4 @@ theorem longest_Dot (v : List Nat) : Dot.longest v =
       · simp
       · simp [longest_EJ]
 
-end Spec.Lexical.NumberCanon
+end Proofs.Lexical.NumberCanon

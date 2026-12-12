@@ -1,6 +1,8 @@
 import Spec.Lexical.Numbers
 
-namespace Spec.Lexical.Model
+namespace Proofs.Lexical.Model
+
+open Spec Spec.Lexical
 
 def shift (k : Nat) : Except Nat Nat → Except Nat Nat
   | .ok n => .ok (k + n)
@@ -77,4 +79,4 @@ def number_m (w : List Nat) : Except Nat Nat :=
     | none => decimal_m w
   else decimal_m w
 
-end Spec.Lexical.Model
+end Proofs.Lexical.Model

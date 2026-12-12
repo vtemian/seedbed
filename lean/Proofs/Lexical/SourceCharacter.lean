@@ -1,7 +1,9 @@
 import Aeneas
 import Spec.Lexical.SourceCharacter
 
-namespace Spec.Lexical
+namespace Proofs.Lexical
+
+open Spec Spec.Lexical
 
 def lead_width (b : Nat) : Nat :=
   if b < 0x80 then 1 else if b < 0xE0 then 2 else if b < 0xF0 then 3 else 4
@@ -9,6 +11,12 @@ def lead_width (b : Nat) : Nat :=
 def decode_at (w : List Nat) (width : Nat) : Option (Nat × Nat) :=
   let c := payload (w.take width)
   if scalar_value c && utf8 c == w.take width then some (c, width) else none
+
+end Proofs.Lexical
+
+namespace Spec.Lexical
+
+open Proofs.Lexical
 
 theorem decode_eq (w : List Nat) : decode w = [1, 2, 3, 4].findSome? (decode_at w) := rfl
 

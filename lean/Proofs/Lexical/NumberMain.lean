@@ -1,8 +1,8 @@
 import Proofs.Lexical.NumberPaths
 
-namespace Spec.Lexical.NumberCanon
+namespace Proofs.Lexical.NumberCanon
 
-open Re Model
+open Spec.Lexical Re Model
 
 theorem dec_path (c : Nat) (v : List Nat) (hd : dec_digit c = true)
     (hB : base_prefix.longest (c :: v) = none) (hP : Pref.longest (c :: v) = none) :
@@ -205,4 +205,4 @@ theorem dot_path (v : List Nat) (hd : dec_digit (v.getD 0 0) = true) :
     lz_none_le _ _ 0 hN (by scalar_tac) rfl
   rw [key (46 :: v) _ hN hB hE (fun _ => Or.inl hL), hm, hfm, shift_shift, hda]
 
-end Spec.Lexical.NumberCanon
+end Proofs.Lexical.NumberCanon
