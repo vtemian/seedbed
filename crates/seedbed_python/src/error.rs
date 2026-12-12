@@ -5,6 +5,7 @@ pub enum LexError {
     InconsistentDedent { offset: usize },
     UnmatchedBracket { offset: usize },
     UnclosedBracket { offset: usize },
+    TooManyNestedStrings { offset: usize },
 }
 
 #[derive(Clone, Copy)]

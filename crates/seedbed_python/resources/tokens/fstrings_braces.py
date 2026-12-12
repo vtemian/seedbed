@@ -1,0 +1,10 @@
+a = f'{{}}'
+b = f'a{{b}}c'
+c = f'{{{a}}}'
+d = f'x{{'
+e = f'}}y'
+g = f'\N{BULLET} {a} \N{EM DASH}'
+h = rf'\N{a}'
+i = f'\\{a}'
+j = f'{a}{b}{c}'
+k = f"\"{a}\'"

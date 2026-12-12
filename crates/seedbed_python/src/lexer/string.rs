@@ -1,5 +1,6 @@
 use crate::error::LexError;
 use crate::lexer::cursor::{byte_at, is_line_end};
+use crate::lexer::interpolated_string::Interpolation;
 use crate::lexer::name::decode;
 
 const BYTES: u8 = 1;
@@ -8,9 +9,11 @@ const UNICODE: u8 = 4;
 const FORMAT: u8 = 8;
 const TEMPLATE: u8 = 16;
 const BYTES_RAW: u8 = 3;
+const FORMAT_RAW: u8 = 10;
+const TEMPLATE_RAW: u8 = 18;
 
 #[derive(Clone, Copy)]
-enum Literal {
+pub(crate) enum Literal {
     Text,
     Bytes,
 }
@@ -49,6 +52,20 @@ fn literal(prefix: u8) -> Option<Literal> {
         Some(Literal::Text)
     } else if prefix == BYTES || prefix == BYTES_RAW {
         Some(Literal::Bytes)
+    } else {
+        None
+    }
+}
+
+pub(crate) fn interpolation(prefix: u8) -> Option<(Interpolation, bool)> {
+    if prefix == FORMAT {
+        Some((Interpolation::Format, false))
+    } else if prefix == FORMAT_RAW {
+        Some((Interpolation::Format, true))
+    } else if prefix == TEMPLATE {
+        Some((Interpolation::Template, false))
+    } else if prefix == TEMPLATE_RAW {
+        Some((Interpolation::Template, true))
     } else {
         None
     }
@@ -122,7 +139,7 @@ fn skip_character(
     character_end(source, next, kind)
 }
 
-fn character_end(source: &[u8], pos: usize, kind: Literal) -> Result<usize, LexError> {
+pub(crate) fn character_end(source: &[u8], pos: usize, kind: Literal) -> Result<usize, LexError> {
     let byte = source[pos];
     if byte == b'\r' && byte_at(source, pos + 1) == b'\n' {
         return Ok(pos + 2);

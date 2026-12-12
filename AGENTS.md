@@ -115,7 +115,7 @@ A file is added when its part of the grammar is implemented, not before.
 - Token kinds follow CPython's `Grammar/Tokens` names: `Lpar`, `Rpar`, `Lsqb`, `Rsqb`, `Lbrace`.
   `tools/diff_tokens.py` maps `token.EXACT_TOKEN_TYPES` to them.
 - The longest operator wins: `**=` is one token, `....` is `Ellipsis` then `Dot`. `<>` is `Less`
-  then `Greater`. A lone `!` is an error; `Exclamation` is kept for f-string replacement fields.
+  then `Greater`. A lone `!` is `Exclamation` inside an f-string or t-string and an error outside.
 - A `Number` is an integer in base 10, 2, 8 or 16, a float or an imaginary number, with single
   underscores between digits and after a base prefix, as CPython's `Parser/lexer/lexer.c` reads
   it. A digit, or a `.` before a digit, starts one. A non-zero decimal integer has no leading
@@ -157,10 +157,13 @@ A file is added when its part of the grammar is implemented, not before.
   may hold only ASCII bytes (`b'é'` is refused here, where python3.14 refuses it only in
   `compile`); both errors are at the offending byte. Out of scope here: a NUL byte inside a string
   is accepted (CPython refuses NUL anywhere in the file, Batch 9).
-- f-strings and t-strings are not lexed yet (Batch 7): a quote right after a prefix with `f` or
-  `t` (`f''`, `rf''`, `T''`) is `UnexpectedByte` at the start of the prefix, so no f-string is ever
-  read as a `Name` then a `String`. `FstringStart`, `FstringMiddle`, `FstringEnd`, `TstringStart`,
-  `TstringMiddle` and `TstringEnd` exist as kinds and are not lexed yet.
+- An f-string (prefix `f`, `fr` or `rf` in any letter case) is `FstringStart` (prefix and opening
+  quote), `FstringMiddle` for each run of literal text, the ordinary tokens of each replacement
+  field from `Lbrace` to `Rbrace`, and `FstringEnd` (the closing quote); a t-string the same with
+  the `Tstring` kinds. Each token's range is its source bytes: `{{` and `}}` stay doubled inside a
+  middle token. A `:` at the field's own bracket depth starts the format specification, lexed as
+  text that may hold nested fields. Open strings are a stack of contexts in
+  `lexer/interpolated_string.rs`, at most 149 deep (`TooManyNestedStrings`).
 - Comments are tokens. Whitespace is the gap between two neighbouring token ranges. Every byte of
   the input belongs to exactly one token or one gap, so the source can always be rebuilt.
 - `Newline` ends a logical line; `NonLogicalNewline` is a blank line or a newline inside brackets.
@@ -269,7 +272,9 @@ Enforced by `tools/check_core.py` on non-test code.
   `#![no_std]` with `extern crate alloc`.
 - Call only standard library functions the Aeneas Lean library models. Any other call is emitted
   as an `axiom` in a `FunsExternal_Template.lean`, which `make verify` rejects. Observed:
-  `u8::is_ascii_digit` and `Vec::pop` have no model; `matches!` with range patterns, slice `len`
+  `u8::is_ascii_digit` and `Vec::pop` have no model; `?` on an `Option` has no model (its
+  `Try::branch` and `FromResidual` become axioms), so `match` on it even where clippy suggests
+  `?`, while `?` on a `Result` translates; `matches!` with range patterns, slice `len`
   and indexing, `Vec::new`, `push`, `len` and indexing, `&'static str` returns, byte string
   literals passed as `&[u8]` (an `Array.to_slice` of the bytes), `Option` of a tuple, a loop
   returning a tuple, and `&` and `|` on `u8` (`&&&` and `|||` in Lean) translate.
@@ -1195,6 +1200,15 @@ its `#[cfg(test)]` line.
   be non-zero, so that `byte_at` reading a quote proves the closing quotes are inside the source.
   No theorem statement changed and the token count bound is unchanged: a string is one token of
   at least two bytes. No Rust changed for the toolchain. `make verify` warm: 38 s.
+- Batch 7 (f-strings and t-strings) added `lexer/interpolated_string.rs` (365 lines, no test), 913
+  more lines of generated Lean, `lean/Proofs/InterpolatedString.lean` (414 lines) and 325 net
+  lines of `Tokenize.lean`, and removed 12 lines of `Operator.lean` (`:` and `!` left `operator`).
+  `Inv` gained one conjunct, `Quoted`: every saved string context has a non-zero quote byte, so a
+  closing `'''` read with `byte_at` lies inside the source. `save_context` and `replace_top` keep
+  it, and the context `lex_text`, `lex_colon` and `close_field` work on comes from `top`, a member
+  of the stack. The text scanner is one loop over `(pos, named)` with `source.len() - pos` as the
+  measure. No theorem statement changed and the token count bound is unchanged: every new token
+  is at least one byte. No Rust changed for the proofs. `make verify` warm: 54 s.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies `indent = 0`, and `outer_indents[0] = 0` while `levels > 0`), so

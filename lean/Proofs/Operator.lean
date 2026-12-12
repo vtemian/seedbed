@@ -99,17 +99,6 @@ theorem greater_spec (second third : U8) :
   unfold greater
   exact paired_spec second third 62#u8 _ _ _ _ (by decide)
 
-theorem exclamation_spec (second third : U8) :
-    exclamation second ⦃ r => match r with
-      | some p => Fits second third p.2
-      | none => True ⦄ := by
-  unfold exclamation
-  split
-  next hs =>
-    simp only [WP.spec_ok]
-    exact fits_two second third (by rw [hs]; decide)
-  next => simp
-
 theorem operator_spec (first second third : U8) :
     operator first second third ⦃ r => match r with
       | some p => Fits second third p.2
@@ -118,7 +107,6 @@ theorem operator_spec (first second third : U8) :
   split
   all_goals first
     | (simp only [WP.spec_ok]; exact fits_one second third)
-    | exact exclamation_spec second third
     | simp
     | (step with single_spec second third as ⟨p, hp⟩
        exact hp)
