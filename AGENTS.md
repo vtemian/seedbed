@@ -1094,6 +1094,31 @@ Known gaps:
 - Each grammar construct has a small Python fixture, accepted or rejected, next to an expected
   output file. Never edit an expected file by hand: regenerate it and review the diff.
 - A test belongs in an existing file when one covers the behaviour.
+- `make corpus-tokens` (not part of `make check`) runs `tools/corpus_tokens.py`, which compares
+  seedbed's tokens with `tokenize`'s on every `.py` file under `sysconfig.get_path("stdlib")` of
+  `python3.14`, `site-packages` excluded: 1870 files, about 5 s on an Apple silicon Mac with one
+  seedbed process per file across all cores. It prints one line for every file that does not
+  match. Each file falls in one class: 1863 match; 3 are refused by both
+  (`test/tokenizedata/bad_coding.py`, `bad_coding2.py`, `badsyntax_pep3120.py`); 3 are refused by
+  design because they are not UTF-8 or declare another encoding
+  (`test/encoded_modules/module_iso_8859_1.py`, `module_koi8_r.py`,
+  `test/tokenizedata/coding20731.py`); 1 is refused by design because `compile` refuses it
+  (`test/tokenizedata/badsyntax_3131.py`, a `€` used as a name); 0 differ. A refusal belongs to a
+  class only if seedbed refuses where CPython does:
+  - refused by both: `tokenize` raises, and seedbed's error is on the line that `tokenize` or
+    `compile` reports, or at the end of the file when `tokenize` reports an end-of-file error.
+    When neither names a line (an unknown encoding, a null byte), the position is not compared.
+    The three stdlib files are all of this last kind for `tokenize`; `compile` names line 1 for
+    `bad_coding2.py` and `badsyntax_pep3120.py`, where seedbed refuses too.
+  - not UTF-8: `tokenize` accepts, the file is not UTF-8 or declares an encoding other than
+    UTF-8, and seedbed's error is at the first byte that is not UTF-8 or inside the encoding name
+    of the declaration on line 1 or 2.
+  - compile refuses: `tokenize` accepts, `compile` refuses on seedbed's error line, and the token
+    `tokenize` starts at seedbed's error offset is not a Python token: a name that is not an
+    identifier, an operator CPython does not define, or an error token. A parser error such as
+    `x = ~` is not in this class.
+  - Anything else is a difference, including a file seedbed accepts that `tokenize` refuses or
+    that is not UTF-8.
 
 ## Status
 
