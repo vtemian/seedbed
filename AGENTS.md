@@ -1245,6 +1245,20 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   its first byte and inside the source.
 - `lean/Proofs/Operator.lean`: an operator is 1 to 3 bytes, and a byte it reads past the first is
   not the `0` that `byte_at` returns past the end, so the operator ends inside the source.
+- `lean/Proofs/Lexical/` (Batch 11, part 1), against `lean/Spec/Lexical/`: `Bridge.lean` maps
+  results to the specification (`specErr`, `specEnd`, `specResult`, each injective). `Re.lean`:
+  `longest_eq_some` (`r.longest w = some n` exactly when `r` accepts `w.take n` and no longer
+  prefix of `w`), `longest_eq_none`, `longest_congr`, `longest_alt`, `longest_star_char`,
+  `longest_seq_char_cons`, and the language of `accepts` on `seq`, `alt`, `star`, `char`,
+  `seqs`, `alts`, `opt`, `plus` and `lit`. `SourceCharacter.lean`: `decode_eq_some`
+  (`decode w = some (c, n)` exactly when `c` is a scalar value whose `utf8` is a prefix of `w`
+  and `n` its length), `decode_eq_none`, and `characters_of_decode`, the unfolding of
+  `characters`. `Keywords.lean`: `keyword_spec_eq`, `keywords::keyword` returns
+  `name_kind` of the name's bytes, and `NAME_longest_cons`. `Operators.lean`: `operator_eq`,
+  `operator` returns the kind and width of `longest_symbol OP_outside_fields` on its three bytes
+  for every first byte other than `()[]{}:!`; `longest_symbol_window` and `operators_window`, the
+  longest symbol depends only on three bytes padded with `0`; and the answers for the brackets,
+  `:` and `!` that `lex_operator` handles itself.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1268,8 +1282,8 @@ Not proved: that the tokens agree with Python's lexical rules (the token kinds, 
 `Dedent`, `Newline` against `NonLogicalNewline`, which inputs are errors). That is only tested,
 by the unit tests and by `make tokens` against CPython. Nothing is proved about when `tokenize`
 returns `Err`. The rules for names, keywords, numbers and operators are specified in
-`lean/Spec/Lexical/` (Lexical specification), with 84 checks in `lean/Spec/Lexical/Examples.lean`,
-and not yet proved. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
+`lean/Spec/Lexical/` (Lexical specification), with 84 checks in `lean/Spec/Lexical/Examples.lean`;
+of them only the keyword lookup and `operator` are proved equal to the Rust so far. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
 for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
 lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
 with CPython is only tested, by the unit tests in `parser.rs` and the examples in
@@ -1385,6 +1399,12 @@ its `#[cfg(test)]` line.
   Before the examples, the executable specification was run against the Rust scanners
   (`lex_number`, `lex_name` with `keyword`, `operator`) on 52705 generated inputs, invalid UTF-8
   among them, with no difference.
+- Batch 11 proofs, part 1, added `lean/Proofs/Lexical/`, 1643 lines: `Bridge.lean` 68, `Re.lean`
+  508, `SourceCharacter.lean` 213, `Keywords.lean` 476, `Operators.lean` 378. No Rust, no
+  specification and no earlier proof changed. The keyword and operator tables are compared with
+  byte lists once by `decide +kernel` (`keyword_bytes_eq`, `op_bytes_eq`), and each branch of the
+  Rust then meets a table filtered by its first byte, which keeps `simp` inside the heartbeat
+  limit without `set_option`.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
