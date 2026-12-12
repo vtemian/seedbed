@@ -38,7 +38,7 @@ make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library
 make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aeneas
 make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs and examples/tree/fields.rs (tools/gen_tree.py)
 make ast        # compare seedbed's trees with python3.14's ast.parse on the fixtures
-make ast ONLY=<group>/<rule>  # only the fixtures whose path under resources/ast or resources/reject starts so
+make ast ONLY=<group>/<rule>  # only that group, that rule's <rule>__<n>.py files, or the one file <rule>__<n>
 ```
 
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
@@ -1403,8 +1403,9 @@ may stay in `Spec` namespaces for dot notation.
 
 ## Testing
 
-- The oracle is CPython. Token streams are compared with `tokenize`, trees with `ast.dump`, on the
-  standard library and on real projects.
+- The oracle is CPython. Token streams are compared with `tokenize`, on the standard library and
+  on real projects; trees with `ast.parse`, printed by the dumper in `tools/diff_ast.py`, on the
+  fixtures.
 - Each grammar rule has fixtures, each a complete Python file that makes the parser take one
   alternative of the rule: `crates/seedbed_python/resources/ast/<group>/<rule>__<n>.py`, at least
   one per alternative, and `crates/seedbed_python/resources/reject/<group>/<rule>__<n>.py` for
@@ -1428,7 +1429,12 @@ may stay in `Spec` namespaces for dot notation.
   which CPython counts in UTF-8 bytes, and a constant's kind from the type of its value. It prints
   the first differing line of each fixture. Names are compared after NFKC: seedbed prints the
   source text of a name (`ﬁ`), CPython the normalised identifier (`fi`), so diff_ast.py normalises
-  seedbed's lines with `unicodedata.normalize("NFKC", ...)` before comparing. For a file under
+  seedbed's lines with `unicodedata.normalize("NFKC", ...)` before comparing. CPython gives an
+  identifier no position, so the example checks the ranges itself: every identifier of a node
+  with a position lies inside that node's range, and an `Attribute`'s `attr` starts at or after
+  the end of its `value`. A violation prints a `bad identifier range` line, which no CPython dump
+  has. `diff_ast.py` exits 1 when `resources/ast` or `resources/reject` is missing, or when `ONLY`
+  matches no fixture. For a file under
   `resources/reject`, `ast.parse` must raise `SyntaxError` (otherwise the fixture is wrong) and the
   example must exit 1. Any difference makes `make ast` exit 1.
 - Known gaps that no fixture may cover yet: more than 42 nested parentheses (`MAX_DEPTH`; CPython

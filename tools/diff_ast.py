@@ -145,15 +145,26 @@ def refusals(path: Path) -> list[str]:
     return rows
 
 
+def matches(relative: str, only: str) -> bool:
+    if not only:
+        return True
+    return relative.startswith((f"{only}/", f"{only}__")) or relative == f"{only}.py"
+
+
 def selected(folder: Path, only: str) -> list[Path]:
     paths = sorted(folder.rglob("*.py"))
-    return [path for path in paths if str(path.relative_to(folder)).startswith(only)]
+    return [path for path in paths if matches(path.relative_to(folder).as_posix(), only)]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Compare seedbed's trees with python's ast.")
     parser.add_argument("--only", default="")
-    only = parser.parse_args().only
+    only = parser.parse_args().only.rstrip("/")
+    missing = [folder for folder in (FIXTURES, REJECTS) if not folder.is_dir()]
+    for folder in missing:
+        print(f"{folder.relative_to(ROOT)} is missing")
+    if missing:
+        return 1
     fixtures = selected(FIXTURES, only)
     rejects = selected(REJECTS, only)
     rows = [row for path in fixtures for row in differences(path)]
@@ -161,7 +172,7 @@ def main() -> int:
     for row in rows:
         print(row)
     if not fixtures and not rejects:
-        print(f"no fixture under resources/ast or resources/reject starts with `{only}`")
+        print(f"no fixture under resources/ast or resources/reject matches `{only}`")
         return 1
     if not rows:
         print(f"{len(fixtures)} fixtures match python's ast, {len(rejects)} refused by both")

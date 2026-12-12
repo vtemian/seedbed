@@ -7,8 +7,8 @@ use std::process::ExitCode;
 use std::str;
 
 use seedbed_python::{
-    CmpOperatorList, IdentifierList, LexError, Literal, LiteralKind, NodeId, NodeList,
-    OptionalNodeList, ParseError, TextRange, Tree, parse, tokenize,
+    CmpOperatorList, Expr, IdentifierList, LexError, Literal, LiteralKind, Node, NodeId, NodeKind,
+    NodeList, OptionalNodeList, ParseError, TextRange, Tree, parse, tokenize,
 };
 
 use fields::{cmp_operator_name, node_fields};
@@ -45,30 +45,6 @@ struct Dump<'a> {
     lines: Vec<String>,
 }
 
-fn literal_kind_name(kind: LiteralKind) -> &'static str {
-    match kind {
-        LiteralKind::Int => "int",
-        LiteralKind::Float => "float",
-        LiteralKind::Complex => "complex",
-        LiteralKind::Str => "str",
-        LiteralKind::Bytes => "bytes",
-        LiteralKind::True => "True",
-        LiteralKind::False => "False",
-        LiteralKind::None => "None",
-        LiteralKind::Ellipsis => "Ellipsis",
-    }
-}
-
-fn spanned(name: &str, range: TextRange) -> String {
-    format!("{name} {}..{}", range.start, range.end)
-}
-
-fn slice<T>(items: &[T], start: u32, len: u32) -> Option<&[T]> {
-    let start = usize::try_from(start).ok()?;
-    let end = start.checked_add(usize::try_from(len).ok()?)?;
-    items.get(start..end)
-}
-
 impl Dump<'_> {
     fn line(&mut self, depth: usize, label: &str, text: &str) {
         self.lines
@@ -98,9 +74,58 @@ impl Dump<'_> {
         } else {
             self.line(depth, label, kind);
         }
+        if let Some(bad) = self.misplaced(node, &fields) {
+            self.line(depth + 1, "bad identifier range", &spanned(kind, bad));
+        }
         for item in fields {
             self.value(depth + 1, item.name, &item.value);
         }
+    }
+
+    fn identifier_ranges(&self, fields: &[Field]) -> Vec<TextRange> {
+        let mut ranges = Vec::new();
+        for item in fields {
+            match item.value {
+                Value::Identifier(range) => ranges.push(range),
+                Value::OptionalIdentifier(range) => ranges.extend(range),
+                Value::Identifiers(list) => {
+                    let items = slice(&self.tree.identifiers, list.start, list.len);
+                    ranges.extend_from_slice(items.unwrap_or_default());
+                }
+                Value::Node(_)
+                | Value::OptionalNode(_)
+                | Value::Nodes(_)
+                | Value::OptionalNodes(_)
+                | Value::Constant(_)
+                | Value::String(_)
+                | Value::OptionalString(_)
+                | Value::Int(_)
+                | Value::OptionalInt(_)
+                | Value::Enum(_)
+                | Value::Enums(_) => {}
+            }
+        }
+        ranges
+    }
+
+    fn attribute_floor(&self, kind: &NodeKind) -> usize {
+        let NodeKind::Expr(Expr::Attribute { value, .. }) = kind else {
+            return 0;
+        };
+        usize::try_from(value.0)
+            .ok()
+            .and_then(|index| self.tree.nodes.get(index))
+            .map_or(0, |found| found.range.end)
+    }
+
+    fn misplaced(&self, node: &Node, fields: &[Field]) -> Option<TextRange> {
+        let floor = self.attribute_floor(&node.kind);
+        let positioned = node.kind.has_position();
+        let outer = node.range;
+        self.identifier_ranges(fields).into_iter().find(|range| {
+            let outside = positioned && (range.start < outer.start || range.end > outer.end);
+            outside || range.start > range.end || range.start < floor
+        })
     }
 
     fn list<T: Copy>(&mut self, depth: usize, label: &str, items: Option<&[T]>) -> Vec<T> {
@@ -182,6 +207,30 @@ impl Dump<'_> {
             Value::Enums(list) => self.enums(depth, label, list),
         }
     }
+}
+
+fn literal_kind_name(kind: LiteralKind) -> &'static str {
+    match kind {
+        LiteralKind::Int => "int",
+        LiteralKind::Float => "float",
+        LiteralKind::Complex => "complex",
+        LiteralKind::Str => "str",
+        LiteralKind::Bytes => "bytes",
+        LiteralKind::True => "True",
+        LiteralKind::False => "False",
+        LiteralKind::None => "None",
+        LiteralKind::Ellipsis => "Ellipsis",
+    }
+}
+
+fn spanned(name: &str, range: TextRange) -> String {
+    format!("{name} {}..{}", range.start, range.end)
+}
+
+fn slice<T>(items: &[T], start: u32, len: u32) -> Option<&[T]> {
+    let start = usize::try_from(start).ok()?;
+    let end = start.checked_add(usize::try_from(len).ok()?)?;
+    items.get(start..end)
 }
 
 fn lex_offset(error: LexError) -> usize {
