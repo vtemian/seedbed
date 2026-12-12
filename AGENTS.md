@@ -112,7 +112,7 @@ A file is added when its part of the grammar is implemented, not before.
 
 ### Tokens
 
-- A token is `kind`, `range` and `flags`, never text. Names, numbers and string contents are read
+- A token is `kind` and `range`, never text. Names, numbers and string contents are read
   from the source through the range when needed.
 - Token kinds follow CPython's `Grammar/Tokens` names: `Lpar`, `Rpar`, `Lsqb`, `Rsqb`, `Lbrace`.
   `tools/diff_tokens.py` maps `token.EXACT_TOKEN_TYPES` to them.
@@ -196,8 +196,15 @@ A file is added when its part of the grammar is implemented, not before.
   `utf-8-sig`, and starts line 1 after the mark, because CPython's columns on that line do not
   count it.
 - An encoding declaration is read on line 1, and on line 2 only when line 1 is blank or a comment
-  (after spaces, tabs and form feeds it ends, or holds `#`, `\r` or `\n`). Lines end at `\n`
-  only, as CPython reads them, so `# x\r# coding: latin-1` is one line and its declaration counts.
+  (after spaces, tabs and form feeds it ends, or holds `#`, `\r` or `\n`). For this check lines
+  end at `\n` only, as `tokenize.detect_encoding` (the oracle of `make tokens`) reads them, so
+  `# x\r# coding: latin-1` is one line and its declaration counts. The interpreter differs: it
+  ends a line at a lone `\r` first, so `\r# coding: ascii\nx = "é"\n` is accepted here and by
+  `detect_encoding` (UTF-8) but refused by python3.14 ("'ascii' codec can't decode"), and
+  `#!\r#\r# coding: latin-1\nprint("ok")\n` is refused here (`UnsupportedEncoding` at 15, the
+  declaration being on line 1) and read as `iso-8859-1` by `detect_encoding`, but python3.14 runs
+  it, its declaration being on line 3. Both differences are intended. The token stream is not read
+  this way: there a lone `\r` does end a line (below).
   The line must hold, after blanks, `#`, and then the first `coding` followed by `:` or `=`, any
   spaces or tabs, and at least one ASCII letter, digit, `-`, `_` or `.` gives the name, which is
   CPython's `^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)` with ASCII `\w`. Accepted names are the ones
@@ -212,10 +219,30 @@ A file is added when its part of the grammar is implemented, not before.
 - Comments are tokens. Whitespace is the gap between two neighbouring token ranges. Every byte of
   the input belongs to exactly one token or one gap, so the source can always be rebuilt.
 - `Newline` ends a logical line; `NonLogicalNewline` is a blank line or a newline inside brackets.
-  The tokenizer decides between them from the bracket nesting depth.
+  The tokenizer decides between them from the bracket nesting depth, the fields of f-strings
+  included (CPython's `tok->level`), and from whether the logical line has a token other than a
+  comment. In the token stream a line end is `\n`, `\r\n` or a lone `\r`, as the interpreter reads
+  them; only the encoding declaration above is looked for on lines ending at `\n`. A backslash followed by a line end joins two
+  lines, between tokens and in the leading whitespace; any other backslash outside a string or a
+  comment is `UnexpectedByte` at the backslash, and so is a joining after which the input ends
+  (CPython's "unexpected EOF"). At the end of the input an open f-string or t-string is refused at
+  its opening quote and an open bracket is `UnclosedBracket` at the end; then a final line with
+  no line end gets an empty line end token at the end, `Newline` when its logical line has a
+  token, `NonLogicalNewline` otherwise (CPython adds the missing `\n`); then a `Dedent` for each
+  open indentation level, and `EndOfFile`.
 - `Indent` and `Dedent` come from an indentation stack that tracks columns and characters
   separately, so inconsistent tabs and spaces are an error. Their ranges include the leading
-  whitespace.
+  whitespace. The two columns are CPython's `col`, where a tab moves to the next multiple of 8,
+  and `altcol`, where a tab counts as 1; a form feed in the leading whitespace sets both to 0.
+  When the leading whitespace holds a joining, the column at the first backslash whose column is
+  not 0 is the line's indentation in both columns (CPython's `cont_line_col`). Blank lines,
+  comment-only lines and lines inside brackets have no indentation. A larger column is pushed with
+  one `Indent`, from the start of the last physical line of the leading whitespace to the first
+  token, unless 99 levels are open (`TooManyIndentLevels`, CPython's `MAXINDENT` of 100 entries)
+  or its character column is not larger too (`InconsistentTabs`). A smaller one pops every larger
+  column with an empty `Dedent` at the first token, and must then equal the top in both columns
+  (`InconsistentDedent`, `InconsistentTabs`). A column above `2^31 - 1` is `IndentTooWide`,
+  seedbed's guard against overflow. These errors are at the first token of the line.
 - f-strings are split into start, middle and end tokens with ordinary tokens for the expressions
   between them, driven by a stack of string contexts.
 - Hard keywords are their own token kinds, `Kw` plus the capitalised word (`KwPass`, `KwFalse`),
@@ -1236,30 +1263,99 @@ may stay in `Spec` namespaces for dot notation.
   `context_levels` to one `Stack` (Status, Proved). Since `FStrings.lean` mirrors the Rust's
   steps, these proofs show that the one-list `Stack` represents the Rust's state, not that the
   steps agree with a description written apart from the Rust.
-- Batch 13 will add `LineStructure.lean`, `Encoding.lean` and `Tokens.lean`: the source checks,
-  physical lines, comments, joining, blank lines, indentation and the end marker, then
-  `Spec.Lexical.tokens (s : List Nat) : Except LexError (List Tok)`: a fold over positions whose
-  state is the indentation stack, one `Stack` (brackets, fields and strings, so `depth` decides
-  `Newline` against `NonLogicalNewline`), whether the line has a token and whether it is at a
-  line start. A step is `interpolated_text` when `text_mode` is `some`; otherwise the line start
-  and the gap, then a dispatch on the next character as the table at the top of the chapter does:
-  `starts_quoted` to `quoted`, a name start or a byte at or above `0x80` to `identifiers`, a digit
-  or `.` and a digit to `numbers`, `#` to a comment, a line end, anything else to `operators_in`.
-  At the end of the input, `open_string_at_end`, then `UnclosedBracket` while `depth` is not 0,
-  as `finish` in `lexer.rs` does. The fold will mirror `lexer.rs`; the per-token functions are
-  the declarative part, the `Stack` steps the declared mirror of the Rust's split of CPython's
-  modes.
-- Batch 13 will then prove `tokenize_correct (source : Slice U8)
+- Line structure (`LineStructure.lean`) and the source checks (`Encoding.lean`), each definition
+  named after its section or grammar rule. Declarative: `newline` (`Strings.lean`, "Physical
+  lines") is a line end and its width; `implicit_terminator` is that section's "the end of input
+  also serves as an implicit terminator for the final physical line": the text after the byte
+  order mark is not empty and does not end with a line end. `comments` is `#` and the bytes up to
+  the line end, an `Re`; `whitespace` the grammar rule (space, tab, form feed); `explicit_joining`
+  the `Re` of a backslash and a `newline`. `implicit_joining` holds while a bracket or a field is
+  open (`0 < depth`); it decides the kind of a line end in `logical_lines` (`Newline` when no
+  bracket is open and the logical line has a token, else `NonLogicalNewline`) and whether a line's
+  indentation is read. Their inputs, `line_has_token` and the depth of the `Stack`, are state of
+  the mirrored loop of `Tokens.lean`, so where `Newline`, `NonLogicalNewline`, `Indent` and
+  `Dedent` fall is decided in that loop, not by these definitions alone. `blank_lines`: after the leading whitespace the line ends, at a line end, a
+  `#` or the end of the input. `dedents_at_end` is a `Dedent` for each column on the stack above
+  zero, the reference's sentence. `source_character` is any code point but NUL, and
+  `lexical_source_character` decodes the source with `characters`: the first NUL character is
+  `NullByte`, otherwise the first byte that does not decode is `UnexpectedByte`.
+  `byte_order_mark` is the three bytes. `encodings` reads CPython's pattern
+  `^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)` as plain predicates (`encoding_declaration` finds the
+  leftmost `coding_at` after the `#`) on line 1, and on line 2 after a `comment_only_line`
+  (`tokenize`'s `blank_re`), with lines ending at `\n` only, as `tokenize.detect_encoding` reads
+  them and the interpreter does not (Tokens); the name must be accepted by
+  `normal_utf_8`, an `Re` for the names CPython's `get_normal_name` folds to `utf-8`, or, without
+  a byte order mark, by `utf8_alias`.
+- CPython's rules that the reference does not state, each its own definition: `line_joining`
+  refuses at the backslash a backslash that does not start an `explicit_joining` (the reference
+  only says it "is illegal") and, through `joined_at_end_of_input`, a joining after which the input
+  ends (`E_EOF` in CPython's `tok_continuation_line`). `tabsize` 8 and `ALTTABSIZE` 1 give
+  CPython's `col` and `altcol`, `Column.tab_to_eight` and `tab_as_one`; `next_column` is CPython's
+  `(col / tabsize + 1) * tabsize` for a tab, and a form feed sets both to 0. `Leading.cont_line_col`
+  and `indentation_level` give both columns the column at the first backslash whose column is not
+  0. `MAXINDENT` is 100 entries, the zero at the bottom included, so 99 levels. `MAX_COLUMN` and
+  `too_wide` are seedbed's guard against overflow (`IndentTooWide`), where CPython stops a line at
+  `INT_MAX` columns with `E_COLUMNOVERFLOW`.
+- Executable mirrors, declared. `leading_whitespace`, `indentation_level`, `indentation` and
+  `dedent` transcribe the indentation loop of CPython's `tok_get_normal_mode`
+  (`Parser/lexer/lexer.c`), the procedure the reference states in prose. The Rust's
+  `scan_indentation`, `scan_step`, `advance`, `final_column`, `lex_indent` and `lex_dedents`
+  follow the same loop, so these definitions go step for step with them and are not independent
+  of them. The stack of columns is one list, top first, whose last entry is the zero the reference
+  pushes before the first line, where the Rust has `indent`, `outer_indents` and `levels`; `dedent`
+  pops with `takeWhile` and `dropWhile` the columns larger than the line's, the reference's "all
+  numbers on the stack that are larger are popped off". `between_tokens` reads the gap one
+  `whitespace` character or `line_joining` at a time, as `scan_blanks` does. `Tokens.lean`
+  mirrors the main loop of `lexer.rs` function by function: `State` is `Lexer` (`pos`; `indents`
+  for `indent`, `outer_indents` and `levels`; `stack` for `brackets`, `depth`, `contexts` and
+  `context_levels`, as in Batch 12; `at_line_start`; `line_has_token`; `toks` for `tokens`),
+  `State.emit` is `emit`, `step` is `lex_step` (`interpolated_text` when `text_mode` is `some`,
+  else `code_step`), `code_step` is `lex_code`, `line_start` `lex_line_start`, `next_token`
+  `lex_token`, `comment` `lex_comment`, `newline_token` `lex_newline`, `endmarker_token` `finish`,
+  `run` the loop of `tokenize` with fuel `s.length`, `start` `start_state`, and `tokens`
+  `tokenize` (`lexical_source_character`, then `encodings`, then `run`). `next_token` is the table
+  at the top of the chapter: `starts_quoted` to `quoted`, `starts_name` (an ASCII letter, `_` or a
+  byte at or above `0x80`) to `identifiers`, `starts_number` (a digit, or `.` and a digit) to
+  `numbers`, `#` to `comment`, a line end to `newline_token`, anything else to `operators_in`. So
+  `tokenize_correct` shows that `lexer.rs` runs the token rules of Batches 11 and 12 and the
+  line rules above in this loop, not that the loop was found apart from the Rust. One definition
+  follows the reference rather than the Rust: `dedents_at_end` counts the columns above zero where
+  `finish` pops while the top is above zero; the two agree on every stack `indentation` builds.
+  Possible future work: `between_tokens` and the extent of `leading_whitespace` could be restated
+  as the longest match of `(whitespace | explicit_joining)*` plus two refusals, and the column as a
+  fold of `next_column`, which would make more of line structure declarative.
+- `TokenExamples.lean`: 41 checks by `decide +kernel`, which build in about 24 s: 37 of `tokens`
+  on whole inputs of at most 20 bytes (indents and dedents, inconsistent tabs and dedents, a form
+  feed, a joining in the leading whitespace, blank and comment lines, joinings, brackets across
+  lines, an unclosed and an unmatched bracket, the end of the input without a line end, after a
+  comment, a backslash or whitespace, the empty input, `\r\n` and a lone `\r`, a byte order mark,
+  encoding declarations accepted and refused, a NUL, a byte that is not UTF-8, a name outside
+  ASCII, two f-strings) and 4 single steps at the limits (99 and 100 entries on the stack with
+  `indentation`, a column at `MAX_COLUMN` with `leading_whitespace`). All 37 were run through
+  python3.14: 24 give `tokenize`'s tokens, two of which `compile`'s parser then refuses (an
+  indented first line, and `x`, a joining before `\r\n`, `y`); 10 are refused by `tokenize` and
+  `compile`; `(]` is refused here and by `compile`, at the same offset, while `tokenize` lets it
+  through; 2 differ by design: `x\r\ny\rz` is three lines here and for `compile`, while `tokenize`
+  reads lines at `\n` only and gives `\rz` as one `OP`, and `# coding: latin-1` is refused here
+  (UTF-8 only). Offsets, 0-based, against `compile`'s: a backslash before anything but a line end
+  is refused at the backslash (`x \ y` at 2), CPython at the byte after it (3); a backslash or a
+  joining at the end of the input at the backslash (`x\` and `x\` with a line feed, 1), CPython
+  after it (2); an unclosed bracket at the end of the input (`(1,` and a line feed, 4), `compile` at
+  the bracket (0); `utf8` after a byte order mark at the name (13), CPython at line 1;
+  indentation errors at the first token of the line, which is CPython's line; a byte that is not
+  UTF-8 at `compile`'s offset; a NUL has no CPython position.
+- Batch 13 proves `tokenize_correct (source : Slice U8)
   (hsize : 2 * source.length + 2 ≤ Usize.max) : tokenize source ⦃ r => specResult r =
-  Spec.Lexical.tokens (specSrc source) ⦄`, where `specResult` maps `Ok tokens` to
-  `.ok (specToks tokens)` (`Proofs/Parser/Bridge.lean`) and `Err e` to the same constructor with
-  the offset's value. It is injective, so this will be equality.
+  Spec.Lexical.tokens (specSrc source) ⦄` (Status, Proved), where `specResult` maps `Ok tokens`
+  to `.ok (specToks tokens)` (`Proofs/Parser/Bridge.lean`) and `Err e` to the same constructor
+  with the offset's value. It is injective (`specResult_injective`), so this is equality. The
+  proof goes through a map from `Lexer` to `State` (`abs`, `lean/Proofs/Lexical/LineMap.lean`)
+  that extends Batch 12's `stack`, with one step lemma for each function of the mirror list above.
 - Evaluating the specification is quadratic per file: `Re.longest` derives through dead states
   to the end of the input, `characters` decodes the whole rest of the source, and `committed`
   runs `longest` twice more. One call of `identifiers` and `numbers` took about 52 ms with 1 KB
   after the token and 546 ms with 10 KB. `strings` has the same cost, and `middle_length` calls
-  `longest` once per character of the text. Batch 13's whole-file examples must stay small unless
-  these definitions gain an early stop.
+  `longest` once per character of the text. So the whole-file examples stay small.
 
 ## Testing
 
@@ -1325,7 +1421,7 @@ When a rule above is confirmed or corrected against the toolchain, update `tools
 and this file together.
 
 Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print axioms` on
-`tokenize_total`, `tokenize_well_formed`, `parse_total`, `parse_file_total`,
+`tokenize_total`, `tokenize_well_formed`, `tokenize_correct`, `parse_total`, `parse_file_total`,
 `tokenize_then_parse`, `parse_pass_stmt_spec` and the three step lemmas below lists only
 `propext`, `Classical.choice` and `Quot.sound`):
 
@@ -1535,6 +1631,162 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   window applies), `bang_map` (the answer at `!` of `OP` and `OP_outside_fields`). `emit_moves`
   (`StackLexText.lean`): one emitted token with the stack unchanged is a `Moves`, the step names
   and numbers need.
+- `lean/Proofs/Lexical/` (Batch 13, part (a), the source checks and the start state), against
+  `lean/Spec/Lexical/Encoding.lean` and `Tokens.lean`, namespace `Proofs.Lexical.Lines`;
+  `#print axioms` on the three theorems below lists only `propext`, `Classical.choice` and
+  `Quot.sound`. None has a hypothesis. `LineMap.lean` holds the map from `Lexer` to `State` that
+  the later parts reuse: `colOf` (a Rust `Column` as the specification's), `indentsOf` (`indent`
+  on top of the first `levels` entries of `outer_indents`, innermost first), `abs` (`pos`,
+  `indentsOf`, Batch 12's `stack`, `at_line_start`, `line_has_token`, `specToks tokens`),
+  `leadOf` (a `Scan` as a `Leading`), `IndentInv` (`levels ≤ outer_indents.len()`, the last
+  entry of `indentsOf` is the zero column, every other entry has a `tab_to_eight` column above
+  0), `Steps r x` (an `Ok` state that maps to `x`'s state through `abs` and keeps `StackInv` and
+  `IndentInv`, or the same error) and `specCheck` (a check's result as an `Option LexError`).
+  `check_text_eq` (`SourceText.lean`): `specCheck` of `check_text source` is
+  `lexical_source_character (specSrc source)`, the first NUL as `NullByte` at its offset, else the
+  first byte that does not decode as `UnexpectedByte`, through `check_text_loop_eq` on every
+  suffix and `lsc_decode`, which unfolds `lexical_source_character` by one character.
+  `check_declaration_eq` (`DeclarationCheck.lean`): with `start = text_start` and `marked` true
+  exactly when there is a byte order mark, `specCheck` of `check_declaration` is `encodings`,
+  through `scan_run_eq` (each `Run` as a `takeWhile`), `at_coding_eq`, `declared_name_loop_eq`
+  (the loop as a `findSome?` over the positions of the line), `declared_name_eq` against
+  `encoding_declaration`, `blank_or_comment_eq` against `comment_only_line`,
+  `second_line_name_eq`, and `check_name_eq` against `normal_utf_8` and `utf8_alias`
+  (`DeclarationName.lean`; `normal_utf_8_accepts` and `utf8_alias_accepts` in
+  `DeclarationLists.lean` give both as tests on the first bytes). The Rust reads the source past
+  the end of the line in `at_coding` and the scans; `coding_at_line` shows `coding_at` reads
+  nothing past a line feed. `start_state_eq` (`StartState.lean`): `start_state source` steps as
+  `match encodings s with | some e => .error e | none => .ok (start s)`, so its state maps
+  through `abs` to `start`, the `ByteOrderMark` token included, with `StackInv` and `IndentInv`.
+- `lean/Proofs/Lexical/` (Batch 13, part (b), whitespace, joinings, comments and line ends),
+  against `lean/Spec/Lexical/LineStructure.lean` and `Tokens.lean`, namespace
+  `Proofs.Lexical.Lines`; `#print axioms` on each theorem below lists only `propext`,
+  `Classical.choice` and `Quot.sound`. `LineBlanks.lean`: `line_end_width_eq` (no hypothesis):
+  `line_end_width source pos` is `(newline.longest (s.drop pos)).getD 0`, through `newline_at`,
+  which gives `newline`'s longest match from the bytes at `pos` and `pos + 1`.
+  `continuation_end_eq`, with a backslash at `k` (`s.getD k 0 = 92`): `specEnd` of
+  `continuation_end source k` is `line_joining s k`, the joining or the refusal at the backslash
+  when no line end follows or the input ends after it. `scan_blanks_loop_eq` (hypothesis
+  `source.len() - pos ≤ fuel`) and `scan_blanks_eq` (none): `specEnd` of `scan_blanks source
+  start` is `between_tokens s fuel start`, with the fuel `code_step` gives, `s.length`.
+  `between_tokens_fuel`: any two fuels of at least `s.length - i` give the same answer.
+  `line_joining_ok`: a joining ends after its backslash and before the end of the input.
+  `LineTokens.lean`: `lex_comment_eq`, with `#` at `pos`, and `lex_newline_eq`, with a line end at
+  `pos`, under `StackInv`, `IndentInv` and room for one more token: `lex_comment` and
+  `lex_newline` step as `Steps (.Ok st) (.ok (comment s (abs state)))` and
+  `Steps (.Ok st) (.ok (newline_token s (abs state)))`, so the new state maps through `abs` to the
+  specification's and keeps both invariants. `logical_eq` shows `logical_lines` of the mapped
+  stack is the Rust's test `depth == 0 && line_has_token`, through `depth_stack`; `comments_at`
+  gives `comments`'s longest match as the run of bytes before the line end, which
+  `scan_comment_loop_eq` reads; `blank_past` and `blank_at` give `blank_lines` as the Rust's
+  test in `lex_line_start` (the end of the input, a line end or `#`).
+- `lean/Proofs/Lexical/` (Batch 13, part (c), indentation), against
+  `lean/Spec/Lexical/LineStructure.lean` and `Tokens.lean`, namespace `Proofs.Lexical.Lines`;
+  `#print axioms` on each theorem below lists only `propext`, `Classical.choice` and
+  `Quot.sound`. `colRes` and `leadRes` map a Rust `Column` or `Scan` result to an `Except` through
+  `colOf` and `leadOf`; `leadStep` is one step of `leading_whitespace`. `LineIndent.lean`:
+  `advance_eq` (no hypothesis): `colRes` of `advance column byte pos` is `if too_wide (colOf
+  column) then .error (.IndentTooWide pos) else .ok (next_column (colOf column) byte)`, for every
+  byte. `scan_step_eq` (`end < source.len()`): `leadRes` of `scan_step` is `leadStep` at the byte
+  at `end`. `scan_indentation_loop_eq` (`source.len() - end ≤ fuel`) and `scan_indentation_eq`
+  (none): `leadRes` of `scan_indentation source start` is `leading_whitespace s s.length ⟨start,
+  start, Column.zero, 0⟩`, `IndentTooWide` and the joinings' refusals included.
+  `final_column_eq` (none): `colOf (final_column scan) = indentation_level (leadOf scan)`.
+  `LineStart.lean`, each under `StackInv` and `IndentInv`: `lex_dedents_eq` (`tokens.len() +
+  levels < Usize.max`): `Steps r ((dedent (indentsOf state) (colOf column) at).map (dedentState
+  (abs state)))`, `InconsistentDedent` and `InconsistentTabs` included; under `IndentInv` its loop
+  pops one entry of `indentsOf` per `Dedent` (`indents_restore`: after `restore_indent` the new
+  `indentsOf` is the old one's tail), so `levels` alone is the measure. `lex_indent_eq`
+  (`tokens.len() < Usize.max`, `0 < column.tab_to_eight`): `Steps r` of `indentation`'s push
+  branch with `top = colOf indent`: `TooManyIndentLevels` when `MAXINDENT ≤ (indentsOf
+  state).length` (99 levels open), `InconsistentTabs` when the `tab_as_one` column is not larger,
+  else the `Indent` token and `colOf column :: indentsOf state`. `lex_line_start_eq`
+  (`tokens.len() + levels < Usize.max`): `Steps r (line_start s (abs state))`, blank lines
+  included. So `IndentInv` holds after every state change of the indentation (`restore_inv` for a
+  pop, the push of `lex_indent`); it does not mention `pos` or `tokens`, so the other steps keep
+  it as it is. `dedent_zero`: under `IndentInv`, `dedent (indentsOf st) Column.zero n =
+  .ok (dedents_at_end (indentsOf st) n, [Column.zero])`, so `finish`'s popping while the top is
+  above zero agrees with the reference's `dedents_at_end`; `lex_dedents_zero` gives
+  `lex_dedents` with a zero column as that state.
+- `lean/Proofs/Lexical/` (Batch 13, part (d), the token dispatch), against
+  `lean/Spec/Lexical/Tokens.lean`, namespace `Proofs.Lexical.Lines`; `#print axioms` on each
+  theorem below lists only `propext`, `Classical.choice` and `Quot.sound`. `LineMoves.lean`:
+  `moves_steps` (none but `IndentInv state`): `Moves state r x` gives `Steps r (x.map (abs
+  state).emit)`, so a step proved as `Moves` (one new token, the new stack, `StackInv` kept,
+  `indent`, `outer_indents` and `levels` unchanged) is the specification's `State.emit` on the
+  whole state, errors included. `name_moves` (`StackInv`, `tokens.len() < Usize.max`, `pos <
+  source.len()`): `lex_token`'s name block (`lex_name`, then `keyword`, then `emit`) is `Moves
+  state r ((identifiers s pos).map (·, stack state))`, the kind being `name_kind` of the name's
+  bytes; `number_moves` (the same, and `starts_number source pos = ok true`): the number block is
+  `Moves state r ((numbers s pos).map (·, stack state))`. The tests: `is_quote_eq`,
+  `is_line_end_eq`, `starts_name_eq` and `starts_number_eq` give the Rust's predicates as Boolean
+  values equal to the specification's for every byte, `starts_quoted_eq` (through
+  `opening_some`: `opening w` is `some` exactly when `w` starts with a quote) reads
+  `starts_quoted` as the byte after `string_prefix`, which is the byte `scan_prefix` returns.
+  `LineDispatch.lean`: `lex_token_eq` (`StackInv`, `IndentInv`, `text_mode (stack state) =
+  none`, `pos < source.len()`, `tokens.len() < Usize.max`, `source.len() + 3 ≤ Usize.max`):
+  `Steps r (next_token s (abs state))` for every byte at `pos`: the quote through
+  `lex_quoted_stack`, names and numbers through `name_moves` and `number_moves`, `#` through
+  `lex_comment_eq`, a line end through `lex_newline_eq`, anything else through
+  `lex_operator_stack`, each in the order of `next_token`'s tests.
+- `lean/Proofs/Lexical/` (Batch 13, part (e), the main loop), against
+  `lean/Spec/Lexical/Tokens.lean`, namespace `Proofs.Lexical.Lines`; `#print axioms` on each
+  theorem below lists only `propext`, `Classical.choice` and `Quot.sound`. Each takes what
+  `tokenize`'s loop has: `Inv source state` of `Tokenize.lean` (for the token count), `StackInv`,
+  `IndentInv` and the size hypothesis `2 * source.len() + 2 ≤ Usize.max`. `LineStep.lean`:
+  `lex_code_eq` (and `text_mode (stack state) = none`): `Steps r (code_step s (abs state))`, the
+  line start through `lex_line_start_eq` when `at_line_start` and `depth == 0` (the
+  specification's `!implicit_joining`, through `depth_stack`), whose state keeps the stack
+  (`line_start_stack`) and so stays in code mode, then `scan_blanks_eq`, then `lex_token_eq`
+  before the end of the input and the state itself at it (`token_tail`). `lex_step_eq` (and
+  `pos < source.len()`): `Steps r (step s (abs state))`: `text_context_eq`, then in text mode
+  `lex_text_stack` and `moves_steps` (`middle_some`: a context outside part `Field` has its
+  `Middle`), else `lex_code_eq`. `LineLoop.lean`: `ends_inside_eq` (no hypothesis):
+  `ends_inside_a_line source` is `implicit_terminator (s.drop (text_start s))`. `finish_eq`:
+  `specResult (finish source state) = endmarker_token s (abs state)`: an open string through
+  `strings_closed_eq`, `UnclosedBracket` while `depth > 0`, the final `Newline` or
+  `NonLogicalNewline` (the Rust's `if line_has_token … else if ends_inside_a_line` against the
+  specification's `||`, with `logical_eq`), the `Dedent`s through `lex_dedents_zero`
+  (`dedents_length`: there are `levels` of them, which leaves room for `EndOfFile`).
+  `tokenize_loop_eq` (and `source.len() - pos ≤ fuel`): `specResult (tokenize_loop source state)
+  = run s fuel (abs state)`, by induction on `source.len() - pos`, with `lex_step_spec`'s `Inv`
+  and progress taken together with `lex_step_eq` by `WP.spec_and`.
+- `tokenize_correct` (`lean/Proofs/Lexical/LineLoop.lean`, Batch 13, part (e)):
+
+  ```lean
+  theorem tokenize_correct (source : Slice U8) (hsize : 2 * source.length + 2 ≤ Usize.max) :
+      tokenize source ⦃ r => specResult r = Spec.Lexical.tokens (specSrc source) ⦄
+  ```
+
+  under exactly `tokenize_total`'s hypothesis and no other. `tokenize` returns, and its result is
+  the specification's: `Ok tokens` exactly when `Spec.Lexical.tokens` gives `.ok`, with the same
+  kind, start and end for every token, `ByteOrderMark`, `Indent`, `Dedent`, `Newline`,
+  `NonLogicalNewline`, `Comment` and `EndOfFile` included, and `Err e` exactly when it refuses,
+  with the same constructor and offset. `specResult` is injective, so the specification
+  determines the Rust's result. The proof chains `check_text_eq`, `start_state_eq` and
+  `tokenize_loop_eq` with fuel `source.len()`. `#print axioms tokenize_correct` lists only
+  `propext`, `Classical.choice` and `Quot.sound`. What it does not say: the loop of
+  `Tokens.lean` (`State`, `step`, `code_step`, `line_start`, `next_token`, `endmarker_token`,
+  `run`, `start`, `tokens`), the indentation procedure (`leading_whitespace`,
+  `indentation_level`, `indentation`, `dedent`), `between_tokens` and the f-string and t-string
+  steps of `FStrings.lean` (`text_mode`, `interpolated_text`, `middle_length`,
+  `middle_refusal`, `open_field`, `fstring_start`, `quoted`, `close_bracket`, `operators_in`,
+  `open_string_at_end`) are declared executable mirrors of the Rust (Lexical specification), so
+  for them the theorem certifies a change of representation (one `State`, a `Stack` for the
+  brackets and string contexts, a list of columns for the indentation stack), not agreement with
+  a description found apart from the Rust. The parts written from the reference, and CPython's
+  refusals stated as their own definitions, are the token rules (`identifiers` over `NAME`, whose
+  `xid_start` and `xid_continue` read the same generated ranges as the Rust, `numbers`,
+  `OP_outside_fields`, `strings`, `FSTRING_START` and `TSTRING_START`, the middle's
+  alternatives), `comments`, `newline`, `whitespace`, `explicit_joining`, `line_joining`,
+  `implicit_terminator`, `blank_lines`, `logical_lines`, `dedents_at_end`,
+  `lexical_source_character` and `encodings`. The inputs of `logical_lines` and
+  `implicit_joining`, `line_has_token` and the depth of Batch 12's `Stack`, are state of the
+  mirrored main loop, so where `Newline`, `NonLogicalNewline`, `Indent` and `Dedent` fall is
+  decided in the mirror loop: `tokenize_correct` certifies that placement as a change of
+  representation, and its agreement with CPython is tested (`make tokens`, `make corpus-tokens`),
+  not proved. That the specification agrees with CPython is tested, not proved: the examples in `lean/Spec/Lexical/`, `make tokens` and
+  `make corpus-tokens`.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1554,35 +1806,22 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   program into the tree `ast.parse` gives, or refuses it; most run with `noMatchStubs`, six with
   `testStubs`, which give some stubs a body.
 
-Not proved: that the tokens agree with Python's lexical rules (the token kinds, `Indent` and
-`Dedent`, `Newline` against `NonLogicalNewline`, which inputs are errors). That is only tested,
-by the unit tests and by `make tokens` against CPython. Nothing is proved about when `tokenize`
-returns `Err`. The rules for names, keywords, numbers and operators are specified in
-`lean/Spec/Lexical/` (Lexical specification), with 84 checks in `lean/Spec/Lexical/Examples.lean`;
-of them the keyword lookup, `operator` and the name scanner (`decode`, `start_width`,
-`continue_width`, `lex_name`) and the number scanner (`lex_number`) are proved equal to the Rust.
-Strings, f-strings and t-strings are specified in `Strings.lean` and `FStrings.lean`, with 92
-checks in `lean/Spec/Lexical/StringExamples.lean`; of them the prefix scanner (`scan_prefix`)
-and plain string and bytes literals (`lex_string`) are proved equal to the Rust, and so is the
-f-string and t-string middle scanner (`scan_text`), and so is `lex_quoted`, the choice between a
-plain string and an f-string or t-string start (part (c1) above), and so are `lex_text` and
-`lex_operator` (part (c2) above). For the f-string steps that equality is a change of
-representation: `FStrings.lean` mirrors the Rust's steps definition by definition (Lexical
-specification), so it does not check them against a description written apart from the Rust.
-That `tokenize` as a whole equals `Spec.Lexical.tokens` is not
-proved, and `Spec.Lexical.tokens` does not exist yet. Batch 12 leaves to Batch 13: the
-specification of line structure, encoding and the fold (`LineStructure.lean`, `Encoding.lean`,
-`Tokens.lean`); proofs of `check_text`, `start_state`, `lex_step`, `lex_code`, `lex_line_start`,
-`scan_blanks`, `lex_token`'s dispatch, `lex_comment`, `lex_newline` and `finish` against it; the
-name and number steps as `Moves` (from `lex_name_eq`, `keyword_spec_eq`, `lex_number_eq` and
-`emit_moves`); and `tokenize_correct`, which chains in the main loop `text_context_eq`, then
-`lex_text_stack` in text mode, or in code mode `lex_quoted_stack`, the name and number steps and
-`lex_operator_stack`, keeping `StackInv` from one `Moves` to the next, and `strings_closed_eq`
-at the end. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
-for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
-lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
-with CPython is only tested, by the unit tests in `parser.rs` and the examples in
-`lean/Spec/Examples.lean`.
+Not proved: that the specification of `lean/Spec/Lexical/` agrees with CPython's tokenizer. That
+is only tested, by its examples run through python3.14, and for the Rust by the unit tests,
+`make tokens` and `make corpus-tokens` against CPython. The rules for names, keywords, numbers and
+operators are specified in `lean/Spec/Lexical/` (Lexical specification), with 84 checks in
+`lean/Spec/Lexical/Examples.lean`; strings, f-strings and t-strings in `Strings.lean` and
+`FStrings.lean`, with 92 checks in `lean/Spec/Lexical/StringExamples.lean`; line structure, the
+source checks and the whole token sequence in `LineStructure.lean`, `Encoding.lean` and
+`Tokens.lean`, with 41 checks in `lean/Spec/Lexical/TokenExamples.lean`. `tokenize_correct`
+proves `tokenize` equal to `Spec.Lexical.tokens`, errors included; where the specification
+mirrors the Rust (the loop of `Tokens.lean`, the indentation procedure, `between_tokens` and the
+f-string steps of `FStrings.lean`), that equality is a change of representation and checks
+nothing against a description written apart from the Rust. For the parser: the induction that
+turns the step lemmas into `parse_<rule>_spec` for the other 27 written rules, step lemmas for
+repetition (`statements`, `conjunction`), lookahead (`named_expression`) and `primary`, and
+`parse_file_correct`. The parser's agreement with CPython is only tested, by the unit tests in
+`parser.rs` and the examples in `lean/Spec/Examples.lean`.
 
 ## Proof cost
 
@@ -1593,16 +1832,18 @@ its `#[cfg(test)]` line.
 - Rust in the verified crate `crates/seedbed_python/src`: 3127 lines outside `#[cfg(test)]`
   modules, 3905 in total. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 2345 and 2878 of
   them: 28 rules written, 26 stubs.
-- Generated Lean, recounted at Batch 12: 9702 lines (`Funs.lean` 9195, `Types.lean` 507).
-- Hand-written Lean, recounted at Batch 12: 23647 lines. Specification `lean/Spec`: 2737, of
+- Generated Lean, recounted at Batch 13: 9702 lines (`Funs.lean` 9195, `Types.lean` 507).
+- Hand-written Lean, recounted at Batch 13: 27451 lines. Specification `lean/Spec`: 3208, of
   which the grammar 1639 (`Peg.lean` 210, `PegLemmas.lean` 551, `Grammar.lean` 295,
-  `Actions.lean` 303, `Examples.lean` 280) and the lexical rules, `lean/Spec/Lexical`, 1098.
-  Proofs `lean/Proofs`: 20910, of which the tokenizer's totality and well-formedness 3607 (the
+  `Actions.lean` 303, `Examples.lean` 280) and the lexical rules, `lean/Spec/Lexical`, 1569.
+  Proofs `lean/Proofs`: 24243, of which the tokenizer's totality and well-formedness 3607 (the
   files directly in `lean/Proofs`, `Tokenize.lean` 1214 the largest), the parser,
   `lean/Proofs/Parser`, 4903 (`Total.lean` 1103, `Factor.lean` 676, `Sum.lean` 653, `Grow.lean`
   438, `Helpers.lean` 363, `Basic.lean` 319, `Assign.lean` 268, `Pass.lean` 231, `Step.lean` 230,
   `Bridge.lean` 214, `Top.lean` 142, `Memo.lean` 135, `Entry.lean` 131), and the lexical proofs,
-  `lean/Proofs/Lexical`, 12400.
+  `lean/Proofs/Lexical`, 15733.
+- The whole lexical effort, Batches 11 to 13: 17302 lines of Lean, 1569 of specification
+  (`lean/Spec/Lexical`) and 15733 of proofs (`lean/Proofs/Lexical`), with no change to the Rust.
 - `make verify` on an Apple silicon Mac: 106 s cold (`rm -rf lean/.lake/build && time make
   verify`), 38 s warm (`time make verify` again, nothing changed). Cold means after
   `rm -rf lean/.lake/build` only, with Mathlib in `lean/.lake/packages`, the Aeneas library build
@@ -1772,6 +2013,71 @@ its `#[cfg(test)]` line.
   on `width` is in context; `Slice.index_usize` gives `source[pos]`, not `source[pos]!`
   (`getElem!_pos`); `operators_in`'s match on a kind that is a variable splits into one case per
   constructor of its patterns, closed through `bracketFirst`.
+- Batch 13 specification (Task 13.1) added to `lean/Spec/Lexical/` `LineStructure.lean` 116,
+  `Encoding.lean` 67, `Tokens.lean` 92 and `TokenExamples.lean` 196 lines. The first three
+  elaborate in about 2 s each, `TokenExamples` in about 24 s. No Rust and no proof changed.
+  Before the examples, `tokens` was run against the Rust `tokenize` on 31222 generated inputs,
+  with no difference: indented programs with tabs, spaces, form feeds and joinings in their
+  leading whitespace, blank and comment lines, brackets, strings and f-string fields across lines,
+  every kind of end of input, byte order marks, encoding declarations, NUL and bytes that are not
+  UTF-8, 97 to 101 indentation levels, 199 to 201 brackets, and random strings of gap bytes.
+- Batch 13 proofs, part (a) (the source checks and the start state), added 1409 lines to
+  `lean/Proofs/Lexical/`: `LineMap.lean` 75, `SourceText.lean` 145, `DeclarationLists.lean` 280,
+  `DeclarationScan.lean` 138, `DeclarationLoop.lean` 192, `DeclarationName.lean` 222,
+  `DeclarationCheck.lean` 242, `StartState.lean` 115. No Rust, no specification and no earlier
+  proof changed. Each module builds in under 20 s. Traps: `decide` on `∀ x < 256, …` about
+  `lower` hits the recursion limit, so `low_letter` proves the case fold by hand; a theorem whose
+  conclusion restates a specification `match` gets its own matcher, and `apply` then unfolds both
+  matchers until the heartbeat limit, so the shared answer is a definition (`nameCheck`) and
+  `declaration_at` is unfolded one case at a time (`hda_some`, `hda_none`); a branch result
+  arrives as `r = unbranch cf`, which `cf_of_ok` and `cf_of_err` (`LineMap.lean`) turn into the
+  control-flow value.
+- Batch 13 proofs, part (b) (whitespace, joinings, comments and line ends), added 439 lines to
+  `lean/Proofs/Lexical/`: `LineBlanks.lean` 302, `LineTokens.lean` 137. No Rust, no
+  specification and no earlier proof changed. Each module builds in under 15 s. Traps: `simp`
+  rewrites `l.getD i 0` to `l[i]?.getD 0` and then no longer matches hypotheses in the `getD`
+  form, so the byte is generalised to a variable (`generalize ha : s.getD i 0 = a`) before the
+  case split; `simp only [u8_eq_iff]` does not see through `≠`, add `ne_eq`; a `simp only` that
+  reduces a field equality to `True` leaves `True` in the conjunction, so the remaining
+  components are closed with `by trivial` rather than `rfl`.
+- Batch 13 proofs, part (c) (indentation), added 669 lines to `lean/Proofs/Lexical/`:
+  `LineIndent.lean` 257, `LineStart.lean` 412. No Rust, no specification and no earlier proof
+  changed. Each module builds in under 15 s. Traps: a structure instance written over two lines
+  must start its second line of fields at the column of the first field, or the parser stops at
+  the line break (`expected '}'`); with `open Aeneas.Std Result`, `bind` in a `simp` list is
+  `Result.bind`, so a specification `do` block over `Except` unfolds with `Bind.bind`,
+  `Except.bind`, `Pure.pure` and `Except.pure`; after `step` on a loop that returns a tuple,
+  `subst` the tuple's names (`subst i i1 …`), not the equations, or `subst` keeps the tuple's
+  names and drops the existential ones; a goal about `(abs state).indents` does not match a
+  lemma about `indentsOf state` until it is rewritten by a `rfl` equation; `Vec.set` needs
+  `alloc.vec.Vec.set_val_eq` before list lemmas apply. Under `IndentInv` the `lex_dedents` loop
+  needs only `levels` as its measure, where `lex_dedents_loop_spec` (`Tokenize.lean`, under
+  `Book`) needs `levels + (1 if indent > 0)`.
+- Batch 13 proofs, part (d) (the token dispatch), added 335 lines to `lean/Proofs/Lexical/`:
+  `LineMoves.lean` 245, `LineDispatch.lean` 90. No Rust, no specification and no earlier proof
+  changed. Each module builds in under 20 s. Traps: `lex_quoted_stack` and `lex_number_eq` take
+  the call's result as an equation (`scan_prefix source pos = ok (quote_at, pfx)`,
+  `starts_number source pos = ok true`), which `step` does not give: `ok_of_spec` turns a
+  `⦃ ⦄` triple into `∃ v, m = ok v ∧ p v` (`cases` on `Result` has the cases `ret`, `vis` and
+  `div`), then `rw` and `simp only [bind_ok]` (not `bind_tc_ok`) continue the `do` block. A
+  Boolean test of the Rust is matched with the specification's by rewriting the specification's
+  condition to the Rust's Boolean variable and `cases` on it, so both `if`s reduce together.
+  `step` already reduces a final `ok x ⦃ P ⦄` to `P x`.
+- Batch 13 proofs, part (e) (the main loop and `tokenize_correct`), added 481 lines to
+  `lean/Proofs/Lexical/`: `LineStep.lean` 208, `LineLoop.lean` 273, and `tokenize_correct` to
+  `crates/seedbed_python/grammar/theorems.txt`. No Rust, no specification and no earlier proof
+  changed. `LineStep` builds in 14 s, `LineLoop` in 16 s; `make verify` took 71 s with the rest
+  built. Traps: `lex_step_spec` (`Inv` and progress, `Tokenize.lean`) and `lex_step_eq`
+  (`Steps`) are two triples about the same call, which `WP.spec_and` joins, so
+  `step with WP.spec_and A B as ⟨r, h1, h2⟩` gives both; the Rust's `lex_code` writes
+  `{ state with pos }` without `at_line_start := false` when it is already false, so
+  `token_tail` takes the specification's state as its own argument with `abs st = sp`, and
+  `abs_pos` gives that equation; `scalar_tac` hit the recursion limit on `n ≤ n + 1` in
+  `finish_eq`'s context, and `simp only [specToks, …] at h` on an equation of token lists did too,
+  so `Nat.le_succ` and `unfold specToks at h` with `rw [List.length_map, …]` replace them; a
+  specification `match` on a value the Rust also computes (`line_start`, `step`, `encodings`)
+  is generalised (`generalize hx : … = x at h ⊢`) before `rcases` on the Rust's result, so
+  `Steps` rules out the mixed cases by `.elim`.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
