@@ -1694,6 +1694,27 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   .ok (dedents_at_end (indentsOf st) n, [Column.zero])`, so `finish`'s popping while the top is
   above zero agrees with the reference's `dedents_at_end`; `lex_dedents_zero` gives
   `lex_dedents` with a zero column as that state.
+- `lean/Proofs/Lexical/` (Batch 13, part (d), the token dispatch), against
+  `lean/Spec/Lexical/Tokens.lean`, namespace `Proofs.Lexical.Lines`; `#print axioms` on each
+  theorem below lists only `propext`, `Classical.choice` and `Quot.sound`. `LineMoves.lean`:
+  `moves_steps` (none but `IndentInv state`): `Moves state r x` gives `Steps r (x.map (abs
+  state).emit)`, so a step proved as `Moves` (one new token, the new stack, `StackInv` kept,
+  `indent`, `outer_indents` and `levels` unchanged) is the specification's `State.emit` on the
+  whole state, errors included. `name_moves` (`StackInv`, `tokens.len() < Usize.max`, `pos <
+  source.len()`): `lex_token`'s name block (`lex_name`, then `keyword`, then `emit`) is `Moves
+  state r ((identifiers s pos).map (·, stack state))`, the kind being `name_kind` of the name's
+  bytes; `number_moves` (the same, and `starts_number source pos = ok true`): the number block is
+  `Moves state r ((numbers s pos).map (·, stack state))`. The tests: `is_quote_eq`,
+  `is_line_end_eq`, `starts_name_eq` and `starts_number_eq` give the Rust's predicates as Boolean
+  values equal to the specification's for every byte, `starts_quoted_eq` (through
+  `opening_some`: `opening w` is `some` exactly when `w` starts with a quote) reads
+  `starts_quoted` as the byte after `string_prefix`, which is the byte `scan_prefix` returns.
+  `LineDispatch.lean`: `lex_token_eq` (`StackInv`, `IndentInv`, `text_mode (stack state) =
+  none`, `pos < source.len()`, `tokens.len() < Usize.max`, `source.len() + 3 ≤ Usize.max`):
+  `Steps r (next_token s (abs state))` for every byte at `pos`: the quote through
+  `lex_quoted_stack`, names and numbers through `name_moves` and `number_moves`, `#` through
+  `lex_comment_eq`, a line end through `lex_newline_eq`, anything else through
+  `lex_operator_stack`, each in the order of `next_token`'s tests.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1737,10 +1758,9 @@ to Batch 13's proofs (`check_text`, `check_declaration` and `start_state` are pr
 `scan_blanks`, `lex_comment` and `lex_newline` against `line_joining`, `between_tokens`,
 `comment` and `newline_token`, part (b) above; `scan_indentation`, `lex_line_start`,
 `lex_indent` and `lex_dedents` against `leading_whitespace`, `line_start`, `indentation`'s
-push branch and `dedent`, part (c) above): `lex_token`'s dispatch, `lex_code`, `lex_step` and
-`finish` against `next_token`, `code_step`, `step` and `endmarker_token`; the name and number
-steps as `Moves` (from `lex_name_eq`,
-`keyword_spec_eq`, `lex_number_eq` and `emit_moves`); and `tokenize_correct`, which chains in the
+push branch and `dedent`, part (c) above; `lex_token` against `next_token`, with the name and
+number steps as `Moves` and `moves_steps`, part (d) above): `lex_code`, `lex_step` and
+`finish` against `code_step`, `step` and `endmarker_token`; and `tokenize_correct`, which chains in the
 main loop `text_context_eq`, then `lex_text_stack` in text mode, or in code mode
 `lex_quoted_stack`, the name and number steps and `lex_operator_stack`, keeping `StackInv` from
 one `Moves` to the next, and `strings_closed_eq` at the end. For the parser: the induction that
@@ -1977,6 +1997,16 @@ its `#[cfg(test)]` line.
   `alloc.vec.Vec.set_val_eq` before list lemmas apply. Under `IndentInv` the `lex_dedents` loop
   needs only `levels` as its measure, where `lex_dedents_loop_spec` (`Tokenize.lean`, under
   `Book`) needs `levels + (1 if indent > 0)`.
+- Batch 13 proofs, part (d) (the token dispatch), added 335 lines to `lean/Proofs/Lexical/`:
+  `LineMoves.lean` 245, `LineDispatch.lean` 90. No Rust, no specification and no earlier proof
+  changed. Each module builds in under 20 s. Traps: `lex_quoted_stack` and `lex_number_eq` take
+  the call's result as an equation (`scan_prefix source pos = ok (quote_at, pfx)`,
+  `starts_number source pos = ok true`), which `step` does not give: `ok_of_spec` turns a
+  `⦃ ⦄` triple into `∃ v, m = ok v ∧ p v` (`cases` on `Result` has the cases `ret`, `vis` and
+  `div`), then `rw` and `simp only [bind_ok]` (not `bind_tc_ok`) continue the `do` block. A
+  Boolean test of the Rust is matched with the specification's by rewriting the specification's
+  condition to the Rust's Boolean variable and `cases` on it, so both `if`s reduce together.
+  `step` already reduces a final `ok x ⦃ P ⦄` to `P x`.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
