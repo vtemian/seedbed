@@ -98,29 +98,6 @@ termination_by source.length - pos.val
 decreasing_by scalar_decr_tac
 
 @[step]
-theorem scan_digits_loop_spec (source : Slice U8) (pos : Usize) (h : pos.val ≤ source.length) :
-  scan_digits_loop source pos ⦃ r => pos.val ≤ r.val ∧ r.val ≤ source.length ⦄ := by
-  unfold scan_digits_loop
-  dsimp only
-  split
-  next =>
-    step
-    step
-    split
-    next =>
-      step as ⟨ pos1, hpos1 ⟩
-      step as ⟨ r, h1, h2 ⟩
-      exact ⟨by scalar_tac, h2⟩
-    next =>
-      simp only [WP.spec_ok]
-      exact ⟨Nat.le_refl _, h⟩
-  next =>
-    simp only [WP.spec_ok]
-    exact ⟨Nat.le_refl _, h⟩
-termination_by source.length - pos.val
-decreasing_by scalar_decr_tac
-
-@[step]
 theorem scan_comment_loop_spec (source : Slice U8) (pos : Usize) (h : pos.val ≤ source.length) :
   scan_comment_loop source pos ⦃ r => pos.val ≤ r.val ∧ r.val ≤ source.length ⦄ := by
   unfold scan_comment_loop
@@ -155,11 +132,6 @@ theorem scan_spaces_spec (source : Slice U8) (start : Usize) (h : start.val ≤ 
 theorem scan_name_spec (source : Slice U8) (start : Usize) (h : start.val ≤ source.length) :
   scan_name source start ⦃ r => start.val ≤ r.val ∧ r.val ≤ source.length ⦄ :=
   scan_name_loop_spec source start h
-
-@[step]
-theorem scan_digits_spec (source : Slice U8) (start : Usize) (h : start.val ≤ source.length) :
-  scan_digits source start ⦃ r => start.val ≤ r.val ∧ r.val ≤ source.length ⦄ :=
-  scan_digits_loop_spec source start h
 
 @[step]
 theorem scan_comment_spec (source : Slice U8) (start : Usize) (h : start.val ≤ source.length) :

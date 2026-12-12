@@ -90,6 +90,7 @@ src/
   lexer/indentation.rs          indentation stack, Indent and Dedent
   lexer/interpolated_string.rs  f-string and t-string context stack
   lexer/keywords.rs             keyword lookup
+  lexer/number.rs               number literals
   tree.rs                       Tree, NodeId, node types
   parser.rs                     parse, Parser state, memo table, at, descend, seed growing, gathers
   parser/action.rs              node building, ported from CPython's action helpers
@@ -109,6 +110,14 @@ A file is added when its part of the grammar is implemented, not before.
   `tools/diff_tokens.py` maps `token.EXACT_TOKEN_TYPES` to them.
 - The longest operator wins: `**=` is one token, `....` is `Ellipsis` then `Dot`. `<>` is `Less`
   then `Greater`. A lone `!` is an error; `Exclamation` is kept for f-string replacement fields.
+- A `Number` is an integer in base 10, 2, 8 or 16, a float or an imaginary number, with single
+  underscores between digits and after a base prefix, as CPython's `Parser/lexer/lexer.c` reads
+  it. A digit, or a `.` before a digit, starts one. A non-zero decimal integer has no leading
+  zero (`00` is fine, `012` is an error, `012.5` and `012j` are fine). After a number, a name
+  character is an error, except where `verify_end_of_number` lets a keyword follow directly: the
+  words `and`, `else`, `for`, `not`, `or` ending there, or a word starting with `if`, `in` or
+  `is` (`1if x else 2`, `[1for y in z]`). Every number error is `UnexpectedByte`, at the
+  offending byte, or at the start of the number for a leading zero (`012`).
 - `String`, `FstringStart`, `FstringMiddle`, `FstringEnd`, `TstringStart`, `TstringMiddle` and
   `TstringEnd` exist as kinds and are not lexed yet.
 - Comments are tokens. Whitespace is the gap between two neighbouring token ranges. Every byte of
@@ -1040,6 +1049,8 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
 - `lean/Proofs/Cursor.lean`: the byte scanners stay inside the source, and `scan_spaces` skips
   only spaces and stops at a byte that is not a space.
 - `lean/Proofs/Keywords.lean`: the keyword lookup never panics on a name inside the source.
+- `lean/Proofs/Number.lean`: the number scanner never panics, and a number it accepts ends after
+  its first byte and inside the source.
 - `lean/Proofs/Operator.lean`: an operator is 1 to 3 bytes, and a byte it reads past the first is
   not the `0` that `byte_at` returns past the end, so the operator ends inside the source.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
@@ -1109,7 +1120,13 @@ its `#[cfg(test)]` line.
 - Agent effort, in tool calls from the agents' reports. Batch 2: the parser, its translation, the
   stack bound and the end-marker fix 83; the specification with two review fixes 67; the proofs,
   three agents, 317; reviews about 165; about 632 in all. Batch 3 (tokenizer operators and
-  keywords): 45, and 30 for reviews.
+  keywords): 45, and 30 for reviews. Batch 4 (numbers): about 40.
+- Batch 4 added `lexer/number.rs` (200 lines with no test), `lean/Proofs/Number.lean` (391 lines)
+  and changed 19 lines of `Tokenize.lean`; the old `scan_digits` and its two lemmas went. The
+  scanner is plain functions from a position to `Result<usize, LexError>`, each loop in its own
+  function, so every lemma states only that a returned end lies between its start and
+  `source.len()`. No theorem statement changed and the token count bound is unchanged: a number
+  is one token of at least one byte. `make verify` warm: 20 s.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies `indent = 0`, and `outer_indents[0] = 0` while `levels > 0`), so

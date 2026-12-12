@@ -1,0 +1,9 @@
+a = 0x1F
+b = 0XdeadBEEF
+c = 0x_ff_ff
+d = 0o17
+e = 0O_7_7
+f = 0b1010
+g = 0B_1_0
+h = 0x0
+i = 0b0
