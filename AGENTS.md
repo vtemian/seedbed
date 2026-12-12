@@ -1110,7 +1110,11 @@ may stay in `Spec` namespaces for dot notation.
   for `e1 e2`, `alts` for `|`, `star`, `plus`, `opt` for `[e]`, `range` for `"a"..."z"`, `lit`,
   and `char p` for a class such as `<non-ASCII character>`), with Brzozowski derivatives:
   `Re.accepts` is membership, and `Re.longest r w` the length of the longest prefix of `w` that
-  `r` accepts, the rule of "Other tokens". Neither is written from the Rust.
+  `r` accepts, the rule of "Other tokens". `Re.scanned r w` is the length of the longest prefix
+  after which `r` can still match (its derivative is `live`, a syntactic check that is exact for
+  rules whose character classes are not empty, proved as `live_iff` in
+  `lean/Proofs/Lexical/StringRe.lean`): how far CPython reads a string it then finds
+  unterminated. None of them is written from the Rust.
 - A token is the longest match of the reference's grammar, then CPython's refusals, each its own
   definition. Names (`Names.lean`): `NAME` over code points, which `SourceCharacter.lean` decodes
   (`decode` keeps a candidate only when `scalar_value` holds, which refuses surrogates and values
@@ -1136,21 +1140,115 @@ may stay in `Spec` namespaces for dot notation.
   refusals are refused by `compile` (10 also by `tokenize`, which skips CPython's literal and
   identifier checks), and 4 differ from `tokenize` only as described (`<>` twice, a `€` after a
   name, bytes that are not UTF-8).
-- The rest is a plan; none of these files or definitions exists yet. Batch 12 will add
-  `Strings.lean` and `FStrings.lean`: string literals as `Re` (a backslash hides the next
-  character) with the refusals as named rules. The f-string and t-string token sequences are
-  CPython's tokenizer modes, which the reference does not state (`{{` in a format specification,
-  the 149 and 3 nesting limits), so they will be an executable mirror of the stack of string
-  contexts, declared as such. Inside a field, `!` alone will be `Exclamation`, and a `:` at the
-  field's own bracket depth `Colon`, which starts the format specification.
+- Strings (`Strings.lean`, "String and Bytes literals"): `stringprefix`, `fstringprefix`,
+  `tstringprefix` (any letter case), `string_quote`, `shortstring`, `longstring`, `stringitem`,
+  `longstringitem`, `stringchar` and `stringescapeseq` are `Re` over bytes. A byte at or above
+  `0x80` is never a quote, a backslash or a line end, so a character's bytes are read one by one
+  and whether they form characters is a refusal of its own. `longstring`'s lookahead
+  `!"'''"` is written as items that may follow one or two quotes. The quote is the longest
+  `string_quote` (`opening`), as CPython reads it, and chooses between `longstring` and
+  `shortstring`: the longest match over both would read `'''abc` as `''`. `shortstring` and
+  `longstring` are names from the 3.12 reference; 3.14 inlines both as the alternatives of
+  `stringcontent`, which `Strings.lean` also defines, and gives them no name. `string_prefix` is
+  CPython's prefix scan, the longest run of letters from `bBrRuUfFtT` with none repeated in any
+  case; a string starts only where a quote follows it (`starts_quoted`). `strings` refuses with
+  the first of `incompatible_prefix` (at the prefix: a prefix `stringprefix` does not accept,
+  CPython's `maybe_raise_syntax_error_for_string_prefixes`), `held_characters` (at the byte:
+  `not_utf8` in a `str`, `not_ascii` in bytes, over the bytes the reader reaches, `reach`: the
+  longest match, or `Re.scanned` when there is none) and `unterminated` (at the quote).
+- f-strings and t-strings (`FStrings.lean`): `FSTRING_START` and `TSTRING_START` are `Re`; the
+  rest is an executable mirror of the Rust's split of CPython's tokenizer modes
+  (`tok_get_fstring_mode`, `in_format_spec` and the `INSIDE_FSTRING` tests in
+  `Parser/lexer/lexer.c`, `state.h`), definition by definition, and is not independent of the
+  Rust. The reference gives the grammar of a replacement field but not how the tokenizer splits
+  it, so the steps were written after `lexer/interpolated_string.rs`: `text_mode` mirrors
+  `text_context` with `is_text`, `is_spec` and `doubles_braces`; `interpolated_text` mirrors
+  `lex_text` step for step (the closing quote as `closes` and `lex_string_end`, `opens_field` as
+  `opens_field` and `open_field`, `closes_field` as `closes_spec` and `close_field`, else the
+  middle); `ends_middle` mirrors `text_stops`; `middle_length.go` has the `named` logic of
+  `scan_text`, `skip_text_character` and `skip_escape`; `middle_refusal` mirrors
+  `line_end_error`, `skip_doubled_brace`'s error and `unterminated`; `open_field` and `resume`
+  mirror `open_field` and `with_part`; `fstring_start` mirrors `lex_string_start`, `quoted`
+  `lex_quoted` in `lexer.rs`; `close_bracket` mirrors `lex_closing_brace`, `lex_closing_bracket`
+  and `close_field`; `operators_in` mirrors `lex_operator` with `lex_colon` and
+  `lex_exclamation`; `open_string_at_end` mirrors `strings_closed`. Taken from CPython rather
+  than from the Rust: `MAXLEVEL` 200, `MAXFSTRINGLEVEL` 150 (refused when
+  `MAXFSTRINGLEVEL ≤ open_strings + 1`, CPython's test on `tok_mode_stack_index`) and
+  `MAX_EXPR_NESTING` 3; the three `Field` states as CPython's `kind` and `in_format_spec`; the
+  `}}` rule `!in_field`, CPython's `cursor == 0`; and the colon rule, CPython's `:` at
+  `curly_bracket_expr_start_depth`. The one representation of its own is `Stack`, one list where
+  the Rust has `brackets`, `depth`, `contexts` and `context_levels`, so the proofs of Batch 12
+  certify a change of representation, not behaviour found independently. `Stack` is a list of
+  `Open`, innermost first: `.bracket` is an entry of `tok->parenstack`, `.string` of `tok_mode_stack`, `.field` one
+  unit of `curly_bracket_expr_start_depth`, its `Field` being `expression` (regular mode inside
+  the field), `format_spec` (`in_format_spec`) or `resumed_format_spec` (a specification whose
+  nested field has closed: CPython clears `in_format_spec` when the nested field opens and does
+  not set it again). `depth` is `tok->level`, `open_strings` the mode stack index, `open_fields`
+  the fields of the innermost string. The steps are `text_mode` (whether the next token is text,
+  and how it treats braces), `interpolated_text` (the closing quote, `open_field`, a `}` that
+  closes a field, or `middle_token`), `quoted` (`fstring_start` or `strings`), `operators_in`
+  (brackets move the stack; a `:` or `:=` right inside a field is `Colon` and starts the
+  specification, as `lex_colon` does; a lone `!` is `Exclamation` only when `inside_fstring`, as
+  `lex_exclamation` does) and `open_string_at_end`. These are the specification of `lex_colon`,
+  `lex_exclamation`, `lex_closing_brace` and `lex_closing_bracket`, which Batch 11 left out.
+  A known redundancy: `fstring_start` computes the start's length twice, as the longest
+  `FSTRING_START` or `TSTRING_START` match and again through `string_prefix` and `opening`, and
+  its fallback `UnexpectedByte` is unreachable from `quoted`, which calls it only on a prefix the
+  prefix rule accepts with a quote after it.
+- The text of a middle token is the reference's `FSTRING_MIDDLE` alternatives
+  (`middle_character`, `middle_escape`, `doubled_brace`, `middle_newline`) read by
+  `middle_length`, a loop with CPython's `unicode_escape` flag (the Rust's `named`, step for
+  step as `scan_text`), not a longest match: they need
+  lookahead (`{` against `{{`, the closing quote against more quotes, the `}` that ends `\N{...}`),
+  and a longest match reads too far on `\N{{x}`, `a''''`, `a'{x}` and `\N{a}}x`. A middle is a
+  token only when the loop stops where CPython does (`middle_refusal`): at the closing quote, a
+  `{` that opens a field or a `}` that closes one. Otherwise a lone `}` and a line end inside a
+  specification are refused at that byte, anything else (a line end in single-quoted text, the
+  end of the input) at the opening quote, after a check for invalid UTF-8 in the text read.
+  `middle_refusal` takes seedbed's rule (`line_end_error`, which tests `is_text`), not CPython's
+  (`lexer.c`, which tests `in_format_spec` and treats the end of the input as a line end).
+  Both refuse the same inputs; only the offset and the message differ, and the specification
+  follows seedbed because the error offset convention is seedbed's. Two intended differences
+  follow: `f'{x:abc` with no line end is refused here at the opening quote (1), by CPython as a
+  line end in a format specification at 8; `f'{x:{y}a\nb}'` is refused here at the line end (9),
+  by CPython as an unterminated f-string at 0, because `{y}` cleared `in_format_spec`.
+- `StringExamples.lean`: 92 checks by `decide +kernel` (one by `decide`): 33 of `strings`, 45 of
+  `line`, and 14 single steps at the limits (148 and 149 open strings, 199 and 200 open brackets,
+  a fourth field) and on the stack. `line` is a harness for one line, not Batch 13's `tokens`: it
+  skips spaces and calls `interpolated_text`, `quoted`, `identifiers`, `numbers` and
+  `operators_in`, with no line structure. All 78 `strings` and `line` checks were run through
+  python3.14: the 47 accepted give `tokenize`'s tokens after `tools/diff_tokens.py` joins the
+  middles; the 31 refused are refused by `compile`, 27 of them by `tokenize` too. The four that
+  `tokenize` lets through are `f'{x:'}`, a lone `!` and `b'é'`, described above, and `'a\rb'`,
+  which `tokenize` reads as one string because its lines end only at `\n`. Offsets, 0-based,
+  against `compile`'s: an unterminated string is refused here at its quote and by CPython at its
+  prefix (`r'\'` 1 against 0, `f'abc` and `f'a\nb'` 1 against 0, `b'\né'` 1 against 0); a byte
+  that is not ASCII in bytes is refused here at the byte and by CPython at the start, as
+  `bytes can only contain ASCII` (`b'é'` 2 against 0) or, when a line end follows before the
+  closing quote, as unterminated, because `strings` checks `held_characters` before
+  `unterminated` (`b'é\n'` 2 against 0); a fourth nested field in `f'{x:{y:{z:{w}}}}'` is
+  refused at its brace (11), by CPython at the colon before it (10); `f'{x:{y}a\nb}'` 9 against 0
+  (`middle_refusal` above); and `TooManyNestedStrings` is reported at the prefix where CPython
+  reports the quote. Every other refused example has CPython's offset.
+- Batch 12's proofs show `lex_string`, `lex_string_start`, `lex_text`, `lex_operator` and
+  `strings_closed` equal to `strings`, `fstring_start`, `interpolated_text`, `operators_in` and
+  `open_string_at_end` through a map from the Rust's `brackets`, `depth`, `contexts` and
+  `context_levels` to one `Stack` (Status, Proved). Since `FStrings.lean` mirrors the Rust's
+  steps, these proofs show that the one-list `Stack` represents the Rust's state, not that the
+  steps agree with a description written apart from the Rust.
 - Batch 13 will add `LineStructure.lean`, `Encoding.lean` and `Tokens.lean`: the source checks,
   physical lines, comments, joining, blank lines, indentation and the end marker, then
   `Spec.Lexical.tokens (s : List Nat) : Except LexError (List Tok)`: a fold over positions whose
-  state (indentation stack, bracket stack, string contexts, whether the line has a token) is the
-  reference's own procedure, dispatching on the next character as the table at the top of the
-  chapter does (a string prefix and quote, a name start, a digit or `.` and a digit, `#`, a line
-  end, anything else to `operators`, brackets also moving the bracket stack). The fold will mirror
-  `lexer.rs`; the per-token functions are the declarative part.
+  state is the indentation stack, one `Stack` (brackets, fields and strings, so `depth` decides
+  `Newline` against `NonLogicalNewline`), whether the line has a token and whether it is at a
+  line start. A step is `interpolated_text` when `text_mode` is `some`; otherwise the line start
+  and the gap, then a dispatch on the next character as the table at the top of the chapter does:
+  `starts_quoted` to `quoted`, a name start or a byte at or above `0x80` to `identifiers`, a digit
+  or `.` and a digit to `numbers`, `#` to a comment, a line end, anything else to `operators_in`.
+  At the end of the input, `open_string_at_end`, then `UnclosedBracket` while `depth` is not 0,
+  as `finish` in `lexer.rs` does. The fold will mirror `lexer.rs`; the per-token functions are
+  the declarative part, the `Stack` steps the declared mirror of the Rust's split of CPython's
+  modes.
 - Batch 13 will then prove `tokenize_correct (source : Slice U8)
   (hsize : 2 * source.length + 2 ≤ Usize.max) : tokenize source ⦃ r => specResult r =
   Spec.Lexical.tokens (specSrc source) ⦄`, where `specResult` maps `Ok tokens` to
@@ -1159,7 +1257,8 @@ may stay in `Spec` namespaces for dot notation.
 - Evaluating the specification is quadratic per file: `Re.longest` derives through dead states
   to the end of the input, `characters` decodes the whole rest of the source, and `committed`
   runs `longest` twice more. One call of `identifiers` and `numbers` took about 52 ms with 1 KB
-  after the token and 546 ms with 10 KB. Batch 13's whole-file examples must stay small unless
+  after the token and 546 ms with 10 KB. `strings` has the same cost, and `middle_length` calls
+  `longest` once per character of the text. Batch 13's whole-file examples must stay small unless
   these definitions gain an early stop.
 
 ## Testing
@@ -1274,9 +1373,9 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   `operator` returns the kind and width of `longest_symbol OP_outside_fields` on its three bytes
   for every first byte other than `()[]{}:!`; `longest_symbol_window` and `operators_window`, the
   longest symbol depends only on three bytes padded with `0`; and the answers for the brackets,
-  `:` and `!` that `lex_operator` handles itself. Not yet proved: `operator_eq` excludes
-  `()[]{}:!`, and the Rust side of `:`, `:=` and `!=` (`lex_colon`, `lex_exclamation`) and of the
-  brackets has no equality proof against the specification; that is left for Batches 12 and 13.
+  `:` and `!` that `lex_operator` handles itself. `operator_eq` excludes `()[]{}:!`; those bytes,
+  `lex_colon`, `lex_exclamation` and the brackets are proved against `operators_in` in
+  `lean/Spec/Lexical/FStrings.lean` by `lex_operator_stack` (Batch 12, part (c2) below).
 - `lean/Proofs/Lexical/` (Batch 11, part 2, names), against `lean/Spec/Lexical/Names.lean` and
   `SourceCharacter.lean`; `#print axioms` on the four theorems below lists only `propext`,
   `Classical.choice` and `Quot.sound`. `Decode.lean`: `decode_spec_eq`, for a position inside the
@@ -1316,6 +1415,126 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   `e`, `j` or a radix letter, so `leading_zeros` is `none` or `some 0` exactly when the Rust says),
   `NumberMain.lean` and `NumberWord.lean` give `spec_w_eq`, the specification equals the model for
   every word starting with a digit or `.` and a digit, and `numbers_spec`.
+- `lean/Proofs/Lexical/` (Batch 12, part (a), plain string and bytes literals), against
+  `lean/Spec/Lexical/Strings.lean`; `#print axioms` on `scan_prefix_eq` and `lex_string_eq`
+  lists only `propext`, `Classical.choice` and `Quot.sound`. `scan_prefix_eq`
+  (`StringPrefix.lean`): for every source and start, `scan_prefix source start` returns
+  `(quote_at, seen)` with `quote_at.val = start.val + (string_prefix (drop start)).length` and
+  `seen.val = prefix_bits (string_prefix (drop start))`, where `prefix_bits` (outside `Spec`)
+  is the `|||` of the letter bits `b`/`B` 1, `r`/`R` 2, `u`/`U` 4, `f`/`F` 8, `t`/`T` 16; the
+  loop is proved against `run`, the greedy scan that stops at the first letter that is not a
+  prefix letter or repeats one, and `string_prefix_run` proves that the specification's
+  "longest of the first six prefixes with distinct letters" is that scan. `lex_string_eq`
+  (`StringLex.lean`): when `scan_prefix source start = ok (quote_at, prefix)` and the byte at
+  `quote_at` is `'` or `"`, `specEnd (lex_string source start quote_at prefix) =
+  (strings (specSrc source) start.val).map Tok.stop`, errors and offsets included. It needs no
+  hypothesis on `interpolation prefix`: for an `f` or `t` prefix the Rust's `literal` is `none`
+  and the specification's `incompatible_prefix` holds, and both give `UnexpectedByte start`, so
+  the statement is stronger than the plan's. On the way: `prefix_kind` (`StringKind.lean`), the
+  Rust's prefix classes (`literal`) are exactly `incompatible_prefix` and `bytes_prefix`, by
+  `decide +kernel` over the 3906 lowered letter words of up to 5 letters; `opening_eq`, a quote
+  followed by two more of the same opens a triple-quoted string, otherwise a single one;
+  `scan_single_loop_eq`, `scan_triple_loop_eq`, `scan_single_eq` and `scan_triple_eq`
+  (`StringScan.lean`, `StringTriple.lean`), each loop ends where `res` says: the first held
+  byte (`not_ascii` for bytes, `not_utf8` for text) inside `reach`, else the longest match of the
+  rest of `shortstring` (resp. `longstring`), else `UnexpectedByte quote_at`; `character_end_eq`
+  and `skip_character_eq` against `cend` and `skip`. The longest match and `Re.scanned` are
+  proved, not assumed: `StringRe.lean` proves `live_iff` (`live` is exact when every `char`
+  class is inhabited, `Classes`), so `scanned` depends only on the language (`scanned_congr`),
+  and `step_cons` advances `longest` and `scanned` by one character through a derivative with
+  the same language; `StringBody.lean` gives, for `short_body` and `long_body` (the rest of a
+  string after its opening quote) and every state the triple loop passes through, the language
+  of each derivative (`Body`: a plain byte keeps the state, a backslash moves to `escaped`, the
+  derivative at a line feed is contained in the state).
+- `lean/Proofs/Lexical/` (Batch 12, part (b), the f-string and t-string middle scanner), against
+  `lean/Spec/Lexical/FStrings.lean`; `#print axioms` on `scan_text_eq` and `scan_text_loop_eq`
+  lists only `propext`, `Classical.choice` and `Quot.sound`. `scan_text_eq` (`MiddleLoop.lean`):
+  for every source, start and context `c`, and every `m : Middle` with `middleOf c = some m`,
+  when `c.quote` is `'` or `"`, `specEnd (scan_text source start c) =
+  (middle_token m (specSrc source) start.val).map Tok.stop`, errors and offsets included, with
+  no size hypothesis. `middleOf` (outside `Spec`) maps a context to the value `text_mode` gives
+  for it: part `Text` to `⟨s, false, false⟩`, `Spec` to `⟨s, true, true⟩`, `ResumedSpec` to
+  `⟨s, true, false⟩` and `Field` to none, where `s` carries the context's interpolation, raw
+  flag, quote, triple flag and opening. So the statement covers every text mode: the literal
+  part, a format specification and a resumed one, raw or not, single or triple quote, f or t.
+  Its two hypotheses are what `lex_text` is given: its context comes from `text_context`, which
+  refuses part `Field`, and a context's quote is the byte at the opening quote that
+  `lex_string_start` read. `scan_text_loop_eq`: the loop, at any position and `named` flag,
+  equals `scan`, the proof-side model that runs `middle_length.go` from there with that flag and
+  then `not_utf8` and `middle_refusal`. On the way: `go_fuel` (the fuel of `middle_length.go`
+  does not matter once it covers the input), `text_step`, `text_high` (the bytes of a character
+  above `0x7F` are read one at a time and never stop the text, while the Rust reads the whole
+  character), `outcome_shift` (`not_utf8` over valid characters then the rest), the longest
+  matches of `newline` and `stringescapeseq` on each first bytes, one lemma per branch of
+  `skip_text_character` and `skip_escape` (`MiddleModel.lean`), and `middle_token_ok`: when the
+  text does not end at once and `middle_token` is `ok`, the token is a middle of the string's
+  kind that starts at `i`, ends after it and inside the source.
+- `lean/Proofs/Lexical/` (Batch 12, part (c1), the string context stack), against
+  `lean/Spec/Lexical/FStrings.lean`, namespace `Proofs.Lexical.Stacks`; `#print axioms` on its
+  theorems below lists only `propext`, `Classical.choice` and `Quot.sound`. `stack : Lexer → Stack`
+  (`StackMap.lean`) reads `brackets[0..depth)` and the live contexts `contexts[0..context_levels)`,
+  innermost first: the brackets above the top context's `depth`, then its `fields` field braces
+  (the innermost in the part's field, `Field` as `expression`, `Spec` as `format_spec`,
+  `ResumedSpec` as `resumed_format_spec`, the others `resumed_format_spec`), then the string, then
+  the same for the contexts below. `StackInv`: `depth ≤ brackets.len()`, `depth ≤ 200`,
+  `context_levels ≤ contexts.len()`, `context_levels ≤ 149`, every live bracket is `)`, `]` or
+  `}`, and along the live contexts (`Chain`) every quote is `'` or `"`, `fields ≤ 3`,
+  `fields ≤ depth`, part `Text` exactly when `fields` is 0, a context's field braces are `}`, each
+  context sits at or below the field of the one above it, every context below the top is in part
+  `Field`, and a top context outside part `Field` has the lexer's `depth`. `Moves state r spec`:
+  the same error, or a state whose one new token is the specification's (kind, start, stop),
+  whose `stack` is the specification's stack, which keeps `StackInv`, and whose indentation fields
+  and `at_line_start` are unchanged. Under `StackInv state` and room for a token and for `pos + 1`
+  (`+ 3` at a closing quote): `start_state_stack` (the start state has `StackInv` and the empty
+  stack); `text_context_eq` (`text_mode (stack state)` is `o.bind middleOf` for the context `o`
+  that `text_context` returns, which is the top one, outside part `Field`, with quote `'` or `"`,
+  so `scan_text_eq` applies); `code_top`, `field_context_eq` (in code mode `field_context` returns
+  the top context exactly when the stack starts with `.field .expression`, otherwise the stack is
+  empty or starts with a bracket); `strings_closed_eq` (`open_string_at_end (stack state)`);
+  `open_eq` and `close_eq` (`open` and `close` equal `operators_in`'s opening branch and its
+  `close_bracket` branch); `open_field_eq` (`Spec.Lexical.open_field`, `TooManyNestedFields` and
+  `TooManyNestedBrackets` included); `close_field_eq` (`Rbrace` and `(stack state).drop 1`, the
+  closing brace of both `interpolated_text` and `close_bracket` on `.field .expression`);
+  `lex_string_end_eq` (`interpolated_text`'s closing-quote branch); and `lex_string_start_stack`
+  (`fstring_start (stack state) (templateOf kind) s pos`, `TooManyNestedStrings` included), given
+  `source.len() + 3 ≤ usize::MAX`, the quote at `quote_at = pos + p.length` for
+  `p = string_prefix (s.drop pos)`, `raw = raw_prefix p`, and that the kind's prefix rule
+  (`fstringprefix`, or `tstringprefix` for a template) accepts `p`. The length of the
+  `FSTRING_START` or `TSTRING_START` match is `start_longest` (`StringStart.lean`): when that
+  prefix rule accepts `p = string_prefix w` and a quote `q` follows `p`, the longest match is
+  `p.length` plus 3 if the two bytes after `q` are `q`, else 1. `interpolation_prefix_eq`: when
+  `prefix = prefix_bits p`, `string.interpolation prefix` gives `(Format, raw_prefix p)` exactly
+  when `fstringprefix` accepts `p`, `(Template, raw_prefix p)` exactly when `tstringprefix` does,
+  and `none` otherwise. `lex_quoted_stack` (`StackQuoted.lean`): when `scan_prefix source pos`
+  returns `(quote_at, prefix)` and a quote sits at `quote_at`, in code mode (`text_mode (stack
+  state) = none`), `lex_quoted` moves as the specification's `quoted (stack state) s pos`, its
+  choice between `strings` (stack unchanged) and `fstring_start`.
+- `lean/Proofs/Lexical/` (Batch 12, part (c2), the f-string text and operator dispatch), against
+  `lean/Spec/Lexical/FStrings.lean`, namespace `Proofs.Lexical.Stacks`; `#print axioms` on the two
+  theorems below lists only `propext`, `Classical.choice` and `Quot.sound`. Both take only what
+  `tokenize`'s main loop has: `StackInv state`, room for one more token, `pos < source.len()`
+  (the loop's condition) and `source.len() + 3 ≤ usize::MAX` (as `lex_quoted_stack`).
+  `lex_text_stack` (`StackLexText.lean`): when the top live context is `c` and
+  `text_mode (stack state) = some m` (`text_context_eq` gives both for the context
+  `text_context` returns), `lex_text source state c` moves as
+  `interpolated_text (stack state) m s pos`: the closing quote (`FstringEnd` or `TstringEnd`, or
+  `UnexpectedByte` when the quote comes inside a field), a field's opening brace, a closing brace
+  in a specification, or the middle token with the stack unchanged; the Rust's own `end <= pos`
+  refusal never fires. `lex_operator_stack` (`StackLexOperator.lean`): in code mode
+  (`text_mode (stack state) = none`), `lex_operator source state` moves as
+  `operators_in (stack state) s pos`, whatever the byte at `pos`: opening brackets through
+  `open_eq`; `)` and `]` through `closing_bracket_stack` (`UnmatchedBracket` right inside a
+  field, else `close_eq`); `}` through `closing_brace_stack` (`close_field_eq` right inside a
+  field, else `close_eq`); `:` and `:=` through `lex_colon_stack` (right inside a field a `Colon`
+  of width 1, and the field becomes `.field .format_spec`, `colon_field_moves`; otherwise `Colon`
+  or `ColonEqual` with the stack unchanged); `!` through `lex_exclamation_stack` (`NotEqual`,
+  then `Exclamation` only while a string is open, else `UnexpectedByte`); every other byte
+  through `operator_eq`, with `other_kind` showing that the kind it finds is never a bracket or a
+  colon. Specification side (`StackOperator.lean`): `code_map` (for a first byte other than `!`,
+  `code_symbols` gives the same longest symbol as `OP_outside_fields`, so Batch 11's three-byte
+  window applies), `bang_map` (the answer at `!` of `OP` and `OP_outside_fields`). `emit_moves`
+  (`StackLexText.lean`): one emitted token with the stack unchanged is a `Moves`, the step names
+  and numbers need.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1341,9 +1560,25 @@ by the unit tests and by `make tokens` against CPython. Nothing is proved about 
 returns `Err`. The rules for names, keywords, numbers and operators are specified in
 `lean/Spec/Lexical/` (Lexical specification), with 84 checks in `lean/Spec/Lexical/Examples.lean`;
 of them the keyword lookup, `operator` and the name scanner (`decode`, `start_width`,
-`continue_width`, `lex_name`) and the number scanner (`lex_number`) are proved equal to the Rust;
-that `tokenize` as a whole equals `Spec.Lexical.tokens` is not, and `Spec.Lexical.tokens` does
-not exist yet. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
+`continue_width`, `lex_name`) and the number scanner (`lex_number`) are proved equal to the Rust.
+Strings, f-strings and t-strings are specified in `Strings.lean` and `FStrings.lean`, with 92
+checks in `lean/Spec/Lexical/StringExamples.lean`; of them the prefix scanner (`scan_prefix`)
+and plain string and bytes literals (`lex_string`) are proved equal to the Rust, and so is the
+f-string and t-string middle scanner (`scan_text`), and so is `lex_quoted`, the choice between a
+plain string and an f-string or t-string start (part (c1) above), and so are `lex_text` and
+`lex_operator` (part (c2) above). For the f-string steps that equality is a change of
+representation: `FStrings.lean` mirrors the Rust's steps definition by definition (Lexical
+specification), so it does not check them against a description written apart from the Rust.
+That `tokenize` as a whole equals `Spec.Lexical.tokens` is not
+proved, and `Spec.Lexical.tokens` does not exist yet. Batch 12 leaves to Batch 13: the
+specification of line structure, encoding and the fold (`LineStructure.lean`, `Encoding.lean`,
+`Tokens.lean`); proofs of `check_text`, `start_state`, `lex_step`, `lex_code`, `lex_line_start`,
+`scan_blanks`, `lex_token`'s dispatch, `lex_comment`, `lex_newline` and `finish` against it; the
+name and number steps as `Moves` (from `lex_name_eq`, `keyword_spec_eq`, `lex_number_eq` and
+`emit_moves`); and `tokenize_correct`, which chains in the main loop `text_context_eq`, then
+`lex_text_stack` in text mode, or in code mode `lex_quoted_stack`, the name and number steps and
+`lex_operator_stack`, keeping `StackInv` from one `Moves` to the next, and `strings_closed_eq`
+at the end. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
 for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
 lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
 with CPython is only tested, by the unit tests in `parser.rs` and the examples in
@@ -1358,14 +1593,16 @@ its `#[cfg(test)]` line.
 - Rust in the verified crate `crates/seedbed_python/src`: 3127 lines outside `#[cfg(test)]`
   modules, 3905 in total. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 2345 and 2878 of
   them: 28 rules written, 26 stubs.
-- Generated Lean: 6087 lines (`Funs.lean` 5658, `Types.lean` 429).
-- Hand-written Lean: 7712 lines. Specification `lean/Spec`: 1639 (`Peg.lean` 210,
-  `PegLemmas.lean` 551, `Grammar.lean` 295, `Actions.lean` 303, `Examples.lean` 280). Proofs
-  `lean/Proofs`: 6073, of which the tokenizer 1171 (`Spec.lean` 27, `Cursor.lean` 183,
-  `Keywords.lean` 118, `Operator.lean` 138, `Tokenize.lean` 705) and the parser,
-  `lean/Proofs/Parser`, 4902 (`Total.lean` 1103, `Factor.lean` 676, `Sum.lean` 653, `Grow.lean`
+- Generated Lean, recounted at Batch 12: 9702 lines (`Funs.lean` 9195, `Types.lean` 507).
+- Hand-written Lean, recounted at Batch 12: 23647 lines. Specification `lean/Spec`: 2737, of
+  which the grammar 1639 (`Peg.lean` 210, `PegLemmas.lean` 551, `Grammar.lean` 295,
+  `Actions.lean` 303, `Examples.lean` 280) and the lexical rules, `lean/Spec/Lexical`, 1098.
+  Proofs `lean/Proofs`: 20910, of which the tokenizer's totality and well-formedness 3607 (the
+  files directly in `lean/Proofs`, `Tokenize.lean` 1214 the largest), the parser,
+  `lean/Proofs/Parser`, 4903 (`Total.lean` 1103, `Factor.lean` 676, `Sum.lean` 653, `Grow.lean`
   438, `Helpers.lean` 363, `Basic.lean` 319, `Assign.lean` 268, `Pass.lean` 231, `Step.lean` 230,
-  `Bridge.lean` 214, `Top.lean` 142, `Memo.lean` 135, `Entry.lean` 130).
+  `Bridge.lean` 214, `Top.lean` 142, `Memo.lean` 135, `Entry.lean` 131), and the lexical proofs,
+  `lean/Proofs/Lexical`, 12400.
 - `make verify` on an Apple silicon Mac: 106 s cold (`rm -rf lean/.lake/build && time make
   verify`), 38 s warm (`time make verify` again, nothing changed). Cold means after
   `rm -rf lean/.lake/build` only, with Mathlib in `lean/.lake/packages`, the Aeneas library build
@@ -1487,6 +1724,54 @@ its `#[cfg(test)]` line.
   (`starts_number_word`). The model was checked against the specification by evaluation on every
   word of up to 4 bytes over `01789_.eE+jxbolsifrnaX` before the proof (58310 words, no
   difference).
+- Batch 12 specification (Task 12.1) added to `lean/Spec/Lexical/` `Strings.lean` 97,
+  `FStrings.lean` 215 and `StringExamples.lean` 272 lines, and `Re.live` and `Re.scanned` (12
+  lines) to `Notation.lean`. `Strings` and `FStrings` build in about 2.5 s each,
+  `StringExamples` in 32 s. No Rust and no proof changed. Before the examples, the `line`
+  harness was run against the Rust tokenizer on 34014 generated inputs (prefixes, quotes, nested
+  fields and specifications, escapes, line ends, invalid UTF-8, the three limits); the only
+  differences came from what the harness leaves out, line ends and backslash joins in code and
+  the Rust's UTF-8 check of the whole source before the first token.
+- Batch 12 proofs, part (a) (plain strings), added 2079 lines to `lean/Proofs/Lexical/`:
+  `StringRe.lean` 265, `StringBody.lean` 235, `StringRes.lean` 317, `StringScan.lean` 328,
+  `StringTriple.lean` 195, `StringPrefix.lean` 299, `StringKind.lean` 305, `StringLex.lean` 135.
+  No Rust, no specification and no earlier proof changed. Every module builds in under 5 s
+  except `StringRe` (16 s, cold). The plan's statement held and was strengthened: no
+  hypothesis on `interpolation prefix` and no size hypothesis.
+- Batch 12 proofs, part (b) (the middle scanner), added 1491 lines to `lean/Proofs/Lexical/`:
+  `MiddleText.lean` 295, `MiddleCases.lean` 173, `MiddleModel.lean` 422, `MiddleLex.lean` 170,
+  `MiddleStep.lean` 216, `MiddleLoop.lean` 215. No Rust, no specification and no earlier proof
+  changed. Every module builds in under 7 s except `MiddleText` (15 s). The hard part was that
+  the two sides step differently: the Rust reads a whole UTF-8 character, a `\r\n` or a
+  backslash with the character after it at once, `middle_length` one alternative at a time, and
+  only checks UTF-8 after the whole text, so each Rust step is shown to equal several steps of
+  the specification with the same `named` flag, and `not_utf8` is carried along (`Clean`).
+- Batch 12 proofs, part (c1) (the context stack), added 1603 lines to `lean/Proofs/Lexical/`:
+  `StackMap.lean` 287, `StackOps.lean` 272, `StackSteps.lean` 301, `StackFields.lean` 147,
+  `StackText.lean` 233, `StackEnd.lean` 179, `StackStart.lean` 184. No Rust, no specification and
+  no earlier proof changed. Each module builds in under 25 s. The map is built from the top
+  context down, with the brackets cut at `depth` (`build`), so pushing or popping a bracket and
+  replacing, pushing or dropping the top context each change one end of the list. Traps: in
+  this import set `branch` arrives as `r = unbranch cf` (`cases cf`); `scalar_tac` loops when two
+  hypotheses rewrite into each other (`l = levels - 1` and `levels = l + 1`); `step` already
+  closes the trivial parts of a post such as `Emitted`.
+- Batch 12 proofs, part (c1), second commit (the f-string start without an assumed match length),
+  added 378 lines to `lean/Proofs/Lexical/`: `StringStart.lean` 267, `StackQuoted.lean` 111, and
+  changed `StackStart.lean` (184 to 191 lines): its hypothesis on the `FSTRING_START` match length
+  became the hypothesis that the prefix rule accepts the prefix, which `lex_quoted_stack` derives
+  from `string.interpolation`. No Rust, no specification and no other proof changed. Each new
+  module builds in under 10 s. The core step: a prefix accepted by `fstringprefix` or
+  `tstringprefix` is made of distinct prefix letters, and a quote is not a prefix letter, so
+  `string_prefix` of the input is exactly that prefix (`string_prefix_letters`); the dispatch
+  uses the `words 5` table and `decide +kernel`, as `prefix_kind` does.
+- Batch 12 proofs, part (c2) (the f-string text and operator dispatch), added 680 lines to
+  `lean/Proofs/Lexical/`: `StackLexText.lean` 137, `StackOperator.lean` 168, `StackDispatch.lean`
+  121, `StackLexOperator.lean` 254. No Rust, no specification and no earlier proof changed.
+  Each module builds in under 3 s. Traps: `step` on `with_equal` splits its pair into two names
+  (`as ⟨kind, width, h1, h2⟩`) and leaves the overflow of `pos + width` as a goal unless a bound
+  on `width` is in context; `Slice.index_usize` gives `source[pos]`, not `source[pos]!`
+  (`getElem!_pos`); `operators_in`'s match on a kind that is a variable splits into one case per
+  constructor of its patterns, closed through `bracketFirst`.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
