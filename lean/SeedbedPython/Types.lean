@@ -153,6 +153,13 @@ inductive lexer.number.Radix where
 | Decimal : lexer.number.Radix
 | Hex : lexer.number.Radix
 
+/-- [seedbed_python::lexer::string::Literal]
+    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 13:0-16:1 -/
+@[discriminant isize]
+inductive lexer.string.Literal where
+| Text : lexer.string.Literal
+| Bytes : lexer.string.Literal
+
 /-- [seedbed_python::text::TextRange]
     Source: 'crates/seedbed_python/src/text.rs', lines 2:0-5:1
     Visibility: public -/
@@ -168,7 +175,7 @@ structure token.Token where
   range : text.TextRange
 
 /-- [seedbed_python::lexer::Lexer]
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 17:0-26:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 19:0-28:1 -/
 structure lexer.Lexer where
   pos : Std.Usize
   depth : Std.Usize

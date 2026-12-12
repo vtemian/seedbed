@@ -73,7 +73,7 @@ fn in_ranges(ranges: &[(u32, u32)], code: u32) -> bool {
     false
 }
 
-fn decode(source: &[u8], pos: usize) -> Option<(u32, usize)> {
+pub(crate) fn decode(source: &[u8], pos: usize) -> Option<(u32, usize)> {
     let first = byte_at(source, pos);
     match first {
         0xC2..=0xDF => decode_two(source, pos, first),
