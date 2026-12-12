@@ -498,6 +498,28 @@ pub enum NodeKind {
     TypeParam(TypeParam),
 }
 
+impl NodeKind {
+    #[must_use]
+    pub fn has_position(&self) -> bool {
+        match self {
+            NodeKind::Mod(_) => false,
+            NodeKind::Stmt(_) => true,
+            NodeKind::Expr(_) => true,
+            NodeKind::Comprehension(_) => false,
+            NodeKind::ExceptHandler(_) => true,
+            NodeKind::Arguments(_) => false,
+            NodeKind::Arg(_) => true,
+            NodeKind::Keyword(_) => true,
+            NodeKind::Alias(_) => true,
+            NodeKind::WithItem(_) => false,
+            NodeKind::MatchCase(_) => false,
+            NodeKind::Pattern(_) => true,
+            NodeKind::TypeIgnore(_) => false,
+            NodeKind::TypeParam(_) => true,
+        }
+    }
+}
+
 pub struct Node {
     pub kind: NodeKind,
     pub range: TextRange,

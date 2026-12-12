@@ -971,6 +971,11 @@ mod tests {
             ("1j", "complex"),
             ("1.5J", "complex"),
             ("1e5j", "complex"),
+            ("0.5", "float"),
+            ("0e0", "float"),
+            ("0_0", "int"),
+            ("1_0j", "complex"),
+            ("0j", "complex"),
         ];
         for (source, kind) in cases {
             assert_eq!(number_kind(source), kind, "{source}");

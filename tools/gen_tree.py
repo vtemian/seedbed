@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "crates" / "seedbed_python" / "grammar" / "Python.asdl"
 TARGET = ROOT / "crates" / "seedbed_python" / "src" / "tree.rs"
+FIELDS = ROOT / "crates" / "seedbed_python" / "examples" / "tree" / "fields.rs"
 
 TYPE_NAMES = {
     "mod": "Mod",
@@ -43,6 +44,25 @@ LITERAL_KINDS = ["Int", "Float", "Complex", "Str", "Bytes", "True", "False", "No
 
 KEYWORDS = {"type", "match", "async", "await", "loop", "move", "ref", "self", "impl", "use"}
 
+VALUES = {
+    ("node", ""): "Node",
+    ("node", "?"): "OptionalNode",
+    ("node", "*"): "Nodes",
+    ("node", "?*"): "OptionalNodes",
+    ("identifier", ""): "Identifier",
+    ("identifier", "?"): "OptionalIdentifier",
+    ("identifier", "*"): "Identifiers",
+    ("constant", ""): "Constant",
+    ("string", ""): "String",
+    ("string", "?"): "OptionalString",
+    ("int", ""): "Int",
+    ("int", "?"): "OptionalInt",
+    ("enum", ""): "Enum",
+    ("enum", "*"): "Enums",
+}
+
+LONG_FUNCTION = 100
+
 
 @dataclass
 class Field:
@@ -62,6 +82,7 @@ class Definition:
     name: str
     constructors: list[Constructor]
     product: list[Field] | None
+    positioned: bool
 
 
 @dataclass
@@ -99,9 +120,10 @@ def read_definition(tokens: list[str], index: int) -> tuple[Definition, int]:
     index += 2
     if tokens[index] == "(":
         fields, index = read_fields(tokens, index)
-        if tokens[index] == "attributes":
+        positioned = tokens[index] == "attributes"
+        if positioned:
             index = read_fields(tokens, index + 1)[1]
-        return Definition(name, [], fields), index
+        return Definition(name, [], fields, positioned), index
     constructors: list[Constructor] = []
     while True:
         constructor = tokens[index]
@@ -113,9 +135,10 @@ def read_definition(tokens: list[str], index: int) -> tuple[Definition, int]:
         if tokens[index] != "|":
             break
         index += 1
-    if tokens[index] == "attributes":
+    positioned = tokens[index] == "attributes"
+    if positioned:
         index = read_fields(tokens, index + 1)[1]
-    return Definition(name, constructors, None), index
+    return Definition(name, constructors, None, positioned), index
 
 
 def read_module(text: str) -> list[Definition]:
@@ -212,12 +235,16 @@ class Renderer:
 
     def node_kind(self) -> str:
         lines = ["pub enum NodeKind {"]
+        arms: list[str] = []
         for definition in self.definitions:
             if definition.name in self.simple:
                 continue
             name = type_name(definition.name)
             lines.append(f"    {name}({name}),")
-        lines.append("}")
+            arms.append(f"            NodeKind::{name}(_) => {str(definition.positioned).lower()},")
+        lines += ["}", "", "impl NodeKind {", "    #[must_use]"]
+        lines += ["    pub fn has_position(&self) -> bool {", "        match self {", *arms]
+        lines += ["        }", "    }", "}"]
         return "\n".join(lines)
 
     def list_struct(self, kind: ListKind) -> str:
@@ -315,6 +342,128 @@ class Renderer:
         return "\n\n".join(parts) + "\n"
 
 
+def field_name(field: Field) -> str:
+    return f"{field.name}_" if field.name in KEYWORDS else field.name
+
+
+class FieldsRenderer:
+    def __init__(self, definitions: list[Definition]) -> None:
+        self.definitions = definitions
+        self.simple = {item.name for item in definitions if is_simple(item)}
+
+    def category(self, field: Field) -> str:
+        if field.kind in BUILTINS:
+            return field.kind
+        if field.kind in self.simple:
+            return "enum"
+        type_name(field.kind)
+        return "node"
+
+    def value(self, field: Field, access: str) -> str:
+        category = self.category(field)
+        key = (category, field.quantifier)
+        if key not in VALUES:
+            raise SystemExit(f"tools/gen_tree.py cannot dump {field.kind}{field.quantifier}")
+        if key == ("enum", ""):
+            return f"Value::Enum({snake(type_name(field.kind))}_name({access}))"
+        if key == ("enum", "*") and field.kind != "cmpop":
+            raise SystemExit(f"tools/gen_tree.py cannot dump {field.kind}*")
+        return f"Value::{VALUES[key]}({access})"
+
+    def entries(self, fields: list[Field], prefix: str) -> str:
+        items = [
+            f'field("{item.name}", {self.value(item, prefix + field_name(item))})' for item in fields
+        ]
+        return f"vec![{', '.join(items)}]" if items else "Vec::new()"
+
+    def name_function(self, definition: Definition) -> str:
+        name = type_name(definition.name)
+        lines = [f"pub(crate) fn {snake(name)}_name(value: {name}) -> &'static str {{", "    match value {"]
+        lines += [f'        {name}::{item.name} => "{item.name}",' for item in definition.constructors]
+        lines += ["    }", "}"]
+        return "\n".join(lines)
+
+    def sum_function(self, definition: Definition) -> str:
+        name = type_name(definition.name)
+        lines = [
+            f"fn {snake(name)}_fields(kind: &{name}) -> (&'static str, Vec<Field>) {{",
+            "    match kind {",
+        ]
+        for item in definition.constructors:
+            pattern = f"{name}::{item.name}"
+            if item.fields:
+                pattern += " { " + ", ".join(field_name(field) for field in item.fields) + " }"
+            lines.append(f'        {pattern} => ("{item.name}", {self.entries(item.fields, "*")}),')
+        lines += ["    }", "}"]
+        return "\n".join(lines)
+
+    def node_function(self) -> str:
+        lines = [
+            "pub(crate) fn node_fields(kind: &NodeKind) -> (&'static str, Vec<Field>) {",
+            "    match kind {",
+        ]
+        for definition in self.definitions:
+            if definition.name in self.simple:
+                continue
+            name = type_name(definition.name)
+            if definition.product is None:
+                lines.append(f"        NodeKind::{name}(group) => {snake(name)}_fields(group),")
+                continue
+            entries = self.entries(definition.product, "node.")
+            lines.append(f'        NodeKind::{name}(node) => ("{definition.name}", {entries}),')
+        lines += ["    }", "}"]
+        return "\n".join(lines)
+
+    def render(self, long: set[str]) -> str:
+        imported = sorted(
+            type_name(item.name) for item in self.definitions if item.product is None
+        )
+        header = "\n".join(
+            [
+                f"use seedbed_python::{{{', '.join([*imported, 'NodeKind'])}}};",
+                "",
+                "use crate::{Field, Value, field};",
+            ]
+        )
+        parts = [header]
+        parts += [self.name_function(item) for item in self.definitions if item.name in self.simple]
+        parts += [
+            self.sum_function(item)
+            for item in self.definitions
+            if item.name not in self.simple and item.product is None
+        ]
+        parts.append(self.node_function())
+        marked = [mark_long(part, long) for part in parts]
+        return "\n\n".join(marked) + "\n"
+
+
+def mark_long(part: str, long: set[str]) -> str:
+    match = re.search(r"fn (\w+)\(", part)
+    if match is None or match.group(1) not in long:
+        return part
+    reason = '#[expect(clippy::too_many_lines, reason = "one arm per ASDL constructor")]'
+    return f"{reason}\n{part}"
+
+
+def long_functions(text: str) -> set[str]:
+    found: set[str] = set()
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        match = re.match(r"(?:pub\(crate\) )?fn (\w+)\(", line)
+        if match is None:
+            continue
+        end = next(row for row in range(index, len(lines)) if lines[row] == "}")
+        if end - index + 1 > LONG_FUNCTION:
+            found.add(match.group(1))
+    return found
+
+
+def render_fields(definitions: list[Definition]) -> str:
+    renderer = FieldsRenderer(definitions)
+    first = format_rust(renderer.render(set()))
+    return format_rust(renderer.render(long_functions(first)))
+
+
 def format_rust(text: str) -> str:
     done = subprocess.run(
         ["rustfmt", "--edition", "2024", "--emit", "stdout"],
@@ -332,6 +481,8 @@ def format_rust(text: str) -> str:
 def main() -> int:
     definitions = read_module(SOURCE.read_text())
     TARGET.write_text(format_rust(Renderer(definitions).render()))
+    FIELDS.parent.mkdir(parents=True, exist_ok=True)
+    FIELDS.write_text(render_fields(definitions))
     return 0
 
 

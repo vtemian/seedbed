@@ -6,9 +6,9 @@ PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 
-.PHONY: check toolchain format clippy test core grammar generated tokens corpus-tokens fmt generate tools translate verify
+.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens fmt generate tools translate verify
 
-check: toolchain format clippy test core grammar generated tokens verify
+check: toolchain format clippy test core grammar generated tokens ast verify
 	@echo "all checks passed"
 
 toolchain:
@@ -34,12 +34,16 @@ generate:
 	$(PYTHON) tools/gen_tree.py
 
 generated: generate
-	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs
-	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs
+	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/examples/tree/fields.rs
+	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/examples/tree/fields.rs
 
 tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens
 	$(PYTHON) tools/diff_tokens.py
+
+ast:
+	cargo build --quiet --locked --package seedbed_python --example tree
+	$(PYTHON) tools/diff_ast.py $(if $(ONLY),--only $(ONLY))
 
 corpus-tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens
