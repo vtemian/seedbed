@@ -11,7 +11,8 @@ fn offset(error: LexError) -> usize {
         | LexError::InconsistentDedent { offset }
         | LexError::UnmatchedBracket { offset }
         | LexError::UnclosedBracket { offset }
-        | LexError::TooManyNestedStrings { offset } => offset,
+        | LexError::TooManyNestedStrings { offset }
+        | LexError::TooManyNestedFields { offset } => offset,
     }
 }
 

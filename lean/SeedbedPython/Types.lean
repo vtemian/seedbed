@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace seedbed_python
 
 /-- [seedbed_python::error::LexError]
-    Source: 'crates/seedbed_python/src/error.rs', lines 2:0-9:1
+    Source: 'crates/seedbed_python/src/error.rs', lines 2:0-10:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
@@ -31,9 +31,10 @@ inductive error.LexError where
 | UnmatchedBracket : Std.Usize → error.LexError
 | UnclosedBracket : Std.Usize → error.LexError
 | TooManyNestedStrings : Std.Usize → error.LexError
+| TooManyNestedFields : Std.Usize → error.LexError
 
 /-- [seedbed_python::error::ParseError]
-    Source: 'crates/seedbed_python/src/error.rs', lines 12:0-16:1
+    Source: 'crates/seedbed_python/src/error.rs', lines 13:0-17:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where
@@ -42,30 +43,31 @@ inductive error.ParseError where
 | TooLarge : error.ParseError
 
 /-- [seedbed_python::lexer::interpolated_string::Interpolation]
-    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 10:0-13:1 -/
+    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 11:0-14:1 -/
 @[discriminant isize]
 inductive lexer.interpolated_string.Interpolation where
 | Format : lexer.interpolated_string.Interpolation
 | Template : lexer.interpolated_string.Interpolation
 
 /-- [seedbed_python::lexer::interpolated_string::Part]
-    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 16:0-20:1 -/
+    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 17:0-22:1 -/
 @[discriminant isize]
 inductive lexer.interpolated_string.Part where
 | Text : lexer.interpolated_string.Part
 | Field : lexer.interpolated_string.Part
 | Spec : lexer.interpolated_string.Part
+| ResumedSpec : lexer.interpolated_string.Part
 
 /-- [seedbed_python::lexer::interpolated_string::Context]
-    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 23:0-32:1 -/
+    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 25:0-34:1 -/
 structure lexer.interpolated_string.Context where
   interpolation : lexer.interpolated_string.Interpolation
   quote : Std.U8
   triple : Bool
   raw : Bool
   opening : Std.Usize
-  base : Std.Usize
   depth : Std.Usize
+  fields : Std.Usize
   part : lexer.interpolated_string.Part
 
 /-- [seedbed_python::token::TokenKind]

@@ -406,6 +406,9 @@ mod tests {
             LexError::TooManyNestedStrings { offset } => {
                 format!("TooManyNestedStrings {offset}\n")
             }
+            LexError::TooManyNestedFields { offset } => {
+                format!("TooManyNestedFields {offset}\n")
+            }
         }
     }
 
@@ -1098,12 +1101,39 @@ mod tests {
     }
 
     #[test]
-    fn braces_in_a_format_spec_are_never_doubled() {
+    fn braces_open_a_field_at_the_start_of_a_format_spec() {
         assert_eq!(
             kinds("f'{x:{{}}}'"),
             "FstringStart Lbrace Name Colon Lbrace Lbrace Rbrace Rbrace Rbrace FstringEnd Newline EndOfFile"
         );
         assert_eq!(lex("f'{x:}}'"), "UnexpectedByte 6\n");
+        assert_eq!(lex("f'{x:{{b}'"), "UnexpectedByte 9\n");
+    }
+
+    #[test]
+    fn doubled_open_braces_are_text_after_a_nested_field() {
+        assert_eq!(
+            lex("f'{x:{y}a{{b}'"),
+            "FstringStart 0..2\nLbrace 2..3\nName 3..4\nColon 4..5\nLbrace 5..6\nName 6..7\nRbrace 7..8\nFstringMiddle 8..12\nRbrace 12..13\nFstringEnd 13..14\nNewline 14..14\nEndOfFile 14..14\n"
+        );
+        assert_eq!(
+            kinds("f'{x:{y}{{1}}}'"),
+            "FstringStart Lbrace Name Colon Lbrace Name Rbrace FstringMiddle Rbrace FstringMiddle FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(
+            kinds("f'{x:{y:{z}}{{}'"),
+            "FstringStart Lbrace Name Colon Lbrace Name Colon Lbrace Name Rbrace Rbrace FstringMiddle Rbrace FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(lex("f'{x:{y}a{{b}}c}'"), "UnexpectedByte 13\n");
+    }
+
+    #[test]
+    fn format_specs_nest_three_fields_deep() {
+        assert_eq!(
+            kinds("f'{x:{y:{z}}}'"),
+            "FstringStart Lbrace Name Colon Lbrace Name Colon Lbrace Name Rbrace Rbrace Rbrace FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(lex("f'{x:{y:{z:{w}}}}'"), "TooManyNestedFields 11\n");
     }
 
     #[test]

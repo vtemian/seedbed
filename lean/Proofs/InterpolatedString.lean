@@ -46,6 +46,11 @@ theorem is_field_spec (context : Context) : is_field context ⦃ _ => True ⦄ :
   split <;> simp
 
 @[step]
+theorem doubles_braces_spec (context : Context) : doubles_braces context ⦃ _ => True ⦄ := by
+  unfold doubles_braces
+  split <;> simp
+
+@[step]
 theorem unterminated_spec (context : Context) : unterminated context ⦃ _ => True ⦄ := by
   unfold unterminated
   simp
@@ -286,8 +291,8 @@ theorem end_kind_spec (i : Interpolation) : end_kind i ⦃ _ => True ⦄ := by
   split <;> simp
 
 @[step]
-theorem with_part_spec (context : Context) (depth : Usize) (part : Part) :
-    with_part context depth part ⦃ c => c.quote = context.quote ⦄ := by
+theorem with_part_spec (context : Context) (depth fields : Usize) (part : Part) :
+    with_part context depth fields part ⦃ c => c.quote = context.quote ⦄ := by
   unfold with_part
   simp
 

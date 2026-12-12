@@ -286,15 +286,19 @@ theorem inv_quoted (source : Slice U8) (state : Lexer) (hi : Inv source state) :
 theorem open_field_spec (source : Slice U8) (state : Lexer) (context : interpolated_string.Context)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
     (hp : state.pos.val < source.length) (hc : context.quote ≠ 0#u8) :
-    interpolated_string.open_field state context ⦃ st =>
-      Inv source st ∧ state.pos.val < st.pos.val ⦄ := by
+    interpolated_string.open_field state context ⦃ r => match r with
+      | .Ok st => Inv source st ∧ state.pos.val < st.pos.val
+      | .Err _ => True ⦄ := by
   unfold interpolated_string.open_field
-  step with open_spec source state _ hsize hi hp as ⟨st1, h1, h2⟩
-  step as ⟨c, hc1⟩
-  step with interpolated_string.replace_top_spec st1 c (inv_quoted source st1 h1)
-    (by rw [hc1]; exact hc) as ⟨st2, v, hv, hst2⟩
-  subst hst2
-  exact ⟨inv_contexts source st1 _ h1 rfl rfl rfl rfl rfl rfl hv, h2⟩
+  split
+  · simp
+  · step as ⟨f, hf⟩
+    step with open_spec source state _ hsize hi hp as ⟨st1, h1, h2⟩
+    step as ⟨c, hc1⟩
+    step with interpolated_string.replace_top_spec st1 c (inv_quoted source st1 h1)
+      (by rw [hc1]; exact hc) as ⟨st2, v, hv, hst2⟩
+    subst hst2
+    exact ⟨inv_contexts source st1 _ h1 rfl rfl rfl rfl rfl rfl hv, h2⟩
 
 theorem close_field_spec (source : Slice U8) (state : Lexer) (context : interpolated_string.Context)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
@@ -310,7 +314,12 @@ theorem close_field_spec (source : Slice U8) (state : Lexer) (context : interpol
     obtain ⟨h1, h2⟩ := hr
     simp only []
     split
-    all_goals
+    · step as ⟨c, hc1⟩
+      step with interpolated_string.replace_top_spec st1 c (inv_quoted source st1 h1)
+        (by rw [hc1]; exact hc) as ⟨st2, v, hv, hst2⟩
+      subst hst2
+      exact ⟨inv_contexts source st1 _ h1 rfl rfl rfl rfl rfl rfl hv, h2⟩
+    · step as ⟨f, hf⟩
       step as ⟨c, hc1⟩
       step with interpolated_string.replace_top_spec st1 c (inv_quoted source st1 h1)
         (by rw [hc1]; exact hc) as ⟨st2, v, hv, hst2⟩
@@ -354,6 +363,7 @@ theorem lex_string_end_spec (source : Slice U8) (state : Lexer)
     · exact tail 1#usize (by simp) (by scalar_tac)
   · simp
   · simp
+  · simp
 
 theorem lex_text_spec (source : Slice U8) (state : Lexer) (context : interpolated_string.Context)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hi : Inv source state)
@@ -369,8 +379,7 @@ theorem lex_text_spec (source : Slice U8) (state : Lexer) (context : interpolate
     exact lex_string_end_spec source state context hsize hi hp (hb h).2
   · step with interpolated_string.opens_field_spec source state.pos context hp (by scalar_tac)
     split
-    · step with open_field_spec source state context hsize hi hp hc as ⟨st, h1, h2⟩
-      exact ⟨h1, h2⟩
+    · exact open_field_spec source state context hsize hi hp hc
     · step
       split
       · exact close_field_spec source state context hsize hi hp hc

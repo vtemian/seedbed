@@ -164,6 +164,27 @@ A file is added when its part of the grammar is implemented, not before.
   middle token. A `:` at the field's own bracket depth starts the format specification, lexed as
   text that may hold nested fields. Open strings are a stack of contexts in
   `lexer/interpolated_string.rs`, at most 149 deep (`TooManyNestedStrings`).
+- Braces in a format specification follow CPython's `in_format_spec` flag in
+  `Parser/lexer/lexer.c`. Right after the `:`, `{` always opens a nested field, so `f'{x:{{b}'`
+  is a field holding a set and is refused. Once a nested field of the specification has closed,
+  the context is `Part::ResumedSpec` and `{{` is a literal `{` again: `f'{x:{y}a{{b}'` has the
+  middle `a{{b`. A `}` inside a specification always closes a field, so `f'{x:{y}a{{b}}c}'` is
+  refused at the second `}`. Fields nest at most three deep inside one string, counting each field
+  opened inside a specification: the fourth is `TooManyNestedFields`, CPython's "expressions
+  nested too deeply". A string nested inside a field starts its own count.
+- Two inputs are refused here that python3.14's `tokenize` lets through and only `compile`
+  refuses: a closing bracket that ends a field (`f'{)` tokenizes as `FSTRING_START`, `LBRACE`,
+  `RPAR`) and the closing quote inside a format specification (`f'{x:'}` tokenizes with
+  `FSTRING_END` before the `}`). Here the first is `UnmatchedBracket` and the second
+  `UnexpectedByte`, each at that byte.
+- `tools/diff_tokens.py` normalises CPython's middle tokens before comparing: it drops empty
+  middles (CPython emits one before each `}` that closes a nested field), extends a middle over
+  the second brace of a doubled pair, which CPython's ranges skip, and joins middles that touch,
+  because CPython ends a middle at each doubled brace and seedbed keeps the run of text as one
+  token. Ranges cannot agree after a lone carriage return inside a triple-quoted f-string or
+  t-string: CPython's positions count it as a line break and every later range in that string
+  ends short (`x = rf'''\t\r=\n'''` has the middle at 9..12 in CPython, 9..14 here). The fixtures
+  avoid that case.
 - Comments are tokens. Whitespace is the gap between two neighbouring token ranges. Every byte of
   the input belongs to exactly one token or one gap, so the source can always be rebuilt.
 - `Newline` ends a logical line; `NonLogicalNewline` is a blank line or a newline inside brackets.
@@ -1209,6 +1230,13 @@ its `#[cfg(test)]` line.
   of the stack. The text scanner is one loop over `(pos, named)` with `source.len() - pos` as the
   measure. No theorem statement changed and the token count bound is unchanged: every new token
   is at least one byte. No Rust changed for the proofs. `make verify` warm: 54 s.
+- Doubled braces in a format specification (after Batch 7) added the `ResumedSpec` part and a
+  `fields` count to `Context`, replacing `base`, and the `TooManyNestedFields` error:
+  `interpolated_string.rs` is 389 lines, generated Lean 8847 (`Funs.lean` 8370, `Types.lean`
+  477). The proofs changed by 27 added and 13 removed lines: a step lemma for `doubles_braces`,
+  the `fields` argument of `with_part`, `open_field` now returning a `Result`, the subtraction in
+  `close_field` and the new arm of `lex_string_end`. No theorem statement changed. `make verify`
+  warm: 99 s, nearly all of it Charon and Aeneas.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies `indent = 0`, and `outer_indents[0] = 0` while `levels > 0`), so

@@ -5,6 +5,7 @@ use crate::lexer::{Lexer, close, emit, open, with_equal};
 use crate::token::TokenKind;
 
 const MAX_NESTED_STRINGS: usize = 149;
+const MAX_NESTED_FIELDS: usize = 3;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Interpolation {
@@ -17,6 +18,7 @@ pub(crate) enum Part {
     Text,
     Field,
     Spec,
+    ResumedSpec,
 }
 
 #[derive(Clone, Copy)]
@@ -26,8 +28,8 @@ pub(crate) struct Context {
     triple: bool,
     raw: bool,
     opening: usize,
-    base: usize,
     depth: usize,
+    fields: usize,
     part: Part,
 }
 
@@ -55,13 +57,13 @@ fn end_kind(interpolation: Interpolation) -> TokenKind {
 fn is_text(context: Context) -> bool {
     match context.part {
         Part::Text => true,
-        Part::Field | Part::Spec => false,
+        Part::Field | Part::Spec | Part::ResumedSpec => false,
     }
 }
 
 fn is_spec(context: Context) -> bool {
     match context.part {
-        Part::Spec => true,
+        Part::Spec | Part::ResumedSpec => true,
         Part::Text | Part::Field => false,
     }
 }
@@ -69,13 +71,21 @@ fn is_spec(context: Context) -> bool {
 fn is_field(context: Context) -> bool {
     match context.part {
         Part::Field => true,
-        Part::Text | Part::Spec => false,
+        Part::Text | Part::Spec | Part::ResumedSpec => false,
     }
 }
 
-fn with_part(context: Context, depth: usize, part: Part) -> Context {
+fn doubles_braces(context: Context) -> bool {
+    match context.part {
+        Part::Text | Part::ResumedSpec => true,
+        Part::Field | Part::Spec => false,
+    }
+}
+
+fn with_part(context: Context, depth: usize, fields: usize, part: Part) -> Context {
     let mut next = context;
     next.depth = depth;
+    next.fields = fields;
     next.part = part;
     next
 }
@@ -175,8 +185,8 @@ pub(crate) fn lex_string_start(
         triple,
         raw,
         opening: quote_at,
-        base: state.depth,
         depth: state.depth,
+        fields: 0,
         part: Part::Text,
     };
     let state = save_context(state, context);
@@ -189,7 +199,7 @@ pub(crate) fn lex_text(source: &[u8], state: Lexer, context: Context) -> Result<
         return lex_string_end(state, context);
     }
     if opens_field(source, pos, context) {
-        return Ok(open_field(state, context));
+        return open_field(state, context);
     }
     if closes_spec(source, pos, context) {
         return close_field(state, context);
@@ -209,7 +219,7 @@ fn closes(source: &[u8], pos: usize, context: Context) -> bool {
 }
 
 fn opens_field(source: &[u8], pos: usize, context: Context) -> bool {
-    byte_at(source, pos) == b'{' && !(is_text(context) && byte_at(source, pos + 1) == b'{')
+    byte_at(source, pos) == b'{' && !(doubles_braces(context) && byte_at(source, pos + 1) == b'{')
 }
 
 fn closes_spec(source: &[u8], pos: usize, context: Context) -> bool {
@@ -224,25 +234,36 @@ fn lex_string_end(state: Lexer, context: Context) -> Result<Lexer, LexError> {
             let state = emit(state, end_kind(context.interpolation), end);
             Ok(drop_context(state))
         }
-        Part::Field | Part::Spec => Err(LexError::UnexpectedByte { offset: state.pos }),
+        Part::Field | Part::Spec | Part::ResumedSpec => {
+            Err(LexError::UnexpectedByte { offset: state.pos })
+        }
     }
 }
 
-fn open_field(state: Lexer, context: Context) -> Lexer {
+fn open_field(state: Lexer, context: Context) -> Result<Lexer, LexError> {
+    if context.fields >= MAX_NESTED_FIELDS {
+        return Err(LexError::TooManyNestedFields { offset: state.pos });
+    }
+    let fields = context.fields + 1;
     let state = open(state, TokenKind::Lbrace);
     let depth = state.depth;
-    replace_top(state, with_part(context, depth, Part::Field))
+    Ok(replace_top(
+        state,
+        with_part(context, depth, fields, Part::Field),
+    ))
 }
 
 fn close_field(state: Lexer, context: Context) -> Result<Lexer, LexError> {
     let state = close(state, TokenKind::Rbrace)?;
     let depth = state.depth;
-    let part = if depth == context.base {
-        Part::Text
-    } else {
-        Part::Spec
-    };
-    Ok(replace_top(state, with_part(context, depth, part)))
+    if context.fields <= 1 {
+        return Ok(replace_top(state, with_part(context, depth, 0, Part::Text)));
+    }
+    let fields = context.fields - 1;
+    Ok(replace_top(
+        state,
+        with_part(context, depth, fields, Part::ResumedSpec),
+    ))
 }
 
 fn scan_text(source: &[u8], start: usize, context: Context) -> Result<usize, LexError> {
@@ -296,7 +317,7 @@ fn line_end_error(pos: usize, context: Context) -> LexError {
 }
 
 fn skip_doubled_brace(source: &[u8], pos: usize, context: Context) -> Result<usize, LexError> {
-    if is_text(context) && byte_at(source, pos + 1) == source[pos] {
+    if doubles_braces(context) && byte_at(source, pos + 1) == source[pos] {
         Ok(pos + 2)
     } else {
         Err(LexError::UnexpectedByte { offset: pos })
@@ -336,7 +357,10 @@ pub(crate) fn lex_colon(source: &[u8], state: Lexer) -> Lexer {
         return emit(state, kind, start + width);
     };
     let state = emit(state, TokenKind::Colon, start + 1);
-    replace_top(state, with_part(context, context.depth, Part::Spec))
+    replace_top(
+        state,
+        with_part(context, context.depth, context.fields, Part::Spec),
+    )
 }
 
 pub(crate) fn lex_exclamation(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
