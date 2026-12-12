@@ -1112,7 +1112,8 @@ may stay in `Spec` namespaces for dot notation.
   `Re.accepts` is membership, and `Re.longest r w` the length of the longest prefix of `w` that
   `r` accepts, the rule of "Other tokens". `Re.scanned r w` is the length of the longest prefix
   after which `r` can still match (its derivative is `live`, a syntactic check that is exact for
-  rules whose character classes are not empty): how far CPython reads a string it then finds
+  rules whose character classes are not empty, proved as `live_iff` in
+  `lean/Proofs/Lexical/StringRe.lean`): how far CPython reads a string it then finds
   unterminated. None of them is written from the Rust.
 - A token is the longest match of the reference's grammar, then CPython's refusals, each its own
   definition. Names (`Names.lean`): `NAME` over code points, which `SourceCharacter.lean` decodes
@@ -1376,6 +1377,37 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   `e`, `j` or a radix letter, so `leading_zeros` is `none` or `some 0` exactly when the Rust says),
   `NumberMain.lean` and `NumberWord.lean` give `spec_w_eq`, the specification equals the model for
   every word starting with a digit or `.` and a digit, and `numbers_spec`.
+- `lean/Proofs/Lexical/` (Batch 12, part (a), plain string and bytes literals), against
+  `lean/Spec/Lexical/Strings.lean`; `#print axioms` on `scan_prefix_eq` and `lex_string_eq`
+  lists only `propext`, `Classical.choice` and `Quot.sound`. `scan_prefix_eq`
+  (`StringPrefix.lean`): for every source and start, `scan_prefix source start` returns
+  `(quote_at, seen)` with `quote_at.val = start.val + (string_prefix (drop start)).length` and
+  `seen.val = prefix_bits (string_prefix (drop start))`, where `prefix_bits` (outside `Spec`)
+  is the `|||` of the letter bits `b`/`B` 1, `r`/`R` 2, `u`/`U` 4, `f`/`F` 8, `t`/`T` 16; the
+  loop is proved against `run`, the greedy scan that stops at the first letter that is not a
+  prefix letter or repeats one, and `string_prefix_run` proves that the specification's
+  "longest of the first six prefixes with distinct letters" is that scan. `lex_string_eq`
+  (`StringLex.lean`): when `scan_prefix source start = ok (quote_at, prefix)` and the byte at
+  `quote_at` is `'` or `"`, `specEnd (lex_string source start quote_at prefix) =
+  (strings (specSrc source) start.val).map Tok.stop`, errors and offsets included. It needs no
+  hypothesis on `interpolation prefix`: for an `f` or `t` prefix the Rust's `literal` is `none`
+  and the specification's `incompatible_prefix` holds, and both give `UnexpectedByte start`, so
+  the statement is stronger than the plan's. On the way: `prefix_kind` (`StringKind.lean`), the
+  Rust's prefix classes (`literal`) are exactly `incompatible_prefix` and `bytes_prefix`, by
+  `decide +kernel` over the 3906 lowered letter words of up to 5 letters; `opening_eq`, a quote
+  followed by two more of the same opens a triple-quoted string, otherwise a single one;
+  `scan_single_loop_eq`, `scan_triple_loop_eq`, `scan_single_eq` and `scan_triple_eq`
+  (`StringScan.lean`, `StringTriple.lean`), each loop ends where `res` says: the first held
+  byte (`not_ascii` for bytes, `not_utf8` for text) inside `reach`, else the longest match of the
+  rest of `shortstring` (resp. `longstring`), else `UnexpectedByte quote_at`; `character_end_eq`
+  and `skip_character_eq` against `cend` and `skip`. The longest match and `Re.scanned` are
+  proved, not assumed: `StringRe.lean` proves `live_iff` (`live` is exact when every `char`
+  class is inhabited, `Classes`), so `scanned` depends only on the language (`scanned_congr`),
+  and `step_cons` advances `longest` and `scanned` by one character through a derivative with
+  the same language; `StringBody.lean` gives, for `short_body` and `long_body` (the rest of a
+  string after its opening quote) and every state the triple loop passes through, the language
+  of each derivative (`Body`: a plain byte keeps the state, a backslash moves to `escaped`, the
+  derivative at a line feed is contained in the state).
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1403,8 +1435,10 @@ returns `Err`. The rules for names, keywords, numbers and operators are specifie
 of them the keyword lookup, `operator` and the name scanner (`decode`, `start_width`,
 `continue_width`, `lex_name`) and the number scanner (`lex_number`) are proved equal to the Rust.
 Strings, f-strings and t-strings are specified in `Strings.lean` and `FStrings.lean`, with 92
-checks in `lean/Spec/Lexical/StringExamples.lean`, and none of them is proved equal to the Rust
-yet. That `tokenize` as a whole equals `Spec.Lexical.tokens` is not proved, and
+checks in `lean/Spec/Lexical/StringExamples.lean`; of them the prefix scanner (`scan_prefix`)
+and plain string and bytes literals (`lex_string`) are proved equal to the Rust, f-strings and
+t-strings (`lex_quoted` with an interpolation prefix, the middle scanner, the context stack)
+are not yet. That `tokenize` as a whole equals `Spec.Lexical.tokens` is not proved, and
 `Spec.Lexical.tokens` does not exist yet. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
 for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
 lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
@@ -1557,6 +1591,12 @@ its `#[cfg(test)]` line.
   fields and specifications, escapes, line ends, invalid UTF-8, the three limits); the only
   differences came from what the harness leaves out, line ends and backslash joins in code and
   the Rust's UTF-8 check of the whole source before the first token.
+- Batch 12 proofs, part (a) (plain strings), added 2079 lines to `lean/Proofs/Lexical/`:
+  `StringRe.lean` 265, `StringBody.lean` 235, `StringRes.lean` 317, `StringScan.lean` 328,
+  `StringTriple.lean` 195, `StringPrefix.lean` 299, `StringKind.lean` 305, `StringLex.lean` 135.
+  No Rust, no specification and no earlier proof changed. Every module builds in under 5 s
+  except `StringRe` (16 s, cold). The plan's statement held and was strengthened: no
+  hypothesis on `interpolation prefix` and no size hypothesis.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
