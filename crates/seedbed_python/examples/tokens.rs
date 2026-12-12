@@ -10,7 +10,9 @@ fn offset(error: LexError) -> usize {
         | LexError::TabInIndentation { offset }
         | LexError::InconsistentDedent { offset }
         | LexError::UnmatchedBracket { offset }
-        | LexError::UnclosedBracket { offset } => offset,
+        | LexError::UnclosedBracket { offset }
+        | LexError::TooManyNestedStrings { offset }
+        | LexError::TooManyNestedFields { offset } => offset,
     }
 }
 

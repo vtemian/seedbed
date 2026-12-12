@@ -84,6 +84,8 @@ OPERATORS = {
     text: OPERATOR_NAMES[token.tok_name[kind]] for text, kind in token.EXACT_TOKEN_TYPES.items()
 }
 KEYWORDS = {word: f"Kw{word[0].upper()}{word[1:]}" for word in keyword.kwlist}
+MIDDLES = {"FstringMiddle", "TstringMiddle"}
+BRACES = {ord("{"), ord("}")}
 
 
 def line_starts(source: bytes) -> list[int]:
@@ -113,6 +115,23 @@ def kind(info: tokenize.TokenInfo) -> str:
     return KINDS.get(info.type, tokenize.tok_name[info.type])
 
 
+def skipped_brace(source: bytes, end: int, following: int) -> bool:
+    return end < following and source[end] in BRACES and source[end - 1] == source[end]
+
+
+def joined_middles(source: bytes, rows: list[tuple[str, int, int]]) -> list[tuple[str, int, int]]:
+    rows = [row for row in rows if row[0] not in MIDDLES or row[1] < row[2]]
+    joined: list[tuple[str, int, int]] = []
+    for index, (name, start, end) in enumerate(rows):
+        following = rows[index + 1][1] if index + 1 < len(rows) else len(source)
+        if name in MIDDLES and skipped_brace(source, end, following):
+            end += 1
+        if name in MIDDLES and joined and joined[-1][0] == name and joined[-1][2] == start:
+            start = joined.pop()[1]
+        joined.append((name, start, end))
+    return joined
+
+
 def expected(source: bytes) -> list[str]:
     starts = line_starts(source)
     texts = line_texts(source)
@@ -122,8 +141,8 @@ def expected(source: bytes) -> list[str]:
             continue
         start = offset(starts, texts, info.start, len(source))
         end = offset(starts, texts, info.end, len(source))
-        rows.append(f"{kind(info)} {start} {end}")
-    return rows
+        rows.append((kind(info), start, end))
+    return [f"{name} {start} {end}" for name, start, end in joined_middles(source, rows)]
 
 
 def run(path: Path) -> subprocess.CompletedProcess[str]:

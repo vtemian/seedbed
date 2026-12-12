@@ -1,4 +1,5 @@
 mod cursor;
+mod interpolated_string;
 mod keywords;
 mod name;
 mod number;
@@ -11,10 +12,14 @@ use crate::error::LexError;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use cursor::{byte_at, is_line_end, scan_comment, scan_spaces};
+use interpolated_string::{
+    Context, lex_closing_brace, lex_closing_bracket, lex_colon, lex_exclamation, lex_string_start,
+    lex_text, strings_closed, text_context,
+};
 use keywords::keyword;
 use name::{lex_name, starts_name};
 use number::{lex_number, starts_number};
-use string::{is_quote, lex_string, scan_prefix};
+use string::{interpolation, is_quote, lex_string, scan_prefix};
 
 struct Lexer {
     pos: usize,
@@ -24,6 +29,8 @@ struct Lexer {
     indent: usize,
     outer_indents: Vec<usize>,
     levels: usize,
+    contexts: Vec<Context>,
+    context_levels: usize,
     tokens: Vec<Token>,
 }
 
@@ -36,6 +43,8 @@ pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError> {
         indent: 0,
         outer_indents: Vec::new(),
         levels: 0,
+        contexts: Vec::new(),
+        context_levels: 0,
         tokens: Vec::new(),
     };
     while state.pos < source.len() {
@@ -61,6 +70,13 @@ fn emit(state: Lexer, kind: TokenKind, end: usize) -> Lexer {
 }
 
 fn lex_step(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
+    match text_context(&state) {
+        Some(context) => lex_text(source, state, context),
+        None => lex_code(source, state),
+    }
+}
+
+fn lex_code(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
     let mut state = if state.at_line_start && state.depth == 0 {
         lex_line_start(source, state)?
     } else {
@@ -132,8 +148,7 @@ fn lex_token(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
     let byte = source[start];
     let (quote_at, prefix) = scan_prefix(source, start);
     if is_quote(byte_at(source, quote_at)) {
-        let end = lex_string(source, start, quote_at, prefix)?;
-        return Ok(emit(state, TokenKind::String, end));
+        return lex_quoted(source, state, quote_at, prefix);
     }
     if starts_name(byte) {
         let end = lex_name(source, start)?;
@@ -150,6 +165,14 @@ fn lex_token(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
         return Ok(lex_newline(source, state));
     }
     lex_operator(source, state)
+}
+
+fn lex_quoted(source: &[u8], state: Lexer, quote_at: usize, prefix: u8) -> Result<Lexer, LexError> {
+    let Some((kind, raw)) = interpolation(prefix) else {
+        let end = lex_string(source, state.pos, quote_at, prefix)?;
+        return Ok(emit(state, TokenKind::String, end));
+    };
+    lex_string_start(source, state, quote_at, kind, raw)
 }
 
 fn lex_comment(source: &[u8], state: Lexer) -> Lexer {
@@ -185,9 +208,11 @@ fn lex_operator(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
         b'(' => Ok(open(state, TokenKind::Lpar)),
         b'[' => Ok(open(state, TokenKind::Lsqb)),
         b'{' => Ok(open(state, TokenKind::Lbrace)),
-        b')' => close(state, TokenKind::Rpar),
-        b']' => close(state, TokenKind::Rsqb),
-        b'}' => close(state, TokenKind::Rbrace),
+        b')' => lex_closing_bracket(state, TokenKind::Rpar),
+        b']' => lex_closing_bracket(state, TokenKind::Rsqb),
+        b'}' => lex_closing_brace(state),
+        b':' => Ok(lex_colon(source, state)),
+        b'!' => lex_exclamation(source, state),
         first => {
             let second = byte_at(source, start + 1);
             let third = byte_at(source, start + 2);
@@ -201,12 +226,6 @@ fn lex_operator(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
 
 fn operator(first: u8, second: u8, third: u8) -> Option<(TokenKind, usize)> {
     match first {
-        b':' => Some(with_equal(
-            second,
-            TokenKind::Colon,
-            TokenKind::ColonEqual,
-            1,
-        )),
         b',' => Some((TokenKind::Comma, 1)),
         b';' => Some((TokenKind::Semi, 1)),
         b'.' => Some(dot(second, third)),
@@ -238,7 +257,6 @@ fn operator(first: u8, second: u8, third: u8) -> Option<(TokenKind, usize)> {
         )),
         b'@' => Some(with_equal(second, TokenKind::At, TokenKind::AtEqual, 1)),
         b'~' => Some((TokenKind::Tilde, 1)),
-        b'!' => exclamation(second),
         _ => None,
     }
 }
@@ -304,14 +322,6 @@ fn greater(second: u8, third: u8) -> (TokenKind, usize) {
     }
 }
 
-fn exclamation(second: u8) -> Option<(TokenKind, usize)> {
-    if second == b'=' {
-        Some((TokenKind::NotEqual, 2))
-    } else {
-        None
-    }
-}
-
 fn open(mut state: Lexer, kind: TokenKind) -> Lexer {
     state.depth += 1;
     let end = state.pos + 1;
@@ -329,6 +339,7 @@ fn close(mut state: Lexer, kind: TokenKind) -> Result<Lexer, LexError> {
 
 fn finish(source: &[u8], state: Lexer) -> Result<Vec<Token>, LexError> {
     let end = source.len();
+    strings_closed(&state)?;
     if state.depth > 0 {
         return Err(LexError::UnclosedBracket { offset: end });
     }
@@ -392,6 +403,12 @@ mod tests {
             LexError::InconsistentDedent { offset } => format!("InconsistentDedent {offset}\n"),
             LexError::UnmatchedBracket { offset } => format!("UnmatchedBracket {offset}\n"),
             LexError::UnclosedBracket { offset } => format!("UnclosedBracket {offset}\n"),
+            LexError::TooManyNestedStrings { offset } => {
+                format!("TooManyNestedStrings {offset}\n")
+            }
+            LexError::TooManyNestedFields { offset } => {
+                format!("TooManyNestedFields {offset}\n")
+            }
         }
     }
 
@@ -904,12 +921,343 @@ mod tests {
     }
 
     #[test]
-    fn f_and_t_strings_are_not_lexed_yet() {
+    fn f_and_t_prefixes_mixed_with_other_letters_are_errors() {
         for source in [
-            "f''", "F''", "t''", "T''", "fr''", "rf''", "Rf''", "tr''", "rT''", "fb''", "ft''",
+            "fb''", "bf''", "ft''", "tf''", "fu''", "uf''", "tb''", "Bt''", "frb''", "rtf''",
         ] {
             assert_eq!(lex(source), "UnexpectedByte 0\n", "{source}");
         }
+    }
+
+    #[test]
+    fn every_f_and_t_prefix_in_any_case() {
+        for prefix in ["f", "F", "fr", "fR", "Fr", "FR", "rf", "rF", "Rf", "RF"] {
+            let source = format!("{prefix}''");
+            assert_eq!(
+                kinds(&source),
+                "FstringStart FstringEnd Newline EndOfFile",
+                "{source}"
+            );
+        }
+        for prefix in ["t", "T", "tr", "tR", "Tr", "TR", "rt", "rT", "Rt", "RT"] {
+            let source = format!("{prefix}''");
+            assert_eq!(
+                kinds(&source),
+                "TstringStart TstringEnd Newline EndOfFile",
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_fstring_is_start_middles_fields_and_end() {
+        assert_eq!(
+            lex("f'a{x}b'"),
+            "FstringStart 0..2\nFstringMiddle 2..3\nLbrace 3..4\nName 4..5\nRbrace 5..6\nFstringMiddle 6..7\nFstringEnd 7..8\nNewline 8..8\nEndOfFile 8..8\n"
+        );
+        assert_eq!(
+            lex("rf\"\"\"{x}\"\"\""),
+            "FstringStart 0..5\nLbrace 5..6\nName 6..7\nRbrace 7..8\nFstringEnd 8..11\nNewline 11..11\nEndOfFile 11..11\n"
+        );
+    }
+
+    #[test]
+    fn a_tstring_uses_the_tstring_kinds() {
+        assert_eq!(
+            lex("t'a{x}b'"),
+            "TstringStart 0..2\nTstringMiddle 2..3\nLbrace 3..4\nName 4..5\nRbrace 5..6\nTstringMiddle 6..7\nTstringEnd 7..8\nNewline 8..8\nEndOfFile 8..8\n"
+        );
+        assert_eq!(
+            kinds("t'{f'{x}'}'"),
+            "TstringStart Lbrace FstringStart Lbrace Name Rbrace FstringEnd Rbrace TstringEnd Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn spaces_in_the_text_belong_to_the_middle() {
+        assert_eq!(
+            lex("f' a { x } b '"),
+            "FstringStart 0..2\nFstringMiddle 2..5\nLbrace 5..6\nName 7..8\nRbrace 9..10\nFstringMiddle 10..13\nFstringEnd 13..14\nNewline 14..14\nEndOfFile 14..14\n"
+        );
+    }
+
+    #[test]
+    fn doubled_braces_are_literal_text() {
+        assert_eq!(
+            lex("f'a{{b}}c'"),
+            "FstringStart 0..2\nFstringMiddle 2..9\nFstringEnd 9..10\nNewline 10..10\nEndOfFile 10..10\n"
+        );
+        assert_eq!(
+            lex("f'{{{x}}}'"),
+            "FstringStart 0..2\nFstringMiddle 2..4\nLbrace 4..5\nName 5..6\nRbrace 6..7\nFstringMiddle 7..9\nFstringEnd 9..10\nNewline 10..10\nEndOfFile 10..10\n"
+        );
+    }
+
+    #[test]
+    fn a_single_closing_brace_in_the_text_is_an_error() {
+        assert_eq!(lex("f'a}b'"), "UnexpectedByte 3\n");
+        assert_eq!(lex("f'{x}}'"), "UnexpectedByte 5\n");
+    }
+
+    #[test]
+    fn an_empty_field_is_two_braces() {
+        assert_eq!(
+            kinds("f'{}'"),
+            "FstringStart Lbrace Rbrace FstringEnd Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn a_conversion_is_an_exclamation_and_a_name() {
+        assert_eq!(
+            lex("f'{x!r}'"),
+            "FstringStart 0..2\nLbrace 2..3\nName 3..4\nExclamation 4..5\nName 5..6\nRbrace 6..7\nFstringEnd 7..8\nNewline 8..8\nEndOfFile 8..8\n"
+        );
+        assert_eq!(
+            kinds("f'{x(!y)}'"),
+            "FstringStart Lbrace Name Lpar Exclamation Name Rpar Rbrace FstringEnd Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn not_equal_inside_a_field_is_one_token() {
+        assert_eq!(
+            kinds("f'{x!=y}'"),
+            "FstringStart Lbrace Name NotEqual Name Rbrace FstringEnd Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn an_exclamation_outside_a_field_is_still_an_error() {
+        assert_eq!(lex("f'{x}' ! y"), "UnexpectedByte 7\n");
+        assert_eq!(
+            lex("f'!'"),
+            "FstringStart 0..2\nFstringMiddle 2..3\nFstringEnd 3..4\nNewline 4..4\nEndOfFile 4..4\n"
+        );
+    }
+
+    #[test]
+    fn the_debug_equal_is_an_equal_token() {
+        assert_eq!(
+            kinds("f'{x=}'"),
+            "FstringStart Lbrace Name Equal Rbrace FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(
+            kinds("f'{x = !r}'"),
+            "FstringStart Lbrace Name Equal Exclamation Name Rbrace FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(
+            kinds("f'{x=:>3}'"),
+            "FstringStart Lbrace Name Equal Colon FstringMiddle Rbrace FstringEnd Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn a_colon_at_field_level_starts_the_format_spec() {
+        assert_eq!(
+            lex("f'{x:>10}'"),
+            "FstringStart 0..2\nLbrace 2..3\nName 3..4\nColon 4..5\nFstringMiddle 5..8\nRbrace 8..9\nFstringEnd 9..10\nNewline 10..10\nEndOfFile 10..10\n"
+        );
+        assert_eq!(
+            lex("f'{x:=1}'"),
+            "FstringStart 0..2\nLbrace 2..3\nName 3..4\nColon 4..5\nFstringMiddle 5..7\nRbrace 7..8\nFstringEnd 8..9\nNewline 9..9\nEndOfFile 9..9\n"
+        );
+        assert_eq!(
+            kinds("f'{x:}'"),
+            "FstringStart Lbrace Name Colon Rbrace FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(
+            kinds("f'{lambda v:1}'"),
+            "FstringStart Lbrace KwLambda Name Colon FstringMiddle Rbrace FstringEnd Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn a_colon_inside_brackets_in_a_field_is_ordinary() {
+        assert_eq!(
+            kinds("f'{x[1:2]}'"),
+            "FstringStart Lbrace Name Lsqb Number Colon Number Rsqb Rbrace FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(
+            kinds("f'{(y:=1)}'"),
+            "FstringStart Lbrace Lpar Name ColonEqual Number Rpar Rbrace FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(
+            kinds("f'{ {1:2} }'"),
+            "FstringStart Lbrace Lbrace Number Colon Number Rbrace Rbrace FstringEnd Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn a_format_spec_holds_nested_fields() {
+        assert_eq!(
+            lex("f'{x:{w}.{p}}'"),
+            "FstringStart 0..2\nLbrace 2..3\nName 3..4\nColon 4..5\nLbrace 5..6\nName 6..7\nRbrace 7..8\nFstringMiddle 8..9\nLbrace 9..10\nName 10..11\nRbrace 11..12\nRbrace 12..13\nFstringEnd 13..14\nNewline 14..14\nEndOfFile 14..14\n"
+        );
+        assert_eq!(
+            kinds("f'{x:{y:{z}}}'"),
+            "FstringStart Lbrace Name Colon Lbrace Name Colon Lbrace Name Rbrace Rbrace Rbrace FstringEnd Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn braces_open_a_field_at_the_start_of_a_format_spec() {
+        assert_eq!(
+            kinds("f'{x:{{}}}'"),
+            "FstringStart Lbrace Name Colon Lbrace Lbrace Rbrace Rbrace Rbrace FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(lex("f'{x:}}'"), "UnexpectedByte 6\n");
+        assert_eq!(lex("f'{x:{{b}'"), "UnexpectedByte 9\n");
+    }
+
+    #[test]
+    fn doubled_open_braces_are_text_after_a_nested_field() {
+        assert_eq!(
+            lex("f'{x:{y}a{{b}'"),
+            "FstringStart 0..2\nLbrace 2..3\nName 3..4\nColon 4..5\nLbrace 5..6\nName 6..7\nRbrace 7..8\nFstringMiddle 8..12\nRbrace 12..13\nFstringEnd 13..14\nNewline 14..14\nEndOfFile 14..14\n"
+        );
+        assert_eq!(
+            kinds("f'{x:{y}{{1}}}'"),
+            "FstringStart Lbrace Name Colon Lbrace Name Rbrace FstringMiddle Rbrace FstringMiddle FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(
+            kinds("f'{x:{y:{z}}{{}'"),
+            "FstringStart Lbrace Name Colon Lbrace Name Colon Lbrace Name Rbrace Rbrace FstringMiddle Rbrace FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(lex("f'{x:{y}a{{b}}c}'"), "UnexpectedByte 13\n");
+    }
+
+    #[test]
+    fn format_specs_nest_three_fields_deep() {
+        assert_eq!(
+            kinds("f'{x:{y:{z}}}'"),
+            "FstringStart Lbrace Name Colon Lbrace Name Colon Lbrace Name Rbrace Rbrace Rbrace FstringEnd Newline EndOfFile"
+        );
+        assert_eq!(lex("f'{x:{y:{z:{w}}}}'"), "TooManyNestedFields 11\n");
+    }
+
+    #[test]
+    fn a_field_may_reuse_the_enclosing_quote() {
+        assert_eq!(
+            lex("f'{'a'}'"),
+            "FstringStart 0..2\nLbrace 2..3\nString 3..6\nRbrace 6..7\nFstringEnd 7..8\nNewline 8..8\nEndOfFile 8..8\n"
+        );
+        assert_eq!(
+            kinds("f'{'\\n'.join(y)}'"),
+            "FstringStart Lbrace String Dot Name Lpar Name Rpar Rbrace FstringEnd Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn fstrings_nest_inside_fields() {
+        assert_eq!(
+            lex("f'{f'{x}'}'"),
+            "FstringStart 0..2\nLbrace 2..3\nFstringStart 3..5\nLbrace 5..6\nName 6..7\nRbrace 7..8\nFstringEnd 8..9\nRbrace 9..10\nFstringEnd 10..11\nNewline 11..11\nEndOfFile 11..11\n"
+        );
+    }
+
+    #[test]
+    fn line_ends_inside_a_field_are_non_logical() {
+        assert_eq!(
+            lex("f'{x\n+1}'\n"),
+            "FstringStart 0..2\nLbrace 2..3\nName 3..4\nNonLogicalNewline 4..5\nPlus 5..6\nNumber 6..7\nRbrace 7..8\nFstringEnd 8..9\nNewline 9..10\nEndOfFile 10..10\n"
+        );
+    }
+
+    #[test]
+    fn comments_inside_a_field() {
+        assert_eq!(
+            lex("f'''{x # c\n}'''"),
+            "FstringStart 0..4\nLbrace 4..5\nName 5..6\nComment 7..10\nNonLogicalNewline 10..11\nRbrace 11..12\nFstringEnd 12..15\nNewline 15..15\nEndOfFile 15..15\n"
+        );
+        assert_eq!(
+            kinds("f'{x # c\n}'"),
+            "FstringStart Lbrace Name Comment NonLogicalNewline Rbrace FstringEnd Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn a_triple_quoted_fstring_spans_lines() {
+        assert_eq!(
+            lex("f'''a\nb{x}\nc'''"),
+            "FstringStart 0..4\nFstringMiddle 4..7\nLbrace 7..8\nName 8..9\nRbrace 9..10\nFstringMiddle 10..12\nFstringEnd 12..15\nNewline 15..15\nEndOfFile 15..15\n"
+        );
+        assert_eq!(
+            kinds("f'''{x:a\nb}'''"),
+            "FstringStart Lbrace Name Colon FstringMiddle Rbrace FstringEnd Newline EndOfFile"
+        );
+    }
+
+    #[test]
+    fn a_line_end_in_single_quoted_text_or_spec_is_an_error() {
+        assert_eq!(lex("f'a\nb'"), "UnexpectedByte 1\n");
+        assert_eq!(lex("f'{x}\n'"), "UnexpectedByte 1\n");
+        assert_eq!(lex("f'{x:a\nb}'"), "UnexpectedByte 6\n");
+    }
+
+    #[test]
+    fn backslashes_in_the_text() {
+        assert_eq!(
+            lex("f'\\N{EM DASH}{x}'"),
+            "FstringStart 0..2\nFstringMiddle 2..13\nLbrace 13..14\nName 14..15\nRbrace 15..16\nFstringEnd 16..17\nNewline 17..17\nEndOfFile 17..17\n"
+        );
+        assert_eq!(
+            lex("f'\\{x}'"),
+            "FstringStart 0..2\nFstringMiddle 2..3\nLbrace 3..4\nName 4..5\nRbrace 5..6\nFstringEnd 6..7\nNewline 7..7\nEndOfFile 7..7\n"
+        );
+        assert_eq!(
+            lex("rf'\\N{x}'"),
+            "FstringStart 0..3\nFstringMiddle 3..5\nLbrace 5..6\nName 6..7\nRbrace 7..8\nFstringEnd 8..9\nNewline 9..9\nEndOfFile 9..9\n"
+        );
+        assert_eq!(
+            lex("f'\\'{x}'"),
+            "FstringStart 0..2\nFstringMiddle 2..4\nLbrace 4..5\nName 5..6\nRbrace 6..7\nFstringEnd 7..8\nNewline 8..8\nEndOfFile 8..8\n"
+        );
+        assert_eq!(
+            lex("f'a\\\nb'"),
+            "FstringStart 0..2\nFstringMiddle 2..6\nFstringEnd 6..7\nNewline 7..7\nEndOfFile 7..7\n"
+        );
+    }
+
+    #[test]
+    fn an_unterminated_fstring_is_an_error_at_the_opening_quote() {
+        assert_eq!(lex("x = f'abc"), "UnexpectedByte 5\n");
+        assert_eq!(lex("x = f'{y}"), "UnexpectedByte 5\n");
+        assert_eq!(lex("x = f'{y"), "UnexpectedByte 5\n");
+        assert_eq!(lex("x = f'''a\n"), "UnexpectedByte 5\n");
+        assert_eq!(lex("f'\\"), "UnexpectedByte 1\n");
+    }
+
+    #[test]
+    fn a_closing_bracket_cannot_close_a_field() {
+        assert_eq!(lex("f'{x)}'"), "UnmatchedBracket 4\n");
+        assert_eq!(lex("f'{x]}'"), "UnmatchedBracket 4\n");
+    }
+
+    #[test]
+    fn the_closing_quote_inside_a_format_spec_is_an_error() {
+        assert_eq!(lex("f'{x:'}'"), "UnexpectedByte 5\n");
+    }
+
+    fn nested(levels: usize) -> String {
+        let mut source = String::from("x");
+        let mut level = 0;
+        while level < levels {
+            source = format!("f'{{{source}}}'");
+            level += 1;
+        }
+        source
+    }
+
+    #[test]
+    fn at_most_149_strings_nest() {
+        let deepest = nested(149);
+        let end = deepest.len();
+        let last = end - 1;
+        assert!(lex(&deepest).ends_with(&format!(
+            "FstringEnd {last}..{end}\nNewline {end}..{end}\nEndOfFile {end}..{end}\n"
+        )));
+        assert_eq!(lex(&nested(150)), "TooManyNestedStrings 447\n");
     }
 
     #[test]

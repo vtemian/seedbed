@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace seedbed_python
 
 /-- [seedbed_python::error::LexError]
-    Source: 'crates/seedbed_python/src/error.rs', lines 2:0-8:1
+    Source: 'crates/seedbed_python/src/error.rs', lines 2:0-10:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
@@ -30,15 +30,45 @@ inductive error.LexError where
 | InconsistentDedent : Std.Usize → error.LexError
 | UnmatchedBracket : Std.Usize → error.LexError
 | UnclosedBracket : Std.Usize → error.LexError
+| TooManyNestedStrings : Std.Usize → error.LexError
+| TooManyNestedFields : Std.Usize → error.LexError
 
 /-- [seedbed_python::error::ParseError]
-    Source: 'crates/seedbed_python/src/error.rs', lines 11:0-15:1
+    Source: 'crates/seedbed_python/src/error.rs', lines 13:0-17:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where
 | InvalidSyntax : error.ParseError
 | TooDeep : Std.Usize → error.ParseError
 | TooLarge : error.ParseError
+
+/-- [seedbed_python::lexer::interpolated_string::Interpolation]
+    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 11:0-14:1 -/
+@[discriminant isize]
+inductive lexer.interpolated_string.Interpolation where
+| Format : lexer.interpolated_string.Interpolation
+| Template : lexer.interpolated_string.Interpolation
+
+/-- [seedbed_python::lexer::interpolated_string::Part]
+    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 17:0-22:1 -/
+@[discriminant isize]
+inductive lexer.interpolated_string.Part where
+| Text : lexer.interpolated_string.Part
+| Field : lexer.interpolated_string.Part
+| Spec : lexer.interpolated_string.Part
+| ResumedSpec : lexer.interpolated_string.Part
+
+/-- [seedbed_python::lexer::interpolated_string::Context]
+    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 25:0-34:1 -/
+structure lexer.interpolated_string.Context where
+  interpolation : lexer.interpolated_string.Interpolation
+  quote : Std.U8
+  triple : Bool
+  raw : Bool
+  opening : Std.Usize
+  depth : Std.Usize
+  fields : Std.Usize
+  part : lexer.interpolated_string.Part
 
 /-- [seedbed_python::token::TokenKind]
     Source: 'crates/seedbed_python/src/token.rs', lines 4:0-103:1
@@ -144,22 +174,6 @@ inductive token.TokenKind where
 | KwWith : token.TokenKind
 | KwYield : token.TokenKind
 
-/-- [seedbed_python::lexer::number::Radix]
-    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 5:0-10:1 -/
-@[discriminant isize]
-inductive lexer.number.Radix where
-| Binary : lexer.number.Radix
-| Octal : lexer.number.Radix
-| Decimal : lexer.number.Radix
-| Hex : lexer.number.Radix
-
-/-- [seedbed_python::lexer::string::Literal]
-    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 13:0-16:1 -/
-@[discriminant isize]
-inductive lexer.string.Literal where
-| Text : lexer.string.Literal
-| Bytes : lexer.string.Literal
-
 /-- [seedbed_python::text::TextRange]
     Source: 'crates/seedbed_python/src/text.rs', lines 2:0-5:1
     Visibility: public -/
@@ -175,7 +189,7 @@ structure token.Token where
   range : text.TextRange
 
 /-- [seedbed_python::lexer::Lexer]
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 19:0-28:1 -/
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 24:0-35:1 -/
 structure lexer.Lexer where
   pos : Std.Usize
   depth : Std.Usize
@@ -184,7 +198,25 @@ structure lexer.Lexer where
   indent : Std.Usize
   outer_indents : alloc.vec.Vec Std.Usize
   levels : Std.Usize
+  contexts : alloc.vec.Vec lexer.interpolated_string.Context
+  context_levels : Std.Usize
   tokens : alloc.vec.Vec token.Token
+
+/-- [seedbed_python::lexer::string::Literal]
+    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 16:0-19:1 -/
+@[discriminant isize]
+inductive lexer.string.Literal where
+| Text : lexer.string.Literal
+| Bytes : lexer.string.Literal
+
+/-- [seedbed_python::lexer::number::Radix]
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 5:0-10:1 -/
+@[discriminant isize]
+inductive lexer.number.Radix where
+| Binary : lexer.number.Radix
+| Octal : lexer.number.Radix
+| Decimal : lexer.number.Radix
+| Hex : lexer.number.Radix
 
 /-- [seedbed_python::tree::Constant]
     Source: 'crates/seedbed_python/src/tree.rs', lines 60:0-66:1
