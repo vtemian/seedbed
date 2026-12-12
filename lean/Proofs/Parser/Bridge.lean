@@ -13,39 +13,74 @@ def specSrc (src : Slice U8) : List Nat := src.val.map (fun b => b.val)
 
 def specSpan (r : text.TextRange) : Spec.Span := ⟨r.start.val, r.«end».val⟩
 
-def meaning (nodes : List tree.Node) : Nat → tree.NodeId → Option Spec.Node
+def slice {α : Type} (l : List α) (start len : Nat) : Option (List α) :=
+  if ((l.drop start).take len).length = len then some ((l.drop start).take len) else none
+
+theorem slice_le {α : Type} {l l' : List α} (hp : l <+: l') (start len : Nat) :
+    Spec.Le (slice l start len) (slice l' start len) := by
+  intro xs h
+  obtain ⟨t, rfl⟩ := hp
+  unfold slice at h ⊢
+  split at h
+  · rename_i hlen
+    have hle : len ≤ (l.drop start).length := by
+      have hm := Nat.min_le_right len (l.drop start).length
+      rw [List.length_take] at hlen
+      rw [hlen] at hm
+      exact hm
+    have e : ((l ++ t).drop start).take len = (l.drop start).take len := by
+      rw [List.drop_append, List.take_append_of_le_length hle]
+    rw [e]
+    simp only [hlen, ↓reduceIte]
+    exact h
+  · cases h
+
+def constantOf : tree.LiteralKind → Option Spec.Constant
+  | .Int => some .Number
+  | .Float => some .Number
+  | .Complex => some .Number
+  | .True => some .True
+  | .False => some .False
+  | .None => some .None
+  | .Ellipsis => some .Ellipsis
+  | .Str => none
+  | .Bytes => none
+
+def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
   | 0, _ => none
   | k + 1, id =>
-    match nodes[id.val]? with
+    match v.nodes[id.val]? with
     | none => none
     | some n =>
       let sp := specSpan n.range
-      let one := meaning nodes k
-      let many := fun (ids : alloc.vec.Vec tree.NodeId) => ids.val.mapM one
+      let one := meaning v k
+      let many := fun (l : tree.NodeList) => (slice v.lists l.start.val l.len.val).bind (fun ids => ids.mapM one)
       match n.kind with
-      | .Module body => (many body).map .module
-      | .Expr v => (one v).map (fun e => .expr e sp)
-      | .Pass => some (.pass sp)
-      | .Raise exc cause => do
+      | .Mod (.Module body _) => (many body).map .module
+      | .Stmt (.Expr e) => (one e).map (fun e => .expr e sp)
+      | .Stmt .Pass => some (.pass sp)
+      | .Stmt (.Raise exc cause) => do
         let a ← exc.mapM one
         let c ← cause.mapM one
         pure (.raise a c sp)
-      | .BoolOp op values => (many values).map (fun vs => .boolOp op vs sp)
-      | .NamedExpr t v => do pure (.namedExpr (← one t) (← one v) sp)
-      | .BinOp l op r => do pure (.binOp (← one l) op (← one r) sp)
-      | .UnaryOp op v => (one v).map (fun e => .unaryOp op e sp)
-      | .IfExp t b o => do pure (.ifExp (← one t) (← one b) (← one o) sp)
-      | .Await v => (one v).map (fun e => .await e sp)
-      | .Compare l ops cs => do pure (.compare (← one l) ops.val (← many cs) sp)
-      | .Call f args kws => do pure (.call (← one f) (← many args) (← many kws) sp)
-      | .Constant c => some (.constant c sp)
-      | .Attribute v attr ctx => (one v).map (fun e => .attribute e (specSpan attr) ctx sp)
-      | .Subscript v sl ctx => do pure (.subscript (← one v) (← one sl) ctx sp)
-      | .Starred v ctx => (one v).map (fun e => .starred e ctx sp)
-      | .Name ctx => some (.name ctx sp)
-      | .Tuple elts ctx => (many elts).map (fun es => .tuple es ctx sp)
+      | .Expr (.BoolOp op values) => (many values).map (fun vs => .boolOp op vs sp)
+      | .Expr (.NamedExpr t e) => do pure (.namedExpr (← one t) (← one e) sp)
+      | .Expr (.BinOp l op r) => do pure (.binOp (← one l) op (← one r) sp)
+      | .Expr (.UnaryOp op e) => (one e).map (fun e => .unaryOp op e sp)
+      | .Expr (.IfExp t b o) => do pure (.ifExp (← one t) (← one b) (← one o) sp)
+      | .Expr (.Await e) => (one e).map (fun e => .await e sp)
+      | .Expr (.Compare l ops cs) => do
+        pure (.compare (← one l) (← slice v.ops ops.start.val ops.len.val) (← many cs) sp)
+      | .Expr (.Call f args kws) => do pure (.call (← one f) (← many args) (← many kws) sp)
+      | .Expr (.Constant c _) => (constantOf c.kind).map (fun c => .constant c sp)
+      | .Expr (.Attribute e attr ctx) => (one e).map (fun e => .attribute e (specSpan attr) ctx sp)
+      | .Expr (.Subscript e sl ctx) => do pure (.subscript (← one e) (← one sl) ctx sp)
+      | .Expr (.Starred e ctx) => (one e).map (fun e => .starred e ctx sp)
+      | .Expr (.Name _ ctx) => some (.name ctx sp)
+      | .Expr (.Tuple elts ctx) => (many elts).map (fun es => .tuple es ctx sp)
+      | _ => none
 
-def Means (nodes : List tree.Node) (id : tree.NodeId) (n : Spec.Node) : Prop :=
+def Means (nodes : View) (id : tree.NodeId) (n : Spec.Node) : Prop :=
   ∃ k, meaning nodes k id = some n
 
 theorem listMapM_le {α β : Type} {f g : α → Option β} (h : ∀ a, Spec.Le (f a) (g a)) :
@@ -62,42 +97,48 @@ theorem optionMapM_le {α β : Type} {f g : α → Option β} (h : ∀ a, Spec.L
     simp only [Option.mapM_some]
     exact Spec.Le.map _ (h a)
 
-theorem meaning_le_gen {l l' : List tree.Node} (hp : l <+: l') :
+theorem meaning_le_gen {l l' : View} (hp : l.Sub l') :
     ∀ k k', k ≤ k' → ∀ id, Spec.Le (meaning l k id) (meaning l' k' id)
   | 0, _, _, _ => Spec.Le.none _
   | k + 1, 0, hk, _ => absurd hk (Nat.not_succ_le_zero k)
   | k + 1, k' + 1, hk, id => by
     have ih := meaning_le_gen hp k k' (Nat.le_of_succ_le_succ hk)
-    have ihm : ∀ ids : alloc.vec.Vec tree.NodeId,
-        Spec.Le (ids.val.mapM (meaning l k)) (ids.val.mapM (meaning l' k')) :=
-      fun ids => listMapM_le ih ids.val
+    have ihm : ∀ nl : tree.NodeList,
+        Spec.Le ((slice l.lists nl.start.val nl.len.val).bind (fun ids => ids.mapM (meaning l k)))
+          ((slice l'.lists nl.start.val nl.len.val).bind (fun ids => ids.mapM (meaning l' k'))) :=
+      fun nl => Spec.Le.bind (slice_le hp.2.1 _ _) (fun ids => listMapM_le ih ids)
+    have iho : ∀ a b : Nat, Spec.Le (slice l.ops a b) (slice l'.ops a b) :=
+      fun a b => slice_le hp.2.2 a b
     intro n h
     unfold meaning at h ⊢
-    cases hl : l[id.val]? with
+    cases hl : l.nodes[id.val]? with
     | none => rw [hl] at h; cases h
     | some x =>
       rw [hl] at h
-      obtain ⟨t, ht⟩ := hp
-      have hl' : l'[id.val]? = some x := by rw [← ht, List.getElem?_append_left ((Spec.lt_of_getElem?_some hl))]; exact hl
+      obtain ⟨t, ht⟩ := hp.1
+      have hl' : l'.nodes[id.val]? = some x := by
+        rw [← ht, List.getElem?_append_left ((Spec.lt_of_getElem?_some hl))]; exact hl
       rw [hl']
       rcases x with ⟨kind, range⟩
-      cases kind <;> simp only [] at h ⊢
+      cases kind <;> rename_i inner <;> cases inner
+      all_goals simp only [] at h ⊢
       all_goals first
         | exact h
+        | cases h
         | exact Spec.Le.map _ (ih _) _ h
         | exact Spec.Le.map _ (ihm _) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _))) _ h
-        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
+        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (iho _ _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
 
-theorem meaning_le {l l' : List tree.Node} (hp : l <+: l') (k : Nat) (id : tree.NodeId) :
+theorem meaning_le {l l' : View} (hp : l.Sub l') (k : Nat) (id : tree.NodeId) :
     Spec.Le (meaning l k id) (meaning l' k id) :=
   meaning_le_gen hp k k (Nat.le_refl k) id
 
-theorem Means.grow {l l' : List tree.Node} {id : tree.NodeId} {n : Spec.Node} (h : Means l id n)
-    (hp : l <+: l') : Means l' id n := by
+theorem Means.grow {l l' : View} {id : tree.NodeId} {n : Spec.Node} (h : Means l id n)
+    (hp : l.Sub l') : Means l' id n := by
   obtain ⟨k, hk⟩ := h
   exact ⟨k, meaning_le hp k id n hk⟩
 
@@ -125,14 +166,14 @@ theorem parseRule_zero {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : Lis
   simp [Spec.parseRule, Spec.run]
 
 def Agrees {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
-    (rule : Spec.Rule X) (p fuel : Nat) (nodes : List tree.Node) :
+    (rule : Spec.Rule X) (p fuel : Nat) (nodes : View) :
     core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
   | .Ok none => SpecAns st src toks rule p .noMatch
   | .Ok (some hit) => ∃ v, SpecAns st src toks rule p (.matched (.node v) hit.«end».val) ∧
     Means nodes hit.value v
   | .Err .InvalidSyntax => SpecAns st src toks rule p .error
   | .Err (.TooDeep _) => Spec.parseRule (Spec.grammar st) src toks fuel rule p = none
-  | .Err .TooLarge => U32.max < nodes.length
+  | .Err .TooLarge => nodes.Big
 
 def specRule {X : Type} : Memoized → Spec.Rule X
   | .SimpleStmt => .simple_stmt
@@ -156,19 +197,19 @@ abbrev Seeds := Memoized → Nat → Option (Spec.Res Spec.Value)
 def noSeeds : Seeds := fun _ _ => none
 
 def EntryOk {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat) (toks : List Spec.Tok)
-    (nodes : List tree.Node) (rule : Memoized) (i : Nat) : Memo → Prop
+    (nodes : View) (rule : Memoized) (i : Nat) : Memo → Prop
   | .Unknown => True
   | .NoMatch => SpecAns st src toks (specRule rule) i .noMatch
   | .Matched node e => ∃ v, SpecAns st src toks (specRule rule) i (.matched (.node v) e.val) ∧
     Means nodes node v
 
-def SeedOk (nodes : List tree.Node) : Spec.Res Spec.Value → Memo → Prop
+def SeedOk (nodes : View) : Spec.Res Spec.Value → Memo → Prop
   | .fail, .NoMatch => True
   | .ok (.val (.node v)) q, .Matched node e => e.val = q ∧ Means nodes node v
   | _, _ => False
 
 def MemoCorrect {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
-    (toks : List Spec.Tok) (seeds : Seeds) (nodes : List tree.Node) (memo : List MemoRow) : Prop :=
+    (toks : List Spec.Tok) (seeds : Seeds) (nodes : View) (memo : List MemoRow) : Prop :=
   (∀ rule i best, seeds rule i = some best → (specRule (X := X) rule).leftRecursive = true) ∧
   ∀ i (h : i < memo.length) rule,
     match seeds rule i with
@@ -176,8 +217,8 @@ def MemoCorrect {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
     | none => EntryOk st src toks nodes rule i (memoAt memo[i] rule)
 
 theorem EntryOk.grow {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
-    {toks : List Spec.Tok} {l l' : List tree.Node} {rule : Memoized} {i : Nat} {e : Memo}
-    (h : EntryOk st src toks l rule i e) (hp : l <+: l') : EntryOk st src toks l' rule i e := by
+    {toks : List Spec.Tok} {l l' : View} {rule : Memoized} {i : Nat} {e : Memo}
+    (h : EntryOk st src toks l rule i e) (hp : l.Sub l') : EntryOk st src toks l' rule i e := by
   cases e with
   | Unknown => trivial
   | NoMatch => exact h
@@ -185,15 +226,15 @@ theorem EntryOk.grow {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List 
     obtain ⟨v, h1, h2⟩ := h
     exact ⟨v, h1, h2.grow hp⟩
 
-theorem SeedOk.grow {l l' : List tree.Node} {best : Spec.Res Spec.Value} {e : Memo}
-    (h : SeedOk l best e) (hp : l <+: l') : SeedOk l' best e := by
+theorem SeedOk.grow {l l' : View} {best : Spec.Res Spec.Value} {e : Memo}
+    (h : SeedOk l best e) (hp : l.Sub l') : SeedOk l' best e := by
   match best, e, h with
   | .fail, .NoMatch, _ => trivial
   | .ok (.val (.node v)) q, .Matched node e, ⟨h1, h2⟩ => exact ⟨h1, h2.grow hp⟩
 
 theorem MemoCorrect.grow {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
-    {toks : List Spec.Tok} {seeds : Seeds} {l l' : List tree.Node} {memo : List MemoRow}
-    (h : MemoCorrect st src toks seeds l memo) (hp : l <+: l') :
+    {toks : List Spec.Tok} {seeds : Seeds} {l l' : View} {memo : List MemoRow}
+    (h : MemoCorrect st src toks seeds l memo) (hp : l.Sub l') :
     MemoCorrect st src toks seeds l' memo := by
   refine ⟨h.1, fun i hi rule => ?_⟩
   have h2 := h.2 i hi rule
@@ -203,7 +244,7 @@ theorem MemoCorrect.grow {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : L
   | none => exact fun h2 => h2.grow hp
 
 theorem MemoCorrect.unknown {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
-    (toks : List Spec.Tok) (nodes : List tree.Node) (memo : List MemoRow)
+    (toks : List Spec.Tok) (nodes : View) (memo : List MemoRow)
     (hu : ∀ i (h : i < memo.length) rule, memoAt memo[i] rule = .Unknown) :
     MemoCorrect st src toks noSeeds nodes memo := by
   refine ⟨fun _ _ _ h => by simp [noSeeds] at h, fun i hi rule => ?_⟩

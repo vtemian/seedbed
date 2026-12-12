@@ -31,15 +31,40 @@ def Room (toks : alloc.vec.Vec token.Token) : Prop :=
 
 def Good (toks : alloc.vec.Vec token.Token) (s : Parser) : Prop :=
   s.tokens = toks ∧ ∀ i (h : i < s.memo.val.length) rule,
-    MemoFits toks.val.length s.nodes.val.length i (memoAt s.memo.val[i] rule)
+    MemoFits toks.val.length s.arena.nodes.val.length i (memoAt s.memo.val[i] rule)
+
+structure View where
+  nodes : List tree.Node
+  lists : List tree.NodeId
+  ops : List tree.CmpOperator
+
+def treeView (t : tree.Tree) : View := ⟨t.nodes.val, t.lists.val, t.cmp_operators.val⟩
+
+def viewOf (s : Parser) : View := treeView s.arena
+
+def View.push (v : View) (n : tree.Node) : View := ⟨v.nodes ++ [n], v.lists, v.ops⟩
+
+def View.Sub (a b : View) : Prop := a.nodes <+: b.nodes ∧ a.lists <+: b.lists ∧ a.ops <+: b.ops
+
+def View.Big (v : View) : Prop :=
+  U32.max < v.nodes.length ∨ U32.max < v.lists.length ∨ U32.max < v.ops.length
+
+theorem View.Sub.refl (v : View) : v.Sub v :=
+  ⟨List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
+
+theorem View.Sub.trans {a b c : View} (h1 : a.Sub b) (h2 : b.Sub c) : a.Sub c :=
+  ⟨h1.1.trans h2.1, h1.2.1.trans h2.2.1, h1.2.2.trans h2.2.2⟩
+
+theorem View.Sub.push (v : View) (n : tree.Node) : v.Sub (v.push n) :=
+  ⟨List.prefix_append _ _, List.prefix_refl _, List.prefix_refl _⟩
 
 def Grow (s s' : Parser) : Prop :=
-  s'.memo.val.length = s.memo.val.length ∧ s.nodes.val <+: s'.nodes.val
+  s'.memo.val.length = s.memo.val.length ∧ (viewOf s).Sub (viewOf s')
 
 def HitOk (toks : alloc.vec.Vec token.Token) (pos : Usize) (s : Parser) :
     core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
   | .Ok (some hit) => pos.val ≤ hit.«end».val ∧ hit.«end».val ≤ toks.val.length ∧
-    hit.value.val < s.nodes.val.length
+    hit.value.val < s.arena.nodes.val.length
   | .Ok none => True
   | .Err _ => True
 
@@ -53,7 +78,7 @@ def Post (toks : alloc.vec.Vec token.Token) (pos : Usize) (s : Parser)
     (out : core.result.Result (Option (Hit tree.NodeId)) error.ParseError × Parser) : Prop :=
   Good toks out.2 ∧ Grow s out.2 ∧ HitOk toks pos out.2 out.1
 
-theorem Grow.refl (s : Parser) : Grow s s := ⟨rfl, List.prefix_refl _⟩
+theorem Grow.refl (s : Parser) : Grow s s := ⟨rfl, View.Sub.refl _⟩
 
 theorem Grow.trans {s1 s2 s3 : Parser} (h1 : Grow s1 s2) (h2 : Grow s2 s3) : Grow s1 s3 :=
   ⟨h2.1.trans h1.1, h1.2.trans h2.2⟩
@@ -62,7 +87,7 @@ theorem HitOk.mono {toks : alloc.vec.Vec token.Token} {pos : Usize} {s s' : Pars
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
     (h : HitOk toks pos s r) (g : Grow s s') : HitOk toks pos s' r := by
   match r with
-  | .Ok (some hit) => exact ⟨h.1, h.2.1, Nat.lt_of_lt_of_le h.2.2 g.2.length_le⟩
+  | .Ok (some hit) => exact ⟨h.1, h.2.1, Nat.lt_of_lt_of_le h.2.2 g.2.1.length_le⟩
   | .Ok none => trivial
   | .Err _ => trivial
 
@@ -145,7 +170,7 @@ theorem matched_spec {T : Type} (value : T) (e : Usize) :
 @[step]
 theorem memo_get_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
     (rule : Memoized) (hg : Good toks s) :
-    memo_get s pos rule ⦃ m => MemoFits toks.val.length s.nodes.val.length pos.val m ⦄ := by
+    memo_get s pos rule ⦃ m => MemoFits toks.val.length s.arena.nodes.val.length pos.val m ⦄ := by
   unfold memo_get
   dsimp only
   split
@@ -166,7 +191,7 @@ theorem memo_found_spec (e : Memo) : memo_found e ⦃ r => r = memoRes e ⦄ := 
   cases e <;> simp [no_match, matched, memoRes]
 
 theorem hitOk_memoRes {toks : alloc.vec.Vec token.Token} {pos : Usize} {s : Parser} {e : Memo}
-    (h : MemoFits toks.val.length s.nodes.val.length pos.val e) : HitOk toks pos s (memoRes e) := by
+    (h : MemoFits toks.val.length s.arena.nodes.val.length pos.val e) : HitOk toks pos s (memoRes e) := by
   cases e with
   | Matched node e => exact ⟨h.2.1, h.2.2, h.1⟩
   | NoMatch => trivial
@@ -181,7 +206,7 @@ theorem MemoFits.mono {len count count' i : Nat} {e : Memo} (h : MemoFits len co
 
 theorem Good.more {toks : alloc.vec.Vec token.Token} {s s' : Parser} (h : Good toks s)
     (ht : s'.tokens = s.tokens) (hm : s'.memo = s.memo)
-    (hn : s.nodes.val.length ≤ s'.nodes.val.length) : Good toks s' := by
+    (hn : s.arena.nodes.val.length ≤ s'.arena.nodes.val.length) : Good toks s' := by
   refine ⟨ht.trans h.1, ?_⟩
   intro i hi rule
   have hi' : i < s.memo.val.length := by rw [← hm]; exact hi
@@ -205,18 +230,18 @@ theorem row_put_spec (P : Memo → Prop) (row : MemoRow) (rule : Memoized) (e : 
 @[step]
 theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
     (rule : Memoized) (e : Memo) (hg : Good toks s)
-    (he : MemoFits toks.val.length s.nodes.val.length pos.val e) :
-    memo_put s pos rule e ⦃ s' => Good toks s' ∧ Grow s s' ∧ s'.nodes = s.nodes ⦄ := by
+    (he : MemoFits toks.val.length s.arena.nodes.val.length pos.val e) :
+    memo_put s pos rule e ⦃ s' => Good toks s' ∧ Grow s s' ∧ s'.arena = s.arena ⦄ := by
   unfold memo_put
   dsimp only
   split
   · rename_i hlt
     step as ⟨mr, hmr⟩
-    step with row_put_spec (MemoFits toks.val.length s.nodes.val.length pos.val) mr rule e
+    step with row_put_spec (MemoFits toks.val.length s.arena.nodes.val.length pos.val) mr rule e
       (by rw [hmr]; exact fun r => hg.2 pos.val (by scalar_tac) r) he as ⟨mr1, hmr1⟩
     step as ⟨x, back, hx, hback⟩
     subst hback
-    refine ⟨⟨hg.1, ?_⟩, ⟨by simp, List.prefix_refl _⟩⟩
+    refine ⟨⟨hg.1, ?_⟩, ⟨by simp, View.Sub.refl _⟩⟩
     intro i hi rule'
     simp only [alloc.vec.Vec.set_val_eq, List.length_set] at hi ⊢
     rw [List.getElem_set]
@@ -249,31 +274,72 @@ theorem remember_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usi
       rw [state1_post2]
       exact hf
 
+theorem treeView_nodes {t t' : tree.Tree} {n : tree.Node} (h : treeView t' = (treeView t).push n) :
+    t'.nodes.val = t.nodes.val ++ [n] :=
+  congrArg View.nodes h
+
+theorem viewOf_nodes {s s' : Parser} {n : tree.Node} (h : viewOf s' = (viewOf s).push n) :
+    s'.arena.nodes.val = s.arena.nodes.val ++ [n] :=
+  congrArg View.nodes h
+
+@[step]
+theorem tree_push_spec (t : tree.Tree) (n : tree.Node) (h32 : U32.max < Usize.max) :
+    tree.Tree.push t n ⦃ r t' => (r = .Err .TooLarge ∧ t' = t ∧ U32.max < t.nodes.val.length) ∨
+      ∃ id, r = .Ok id ∧ id.val = t.nodes.val.length ∧ treeView t' = (treeView t).push n ⦄ := by
+  unfold tree.Tree.push
+  step as ⟨r, hr1, hr2⟩
+  cases r with
+  | Ok index =>
+    simp only []
+    have hle : t.nodes.len.val ≤ U32.max := by
+      by_contra hc'
+      have h2 := hr2 (by scalar_tac)
+      cases h2
+    obtain ⟨x, hx, hxv⟩ := hr1 hle
+    injection hx with hx
+    subst hx
+    step as ⟨v, hv⟩
+    refine Or.inr ⟨index, rfl, by scalar_tac, ?_⟩
+    simp only [treeView, View.push, hv]
+  | Err e =>
+    simp only [WP.spec_ok]
+    refine Or.inl ⟨rfl, rfl, ?_⟩
+    by_contra hc'
+    obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
+    cases hx
+
+@[step]
+theorem node_range_spec (s : Parser) (start e : Usize) : action.node_range s start e ⦃ _ => True ⦄ := by
+  unfold action.node_range
+  step*
+
+theorem push_post (toks : alloc.vec.Vec token.Token) (s : Parser) (n : tree.Node) (hg : Good toks s)
+    (r : core.result.Result tree.NodeId error.ParseError) (t' : tree.Tree)
+    (h : (r = .Err .TooLarge ∧ t' = s.arena ∧ U32.max < s.arena.nodes.val.length) ∨
+      ∃ id, r = .Ok id ∧ id.val = s.arena.nodes.val.length ∧ treeView t' = (treeView s.arena).push n) :
+    Good toks { s with arena := t' } ∧ Grow s { s with arena := t' } ∧
+      ∀ id, r = .Ok id → id.val < t'.nodes.val.length := by
+  rcases h with ⟨rfl, rfl, _⟩ | ⟨id, rfl, hid, hv⟩
+  · exact ⟨hg, Grow.refl s, fun id h => by cases h⟩
+  · have hn := treeView_nodes hv
+    refine ⟨Good.more hg rfl rfl (by simp [hn]), ⟨rfl, ?_⟩, ?_⟩
+    · show View.Sub (treeView s.arena) (treeView t')
+      rw [hv]
+      exact View.Sub.push _ _
+    · intro id' h
+      injection h with h
+      subst h
+      simp [hn, hid]
+
 @[step]
 theorem add_node_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (kind : tree.NodeKind)
     (start e : Usize) (hg : Good toks s) (hroom : Room toks) :
     action.add_node s kind start e ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      ∀ id, r = .Ok id → id.val < s'.nodes.val.length ⦄ := by
+      ∀ id, r = .Ok id → id.val < s'.arena.nodes.val.length ⦄ := by
   unfold action.add_node
-  step*
-  · rename_i hr
-    have hle : s.nodes.len.val ≤ U32.max := by
-      by_contra hc
-      have h2 := r_post1 (by scalar_tac)
-      rw [h2] at hr
-      cases hr
-    obtain ⟨x, hx, hxv⟩ := r_post hle
-    rw [hr] at hx
-    injection hx with hx
-    subst hx
-    refine ⟨Good.more hg rfl rfl (by rw [v_post]; simp), ⟨rfl, by rw [v_post]; exact List.prefix_append _ _⟩, ?_⟩
-    intro id hid
-    injection hid with hid
-    subst hid
-    rw [v_post]
-    simp only [List.length_append, List.length_singleton]
-    scalar_tac
-  · exact ⟨hg, Grow.refl s, fun id h => by cases h⟩
+  step as ⟨range⟩
+  step with tree_push_spec s.arena _ hroom.1 as ⟨r, t', h⟩
+  exact push_post toks s _ hg r t' h
 
 def unbranch {T E : Type} :
     core.ops.control_flow.ControlFlow (core.result.Result Never E) T → core.result.Result T E

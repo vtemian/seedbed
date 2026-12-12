@@ -29,19 +29,250 @@ theorem finish_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (kind : tree
   unfold action.finish
   auto_total
 
+theorem push_list_loop_spec (v : alloc.vec.Vec tree.NodeId) (items : Slice tree.NodeId) (start : U32)
+    (index : Usize) (h32 : U32.max < Usize.max) (hs : start.val ≤ v.val.length) :
+    tree.Tree.push_list_loop v items start index ⦃ r v' => v.val <+: v'.val ∧
+      ∀ e, r = .Err e → U32.max < v'.val.length ⦄ := by
+  unfold tree.Tree.push_list_loop
+  dsimp only
+  split
+  · step as ⟨r, hr1, hr2⟩
+    cases r with
+    | Ok x =>
+      simp only []
+      have hle : v.len.val ≤ U32.max := by
+        by_contra hc'
+        have h2 := hr2 (by scalar_tac)
+        cases h2
+      step as ⟨y, hy⟩
+      step as ⟨w, hw⟩
+      step as ⟨i1, hi1⟩
+      step with push_list_loop_spec w items start i1 h32 (by rw [hw]; simp; scalar_tac) as ⟨r1, v1, hp1, he1⟩
+      refine ⟨List.IsPrefix.trans ?_ hp1, he1⟩
+      rw [hw]
+      exact List.prefix_append _ _
+    | Err e =>
+      simp only [WP.spec_ok]
+      refine ⟨List.prefix_refl _, fun _ _ => ?_⟩
+      by_contra hc'
+      obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
+      cases hx
+  · step as ⟨r, hr1, hr2⟩
+    cases r with
+    | Ok x =>
+      simp only []
+      have hle : v.len.val ≤ U32.max := by
+        by_contra hc'
+        have h2 := hr2 (by scalar_tac)
+        cases h2
+      obtain ⟨y, hy, hyv⟩ := hr1 hle
+      injection hy with hy
+      subst hy
+      step*
+      refine ⟨List.prefix_refl _, fun e h => ?_⟩
+      cases h
+    | Err e =>
+      simp only [WP.spec_ok]
+      refine ⟨List.prefix_refl _, fun _ _ => ?_⟩
+      by_contra hc'
+      obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
+      cases hx
+termination_by items.length - index.val
+decreasing_by scalar_decr_tac
+
+theorem push_cmp_operators_loop_spec (v : alloc.vec.Vec tree.CmpOperator) (items : Slice tree.CmpOperator) (start : U32)
+    (index : Usize) (h32 : U32.max < Usize.max) (hs : start.val ≤ v.val.length) :
+    tree.Tree.push_cmp_operators_loop v items start index ⦃ r v' => v.val <+: v'.val ∧
+      ∀ e, r = .Err e → U32.max < v'.val.length ⦄ := by
+  unfold tree.Tree.push_cmp_operators_loop
+  dsimp only
+  split
+  · step as ⟨r, hr1, hr2⟩
+    cases r with
+    | Ok x =>
+      simp only []
+      have hle : v.len.val ≤ U32.max := by
+        by_contra hc'
+        have h2 := hr2 (by scalar_tac)
+        cases h2
+      step as ⟨y, hy⟩
+      step as ⟨w, hw⟩
+      step as ⟨i1, hi1⟩
+      step with push_cmp_operators_loop_spec w items start i1 h32 (by rw [hw]; simp; scalar_tac) as ⟨r1, v1, hp1, he1⟩
+      refine ⟨List.IsPrefix.trans ?_ hp1, he1⟩
+      rw [hw]
+      exact List.prefix_append _ _
+    | Err e =>
+      simp only [WP.spec_ok]
+      refine ⟨List.prefix_refl _, fun _ _ => ?_⟩
+      by_contra hc'
+      obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
+      cases hx
+  · step as ⟨r, hr1, hr2⟩
+    cases r with
+    | Ok x =>
+      simp only []
+      have hle : v.len.val ≤ U32.max := by
+        by_contra hc'
+        have h2 := hr2 (by scalar_tac)
+        cases h2
+      obtain ⟨y, hy, hyv⟩ := hr1 hle
+      injection hy with hy
+      subst hy
+      step*
+      refine ⟨List.prefix_refl _, fun e h => ?_⟩
+      cases h
+    | Err e =>
+      simp only [WP.spec_ok]
+      refine ⟨List.prefix_refl _, fun _ _ => ?_⟩
+      by_contra hc'
+      obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
+      cases hx
+termination_by items.length - index.val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem push_list_spec (t : tree.Tree) (items : Slice tree.NodeId) (h32 : U32.max < Usize.max) :
+    tree.Tree.push_list t items ⦃ r t' => (treeView t).Sub (treeView t') ∧ t'.nodes = t.nodes ∧
+      ∀ e, r = .Err e → (treeView t').Big ⦄ := by
+  unfold tree.Tree.push_list
+  step as ⟨r, hr1, hr2⟩
+  cases r with
+  | Ok x =>
+    simp only []
+    have hle : t.lists.len.val ≤ U32.max := by
+      by_contra hc'
+      have h2 := hr2 (by scalar_tac)
+      cases h2
+    obtain ⟨y, hy, hyv⟩ := hr1 hle
+    injection hy with hy
+    subst hy
+    step with push_list_loop_spec t.lists items x 0#usize h32 (by scalar_tac) as ⟨r1, v1, hp1, he1⟩
+    exact ⟨⟨List.prefix_refl _, hp1, List.prefix_refl _⟩, fun e h => Or.inr (Or.inl (he1 e h))⟩
+  | Err e =>
+    simp only [WP.spec_ok]
+    refine ⟨View.Sub.refl _, rfl, fun _ _ => Or.inr (Or.inl ?_)⟩
+    show U32.max < t.lists.val.length
+    by_contra hc'
+    obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
+    cases hx
+
+@[step]
+theorem push_cmp_operators_spec (t : tree.Tree) (items : Slice tree.CmpOperator)
+    (h32 : U32.max < Usize.max) :
+    tree.Tree.push_cmp_operators t items ⦃ r t' => (treeView t).Sub (treeView t') ∧ t'.nodes = t.nodes ∧
+      ∀ e, r = .Err e → (treeView t').Big ⦄ := by
+  unfold tree.Tree.push_cmp_operators
+  step as ⟨r, hr1, hr2⟩
+  cases r with
+  | Ok x =>
+    simp only []
+    have hle : t.cmp_operators.len.val ≤ U32.max := by
+      by_contra hc'
+      have h2 := hr2 (by scalar_tac)
+      cases h2
+    obtain ⟨y, hy, hyv⟩ := hr1 hle
+    injection hy with hy
+    subst hy
+    step with push_cmp_operators_loop_spec t.cmp_operators items x 0#usize h32 (by scalar_tac) as
+      ⟨r1, v1, hp1, he1⟩
+    exact ⟨⟨List.prefix_refl _, List.prefix_refl _, hp1⟩, fun e h => Or.inr (Or.inr (he1 e h))⟩
+  | Err e =>
+    simp only [WP.spec_ok]
+    refine ⟨View.Sub.refl _, rfl, fun _ _ => Or.inr (Or.inr ?_)⟩
+    show U32.max < t.cmp_operators.val.length
+    by_contra hc'
+    obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
+    cases hx
+
+theorem list_post (toks : alloc.vec.Vec token.Token) (s : Parser) (hg : Good toks s) (t' : tree.Tree)
+    (hs : (treeView s.arena).Sub (treeView t')) (hn : t'.nodes = s.arena.nodes) :
+    Good toks { s with arena := t' } ∧ Grow s { s with arena := t' } ∧ ({ s with arena := t' } : Parser).memo = s.memo :=
+  ⟨Good.more hg rfl rfl (by rw [hn]), ⟨rfl, hs⟩, rfl⟩
+
+@[step]
+theorem add_list_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (items : Slice tree.NodeId)
+    (hg : Good toks s) (hr : Room toks) :
+    action.add_list s items ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
+      ∀ e, r = .Err e → (viewOf s').Big ⦄ := by
+  unfold action.add_list
+  step with push_list_spec s.arena items hr.1 as ⟨r, t', hs, hn, he⟩
+  exact ⟨(list_post toks s hg t' hs hn).1, (list_post toks s hg t' hs hn).2.1, he⟩
+
+@[step]
+theorem add_cmp_operators_spec (toks : alloc.vec.Vec token.Token) (s : Parser)
+    (items : Slice tree.CmpOperator) (hg : Good toks s) (hr : Room toks) :
+    action.add_cmp_operators s items ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
+      ∀ e, r = .Err e → (viewOf s').Big ⦄ := by
+  unfold action.add_cmp_operators
+  step with push_cmp_operators_spec s.arena items hr.1 as ⟨r, t', hs, hn, he⟩
+  exact ⟨(list_post toks s hg t' hs hn).1, (list_post toks s hg t' hs hn).2.1, he⟩
+
+@[step]
+theorem add_name_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (ctx : tree.ExprContext)
+    (pos : Usize) (hg : Good toks s) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    action.add_name s ctx pos ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ id, r = .Ok id → id.val < s'.arena.nodes.val.length ⦄ := by
+  unfold action.add_name
+  step as ⟨i, hi⟩
+  step as ⟨range⟩
+  step with tree_push_spec s.arena _ hr.1 as ⟨r, t', h⟩
+  exact push_post toks s _ hg r t' h
+
 @[step]
 theorem store_name_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     action.store_name s pos ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      ∀ id, r = .Ok id → id.val < s'.nodes.val.length ⦄ := by
+      ∀ id, r = .Ok id → id.val < s'.arena.nodes.val.length ⦄ := by
   unfold action.store_name
   step*
 
+theorem has_float_mark_loop_spec (source : Slice U8) (e index : Usize) :
+    action.has_float_mark_loop source e index ⦃ _ => True ⦄ := by
+  unfold action.has_float_mark_loop
+  dsimp only
+  split
+  · split
+    · step*
+    · simp
+  · simp
+termination_by e.val - index.val
+decreasing_by scalar_decr_tac
+
 @[step]
-theorem constant_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (value : tree.Constant)
+theorem has_float_mark_spec (source : Slice U8) (start e : Usize) :
+    action.has_float_mark source start e ⦃ _ => True ⦄ := by
+  unfold action.has_float_mark
+  exact has_float_mark_loop_spec source e start
+
+@[step]
+theorem number_kind_spec (source : Slice U8) (range : text.TextRange) :
+    action.number_kind source range ⦃ _ => True ⦄ := by
+  unfold action.number_kind
+  step*
+
+@[step]
+theorem push_constant_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (value : tree.Literal)
     (pos : Usize) (hg : Good toks s) (hr : Room toks) (hp : pos.val < toks.val.length) :
-    expression.constant s value pos ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.constant
+    action.push_constant s value pos ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold action.push_constant
+  step with tree_push_spec s.arena _ hr.1 as ⟨r, t', h⟩
+  have hq := push_post toks s _ hg r t' h
+  step*
+  all_goals close_side
+
+@[step]
+theorem add_constant_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (literal : tree.LiteralKind)
+    (pos : Usize) (hg : Good toks s) (hr : Room toks) (hp : pos.val < toks.val.length) :
+    action.add_constant s literal pos ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold action.add_constant
+  step*
+
+@[step]
+theorem add_number_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
+    (pos : Usize) (hg : Good toks s) (hr : Room toks) (hp : pos.val < toks.val.length) :
+    action.add_number src s pos ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold action.add_number
   step*
 
 @[step]

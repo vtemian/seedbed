@@ -518,7 +518,7 @@ theorem memoized_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Sli
 theorem grow_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (rule : Memoized) (best : Memo) (best_end : Usize) (hg : Good toks s) (hD : AllD toks b)
     (hr : Room toks) (hp : pos.val ≤ toks.val.length)
-    (hbest : MemoFits toks.val.length s.nodes.val.length pos.val best) :
+    (hbest : MemoFits toks.val.length s.arena.nodes.val.length pos.val best) :
     grow_loop src s pos b rule best best_end ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold grow_loop
   step*
@@ -1017,7 +1017,7 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → memoized src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   grow_loop : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized) (best : Memo)
     (best_end : Usize), Good toks s → pos.val ≤ toks.val.length →
-    MemoFits toks.val.length s.nodes.val.length pos.val best →
+    MemoFits toks.val.length s.arena.nodes.val.length pos.val best →
     grow_loop src s pos b rule best best_end ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   grow : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized), Good toks s →
     pos.val ≤ toks.val.length → grow src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄

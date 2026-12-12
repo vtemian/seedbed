@@ -205,52 +205,38 @@ theorem finish_range (toks : alloc.vec.Vec token.Token) (s : Parser) (kind : tre
     (pos e : Usize) (hg : Good toks s) (hr : Room toks) (hlt : pos.val < e.val)
     (he : e.val ≤ toks.val.length) :
     action.finish s kind pos e ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
-      ((r = .Err .TooLarge ∧ U32.max < s'.nodes.val.length) ∨ ∃ id, r = .Ok (some ⟨id, e⟩) ∧
-        id.val = s.nodes.val.length ∧ ∃ h1 : pos.val < toks.val.length,
+      ((r = .Err .TooLarge ∧ (viewOf s').Big) ∨ ∃ id, r = .Ok (some ⟨id, e⟩) ∧
+        id.val = s.arena.nodes.val.length ∧ ∃ h1 : pos.val < toks.val.length,
         ∃ h2 : e.val - 1 < toks.val.length,
-        s'.nodes.val = s.nodes.val ++ [⟨kind, ⟨(toks.val[pos.val]).range.start,
-          (toks.val[e.val - 1]).range.«end»⟩⟩]) ⦄ := by
+        viewOf s' = (viewOf s).push ⟨kind, ⟨(toks.val[pos.val]).range.start,
+          (toks.val[e.val - 1]).range.«end»⟩⟩) ⦄ := by
   have ht := hg.1
   have hpl : pos.val < s.tokens.val.length := by rw [ht]; scalar_tac
-  unfold action.finish action.add_node
+  unfold action.finish action.add_node action.node_range
   step with start_offset_exact s pos hpl as ⟨a, ha⟩
   step with end_offset_range s pos e hlt (by rw [ht]; exact he) as ⟨c, hc1, hc⟩
-  step as ⟨r, hr1, hr2⟩
-  cases r with
-  | Ok index =>
-    simp only []
-    have hle : s.nodes.len.val ≤ U32.max := by
-      by_contra hc'
-      have h2 := hr2 (by scalar_tac)
-      cases h2
-    obtain ⟨x, hx, hxv⟩ := hr1 hle
-    injection hx with hx
-    subst hx
-    step as ⟨v, hv⟩
-    step*
-    all_goals first
-      | (cases residual with
-         | Ok x => exact nomatch x
-         | Err _ => simp_all [unbranch])
-      | (refine ⟨Good.more hg rfl rfl (by rw [hv]; simp),
-          ⟨rfl, by rw [hv]; exact List.prefix_append _ _⟩,
-          Or.inr ⟨index, by simp_all [unbranch], by scalar_tac, by rw [← ht]; exact hpl,
-            by rw [← ht]; exact hc1, ?_⟩⟩
-         rw [hv, ha, hc]
-         subst ht
-         rfl)
-  | Err e =>
-    simp only []
-    have hgt : U32.max < s.nodes.val.length := by
-      by_contra hc'
-      obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
-      cases hx
-    step*
+  step with tree_push_spec s.arena _ hr.1 as ⟨x, hp⟩
+  obtain ⟨r, t'⟩ := x
+  simp only [] at hp
+  have hq := push_post toks s _ hg r t' hp
+  rcases hp with ⟨rfl, rfl, hgt⟩ | ⟨id, rfl, hid, hv⟩
+  · step*
     all_goals first
       | (simp_all [unbranch]; done)
       | (cases residual with
          | Ok x => exact nomatch x
-         | Err _ => simp_all [unbranch, resErr, Grow.refl])
+         | Err _ => simp_all [unbranch, resErr, View.Big, viewOf, treeView])
+  · step*
+    all_goals first
+      | (cases residual with
+         | Ok x => exact nomatch x
+         | Err _ => simp_all [unbranch])
+      | (refine ⟨hq.1, hq.2.1, Or.inr ⟨id, by simp_all [unbranch], hid, by rw [← ht]; exact hpl,
+            by rw [← ht]; exact hc1, ?_⟩⟩
+         show treeView t' = _
+         rw [hv, ha, hc]
+         subst ht
+         rfl)
 
 def unaryKind : expression.Unary → token.TokenKind
   | .Not => .KwNot
@@ -265,7 +251,7 @@ def unaryOpOf : expression.Unary → tree.UnaryOperator
   | .Invert => .Invert
 
 def UPost {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
-    (src : Slice U8) (which : expression.Unary) (pos b : Nat) (nodes : List tree.Node) :
+    (src : Slice U8) (which : expression.Unary) (pos b : Nat) (nodes : View) :
     core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
   | .Ok none => Spec.kindAt (specToks toks) pos ≠ some (unaryKind which) ∨
     (Spec.kindAt (specToks toks) pos = some (unaryKind which) ∧
@@ -277,16 +263,18 @@ def UPost {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec t
     SpecAns st (specSrc src) (specToks toks) .factor (pos + 1) .error
   | .Err (.TooDeep _) => b = 0 ∨ (Spec.kindAt (specToks toks) pos = some (unaryKind which) ∧
     Spec.parseRule (Spec.grammar st) (specSrc src) (specToks toks) ((b - 1) / 2) .factor (pos + 1) = none)
-  | .Err .TooLarge => U32.max < nodes.length
+  | .Err .TooLarge => nodes.Big
 
-theorem unary_means (l : List tree.Node) (id operand : tree.NodeId) (op : tree.UnaryOperator)
-    (range : text.TextRange) (v : Spec.Node) (hid : id.val = l.length) (hv : Means l operand v) :
-    Means (l ++ [⟨.UnaryOp op operand, range⟩]) id (.unaryOp op v (specSpan range)) := by
+theorem unary_means (l : View) (id operand : tree.NodeId) (op : tree.UnaryOperator)
+    (range : text.TextRange) (v : Spec.Node) (hid : id.val = l.nodes.length) (hv : Means l operand v) :
+    Means (l.push ⟨.Expr (.UnaryOp op operand), range⟩) id (.unaryOp op v (specSpan range)) := by
   obtain ⟨k, hk⟩ := hv
   refine ⟨k + 1, ?_⟩
-  simp only [meaning, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
+  rw [meaning]
+  simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
     List.getElem?_cons_zero]
-  rw [meaning_le (List.prefix_append _ _) k operand v hk]
+  rw [show meaning ⟨l.nodes ++ [⟨.Expr (.UnaryOp op operand), range⟩], l.lists, l.ops⟩ k operand = some v from
+    meaning_le (View.Sub.push l _) k operand v hk]
   rfl
 
 theorem extra_range (toks : alloc.vec.Vec token.Token) (p e : Nat) (hp : p < toks.val.length)
@@ -339,12 +327,12 @@ theorem unary_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.
     (src : Slice U8) (seeds : Seeds) (s : Parser) (pos b : Usize) (which : expression.Unary)
     (hw : which = .Plus ∨ which = .Minus ∨ which = .Invert) (hfit : SeedsFit (X := X) .factor seeds pos.val)
     (he : EndsEof toks) (hml : s.memo.val.length = toks.val.length) (hg : Good toks s) (hr : Room toks)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val)
+    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (hF : ∀ b', b'.val + 1 = b.val → RuleSpec st toks src .factor expression.parse_factor b') :
     expression.unary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧
-      Solid toks r ∧ IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds s'.nodes.val s'.memo.val) ∧
-      UPost st toks src which pos.val b.val s'.nodes.val r ∧ IfOk r (MemoSolid toks s'.memo.val) ⦄ := by
+      Solid toks r ∧ IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
+      UPost st toks src which pos.val b.val (viewOf s') r ∧ IfOk r (MemoSolid toks s'.memo.val) ⦄ := by
   have ht := hg.1
   unfold expression.unary
   step with descend_full as ⟨r0, hr0⟩
@@ -394,17 +382,17 @@ theorem unary_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.
               have hlt2 : pos.val < operand.«end».val := by have := g3.1; scalar_tac
               step with finish_range toks s1 _ pos operand.«end» g1 hr hlt2 g3.2.1 as
                 ⟨r2, s2, f1, f2, f3, f4⟩
-              have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds s2.nodes.val s2.memo.val := by
+              have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val := by
                 rw [f3]; exact MemoCorrect.grow g5 f2.2
               rcases f4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hpl, hel, hn⟩
               · exact ⟨f1, g2.trans f2, trivial, trivial, trivial, hlen, trivial⟩
               · obtain ⟨v, hsa, hmv⟩ := g6
                 have hsol := g4
                 obtain ⟨hs0, hs1, hs2⟩ := hsol
-                refine ⟨f1, g2.trans f2, ⟨by scalar_tac, g3.2.1, by rw [hn]; simp [hid]⟩, g4, hm2,
+                refine ⟨f1, g2.trans f2, ⟨by scalar_tac, g3.2.1, by rw [viewOf_nodes hn]; simp [hid]⟩, g4, hm2,
                   ⟨hk', v, by rw [← hi]; exact hsa, ?_⟩, by rw [f3]; exact g7⟩
                 rw [extra_range toks pos.val operand.«end».val hpl hel hs0 hs2, hn]
-                exact unary_means _ _ _ _ _ _ hid hmv
+                exact unary_means (viewOf s1) _ _ _ _ _ hid hmv
           | Break residual =>
             cases residual with
             | Ok y => exact nomatch y
@@ -447,7 +435,7 @@ theorem unary_alt (which : expression.Unary)
 
 theorem unary_exit {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (which : expression.Unary)
-    (hw : which = .Plus ∨ which = .Minus ∨ which = .Invert) (p b : Nat) (nodes : List tree.Node)
+    (hw : which = .Plus ∨ which = .Minus ∨ which = .Invert) (p b : Nat) (nodes : View)
     (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError)
     (hu : UPost st toks src which p b nodes r) (hne : r ≠ .Ok none) :
     Agrees st (specSrc src) (specToks toks) .factor p ((b + 1) / 2) nodes r := by
@@ -470,7 +458,7 @@ theorem unary_exit {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.
         exact spec_factor_none st _ _ _ p _ _ hop hk (run_none_of_parseRule hn)
 
 theorem factor_from_power {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : List Nat)
-    (toks : List Spec.Tok) (p b : Nat) (nodes : List tree.Node)
+    (toks : List Spec.Tok) (p b : Nat) (nodes : View)
     (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError)
     (hF : ∀ k op, UnaryAlt k op → Spec.kindAt toks p ≠ some k ∨
       (Spec.kindAt toks p = some k ∧ SpecAns st src toks .factor (p + 1) .noMatch))
@@ -486,7 +474,7 @@ theorem factor_from_power {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : 
     exact parseRule_none_le st src toks (by scalar_tac) (t1 _ h)
 
 theorem unary_none_alt {X : Type} [DecidableEq X] (st : Spec.Stubs X)
-    (toks : alloc.vec.Vec token.Token) (src : Slice U8) (p b1 b2 b3 : Nat) (n1 n2 n3 : List tree.Node)
+    (toks : alloc.vec.Vec token.Token) (src : Slice U8) (p b1 b2 b3 : Nat) (n1 n2 n3 : View)
     (h1 : UPost st toks src .Plus p b1 n1 (.Ok none)) (h2 : UPost st toks src .Minus p b2 n2 (.Ok none))
     (h3 : UPost st toks src .Invert p b3 n3 (.Ok none)) :
     ∀ k op, UnaryAlt k op → Spec.kindAt (specToks toks) p ≠ some k ∨
@@ -502,7 +490,7 @@ theorem factor_raw_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds) (s : Parser) (pos b : Usize)
     (hg : Good toks s) (hr : Room toks) (hp : pos.val < toks.val.length)
     (hml : s.memo.val.length = toks.val.length) (he : EndsEof toks) (hfit : SeedsFit (X := X) .factor seeds pos.val)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val)
+    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (hF : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .factor expression.parse_factor c)
     (hP : RuleSpec st toks src .power expression.parse_power b) :
@@ -627,7 +615,7 @@ theorem parse_factor_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
           subst k1
           refine ⟨u1, g2.trans u2, ?_, g4, u3, ?_, u4⟩
           · exact g3.mono u2
-          · rw [k3]; exact g6
+          · rw [show viewOf s2 = viewOf s1 by simp only [viewOf, k3]]; exact g6
         | Break residual =>
           cases residual with
           | Ok y => exact nomatch y

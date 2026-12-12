@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use super::action::{finish, seq_extend, singleton_seq};
+use super::action::{add_list, finish, seq_extend, singleton_seq};
 use super::expression::{parse_expression, parse_star_expressions};
 use super::{
     Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item, matched,
@@ -8,7 +8,7 @@ use super::{
 };
 use crate::error::ParseError;
 use crate::token::TokenKind;
-use crate::tree::{NodeId, NodeKind};
+use crate::tree::{Mod, NodeId, NodeKind, Stmt};
 
 #[derive(Clone, Copy)]
 enum KeywordStatement {
@@ -40,7 +40,14 @@ pub(super) fn parse_file(
     if !at(state, after, TokenKind::EndOfFile) {
         return no_match();
     }
-    finish(state, NodeKind::Module { body }, pos, after + 1)
+    let body = add_list(state, &body)?;
+    let type_ignores = add_list(state, &Vec::new())?;
+    finish(
+        state,
+        NodeKind::Mod(Mod::Module { body, type_ignores }),
+        pos,
+        after + 1,
+    )
 }
 
 pub(super) fn parse_statements(
@@ -250,7 +257,12 @@ fn expression_statement(
     let Some(value) = found else {
         return no_match();
     };
-    finish(state, NodeKind::Expr { value: value.value }, pos, value.end)
+    finish(
+        state,
+        NodeKind::Stmt(Stmt::Expr { value: value.value }),
+        pos,
+        value.end,
+    )
 }
 
 fn starts_keyword_statement(state: &Parser, pos: usize, which: KeywordStatement) -> bool {
@@ -306,7 +318,7 @@ pub(super) fn parse_pass_stmt(
     if !at(state, pos, TokenKind::KwPass) {
         return no_match();
     }
-    finish(state, NodeKind::Pass, pos, pos + 1)
+    finish(state, NodeKind::Stmt(Stmt::Pass), pos, pos + 1)
 }
 
 pub(super) fn parse_compound_stmt(
@@ -368,10 +380,10 @@ pub(super) fn parse_raise_stmt(
     if !at(state, pos, TokenKind::KwRaise) {
         return no_match();
     }
-    let kind = NodeKind::Raise {
+    let kind = NodeKind::Stmt(Stmt::Raise {
         exc: None,
         cause: None,
-    };
+    });
     finish(state, kind, pos, pos + 1)
 }
 
@@ -393,10 +405,10 @@ fn raise_with_exception(
         Some(hit) => (Some(hit.value), hit.end),
         None => (None, exc.end),
     };
-    let kind = NodeKind::Raise {
+    let kind = NodeKind::Stmt(Stmt::Raise {
         exc: Some(exc.value),
         cause,
-    };
+    });
     finish(state, kind, pos, end)
 }
 

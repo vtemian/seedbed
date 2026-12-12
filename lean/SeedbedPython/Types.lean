@@ -248,43 +248,169 @@ inductive lexer.number.Radix where
 | Decimal : lexer.number.Radix
 | Hex : lexer.number.Radix
 
-/-- [seedbed_python::tree::Constant]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 60:0-66:1
+/-- [seedbed_python::tree::NodeId]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 7:0-7:27
     Visibility: public -/
-@[discriminant isize]
-inductive tree.Constant where
-| True : tree.Constant
-| False : tree.Constant
-| None : tree.Constant
-| Ellipsis : tree.Constant
-| Number : tree.Constant
+@[reducible]
+def tree.NodeId := Std.U32
 
-/-- [seedbed_python::tree::CmpOperator]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 46:0-57:1
+/-- [seedbed_python::tree::TypeParam]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 468:0-482:1
     Visibility: public -/
 @[discriminant isize]
-inductive tree.CmpOperator where
-| Eq : tree.CmpOperator
-| NotEq : tree.CmpOperator
-| Lt : tree.CmpOperator
-| LtE : tree.CmpOperator
-| Gt : tree.CmpOperator
-| GtE : tree.CmpOperator
-| Is : tree.CmpOperator
-| IsNot : tree.CmpOperator
-| In : tree.CmpOperator
-| NotIn : tree.CmpOperator
+inductive tree.TypeParam where
+| TypeVar :
+  text.TextRange →
+  Option tree.NodeId →
+  Option tree.NodeId →
+  tree.TypeParam
+| ParamSpec : text.TextRange → Option tree.NodeId → tree.TypeParam
+| TypeVarTuple : text.TextRange → Option tree.NodeId → tree.TypeParam
 
-/-- [seedbed_python::tree::BoolOperator]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 40:0-43:1
+/-- [seedbed_python::tree::LiteralKind]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 34:0-44:1
     Visibility: public -/
 @[discriminant isize]
-inductive tree.BoolOperator where
-| And : tree.BoolOperator
-| Or : tree.BoolOperator
+inductive tree.LiteralKind where
+| Int : tree.LiteralKind
+| Float : tree.LiteralKind
+| Complex : tree.LiteralKind
+| Str : tree.LiteralKind
+| Bytes : tree.LiteralKind
+| True : tree.LiteralKind
+| False : tree.LiteralKind
+| None : tree.LiteralKind
+| Ellipsis : tree.LiteralKind
+
+/-- [seedbed_python::tree::Literal]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 47:0-50:1
+    Visibility: public -/
+structure tree.Literal where
+  range : text.TextRange
+  kind : tree.LiteralKind
+
+/-- [seedbed_python::tree::TypeIgnore]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 464:0-466:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.TypeIgnore where
+| TypeIgnore : Std.U32 → tree.Literal → tree.TypeIgnore
+
+/-- [seedbed_python::tree::IdentifierList]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 16:0-19:1
+    Visibility: public -/
+structure tree.IdentifierList where
+  start : Std.U32
+  len : Std.U32
+
+/-- [seedbed_python::tree::NodeList]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 10:0-13:1
+    Visibility: public -/
+structure tree.NodeList where
+  start : Std.U32
+  len : Std.U32
+
+/-- [seedbed_python::tree::Pattern]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 431:0-462:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.Pattern where
+| MatchValue : tree.NodeId → tree.Pattern
+| MatchSingleton : tree.Literal → tree.Pattern
+| MatchSequence : tree.NodeList → tree.Pattern
+| MatchMapping :
+  tree.NodeList →
+  tree.NodeList →
+  Option text.TextRange →
+  tree.Pattern
+| MatchClass :
+  tree.NodeId →
+  tree.NodeList →
+  tree.IdentifierList →
+  tree.NodeList →
+  tree.Pattern
+| MatchStar : Option text.TextRange → tree.Pattern
+| MatchAs : Option tree.NodeId → Option text.TextRange → tree.Pattern
+| MatchOr : tree.NodeList → tree.Pattern
+
+/-- [seedbed_python::tree::MatchCase]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 425:0-429:1
+    Visibility: public -/
+structure tree.MatchCase where
+  pattern : tree.NodeId
+  guard : Option tree.NodeId
+  body : tree.NodeList
+
+/-- [seedbed_python::tree::WithItem]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 420:0-423:1
+    Visibility: public -/
+structure tree.WithItem where
+  context_expr : tree.NodeId
+  optional_vars : Option tree.NodeId
+
+/-- [seedbed_python::tree::Alias]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 415:0-418:1
+    Visibility: public -/
+structure tree.Alias where
+  «name» : text.TextRange
+  asname : Option text.TextRange
+
+/-- [seedbed_python::tree::Keyword]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 410:0-413:1
+    Visibility: public -/
+structure tree.Keyword where
+  arg : Option text.TextRange
+  value : tree.NodeId
+
+/-- [seedbed_python::tree::Arg]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 404:0-408:1
+    Visibility: public -/
+structure tree.Arg where
+  arg : text.TextRange
+  annotation : Option tree.NodeId
+  type_comment : Option tree.Literal
+
+/-- [seedbed_python::tree::OptionalNodeList]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 22:0-25:1
+    Visibility: public -/
+structure tree.OptionalNodeList where
+  start : Std.U32
+  len : Std.U32
+
+/-- [seedbed_python::tree::Arguments]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 394:0-402:1
+    Visibility: public -/
+structure tree.Arguments where
+  posonlyargs : tree.NodeList
+  args : tree.NodeList
+  vararg : Option tree.NodeId
+  kwonlyargs : tree.NodeList
+  kw_defaults : tree.OptionalNodeList
+  kwarg : Option tree.NodeId
+  defaults : tree.NodeList
+
+/-- [seedbed_python::tree::ExceptHandler]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 386:0-392:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.ExceptHandler where
+| ExceptHandler :
+  Option tree.NodeId →
+  Option text.TextRange →
+  tree.NodeList →
+  tree.ExceptHandler
+
+/-- [seedbed_python::tree::Comprehension]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 379:0-384:1
+    Visibility: public -/
+structure tree.Comprehension where
+  target : tree.NodeId
+  iter : tree.NodeId
+  ifs : tree.NodeList
+  is_async : Std.U32
 
 /-- [seedbed_python::tree::UnaryOperator]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 32:0-37:1
+    Source: 'crates/seedbed_python/src/tree.rs', lines 83:0-88:1
     Visibility: public -/
 @[discriminant isize]
 inductive tree.UnaryOperator where
@@ -294,7 +420,7 @@ inductive tree.UnaryOperator where
 | USub : tree.UnaryOperator
 
 /-- [seedbed_python::tree::Operator]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 15:0-29:1
+    Source: 'crates/seedbed_python/src/tree.rs', lines 66:0-80:1
     Visibility: public -/
 @[discriminant isize]
 inductive tree.Operator where
@@ -312,66 +438,233 @@ inductive tree.Operator where
 | BitAnd : tree.Operator
 | FloorDiv : tree.Operator
 
+/-- [seedbed_python::tree::BoolOperator]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 60:0-63:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.BoolOperator where
+| And : tree.BoolOperator
+| Or : tree.BoolOperator
+
 /-- [seedbed_python::tree::ExprContext]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 9:0-12:1
+    Source: 'crates/seedbed_python/src/tree.rs', lines 53:0-57:1
     Visibility: public -/
 @[discriminant isize]
 inductive tree.ExprContext where
 | Load : tree.ExprContext
 | Store : tree.ExprContext
+| Del : tree.ExprContext
 
-/-- [seedbed_python::tree::NodeId]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 6:0-6:27
+/-- [seedbed_python::tree::CmpOperatorList]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 28:0-31:1
     Visibility: public -/
-@[reducible]
-def tree.NodeId := Std.U32
+structure tree.CmpOperatorList where
+  start : Std.U32
+  len : Std.U32
+
+/-- [seedbed_python::tree::Expr]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 255:0-377:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.Expr where
+| BoolOp : tree.BoolOperator → tree.NodeList → tree.Expr
+| NamedExpr : tree.NodeId → tree.NodeId → tree.Expr
+| BinOp : tree.NodeId → tree.Operator → tree.NodeId → tree.Expr
+| UnaryOp : tree.UnaryOperator → tree.NodeId → tree.Expr
+| Lambda : tree.NodeId → tree.NodeId → tree.Expr
+| IfExp : tree.NodeId → tree.NodeId → tree.NodeId → tree.Expr
+| Dict : tree.OptionalNodeList → tree.NodeList → tree.Expr
+| Set : tree.NodeList → tree.Expr
+| ListComp : tree.NodeId → tree.NodeList → tree.Expr
+| SetComp : tree.NodeId → tree.NodeList → tree.Expr
+| DictComp : tree.NodeId → tree.NodeId → tree.NodeList → tree.Expr
+| GeneratorExp : tree.NodeId → tree.NodeList → tree.Expr
+| Await : tree.NodeId → tree.Expr
+| Yield : Option tree.NodeId → tree.Expr
+| YieldFrom : tree.NodeId → tree.Expr
+| Compare :
+  tree.NodeId →
+  tree.CmpOperatorList →
+  tree.NodeList →
+  tree.Expr
+| Call : tree.NodeId → tree.NodeList → tree.NodeList → tree.Expr
+| FormattedValue : tree.NodeId → Std.U32 → Option tree.NodeId → tree.Expr
+| Interpolation :
+  tree.NodeId →
+  tree.Literal →
+  Std.U32 →
+  Option tree.NodeId →
+  tree.Expr
+| JoinedStr : tree.NodeList → tree.Expr
+| TemplateStr : tree.NodeList → tree.Expr
+| Constant : tree.Literal → Option tree.Literal → tree.Expr
+| Attribute : tree.NodeId → text.TextRange → tree.ExprContext → tree.Expr
+| Subscript : tree.NodeId → tree.NodeId → tree.ExprContext → tree.Expr
+| Starred : tree.NodeId → tree.ExprContext → tree.Expr
+| Name : text.TextRange → tree.ExprContext → tree.Expr
+| List : tree.NodeList → tree.ExprContext → tree.Expr
+| Tuple : tree.NodeList → tree.ExprContext → tree.Expr
+| Slice :
+  Option tree.NodeId →
+  Option tree.NodeId →
+  Option tree.NodeId →
+  tree.Expr
+
+/-- [seedbed_python::tree::Stmt]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 121:0-253:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.Stmt where
+| FunctionDef :
+  text.TextRange →
+  tree.NodeId →
+  tree.NodeList →
+  tree.NodeList →
+  Option tree.NodeId →
+  Option tree.Literal →
+  tree.NodeList →
+  tree.Stmt
+| AsyncFunctionDef :
+  text.TextRange →
+  tree.NodeId →
+  tree.NodeList →
+  tree.NodeList →
+  Option tree.NodeId →
+  Option tree.Literal →
+  tree.NodeList →
+  tree.Stmt
+| ClassDef :
+  text.TextRange →
+  tree.NodeList →
+  tree.NodeList →
+  tree.NodeList →
+  tree.NodeList →
+  tree.NodeList →
+  tree.Stmt
+| Return : Option tree.NodeId → tree.Stmt
+| Delete : tree.NodeList → tree.Stmt
+| Assign : tree.NodeList → tree.NodeId → Option tree.Literal → tree.Stmt
+| TypeAlias : tree.NodeId → tree.NodeList → tree.NodeId → tree.Stmt
+| AugAssign : tree.NodeId → tree.Operator → tree.NodeId → tree.Stmt
+| AnnAssign :
+  tree.NodeId →
+  tree.NodeId →
+  Option tree.NodeId →
+  Std.U32 →
+  tree.Stmt
+| For :
+  tree.NodeId →
+  tree.NodeId →
+  tree.NodeList →
+  tree.NodeList →
+  Option tree.Literal →
+  tree.Stmt
+| AsyncFor :
+  tree.NodeId →
+  tree.NodeId →
+  tree.NodeList →
+  tree.NodeList →
+  Option tree.Literal →
+  tree.Stmt
+| While : tree.NodeId → tree.NodeList → tree.NodeList → tree.Stmt
+| If : tree.NodeId → tree.NodeList → tree.NodeList → tree.Stmt
+| With : tree.NodeList → tree.NodeList → Option tree.Literal → tree.Stmt
+| AsyncWith :
+  tree.NodeList →
+  tree.NodeList →
+  Option tree.Literal →
+  tree.Stmt
+| Match : tree.NodeId → tree.NodeList → tree.Stmt
+| Raise : Option tree.NodeId → Option tree.NodeId → tree.Stmt
+| Try :
+  tree.NodeList →
+  tree.NodeList →
+  tree.NodeList →
+  tree.NodeList →
+  tree.Stmt
+| TryStar :
+  tree.NodeList →
+  tree.NodeList →
+  tree.NodeList →
+  tree.NodeList →
+  tree.Stmt
+| Assert : tree.NodeId → Option tree.NodeId → tree.Stmt
+| Import : tree.NodeList → tree.Stmt
+| ImportFrom :
+  Option text.TextRange →
+  tree.NodeList →
+  Option Std.U32 →
+  tree.Stmt
+| Global : tree.IdentifierList → tree.Stmt
+| Nonlocal : tree.IdentifierList → tree.Stmt
+| Expr : tree.NodeId → tree.Stmt
+| Pass : tree.Stmt
+| Break : tree.Stmt
+| Continue : tree.Stmt
+
+/-- [seedbed_python::tree::Mod]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 104:0-119:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.Mod where
+| Module : tree.NodeList → tree.NodeList → tree.Mod
+| Interactive : tree.NodeList → tree.Mod
+| Expression : tree.NodeId → tree.Mod
+| FunctionType : tree.NodeList → tree.NodeId → tree.Mod
 
 /-- [seedbed_python::tree::NodeKind]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 68:0-139:1
+    Source: 'crates/seedbed_python/src/tree.rs', lines 484:0-499:1
     Visibility: public -/
 @[discriminant isize]
 inductive tree.NodeKind where
-| Module : alloc.vec.Vec tree.NodeId → tree.NodeKind
-| Expr : tree.NodeId → tree.NodeKind
-| Pass : tree.NodeKind
-| Raise : Option tree.NodeId → Option tree.NodeId → tree.NodeKind
-| BoolOp : tree.BoolOperator → alloc.vec.Vec tree.NodeId → tree.NodeKind
-| NamedExpr : tree.NodeId → tree.NodeId → tree.NodeKind
-| BinOp : tree.NodeId → tree.Operator → tree.NodeId → tree.NodeKind
-| UnaryOp : tree.UnaryOperator → tree.NodeId → tree.NodeKind
-| IfExp : tree.NodeId → tree.NodeId → tree.NodeId → tree.NodeKind
-| Await : tree.NodeId → tree.NodeKind
-| Compare :
-  tree.NodeId →
-  alloc.vec.Vec tree.CmpOperator →
-  alloc.vec.Vec tree.NodeId →
-  tree.NodeKind
-| Call :
-  tree.NodeId →
-  alloc.vec.Vec tree.NodeId →
-  alloc.vec.Vec tree.NodeId →
-  tree.NodeKind
-| Constant : tree.Constant → tree.NodeKind
-| Attribute :
-  tree.NodeId →
-  text.TextRange →
-  tree.ExprContext →
-  tree.NodeKind
-| Subscript :
-  tree.NodeId →
-  tree.NodeId →
-  tree.ExprContext →
-  tree.NodeKind
-| Starred : tree.NodeId → tree.ExprContext → tree.NodeKind
-| Name : tree.ExprContext → tree.NodeKind
-| Tuple : alloc.vec.Vec tree.NodeId → tree.ExprContext → tree.NodeKind
+| Mod : tree.Mod → tree.NodeKind
+| Stmt : tree.Stmt → tree.NodeKind
+| Expr : tree.Expr → tree.NodeKind
+| Comprehension : tree.Comprehension → tree.NodeKind
+| ExceptHandler : tree.ExceptHandler → tree.NodeKind
+| Arguments : tree.Arguments → tree.NodeKind
+| Arg : tree.Arg → tree.NodeKind
+| Keyword : tree.Keyword → tree.NodeKind
+| Alias : tree.Alias → tree.NodeKind
+| WithItem : tree.WithItem → tree.NodeKind
+| MatchCase : tree.MatchCase → tree.NodeKind
+| Pattern : tree.Pattern → tree.NodeKind
+| TypeIgnore : tree.TypeIgnore → tree.NodeKind
+| TypeParam : tree.TypeParam → tree.NodeKind
 
 /-- [seedbed_python::tree::Node]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 141:0-144:1
+    Source: 'crates/seedbed_python/src/tree.rs', lines 501:0-504:1
     Visibility: public -/
 structure tree.Node where
   kind : tree.NodeKind
   range : text.TextRange
+
+/-- [seedbed_python::tree::CmpOperator]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 91:0-102:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.CmpOperator where
+| Eq : tree.CmpOperator
+| NotEq : tree.CmpOperator
+| Lt : tree.CmpOperator
+| LtE : tree.CmpOperator
+| Gt : tree.CmpOperator
+| GtE : tree.CmpOperator
+| Is : tree.CmpOperator
+| IsNot : tree.CmpOperator
+| In : tree.CmpOperator
+| NotIn : tree.CmpOperator
+
+/-- [seedbed_python::tree::Tree]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 506:0-513:1
+    Visibility: public -/
+structure tree.Tree where
+  nodes : alloc.vec.Vec tree.Node
+  lists : alloc.vec.Vec tree.NodeId
+  identifiers : alloc.vec.Vec text.TextRange
+  optional_lists : alloc.vec.Vec (Option tree.NodeId)
+  cmp_operators : alloc.vec.Vec tree.CmpOperator
+  root : tree.NodeId
 
 /-- [seedbed_python::parser::Memo]
     Source: 'crates/seedbed_python/src/parser.rs', lines 33:0-37:1 -/
@@ -404,7 +697,7 @@ structure parser.MemoRow where
     Source: 'crates/seedbed_python/src/parser.rs', lines 14:0-18:1 -/
 structure parser.Parser where
   tokens : alloc.vec.Vec token.Token
-  nodes : alloc.vec.Vec tree.Node
+  arena : tree.Tree
   memo : alloc.vec.Vec parser.MemoRow
 
 /-- [seedbed_python::parser::Hit]
@@ -414,7 +707,7 @@ structure parser.Hit (T : Type _) where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::expression::Binary]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 15:0-28:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 19:0-32:1 -/
 @[discriminant isize]
 inductive parser.expression.Binary where
 | BitwiseOr : parser.expression.Binary
@@ -431,7 +724,7 @@ inductive parser.expression.Binary where
 | MatrixMultiply : parser.expression.Binary
 
 /-- [seedbed_python::parser::expression::Unary]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 31:0-36:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 35:0-40:1 -/
 @[discriminant isize]
 inductive parser.expression.Unary where
 | Not : parser.expression.Unary
@@ -440,7 +733,7 @@ inductive parser.expression.Unary where
 | Invert : parser.expression.Unary
 
 /-- [seedbed_python::parser::expression::Comparisons]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 38:0-42:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 42:0-46:1 -/
 structure parser.expression.Comparisons where
   ops : alloc.vec.Vec tree.CmpOperator
   comparators : alloc.vec.Vec tree.NodeId
@@ -496,12 +789,5 @@ inductive parser.statement.KeywordStatement where
 | Continue : parser.statement.KeywordStatement
 | Global : parser.statement.KeywordStatement
 | Nonlocal : parser.statement.KeywordStatement
-
-/-- [seedbed_python::tree::Tree]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 146:0-149:1
-    Visibility: public -/
-structure tree.Tree where
-  nodes : alloc.vec.Vec tree.Node
-  root : tree.NodeId
 
 end seedbed_python

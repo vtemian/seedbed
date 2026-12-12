@@ -7,13 +7,13 @@ use alloc::vec::Vec;
 use crate::error::ParseError;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
-use crate::tree::{Node, NodeId, Tree};
+use crate::tree::{NodeId, Tree};
 
 const MAX_DEPTH: usize = 832;
 
 struct Parser {
     tokens: Vec<Token>,
-    nodes: Vec<Node>,
+    arena: Tree,
     memo: Vec<MemoRow>,
 }
 
@@ -90,15 +90,23 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
     let memo = empty_memo(significant.len());
     let mut state = Parser {
         tokens: significant,
-        nodes: Vec::new(),
+        arena: Tree {
+            nodes: Vec::new(),
+            lists: Vec::new(),
+            identifiers: Vec::new(),
+            optional_lists: Vec::new(),
+            cmp_operators: Vec::new(),
+            root: NodeId(0),
+        },
         memo,
     };
     let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
     match found {
-        Some(hit) => Ok(Tree {
-            nodes: state.nodes,
-            root: hit.value,
-        }),
+        Some(hit) => {
+            let mut arena = state.arena;
+            arena.root = hit.value;
+            Ok(arena)
+        }
         None => Err(ParseError::InvalidSyntax),
     }
 }
@@ -455,8 +463,8 @@ mod tests {
     use crate::error::ParseError;
     use crate::lexer::tokenize;
     use crate::tree::{
-        BoolOperator, CmpOperator, Constant, ExprContext, NodeId, NodeKind, Operator, Tree,
-        UnaryOperator,
+        BoolOperator, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Mod,
+        NodeId, NodeKind, NodeList, Operator, Stmt, Tree, UnaryOperator,
     };
 
     fn dump(source: &str) -> String {
@@ -471,8 +479,16 @@ mod tests {
         }
     }
 
-    fn list(source: &str, parsed: &Tree, ids: &[NodeId]) -> String {
-        let items: Vec<String> = ids.iter().map(|id| render(source, parsed, *id)).collect();
+    fn span(start: u32, len: u32) -> core::ops::Range<usize> {
+        let start = usize::try_from(start).unwrap();
+        start..start + usize::try_from(len).unwrap()
+    }
+
+    fn list(source: &str, parsed: &Tree, ids: NodeList) -> String {
+        let items: Vec<String> = parsed.lists[span(ids.start, ids.len)]
+            .iter()
+            .map(|id| render(source, parsed, *id))
+            .collect();
         format!("[{}]", items.join(", "))
     }
 
@@ -480,6 +496,7 @@ mod tests {
         match ctx {
             ExprContext::Load => "Load",
             ExprContext::Store => "Store",
+            ExprContext::Del => "Del",
         }
     }
 
@@ -525,24 +542,62 @@ mod tests {
         }
     }
 
-    fn constant(source: &str, value: Constant, start: usize, end: usize) -> String {
-        match value {
-            Constant::True => String::from("True"),
-            Constant::False => String::from("False"),
-            Constant::None => String::from("None"),
-            Constant::Ellipsis => String::from("Ellipsis"),
-            Constant::Number => String::from(&source[start..end]),
+    fn constant(source: &str, value: Literal) -> String {
+        match value.kind {
+            LiteralKind::True => String::from("True"),
+            LiteralKind::False => String::from("False"),
+            LiteralKind::None => String::from("None"),
+            LiteralKind::Ellipsis => String::from("Ellipsis"),
+            LiteralKind::Int | LiteralKind::Float | LiteralKind::Complex => {
+                String::from(&source[value.range.start..value.range.end])
+            }
+            LiteralKind::Str | LiteralKind::Bytes => String::from("string"),
         }
     }
 
-    fn render(source: &str, parsed: &Tree, id: NodeId) -> String {
-        let node = &parsed.nodes[usize::try_from(id.0).unwrap()];
-        let (start, end) = (node.range.start, node.range.end);
-        let shown = match &node.kind {
-            NodeKind::Module { body } => return format!("Module({})", list(source, parsed, body)),
-            NodeKind::Expr { value } => format!("Expr({})", render(source, parsed, *value)),
-            NodeKind::Pass => String::from("Pass"),
-            NodeKind::Raise { exc, cause } => {
+    fn number_kind(source: &str) -> &'static str {
+        let Ok(tokens) = tokenize(source.as_bytes()) else {
+            return "lex error";
+        };
+        let Ok(parsed) = parse(source.as_bytes(), &tokens) else {
+            return "parse error";
+        };
+        let found = parsed.nodes.iter().find_map(|node| {
+            if let NodeKind::Expr(Expr::Constant { value, .. }) = &node.kind {
+                Some(value.kind)
+            } else {
+                None
+            }
+        });
+        match found {
+            Some(LiteralKind::Int) => "int",
+            Some(LiteralKind::Float) => "float",
+            Some(LiteralKind::Complex) => "complex",
+            Some(
+                LiteralKind::Str
+                | LiteralKind::Bytes
+                | LiteralKind::True
+                | LiteralKind::False
+                | LiteralKind::None
+                | LiteralKind::Ellipsis,
+            )
+            | None => "none",
+        }
+    }
+
+    fn comparisons(parsed: &Tree, ops: CmpOperatorList) -> String {
+        let ops: Vec<&str> = parsed.cmp_operators[span(ops.start, ops.len)]
+            .iter()
+            .map(|op| comparison(*op))
+            .collect();
+        ops.join(", ")
+    }
+
+    fn statement(source: &str, parsed: &Tree, stmt: &Stmt) -> String {
+        match stmt {
+            Stmt::Expr { value } => format!("Expr({})", render(source, parsed, *value)),
+            Stmt::Pass => String::from("Pass"),
+            Stmt::Raise { exc, cause } => {
                 let shown: Vec<String> = [exc, cause]
                     .iter()
                     .filter_map(|part| part.map(|id| render(source, parsed, id)))
@@ -553,85 +608,154 @@ mod tests {
                     format!("Raise({})", shown.join(", "))
                 }
             }
-            NodeKind::BoolOp { op, values } => {
+            Stmt::FunctionDef { .. }
+            | Stmt::AsyncFunctionDef { .. }
+            | Stmt::ClassDef { .. }
+            | Stmt::Return { .. }
+            | Stmt::Delete { .. }
+            | Stmt::Assign { .. }
+            | Stmt::TypeAlias { .. }
+            | Stmt::AugAssign { .. }
+            | Stmt::AnnAssign { .. }
+            | Stmt::For { .. }
+            | Stmt::AsyncFor { .. }
+            | Stmt::While { .. }
+            | Stmt::If { .. }
+            | Stmt::With { .. }
+            | Stmt::AsyncWith { .. }
+            | Stmt::Match { .. }
+            | Stmt::Try { .. }
+            | Stmt::TryStar { .. }
+            | Stmt::Assert { .. }
+            | Stmt::Import { .. }
+            | Stmt::ImportFrom { .. }
+            | Stmt::Global { .. }
+            | Stmt::Nonlocal { .. }
+            | Stmt::Break
+            | Stmt::Continue => String::from("unexpected statement"),
+        }
+    }
+
+    fn expression(source: &str, parsed: &Tree, expr: &Expr, start: usize, end: usize) -> String {
+        match expr {
+            Expr::BoolOp { op, values } => {
                 let op = match op {
                     BoolOperator::And => "And",
                     BoolOperator::Or => "Or",
                 };
-                format!("BoolOp({op}, {})", list(source, parsed, values))
+                format!("BoolOp({op}, {})", list(source, parsed, *values))
             }
-            NodeKind::NamedExpr { target, value } => format!(
+            Expr::NamedExpr { target, value } => format!(
                 "NamedExpr({}, {})",
                 render(source, parsed, *target),
                 render(source, parsed, *value)
             ),
-            NodeKind::BinOp { left, op, right } => format!(
+            Expr::BinOp { left, op, right } => format!(
                 "BinOp({}, {}, {})",
                 render(source, parsed, *left),
                 operator(*op),
                 render(source, parsed, *right)
             ),
-            NodeKind::UnaryOp { op, operand } => {
+            Expr::UnaryOp { op, operand } => {
                 format!(
                     "UnaryOp({}, {})",
                     unary(*op),
                     render(source, parsed, *operand)
                 )
             }
-            NodeKind::IfExp { test, body, orelse } => format!(
+            Expr::IfExp { test, body, orelse } => format!(
                 "IfExp({}, {}, {})",
                 render(source, parsed, *test),
                 render(source, parsed, *body),
                 render(source, parsed, *orelse)
             ),
-            NodeKind::Await { value } => format!("Await({})", render(source, parsed, *value)),
-            NodeKind::Compare {
+            Expr::Await { value } => format!("Await({})", render(source, parsed, *value)),
+            Expr::Compare {
                 left,
                 ops,
                 comparators,
-            } => {
-                let ops: Vec<&str> = ops.iter().map(|op| comparison(*op)).collect();
-                format!(
-                    "Compare({}, [{}], {})",
-                    render(source, parsed, *left),
-                    ops.join(", "),
-                    list(source, parsed, comparators)
-                )
-            }
-            NodeKind::Call {
+            } => format!(
+                "Compare({}, [{}], {})",
+                render(source, parsed, *left),
+                comparisons(parsed, *ops),
+                list(source, parsed, *comparators)
+            ),
+            Expr::Call {
                 func,
                 args,
                 keywords,
             } => format!(
                 "Call({}, {}, {})",
                 render(source, parsed, *func),
-                list(source, parsed, args),
-                list(source, parsed, keywords)
+                list(source, parsed, *args),
+                list(source, parsed, *keywords)
             ),
-            NodeKind::Constant { value } => {
-                format!("Constant({})", constant(source, *value, start, end))
-            }
-            NodeKind::Attribute { value, attr, ctx } => format!(
+            Expr::Constant { value, .. } => format!("Constant({})", constant(source, *value)),
+            Expr::Attribute { value, attr, ctx } => format!(
                 "Attribute({}, {}, {})",
                 render(source, parsed, *value),
                 &source[attr.start..attr.end],
                 context(*ctx)
             ),
-            NodeKind::Subscript { value, slice, ctx } => format!(
+            Expr::Subscript { value, slice, ctx } => format!(
                 "Subscript({}, {}, {})",
                 render(source, parsed, *value),
                 render(source, parsed, *slice),
                 context(*ctx)
             ),
-            NodeKind::Starred { value, ctx } => format!(
+            Expr::Starred { value, ctx } => format!(
                 "Starred({}, {})",
                 render(source, parsed, *value),
                 context(*ctx)
             ),
-            NodeKind::Name { ctx } => format!("Name({}, {})", &source[start..end], context(*ctx)),
-            NodeKind::Tuple { elts, ctx } => {
-                format!("Tuple({}, {})", list(source, parsed, elts), context(*ctx))
+            Expr::Name { id, ctx } => {
+                assert_eq!((id.start, id.end), (start, end));
+                format!("Name({}, {})", &source[id.start..id.end], context(*ctx))
             }
+            Expr::Tuple { elts, ctx } => {
+                format!("Tuple({}, {})", list(source, parsed, *elts), context(*ctx))
+            }
+            Expr::Lambda { .. }
+            | Expr::Dict { .. }
+            | Expr::Set { .. }
+            | Expr::ListComp { .. }
+            | Expr::SetComp { .. }
+            | Expr::DictComp { .. }
+            | Expr::GeneratorExp { .. }
+            | Expr::Yield { .. }
+            | Expr::YieldFrom { .. }
+            | Expr::FormattedValue { .. }
+            | Expr::Interpolation { .. }
+            | Expr::JoinedStr { .. }
+            | Expr::TemplateStr { .. }
+            | Expr::List { .. }
+            | Expr::Slice { .. } => String::from("unexpected expression"),
+        }
+    }
+
+    fn render(source: &str, parsed: &Tree, id: NodeId) -> String {
+        let node = &parsed.nodes[usize::try_from(id.0).unwrap()];
+        let (start, end) = (node.range.start, node.range.end);
+        let shown = match &node.kind {
+            NodeKind::Mod(Mod::Module { body, .. }) => {
+                return format!("Module({})", list(source, parsed, *body));
+            }
+            NodeKind::Stmt(stmt) => statement(source, parsed, stmt),
+            NodeKind::Expr(expr) => expression(source, parsed, expr, start, end),
+            NodeKind::Mod(
+                Mod::Interactive { .. } | Mod::Expression { .. } | Mod::FunctionType { .. },
+            )
+            | NodeKind::Comprehension(..)
+            | NodeKind::ExceptHandler(..)
+            | NodeKind::Arguments(..)
+            | NodeKind::Arg(..)
+            | NodeKind::Keyword(..)
+            | NodeKind::Alias(..)
+            | NodeKind::WithItem(..)
+            | NodeKind::MatchCase(..)
+            | NodeKind::Pattern(..)
+            | NodeKind::TypeIgnore(..)
+            | NodeKind::TypeParam(..) => String::from("unexpected node"),
         };
         format!("{shown}@{start}..{end}")
     }
@@ -829,6 +953,28 @@ mod tests {
     #[test]
     fn ellipsis_is_a_constant() {
         assert_eq!(dump("..."), "Module([Expr(Constant(Ellipsis)@0..3)@0..3])");
+    }
+
+    #[test]
+    fn number_kinds() {
+        let cases = [
+            ("1", "int"),
+            ("0x1e", "int"),
+            ("0o17", "int"),
+            ("0b10", "int"),
+            ("1_000", "int"),
+            ("1.5", "float"),
+            ("1.", "float"),
+            (".5", "float"),
+            ("1e5", "float"),
+            ("1E-5", "float"),
+            ("1j", "complex"),
+            ("1.5J", "complex"),
+            ("1e5j", "complex"),
+        ];
+        for (source, kind) in cases {
+            assert_eq!(number_kind(source), kind, "{source}");
+        }
     }
 
     fn truncated(source: &str, keep: usize) -> &'static str {

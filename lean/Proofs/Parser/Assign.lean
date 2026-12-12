@@ -85,28 +85,40 @@ theorem at_kind_spec (s : Parser) (pos : Usize) (k : token.TokenKind)
 theorem store_name_exact (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hr : Room toks) (h : pos.val < s.tokens.val.length) :
     action.store_name s pos ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
-      ((r = .Err .TooLarge ∧ U32.max < s'.nodes.val.length) ∨ ∃ id, r = .Ok id ∧
-        id.val = s.nodes.val.length ∧
-        s'.nodes.val = s.nodes.val ++ [⟨.Name .Store, (s.tokens.val[pos.val]).range⟩]) ⦄ := by
-  unfold action.store_name
+      ((r = .Err .TooLarge ∧ (viewOf s').Big) ∨ ∃ id, r = .Ok id ∧
+        id.val = s.arena.nodes.val.length ∧
+        viewOf s' = (viewOf s).push ⟨.Expr (.Name (s.tokens.val[pos.val]).range .Store),
+          (s.tokens.val[pos.val]).range⟩) ⦄ := by
+  unfold action.store_name action.add_name action.node_range
   step as ⟨i, hi⟩
-  exact add_node_next toks s _ pos i hg hr h hi
+  step with start_offset_exact s pos h as ⟨a, ha⟩
+  step with end_offset_next s pos i h hi as ⟨c, hc⟩
+  step with tree_push_spec s.arena _ hr.1 as ⟨r, t', hp⟩
+  have hq := push_post toks s _ hg r t' hp
+  rcases hp with ⟨rfl, rfl, hgt⟩ | ⟨id, rfl, hid, hv⟩
+  · exact ⟨hq.1, hq.2.1, Or.inl ⟨rfl, Or.inl hgt⟩⟩
+  · refine ⟨hq.1, hq.2.1, Or.inr ⟨id, rfl, hid, ?_⟩⟩
+    show treeView t' = _
+    rw [hv, ha, hc]
+    rfl
 
-theorem named_means (l : List tree.Node) (tid vid id : tree.NodeId) (trange range : text.TextRange)
-    (v : Spec.Node) (htid : tid.val = l.length) (hid : id.val = l.length + 1) (hv : Means l vid v) :
-    Means (l ++ [⟨.Name .Store, trange⟩] ++ [⟨.NamedExpr tid vid, range⟩]) id
+theorem named_means (l : View) (tid vid id : tree.NodeId) (trange range : text.TextRange)
+    (v : Spec.Node) (htid : tid.val = l.nodes.length) (hid : id.val = l.nodes.length + 1)
+    (hv : Means l vid v) :
+    Means ((l.push ⟨.Expr (.Name trange .Store), trange⟩).push ⟨.Expr (.NamedExpr tid vid), range⟩) id
       (.namedExpr (.name .Store (specSpan trange)) v (specSpan range)) := by
   obtain ⟨k, hk⟩ := hv
-  have hv' := meaning_le_gen (List.prefix_append l ([⟨.Name .Store, trange⟩] ++
-    [⟨.NamedExpr tid vid, range⟩])) k (k + 1) (Nat.le_succ k) vid v hk
+  have hv' := meaning_le_gen ((View.Sub.push l ⟨.Expr (.Name trange .Store), trange⟩).trans
+    (View.Sub.push _ ⟨.Expr (.NamedExpr tid vid), range⟩)) k (k + 1) (Nat.le_succ k) vid v hk
   refine ⟨k + 2, ?_⟩
-  simp only [List.append_assoc] at hv' ⊢
-  have e1 : (l ++ ([⟨.Name .Store, trange⟩] ++ [⟨.NamedExpr tid vid, range⟩]))[l.length + 1]? =
-      some ⟨.NamedExpr tid vid, range⟩ := by simp
-  have e2 : (l ++ ([⟨.Name .Store, trange⟩] ++ [⟨.NamedExpr tid vid, range⟩]))[l.length]? =
-      some ⟨.Name .Store, trange⟩ := by simp
-  have ht' : meaning (l ++ ([⟨.Name .Store, trange⟩] ++ [⟨.NamedExpr tid vid, range⟩])) (k + 1) tid =
-      some (.name .Store (specSpan trange)) := by
+  have e1 : ((l.push ⟨.Expr (.Name trange .Store), trange⟩).push
+      ⟨.Expr (.NamedExpr tid vid), range⟩).nodes[l.nodes.length + 1]? =
+      some ⟨.Expr (.NamedExpr tid vid), range⟩ := by simp [View.push]
+  have e2 : ((l.push ⟨.Expr (.Name trange .Store), trange⟩).push
+      ⟨.Expr (.NamedExpr tid vid), range⟩).nodes[l.nodes.length]? =
+      some ⟨.Expr (.Name trange .Store), trange⟩ := by simp [View.push]
+  have ht' : meaning ((l.push ⟨.Expr (.Name trange .Store), trange⟩).push
+      ⟨.Expr (.NamedExpr tid vid), range⟩) (k + 1) tid = some (.name .Store (specSpan trange)) := by
     unfold meaning
     simp only [htid, e2]
   unfold meaning
@@ -171,7 +183,7 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
               have ht1 : s1.tokens = toks := g1.1
               step with store_name_exact toks s1 pos g1 hr (by rw [ht1, ← ht]; exact hlt) as
                 ⟨r2, s2, k1, k2, k3, k4⟩
-              have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds s2.nodes.val s2.memo.val := by
+              have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val := by
                 rw [k3]; exact MemoCorrect.grow g5 k2.2
               rcases k4 with ⟨rfl, hlen⟩ | ⟨tid, rfl, htid, hn2⟩
               · step*
@@ -182,7 +194,7 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
                      | Err e =>
                        subst_vars
                        refine ⟨k1, g2.trans k2, trivial, trivial, trivial, ?_, trivial⟩
-                       cases e <;> simp_all [Agrees, resErr, unbranch])
+                       cases e <;> simp_all [Agrees, resErr, unbranch, View.Big, viewOf, treeView])
               · step as ⟨cf2, hcf2⟩
                 simp only [unbranch] at hcf2
                 cases cf2 with
@@ -197,7 +209,7 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
                   have hlt3 : pos.val < value.«end».val := by have := g3.1; scalar_tac
                   step with finish_range toks s2 _ pos value.«end» k1 hr hlt3 g3.2.1 as
                     ⟨r3, s3, f1, f2, f3, f4⟩
-                  have hm3 : MemoCorrect st (specSrc src) (specToks toks) seeds s3.nodes.val
+                  have hm3 : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s3)
                       s3.memo.val := by
                     rw [f3]; exact hm2.grow f2.2
                   have hms3 : MemoSolid toks s3.memo.val := by rw [f3, k3]; exact g7
@@ -205,7 +217,7 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
                   · exact ⟨f1, g2.trans (k2.trans f2), trivial, trivial, trivial, hlen, trivial⟩
                   · obtain ⟨v, hsa, hmv⟩ := g6
                     obtain ⟨hs0, hs1, hs2⟩ := g4
-                    refine ⟨f1, g2.trans (k2.trans f2), ⟨by scalar_tac, g3.2.1, by rw [hn3]; simp [hid]⟩,
+                    refine ⟨f1, g2.trans (k2.trans f2), ⟨by scalar_tac, g3.2.1, by rw [viewOf_nodes hn3]; simp [hid]⟩,
                       ⟨hs0, hs1, hs2⟩, hm3, ⟨.namedExpr (.name .Store (Spec.tokSpan (specToks toks) pos.val)) v
                         (Spec.extra (specToks toks) pos.val value.«end».val), ?_, ?_⟩, hms3⟩
                     · rw [hi1'] at hsa
@@ -216,7 +228,7 @@ theorem parse_assignment_expression_step {X : Type} [DecidableEq X] (st : Spec.S
                       have hrng : (s1.tokens.val[pos.val]'(by rw [ht1]; exact hpl)).range =
                           (toks.val[pos.val]).range := by simp only [ht1]
                       rw [hrng]
-                      exact named_means _ _ _ _ _ _ _ htid (by rw [hid, hn2]; simp)
+                      exact named_means (viewOf s1) _ _ _ _ _ _ htid (by rw [hid, viewOf_nodes hn2]; simp; rfl)
                         hmv
           | Break residual =>
             cases residual with

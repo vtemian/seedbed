@@ -15,6 +15,8 @@ pub use parser::parse;
 pub use text::TextRange;
 pub use token::{Token, TokenKind};
 pub use tree::{
-    BoolOperator, CmpOperator, Constant, ExprContext, Node, NodeId, NodeKind, Operator, Tree,
-    UnaryOperator,
+    Alias, Arg, Arguments, BoolOperator, CmpOperator, CmpOperatorList, Comprehension,
+    ExceptHandler, Expr, ExprContext, IdentifierList, Keyword, Literal, LiteralKind, MatchCase,
+    Mod, Node, NodeId, NodeKind, NodeList, Operator, OptionalNodeList, Pattern, Stmt, Tree,
+    TypeIgnore, TypeParam, UnaryOperator, WithItem,
 };

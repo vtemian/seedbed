@@ -83,13 +83,17 @@ theorem ends_with_end_of_file_spec (tokens : Slice token.Token) :
   step*
   simp [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq]
 
+abbrev emptyTree : tree.Tree :=
+  ⟨alloc.vec.Vec.new tree.Node, alloc.vec.Vec.new tree.NodeId, alloc.vec.Vec.new text.TextRange,
+    alloc.vec.Vec.new (Option tree.NodeId), alloc.vec.Vec.new tree.CmpOperator, 0#u32⟩
+
 theorem start_state {X : Type} [DecidableEq X] (st : Spec.Stubs X) (src : Slice U8)
     (tokens : alloc.vec.Vec token.Token) (memo : alloc.vec.Vec MemoRow)
     (hu : AllUnknown memo.val)
     (h32 : U32.max < Usize.max) (hlen : tokens.val.length + 2 ≤ Usize.max) :
-    let s : Parser := { tokens := tokens, nodes := alloc.vec.Vec.new tree.Node, memo := memo }
+    let s : Parser := ⟨tokens, emptyTree, memo⟩
     Good tokens s ∧ Room tokens ∧
-      MemoCorrect st (specSrc src) (specToks tokens) noSeeds s.nodes.val s.memo.val ∧
+      MemoCorrect st (specSrc src) (specToks tokens) noSeeds (viewOf s) s.memo.val ∧
       MemoSolid tokens s.memo.val := by
   refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, hlen⟩, MemoCorrect.unknown _ _ _ _ _ hu,
     fun i hi rule node e he => ?_⟩

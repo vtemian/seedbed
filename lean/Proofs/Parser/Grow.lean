@@ -111,42 +111,42 @@ theorem run_leftRec {r : Spec.Rule X} (h : (Spec.grammar st).leftRec r = true) (
 end
 
 def RoundAgrees (rd : Nat → Spec.Res Spec.Value → Option (Spec.Res Spec.Value))
-    (b : Spec.Res Spec.Value) (f : Nat) (nodes : List tree.Node) :
+    (b : Spec.Res Spec.Value) (f : Nat) (nodes : View) :
     core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
   | .Ok none => Eventually (fun n => rd n b) .fail
   | .Ok (some hit) => ∃ v, Eventually (fun n => rd n b) (.ok (.val (.node v)) hit.«end».val) ∧
     Means nodes hit.value v
   | .Err .InvalidSyntax => Eventually (fun n => rd n b) .error
   | .Err (.TooDeep _) => rd f b = none
-  | .Err .TooLarge => U32.max < nodes.length
+  | .Err .TooLarge => nodes.Big
 
-def BestOk (toks : alloc.vec.Vec token.Token) (pos : Usize) (nodes : List tree.Node) :
+def BestOk (toks : alloc.vec.Vec token.Token) (pos : Usize) (nodes : View) :
     Memo → Usize → Spec.Res Spec.Value → Prop
   | .NoMatch, e, .fail => e.val = pos.val
   | .Matched node q, e, .ok (.val (.node v)) q' => e = q ∧ q.val = q' ∧ Means nodes node v ∧
-    pos.val < q.val ∧ q.val ≤ toks.val.length ∧ node.val < nodes.length ∧
+    pos.val < q.val ∧ q.val ≤ toks.val.length ∧ node.val < nodes.nodes.length ∧
     Solid toks (.Ok (some ⟨node, q⟩))
   | _, _, _ => False
 
-def FinalOk (nodes : List tree.Node) :
+def FinalOk (nodes : View) :
     core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Spec.Res Spec.Value → Prop
   | .Ok none, .fail => True
   | .Ok (some hit), .ok (.val (.node v)) q => hit.«end».val = q ∧ Means nodes hit.value v
   | _, _ => False
 
-theorem BestOk.grow {toks : alloc.vec.Vec token.Token} {pos : Usize} {l l' : List tree.Node}
+theorem BestOk.grow {toks : alloc.vec.Vec token.Token} {pos : Usize} {l l' : View}
     {best : Memo} {e : Usize} {b : Spec.Res Spec.Value} (h : BestOk toks pos l best e b)
-    (hp : l <+: l') : BestOk toks pos l' best e b := by
+    (hp : l.Sub l') : BestOk toks pos l' best e b := by
   match best, b, h with
   | .NoMatch, .fail, h => exact h
   | .Matched node q, .ok (.val (.node v)) q', ⟨h1, h2, h3, h4, h5, h6, h7⟩ =>
-    exact ⟨h1, h2, h3.grow hp, h4, h5, Nat.lt_of_lt_of_le h6 hp.length_le, h7⟩
+    exact ⟨h1, h2, h3.grow hp, h4, h5, Nat.lt_of_lt_of_le h6 hp.1.length_le, h7⟩
 
 theorem BestOk.facts {toks : alloc.vec.Vec token.Token} {pos : Usize} {s : Parser}
-    {best : Memo} {e : Usize} {b : Spec.Res Spec.Value} (h : BestOk toks pos s.nodes.val best e b) :
-    MemoFits toks.val.length s.nodes.val.length pos.val best ∧ SeedOk s.nodes.val b best ∧
+    {best : Memo} {e : Usize} {b : Spec.Res Spec.Value} (h : BestOk toks pos (viewOf s) best e b) :
+    MemoFits toks.val.length s.arena.nodes.val.length pos.val best ∧ SeedOk (viewOf s) b best ∧
       HitOk toks pos s (memoRes best) ∧ Solid toks (memoRes best) ∧
-      FinalOk s.nodes.val (memoRes best) b ∧ pos.val ≤ e.val := by
+      FinalOk (viewOf s) (memoRes best) b ∧ pos.val ≤ e.val := by
   match best, b, h with
   | .NoMatch, .fail, h => exact ⟨trivial, trivial, trivial, trivial, trivial, by rw [h]⟩
   | .Matched node q, .ok (.val (.node v)) q', ⟨h1, h2, h3, h4, h5, h6, h7⟩ =>
@@ -155,7 +155,7 @@ theorem BestOk.facts {toks : alloc.vec.Vec token.Token} {pos : Usize} {s : Parse
       Nat.le_of_lt h4⟩
 
 theorem MemoCorrect.reseed {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
-    {toks : List Spec.Tok} {seeds seeds1 : Seeds} {nodes : List tree.Node} {memo memo' : List MemoRow}
+    {toks : List Spec.Tok} {seeds seeds1 : Seeds} {nodes : View} {memo memo' : List MemoRow}
     {m : Memoized} {pos : Nat} {best : Spec.Res Spec.Value} {e : Memo}
     (hm : MemoCorrect st src toks seeds1 nodes memo)
     (hagree : ∀ r i, ¬ (r = m ∧ i = pos) → seeds1 r i = seeds r i)
@@ -189,46 +189,48 @@ def LoopPost {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Ve
     (src : Slice U8) (seeds : Seeds) (m : Memoized) (pos : Usize)
     (rd : Nat → Spec.Res Spec.Value → Option (Spec.Res Spec.Value)) (b : Spec.Res Spec.Value)
     (e f : Nat) (s' : Parser) : core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
-  | .Ok o => ∃ final, LoopAns rd b e final ∧ FinalOk s'.nodes.val (.Ok o) final ∧
-    MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds m pos.val final) s'.nodes.val
+  | .Ok o => ∃ final, LoopAns rd b e final ∧ FinalOk (viewOf s') (.Ok o) final ∧
+    MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds m pos.val final) (viewOf s')
       s'.memo.val ∧ MemoSolid toks s'.memo.val
   | .Err .InvalidSyntax => LoopAns rd b e .error
   | .Err (.TooDeep _) => LoopNone rd f b e
-  | .Err .TooLarge => U32.max < s'.nodes.val.length
+  | .Err .TooLarge => (viewOf s').Big
 
 def DispatchSpec {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (m : Memoized) (pos x : Usize) : Prop :=
   ∀ s b, Good toks s → s.memo.val.length = toks.val.length →
-    MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds m pos.val b) s.nodes.val s.memo.val →
+    MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds m pos.val b) (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
     memo_dispatch src s pos x m ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧
       Solid toks r ∧ IfOk r (MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds m pos.val b)
-        s'.nodes.val s'.memo.val ∧ MemoSolid toks s'.memo.val) ∧
+        (viewOf s') s'.memo.val ∧ MemoSolid toks s'.memo.val) ∧
       RoundAgrees (roundOf st (specSrc src) (specToks toks) (specRule m) pos.val) b (x.val / 2)
-        s'.nodes.val r ⦄
+        (viewOf s') r ⦄
 
 theorem put_best {X : Type} [DecidableEq X] {st : Spec.Stubs X} {toks : alloc.vec.Vec token.Token}
     {src : Slice U8} {seeds seeds1 : Seeds} {m : Memoized} {pos : Usize} {s s1 : Parser} {best : Memo}
     {b : Spec.Res Spec.Value}
-    (hg : Good toks s) (hm : MemoCorrect st (specSrc src) (specToks toks) seeds1 s.nodes.val s.memo.val)
+    (hg : Good toks s) (hm : MemoCorrect st (specSrc src) (specToks toks) seeds1 (viewOf s) s.memo.val)
     (hag : ∀ r i, ¬ (r = m ∧ i = pos.val) → seeds1 r i = seeds r i)
     (hlr : (specRule (X := X) m).leftRecursive = true) (hms : MemoSolid toks s.memo.val)
-    (bf : MemoFits toks.val.length s.nodes.val.length pos.val best) (bs : SeedOk s.nodes.val b best)
+    (bf : MemoFits toks.val.length s.arena.nodes.val.length pos.val best) (bs : SeedOk (viewOf s) b best)
     (bso : Solid toks (memoRes best))
-    (e1 : s1.tokens = s.tokens) (e2 : s1.nodes = s.nodes) (hl : s1.memo.val.length = s.memo.val.length)
+    (e1 : s1.tokens = s.tokens) (e2 : s1.arena = s.arena) (hl : s1.memo.val.length = s.memo.val.length)
     (e3 : ∀ i (h : i < s1.memo.val.length) r, memoAt s1.memo.val[i] r =
       if i = pos.val ∧ r = m then best else memoAt (s.memo.val[i]'(hl ▸ h)) r) :
     Good toks s1 ∧ Grow s s1 ∧
-      MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds m pos.val b) s1.nodes.val s1.memo.val ∧
+      MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds m pos.val b) (viewOf s1) s1.memo.val ∧
       MemoSolid toks s1.memo.val := by
-  refine ⟨⟨e1.trans hg.1, fun i hi r => ?_⟩, ⟨hl, by rw [e2]⟩, ?_, fun i hi r node q hq => ?_⟩
+  have ev : viewOf s1 = viewOf s := by simp only [viewOf, e2]
+  refine ⟨⟨e1.trans hg.1, fun i hi r => ?_⟩, ⟨hl, by rw [ev]; exact View.Sub.refl _⟩, ?_,
+    fun i hi r node q hq => ?_⟩
   · rw [e3 i hi r, e2]
     split
     · rename_i hc
       obtain ⟨rfl, -⟩ := hc
       exact bf
     · exact hg.2 i _ r
-  · rw [e2]
+  · rw [ev]
     exact MemoCorrect.reseed hm hag hlr bs hl e3
   · rw [e3 i hi r] at hq
     split at hq
@@ -240,8 +242,8 @@ theorem loopPost_memoRes {X : Type} [DecidableEq X] {st : Spec.Stubs X} {toks : 
     {src : Slice U8} {seeds : Seeds} {m : Memoized} {pos : Usize}
     {rd : Nat → Spec.Res Spec.Value → Option (Spec.Res Spec.Value)} {b : Spec.Res Spec.Value}
     {e f : Nat} {s' : Parser} {best : Memo} (ha : LoopAns rd b e b)
-    (hf : FinalOk s'.nodes.val (memoRes best) b)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds m pos.val b) s'.nodes.val s'.memo.val)
+    (hf : FinalOk (viewOf s') (memoRes best) b)
+    (hm : MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds m pos.val b) (viewOf s') s'.memo.val)
     (hs : MemoSolid toks s'.memo.val) :
     LoopPost st toks src seeds m pos rd b e f s' (memoRes best) := by
   cases best <;> exact ⟨b, ha, hf, hm, hs⟩
@@ -251,9 +253,9 @@ theorem grow_loop_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : al
     (hlr : (specRule (X := X) m).leftRecursive = true) (hD : DispatchSpec st toks src seeds m pos x) :
     ∀ k (s : Parser) (seeds1 : Seeds) (best : Memo) (bestEnd : Usize) (b : Spec.Res Spec.Value),
       toks.val.length - bestEnd.val < k → Good toks s → s.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds1 s.nodes.val s.memo.val →
+      MemoCorrect st (specSrc src) (specToks toks) seeds1 (viewOf s) s.memo.val →
       (∀ r i, ¬ (r = m ∧ i = pos.val) → seeds1 r i = seeds r i) →
-      MemoSolid toks s.memo.val → BestOk toks pos s.nodes.val best bestEnd b →
+      MemoSolid toks s.memo.val → BestOk toks pos (viewOf s) best bestEnd b →
       grow_loop src s pos x m best bestEnd ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧
         Solid toks r ∧ LoopPost st toks src seeds m pos
           (roundOf st (specSrc src) (specToks toks) (specRule m) pos.val) b bestEnd.val (x.val / 2) s' r ⦄ := by
@@ -267,7 +269,7 @@ theorem grow_loop_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : al
     step with memo_put_exact s pos m best as ⟨s1, e1, e2, hl, e3⟩
     obtain ⟨hg1, hw1, hm1, hms1⟩ := put_best hg hm hag hlr hms bf bs bso e1 e2 hl e3
     step with hD s1 b hg1 (by rw [hl]; exact hml) hm1 hms1 as ⟨r, s2, d1, d2, d3, d4, d5, d6⟩
-    have hb2 : BestOk toks pos s2.nodes.val best bestEnd b := hb.grow (by rw [← e2]; exact d2.2)
+    have hb2 : BestOk toks pos (viewOf s2) best bestEnd b := hb.grow (by rw [show viewOf s = viewOf s1 by simp only [viewOf, e2]]; exact d2.2)
     obtain ⟨-, -, bh2, -, bfin2, -⟩ := hb2.facts
     step as ⟨cf, hcf⟩
     cases cf with
@@ -298,7 +300,7 @@ theorem grow_loop_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : al
         obtain ⟨v, hev, hmv⟩ := d6
         split
         · rename_i hgt
-          have hb' : BestOk toks pos s2.nodes.val (.Matched hit.value hit.«end») hit.«end»
+          have hb' : BestOk toks pos (viewOf s2) (.Matched hit.value hit.«end») hit.«end»
               (.ok (.val (.node v)) hit.«end».val) :=
             ⟨rfl, rfl, hmv, by scalar_tac, d3.2.1, d3.2.2, d4⟩
           have hk' : toks.val.length - hit.«end».val < k := by have := d3.2.1; scalar_tac
@@ -321,7 +323,7 @@ theorem grow_loop_step {X : Type} [DecidableEq X] (st : Spec.Stubs X) (toks : al
           scalar_tac
 
 theorem MemoCorrect.unseed {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
-    {toks : List Spec.Tok} {seeds : Seeds} {nodes : List tree.Node} {memo : List MemoRow}
+    {toks : List Spec.Tok} {seeds : Seeds} {nodes : View} {memo : List MemoRow}
     {m : Memoized} {pos : Nat} {final : Spec.Res Spec.Value}
     (hm : MemoCorrect st src toks (addSeed seeds m pos final) nodes memo) (hnone : seeds m pos = none)
     (ha : ∀ e, SeedOk nodes final e → EntryOk st src toks nodes m pos e) :
@@ -362,7 +364,7 @@ theorem none_of_loop {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List 
   simp [he, Spec.parseRule, run_leftRec st src toks hgl, h f]
 
 theorem final_facts {X : Type} [DecidableEq X] {st : Spec.Stubs X} {src : List Nat}
-    {toks : List Spec.Tok} {m : Memoized} {p : Nat} {nodes : List tree.Node} {final : Spec.Res Spec.Value}
+    {toks : List Spec.Tok} {m : Memoized} {p : Nat} {nodes : View} {final : Spec.Res Spec.Value}
     {o : Option (Hit tree.NodeId)} {fuel : Nat}
     (ha : SpecAns st src toks (specRule m) p final.outcome) (hf : FinalOk nodes (.Ok o) final) :
     Agrees st src toks (specRule m) p fuel nodes (.Ok o) ∧
@@ -383,7 +385,7 @@ theorem left_recursive_step {X : Type} [DecidableEq X] (st : Spec.Stubs X)
     (hgl : (Spec.grammar st).leftRec (specRule (X := X) m) = true)
     (hfit : SeedsFit (specRule (X := X) m) seeds pos.val) (hg : Good toks s)
     (hp : pos.val < toks.val.length) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds s.nodes.val s.memo.val)
+    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) (hD : DispatchSpec st toks src seeds m pos x) :
     left_recursive src s pos x m ⦃ r s' =>
       RulePost st toks src seeds (specRule m) pos ((x.val + 1) / 2) s r s' ⦄ := by
