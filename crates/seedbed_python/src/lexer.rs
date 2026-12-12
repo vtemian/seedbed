@@ -2,6 +2,7 @@ mod cursor;
 mod keywords;
 mod name;
 mod number;
+mod string;
 mod xid;
 
 use alloc::vec::Vec;
@@ -13,6 +14,7 @@ use cursor::{byte_at, is_line_end, scan_comment, scan_spaces};
 use keywords::keyword;
 use name::{lex_name, starts_name};
 use number::{lex_number, starts_number};
+use string::{is_quote, lex_string, scan_prefix};
 
 struct Lexer {
     pos: usize,
@@ -128,6 +130,11 @@ fn restore_indent(mut state: Lexer) -> Lexer {
 fn lex_token(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
     let start = state.pos;
     let byte = source[start];
+    let (quote_at, prefix) = scan_prefix(source, start);
+    if is_quote(byte_at(source, quote_at)) {
+        let end = lex_string(source, start, quote_at, prefix)?;
+        return Ok(emit(state, TokenKind::String, end));
+    }
     if starts_name(byte) {
         let end = lex_name(source, start)?;
         return Ok(emit(state, keyword(source, start, end), end));
@@ -843,5 +850,153 @@ mod tests {
         assert_eq!(number("1.5€"), "UnexpectedByte 3\n");
         assert_eq!(number("1andé"), "UnexpectedByte 1\n");
         assert_eq!(kinds("1ifé"), "Number Name Newline EndOfFile");
+    }
+
+    fn one_string(source: &str) -> String {
+        let end = source.len();
+        format!("String 0..{end}\nNewline {end}..{end}\nEndOfFile {end}..{end}\n")
+    }
+
+    #[test]
+    fn a_string_covers_its_quotes() {
+        for source in ["'a'", "\"a\"", "''", "\"\"", "'\"'", "\"'\""] {
+            assert_eq!(lex(source), one_string(source), "{source}");
+        }
+    }
+
+    #[test]
+    fn every_prefix_in_any_case_is_part_of_the_string() {
+        for source in [
+            "r'a'", "R'a'", "u'a'", "U'a'", "b'a'", "B'a'", "br'a'", "bR'a'", "Br'a'", "BR'a'",
+            "rb'a'", "rB'a'", "Rb'a'", "RB'a'", "b\"a\"",
+        ] {
+            assert_eq!(lex(source), one_string(source), "{source}");
+        }
+    }
+
+    #[test]
+    fn u_combines_with_no_other_prefix() {
+        for source in ["ub''", "bu''", "ur''", "Ru''", "bru''", "ubr''"] {
+            assert_eq!(lex(source), "UnexpectedByte 0\n", "{source}");
+        }
+        assert_eq!(lex("x = uR''"), "UnexpectedByte 4\n");
+    }
+
+    #[test]
+    fn a_repeated_prefix_letter_makes_a_name_before_the_string() {
+        assert_eq!(
+            lex("bb''"),
+            "Name 0..2\nString 2..4\nNewline 4..4\nEndOfFile 4..4\n"
+        );
+        assert_eq!(
+            lex("rbr''"),
+            "Name 0..3\nString 3..5\nNewline 5..5\nEndOfFile 5..5\n"
+        );
+        assert_eq!(kinds("x''"), "Name String Newline EndOfFile");
+        assert_eq!(kinds("uu''"), "Name String Newline EndOfFile");
+    }
+
+    #[test]
+    fn prefix_letters_without_a_quote_are_a_name() {
+        for source in ["rb", "ub", "bru", "f", "rf", "b_", "bé"] {
+            assert_eq!(lex(source), one_name(source), "{source}");
+        }
+    }
+
+    #[test]
+    fn f_and_t_strings_are_not_lexed_yet() {
+        for source in [
+            "f''", "F''", "t''", "T''", "fr''", "rf''", "Rf''", "tr''", "rT''", "fb''", "ft''",
+        ] {
+            assert_eq!(lex(source), "UnexpectedByte 0\n", "{source}");
+        }
+    }
+
+    #[test]
+    fn triple_quoted_strings_span_lines() {
+        assert_eq!(lex("'''a\nb'''"), one_string("'''a\nb'''"));
+        assert_eq!(lex("\"\"\"a\r\nb\"\"\""), one_string("\"\"\"a\r\nb\"\"\""));
+        assert_eq!(lex("''''''"), one_string("''''''"));
+        assert_eq!(lex("'''a''b'''"), one_string("'''a''b'''"));
+        assert_eq!(lex("'''\"\"\"'''"), one_string("'''\"\"\"'''"));
+    }
+
+    #[test]
+    fn line_ends_inside_a_string_are_not_newlines_or_indentation() {
+        assert_eq!(
+            lex("if x:\n    y = '''a\nb'''\nz\n"),
+            "KwIf 0..2\nName 3..4\nColon 4..5\nNewline 5..6\nIndent 6..10\nName 10..11\nEqual 12..13\nString 14..23\nNewline 23..24\nDedent 24..24\nName 24..25\nNewline 25..26\nEndOfFile 26..26\n"
+        );
+    }
+
+    #[test]
+    fn a_backslash_hides_the_next_character() {
+        for source in [
+            "'a\\'b'",
+            "\"a\\\"b\"",
+            "'\\\\'",
+            "'a\\\nb'",
+            "'a\\\r\nb'",
+            "'a\\\rb'",
+            "'''a\\'''b'''",
+            "'\\é'",
+        ] {
+            assert_eq!(lex(source), one_string(source), "{source}");
+        }
+    }
+
+    #[test]
+    fn a_backslash_hides_the_next_character_in_raw_strings_too() {
+        for source in ["r'\\''", "r'a\\\nb'", "rb'\\\\'", "R\"\\\"\""] {
+            assert_eq!(lex(source), one_string(source), "{source}");
+        }
+        assert_eq!(lex("r'\\'"), "UnexpectedByte 1\n");
+    }
+
+    #[test]
+    fn a_single_quoted_string_may_not_hold_a_raw_line_end() {
+        assert_eq!(lex("'a\nb'"), "UnexpectedByte 0\n");
+        assert_eq!(lex("x = \"a\rb\""), "UnexpectedByte 4\n");
+        assert_eq!(lex("x = 'a\r\nb'"), "UnexpectedByte 4\n");
+    }
+
+    #[test]
+    fn an_unterminated_string_is_an_error_at_the_opening_quote() {
+        assert_eq!(lex("x = 'abc"), "UnexpectedByte 4\n");
+        assert_eq!(lex("x = rb'abc\n"), "UnexpectedByte 6\n");
+        assert_eq!(lex("x = '''abc\n''"), "UnexpectedByte 4\n");
+        assert_eq!(lex("'a\\"), "UnexpectedByte 0\n");
+        assert_eq!(lex("'''a''''"), "UnexpectedByte 7\n");
+        assert_eq!(lex("''''"), "UnexpectedByte 0\n");
+    }
+
+    #[test]
+    fn adjacent_strings_are_separate_tokens() {
+        assert_eq!(
+            lex("'a'b'c'"),
+            "String 0..3\nString 3..7\nNewline 7..7\nEndOfFile 7..7\n"
+        );
+        assert_eq!(
+            lex("'a' \"b\""),
+            "String 0..3\nString 4..7\nNewline 7..7\nEndOfFile 7..7\n"
+        );
+    }
+
+    #[test]
+    fn a_bytes_literal_holds_only_ascii() {
+        assert_eq!(lex("b'é'"), "UnexpectedByte 2\n");
+        assert_eq!(lex("rb'\\é'"), "UnexpectedByte 4\n");
+        assert_eq!(lex("B'''\n\u{7f}'''"), one_string("B'''\n\u{7f}'''"));
+    }
+
+    #[test]
+    fn a_str_literal_holds_valid_utf8() {
+        for source in ["'é'", "'变量'", "'😀'", "'''é\nü'''"] {
+            assert_eq!(lex(source), one_string(source), "{source}");
+        }
+        assert_eq!(lex_bytes(b"'\xff'"), "UnexpectedByte 1\n");
+        assert_eq!(lex_bytes(b"'a\xc3'"), "UnexpectedByte 2\n");
+        assert_eq!(lex_bytes(b"'\xed\xa0\x80'"), "UnexpectedByte 1\n");
+        assert_eq!(lex_bytes(b"'\\\xff'"), "UnexpectedByte 2\n");
     }
 }

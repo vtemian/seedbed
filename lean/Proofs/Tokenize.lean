@@ -4,6 +4,7 @@ import Proofs.Keywords
 import Proofs.Operator
 import Proofs.Number
 import Proofs.Name
+import Proofs.String
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.lexer
@@ -298,6 +299,28 @@ theorem lex_token_spec (source : Slice U8) (state : Lexer)
   obtain ⟨_, _, _, _, _⟩ := hi'
   unfold lex_token
   step as ⟨byte, hbyte⟩
+  step with string.scan_prefix_spec source state.pos (by scalar_tac) as ⟨quote_at, pf, hpr1, hpr2⟩
+  step with cursor.byte_at_val_spec as ⟨qb, hqb1, hqb2⟩
+  step with string.is_quote_spec as ⟨isq, hisq⟩
+  split
+  · next hq =>
+    have hq0 := hisq hq
+    have hqa : quote_at.val < source.length := by
+      rcases Nat.lt_or_ge quote_at.val source.length with g | g
+      · exact g
+      · exact absurd (hqb2 g) hq0
+    step with string.lex_string_spec source state.pos quote_at pf hpr1 hqa
+      (by rw [← hqb1 hqa]; exact hq0) (by scalar_tac) as ⟨r, hr⟩
+    rcases r with e | err
+    · obtain ⟨h1, h2⟩ := hr e rfl
+      step as ⟨cf, hcf⟩
+      subst hcf
+      step with emit_inv source state state _ e hsize hi rfl rfl rfl rfl rfl (Nat.le_succ _)
+        h1 h2 as ⟨st, s1, s2⟩
+      exact ⟨s1, s2⟩
+    · step as ⟨cf, hcf⟩
+      subst hcf
+      simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
   step
   split
   · step with name.lex_name_spec source state.pos hp as ⟨r, hr⟩
