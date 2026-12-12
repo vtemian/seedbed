@@ -1666,6 +1666,34 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   gives `comments`'s longest match as the run of bytes before the line end, which
   `scan_comment_loop_eq` reads; `blank_past` and `blank_at` give `blank_lines` as the Rust's
   test in `lex_line_start` (the end of the input, a line end or `#`).
+- `lean/Proofs/Lexical/` (Batch 13, part (c), indentation), against
+  `lean/Spec/Lexical/LineStructure.lean` and `Tokens.lean`, namespace `Proofs.Lexical.Lines`;
+  `#print axioms` on each theorem below lists only `propext`, `Classical.choice` and
+  `Quot.sound`. `colRes` and `leadRes` map a Rust `Column` or `Scan` result to an `Except` through
+  `colOf` and `leadOf`; `leadStep` is one step of `leading_whitespace`. `LineIndent.lean`:
+  `advance_eq` (no hypothesis): `colRes` of `advance column byte pos` is `if too_wide (colOf
+  column) then .error (.IndentTooWide pos) else .ok (next_column (colOf column) byte)`, for every
+  byte. `scan_step_eq` (`end < source.len()`): `leadRes` of `scan_step` is `leadStep` at the byte
+  at `end`. `scan_indentation_loop_eq` (`source.len() - end ≤ fuel`) and `scan_indentation_eq`
+  (none): `leadRes` of `scan_indentation source start` is `leading_whitespace s s.length ⟨start,
+  start, Column.zero, 0⟩`, `IndentTooWide` and the joinings' refusals included.
+  `final_column_eq` (none): `colOf (final_column scan) = indentation_level (leadOf scan)`.
+  `LineStart.lean`, each under `StackInv` and `IndentInv`: `lex_dedents_eq` (`tokens.len() +
+  levels < Usize.max`): `Steps r ((dedent (indentsOf state) (colOf column) at).map (dedentState
+  (abs state)))`, `InconsistentDedent` and `InconsistentTabs` included; under `IndentInv` its loop
+  pops one entry of `indentsOf` per `Dedent` (`indents_restore`: after `restore_indent` the new
+  `indentsOf` is the old one's tail), so `levels` alone is the measure. `lex_indent_eq`
+  (`tokens.len() < Usize.max`, `0 < column.tab_to_eight`): `Steps r` of `indentation`'s push
+  branch with `top = colOf indent`: `TooManyIndentLevels` when `MAXINDENT ≤ (indentsOf
+  state).length` (99 levels open), `InconsistentTabs` when the `tab_as_one` column is not larger,
+  else the `Indent` token and `colOf column :: indentsOf state`. `lex_line_start_eq`
+  (`tokens.len() + levels < Usize.max`): `Steps r (line_start s (abs state))`, blank lines
+  included. So `IndentInv` holds after every state change of the indentation (`restore_inv` for a
+  pop, the push of `lex_indent`); it does not mention `pos` or `tokens`, so the other steps keep
+  it as it is. `dedent_zero`: under `IndentInv`, `dedent (indentsOf st) Column.zero n =
+  .ok (dedents_at_end (indentsOf st) n, [Column.zero])`, so `finish`'s popping while the top is
+  above zero agrees with the reference's `dedents_at_end`; `lex_dedents_zero` gives
+  `lex_dedents` with a zero column as that state.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1707,11 +1735,11 @@ specification). That `tokenize` as a whole equals `Spec.Lexical.tokens` is not p
 to Batch 13's proofs (`check_text`, `check_declaration` and `start_state` are proved against
 `lexical_source_character`, `encodings` and `start`, part (a) above; `continuation_end`,
 `scan_blanks`, `lex_comment` and `lex_newline` against `line_joining`, `between_tokens`,
-`comment` and `newline_token`, part (b) above): `scan_indentation`,
-`lex_line_start`, `lex_indent`, `lex_dedents`, `lex_token`'s
-dispatch, `lex_code`, `lex_step` and `finish` against `leading_whitespace`,
-`line_start`, `indentation`, `dedent`, `next_token`, `code_step`,
-`step` and `endmarker_token`; the name and number steps as `Moves` (from `lex_name_eq`,
+`comment` and `newline_token`, part (b) above; `scan_indentation`, `lex_line_start`,
+`lex_indent` and `lex_dedents` against `leading_whitespace`, `line_start`, `indentation`'s
+push branch and `dedent`, part (c) above): `lex_token`'s dispatch, `lex_code`, `lex_step` and
+`finish` against `next_token`, `code_step`, `step` and `endmarker_token`; the name and number
+steps as `Moves` (from `lex_name_eq`,
 `keyword_spec_eq`, `lex_number_eq` and `emit_moves`); and `tokenize_correct`, which chains in the
 main loop `text_context_eq`, then `lex_text_stack` in text mode, or in code mode
 `lex_quoted_stack`, the name and number steps and `lex_operator_stack`, keeping `StackInv` from
@@ -1936,6 +1964,19 @@ its `#[cfg(test)]` line.
   case split; `simp only [u8_eq_iff]` does not see through `≠`, add `ne_eq`; a `simp only` that
   reduces a field equality to `True` leaves `True` in the conjunction, so the remaining
   components are closed with `by trivial` rather than `rfl`.
+- Batch 13 proofs, part (c) (indentation), added 669 lines to `lean/Proofs/Lexical/`:
+  `LineIndent.lean` 257, `LineStart.lean` 412. No Rust, no specification and no earlier proof
+  changed. Each module builds in under 15 s. Traps: a structure instance written over two lines
+  must start its second line of fields at the column of the first field, or the parser stops at
+  the line break (`expected '}'`); with `open Aeneas.Std Result`, `bind` in a `simp` list is
+  `Result.bind`, so a specification `do` block over `Except` unfolds with `Bind.bind`,
+  `Except.bind`, `Pure.pure` and `Except.pure`; after `step` on a loop that returns a tuple,
+  `subst` the tuple's names (`subst i i1 …`), not the equations, or `subst` keeps the tuple's
+  names and drops the existential ones; a goal about `(abs state).indents` does not match a
+  lemma about `indentsOf state` until it is rewritten by a `rfl` equation; `Vec.set` needs
+  `alloc.vec.Vec.set_val_eq` before list lemmas apply. Under `IndentInv` the `lex_dedents` loop
+  needs only `levels` as its measure, where `lex_dedents_loop_spec` (`Tokenize.lean`, under
+  `Book`) needs `levels + (1 if indent > 0)`.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
