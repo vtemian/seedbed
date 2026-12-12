@@ -178,16 +178,19 @@ def refusals(path: Path) -> list[str]:
     return rows
 
 
-def differences(path: Path) -> list[str]:
-    want = expected(path.read_bytes())
-    have = actual(path)
+def token_differences(want: list[str], have: list[str]) -> list[str]:
     rows = []
     for index in range(max(len(want), len(have))):
         left = want[index] if index < len(want) else "<missing>"
         right = have[index] if index < len(have) else "<missing>"
         if left != right:
-            rows.append(f"{path.relative_to(ROOT)}: token {index}: python `{left}`, seedbed `{right}`")
+            rows.append(f"token {index}: python `{left}`, seedbed `{right}`")
     return rows
+
+
+def differences(path: Path) -> list[str]:
+    rows = token_differences(expected(path.read_bytes()), actual(path))
+    return [f"{path.relative_to(ROOT)}: {row}" for row in rows]
 
 
 def main() -> int:
