@@ -1644,6 +1644,28 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   nothing past a line feed. `start_state_eq` (`StartState.lean`): `start_state source` steps as
   `match encodings s with | some e => .error e | none => .ok (start s)`, so its state maps
   through `abs` to `start`, the `ByteOrderMark` token included, with `StackInv` and `IndentInv`.
+- `lean/Proofs/Lexical/` (Batch 13, part (b), whitespace, joinings, comments and line ends),
+  against `lean/Spec/Lexical/LineStructure.lean` and `Tokens.lean`, namespace
+  `Proofs.Lexical.Lines`; `#print axioms` on each theorem below lists only `propext`,
+  `Classical.choice` and `Quot.sound`. `LineBlanks.lean`: `line_end_width_eq` (no hypothesis):
+  `line_end_width source pos` is `(newline.longest (s.drop pos)).getD 0`, through `newline_at`,
+  which gives `newline`'s longest match from the bytes at `pos` and `pos + 1`.
+  `continuation_end_eq`, with a backslash at `k` (`s.getD k 0 = 92`): `specEnd` of
+  `continuation_end source k` is `line_joining s k`, the joining or the refusal at the backslash
+  when no line end follows or the input ends after it. `scan_blanks_loop_eq` (hypothesis
+  `source.len() - pos ≤ fuel`) and `scan_blanks_eq` (none): `specEnd` of `scan_blanks source
+  start` is `between_tokens s fuel start`, with the fuel `code_step` gives, `s.length`.
+  `between_tokens_fuel`: any two fuels of at least `s.length - i` give the same answer.
+  `line_joining_ok`: a joining ends after its backslash and before the end of the input.
+  `LineTokens.lean`: `lex_comment_eq`, with `#` at `pos`, and `lex_newline_eq`, with a line end at
+  `pos`, under `StackInv`, `IndentInv` and room for one more token: `lex_comment` and
+  `lex_newline` step as `Steps (.Ok st) (.ok (comment s (abs state)))` and
+  `Steps (.Ok st) (.ok (newline_token s (abs state)))`, so the new state maps through `abs` to the
+  specification's and keeps both invariants. `logical_eq` shows `logical_lines` of the mapped
+  stack is the Rust's test `depth == 0 && line_has_token`, through `depth_stack`; `comments_at`
+  gives `comments`'s longest match as the run of bytes before the line end, which
+  `scan_comment_loop_eq` reads; `blank_past` and `blank_at` give `blank_lines` as the Rust's
+  test in `lex_line_start` (the end of the input, a line end or `#`).
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1683,10 +1705,12 @@ Line structure, the source checks and the whole token sequence are specified in
 `lean/Spec/Lexical/TokenExamples.lean`; the loop of `Tokens.lean` mirrors `lexer.rs` (Lexical
 specification). That `tokenize` as a whole equals `Spec.Lexical.tokens` is not proved yet. Left
 to Batch 13's proofs (`check_text`, `check_declaration` and `start_state` are proved against
-`lexical_source_character`, `encodings` and `start`, part (a) above): `scan_blanks`, `scan_indentation`,
-`lex_line_start`, `lex_indent`, `lex_dedents`, `lex_comment`, `lex_newline`, `lex_token`'s
-dispatch, `lex_code`, `lex_step` and `finish` against `between_tokens`, `leading_whitespace`,
-`line_start`, `indentation`, `dedent`, `comment`, `newline_token`, `next_token`, `code_step`,
+`lexical_source_character`, `encodings` and `start`, part (a) above; `continuation_end`,
+`scan_blanks`, `lex_comment` and `lex_newline` against `line_joining`, `between_tokens`,
+`comment` and `newline_token`, part (b) above): `scan_indentation`,
+`lex_line_start`, `lex_indent`, `lex_dedents`, `lex_token`'s
+dispatch, `lex_code`, `lex_step` and `finish` against `leading_whitespace`,
+`line_start`, `indentation`, `dedent`, `next_token`, `code_step`,
 `step` and `endmarker_token`; the name and number steps as `Moves` (from `lex_name_eq`,
 `keyword_spec_eq`, `lex_number_eq` and `emit_moves`); and `tokenize_correct`, which chains in the
 main loop `text_context_eq`, then `lex_text_stack` in text mode, or in code mode
@@ -1904,6 +1928,14 @@ its `#[cfg(test)]` line.
   `declaration_at` is unfolded one case at a time (`hda_some`, `hda_none`); a branch result
   arrives as `r = unbranch cf`, which `cf_of_ok` and `cf_of_err` (`LineMap.lean`) turn into the
   control-flow value.
+- Batch 13 proofs, part (b) (whitespace, joinings, comments and line ends), added 439 lines to
+  `lean/Proofs/Lexical/`: `LineBlanks.lean` 302, `LineTokens.lean` 137. No Rust, no
+  specification and no earlier proof changed. Each module builds in under 15 s. Traps: `simp`
+  rewrites `l.getD i 0` to `l[i]?.getD 0` and then no longer matches hypotheses in the `getD`
+  form, so the byte is generalised to a variable (`generalize ha : s.getD i 0 = a`) before the
+  case split; `simp only [u8_eq_iff]` does not see through `≠`, add `ne_eq`; a `simp only` that
+  reduces a field equality to `True` leaves `True` in the conjunction, so the remaining
+  components are closed with `by trivial` rather than `rfl`.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
