@@ -1408,6 +1408,29 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   string after its opening quote) and every state the triple loop passes through, the language
   of each derivative (`Body`: a plain byte keeps the state, a backslash moves to `escaped`, the
   derivative at a line feed is contained in the state).
+- `lean/Proofs/Lexical/` (Batch 12, part (b), the f-string and t-string middle scanner), against
+  `lean/Spec/Lexical/FStrings.lean`; `#print axioms` on `scan_text_eq` and `scan_text_loop_eq`
+  lists only `propext`, `Classical.choice` and `Quot.sound`. `scan_text_eq` (`MiddleLoop.lean`):
+  for every source, start and context `c`, and every `m : Middle` with `middleOf c = some m`,
+  when `c.quote` is `'` or `"`, `specEnd (scan_text source start c) =
+  (middle_token m (specSrc source) start.val).map Tok.stop`, errors and offsets included, with
+  no size hypothesis. `middleOf` (outside `Spec`) maps a context to the value `text_mode` gives
+  for it: part `Text` to `⟨s, false, false⟩`, `Spec` to `⟨s, true, true⟩`, `ResumedSpec` to
+  `⟨s, true, false⟩` and `Field` to none, where `s` carries the context's interpolation, raw
+  flag, quote, triple flag and opening. So the statement covers every text mode: the literal
+  part, a format specification and a resumed one, raw or not, single or triple quote, f or t.
+  Its two hypotheses are what `lex_text` is given: its context comes from `text_context`, which
+  refuses part `Field`, and a context's quote is the byte at the opening quote that
+  `lex_string_start` read. `scan_text_loop_eq`: the loop, at any position and `named` flag,
+  equals `scan`, the proof-side model that runs `middle_length.go` from there with that flag and
+  then `not_utf8` and `middle_refusal`. On the way: `go_fuel` (the fuel of `middle_length.go`
+  does not matter once it covers the input), `text_step`, `text_high` (the bytes of a character
+  above `0x7F` are read one at a time and never stop the text, while the Rust reads the whole
+  character), `outcome_shift` (`not_utf8` over valid characters then the rest), the longest
+  matches of `newline` and `stringescapeseq` on each first bytes, one lemma per branch of
+  `skip_text_character` and `skip_escape` (`MiddleModel.lean`), and `middle_token_ok`: when the
+  text does not end at once and `middle_token` is `ok`, the token is a middle of the string's
+  kind that starts at `i`, ends after it and inside the source.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1436,9 +1459,10 @@ of them the keyword lookup, `operator` and the name scanner (`decode`, `start_wi
 `continue_width`, `lex_name`) and the number scanner (`lex_number`) are proved equal to the Rust.
 Strings, f-strings and t-strings are specified in `Strings.lean` and `FStrings.lean`, with 92
 checks in `lean/Spec/Lexical/StringExamples.lean`; of them the prefix scanner (`scan_prefix`)
-and plain string and bytes literals (`lex_string`) are proved equal to the Rust, f-strings and
-t-strings (`lex_quoted` with an interpolation prefix, the middle scanner, the context stack)
-are not yet. That `tokenize` as a whole equals `Spec.Lexical.tokens` is not proved, and
+and plain string and bytes literals (`lex_string`) are proved equal to the Rust, and so is the
+f-string and t-string middle scanner (`scan_text`); the rest of f-strings and t-strings
+(`lex_quoted` with an interpolation prefix, the other branches of `lex_text`, the context stack)
+is not yet. That `tokenize` as a whole equals `Spec.Lexical.tokens` is not proved, and
 `Spec.Lexical.tokens` does not exist yet. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
 for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
 lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
@@ -1597,6 +1621,14 @@ its `#[cfg(test)]` line.
   No Rust, no specification and no earlier proof changed. Every module builds in under 5 s
   except `StringRe` (16 s, cold). The plan's statement held and was strengthened: no
   hypothesis on `interpolation prefix` and no size hypothesis.
+- Batch 12 proofs, part (b) (the middle scanner), added 1491 lines to `lean/Proofs/Lexical/`:
+  `MiddleText.lean` 295, `MiddleCases.lean` 173, `MiddleModel.lean` 422, `MiddleLex.lean` 170,
+  `MiddleStep.lean` 216, `MiddleLoop.lean` 215. No Rust, no specification and no earlier proof
+  changed. Every module builds in under 7 s except `MiddleText` (15 s). The hard part was that
+  the two sides step differently: the Rust reads a whole UTF-8 character, a `\r\n` or a
+  backslash with the character after it at once, `middle_length` one alternative at a time, and
+  only checks UTF-8 after the whole text, so each Rust step is shown to equal several steps of
+  the specification with the same `named` flag, and `not_utf8` is carried along (`Clean`).
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
