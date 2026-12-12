@@ -1431,6 +1431,35 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   `skip_text_character` and `skip_escape` (`MiddleModel.lean`), and `middle_token_ok`: when the
   text does not end at once and `middle_token` is `ok`, the token is a middle of the string's
   kind that starts at `i`, ends after it and inside the source.
+- `lean/Proofs/Lexical/` (Batch 12, part (c1), the string context stack), against
+  `lean/Spec/Lexical/FStrings.lean`, namespace `Proofs.Lexical.Stacks`. `stack : Lexer → Stack`
+  (`StackMap.lean`) reads `brackets[0..depth)` and the live contexts `contexts[0..context_levels)`,
+  innermost first: the brackets above the top context's `depth`, then its `fields` field braces
+  (the innermost in the part's field, `Field` as `expression`, `Spec` as `format_spec`,
+  `ResumedSpec` as `resumed_format_spec`, the others `resumed_format_spec`), then the string, then
+  the same for the contexts below. `StackInv`: `depth ≤ brackets.len()`, `depth ≤ 200`,
+  `context_levels ≤ contexts.len()`, `context_levels ≤ 149`, every live bracket is `)`, `]` or
+  `}`, and along the live contexts (`Chain`) every quote is `'` or `"`, `fields ≤ 3`,
+  `fields ≤ depth`, part `Text` exactly when `fields` is 0, a context's field braces are `}`, each
+  context sits at or below the field of the one above it, every context below the top is in part
+  `Field`, and a top context outside part `Field` has the lexer's `depth`. `Moves state r spec`:
+  the same error, or a state whose one new token is the specification's (kind, start, stop),
+  whose `stack` is the specification's stack, which keeps `StackInv`, and whose indentation fields
+  and `at_line_start` are unchanged. Under `StackInv state` and room for a token and for `pos + 1`
+  (`+ 3` at a closing quote): `start_state_stack` (the start state has `StackInv` and the empty
+  stack); `text_context_eq` (`text_mode (stack state)` is `o.bind middleOf` for the context `o`
+  that `text_context` returns, which is the top one, outside part `Field`, with quote `'` or `"`,
+  so `scan_text_eq` applies); `code_top`, `field_context_eq` (in code mode `field_context` returns
+  the top context exactly when the stack starts with `.field .expression`, otherwise the stack is
+  empty or starts with a bracket); `strings_closed_eq` (`open_string_at_end (stack state)`);
+  `open_eq` and `close_eq` (`open` and `close` equal `operators_in`'s opening branch and its
+  `close_bracket` branch); `open_field_eq` (`Spec.Lexical.open_field`, `TooManyNestedFields` and
+  `TooManyNestedBrackets` included); `close_field_eq` (`Rbrace` and `(stack state).drop 1`, the
+  closing brace of both `interpolated_text` and `close_bracket` on `.field .expression`);
+  `lex_string_end_eq` (`interpolated_text`'s closing-quote branch); and `lex_string_start_stack`
+  (`fstring_start (stack state) (templateOf kind) s pos`, `TooManyNestedStrings` included), given
+  the quote at `pos + (string_prefix (s.drop pos)).length`, `raw = raw_prefix p`, and `hn`, the
+  length of the `FSTRING_START` or `TSTRING_START` longest match, not proved yet.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1461,8 +1490,12 @@ Strings, f-strings and t-strings are specified in `Strings.lean` and `FStrings.l
 checks in `lean/Spec/Lexical/StringExamples.lean`; of them the prefix scanner (`scan_prefix`)
 and plain string and bytes literals (`lex_string`) are proved equal to the Rust, and so is the
 f-string and t-string middle scanner (`scan_text`); the rest of f-strings and t-strings
-(`lex_quoted` with an interpolation prefix, the other branches of `lex_text`, the context stack)
-is not yet. That `tokenize` as a whole equals `Spec.Lexical.tokens` is not proved, and
+(`lex_quoted` with an interpolation prefix, `lex_text` and `lex_operator` as a whole) is not
+yet; the context stack's steps are (part (c1) above), except two lemmas `lex_string_start`
+needs: `hn` of `lex_string_start_stack`, that `(seqs [fstringprefix, string_quote]).longest w`
+(or `tstringprefix`) is `p.length` plus the opening quote's width when that prefix rule accepts
+`p = string_prefix w` and a quote follows `p`, and the link from `string.interpolation prefix =
+some (kind, raw)` to that acceptance and to `raw = raw_prefix p`. That `tokenize` as a whole equals `Spec.Lexical.tokens` is not proved, and
 `Spec.Lexical.tokens` does not exist yet. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
 for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
 lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
@@ -1629,6 +1662,15 @@ its `#[cfg(test)]` line.
   backslash with the character after it at once, `middle_length` one alternative at a time, and
   only checks UTF-8 after the whole text, so each Rust step is shown to equal several steps of
   the specification with the same `named` flag, and `not_utf8` is carried along (`Clean`).
+- Batch 12 proofs, part (c1) (the context stack), added 1603 lines to `lean/Proofs/Lexical/`:
+  `StackMap.lean` 287, `StackOps.lean` 272, `StackSteps.lean` 301, `StackFields.lean` 147,
+  `StackText.lean` 233, `StackEnd.lean` 179, `StackStart.lean` 184. No Rust, no specification and
+  no earlier proof changed. Each module builds in under 25 s. The map is built from the top
+  context down, with the brackets cut at `depth` (`build`), so pushing or popping a bracket and
+  replacing, pushing or dropping the top context each change one end of the list. Traps: in
+  this import set `branch` arrives as `r = unbranch cf` (`cases cf`); `scalar_tac` loops when two
+  hypotheses rewrite into each other (`l = levels - 1` and `levels = l + 1`); `step` already
+  closes the trivial parts of a post such as `Emitted`.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
