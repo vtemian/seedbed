@@ -633,7 +633,7 @@ inductive tree.NodeKind where
 | TypeParam : tree.TypeParam → tree.NodeKind
 
 /-- [seedbed_python::tree::Node]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 501:0-504:1
+    Source: 'crates/seedbed_python/src/tree.rs', lines 523:0-526:1
     Visibility: public -/
 structure tree.Node where
   kind : tree.NodeKind
@@ -656,7 +656,7 @@ inductive tree.CmpOperator where
 | NotIn : tree.CmpOperator
 
 /-- [seedbed_python::tree::Tree]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 506:0-513:1
+    Source: 'crates/seedbed_python/src/tree.rs', lines 528:0-535:1
     Visibility: public -/
 structure tree.Tree where
   nodes : alloc.vec.Vec tree.Node

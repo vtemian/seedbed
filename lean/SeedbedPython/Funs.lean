@@ -4644,7 +4644,7 @@ def parser.action.node_range
   ok { start := i, «end» := i1 }
 
 /-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push]:
-    Source: 'crates/seedbed_python/src/tree.rs', lines 516:4-522:5
+    Source: 'crates/seedbed_python/src/tree.rs', lines 538:4-544:5
     Visibility: public -/
 def tree.Tree.push
   (self : tree.Tree) (node : tree.Node) :
@@ -4843,7 +4843,7 @@ def parser.action.add_number
   parser.action.push_constant state { range, kind } pos
 
 /-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_list]: loop 0:
-    Source: 'crates/seedbed_python/src/tree.rs', lines 529:8-543:5
+    Source: 'crates/seedbed_python/src/tree.rs', lines 551:8-565:5
     Visibility: public -/
 @[rust_loop]
 def tree.Tree.push_list_loop
@@ -4877,7 +4877,7 @@ def tree.Tree.push_list_loop
 partial_fixpoint
 
 /-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_list]:
-    Source: 'crates/seedbed_python/src/tree.rs', lines 524:4-543:5
+    Source: 'crates/seedbed_python/src/tree.rs', lines 546:4-565:5
     Visibility: public -/
 def tree.Tree.push_list
   (self : tree.Tree) (items : Slice tree.NodeId) :
@@ -4902,7 +4902,7 @@ def parser.action.add_list
   ok (r, { state with arena := t })
 
 /-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_cmp_operators]: loop 0:
-    Source: 'crates/seedbed_python/src/tree.rs', lines 598:8-612:5
+    Source: 'crates/seedbed_python/src/tree.rs', lines 620:8-634:5
     Visibility: public -/
 @[rust_loop]
 def tree.Tree.push_cmp_operators_loop
@@ -4936,7 +4936,7 @@ def tree.Tree.push_cmp_operators_loop
 partial_fixpoint
 
 /-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_cmp_operators]:
-    Source: 'crates/seedbed_python/src/tree.rs', lines 590:4-612:5
+    Source: 'crates/seedbed_python/src/tree.rs', lines 612:4-634:5
     Visibility: public -/
 def tree.Tree.push_cmp_operators
   (self : tree.Tree) (items : Slice tree.CmpOperator) :
@@ -9742,8 +9742,28 @@ def tree.CmpOperator.Insts.CoreMarkerCopy : core.marker.Copy tree.CmpOperator
   cloneInst := tree.CmpOperator.Insts.CoreCloneClone
 }
 
+/-- [seedbed_python::tree::{seedbed_python::tree::NodeKind}::has_position]:
+    Source: 'crates/seedbed_python/src/tree.rs', lines 503:4-520:5
+    Visibility: public -/
+def tree.NodeKind.has_position (self : tree.NodeKind) : Result Bool := do
+  match self with
+  | tree.NodeKind.Mod _ => ok false
+  | tree.NodeKind.Stmt _ => ok true
+  | tree.NodeKind.Expr _ => ok true
+  | tree.NodeKind.Comprehension _ => ok false
+  | tree.NodeKind.ExceptHandler _ => ok true
+  | tree.NodeKind.Arguments _ => ok false
+  | tree.NodeKind.Arg _ => ok true
+  | tree.NodeKind.Keyword _ => ok true
+  | tree.NodeKind.Alias _ => ok true
+  | tree.NodeKind.WithItem _ => ok false
+  | tree.NodeKind.MatchCase _ => ok false
+  | tree.NodeKind.Pattern _ => ok true
+  | tree.NodeKind.TypeIgnore _ => ok false
+  | tree.NodeKind.TypeParam _ => ok true
+
 /-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_identifiers]: loop 0:
-    Source: 'crates/seedbed_python/src/tree.rs', lines 550:8-564:5
+    Source: 'crates/seedbed_python/src/tree.rs', lines 572:8-586:5
     Visibility: public -/
 @[rust_loop]
 def tree.Tree.push_identifiers_loop
@@ -9777,7 +9797,7 @@ def tree.Tree.push_identifiers_loop
 partial_fixpoint
 
 /-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_identifiers]:
-    Source: 'crates/seedbed_python/src/tree.rs', lines 545:4-564:5
+    Source: 'crates/seedbed_python/src/tree.rs', lines 567:4-586:5
     Visibility: public -/
 def tree.Tree.push_identifiers
   (self : tree.Tree) (items : Slice text.TextRange) :
@@ -9795,7 +9815,7 @@ def tree.Tree.push_identifiers
     ok (core.result.Result.Err error.ParseError.TooLarge, self)
 
 /-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_optional_list]: loop 0:
-    Source: 'crates/seedbed_python/src/tree.rs', lines 574:8-588:5
+    Source: 'crates/seedbed_python/src/tree.rs', lines 596:8-610:5
     Visibility: public -/
 @[rust_loop]
 def tree.Tree.push_optional_list_loop
@@ -9829,7 +9849,7 @@ def tree.Tree.push_optional_list_loop
 partial_fixpoint
 
 /-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_optional_list]:
-    Source: 'crates/seedbed_python/src/tree.rs', lines 566:4-588:5
+    Source: 'crates/seedbed_python/src/tree.rs', lines 588:4-610:5
     Visibility: public -/
 def tree.Tree.push_optional_list
   (self : tree.Tree) (items : Slice (Option tree.NodeId)) :
