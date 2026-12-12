@@ -16,8 +16,9 @@ The generated Lean under `lean/SeedbedPython/` (`Types.lean`, `Funs.lean`) is co
 it by hand: change the Rust and run `make translate`. `make verify` fails when a fresh translation
 changes a committed file, adds a file git does not track, or no longer produces a committed
 file. Hand-written Lean lives in two places: the specification of the grammar in `lean/Spec/` (a
-PEG semantics, the grammar, the tree actions, examples checked against CPython's trees) and the
-proofs in `lean/Proofs/`, with the parser's under `lean/Proofs/Parser/`.
+PEG semantics, the grammar, the tree actions, examples checked against CPython's trees), with the
+lexical rules under `lean/Spec/Lexical/` (see Lexical specification), and the proofs in
+`lean/Proofs/`, with the parser's under `lean/Proofs/Parser/`.
 
 A crate is verified when its `Cargo.toml` has:
 
@@ -1087,6 +1088,64 @@ Known gaps:
   and gets it reviewed before proving other rules with it.
 - The induction that assembles the step lemmas into `parse_<rule>_spec` is not written.
 
+## Lexical specification
+
+`lean/Spec/Lexical/` states Python's lexical rules as Lean functions over the source bytes
+(`List Nat`), following CPython 3.14's `Doc/reference/lexical_analysis.rst`, so that `tokenize` can
+be proved equal to them (Batches 11 to 13 of the plan). A definition that transcribes a section is
+named after the section's label (`.. _identifiers:` gives `identifiers`), one that transcribes a
+grammar rule after its nonterminal (`decinteger`, `NAME`); a CPython behaviour the reference does
+not state is named after what it is (`end_of_number`, `leading_zeros`). The Tokens section above
+says what each rule does; this section says how the Lean is shaped.
+
+- A token category is a function `(s : List Nat) (i : Nat) : Except LexError Tok`: the token that
+  starts at byte `i`, or the error with the constructor and offset `tokenize` returns. `Tok` is the
+  parser specification's token (`Spec.Peg`), so the two specifications compose; `LexError`
+  (`Basic.lean`) has the Rust constructors with `Nat` offsets.
+- `Notation.lean` is the reference's grammar notation as a regular expression type `Re` (`seqs`
+  for `e1 e2`, `alts` for `|`, `star`, `plus`, `opt` for `[e]`, `range` for `"a"..."z"`, `lit`,
+  and `char p` for a class such as `<non-ASCII character>`), with Brzozowski derivatives:
+  `Re.accepts` is membership, and `Re.longest r w` the length of the longest prefix of `w` that
+  `r` accepts, the rule of "Other tokens". Neither is written from the Rust.
+- A token is the longest match of the reference's grammar, then CPython's refusals, each its own
+  definition. Names (`Names.lean`): `NAME` over code points, which `SourceCharacter.lean` decodes
+  (`decode` keeps a candidate only when `utf8`, the encoding of RFC 3629, gives back the same
+  bytes, so overlong forms, surrogates and values above U+10FFFF need no table); `xid_start` and
+  `xid_continue` are membership in the union of the ranges of `lexer/xid.rs`, read from the
+  generated constants `seedbed_python.lexer.xid.XID_START_0` to `XID_CONTINUE_7`: the same tables
+  as the Rust, without its chunks and binary search; `name_kind` looks a name up in `keywords`.
+  Numbers (`Numbers.lean`): the longest `number_as_read` (`NUMBER` or a `digitpart`), refused by
+  the first of `committed base_prefix` (CPython does not back out of `0x` and an `_` after it:
+  `0x` at 2), `committed exponent_sign` (nor out of a sign after `e`: `1e+` at 3),
+  `underscore_between_digits`, `leading_zeros` (at the start, unless `.eEjJ` follows: `09else` is
+  `09` then `else`) and `end_of_number` (CPython's `verify_end_of_number`). Operators
+  (`Operators.lean`): the longest string of `OP_outside_fields`, which is `OP` without the lone
+  `!` that CPython reads only inside a replacement field. `<>` follows the reference, `Less` then
+  `Greater`; CPython's `tokenize` gives one `OP '<>'`, which `compile` refuses.
+- `Examples.lean`: 81 examples and 3 theorems, by `decide` or `decide +kernel`, accepted and
+  refused for every category. All 81 were run through python3.14: 48 give `tokenize`'s token, 29
+  refusals are refused by `compile` (10 also by `tokenize`, which skips CPython's literal and
+  identifier checks), and 4 differ from `tokenize` only as described (`<>` twice, a `€` after a
+  name, bytes that are not UTF-8).
+- Batch 12 (`Strings.lean`, `FStrings.lean`): string literals as `Re` (a backslash hides the next
+  character) with the refusals as named rules. The f-string and t-string token sequences are
+  CPython's tokenizer modes, which the reference does not state (`{{` in a format specification,
+  the 149 and 3 nesting limits), so they are an executable mirror of the stack of string contexts
+  and are declared as such. Inside a field, `!` alone is `Exclamation`, and a `:` at the field's
+  own bracket depth is `Colon` and starts the format specification.
+- Batch 13 (`LineStructure.lean`, `Encoding.lean`, `Tokens.lean`): the source checks, physical
+  lines, comments, joining, blank lines, indentation and the end marker, then
+  `Spec.Lexical.tokens (s : List Nat) : Except LexError (List Tok)`: a fold over positions whose
+  state (indentation stack, bracket stack, string contexts, whether the line has a token) is the
+  reference's own procedure, dispatching on the next character as the table at the top of the
+  chapter does (a string prefix and quote, a name start, a digit or `.` and a digit, `#`, a line
+  end, anything else to `operators`, brackets also moving the bracket stack). The fold mirrors
+  `lexer.rs`; the per-token functions are the declarative part.
+- The theorem is `tokenize_correct (source : Slice U8) (hsize : 2 * source.length + 2 ≤ Usize.max) :
+  tokenize source ⦃ r => specResult r = Spec.Lexical.tokens (specSrc source) ⦄`, where
+  `specResult` maps `Ok tokens` to `.ok (specToks tokens)` (`Proofs/Parser/Bridge.lean`) and
+  `Err e` to the same constructor with the offset's value. It is injective, so this is equality.
+
 ## Testing
 
 - The oracle is CPython. Token streams are compared with `tokenize`, trees with `ast.dump`, on the
@@ -1208,7 +1267,9 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
 Not proved: that the tokens agree with Python's lexical rules (the token kinds, `Indent` and
 `Dedent`, `Newline` against `NonLogicalNewline`, which inputs are errors). That is only tested,
 by the unit tests and by `make tokens` against CPython. Nothing is proved about when `tokenize`
-returns `Err`. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
+returns `Err`. The rules for names, keywords, numbers and operators are specified in
+`lean/Spec/Lexical/` (Lexical specification), with 84 checks in `lean/Spec/Lexical/Examples.lean`,
+and not yet proved. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
 for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
 lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
 with CPython is only tested, by the unit tests in `parser.rs` and the examples in
@@ -1318,6 +1379,12 @@ its `#[cfg(test)]` line.
   3, and `Inv` holds there with one token against `2 * 3`. `Spec.lean` and the statements of
   `tokenize_total`, `tokenize_well_formed`, `tokenize_count` and `tokenize_then_parse` did not
   change. No Rust changed for the proofs. `make verify` warm: 39 s.
+- Batch 11 specification (Task 11.1) added `lean/Spec/Lexical/`, 502 lines: `Basic.lean` 30,
+  `Notation.lean` 60, `SourceCharacter.lean` 36, `Names.lean` 64, `Numbers.lean` 88,
+  `Operators.lean` 46, `Examples.lean` 178, which builds in 11 s. No Rust and no proof changed.
+  Before the examples, the executable specification was run against the Rust scanners
+  (`lex_number`, `lex_name` with `keyword`, `operator`) on 52705 generated inputs, invalid UTF-8
+  among them, with no difference.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
