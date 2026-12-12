@@ -7,6 +7,8 @@ use seedbed_python::{LexError, tokenize};
 fn offset(error: LexError) -> usize {
     match error {
         LexError::UnexpectedByte { offset }
+        | LexError::NullByte { offset }
+        | LexError::UnsupportedEncoding { offset }
         | LexError::InconsistentTabs { offset }
         | LexError::TooManyIndentLevels { offset }
         | LexError::IndentTooWide { offset }
