@@ -1277,6 +1277,27 @@ Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print 
   that are `name_continue`, for every position; and `lex_name_eq`, for a start inside the
   source, `specEnd (lex_name source start) = (identifiers (specSrc source) start).map Tok.stop`,
   the `UnexpectedByte` error included.
+- `lean/Proofs/Lexical/` (Batch 11, part 3, numbers), against `lean/Spec/Lexical/Numbers.lean`;
+  `#print axioms lex_number_eq` lists only `propext`, `Classical.choice` and `Quot.sound`.
+  `lex_number_eq` (`NumberCorrect.lean`): for `start.val < source.length` and
+  `starts_number source start = ok true`, `specEnd (lex_number source start) =
+  (numbers (specSrc source) start.val).map Tok.stop`, errors included (the same `UnexpectedByte`
+  offset). The proof goes through `Spec.Lexical.Model` (`NumberModel.lean`), a list-level mirror of
+  the Rust that is part of the proof, not of the specification. `NumberScan.lean`:
+  `lex_number_model`, the Rust equals `to_spec start (number_m (drop start))`, with one lemma per
+  function (`lex_decimal_eq`, `lex_prefixed_eq`, `lex_exponent_eq`, `lex_fraction_eq`,
+  `lex_imaginary_eq`, `end_of_number_eq`, `keyword_follows_eq` against `keyword_after_number`,
+  `only_zeros_eq`). The longest match of `number_as_read` is proved, not assumed: `ReAlgebra.lean`
+  gives regular expressions a language semantics (`den`, `Lang` with `+`, `*` and `star`) under
+  which equal languages have equal `longest`, and `longest_G`, the longest match of
+  `(_? p)*` is the greedy `Model.run`; `NumberCanon.lean` rewrites `number_as_read` into a
+  right-linear form (`den_number_as_read`) whose every state has a closed-form longest match;
+  `NumberPrefix.lean` does the same for `base_prefix` and the radix integers, `NumberPaths.lean`
+  for `exponent_sign`. `NumberSteps.lean` (`key`: on every path that is not a special error the
+  refusal list reduces to the exponent tail), `NumberFacts.lean` (which `NUMBER` words carry `.`,
+  `e`, `j` or a radix letter, so `leading_zeros` is `none` or `some 0` exactly when the Rust says),
+  `NumberMain.lean` and `NumberWord.lean` give `spec_w_eq`, the specification equals the model for
+  every word starting with a digit or `.` and a digit, and `numbers_spec`.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
   wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
@@ -1302,7 +1323,8 @@ by the unit tests and by `make tokens` against CPython. Nothing is proved about 
 returns `Err`. The rules for names, keywords, numbers and operators are specified in
 `lean/Spec/Lexical/` (Lexical specification), with 84 checks in `lean/Spec/Lexical/Examples.lean`;
 of them the keyword lookup, `operator` and the name scanner (`decode`, `start_width`,
-`continue_width`, `lex_name`) are proved equal to the Rust so far, numbers are not. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
+`continue_width`, `lex_name`) and the number scanner (`lex_number`) are proved equal to the Rust;
+that `tokenize` as a whole equals `Spec.Lexical.tokens` is not. For the parser: the induction that turns the step lemmas into `parse_<rule>_spec`
 for the other 27 written rules, step lemmas for repetition (`statements`, `conjunction`),
 lookahead (`named_expression`) and `primary`, and `parse_file_correct`. The parser's agreement
 with CPython is only tested, by the unit tests in `parser.rs` and the examples in
@@ -1433,6 +1455,18 @@ its `#[cfg(test)]` line.
   Module times, measured with the machine under load: `Proofs.Lexical.Decode` 5.6 s,
   `Proofs.Lexical.Xid` 20 s, `Proofs.Lexical.Names` 17 to 24 s. The plan's statements for items 2
   to 4 held as written; `scan_name_loop_eq` needs no bound on the position.
+- Batch 11 proofs, part 3 (numbers), added 3409 lines to `lean/Proofs/Lexical/`: `ReAlgebra.lean`
+  358, `NumberModel.lean` 80, `NumberScan.lean` 1161, `NumberCanon.lean` 347, `NumberPrefix.lean`
+  219, `NumberSteps.lean` 290, `NumberFacts.lean` 230, `NumberPaths.lean` 248, `NumberMain.lean`
+  208, `NumberWord.lean` 218, `NumberCorrect.lean` 50. No Rust, no specification and no earlier
+  proof changed. Every module builds in under 5 s (`NumberScan` 4.6 s). Mathlib's `Language`
+  was not used: importing it directly warns about the module system, which `--wfail` rejects, so
+  `ReAlgebra.lean` defines its own `Lang` with an `AddCommMonoid` instance and the equivalences
+  are closed by `abel`. The plan's statement held, with the hypothesis
+  `starts_number source start = ok true` turned into the first bytes inside the proof
+  (`starts_number_word`). The model was checked against the specification by evaluation on every
+  word of up to 4 bytes over `01789_.eE+jxbolsifrnaX` before the proof (58310 words, no
+  difference).
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
