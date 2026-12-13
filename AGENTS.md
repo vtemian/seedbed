@@ -371,8 +371,9 @@ Enforced by `Cargo.toml` `[workspace.lints]`, `clippy.toml` and `tools/check_cor
 - No `as` casts. Use `From`, `TryFrom` or an explicit helper.
 - No `impl Trait` in parameters, no float arithmetic.
 - Suppress a lint only with `#[expect(lint, reason = "...")]`, never `#[allow]`. If the lint is about
-  dead code, delete the code. `make grammar` fails on `expect(dead_code)` or `expect(unused)`
-  anywhere under `crates/`, inner `#![expect(...)]` included. A stub is not dead code: the entry
+  dead code, delete the code. `make grammar` fails on an `expect(...)` naming `dead_code` or any
+  `unused*` lint anywhere under `crates/`, inner `#![expect(...)]` and `cfg_attr(..., expect(...))`
+  included. A stub is not dead code: the entry
   point `parse_rule` reaches every `parse_<rule>`.
 - No comments of any kind: no `//`, no `/* */`, no `///` or `//!` doc comments. Names, types and
   small functions carry the meaning. This applies to config files, scripts and the Makefile too.
