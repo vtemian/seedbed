@@ -35,6 +35,7 @@ def testStubs : Stubs where
   leftRec _ := false
   leader _ := none
   action := testAction
+  advancing r _ _ := by cases r <;> decide +kernel
 
 def checkStubs (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome Value) :=
   parseFile testStubs (Body.word src) (lex ts) 1000

@@ -38,6 +38,39 @@ def rule {R : Type} (alts : List (List (Peg R))) : Peg R := .choice (alts.map .s
 
 end Body
 
+mutual
+
+def Peg.mayStayW {R : Type} (adv : R → Bool) (e : Peg R) : Bool :=
+  match e with
+  | .tok _ => false
+  | .soft _ => false
+  | .forced _ => false
+  | .cut => true
+  | .ref r => !adv r
+  | .seq items => Peg.allStayW adv items
+  | .choice alts => Peg.anyStayW adv alts
+  | .opt _ => true
+  | .star _ => true
+  | .plus e => e.mayStayW adv
+  | .gather _ e => e.mayStayW adv
+  | .ahead _ => true
+  | .notAhead _ => true
+termination_by structural e
+
+def Peg.allStayW {R : Type} (adv : R → Bool) (items : List (Peg R)) : Bool :=
+  match items with
+  | [] => true
+  | e :: rest => e.mayStayW adv && Peg.allStayW adv rest
+termination_by structural items
+
+def Peg.anyStayW {R : Type} (adv : R → Bool) (alts : List (Peg R)) : Bool :=
+  match alts with
+  | [] => false
+  | e :: rest => e.mayStayW adv || Peg.anyStayW adv rest
+termination_by structural alts
+
+end
+
 def Peg.isCut {R : Type} : Peg R → Bool
   | .cut => true
   | _ => false
