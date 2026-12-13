@@ -1,7 +1,6 @@
 use super::{Parser, Step, not_yet};
 use crate::tree::NodeId;
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_import_name(
     _source: &[u8],
     _state: &mut Parser,
@@ -11,7 +10,6 @@ pub(super) fn parse_import_name(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_import_from(
     _source: &[u8],
     _state: &mut Parser,
@@ -21,7 +19,6 @@ pub(super) fn parse_import_from(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_import_from_targets(
     _source: &[u8],
     _state: &mut Parser,
@@ -31,7 +28,6 @@ pub(super) fn parse_import_from_targets(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_import_from_as_names(
     _source: &[u8],
     _state: &mut Parser,
@@ -41,7 +37,6 @@ pub(super) fn parse_import_from_as_names(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_import_from_as_name(
     _source: &[u8],
     _state: &mut Parser,
@@ -51,7 +46,6 @@ pub(super) fn parse_import_from_as_name(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_dotted_as_names(
     _source: &[u8],
     _state: &mut Parser,
@@ -61,7 +55,6 @@ pub(super) fn parse_dotted_as_names(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_dotted_as_name(
     _source: &[u8],
     _state: &mut Parser,
@@ -71,7 +64,6 @@ pub(super) fn parse_dotted_as_name(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_dotted_name(
     _source: &[u8],
     _state: &mut Parser,

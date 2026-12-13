@@ -3,6 +3,7 @@ mod argument;
 mod compound;
 mod comprehension;
 mod definition;
+pub mod dispatch;
 mod display;
 mod expression;
 mod import;
@@ -19,7 +20,8 @@ use alloc::vec::Vec;
 use crate::error::ParseError;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
-use crate::tree::{NodeId, Tree};
+use crate::tree::{CmpOperator, NodeId, Tree};
+use dispatch::Rule;
 
 const MAX_DEPTH: usize = 832;
 
@@ -94,13 +96,26 @@ enum Separated {
     SemiSimpleStmt,
 }
 
-pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
+pub enum RuleValue {
+    Node(NodeId),
+    Nodes(Vec<NodeId>),
+    Comparison(CmpOperator, NodeId),
+    Arguments(Vec<NodeId>, Vec<NodeId>),
+}
+
+pub struct RuleMatch {
+    pub tree: Tree,
+    pub value: RuleValue,
+    pub end: usize,
+}
+
+fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
     let significant = significant_tokens(tokens);
     if !ends_with_end_of_file(&significant) {
         return Err(ParseError::InvalidSyntax);
     }
     let memo = empty_memo(significant.len());
-    let mut state = Parser {
+    Ok(Parser {
         tokens: significant,
         arena: Tree {
             nodes: Vec::new(),
@@ -111,7 +126,11 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
             root: NodeId(0),
         },
         memo,
-    };
+    })
+}
+
+pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
+    let mut state = start_parser(tokens)?;
     let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
     match found {
         Some(hit) => {
@@ -120,6 +139,54 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
             Ok(arena)
         }
         None => Err(ParseError::InvalidSyntax),
+    }
+}
+
+pub fn parse_rule(
+    source: &[u8],
+    tokens: &[Token],
+    rule: Rule,
+) -> Result<Option<RuleMatch>, ParseError> {
+    let mut state = start_parser(tokens)?;
+    let found = rule.parse(source, &mut state, 0, MAX_DEPTH)?;
+    match found {
+        Some(hit) => {
+            let end = end_offset(&state, 0, hit.end);
+            Ok(Some(RuleMatch {
+                tree: state.arena,
+                value: hit.value,
+                end,
+            }))
+        }
+        None => Ok(None),
+    }
+}
+
+fn from_node(step: Step<NodeId>) -> Step<RuleValue> {
+    match step? {
+        Some(hit) => matched(RuleValue::Node(hit.value), hit.end),
+        None => no_match(),
+    }
+}
+
+fn from_nodes(step: Step<Vec<NodeId>>) -> Step<RuleValue> {
+    match step? {
+        Some(hit) => matched(RuleValue::Nodes(hit.value), hit.end),
+        None => no_match(),
+    }
+}
+
+fn from_comparison(step: Step<(CmpOperator, NodeId)>) -> Step<RuleValue> {
+    match step? {
+        Some(hit) => matched(RuleValue::Comparison(hit.value.0, hit.value.1), hit.end),
+        None => no_match(),
+    }
+}
+
+fn from_arguments(step: Step<(Vec<NodeId>, Vec<NodeId>)>) -> Step<RuleValue> {
+    match step? {
+        Some(hit) => matched(RuleValue::Arguments(hit.value.0, hit.value.1), hit.end),
+        None => no_match(),
     }
 }
 

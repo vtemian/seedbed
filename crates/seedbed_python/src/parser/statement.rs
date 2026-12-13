@@ -482,7 +482,6 @@ pub(super) fn parse_nonlocal_stmt(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_annotated_rhs(
     _source: &[u8],
     _state: &mut Parser,
@@ -492,7 +491,6 @@ pub(super) fn parse_annotated_rhs(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_augassign(
     _source: &[u8],
     _state: &mut Parser,

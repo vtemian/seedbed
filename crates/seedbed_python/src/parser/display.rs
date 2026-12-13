@@ -1,7 +1,6 @@
 use super::{Parser, Step, not_yet};
 use crate::tree::NodeId;
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_slice(
     _source: &[u8],
     _state: &mut Parser,
@@ -11,7 +10,6 @@ pub(super) fn parse_slice(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_double_starred_kvpairs(
     _source: &[u8],
     _state: &mut Parser,
@@ -21,7 +19,6 @@ pub(super) fn parse_double_starred_kvpairs(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_double_starred_kvpair(
     _source: &[u8],
     _state: &mut Parser,
@@ -31,7 +28,6 @@ pub(super) fn parse_double_starred_kvpair(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_kvpair(
     _source: &[u8],
     _state: &mut Parser,

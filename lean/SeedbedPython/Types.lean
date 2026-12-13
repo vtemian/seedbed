@@ -667,7 +667,7 @@ structure tree.Tree where
   root : tree.NodeId
 
 /-- [seedbed_python::parser::Memo]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 45:0-49:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 47:0-51:1 -/
 @[discriminant isize]
 inductive parser.Memo where
 | Unknown : parser.Memo
@@ -675,7 +675,7 @@ inductive parser.Memo where
 | Matched : tree.NodeId → Std.Usize → parser.Memo
 
 /-- [seedbed_python::parser::MemoRow]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 71:0-87:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 73:0-89:1 -/
 structure parser.MemoRow where
   simple_stmt : parser.Memo
   star_expression : parser.Memo
@@ -694,59 +694,356 @@ structure parser.MemoRow where
   primary : parser.Memo
 
 /-- [seedbed_python::parser::Parser]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 26:0-30:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 28:0-32:1 -/
 structure parser.Parser where
   tokens : alloc.vec.Vec token.Token
   arena : tree.Tree
   memo : alloc.vec.Vec parser.MemoRow
 
 /-- [seedbed_python::parser::Hit]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 32:0-35:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 34:0-37:1 -/
 structure parser.Hit (T : Type _) where
   value : T
   «end» : Std.Usize
 
-/-- [seedbed_python::parser::expression::Binary]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 19:0-32:1 -/
+/-- [seedbed_python::parser::dispatch::TypeParamRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 873:0-880:1
+    Visibility: public -/
 @[discriminant isize]
-inductive parser.expression.Binary where
-| BitwiseOr : parser.expression.Binary
-| BitwiseXor : parser.expression.Binary
-| BitwiseAnd : parser.expression.Binary
-| LeftShift : parser.expression.Binary
-| RightShift : parser.expression.Binary
-| Add : parser.expression.Binary
-| Subtract : parser.expression.Binary
-| Multiply : parser.expression.Binary
-| Divide : parser.expression.Binary
-| FloorDivide : parser.expression.Binary
-| Modulo : parser.expression.Binary
-| MatrixMultiply : parser.expression.Binary
+inductive parser.dispatch.TypeParamRule where
+| TypeParams : parser.dispatch.TypeParamRule
+| TypeParamSeq : parser.dispatch.TypeParamRule
+| TypeParam : parser.dispatch.TypeParamRule
+| TypeParamBound : parser.dispatch.TypeParamRule
+| TypeParamDefault : parser.dispatch.TypeParamRule
+| TypeParamStarredDefault : parser.dispatch.TypeParamRule
 
-/-- [seedbed_python::parser::expression::Unary]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 35:0-40:1 -/
+/-- [seedbed_python::parser::dispatch::TargetRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 820:0-834:1
+    Visibility: public -/
 @[discriminant isize]
-inductive parser.expression.Unary where
-| Not : parser.expression.Unary
-| Plus : parser.expression.Unary
-| Minus : parser.expression.Unary
-| Invert : parser.expression.Unary
+inductive parser.dispatch.TargetRule where
+| StarTargets : parser.dispatch.TargetRule
+| StarTargetsListSeq : parser.dispatch.TargetRule
+| StarTargetsTupleSeq : parser.dispatch.TargetRule
+| StarTarget : parser.dispatch.TargetRule
+| TargetWithStarAtom : parser.dispatch.TargetRule
+| StarAtom : parser.dispatch.TargetRule
+| SingleTarget : parser.dispatch.TargetRule
+| SingleSubscriptAttributeTarget : parser.dispatch.TargetRule
+| TPrimary : parser.dispatch.TargetRule
+| TLookahead : parser.dispatch.TargetRule
+| DelTargets : parser.dispatch.TargetRule
+| DelTarget : parser.dispatch.TargetRule
+| DelTAtom : parser.dispatch.TargetRule
 
-/-- [seedbed_python::parser::expression::Comparisons]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 42:0-46:1 -/
-structure parser.expression.Comparisons where
-  ops : alloc.vec.Vec tree.CmpOperator
-  comparators : alloc.vec.Vec tree.NodeId
-  «end» : Std.Usize
+/-- [seedbed_python::parser::dispatch::StringRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 757:0-771:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.StringRule where
+| FstringMiddle : parser.dispatch.StringRule
+| FstringReplacementField : parser.dispatch.StringRule
+| FstringConversion : parser.dispatch.StringRule
+| FstringFullFormatSpec : parser.dispatch.StringRule
+| FstringFormatSpec : parser.dispatch.StringRule
+| Fstring : parser.dispatch.StringRule
+| TstringFormatSpecReplacementField : parser.dispatch.StringRule
+| TstringFormatSpec : parser.dispatch.StringRule
+| TstringFullFormatSpec : parser.dispatch.StringRule
+| TstringReplacementField : parser.dispatch.StringRule
+| TstringMiddle : parser.dispatch.StringRule
+| Tstring : parser.dispatch.StringRule
+| String : parser.dispatch.StringRule
+
+/-- [seedbed_python::parser::dispatch::StatementRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 688:0-710:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.StatementRule where
+| File : parser.dispatch.StatementRule
+| Statements : parser.dispatch.StatementRule
+| Statement : parser.dispatch.StatementRule
+| SimpleStmts : parser.dispatch.StatementRule
+| SimpleStmt : parser.dispatch.StatementRule
+| CompoundStmt : parser.dispatch.StatementRule
+| Assignment : parser.dispatch.StatementRule
+| AnnotatedRhs : parser.dispatch.StatementRule
+| Augassign : parser.dispatch.StatementRule
+| ReturnStmt : parser.dispatch.StatementRule
+| RaiseStmt : parser.dispatch.StatementRule
+| PassStmt : parser.dispatch.StatementRule
+| BreakStmt : parser.dispatch.StatementRule
+| ContinueStmt : parser.dispatch.StatementRule
+| GlobalStmt : parser.dispatch.StatementRule
+| NonlocalStmt : parser.dispatch.StatementRule
+| DelStmt : parser.dispatch.StatementRule
+| YieldStmt : parser.dispatch.StatementRule
+| AssertStmt : parser.dispatch.StatementRule
+| ImportStmt : parser.dispatch.StatementRule
+| TypeAlias : parser.dispatch.StatementRule
+
+/-- [seedbed_python::parser::dispatch::PatternRule2]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 605:0-624:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.PatternRule2 where
+| WildcardPattern : parser.dispatch.PatternRule2
+| ValuePattern : parser.dispatch.PatternRule2
+| Attr : parser.dispatch.PatternRule2
+| NameOrAttr : parser.dispatch.PatternRule2
+| GroupPattern : parser.dispatch.PatternRule2
+| SequencePattern : parser.dispatch.PatternRule2
+| OpenSequencePattern : parser.dispatch.PatternRule2
+| MaybeSequencePattern : parser.dispatch.PatternRule2
+| MaybeStarPattern : parser.dispatch.PatternRule2
+| StarPattern : parser.dispatch.PatternRule2
+| MappingPattern : parser.dispatch.PatternRule2
+| ItemsPattern : parser.dispatch.PatternRule2
+| KeyValuePattern : parser.dispatch.PatternRule2
+| DoubleStarPattern : parser.dispatch.PatternRule2
+| ClassPattern : parser.dispatch.PatternRule2
+| PositionalPatterns : parser.dispatch.PatternRule2
+| KeywordPatterns : parser.dispatch.PatternRule2
+| KeywordPattern : parser.dispatch.PatternRule2
+
+/-- [seedbed_python::parser::dispatch::PatternRule1]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 536:0-555:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.PatternRule1 where
+| MatchStmt : parser.dispatch.PatternRule1
+| SubjectExpr : parser.dispatch.PatternRule1
+| CaseBlock : parser.dispatch.PatternRule1
+| Guard : parser.dispatch.PatternRule1
+| Patterns : parser.dispatch.PatternRule1
+| Pattern : parser.dispatch.PatternRule1
+| AsPattern : parser.dispatch.PatternRule1
+| OrPattern : parser.dispatch.PatternRule1
+| ClosedPattern : parser.dispatch.PatternRule1
+| LiteralPattern : parser.dispatch.PatternRule1
+| LiteralExpr : parser.dispatch.PatternRule1
+| ComplexNumber : parser.dispatch.PatternRule1
+| SignedNumber : parser.dispatch.PatternRule1
+| SignedRealNumber : parser.dispatch.PatternRule1
+| RealNumber : parser.dispatch.PatternRule1
+| ImaginaryNumber : parser.dispatch.PatternRule1
+| CapturePattern : parser.dispatch.PatternRule1
+| PatternCaptureTarget : parser.dispatch.PatternRule1
+
+/-- [seedbed_python::parser::dispatch::ParameterRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 473:0-489:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.ParameterRule where
+| Params : parser.dispatch.ParameterRule
+| Parameters : parser.dispatch.ParameterRule
+| SlashNoDefault : parser.dispatch.ParameterRule
+| SlashWithDefault : parser.dispatch.ParameterRule
+| StarEtc : parser.dispatch.ParameterRule
+| Kwds : parser.dispatch.ParameterRule
+| ParamNoDefault : parser.dispatch.ParameterRule
+| ParamNoDefaultStarAnnotation : parser.dispatch.ParameterRule
+| ParamWithDefault : parser.dispatch.ParameterRule
+| ParamMaybeDefault : parser.dispatch.ParameterRule
+| Param : parser.dispatch.ParameterRule
+| ParamStarAnnotation : parser.dispatch.ParameterRule
+| Annotation : parser.dispatch.ParameterRule
+| StarAnnotation : parser.dispatch.ParameterRule
+| Default : parser.dispatch.ParameterRule
+
+/-- [seedbed_python::parser::dispatch::LambdaRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 420:0-431:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.LambdaRule where
+| LambdaParams : parser.dispatch.LambdaRule
+| LambdaParameters : parser.dispatch.LambdaRule
+| LambdaSlashNoDefault : parser.dispatch.LambdaRule
+| LambdaSlashWithDefault : parser.dispatch.LambdaRule
+| LambdaStarEtc : parser.dispatch.LambdaRule
+| LambdaKwds : parser.dispatch.LambdaRule
+| LambdaParamNoDefault : parser.dispatch.LambdaRule
+| LambdaParamWithDefault : parser.dispatch.LambdaRule
+| LambdaParamMaybeDefault : parser.dispatch.LambdaRule
+| LambdaParam : parser.dispatch.LambdaRule
+
+/-- [seedbed_python::parser::dispatch::ImportRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 377:0-386:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.ImportRule where
+| ImportName : parser.dispatch.ImportRule
+| ImportFrom : parser.dispatch.ImportRule
+| ImportFromTargets : parser.dispatch.ImportRule
+| ImportFromAsNames : parser.dispatch.ImportRule
+| ImportFromAsName : parser.dispatch.ImportRule
+| DottedAsNames : parser.dispatch.ImportRule
+| DottedAsName : parser.dispatch.ImportRule
+| DottedName : parser.dispatch.ImportRule
+
+/-- [seedbed_python::parser::dispatch::ExpressionRule2]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 304:0-329:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.ExpressionRule2 where
+| BitwiseOr : parser.dispatch.ExpressionRule2
+| BitwiseXor : parser.dispatch.ExpressionRule2
+| BitwiseAnd : parser.dispatch.ExpressionRule2
+| ShiftExpr : parser.dispatch.ExpressionRule2
+| Sum : parser.dispatch.ExpressionRule2
+| Term : parser.dispatch.ExpressionRule2
+| Factor : parser.dispatch.ExpressionRule2
+| Power : parser.dispatch.ExpressionRule2
+| AwaitPrimary : parser.dispatch.ExpressionRule2
+| Primary : parser.dispatch.ExpressionRule2
+| Slices : parser.dispatch.ExpressionRule2
+| Atom : parser.dispatch.ExpressionRule2
+| Group : parser.dispatch.ExpressionRule2
+| Lambdef : parser.dispatch.ExpressionRule2
+| Strings : parser.dispatch.ExpressionRule2
+| List : parser.dispatch.ExpressionRule2
+| Tuple : parser.dispatch.ExpressionRule2
+| Set : parser.dispatch.ExpressionRule2
+| Dict : parser.dispatch.ExpressionRule2
+| Listcomp : parser.dispatch.ExpressionRule2
+| Setcomp : parser.dispatch.ExpressionRule2
+| Genexp : parser.dispatch.ExpressionRule2
+| Dictcomp : parser.dispatch.ExpressionRule2
+| Arguments : parser.dispatch.ExpressionRule2
+
+/-- [seedbed_python::parser::dispatch::ExpressionRule1]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 199:0-224:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.ExpressionRule1 where
+| Expressions : parser.dispatch.ExpressionRule1
+| Expression : parser.dispatch.ExpressionRule1
+| YieldExpr : parser.dispatch.ExpressionRule1
+| StarExpressions : parser.dispatch.ExpressionRule1
+| StarExpression : parser.dispatch.ExpressionRule1
+| StarNamedExpressions : parser.dispatch.ExpressionRule1
+| StarNamedExpression : parser.dispatch.ExpressionRule1
+| AssignmentExpression : parser.dispatch.ExpressionRule1
+| NamedExpression : parser.dispatch.ExpressionRule1
+| Disjunction : parser.dispatch.ExpressionRule1
+| Conjunction : parser.dispatch.ExpressionRule1
+| Inversion : parser.dispatch.ExpressionRule1
+| Comparison : parser.dispatch.ExpressionRule1
+| CompareOpBitwiseOrPair : parser.dispatch.ExpressionRule1
+| EqBitwiseOr : parser.dispatch.ExpressionRule1
+| NoteqBitwiseOr : parser.dispatch.ExpressionRule1
+| LteBitwiseOr : parser.dispatch.ExpressionRule1
+| LtBitwiseOr : parser.dispatch.ExpressionRule1
+| GteBitwiseOr : parser.dispatch.ExpressionRule1
+| GtBitwiseOr : parser.dispatch.ExpressionRule1
+| NotinBitwiseOr : parser.dispatch.ExpressionRule1
+| InBitwiseOr : parser.dispatch.ExpressionRule1
+| IsnotBitwiseOr : parser.dispatch.ExpressionRule1
+| IsBitwiseOr : parser.dispatch.ExpressionRule1
+
+/-- [seedbed_python::parser::dispatch::DisplayRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 170:0-175:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.DisplayRule where
+| SliceRule : parser.dispatch.DisplayRule
+| DoubleStarredKvpairs : parser.dispatch.DisplayRule
+| DoubleStarredKvpair : parser.dispatch.DisplayRule
+| Kvpair : parser.dispatch.DisplayRule
+
+/-- [seedbed_python::parser::dispatch::DefinitionRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 135:0-141:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.DefinitionRule where
+| ClassDef : parser.dispatch.DefinitionRule
+| ClassDefRaw : parser.dispatch.DefinitionRule
+| FunctionDef : parser.dispatch.DefinitionRule
+| FunctionDefRaw : parser.dispatch.DefinitionRule
+| FuncTypeComment : parser.dispatch.DefinitionRule
+
+/-- [seedbed_python::parser::dispatch::ComprehensionRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 110:0-113:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.ComprehensionRule where
+| ForIfClauses : parser.dispatch.ComprehensionRule
+| ForIfClause : parser.dispatch.ComprehensionRule
+
+/-- [seedbed_python::parser::dispatch::CompoundRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 61:0-75:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.CompoundRule where
+| Block : parser.dispatch.CompoundRule
+| Decorators : parser.dispatch.CompoundRule
+| IfStmt : parser.dispatch.CompoundRule
+| ElifStmt : parser.dispatch.CompoundRule
+| ElseBlock : parser.dispatch.CompoundRule
+| WhileStmt : parser.dispatch.CompoundRule
+| ForStmt : parser.dispatch.CompoundRule
+| WithStmt : parser.dispatch.CompoundRule
+| WithItem : parser.dispatch.CompoundRule
+| TryStmt : parser.dispatch.CompoundRule
+| ExceptBlock : parser.dispatch.CompoundRule
+| ExceptStarBlock : parser.dispatch.CompoundRule
+| FinallyBlock : parser.dispatch.CompoundRule
+
+/-- [seedbed_python::parser::dispatch::ArgumentRule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 28:0-34:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.ArgumentRule where
+| Args : parser.dispatch.ArgumentRule
+| Kwargs : parser.dispatch.ArgumentRule
+| StarredExpression : parser.dispatch.ArgumentRule
+| KwargOrStarred : parser.dispatch.ArgumentRule
+| KwargOrDoubleStarred : parser.dispatch.ArgumentRule
+
+/-- [seedbed_python::parser::dispatch::Rule]
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 8:0-25:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.dispatch.Rule where
+| Argument : parser.dispatch.ArgumentRule → parser.dispatch.Rule
+| Compound : parser.dispatch.CompoundRule → parser.dispatch.Rule
+| Comprehension : parser.dispatch.ComprehensionRule → parser.dispatch.Rule
+| Definition : parser.dispatch.DefinitionRule → parser.dispatch.Rule
+| Display : parser.dispatch.DisplayRule → parser.dispatch.Rule
+| Expression1 : parser.dispatch.ExpressionRule1 → parser.dispatch.Rule
+| Expression2 : parser.dispatch.ExpressionRule2 → parser.dispatch.Rule
+| Import : parser.dispatch.ImportRule → parser.dispatch.Rule
+| Lambda : parser.dispatch.LambdaRule → parser.dispatch.Rule
+| Parameter : parser.dispatch.ParameterRule → parser.dispatch.Rule
+| Pattern1 : parser.dispatch.PatternRule1 → parser.dispatch.Rule
+| Pattern2 : parser.dispatch.PatternRule2 → parser.dispatch.Rule
+| Statement : parser.dispatch.StatementRule → parser.dispatch.Rule
+| String : parser.dispatch.StringRule → parser.dispatch.Rule
+| Target : parser.dispatch.TargetRule → parser.dispatch.Rule
+| TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
+
+/-- [seedbed_python::parser::RuleValue]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 99:0-104:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.RuleValue where
+| Node : tree.NodeId → parser.RuleValue
+| Nodes : alloc.vec.Vec tree.NodeId → parser.RuleValue
+| Comparison : tree.CmpOperator → tree.NodeId → parser.RuleValue
+| Arguments :
+  alloc.vec.Vec tree.NodeId →
+  alloc.vec.Vec tree.NodeId →
+  parser.RuleValue
 
 /-- [seedbed_python::parser::Sequence]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 39:0-42:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 41:0-44:1 -/
 structure parser.Sequence where
   items : alloc.vec.Vec tree.NodeId
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 90:0-95:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 92:0-97:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -755,7 +1052,7 @@ inductive parser.Separated where
 | SemiSimpleStmt : parser.Separated
 
 /-- [seedbed_python::parser::Memoized]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 52:0-68:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 54:0-70:1 -/
 @[discriminant isize]
 inductive parser.Memoized where
 | SimpleStmt : parser.Memoized
@@ -789,5 +1086,46 @@ inductive parser.statement.KeywordStatement where
 | Continue : parser.statement.KeywordStatement
 | Global : parser.statement.KeywordStatement
 | Nonlocal : parser.statement.KeywordStatement
+
+/-- [seedbed_python::parser::expression::Binary]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 19:0-32:1 -/
+@[discriminant isize]
+inductive parser.expression.Binary where
+| BitwiseOr : parser.expression.Binary
+| BitwiseXor : parser.expression.Binary
+| BitwiseAnd : parser.expression.Binary
+| LeftShift : parser.expression.Binary
+| RightShift : parser.expression.Binary
+| Add : parser.expression.Binary
+| Subtract : parser.expression.Binary
+| Multiply : parser.expression.Binary
+| Divide : parser.expression.Binary
+| FloorDivide : parser.expression.Binary
+| Modulo : parser.expression.Binary
+| MatrixMultiply : parser.expression.Binary
+
+/-- [seedbed_python::parser::expression::Comparisons]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 42:0-46:1 -/
+structure parser.expression.Comparisons where
+  ops : alloc.vec.Vec tree.CmpOperator
+  comparators : alloc.vec.Vec tree.NodeId
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::expression::Unary]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 35:0-40:1 -/
+@[discriminant isize]
+inductive parser.expression.Unary where
+| Not : parser.expression.Unary
+| Plus : parser.expression.Unary
+| Minus : parser.expression.Unary
+| Invert : parser.expression.Unary
+
+/-- [seedbed_python::parser::RuleMatch]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 106:0-110:1
+    Visibility: public -/
+structure parser.RuleMatch where
+  tree : tree.Tree
+  value : parser.RuleValue
+  «end» : Std.Usize
 
 end seedbed_python

@@ -103,18 +103,36 @@ theorem start_state (st : Spec.Stubs) (src : Slice U8)
   · rw [hu i hi rule] at he
     cases he
 
+theorem start_parser_spec (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
+    (hlen : tokens.length + 2 ≤ Usize.max) :
+    start_parser tokens ⦃ r => ∀ p, r = .Ok p → Good p.tokens p ∧ Room p.tokens ⦄ := by
+  unfold start_parser
+  step as ⟨k, hk⟩
+  step*
+  intro p hp
+  cases hp
+  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, by scalar_tac⟩⟩
+  simp only [] at hi ⊢
+  rw [memo_post1 i hi rule]
+  trivial
+
 theorem parse_returns (source : Slice U8) (tokens : Slice token.Token)
     (h32 : U32.max < Usize.max) (hlen : tokens.length + 2 ≤ Usize.max) :
     parse source tokens ⦃ r => ∀ t, r = .Ok t → t.root.val < t.nodes.val.length ⦄ := by
   unfold parse
-  step as ⟨k, hk⟩
-  step*
-  · obtain ⟨hg, hr, _, _⟩ := start_state Spec.noMatchStubs source k memo memo_post1 h32 (by scalar_tac)
-    step with parse_file_total k MAX_DEPTH source _ 0#usize hg hr (by simp) as ⟨r, s', g1, g2, g3⟩
+  step with start_parser_spec tokens h32 hlen as ⟨r0, h0⟩
+  step as ⟨cf, hcf⟩
+  cases cf with
+  | Continue v =>
+    have hv := h0 v (by simp_all [unbranch])
+    obtain ⟨hg, hr⟩ := hv
+    step with parse_file_total v.tokens MAX_DEPTH source v 0#usize hg hr (by simp) as ⟨r, s', g1, g2, g3⟩
     step*
     first
       | (simp_all [unbranch]; done)
       | (intro t ht; simp_all [unbranch, HitOk]; subst_vars; exact g3.2)
+  | Break e =>
+    step*
 
 theorem tokenize_then_parse (source : Slice U8) (h32 : U32.max < Usize.max)
     (hsize : 2 * source.length + 4 ≤ Usize.max) :

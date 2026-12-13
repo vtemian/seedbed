@@ -1,7 +1,6 @@
 use super::{Parser, Step, not_yet};
 use crate::tree::NodeId;
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_string(
     _source: &[u8],
     _state: &mut Parser,
@@ -11,7 +10,6 @@ pub(super) fn parse_string(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_fstring(
     _source: &[u8],
     _state: &mut Parser,
@@ -21,7 +19,6 @@ pub(super) fn parse_fstring(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_fstring_middle(
     _source: &[u8],
     _state: &mut Parser,
@@ -31,7 +28,6 @@ pub(super) fn parse_fstring_middle(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_fstring_replacement_field(
     _source: &[u8],
     _state: &mut Parser,
@@ -41,7 +37,6 @@ pub(super) fn parse_fstring_replacement_field(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_fstring_conversion(
     _source: &[u8],
     _state: &mut Parser,
@@ -51,7 +46,6 @@ pub(super) fn parse_fstring_conversion(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_fstring_full_format_spec(
     _source: &[u8],
     _state: &mut Parser,
@@ -61,7 +55,6 @@ pub(super) fn parse_fstring_full_format_spec(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_fstring_format_spec(
     _source: &[u8],
     _state: &mut Parser,
@@ -71,7 +64,6 @@ pub(super) fn parse_fstring_format_spec(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_tstring(
     _source: &[u8],
     _state: &mut Parser,
@@ -81,7 +73,6 @@ pub(super) fn parse_tstring(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_tstring_middle(
     _source: &[u8],
     _state: &mut Parser,
@@ -91,7 +82,6 @@ pub(super) fn parse_tstring_middle(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_tstring_replacement_field(
     _source: &[u8],
     _state: &mut Parser,
@@ -101,7 +91,6 @@ pub(super) fn parse_tstring_replacement_field(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_tstring_full_format_spec(
     _source: &[u8],
     _state: &mut Parser,
@@ -111,7 +100,6 @@ pub(super) fn parse_tstring_full_format_spec(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_tstring_format_spec(
     _source: &[u8],
     _state: &mut Parser,
@@ -121,7 +109,6 @@ pub(super) fn parse_tstring_format_spec(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_tstring_format_spec_replacement_field(
     _source: &[u8],
     _state: &mut Parser,

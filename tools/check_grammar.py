@@ -153,13 +153,11 @@ def check_theorems(lean: str, path: Path, shown: str) -> list[str]:
 
 def check_dead_code(root: Path) -> list[str]:
     rows = []
-    allowed = re.compile(r"\s*(pub(\([a-z]+\))? )?fn parse_\w+\([^{;]*\{\s*not_yet\(\)\s*\}")
     for path in sorted(root.rglob("*.rs")):
         text = path.read_text()
         for found in re.finditer(r"#!?\[expect\([^\]]*\b(dead_code|unused)\b[^\]]*\]", text):
-            if found.group().startswith("#!") or allowed.match(text, found.end()) is None:
-                line = text.count("\n", 0, found.start()) + 1
-                rows.append(f"{path.relative_to(ROOT)}:{line}: `expect(dead_code)` is only allowed on a `not_yet` stub")
+            line = text.count("\n", 0, found.start()) + 1
+            rows.append(f"{path.relative_to(ROOT)}:{line}: `expect(dead_code)` and `expect(unused)` are not allowed: delete the code")
     return rows
 
 
