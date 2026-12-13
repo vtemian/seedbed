@@ -42,7 +42,7 @@ theorem attribute_means (l : View) (id left : tree.NodeId) (attr range : text.Te
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
     List.getElem?_cons_zero]
-  rw [show meaning ⟨l.nodes ++ [⟨.Expr (.Attribute left attr .Load), range⟩], l.lists, l.ops⟩ k left =
+  rw [show meaning ⟨l.nodes ++ [⟨.Expr (.Attribute left attr .Load), range⟩], l.lists, l.ops, l.olists⟩ k left =
     some lv from meaning_le (View.Sub.push l _) k left lv hk]
   rfl
 

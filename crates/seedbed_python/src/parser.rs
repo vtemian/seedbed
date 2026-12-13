@@ -103,6 +103,8 @@ pub enum RuleValue {
     Nodes(Vec<NodeId>),
     Comparison(CmpOperator, NodeId),
     Arguments(Vec<NodeId>, Vec<NodeId>),
+    Pair(Option<NodeId>, NodeId),
+    Pairs(Vec<Option<NodeId>>, Vec<NodeId>),
 }
 
 pub struct RuleMatch {
@@ -199,6 +201,20 @@ fn from_comparison(step: Step<(CmpOperator, NodeId)>) -> Step<RuleValue> {
 fn from_arguments(step: Step<(Vec<NodeId>, Vec<NodeId>)>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Arguments(hit.value.0, hit.value.1), hit.end),
+        None => no_match(),
+    }
+}
+
+fn from_pair(step: Step<(Option<NodeId>, NodeId)>) -> Step<RuleValue> {
+    match step? {
+        Some(hit) => matched(RuleValue::Pair(hit.value.0, hit.value.1), hit.end),
+        None => no_match(),
+    }
+}
+
+fn from_pairs(step: Step<(Vec<Option<NodeId>>, Vec<NodeId>)>) -> Step<RuleValue> {
+    match step? {
+        Some(hit) => matched(RuleValue::Pairs(hit.value.0, hit.value.1), hit.end),
         None => no_match(),
     }
 }

@@ -127,7 +127,7 @@ theorem module_means (l : View) (id : tree.NodeId) (nl1 nl2 : tree.NodeList) (ra
     (hs : slice l.lists nl1.start.val nl1.len.val = some ids) (hm : ids.mapM (meaning l k) = some vs) :
     Means (l.push ⟨.Mod (.Module nl1 nl2), range⟩) id (.module vs) := by
   refine ⟨k + 1, ?_⟩
-  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Mod (.Module nl1 nl2), range⟩], l.lists, l.ops⟩ k) = some vs :=
+  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Mod (.Module nl1 nl2), range⟩], l.lists, l.ops, l.olists⟩ k) = some vs :=
     listMapM_le (fun a => meaning_le (View.Sub.push l ⟨.Mod (.Module nl1 nl2), range⟩) k a) ids vs hm
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
@@ -187,7 +187,7 @@ theorem file_tail_spec (toks : alloc.vec.Vec token.Token) (hr : Room toks) (s1 :
         as ⟨r4, s4, f1, f2, f3, f4⟩
       have hgrow : (viewOf s1).Sub (viewOf s3) := by
         rw [e3, e2]
-        exact ⟨List.prefix_refl _, by simp, List.prefix_refl _⟩
+        exact ⟨List.prefix_refl _, by simp, List.prefix_refl _, List.prefix_refl _⟩
       rcases f4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hh1, hh2, hv⟩
       · exact ⟨f1, g2.trans (h2.trans f2), by rw [f3, h3, g3], Or.inl ⟨rfl, hlen⟩⟩
       · refine ⟨f1, g2.trans (h2.trans f2), by rw [f3, h3, g3], Or.inr ⟨id, i, rfl, by scalar_tac, ?_, ?_⟩⟩

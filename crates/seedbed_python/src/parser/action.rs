@@ -5,7 +5,7 @@ use crate::error::ParseError;
 use crate::text::TextRange;
 use crate::tree::{
     CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Node, NodeId, NodeKind,
-    NodeList,
+    NodeList, OptionalNodeList,
 };
 
 pub(super) fn node_range(state: &Parser, start: usize, end: usize) -> TextRange {
@@ -62,6 +62,13 @@ fn push_constant(state: &mut Parser, value: Literal, pos: usize) -> Step<NodeId>
 
 pub(super) fn add_list(state: &mut Parser, items: &[NodeId]) -> Result<NodeList, ParseError> {
     state.arena.push_list(items)
+}
+
+pub(super) fn add_optional_list(
+    state: &mut Parser,
+    items: &[Option<NodeId>],
+) -> Result<OptionalNodeList, ParseError> {
+    state.arena.push_optional_list(items)
 }
 
 pub(super) fn add_cmp_operators(

@@ -8,7 +8,6 @@ structure StubsAgree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
   strings : ∀ b, RuleSpec st toks src .strings expression.parse_strings b
   genexp : ∀ b, RuleSpec st toks src .genexp expression.parse_genexp b
   listcomp : ∀ b, RuleSpec st toks src .listcomp expression.parse_listcomp b
-  dict : ∀ b, RuleSpec st toks src .dict expression.parse_dict b
   dictcomp : ∀ b, RuleSpec st toks src .dictcomp expression.parse_dictcomp b
   setcomp : ∀ b, RuleSpec st toks src .setcomp expression.parse_setcomp b
   lambdef : ∀ b, RuleSpec st toks src .lambdef expression.parse_lambdef b
@@ -35,8 +34,6 @@ theorem stubsAgree_noMatch (toks : alloc.vec.Vec token.Token) (src : Slice U8) :
     (fun _ _ _ _ => by simp [expression.parse_genexp, not_yet, no_match])
   listcomp := stub_rule_spec toks src .listcomp rfl expression.parse_listcomp
     (fun _ _ _ _ => by simp [expression.parse_listcomp, not_yet, no_match])
-  dict := stub_rule_spec toks src .dict rfl expression.parse_dict
-    (fun _ _ _ _ => by simp [expression.parse_dict, not_yet, no_match])
   dictcomp := stub_rule_spec toks src .dictcomp rfl expression.parse_dictcomp
     (fun _ _ _ _ => by simp [expression.parse_dictcomp, not_yet, no_match])
   setcomp := stub_rule_spec toks src .setcomp rfl expression.parse_setcomp

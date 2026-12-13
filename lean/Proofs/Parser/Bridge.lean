@@ -80,6 +80,9 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
       | .Expr (.Tuple elts ctx) => (many elts).map (fun es => .tuple es ctx sp)
       | .Expr (.List elts ctx) => (many elts).map (fun es => .list es ctx sp)
       | .Expr (.Set elts) => (many elts).map (fun es => .set es sp)
+      | .Expr (.Dict ks vs) => do
+        pure (.dict (← (slice v.olists ks.start.val ks.len.val).bind
+          (fun ids => ids.mapM (fun o => o.mapM one))) (← many vs) sp)
       | .Expr (.Slice lo up st) => do
         pure (.slice (← lo.mapM one) (← up.mapM one) (← st.mapM one) sp)
       | .Expr (.Yield value) => (value.mapM one).map (fun v => .ext "Yield" v.toList sp)
@@ -114,7 +117,14 @@ theorem meaning_le_gen {l l' : View} (hp : l.Sub l') :
           ((slice l'.lists nl.start.val nl.len.val).bind (fun ids => ids.mapM (meaning l' k'))) :=
       fun nl => Spec.Le.bind (slice_le hp.2.1 _ _) (fun ids => listMapM_le ih ids)
     have iho : ∀ a b : Nat, Spec.Le (slice l.ops a b) (slice l'.ops a b) :=
-      fun a b => slice_le hp.2.2 a b
+      fun a b => slice_le hp.2.2.1 a b
+    have ihk : ∀ kl : tree.OptionalNodeList,
+        Spec.Le ((slice l.olists kl.start.val kl.len.val).bind
+          (fun ids => ids.mapM (fun o => o.mapM (meaning l k))))
+          ((slice l'.olists kl.start.val kl.len.val).bind
+            (fun ids => ids.mapM (fun o => o.mapM (meaning l' k')))) :=
+      fun kl => Spec.Le.bind (slice_le hp.2.2.2 _ _)
+        (fun ids => listMapM_le (fun o => optionMapM_le ih o) ids)
     intro n h
     unfold meaning at h ⊢
     cases hl : l.nodes[id.val]? with
@@ -137,6 +147,7 @@ theorem meaning_le_gen {l l' : View} (hp : l.Sub l') :
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
+        | exact Spec.Le.bind (ihk _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (iho _ _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _))) _ h

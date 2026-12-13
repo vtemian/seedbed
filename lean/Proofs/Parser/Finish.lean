@@ -131,7 +131,7 @@ theorem expr_means (l : View) (id value : tree.NodeId) (range : text.TextRange) 
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
     List.getElem?_cons_zero]
-  rw [show meaning ⟨l.nodes ++ [⟨.Stmt (.Expr value), range⟩], l.lists, l.ops⟩ k value = some v from
+  rw [show meaning ⟨l.nodes ++ [⟨.Stmt (.Expr value), range⟩], l.lists, l.ops, l.olists⟩ k value = some v from
     meaning_le (View.Sub.push l _) k value v hk]
   rfl
 

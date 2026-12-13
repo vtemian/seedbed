@@ -21,7 +21,11 @@ mod tests {
                 .nodes
                 .get(usize::try_from(id.0).ok()?)
                 .map(|node| &node.kind),
-            RuleValue::Nodes(_) | RuleValue::Comparison(..) | RuleValue::Arguments(..) => None,
+            RuleValue::Nodes(_)
+            | RuleValue::Comparison(..)
+            | RuleValue::Arguments(..)
+            | RuleValue::Pair(..)
+            | RuleValue::Pairs(..) => None,
         }
     }
 

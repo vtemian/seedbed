@@ -1,11 +1,11 @@
 use alloc::vec::Vec;
 
 use super::action::{
-    add_cmp_operators, add_constant, add_list, add_name, add_number, finish, seq_insert_in_front,
-    singleton_seq, store_name,
+    add_cmp_operators, add_constant, add_list, add_name, add_number, add_optional_list, finish,
+    seq_insert_in_front, singleton_seq, store_name,
 };
 use super::argument::parse_starred_expression;
-use super::display::parse_slice;
+use super::display::{parse_double_starred_kvpairs, parse_slice};
 use super::{
     Memoized, Parser, Separated, Sequence, Step, at, descend, first_item, left_recursive, matched,
     memoized, no_match, not_yet, optional, repeat_separated,
@@ -1430,12 +1430,31 @@ pub(super) fn parse_listcomp(
 }
 
 pub(super) fn parse_dict(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lbrace) {
+        return no_match();
+    }
+    let found = parse_double_starred_kvpairs(source, state, pos + 1, budget)?;
+    let (keys, values, end) = match found {
+        Some(hit) => (hit.value.0, hit.value.1, hit.end),
+        None => (Vec::new(), Vec::new(), pos + 1),
+    };
+    if !at(state, end, TokenKind::Rbrace) {
+        return no_match();
+    }
+    let keys = add_optional_list(state, &keys)?;
+    let values = add_list(state, &values)?;
+    finish(
+        state,
+        NodeKind::Expr(Expr::Dict { keys, values }),
+        pos,
+        end + 1,
+    )
 }
 
 pub(super) fn parse_dictcomp(

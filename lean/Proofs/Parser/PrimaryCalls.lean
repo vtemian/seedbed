@@ -41,14 +41,14 @@ theorem call_means (l : View) (id func : tree.NodeId) (a k : tree.NodeList) (ran
   obtain ⟨K3, h3⟩ := hmk
   refine ⟨max (max k1 K2) K3 + 1, ?_⟩
   have hs := View.Sub.push l ⟨.Expr (.Call func a k), range⟩
-  have e1 : meaning ⟨l.nodes ++ [⟨.Expr (.Call func a k), range⟩], l.lists, l.ops⟩ (max (max k1 K2) K3)
+  have e1 : meaning ⟨l.nodes ++ [⟨.Expr (.Call func a k), range⟩], l.lists, l.ops, l.olists⟩ (max (max k1 K2) K3)
       func = some fv :=
     meaning_le_gen hs k1 _ (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)) func fv h1
-  have e2 : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Call func a k), range⟩], l.lists, l.ops⟩
+  have e2 : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Call func a k), range⟩], l.lists, l.ops, l.olists⟩
       (max (max k1 K2) K3)) = some avs :=
     listMapM_le (fun x => meaning_le hs _ x) ids avs
       (h2 _ (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)))
-  have e3 : kids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Call func a k), range⟩], l.lists, l.ops⟩
+  have e3 : kids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Call func a k), range⟩], l.lists, l.ops, l.olists⟩
       (max (max k1 K2) K3)) = some kvs :=
     listMapM_le (fun x => meaning_le hs _ x) kids kvs (h3 _ (Nat.le_max_right _ _))
   rw [meaning]
@@ -62,10 +62,10 @@ theorem subscript_means (l : View) (id value slice' : tree.NodeId) (range : text
   obtain ⟨k1, h1⟩ := hv
   obtain ⟨k2, h2⟩ := hs
   refine ⟨max k1 k2 + 1, ?_⟩
-  have e1 : meaning ⟨l.nodes ++ [⟨.Expr (.Subscript value slice' .Load), range⟩], l.lists, l.ops⟩
+  have e1 : meaning ⟨l.nodes ++ [⟨.Expr (.Subscript value slice' .Load), range⟩], l.lists, l.ops, l.olists⟩
       (max k1 k2) value = some vv :=
     meaning_le_gen (View.Sub.push l _) k1 _ (Nat.le_max_left _ _) value vv h1
-  have e2 : meaning ⟨l.nodes ++ [⟨.Expr (.Subscript value slice' .Load), range⟩], l.lists, l.ops⟩
+  have e2 : meaning ⟨l.nodes ++ [⟨.Expr (.Subscript value slice' .Load), range⟩], l.lists, l.ops, l.olists⟩
       (max k1 k2) slice' = some sv :=
     meaning_le_gen (View.Sub.push l _) k2 _ (Nat.le_max_right _ _) slice' sv h2
   rw [meaning]
@@ -112,7 +112,7 @@ theorem addTwo_spec (toks : alloc.vec.Vec token.Token) (s2 : Parser) (args kws :
     (P : core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Parser → Prop)
     (hg : Good toks s2) (hr : Room toks)
     (hfin : ∀ val2 val3 s4, Good toks s4 → Grow s2 s4 → s4.memo = s2.memo →
-      viewOf s4 = ⟨(viewOf s2).nodes, (viewOf s2).lists ++ args.val ++ kws.val, (viewOf s2).ops⟩ →
+      viewOf s4 = ⟨(viewOf s2).nodes, (viewOf s2).lists ++ args.val ++ kws.val, (viewOf s2).ops, (viewOf s2).olists⟩ →
       val2.start.val = (viewOf s2).lists.length → val2.len.val = args.val.length →
       val3.start.val = ((viewOf s2).lists ++ args.val).length → val3.len.val = kws.val.length →
       fin val2 val3 s4 ⦃ r s' => P r s' ⦄)

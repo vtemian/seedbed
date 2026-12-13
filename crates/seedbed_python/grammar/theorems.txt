@@ -66,3 +66,7 @@ parse_list_spec
 parse_set_spec
 parse_slices_spec
 parse_slice_spec
+parse_dict_spec
+parse_double_starred_kvpairs_spec
+parse_double_starred_kvpair_spec
+parse_kvpair_spec

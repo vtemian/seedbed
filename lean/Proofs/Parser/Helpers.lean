@@ -10,6 +10,10 @@ def PairsOk (toks : alloc.vec.Vec token.Token) (q : expression.Comparisons) : Pr
   q.«end».val ≤ toks.val.length ∧ q.ops.val.length ≤ q.«end».val + 1 ∧
     q.comparators.val.length ≤ q.«end».val + 1
 
+def PairSeqOk (toks : alloc.vec.Vec token.Token) (q : display.PairSequence) : Prop :=
+  q.«end».val ≤ toks.val.length ∧ q.keys.val.length ≤ q.«end».val + 1 ∧
+    q.values.val.length ≤ q.«end».val + 1
+
 def HitList (toks : alloc.vec.Vec token.Token) (pos : Usize) :
     core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError → Prop
   | .Ok (some hit) => pos.val ≤ hit.«end».val ∧ hit.«end».val ≤ toks.val.length ∧
@@ -35,9 +39,9 @@ theorem HitLen.hitEnd {toks : alloc.vec.Vec token.Token} {pos : Usize}
 syntax "close_side" : tactic
 macro_rules
   | `(tactic| close_side) => `(tactic| first
-    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, HitList, HitLen, Room, MemoFits]; done)
-    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, HitList, HitLen, Room, MemoFits]; scalar_tac)
-    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, HitList, HitLen, Room, MemoFits]; and_intros <;> scalar_tac))
+    | (simp_all [unbranch, SeqOk, PairsOk, PairSeqOk, HitOk, HitEnd, HitList, HitLen, Room, MemoFits]; done)
+    | (simp_all [unbranch, SeqOk, PairsOk, PairSeqOk, HitOk, HitEnd, HitList, HitLen, Room, MemoFits]; scalar_tac)
+    | (simp_all [unbranch, SeqOk, PairsOk, PairSeqOk, HitOk, HitEnd, HitList, HitLen, Room, MemoFits]; and_intros <;> scalar_tac))
 
 syntax "auto_total" : tactic
 macro_rules
@@ -170,7 +174,7 @@ theorem push_list_spec (t : tree.Tree) (items : Slice tree.NodeId) (h32 : U32.ma
     injection hy with hy
     subst hy
     step with push_list_loop_spec t.lists items x 0#usize h32 (by scalar_tac) as ⟨r1, v1, hp1, he1⟩
-    exact ⟨⟨List.prefix_refl _, hp1, List.prefix_refl _⟩, fun e h => Or.inr (Or.inl (he1 e h))⟩
+    exact ⟨⟨List.prefix_refl _, hp1, List.prefix_refl _, List.prefix_refl _⟩, fun e h => Or.inr (Or.inl (he1 e h))⟩
   | Err e =>
     simp only [WP.spec_ok]
     refine ⟨View.Sub.refl _, rfl, fun _ _ => Or.inr (Or.inl ?_)⟩
@@ -198,10 +202,10 @@ theorem push_cmp_operators_spec (t : tree.Tree) (items : Slice tree.CmpOperator)
     subst hy
     step with push_cmp_operators_loop_spec t.cmp_operators items x 0#usize h32 (by scalar_tac) as
       ⟨r1, v1, hp1, he1⟩
-    exact ⟨⟨List.prefix_refl _, List.prefix_refl _, hp1⟩, fun e h => Or.inr (Or.inr (he1 e h))⟩
+    exact ⟨⟨List.prefix_refl _, List.prefix_refl _, hp1, List.prefix_refl _⟩, fun e h => Or.inr (Or.inr (Or.inl (he1 e h)))⟩
   | Err e =>
     simp only [WP.spec_ok]
-    refine ⟨View.Sub.refl _, rfl, fun _ _ => Or.inr (Or.inr ?_)⟩
+    refine ⟨View.Sub.refl _, rfl, fun _ _ => Or.inr (Or.inr (Or.inl ?_))⟩
     show U32.max < t.cmp_operators.val.length
     by_contra hc'
     obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
@@ -519,13 +523,6 @@ theorem parse_dictcomp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (pos b : Usize) (hg : Good toks s) :
     expression.parse_dictcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_dictcomp
-  auto_total
-
-@[step]
-theorem parse_dict_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_dict src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_dict
   auto_total
 
 @[step]

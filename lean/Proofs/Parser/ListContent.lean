@@ -76,7 +76,7 @@ theorem push_list_content (t : tree.Tree) (items : Slice tree.NodeId) (h32 : U32
     tree.Tree.push_list t items ⦃ r t' => (treeView t).Sub (treeView t') ∧ t'.nodes = t.nodes ∧
       (∀ e, r = .Err e → e = .TooLarge ∧ (treeView t').Big) ∧
       ∀ nl, r = .Ok nl → t'.lists.val = t.lists.val ++ items.val ∧ t'.cmp_operators = t.cmp_operators ∧
-        nl.start.val = t.lists.val.length ∧ nl.len.val = items.val.length ⦄ := by
+        t'.optional_lists = t.optional_lists ∧ nl.start.val = t.lists.val.length ∧ nl.len.val = items.val.length ⦄ := by
   unfold tree.Tree.push_list
   step as ⟨r, hr1, hr2⟩
   cases r with
@@ -91,7 +91,7 @@ theorem push_list_content (t : tree.Tree) (items : Slice tree.NodeId) (h32 : U32
     subst hy
     step with push_list_loop_content t.lists items x 0#usize h32 (by scalar_tac) (by scalar_tac) as
       ⟨r1, v1, hp1, he1, hc1⟩
-    refine ⟨⟨List.prefix_refl _, hp1, List.prefix_refl _⟩, fun e h => ⟨(he1 e h).1, Or.inr (Or.inl (he1 e h).2)⟩,
+    refine ⟨⟨List.prefix_refl _, hp1, List.prefix_refl _, List.prefix_refl _⟩, fun e h => ⟨(he1 e h).1, Or.inr (Or.inl (he1 e h).2)⟩,
       fun nl hnl => ?_⟩
     obtain ⟨c1, c2, c3⟩ := hc1 nl hnl
     refine ⟨by simpa using c1, ?_, ?_⟩
@@ -112,15 +112,15 @@ theorem add_list_content (toks : alloc.vec.Vec token.Token) (s : Parser) (items 
     (hg : Good toks s) (hr : Room toks) :
     action.add_list s items ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
       (∀ e, r = .Err e → e = .TooLarge ∧ (viewOf s').Big) ∧
-      ∀ nl, r = .Ok nl → viewOf s' = ⟨(viewOf s).nodes, (viewOf s).lists ++ items.val, (viewOf s).ops⟩ ∧
+      ∀ nl, r = .Ok nl → viewOf s' = ⟨(viewOf s).nodes, (viewOf s).lists ++ items.val, (viewOf s).ops, (viewOf s).olists⟩ ∧
         nl.start.val = (viewOf s).lists.length ∧ nl.len.val = items.val.length ⦄ := by
   unfold action.add_list
   step with push_list_content s.arena items hr.1 as ⟨r, t', hs, hn, he, hc⟩
   obtain ⟨l1, l2, l3⟩ := list_post toks s hg t' hs hn
   refine ⟨l1, l2, he, fun nl hnl => ?_⟩
-  obtain ⟨c1, c2, c3, c4⟩ := hc nl hnl
+  obtain ⟨c1, c2, c2', c3, c4⟩ := hc nl hnl
   refine ⟨?_, c3, c4⟩
-  simp only [viewOf, treeView, hn, c1, c2]
+  simp only [viewOf, treeView, hn, c1, c2, c2']
 
 theorem slice_append {α : Type} (l items : List α) : slice (l ++ items) l.length items.length = some items := by
   unfold slice

@@ -165,7 +165,7 @@ theorem tuple_means (l : View) (id : tree.NodeId) (nl : tree.NodeList) (ids : Li
     (hm : ids.mapM (meaning l k) = some vs) :
     Means (l.push ⟨.Expr (.Tuple nl .Load), range⟩) id (.tuple vs .Load (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
-  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Tuple nl .Load), range⟩], l.lists, l.ops⟩ k) = some vs :=
+  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Tuple nl .Load), range⟩], l.lists, l.ops, l.olists⟩ k) = some vs :=
     listMapM_le (fun a => meaning_le (View.Sub.push l ⟨.Expr (.Tuple nl .Load), range⟩) k a) ids vs hm
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
