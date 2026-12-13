@@ -1015,7 +1015,7 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 ## Proof template
 
 Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
-strong induction on the budget, `AllSpec` (one field per proved rule) from the 42 step lemmas, and
+strong induction on the budget, `AllSpec` (one field per proved rule) from the 43 step lemmas, and
 each `parse_<rule>_spec` is a field of `allSpec`. They are generic in `st : Spec.Stubs`, under
 `Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 25 stub functions meets its
 spec kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`, where the Rust stubs return "no
@@ -1277,7 +1277,7 @@ The method for the mutual group:
   Most of these lemmas are mechanical and alike: write a new one by copying its neighbour.
 - Correctness. A step lemma assumes `RuleSpec` of each callee at the budget it is called with
   (`c.val + 1 = b.val`, or `+ 2` when a helper descends in between) and proves `RuleSpec` of the
-  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 42 step lemmas into
+  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 43 step lemmas into
   the `parse_<rule>_spec` theorems (Assembly, above).
 - The memo invariant is carried in `RuleSpec`'s hypotheses and `RulePost`. `MemoCorrect st src
   toks seeds nodes memo`: every memo entry is `Unknown` or the specification's answer
@@ -1313,6 +1313,7 @@ The method for the mutual group:
 
 Known gaps:
 
+- `star_named_expressions` states the end bound with slack 1 (`ListSpecW 1`, `len + pos <= end + 1 or len = 1`) because `star_named_expression` is not proved non-nullable (`Peg.mayStay` counts every rule reference as possibly empty), so the first item might consume no token. Everything else of `ListSpec` (result equals the specification, no match, hard failure, arena growth, memo) is the same. Strengthen it to `ListSpec` when a nullability lemma exists.
 - `Room` assumes `U32.max < Usize.max`, a `usize` wider than 32 bits.
 - `finish` and `end_offset` end a NON-empty match at the end of token `end - 1` even when that token
   is layout (`Dedent`, `Newline`, `EndOfFile`), whereas `Spec.extra` and CPython end a node at the
@@ -1668,7 +1669,7 @@ keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, st
 arguments, subscripts, and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
 
 Every grammar rule has a `parse_<rule>` function (Batch 17): 43 written in full (the 28 of the spine, the
-11 comparison operator rules and `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`; the proof of `star_named_expressions` is still pending), 156 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+11 comparison operator rules and `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`), 156 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
 took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
 the proofs needed no change.
 
@@ -1714,7 +1715,7 @@ and this file together.
 Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print axioms` on
 `tokenize_total`, `tokenize_well_formed`, `tokenize_correct`, `parse_total`, `parse_file_total`,
 `tokenize_then_parse`, `parse_pass_stmt_spec`, `grammar_fuel_enough`, `parseRule_fuel_stable`,
-the step lemmas, the 42 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
+the step lemmas, the 43 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
 `parse_file_correct`, `tokenize_then_parse_correct` and `parse_file_no_too_deep` lists only
 `propext`, `Classical.choice` and `Quot.sound`):
 
@@ -2104,7 +2105,8 @@ the step lemmas, the 42 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_c
   `parse_compare_op_bitwise_or_pair_spec` and the ten `parse_<leaf>_spec` follow. A leaf descends
   once in `compare_pair` and calls `bitwise_or` at that budget; `compare_op_bitwise_or_pair`
   descends once and calls each leaf at its own budget.
-- Batch 23, part a, the named rules (`lean/Proofs/Parser`, 3 files): `YieldExpr.lean` (`yield_from_alt`, `yield_value_alt` over `preAlt2` and an optional `star_expressions`, `yield_means`, `parse_yield_expr_step`), `Expressions.lean` (`parse_expressions_step`, the tuple, single and pass alternatives over `expression`, copied from the `star_expressions` files) and `StarNamedExpression.lean` (`parse_star_named_expression_step`, a `prefix_alt` over `bitwise_or` then `named_expression`). `allSpec` has 3 more fields and `group` now reads `yield_expr` from the induction; `StubsAgree` lost `yield_expr`. `star_named_expressions` is written in Rust and not yet proved.
+- Batch 23, part a, the named rules (`lean/Proofs/Parser`, 3 files): `YieldExpr.lean` (`yield_from_alt`, `yield_value_alt` over `preAlt2` and an optional `star_expressions`, `yield_means`, `parse_yield_expr_step`), `Expressions.lean` (`parse_expressions_step`, the tuple, single and pass alternatives over `expression`, copied from the `star_expressions` files) and `StarNamedExpression.lean` (`parse_star_named_expression_step`, a `prefix_alt` over `bitwise_or` then `named_expression`). `allSpec` has 3 more fields and `group` now reads `yield_expr` from the induction; `StubsAgree` lost `yield_expr`. `star_named_expressions` was written in Rust in that batch and proved in the next.
+- Batch 23, part b, `star_named_expressions` (`StarNamedLoop.lean`, `StarNamedExpressions.lean`): the dedicated loop `repeat_star_named_expression` and `parse_star_named_expressions_step`, a gather `','.star_named_expression+ [',']`. Its statement is `ListSpecW 1`, not `ListSpec`: `ListSpecW k` is `ListSpec` with the length clause of `HitOkL` weakened to `len + pos <= end + k`; `ListSpec`, `HitOkL`, `ListPost`, `AltSpecV` and `RawSpecL` are the abbreviations at `k = 0`, so no earlier statement changed. `AllSpec` has the field `star_named_expressions : ListSpecW 1 ...`.
 - Batch 19, the spine (`lean/Proofs/Parser`, 92 files): a step lemma `parse_<rule>_step` for each
   of the 28 written rules (`RuleSpec`, or `ListSpec`, `StmtSpec`, `FileSpec` for the list rules and
   `file`, Proof template); `allSpec` (`Assembly.lean`), the induction on the budget that gives

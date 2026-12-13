@@ -94,7 +94,6 @@ type_param
 type_param_bound
 type_param_default
 type_param_starred_default
-star_named_expressions
 slices
 slice
 lambdef

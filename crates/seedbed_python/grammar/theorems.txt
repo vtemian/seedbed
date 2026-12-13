@@ -60,3 +60,4 @@ tokenize_then_parse_correct
 parse_yield_expr_spec
 parse_expressions_spec
 parse_star_named_expression_spec
+parse_star_named_expressions_spec
