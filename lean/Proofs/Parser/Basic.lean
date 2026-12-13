@@ -1,5 +1,6 @@
 import Aeneas
 import SeedbedPython.Funs
+import Spec.Actions
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -135,6 +136,115 @@ theorem start_offset_spec (s : Parser) (pos : Usize) : start_offset s pos ⦃ _ 
   split
   · step*
   · simp
+
+def loopIdx (v : List token.Token) : Nat → Nat
+  | 0 => 0
+  | 1 => 1
+  | m + 2 =>
+    match v[m + 1]? with
+    | some t => if Spec.isLayoutKind t.kind then loopIdx v (m + 1) else m + 2
+    | none => loopIdx v (m + 1)
+
+@[step]
+theorem is_layout_spec (k : token.TokenKind) : is_layout k ⦃ b => b = Spec.isLayoutKind k ⦄ := by
+  unfold is_layout
+  cases k <;> simp [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, token.TokenKind.read_discriminant,
+    Spec.isLayoutKind]
+
+theorem last_solid_end_loop_spec (v : alloc.vec.Vec token.Token) (index : Usize)
+    (h : index.val ≤ v.val.length) :
+    last_solid_end_loop v index ⦃ r => r.val = loopIdx v.val index.val ⦄ := by
+  unfold last_solid_end_loop
+  split
+  · rename_i hgt
+    obtain ⟨m, hm⟩ : ∃ m, index.val = m + 2 := ⟨index.val - 2, by scalar_tac⟩
+    step as ⟨i, hi⟩
+    step as ⟨t, ht⟩
+    step as ⟨b, hb⟩
+    have hi' : i.val = m + 1 := by scalar_tac
+    have hv : v.val[m + 1]? = some t := by
+      rw [← hi', ht]
+      exact List.getElem?_eq_getElem (by scalar_tac)
+    have hlay : Spec.isLayoutKind t.kind = b := hb.symm
+    by_cases hl : b = true
+    · simp only [hl, ↓reduceIte]
+      step with last_solid_end_loop_spec v i (by scalar_tac) as ⟨r, hr⟩
+      rw [hr, hi', hm]
+      simp only [loopIdx, hv, hlay, hl, ↓reduceIte]
+    · have hf : b = false := by simpa using hl
+      simp only [hf, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+      rw [hm]
+      simp only [loopIdx, hv, hlay, hf, Bool.false_eq_true, ↓reduceIte]
+  · rename_i hle
+    simp only [WP.spec_ok]
+    have hm : index.val = 0 ∨ index.val = 1 := by scalar_tac
+    rcases hm with hm | hm <;> simp [hm, loopIdx]
+termination_by index.val
+decreasing_by scalar_decr_tac
+
+theorem start_offset_val (s : Parser) (pos : Usize) :
+    start_offset s pos ⦃ v => v.val = (s.tokens.val[pos.val]?.map (fun t => t.range.start.val)).getD 0 ⦄ := by
+  unfold start_offset
+  dsimp only
+  split
+  · step*
+    rename_i hlt
+    have hlt' : pos.val < s.tokens.val.length := by scalar_tac
+    simp [List.getElem?_eq_getElem hlt', t_post]
+  · rename_i hn
+    simp only [WP.spec_ok]
+    have : s.tokens.val.length ≤ pos.val := by scalar_tac
+    simp [List.getElem?_eq_none this]
+
+theorem loopIdx_le (v : List token.Token) : ∀ q, loopIdx v q ≤ q
+  | 0 => Nat.le_refl _
+  | 1 => Nat.le_refl _
+  | m + 2 => by
+    unfold loopIdx
+    split
+    · split
+      · exact Nat.le_succ_of_le (loopIdx_le v (m + 1))
+      · exact Nat.le_refl _
+    · exact Nat.le_succ_of_le (loopIdx_le v (m + 1))
+
+def solidStop (v : List token.Token) (q start : Nat) : Nat :=
+  if loopIdx v (min q v.length) = 0 then (v[start]?.map (fun t => t.range.start.val)).getD 0
+  else (v[loopIdx v (min q v.length) - 1]?.map (fun t => t.range.«end».val)).getD 0
+
+theorem last_solid_end_exact (s : Parser) (e start : Usize) :
+    last_solid_end s e start ⦃ r => r.val = solidStop s.tokens.val e.val start.val ⦄ := by
+  unfold last_solid_end
+  have hl := alloc.vec.Vec.len_val s.tokens
+  have hlen : s.tokens.length = s.tokens.val.length := rfl
+  dsimp only
+  rw [show (if e ≤ s.tokens.len then ok e else ok s.tokens.len : Result Usize) =
+    ok (if e ≤ s.tokens.len then e else s.tokens.len) by split <;> rfl]
+  have hmin : (if e ≤ s.tokens.len then e else s.tokens.len).val = min e.val s.tokens.val.length := by
+    split <;> scalar_tac
+  step with last_solid_end_loop_spec s.tokens _ (by rw [hmin]; scalar_tac) as ⟨i1, hi1⟩
+  rw [hmin] at hi1
+  split
+  · rename_i hz
+    have : i1.val = 0 := by scalar_tac
+    step with start_offset_val s start as ⟨r, hr⟩
+    simp only [solidStop, ← hi1, this, ↓reduceIte, hr]
+  · rename_i hz
+    have hnz : i1.val ≠ 0 := by scalar_tac
+    have hlt : i1.val ≤ s.tokens.val.length := by
+      have := loopIdx_le s.tokens.val (min e.val s.tokens.val.length)
+      scalar_tac
+    step as ⟨i2, hi2⟩
+    step as ⟨t, ht⟩
+    have hi2' : i2.val = i1.val - 1 := by scalar_tac
+    have hlt2 : i1.val - 1 < s.tokens.val.length := by scalar_tac
+    simp only [solidStop, ← hi1, hnz, ↓reduceIte]
+    rw [← hi2', List.getElem?_eq_getElem (by rw [hi2']; exact hlt2)]
+    simp [ht]
+
+@[step]
+theorem last_solid_end_spec (s : Parser) (e start : Usize) :
+    last_solid_end s e start ⦃ _ => True ⦄ :=
+  WP.spec_mono (last_solid_end_exact s e start) (fun _ _ => trivial)
 
 @[step]
 theorem end_offset_spec (s : Parser) (start e : Usize) : end_offset s start e ⦃ _ => True ⦄ := by

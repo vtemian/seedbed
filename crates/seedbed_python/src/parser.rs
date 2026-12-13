@@ -291,7 +291,30 @@ fn end_offset(state: &Parser, start: usize, end: usize) -> usize {
     if start < end && end <= state.tokens.len() {
         state.tokens[end - 1].range.end
     } else {
+        last_solid_end(state, end, start)
+    }
+}
+
+fn is_layout(kind: TokenKind) -> bool {
+    kind == TokenKind::EndOfFile
+        || kind == TokenKind::Newline
+        || kind == TokenKind::Indent
+        || kind == TokenKind::Dedent
+}
+
+fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize {
+    let mut index = if end <= state.tokens.len() {
+        end
+    } else {
+        state.tokens.len()
+    };
+    while index > 1 && is_layout(state.tokens[index - 1].kind) {
+        index -= 1;
+    }
+    if index == 0 {
         start_offset(state, start)
+    } else {
+        state.tokens[index - 1].range.end
     }
 }
 
@@ -549,7 +572,7 @@ mod tests {
     use alloc::string::String;
     use alloc::vec::Vec;
 
-    use super::parse;
+    use super::{end_offset, parse, start_parser};
     use crate::error::ParseError;
     use crate::lexer::tokenize;
     use crate::tree::{
@@ -1259,5 +1282,22 @@ mod tests {
     fn nested_parentheses_inside_a_long_sum_are_refused() {
         let inner = nested(200);
         assert_eq!(outcome(&format!("x + {inner}")), "too deep");
+    }
+
+    #[test]
+    fn empty_range_ends_at_the_last_solid_token() {
+        let source = "x\ny\n";
+        let Ok(tokens) = tokenize(source.as_bytes()) else {
+            panic!("lex error");
+        };
+        let Ok(state) = start_parser(&tokens) else {
+            panic!("start error");
+        };
+        assert_eq!(end_offset(&state, 0, 0), 0);
+        assert_eq!(end_offset(&state, 1, 1), 1);
+        assert_eq!(end_offset(&state, 2, 2), 1);
+        assert_eq!(end_offset(&state, 3, 3), 3);
+        assert_eq!(end_offset(&state, 4, 4), 3);
+        assert_eq!(end_offset(&state, 2, 3), 3);
     }
 }
