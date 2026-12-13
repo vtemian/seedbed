@@ -91,6 +91,7 @@ struct MemoRow {
 #[derive(Clone, Copy)]
 enum Separated {
     CommaStarExpression,
+    CommaExpression,
     OrConjunction,
     AndInversion,
     SemiSimpleStmt,
@@ -511,7 +512,7 @@ fn memo_dispatch(
 
 fn separator(which: Separated) -> TokenKind {
     match which {
-        Separated::CommaStarExpression => TokenKind::Comma,
+        Separated::CommaStarExpression | Separated::CommaExpression => TokenKind::Comma,
         Separated::OrConjunction => TokenKind::KwOr,
         Separated::AndInversion => TokenKind::KwAnd,
         Separated::SemiSimpleStmt => TokenKind::Semi,
@@ -533,6 +534,7 @@ fn separated_item(
         Separated::CommaStarExpression => {
             expression::parse_star_expression(source, state, next, budget)
         }
+        Separated::CommaExpression => expression::parse_expression(source, state, next, budget),
         Separated::OrConjunction => expression::parse_conjunction(source, state, next, budget),
         Separated::AndInversion => expression::parse_inversion(source, state, next, budget),
         Separated::SemiSimpleStmt => statement::parse_simple_stmt(source, state, next, budget),

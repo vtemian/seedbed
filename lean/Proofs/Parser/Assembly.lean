@@ -25,6 +25,9 @@ import Proofs.Parser.Term
 import Proofs.Parser.Bitwise
 import Proofs.Parser.PairCompare
 import Proofs.Parser.StubsAgree
+import Proofs.Parser.YieldExpr
+import Proofs.Parser.Expressions
+import Proofs.Parser.StarNamedExpression
 open Aeneas Aeneas.Std Result
 open seedbed_python seedbed_python.parser
 
@@ -70,6 +73,9 @@ structure AllSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
   in_bitwise_or : PairSpec st toks src .in_bitwise_or parser.expression.parse_in_bitwise_or b
   isnot_bitwise_or : PairSpec st toks src .isnot_bitwise_or parser.expression.parse_isnot_bitwise_or b
   is_bitwise_or : PairSpec st toks src .is_bitwise_or parser.expression.parse_is_bitwise_or b
+  yield_expr : RuleSpec st toks src .yield_expr parser.expression.parse_yield_expr b
+  expressions : RuleSpec st toks src .expressions parser.expression.parse_expressions b
+  star_named_expression : RuleSpec st toks src .star_named_expression parser.expression.parse_star_named_expression b
 
 theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (hs : StubsAgree st toks src) : ∀ b : Usize, AllSpec st toks src b := by
@@ -106,7 +112,7 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_await_primary_step st toks src b hr (fun c h => (ih c (by scalar_tac)).primary),
         parse_primary_step st toks src b hr (fun c h => (ih c (by scalar_tac)).atom) (fun c _ => hs.genexp c) (fun c _ => hs.arguments c) (fun c _ => hs.slices c),
         parse_atom_step st toks src b hr (fun c _ => hs.strings c) (fun c _ => hs.tuple c) (fun c h => (ih c (by scalar_tac)).group) (fun c _ => hs.genexp c) (fun c _ => hs.list c) (fun c _ => hs.listcomp c) (fun c _ => hs.dict c) (fun c _ => hs.set c) (fun c _ => hs.dictcomp c) (fun c _ => hs.setcomp c),
-        parse_group_step st toks src b (fun c _ => hs.yield_expr c) (fun c h => (ih c (by scalar_tac)).named_expression),
+        parse_group_step st toks src b (fun c h => (ih c (by scalar_tac)).yield_expr) (fun c h => (ih c (by scalar_tac)).named_expression),
         parse_named_expression_step st toks src b (fun c h => (ih c (by scalar_tac)).assignment_expression) (fun c h => (ih c (by scalar_tac)).expression),
         parse_assignment_expression_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
         parse_compare_op_bitwise_or_pair_step st toks src b (fun c h => (ih c (by scalar_tac)).eq_bitwise_or) (fun c h => (ih c (by scalar_tac)).noteq_bitwise_or) (fun c h => (ih c (by scalar_tac)).lte_bitwise_or) (fun c h => (ih c (by scalar_tac)).lt_bitwise_or) (fun c h => (ih c (by scalar_tac)).gte_bitwise_or) (fun c h => (ih c (by scalar_tac)).gt_bitwise_or) (fun c h => (ih c (by scalar_tac)).notin_bitwise_or) (fun c h => (ih c (by scalar_tac)).in_bitwise_or) (fun c h => (ih c (by scalar_tac)).isnot_bitwise_or) (fun c h => (ih c (by scalar_tac)).is_bitwise_or),
@@ -119,7 +125,10 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_notin_bitwise_or_step st toks src b (fun c h => (ih c (by scalar_tac)).bitwise_or),
         parse_in_bitwise_or_step st toks src b (fun c h => (ih c (by scalar_tac)).bitwise_or),
         parse_isnot_bitwise_or_step st toks src b (fun c h => (ih c (by scalar_tac)).bitwise_or),
-        parse_is_bitwise_or_step st toks src b (fun c h => (ih c (by scalar_tac)).bitwise_or)⟩
+        parse_is_bitwise_or_step st toks src b (fun c h => (ih c (by scalar_tac)).bitwise_or),
+        parse_yield_expr_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression) (fun c h => (ih c (by scalar_tac)).star_expressions),
+        parse_expressions_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
+        parse_star_named_expression_step st toks src b hr (fun c h => (ih c (by scalar_tac)).bitwise_or) (fun c h => (ih c (by scalar_tac)).named_expression)⟩
   exact fun b => key b.val b rfl
 
 theorem parse_file_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -316,5 +325,20 @@ theorem parse_is_bitwise_or_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.T
     (hr : Room toks) (hs : StubsAgree st toks src) :
     ∀ b, PairSpec st toks src .is_bitwise_or parser.expression.parse_is_bitwise_or b :=
   fun b => (allSpec st toks src hr hs b).is_bitwise_or
+
+theorem parse_yield_expr_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .yield_expr parser.expression.parse_yield_expr b :=
+  fun b => (allSpec st toks src hr hs b).yield_expr
+
+theorem parse_expressions_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .expressions parser.expression.parse_expressions b :=
+  fun b => (allSpec st toks src hr hs b).expressions
+
+theorem parse_star_named_expression_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .star_named_expression parser.expression.parse_star_named_expression b :=
+  fun b => (allSpec st toks src hr hs b).star_named_expression
 
 end seedbed_python.parser

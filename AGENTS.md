@@ -305,7 +305,7 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   expression costs 2 units and 1.44 to 1.92 KiB (736 to 984 bytes a unit). In release a
   parenthesized level costs 7.2 to 7.4 KiB (387 to 400 bytes a unit). The deepest accepted
   input needs at most 916 KiB of stack in debug and 308 KiB in release. So 42 nested
-  parentheses are accepted, where CPython 3.14 accepts 200, 38 nested comparisons (39 are
+  parentheses are accepted, where CPython 3.14 accepts 200, 38 nested `yield` expressions, 38 nested comparisons (39 are
   refused; with the cap lifted a debug build fits 87 on a 2 MiB thread), and 404 nested unary operators. With
   the cap lifted and a 2 MiB spawned thread, a debug build overflows at 96 nested parentheses
   (95 fit) and at 1200 nested unary minus (1100 fit), a release build fits 200 parentheses (the
@@ -987,7 +987,7 @@ and fails if the graph has a cycle. The theorem is about `pythonGrammar` only: a
 other stubs (`noMatchStubs`) has other leaders and needs its own ranks.
 
 `lean/Spec/Spine.lean` is hand-written: `Rule.written` has a `some Body.<rule>` arm for each rule
-the Rust writes in full (the 39: the 28 of the spine and the 11 comparison operator rules) and `none` for the rest, the stubs; `Rule.isStub`,
+the Rust writes in full (the 43: the 28 of the spine, the 11 comparison operator rules, and `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`) and `none` for the rest, the stubs; `Rule.isStub`,
 `spine` and `noMatchBodies` build `Spec.grammar st` from it (see Stubs under Proof template).
 `lean/Spec/Phase1.lean` keeps the 28 hand bodies of Phase 1 as `Spec.Phase1.<rule>`, copied from
 `lean/Spec/Grammar.lean` at `ce4915d` with only the parameter `{X : Type}` removed (`Rule X` is now
@@ -1015,7 +1015,7 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 ## Proof template
 
 Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
-strong induction on the budget, `AllSpec` (one field per written rule) from the 39 step lemmas, and
+strong induction on the budget, `AllSpec` (one field per proved rule) from the 42 step lemmas, and
 each `parse_<rule>_spec` is a field of `allSpec`. They are generic in `st : Spec.Stubs`, under
 `Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 25 stub functions meets its
 spec kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`, where the Rust stubs return "no
@@ -1277,7 +1277,7 @@ The method for the mutual group:
   Most of these lemmas are mechanical and alike: write a new one by copying its neighbour.
 - Correctness. A step lemma assumes `RuleSpec` of each callee at the budget it is called with
   (`c.val + 1 = b.val`, or `+ 2` when a helper descends in between) and proves `RuleSpec` of the
-  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 39 step lemmas into
+  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 42 step lemmas into
   the `parse_<rule>_spec` theorems (Assembly, above).
 - The memo invariant is carried in `RuleSpec`'s hypotheses and `RulePost`. `MemoCorrect st src
   toks seeds nodes memo`: every memo entry is `Unknown` or the specification's answer
@@ -1665,10 +1665,10 @@ The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alt
 `python.gram`; a differential run of 24000 random programs against `ast.parse` found no
 difference. Alternatives that reach only stubs have no fixture: `assignment`, `type_alias`, the
 keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, strings, tuples, generator expressions, lists, dicts, sets, comprehensions, call
-arguments, subscripts, and `yield_expr` in `group`.
+arguments, subscripts, and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
 
-Every grammar rule has a `parse_<rule>` function (Batch 17): 39 written in full (the 28 of the spine and the
-11 comparison operator rules), 160 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+Every grammar rule has a `parse_<rule>` function (Batch 17): 43 written in full (the 28 of the spine, the
+11 comparison operator rules and `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`; the proof of `star_named_expressions` is still pending), 156 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
 took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
 the proofs needed no change.
 
@@ -1714,7 +1714,7 @@ and this file together.
 Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print axioms` on
 `tokenize_total`, `tokenize_well_formed`, `tokenize_correct`, `parse_total`, `parse_file_total`,
 `tokenize_then_parse`, `parse_pass_stmt_spec`, `grammar_fuel_enough`, `parseRule_fuel_stable`,
-the step lemmas, the 39 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
+the step lemmas, the 42 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
 `parse_file_correct`, `tokenize_then_parse_correct` and `parse_file_no_too_deep` lists only
 `propext`, `Classical.choice` and `Quot.sound`):
 
@@ -2104,6 +2104,7 @@ the step lemmas, the 39 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_c
   `parse_compare_op_bitwise_or_pair_spec` and the ten `parse_<leaf>_spec` follow. A leaf descends
   once in `compare_pair` and calls `bitwise_or` at that budget; `compare_op_bitwise_or_pair`
   descends once and calls each leaf at its own budget.
+- Batch 23, part a, the named rules (`lean/Proofs/Parser`, 3 files): `YieldExpr.lean` (`yield_from_alt`, `yield_value_alt` over `preAlt2` and an optional `star_expressions`, `yield_means`, `parse_yield_expr_step`), `Expressions.lean` (`parse_expressions_step`, the tuple, single and pass alternatives over `expression`, copied from the `star_expressions` files) and `StarNamedExpression.lean` (`parse_star_named_expression_step`, a `prefix_alt` over `bitwise_or` then `named_expression`). `allSpec` has 3 more fields and `group` now reads `yield_expr` from the induction; `StubsAgree` lost `yield_expr`. `star_named_expressions` is written in Rust and not yet proved.
 - Batch 19, the spine (`lean/Proofs/Parser`, 92 files): a step lemma `parse_<rule>_step` for each
   of the 28 written rules (`RuleSpec`, or `ListSpec`, `StmtSpec`, `FileSpec` for the list rules and
   `file`, Proof template); `allSpec` (`Assembly.lean`), the induction on the budget that gives
@@ -2138,7 +2139,7 @@ mirrors the Rust (the loop of `Tokens.lean`, the indentation procedure, `between
 f-string steps of `FStrings.lean`), that equality is a change of representation and checks
 nothing against a description written apart from the Rust. For the parser: that
 the specification agrees with CPython's grammar (only tested, by the unit tests in `parser.rs`,
-the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the 160 stub
+the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the 156 stub
 rules, and the gaps listed at the end of Proof template.
 
 ## Proof cost
@@ -2149,10 +2150,10 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
 - Rust in the verified crate `crates/seedbed_python/src`: 8921 lines outside `#[cfg(test)]`
   modules, 11148 in total, generated files (`tree.rs`, `lexer/xid.rs`, `parser/dispatch.rs`)
   included. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 5324 and 6059 of them at Batch 19: 28 rules
-  written, 171 stubs; now 39 written and 160 stubs. Batch 19 changed no Rust.
+  written, 171 stubs; now 43 written and 156 stubs. Batch 19 changed no Rust.
 - Generated Lean, `lean/SeedbedPython`: 14378 lines (`Funs.lean` 13247, `Types.lean` 1131). The
-  recursive functions are one `mutual` block of 85 `partial_fixpoint` definitions and 3207 lines
-  (`Funs.lean` lines 6666 to 9873); it had 71 and 2815 lines from Batch 17 to Batch 19.
+  recursive functions are one `mutual` block of 88 `partial_fixpoint` definitions and 3315 lines
+  (`Funs.lean` lines 6642 to 9956); it had 71 and 2815 lines from Batch 17 to Batch 19.
 - Hand-written Lean, recounted at Batch 19: 42664 lines in 187 files. Specification `lean/Spec`:
   5521 (21 files, of which `lean/Spec/Lexical` 1569). Proofs `lean/Proofs`: 37143 (166 files), of
   which the parser, `lean/Proofs/Parser`, 17140 (92 files: Batch 19 wrote about 12200 lines, the

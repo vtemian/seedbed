@@ -132,6 +132,86 @@ theorem parse_statements_total (toks : alloc.vec.Vec token.Token) (b : Usize) (s
     auto_list
   | Break e => auto_list
 
+@[step]
+theorem expressions_tuple_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    expression.expressions_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold expression.expressions_tuple
+  auto_total
+
+@[step]
+theorem expressions_single_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    expression.expressions_single src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold expression.expressions_single
+  auto_total
+
+@[step]
+theorem parse_expressions_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    expression.parse_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold expression.parse_expressions
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := allD toks hr v.val v rfl
+    auto_total
+  | Err e => auto_total
+
+@[step]
+theorem parse_star_named_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (src : Slice U8) (s : Parser) (pos : Usize) (hg : Good toks s) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    expression.parse_star_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold expression.parse_star_named_expression
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := allD toks hr v.val v rfl
+    auto_total
+  | Err e => auto_total
+
+@[step]
+theorem repeat_star_named_expression_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (src : Slice U8) (s : Parser) (q : Sequence) (hg : Good toks s) (hr : Room toks)
+    (hq : SeqOk toks q) :
+    expression.repeat_star_named_expression_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧
+        q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold expression.repeat_star_named_expression_loop
+  auto_total
+termination_by Usize.max - q.«end».val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem repeat_star_named_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (src : Slice U8) (s : Parser) (q : Sequence) (hg : Good toks s) (hr : Room toks)
+    (hq : SeqOk toks q) :
+    expression.repeat_star_named_expression src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧
+        q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold expression.repeat_star_named_expression
+  exact repeat_star_named_expression_loop_total toks b src s q hg hr hq
+
+@[step]
+theorem parse_star_named_expressions_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (src : Slice U8) (s : Parser) (pos : Usize) (hg : Good toks s) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    expression.parse_star_named_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitEnd toks pos r ⦄ := by
+  unfold expression.parse_star_named_expressions
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v => auto_list
+  | Err e => auto_list
+
 theorem parse_file_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
     (s : Parser) (pos : Usize) (hg : Good toks s) (hr : Room toks)
     (hp : pos.val ≤ toks.val.length) :

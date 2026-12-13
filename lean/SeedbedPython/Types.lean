@@ -1024,7 +1024,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 99:0-104:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 100:0-105:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1043,10 +1043,11 @@ structure parser.Sequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 92:0-97:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 92:0-98:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
+| CommaExpression : parser.Separated
 | OrConjunction : parser.Separated
 | AndInversion : parser.Separated
 | SemiSimpleStmt : parser.Separated
@@ -1136,7 +1137,7 @@ structure parser.expression.Comparisons where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 106:0-110:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 107:0-111:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree
