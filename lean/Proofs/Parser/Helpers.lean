@@ -498,13 +498,6 @@ theorem parse_arguments_total (toks : alloc.vec.Vec token.Token) (src : Slice U8
   auto_total
 
 @[step]
-theorem parse_genexp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_genexp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_genexp
-  auto_total
-
-@[step]
 theorem parse_lambdef_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
     expression.parse_lambdef src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
@@ -512,24 +505,10 @@ theorem parse_lambdef_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) 
   auto_total
 
 @[step]
-theorem parse_setcomp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
+theorem parse_star_targets_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_setcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_setcomp
-  auto_total
-
-@[step]
-theorem parse_dictcomp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_dictcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_dictcomp
-  auto_total
-
-@[step]
-theorem parse_listcomp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_listcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_listcomp
+    target.parse_star_targets src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold target.parse_star_targets
   auto_total
 
 @[step]

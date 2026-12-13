@@ -47,7 +47,8 @@ attribute [step] parse_file_total parse_star_expressions_total parse_star_expres
   parse_raise_stmt_total parse_yield_expr_total parse_tuple_total parse_list_total
   parse_set_total parse_slices_total parse_slice_total parse_star_named_expression_total
   parse_star_named_expressions_total parse_dict_total parse_double_starred_kvpairs_total
-  parse_double_starred_kvpair_total parse_kvpair_total
+  parse_double_starred_kvpair_total parse_kvpair_total parse_genexp_total parse_listcomp_total
+  parse_setcomp_total parse_dictcomp_total parse_for_if_clauses_total parse_for_if_clause_total
 
 @[step]
 theorem from_node_spec (step : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) :

@@ -706,6 +706,114 @@ structure parser.Hit (T : Type _) where
   value : T
   «end» : Std.Usize
 
+/-- [seedbed_python::parser::Sequence]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 41:0-44:1 -/
+structure parser.Sequence where
+  items : alloc.vec.Vec tree.NodeId
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::Separated]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 92:0-99:1 -/
+@[discriminant isize]
+inductive parser.Separated where
+| CommaStarExpression : parser.Separated
+| CommaExpression : parser.Separated
+| OrConjunction : parser.Separated
+| AndInversion : parser.Separated
+| SemiSimpleStmt : parser.Separated
+| CommaSliceOrStarred : parser.Separated
+
+/-- [seedbed_python::parser::Memoized]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 54:0-70:1 -/
+@[discriminant isize]
+inductive parser.Memoized where
+| SimpleStmt : parser.Memoized
+| StarExpression : parser.Memoized
+| Expression : parser.Memoized
+| Disjunction : parser.Memoized
+| Conjunction : parser.Memoized
+| Inversion : parser.Memoized
+| Factor : parser.Memoized
+| AwaitPrimary : parser.Memoized
+| BitwiseOr : parser.Memoized
+| BitwiseXor : parser.Memoized
+| BitwiseAnd : parser.Memoized
+| ShiftExpr : parser.Memoized
+| Sum : parser.Memoized
+| Term : parser.Memoized
+| Primary : parser.Memoized
+
+/-- [seedbed_python::parser::statement::KeywordStatement]
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 14:0-26:1 -/
+@[discriminant isize]
+inductive parser.statement.KeywordStatement where
+| Return : parser.statement.KeywordStatement
+| Import : parser.statement.KeywordStatement
+| Raise : parser.statement.KeywordStatement
+| Pass : parser.statement.KeywordStatement
+| Del : parser.statement.KeywordStatement
+| Yield : parser.statement.KeywordStatement
+| Assert : parser.statement.KeywordStatement
+| Break : parser.statement.KeywordStatement
+| Continue : parser.statement.KeywordStatement
+| Global : parser.statement.KeywordStatement
+| Nonlocal : parser.statement.KeywordStatement
+
+/-- [seedbed_python::parser::expression::Binary]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 22:0-35:1 -/
+@[discriminant isize]
+inductive parser.expression.Binary where
+| BitwiseOr : parser.expression.Binary
+| BitwiseXor : parser.expression.Binary
+| BitwiseAnd : parser.expression.Binary
+| LeftShift : parser.expression.Binary
+| RightShift : parser.expression.Binary
+| Add : parser.expression.Binary
+| Subtract : parser.expression.Binary
+| Multiply : parser.expression.Binary
+| Divide : parser.expression.Binary
+| FloorDivide : parser.expression.Binary
+| Modulo : parser.expression.Binary
+| MatrixMultiply : parser.expression.Binary
+
+/-- [seedbed_python::parser::expression::Compare]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 486:0-497:1 -/
+@[discriminant isize]
+inductive parser.expression.Compare where
+| Eq : parser.expression.Compare
+| NotEq : parser.expression.Compare
+| LtE : parser.expression.Compare
+| Lt : parser.expression.Compare
+| GtE : parser.expression.Compare
+| Gt : parser.expression.Compare
+| NotIn : parser.expression.Compare
+| In : parser.expression.Compare
+| IsNot : parser.expression.Compare
+| Is : parser.expression.Compare
+
+/-- [seedbed_python::parser::expression::Unary]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 38:0-43:1 -/
+@[discriminant isize]
+inductive parser.expression.Unary where
+| Not : parser.expression.Unary
+| Plus : parser.expression.Unary
+| Minus : parser.expression.Unary
+| Invert : parser.expression.Unary
+
+/-- [seedbed_python::parser::expression::Comparisons]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 45:0-49:1 -/
+structure parser.expression.Comparisons where
+  ops : alloc.vec.Vec tree.CmpOperator
+  comparators : alloc.vec.Vec tree.NodeId
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::display::PairSequence]
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 10:0-14:1 -/
+structure parser.display.PairSequence where
+  keys : alloc.vec.Vec (Option tree.NodeId)
+  values : alloc.vec.Vec tree.NodeId
+  «end» : Std.Usize
+
 /-- [seedbed_python::parser::dispatch::TypeParamRule]
     Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 873:0-880:1
     Visibility: public -/
@@ -1040,114 +1148,6 @@ inductive parser.RuleValue where
   alloc.vec.Vec (Option tree.NodeId) →
   alloc.vec.Vec tree.NodeId →
   parser.RuleValue
-
-/-- [seedbed_python::parser::Sequence]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 41:0-44:1 -/
-structure parser.Sequence where
-  items : alloc.vec.Vec tree.NodeId
-  «end» : Std.Usize
-
-/-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 92:0-99:1 -/
-@[discriminant isize]
-inductive parser.Separated where
-| CommaStarExpression : parser.Separated
-| CommaExpression : parser.Separated
-| OrConjunction : parser.Separated
-| AndInversion : parser.Separated
-| SemiSimpleStmt : parser.Separated
-| CommaSliceOrStarred : parser.Separated
-
-/-- [seedbed_python::parser::Memoized]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 54:0-70:1 -/
-@[discriminant isize]
-inductive parser.Memoized where
-| SimpleStmt : parser.Memoized
-| StarExpression : parser.Memoized
-| Expression : parser.Memoized
-| Disjunction : parser.Memoized
-| Conjunction : parser.Memoized
-| Inversion : parser.Memoized
-| Factor : parser.Memoized
-| AwaitPrimary : parser.Memoized
-| BitwiseOr : parser.Memoized
-| BitwiseXor : parser.Memoized
-| BitwiseAnd : parser.Memoized
-| ShiftExpr : parser.Memoized
-| Sum : parser.Memoized
-| Term : parser.Memoized
-| Primary : parser.Memoized
-
-/-- [seedbed_python::parser::statement::KeywordStatement]
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 14:0-26:1 -/
-@[discriminant isize]
-inductive parser.statement.KeywordStatement where
-| Return : parser.statement.KeywordStatement
-| Import : parser.statement.KeywordStatement
-| Raise : parser.statement.KeywordStatement
-| Pass : parser.statement.KeywordStatement
-| Del : parser.statement.KeywordStatement
-| Yield : parser.statement.KeywordStatement
-| Assert : parser.statement.KeywordStatement
-| Break : parser.statement.KeywordStatement
-| Continue : parser.statement.KeywordStatement
-| Global : parser.statement.KeywordStatement
-| Nonlocal : parser.statement.KeywordStatement
-
-/-- [seedbed_python::parser::expression::Binary]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 21:0-34:1 -/
-@[discriminant isize]
-inductive parser.expression.Binary where
-| BitwiseOr : parser.expression.Binary
-| BitwiseXor : parser.expression.Binary
-| BitwiseAnd : parser.expression.Binary
-| LeftShift : parser.expression.Binary
-| RightShift : parser.expression.Binary
-| Add : parser.expression.Binary
-| Subtract : parser.expression.Binary
-| Multiply : parser.expression.Binary
-| Divide : parser.expression.Binary
-| FloorDivide : parser.expression.Binary
-| Modulo : parser.expression.Binary
-| MatrixMultiply : parser.expression.Binary
-
-/-- [seedbed_python::parser::expression::Compare]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 485:0-496:1 -/
-@[discriminant isize]
-inductive parser.expression.Compare where
-| Eq : parser.expression.Compare
-| NotEq : parser.expression.Compare
-| LtE : parser.expression.Compare
-| Lt : parser.expression.Compare
-| GtE : parser.expression.Compare
-| Gt : parser.expression.Compare
-| NotIn : parser.expression.Compare
-| In : parser.expression.Compare
-| IsNot : parser.expression.Compare
-| Is : parser.expression.Compare
-
-/-- [seedbed_python::parser::expression::Unary]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 37:0-42:1 -/
-@[discriminant isize]
-inductive parser.expression.Unary where
-| Not : parser.expression.Unary
-| Plus : parser.expression.Unary
-| Minus : parser.expression.Unary
-| Invert : parser.expression.Unary
-
-/-- [seedbed_python::parser::expression::Comparisons]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 44:0-48:1 -/
-structure parser.expression.Comparisons where
-  ops : alloc.vec.Vec tree.CmpOperator
-  comparators : alloc.vec.Vec tree.NodeId
-  «end» : Std.Usize
-
-/-- [seedbed_python::parser::display::PairSequence]
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 10:0-14:1 -/
-structure parser.display.PairSequence where
-  keys : alloc.vec.Vec (Option tree.NodeId)
-  values : alloc.vec.Vec tree.NodeId
-  «end» : Std.Usize
 
 /-- [seedbed_python::parser::RuleMatch]
     Source: 'crates/seedbed_python/src/parser.rs', lines 110:0-114:1

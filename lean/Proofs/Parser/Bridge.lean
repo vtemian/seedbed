@@ -83,6 +83,28 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
       | .Expr (.Dict ks vs) => do
         pure (.dict (← (slice v.olists ks.start.val ks.len.val).bind
           (fun ids => ids.mapM (fun o => o.mapM one))) (← many vs) sp)
+      | .Expr (.ListComp e gs) => do
+        let a ← one e
+        let bs ← many gs
+        pure (.ext "ListComp" (a :: bs) sp)
+      | .Expr (.SetComp e gs) => do
+        let a ← one e
+        let bs ← many gs
+        pure (.ext "SetComp" (a :: bs) sp)
+      | .Expr (.GeneratorExp e gs) => do
+        let a ← one e
+        let bs ← many gs
+        pure (.ext "GeneratorExp" (a :: bs) sp)
+      | .Expr (.DictComp k val gs) => do
+        let a ← one k
+        let b ← one val
+        let cs ← many gs
+        pure (.ext "DictComp" (a :: b :: cs) sp)
+      | .Comprehension c => do
+        let t ← one c.target
+        let i ← one c.iter
+        let fs ← many c.ifs
+        pure (.comprehension t i fs c.is_async.val sp)
       | .Expr (.Slice lo up st) => do
         pure (.slice (← lo.mapM one) (← up.mapM one) (← st.mapM one) sp)
       | .Expr (.Yield value) => (value.mapM one).map (fun v => .ext "Yield" v.toList sp)
@@ -147,6 +169,8 @@ theorem meaning_le_gen {l l' : View} (hp : l.Sub l') :
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
+        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
+        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (ihk _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (iho _ _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h

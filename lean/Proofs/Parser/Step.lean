@@ -151,6 +151,8 @@ def rank : Spec.Rule → Nat
   | .double_starred_kvpairs => 43
   | .double_starred_kvpair => 42
   | .kvpair => 41
+  | .for_if_clauses => 23
+  | .for_if_clause => 22
   | .set => 23
   | .dictcomp => 23
   | .setcomp => 23

@@ -43,6 +43,7 @@ inductive Node where
   | set (elts : List Node) (span : Span)
   | slice (lower upper step : Option Node) (span : Span)
   | dict (keys : List (Option Node)) (values : List Node) (span : Span)
+  | comprehension (target iter : Node) (ifs : List Node) (isAsync : Nat) (span : Span)
   | ext (kind : String) (children : List Node) (span : Span)
 
 inductive Value where
@@ -336,6 +337,33 @@ def kvpairAction : PTree Value → Value
   | .alt 0 (.seq [.val (.node a), .tok _, .val (.node b)]) => .pair (some a) b
   | _ => .none
 
+def forIfClausesAction : PTree Value → Value
+  | .alt 0 (.seq [.list items]) => .nodes (nodesOf items)
+  | _ => .none
+
+def forIfClauseAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok _, .val (.node t), .tok _, .empty, .val (.node i), .list ifs]) =>
+    .node (.comprehension t i (seconds ifs) 1 sp)
+  | .alt 1 (.seq [.tok _, .val (.node t), .tok _, .empty, .val (.node i), .list ifs]) =>
+    .node (.comprehension t i (seconds ifs) 0 sp)
+  | _ => .none
+
+def comprehensionBracketAction (kind : String) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node e), .val (.nodes gs), .tok _]) => .node (.ext kind (e :: gs) sp)
+  | _ => .none
+
+def genexpAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .alt 0 (.val (.node e)), .val (.nodes gs), .tok _]) =>
+    .node (.ext "GeneratorExp" (e :: gs) sp)
+  | .alt 0 (.seq [.tok _, .alt 1 (.seq [.val (.node e), .empty]), .val (.nodes gs), .tok _]) =>
+    .node (.ext "GeneratorExp" (e :: gs) sp)
+  | _ => .none
+
+def dictcompAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.pair (some k) v), .val (.nodes gs), .tok _]) =>
+    .node (.ext "DictComp" (k :: v :: gs) sp)
+  | _ => .none
+
 def sliceAction (sp : Span) : PTree Value → Value
   | .alt 0 (.seq [a, .tok _, b, c]) => .node (.slice (optNode a) (optNode b) (sliceStep c) sp)
   | .alt 1 t => passOn t
@@ -385,6 +413,12 @@ def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Val
   | .double_starred_kvpairs => doubleStarredKvpairsAction t
   | .double_starred_kvpair => doubleStarredKvpairAction t
   | .kvpair => kvpairAction t
+  | .for_if_clauses => forIfClausesAction t
+  | .for_if_clause => forIfClauseAction sp t
+  | .listcomp => comprehensionBracketAction "ListComp" sp t
+  | .setcomp => comprehensionBracketAction "SetComp" sp t
+  | .genexp => genexpAction sp t
+  | .dictcomp => dictcompAction sp t
   | .compare_op_bitwise_or_pair => compareOperatorAction t
   | .eq_bitwise_or => comparePairAction .Eq 1 t
   | .noteq_bitwise_or => comparePairAction .NotEq 1 t

@@ -5,7 +5,8 @@ use super::action::{
     seq_insert_in_front, singleton_seq, store_name,
 };
 use super::argument::parse_starred_expression;
-use super::display::{parse_double_starred_kvpairs, parse_slice};
+use super::comprehension::parse_for_if_clauses;
+use super::display::{parse_double_starred_kvpairs, parse_kvpair, parse_slice};
 use super::{
     Memoized, Parser, Separated, Sequence, Step, at, descend, first_item, left_recursive, matched,
     memoized, no_match, not_yet, optional, repeat_separated,
@@ -1412,21 +1413,69 @@ pub(super) fn slice_or_starred(
 }
 
 pub(super) fn parse_genexp(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lpar) {
+        return no_match();
+    }
+    let found = genexp_element(source, state, pos + 1, budget)?;
+    let Some(elt) = found else {
+        return no_match();
+    };
+    let found = parse_for_if_clauses(source, state, elt.end, budget)?;
+    let Some(clauses) = found else {
+        return no_match();
+    };
+    if !at(state, clauses.end, TokenKind::Rpar) {
+        return no_match();
+    }
+    let generators = add_list(state, &clauses.value)?;
+    let kind = NodeKind::Expr(Expr::GeneratorExp {
+        elt: elt.value,
+        generators,
+    });
+    finish(state, kind, pos, clauses.end + 1)
+}
+
+fn genexp_element(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parse_assignment_expression(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    expression_without_walrus(source, state, pos, budget)
 }
 
 pub(super) fn parse_listcomp(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lsqb) {
+        return no_match();
+    }
+    let found = parse_named_expression(source, state, pos + 1, budget)?;
+    let Some(elt) = found else {
+        return no_match();
+    };
+    let found = parse_for_if_clauses(source, state, elt.end, budget)?;
+    let Some(clauses) = found else {
+        return no_match();
+    };
+    if !at(state, clauses.end, TokenKind::Rsqb) {
+        return no_match();
+    }
+    let generators = add_list(state, &clauses.value)?;
+    let kind = NodeKind::Expr(Expr::ListComp {
+        elt: elt.value,
+        generators,
+    });
+    finish(state, kind, pos, clauses.end + 1)
 }
 
 pub(super) fn parse_dict(
@@ -1458,21 +1507,65 @@ pub(super) fn parse_dict(
 }
 
 pub(super) fn parse_dictcomp(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lbrace) {
+        return no_match();
+    }
+    let found = parse_kvpair(source, state, pos + 1, budget)?;
+    let Some(pair) = found else {
+        return no_match();
+    };
+    let (Some(key), value) = pair.value else {
+        return no_match();
+    };
+    let found = parse_for_if_clauses(source, state, pair.end, budget)?;
+    let Some(clauses) = found else {
+        return no_match();
+    };
+    if !at(state, clauses.end, TokenKind::Rbrace) {
+        return no_match();
+    }
+    let generators = add_list(state, &clauses.value)?;
+    let kind = NodeKind::Expr(Expr::DictComp {
+        key,
+        value,
+        generators,
+    });
+    finish(state, kind, pos, clauses.end + 1)
 }
 
 pub(super) fn parse_setcomp(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lbrace) {
+        return no_match();
+    }
+    let found = parse_named_expression(source, state, pos + 1, budget)?;
+    let Some(elt) = found else {
+        return no_match();
+    };
+    let found = parse_for_if_clauses(source, state, elt.end, budget)?;
+    let Some(clauses) = found else {
+        return no_match();
+    };
+    if !at(state, clauses.end, TokenKind::Rbrace) {
+        return no_match();
+    }
+    let generators = add_list(state, &clauses.value)?;
+    let kind = NodeKind::Expr(Expr::SetComp {
+        elt: elt.value,
+        generators,
+    });
+    finish(state, kind, pos, clauses.end + 1)
 }
 
 pub(super) fn parse_arguments(
