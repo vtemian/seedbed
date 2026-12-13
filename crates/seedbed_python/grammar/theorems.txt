@@ -61,3 +61,8 @@ parse_yield_expr_spec
 parse_expressions_spec
 parse_star_named_expression_spec
 parse_star_named_expressions_spec
+parse_tuple_spec
+parse_list_spec
+parse_set_spec
+parse_slices_spec
+parse_slice_spec

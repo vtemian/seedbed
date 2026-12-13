@@ -1,9 +1,11 @@
 use alloc::vec::Vec;
 
 use super::action::{
-    add_cmp_operators, add_constant, add_list, add_name, add_number, finish, singleton_seq,
-    store_name,
+    add_cmp_operators, add_constant, add_list, add_name, add_number, finish, seq_insert_in_front,
+    singleton_seq, store_name,
 };
+use super::argument::parse_starred_expression;
+use super::display::parse_slice;
 use super::{
     Memoized, Parser, Separated, Sequence, Step, at, descend, first_item, left_recursive, matched,
     memoized, no_match, not_yet, optional, repeat_separated,
@@ -1257,24 +1259,159 @@ pub(super) fn parse_strings(
 }
 
 pub(super) fn parse_tuple(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lpar) {
+        return no_match();
+    }
+    let found = tuple_items(source, state, pos + 1, budget)?;
+    let (items, end) = match found {
+        Some(hit) => (hit.value, hit.end),
+        None => (Vec::new(), pos + 1),
+    };
+    if !at(state, end, TokenKind::Rpar) {
+        return no_match();
+    }
+    let elts = add_list(state, &items)?;
+    let ctx = ExprContext::Load;
+    finish(
+        state,
+        NodeKind::Expr(Expr::Tuple { elts, ctx }),
+        pos,
+        end + 1,
+    )
 }
 
-pub(super) fn parse_genexp(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+fn tuple_items(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Vec<NodeId>> {
+    let found = parse_star_named_expression(source, state, pos, budget)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    if !at(state, first.end, TokenKind::Comma) {
+        return no_match();
+    }
+    let found = parse_star_named_expressions(source, state, first.end + 1, budget)?;
+    match found {
+        Some(rest) => matched(seq_insert_in_front(first.value, &rest.value), rest.end),
+        None => matched(singleton_seq(first.value), first.end + 1),
+    }
 }
 
 pub(super) fn parse_list(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lsqb) {
+        return no_match();
+    }
+    let found = parse_star_named_expressions(source, state, pos + 1, budget)?;
+    let (items, end) = match found {
+        Some(hit) => (hit.value, hit.end),
+        None => (Vec::new(), pos + 1),
+    };
+    if !at(state, end, TokenKind::Rsqb) {
+        return no_match();
+    }
+    let elts = add_list(state, &items)?;
+    let ctx = ExprContext::Load;
+    finish(
+        state,
+        NodeKind::Expr(Expr::List { elts, ctx }),
+        pos,
+        end + 1,
+    )
+}
+
+pub(super) fn parse_set(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lbrace) {
+        return no_match();
+    }
+    let found = parse_star_named_expressions(source, state, pos + 1, budget)?;
+    let Some(items) = found else {
+        return no_match();
+    };
+    if !at(state, items.end, TokenKind::Rbrace) {
+        return no_match();
+    }
+    let elts = add_list(state, &items.value)?;
+    finish(
+        state,
+        NodeKind::Expr(Expr::Set { elts }),
+        pos,
+        items.end + 1,
+    )
+}
+
+pub(super) fn parse_slices(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    let found = single_slice(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    slices_tuple(source, state, pos, budget)
+}
+
+fn single_slice(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parse_slice(source, state, pos, budget)?;
+    let Some(hit) = found else {
+        return no_match();
+    };
+    if at(state, hit.end, TokenKind::Comma) {
+        return no_match();
+    }
+    Ok(Some(hit))
+}
+
+fn slices_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = slice_or_starred(source, state, pos, budget)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    let sequence = repeat_separated(
+        source,
+        state,
+        budget,
+        Separated::CommaSliceOrStarred,
+        first_item(first.value, first.end),
+    )?;
+    let end = optional(state, sequence.end, TokenKind::Comma);
+    let elts = add_list(state, &sequence.items)?;
+    let ctx = ExprContext::Load;
+    finish(state, NodeKind::Expr(Expr::Tuple { elts, ctx }), pos, end)
+}
+
+pub(super) fn slice_or_starred(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = parse_slice(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_starred_expression(source, state, pos, budget)
+}
+
+pub(super) fn parse_genexp(
     _source: &[u8],
     _state: &mut Parser,
     _pos: usize,
@@ -1293,15 +1430,6 @@ pub(super) fn parse_listcomp(
 }
 
 pub(super) fn parse_dict(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
-}
-
-pub(super) fn parse_set(
     _source: &[u8],
     _state: &mut Parser,
     _pos: usize,
@@ -1334,15 +1462,6 @@ pub(super) fn parse_arguments(
     _pos: usize,
     _budget: usize,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)> {
-    not_yet()
-}
-
-pub(super) fn parse_slices(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
     not_yet()
 }
 

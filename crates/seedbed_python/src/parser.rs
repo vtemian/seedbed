@@ -95,6 +95,7 @@ enum Separated {
     OrConjunction,
     AndInversion,
     SemiSimpleStmt,
+    CommaSliceOrStarred,
 }
 
 pub enum RuleValue {
@@ -516,6 +517,7 @@ fn separator(which: Separated) -> TokenKind {
         Separated::OrConjunction => TokenKind::KwOr,
         Separated::AndInversion => TokenKind::KwAnd,
         Separated::SemiSimpleStmt => TokenKind::Semi,
+        Separated::CommaSliceOrStarred => TokenKind::Comma,
     }
 }
 
@@ -538,6 +540,7 @@ fn separated_item(
         Separated::OrConjunction => expression::parse_conjunction(source, state, next, budget),
         Separated::AndInversion => expression::parse_inversion(source, state, next, budget),
         Separated::SemiSimpleStmt => statement::parse_simple_stmt(source, state, next, budget),
+        Separated::CommaSliceOrStarred => expression::slice_or_starred(source, state, next, budget),
     }
 }
 
@@ -875,7 +878,7 @@ mod tests {
         format!("{shown}@{start}..{end}")
     }
 
-    const ACCEPTED: usize = 42;
+    const ACCEPTED: usize = 40;
 
     fn nested(depth: usize) -> String {
         format!("{}x{}\n", "(".repeat(depth), ")".repeat(depth))
@@ -1241,8 +1244,8 @@ mod tests {
         assert_eq!(outcome(&prefixed("x ** ", 404)), "ok");
         assert_eq!(outcome(&prefixed("-", 405)), "too deep");
         for operator in ["<", "not in", "is not"] {
-            assert_eq!(outcome(&comparison_chain(operator, 38)), "ok");
-            assert_eq!(outcome(&comparison_chain(operator, 39)), "too deep");
+            assert_eq!(outcome(&comparison_chain(operator, 36)), "ok");
+            assert_eq!(outcome(&comparison_chain(operator, 37)), "too deep");
         }
     }
 

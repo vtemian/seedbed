@@ -298,18 +298,18 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   and no rule but `file` steps past `EndOfFile`.
 - `MAX_DEPTH` is 832, measured so that `parse` fits in the smallest default stack, a 2 MiB
   spawned or `cargo test` thread, in a debug build, with more than half of it to spare. In
-  debug, a level of plain parentheses costs 19 budget units and 20.6 KiB of stack (1111 bytes a
+  debug, a level of plain parentheses costs 20 budget units and 21.6 KiB of stack (1106 bytes a
   unit); the costliest cycle is a comparison around parentheses, `x < (x < (...))`, with `not in`
-  or `is not` the same: 22 units, about 23.5 KiB a level (about 1.07 KiB a unit); a binary operator
-  around parentheses, `x | (x | (...))`, costs 19 units and 21.3 KiB (1146 bytes a unit). A level of `-`, `not`, `**` or a conditional
+  or `is not` the same: 23 units, about 24 KiB a level (about 1.07 KiB a unit); a binary operator
+  around parentheses, `x | (x | (...))`, costs 20 units and 23.2 KiB (1188 bytes a unit). A level of `-`, `not`, `**` or a conditional
   expression costs 2 units and 1.44 to 1.92 KiB (736 to 984 bytes a unit). In release a
   parenthesized level costs 7.2 to 7.4 KiB (387 to 400 bytes a unit). The deepest accepted
-  input needs at most 916 KiB of stack in debug and 308 KiB in release. So 42 nested
-  parentheses are accepted, where CPython 3.14 accepts 200, 38 nested `yield` expressions, 38 nested comparisons (39 are
+  input needs at most 945 KiB of stack in debug and 308 KiB in release. So 40 nested
+  parentheses are accepted, where CPython 3.14 accepts 200, 38 nested `yield` expressions, 36 nested comparisons (37 are
   refused; with the cap lifted a debug build fits 87 on a 2 MiB thread), and 404 nested unary operators. With
-  the cap lifted and a 2 MiB spawned thread, a debug build overflows at 96 nested parentheses
-  (95 fit) and at 1200 nested unary minus (1100 fit), a release build fits 200 parentheses (the
-  lexer's own limit) and 1000 unary minus but not 3000; one parenthesis costs 19 units of depth,
+  the cap lifted and a 2 MiB spawned thread, a debug build overflows at 92 nested parentheses
+  (91 fit) and at 1200 nested unary minus (1100 fit), a release build fits 200 parentheses (the
+  lexer's own limit) and 1000 unary minus but not 3000; one parenthesis costs 20 units of depth,
   so no cap keeps more than half of a debug test thread free and accepts more than about 47. The
   tests in `parser.rs` run on default test threads; re-measure when a rule joins a cycle.
 
@@ -1632,7 +1632,7 @@ may stay in `Spec` namespaces for dot notation.
   matches no fixture. For a file under
   `resources/reject`, `ast.parse` must raise `SyntaxError` (otherwise the fixture is wrong) and the
   example must exit 1. Any difference makes `make ast` exit 1.
-- Known gaps that no fixture may cover yet: more than 42 nested parentheses (`MAX_DEPTH`; CPython
+- Known gaps that no fixture may cover yet: more than 40 nested parentheses (`MAX_DEPTH`; CPython
   accepts 200), and string literals (`parse_strings` is a stub).
 - A test belongs in an existing file when one covers the behaviour.
 - `make corpus-tokens` (not part of `make check`) runs `tools/corpus_tokens.py`, which compares
@@ -1666,11 +1666,11 @@ may stay in `Spec` namespaces for dot notation.
 The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alternatives in
 `python.gram`; a differential run of 24000 random programs against `ast.parse` found no
 difference. Alternatives that reach only stubs have no fixture: `assignment`, `type_alias`, the
-keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, strings, tuples, generator expressions, lists, dicts, sets, comprehensions, call
-arguments, subscripts, and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
+keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, strings, generator expressions, dicts, comprehensions, call
+arguments, starred subscript items (`starred_expression`), and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
 
-Every grammar rule has a `parse_<rule>` function (Batch 17): 43 written in full (the 28 of the spine, the
-11 comparison operator rules and `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`), 156 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+Every grammar rule has a `parse_<rule>` function (Batch 17): 48 written in full (the 28 of the spine, the
+11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression` and the display rules `tuple`, `list`, `set`, `slices`, `slice`), 151 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
 took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
 the proofs needed no change.
 
@@ -2153,10 +2153,10 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
 - Rust in the verified crate `crates/seedbed_python/src`: 8921 lines outside `#[cfg(test)]`
   modules, 11148 in total, generated files (`tree.rs`, `lexer/xid.rs`, `parser/dispatch.rs`)
   included. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 5324 and 6059 of them at Batch 19: 28 rules
-  written, 171 stubs; now 43 written and 156 stubs. Batch 19 changed no Rust.
+  written, 171 stubs; now 48 written and 151 stubs. Batch 19 changed no Rust.
 - Generated Lean, `lean/SeedbedPython`: 14378 lines (`Funs.lean` 13247, `Types.lean` 1131). The
-  recursive functions are one `mutual` block of 88 `partial_fixpoint` definitions and 3315 lines
-  (`Funs.lean` lines 6642 to 9956); it had 71 and 2815 lines from Batch 17 to Batch 19.
+  recursive functions are one `mutual` block of 106 `partial_fixpoint` definitions and 4031 lines
+  (`Funs.lean` lines 6421 to 10451); it had 71 and 2815 lines from Batch 17 to Batch 19 and 88 and 3315 before the display rules.
 - Hand-written Lean, recounted at Batch 19: 42664 lines in 187 files. Specification `lean/Spec`:
   5521 (21 files, of which `lean/Spec/Lexical` 1569). Proofs `lean/Proofs`: 37143 (166 files), of
   which the parser, `lean/Proofs/Parser`, 17140 (92 files: Batch 19 wrote about 12200 lines, the
@@ -2175,6 +2175,8 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
   16 s, `Proofs.Parser.Pass` 15 s. The slowest file Batch 19 added is `Proofs.Parser.AtomStep`
   (10 s), then `Binary` (9.8 s) and `SimpleStmt` (7.7 s); `Proofs.Parser.Assembly` builds in
   2.6 s and `Proofs.Parser.File` in 2.3 s.
+- Batch 24 (display rules `tuple`, `list`, `set`, `slices`, `slice`) Rust: `parser/display.rs` holds `parse_slice`, `expression.rs` the other four, `action.rs` gained `seq_insert_in_front`, `Separated` gained `CommaSliceOrStarred`; the mutual block grew from 88 to 106 `partial_fixpoint` definitions and 3315 to 4031 lines, no external function and no `axiom`. A parenthesis level now costs 20 budget units, so `ACCEPTED` fell from 42 to 40. Lean groundwork: `Rule.written` arms, the five actions in `Actions.lean` (new `Node.list`, `Node.set`, `Node.slice`), their `meaning` arms in `Bridge.lean`, the `slice` rank in `Step.lean`.
+- Batch 25 (proofs of the display rules): `parse_tuple_spec`, `parse_list_spec`, `parse_set_spec`, `parse_slices_spec` and `parse_slice_spec` are fields of `AllSpec`, all `RuleSpec`, and the five left `pending_proofs.txt`; `StubsAgree` lost `tuple`, `list`, `set` and `slices` and gained `starred_expression` (a stub `slices` reaches, rank 43). New files in `lean/Proofs/Parser`: `ListCallee`, `ListRule`, `SeqCombinators`, `TupleItems`, `TupleRule` (a rule that calls a list rule as a callee, `lc_*`), `SliceParts`, `SliceRange`, `SliceRule`, and `SliceLoop`, `SlicesItem`, `SlicesGather`, `SlicesStep`, `ElemAdv`, `SlicesAlt`, `SlicesRule` (the gather over `(slice|starred_expression)`, whose element is a `choice` of two rules, so `GS` and `CollectsS` replace `GStep` and `Collects`), about 3500 lines of hand-written Lean.
 - The generated grammar (Task 16.1 of the plan): `tools/gen_lean_grammar.py` is 388 lines and
   writes `lean/Spec/Grammar.lean`, 1624 lines (199 rules), which replaces the 295 hand-written
   lines of the Phase 1 transcription; the hand-written `lean/Spec/Spine.lean` (the 28 written

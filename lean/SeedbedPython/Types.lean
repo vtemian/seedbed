@@ -1024,7 +1024,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 100:0-105:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 101:0-106:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1043,7 +1043,7 @@ structure parser.Sequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 92:0-98:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 92:0-99:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -1051,6 +1051,7 @@ inductive parser.Separated where
 | OrConjunction : parser.Separated
 | AndInversion : parser.Separated
 | SemiSimpleStmt : parser.Separated
+| CommaSliceOrStarred : parser.Separated
 
 /-- [seedbed_python::parser::Memoized]
     Source: 'crates/seedbed_python/src/parser.rs', lines 54:0-70:1 -/
@@ -1089,7 +1090,7 @@ inductive parser.statement.KeywordStatement where
 | Nonlocal : parser.statement.KeywordStatement
 
 /-- [seedbed_python::parser::expression::Binary]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 19:0-32:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 21:0-34:1 -/
 @[discriminant isize]
 inductive parser.expression.Binary where
 | BitwiseOr : parser.expression.Binary
@@ -1106,7 +1107,7 @@ inductive parser.expression.Binary where
 | MatrixMultiply : parser.expression.Binary
 
 /-- [seedbed_python::parser::expression::Compare]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 483:0-494:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 485:0-496:1 -/
 @[discriminant isize]
 inductive parser.expression.Compare where
 | Eq : parser.expression.Compare
@@ -1121,7 +1122,7 @@ inductive parser.expression.Compare where
 | Is : parser.expression.Compare
 
 /-- [seedbed_python::parser::expression::Unary]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 35:0-40:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 37:0-42:1 -/
 @[discriminant isize]
 inductive parser.expression.Unary where
 | Not : parser.expression.Unary
@@ -1130,14 +1131,14 @@ inductive parser.expression.Unary where
 | Invert : parser.expression.Unary
 
 /-- [seedbed_python::parser::expression::Comparisons]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 42:0-46:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 44:0-48:1 -/
 structure parser.expression.Comparisons where
   ops : alloc.vec.Vec tree.CmpOperator
   comparators : alloc.vec.Vec tree.NodeId
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 107:0-111:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 108:0-112:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree
