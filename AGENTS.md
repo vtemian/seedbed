@@ -1027,7 +1027,8 @@ states, generic in `st` (never fixed to `Spec.noMatchStubs`), the rule's
 `RuleSpec st toks src .<rule> parse_<rule> b` for every budget `b`, or its variant `ListSpec`,
 `StmtSpec`, `FileSpec` (`ListSpec.lean`), `PairSpec` (`CmpPairs.lean`), `ArgsSpec`
 (`PrimaryCallDef.lean`); the variants differ in the result type and the end conditions only. Only
-such a theorem takes the rule off `pending_proofs.txt`.
+such a theorem takes the rule off `pending_proofs.txt` (`make grammar` checks the name only, so
+this is a rule for reviewers).
 
 What is proved for the parser, by shape:
 
@@ -1037,8 +1038,10 @@ What is proved for the parser, by shape:
   below). `pass_stmt` also has the older `parse_pass_stmt_spec`, which needs no hypothesis and
   no induction because it calls nothing, and `parse_pass_stmt_rule_spec` in `RuleSpec` form.
 
-The statement of the older plain rule that calls nothing (the proof is in
-`lean/Proofs/Parser/Pass.lean`; `PassStmt.lean` has the `RuleSpec` form):
+Do not copy this older form: it is not `RuleSpec` and works only for a rule that calls nothing.
+New rules go through a step lemma; the `RuleSpec` form of `pass_stmt` is
+`parse_pass_stmt_rule_step` in `PassStmt.lean` (46 lines). The older statement, kept because it is
+in use (proof in `lean/Proofs/Parser/Pass.lean`):
 
 ```lean
 theorem parse_pass_stmt_spec (st : Spec.Stubs)
@@ -1145,7 +1148,7 @@ action are), then the raw step, then the wrapper. Statements are in the files na
   (fun c hc => <rule>_raw_step ...)` (`Memoised.lean`, `RawSpec` in `Chain.lean`). The raw step
   turns the spec's choice into `AltSpec` pieces with `raw_of_alt` and `orElse_spec`
   (`Chain.lean`: `orElse f0 fr` is Rust's try-then-fall-through, `AltSpec` is one alternative's
-  specification, `Mono F0` that the spec's answer only improves with fuel). Shortest: `Power.lean`
+  specification, `Mono F0` (`Sum.lean`) that the spec's answer only improves with fuel). Shortest: `Power.lean`
   (208 lines, `parse_power_step`, two alternatives); the wrapper alone is
   `StarExpressionsStep.lean`. A cut is `Assign.lean`.
 - Memoised (`memoized`, the entry is read or computed once): `memo_rule_step st toks src M raw hraw
@@ -1195,16 +1198,21 @@ action are), then the raw step, then the wrapper. Statements are in the files na
   desc_list_step st toks src .statements statementsBody b (fun c hc => statements_raw_step ...)`.
   `file` is `ListFile.lean`, `statement` is `ListStatement.lean`.
 - Assembly. `AllSpec st toks src b` (`Assembly.lean`) has one field per written rule, of the spec
-  kind of that rule (`file : FileSpec ...`, `statements : ListSpec ...`, the others `RuleSpec`).
-  `allSpec` is the strong induction on `b.val`: each field is `parse_<rule>_step st toks src b hr`
-  followed by one argument per callee, `(fun c h => (ih c (by scalar_tac)).<callee>)` for a
+  kind of that rule (`file : FileSpec`, `statements`, `statement`, `simple_stmts : ListSpec`, the
+  rest `RuleSpec`). `allSpec` is the strong induction on `b.val`: each field is usually
+  `parse_<rule>_step st toks src b hr` (`group` and `named_expression` take no `hr`; `pass_stmt`
+  uses `parse_pass_stmt_rule_step`) followed by one argument per callee, `(fun c h => (ih c (by scalar_tac)).<callee>)` for a
   written callee (`c < b`) and `(fun c _ => hs.<stub> c)` for a stub, and `parse_<rule>_spec` is
   `fun b => (allSpec st toks src hr hs b).<rule>`. To add a newly written rule: write its step
   lemma by the shapes above, add the field to `AllSpec` and the step to the tuple of `allSpec`
   (in the order of the fields), add `parse_<rule>_spec`, put it in `theorems.txt`, remove it from
-  `pending_proofs.txt`, and in `StubsAgree` delete the rule's field and its proof in
-  `stubsAgree_noMatch`; every step lemma that called it as a stub now passes `(ih c _).<rule>`
-  instead of `hs.<rule>`, and `Spec.Rule.written` gets its arm. To add a stub that a written
+  `pending_proofs.txt`, import its file in `Assembly.lean`, and in `StubsAgree` delete the rule's
+  field and its proof in `stubsAgree_noMatch`. The step lemmas do not change: only the `allSpec`
+  tuple does, where each `(fun c _ => hs.<rule> c)` becomes `(fun c h => (ih c (by
+  scalar_tac)).<rule>)`. Also, as for any replaced stub (see the Stubs bullet below): the arm in
+  `Spec.Rule.written`, the `spineAction` arm (its catch-all fails silently), the `rank`s, the real
+  `_total` lemma with its `Returns` or `AllD` entry in place of the stub's `parse_<rule>_total` in
+  `Helpers.lean`, and the name off `pending_functions.txt`. To add a stub that a written
   rule newly calls: add a field `<stub> : ∀ b, <Kind> st toks src .<stub> <Ns>.parse_<stub> b`
   to `StubsAgree` (`RuleSpec` for a `NodeId` rule, `StmtSpec` for `compound_stmt`, `PairSpec` for
   `compare_op_bitwise_or_pair`, `ArgsSpec` for `arguments`; a new return type needs a new
@@ -1311,7 +1319,8 @@ Known gaps:
   for every match, and re-prove the `finish` lemmas.
 - `block` will be memoised, return a list and end after a `Dedent`: `MemoSolid` ("a memoised match
   never ends right after a layout token") and the `NodeId`-only memo entries must change then, and
-  every lemma that reads them (`Memoised.lean`, `Memo.lean`, `Basic.lean`).
+  every lemma that mentions them: `MemoSolid` is defined in `Step.lean` and appears in 23 files
+  today (`grep -l MemoSolid lean/Proofs/Parser`).
 - `Agrees` excuses `TooDeep` when the specification runs out of fuel at `b / 2`. The
   specification's fuel counts only nested rule calls (see Fuel and seeds under The grammar in
   Lean), and the Rust spends budget only in `descend`, never per round of `grow` or per item of
