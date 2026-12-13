@@ -19,7 +19,7 @@ def FileAgrees (st : Spec.Stubs) (source : Slice U8) (tokens : Slice token.Token
       Spec.parseFile st (specSrc source) (tokens.val.map specTok) n = some .error
   | .Err (.TooDeep _) =>
       Spec.parseFile st (specSrc source) (tokens.val.map specTok) (MAX_DEPTH.val / 2) = none
-  | .Err .TooLarge => ∃ s : Parser, (viewOf s).Big
+  | .Err .TooLarge => True
 
 theorem endsEof_of_spec (toks : alloc.vec.Vec token.Token)
     (h : Spec.endsWithEndOfFile (specToks toks) = true) : EndsEof toks := by
@@ -120,7 +120,7 @@ theorem parse_file_correct_of_stubs (st : Spec.Stubs) (source : Slice U8)
             | TooDeep o =>
               show Spec.parseFile st (specSrc source) (tokens.val.map specTok) (MAX_DEPTH.val / 2) = none
               exact hstat _ (q3 o hr2)
-            | TooLarge => exact ⟨s2, q4 hr2⟩
+            | TooLarge => trivial
       | some hit =>
         simp only [WP.spec_ok]
         have hr : r = .Ok (some hit) := by simpa [unbranch] using hcf1
@@ -158,7 +158,7 @@ theorem parse_file_correct_of_stubs (st : Spec.Stubs) (source : Slice U8)
           exact g6
         | TooLarge =>
           simp only [Agrees] at g6
-          exact ⟨s', g6⟩
+          trivial
   | Break e =>
     step as ⟨r1, r1_post⟩
     rcases e with x | e'

@@ -1364,8 +1364,10 @@ Known gaps:
   `FileAgrees`. `FileAgrees` promises: an `Ok` tree has a root that means `.module ns` where the
   spec's `file` matches `.module ns` ending right after an `EndOfFile` token of the significant
   tokens; `InvalidSyntax` only where the spec says `noMatch` or `error`; `TooDeep` only where the
-  spec at fuel `MAX_DEPTH / 2` has no answer (`parse_file_no_too_deep` is the contrapositive); `TooLarge`
-  only with an arena past `u32`. It does not promise: the offset of `InvalidSyntax` (the
+  spec at fuel `MAX_DEPTH / 2` has no answer (`parse_file_no_too_deep` is the contrapositive). It does not promise: that `TooLarge` is absent
+  on any input (`FileAgrees` says `True` for it: the public result carries no arena, and an
+  existential over parser states would be vacuous; excluding it needs a bound on the nodes built
+  as a function of the token count, which left-recursive growth makes nontrivial), the offset of `InvalidSyntax` (the
   refusal pass computes it and the spec says nothing), that `TooDeep` is absent below the spec's
   fuel bound `fuelBound n` (the budget is a constant), that the match consumes every token (only
   that it ends after an `EndOfFile`; the tokenizer puts one only last), and `Name.id`,
