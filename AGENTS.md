@@ -466,7 +466,7 @@ type Step<T> = Result<Option<Hit<T>>, ParseError>;
   budget, or `TooLarge` when the arena outgrows `u32`.
 
 `T` is `NodeId`, or `Vec<NodeId>` for `statements`, `statement` and `simple_stmts`, whose CPython
-actions return a list; these list rules have no correctness template yet (see Proof template). `state.tokens` holds the significant tokens only (no `Comment`, no
+actions return a list; their correctness statement is `ListSpec` (see Proof template). `state.tokens` holds the significant tokens only (no `Comment`, no
 `NonLogicalNewline`), `state.arena` is the `Tree` being built, and `state.memo` has one `MemoRow` per
 significant token with one `Memo` field per memoised or left-recursive rule.
 
@@ -511,7 +511,10 @@ Helpers, in `parser.rs` unless named otherwise:
   gather `sep.e+` after its first element. `Separated` names the separator and the element rule
   (`separator`, `separated_item`); add a variant for a new gather.
 - In `parser/action.rs`: `finish(state, kind, start, end)` pushes a node whose range runs from the
-  start of token `start` to the end of token `end - 1` and returns `matched(node, end)`;
+  start of token `start` to the end of token `end - 1` and returns `matched(node, end)`. An empty
+  match (`start == end`) ends at the end of the last non-layout token before `start`
+  (`last_solid_end`: it skips `EndOfFile`, `Newline`, `Indent` and `Dedent`), as `Spec.extra`
+  does; a non-empty match still ends at token `end - 1` even when that is layout (see Known gaps);
   `add_node`, `add_name`, `store_name` (a `Name` in `Store` context), `add_constant`,
   `add_number`, `add_list` and `add_cmp_operators` (push a sequence, return its list),
   `singleton_seq`, `seq_extend`. Port
@@ -1009,37 +1012,33 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 
 ## Proof template
 
-Known gaps, in short (details at the end of this section): `Room` assumes a `usize` wider than
-32 bits; `Agrees` excuses `TooDeep` below the proved fuel bound; there is no template for repetition
-or lookahead. The 28 written rules have their `parse_<rule>_spec`
-(`lean/Proofs/Parser/Assembly.lean`, an induction on the budget over `AllSpec`), generic in `st` with
-`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: the 26 stub functions satisfy their spec
-kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`). `pass_stmt` has `parse_pass_stmt_rule_spec`
-besides the older `parse_pass_stmt_spec`.
+Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
+strong induction on the budget, `AllSpec` (one field per written rule) from the 28 step lemmas, and
+each `parse_<rule>_spec` is a field of `allSpec`. They are generic in `st : Spec.Stubs`, under
+`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 26 stub functions meets its
+spec kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`, where the Rust stubs return "no
+match"). The whole-file statements are `parse_file_correct_of_stubs`, `parse_file_correct`,
+`tokenize_then_parse_correct` and `parse_file_no_too_deep` (`File*.lean`). Known gaps are listed at
+the end of this section.
 
 Convention C of the plan asks of every rule that it returns, that the arena only grows, that the
-memo stays correct and that the result equals the specification's. For a rule returning `NodeId`
-this is `RuleSpec` below. A finished `parse_<rule>_spec` states, with no hypothesis about any other
-rule's function, generic in `st : Spec.Stubs` (never fixed to `Spec.noMatchStubs`), the rule's
-`RuleSpec st toks src .<rule> parse_<rule> b` for every budget `b`. Only such a theorem takes the
-rule off `pending_proofs.txt`.
+memo stays correct and that the result equals the specification's. A finished `parse_<rule>_spec`
+states, generic in `st` (never fixed to `Spec.noMatchStubs`), the rule's
+`RuleSpec st toks src .<rule> parse_<rule> b` for every budget `b`, or its variant `ListSpec`,
+`StmtSpec`, `FileSpec` (`ListSpec.lean`), `PairSpec` (`CmpPairs.lean`), `ArgsSpec`
+(`PrimaryCallDef.lean`); the variants differ in the result type and the end conditions only. Only
+such a theorem takes the rule off `pending_proofs.txt`.
 
 What is proved for the parser, by shape:
 
 - Every function returns (all shapes): `parse_total` in `lean/Proofs/Parser/Total.lean`.
-- `parse_pass_stmt_spec`: `pass_stmt` calls no rule, so its theorem needs no hypothesis about
-  other rules and no induction: it holds for any `st` and every `b`, which is why `pass_stmt` left
-  `pending_proofs.txt`. It is not in `RuleSpec` form (no `HitOk`, `Solid` or `MemoSolid`, none of
-  `RuleSpec`'s hypotheses) and works only for a rule that calls nothing. The assembly must restate
-  it as `RuleSpec`; state every new plain rule as `RuleSpec`, through a step lemma.
-- Step lemmas, which prove `RuleSpec` of a rule from `RuleSpec` of its callees: memoised
-  `parse_factor_step`; plain alternatives with a cut `parse_assignment_expression_step`, the
-  pattern for plain rules (no plain step lemma without a cut exists yet); left recursion
-  `parse_sum_step`.
-- The other 24 written rules, among them `statements`, `conjunction`, `named_expression` and
-  `primary`, are proved only to return.
+- Step lemmas, which prove `RuleSpec` of a rule from `RuleSpec` of its callees at the budget it
+  calls them with, one per written rule, named `parse_<rule>_step` (the templates by shape are
+  below). `pass_stmt` also has the older `parse_pass_stmt_spec`, which needs no hypothesis and
+  no induction because it calls nothing, and `parse_pass_stmt_rule_spec` in `RuleSpec` form.
 
-The plain shape for a rule that calls nothing, complete:
+The statement of the older plain rule that calls nothing (the proof is in
+`lean/Proofs/Parser/Pass.lean`; `PassStmt.lean` has the `RuleSpec` form):
 
 ```lean
 theorem parse_pass_stmt_spec (st : Spec.Stubs)
@@ -1048,104 +1047,7 @@ theorem parse_pass_stmt_spec (st : Spec.Stubs)
     (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val) :
     statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
       MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
-      Agrees st (specSrc src) (specToks toks) .pass_stmt pos.val (b.val / 2) (viewOf s') r ⦄ := by
-  have ht := hg.1
-  unfold statement.parse_pass_stmt
-  step with descend_exact as ⟨r, hr0⟩
-  step as ⟨cf, hcf⟩
-  rcases hr0 with ⟨v, rfl⟩ | ⟨hb0, o, rfl⟩
-  · cases cf with
-    | Break e => cases e with
-      | Ok x => exact nomatch x
-      | Err e => simp [unbranch] at hcf
-    | Continue x =>
-      simp only []
-      step with at_pass_spec s pos as ⟨bb, hbb⟩
-      split
-      · rename_i hb
-        obtain ⟨hlt, hk⟩ := hbb.mp hb
-        step as ⟨i, hi⟩
-        unfold action.finish
-        step with add_node_next toks s (.Stmt .Pass) pos i hg hr hlt hi as ⟨r2, s2, g1, g2, g3, g4⟩
-        have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val := by
-          rw [g3]; exact hm.grow g2.2
-        rcases g4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hn⟩
-        · step*
-          all_goals first
-            | (simp_all [unbranch]; done)
-            | (refine ⟨g1, g2, g3, hm2, ?_⟩
-               cases residual with
-               | Ok x => exact nomatch x
-               | Err e =>
-                 have hc := ‹cf = core.ops.control_flow.ControlFlow.Break _›
-                 subst hc
-                 simp only [unbranch, core.result.Result.Err.injEq] at cf_post
-                 subst cf_post
-                 subst r1_post
-                 simpa [Agrees, resErr] using hlen)
-        · have hlt' : pos.val < toks.val.length := by rw [← ht]; exact hlt
-          have hk2 : (toks.val[pos.val]).kind = .KwPass := by simp only [← ht]; exact hk
-          have hk' : Spec.kindAt (specToks toks) pos.val = some .KwPass := by
-            rw [kindAt_specToks]
-            simp [hlt', hk2]
-          step*
-          all_goals first
-            | (simp_all [unbranch]; done)
-            | (have hc := ‹cf = core.ops.control_flow.ControlFlow.Break _›
-               subst hc
-               cases ‹core.result.Result Never error.ParseError› with
-               | Ok x => exact nomatch x
-               | Err e => simp [unbranch] at cf_post)
-            | (refine ⟨g1, g2, g3, hm2, ?_⟩
-               have hc := ‹cf = core.ops.control_flow.ControlFlow.Continue _›
-               subst hc
-               simp only [unbranch, core.result.Result.Ok.injEq] at cf_post
-               subst cf_post
-               subst r1_post
-               have ha := pass_ans st (specSrc src) (specToks toks) pos.val
-               simp only [hk', ↓reduceIte] at ha
-               refine ⟨.pass (Spec.extra (specToks toks) pos.val (pos.val + 1)), ?_, ?_⟩
-               · rw [hi]; exact ha
-               · rw [extra_pass toks pos.val hlt' hk2]
-                 subst ht
-                 exact pass_means _ _ _ _ hid hn)
-      · rename_i hb
-        step*
-        refine ⟨hg, Grow.refl s, ?_⟩
-        refine ⟨hm, ?_⟩
-        have hk' : Spec.kindAt (specToks toks) pos.val ≠ some .KwPass := by
-          rw [kindAt_specToks]
-          intro h
-          apply hb
-          apply hbb.mpr
-          simp only [← ht, Option.map_eq_some_iff] at h
-          obtain ⟨t, ht1, ht2⟩ := h
-          have hl : pos.val < s.tokens.val.length := by
-            by_contra hc
-            simp [hc] at ht1
-          refine ⟨hl, ?_⟩
-          simp [hl] at ht1
-          rw [ht1]
-          exact ht2
-        have ha := pass_ans st (specSrc src) (specToks toks) pos.val
-        simp only [hk', ↓reduceIte] at ha
-        subst r1_post
-        exact ha
-  · cases cf with
-    | Continue x => simp [unbranch] at hcf
-    | Break e =>
-      cases e with
-      | Ok x => exact nomatch x
-      | Err e =>
-        simp [unbranch] at hcf
-        subst hcf
-        step*
-        refine ⟨hg, Grow.refl s, ?_⟩
-        refine ⟨hm, ?_⟩
-        subst r1_post
-        have hb' : b.val = 0 := hb0
-        simp only [resErr, Agrees, hb', Nat.zero_div]
-        exact parseRule_zero st _ _ _ _
+      Agrees st (specSrc src) (specToks toks) .pass_stmt pos.val (b.val / 2) (viewOf s') r ⦄
 ```
 
 `Agrees` (`Bridge.lean`) ties a Rust result to the specification at fuel `b / 2`:
@@ -1199,48 +1101,15 @@ def RuleSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     f src s pos b ⦃ r s' => RulePost st toks src seeds rule pos (b.val / 2) s r s' ⦄
 ```
 
-The left-recursive shape, complete; the seed-growing loop itself is `left_recursive_step` in
-`Grow.lean`, shared by every left-recursive rule, which matches Rust's `grow_loop` with
-`Spec.growLoop`, so a new left-recursive rule proves only its `<rule>_dispatch` (one round of its
-raw body against `roundOf`) and copies this:
+The left-recursive shape (`parse_sum_step`, `Sum.lean`, 653 lines; `Shift.lean` is the 40-line
+template, see below). The seed-growing loop itself is `left_recursive_step` in `Grow.lean`, shared
+by every left-recursive rule, which matches Rust's `grow_loop` with `Spec.growLoop`:
 
 ```lean
 theorem parse_sum_step (st : Spec.Stubs)
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
     (hT : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .term expression.parse_term c) :
     RuleSpec st toks src .sum expression.parse_sum b := by
-  intro seeds s pos he hfit hg hp hml hm hms
-  unfold expression.parse_sum
-  step with descend_full as ⟨r0, hr0⟩
-  step as ⟨cf, hcf⟩
-  rcases hr0 with ⟨x, rfl, hx⟩ | ⟨hb0, o, rfl⟩
-  · cases cf with
-    | Break e => cases e with
-      | Ok y => exact nomatch y
-      | Err e => simp [unbranch] at hcf
-    | Continue y =>
-      simp only [unbranch, core.result.Result.Ok.injEq] at hcf
-      subst hcf
-      simp only []
-      have hfuel : (x.val + 1) / 2 = b.val / 2 := by rw [hx]
-      rw [← hfuel]
-      exact left_recursive_step st toks src seeds .Sum s pos x rfl
-        (by simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, specRule,
-          Spec.Rule.leftRecursive])
-        hfit hg hp hml hm hms (sum_dispatch st toks src seeds pos x he hr hfit hp (hT x hx))
-  · cases cf with
-    | Continue y => simp [unbranch] at hcf
-    | Break e =>
-      cases e with
-      | Ok y => exact nomatch y
-      | Err e =>
-        simp [unbranch] at hcf
-        subst hcf
-        step*
-        subst r1_post
-        refine ⟨hg, Grow.refl s, trivial, trivial, trivial, ?_, trivial⟩
-        simp only [resErr, Agrees, hb0, Nat.zero_div]
-        exact parseRule_zero st _ _ _ _
 ```
 
 The memoised shape (proof: `lean/Proofs/Parser/Factor.lean`, `parse_factor_step`, about 85 lines:
@@ -1265,6 +1134,92 @@ theorem parse_assignment_expression_step (st : Spec.Stubs)
     (hE : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .expression expression.parse_expression c) :
     RuleSpec st toks src .assignment_expression expression.parse_assignment_expression b := by
 ```
+
+Templates by shape. Each step lemma proves `RuleSpec` (or a variant) of one rule; to prove a new
+rule, find its shape, copy the shortest file named, and replace the rule names, the alternatives
+and the action. A rule's Rust is a shared combinator, so each file starts with `parse_<rule>_eq`
+(`rfl` after `unfold`), `<rule>_body` and `<rule>_actions` (what the specification's body and
+action are), then the raw step, then the wrapper. Statements are in the files named.
+
+- Plain alternatives, no memo (`viaDescend body`): wrapper `desc_rule_step st toks src R body b
+  (fun c hc => <rule>_raw_step ...)` (`Memoised.lean`, `RawSpec` in `Chain.lean`). The raw step
+  turns the spec's choice into `AltSpec` pieces with `raw_of_alt` and `orElse_spec`
+  (`Chain.lean`: `orElse f0 fr` is Rust's try-then-fall-through, `AltSpec` is one alternative's
+  specification, `Mono F0` that the spec's answer only improves with fuel). Shortest: `Power.lean`
+  (208 lines, `parse_power_step`, two alternatives); the wrapper alone is
+  `StarExpressionsStep.lean`. A cut is `Assign.lean`.
+- Memoised (`memoized`, the entry is read or computed once): `memo_rule_step st toks src M raw hraw
+  b (fun c hc => <rule>_raw_step ...)` (`Memoised.lean`), whose `hraw` says `memo_dispatch ... M =
+  raw`. Shortest: `AwaitPrimary.lean` (82 lines, `parse_await_primary_step`); `Inversion.lean`
+  and `Factor.lean` call themselves at `+ 2`.
+- Left recursion, binary (`a op b` over one lower rule): `bin_rule_step` (`Binary.lean`; `alts :
+  List BinAlt`, `ops`, `hraw : memo_dispatch ... = rawChain fN alts`, `hbody`, `hs`, the ranks and
+  the two `leftRecursive` facts). Shortest: `Shift.lean`, 40 lines: `shift_exprAlts`,
+  `parse_shift_expr_eq : parse_shift_expr = parseLR .ShiftExpr`, `shift_expr_raw_eq`,
+  `shift_expr_alts_ok`, then `parse_shift_expr_step := bin_rule_step ...`. The other binary rules
+  (`Bitwise.lean`, `Term.lean`) copy it.
+- Left recursion, other alternatives (`primary`: `.attr`, call, subscript): `lr_stepG M st toks src
+  b hlr hgl hD` (`GrowG.lean`), where `hD` is `DispatchSpecG` (one round of the raw body against
+  the seed `b`), built from one `seed_then_spec` per alternative that starts with the rule itself
+  (`SeedAlt.lean`: `rest` is the spec's sequence after the seed, `tail` the Rust function of the
+  rest, `TailSpec` its specification) and `pass_seeded` for the last. Shortest: `PrimaryStep.lean`
+  (117 lines, `primary_dispatch`, `parse_primary_step`).
+- Prefix token (`not x`, `await x`, `* x`, `**`): `prefix_alt` (`Prefix.lean`: `k` a `PrefixKind`,
+  `mk` the node constructor, `hmk` how `Means` extends over the pushed node, `hact` the spec's
+  action), used as the first alternative of the `orElse` chain; `at_prefix_spec` and
+  `at_extra_spec` read the token. Callers: `Inversion.lean`, `AwaitPrimary.lean`.
+- Repetition `sep.e+` after a first element: `repeat_separated_step` (`Repeat.lean`,
+  statement `RepPost`; used by `BoolOp.lean` for `disjunction` and `conjunction`; `hg` ties `separated_item which` to the item function, `hI` is the
+  `AltSpec` of one separator-then-item, `IterAns` the iterated spec). Separator-free
+  repetition: `repeat_pairs_step` (`CmpLoop.lean`, 139 lines, the comparison's operator-operand
+  pairs, `RepPostP`); repetition of list items: `repeat_statement_loop_step` (`ListLoop.lean`,
+  158 lines, `RepPostS`). Each loop's termination measure is `toks.length - end`.
+- GATHER `e (sep e)*`: `gather_step` (`Gather3.lean`, 50 lines, post `GPost`): `GStep`, the spec's
+  gather step, is in `Gather.lean`; `gather_step` wraps `repeat_separated_step` with the first
+  item as a `Hit` and `items0 = [first.value]`.
+- OPTIONAL `[x]`, `x?`: the four answers of the optional in the spec's sequence, `opt_hit`,
+  `opt_fail`, `opt_error`, `opt_none` and `lift_tok` (`Optional.lean`, 87 lines), over `SQ`, the
+  spec's sequence with an accumulator; used in `Raise.lean`.
+- LOOKAHEAD, negative `!tok` after a rule: `not_followed_alt` (`Lookahead.lean`, 152 lines;
+  `NamedExpression.lean` calls it with `.ColonEq`). Positive on a token, `&tok`: `guard_alt`
+  (`Ahead.lean`, 147 lines; `Atom.lean`). Positive on a predicate computed by Rust, `&(...)`:
+  `guard_pred_alt` (`AltChain.lean`, 81 lines: the Rust test `G` returns a `Bool` that matches
+  `.ahead e` succeeding or failing). A soft keyword test is `at_soft_keyword_iff` (`SoftKw.lean`:
+  `at_soft_keyword source s pos word` is `true` exactly when `Spec.softAt` holds), the `G` of a
+  `guard_pred_alt` (`SimpleStmtGuards.lean`, `SimpleStmtAlts.lean`).
+- LIST rules (`Vec<NodeId>`: `statements`, `statement`, `simple_stmts`) and `file`: `ListSpec`,
+  `FileSpec`, `StmtSpec` (`ListSpec.lean`; `ListFn`, `HitOkL`, `AgreesL`). The combinators are the
+  list versions of the plain ones: `orElseV`, `AltSpecV`, `last_specV` (`ListBase.lean`),
+  `raw_of_altV`, `viaDescendL`, `desc_list_step` (`ListBase2.lean`), `CollectsL`, `plusN_*`
+  (`ListRepeat.lean`). Shortest: `ListStatements.lean`, 134 lines: `parse_statements_step := ...
+  desc_list_step st toks src .statements statementsBody b (fun c hc => statements_raw_step ...)`.
+  `file` is `ListFile.lean`, `statement` is `ListStatement.lean`.
+- Assembly. `AllSpec st toks src b` (`Assembly.lean`) has one field per written rule, of the spec
+  kind of that rule (`file : FileSpec ...`, `statements : ListSpec ...`, the others `RuleSpec`).
+  `allSpec` is the strong induction on `b.val`: each field is `parse_<rule>_step st toks src b hr`
+  followed by one argument per callee, `(fun c h => (ih c (by scalar_tac)).<callee>)` for a
+  written callee (`c < b`) and `(fun c _ => hs.<stub> c)` for a stub, and `parse_<rule>_spec` is
+  `fun b => (allSpec st toks src hr hs b).<rule>`. To add a newly written rule: write its step
+  lemma by the shapes above, add the field to `AllSpec` and the step to the tuple of `allSpec`
+  (in the order of the fields), add `parse_<rule>_spec`, put it in `theorems.txt`, remove it from
+  `pending_proofs.txt`, and in `StubsAgree` delete the rule's field and its proof in
+  `stubsAgree_noMatch`; every step lemma that called it as a stub now passes `(ih c _).<rule>`
+  instead of `hs.<rule>`, and `Spec.Rule.written` gets its arm. To add a stub that a written
+  rule newly calls: add a field `<stub> : ∀ b, <Kind> st toks src .<stub> <Ns>.parse_<stub> b`
+  to `StubsAgree` (`RuleSpec` for a `NodeId` rule, `StmtSpec` for `compound_stmt`, `PairSpec` for
+  `compare_op_bitwise_or_pair`, `ArgsSpec` for `arguments`; a new return type needs a new
+  variant), and prove it in `stubsAgree_noMatch` with the matching instance of `StubsNoMatch.lean`:
+  `stub_rule_spec toks src .<stub> rfl <Ns>.parse_<stub> (fun _ _ _ _ => by simp [<Ns>.parse_<stub>,
+  not_yet, no_match])`, or `stub_stmt_spec`, `stub_pair_spec`, `stub_args_spec`.
+- Why generic in `st` with `StubsAgree`. A stub rule has a body in `Spec.grammar st` that comes
+  from `st`, and the Rust stub always returns "no match". A theorem about a written rule that
+  reaches a stub (nearly all of them) is therefore true only for stubs that also never match, and
+  would be false for `st` that gives the stub a body. So the step lemmas take their callees'
+  `RuleSpec` as hypotheses, the assembly takes `StubsAgree st toks src` (each stub function meets
+  its spec at every budget; it speaks only about stub functions, never about a written rule's),
+  and a proof never uses what a stub returns. Only `stubsAgree_noMatch` does, at
+  `Spec.noMatchStubs`, which is the one place the stubs' `not_yet` is read. When a stub is
+  written it leaves `StubsAgree` and the generic proofs stand.
 
 Totality of a descending function, and of a loop, from `Total.lean`:
 
@@ -1312,8 +1267,8 @@ The method for the mutual group:
   Most of these lemmas are mechanical and alike: write a new one by copying its neighbour.
 - Correctness. A step lemma assumes `RuleSpec` of each callee at the budget it is called with
   (`c.val + 1 = b.val`, or `+ 2` when a helper descends in between) and proves `RuleSpec` of the
-  rule at `b`. The induction that assembles the step lemmas into unconditional
-  `parse_<rule>_spec` theorems is not written yet.
+  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 28 step lemmas into
+  the `parse_<rule>_spec` theorems (Assembly, above).
 - The memo invariant is carried in `RuleSpec`'s hypotheses and `RulePost`. `MemoCorrect st src
   toks seeds nodes memo`: every memo entry is `Unknown` or the specification's answer
   (`EntryOk`), except entries in `seeds`, which hold the current seed of a left-recursive rule
@@ -1334,11 +1289,12 @@ The method for the mutual group:
   `st`. A stub rule is any rule of `Spec.Rule` (all 199 required rules) without a `some` arm in
   `Spec.Rule.written` (`lean/Spec/Spine.lean`). A theorem generic in `st` holds whatever the stubs
   turn out to be, the bodies `python.gram` gives them included: `spine_body` shows that
-  `Spec.spine Spec.Rule.body` is `Spec.Rule.body`. `Spec.noMatchStubs` matches the Rust stubs (`not_yet` never
-  matches); `parse_returns` uses it. Step lemmas take their callees' `RuleSpec` as hypotheses for
-  any `st`, so they never depend on a stub. What depends on a stub is the stub function's own
-  `RuleSpec`, the assembly induction (not written yet) and every assembled `_spec` above it: those
-  are redone when a stub is replaced. Replacing a stub also needs, in Lean: the arm
+  `Spec.spine Spec.Rule.body` is `Spec.Rule.body`. `Spec.noMatchStubs` matches the Rust stubs
+  (`not_yet` never matches); `parse_returns` and `stubsAgree_noMatch` use it. Step lemmas and
+  `allSpec` take their callees' `RuleSpec` and `StubsAgree` as hypotheses for any `st`, so they
+  never depend on a stub. What depends on a stub is the stub function's own instance in
+  `stubsAgree_noMatch` and the `parse_<stub>_total` lemmas of `Helpers.lean`, which unfold the
+  stub; both are redone when a stub is replaced. Replacing a stub also needs, in Lean: the arm
   `| .<rule> => some Body.<rule>` in `Rule.written` (`Spec/Spine.lean`), whose catch-all `_ =>
   none` gives no compile error when it is missing; the `spineAction` arm in `Spec/Actions.lean`
   (catch-all `.none`); the `rank`s of the rule and of the stubs it calls; the real `_total`
@@ -1348,34 +1304,42 @@ The method for the mutual group:
 Known gaps:
 
 - `Room` assumes `U32.max < Usize.max`, a `usize` wider than 32 bits.
+- `finish` and `end_offset` end a NON-empty match at the end of token `end - 1` even when that token
+  is layout (`Dedent`, `Newline`, `EndOfFile`), whereas `Spec.extra` and CPython end a node at the
+  last non-layout token. The two agree while no written rule ends on layout; they diverge once one
+  does (`block`, ending on `Dedent`). When compound statements are written, call `last_solid_end`
+  for every match, and re-prove the `finish` lemmas.
+- `block` will be memoised, return a list and end after a `Dedent`: `MemoSolid` ("a memoised match
+  never ends right after a layout token") and the `NodeId`-only memo entries must change then, and
+  every lemma that reads them (`Memoised.lean`, `Memo.lean`, `Basic.lean`).
 - `Agrees` excuses `TooDeep` when the specification runs out of fuel at `b / 2`. The
   specification's fuel counts only nested rule calls (see Fuel and seeds under The grammar in
   Lean), and the Rust spends budget only in `descend`, never per round of `grow` or per item of
   `repeat_separated`, so the excuse holds only for inputs nested deeper than about `b / 2` rule
   levels. `grammar_fuel_enough` shows that the specification on the full grammar never runs out
-  at fuel `fuelBound n = (n + 1) * 199` for `n` tokens, but the Rust budget is a constant, so for
-  `b / 2 < fuelBound n` an excused `TooDeep` can still stand where the specification, given more
-  fuel, has an answer. Closing it needs a Rust budget that grows with the token count, or a
-  depth bound on the specification's nesting tighter than the token count.
-- The list rules and `file` have their own variants (`ListSpec`, `FileSpec` in
-  `lean/Proofs/Parser/ListSpec.lean`). The whole-file statement is `parse_file_correct_of_stubs`
-  (generic in `st`, with `StubsAgree`) and `parse_file_correct` (at `Spec.noMatchStubs`, no
-  hypothesis beyond the size bounds), both in `lean/Proofs/Parser/File.lean`, stated with
-  `FileAgrees`. `FileAgrees` promises: an `Ok` tree has a root that means `.module ns` where the
-  spec's `file` matches `.module ns` ending right after an `EndOfFile` token of the significant
-  tokens; `InvalidSyntax` only where the spec says `noMatch` or `error`; `TooDeep` only where the
-  spec at fuel `MAX_DEPTH / 2` has no answer (`parse_file_no_too_deep` is the contrapositive). It does not promise: that `TooLarge` is absent
-  on any input (`FileAgrees` says `True` for it: the public result carries no arena, and an
-  existential over parser states would be vacuous; excluding it needs a bound on the nodes built
-  as a function of the token count, which left-recursive growth makes nontrivial), the offset of `InvalidSyntax` (the
-  refusal pass computes it and the spec says nothing), that `TooDeep` is absent below the spec's
-  fuel bound `fuelBound n` (the budget is a constant), that the match consumes every token (only
-  that it ends after an `EndOfFile`; the tokenizer puts one only last), and `Name.id`,
-  `Constant.kind`, `Module.type_ignores` (`Means` does not check them). `Spec.isSignificant` drops
-  `ByteOrderMark` as `significant_tokens` does.
-- Repetition and lookahead have no template. The first batch that needs one writes the template
-  and gets it reviewed before proving other rules with it.
-- The induction that assembles the step lemmas into `parse_<rule>_spec` is not written.
+  at fuel `fuelBound n = (n + 1) * 199` for `n` tokens, but the Rust budget is a constant
+  (`MAX_DEPTH`), so for `b / 2 < fuelBound n` an excused `TooDeep` can still stand where the
+  specification, given more fuel, has an answer; `parse_file_no_too_deep` is that excuse at
+  `MAX_DEPTH / 2`. Closing it needs a Rust budget that grows with the token count, or a depth bound
+  on the specification's nesting tighter than the token count.
+- `FileAgrees` (`File.lean`): an `Ok` tree has a root that means `.module ns` where the spec's
+  `file` matches `.module ns` ending right after an `EndOfFile` token of the significant tokens;
+  `InvalidSyntax` only where the spec says `noMatch` or `error`; `TooDeep` only where the spec at
+  fuel `MAX_DEPTH / 2` has no answer. It says `True` for `TooLarge` (the public result carries no
+  arena, and an existential over parser states would be vacuous; excluding it needs a bound on the
+  nodes built as a function of the token count, which left-recursive growth makes nontrivial). It
+  does not promise that the match consumes every token (only that it ends after an `EndOfFile`;
+  the tokenizer puts one only last). `Spec.isSignificant` drops `ByteOrderMark` as
+  `significant_tokens` does.
+- The offset of `InvalidSyntax` is the start of the first unparsed statement, not CPython's
+  furthest token; the refusal pass computes it (`FileRefusal.lean`) and the spec says nothing about
+  it.
+- `Means` does not check `Name.id`, `Constant.kind` and `Module.type_ignores`, so a tree with the
+  wrong identifier, kind or type-ignore list can still `Means` the spec's tree.
+- `Spec.atomAction` lumps `Int`, `Float` and `Complex` into `.Number`, and `meaning` maps all
+  three to `Number`, so the number's kind is unchecked.
+- The `parse_<stub>_total` lemmas of `Helpers.lean` unfold the stubs (`not_yet`), and are redone
+  when a stub is written, besides its instance in `stubsAgree_noMatch`.
 
 ## Lexical specification
 
@@ -1739,8 +1703,9 @@ and this file together.
 
 Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print axioms` on
 `tokenize_total`, `tokenize_well_formed`, `tokenize_correct`, `parse_total`, `parse_file_total`,
-`tokenize_then_parse`, `parse_pass_stmt_spec`, `grammar_fuel_enough`, `parseRule_fuel_stable`
-and the three step lemmas below lists only
+`tokenize_then_parse`, `parse_pass_stmt_spec`, `grammar_fuel_enough`, `parseRule_fuel_stable`,
+the step lemmas, the 28 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
+`parse_file_correct`, `tokenize_then_parse_correct` and `parse_file_no_too_deep` lists only
 `propext`, `Classical.choice` and `Quot.sound`):
 
 - `tokenize_total`: for every source of `n` bytes with `2 * n + 2 ≤ Usize.max`, `tokenize`
@@ -2119,10 +2084,19 @@ and the three step lemmas below lists only
   is in the mutual group.
 - `parse_pass_stmt_spec`: for any stubs and every budget, `pass_stmt` returns, the arena only
   grows, the memo is untouched and stays correct, and the result agrees with the specification.
-  It is not yet in the `RuleSpec` form of Proof template.
-- `parse_factor_step`, `parse_assignment_expression_step`, `parse_sum_step`: `factor`,
-  `assignment_expression` and `sum` agree with the specification, given that the rules they call
-  do at a smaller budget.
+  `parse_pass_stmt_rule_spec` is the same in `RuleSpec` form, from the assembly.
+- Batch 19, the spine (`lean/Proofs/Parser`, 92 files): a step lemma `parse_<rule>_step` for each
+  of the 28 written rules (`RuleSpec`, or `ListSpec`, `StmtSpec`, `FileSpec` for the list rules and
+  `file`, Proof template); `allSpec` (`Assembly.lean`), the induction on the budget that gives
+  `parse_<rule>_spec` for all 28 rules, each `∀ b, RuleSpec st toks src .<rule> parse_<rule> b`
+  (or its variant), generic in `st` under `Room toks` and `StubsAgree st toks src`: the rule
+  returns, the arena only grows, the memo stays correct and the result is the specification's,
+  "no match" exactly when the spec does not match and a hard failure exactly when the spec fails.
+  `stubsAgree_noMatch` proves `StubsAgree` at `Spec.noMatchStubs` (the Rust stubs match nothing).
+  `parse_file_correct_of_stubs` (generic in `st`) and `parse_file_correct` (at
+  `Spec.noMatchStubs`, no hypothesis beyond the size bounds), stated with `FileAgrees` (Known
+  gaps says what it leaves out), `tokenize_then_parse_correct` (`tokenize` then `parse`, with
+  `tokenize_correct`'s statement for the first), and `parse_file_no_too_deep`.
 - `grammar_fuel_enough`, `grammar_fuel_stable`, `parseRule_fuel_stable`
   (`lean/Proofs/Grammar.lean`, statements under The grammar in Lean): on the full grammar,
   every rule at every position up to `toks.length` returns a result at fuel
@@ -2143,42 +2117,41 @@ source checks and the whole token sequence in `LineStructure.lean`, `Encoding.le
 proves `tokenize` equal to `Spec.Lexical.tokens`, errors included; where the specification
 mirrors the Rust (the loop of `Tokens.lean`, the indentation procedure, `between_tokens` and the
 f-string steps of `FStrings.lean`), that equality is a change of representation and checks
-nothing against a description written apart from the Rust. For the parser: the induction that
-turns the step lemmas into `parse_<rule>_spec` for the other 27 written rules, step lemmas for
-repetition (`statements`, `conjunction`), lookahead (`named_expression`) and `primary`. The parser's agreement with CPython is only tested, by the unit tests in
-`parser.rs` and the examples in `lean/Spec/Examples.lean`.
+nothing against a description written apart from the Rust. For the parser: that
+the specification agrees with CPython's grammar (only tested, by the unit tests in `parser.rs`,
+the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the 171 stub
+rules, and the gaps listed at the end of Proof template.
 
 ## Proof cost
 
-Measured at the merge of the spine parser, its specification and its proofs (Batch 2) and the
-tokenizer's operators and keywords (Batch 3). Lines are `wc -l`; "outside tests" stops each file at
-its `#[cfg(test)]` line.
+Totals recounted at Batch 19 (the spine proved); the items below keep the figures of their own
+batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(test)]` line.
 
-- Rust in the verified crate `crates/seedbed_python/src`: 3127 lines outside `#[cfg(test)]`
-  modules, 3905 in total. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 2345 and 2878 of
-  them: 28 rules written, 171 stubs (Batch 17 added 145 stubs and 162 lines of Rust).
-- Generated Lean, recounted at Batch 17: 12257 lines (`Funs.lean` 11464, `Types.lean` 793); the 145
-  stubs added 1595 lines to `Funs.lean` (9869 before) and left the mutual block at 2815 lines and
-  the file at 101 `partial_fixpoint` definitions, because a stub calls nothing.
-- Hand-written Lean, recounted at Batch 13: 27451 lines. Specification `lean/Spec`: 3208, of
-  which the grammar 1639 (`Peg.lean` 210, `PegLemmas.lean` 551, `Grammar.lean` 295,
-  `Actions.lean` 303, `Examples.lean` 280) and the lexical rules, `lean/Spec/Lexical`, 1569.
-  Proofs `lean/Proofs`: 24243, of which the tokenizer's totality and well-formedness 3607 (the
-  files directly in `lean/Proofs`, `Tokenize.lean` 1214 the largest), the parser,
-  `lean/Proofs/Parser`, 4903 (`Total.lean` 1103, `Factor.lean` 676, `Sum.lean` 653, `Grow.lean`
-  438, `Helpers.lean` 363, `Basic.lean` 319, `Assign.lean` 268, `Pass.lean` 231, `Step.lean` 230,
-  `Bridge.lean` 214, `Top.lean` 142, `Memo.lean` 135, `Entry.lean` 131), and the lexical proofs,
-  `lean/Proofs/Lexical`, 15733.
-- The whole lexical effort, Batches 11 to 13: 17302 lines of Lean, 1569 of specification
-  (`lean/Spec/Lexical`) and 15733 of proofs (`lean/Proofs/Lexical`), with no change to the Rust.
-- `make verify` on an Apple silicon Mac: 106 s cold (`rm -rf lean/.lake/build && time make
-  verify`), 38 s warm (`time make verify` again, nothing changed). Cold means after
-  `rm -rf lean/.lake/build` only, with Mathlib in `lean/.lake/packages`, the Aeneas library build
-  in `.tools/aeneas` and the Charon cargo cache kept. Most of the warm time is Aeneas:
-  `time make translate` takes 31 s, nearly all of it in Aeneas, against about 1.6 s reported for
-  the tokenizer alone. `lake build --wfail` alone, warm, takes 4 s. The slowest modules cold:
-  `Proofs.Parser.Total` 22 s, `Proofs.Parser.Basic` 10 s, `Spec.Peg` 10 s, `SeedbedPython.Funs`
-  9.8 s, `Spec.Examples` 9.4 s, `Proofs.Parser.Factor` 8.4 s, `SeedbedPython.Types` 7.8 s.
+- Rust in the verified crate `crates/seedbed_python/src`: 8921 lines outside `#[cfg(test)]`
+  modules, 11148 in total, generated files (`tree.rs`, `lexer/xid.rs`, `parser/dispatch.rs`)
+  included. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 5324 and 6059 of them: 28 rules
+  written, 171 stubs. Batch 19 changed no Rust.
+- Generated Lean, `lean/SeedbedPython`: 14378 lines (`Funs.lean` 13247, `Types.lean` 1131). The
+  recursive functions are one `mutual` block of 71 `partial_fixpoint` definitions and 2815 lines
+  (`Funs.lean` lines 6765 to 9580), unchanged since Batch 17.
+- Hand-written Lean, recounted at Batch 19: 42664 lines in 187 files. Specification `lean/Spec`:
+  5521 (21 files, of which `lean/Spec/Lexical` 1569). Proofs `lean/Proofs`: 37143 (166 files), of
+  which the parser, `lean/Proofs/Parser`, 17140 (92 files: Batch 19 wrote about 12200 lines, the
+  step lemmas, the combinators of the templates and the assembly), the lexical proofs
+  `lean/Proofs/Lexical` 15733, and the tokenizer's files directly in `lean/Proofs` 4270.
+- `make verify` on an Apple silicon Mac, a machine shared with other work: cold 232 s wall (1064 s
+  user, 251 s system), 3991 jobs, measured with `rm -rf lean/.lake/build && time make verify`
+  while the load average was 14 at the start and 18 at the end (1 minute; 30 over 5 minutes);
+  warm 42 s wall (304 s user), `time make verify` again with nothing changed, load 16 at the
+  start and 49 at the end. Cold means after `rm -rf lean/.lake/build` only, with Mathlib in
+  `lean/.lake/packages`, the Aeneas library build in `.tools/aeneas` and the Charon cargo cache
+  kept; the warm run is nearly all Charon and Aeneas (`make translate`). Wall times move with the
+  load; user time is the steadier figure. The slowest modules cold (Built times of `lake build`):
+  `Spec.Examples` 49 s, `Proofs.Lexical.Xid` 34 s, `Proofs.Parser.Total` 31 s,
+  `Spec.Lexical.StringExamples` 20 s, `Spec.Lexical.TokenExamples` 17 s, `Proofs.Lexical.Names`
+  16 s, `Proofs.Parser.Pass` 15 s. The slowest file Batch 19 added is `Proofs.Parser.AtomStep`
+  (10 s), then `Binary` (9.8 s) and `SimpleStmt` (7.7 s); `Proofs.Parser.Assembly` builds in
+  2.6 s and `Proofs.Parser.File` in 2.3 s.
 - The generated grammar (Task 16.1 of the plan): `tools/gen_lean_grammar.py` is 388 lines and
   writes `lean/Spec/Grammar.lean`, 1624 lines (199 rules), which replaces the 295 hand-written
   lines of the Phase 1 transcription; the hand-written `lean/Spec/Spine.lean` (the 28 written
