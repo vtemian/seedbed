@@ -315,11 +315,16 @@ def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Val
   | .is_bitwise_or => comparePairAction .Is 1 t
   | _ => .none
 
+theorem Rule.advances_body (r : Rule) (h : Rule.advances r = true) :
+    (Rule.body r).mayStayW Rule.advances = false := by
+  cases r <;> decide +kernel
+
 structure Stubs where
   body : Rule → Peg Rule
   leftRec : Rule → Bool
   leader : Rule → Option Rule
   action : List Tok → Rule → Nat → Nat → PTree Value → Value
+  advancing : ∀ r, r.isStub = true → Rule.advances r = true → (body r).mayStayW Rule.advances = false
 
 def grammar (s : Stubs) : Grammar Rule Value where
   body := spine s.body
@@ -332,6 +337,7 @@ def noMatchStubs : Stubs where
   leftRec _ := false
   leader _ := none
   action _ _ _ _ _ := .none
+  advancing _ _ _ := rfl
 
 def stubbedGrammar : Grammar Rule Value := grammar noMatchStubs
 
@@ -340,6 +346,7 @@ def pegenStubs : Stubs where
   leftRec := Rule.leftRecursive
   leader := Rule.leader
   action _ _ _ _ _ := .none
+  advancing r _ h := Rule.advances_body r h
 
 def pythonGrammar : Grammar Rule Value := grammar pegenStubs
 

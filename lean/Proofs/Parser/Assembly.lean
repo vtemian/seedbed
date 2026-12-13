@@ -77,7 +77,7 @@ structure AllSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
   yield_expr : RuleSpec st toks src .yield_expr parser.expression.parse_yield_expr b
   expressions : RuleSpec st toks src .expressions parser.expression.parse_expressions b
   star_named_expression : RuleSpec st toks src .star_named_expression parser.expression.parse_star_named_expression b
-  star_named_expressions : ListSpecW 1 st toks src .star_named_expressions parser.expression.parse_star_named_expressions b
+  star_named_expressions : ListSpec st toks src .star_named_expressions parser.expression.parse_star_named_expressions b
 
 theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (hs : StubsAgree st toks src) : ∀ b : Usize, AllSpec st toks src b := by
@@ -346,7 +346,7 @@ theorem parse_star_named_expression_spec (st : Spec.Stubs) (toks : alloc.vec.Vec
 
 theorem parse_star_named_expressions_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (hs : StubsAgree st toks src) :
-    ∀ b, ListSpecW 1 st toks src .star_named_expressions parser.expression.parse_star_named_expressions b :=
+    ∀ b, ListSpec st toks src .star_named_expressions parser.expression.parse_star_named_expressions b :=
   fun b => (allSpec st toks src hr hs b).star_named_expressions
 
 end seedbed_python.parser

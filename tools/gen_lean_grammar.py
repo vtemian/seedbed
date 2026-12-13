@@ -431,6 +431,22 @@ def rank_of(rules: list[Rule], found: dict[tuple[str, bool], int]) -> str:
     return "def Rule.rank : Rule → Bool → Nat\n" + "\n".join(rows) + "\n"
 
 
+def advancing(rules: list[Rule]) -> set[str]:
+    names = {rule.name for rule in rules}
+    alts = {rule.name: [alt for alt in parse_rule(rule) if keep(alt)] for rule in rules}
+    found = set(names)
+    while True:
+        staying = names - found
+        kept = {
+            name
+            for name in found
+            if not any(all(may_stay(item, staying) for item in alt) for alt in alts[name])
+        }
+        if kept == found:
+            return found
+        found = kept
+
+
 def target(name: str | None) -> str:
     return "none" if name is None else f"some .{name}"
 
@@ -471,6 +487,8 @@ def render() -> str:
         "\n  , ".join(f".{rule.name}" for rule in rules),
         " ]\n\ndef Rule.count : Nat := Rule.all.length\n\n",
         rank_of(rules, ranks(rules, chosen)),
+        "\n",
+        flags("advances", rules, advancing(rules)),
         "\nend Spec\n",
     ]
     return "".join(parts)

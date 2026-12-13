@@ -340,6 +340,160 @@ end
 
 mutual
 
+theorem exec_advW {adv : R → Bool} {call : Nat → R → Option (Res V)}
+    (hc : ∀ q r, q ≤ toks.length → Fits toks.length q (call q r))
+    (hca : ∀ q r, q ≤ toks.length → adv r = true → Adv q (call q r)) {seeds : Seeds R V}
+    (hs : SeedFits toks.length seeds)
+    (hsa : ∀ r q s, seedFor seeds r q = some s → Adv q (some s)) (e : Peg R) (p : Nat) (hp : p ≤ toks.length)
+    (he : e.mayStayW adv = false) : Adv p (exec src toks call seeds e p) :=
+  match e with
+  | .tok k => by
+    intro t q h
+    simp only [exec, Option.some.injEq] at h
+    split at h
+    · cases h; exact Nat.lt_succ_self p
+    · cases h
+  | .soft w => by
+    intro t q h
+    simp only [exec, Option.some.injEq] at h
+    split at h
+    · cases h; exact Nat.lt_succ_self p
+    · cases h
+  | .forced k => by
+    intro t q h
+    simp only [exec, Option.some.injEq] at h
+    split at h
+    · cases h; exact Nat.lt_succ_self p
+    · cases h
+  | .cut => by simp [Peg.mayStayW] at he
+  | .ref r => by
+    have ha : adv r = true := by simpa [Peg.mayStayW] using he
+    simp only [exec]
+    cases hseed : seedFor seeds r p with
+    | some s => exact hsa r p s hseed
+    | none => exact hca p r hp ha
+  | .opt _ => by simp [Peg.mayStayW] at he
+  | .star _ => by simp [Peg.mayStayW] at he
+  | .ahead _ => by simp [Peg.mayStayW] at he
+  | .notAhead _ => by simp [Peg.mayStayW] at he
+  | .seq items => by
+    simp only [exec]
+    exact execSeq_advW hc hca hs hsa items false [] p hp (by simpa only [Peg.mayStayW] using he)
+  | .choice alts => by
+    simp only [exec]
+    exact execChoice_advW hc hca hs hsa alts 0 p hp (by simpa only [Peg.mayStayW] using he)
+  | .plus e => by
+    have he' : e.mayStayW adv = false := by simpa only [Peg.mayStayW] using he
+    intro t q h
+    simp only [exec, iterate] at h
+    cases hx : exec src toks call seeds e p with
+    | none => rw [hx] at h; cases h
+    | some a =>
+      rw [hx] at h
+      cases a with
+      | ok t' q' =>
+        have hq' := exec_advW hc hca hs hsa e p hp he' t' q' hx
+        simp only [Option.bind_some, hq', ↓reduceIte, List.nil_append] at h
+        cases hi : iterate (fun q => exec src toks call seeds e q) toks.length q' [t'] with
+        | none => rw [hi] at h; cases h
+        | some r =>
+          rw [hi] at h
+          simp only [Option.map_some, Option.some.injEq] at h
+          have hok := plusRes_ok h
+          have hf := iterate_fits (fun q hq => exec_fits src toks hc hs e q hq) toks.length q' [t']
+            (exec_fits src toks hc hs e p hp _ hx t' q' rfl).2 r hi t q hok
+          exact Nat.lt_of_lt_of_le hq' hf.1
+      | error => simp [plusRes] at h
+      | fail => simp [plusRes] at h
+      | cutFail => simp [plusRes] at h
+  | .gather sep e => by
+    have he' : e.mayStayW adv = false := by simpa only [Peg.mayStayW] using he
+    intro t q h
+    simp only [exec] at h
+    cases hx : exec src toks call seeds e p with
+    | none => rw [hx] at h; cases h
+    | some a =>
+      rw [hx] at h
+      cases a with
+      | ok t' q' =>
+        have hq' := exec_advW hc hca hs hsa e p hp he' t' q' hx
+        simp only [Option.bind_some] at h
+        have hf := iterate_fits
+          (fun q hq => afterSep_fits (exec_fits src toks hc hs sep q hq)
+            (fun q' _ hq' => exec_fits src toks hc hs e q' hq')) (toks.length + 1) q' [t']
+          (exec_fits src toks hc hs e p hp _ hx t' q' rfl).2 _ h t q rfl
+        exact Nat.lt_of_lt_of_le hq' hf.1
+      | error => simp at h
+      | fail => simp at h
+      | cutFail => simp at h
+termination_by structural e
+
+theorem execSeq_advW {adv : R → Bool} {call : Nat → R → Option (Res V)}
+    (hc : ∀ q r, q ≤ toks.length → Fits toks.length q (call q r))
+    (hca : ∀ q r, q ≤ toks.length → adv r = true → Adv q (call q r)) {seeds : Seeds R V}
+    (hs : SeedFits toks.length seeds)
+    (hsa : ∀ r q s, seedFor seeds r q = some s → Adv q (some s)) (items : List (Peg R)) (cut : Bool) (acc : List (PTree V))
+    (p : Nat) (hp : p ≤ toks.length) (he : Peg.allStayW adv items = false) :
+    Adv p (execSeq src toks call seeds items cut acc p) :=
+  match items with
+  | [] => by simp [Peg.allStayW] at he
+  | e :: rest => by
+    intro t q h
+    simp only [execSeq] at h
+    cases hx : exec src toks call seeds e p with
+    | none => rw [hx] at h; cases h
+    | some a =>
+      rw [hx] at h
+      cases a with
+      | ok t' q' =>
+        simp only [Option.bind_some] at h
+        have hq' := exec_fits src toks hc hs e p hp _ hx t' q' rfl
+        cases hm : e.mayStayW adv with
+        | false =>
+          have hlt := exec_advW hc hca hs hsa e p hp hm t' q' hx
+          have hf := execSeq_fits src toks hc hs rest _ _ q' hq'.2 _ h t q rfl
+          exact Nat.lt_of_lt_of_le hlt hf.1
+        | true =>
+          have hrest : Peg.allStayW adv rest = false := by
+            simpa only [Peg.allStayW, hm, Bool.true_and] using he
+          exact Nat.lt_of_le_of_lt hq'.1 (execSeq_advW hc hca hs hsa rest _ _ q' hq'.2 hrest t q h)
+      | error => simp at h
+      | fail => cases cut <;> simp at h
+      | cutFail => cases cut <;> simp at h
+termination_by structural items
+
+theorem execChoice_advW {adv : R → Bool} {call : Nat → R → Option (Res V)}
+    (hc : ∀ q r, q ≤ toks.length → Fits toks.length q (call q r))
+    (hca : ∀ q r, q ≤ toks.length → adv r = true → Adv q (call q r)) {seeds : Seeds R V}
+    (hs : SeedFits toks.length seeds)
+    (hsa : ∀ r q s, seedFor seeds r q = some s → Adv q (some s)) (alts : List (Peg R)) (i : Nat) (p : Nat)
+    (hp : p ≤ toks.length) (he : Peg.anyStayW adv alts = false) :
+    Adv p (execChoice src toks call seeds alts i p) :=
+  match alts with
+  | [] => by intro t q h; simp [execChoice] at h
+  | a :: rest => by
+    have ha : a.mayStayW adv = false ∧ Peg.anyStayW adv rest = false := by
+      simpa only [Peg.anyStayW, Bool.or_eq_false_iff] using he
+    intro t q h
+    simp only [execChoice] at h
+    cases hx : exec src toks call seeds a p with
+    | none => rw [hx] at h; cases h
+    | some x =>
+      rw [hx] at h
+      cases x with
+      | ok t' q' =>
+        simp only [Option.bind_some, Option.some.injEq, Res.ok.injEq] at h
+        rw [← h.2]
+        exact exec_advW hc hca hs hsa a p hp ha.1 t' q' hx
+      | error => simp at h
+      | fail => exact execChoice_advW hc hca hs hsa rest _ p hp ha.2 t q h
+      | cutFail => simp at h
+termination_by structural alts
+
+end
+
+mutual
+
 theorem exec_some {call : Nat → R → Option (Res V)}
     (hc : ∀ q r, q ≤ toks.length → Fits toks.length q (call q r)) {seeds : Seeds R V}
     (hs : SeedFits toks.length seeds) (e : Peg R) (p : Nat) (hp : p ≤ toks.length)
@@ -476,12 +630,12 @@ termination_by structural alts
 
 end
 
-theorem seedFor_filter (l x : R) (p : Nat) :
+theorem seedFor_filter_keep (l x : R) (p : Nat) :
     ∀ seeds : Seeds R V, seedFor (seeds.filter fun s => decide (s.1 = l)) x p =
       if l = x then seedFor seeds x p else none
   | [] => by simp only [List.filter_nil, seedFor, ite_self]
   | (r0, p0, s0) :: rest => by
-    have ih := seedFor_filter l x p rest
+    have ih := seedFor_filter_keep l x p rest
     by_cases h1 : r0 = l
     · subst h1
       simp only [List.filter_cons, decide_true, ↓reduceIte, seedFor, ih]
@@ -500,7 +654,7 @@ theorem seedFor_keep (r x : R) (p : Nat) (seeds : Seeds R V) :
   cases hl : g.leader r with
   | none => simp [seedFor]
   | some l =>
-    simp only [seedFor_filter]
+    simp only [seedFor_filter_keep]
     by_cases h : l = x
     · subst h
       simp
@@ -589,7 +743,68 @@ theorem run_some {rank : R → Bool → Nat} {K : Nat}
       exact body_some src toks g hstep hK ih (hs.keep g r) hp
         (seedFor_once g seeds (Bool.of_not_eq_true hl)) hm
 
+theorem growLoop_adv {p : Nat} {round : Res V → Option (Res V)} :
+    ∀ k best e, p ≤ e → (∀ t q, best = .ok t q → p < q) → Adv p (growLoop round k best e) := by
+  intro k
+  induction k with
+  | zero => intro best e _ _ t q h; simp [growLoop] at h
+  | succ k ih =>
+    intro best e hpe hb t q h
+    simp only [growLoop] at h
+    cases hx : round best with
+    | none => rw [hx] at h; cases h
+    | some a =>
+      rw [hx] at h
+      cases a with
+      | ok t' q' =>
+        by_cases hlt : e < q'
+        · simp only [Option.bind_some, hlt, ↓reduceIte] at h
+          exact ih _ q' (Nat.le_of_lt (Nat.lt_of_le_of_lt hpe hlt))
+            (fun t2 q2 h2 => by cases h2; exact Nat.lt_of_le_of_lt hpe hlt) t q h
+        · simp only [Option.bind_some, hlt, ↓reduceIte, Option.some.injEq] at h
+          exact hb t q h
+      | error => simp at h
+      | fail =>
+        simp only [Option.bind_some, Option.some.injEq] at h
+        exact hb t q h
+      | cutFail =>
+        simp only [Option.bind_some, Option.some.injEq] at h
+        exact hb t q h
+
+omit [DecidableEq R] in
+theorem Adv.map_ruleRes {p : Nat} {o : Option (Res V)} (g : Grammar R V) (r : R) (p0 : Nat)
+    (h : Adv p o) : Adv p (o.map (ruleRes g toks r p0)) := by
+  intro t q hq
+  cases o with
+  | none => simp at hq
+  | some a =>
+    cases a with
+    | ok t' q' =>
+      simp only [Option.map_some, ruleRes, Option.some.injEq, Res.ok.injEq] at hq
+      rw [← hq.2]
+      exact h t' q' rfl
+    | error => simp [ruleRes] at hq
+    | fail => simp [ruleRes] at hq
+    | cutFail => simp [ruleRes] at hq
+
+theorem run_adv {adv : R → Bool} (hg : ∀ r, adv r = true → (g.body r).mayStayW adv = false) :
+    ∀ n p r, p ≤ toks.length → adv r = true → Adv p (run g src toks n [] p r) := by
+  intro n
+  induction n with
+  | zero => intro p r _ _ t q h; simp [run] at h
+  | succ n ih =>
+    intro p r hp ha
+    rw [run_succ src toks g]
+    split
+    · exact growLoop_adv _ _ _ (Nat.le_refl p) (fun t q h => nomatch h)
+    · simp only [keep_nil]
+      apply Adv.map_ruleRes (toks := toks)
+      exact exec_advW src toks (fun q x hq => run_fits src toks g n [] q x (fun _ hx => by cases hx) hq)
+        (fun q x hq hx => ih q x hq hx) (fun _ hx => by cases hx)
+        (fun r' q s h => by simp [seedFor] at h) (g.body r) p hp (hg r ha)
+
 end
+
 
 theorem Rule.mem_all (r : Rule) : r ∈ Rule.all := by
   cases r <;> decide
@@ -629,6 +844,38 @@ theorem rule_rank_lt (r : Rule) (b : Bool) : Rule.rank r b < Rule.count := by
   cases b
   · exact h.1.2
   · exact h.2
+
+theorem grammar_body_advancing (st : Stubs) (r : Rule) (h : Rule.advances r = true) :
+    ((grammar st).body r).mayStayW Rule.advances = false := by
+  show (spine st.body r).mayStayW Rule.advances = false
+  unfold spine
+  cases hw : r.written with
+  | some body =>
+    have hb : spine Rule.body r = r.body := spine_body r
+    unfold spine at hb
+    rw [hw] at hb
+    exact hb ▸ Rule.advances_body r h
+  | none => exact st.advancing r (by simp [Rule.isStub, hw]) h
+
+theorem parseRule_adv (st : Stubs) (src : List Nat) (toks : List Tok) (r : Rule) (p n q : Nat)
+    (v : Value) (hp : p ≤ toks.length) (hadv : Rule.advances r = true)
+    (h : parseRule (grammar st) src toks n r p = some (.matched v q)) : p < q := by
+  unfold parseRule at h
+  have hrun := run_adv src toks (grammar st) (grammar_body_advancing st) n p r hp hadv
+  cases hx : run (grammar st) src toks n [] p r with
+  | none => simp [hx] at h
+  | some res =>
+    rw [hx] at h
+    cases res with
+    | ok t q' =>
+      have hlt := hrun t q' hx
+      cases t <;> simp [Res.outcome] at h
+      obtain ⟨-, hq⟩ := h
+      rw [← hq]
+      exact hlt
+    | error => simp [Res.outcome] at h
+    | fail => simp [Res.outcome] at h
+    | cutFail => simp [Res.outcome] at h
 
 theorem grammar_fuel_enough (src : List Nat) (toks : List Tok) (r : Rule) (p fuel : Nat)
     (hp : p ≤ toks.length) (hfuel : fuelBound toks.length ≤ fuel) :
