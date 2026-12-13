@@ -299,12 +299,14 @@ not moved, so some rules sit in another file than the table names (`statement.rs
 - `MAX_DEPTH` is 832, measured so that `parse` fits in the smallest default stack, a 2 MiB
   spawned or `cargo test` thread, in a debug build, with more than half of it to spare. In
   debug, a level of plain parentheses costs 19 budget units and 20.6 KiB of stack (1111 bytes a
-  unit); the costliest cycle is a binary operator around parentheses, `x | (x | (...))`, also
-  19 units, 21.3 KiB a level (1146 bytes a unit). A level of `-`, `not`, `**` or a conditional
+  unit); the costliest cycle is a comparison around parentheses, `x < (x < (...))`, with `not in`
+  or `is not` the same: 22 units, about 23.5 KiB a level (about 1.07 KiB a unit); a binary operator
+  around parentheses, `x | (x | (...))`, costs 19 units and 21.3 KiB (1146 bytes a unit). A level of `-`, `not`, `**` or a conditional
   expression costs 2 units and 1.44 to 1.92 KiB (736 to 984 bytes a unit). In release a
   parenthesized level costs 7.2 to 7.4 KiB (387 to 400 bytes a unit). The deepest accepted
   input needs at most 916 KiB of stack in debug and 308 KiB in release. So 42 nested
-  parentheses are accepted, where CPython 3.14 accepts 200, and 404 nested unary operators. With
+  parentheses are accepted, where CPython 3.14 accepts 200, 38 nested comparisons (39 are
+  refused; with the cap lifted a debug build fits 87 on a 2 MiB thread), and 404 nested unary operators. With
   the cap lifted and a 2 MiB spawned thread, a debug build overflows at 96 nested parentheses
   (95 fit) and at 1200 nested unary minus (1100 fit), a release build fits 200 parentheses (the
   lexer's own limit) and 1000 unary minus but not 3000; one parenthesis costs 19 units of depth,
@@ -985,7 +987,7 @@ and fails if the graph has a cycle. The theorem is about `pythonGrammar` only: a
 other stubs (`noMatchStubs`) has other leaders and needs its own ranks.
 
 `lean/Spec/Spine.lean` is hand-written: `Rule.written` has a `some Body.<rule>` arm for each rule
-the Rust writes in full (the 28 of the spine) and `none` for the rest, the stubs; `Rule.isStub`,
+the Rust writes in full (the 39: the 28 of the spine and the 11 comparison operator rules) and `none` for the rest, the stubs; `Rule.isStub`,
 `spine` and `noMatchBodies` build `Spec.grammar st` from it (see Stubs under Proof template).
 `lean/Spec/Phase1.lean` keeps the 28 hand bodies of Phase 1 as `Spec.Phase1.<rule>`, copied from
 `lean/Spec/Grammar.lean` at `ce4915d` with only the parameter `{X : Type}` removed (`Rule X` is now
@@ -1263,15 +1265,15 @@ The method for the mutual group:
   smaller budget; the proofs are a strong induction on `b.val`. Loops are measured by
   `termination_by Usize.max - end`, because they continue only when the end moves right.
 - Totality. `AllD toks b` bundles, at one budget, the totality statement (`Good`, `Grow`,
-  `HitOk`) of the 25 descending functions on the recursion cycle, `conditional` and `unary`
-  among them. 30 functions call `descend`; `file`, `statements`, `statement`, `simple_stmts` and
+  `HitOk`) of the 27 descending functions on the recursion cycle, `conditional` and `unary`
+  among them. 32 functions call `descend`; `file`, `statements`, `statement`, `simple_stmts` and
   `pass_stmt` are not on the cycle and are proved after it. A function joins `AllD` when it is
   on the cycle. Each `<f>_total` takes `ih : ∀ b' < b, AllD toks b'`, steps over `descend`, obtains
   `AllD` at the smaller budget from `ih`, and closes the body with `auto_total` (`step*`); the
   calls reach the induction hypothesis through the `@[step]` lemmas `<f>_of`, which read a field
   of `AllD`. Functions that do not descend (the `_raw` bodies, helpers, loops, `memoized`,
   `grow`) get one lemma each under `hD : AllD toks b`, proved in call-graph order before their
-  callers. `allD` is the induction, and `parse_total` gives `Returns toks b`, all 71 functions.
+  callers. `allD` is the induction, and `parse_total` gives `Returns toks b`, all 85 functions.
   Most of these lemmas are mechanical and alike: write a new one by copying its neighbour.
 - Correctness. A step lemma assumes `RuleSpec` of each callee at the budget it is called with
   (`c.val + 1 = b.val`, or `+ 2` when a helper descends in between) and proves `RuleSpec` of the
@@ -2079,7 +2081,7 @@ the step lemmas, the 39 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_c
   not proved. That the specification agrees with CPython is tested, not proved: the examples in `lean/Spec/Lexical/`, `make tokens` and
   `make corpus-tokens`.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
-  wider than `u32`, and room for two more tokens) and every budget, each of the 71 functions of
+  wider than `u32`, and room for two more tokens) and every budget, each of the 85 functions of
   the parser's mutual group returns; the arena only grows by appending, the memo keeps its
   length, and every match ends inside the token list and names a node in the arena.
   `parse_file_total` is the same for `parse_file`.
@@ -2146,11 +2148,11 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
 
 - Rust in the verified crate `crates/seedbed_python/src`: 8921 lines outside `#[cfg(test)]`
   modules, 11148 in total, generated files (`tree.rs`, `lexer/xid.rs`, `parser/dispatch.rs`)
-  included. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 5324 and 6059 of them: 28 rules
-  written, 171 stubs. Batch 19 changed no Rust.
+  included. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 5324 and 6059 of them at Batch 19: 28 rules
+  written, 171 stubs; now 39 written and 160 stubs. Batch 19 changed no Rust.
 - Generated Lean, `lean/SeedbedPython`: 14378 lines (`Funs.lean` 13247, `Types.lean` 1131). The
-  recursive functions are one `mutual` block of 71 `partial_fixpoint` definitions and 2815 lines
-  (`Funs.lean` lines 6765 to 9580), unchanged since Batch 17.
+  recursive functions are one `mutual` block of 85 `partial_fixpoint` definitions and 3207 lines
+  (`Funs.lean` lines 6666 to 9873); it had 71 and 2815 lines from Batch 17 to Batch 19.
 - Hand-written Lean, recounted at Batch 19: 42664 lines in 187 files. Specification `lean/Spec`:
   5521 (21 files, of which `lean/Spec/Lexical` 1569). Proofs `lean/Proofs`: 37143 (166 files), of
   which the parser, `lean/Proofs/Parser`, 17140 (92 files: Batch 19 wrote about 12200 lines, the

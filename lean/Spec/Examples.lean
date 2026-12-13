@@ -11,7 +11,6 @@ def check (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome
   parseFile (noMatchStubs) (Body.word src) (lex ts) 1000
 
 def testBody : Rule → Peg Rule
-  | .compare_op_bitwise_or_pair => .choice [.seq [.tok .Less, .ref .bitwise_or]]
   | .arguments => .choice [.seq [.ref .expression, .ahead (.tok .Rpar)]]
   | .slices => .choice [.seq [.ref .expression]]
   | .genexp => .choice [.seq [.tok .Lpar, .ref .named_expression, .tok .KwFor, .tok .Name,
@@ -24,7 +23,6 @@ def testBody : Rule → Peg Rule
 def testAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r, t with
-  | .compare_op_bitwise_or_pair, .alt 0 (.seq [.tok _, .val (.node n)]) => .cmp .Lt n
   | .arguments, .alt 0 (.seq [.val (.node n), .empty]) => .args [n] []
   | .slices, .alt 0 (.seq [.val v]) => v
   | .genexp, .alt 0 (.seq [.tok _, .val (.node e), .tok _, .tok i, .tok _, .val (.node it), .tok _]) =>
