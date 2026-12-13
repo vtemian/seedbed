@@ -12,3 +12,4 @@ tokenize_correct
 grammar_fuel_enough
 grammar_fuel_stable
 parseRule_fuel_stable
+parse_rule_total

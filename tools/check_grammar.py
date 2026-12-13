@@ -151,15 +151,37 @@ def check_theorems(lean: str, path: Path, shown: str) -> list[str]:
     ]
 
 
+def expect_arguments(text: str, start: int) -> str:
+    depth = 0
+    kept = []
+    index = start
+    while index < len(text):
+        char = text[index]
+        if char == '"':
+            closing = re.compile(r'(\\.|[^"\\])*"', re.S).match(text, index + 1)
+            index = closing.end() if closing else len(text)
+            continue
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return "".join(kept)
+        kept.append(char)
+        index += 1
+    return "".join(kept)
+
+
 def check_dead_code(root: Path) -> list[str]:
     rows = []
-    allowed = re.compile(r"\s*(pub(\([a-z]+\))? )?fn parse_\w+\([^{;]*\{\s*not_yet\(\)\s*\}")
     for path in sorted(root.rglob("*.rs")):
         text = path.read_text()
-        for found in re.finditer(r"#!?\[expect\([^\]]*\b(dead_code|unused)\b[^\]]*\]", text):
-            if found.group().startswith("#!") or allowed.match(text, found.end()) is None:
-                line = text.count("\n", 0, found.start()) + 1
-                rows.append(f"{path.relative_to(ROOT)}:{line}: `expect(dead_code)` is only allowed on a `not_yet` stub")
+        for found in re.finditer(r"(?<![.\w])expect\s*\(", text):
+            arguments = expect_arguments(text, found.end() - 1)
+            if re.search(r"\b(dead_code|unused\w*)\b", arguments) is None:
+                continue
+            line = text.count("\n", 0, found.start()) + 1
+            rows.append(f"{path.relative_to(ROOT)}:{line}: `expect(dead_code)` and `expect(unused...)` are not allowed: delete the code")
     return rows
 
 

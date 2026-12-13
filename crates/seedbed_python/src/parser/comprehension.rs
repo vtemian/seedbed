@@ -1,7 +1,6 @@
 use super::{Parser, Step, not_yet};
 use crate::tree::NodeId;
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_for_if_clauses(
     _source: &[u8],
     _state: &mut Parser,
@@ -11,7 +10,6 @@ pub(super) fn parse_for_if_clauses(
     not_yet()
 }
 
-#[expect(dead_code, reason = "a stub until its rule is written")]
 pub(super) fn parse_for_if_clause(
     _source: &[u8],
     _state: &mut Parser,

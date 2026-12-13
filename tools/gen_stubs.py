@@ -213,7 +213,6 @@ PLACEMENT = {
 }
 
 HEADER = "use super::{Parser, Step, not_yet};\nuse crate::tree::NodeId;\n"
-ATTRIBUTE = '#[expect(dead_code, reason = "a stub until its rule is written")]\n'
 STUB = (
     "pub(super) fn parse_{name}(\n"
     "    _source: &[u8],\n"
@@ -255,7 +254,7 @@ def main() -> int:
         if not missing:
             continue
         text = path.read_text() if path.exists() else HEADER
-        body = "".join("\n" + ATTRIBUTE + STUB.format(name=name) for name in missing)
+        body = "".join("\n" + STUB.format(name=name) for name in missing)
         path.write_text(text + body)
         declare_module(module)
     return 0

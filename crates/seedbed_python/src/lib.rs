@@ -11,7 +11,8 @@ mod tree;
 
 pub use error::{LexError, ParseError};
 pub use lexer::tokenize;
-pub use parser::parse;
+pub use parser::dispatch::{self, Rule};
+pub use parser::{RuleMatch, RuleValue, parse, parse_rule};
 pub use text::TextRange;
 pub use token::{Token, TokenKind};
 pub use tree::{
