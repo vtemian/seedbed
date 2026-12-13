@@ -549,13 +549,6 @@ theorem parse_strings_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) 
   auto_total
 
 @[step]
-theorem parse_compare_op_bitwise_or_pair_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
-  unfold expression.parse_compare_op_bitwise_or_pair
-  auto_total
-
-@[step]
 theorem parse_pass_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) (hr : Room toks) :
     statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
@@ -589,26 +582,5 @@ theorem atom_strings_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (
     expression.atom_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.atom_strings
   auto_total
-
-@[step]
-theorem repeat_compare_pair_loop_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (b : Usize) (pairs : expression.Comparisons) (hg : Good toks s)
-    (hr : Room toks) (hq : PairsOk toks pairs) :
-    expression.repeat_compare_pair_loop src s b pairs ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      ∀ q, r = .Ok q → PairsOk toks q ∧ pairs.«end».val ≤ q.«end».val ⦄ := by
-  unfold expression.repeat_compare_pair_loop
-  step*
-  all_goals first | close_post | close_side | (rcases hit with ⟨⟨co, ni⟩, e⟩; auto_total)
-termination_by Usize.max - pairs.«end».val
-decreasing_by scalar_decr_tac
-
-@[step]
-theorem repeat_compare_pair_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (b : Usize) (pairs : expression.Comparisons) (hg : Good toks s)
-    (hr : Room toks) (hq : PairsOk toks pairs) :
-    expression.repeat_compare_pair src s b pairs ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      ∀ q, r = .Ok q → PairsOk toks q ∧ pairs.«end».val ≤ q.«end».val ⦄ := by
-  unfold expression.repeat_compare_pair
-  exact repeat_compare_pair_loop_total toks src s b pairs hg hr hq
 
 end seedbed_python.parser

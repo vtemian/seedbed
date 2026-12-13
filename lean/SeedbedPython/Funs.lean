@@ -5830,7 +5830,7 @@ def parser.from_comparison
       error.ParseError) residual
 
 /-- [seedbed_python::parser::expression::parse_star_named_expression]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1429:0-1436:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1466:0-1473:1 -/
 def parser.expression.parse_star_named_expression
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -5841,7 +5841,7 @@ def parser.expression.parse_star_named_expression
   ok (r, _state)
 
 /-- [seedbed_python::parser::expression::parse_star_named_expressions]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1420:0-1427:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1457:0-1464:1 -/
 def parser.expression.parse_star_named_expressions
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -5852,7 +5852,7 @@ def parser.expression.parse_star_named_expressions
   ok (r, _state)
 
 /-- [seedbed_python::parser::expression::parse_expressions]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1411:0-1418:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1448:0-1455:1 -/
 def parser.expression.parse_expressions
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -5862,33 +5862,16 @@ def parser.expression.parse_expressions
   let r ← parser.not_yet tree.NodeId
   ok (r, _state)
 
-/-- [seedbed_python::parser::descend]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 321:0-329:1 -/
-def parser.descend
-  (state : parser.Parser) (pos : Std.Usize) (budget : Std.Usize) :
-  Result (core.result.Result Std.Usize error.ParseError)
+/-- [seedbed_python::parser::expression::parse_yield_expr]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1349:0-1356:1 -/
+def parser.expression.parse_yield_expr
+  (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
+  (_budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
   := do
-  if budget = 0#usize
-  then
-    let i ← parser.start_offset state pos
-    ok (core.result.Result.Err (error.ParseError.TooDeep i))
-  else let i ← budget - 1#usize
-       ok (core.result.Result.Ok i)
-
-/-- [seedbed_python::parser::at]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 255:0-257:1 -/
-def parser.at
-  (state : parser.Parser) (pos : Std.Usize) (kind : token.TokenKind) :
-  Result Bool
-  := do
-  let i := alloc.vec.Vec.len state.tokens
-  if pos < i
-  then
-    let t ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Token)
-        state.tokens pos
-    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq t.kind kind
-  else ok false
+  let r ← parser.not_yet tree.NodeId
+  ok (r, _state)
 
 /-- [seedbed_python::parser::first_item]:
     Source: 'crates/seedbed_python/src/parser.rs', lines 542:0-547:1 -/
@@ -6016,6 +5999,34 @@ def parser.memo_get
         parser.MemoRow) state.memo pos
     parser.row_get mr rule
   else ok parser.Memo.Unknown
+
+/-- [seedbed_python::parser::descend]:
+    Source: 'crates/seedbed_python/src/parser.rs', lines 321:0-329:1 -/
+def parser.descend
+  (state : parser.Parser) (pos : Std.Usize) (budget : Std.Usize) :
+  Result (core.result.Result Std.Usize error.ParseError)
+  := do
+  if budget = 0#usize
+  then
+    let i ← parser.start_offset state pos
+    ok (core.result.Result.Err (error.ParseError.TooDeep i))
+  else let i ← budget - 1#usize
+       ok (core.result.Result.Ok i)
+
+/-- [seedbed_python::parser::at]:
+    Source: 'crates/seedbed_python/src/parser.rs', lines 255:0-257:1 -/
+def parser.at
+  (state : parser.Parser) (pos : Std.Usize) (kind : token.TokenKind) :
+  Result Bool
+  := do
+  let i := alloc.vec.Vec.len state.tokens
+  if pos < i
+  then
+    let t ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Token)
+        state.tokens pos
+    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq t.kind kind
+  else ok false
 
 /-- [seedbed_python::parser::optional]:
     Source: 'crates/seedbed_python/src/parser.rs', lines 259:0-261:1 -/
@@ -6283,19 +6294,8 @@ def parser.statement.type_alias_statement
   else let r ← parser.no_match tree.NodeId
        ok (r, state)
 
-/-- [seedbed_python::parser::expression::parse_yield_expr]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1312:0-1319:1 -/
-def parser.expression.parse_yield_expr
-  (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
-  (_budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let r ← parser.not_yet tree.NodeId
-  ok (r, _state)
-
 /-- [seedbed_python::parser::expression::parse_slices]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1303:0-1310:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1340:0-1347:1 -/
 def parser.expression.parse_slices
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -6306,7 +6306,7 @@ def parser.expression.parse_slices
   ok (r, _state)
 
 /-- [seedbed_python::parser::expression::parse_arguments]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1294:0-1301:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1331:0-1338:1 -/
 def parser.expression.parse_arguments
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -6318,7 +6318,7 @@ def parser.expression.parse_arguments
   ok (r, _state)
 
 /-- [seedbed_python::parser::expression::parse_genexp]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1231:0-1238:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1268:0-1275:1 -/
 def parser.expression.parse_genexp
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -6329,7 +6329,7 @@ def parser.expression.parse_genexp
   ok (r, _state)
 
 /-- [seedbed_python::parser::expression::parse_tuple]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1222:0-1229:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1259:0-1266:1 -/
 def parser.expression.parse_tuple
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -6351,7 +6351,7 @@ def parser.expression.parse_lambdef
   ok (r, _state)
 
 /-- [seedbed_python::parser::expression::parse_setcomp]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1285:0-1292:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1322:0-1329:1 -/
 def parser.expression.parse_setcomp
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -6362,7 +6362,7 @@ def parser.expression.parse_setcomp
   ok (r, _state)
 
 /-- [seedbed_python::parser::expression::parse_dictcomp]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1276:0-1283:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1313:0-1320:1 -/
 def parser.expression.parse_dictcomp
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -6373,7 +6373,7 @@ def parser.expression.parse_dictcomp
   ok (r, _state)
 
 /-- [seedbed_python::parser::expression::parse_set]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1267:0-1274:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1304:0-1311:1 -/
 def parser.expression.parse_set
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -6384,7 +6384,7 @@ def parser.expression.parse_set
   ok (r, _state)
 
 /-- [seedbed_python::parser::expression::parse_dict]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1258:0-1265:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1295:0-1302:1 -/
 def parser.expression.parse_dict
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -6451,7 +6451,7 @@ def parser.expression.atom_braced
        ok (r, state)
 
 /-- [seedbed_python::parser::expression::parse_listcomp]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1249:0-1256:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1286:0-1293:1 -/
 def parser.expression.parse_listcomp
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -6462,7 +6462,7 @@ def parser.expression.parse_listcomp
   ok (r, _state)
 
 /-- [seedbed_python::parser::expression::parse_list]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1240:0-1247:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1277:0-1284:1 -/
 def parser.expression.parse_list
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -6500,7 +6500,7 @@ def parser.expression.atom_bracketed
        ok (r, state)
 
 /-- [seedbed_python::parser::expression::parse_strings]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1213:0-1220:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1250:0-1257:1 -/
 def parser.expression.parse_strings
   (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
   (_budget : Std.Usize) :
@@ -6568,61 +6568,72 @@ def parser.expression.binary_token
   | parser.expression.Binary.Modulo => ok token.TokenKind.Percent
   | parser.expression.Binary.MatrixMultiply => ok token.TokenKind.At
 
-/-- [seedbed_python::parser::expression::parse_compare_op_bitwise_or_pair]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1204:0-1211:1 -/
-def parser.expression.parse_compare_op_bitwise_or_pair
-  (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
-  (_budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  let r ← parser.not_yet (tree.CmpOperator × tree.NodeId)
-  ok (r, _state)
+/-- [seedbed_python::parser::expression::compare_second_token]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 510:0-523:1 -/
+def parser.expression.compare_second_token
+  (which : parser.expression.Compare) : Result (Option token.TokenKind) := do
+  match which with
+  | parser.expression.Compare.Eq => ok none
+  | parser.expression.Compare.NotEq => ok none
+  | parser.expression.Compare.LtE => ok none
+  | parser.expression.Compare.Lt => ok none
+  | parser.expression.Compare.GtE => ok none
+  | parser.expression.Compare.Gt => ok none
+  | parser.expression.Compare.NotIn => ok (some token.TokenKind.KwIn)
+  | parser.expression.Compare.In => ok none
+  | parser.expression.Compare.IsNot => ok (some token.TokenKind.KwNot)
+  | parser.expression.Compare.Is => ok none
 
-/-- [seedbed_python::parser::expression::repeat_compare_pair]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 469:4-479:5 -/
-@[rust_loop]
-def parser.expression.repeat_compare_pair_loop
-  (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
-  (pairs : parser.expression.Comparisons) :
-  Result ((core.result.Result parser.expression.Comparisons error.ParseError)
-    × parser.Parser)
+/-- [seedbed_python::parser::expression::compare_operand_start]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 540:0-546:1 -/
+def parser.expression.compare_operand_start
+  (state : parser.Parser) (pos : Std.Usize) (which : parser.expression.Compare)
+  :
+  Result (Option Std.Usize)
   := do
-  let (r, state1) ←
-    parser.expression.parse_compare_op_bitwise_or_pair source state pairs.end
-      budget
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    match val with
-    | none => ok (core.result.Result.Ok pairs, state1)
-    | some hit =>
-      if hit.end > pairs.end
-      then
-        let (co, ni) := hit.value
-        let v ← alloc.vec.Vec.push pairs.ops co
-        let v1 ← alloc.vec.Vec.push pairs.comparators ni
-        parser.expression.repeat_compare_pair_loop source state1 budget
-          { ops := v, comparators := v1, «end» := hit.end }
-      else ok (core.result.Result.Ok pairs, state1)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        parser.expression.Comparisons (core.convert.FromSame error.ParseError)
-        residual
-    ok (r1, state1)
-partial_fixpoint
+  let o ← parser.expression.compare_second_token which
+  match o with
+  | none => let i ← pos + 1#usize
+            ok (some i)
+  | some second =>
+    let i ← pos + 1#usize
+    let b ← parser.at state i second
+    if b
+    then let i1 ← pos + 2#usize
+         ok (some i1)
+    else ok none
 
-/-- [seedbed_python::parser::expression::repeat_compare_pair]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 462:0-480:1 -/
-@[reducible]
-def parser.expression.repeat_compare_pair
-  (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
-  (pairs : parser.expression.Comparisons) :
-  Result ((core.result.Result parser.expression.Comparisons error.ParseError)
-    × parser.Parser)
-  := do
-  parser.expression.repeat_compare_pair_loop source state budget pairs
+/-- [seedbed_python::parser::expression::compare_operator]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 525:0-538:1 -/
+def parser.expression.compare_operator
+  (which : parser.expression.Compare) : Result tree.CmpOperator := do
+  match which with
+  | parser.expression.Compare.Eq => ok tree.CmpOperator.Eq
+  | parser.expression.Compare.NotEq => ok tree.CmpOperator.NotEq
+  | parser.expression.Compare.LtE => ok tree.CmpOperator.LtE
+  | parser.expression.Compare.Lt => ok tree.CmpOperator.Lt
+  | parser.expression.Compare.GtE => ok tree.CmpOperator.GtE
+  | parser.expression.Compare.Gt => ok tree.CmpOperator.Gt
+  | parser.expression.Compare.NotIn => ok tree.CmpOperator.NotIn
+  | parser.expression.Compare.In => ok tree.CmpOperator.In
+  | parser.expression.Compare.IsNot => ok tree.CmpOperator.IsNot
+  | parser.expression.Compare.Is => ok tree.CmpOperator.Is
+
+/-- [seedbed_python::parser::expression::compare_first_token]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 496:0-508:1 -/
+def parser.expression.compare_first_token
+  (which : parser.expression.Compare) : Result token.TokenKind := do
+  match which with
+  | parser.expression.Compare.Eq => ok token.TokenKind.EqEqual
+  | parser.expression.Compare.NotEq => ok token.TokenKind.NotEqual
+  | parser.expression.Compare.LtE => ok token.TokenKind.LessEqual
+  | parser.expression.Compare.Lt => ok token.TokenKind.Less
+  | parser.expression.Compare.GtE => ok token.TokenKind.GreaterEqual
+  | parser.expression.Compare.Gt => ok token.TokenKind.Greater
+  | parser.expression.Compare.NotIn => ok token.TokenKind.KwNot
+  | parser.expression.Compare.In => ok token.TokenKind.KwIn
+  | parser.expression.Compare.IsNot => ok token.TokenKind.KwIs
+  | parser.expression.Compare.Is => ok token.TokenKind.KwIs
 
 /-- [seedbed_python::parser::expression::unary_operator]:
     Source: 'crates/seedbed_python/src/parser/expression.rs', lines 390:0-397:1 -/
@@ -7556,6 +7567,104 @@ def parser.expression.compare
         (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
         error.ParseError) residual
     ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::repeat_compare_pair]: loop 0:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 469:4-479:5 -/
+@[rust_loop]
+def parser.expression.repeat_compare_pair_loop
+  (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
+  (pairs : parser.expression.Comparisons) :
+  Result ((core.result.Result parser.expression.Comparisons error.ParseError)
+    × parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.expression.parse_compare_op_bitwise_or_pair source state pairs.end
+      budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok pairs, state1)
+    | some hit =>
+      if hit.end > pairs.end
+      then
+        let (co, ni) := hit.value
+        let v ← alloc.vec.Vec.push pairs.ops co
+        let v1 ← alloc.vec.Vec.push pairs.comparators ni
+        parser.expression.repeat_compare_pair_loop source state1 budget
+          { ops := v, comparators := v1, «end» := hit.end }
+      else ok (core.result.Result.Ok pairs, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.expression.Comparisons (core.convert.FromSame error.ParseError)
+        residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::repeat_compare_pair]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 462:0-480:1 -/
+@[reducible]
+def parser.expression.repeat_compare_pair
+  (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
+  (pairs : parser.expression.Comparisons) :
+  Result ((core.result.Result parser.expression.Comparisons error.ParseError)
+    × parser.Parser)
+  := do
+  parser.expression.repeat_compare_pair_loop source state budget pairs
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::compare_pair]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 548:0-567:1 -/
+def parser.expression.compare_pair
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) (which : parser.expression.Compare) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  let r ← parser.descend state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let tk ← parser.expression.compare_first_token which
+    let b ← parser.at state pos tk
+    if b
+    then
+      let o ← parser.expression.compare_operand_start state pos which
+      match o with
+      | none =>
+        let r1 ← parser.no_match (tree.CmpOperator × tree.NodeId)
+        ok (r1, state)
+      | some start =>
+        let (r1, state1) ←
+          parser.expression.parse_bitwise_or source state start val
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          match val1 with
+          | none =>
+            let r2 ← parser.no_match (tree.CmpOperator × tree.NodeId)
+            ok (r2, state1)
+          | some operand =>
+            let co ← parser.expression.compare_operator which
+            let r2 ← parser.matched (co, operand.value) operand.end
+            ok (r2, state1)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r2 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option (parser.Hit (tree.CmpOperator × tree.NodeId)))
+              (core.convert.FromSame error.ParseError) residual
+          ok (r2, state1)
+    else
+      let r1 ← parser.no_match (tree.CmpOperator × tree.NodeId)
+      ok (r1, state)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit (tree.CmpOperator × tree.NodeId)))
+        (core.convert.FromSame error.ParseError) residual
+    ok (r1, state)
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::binary_left]:
@@ -8835,6 +8944,300 @@ def parser.expression.group_inner
     ok (r1, state1)
 partial_fixpoint
 
+/-- [seedbed_python::parser::expression::parse_compare_op_bitwise_or_pair]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1204:0-1248:1 -/
+def parser.expression.parse_compare_op_bitwise_or_pair
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  let r ← parser.descend state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (r1, state1) ←
+      parser.expression.parse_eq_bitwise_or source state pos val
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      match val1 with
+      | none =>
+        let (r2, state2) ←
+          parser.expression.parse_noteq_bitwise_or source state1 pos val
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          match val2 with
+          | none =>
+            let (r3, state3) ←
+              parser.expression.parse_lte_bitwise_or source state2 pos val
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              match val3 with
+              | none =>
+                let (r4, state4) ←
+                  parser.expression.parse_lt_bitwise_or source state3 pos val
+                let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf4 with
+                | core.ops.control_flow.ControlFlow.Continue val4 =>
+                  match val4 with
+                  | none =>
+                    let (r5, state5) ←
+                      parser.expression.parse_gte_bitwise_or source state4 pos
+                        val
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      match val5 with
+                      | none =>
+                        let (r6, state6) ←
+                          parser.expression.parse_gt_bitwise_or source state5
+                            pos val
+                        let cf6 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r6
+                        match cf6 with
+                        | core.ops.control_flow.ControlFlow.Continue val6 =>
+                          match val6 with
+                          | none =>
+                            let (r7, state7) ←
+                              parser.expression.parse_notin_bitwise_or source
+                                state6 pos val
+                            let cf7 ←
+                              core.result.Result.Insts.CoreOpsTry.branch r7
+                            match cf7 with
+                            | core.ops.control_flow.ControlFlow.Continue val7
+                              =>
+                              match val7 with
+                              | none =>
+                                let (r8, state8) ←
+                                  parser.expression.parse_in_bitwise_or source
+                                    state7 pos val
+                                let cf8 ←
+                                  core.result.Result.Insts.CoreOpsTry.branch r8
+                                match cf8 with
+                                | core.ops.control_flow.ControlFlow.Continue
+                                  val8 =>
+                                  match val8 with
+                                  | none =>
+                                    let (r9, state9) ←
+                                      parser.expression.parse_isnot_bitwise_or
+                                        source state8 pos val
+                                    let cf9 ←
+                                      core.result.Result.Insts.CoreOpsTry.branch
+                                        r9
+                                    match cf9 with
+                                    |
+                                      core.ops.control_flow.ControlFlow.Continue
+                                      val9 =>
+                                      match val9 with
+                                      | none =>
+                                        parser.expression.parse_is_bitwise_or
+                                          source state9 pos val
+                                      | some _ =>
+                                        ok (core.result.Result.Ok val9, state9)
+                                    | core.ops.control_flow.ControlFlow.Break
+                                      residual =>
+                                      let r10 ←
+                                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                          (Option (parser.Hit (tree.CmpOperator
+                                          × tree.NodeId)))
+                                          (core.convert.FromSame
+                                          error.ParseError) residual
+                                      ok (r10, state9)
+                                  | some _ =>
+                                    ok (core.result.Result.Ok val8, state8)
+                                | core.ops.control_flow.ControlFlow.Break
+                                  residual =>
+                                  let r9 ←
+                                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                      (Option (parser.Hit (tree.CmpOperator ×
+                                      tree.NodeId))) (core.convert.FromSame
+                                      error.ParseError) residual
+                                  ok (r9, state8)
+                              | some _ =>
+                                ok (core.result.Result.Ok val7, state7)
+                            | core.ops.control_flow.ControlFlow.Break residual
+                              =>
+                              let r8 ←
+                                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                                  (Option (parser.Hit (tree.CmpOperator ×
+                                  tree.NodeId))) (core.convert.FromSame
+                                  error.ParseError) residual
+                              ok (r8, state7)
+                          | some _ => ok (core.result.Result.Ok val6, state6)
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          let r7 ←
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              (Option (parser.Hit (tree.CmpOperator ×
+                              tree.NodeId))) (core.convert.FromSame
+                              error.ParseError) residual
+                          ok (r7, state6)
+                      | some _ => ok (core.result.Result.Ok val5, state5)
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      let r6 ←
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          (Option (parser.Hit (tree.CmpOperator ×
+                          tree.NodeId))) (core.convert.FromSame
+                          error.ParseError) residual
+                      ok (r6, state5)
+                  | some _ => ok (core.result.Result.Ok val4, state4)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r5 ←
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      (Option (parser.Hit (tree.CmpOperator × tree.NodeId)))
+                      (core.convert.FromSame error.ParseError) residual
+                  ok (r5, state4)
+              | some _ => ok (core.result.Result.Ok val3, state3)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (Option (parser.Hit (tree.CmpOperator × tree.NodeId)))
+                  (core.convert.FromSame error.ParseError) residual
+              ok (r4, state3)
+          | some _ => ok (core.result.Result.Ok val2, state2)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option (parser.Hit (tree.CmpOperator × tree.NodeId)))
+              (core.convert.FromSame error.ParseError) residual
+          ok (r3, state2)
+      | some _ => ok (core.result.Result.Ok val1, state1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (parser.Hit (tree.CmpOperator × tree.NodeId)))
+          (core.convert.FromSame error.ParseError) residual
+      ok (r2, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit (tree.CmpOperator × tree.NodeId)))
+        (core.convert.FromSame error.ParseError) residual
+    ok (r1, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::parse_eq_bitwise_or]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1358:0-1365:1 -/
+def parser.expression.parse_eq_bitwise_or
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  parser.expression.compare_pair source state pos budget
+    parser.expression.Compare.Eq
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::parse_noteq_bitwise_or]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1367:0-1374:1 -/
+def parser.expression.parse_noteq_bitwise_or
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  parser.expression.compare_pair source state pos budget
+    parser.expression.Compare.NotEq
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::parse_lte_bitwise_or]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1376:0-1383:1 -/
+def parser.expression.parse_lte_bitwise_or
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  parser.expression.compare_pair source state pos budget
+    parser.expression.Compare.LtE
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::parse_lt_bitwise_or]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1385:0-1392:1 -/
+def parser.expression.parse_lt_bitwise_or
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  parser.expression.compare_pair source state pos budget
+    parser.expression.Compare.Lt
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::parse_gte_bitwise_or]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1394:0-1401:1 -/
+def parser.expression.parse_gte_bitwise_or
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  parser.expression.compare_pair source state pos budget
+    parser.expression.Compare.GtE
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::parse_gt_bitwise_or]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1403:0-1410:1 -/
+def parser.expression.parse_gt_bitwise_or
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  parser.expression.compare_pair source state pos budget
+    parser.expression.Compare.Gt
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::parse_notin_bitwise_or]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1412:0-1419:1 -/
+def parser.expression.parse_notin_bitwise_or
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  parser.expression.compare_pair source state pos budget
+    parser.expression.Compare.NotIn
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::parse_in_bitwise_or]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1421:0-1428:1 -/
+def parser.expression.parse_in_bitwise_or
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  parser.expression.compare_pair source state pos budget
+    parser.expression.Compare.In
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::parse_isnot_bitwise_or]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1430:0-1437:1 -/
+def parser.expression.parse_isnot_bitwise_or
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  parser.expression.compare_pair source state pos budget
+    parser.expression.Compare.IsNot
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::parse_is_bitwise_or]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1439:0-1446:1 -/
+def parser.expression.parse_is_bitwise_or
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  parser.expression.compare_pair source state pos budget
+    parser.expression.Compare.Is
+partial_fixpoint
+
 /-- [seedbed_python::parser::statement::parse_simple_stmt]:
     Source: 'crates/seedbed_python/src/parser/statement.rs', lines 158:0-166:1 -/
 def parser.statement.parse_simple_stmt
@@ -9468,234 +9871,6 @@ def parser.repeat_separated
 partial_fixpoint
 
 end
-
-/-- [seedbed_python::parser::expression::compare_second_token]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 510:0-523:1 -/
-def parser.expression.compare_second_token
-  (which : parser.expression.Compare) : Result (Option token.TokenKind) := do
-  match which with
-  | parser.expression.Compare.Eq => ok none
-  | parser.expression.Compare.NotEq => ok none
-  | parser.expression.Compare.LtE => ok none
-  | parser.expression.Compare.Lt => ok none
-  | parser.expression.Compare.GtE => ok none
-  | parser.expression.Compare.Gt => ok none
-  | parser.expression.Compare.NotIn => ok (some token.TokenKind.KwIn)
-  | parser.expression.Compare.In => ok none
-  | parser.expression.Compare.IsNot => ok (some token.TokenKind.KwNot)
-  | parser.expression.Compare.Is => ok none
-
-/-- [seedbed_python::parser::expression::compare_operand_start]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 540:0-546:1 -/
-def parser.expression.compare_operand_start
-  (state : parser.Parser) (pos : Std.Usize) (which : parser.expression.Compare)
-  :
-  Result (Option Std.Usize)
-  := do
-  let o ← parser.expression.compare_second_token which
-  match o with
-  | none => let i ← pos + 1#usize
-            ok (some i)
-  | some second =>
-    let i ← pos + 1#usize
-    let b ← parser.at state i second
-    if b
-    then let i1 ← pos + 2#usize
-         ok (some i1)
-    else ok none
-
-/-- [seedbed_python::parser::expression::compare_operator]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 525:0-538:1 -/
-def parser.expression.compare_operator
-  (which : parser.expression.Compare) : Result tree.CmpOperator := do
-  match which with
-  | parser.expression.Compare.Eq => ok tree.CmpOperator.Eq
-  | parser.expression.Compare.NotEq => ok tree.CmpOperator.NotEq
-  | parser.expression.Compare.LtE => ok tree.CmpOperator.LtE
-  | parser.expression.Compare.Lt => ok tree.CmpOperator.Lt
-  | parser.expression.Compare.GtE => ok tree.CmpOperator.GtE
-  | parser.expression.Compare.Gt => ok tree.CmpOperator.Gt
-  | parser.expression.Compare.NotIn => ok tree.CmpOperator.NotIn
-  | parser.expression.Compare.In => ok tree.CmpOperator.In
-  | parser.expression.Compare.IsNot => ok tree.CmpOperator.IsNot
-  | parser.expression.Compare.Is => ok tree.CmpOperator.Is
-
-/-- [seedbed_python::parser::expression::compare_first_token]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 496:0-508:1 -/
-def parser.expression.compare_first_token
-  (which : parser.expression.Compare) : Result token.TokenKind := do
-  match which with
-  | parser.expression.Compare.Eq => ok token.TokenKind.EqEqual
-  | parser.expression.Compare.NotEq => ok token.TokenKind.NotEqual
-  | parser.expression.Compare.LtE => ok token.TokenKind.LessEqual
-  | parser.expression.Compare.Lt => ok token.TokenKind.Less
-  | parser.expression.Compare.GtE => ok token.TokenKind.GreaterEqual
-  | parser.expression.Compare.Gt => ok token.TokenKind.Greater
-  | parser.expression.Compare.NotIn => ok token.TokenKind.KwNot
-  | parser.expression.Compare.In => ok token.TokenKind.KwIn
-  | parser.expression.Compare.IsNot => ok token.TokenKind.KwIs
-  | parser.expression.Compare.Is => ok token.TokenKind.KwIs
-
-/-- [seedbed_python::parser::expression::compare_pair]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 548:0-567:1 -/
-def parser.expression.compare_pair
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) (which : parser.expression.Compare) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  let r ← parser.descend state pos budget
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let tk ← parser.expression.compare_first_token which
-    let b ← parser.at state pos tk
-    if b
-    then
-      let o ← parser.expression.compare_operand_start state pos which
-      match o with
-      | none =>
-        let r1 ← parser.no_match (tree.CmpOperator × tree.NodeId)
-        ok (r1, state)
-      | some start =>
-        let (r1, state1) ←
-          parser.expression.parse_bitwise_or source state start val
-        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          match val1 with
-          | none =>
-            let r2 ← parser.no_match (tree.CmpOperator × tree.NodeId)
-            ok (r2, state1)
-          | some operand =>
-            let co ← parser.expression.compare_operator which
-            let r2 ← parser.matched (co, operand.value) operand.end
-            ok (r2, state1)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let r2 ←
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-              (Option (parser.Hit (tree.CmpOperator × tree.NodeId)))
-              (core.convert.FromSame error.ParseError) residual
-          ok (r2, state1)
-    else
-      let r1 ← parser.no_match (tree.CmpOperator × tree.NodeId)
-      ok (r1, state)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option (parser.Hit (tree.CmpOperator × tree.NodeId)))
-        (core.convert.FromSame error.ParseError) residual
-    ok (r1, state)
-
-/-- [seedbed_python::parser::expression::parse_is_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1402:0-1409:1 -/
-def parser.expression.parse_is_bitwise_or
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  parser.expression.compare_pair source state pos budget
-    parser.expression.Compare.Is
-
-/-- [seedbed_python::parser::expression::parse_isnot_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1393:0-1400:1 -/
-def parser.expression.parse_isnot_bitwise_or
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  parser.expression.compare_pair source state pos budget
-    parser.expression.Compare.IsNot
-
-/-- [seedbed_python::parser::expression::parse_in_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1384:0-1391:1 -/
-def parser.expression.parse_in_bitwise_or
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  parser.expression.compare_pair source state pos budget
-    parser.expression.Compare.In
-
-/-- [seedbed_python::parser::expression::parse_notin_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1375:0-1382:1 -/
-def parser.expression.parse_notin_bitwise_or
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  parser.expression.compare_pair source state pos budget
-    parser.expression.Compare.NotIn
-
-/-- [seedbed_python::parser::expression::parse_gt_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1366:0-1373:1 -/
-def parser.expression.parse_gt_bitwise_or
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  parser.expression.compare_pair source state pos budget
-    parser.expression.Compare.Gt
-
-/-- [seedbed_python::parser::expression::parse_gte_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1357:0-1364:1 -/
-def parser.expression.parse_gte_bitwise_or
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  parser.expression.compare_pair source state pos budget
-    parser.expression.Compare.GtE
-
-/-- [seedbed_python::parser::expression::parse_lt_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1348:0-1355:1 -/
-def parser.expression.parse_lt_bitwise_or
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  parser.expression.compare_pair source state pos budget
-    parser.expression.Compare.Lt
-
-/-- [seedbed_python::parser::expression::parse_lte_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1339:0-1346:1 -/
-def parser.expression.parse_lte_bitwise_or
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  parser.expression.compare_pair source state pos budget
-    parser.expression.Compare.LtE
-
-/-- [seedbed_python::parser::expression::parse_noteq_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1330:0-1337:1 -/
-def parser.expression.parse_noteq_bitwise_or
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  parser.expression.compare_pair source state pos budget
-    parser.expression.Compare.NotEq
-
-/-- [seedbed_python::parser::expression::parse_eq_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1321:0-1328:1 -/
-def parser.expression.parse_eq_bitwise_or
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit (tree.CmpOperator ×
-    tree.NodeId))) error.ParseError) × parser.Parser)
-  := do
-  parser.expression.compare_pair source state pos budget
-    parser.expression.Compare.Eq
 
 /-- [seedbed_python::parser::dispatch::{seedbed_python::parser::dispatch::ExpressionRule1}::parse]:
     Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 227:4-300:5 -/

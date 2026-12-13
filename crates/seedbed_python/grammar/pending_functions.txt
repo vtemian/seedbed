@@ -98,7 +98,6 @@ expressions
 yield_expr
 star_named_expressions
 star_named_expression
-compare_op_bitwise_or_pair
 slices
 slice
 lambdef

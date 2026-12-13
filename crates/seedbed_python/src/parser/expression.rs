@@ -1202,12 +1202,49 @@ pub(super) fn parse_lambdef(
 }
 
 pub(super) fn parse_compare_op_bitwise_or_pair(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<(CmpOperator, NodeId)> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_eq_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_noteq_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_lte_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_lt_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_gte_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_gt_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_notin_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_in_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_isnot_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_is_bitwise_or(source, state, pos, budget)
 }
 
 pub(super) fn parse_strings(

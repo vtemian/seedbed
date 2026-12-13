@@ -1013,9 +1013,9 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 ## Proof template
 
 Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
-strong induction on the budget, `AllSpec` (one field per written rule) from the 28 step lemmas, and
+strong induction on the budget, `AllSpec` (one field per written rule) from the 39 step lemmas, and
 each `parse_<rule>_spec` is a field of `allSpec`. They are generic in `st : Spec.Stubs`, under
-`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 26 stub functions meets its
+`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 25 stub functions meets its
 spec kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`, where the Rust stubs return "no
 match"). The whole-file statements are `parse_file_correct_of_stubs`, `parse_file_correct`,
 `tokenize_then_parse_correct` and `parse_file_no_too_deep` (`File*.lean`). Known gaps are listed at
@@ -1275,7 +1275,7 @@ The method for the mutual group:
   Most of these lemmas are mechanical and alike: write a new one by copying its neighbour.
 - Correctness. A step lemma assumes `RuleSpec` of each callee at the budget it is called with
   (`c.val + 1 = b.val`, or `+ 2` when a helper descends in between) and proves `RuleSpec` of the
-  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 28 step lemmas into
+  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 39 step lemmas into
   the `parse_<rule>_spec` theorems (Assembly, above).
 - The memo invariant is carried in `RuleSpec`'s hypotheses and `RulePost`. `MemoCorrect st src
   toks seeds nodes memo`: every memo entry is `Unknown` or the specification's answer
@@ -1662,12 +1662,11 @@ may stay in `Spec` namespaces for dot notation.
 The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alternatives in
 `python.gram`; a differential run of 24000 random programs against `ast.parse` found no
 difference. Alternatives that reach only stubs have no fixture: `assignment`, `type_alias`, the
-keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, the comparison
-operators, strings, tuples, generator expressions, lists, dicts, sets, comprehensions, call
+keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, strings, tuples, generator expressions, lists, dicts, sets, comprehensions, call
 arguments, subscripts, and `yield_expr` in `group`.
 
-Every grammar rule has a `parse_<rule>` function (Batch 17): 28 written in full, 171 `not_yet()`
-stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+Every grammar rule has a `parse_<rule>` function (Batch 17): 39 written in full (the 28 of the spine and the
+11 comparison operator rules), 160 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
 took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
 the proofs needed no change.
 
@@ -1713,7 +1712,7 @@ and this file together.
 Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print axioms` on
 `tokenize_total`, `tokenize_well_formed`, `tokenize_correct`, `parse_total`, `parse_file_total`,
 `tokenize_then_parse`, `parse_pass_stmt_spec`, `grammar_fuel_enough`, `parseRule_fuel_stable`,
-the step lemmas, the 28 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
+the step lemmas, the 39 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
 `parse_file_correct`, `tokenize_then_parse_correct` and `parse_file_no_too_deep` lists only
 `propext`, `Classical.choice` and `Quot.sound`):
 
@@ -2094,6 +2093,15 @@ the step lemmas, the 28 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_c
 - `parse_pass_stmt_spec`: for any stubs and every budget, `pass_stmt` returns, the arena only
   grows, the memo is untouched and stays correct, and the result agrees with the specification.
   `parse_pass_stmt_rule_spec` is the same in `RuleSpec` form, from the assembly.
+- Batch 21, the comparison operator rules (`lean/Proofs/Parser`, 4 files, 928 lines): `PairBase.lean`
+  is the pair version of the list combinators (`AgreeP`, `AltSpecP`, `orElseP`, `last_specP`,
+  `raw_of_altP`, `viaDescendP`, `desc_pair_step`), `PairLeaf.lean` the two token shapes of a leaf
+  (`cmp1_alt`, `cmp2_alt` over `cmpBody`, the body of `compare_pair`), `PairStep.lean` the ten
+  `parse_<leaf>_step` and `pass_altP`, `PairCompare.lean` `parse_compare_op_bitwise_or_pair_step`,
+  a ten-way `orElseP` chain. `allSpec` has 11 more fields, each `PairSpec` and generic in `st`, and
+  `parse_compare_op_bitwise_or_pair_spec` and the ten `parse_<leaf>_spec` follow. A leaf descends
+  once in `compare_pair` and calls `bitwise_or` at that budget; `compare_op_bitwise_or_pair`
+  descends once and calls each leaf at its own budget.
 - Batch 19, the spine (`lean/Proofs/Parser`, 92 files): a step lemma `parse_<rule>_step` for each
   of the 28 written rules (`RuleSpec`, or `ListSpec`, `StmtSpec`, `FileSpec` for the list rules and
   `file`, Proof template); `allSpec` (`Assembly.lean`), the induction on the budget that gives
@@ -2128,7 +2136,7 @@ mirrors the Rust (the loop of `Tokens.lean`, the indentation procedure, `between
 f-string steps of `FStrings.lean`), that equality is a change of representation and checks
 nothing against a description written apart from the Rust. For the parser: that
 the specification agrees with CPython's grammar (only tested, by the unit tests in `parser.rs`,
-the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the 171 stub
+the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the 160 stub
 rules, and the gaps listed at the end of Proof template.
 
 ## Proof cost
