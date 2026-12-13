@@ -1012,8 +1012,11 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 Known gaps, in short (details at the end of this section): `Room` assumes a `usize` wider than
 32 bits; `Agrees` excuses `TooDeep` below the proved fuel bound; the list
 rules and `file` have no correctness statement; there is no template for repetition or lookahead;
-the induction that assembles step lemmas into `parse_<rule>_spec` is not written;
-`parse_file_correct` is not proved.
+`parse_file_correct` is not proved. The 28 written rules have their `parse_<rule>_spec`
+(`lean/Proofs/Parser/Assembly.lean`, an induction on the budget over `AllSpec`), generic in `st` with
+`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: the 26 stub functions satisfy their spec
+kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`). `pass_stmt` has `parse_pass_stmt_rule_spec`
+besides the older `parse_pass_stmt_spec`.
 
 Convention C of the plan asks of every rule that it returns, that the arena only grows, that the
 memo stays correct and that the result equals the specification's. For a rule returning `NodeId`

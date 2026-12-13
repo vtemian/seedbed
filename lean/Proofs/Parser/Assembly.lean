@@ -1,0 +1,242 @@
+import Proofs.Parser.Assign
+import Proofs.Parser.AwaitPrimary
+import Proofs.Parser.AtomStep
+import Proofs.Parser.BoolOp
+import Proofs.Parser.Comparison
+import Proofs.Parser.ListFile
+import Proofs.Parser.ListStatement
+import Proofs.Parser.ListStatements
+import Proofs.Parser.PassStmt
+import Proofs.Parser.Group
+import Proofs.Parser.Expression
+import Proofs.Parser.Factor
+import Proofs.Parser.Inversion
+import Proofs.Parser.NamedExpression
+import Proofs.Parser.Power
+import Proofs.Parser.PrimaryStep
+import Proofs.Parser.SimpleStmt
+import Proofs.Parser.Raise
+import Proofs.Parser.Shift
+import Proofs.Parser.StarExpression
+import Proofs.Parser.SimpleStmts4
+import Proofs.Parser.StarExpressionsStep
+import Proofs.Parser.Sum
+import Proofs.Parser.Term
+import Proofs.Parser.Bitwise
+import Proofs.Parser.StubsAgree
+open Aeneas Aeneas.Std Result
+open seedbed_python seedbed_python.parser
+
+namespace seedbed_python.parser
+
+structure AllSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) : Prop where
+  file : FileSpec st toks src parser.statement.parse_file b
+  statements : ListSpec st toks src .statements parser.statement.parse_statements b
+  statement : ListSpec st toks src .statement parser.statement.parse_statement b
+  simple_stmts : ListSpec st toks src .simple_stmts parser.statement.parse_simple_stmts b
+  simple_stmt : RuleSpec st toks src .simple_stmt parser.statement.parse_simple_stmt b
+  raise_stmt : RuleSpec st toks src .raise_stmt parser.statement.parse_raise_stmt b
+  pass_stmt : RuleSpec st toks src .pass_stmt parser.statement.parse_pass_stmt b
+  star_expressions : RuleSpec st toks src .star_expressions parser.expression.parse_star_expressions b
+  star_expression : RuleSpec st toks src .star_expression parser.expression.parse_star_expression b
+  expression : RuleSpec st toks src .expression parser.expression.parse_expression b
+  disjunction : RuleSpec st toks src .disjunction parser.expression.parse_disjunction b
+  conjunction : RuleSpec st toks src .conjunction parser.expression.parse_conjunction b
+  inversion : RuleSpec st toks src .inversion parser.expression.parse_inversion b
+  comparison : RuleSpec st toks src .comparison parser.expression.parse_comparison b
+  bitwise_or : RuleSpec st toks src .bitwise_or parser.expression.parse_bitwise_or b
+  bitwise_xor : RuleSpec st toks src .bitwise_xor parser.expression.parse_bitwise_xor b
+  bitwise_and : RuleSpec st toks src .bitwise_and parser.expression.parse_bitwise_and b
+  shift_expr : RuleSpec st toks src .shift_expr parser.expression.parse_shift_expr b
+  sum : RuleSpec st toks src .sum parser.expression.parse_sum b
+  term : RuleSpec st toks src .term parser.expression.parse_term b
+  factor : RuleSpec st toks src .factor parser.expression.parse_factor b
+  power : RuleSpec st toks src .power parser.expression.parse_power b
+  await_primary : RuleSpec st toks src .await_primary parser.expression.parse_await_primary b
+  primary : RuleSpec st toks src .primary parser.expression.parse_primary b
+  atom : RuleSpec st toks src .atom parser.expression.parse_atom b
+  group : RuleSpec st toks src .group parser.expression.parse_group b
+  named_expression : RuleSpec st toks src .named_expression parser.expression.parse_named_expression b
+  assignment_expression : RuleSpec st toks src .assignment_expression parser.expression.parse_assignment_expression b
+
+theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
+    (hs : StubsAgree st toks src) : ∀ b : Usize, AllSpec st toks src b := by
+  have key : ∀ n, ∀ b : Usize, b.val = n → AllSpec st toks src b := by
+    intro n
+    induction n using Nat.strong_induction_on with
+    | _ n ih0 =>
+      intro b hb
+      have ih : ∀ c : Usize, c.val < b.val → AllSpec st toks src c :=
+        fun c h => ih0 c.val (by rw [← hb]; exact h) c rfl
+      exact ⟨
+        parse_file_step st toks src b hr (fun c h => (ih c (by scalar_tac)).statements),
+        parse_statements_step st toks src b hr (fun c h => (ih c (by scalar_tac)).statement),
+        parse_statement_step st toks src b hr (fun c _ => hs.compound_stmt c) (fun c h => (ih c (by scalar_tac)).simple_stmts),
+        parse_simple_stmts_step st toks src b hr (fun c h => (ih c (by scalar_tac)).simple_stmt),
+        parse_simple_stmt_step st toks src b hr (fun c _ => hs.assignment c) (fun c _ => hs.type_alias c) (fun c h => (ih c (by scalar_tac)).star_expressions) (fun c _ => hs.return_stmt c) (fun c _ => hs.import_stmt c) (fun c h => (ih c (by scalar_tac)).raise_stmt) (fun c h => (ih c (by scalar_tac)).pass_stmt) (fun c _ => hs.del_stmt c) (fun c _ => hs.yield_stmt c) (fun c _ => hs.assert_stmt c) (fun c _ => hs.break_stmt c) (fun c _ => hs.continue_stmt c) (fun c _ => hs.global_stmt c) (fun c _ => hs.nonlocal_stmt c),
+        parse_raise_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
+        parse_pass_stmt_rule_step st toks src b hr,
+        parse_star_expressions_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_expression),
+        parse_star_expression_step st toks src b hr (fun c h => (ih c (by scalar_tac)).bitwise_or) (fun c h => (ih c (by scalar_tac)).expression),
+        parse_expression_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression) (fun c h => (ih c (by scalar_tac)).disjunction) (fun c h => (ih c (by scalar_tac)).disjunction) (fun c _ => hs.lambdef c),
+        parse_disjunction_step st toks src b hr (fun c h => (ih c (by scalar_tac)).conjunction),
+        parse_conjunction_step st toks src b hr (fun c h => (ih c (by scalar_tac)).inversion),
+        parse_inversion_step st toks src b hr (fun c h => (ih c (by scalar_tac)).inversion) (fun c h => (ih c (by scalar_tac)).comparison),
+        parse_comparison_step st toks src b hr (fun c h => (ih c (by scalar_tac)).bitwise_or) (fun c _ => hs.compare_op_bitwise_or_pair c),
+        parse_bitwise_or_step st toks src b hr (fun c h => (ih c (by scalar_tac)).bitwise_xor),
+        parse_bitwise_xor_step st toks src b hr (fun c h => (ih c (by scalar_tac)).bitwise_and),
+        parse_bitwise_and_step st toks src b hr (fun c h => (ih c (by scalar_tac)).shift_expr),
+        parse_shift_expr_step st toks src b hr (fun c h => (ih c (by scalar_tac)).sum),
+        parse_sum_step st toks src b hr (fun c h => (ih c (by scalar_tac)).term),
+        parse_term_step st toks src b hr (fun c h => (ih c (by scalar_tac)).factor),
+        parse_factor_step st toks src b hr (fun c h => (ih c (by scalar_tac)).factor) (fun c h => (ih c (by scalar_tac)).power),
+        parse_power_step st toks src b hr (fun c h => (ih c (by scalar_tac)).await_primary) (fun c h => (ih c (by scalar_tac)).factor),
+        parse_await_primary_step st toks src b hr (fun c h => (ih c (by scalar_tac)).primary),
+        parse_primary_step st toks src b hr (fun c h => (ih c (by scalar_tac)).atom) (fun c _ => hs.genexp c) (fun c _ => hs.arguments c) (fun c _ => hs.slices c),
+        parse_atom_step st toks src b hr (fun c _ => hs.strings c) (fun c _ => hs.tuple c) (fun c h => (ih c (by scalar_tac)).group) (fun c _ => hs.genexp c) (fun c _ => hs.list c) (fun c _ => hs.listcomp c) (fun c _ => hs.dict c) (fun c _ => hs.set c) (fun c _ => hs.dictcomp c) (fun c _ => hs.setcomp c),
+        parse_group_step st toks src b (fun c _ => hs.yield_expr c) (fun c h => (ih c (by scalar_tac)).named_expression),
+        parse_named_expression_step st toks src b (fun c h => (ih c (by scalar_tac)).assignment_expression) (fun c h => (ih c (by scalar_tac)).expression),
+        parse_assignment_expression_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression)⟩
+  exact fun b => key b.val b rfl
+
+theorem parse_file_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, FileSpec st toks src parser.statement.parse_file b :=
+  fun b => (allSpec st toks src hr hs b).file
+
+theorem parse_statements_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, ListSpec st toks src .statements parser.statement.parse_statements b :=
+  fun b => (allSpec st toks src hr hs b).statements
+
+theorem parse_statement_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, ListSpec st toks src .statement parser.statement.parse_statement b :=
+  fun b => (allSpec st toks src hr hs b).statement
+
+theorem parse_simple_stmts_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, ListSpec st toks src .simple_stmts parser.statement.parse_simple_stmts b :=
+  fun b => (allSpec st toks src hr hs b).simple_stmts
+
+theorem parse_simple_stmt_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .simple_stmt parser.statement.parse_simple_stmt b :=
+  fun b => (allSpec st toks src hr hs b).simple_stmt
+
+theorem parse_raise_stmt_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .raise_stmt parser.statement.parse_raise_stmt b :=
+  fun b => (allSpec st toks src hr hs b).raise_stmt
+
+theorem parse_pass_stmt_rule_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .pass_stmt parser.statement.parse_pass_stmt b :=
+  fun b => (allSpec st toks src hr hs b).pass_stmt
+
+theorem parse_star_expressions_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .star_expressions parser.expression.parse_star_expressions b :=
+  fun b => (allSpec st toks src hr hs b).star_expressions
+
+theorem parse_star_expression_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .star_expression parser.expression.parse_star_expression b :=
+  fun b => (allSpec st toks src hr hs b).star_expression
+
+theorem parse_expression_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .expression parser.expression.parse_expression b :=
+  fun b => (allSpec st toks src hr hs b).expression
+
+theorem parse_disjunction_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .disjunction parser.expression.parse_disjunction b :=
+  fun b => (allSpec st toks src hr hs b).disjunction
+
+theorem parse_conjunction_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .conjunction parser.expression.parse_conjunction b :=
+  fun b => (allSpec st toks src hr hs b).conjunction
+
+theorem parse_inversion_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .inversion parser.expression.parse_inversion b :=
+  fun b => (allSpec st toks src hr hs b).inversion
+
+theorem parse_comparison_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .comparison parser.expression.parse_comparison b :=
+  fun b => (allSpec st toks src hr hs b).comparison
+
+theorem parse_bitwise_or_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .bitwise_or parser.expression.parse_bitwise_or b :=
+  fun b => (allSpec st toks src hr hs b).bitwise_or
+
+theorem parse_bitwise_xor_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .bitwise_xor parser.expression.parse_bitwise_xor b :=
+  fun b => (allSpec st toks src hr hs b).bitwise_xor
+
+theorem parse_bitwise_and_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .bitwise_and parser.expression.parse_bitwise_and b :=
+  fun b => (allSpec st toks src hr hs b).bitwise_and
+
+theorem parse_shift_expr_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .shift_expr parser.expression.parse_shift_expr b :=
+  fun b => (allSpec st toks src hr hs b).shift_expr
+
+theorem parse_sum_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .sum parser.expression.parse_sum b :=
+  fun b => (allSpec st toks src hr hs b).sum
+
+theorem parse_term_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .term parser.expression.parse_term b :=
+  fun b => (allSpec st toks src hr hs b).term
+
+theorem parse_factor_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .factor parser.expression.parse_factor b :=
+  fun b => (allSpec st toks src hr hs b).factor
+
+theorem parse_power_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .power parser.expression.parse_power b :=
+  fun b => (allSpec st toks src hr hs b).power
+
+theorem parse_await_primary_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .await_primary parser.expression.parse_await_primary b :=
+  fun b => (allSpec st toks src hr hs b).await_primary
+
+theorem parse_primary_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .primary parser.expression.parse_primary b :=
+  fun b => (allSpec st toks src hr hs b).primary
+
+theorem parse_atom_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .atom parser.expression.parse_atom b :=
+  fun b => (allSpec st toks src hr hs b).atom
+
+theorem parse_group_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .group parser.expression.parse_group b :=
+  fun b => (allSpec st toks src hr hs b).group
+
+theorem parse_named_expression_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .named_expression parser.expression.parse_named_expression b :=
+  fun b => (allSpec st toks src hr hs b).named_expression
+
+theorem parse_assignment_expression_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .assignment_expression parser.expression.parse_assignment_expression b :=
+  fun b => (allSpec st toks src hr hs b).assignment_expression
+
+end seedbed_python.parser
