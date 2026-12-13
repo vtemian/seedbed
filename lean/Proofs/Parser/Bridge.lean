@@ -171,7 +171,7 @@ def Agrees (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
   | .Ok none => SpecAns st src toks rule p .noMatch
   | .Ok (some hit) => ∃ v, SpecAns st src toks rule p (.matched (.node v) hit.«end».val) ∧
     Means nodes hit.value v
-  | .Err .InvalidSyntax => SpecAns st src toks rule p .error
+  | .Err (.InvalidSyntax _) => SpecAns st src toks rule p .error
   | .Err (.TooDeep _) => Spec.parseRule (Spec.grammar st) src toks fuel rule p = none
   | .Err .TooLarge => nodes.Big
 

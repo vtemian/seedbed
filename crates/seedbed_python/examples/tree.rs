@@ -252,7 +252,7 @@ fn lex_offset(error: LexError) -> usize {
 
 fn parse_error(error: ParseError) -> String {
     match error {
-        ParseError::InvalidSyntax => String::from("error invalid syntax"),
+        ParseError::InvalidSyntax { offset } => format!("error invalid syntax {offset}"),
         ParseError::TooDeep { offset } => format!("error too deep {offset}"),
         ParseError::TooLarge => String::from("error too large"),
     }

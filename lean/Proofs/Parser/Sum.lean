@@ -10,7 +10,7 @@ def Agree (F : Nat → Option (Spec.Res Spec.Value)) (f : Nat)
     core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
   | .Ok none => Eventually F .fail
   | .Ok (some hit) => ∃ t, Eventually F (.ok t hit.«end».val) ∧ Q t hit
-  | .Err .InvalidSyntax => Eventually F .error
+  | .Err (.InvalidSyntax _) => Eventually F .error
   | .Err (.TooDeep _) => F f = none
   | .Err .TooLarge => L
 
@@ -54,7 +54,7 @@ theorem agree_first {Fa Fr : Nat → Option (Spec.Res Spec.Value)} {f i : Nat}
   | .Ok none, _ => exact absurd rfl hne
   | .Ok (some hit), ⟨t, ev, hq⟩ =>
     exact ⟨.alt i t, eventually_bind ev (eventually_const (fun _ => rfl)), hq⟩
-  | .Err .InvalidSyntax, ev => exact eventually_bind ev (eventually_const (fun _ => rfl))
+  | .Err (.InvalidSyntax _), ev => exact eventually_bind ev (eventually_const (fun _ => rfl))
   | .Err (.TooDeep _), h =>
     show (Fa f).bind (chooseNext i (Fr f)) = none
     rw [show Fa f = none from h]
@@ -71,7 +71,7 @@ theorem agree_next {Fa Fr : Nat → Option (Spec.Res Spec.Value)} {f i : Nat}
   match r, h2 with
   | .Ok none, h2 => exact ev h2
   | .Ok (some hit), ⟨t, e2, hq⟩ => exact ⟨t, ev e2, hq⟩
-  | .Err .InvalidSyntax, h2 => exact ev h2
+  | .Err (.InvalidSyntax _), h2 => exact ev h2
   | .Err (.TooDeep _), h2 =>
     show (Fa f).bind (chooseNext i (Fr f)) = none
     cases ha : Fa f with
@@ -99,7 +99,7 @@ theorem agree_tail {F : Nat → Option (Spec.Res Spec.Value)} {f : Nat} {k : Spe
   match r, h with
   | .Ok none, h => exact eventually_bind h (eventually_const (fun _ => rfl))
   | .Ok (some hit), ⟨t, ev, h⟩ => exact ⟨k t, eventually_bind ev (eventually_const (fun _ => rfl)), hq t hit h⟩
-  | .Err .InvalidSyntax, h => exact eventually_bind h (eventually_const (fun _ => rfl))
+  | .Err (.InvalidSyntax _), h => exact eventually_bind h (eventually_const (fun _ => rfl))
   | .Err (.TooDeep _), h =>
     show (F f).bind (tailRes k) = none
     rw [show F f = none from h]
@@ -122,7 +122,7 @@ theorem agree_of_agrees {st : Spec.Stubs} {src : List Nat}
   match res, h with
   | .Ok none, h => exact ev_run h
   | .Ok (some hit), ⟨v, h1, h2⟩ => exact ⟨_, ev_run h1, hq v hit h2⟩
-  | .Err .InvalidSyntax, h => exact ev_run h
+  | .Err (.InvalidSyntax _), h => exact ev_run h
   | .Err (.TooDeep _), h => exact run_none_of_parseRule h
   | .Err .TooLarge, h => exact h
 
@@ -146,7 +146,7 @@ theorem round_of_agree {st : Spec.Stubs} {src : List Nat}
     have := ev h1
     simp only [Spec.ruleRes, h2] at this
     exact this
-  | .Err .InvalidSyntax, h => exact ev h
+  | .Err (.InvalidSyntax _), h => exact ev h
   | .Err (.TooDeep _), h =>
     show roundOf st src toks r p f b = none
     rw [hC f, show C f = none from h]

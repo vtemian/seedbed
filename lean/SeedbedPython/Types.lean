@@ -43,7 +43,7 @@ inductive error.LexError where
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where
-| InvalidSyntax : error.ParseError
+| InvalidSyntax : Std.Usize → error.ParseError
 | TooDeep : Std.Usize → error.ParseError
 | TooLarge : error.ParseError
 

@@ -16,7 +16,7 @@ pub enum LexError {
 
 #[derive(Clone, Copy)]
 pub enum ParseError {
-    InvalidSyntax,
+    InvalidSyntax { offset: usize },
     TooDeep { offset: usize },
     TooLarge,
 }
