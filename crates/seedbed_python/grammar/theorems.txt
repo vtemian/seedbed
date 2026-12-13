@@ -42,3 +42,7 @@ parse_named_expression_spec
 parse_assignment_expression_spec
 parse_pass_stmt_rule_spec
 stubsAgree_noMatch
+parse_file_correct_of_stubs
+parse_file_correct
+parse_file_no_too_deep
+tokenize_then_parse_correct

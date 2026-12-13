@@ -1010,9 +1010,8 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 ## Proof template
 
 Known gaps, in short (details at the end of this section): `Room` assumes a `usize` wider than
-32 bits; `Agrees` excuses `TooDeep` below the proved fuel bound; the list
-rules and `file` have no correctness statement; there is no template for repetition or lookahead;
-`parse_file_correct` is not proved. The 28 written rules have their `parse_<rule>_spec`
+32 bits; `Agrees` excuses `TooDeep` below the proved fuel bound; there is no template for repetition
+or lookahead. The 28 written rules have their `parse_<rule>_spec`
 (`lean/Proofs/Parser/Assembly.lean`, an induction on the budget over `AllSpec`), generic in `st` with
 `Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: the 26 stub functions satisfy their spec
 kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`). `pass_stmt` has `parse_pass_stmt_rule_spec`
@@ -1358,11 +1357,20 @@ Known gaps:
   `b / 2 < fuelBound n` an excused `TooDeep` can still stand where the specification, given more
   fuel, has an answer. Closing it needs a Rust budget that grows with the token count, or a
   depth bound on the specification's nesting tighter than the token count.
-- The list rules `statements`, `statement` and `simple_stmts` (returning `Vec<NodeId>`) have no
-  correctness statement, only totality (`HitList` in `lean/Proofs/Parser/Top.lean`). `file` does
-  not fit `RulePost`: its match ends after `EndOfFile`, a layout token, which `Solid` excludes.
-  `parse_file_correct` is not proved. An agent that reaches these rules writes the variant of
-  `RuleSpec` first and gets it reviewed, or stops and reports; it never improvises a weaker one.
+- The list rules and `file` have their own variants (`ListSpec`, `FileSpec` in
+  `lean/Proofs/Parser/ListSpec.lean`). The whole-file statement is `parse_file_correct_of_stubs`
+  (generic in `st`, with `StubsAgree`) and `parse_file_correct` (at `Spec.noMatchStubs`, no
+  hypothesis beyond the size bounds), both in `lean/Proofs/Parser/File.lean`, stated with
+  `FileAgrees`. `FileAgrees` promises: an `Ok` tree has a root that means `.module ns` where the
+  spec's `file` matches `.module ns` ending right after an `EndOfFile` token of the significant
+  tokens; `InvalidSyntax` only where the spec says `noMatch` or `error`; `TooDeep` only where the
+  spec at fuel `MAX_DEPTH / 2` has no answer (`parse_file_no_too_deep` is the contrapositive); `TooLarge`
+  only with an arena past `u32`. It does not promise: the offset of `InvalidSyntax` (the
+  refusal pass computes it and the spec says nothing), that `TooDeep` is absent below the spec's
+  fuel bound `fuelBound n` (the budget is a constant), that the match consumes every token (only
+  that it ends after an `EndOfFile`; the tokenizer puts one only last), and `Name.id`,
+  `Constant.kind`, `Module.type_ignores` (`Means` does not check them). `Spec.isSignificant` drops
+  `ByteOrderMark` as `significant_tokens` does.
 - Repetition and lookahead have no template. The first batch that needs one writes the template
   and gets it reviewed before proving other rules with it.
 - The induction that assembles the step lemmas into `parse_<rule>_spec` is not written.
@@ -2135,8 +2143,7 @@ mirrors the Rust (the loop of `Tokens.lean`, the indentation procedure, `between
 f-string steps of `FStrings.lean`), that equality is a change of representation and checks
 nothing against a description written apart from the Rust. For the parser: the induction that
 turns the step lemmas into `parse_<rule>_spec` for the other 27 written rules, step lemmas for
-repetition (`statements`, `conjunction`), lookahead (`named_expression`) and `primary`, and
-`parse_file_correct`. The parser's agreement with CPython is only tested, by the unit tests in
+repetition (`statements`, `conjunction`), lookahead (`named_expression`) and `primary`. The parser's agreement with CPython is only tested, by the unit tests in
 `parser.rs` and the examples in `lean/Spec/Examples.lean`.
 
 ## Proof cost
