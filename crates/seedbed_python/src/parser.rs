@@ -112,7 +112,7 @@ pub struct RuleMatch {
 fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
     let significant = significant_tokens(tokens);
     if !ends_with_end_of_file(&significant) {
-        return Err(ParseError::InvalidSyntax);
+        return Err(ParseError::InvalidSyntax { offset: 0 });
     }
     let memo = empty_memo(significant.len());
     Ok(Parser {
@@ -138,8 +138,19 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
             arena.root = hit.value;
             Ok(arena)
         }
-        None => Err(ParseError::InvalidSyntax),
+        None => Err(refusal(source, &mut state)?),
     }
+}
+
+fn refusal(source: &[u8], state: &mut Parser) -> Result<ParseError, ParseError> {
+    let found = statement::parse_statements(source, state, 0, MAX_DEPTH)?;
+    let consumed = match found {
+        Some(hit) => hit.end,
+        None => 0,
+    };
+    Ok(ParseError::InvalidSyntax {
+        offset: start_offset(state, consumed),
+    })
 }
 
 pub fn parse_rule(
@@ -552,7 +563,7 @@ mod tests {
         };
         match parse(source.as_bytes(), &tokens) {
             Ok(parsed) => render(source, &parsed, parsed.root),
-            Err(ParseError::InvalidSyntax) => String::from("invalid syntax"),
+            Err(ParseError::InvalidSyntax { .. }) => String::from("invalid syntax"),
             Err(ParseError::TooDeep { .. }) => String::from("too deep"),
             Err(ParseError::TooLarge) => String::from("too large"),
         }
@@ -851,7 +862,7 @@ mod tests {
         };
         match parse(source.as_bytes(), &tokens) {
             Ok(_) => "ok",
-            Err(ParseError::InvalidSyntax) => "invalid syntax",
+            Err(ParseError::InvalidSyntax { .. }) => "invalid syntax",
             Err(ParseError::TooDeep { .. }) => "too deep",
             Err(ParseError::TooLarge) => "too large",
         }
@@ -1067,7 +1078,7 @@ mod tests {
         };
         match parse(source.as_bytes(), &tokens[..keep]) {
             Ok(_) => "ok",
-            Err(ParseError::InvalidSyntax) => "invalid syntax",
+            Err(ParseError::InvalidSyntax { .. }) => "invalid syntax",
             Err(ParseError::TooDeep { .. }) => "too deep",
             Err(ParseError::TooLarge) => "too large",
         }
@@ -1075,7 +1086,10 @@ mod tests {
 
     #[test]
     fn empty_token_list_is_refused() {
-        assert!(matches!(parse(b"", &[]), Err(ParseError::InvalidSyntax)));
+        assert!(matches!(
+            parse(b"", &[]),
+            Err(ParseError::InvalidSyntax { offset: 0 })
+        ));
     }
 
     #[test]
@@ -1086,6 +1100,44 @@ mod tests {
     #[test]
     fn token_list_ending_in_an_open_parenthesis_is_refused() {
         assert_eq!(truncated("(x)\n", 1), "invalid syntax");
+    }
+
+    fn refused_at(source: &str) -> Option<usize> {
+        let tokens = tokenize(source.as_bytes()).ok()?;
+        match parse(source.as_bytes(), &tokens) {
+            Err(ParseError::InvalidSyntax { offset }) => Some(offset),
+            Ok(_) | Err(ParseError::TooDeep { .. } | ParseError::TooLarge) => None,
+        }
+    }
+
+    #[test]
+    fn refusal_names_the_start_of_the_statement_that_failed() {
+        assert_eq!(refused_at("a +\n"), Some(0));
+        assert_eq!(refused_at("pass\nx := 1\n"), Some(5));
+        assert_eq!(refused_at("pass\npass\na;;b\n"), Some(10));
+    }
+
+    #[test]
+    fn refusal_names_an_unexpected_indent() {
+        assert_eq!(refused_at("pass\n  pass\n"), Some(5));
+    }
+
+    #[test]
+    fn refusal_of_a_statement_followed_by_junk_names_that_statement() {
+        assert_eq!(refused_at("a b\n"), Some(0));
+    }
+
+    #[test]
+    fn refusal_of_an_unusable_token_list_names_offset_zero() {
+        assert_eq!(truncated_offset("x\n", 2), Some(0));
+    }
+
+    fn truncated_offset(source: &str, keep: usize) -> Option<usize> {
+        let tokens = tokenize(source.as_bytes()).ok()?;
+        match parse(source.as_bytes(), &tokens[..keep]) {
+            Err(ParseError::InvalidSyntax { offset }) => Some(offset),
+            Ok(_) | Err(ParseError::TooDeep { .. } | ParseError::TooLarge) => None,
+        }
     }
 
     #[test]

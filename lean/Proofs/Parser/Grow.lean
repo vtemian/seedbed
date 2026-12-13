@@ -116,7 +116,7 @@ def RoundAgrees (rd : Nat → Spec.Res Spec.Value → Option (Spec.Res Spec.Valu
   | .Ok none => Eventually (fun n => rd n b) .fail
   | .Ok (some hit) => ∃ v, Eventually (fun n => rd n b) (.ok (.val (.node v)) hit.«end».val) ∧
     Means nodes hit.value v
-  | .Err .InvalidSyntax => Eventually (fun n => rd n b) .error
+  | .Err (.InvalidSyntax _) => Eventually (fun n => rd n b) .error
   | .Err (.TooDeep _) => rd f b = none
   | .Err .TooLarge => nodes.Big
 
@@ -192,7 +192,7 @@ def LoopPost (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
   | .Ok o => ∃ final, LoopAns rd toks.val.length b e final ∧ FinalOk (viewOf s') (.Ok o) final ∧
     MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds m pos.val final) (viewOf s')
       s'.memo.val ∧ MemoSolid toks s'.memo.val
-  | .Err .InvalidSyntax => LoopAns rd toks.val.length b e .error
+  | .Err (.InvalidSyntax _) => LoopAns rd toks.val.length b e .error
   | .Err (.TooDeep _) => LoopNone rd f b e
   | .Err .TooLarge => (viewOf s').Big
 
@@ -283,7 +283,7 @@ theorem grow_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
         subst_vars
         refine ⟨d1, hw1.trans d2, trivial, trivial, ?_⟩
         cases err with
-        | InvalidSyntax => exact loopAns_error _ d6
+        | InvalidSyntax _ => exact loopAns_error _ d6
         | TooDeep o => exact loopNone_here _ d6
         | TooLarge => exact d6
     | Continue val =>
@@ -311,7 +311,7 @@ theorem grow_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
           have hq : bestEnd.val < hit.«end».val := by scalar_tac
           match r3, f5 with
           | .Ok o, ⟨final, fa, ff, fm, fs⟩ => exact ⟨final, loopAns_next _ hev hq d3.2.1 fa, ff, fm, fs⟩
-          | .Err .InvalidSyntax, f5 => exact loopAns_next _ hev hq d3.2.1 f5
+          | .Err (.InvalidSyntax _), f5 => exact loopAns_next _ hev hq d3.2.1 f5
           | .Err (.TooDeep _), f5 =>
             exact loopNone_next _ (roundOf_mono st _ _ _ _) hev hq f5
           | .Err .TooLarge, f5 => exact f5
@@ -412,7 +412,7 @@ theorem left_recursive_step (st : Spec.Stubs)
       have ha := specAns_of_loop hgl (by rw [specToks_length]; exact fa)
       obtain ⟨h1, h2⟩ := final_facts (fuel := (x.val + 1) / 2) ha ff
       exact ⟨fm.unseed hseed h2, h1, fs⟩
-    | .Err .InvalidSyntax, f5 => exact ⟨trivial, specAns_of_loop (final := .error) hgl (by rw [specToks_length]; exact f5), trivial⟩
+    | .Err (.InvalidSyntax _), f5 => exact ⟨trivial, specAns_of_loop (final := .error) hgl (by rw [specToks_length]; exact f5), trivial⟩
     | .Err (.TooDeep _), f5 =>
       refine ⟨trivial, ?_, trivial⟩
       simp only [Agrees]

@@ -241,7 +241,7 @@ theorem parse_assignment_expression_step (st : Spec.Stubs)
               refine ⟨g1, g2, trivial, trivial, g5, ?_, g7⟩
               rw [hi1'] at g6
               cases e with
-              | InvalidSyntax =>
+              | InvalidSyntax _ =>
                 exact ans_lift st _ _ (fun n h => spec_assign_err st _ _ n _ hk' hk2'
                   (run_of_parseRule h)) g6
               | TooLarge => exact g6

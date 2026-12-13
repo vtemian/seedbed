@@ -116,6 +116,24 @@ theorem start_parser_spec (tokens : Slice token.Token) (h32 : U32.max < Usize.ma
   rw [memo_post1 i hi rule]
   trivial
 
+theorem refusal_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
+    (hg : Good toks s) (hr : Room toks) :
+    refusal src s ⦃ _ => True ⦄ := by
+  unfold refusal
+  step with parse_statements_total toks MAX_DEPTH src s 0#usize hg hr (by simp) as ⟨r, s1, g1, g2, g3⟩
+  step as ⟨cf, hcf⟩
+  cases cf with
+  | Continue v =>
+    simp only []
+    cases v with
+    | none =>
+      simp only []
+      step*
+    | some hit =>
+      simp only []
+      step*
+  | Break e => step*
+
 theorem parse_returns (source : Slice U8) (tokens : Slice token.Token)
     (h32 : U32.max < Usize.max) (hlen : tokens.length + 2 ≤ Usize.max) :
     parse source tokens ⦃ r => ∀ t, r = .Ok t → t.root.val < t.nodes.val.length ⦄ := by
@@ -127,10 +145,22 @@ theorem parse_returns (source : Slice U8) (tokens : Slice token.Token)
     have hv := h0 v (by simp_all [unbranch])
     obtain ⟨hg, hr⟩ := hv
     step with parse_file_total v.tokens MAX_DEPTH source v 0#usize hg hr (by simp) as ⟨r, s', g1, g2, g3⟩
-    step*
-    first
-      | (simp_all [unbranch]; done)
-      | (intro t ht; simp_all [unbranch, HitOk]; subst_vars; exact g3.2)
+    step as ⟨cf1, hcf1⟩
+    cases cf1 with
+    | Continue val2 =>
+      simp only []
+      cases val2 with
+      | none =>
+        simp only []
+        step with refusal_spec v.tokens source s' g1 hr as ⟨r2, hr2⟩
+        step as ⟨cf2, hcf2⟩
+        cases cf2 with
+        | Continue val3 => simp_all [unbranch]
+        | Break e2 => step*
+      | some hit =>
+        simp only []
+        simp_all [unbranch, HitOk]
+    | Break e1 => step*
   | Break e =>
     step*
 

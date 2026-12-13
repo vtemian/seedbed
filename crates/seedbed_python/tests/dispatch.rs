@@ -7,7 +7,7 @@ mod tests {
 
     fn run(source: &str, rule: Rule) -> Result<Option<RuleMatch>, ParseError> {
         let Ok(tokens) = tokenize(source.as_bytes()) else {
-            return Err(ParseError::InvalidSyntax);
+            return Err(ParseError::InvalidSyntax { offset: 0 });
         };
         seedbed_python::parse_rule(source.as_bytes(), &tokens, rule)
     }
@@ -79,6 +79,6 @@ mod tests {
     #[test]
     fn a_token_list_without_an_end_marker_is_refused() {
         let result = seedbed_python::parse_rule(b"", &[], Rule::Statement(StatementRule::PassStmt));
-        assert!(matches!(result, Err(ParseError::InvalidSyntax)));
+        assert!(matches!(result, Err(ParseError::InvalidSyntax { .. })));
     }
 }

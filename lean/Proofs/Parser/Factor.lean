@@ -259,7 +259,7 @@ def UPost (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
   | .Ok (some hit) => Spec.kindAt (specToks toks) pos = some (unaryKind which) ∧
     ∃ v, SpecAns st (specSrc src) (specToks toks) .factor (pos + 1) (.matched (.node v) hit.«end».val) ∧
       Means nodes hit.value (.unaryOp (unaryOpOf which) v (Spec.extra (specToks toks) pos hit.«end».val))
-  | .Err .InvalidSyntax => Spec.kindAt (specToks toks) pos = some (unaryKind which) ∧
+  | .Err (.InvalidSyntax _) => Spec.kindAt (specToks toks) pos = some (unaryKind which) ∧
     SpecAns st (specSrc src) (specToks toks) .factor (pos + 1) .error
   | .Err (.TooDeep _) => b = 0 ∨ (Spec.kindAt (specToks toks) pos = some (unaryKind which) ∧
     Spec.parseRule (Spec.grammar st) (specSrc src) (specToks toks) ((b - 1) / 2) .factor (pos + 1) = none)
@@ -404,7 +404,7 @@ theorem unary_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
               subst r2_post
               refine ⟨g1, g2, trivial, trivial, g5, ?_, g7⟩
               cases e with
-              | InvalidSyntax => exact ⟨hk', by rw [← hi]; exact g6⟩
+              | InvalidSyntax _ => exact ⟨hk', by rw [← hi]; exact g6⟩
               | TooDeep o =>
                 have hb1 : b.val - 1 = x.val := by scalar_tac
                 refine Or.inr ⟨hk', ?_⟩
@@ -444,7 +444,7 @@ theorem unary_exit (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
   | .Ok none, _ => exact absurd rfl hne
   | .Ok (some hit), ⟨hk, v, hsa, hmv⟩ =>
     exact ⟨_, ans_factor_hit st _ _ p _ _ hop hk v _ hsa, hmv⟩
-  | .Err .InvalidSyntax, ⟨hk, hsa⟩ => exact ans_factor_err st _ _ p _ _ hop hk hsa
+  | .Err (.InvalidSyntax _), ⟨hk, hsa⟩ => exact ans_factor_err st _ _ p _ _ hop hk hsa
   | .Err .TooLarge, h => exact h
   | .Err (.TooDeep _), h =>
     simp only [Agrees]
@@ -468,7 +468,7 @@ theorem factor_from_power (st : Spec.Stubs) (src : List Nat)
   match r, h with
   | .Ok none, h => exact ans_shift st src toks t2 h
   | .Ok (some hit), ⟨v, hsa, hmv⟩ => exact ⟨v, ans_shift st src toks t2 hsa, hmv⟩
-  | .Err .InvalidSyntax, h => exact ans_shift st src toks t2 h
+  | .Err (.InvalidSyntax _), h => exact ans_shift st src toks t2 h
   | .Err .TooLarge, h => exact h
   | .Err (.TooDeep _), h =>
     exact parseRule_none_le st src toks (by scalar_tac) (t1 _ h)
