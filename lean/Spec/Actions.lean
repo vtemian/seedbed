@@ -307,6 +307,7 @@ def isSignificant (t : Tok) : Bool :=
   match t.kind with
   | .Comment => false
   | .NonLogicalNewline => false
+  | .ByteOrderMark => false
   | _ => true
 
 def endsWithEndOfFile (toks : List Tok) : Bool :=

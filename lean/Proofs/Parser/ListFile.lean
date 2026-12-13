@@ -16,7 +16,7 @@ def optRefK (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n : Nat)
 section
 variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
 
-theorem sq_opt_ref (n : Nat) (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
+theorem sq_opt_ref_file (n : Nat) (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p : Nat) :
     SQ st src toks n (.opt (.ref N) :: rest) acc p =
       (Spec.run (Spec.grammar st) src toks n [] p N).bind (optRefK st src toks n rest acc p) := by
@@ -30,7 +30,7 @@ theorem opt_ref_ok (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
     (hev : Eventually (fun n => Spec.run (Spec.grammar st) src toks n [] p N) (.ok t q))
     (h : Eventually (fun n => SQ st src toks n rest (acc ++ [.opt (some t)]) q) x) :
     Eventually (fun n => SQ st src toks n (.opt (.ref N) :: rest) acc p) x := by
-  simp only [sq_opt_ref]
+  simp only [sq_opt_ref_file]
   exact eventually_bind (G := fun n r => optRefK st src toks n rest acc p r) hev h
 
 theorem opt_ref_fail (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
@@ -38,14 +38,14 @@ theorem opt_ref_fail (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
     (hev : Eventually (fun n => Spec.run (Spec.grammar st) src toks n [] p N) .fail)
     (h : Eventually (fun n => SQ st src toks n rest (acc ++ [.opt none]) p) x) :
     Eventually (fun n => SQ st src toks n (.opt (.ref N) :: rest) acc p) x := by
-  simp only [sq_opt_ref]
+  simp only [sq_opt_ref_file]
   exact eventually_bind (G := fun n r => optRefK st src toks n rest acc p r) hev h
 
 theorem opt_ref_error (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p : Nat)
     (hev : Eventually (fun n => Spec.run (Spec.grammar st) src toks n [] p N) .error) :
     Eventually (fun n => SQ st src toks n (.opt (.ref N) :: rest) acc p) .error := by
-  simp only [sq_opt_ref]
+  simp only [sq_opt_ref_file]
   exact eventually_bind (G := fun n r => optRefK st src toks n rest acc p r) hev
     (eventually_const (fun _ => rfl))
 
@@ -53,7 +53,7 @@ theorem opt_ref_none (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p f : Nat)
     (h : Spec.run (Spec.grammar st) src toks f [] p N = none) :
     SQ st src toks f (.opt (.ref N) :: rest) acc p = none := by
-  rw [sq_opt_ref, h]
+  rw [sq_opt_ref_file, h]
   rfl
 
 theorem sq_eof_yes (n : Nat) (acc : List (Spec.PTree Spec.Value)) (q : Nat)
