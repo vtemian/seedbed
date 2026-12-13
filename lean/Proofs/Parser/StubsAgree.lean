@@ -14,7 +14,6 @@ structure StubsAgree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
   set : ∀ b, RuleSpec st toks src .set expression.parse_set b
   dictcomp : ∀ b, RuleSpec st toks src .dictcomp expression.parse_dictcomp b
   setcomp : ∀ b, RuleSpec st toks src .setcomp expression.parse_setcomp b
-  yield_expr : ∀ b, RuleSpec st toks src .yield_expr expression.parse_yield_expr b
   lambdef : ∀ b, RuleSpec st toks src .lambdef expression.parse_lambdef b
   slices : ∀ b, RuleSpec st toks src .slices expression.parse_slices b
   assignment : ∀ b, RuleSpec st toks src .assignment statement.parse_assignment b
@@ -51,8 +50,6 @@ theorem stubsAgree_noMatch (toks : alloc.vec.Vec token.Token) (src : Slice U8) :
     (fun _ _ _ _ => by simp [expression.parse_dictcomp, not_yet, no_match])
   setcomp := stub_rule_spec toks src .setcomp rfl expression.parse_setcomp
     (fun _ _ _ _ => by simp [expression.parse_setcomp, not_yet, no_match])
-  yield_expr := stub_rule_spec toks src .yield_expr rfl expression.parse_yield_expr
-    (fun _ _ _ _ => by simp [expression.parse_yield_expr, not_yet, no_match])
   lambdef := stub_rule_spec toks src .lambdef rfl expression.parse_lambdef
     (fun _ _ _ _ => by simp [expression.parse_lambdef, not_yet, no_match])
   slices := stub_rule_spec toks src .slices rfl expression.parse_slices

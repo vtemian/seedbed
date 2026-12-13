@@ -17,7 +17,6 @@ def testBody : Rule → Peg Rule
       .tok .KwIn, .ref .disjunction, .tok .Rpar]]
   | .compound_stmt => .choice [.seq [.tok .KwIf, .ref .named_expression, .tok .Colon,
       .ref .simple_stmts]]
-  | .yield_expr => .choice [.seq [.tok .KwYield]]
   | _ => Peg.never
 
 def testAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
@@ -29,7 +28,6 @@ def testAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Valu
     .node (.ext "GeneratorExp" [e, .name .Store (tokSpan toks i), it] sp)
   | .compound_stmt, .alt 0 (.seq [.tok _, .val (.node c), .tok _, .val (.nodes b)]) =>
     .node (.ext "If" (c :: b) sp)
-  | .yield_expr, .alt 0 (.seq [.tok _]) => .node (.ext "Yield" [] sp)
   | _, _ => .none
 
 def testStubs : Stubs where

@@ -10,8 +10,12 @@ def Rule.written : Rule → Option (Peg Rule)
   | .simple_stmt => some Body.simple_stmt
   | .pass_stmt => some Body.pass_stmt
   | .raise_stmt => some Body.raise_stmt
+  | .expressions => some Body.expressions
+  | .yield_expr => some Body.yield_expr
   | .star_expressions => some Body.star_expressions
   | .star_expression => some Body.star_expression
+  | .star_named_expressions => some Body.star_named_expressions
+  | .star_named_expression => some Body.star_named_expression
   | .expression => some Body.expression
   | .named_expression => some Body.named_expression
   | .assignment_expression => some Body.assignment_expression

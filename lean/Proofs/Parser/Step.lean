@@ -114,6 +114,9 @@ def rank : Spec.Rule → Nat
   | .global_stmt => 45
   | .nonlocal_stmt => 45
   | .star_expressions => 44
+  | .star_named_expressions => 44
+  | .star_named_expression => 43
+  | .expressions => 41
   | .yield_expr => 44
   | .star_expression => 43
   | .named_expression => 42

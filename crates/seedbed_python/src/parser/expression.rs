@@ -5,8 +5,8 @@ use super::action::{
     store_name,
 };
 use super::{
-    Memoized, Parser, Separated, Step, at, descend, first_item, left_recursive, matched, memoized,
-    no_match, not_yet, optional, repeat_separated,
+    Memoized, Parser, Separated, Sequence, Step, at, descend, first_item, left_recursive, matched,
+    memoized, no_match, not_yet, optional, repeat_separated,
 };
 use crate::error::ParseError;
 use crate::token::TokenKind;
@@ -1347,12 +1347,41 @@ pub(super) fn parse_slices(
 }
 
 pub(super) fn parse_yield_expr(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = yield_from(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    yield_value(source, state, pos, budget)
+}
+
+fn yield_from(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwYield) || !at(state, pos + 1, TokenKind::KwFrom) {
+        return no_match();
+    }
+    let found = parse_expression(source, state, pos + 2, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    let kind = NodeKind::Expr(Expr::YieldFrom { value: value.value });
+    finish(state, kind, pos, value.end)
+}
+
+fn yield_value(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwYield) {
+        return no_match();
+    }
+    let found = parse_star_expressions(source, state, pos + 1, budget)?;
+    let (value, end) = match found {
+        Some(hit) => (Some(hit.value), hit.end),
+        None => (None, pos + 1),
+    };
+    finish(state, NodeKind::Expr(Expr::Yield { value }), pos, end)
 }
 
 pub(super) fn parse_eq_bitwise_or(
@@ -1446,28 +1475,117 @@ pub(super) fn parse_is_bitwise_or(
 }
 
 pub(super) fn parse_expressions(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = expressions_tuple(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = expressions_single(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_expression(source, state, pos, budget)
+}
+
+fn expressions_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parse_expression(source, state, pos, budget)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    let after_first = first.end;
+    let sequence = repeat_separated(
+        source,
+        state,
+        budget,
+        Separated::CommaExpression,
+        first_item(first.value, first.end),
+    )?;
+    if sequence.end == after_first {
+        return no_match();
+    }
+    let end = optional(state, sequence.end, TokenKind::Comma);
+    let elts = add_list(state, &sequence.items)?;
+    let ctx = ExprContext::Load;
+    finish(state, NodeKind::Expr(Expr::Tuple { elts, ctx }), pos, end)
+}
+
+fn expressions_single(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = parse_expression(source, state, pos, budget)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    if !at(state, first.end, TokenKind::Comma) {
+        return no_match();
+    }
+    let elts = add_list(state, &singleton_seq(first.value))?;
+    let ctx = ExprContext::Load;
+    finish(
+        state,
+        NodeKind::Expr(Expr::Tuple { elts, ctx }),
+        pos,
+        first.end + 1,
+    )
 }
 
 pub(super) fn parse_star_named_expressions(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<Vec<NodeId>> {
+    let budget = descend(state, pos, budget)?;
+    let found = parse_star_named_expression(source, state, pos, budget)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    let sequence =
+        repeat_star_named_expression(source, state, budget, first_item(first.value, first.end))?;
+    let end = optional(state, sequence.end, TokenKind::Comma);
+    matched(sequence.items, end)
+}
+
+fn repeat_star_named_expression(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError> {
+    let mut sequence = sequence;
+    loop {
+        if !at(state, sequence.end, TokenKind::Comma) {
+            return Ok(sequence);
+        }
+        let found = parse_star_named_expression(source, state, sequence.end + 1, budget)?;
+        match found {
+            Some(hit) if hit.end > sequence.end => {
+                sequence.items.push(hit.value);
+                sequence.end = hit.end;
+            }
+            Some(_) | None => return Ok(sequence),
+        }
+    }
 }
 
 pub(super) fn parse_star_named_expression(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = starred(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_named_expression(source, state, pos, budget)
 }

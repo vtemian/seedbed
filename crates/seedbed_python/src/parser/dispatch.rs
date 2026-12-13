@@ -243,7 +243,7 @@ impl ExpressionRule1 {
             Self::StarExpression => from_node(expression::parse_star_expression(
                 source, state, pos, budget,
             )),
-            Self::StarNamedExpressions => from_node(expression::parse_star_named_expressions(
+            Self::StarNamedExpressions => from_nodes(expression::parse_star_named_expressions(
                 source, state, pos, budget,
             )),
             Self::StarNamedExpression => from_node(expression::parse_star_named_expression(

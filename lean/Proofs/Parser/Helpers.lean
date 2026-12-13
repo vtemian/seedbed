@@ -458,13 +458,6 @@ theorem parse_compound_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slic
   auto_total
 
 @[step]
-theorem parse_yield_expr_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_yield_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_yield_expr
-  auto_total
-
-@[step]
 theorem parse_slices_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
     expression.parse_slices src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by

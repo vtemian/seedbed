@@ -50,6 +50,8 @@ structure AllD (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → expression.parse_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_group : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_yield_expr : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_yield_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_simple_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -196,6 +198,12 @@ theorem parse_group_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Sli
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
     expression.parse_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_group src s pos hg hp
+
+@[step]
+theorem parse_yield_expr_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_yield_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_yield_expr src s pos hg hp
 
 @[step]
 theorem parse_simple_stmt_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -349,6 +357,20 @@ theorem group_inner_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : 
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     expression.group_inner src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.group_inner
+  auto_total
+
+@[step]
+theorem yield_from_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
+    expression.yield_from src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.yield_from
+  auto_total
+
+@[step]
+theorem yield_value_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
+    expression.yield_value src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.yield_value
   auto_total
 
 @[step]
@@ -858,6 +880,18 @@ theorem parse_group_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : R
     auto_total
   | Err e => auto_total
 
+theorem parse_yield_expr_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_yield_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.parse_yield_expr
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
 theorem parse_simple_stmt_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
@@ -1035,6 +1069,7 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_primary := parse_primary_total toks b hr ih',
       parse_atom := parse_atom_total toks b hr ih',
       parse_group := parse_group_total toks b hr ih',
+      parse_yield_expr := parse_yield_expr_total toks b hr ih',
       parse_simple_stmt := parse_simple_stmt_total toks b hr ih',
       parse_raise_stmt := parse_raise_stmt_total toks b hr ih',
       parse_compare_op_bitwise_or_pair := parse_compare_op_bitwise_or_pair_total toks b hr ih',
@@ -1087,6 +1122,8 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → expression.parse_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_group : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_yield_expr : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_yield_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_simple_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -1125,6 +1162,10 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → expression.atom_parenthesized src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   group_inner : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.group_inner src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  yield_from : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.yield_from src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  yield_value : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.yield_value src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   expression_statement : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.expression_statement src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   keyword_statement : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : statement.KeywordStatement), Good toks s →
@@ -1216,6 +1257,7 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     parse_primary := hD.parse_primary,
     parse_atom := hD.parse_atom,
     parse_group := hD.parse_group,
+    parse_yield_expr := hD.parse_yield_expr,
     parse_simple_stmt := hD.parse_simple_stmt,
     parse_raise_stmt := hD.parse_raise_stmt,
     parse_compare_op_bitwise_or_pair := hD.parse_compare_op_bitwise_or_pair,
@@ -1235,6 +1277,8 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     subscript := fun src s pos hg hp => subscript_total toks b src s pos hg hD hr hp,
     atom_parenthesized := fun src s pos hg hp => atom_parenthesized_total toks b src s pos hg hD hr hp,
     group_inner := fun src s pos hg hp => group_inner_total toks b src s pos hg hD hr hp,
+    yield_from := fun src s pos hg hp => yield_from_total toks b src s pos hg hD hr hp,
+    yield_value := fun src s pos hg hp => yield_value_total toks b src s pos hg hD hr hp,
     expression_statement := fun src s pos hg hp => expression_statement_total toks b src s pos hg hD hr hp,
     keyword_statement := fun src s pos which hg hp => keyword_statement_total toks b src s pos which hg hD hr hp,
     raise_cause := fun src s pos hg hp => raise_cause_total toks b src s pos hg hD hr hp,

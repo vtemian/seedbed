@@ -78,6 +78,8 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
       | .Expr (.Starred e ctx) => (one e).map (fun e => .starred e ctx sp)
       | .Expr (.Name _ ctx) => some (.name ctx sp)
       | .Expr (.Tuple elts ctx) => (many elts).map (fun es => .tuple es ctx sp)
+      | .Expr (.Yield value) => (value.mapM one).map (fun v => .ext "Yield" v.toList sp)
+      | .Expr (.YieldFrom e) => (one e).map (fun e => .ext "YieldFrom" [e] sp)
       | _ => none
 
 def Means (nodes : View) (id : tree.NodeId) (n : Spec.Node) : Prop :=
@@ -127,6 +129,7 @@ theorem meaning_le_gen {l l' : View} (hp : l.Sub l') :
         | cases h
         | exact Spec.Le.map _ (ih _) _ h
         | exact Spec.Le.map _ (ihm _) _ h
+        | exact Spec.Le.map _ (optionMapM_le ih _) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h

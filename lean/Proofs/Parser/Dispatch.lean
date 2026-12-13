@@ -43,7 +43,7 @@ attribute [step] parse_file_total parse_star_expressions_total parse_star_expres
   parse_bitwise_or_total parse_bitwise_xor_total parse_bitwise_and_total parse_shift_expr_total
   parse_sum_total parse_term_total parse_factor_total parse_power_total parse_await_primary_total
   parse_primary_total parse_atom_total parse_group_total parse_simple_stmt_total
-  parse_raise_stmt_total
+  parse_raise_stmt_total parse_yield_expr_total
 
 @[step]
 theorem from_node_spec (step : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) :

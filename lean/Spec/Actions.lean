@@ -179,6 +179,24 @@ def starExpressionsAction (sp : Span) : PTree Value → Value
   | .alt 2 t => passOn t
   | _ => .none
 
+def expressionsAction (sp : Span) : PTree Value → Value :=
+  starExpressionsAction sp
+
+def yieldExprAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok _, .val (.node a)]) => .node (.ext "YieldFrom" [a] sp)
+  | .alt 1 (.seq [.tok _, .opt none]) => .node (.ext "Yield" [] sp)
+  | .alt 1 (.seq [.tok _, .opt (some (.val (.node a)))]) => .node (.ext "Yield" [a] sp)
+  | _ => .none
+
+def starNamedExpressionsAction : PTree Value → Value
+  | .alt 0 (.seq [.list items, .opt _]) => .nodes (nodesOf items)
+  | _ => .none
+
+def starNamedExpressionAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node a)]) => .node (.starred a .Load sp)
+  | .alt 1 t => passOn t
+  | _ => .none
+
 def starExpressionAction (sp : Span) : PTree Value → Value
   | .alt 0 (.seq [.tok _, .val (.node a)]) => .node (.starred a .Load sp)
   | .alt 1 t => passOn t
@@ -259,8 +277,12 @@ def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Val
   | .simple_stmt => simpleStmtAction sp t
   | .pass_stmt => passAction sp t
   | .raise_stmt => raiseAction sp t
+  | .expressions => expressionsAction sp t
+  | .yield_expr => yieldExprAction sp t
   | .star_expressions => starExpressionsAction sp t
   | .star_expression => starExpressionAction sp t
+  | .star_named_expressions => starNamedExpressionsAction t
+  | .star_named_expression => starNamedExpressionAction sp t
   | .expression => expressionAction sp t
   | .named_expression => namedExpressionAction t
   | .assignment_expression => assignmentExpressionAction toks sp t
