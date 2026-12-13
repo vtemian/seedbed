@@ -1,6 +1,18 @@
 mod action;
+mod argument;
+mod compound;
+mod comprehension;
+mod definition;
+mod display;
 mod expression;
+mod import;
+mod lambda;
+mod parameter;
+mod pattern;
 mod statement;
+mod string;
+mod target;
+mod type_param;
 
 use alloc::vec::Vec;
 

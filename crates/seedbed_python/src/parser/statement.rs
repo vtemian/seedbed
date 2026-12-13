@@ -481,3 +481,23 @@ pub(super) fn parse_nonlocal_stmt(
 ) -> Step<NodeId> {
     not_yet()
 }
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_annotated_rhs(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_augassign(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}

@@ -108,11 +108,25 @@ src/
   parser/action.rs              node building, ported from CPython's action helpers
   parser/statement.rs           statements and blocks
   parser/expression.rs          expression rules, atoms, calls, comprehensions
+  parser/argument.rs            call arguments
+  parser/compound.rs            compound statements and blocks
+  parser/comprehension.rs       comprehensions and generator expressions
+  parser/definition.rs          function and class definitions
+  parser/display.rs             groups, tuples, lists, sets, dicts, slices
+  parser/import.rs              import statements
+  parser/lambda.rs              lambda and its parameters
+  parser/parameter.rs           function parameters and annotations
   parser/pattern.rs             match patterns
+  parser/string.rs              strings, f-strings and t-strings
+  parser/target.rs              assignment and deletion targets
+  parser/type_param.rs          type parameters
   error.rs                      LexError, ParseError
 ```
 
-A file is added when its part of the grammar is implemented, not before.
+Every rule has a function: `tools/gen_stubs.py` wrote a `not_yet()` stub for each rule that had
+none, in the file its table names, and a later batch replaces the body. Existing functions were
+not moved, so some rules sit in another file than the table names (`statement.rs` and
+`expression.rs` hold the Phase 1 rules and their stubs).
 
 ### Tokens
 
@@ -356,7 +370,10 @@ Enforced by `Cargo.toml` `[workspace.lints]`, `clippy.toml` and `tools/check_cor
 - No `as` casts. Use `From`, `TryFrom` or an explicit helper.
 - No `impl Trait` in parameters, no float arithmetic.
 - Suppress a lint only with `#[expect(lint, reason = "...")]`, never `#[allow]`. If the lint is about
-  dead code, delete the code.
+  dead code, delete the code. The one exception is a stub: `#[expect(dead_code, reason = "a stub
+  until its rule is written")]` on a `parse_<rule>` function whose body is `not_yet()` and that no
+  rule calls yet. `make grammar` fails on `expect(dead_code)` anywhere else under `crates/`, and clippy fails when
+  the stub gets a caller, so the attribute goes when the stub is called or written.
 - No comments of any kind: no `//`, no `/* */`, no `///` or `//!` doc comments. Names, types and
   small functions carry the meaning. This applies to config files, scripts and the Makefile too.
 - Narrow visibility by default: `pub(crate)` or `pub(super)` unless another crate needs the item.
@@ -1621,6 +1638,11 @@ may stay in `Spec` namespaces for dot notation.
 
 ## Status
 
+Every grammar rule has a `parse_<rule>` function (Batch 17): 28 written in full, 171 `not_yet()`
+stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
+the proofs needed no change.
+
 Pinned toolchain for verification:
 
 - Aeneas release `nightly-2026.12.11-0a8562f` (`AENEAS_TAG` in the `Makefile`), which bundles
@@ -2065,8 +2087,10 @@ its `#[cfg(test)]` line.
 
 - Rust in the verified crate `crates/seedbed_python/src`: 3127 lines outside `#[cfg(test)]`
   modules, 3905 in total. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 2345 and 2878 of
-  them: 28 rules written, 26 stubs.
-- Generated Lean, recounted at Batch 13: 9702 lines (`Funs.lean` 9195, `Types.lean` 507).
+  them: 28 rules written, 171 stubs (Batch 17 added 145 stubs and 162 lines of Rust).
+- Generated Lean, recounted at Batch 17: 12257 lines (`Funs.lean` 11464, `Types.lean` 793); the 145
+  stubs added 1595 lines to `Funs.lean` (9869 before) and left the mutual block at 2815 lines and
+  the file at 101 `partial_fixpoint` definitions, because a stub calls nothing.
 - Hand-written Lean, recounted at Batch 13: 27451 lines. Specification `lean/Spec`: 3208, of
   which the grammar 1639 (`Peg.lean` 210, `PegLemmas.lean` 551, `Grammar.lean` 295,
   `Actions.lean` 303, `Examples.lean` 280) and the lexical rules, `lean/Spec/Lexical`, 1569.
