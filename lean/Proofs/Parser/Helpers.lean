@@ -315,6 +315,26 @@ theorem unary_token_spec (w : expression.Unary) : expression.unary_token w ⦃ _
   cases w <;> simp [expression.unary_token]
 
 @[step]
+theorem compare_first_token_spec (w : expression.Compare) : expression.compare_first_token w ⦃ _ => True ⦄ := by
+  cases w <;> simp [expression.compare_first_token]
+
+@[step]
+theorem compare_second_token_spec (w : expression.Compare) : expression.compare_second_token w ⦃ _ => True ⦄ := by
+  cases w <;> simp [expression.compare_second_token]
+
+@[step]
+theorem compare_operator_spec (w : expression.Compare) : expression.compare_operator w ⦃ _ => True ⦄ := by
+  cases w <;> simp [expression.compare_operator]
+
+@[step]
+theorem compare_operand_start_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
+    (w : expression.Compare) (hg : Good toks s) (hlt : pos.val < toks.val.length) :
+    expression.compare_operand_start s pos w ⦃ o =>
+      ∀ p, o = some p → pos.val + 1 ≤ p.val ∧ p.val ≤ toks.val.length ⦄ := by
+  unfold expression.compare_operand_start
+  step*
+
+@[step]
 theorem bool_separator_spec (w : tree.BoolOperator) : expression.bool_separator w ⦃ _ => True ⦄ := by
   cases w <;> simp [expression.bool_separator]
 
@@ -529,13 +549,6 @@ theorem parse_strings_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) 
   auto_total
 
 @[step]
-theorem parse_compare_op_bitwise_or_pair_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
-  unfold expression.parse_compare_op_bitwise_or_pair
-  auto_total
-
-@[step]
 theorem parse_pass_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) (hr : Room toks) :
     statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
@@ -569,26 +582,5 @@ theorem atom_strings_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (
     expression.atom_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.atom_strings
   auto_total
-
-@[step]
-theorem repeat_compare_pair_loop_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (b : Usize) (pairs : expression.Comparisons) (hg : Good toks s)
-    (hr : Room toks) (hq : PairsOk toks pairs) :
-    expression.repeat_compare_pair_loop src s b pairs ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      ∀ q, r = .Ok q → PairsOk toks q ∧ pairs.«end».val ≤ q.«end».val ⦄ := by
-  unfold expression.repeat_compare_pair_loop
-  step*
-  all_goals first | close_post | close_side | (rcases hit with ⟨⟨co, ni⟩, e⟩; auto_total)
-termination_by Usize.max - pairs.«end».val
-decreasing_by scalar_decr_tac
-
-@[step]
-theorem repeat_compare_pair_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (b : Usize) (pairs : expression.Comparisons) (hg : Good toks s)
-    (hr : Room toks) (hq : PairsOk toks pairs) :
-    expression.repeat_compare_pair src s b pairs ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      ∀ q, r = .Ok q → PairsOk toks q ∧ pairs.«end».val ≤ q.«end».val ⦄ := by
-  unfold expression.repeat_compare_pair
-  exact repeat_compare_pair_loop_total toks src s b pairs hg hr hq
 
 end seedbed_python.parser

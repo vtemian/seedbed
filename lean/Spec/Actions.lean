@@ -211,6 +211,15 @@ def comparisonAction (sp : Span) : PTree Value → Value
   | .alt 1 t => passOn t
   | _ => .none
 
+def compareOperatorAction : PTree Value → Value
+  | .alt _ t => passOn t
+  | _ => .none
+
+def comparePairAction (op : CmpOperator) : Nat → PTree Value → Value
+  | 1, .alt 0 (.seq [.tok _, .val (.node n)]) => .cmp op n
+  | 2, .alt 0 (.seq [.tok _, .tok _, .val (.node n)]) => .cmp op n
+  | _, _ => .none
+
 def awaitPrimaryAction (sp : Span) : PTree Value → Value
   | .alt 0 (.seq [.tok _, .val (.node a)]) => .node (.await a sp)
   | .alt 1 t => passOn t
@@ -271,6 +280,17 @@ def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Val
   | .primary => primaryAction toks sp t
   | .atom => atomAction toks sp t
   | .group => groupAction t
+  | .compare_op_bitwise_or_pair => compareOperatorAction t
+  | .eq_bitwise_or => comparePairAction .Eq 1 t
+  | .noteq_bitwise_or => comparePairAction .NotEq 1 t
+  | .lte_bitwise_or => comparePairAction .LtE 1 t
+  | .lt_bitwise_or => comparePairAction .Lt 1 t
+  | .gte_bitwise_or => comparePairAction .GtE 1 t
+  | .gt_bitwise_or => comparePairAction .Gt 1 t
+  | .notin_bitwise_or => comparePairAction .NotIn 2 t
+  | .in_bitwise_or => comparePairAction .In 1 t
+  | .isnot_bitwise_or => comparePairAction .IsNot 2 t
+  | .is_bitwise_or => comparePairAction .Is 1 t
   | _ => .none
 
 structure Stubs where

@@ -267,34 +267,34 @@ impl ExpressionRule1 {
                 expression::parse_compare_op_bitwise_or_pair(source, state, pos, budget),
             ),
             Self::EqBitwiseOr => {
-                from_node(expression::parse_eq_bitwise_or(source, state, pos, budget))
+                from_comparison(expression::parse_eq_bitwise_or(source, state, pos, budget))
             }
-            Self::NoteqBitwiseOr => from_node(expression::parse_noteq_bitwise_or(
+            Self::NoteqBitwiseOr => from_comparison(expression::parse_noteq_bitwise_or(
                 source, state, pos, budget,
             )),
             Self::LteBitwiseOr => {
-                from_node(expression::parse_lte_bitwise_or(source, state, pos, budget))
+                from_comparison(expression::parse_lte_bitwise_or(source, state, pos, budget))
             }
             Self::LtBitwiseOr => {
-                from_node(expression::parse_lt_bitwise_or(source, state, pos, budget))
+                from_comparison(expression::parse_lt_bitwise_or(source, state, pos, budget))
             }
             Self::GteBitwiseOr => {
-                from_node(expression::parse_gte_bitwise_or(source, state, pos, budget))
+                from_comparison(expression::parse_gte_bitwise_or(source, state, pos, budget))
             }
             Self::GtBitwiseOr => {
-                from_node(expression::parse_gt_bitwise_or(source, state, pos, budget))
+                from_comparison(expression::parse_gt_bitwise_or(source, state, pos, budget))
             }
-            Self::NotinBitwiseOr => from_node(expression::parse_notin_bitwise_or(
+            Self::NotinBitwiseOr => from_comparison(expression::parse_notin_bitwise_or(
                 source, state, pos, budget,
             )),
             Self::InBitwiseOr => {
-                from_node(expression::parse_in_bitwise_or(source, state, pos, budget))
+                from_comparison(expression::parse_in_bitwise_or(source, state, pos, budget))
             }
-            Self::IsnotBitwiseOr => from_node(expression::parse_isnot_bitwise_or(
+            Self::IsnotBitwiseOr => from_comparison(expression::parse_isnot_bitwise_or(
                 source, state, pos, budget,
             )),
             Self::IsBitwiseOr => {
-                from_node(expression::parse_is_bitwise_or(source, state, pos, budget))
+                from_comparison(expression::parse_is_bitwise_or(source, state, pos, budget))
             }
         }
     }

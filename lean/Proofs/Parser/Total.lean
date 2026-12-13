@@ -54,6 +54,10 @@ structure AllD (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_compare_op_bitwise_or_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
+  compare_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Compare), Good toks s →
+    pos.val ≤ toks.val.length → expression.compare_pair src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
 
 @[step]
 theorem parse_star_expressions_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -204,6 +208,39 @@ theorem parse_raise_stmt_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src 
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
     statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_raise_stmt src s pos hg hp
+
+@[step]
+theorem parse_compare_op_bitwise_or_pair_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ :=
+  hD.parse_compare_op_bitwise_or_pair src s pos hg hp
+
+@[step]
+theorem compare_pair_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Compare)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    expression.compare_pair src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ :=
+  hD.compare_pair src s pos which hg hp
+
+@[step]
+theorem repeat_compare_pair_loop_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (s : Parser) (b : Usize) (pairs : expression.Comparisons) (hg : Good toks s)
+    (hD : AllD toks b) (hr : Room toks) (hq : PairsOk toks pairs) :
+    expression.repeat_compare_pair_loop src s b pairs ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ q, r = .Ok q → PairsOk toks q ∧ pairs.«end».val ≤ q.«end».val ⦄ := by
+  unfold expression.repeat_compare_pair_loop
+  step*
+  all_goals first | close_post | close_side | (rcases hit with ⟨⟨co, ni⟩, e⟩; auto_total)
+termination_by Usize.max - pairs.«end».val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem repeat_compare_pair_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (s : Parser) (b : Usize) (pairs : expression.Comparisons) (hg : Good toks s)
+    (hD : AllD toks b) (hr : Room toks) (hq : PairsOk toks pairs) :
+    expression.repeat_compare_pair src s b pairs ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ q, r = .Ok q → PairsOk toks q ∧ pairs.«end».val ≤ q.«end».val ⦄ := by
+  unfold expression.repeat_compare_pair
+  exact repeat_compare_pair_loop_total toks src s b pairs hg hD hr hq
 
 @[step]
 theorem star_expressions_single_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -845,6 +882,129 @@ theorem parse_raise_stmt_total (toks : alloc.vec.Vec token.Token) (b : Usize) (h
     auto_total
   | Err e => auto_total
 
+theorem compare_pair_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (which : expression.Compare) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.compare_pair src s pos b which ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.compare_pair
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    step as ⟨cf, hcf⟩
+    cases cf with
+    | Continue d =>
+      obtain rfl : v = d := by simpa [unbranch] using hcf
+      have ih' : ∀ b' : Usize, b'.val < v.val → AllD toks b' :=
+        fun b' h => ih b' (by have := hr0 v rfl; scalar_tac)
+      clear hcf hr0
+      step as ⟨tk⟩
+      step with at_spec toks s pos tk hg as ⟨c, hc⟩
+      by_cases hb : c = true
+      · have hlt := hc hb
+        auto_total
+      · auto_total
+    | Break e => auto_total
+  | Err e => auto_total
+
+theorem parse_eq_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_eq_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_eq_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_noteq_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_noteq_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_noteq_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_lte_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_lte_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_lte_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_lt_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_lt_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_lt_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_gte_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_gte_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_gte_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_gt_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_gt_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_gt_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_notin_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_notin_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_notin_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_in_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_in_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_in_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_isnot_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_isnot_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_isnot_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_is_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_is_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_is_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+attribute [step] parse_eq_bitwise_or_total parse_noteq_bitwise_or_total parse_lte_bitwise_or_total parse_lt_bitwise_or_total parse_gte_bitwise_or_total parse_gt_bitwise_or_total parse_notin_bitwise_or_total parse_in_bitwise_or_total parse_isnot_bitwise_or_total parse_is_bitwise_or_total
+
+theorem parse_compare_op_bitwise_or_pair_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_compare_op_bitwise_or_pair
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    have ih' : ∀ b' : Usize, b'.val < v.val → AllD toks b' :=
+      fun b' h => ih b' (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
 theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Usize), b.val = n → AllD toks b := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -876,7 +1036,9 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_atom := parse_atom_total toks b hr ih',
       parse_group := parse_group_total toks b hr ih',
       parse_simple_stmt := parse_simple_stmt_total toks b hr ih',
-      parse_raise_stmt := parse_raise_stmt_total toks b hr ih' }
+      parse_raise_stmt := parse_raise_stmt_total toks b hr ih',
+      parse_compare_op_bitwise_or_pair := parse_compare_op_bitwise_or_pair_total toks b hr ih',
+      compare_pair := fun src s pos which hg hp => compare_pair_total toks b hr ih' src s pos which hg hp }
 
 structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
   parse_star_expressions : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -929,6 +1091,10 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_compare_op_bitwise_or_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
+  compare_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Compare), Good toks s →
+    pos.val ≤ toks.val.length → expression.compare_pair src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   star_expressions_single : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.star_expressions_single src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   starred : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -1052,6 +1218,8 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     parse_group := hD.parse_group,
     parse_simple_stmt := hD.parse_simple_stmt,
     parse_raise_stmt := hD.parse_raise_stmt,
+    parse_compare_op_bitwise_or_pair := hD.parse_compare_op_bitwise_or_pair,
+    compare_pair := hD.compare_pair,
     star_expressions_single := fun src s pos hg hp => star_expressions_single_total toks b src s pos hg hD hr hp,
     starred := fun src s pos hg hp => starred_total toks b src s pos hg hD hr hp,
     expression_without_walrus := fun src s pos hg hp => expression_without_walrus_total toks b src s pos hg hD hr hp,

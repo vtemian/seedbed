@@ -107,6 +107,8 @@ theorem from_arguments_spec
       simp_all [HitEnd, unbranch]
   | Break e => step*; simp_all [HitEnd, unbranch]
 
+attribute [step] parse_compare_op_bitwise_or_pair_total
+
 structure Ready (toks : alloc.vec.Vec token.Token) (b : Usize) (s : Parser) (pos : Usize) :
     Prop where
   good : Good toks s

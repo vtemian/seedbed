@@ -31,6 +31,17 @@ def Rule.written : Rule → Option (Peg Rule)
   | .primary => some Body.primary
   | .atom => some Body.atom
   | .group => some Body.group
+  | .compare_op_bitwise_or_pair => some Body.compare_op_bitwise_or_pair
+  | .eq_bitwise_or => some Body.eq_bitwise_or
+  | .noteq_bitwise_or => some Body.noteq_bitwise_or
+  | .lte_bitwise_or => some Body.lte_bitwise_or
+  | .lt_bitwise_or => some Body.lt_bitwise_or
+  | .gte_bitwise_or => some Body.gte_bitwise_or
+  | .gt_bitwise_or => some Body.gt_bitwise_or
+  | .notin_bitwise_or => some Body.notin_bitwise_or
+  | .in_bitwise_or => some Body.in_bitwise_or
+  | .isnot_bitwise_or => some Body.isnot_bitwise_or
+  | .is_bitwise_or => some Body.is_bitwise_or
   | _ => none
 
 def Rule.isStub (r : Rule) : Bool := r.written.isNone

@@ -148,6 +148,16 @@ def rank : Spec.Rule → Nat
   | .setcomp => 23
   | .arguments => 44
   | .slices => 44
+  | .eq_bitwise_or => 33
+  | .noteq_bitwise_or => 33
+  | .lte_bitwise_or => 33
+  | .lt_bitwise_or => 33
+  | .gte_bitwise_or => 33
+  | .gt_bitwise_or => 33
+  | .notin_bitwise_or => 33
+  | .in_bitwise_or => 33
+  | .isnot_bitwise_or => 33
+  | .is_bitwise_or => 33
   | _ => 100
 
 def SeedsFit (rule : Spec.Rule) (seeds : Seeds) (pos : Nat) : Prop :=

@@ -891,6 +891,14 @@ mod tests {
         }
     }
 
+    fn comparison_chain(operator: &str, depth: usize) -> String {
+        format!(
+            "{}x{}\n",
+            format!("x {operator} (").repeat(depth),
+            ")".repeat(depth)
+        )
+    }
+
     fn prefixed(prefix: &str, count: usize) -> String {
         format!("{}x\n", prefix.repeat(count))
     }
@@ -1230,6 +1238,10 @@ mod tests {
         assert_eq!(outcome(&prefixed("x if x else ", 404)), "ok");
         assert_eq!(outcome(&prefixed("x ** ", 404)), "ok");
         assert_eq!(outcome(&prefixed("-", 405)), "too deep");
+        for operator in ["<", "not in", "is not"] {
+            assert_eq!(outcome(&comparison_chain(operator, 38)), "ok");
+            assert_eq!(outcome(&comparison_chain(operator, 39)), "too deep");
+        }
     }
 
     #[test]

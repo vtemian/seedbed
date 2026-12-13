@@ -1104,12 +1104,20 @@ inductive parser.expression.Binary where
 | Modulo : parser.expression.Binary
 | MatrixMultiply : parser.expression.Binary
 
-/-- [seedbed_python::parser::expression::Comparisons]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 42:0-46:1 -/
-structure parser.expression.Comparisons where
-  ops : alloc.vec.Vec tree.CmpOperator
-  comparators : alloc.vec.Vec tree.NodeId
-  «end» : Std.Usize
+/-- [seedbed_python::parser::expression::Compare]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 483:0-494:1 -/
+@[discriminant isize]
+inductive parser.expression.Compare where
+| Eq : parser.expression.Compare
+| NotEq : parser.expression.Compare
+| LtE : parser.expression.Compare
+| Lt : parser.expression.Compare
+| GtE : parser.expression.Compare
+| Gt : parser.expression.Compare
+| NotIn : parser.expression.Compare
+| In : parser.expression.Compare
+| IsNot : parser.expression.Compare
+| Is : parser.expression.Compare
 
 /-- [seedbed_python::parser::expression::Unary]
     Source: 'crates/seedbed_python/src/parser/expression.rs', lines 35:0-40:1 -/
@@ -1119,6 +1127,13 @@ inductive parser.expression.Unary where
 | Plus : parser.expression.Unary
 | Minus : parser.expression.Unary
 | Invert : parser.expression.Unary
+
+/-- [seedbed_python::parser::expression::Comparisons]
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 42:0-46:1 -/
+structure parser.expression.Comparisons where
+  ops : alloc.vec.Vec tree.CmpOperator
+  comparators : alloc.vec.Vec tree.NodeId
+  «end» : Std.Usize
 
 /-- [seedbed_python::parser::RuleMatch]
     Source: 'crates/seedbed_python/src/parser.rs', lines 106:0-110:1

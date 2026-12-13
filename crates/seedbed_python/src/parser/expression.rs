@@ -479,6 +479,93 @@ fn repeat_compare_pair(
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum Compare {
+    Eq,
+    NotEq,
+    LtE,
+    Lt,
+    GtE,
+    Gt,
+    NotIn,
+    In,
+    IsNot,
+    Is,
+}
+
+fn compare_first_token(which: Compare) -> TokenKind {
+    match which {
+        Compare::Eq => TokenKind::EqEqual,
+        Compare::NotEq => TokenKind::NotEqual,
+        Compare::LtE => TokenKind::LessEqual,
+        Compare::Lt => TokenKind::Less,
+        Compare::GtE => TokenKind::GreaterEqual,
+        Compare::Gt => TokenKind::Greater,
+        Compare::NotIn => TokenKind::KwNot,
+        Compare::In => TokenKind::KwIn,
+        Compare::IsNot | Compare::Is => TokenKind::KwIs,
+    }
+}
+
+fn compare_second_token(which: Compare) -> Option<TokenKind> {
+    match which {
+        Compare::NotIn => Some(TokenKind::KwIn),
+        Compare::IsNot => Some(TokenKind::KwNot),
+        Compare::Eq
+        | Compare::NotEq
+        | Compare::LtE
+        | Compare::Lt
+        | Compare::GtE
+        | Compare::Gt
+        | Compare::In
+        | Compare::Is => None,
+    }
+}
+
+fn compare_operator(which: Compare) -> CmpOperator {
+    match which {
+        Compare::Eq => CmpOperator::Eq,
+        Compare::NotEq => CmpOperator::NotEq,
+        Compare::LtE => CmpOperator::LtE,
+        Compare::Lt => CmpOperator::Lt,
+        Compare::GtE => CmpOperator::GtE,
+        Compare::Gt => CmpOperator::Gt,
+        Compare::NotIn => CmpOperator::NotIn,
+        Compare::In => CmpOperator::In,
+        Compare::IsNot => CmpOperator::IsNot,
+        Compare::Is => CmpOperator::Is,
+    }
+}
+
+fn compare_operand_start(state: &Parser, pos: usize, which: Compare) -> Option<usize> {
+    match compare_second_token(which) {
+        None => Some(pos + 1),
+        Some(second) if at(state, pos + 1, second) => Some(pos + 2),
+        Some(_) => None,
+    }
+}
+
+fn compare_pair(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    which: Compare,
+) -> Step<(CmpOperator, NodeId)> {
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, compare_first_token(which)) {
+        return no_match();
+    }
+    let Some(start) = compare_operand_start(state, pos, which) else {
+        return no_match();
+    };
+    let found = parse_bitwise_or(source, state, start, budget)?;
+    let Some(operand) = found else {
+        return no_match();
+    };
+    matched((compare_operator(which), operand.value), operand.end)
+}
+
 fn binary_token(which: Binary) -> TokenKind {
     match which {
         Binary::BitwiseOr => TokenKind::Vbar,
@@ -1115,12 +1202,49 @@ pub(super) fn parse_lambdef(
 }
 
 pub(super) fn parse_compare_op_bitwise_or_pair(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<(CmpOperator, NodeId)> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_eq_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_noteq_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_lte_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_lt_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_gte_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_gt_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_notin_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_in_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = parse_isnot_bitwise_or(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_is_bitwise_or(source, state, pos, budget)
 }
 
 pub(super) fn parse_strings(
@@ -1232,93 +1356,93 @@ pub(super) fn parse_yield_expr(
 }
 
 pub(super) fn parse_eq_bitwise_or(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(CmpOperator, NodeId)> {
+    compare_pair(source, state, pos, budget, Compare::Eq)
 }
 
 pub(super) fn parse_noteq_bitwise_or(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(CmpOperator, NodeId)> {
+    compare_pair(source, state, pos, budget, Compare::NotEq)
 }
 
 pub(super) fn parse_lte_bitwise_or(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(CmpOperator, NodeId)> {
+    compare_pair(source, state, pos, budget, Compare::LtE)
 }
 
 pub(super) fn parse_lt_bitwise_or(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(CmpOperator, NodeId)> {
+    compare_pair(source, state, pos, budget, Compare::Lt)
 }
 
 pub(super) fn parse_gte_bitwise_or(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(CmpOperator, NodeId)> {
+    compare_pair(source, state, pos, budget, Compare::GtE)
 }
 
 pub(super) fn parse_gt_bitwise_or(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(CmpOperator, NodeId)> {
+    compare_pair(source, state, pos, budget, Compare::Gt)
 }
 
 pub(super) fn parse_notin_bitwise_or(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(CmpOperator, NodeId)> {
+    compare_pair(source, state, pos, budget, Compare::NotIn)
 }
 
 pub(super) fn parse_in_bitwise_or(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(CmpOperator, NodeId)> {
+    compare_pair(source, state, pos, budget, Compare::In)
 }
 
 pub(super) fn parse_isnot_bitwise_or(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(CmpOperator, NodeId)> {
+    compare_pair(source, state, pos, budget, Compare::IsNot)
 }
 
 pub(super) fn parse_is_bitwise_or(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(CmpOperator, NodeId)> {
+    compare_pair(source, state, pos, budget, Compare::Is)
 }
 
 pub(super) fn parse_expressions(
