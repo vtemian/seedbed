@@ -35,6 +35,11 @@ def Rule.written : Rule → Option (Peg Rule)
   | .primary => some Body.primary
   | .atom => some Body.atom
   | .group => some Body.group
+  | .tuple => some Body.tuple
+  | .list => some Body.list
+  | .set => some Body.set
+  | .slices => some Body.slices
+  | .slice => some Body.slice
   | .compare_op_bitwise_or_pair => some Body.compare_op_bitwise_or_pair
   | .eq_bitwise_or => some Body.eq_bitwise_or
   | .noteq_bitwise_or => some Body.noteq_bitwise_or

@@ -10,12 +10,34 @@ def PairsOk (toks : alloc.vec.Vec token.Token) (q : expression.Comparisons) : Pr
   q.«end».val ≤ toks.val.length ∧ q.ops.val.length ≤ q.«end».val + 1 ∧
     q.comparators.val.length ≤ q.«end».val + 1
 
+def HitList (toks : alloc.vec.Vec token.Token) (pos : Usize) :
+    core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError → Prop
+  | .Ok (some hit) => pos.val ≤ hit.«end».val ∧ hit.«end».val ≤ toks.val.length ∧
+    (hit.value.val.length + pos.val ≤ hit.«end».val ∨ hit.value.val.length = 1)
+  | .Ok none => True
+  | .Err _ => True
+
+def HitLen (toks : alloc.vec.Vec token.Token) (pos : Usize) :
+    core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError → Prop
+  | .Ok (some hit) => pos.val ≤ hit.«end».val ∧ hit.«end».val ≤ toks.val.length ∧
+    hit.value.val.length ≤ hit.«end».val + 1
+  | .Ok none => True
+  | .Err _ => True
+
+theorem HitLen.hitEnd {toks : alloc.vec.Vec token.Token} {pos : Usize}
+    {r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError}
+    (h : HitLen toks pos r) : HitEnd toks pos r := by
+  rcases r with (_ | o) | e
+  · trivial
+  · exact ⟨h.1, h.2.1⟩
+  · trivial
+
 syntax "close_side" : tactic
 macro_rules
   | `(tactic| close_side) => `(tactic| first
-    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, MemoFits]; done)
-    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, MemoFits]; scalar_tac)
-    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, MemoFits]; and_intros <;> scalar_tac))
+    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, HitList, HitLen, Room, MemoFits]; done)
+    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, HitList, HitLen, Room, MemoFits]; scalar_tac)
+    | (simp_all [unbranch, SeqOk, PairsOk, HitOk, HitEnd, HitList, HitLen, Room, MemoFits]; and_intros <;> scalar_tac))
 
 syntax "auto_total" : tactic
 macro_rules
@@ -458,10 +480,10 @@ theorem parse_compound_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slic
   auto_total
 
 @[step]
-theorem parse_slices_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
+theorem parse_starred_expression_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    expression.parse_slices src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_slices
+    argument.parse_starred_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold argument.parse_starred_expression
   auto_total
 
 @[step]
@@ -476,13 +498,6 @@ theorem parse_genexp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (
     (pos b : Usize) (hg : Good toks s) :
     expression.parse_genexp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_genexp
-  auto_total
-
-@[step]
-theorem parse_tuple_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_tuple
   auto_total
 
 @[step]
@@ -507,13 +522,6 @@ theorem parse_dictcomp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
   auto_total
 
 @[step]
-theorem parse_set_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_set src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_set
-  auto_total
-
-@[step]
 theorem parse_dict_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
     expression.parse_dict src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
@@ -525,13 +533,6 @@ theorem parse_listcomp_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (pos b : Usize) (hg : Good toks s) :
     expression.parse_listcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.parse_listcomp
-  auto_total
-
-@[step]
-theorem parse_list_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_list src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_list
   auto_total
 
 @[step]
@@ -556,24 +557,57 @@ theorem type_alias_statement_total (toks : alloc.vec.Vec token.Token) (src : Sli
   auto_total
 
 @[step]
-theorem atom_braced_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.atom_braced src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.atom_braced
-  auto_total
-
-@[step]
-theorem atom_bracketed_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.atom_bracketed src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.atom_bracketed
-  auto_total
-
-@[step]
 theorem atom_strings_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
     expression.atom_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.atom_strings
   auto_total
+
+@[simp]
+theorem vec_deref_length {T : Type} (v : alloc.vec.Vec T) :
+    (alloc.vec.Vec.deref v).length = v.val.length := by
+  simp [alloc.vec.Vec.deref]
+
+@[step]
+theorem seq_extend_loop_spec (more : Slice tree.NodeId) (items : alloc.vec.Vec tree.NodeId)
+    (index : Usize) (hi : index.val ≤ more.length)
+    (h : items.val.length + (more.length - index.val) ≤ Usize.max) :
+    action.seq_extend_loop more items index ⦃ v =>
+      v.val.length = items.val.length + (more.length - index.val) ⦄ := by
+  unfold action.seq_extend_loop
+  dsimp only
+  split
+  · step*
+    all_goals (simp_all only [List.length_append, List.length_singleton]; scalar_tac)
+  · simp only [WP.spec_ok]
+    scalar_tac
+termination_by more.length - index.val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem seq_extend_spec (items : alloc.vec.Vec tree.NodeId) (more : Slice tree.NodeId)
+    (h : items.val.length + more.length ≤ Usize.max) :
+    action.seq_extend items more ⦃ v => v.val.length = items.val.length + more.length ⦄ := by
+  unfold action.seq_extend
+  step*
+
+@[step]
+theorem seq_insert_in_front_spec (first : tree.NodeId) (rest : Slice tree.NodeId)
+    (h : rest.length + 1 ≤ Usize.max) :
+    action.seq_insert_in_front first rest ⦃ v => v.val.length = rest.length + 1 ⦄ := by
+  unfold action.seq_insert_in_front
+  step*
+
+macro "close_list" : tactic => `(tactic| (refine ⟨by assumption, by grow_chain, ?_⟩; first
+  | (simp_all [HitList, HitLen, HitOk, HitEnd, unbranch, SeqOk]; done)
+  | (simp_all [HitList, HitLen, HitOk, HitEnd, unbranch, SeqOk]; scalar_tac)
+  | (simp_all [HitList, HitLen, HitOk, HitEnd, unbranch, SeqOk]; and_intros <;> scalar_tac)))
+
+syntax "auto_list" : tactic
+macro_rules
+  | `(tactic| auto_list) => `(tactic| (step*; all_goals first
+    | close_list | close_post | close_side
+    | (simp_all [HitList, HitLen, HitEnd, unbranch, SeqOk]; scalar_tac)
+    | (split <;> auto_list)))
 
 end seedbed_python.parser

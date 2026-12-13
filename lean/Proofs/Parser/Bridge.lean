@@ -78,6 +78,10 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
       | .Expr (.Starred e ctx) => (one e).map (fun e => .starred e ctx sp)
       | .Expr (.Name _ ctx) => some (.name ctx sp)
       | .Expr (.Tuple elts ctx) => (many elts).map (fun es => .tuple es ctx sp)
+      | .Expr (.List elts ctx) => (many elts).map (fun es => .list es ctx sp)
+      | .Expr (.Set elts) => (many elts).map (fun es => .set es sp)
+      | .Expr (.Slice lo up st) => do
+        pure (.slice (← lo.mapM one) (← up.mapM one) (← st.mapM one) sp)
       | .Expr (.Yield value) => (value.mapM one).map (fun v => .ext "Yield" v.toList sp)
       | .Expr (.YieldFrom e) => (one e).map (fun e => .ext "YieldFrom" [e] sp)
       | _ => none
@@ -135,6 +139,7 @@ theorem meaning_le_gen {l l' : View} (hp : l.Sub l') :
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (iho _ _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
+        | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _))) _ h
 
 theorem meaning_le {l l' : View} (hp : l.Sub l') (k : Nat) (id : tree.NodeId) :
     Spec.Le (meaning l k id) (meaning l' k id) :=

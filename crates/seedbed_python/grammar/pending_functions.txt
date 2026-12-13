@@ -94,8 +94,6 @@ type_param
 type_param_bound
 type_param_default
 type_param_starred_default
-slices
-slice
 lambdef
 lambda_params
 lambda_parameters
@@ -121,9 +119,6 @@ tstring_middle
 tstring
 string
 strings
-list
-tuple
-set
 dict
 double_starred_kvpairs
 double_starred_kvpair

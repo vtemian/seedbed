@@ -137,3 +137,7 @@ pub(super) fn seq_extend(items: Vec<NodeId>, more: &[NodeId]) -> Vec<NodeId> {
     }
     items
 }
+
+pub(super) fn seq_insert_in_front(first: NodeId, rest: &[NodeId]) -> Vec<NodeId> {
+    seq_extend(singleton_seq(first), rest)
+}

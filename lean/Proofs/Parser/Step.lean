@@ -116,6 +116,8 @@ def rank : Spec.Rule → Nat
   | .star_expressions => 44
   | .star_named_expressions => 44
   | .star_named_expression => 43
+  | .slice => 43
+  | .starred_expression => 43
   | .expressions => 41
   | .yield_expr => 44
   | .star_expression => 43

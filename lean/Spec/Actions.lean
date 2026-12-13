@@ -39,6 +39,9 @@ inductive Node where
   | starred (value : Node) (ctx : ExprContext) (span : Span)
   | name (ctx : ExprContext) (span : Span)
   | tuple (elts : List Node) (ctx : ExprContext) (span : Span)
+  | list (elts : List Node) (ctx : ExprContext) (span : Span)
+  | set (elts : List Node) (span : Span)
+  | slice (lower upper step : Option Node) (span : Span)
   | ext (kind : String) (children : List Node) (span : Span)
 
 inductive Value where
@@ -267,6 +270,46 @@ def groupAction : PTree Value → Value
   | .alt 0 (.seq [.tok _, .alt _ (.val v), .tok _]) => v
   | _ => .none
 
+def altNodes : List (PTree Value) → List Node
+  | [] => []
+  | .alt _ (.val (.node n)) :: rest => n :: altNodes rest
+  | _ :: rest => altNodes rest
+
+def optNode : PTree Value → Option Node
+  | .opt (some (.val (.node n))) => some n
+  | _ => none
+
+def sliceStep : PTree Value → Option Node
+  | .opt (some (.seq [_, d])) => optNode d
+  | _ => none
+
+def tupleAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .opt none, .tok _]) => .node (.tuple [] .Load sp)
+  | .alt 0 (.seq [.tok _, .opt (some (.seq [.val (.node y), .tok _, .opt none])), .tok _]) =>
+    .node (.tuple [y] .Load sp)
+  | .alt 0 (.seq [.tok _, .opt (some (.seq [.val (.node y), .tok _, .opt (some (.val (.nodes zs)))])), .tok _]) =>
+    .node (.tuple (y :: zs) .Load sp)
+  | _ => .none
+
+def listAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .opt none, .tok _]) => .node (.list [] .Load sp)
+  | .alt 0 (.seq [.tok _, .opt (some (.val (.nodes ns))), .tok _]) => .node (.list ns .Load sp)
+  | _ => .none
+
+def setAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.nodes ns), .tok _]) => .node (.set ns sp)
+  | _ => .none
+
+def slicesAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val v, .empty]) => v
+  | .alt 1 (.seq [.list items, .opt _]) => .node (.tuple (altNodes items) .Load sp)
+  | _ => .none
+
+def sliceAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [a, .tok _, b, c]) => .node (.slice (optNode a) (optNode b) (sliceStep c) sp)
+  | .alt 1 t => passOn t
+  | _ => .none
+
 def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
@@ -302,6 +345,11 @@ def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Val
   | .primary => primaryAction toks sp t
   | .atom => atomAction toks sp t
   | .group => groupAction t
+  | .tuple => tupleAction sp t
+  | .list => listAction sp t
+  | .set => setAction sp t
+  | .slices => slicesAction sp t
+  | .slice => sliceAction sp t
   | .compare_op_bitwise_or_pair => compareOperatorAction t
   | .eq_bitwise_or => comparePairAction .Eq 1 t
   | .noteq_bitwise_or => comparePairAction .NotEq 1 t

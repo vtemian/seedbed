@@ -29,6 +29,10 @@ import Proofs.Parser.YieldExpr
 import Proofs.Parser.Expressions
 import Proofs.Parser.StarNamedExpression
 import Proofs.Parser.StarNamedExpressions
+import Proofs.Parser.SlicesRule
+import Proofs.Parser.TupleRule
+import Proofs.Parser.ListRule
+import Proofs.Parser.ListCallee
 open Aeneas Aeneas.Std Result
 open seedbed_python seedbed_python.parser
 
@@ -78,6 +82,11 @@ structure AllSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
   expressions : RuleSpec st toks src .expressions parser.expression.parse_expressions b
   star_named_expression : RuleSpec st toks src .star_named_expression parser.expression.parse_star_named_expression b
   star_named_expressions : ListSpec st toks src .star_named_expressions parser.expression.parse_star_named_expressions b
+  tuple : RuleSpec st toks src .tuple parser.expression.parse_tuple b
+  list : RuleSpec st toks src .list parser.expression.parse_list b
+  set : RuleSpec st toks src .set parser.expression.parse_set b
+  slices : RuleSpec st toks src .slices parser.expression.parse_slices b
+  slice : RuleSpec st toks src .slice parser.display.parse_slice b
 
 theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (hs : StubsAgree st toks src) : ∀ b : Usize, AllSpec st toks src b := by
@@ -112,8 +121,8 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_factor_step st toks src b hr (fun c h => (ih c (by scalar_tac)).factor) (fun c h => (ih c (by scalar_tac)).power),
         parse_power_step st toks src b hr (fun c h => (ih c (by scalar_tac)).await_primary) (fun c h => (ih c (by scalar_tac)).factor),
         parse_await_primary_step st toks src b hr (fun c h => (ih c (by scalar_tac)).primary),
-        parse_primary_step st toks src b hr (fun c h => (ih c (by scalar_tac)).atom) (fun c _ => hs.genexp c) (fun c _ => hs.arguments c) (fun c _ => hs.slices c),
-        parse_atom_step st toks src b hr (fun c _ => hs.strings c) (fun c _ => hs.tuple c) (fun c h => (ih c (by scalar_tac)).group) (fun c _ => hs.genexp c) (fun c _ => hs.list c) (fun c _ => hs.listcomp c) (fun c _ => hs.dict c) (fun c _ => hs.set c) (fun c _ => hs.dictcomp c) (fun c _ => hs.setcomp c),
+        parse_primary_step st toks src b hr (fun c h => (ih c (by scalar_tac)).atom) (fun c _ => hs.genexp c) (fun c _ => hs.arguments c) (fun c h => (ih c (by scalar_tac)).slices),
+        parse_atom_step st toks src b hr (fun c _ => hs.strings c) (fun c h => (ih c (by scalar_tac)).tuple) (fun c h => (ih c (by scalar_tac)).group) (fun c _ => hs.genexp c) (fun c h => (ih c (by scalar_tac)).list) (fun c _ => hs.listcomp c) (fun c _ => hs.dict c) (fun c h => (ih c (by scalar_tac)).set) (fun c _ => hs.dictcomp c) (fun c _ => hs.setcomp c),
         parse_group_step st toks src b (fun c h => (ih c (by scalar_tac)).yield_expr) (fun c h => (ih c (by scalar_tac)).named_expression),
         parse_named_expression_step st toks src b (fun c h => (ih c (by scalar_tac)).assignment_expression) (fun c h => (ih c (by scalar_tac)).expression),
         parse_assignment_expression_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
@@ -131,7 +140,12 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_yield_expr_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression) (fun c h => (ih c (by scalar_tac)).star_expressions),
         parse_expressions_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
         parse_star_named_expression_step st toks src b hr (fun c h => (ih c (by scalar_tac)).bitwise_or) (fun c h => (ih c (by scalar_tac)).named_expression),
-        parse_star_named_expressions_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_named_expression)⟩
+        parse_star_named_expressions_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_named_expression),
+        parse_tuple_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_named_expression) (fun c h => (ih c (by scalar_tac)).star_named_expressions),
+        parse_list_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_named_expressions),
+        parse_set_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_named_expressions),
+        parse_slices_step st toks src b hr (fun c h => (ih c (by scalar_tac)).slice) (fun c _ => hs.starred_expression c),
+        parse_slice_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression) (fun c h => (ih c (by scalar_tac)).named_expression)⟩
   exact fun b => key b.val b rfl
 
 theorem parse_file_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -348,5 +362,30 @@ theorem parse_star_named_expressions_spec (st : Spec.Stubs) (toks : alloc.vec.Ve
     (hr : Room toks) (hs : StubsAgree st toks src) :
     ∀ b, ListSpec st toks src .star_named_expressions parser.expression.parse_star_named_expressions b :=
   fun b => (allSpec st toks src hr hs b).star_named_expressions
+
+theorem parse_tuple_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .tuple parser.expression.parse_tuple b :=
+  fun b => (allSpec st toks src hr hs b).tuple
+
+theorem parse_list_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .list parser.expression.parse_list b :=
+  fun b => (allSpec st toks src hr hs b).list
+
+theorem parse_set_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .set parser.expression.parse_set b :=
+  fun b => (allSpec st toks src hr hs b).set
+
+theorem parse_slices_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .slices parser.expression.parse_slices b :=
+  fun b => (allSpec st toks src hr hs b).slices
+
+theorem parse_slice_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .slice parser.display.parse_slice b :=
+  fun b => (allSpec st toks src hr hs b).slice
 
 end seedbed_python.parser
