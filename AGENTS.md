@@ -372,7 +372,7 @@ Enforced by `Cargo.toml` `[workspace.lints]`, `clippy.toml` and `tools/check_cor
 - Suppress a lint only with `#[expect(lint, reason = "...")]`, never `#[allow]`. If the lint is about
   dead code, delete the code. The one exception is a stub: `#[expect(dead_code, reason = "a stub
   until its rule is written")]` on a `parse_<rule>` function whose body is `not_yet()` and that no
-  rule calls yet. `make grammar` fails on `expect(dead_code)` anywhere else, and clippy fails when
+  rule calls yet. `make grammar` fails on `expect(dead_code)` anywhere else under `crates/`, and clippy fails when
   the stub gets a caller, so the attribute goes when the stub is called or written.
 - No comments of any kind: no `//`, no `/* */`, no `///` or `//!` doc comments. Names, types and
   small functions carry the meaning. This applies to config files, scripts and the Makefile too.
