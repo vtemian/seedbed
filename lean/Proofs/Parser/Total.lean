@@ -74,6 +74,18 @@ structure AllD (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → expression.parse_star_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_star_named_expressions : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_star_named_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄
+  parse_genexp : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_genexp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_listcomp : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_listcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_setcomp : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_setcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_dictcomp : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_dictcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_for_if_clauses : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → comprehension.parse_for_if_clauses src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄
+  parse_for_if_clause : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → comprehension.parse_for_if_clause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_simple_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -292,6 +304,42 @@ theorem parse_star_named_expressions_of (toks : alloc.vec.Vec token.Token) (b : 
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
     expression.parse_star_named_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄ :=
   hD.parse_star_named_expressions src s pos hg hp
+
+@[step]
+theorem parse_genexp_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_genexp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_genexp src s pos hg hp
+
+@[step]
+theorem parse_listcomp_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_listcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_listcomp src s pos hg hp
+
+@[step]
+theorem parse_setcomp_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_setcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_setcomp src s pos hg hp
+
+@[step]
+theorem parse_dictcomp_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_dictcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_dictcomp src s pos hg hp
+
+@[step]
+theorem parse_for_if_clauses_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    comprehension.parse_for_if_clauses src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄ :=
+  hD.parse_for_if_clauses src s pos hg hp
+
+@[step]
+theorem parse_for_if_clause_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    comprehension.parse_for_if_clause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_for_if_clause src s pos hg hp
 
 @[step]
 theorem parse_simple_stmt_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -1381,6 +1429,52 @@ theorem parse_compare_op_bitwise_or_pair_total (toks : alloc.vec.Vec token.Token
     auto_total
   | Err e => auto_total
 
+@[step]
+theorem repeat_for_if_clause_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hq : SeqOk toks q) :
+    comprehension.repeat_for_if_clause_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold comprehension.repeat_for_if_clause_loop
+  auto_total
+termination_by Usize.max - q.«end».val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem repeat_for_if_clause_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hq : SeqOk toks q) :
+    comprehension.repeat_for_if_clause src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold comprehension.repeat_for_if_clause
+  auto_total
+
+@[step]
+theorem repeat_if_condition_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hq : SeqOk toks q) :
+    comprehension.repeat_if_condition_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold comprehension.repeat_if_condition_loop
+  auto_total
+termination_by Usize.max - q.«end».val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem repeat_if_condition_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hq : SeqOk toks q) :
+    comprehension.repeat_if_condition src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold comprehension.repeat_if_condition
+  auto_total
+
+@[step]
+theorem genexp_element_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    expression.genexp_element src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.genexp_element
+  auto_total
+
+@[step]
+theorem clause_after_for_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (is_async : U32) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    comprehension.clause_after_for src s pos b is_async ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold comprehension.clause_after_for
+  auto_total
+
 theorem parse_dict_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
@@ -1429,6 +1523,88 @@ theorem parse_kvpair_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_hr :
     auto_kv
   | Err e => auto_total
 
+theorem parse_genexp_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    expression.parse_genexp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.parse_genexp
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_listcomp_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    expression.parse_listcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.parse_listcomp
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_setcomp_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    expression.parse_setcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.parse_setcomp
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_dictcomp_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    expression.parse_dictcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.parse_dictcomp
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_kv
+  | Err e => auto_total
+
+theorem parse_for_if_clauses_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    comprehension.parse_for_if_clauses src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄ := by
+  unfold comprehension.parse_for_if_clauses
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    step as ⟨cf, hcf⟩
+    cases cf with
+    | Continue w =>
+      have hw : w = v := by simp_all [unbranch]
+      subst hw
+      simp only []
+      step with repeat_for_if_clause_total toks w src s ⟨alloc.vec.Vec.new tree.NodeId, pos⟩ hg hD hr
+        (by unfold SeqOk; exact ⟨hp, Nat.zero_le _⟩) as ⟨r1, s1, g1, g2, g3⟩
+      clear hD ih hr0 hcf
+      auto_list
+    | Break e => auto_list
+  | Err e => auto_list
+
+theorem parse_for_if_clause_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    comprehension.parse_for_if_clause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold comprehension.parse_for_if_clause
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
 theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Usize), b.val = n → AllD toks b := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -1471,6 +1647,12 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_kvpair := parse_kvpair_total toks b hr ih',
       parse_star_named_expression := parse_star_named_expression_total toks b hr ih',
       parse_star_named_expressions := parse_star_named_expressions_total toks b hr ih',
+      parse_genexp := parse_genexp_total toks b hr ih',
+      parse_listcomp := parse_listcomp_total toks b hr ih',
+      parse_setcomp := parse_setcomp_total toks b hr ih',
+      parse_dictcomp := parse_dictcomp_total toks b hr ih',
+      parse_for_if_clauses := parse_for_if_clauses_total toks b hr ih',
+      parse_for_if_clause := parse_for_if_clause_total toks b hr ih',
       parse_simple_stmt := parse_simple_stmt_total toks b hr ih',
       parse_raise_stmt := parse_raise_stmt_total toks b hr ih',
       parse_compare_op_bitwise_or_pair := parse_compare_op_bitwise_or_pair_total toks b hr ih',
@@ -1547,6 +1729,18 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → expression.parse_star_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_star_named_expressions : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_star_named_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄
+  parse_genexp : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_genexp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_listcomp : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_listcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_setcomp : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_setcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_dictcomp : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_dictcomp src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_for_if_clauses : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → comprehension.parse_for_if_clauses src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄
+  parse_for_if_clause : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → comprehension.parse_for_if_clause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_simple_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -1605,6 +1799,18 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → expression.factor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   binary : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary), Good toks s →
     pos.val ≤ toks.val.length → expression.binary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  genexp_element : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.genexp_element src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  clause_after_for : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (is_async : U32), Good toks s →
+    pos.val ≤ toks.val.length → comprehension.clause_after_for src s pos b is_async ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  repeat_for_if_clause_loop : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    comprehension.repeat_for_if_clause_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  repeat_for_if_clause : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    comprehension.repeat_for_if_clause src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  repeat_if_condition_loop : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    comprehension.repeat_if_condition_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  repeat_if_condition : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    comprehension.repeat_if_condition src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
   repeat_separated_loop : ∀ (src : Slice U8) (s : Parser) (which : Separated) (q : Sequence), Good toks s → SeqOk toks q →
     repeat_separated_loop src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
   keyword_statements : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -1692,6 +1898,18 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     parse_kvpair := hD.parse_kvpair,
     parse_star_named_expression := hD.parse_star_named_expression,
     parse_star_named_expressions := hD.parse_star_named_expressions,
+    parse_genexp := hD.parse_genexp,
+    parse_listcomp := hD.parse_listcomp,
+    parse_setcomp := hD.parse_setcomp,
+    parse_dictcomp := hD.parse_dictcomp,
+    parse_for_if_clauses := hD.parse_for_if_clauses,
+    parse_for_if_clause := hD.parse_for_if_clause,
+    genexp_element := fun src s pos hg hp => genexp_element_total toks b src s pos hg hD hr hp,
+    clause_after_for := fun src s pos is_async hg hp => clause_after_for_total toks b src s pos is_async hg hD hr hp,
+    repeat_for_if_clause_loop := fun src s q hg hq => repeat_for_if_clause_loop_total toks b src s q hg hD hr hq,
+    repeat_for_if_clause := fun src s q hg hq => repeat_for_if_clause_total toks b src s q hg hD hr hq,
+    repeat_if_condition_loop := fun src s q hg hq => repeat_if_condition_loop_total toks b src s q hg hD hr hq,
+    repeat_if_condition := fun src s q hg hq => repeat_if_condition_total toks b src s q hg hD hr hq,
     parse_simple_stmt := hD.parse_simple_stmt,
     parse_raise_stmt := hD.parse_raise_stmt,
     parse_compare_op_bitwise_or_pair := hD.parse_compare_op_bitwise_or_pair,

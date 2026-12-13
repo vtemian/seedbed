@@ -121,7 +121,7 @@ impl ComprehensionRule {
         budget: usize,
     ) -> Step<RuleValue> {
         match self {
-            Self::ForIfClauses => from_node(comprehension::parse_for_if_clauses(
+            Self::ForIfClauses => from_nodes(comprehension::parse_for_if_clauses(
                 source, state, pos, budget,
             )),
             Self::ForIfClause => from_node(comprehension::parse_for_if_clause(

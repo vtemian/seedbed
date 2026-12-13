@@ -70,3 +70,9 @@ parse_dict_spec
 parse_double_starred_kvpairs_spec
 parse_double_starred_kvpair_spec
 parse_kvpair_spec
+parse_genexp_spec
+parse_listcomp_spec
+parse_setcomp_spec
+parse_dictcomp_spec
+parse_for_if_clauses_spec
+parse_for_if_clause_spec

@@ -6,10 +6,7 @@ namespace seedbed_python.parser
 
 structure StubsAgree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) : Prop where
   strings : ∀ b, RuleSpec st toks src .strings expression.parse_strings b
-  genexp : ∀ b, RuleSpec st toks src .genexp expression.parse_genexp b
-  listcomp : ∀ b, RuleSpec st toks src .listcomp expression.parse_listcomp b
-  dictcomp : ∀ b, RuleSpec st toks src .dictcomp expression.parse_dictcomp b
-  setcomp : ∀ b, RuleSpec st toks src .setcomp expression.parse_setcomp b
+  star_targets : ∀ b, RuleSpec st toks src .star_targets target.parse_star_targets b
   lambdef : ∀ b, RuleSpec st toks src .lambdef expression.parse_lambdef b
   assignment : ∀ b, RuleSpec st toks src .assignment statement.parse_assignment b
   type_alias : ∀ b, RuleSpec st toks src .type_alias statement.parse_type_alias b
@@ -30,14 +27,8 @@ theorem stubsAgree_noMatch (toks : alloc.vec.Vec token.Token) (src : Slice U8) :
     StubsAgree Spec.noMatchStubs toks src where
   strings := stub_rule_spec toks src .strings rfl expression.parse_strings
     (fun _ _ _ _ => by simp [expression.parse_strings, not_yet, no_match])
-  genexp := stub_rule_spec toks src .genexp rfl expression.parse_genexp
-    (fun _ _ _ _ => by simp [expression.parse_genexp, not_yet, no_match])
-  listcomp := stub_rule_spec toks src .listcomp rfl expression.parse_listcomp
-    (fun _ _ _ _ => by simp [expression.parse_listcomp, not_yet, no_match])
-  dictcomp := stub_rule_spec toks src .dictcomp rfl expression.parse_dictcomp
-    (fun _ _ _ _ => by simp [expression.parse_dictcomp, not_yet, no_match])
-  setcomp := stub_rule_spec toks src .setcomp rfl expression.parse_setcomp
-    (fun _ _ _ _ => by simp [expression.parse_setcomp, not_yet, no_match])
+  star_targets := stub_rule_spec toks src .star_targets rfl target.parse_star_targets
+    (fun _ _ _ _ => by simp [target.parse_star_targets, not_yet, no_match])
   lambdef := stub_rule_spec toks src .lambdef rfl expression.parse_lambdef
     (fun _ _ _ _ => by simp [expression.parse_lambdef, not_yet, no_match])
   assignment := stub_rule_spec toks src .assignment rfl statement.parse_assignment

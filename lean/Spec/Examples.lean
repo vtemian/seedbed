@@ -13,8 +13,7 @@ def check (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome
 def testBody : Rule → Peg Rule
   | .arguments => .choice [.seq [.ref .expression, .ahead (.tok .Rpar)]]
   | .slices => .choice [.seq [.ref .expression]]
-  | .genexp => .choice [.seq [.tok .Lpar, .ref .named_expression, .tok .KwFor, .tok .Name,
-      .tok .KwIn, .ref .disjunction, .tok .Rpar]]
+  | .star_targets => .choice [.seq [.tok .Name]]
   | .compound_stmt => .choice [.seq [.tok .KwIf, .ref .named_expression, .tok .Colon,
       .ref .simple_stmts]]
   | _ => Peg.never
@@ -24,8 +23,7 @@ def testAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Valu
   match r, t with
   | .arguments, .alt 0 (.seq [.val (.node n), .empty]) => .args [n] []
   | .slices, .alt 0 (.seq [.val v]) => v
-  | .genexp, .alt 0 (.seq [.tok _, .val (.node e), .tok _, .tok i, .tok _, .val (.node it), .tok _]) =>
-    .node (.ext "GeneratorExp" [e, .name .Store (tokSpan toks i), it] sp)
+  | .star_targets, .alt 0 (.seq [.tok i]) => .node (.name .Store (tokSpan toks i))
   | .compound_stmt, .alt 0 (.seq [.tok _, .val (.node c), .tok _, .val (.nodes b)]) =>
     .node (.ext "If" (c :: b) sp)
   | _, _ => .none
@@ -261,7 +259,12 @@ example : (match checkStubs "f(x)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3),
   decide +kernel
 
 example : (match checkStubs "f(x for y in z)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.KwFor, 4, 7), (.Name, 8, 9), (.KwIn, 10, 12), (.Name, 13, 14), (.Rpar, 14, 15), (.Newline, 15, 15), (.EndOfFile, 15, 15)] with
-    | some (.matched (.node (.module [.expr (.call (.name .Load ⟨0, 1⟩) [.ext "GeneratorExp" [.name .Load ⟨2, 3⟩, .name .Store ⟨8, 9⟩, .name .Load ⟨13, 14⟩] ⟨1, 15⟩] [] ⟨0, 15⟩) ⟨0, 15⟩])) 10) => true
+    | some (.matched (.node (.module [.expr (.call (.name .Load ⟨0, 1⟩) [.ext "GeneratorExp" [.name .Load ⟨2, 3⟩, .comprehension (.name .Store ⟨8, 9⟩) (.name .Load ⟨13, 14⟩) [] 0 ⟨4, 14⟩] ⟨1, 15⟩] [] ⟨0, 15⟩) ⟨0, 15⟩])) 10) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match checkStubs "[x async for y in z if w]" [(.Lsqb, 0, 1), (.Name, 1, 2), (.KwAsync, 3, 8), (.KwFor, 9, 12), (.Name, 13, 14), (.KwIn, 15, 17), (.Name, 18, 19), (.KwIf, 20, 22), (.Name, 23, 24), (.Rsqb, 24, 25), (.Newline, 25, 25), (.EndOfFile, 25, 25)] with
+    | some (.matched (.node (.module [.expr (.ext "ListComp" [.name .Load ⟨1, 2⟩, .comprehension (.name .Store ⟨13, 14⟩) (.name .Load ⟨18, 19⟩) [.name .Load ⟨23, 24⟩] 1 ⟨3, 24⟩] ⟨0, 25⟩) ⟨0, 25⟩])) 12) => true
     | _ => false) = true := by
   decide +kernel
 

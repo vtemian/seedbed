@@ -119,12 +119,6 @@ tstring_middle
 tstring
 string
 strings
-for_if_clauses
-for_if_clause
-listcomp
-setcomp
-genexp
-dictcomp
 arguments
 args
 kwargs

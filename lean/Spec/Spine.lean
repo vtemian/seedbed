@@ -44,6 +44,12 @@ def Rule.written : Rule → Option (Peg Rule)
   | .double_starred_kvpairs => some Body.double_starred_kvpairs
   | .double_starred_kvpair => some Body.double_starred_kvpair
   | .kvpair => some Body.kvpair
+  | .for_if_clauses => some Body.for_if_clauses
+  | .for_if_clause => some Body.for_if_clause
+  | .listcomp => some Body.listcomp
+  | .setcomp => some Body.setcomp
+  | .genexp => some Body.genexp
+  | .dictcomp => some Body.dictcomp
   | .compare_op_bitwise_or_pair => some Body.compare_op_bitwise_or_pair
   | .eq_bitwise_or => some Body.eq_bitwise_or
   | .noteq_bitwise_or => some Body.noteq_bitwise_or

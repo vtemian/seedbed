@@ -805,7 +805,6 @@ theorem run_adv {adv : R → Bool} (hg : ∀ r, adv r = true → (g.body r).mayS
 
 end
 
-
 theorem Rule.mem_all (r : Rule) : r ∈ Rule.all := by
   cases r <;> decide
 
