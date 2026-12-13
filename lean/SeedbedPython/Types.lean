@@ -667,7 +667,7 @@ structure tree.Tree where
   root : tree.NodeId
 
 /-- [seedbed_python::parser::Memo]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 33:0-37:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 45:0-49:1 -/
 @[discriminant isize]
 inductive parser.Memo where
 | Unknown : parser.Memo
@@ -675,7 +675,7 @@ inductive parser.Memo where
 | Matched : tree.NodeId → Std.Usize → parser.Memo
 
 /-- [seedbed_python::parser::MemoRow]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 59:0-75:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 71:0-87:1 -/
 structure parser.MemoRow where
   simple_stmt : parser.Memo
   star_expression : parser.Memo
@@ -694,14 +694,14 @@ structure parser.MemoRow where
   primary : parser.Memo
 
 /-- [seedbed_python::parser::Parser]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 14:0-18:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 26:0-30:1 -/
 structure parser.Parser where
   tokens : alloc.vec.Vec token.Token
   arena : tree.Tree
   memo : alloc.vec.Vec parser.MemoRow
 
 /-- [seedbed_python::parser::Hit]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 20:0-23:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 32:0-35:1 -/
 structure parser.Hit (T : Type _) where
   value : T
   «end» : Std.Usize
@@ -740,13 +740,13 @@ structure parser.expression.Comparisons where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Sequence]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 27:0-30:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 39:0-42:1 -/
 structure parser.Sequence where
   items : alloc.vec.Vec tree.NodeId
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 78:0-83:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 90:0-95:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -755,7 +755,7 @@ inductive parser.Separated where
 | SemiSimpleStmt : parser.Separated
 
 /-- [seedbed_python::parser::Memoized]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 40:0-56:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 52:0-68:1 -/
 @[discriminant isize]
 inductive parser.Memoized where
 | SimpleStmt : parser.Memoized

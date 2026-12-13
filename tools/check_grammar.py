@@ -151,6 +151,18 @@ def check_theorems(lean: str, path: Path, shown: str) -> list[str]:
     ]
 
 
+def check_dead_code(root: Path) -> list[str]:
+    rows = []
+    allowed = re.compile(r"\s*(pub(\([a-z]+\))? )?fn \w+\([^{;]*\{\s*not_yet\(")
+    for path in sorted(root.rglob("*.rs")):
+        text = path.read_text()
+        for found in re.finditer(r"#\[expect\(\s*dead_code\b[^\]]*\]", text):
+            if allowed.match(text, found.end()) is None:
+                line = text.count("\n", 0, found.start()) + 1
+                rows.append(f"{path.relative_to(ROOT)}:{line}: `expect(dead_code)` is only allowed on a `not_yet` stub")
+    return rows
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Every grammar rule has a parse function and a proof.")
     parser.add_argument("--list", action="store_true")
@@ -171,6 +183,7 @@ def main() -> int:
     rows += check_listed(wanted, functions, str(functions.relative_to(ROOT)))
     rows += check_listed(wanted, proofs, str(proofs.relative_to(ROOT)))
     rows += check_theorems(lean, theorems, str(theorems.relative_to(ROOT)))
+    rows += check_dead_code(PARSER)
     for row in rows:
         print(row)
     return 1 if rows else 0

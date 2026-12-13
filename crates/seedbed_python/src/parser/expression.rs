@@ -1230,3 +1230,133 @@ pub(super) fn parse_yield_expr(
 ) -> Step<NodeId> {
     not_yet()
 }
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_eq_bitwise_or(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_noteq_bitwise_or(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_lte_bitwise_or(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_lt_bitwise_or(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_gte_bitwise_or(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_gt_bitwise_or(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_notin_bitwise_or(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_in_bitwise_or(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_isnot_bitwise_or(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_is_bitwise_or(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_expressions(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_star_named_expressions(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
+
+#[expect(dead_code, reason = "a stub until its rule is written")]
+pub(super) fn parse_star_named_expression(
+    _source: &[u8],
+    _state: &mut Parser,
+    _pos: usize,
+    _budget: usize,
+) -> Step<NodeId> {
+    not_yet()
+}
