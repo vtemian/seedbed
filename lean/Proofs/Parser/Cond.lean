@@ -53,15 +53,15 @@ theorem ifexp_means (l : View) (id test body orelse : tree.NodeId) (range : text
   obtain ⟨k2, e2⟩ := h2
   obtain ⟨k3, e3⟩ := h3
   refine ⟨max (max k1 k2) k3 + 1, ?_⟩
-  have m1 : meaning ⟨l.nodes ++ [⟨.Expr (.IfExp test body orelse), range⟩], l.lists, l.ops⟩
+  have m1 : meaning ⟨l.nodes ++ [⟨.Expr (.IfExp test body orelse), range⟩], l.lists, l.ops, l.olists⟩
       (max (max k1 k2) k3) test = some tv :=
     meaning_le_gen (View.Sub.push l ⟨.Expr (.IfExp test body orelse), range⟩) k1 _
       (Nat.le_trans (Nat.le_max_left k1 k2) (Nat.le_max_left _ k3)) test tv e1
-  have m2 : meaning ⟨l.nodes ++ [⟨.Expr (.IfExp test body orelse), range⟩], l.lists, l.ops⟩
+  have m2 : meaning ⟨l.nodes ++ [⟨.Expr (.IfExp test body orelse), range⟩], l.lists, l.ops, l.olists⟩
       (max (max k1 k2) k3) body = some bv :=
     meaning_le_gen (View.Sub.push l ⟨.Expr (.IfExp test body orelse), range⟩) k2 _
       (Nat.le_trans (Nat.le_max_right k1 k2) (Nat.le_max_left _ k3)) body bv e2
-  have m3 : meaning ⟨l.nodes ++ [⟨.Expr (.IfExp test body orelse), range⟩], l.lists, l.ops⟩
+  have m3 : meaning ⟨l.nodes ++ [⟨.Expr (.IfExp test body orelse), range⟩], l.lists, l.ops, l.olists⟩
       (max (max k1 k2) k3) orelse = some ov :=
     meaning_le_gen (View.Sub.push l ⟨.Expr (.IfExp test body orelse), range⟩) k3 _
       (Nat.le_max_right _ _) orelse ov e3

@@ -1,4 +1,4 @@
-import Proofs.Parser.Helpers
+import Proofs.Parser.OptList
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -62,6 +62,14 @@ structure AllD (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → expression.parse_slices src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_slice : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → display.parse_slice src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_dict : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_dict src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_double_starred_kvpairs : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → display.parse_double_starred_kvpairs src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
+  parse_double_starred_kvpair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → display.parse_double_starred_kvpair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
+  parse_kvpair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → display.parse_kvpair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   parse_star_named_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_star_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_star_named_expressions : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -248,6 +256,30 @@ theorem parse_slice_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Sli
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
     display.parse_slice src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_slice src s pos hg hp
+
+@[step]
+theorem parse_dict_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_dict src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_dict src s pos hg hp
+
+@[step]
+theorem parse_double_starred_kvpairs_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    display.parse_double_starred_kvpairs src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ :=
+  hD.parse_double_starred_kvpairs src s pos hg hp
+
+@[step]
+theorem parse_double_starred_kvpair_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    display.parse_double_starred_kvpair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ :=
+  hD.parse_double_starred_kvpair src s pos hg hp
+
+@[step]
+theorem parse_kvpair_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    display.parse_kvpair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ :=
+  hD.parse_kvpair src s pos hg hp
 
 @[step]
 theorem parse_star_named_expression_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -456,6 +488,27 @@ elab "cases_pair" : tactic => do
           return
     throwError "no pair in context"
 
+open Lean Meta Elab Tactic in
+elab "cases_hit" : tactic => do
+  let goal ← getMainGoal
+  goal.withContext do
+    for decl in ← getLCtx do
+      if !decl.isImplementationDetail then
+        let ty ← whnf decl.type
+        if ty.isAppOf ``Hit then
+          let subgoals ← goal.cases decl.fvarId
+          replaceMainGoal (subgoals.map (·.mvarId)).toList
+          return
+    throwError "no hit in context"
+
+syntax "auto_kv" : tactic
+macro_rules
+  | `(tactic| auto_kv) => `(tactic| (step*; all_goals first
+    | close_post
+    | close_side
+    | (cases_hit; cases_pair; (try dsimp only); auto_kv)
+    | (split <;> auto_kv)))
+
 syntax "auto_pair" : tactic
 macro_rules
   | `(tactic| auto_pair) => `(tactic| (step*; all_goals first | close_post | close_side | (cases_pair; (try dsimp only); auto_pair) | (split <;> auto_pair)))
@@ -503,6 +556,51 @@ theorem slice_range_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : 
     display.slice_range src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold display.slice_range
   auto_pair
+
+@[step]
+theorem singleton_optional_spec (key : Option tree.NodeId) :
+    display.singleton_optional key ⦃ v => v.val.length = 1 ⦄ := by
+  unfold display.singleton_optional
+  step*
+
+@[step]
+theorem unpacked_pair_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
+    display.unpacked_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold display.unpacked_pair
+  auto_kv
+
+@[step]
+theorem comma_pair_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
+    display.comma_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold display.comma_pair
+  step*
+  all_goals first
+    | close_post
+    | close_side
+    | exact ⟨by assumption, by assumption, HitEnd.shift (by assumption) (by scalar_tac)⟩
+
+@[step]
+theorem repeat_pairs_loop_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (s : Parser) (b : Usize) (q : display.PairSequence) (hg : Good toks s)
+    (hD : AllD toks b) (hr : Room toks) (hq : PairSeqOk toks q) :
+    display.repeat_pairs_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ q', r = .Ok q' → PairSeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ⦄ := by
+  unfold display.repeat_pairs_loop
+  step*
+  all_goals first | close_post | close_side | (rcases hit with ⟨⟨o, ni⟩, e⟩; auto_total)
+termination_by Usize.max - q.«end».val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem repeat_pairs_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (s : Parser) (b : Usize) (q : display.PairSequence) (hg : Good toks s)
+    (hD : AllD toks b) (hr : Room toks) (hq : PairSeqOk toks q) :
+    display.repeat_pairs src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ q', r = .Ok q' → PairSeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ⦄ := by
+  unfold display.repeat_pairs
+  exact repeat_pairs_loop_total toks src s b q hg hD hr hq
 
 @[step]
 theorem repeat_star_named_expression_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize)
@@ -1283,6 +1381,54 @@ theorem parse_compare_op_bitwise_or_pair_total (toks : alloc.vec.Vec token.Token
     auto_total
   | Err e => auto_total
 
+theorem parse_dict_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    expression.parse_dict src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.parse_dict
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_kv
+  | Err e => auto_total
+
+theorem parse_double_starred_kvpairs_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    display.parse_double_starred_kvpairs src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold display.parse_double_starred_kvpairs
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_kv
+  | Err e => auto_total
+
+theorem parse_double_starred_kvpair_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    display.parse_double_starred_kvpair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold display.parse_double_starred_kvpair
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_kv
+  | Err e => auto_total
+
+theorem parse_kvpair_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    display.parse_kvpair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold display.parse_kvpair
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_kv
+  | Err e => auto_total
+
 theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Usize), b.val = n → AllD toks b := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -1319,6 +1465,10 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_set := parse_set_total toks b hr ih',
       parse_slices := parse_slices_total toks b hr ih',
       parse_slice := parse_slice_total toks b hr ih',
+      parse_dict := parse_dict_total toks b hr ih',
+      parse_double_starred_kvpairs := parse_double_starred_kvpairs_total toks b hr ih',
+      parse_double_starred_kvpair := parse_double_starred_kvpair_total toks b hr ih',
+      parse_kvpair := parse_kvpair_total toks b hr ih',
       parse_star_named_expression := parse_star_named_expression_total toks b hr ih',
       parse_star_named_expressions := parse_star_named_expressions_total toks b hr ih',
       parse_simple_stmt := parse_simple_stmt_total toks b hr ih',
@@ -1385,6 +1535,14 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → expression.parse_slices src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_slice : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → display.parse_slice src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_dict : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_dict src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_double_starred_kvpairs : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → display.parse_double_starred_kvpairs src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
+  parse_double_starred_kvpair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → display.parse_double_starred_kvpair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
+  parse_kvpair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → display.parse_kvpair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   parse_star_named_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_star_named_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_star_named_expressions : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -1528,6 +1686,10 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     parse_set := hD.parse_set,
     parse_slices := hD.parse_slices,
     parse_slice := hD.parse_slice,
+    parse_dict := hD.parse_dict,
+    parse_double_starred_kvpairs := hD.parse_double_starred_kvpairs,
+    parse_double_starred_kvpair := hD.parse_double_starred_kvpair,
+    parse_kvpair := hD.parse_kvpair,
     parse_star_named_expression := hD.parse_star_named_expression,
     parse_star_named_expressions := hD.parse_star_named_expressions,
     parse_simple_stmt := hD.parse_simple_stmt,

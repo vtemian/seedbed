@@ -119,10 +119,6 @@ tstring_middle
 tstring
 string
 strings
-dict
-double_starred_kvpairs
-double_starred_kvpair
-kvpair
 for_if_clauses
 for_if_clause
 listcomp

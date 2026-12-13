@@ -1,9 +1,17 @@
-use super::action::finish;
-use super::expression::{parse_expression, parse_named_expression};
-use super::{Parser, Step, at, descend, no_match, not_yet};
+use alloc::vec::Vec;
+
+use super::action::{finish, singleton_seq};
+use super::expression::{parse_bitwise_or, parse_expression, parse_named_expression};
+use super::{Parser, Step, at, descend, matched, no_match, optional};
 use crate::error::ParseError;
 use crate::token::TokenKind;
 use crate::tree::{Expr, NodeId, NodeKind};
+
+struct PairSequence {
+    keys: Vec<Option<NodeId>>,
+    values: Vec<NodeId>,
+    end: usize,
+}
 
 pub(super) fn parse_slice(
     source: &[u8],
@@ -56,28 +64,115 @@ fn slice_step(
 }
 
 pub(super) fn parse_double_starred_kvpairs(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(Vec<Option<NodeId>>, Vec<NodeId>)> {
+    let budget = descend(state, pos, budget)?;
+    let found = parse_double_starred_kvpair(source, state, pos, budget)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    let start = PairSequence {
+        keys: singleton_optional(first.value.0),
+        values: singleton_seq(first.value.1),
+        end: first.end,
+    };
+    let sequence = repeat_pairs(source, state, budget, start)?;
+    let end = optional(state, sequence.end, TokenKind::Comma);
+    matched((sequence.keys, sequence.values), end)
+}
+
+#[expect(
+    clippy::vec_init_then_push,
+    reason = "vec! has no model in the Aeneas library"
+)]
+fn singleton_optional(key: Option<NodeId>) -> Vec<Option<NodeId>> {
+    let mut keys = Vec::new();
+    keys.push(key);
+    keys
+}
+
+fn repeat_pairs(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: PairSequence,
+) -> Result<PairSequence, ParseError> {
+    let mut sequence = sequence;
+    loop {
+        let found = comma_pair(source, state, sequence.end, budget)?;
+        match found {
+            Some(hit) if hit.end > sequence.end => {
+                sequence.keys.push(hit.value.0);
+                sequence.values.push(hit.value.1);
+                sequence.end = hit.end;
+            }
+            Some(_) | None => return Ok(sequence),
+        }
+    }
+}
+
+fn comma_pair(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(Option<NodeId>, NodeId)> {
+    if !at(state, pos, TokenKind::Comma) {
+        return no_match();
+    }
+    parse_double_starred_kvpair(source, state, pos + 1, budget)
 }
 
 pub(super) fn parse_double_starred_kvpair(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(Option<NodeId>, NodeId)> {
+    let budget = descend(state, pos, budget)?;
+    let found = unpacked_pair(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_kvpair(source, state, pos, budget)
+}
+
+fn unpacked_pair(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(Option<NodeId>, NodeId)> {
+    if !at(state, pos, TokenKind::DoubleStar) {
+        return no_match();
+    }
+    let found = parse_bitwise_or(source, state, pos + 1, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    matched((None, value.value), value.end)
 }
 
 pub(super) fn parse_kvpair(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(Option<NodeId>, NodeId)> {
+    let budget = descend(state, pos, budget)?;
+    let found = parse_expression(source, state, pos, budget)?;
+    let Some(key) = found else {
+        return no_match();
+    };
+    if !at(state, key.end, TokenKind::Colon) {
+        return no_match();
+    }
+    let found = parse_expression(source, state, key.end + 1, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    matched((Some(key.value), value.value), value.end)
 }

@@ -14,6 +14,8 @@ WRAPPERS = {
     "Vec<NodeId>": "from_nodes",
     "(CmpOperator, NodeId)": "from_comparison",
     "(Vec<NodeId>, Vec<NodeId>)": "from_arguments",
+    "(Option<NodeId>, NodeId)": "from_pair",
+    "(Vec<Option<NodeId>>, Vec<NodeId>)": "from_pairs",
 }
 SIGNATURE = re.compile(r"fn parse_(\w+)\(\s*_?source: &\[u8\],\s*_?state: &mut Parser,\s*_?pos: usize,\s*_?budget: usize,\s*\) -> Step<(.*)> \{")
 

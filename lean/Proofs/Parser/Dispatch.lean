@@ -46,7 +46,8 @@ attribute [step] parse_file_total parse_star_expressions_total parse_star_expres
   parse_primary_total parse_atom_total parse_group_total parse_simple_stmt_total
   parse_raise_stmt_total parse_yield_expr_total parse_tuple_total parse_list_total
   parse_set_total parse_slices_total parse_slice_total parse_star_named_expression_total
-  parse_star_named_expressions_total
+  parse_star_named_expressions_total parse_dict_total parse_double_starred_kvpairs_total
+  parse_double_starred_kvpair_total parse_kvpair_total
 
 @[step]
 theorem from_node_spec (step : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) :
@@ -99,6 +100,39 @@ theorem from_arguments_spec
       (Option (Hit (alloc.vec.Vec tree.NodeId × alloc.vec.Vec tree.NodeId))) error.ParseError) :
     from_arguments step ⦃ r => ∀ toks pos, HitEnd toks pos step → HitEnd toks pos r ⦄ := by
   unfold from_arguments
+  step as ⟨cf, hcf⟩
+  cases cf with
+  | Continue v =>
+    cases v with
+    | none => step*; simp_all [HitEnd, unbranch]
+    | some hit =>
+      rcases hit with ⟨⟨v1, v2⟩, e⟩
+      step*
+      simp_all [HitEnd, unbranch]
+  | Break e => step*; simp_all [HitEnd, unbranch]
+
+@[step]
+theorem from_pair_spec
+    (step : core.result.Result (Option (Hit (Option tree.NodeId × tree.NodeId))) error.ParseError) :
+    from_pair step ⦃ r => ∀ toks pos, HitEnd toks pos step → HitEnd toks pos r ⦄ := by
+  unfold from_pair
+  step as ⟨cf, hcf⟩
+  cases cf with
+  | Continue v =>
+    cases v with
+    | none => step*; simp_all [HitEnd, unbranch]
+    | some hit =>
+      rcases hit with ⟨⟨v1, v2⟩, e⟩
+      step*
+      simp_all [HitEnd, unbranch]
+  | Break e => step*; simp_all [HitEnd, unbranch]
+
+@[step]
+theorem from_pairs_spec
+    (step : core.result.Result
+      (Option (Hit (alloc.vec.Vec (Option tree.NodeId) × alloc.vec.Vec tree.NodeId))) error.ParseError) :
+    from_pairs step ⦃ r => ∀ toks pos, HitEnd toks pos step → HitEnd toks pos r ⦄ := by
+  unfold from_pairs
   step as ⟨cf, hcf⟩
   cases cf with
   | Continue v =>

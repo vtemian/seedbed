@@ -1,7 +1,7 @@
 use super::{
     Parser, RuleValue, Step, argument, compound, comprehension, definition, display, expression,
-    from_arguments, from_comparison, from_node, from_nodes, import, lambda, parameter, pattern,
-    statement, string, target, type_param,
+    from_arguments, from_comparison, from_node, from_nodes, from_pair, from_pairs, import, lambda,
+    parameter, pattern, statement, string, target, type_param,
 };
 
 #[derive(Clone, Copy)]
@@ -184,13 +184,13 @@ impl DisplayRule {
     ) -> Step<RuleValue> {
         match self {
             Self::SliceRule => from_node(display::parse_slice(source, state, pos, budget)),
-            Self::DoubleStarredKvpairs => from_node(display::parse_double_starred_kvpairs(
+            Self::DoubleStarredKvpairs => from_pairs(display::parse_double_starred_kvpairs(
                 source, state, pos, budget,
             )),
-            Self::DoubleStarredKvpair => from_node(display::parse_double_starred_kvpair(
+            Self::DoubleStarredKvpair => from_pair(display::parse_double_starred_kvpair(
                 source, state, pos, budget,
             )),
-            Self::Kvpair => from_node(display::parse_kvpair(source, state, pos, budget)),
+            Self::Kvpair => from_pair(display::parse_kvpair(source, state, pos, budget)),
         }
     }
 }

@@ -22,9 +22,9 @@ theorem compare_means (l : View) (id left : tree.NodeId) (opsl : tree.CmpOperato
     (hcl : slice l.lists cl.start.val cl.len.val = some cids) (hm : cids.mapM (meaning l k) = some cvs) :
     Means (l.push ⟨.Expr (.Compare left opsl cl), range⟩) id (.compare lv ops cvs (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
-  have hm' : cids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Compare left opsl cl), range⟩], l.lists, l.ops⟩ k) = some cvs :=
+  have hm' : cids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Compare left opsl cl), range⟩], l.lists, l.ops, l.olists⟩ k) = some cvs :=
     listMapM_le (fun a => meaning_le (View.Sub.push l ⟨.Expr (.Compare left opsl cl), range⟩) k a) cids cvs hm
-  have hl' : meaning ⟨l.nodes ++ [⟨.Expr (.Compare left opsl cl), range⟩], l.lists, l.ops⟩ k left = some lv :=
+  have hl' : meaning ⟨l.nodes ++ [⟨.Expr (.Compare left opsl cl), range⟩], l.lists, l.ops, l.olists⟩ k left = some lv :=
     meaning_le (View.Sub.push l ⟨.Expr (.Compare left opsl cl), range⟩) k left lv hl
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,

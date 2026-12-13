@@ -40,6 +40,10 @@ def Rule.written : Rule → Option (Peg Rule)
   | .set => some Body.set
   | .slices => some Body.slices
   | .slice => some Body.slice
+  | .dict => some Body.dict
+  | .double_starred_kvpairs => some Body.double_starred_kvpairs
+  | .double_starred_kvpair => some Body.double_starred_kvpair
+  | .kvpair => some Body.kvpair
   | .compare_op_bitwise_or_pair => some Body.compare_op_bitwise_or_pair
   | .eq_bitwise_or => some Body.eq_bitwise_or
   | .noteq_bitwise_or => some Body.noteq_bitwise_or
