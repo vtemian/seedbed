@@ -315,6 +315,26 @@ theorem unary_token_spec (w : expression.Unary) : expression.unary_token w ⦃ _
   cases w <;> simp [expression.unary_token]
 
 @[step]
+theorem compare_first_token_spec (w : expression.Compare) : expression.compare_first_token w ⦃ _ => True ⦄ := by
+  cases w <;> simp [expression.compare_first_token]
+
+@[step]
+theorem compare_second_token_spec (w : expression.Compare) : expression.compare_second_token w ⦃ _ => True ⦄ := by
+  cases w <;> simp [expression.compare_second_token]
+
+@[step]
+theorem compare_operator_spec (w : expression.Compare) : expression.compare_operator w ⦃ _ => True ⦄ := by
+  cases w <;> simp [expression.compare_operator]
+
+@[step]
+theorem compare_operand_start_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
+    (w : expression.Compare) (hg : Good toks s) (hlt : pos.val < toks.val.length) :
+    expression.compare_operand_start s pos w ⦃ o =>
+      ∀ p, o = some p → pos.val + 1 ≤ p.val ∧ p.val ≤ toks.val.length ⦄ := by
+  unfold expression.compare_operand_start
+  step*
+
+@[step]
 theorem bool_separator_spec (w : tree.BoolOperator) : expression.bool_separator w ⦃ _ => True ⦄ := by
   cases w <;> simp [expression.bool_separator]
 

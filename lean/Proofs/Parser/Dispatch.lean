@@ -107,6 +107,114 @@ theorem from_arguments_spec
       simp_all [HitEnd, unbranch]
   | Break e => step*; simp_all [HitEnd, unbranch]
 
+theorem compare_pair_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (which : expression.Compare) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.compare_pair src s pos b which ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.compare_pair
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    step as ⟨cf, hcf⟩
+    cases cf with
+    | Continue d =>
+      obtain rfl : v = d := by simpa [unbranch] using hcf
+      have ih' : ∀ b' : Usize, b'.val < v.val → AllD toks b' :=
+        fun b' h => ih b' (by have := hr0 v rfl; scalar_tac)
+      clear hcf hr0 hD
+      step as ⟨tk⟩
+      step with at_spec toks s pos tk hg as ⟨c, hc⟩
+      by_cases hb : c = true
+      · have hlt := hc hb
+        auto_total
+      · auto_total
+    | Break e => auto_total
+  | Err e => auto_total
+
+theorem parse_eq_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_eq_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_eq_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_noteq_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_noteq_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_noteq_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_lte_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_lte_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_lte_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_lt_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_lt_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_lt_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_gte_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_gte_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_gte_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_gt_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_gt_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_gt_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_notin_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_notin_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_notin_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_in_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_in_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_in_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_isnot_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_isnot_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_isnot_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+theorem parse_is_bitwise_or_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (hr : Room toks) (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_is_bitwise_or src s pos b ⦃ r s' =>
+      Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_is_bitwise_or
+  exact compare_pair_total toks b hr ih src s pos _ hg hp
+
+attribute [step] parse_eq_bitwise_or_total parse_noteq_bitwise_or_total parse_lte_bitwise_or_total parse_lt_bitwise_or_total parse_gte_bitwise_or_total parse_gt_bitwise_or_total parse_notin_bitwise_or_total parse_in_bitwise_or_total parse_isnot_bitwise_or_total parse_is_bitwise_or_total
+
 structure Ready (toks : alloc.vec.Vec token.Token) (b : Usize) (s : Parser) (pos : Usize) :
     Prop where
   good : Good toks s
