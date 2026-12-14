@@ -345,7 +345,7 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   `f(f(...)).a` 46. The worst shape is `f(f(...)).a` at 961 KiB, within the 1024 KiB half, so `MAX_DEPTH`
   stays 800 (`deepest_accepted_target_and_comprehension_chains_fit_a_default_thread` and
   `deepest_accepted_single_and_del_target_chains_fit_a_default_thread` pin them; release not re-measured).
-  Time of a refused input (`f(f(...x...)) +, or an error inside the innermost call, with
+  Time of a refused input (`f(f(...x...)) +`, or an error inside the innermost call, with
   `*`, `**`, `a=`, `a, b=`, `[f(` and `{1: f(` nesting) grows linearly with the depth: at 36 levels
   25 to 100 microseconds in release and 0.2 to 0.9 ms in debug, so `arguments` needs no memo
   entry; `primary` is memoised and the only caller.
@@ -1762,7 +1762,7 @@ may stay in `Spec` namespaces for dot notation.
   matches no fixture. For a file under
   `resources/reject`, `ast.parse` must raise `SyntaxError` (otherwise the fixture is wrong) and the
   example must exit 1. Any difference makes `make ast` exit 1.
-- Known gaps that no fixture may cover yet: more than 38 nested parentheses (`MAX_DEPTH`; CPython
+- Known gaps that no fixture may cover yet: more than 38 nested parentheses, brackets or comprehension targets (`MAX_DEPTH`; CPython
   accepts 200); the assignment and `del` statements, which are still stubs, so attribute and subscript targets parse only inside comprehension targets (`[0 for a.b in y]`) and through `parse_rule`; and decoded string values, escape errors and CPython's action refusals (see Strings).
 - A test belongs in an existing file when one covers the behaviour.
 - `make corpus-tokens` (not part of `make check`) runs `tools/corpus_tokens.py`, which compares
