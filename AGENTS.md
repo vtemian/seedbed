@@ -1485,7 +1485,7 @@ Known gaps:
   furthest token; the refusal pass computes it (`FileRefusal.lean`) and the spec says nothing about
   it.
 - `Means` does not check `Arg.arg` (the identifier range), `Arg.annotation` or the fields of `Arguments` beyond what `meaning` reads and the node spans; the Rust leaves `annotation` and `type_comment` as `None`.
-- `Means` does not check `Assign.type_comment` (the Rust leaves it `None`, and the specification's `TYPE_COMMENT` never matches), `AnnAssign.simple` beyond what `meaning` reads, `Name.id`, `Constant.kind` and `Module.type_ignores`, so a tree with the
+- `Means` does not check `Assign.type_comment` (the Rust leaves it `None`, and the specification's `TYPE_COMMENT` never matches), `AnnAssign.simple` beyond what `meaning` reads, the identifier text ranges of `Global` and `Nonlocal` (only the count and the existence of the slice are checked), `Name.id`, `Constant.kind` and `Module.type_ignores`, so a tree with the
   wrong identifier, kind or type-ignore list can still `Means` the spec's tree.
 - `Spec.atomAction` lumps `Int`, `Float` and `Complex` into `.Number`, and `meaning` maps all
   three to `Number`, so the number's kind is unchecked.
