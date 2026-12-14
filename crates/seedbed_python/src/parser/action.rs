@@ -191,6 +191,17 @@ pub(super) fn shape_of(state: &Parser, id: NodeId) -> Shape {
     Shape::Other
 }
 
+pub(super) fn template_list(state: &Parser, id: NodeId) -> Option<NodeList> {
+    let index = widen(id.0);
+    if index >= state.arena.nodes.len() {
+        return None;
+    }
+    if let NodeKind::Expr(Expr::TemplateStr { values }) = &state.arena.nodes[index].kind {
+        return Some(*values);
+    }
+    None
+}
+
 pub(super) fn list_items(state: &Parser, list: NodeList) -> Vec<NodeId> {
     let start = widen(list.start);
     let count = widen(list.len);

@@ -325,7 +325,10 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   38 `**`, 36 lists, 36 dicts and 55 `**` dicts. F-string nesting `f"{f"{...}"}"` accepts 32 levels
   (806 to 870 KiB), 28 with a format specification, 16 to 18 around calls, lists, parentheses,
   `yield`, `x | (`, `x < (` and `'a' "a" f'{...` (822 to 870 KiB); `MAX_DEPTH` is unchanged and the
-  tests pin them.
+  tests pin them. T-string nesting `t"{t"{...}"}"` accepts 32 levels (865 KiB), 28 with a format
+  specification (`t"{x:{...}}"`), 16 to 18 around calls, lists, parentheses, `yield`, `x | (`,
+  `x < (` and `f'a' f'{...`; the worst case is still `f(f(...))` at 45 levels, 961 KiB, so
+  `MAX_DEPTH` is unchanged (`deepest_accepted_tstring_chains_fit_a_default_thread` pins them).
   Time of a refused input (`f(f(...x...)) +`, or an error inside the innermost call, with
   `*`, `**`, `a=`, `a, b=`, `[f(` and `{1: f(` nesting) grows linearly with the depth: at 36 levels
   25 to 100 microseconds in release and 0.2 to 0.9 ms in debug, so `arguments` needs no memo
@@ -335,9 +338,22 @@ not moved, so some rules sit in another file than the table names (`statement.rs
 
 - `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`,
   `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec` and `annotated_rhs` are
-  written in full; the `tstring` rules are stubs, and `strings`' third alternative calls the
-  `tstring` stub (`template_strings` returns no match whichever way it goes: Batch 34 writes
-  `_PyPegen_concatenate_tstrings` there). `strings` is memoised (`Memoized::Strings`). Every
+  written in full, and so are the six `tstring` rules (`tstring`, `tstring_middle`,
+  `tstring_replacement_field`, `tstring_full_format_spec`, `tstring_format_spec`,
+  `tstring_format_spec_replacement_field`); `strings`' third alternative repeats `tstring` and
+  calls `_PyPegen_concatenate_tstrings` (`template_strings`, `concatenate_tstrings`). `strings` and
+  `tstring` are memoised (`Memoized::Strings`, `Memoized::Tstring`). A replacement field of a
+  t-string is an `Interpolation` node (`value`, `str` the range of the expression text, from after the `{` to the end of the last token of the
+  expression, or to just after the last backslash continuation (outside a comment) between that token and the
+  token that ends the expression (`=`'s successor, `!`, `:` or `}`), `=` included then, as CPython does,
+  `conversion`, `format_spec`) where an f-string has a `FormattedValue`; a t-string is a
+  `TemplateStr` of `Constant` and `Interpolation` values, and a `strings` run of t-strings is one
+  `TemplateStr` that concatenates the parts. The format specification of an interpolation is a
+  `JoinedStr`, except that a specification holding a single text piece with an escape such as
+  `{x:\N{DIGIT ONE}a}` is a bare `Constant`, as in CPython. `Means` checks an `Interpolation`'s
+  value, conversion and specification but not its `str` range. The f-string version
+  `f"{x:\N{DIGIT ONE}a}"` still gives a `JoinedStr` where CPython gives a bare `Constant` (Known
+  differences). Every
   rule returns a `NodeId`: `fstring_conversion` the `Name` node of the conversion character,
   `fstring_full_format_spec` the `JoinedStr` of the specification (CPython's
   `ResultTokenWithMetadata` only adds the text of the debug expression, which is a range here).
@@ -371,11 +387,10 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   describe constant ranges independently of the Rust, so `parse_strings_spec` and the other string
   theorems certify a change of representation there. The check against CPython is the differential
   testing with `ast.parse` (`make ast` and the random runs), not a proof.
-- `parse_strings_spec` leans on the body of the `tstring` stub. The Rust `template_strings` ignores
-  what `parse_tstring` returns and returns no match, so `strings_raw_alt` uses `parse_tstring_none`
-  (an unfolding of the stub) together with `hs.tstring`. That lemma is true only while `tstring` is
-  a stub that never matches; Batch 34 must redo it when `tstring` is written, as the
-  `parse_<stub>_total` lemmas of `Helpers.lean` are redone.
+- `parse_strings_spec` no longer leans on any stub body: `template_strings` really repeats
+  `parse_tstring` (`template_strings_alt`, `repeat_tstring_loop_step`, in `StringsTemplate.lean` and
+  `TstringPlusLoop.lean`) and `concatenate_tstrings_content` (`TstringConcat.lean`) gives the node
+  against `Spec.concatenateTemplates`, so `strings` takes `RuleSpec .tstring` like its other callees.
   `fstring_full_format_spec` does the same through `enclosing_raw`, which walks back to the
   `FstringStart` that holds the colon, then folds the pieces. `strings`
   (`_PyPegen_concatenate_strings`) concatenates plain strings into one `Constant` over all the
@@ -1063,7 +1078,7 @@ and fails if the graph has a cycle. The theorem is about `pythonGrammar` only: a
 other stubs (`noMatchStubs`) has other leaders and needs its own ranks.
 
 `lean/Spec/Spine.lean` is hand-written: `Rule.written` has a `some Body.<rule>` arm for each rule
-the Rust writes in full (the 73: the 28 of the spine, the 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules and the six comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp` the six argument rules `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs`) and `none` for the rest, the stubs; `Rule.isStub`,
+the Rust writes in full (the 79: the 28 of the spine, the 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules and the six comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp` the six argument rules `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs`, and the six `tstring` rules) and `none` for the rest, the stubs; `Rule.isStub`,
 `spine` and `noMatchBodies` build `Spec.grammar st` from it (see Stubs under Proof template).
 `lean/Spec/Phase1.lean` keeps the 28 hand bodies of Phase 1 as `Spec.Phase1.<rule>`, copied from
 `lean/Spec/Grammar.lean` at `ce4915d` with only the parameter `{X : Type}` removed (`Rule X` is now
@@ -1078,6 +1093,9 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
   through `invalid_kvpair`, so in pegen the alternative either fails or raises. The spec cannot
   express a failing action, so it drops the alternative: at that position `dict` gives no match
   where pegen raises `.error`. Not observed to change which files are accepted.
+- `f"{x:\N{DIGIT ONE}a}"` is a `JoinedStr` here where CPython gives a bare `Constant` for the
+  specification; the t-string version `t"{x:\N{DIGIT ONE}a}"` matches CPython. Known open
+  difference of the f-string rules.
 - `iterate`, for `star`, `plus` and `gather`, stops when a repetition matches without advancing,
   where pegen would loop forever. No repetition in `python.gram` can match empty, so it never
   shows.
@@ -1091,9 +1109,9 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 ## Proof template
 
 Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
-strong induction on the budget, `AllSpec` (one field per proved rule) from the 73 step lemmas, and
+strong induction on the budget, `AllSpec` (one field per proved rule) from the 79 step lemmas, and
 each `parse_<rule>_spec` is a field of `allSpec`. They are generic in `st : Spec.Stubs`, under
-`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 15 stub functions meets its
+`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 14 stub functions meets its
 spec kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`, where the Rust stubs return "no
 match"). The whole-file statements are `parse_file_correct_of_stubs`, `parse_file_correct`,
 `tokenize_then_parse_correct` and `parse_file_no_too_deep` (`File*.lean`). Known gaps are listed at
@@ -1744,8 +1762,8 @@ The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alt
 difference. Alternatives that reach only stubs have no fixture: `assignment`, `type_alias`, the
 keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, generator expressions, comprehensions (their loop target is `star_targets`, a stub), and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
 
-Every grammar rule has a `parse_<rule>` function (Batch 17): 73 written in full (the 28 of the spine, the
-11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs`), 126 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+Every grammar rule has a `parse_<rule>` function (Batch 17): 79 written in full (the 28 of the spine, the
+11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs` and the six `tstring` rules), 120 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
 took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
 the proofs needed no change.
 
@@ -1791,7 +1809,7 @@ and this file together.
 Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print axioms` on
 `tokenize_total`, `tokenize_well_formed`, `tokenize_correct`, `parse_total`, `parse_file_total`,
 `tokenize_then_parse`, `parse_pass_stmt_spec`, `grammar_fuel_enough`, `parseRule_fuel_stable`,
-the step lemmas, the 73 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
+the step lemmas, the 79 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
 `parse_file_correct`, `tokenize_then_parse_correct` and `parse_file_no_too_deep` lists only
 `propext`, `Classical.choice` and `Quot.sound`):
 
@@ -2231,7 +2249,7 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
   written, 171 stubs; now 73 written and 126 stubs. Batch 19 changed no Rust.
 - Generated Lean, `lean/SeedbedPython`: 14378 lines (`Funs.lean` 13247, `Types.lean` 1131). The
   recursive functions are one `mutual` block of 114 `partial_fixpoint` definitions and 4357 lines
-  (`Funs.lean`; 161 and 6191 lines after the string rules, Batch 33); it had 106 and 4031 lines before the dict rules, 71 and 2815 lines from Batch 17 to Batch 19 and 88 and 3315 before the display rules.
+  (`Funs.lean`; 161 and 6191 lines after the string rules, Batch 33, 175 and 6766 after the tstring rules, Batch 34); it had 106 and 4031 lines before the dict rules, 71 and 2815 lines from Batch 17 to Batch 19 and 88 and 3315 before the display rules.
 - Hand-written Lean, recounted at Batch 19: 42664 lines in 187 files. Specification `lean/Spec`:
   5521 (21 files, of which `lean/Spec/Lexical` 1569). Proofs `lean/Proofs`: 37143 (166 files), of
   which the parser, `lean/Proofs/Parser`, 17140 (92 files: Batch 19 wrote about 12200 lines, the
@@ -2532,6 +2550,8 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
 - Batch 31 (proofs of the argument rules): `parse_starred_expression_spec`, `parse_kwarg_or_starred_spec`, `parse_kwarg_or_double_starred_spec`, `parse_kwargs_spec`, `parse_args_spec` and `parse_arguments_spec` are fields of `AllSpec` and left `pending_proofs.txt`; `StubsAgree` lost `starred_expression` and `arguments` (15 fields now). The mutual block is 145 `partial_fixpoint` definitions and 5639 lines (126 and 4928 before the argument rules), no external function and no `axiom`. `arguments` has no `Memoized` entry although `python.gram` marks it `(memo)`: the specification has no memo and a memoised rule only adds entries that `MemoCorrect` already constrains, so `RuleSpec` for an unmemoised rule says the same; `primary` is its only caller. The three rules that return a pair of vectors use `SpecG` over `Hitty ArgsT` (`KwargsAlts.lean`), and `arguments` gives `ArgsSpec` to `primary` through `argsSpec_of_specG`. `Hitty.bound` now takes the hit's start and end besides the arena size, and has a `shift` law: `ArgsT`'s bound says `starred.len + keywords.len + start <= end + 1`, which is what the capacity of `seq_extend` in `positional_arguments` needs; the dict instances ignore the two new arguments. New files in `lean/Proofs/Parser`: `StarredExpression`, `KwargRules` and `NamedKeyword` (the three single-token rules), `KwargShape`, `KwLoop`, `KwLoop2`, `KwGather`, `KwGather2`, `KwGather3` (the gather over `kwarg_or_starred` and `kwarg_or_double_starred` that classifies items by their `*` token, `RepPostK`, `KSplit`), `KwargsAlts`, `KwargsAlt0`, `KwargsRule` (`kwargs`, three alternatives), `ArgGather` (`GA`, `CollectsA`, `repeat_loop_stepA`, the copy of the slices gather for the element `elemA` with `argumentNode` decoding of the three tree shapes), `ArgItem` (`not_followed_gen`, a lookahead over any `AltSpec`, `argX_alt`, `elem_alt`), `ArgGatherAlt`, `ArgsGather`, `ArgsAlt0`, `ArgsRule` and `ArgumentsRule` (`argK`, the `opt` and `&')'` tail), about 2740 lines of hand-written Lean. Traps: `rfl` between the Rust's flat `match` chain and an `orElseG` chain fails (the auxiliary matchers differ and `Result` has the `vis` constructor), so `parse_kwargs_eq` and `parse_args_eq` rewrite one bind at a time with `refine congrArg (fun k => Std.bind _ k) ?_` and `funext`, then `cases` on each control-flow value; `step as` takes at most three names; a lint-clean `all_goals first` in `Total.lean` must list only alternatives that run, and `first | (simp_all [..]; scalar_tac) | simp_all [..]` replaces a `done` guard that the linter calls redundant.
 - Batch 32 (string rules, Rust and groundwork): `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec` and `annotated_rhs` are written in `parser/string.rs` and `action.rs` (Strings under Architecture), with fixtures under `resources/ast/fstring`, `string` and `strings`. Lean groundwork: `Rule.written` arms, the string actions in `Actions.lean` (literal ports of the Rust helpers, see Strings), their `meaning` arms in `Bridge.lean`, `Memoized::Strings`.
 - Batch 33 (proofs of the string rules): `parse_<rule>_spec` for the nine rules are fields of `AllSpec` and left `pending_proofs.txt`; `StubsAgree` lost `strings` and gained `tstring` (15 fields, as before). The mutual block is 161 `partial_fixpoint` definitions and 6191 lines (145 and 5639 before). Against `efeedb4`, the whole commit `f33091a` changed 391 files (11748 insertions, 1072 deletions): 264 files and 1665 lines added under `crates` (fixtures included), 2636 added and 664 removed in the generated Lean, 7400 added and 331 removed in hand-written Lean under `lean/Proofs` and `lean/Spec` (new files `String*.lean` in `lean/Proofs/Parser`, about 4000 lines). `make verify` warm: 175 s wall, 859 s user. `parse_strings_spec` depends on the body of the `tstring` stub (Strings). A review found that a line continuation after the `}` that closes `\N{...}` stayed in a middle `Constant`'s range where CPython trims it; the fix changed `pair_step`, `lastPairLoop` and `pairModel` by one value (the closing `}` sets the last piece end) and added fixtures `fstring_middle__11` to `19`.
+- Batch 34 (t-string rules, Rust): `tstring`, `tstring_middle`, `tstring_replacement_field`, `tstring_full_format_spec`, `tstring_format_spec`, `tstring_format_spec_replacement_field` and the third alternative of `strings` (`template_strings`, `concatenate_tstrings`, `build_interpolation`) are written in `parser/string.rs` and `action.rs`; `tstring` is memoised (`Memoized::Tstring`); fixtures under `resources/ast/tstring` and `reject/tstring`. Lean groundwork: `Rule.written` arms, `tstringAction`, `tstringFieldAction`, `tstringFullFormatSpecAction`, `concatenateTemplates` in `Actions.lean`, `Interpolation` and `TemplateStr` arms of `meaning` in `Bridge.lean`, ranks. The mutual block is 175 `partial_fixpoint` definitions and 6766 lines. Depth: see Parser.
+- Batch 35 (proofs of the t-string rules): `parse_tstring_spec`, `parse_tstring_middle_spec`, `parse_tstring_replacement_field_spec`, `parse_tstring_full_format_spec_spec`, `parse_tstring_format_spec_spec` and `parse_tstring_format_spec_replacement_field_spec` are fields of `AllSpec` and left `pending_proofs.txt` (120 names, as many as `pending_functions.txt`); `StubsAgree` lost `tstring` (14 fields). New files in `lean/Proofs/Parser`: `Tstring*.lean` (the step lemmas, `TstringConcat` for `concatenate_tstrings`, `TstringPlusLoop`) and `StringsTemplate`, which holds the third alternative of `strings`. The action of `strings` now reads the `tstring+` items with `nodesOf` (the plus items are `.val` nodes, not `.alt`). Name clashes between the f-string and t-string files were resolved by renaming (`kind_tstart`, `kind_tend`).
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of

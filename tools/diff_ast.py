@@ -50,6 +50,7 @@ def constant_kind(value: object) -> str:
 
 class Dumper:
     def __init__(self, source: bytes) -> None:
+        self.source = source
         self.starts = line_starts(source)
         self.lines: list[str] = []
 
@@ -60,6 +61,33 @@ class Dumper:
         start = self.offset(node.lineno, node.col_offset)
         end = self.offset(node.end_lineno, node.end_col_offset)
         return f"{start}..{end}"
+
+    def constant_span(self, value: object, owner: ast.AST) -> str:
+        if not isinstance(owner, ast.Interpolation):
+            return self.span(owner)
+        start = self.offset(owner.lineno, owner.col_offset) + 1
+        return f"{start}..{self.text_end(start, value.encode())}"
+
+    def text_end(self, start: int, text: bytes) -> int:
+        index = start
+        position = 0
+        while position < len(text):
+            byte = self.source[index]
+            if byte == text[position]:
+                index += 1
+                position += 1
+            elif self.source[index : index + 2] == b"\r\n" and text[position] == 10:
+                index += 2
+                position += 1
+            elif byte == 13 and text[position] == 10:
+                index += 1
+                position += 1
+            elif byte == 35:
+                while self.source[index] not in b"\r\n":
+                    index += 1
+            else:
+                return index
+        return index
 
     def line(self, depth: int, label: str, text: str) -> None:
         self.lines.append(f"{'  ' * depth}{label}: {text}")
@@ -83,7 +111,7 @@ class Dumper:
         if value is None and kind != "constant":
             self.line(depth, label, "None")
         elif kind == "constant":
-            self.line(depth, label, f"{constant_kind(value)} {self.span(owner)}")
+            self.line(depth, label, f"{constant_kind(value)} {self.constant_span(value, owner)}")
         elif kind in BUILTINS:
             self.line(depth, label, str(value))
         elif kind in SIMPLE:

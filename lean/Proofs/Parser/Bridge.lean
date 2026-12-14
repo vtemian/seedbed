@@ -112,6 +112,9 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
       | .Expr (.JoinedStr values) => (many values).map (fun vs => .ext "JoinedStr" vs sp)
       | .Expr (.FormattedValue e conv fmt) => do
         pure (.formatted (← one e) conv.val (← fmt.mapM one) sp)
+      | .Expr (.TemplateStr values) => (many values).map (fun vs => .ext "TemplateStr" vs sp)
+      | .Expr (.Interpolation e _ conv fmt) => do
+        pure (.interpolation (← one e) conv.val (← fmt.mapM one) sp)
       | .Expr (.YieldFrom e) => (one e).map (fun e => .ext "YieldFrom" [e] sp)
       | _ => none
 
@@ -240,6 +243,7 @@ def specRule : Memoized → Spec.Rule
   | .Term => .term
   | .Primary => .primary
   | .Strings => .strings
+  | .Tstring => .tstring
 
 abbrev Seeds := Memoized → Nat → Option (Spec.Res Spec.Value)
 

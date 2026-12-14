@@ -49,6 +49,7 @@ inductive Node where
   | keyword (arg : Option Span) (value : Node) (span : Span)
   | ext (kind : String) (children : List Node) (span : Span)
   | formatted (value : Node) (conversion : Nat) (format : Option Node) (span : Span)
+  | interpolation (value : Node) (conversion : Nat) (format : Option Node) (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -603,10 +604,6 @@ def stringAction (src : List Nat) (toks : List Tok) : PTree Value → Value
   | .alt 0 (.seq [.tok i]) => .node (.constant (stringKind src (tokSpan toks i)) (tokSpan toks i))
   | _ => .none
 
-def stringsAction (src : List Nat) (sp : Span) : PTree Value → Value
-  | .alt 0 (.seq [.list items]) => .node (concatenateStrings src sp (altNodes items))
-  | _ => .none
-
 def annotatedRhsAction : PTree Value → Value
   | .alt _ t => passOn t
   | _ => .none
@@ -690,6 +687,84 @@ def fstringFieldAction (src : List Nat) (toks : List Tok) (sp : Span) : PTree Va
     .node (fieldNode src toks sp v (isSome' eq) (optNode conv) (optNode format) close)
   | _ => .none
 
+def templatePartItems (items : List Item) : Node → List Item
+  | .ext "TemplateStr" vs _ => items ++ vs.map nodeItem
+  | n => items ++ [nodeItem n]
+
+def concatenateTemplates (sp : Span) (parts : List Node) : Node :=
+  .ext "TemplateStr" (foldItems (parts.foldl templatePartItems [])) sp
+
+structure PairScan where
+  index : Nat
+  named : Bool
+  last : Nat
+
+def pairStep (src : List Nat) (e : Nat) (raw : Bool) (sc : PairScan) : PairScan :=
+  let byte := (src[sc.index]?).getD 0
+  if byte = 125 && sc.named then ⟨sc.index + 1, false, sc.index + 1⟩
+  else if byte = 123 || byte = 125 then
+    let j := if e - sc.index ≥ 2 then sc.index + 2 else e
+    ⟨j, sc.named, j⟩
+  else if byte = 92 then
+    ⟨(escapeEnd src sc.index e raw sc.named).1, (escapeEnd src sc.index e raw sc.named).2, sc.last⟩
+  else ⟨sc.index + 1, sc.named, sc.last⟩
+
+def addPieces (total extra : Nat) : Nat :=
+  if total ≥ 2 || extra ≥ 2 then 2 else if total + extra ≥ 2 then 2 else total + extra
+
+def pieceLoop (src : List Nat) (e : Nat) (raw : Bool) : Nat → PairScan → Nat → Nat → Nat × Nat
+  | 0, _, start, count => (start, count)
+  | f + 1, sc, start, count =>
+    if sc.index < e && e ≤ src.length then
+      let next := pairStep src e raw sc
+      if next.last > start then
+        pieceLoop src e raw f next next.last
+          (addPieces count (if textIsEmpty src ⟨start, next.last⟩ raw then 0 else 1))
+      else pieceLoop src e raw f next start count
+    else (start, count)
+
+def pieceCount (src : List Nat) (sp : Span) (raw : Bool) : Nat :=
+  let r := pieceLoop src sp.stop raw (sp.stop + 1) ⟨sp.start, false, sp.start⟩ sp.start 0
+  if r.1 < sp.stop && !textIsEmpty src ⟨r.1, sp.stop⟩ raw then addPieces r.2 1 else r.2
+
+def textPieces (src : List Nat) (raw : Bool) : List Node → Nat → Nat
+  | [], total => total
+  | .constant _ sp :: rest, total => textPieces src raw rest (addPieces total (pieceCount src sp raw))
+  | _ :: _, _ => 0
+
+def tstringAction (src : List Nat) (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok s, .list items, .tok _]) =>
+    .node (.ext "TemplateStr"
+      (joinedValues src (prefixHas src (tokSpan toks s) 114 82) (nodesOf items)) sp)
+  | _ => .none
+
+def stringsAction (src : List Nat) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.list items]) => .node (concatenateStrings src sp (altNodes items))
+  | .alt 1 (.seq [.list items]) => .node (concatenateTemplates sp (nodesOf items))
+  | _ => .none
+
+def tstringFullFormatSpecAction (src : List Nat) (toks : List Tok) (p : Nat) (sp : Span) :
+    PTree Value → Value
+  | .alt 0 (.seq [.tok _, .list items]) =>
+    if textPieces src (enclosingRaw src toks p) (nodesOf items) 0 ≥ 2 then .node (.constant .Str sp)
+    else
+      .node (.ext "JoinedStr"
+        (foldItems ((joinedValues src (enclosingRaw src toks p) (nodesOf items)).map nodeItem)) sp)
+  | _ => .none
+
+def interpolationNode (src : List Nat) (toks : List Tok) (sp : Span) (v : Node) (debug : Bool)
+    (conv format : Option Node) (close : Nat) : Node :=
+  let interpolated := Node.interpolation v (conversionCode src conv format debug) format sp
+  if debug then
+    let stop := debugEnd src toks close conv format
+    .ext "JoinedStr" [.constant .Str ⟨after src sp.start, stop - 1⟩, interpolated] ⟨sp.start, stop⟩
+  else interpolated
+
+def tstringFieldAction (src : List Nat) (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node v), eq, conv, format, .tok close]) =>
+    .node (interpolationNode src toks sp v (isSome' eq) (optNode conv) (optNode format) close)
+  | _ => .none
+
 def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
@@ -755,6 +830,12 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .fstring_conversion => fstringConversionAction toks t
   | .fstring_full_format_spec => fullFormatSpecAction src toks p sp t
   | .fstring_replacement_field => fstringFieldAction src toks sp t
+  | .tstring => tstringAction src toks sp t
+  | .tstring_middle => fstringMiddleAction toks t
+  | .tstring_format_spec => fstringFormatSpecAction toks t
+  | .tstring_full_format_spec => tstringFullFormatSpecAction src toks p sp t
+  | .tstring_replacement_field => tstringFieldAction src toks sp t
+  | .tstring_format_spec_replacement_field => fstringFieldAction src toks sp t
   | .compare_op_bitwise_or_pair => compareOperatorAction t
   | .eq_bitwise_or => comparePairAction .Eq 1 t
   | .noteq_bitwise_or => comparePairAction .NotEq 1 t

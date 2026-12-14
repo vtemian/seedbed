@@ -149,6 +149,10 @@ def rank : Spec.Rule → Nat
   | .fstring_middle => 21
   | .fstring_format_spec => 21
   | .fstring_replacement_field => 20
+  | .tstring_middle => 21
+  | .tstring_format_spec => 21
+  | .tstring_replacement_field => 20
+  | .tstring_format_spec_replacement_field => 20
   | .tuple => 23
   | .genexp => 23
   | .list => 23

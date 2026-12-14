@@ -3,12 +3,10 @@ use alloc::vec::Vec;
 use super::action::{
     Shape, add_constant, add_list, add_literal, add_name, add_node, add_with_range, finish,
     list_items, node_range, node_start, seq_extend, seq_insert_in_front, shape_of, singleton_seq,
-    widen,
+    template_list, widen,
 };
 use super::statement::parse_annotated_rhs;
-use super::{
-    Memoized, Parser, Sequence, Step, at, descend, matched, memoized, no_match, not_yet, optional,
-};
+use super::{Memoized, Parser, Sequence, Step, at, descend, matched, memoized, no_match, optional};
 use crate::error::ParseError;
 use crate::text::TextRange;
 use crate::token::TokenKind;
@@ -475,8 +473,74 @@ fn string_part(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> 
 }
 
 fn template_strings(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
-    parse_tstring(source, state, pos, budget)?;
-    no_match()
+    let empty = Sequence {
+        items: Vec::new(),
+        end: pos,
+    };
+    let sequence = repeat_tstring(source, state, budget, empty)?;
+    if sequence.end == pos {
+        return no_match();
+    }
+    concatenate_tstrings(state, &sequence.items, pos, sequence.end)
+}
+
+fn repeat_tstring(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError> {
+    let mut sequence = sequence;
+    loop {
+        let found = parse_tstring(source, state, sequence.end, budget)?;
+        match found {
+            Some(hit) if hit.end > sequence.end => {
+                sequence.items.push(hit.value);
+                sequence.end = hit.end;
+            }
+            Some(_) | None => return Ok(sequence),
+        }
+    }
+}
+
+fn template_part_items(
+    state: &mut Parser,
+    items: Vec<Item>,
+    part: NodeId,
+) -> Result<Vec<Item>, ParseError> {
+    let nodes = match template_list(state, part) {
+        Some(list) => list_items(state, list),
+        None => singleton_seq(part),
+    };
+    room_for(state, part, items.len(), nodes.len())?;
+    Ok(nodes_items(state, items, &nodes))
+}
+
+fn template_items(state: &mut Parser, parts: &[NodeId]) -> Result<Vec<Item>, ParseError> {
+    let mut items = Vec::new();
+    let mut index = 0;
+    while index < parts.len() {
+        items = template_part_items(state, items, parts[index])?;
+        index += 1;
+    }
+    Ok(items)
+}
+
+fn concatenate_tstrings(
+    state: &mut Parser,
+    parts: &[NodeId],
+    pos: usize,
+    end: usize,
+) -> Step<NodeId> {
+    let items = template_items(state, parts)?;
+    let values = fold_items(state, &items)?;
+    let list = add_list(state, &values)?;
+    finish(
+        state,
+        NodeKind::Expr(Expr::TemplateStr { values: list }),
+        pos,
+        end,
+    )
 }
 
 fn escape_end(source: &[u8], index: usize, end: usize, raw: bool, named: bool) -> (usize, bool) {
@@ -568,6 +632,60 @@ fn trimmed_range(source: &[u8], range: TextRange, raw: bool) -> TextRange {
     } else {
         range
     }
+}
+
+fn piece_count(source: &[u8], range: TextRange, raw: bool) -> usize {
+    let mut scan = PairScan {
+        index: range.start,
+        named: false,
+        last: range.start,
+    };
+    let mut start = range.start;
+    let mut count = 0;
+    while scan.index < range.end && range.end <= source.len() {
+        scan = pair_step(source, range.end, raw, scan);
+        if scan.last > start {
+            let piece = TextRange {
+                start,
+                end: scan.last,
+            };
+            if !text_is_empty(source, piece, raw) {
+                count = pieces_added(count, 1);
+            }
+            start = scan.last;
+        }
+    }
+    let tail = TextRange {
+        start,
+        end: range.end,
+    };
+    if start < range.end && !text_is_empty(source, tail, raw) {
+        count = pieces_added(count, 1);
+    }
+    count
+}
+
+fn pieces_added(total: usize, extra: usize) -> usize {
+    if total >= 2 || extra >= 2 {
+        return 2;
+    }
+    let sum = total + extra;
+    if sum >= 2 { 2 } else { sum }
+}
+
+fn text_pieces(source: &[u8], state: &Parser, nodes: &[NodeId], raw: bool) -> usize {
+    let mut total = 0;
+    let mut index = 0;
+    while index < nodes.len() {
+        match shape_of(state, nodes[index]) {
+            Shape::Constant(literal, _) => {
+                total = pieces_added(total, piece_count(source, literal.range, raw));
+            }
+            Shape::Joined(_) | Shape::Other => return 0,
+        }
+        index += 1;
+    }
+    total
 }
 
 fn trimmed_literal(source: &[u8], literal: Literal, raw: bool) -> Option<Literal> {
@@ -881,55 +999,346 @@ pub(super) fn parse_fstring_format_spec(
 }
 
 pub(super) fn parse_tstring(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    memoized(source, state, pos, budget, Memoized::Tstring)
+}
+
+pub(super) fn tstring_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::TstringStart) {
+        return no_match();
+    }
+    let empty = Sequence {
+        items: Vec::new(),
+        end: pos + 1,
+    };
+    let sequence = repeat_tstring_middle(source, state, budget, empty)?;
+    if !at(state, sequence.end, TokenKind::TstringEnd) {
+        return no_match();
+    }
+    let raw = prefix_has(source, state.tokens[pos].range, b'r', b'R');
+    let values = joined_values(source, state, &sequence.items, raw)?;
+    let list = add_list(state, &values)?;
+    let kind = NodeKind::Expr(Expr::TemplateStr { values: list });
+    finish(state, kind, pos, sequence.end + 1)
+}
+
+fn repeat_tstring_middle(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError> {
+    let mut sequence = sequence;
+    loop {
+        let found = parse_tstring_middle(source, state, sequence.end, budget)?;
+        match found {
+            Some(hit) if hit.end > sequence.end => {
+                sequence.items.push(hit.value);
+                sequence.end = hit.end;
+            }
+            Some(_) | None => return Ok(sequence),
+        }
+    }
 }
 
 pub(super) fn parse_tstring_middle(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_tstring_replacement_field(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    if !at(state, pos, TokenKind::TstringMiddle) {
+        return no_match();
+    }
+    add_constant(state, LiteralKind::Str, pos)
+}
+
+struct Template {
+    field: Field,
+    text: TextRange,
+    open: usize,
+    close: usize,
+}
+
+fn token_end(state: &Parser, index: usize) -> usize {
+    if index < state.tokens.len() {
+        state.tokens[index].range.end
+    } else {
+        0
+    }
+}
+
+fn last_token_end(state: &Parser, end: usize) -> usize {
+    if end == 0 {
+        0
+    } else {
+        token_end(state, end - 1)
+    }
+}
+
+fn token_start(state: &Parser, index: usize) -> usize {
+    if index < state.tokens.len() {
+        state.tokens[index].range.start
+    } else {
+        0
+    }
+}
+
+fn stop_start(state: &Parser, index: usize, debug: bool) -> usize {
+    if !debug {
+        return token_start(state, index);
+    }
+    if index < state.tokens.len() {
+        token_start(state, index + 1)
+    } else {
+        0
+    }
+}
+
+fn next_found(byte: u8, next: usize, found: usize, in_comment: bool) -> usize {
+    if !in_comment && byte == b'\\' {
+        next
+    } else {
+        found
+    }
+}
+
+fn next_in_comment(byte: u8, in_comment: bool) -> bool {
+    if in_comment {
+        byte != b'\n' && byte != b'\r'
+    } else {
+        byte == b'#'
+    }
+}
+
+fn continuation_end(source: &[u8], from: usize, to: usize, found: usize) -> usize {
+    let mut index = from;
+    let mut found = found;
+    let mut in_comment = false;
+    while index < to && index < source.len() {
+        let byte = source[index];
+        index += 1;
+        found = next_found(byte, index, found, in_comment);
+        in_comment = next_in_comment(byte, in_comment);
+    }
+    found
+}
+
+fn field_text_end(source: &[u8], state: &Parser, value_end: usize, debug: bool) -> usize {
+    let last = last_token_end(state, value_end);
+    continuation_end(source, last, stop_start(state, value_end, debug), last)
 }
 
 pub(super) fn parse_tstring_replacement_field(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lbrace) {
+        return no_match();
+    }
+    let found = parse_annotated_rhs(source, state, pos + 1, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    let debug = at(state, value.end, TokenKind::Equal);
+    let after_equal = optional(state, value.end, TokenKind::Equal);
+    let found = parse_fstring_conversion(source, state, after_equal, budget)?;
+    let (conversion, after_bang) = match found {
+        Some(hit) => (Some(hit.value), hit.end),
+        None => (None, after_equal),
+    };
+    let found = parse_tstring_full_format_spec(source, state, after_bang, budget)?;
+    let (format, close) = match found {
+        Some(hit) => (Some(hit.value), hit.end),
+        None => (None, after_bang),
+    };
+    if !at(state, close, TokenKind::Rbrace) {
+        return no_match();
+    }
+    let template = Template {
+        field: Field {
+            value: value.value,
+            debug,
+            conversion,
+            format,
+        },
+        text: TextRange {
+            start: token_end(state, pos),
+            end: field_text_end(source, state, value.end, debug),
+        },
+        open: pos,
+        close,
+    };
+    build_interpolation(source, state, &template)
+}
+
+fn build_interpolation(source: &[u8], state: &mut Parser, template: &Template) -> Step<NodeId> {
+    let field = &template.field;
+    let pos = template.open;
+    let close = template.close;
+    let conversion = conversion_code(source, state, field);
+    let end = close + 1;
+    let kind = NodeKind::Expr(Expr::Interpolation {
+        value: field.value,
+        str: Literal {
+            range: template.text,
+            kind: LiteralKind::Str,
+        },
+        conversion,
+        format_spec: field.format,
+    });
+    let interpolation = add_node(state, kind, pos, end)?;
+    if !field.debug {
+        return matched(interpolation, end);
+    }
+    debug_pair(source, state, template, interpolation)
+}
+
+fn debug_pair(
+    source: &[u8],
+    state: &mut Parser,
+    template: &Template,
+    interpolation: NodeId,
+) -> Step<NodeId> {
+    let pos = template.open;
+    let close = template.close;
+    let stop = debug_end(source, state, close, &template.field);
+    let start = state.tokens[pos].range.start;
+    let text_end = if stop > 0 { stop - 1 } else { stop };
+    let literal = Literal {
+        range: TextRange {
+            start: after(source, start),
+            end: text_end,
+        },
+        kind: LiteralKind::Str,
+    };
+    let constant = add_literal(state, literal, None)?;
+    let rest = singleton_seq(interpolation);
+    let values = seq_insert_in_front(constant, &rest);
+    let list = add_list(state, &values)?;
+    let kind = NodeKind::Expr(Expr::JoinedStr { values: list });
+    let range = TextRange { start, end: stop };
+    let joined = add_with_range(state, kind, range)?;
+    matched(joined, close + 1)
 }
 
 pub(super) fn parse_tstring_full_format_spec(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Colon) {
+        return no_match();
+    }
+    let empty = Sequence {
+        items: Vec::new(),
+        end: pos + 1,
+    };
+    let sequence = repeat_tstring_format_spec(source, state, budget, empty)?;
+    let raw = enclosing_raw(source, state, pos);
+    if text_pieces(source, state, &sequence.items, raw) >= 2 {
+        let range = node_range(state, pos, sequence.end);
+        let literal = Literal {
+            range,
+            kind: LiteralKind::Str,
+        };
+        let node = add_literal(state, literal, None)?;
+        return matched(node, sequence.end);
+    }
+    let nodes = joined_values(source, state, &sequence.items, raw)?;
+    let items = nodes_items(state, Vec::new(), &nodes);
+    let values = fold_items(state, &items)?;
+    let list = add_list(state, &values)?;
+    let kind = NodeKind::Expr(Expr::JoinedStr { values: list });
+    finish(state, kind, pos, sequence.end)
+}
+
+fn repeat_tstring_format_spec(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError> {
+    let mut sequence = sequence;
+    loop {
+        let found = parse_tstring_format_spec(source, state, sequence.end, budget)?;
+        match found {
+            Some(hit) if hit.end > sequence.end => {
+                sequence.items.push(hit.value);
+                sequence.end = hit.end;
+            }
+            Some(_) | None => return Ok(sequence),
+        }
+    }
 }
 
 pub(super) fn parse_tstring_format_spec(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if at(state, pos, TokenKind::TstringMiddle) {
+        return add_constant(state, LiteralKind::Str, pos);
+    }
+    parse_tstring_format_spec_replacement_field(source, state, pos, budget)
 }
 
 pub(super) fn parse_tstring_format_spec_replacement_field(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lbrace) {
+        return no_match();
+    }
+    let found = parse_annotated_rhs(source, state, pos + 1, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    let debug = at(state, value.end, TokenKind::Equal);
+    let after_equal = optional(state, value.end, TokenKind::Equal);
+    let found = parse_fstring_conversion(source, state, after_equal, budget)?;
+    let (conversion, after_bang) = match found {
+        Some(hit) => (Some(hit.value), hit.end),
+        None => (None, after_equal),
+    };
+    let found = parse_tstring_full_format_spec(source, state, after_bang, budget)?;
+    let (format, close) = match found {
+        Some(hit) => (Some(hit.value), hit.end),
+        None => (None, after_bang),
+    };
+    if !at(state, close, TokenKind::Rbrace) {
+        return no_match();
+    }
+    let field = Field {
+        value: value.value,
+        debug,
+        conversion,
+        format,
+    };
+    build_field(source, state, pos, close, &field)
 }

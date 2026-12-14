@@ -18,13 +18,6 @@ theorem NodesIn.mono {s s' : Parser} {l : List tree.NodeId} (h : NodesIn s l) (g
   fun n hn => Nat.lt_of_lt_of_le (h n hn) (grow_nodes_length g)
 
 @[step]
-theorem template_strings_spec (toks : alloc.vec.Vec token.Token) (source : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    string.template_strings source s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold string.template_strings string.parse_tstring
-  auto_total
-
-@[step]
 theorem parse_fstring_conversion_total (toks : alloc.vec.Vec token.Token) (source : Slice U8)
     (s : Parser) (pos b : Usize) (hg : Good toks s) (hr : Room toks) :
     string.parse_fstring_conversion source s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧

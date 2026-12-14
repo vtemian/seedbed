@@ -1,16 +1,7 @@
-import Proofs.Parser.StringsLoopStep
+import Proofs.Parser.StringsTemplate
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
-
-theorem parse_tstring_none (src : Slice U8) (s : Parser) (pos b : Usize) :
-    string.parse_tstring src s pos b = ok (.Ok none, s) := by
-  unfold string.parse_tstring not_yet no_match
-  simp
-
-def stringsAlt0 : Spec.Peg Spec.Rule := .seq [.plus (.choice [.ref .fstring, .ref .string])]
-
-def stringsAlt1 : Spec.Peg Spec.Rule := .seq [.plus (.ref .tstring)]
 
 theorem strings_body (st : Spec.Stubs) : (Spec.grammar st).body .strings =
     .choice ([stringsAlt0] ++ [stringsAlt1]) := rfl
@@ -28,27 +19,6 @@ theorem strings_chain (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec t
       (StringsF st src toks p n).map (Spec.ruleRes (Spec.grammar st) (specSrc src) (specToks toks) .strings p) := by
   rw [chain_run st _ _ .strings p [stringsAlt0] stringsAlt1 (strings_not_leftRec st) (strings_body st) n]
   rfl
-
-theorem strings_actions (st : Spec.Stubs) (toks : List Spec.Tok) (src : List Nat) (p q : Nat) (items : List (Spec.PTree Spec.Value)) :
-    (Spec.grammar st).action src toks .strings p q (.alt 0 (.seq [.list items])) =
-      .node (Spec.concatenateStrings src (Spec.extra toks p q) (Spec.altNodes items)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.stringsAction]
-
-theorem strings_fit {seeds : Seeds} {pos : Nat} (R : Spec.Rule) (hfit : SeedsFit .strings seeds pos)
-    (hR : rank R < rank .strings) : ∀ p, pos ≤ p → SeedsFit R seeds p := by
-  intro p hp
-  rcases Nat.eq_or_lt_of_le hp with h | h
-  · subst h
-    exact hfit.lower hR
-  · exact hfit.later h
-
-theorem strings_alt0_cx (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (p n : Nat) :
-    cx st (specSrc src) (specToks toks) p n stringsAlt0 =
-      SQ st (specSrc src) (specToks toks) n [.plus (.choice [.ref .fstring, .ref .string])] [] p := rfl
-
-theorem strings_alt1_cx (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (p n : Nat) :
-    cx st (specSrc src) (specToks toks) p n stringsAlt1 =
-      SQ st (specSrc src) (specToks toks) n [.plus (.ref .tstring)] [] p := rfl
 
 theorem strings_raw_alt (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (hr : Room toks) (x pos : Usize) (he : EndsEof toks)
@@ -167,25 +137,13 @@ theorem strings_raw_alt (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : al
         have := c10
         rw [hend] at this
         simpa using this)
-      have hts : string.template_strings src s1 pos x = ok (.Ok none, s1) := by
-        unfold string.template_strings
-        rw [parse_tstring_none]
-        simp [core.result.Result.Insts.CoreOpsTry.branch, no_match]
-      rw [hts]
-      simp only [WP.spec_ok]
-      have hT1 := hT seeds s1 pos he (hfit.lower (by simp [rank])) g1 hp (by have := g2.1; scalar_tac) c4 c5
-      rw [parse_tstring_none] at hT1
-      simp only [WP.spec_ok] at hT1
-      obtain ⟨-, -, -, -, -, hag, -⟩ := hT1
-      have hev1 : Eventually (fun n => cx st (specSrc src) (specToks toks) pos.val n stringsAlt1)
-          Spec.Res.fail := by
-        have := plusN_fail st src toks .tstring [] pos.val pos.val
-          (iterAns_fail (StepN st src toks .tstring) (ev_run hag))
-        exact this
-      refine ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, ?_⟩
-      refine agree_next (Fa := fun n => cx st (specSrc src) (specToks toks) pos.val n stringsAlt0) ?_ hev ?_
-      · exact cx_mono st (specSrc src) (specToks toks) pos.val stringsAlt0
-      · exact eventually_bind hev1 (eventually_const (fun _ => rfl))
+      refine WP.spec_mono (template_strings_alt h32 st toks src seeds hr x pos he hfit hp hT s1 g1
+        (by rw [g2.1]; exact hml) c4 c5) ?_
+      rintro ⟨r2, s2⟩ ⟨b1, b2, b3, b4, b5, b6⟩
+      refine ⟨b1, g2.trans b2, b3, b4, b5, ?_⟩
+      refine agree_next (Fa := fun n => cx st (specSrc src) (specToks toks) pos.val n stringsAlt0)
+        (cx_mono st (specSrc src) (specToks toks) pos.val stringsAlt0) hev ?_
+      exact agree_last b6
 
 theorem strings_raw_step (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (hr : Room toks) (x : Usize)
