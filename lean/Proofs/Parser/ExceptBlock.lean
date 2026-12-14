@@ -65,40 +65,41 @@ theorem except_block_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Toke
   have hf : ((x.val + 1) / 2 - 1) ≤ x.val / 2 := by scalar_tac
   have ha := except_block_actions st (specSrc src) (specToks toks)
   refine raw_of_altS st toks src seeds .except_block _ x pos s _ (fun n => ?_) hg hml hm hms
-    (altChain_specS st toks src seeds pos x _
+    (altChain_specS_ctx st toks src seeds pos x _
       (ActQ st (specSrc src) (specToks toks) .except_block pos.val) exceptBlockLast exceptBlockHead 0
-      ?_ ?_)
+      True ?_ trivial)
   · rw [chain_run st _ _ .except_block pos.val (exceptBlockHead.map Prod.snd) exceptBlockLast.2
       (except_block_not_leftRec st) (except_block_body st) n]
     rfl
-  · refine ⟨?_, ?_, ?_, trivial⟩
+  · refine ⟨fun _ => ?_, fun _ => ?_, fun hP => ?_, fun _ => ?_⟩
     · rw [except_type_eq]
-      exact plain_alt st toks src seeds he pos x _ _ _ _ (fun s hg hml hm hms q hq hlt => by
+      exact plain_alt st toks src seeds he pos x _ _ _ _ (fun s hg hml hm hms q hq hlt _hk => by
         rw [type_clause_eq]
         exact colon_clause_agree st toks src seeds hr he .except_block .expression
           expression.parse_expression pos x _ hf q (by scalar_tac) hlt (SeedsFit.later hfit (by scalar_tac))
           (fun e he' => SeedsFit.later hfit (by scalar_tac)) hE hB [.tok pos.val] 0
           (fun ev e bs p q' => (ha.1 pos.val ev e bs p q')) s hg hml hm hms)
     · rw [except_named_eq]
-      exact plain_alt st toks src seeds he pos x _ _ _ _ (fun s hg hml hm hms q hq hlt => by
+      exact plain_alt st toks src seeds he pos x _ _ _ _ (fun s hg hml hm hms q hq hlt _hk => by
         exact named_clause_agree st toks src seeds hr he .except_block pos x _ hf q (by scalar_tac) hlt
           (SeedsFit.later hfit (by scalar_tac)) (fun e he' => SeedsFit.later hfit (by scalar_tac)) hE hB
           [.tok pos.val] 1
           (fun ev e j k bs p q' => (ha.2.1 pos.val ev e j k bs p q')) s hg hml hm hms)
     · rw [except_types_eq, types_clause_eq]
-      exact plain_alt st toks src seeds he pos x _ _ _ _ (fun s hg hml hm hms q hq hlt => by
-        exact colon_clause_agree st toks src seeds hr he .except_block .expressions
-          expression.parse_expressions pos x _ hf q (by scalar_tac) hlt (SeedsFit.later hfit (by scalar_tac))
+      exact plain_alt st toks src seeds he pos x _ _ _ _ (fun s hg hml hm hms q hq hlt hk => by
+        exact types_clause_agree st toks src seeds hr he .except_block pos x _ hf q (by scalar_tac) hlt
+          (SeedsFit.later hfit (by scalar_tac)) (SeedsFit.later hfit (by scalar_tac))
           (fun e he' => SeedsFit.later hfit (by scalar_tac)) hEs hB [.tok pos.val] 2
+          (by rw [hq]; exact tail_fail_plain st _ _ pos.val _ hk hP.1.2)
           (fun ev e bs p q' => (ha.2.2.1 pos.val ev e bs p q')) s hg hml hm hms)
-  · rw [show exceptBlockLast.1 = exceptTwo .Colon bareClause from except_bare_eq]
-    exact two_alt st toks src seeds he pos x _ .Colon
-      (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) bareClause
-      [.ref .block] _ (fun s hg hml hm hms q hq hlt => by
-        exact handler_body_agree st toks src seeds hr he .except_block pos x _ hf none none q
-          (SeedsFit.later hfit (by scalar_tac)) hlt (by scalar_tac) none none rfl hB
-          [.tok pos.val, .tok (pos.val + 1)] 3
-          (fun bs p e => ha.2.2.2 pos.val (pos.val + 1) bs p e) s hg hml hm hms (MeansOpt.none _))
+    · rw [show exceptBlockLast.1 = exceptTwo .Colon bareClause from except_bare_eq]
+      exact two_alt st toks src seeds he pos x _ .Colon
+        (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) bareClause
+        [.ref .block] _ (fun s hg hml hm hms q hq hlt _hk _hk1 => by
+          exact handler_body_agree st toks src seeds hr he .except_block pos x _ hf none none q
+            (SeedsFit.later hfit (by scalar_tac)) hlt (by scalar_tac) none none rfl hB
+            [.tok pos.val, .tok (pos.val + 1)] 3
+            (fun bs p e => ha.2.2.2 pos.val (pos.val + 1) bs p e) s hg hml hm hms (MeansOpt.none _))
 
 theorem parse_except_block_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)

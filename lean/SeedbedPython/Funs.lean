@@ -20188,6 +20188,18 @@ def parser.expression.parse_expressions
         error.ParseError) residual
     ok (r1, state)
 
+/-- [seedbed_python::parser::compound::expression_ends_at]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 835:0-840:1 -/
+def parser.compound.expression_ends_at
+  (state : parser.Parser) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let m ← parser.memo_get state start parser.Memoized.Expression
+  match m with
+  | parser.Memo.Unknown => ok false
+  | parser.Memo.NoMatch => ok false
+  | parser.Memo.Matched _ matched => ok (matched = «end»)
+
 /-- [seedbed_python::parser::compound::finish_try]:
     Source: 'crates/seedbed_python/src/parser/compound.rs', lines 662:0-683:1 -/
 def parser.compound.finish_try
@@ -21782,7 +21794,7 @@ def parser.compound.named_clause
 partial_fixpoint
 
 /-- [seedbed_python::parser::compound::types_clause]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 814:0-830:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 814:0-833:1 -/
 def parser.compound.types_clause
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (start : Std.Usize) :
@@ -21801,9 +21813,14 @@ def parser.compound.types_clause
       let b ← parser.at state1 kinds.end token.TokenKind.Colon
       if b
       then
-        let i ← kinds.end + 1#usize
-        parser.compound.handler_body source state1 pos budget (some
-          kinds.value, none, i)
+        let b1 ← parser.compound.expression_ends_at state1 start kinds.end
+        if b1
+        then let r1 ← parser.no_match tree.NodeId
+             ok (r1, state1)
+        else
+          let i ← kinds.end + 1#usize
+          parser.compound.handler_body source state1 pos budget (some
+            kinds.value, none, i)
       else let r1 ← parser.no_match tree.NodeId
            ok (r1, state1)
   | core.ops.control_flow.ControlFlow.Break residual =>
@@ -21815,7 +21832,7 @@ def parser.compound.types_clause
 partial_fixpoint
 
 /-- [seedbed_python::parser::compound::handler_body]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 832:0-850:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 842:0-860:1 -/
 def parser.compound.handler_body
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize)
@@ -21854,7 +21871,7 @@ def parser.compound.handler_body
 partial_fixpoint
 
 /-- [seedbed_python::parser::compound::parse_finally_block]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 852:0-864:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 862:0-874:1 -/
 def parser.compound.parse_finally_block
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :

@@ -1863,7 +1863,11 @@ is `ListSpec`, `parse_except_block_spec`, `parse_except_star_block_spec`, `parse
 `with_stmt`, `for_stmt` and `try_stmt` from the induction instead of `StubsAgree`. 138 rules are written and
 61 are stubs. No statement of an existing top-level theorem changed. The proofs follow the Rust of Batch 50, so
 `except_block` and `except_star_block` are proved with their head helpers and `handler_body` (`HandlerBody`,
-`ExceptAlts`, `ExceptClauses`, `ExceptNamed`). `Spec.Examples` gained seven checks (`for`, `async for`, `with ... as`,
+`ExceptAlts`, `ExceptClauses`, `ExceptNamed`). The skip of the third alternative is proved in `ExceptClauses`
+(`expression_ends_at_spec` reads the memo entry through `MemoCorrect`, `types_clause_agree` takes as hypothesis
+that the first alternative's sequence fails, `sq_types_skip` turns that into the failure of the third), and
+`ExceptAlts` has `AltsOkSC` and `altChain_specS_ctx`, an alternative chain whose later alternatives may assume that
+the earlier ones failed; the statements of both step lemmas did not change. `Spec.Examples` gained seven checks (`for`, `async for`, `with ... as`,
 `try ... except E as e`, `except*`, `try/except/else/finally`, and the refusal of a `for` header without its
 colon), each compared by hand with `ast.parse` positions of python3.14.
 
@@ -1884,10 +1888,12 @@ so the factoring accepts the same inputs. `for_stmt` has no code for the cut: af
 match, as the `async` alternative cannot start. `try_stmt` parses `'try' &&':' block` once and then tries
 `finally_block`, `except_block+`, `except_star_block+` in grammar order, each followed by the optional `else`
 and `finally` (`try_tail`); the three alternatives of the grammar differ only after the block, and the block is
-a function of its position. `except_block` and `except_star_block` parse `expression` once and read the next
-token: `:` or `as NAME :` finish the first two alternatives, the only way the third (`expressions`) could still
-match there is by reaching the same `:`, which would run the same failed block again; any other token goes to
-`expressions`. `with_stmt` tries the parenthesised head, then the plain head, and skips the second block
+a function of its position. `except_block` and `except_star_block` try `expression ':' block`, `expression 'as'
+NAME ':' block`, `expressions ':' block` and, for `except_block`, the bare `':' block` in grammar order. The third
+alternative skips its `block` when `expression` at the same start (read from the memo, `expression_ends_at`, with
+no new call) ended where `expressions` ends, at the same colon: the first alternative ran `block` there already and
+it matched nothing, so `except A:` nested with an error inside costs one parse of the inner block a level, not two;
+a `block` that fails with an error propagates as before. `tests/loop_try_rules.rs` refuses 40 nested levels of each handler, loop, `with` and `try` header with an error innermost, in under 2 s. `with_stmt` tries the parenthesised head, then the plain head, and skips the second block
 when its head ends at the colon the first already ran `block` after (`block_was_tried`), so `with (a):` nested
 with an error inside costs one parse of the inner block a level, not two; `with_item` parses `expression`
 once and then looks for `'as' star_target &(',' | ')' | ':')`. `Separated` gained `CommaWithItem`. Nodes ending on a block use
@@ -1900,7 +1906,7 @@ with an expression of parentheses in a header the accepted depth is 38 (`for x i
 `except*`), 39 (`for` target, `with`, `with ... as`), 37 (`except (A, ...`), 36 (`for x in (a, ...`), at most 870
 KiB; 90 nested blocks with `y = ((x))` in the body accept 16 parentheses, a `try` nested in a handler at 99
 levels 9 (950 KiB, the largest figure, under the 1024 KiB half of a 2 MiB thread). `make translate` gives no
-external function and no `axiom`; `Funs.lean` is 25812 lines, `Types.lean` 1346, the first `mutual`
+external function and no `axiom`; `Funs.lean` is 25829 lines, `Types.lean` 1346, the first `mutual`
 block 270 functions, the second 41 (1656 lines, from 15 and 605).
 
 Batch 48 (the branch rules): `compound_stmt` (in `statement.rs`, where its stub was), `block`,

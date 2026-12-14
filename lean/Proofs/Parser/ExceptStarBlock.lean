@@ -61,16 +61,16 @@ theorem except_star_block_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token
       k'.read_discriminant = token.TokenKind.Star.read_discriminant ↔ k' = token.TokenKind.Star :=
     fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]
   refine raw_of_altS st toks src seeds .except_star_block _ x pos s _ (fun n => ?_) hg hml hm hms
-    (altChain_specS st toks src seeds pos x _
+    (altChain_specS_ctx st toks src seeds pos x _
       (ActQ st (specSrc src) (specToks toks) .except_star_block pos.val) exceptStarLast
-      exceptStarHead 0 ?_ ?_)
+      exceptStarHead 0 True ?_ trivial)
   · rw [chain_run st _ _ .except_star_block pos.val (exceptStarHead.map Prod.snd) exceptStarLast.2
       (except_star_block_not_leftRec st) (except_star_block_body st) n]
     rfl
-  · refine ⟨?_, ?_, trivial⟩
+  · refine ⟨fun _ => ?_, fun _ => ?_, fun hP => ?_⟩
     · rw [except_star_type_eq]
       exact two_alt st toks src seeds he pos x _ .Star hstar (by simp) _ _ _
-        (fun s hg hml hm hms q hq hlt => by
+        (fun s hg hml hm hms q hq hlt _hk _hk1 => by
           rw [type_clause_eq]
           exact colon_clause_agree st toks src seeds hr he .except_star_block .expression
             expression.parse_expression pos x _ hf q (by scalar_tac) hlt (SeedsFit.later hfit (by scalar_tac))
@@ -78,19 +78,20 @@ theorem except_star_block_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token
             (fun ev e bs p q' => (ha.1 pos.val (pos.val + 1) ev e bs p q')) s hg hml hm hms)
     · rw [except_star_named_eq]
       exact two_alt st toks src seeds he pos x _ .Star hstar (by simp) _ _ _
-        (fun s hg hml hm hms q hq hlt => by
+        (fun s hg hml hm hms q hq hlt _hk _hk1 => by
           exact named_clause_agree st toks src seeds hr he .except_star_block pos x _ hf q (by scalar_tac)
             hlt (SeedsFit.later hfit (by scalar_tac)) (fun e he' => SeedsFit.later hfit (by scalar_tac)) hE hB
             [.tok pos.val, .tok (pos.val + 1)] 1
             (fun ev e j k bs p q' => (ha.2.1 pos.val (pos.val + 1) ev e j k bs p q')) s hg hml hm hms)
-  · rw [show exceptStarLast.1 = exceptTwo .Star compound.types_clause from except_star_types_eq,
-      types_clause_eq]
-    exact two_alt st toks src seeds he pos x _ .Star hstar (by simp) _ _ _
-      (fun s hg hml hm hms q hq hlt => by
-        exact colon_clause_agree st toks src seeds hr he .except_star_block .expressions
-          expression.parse_expressions pos x _ hf q (by scalar_tac) hlt (SeedsFit.later hfit (by scalar_tac))
-          (fun e he' => SeedsFit.later hfit (by scalar_tac)) hEs hB [.tok pos.val, .tok (pos.val + 1)] 2
-          (fun ev e bs p q' => (ha.2.2 pos.val (pos.val + 1) ev e bs p q')) s hg hml hm hms)
+    · rw [show exceptStarLast.1 = exceptTwo .Star compound.types_clause from except_star_types_eq,
+        types_clause_eq]
+      exact two_alt st toks src seeds he pos x _ .Star hstar (by simp) _ _ _
+        (fun s hg hml hm hms q hq hlt hk hk1 => by
+          exact types_clause_agree st toks src seeds hr he .except_star_block pos x _ hf q (by scalar_tac) hlt
+            (SeedsFit.later hfit (by scalar_tac)) (SeedsFit.later hfit (by scalar_tac))
+            (fun e he' => SeedsFit.later hfit (by scalar_tac)) hEs hB [.tok pos.val, .tok (pos.val + 1)] 2
+            (by rw [hq]; exact tail_fail_two st _ _ pos.val .Star _ hk hk1 hP.1.2)
+            (fun ev e bs p q' => (ha.2.2 pos.val (pos.val + 1) ev e bs p q')) s hg hml hm hms)
 
 theorem parse_except_star_block_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)

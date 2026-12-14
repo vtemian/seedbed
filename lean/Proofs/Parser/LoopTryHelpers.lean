@@ -60,6 +60,14 @@ theorem named_clause_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src :
   auto_total
 
 @[step]
+theorem expression_ends_at_total (toks : alloc.vec.Vec token.Token) (s : Parser) (start e : Usize)
+    (hg : Good toks s) :
+    compound.expression_ends_at s start e ⦃ _ => True ⦄ := by
+  unfold compound.expression_ends_at
+  step with memo_get_spec toks s start .Expression hg as ⟨m, hm⟩
+  cases m <;> simp
+
+@[step]
 theorem types_clause_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
     (s : Parser) (pos start : Usize) (hg : Good toks s) (hD2 : AllD2 toks b) (hr : Room toks)
     (hse : pos.val ≤ start.val) (hp : start.val ≤ toks.val.length) :

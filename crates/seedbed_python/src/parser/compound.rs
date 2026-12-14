@@ -7,8 +7,8 @@ use super::expression::{
 use super::statement::{parse_simple_stmts, parse_statements};
 use super::target::{parse_star_target, parse_star_targets};
 use super::{
-    Parser, Separated, Sequence, Step, at, descend, first_item, forced, matched, no_match,
-    repeat_separated,
+    Memo, Memoized, Parser, Separated, Sequence, Step, at, descend, first_item, forced, matched,
+    memo_get, no_match, repeat_separated,
 };
 use crate::error::ParseError;
 use crate::text::TextRange;
@@ -825,8 +825,18 @@ fn types_clause(
     if !at(state, kinds.end, TokenKind::Colon) {
         return no_match();
     }
+    if expression_ends_at(state, start, kinds.end) {
+        return no_match();
+    }
     let parts = (Some(kinds.value), None, kinds.end + 1);
     handler_body(source, state, pos, budget, parts)
+}
+
+fn expression_ends_at(state: &Parser, start: usize, end: usize) -> bool {
+    match memo_get(state, start, Memoized::Expression) {
+        Memo::Matched { end: matched, .. } => matched == end,
+        Memo::NoMatch | Memo::Unknown => false,
+    }
 }
 
 fn handler_body(

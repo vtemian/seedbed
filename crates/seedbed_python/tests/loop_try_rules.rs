@@ -486,4 +486,80 @@ mod tests {
             Err(ParseError::InvalidSyntax { offset: 8 })
         ));
     }
+    fn nested_handlers(handler: &str, depth: usize) -> String {
+        let mut source = String::new();
+        for level in 0..depth {
+            let indent = " ".repeat(level);
+            source.push_str(
+                &[
+                    &indent, "try:\n", &indent, " pass\n", &indent, handler, "\n",
+                ]
+                .concat(),
+            );
+        }
+        source.push_str(&" ".repeat(depth));
+        source.push_str("x = =\n");
+        source
+    }
+
+    fn nested_headers(header: &str, depth: usize) -> String {
+        let mut source = String::new();
+        for level in 0..depth {
+            source.push_str(&" ".repeat(level));
+            source.push_str(header);
+            source.push('\n');
+        }
+        source.push_str(&" ".repeat(depth));
+        source.push_str("x = =\n");
+        source
+    }
+
+    fn refused_quickly(source: &str) {
+        let started = std::time::Instant::now();
+        let refused = tokenize(source.as_bytes()).is_ok_and(|tokens| {
+            matches!(
+                seedbed_python::parse(source.as_bytes(), &tokens),
+                Err(ParseError::InvalidSyntax { .. })
+            )
+        });
+        let elapsed = started.elapsed();
+        assert!(refused, "{source}");
+        assert!(elapsed.as_secs() < 2, "{elapsed:?} {source}");
+    }
+
+    #[test]
+    fn nested_except_handlers_are_refused_in_linear_time() {
+        for handler in [
+            "except A:",
+            "except A as e:",
+            "except A, B:",
+            "except (A, B):",
+            "except* A:",
+            "except* A as e:",
+            "except* A, B:",
+            "except:",
+            "finally:",
+        ] {
+            refused_quickly(&nested_handlers(handler, 40));
+        }
+    }
+
+    #[test]
+    fn nested_compound_statements_are_refused_in_linear_time() {
+        for header in [
+            "for x in y:",
+            "async for x in y:",
+            "while x:",
+            "if x:",
+            "with a:",
+            "with (a):",
+            "with (a, b):",
+            "with (a as b):",
+            "with (a), (b):",
+            "async with (a):",
+            "try:",
+        ] {
+            refused_quickly(&nested_headers(header, 40));
+        }
+    }
 }
