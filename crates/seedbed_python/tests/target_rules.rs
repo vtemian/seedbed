@@ -60,7 +60,7 @@ mod tests {
         assert_eq!(count("(a)\n", TargetRule::StarAtom), Some((1, 3)));
         assert_eq!(count("()\n", TargetRule::StarAtom), Some((1, 2)));
         assert_eq!(count("[a, (b, c)]\n", TargetRule::StarAtom), Some((1, 11)));
-        assert_eq!(count("(a, b\n", TargetRule::StarAtom), None);
+        assert_eq!(count("(a b)\n", TargetRule::StarAtom), None);
         assert_eq!(count("1\n", TargetRule::StarAtom), None);
     }
 

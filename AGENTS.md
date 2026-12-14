@@ -1136,7 +1136,7 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
 strong induction on the budget, `AllSpec` (one field per proved rule) from the 97 step lemmas, and
 each `parse_<rule>_spec` is a field of `allSpec`. They are generic in `st : Spec.Stubs`, under
-`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 13 stub functions meets its
+`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 14 stub functions meets its
 spec kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`, where the Rust stubs return "no
 match"). The whole-file statements are `parse_file_correct_of_stubs`, `parse_file_correct`,
 `tokenize_then_parse_correct` and `parse_file_no_too_deep` (`File*.lean`). Known gaps are listed at
