@@ -149,3 +149,10 @@ parse_elif_stmt_spec
 parse_else_block_spec
 parse_while_stmt_spec
 parse_compound_stmt_spec
+parse_with_item_spec
+parse_finally_block_spec
+parse_except_block_spec
+parse_except_star_block_spec
+parse_for_stmt_spec
+parse_with_stmt_spec
+parse_try_stmt_spec

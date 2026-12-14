@@ -140,30 +140,6 @@ theorem parse_class_def_stub_total (toks : alloc.vec.Vec token.Token) (src : Sli
   auto_total
 
 @[step]
-theorem parse_with_stmt_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    compound.parse_with_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold compound.parse_with_stmt
-  auto_total
-
-@[step]
-theorem parse_for_stmt_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    compound.parse_for_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold compound.parse_for_stmt
-  auto_total
-
-@[step]
-theorem parse_try_stmt_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    compound.parse_try_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold compound.parse_try_stmt
-  auto_total
-
-@[step]
 theorem parse_match_stmt_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (s : Parser) (pos b : Usize) (hg : Good toks s) :
     pattern.parse_match_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
@@ -185,30 +161,6 @@ theorem compound_class_def_total (toks : alloc.vec.Vec token.Token) (src : Slice
     statement.compound_class_def src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
       HitOk toks pos s' r ⦄ := by
   unfold statement.compound_class_def
-  auto_total
-
-@[step]
-theorem compound_with_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    statement.compound_with src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold statement.compound_with
-  auto_total
-
-@[step]
-theorem compound_for_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    statement.compound_for src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold statement.compound_for
-  auto_total
-
-@[step]
-theorem compound_try_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    statement.compound_try src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold statement.compound_try
   auto_total
 
 @[step]

@@ -388,6 +388,41 @@ example : (match parseFile noMatchStubs (Body.word (" + ".intercalate (List.repl
     | _ => false) = true := by
   decide +kernel
 
+example : (match check "for x in y: pass" [(.KwFor, 0, 3), (.Name, 4, 5), (.KwIn, 6, 8), (.Name, 9, 10), (.Colon, 10, 11), (.KwPass, 12, 16), (.Newline, 16, 16), (.EndOfFile, 16, 16)] with
+    | some (.matched (.node (.module [.forStmt (.name .Store ⟨4, 5⟩) (.name .Load ⟨9, 10⟩) [.pass ⟨12, 16⟩] [] ⟨0, 16⟩])) 8) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "async for x in y: pass" [(.KwAsync, 0, 5), (.KwFor, 6, 9), (.Name, 10, 11), (.KwIn, 12, 14), (.Name, 15, 16), (.Colon, 16, 17), (.KwPass, 18, 22), (.Newline, 22, 22), (.EndOfFile, 22, 22)] with
+    | some (.matched (.node (.module [.asyncForStmt (.name .Store ⟨10, 11⟩) (.name .Load ⟨15, 16⟩) [.pass ⟨18, 22⟩] [] ⟨0, 22⟩])) 9) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "with a as b: pass" [(.KwWith, 0, 4), (.Name, 5, 6), (.KwAs, 7, 9), (.Name, 10, 11), (.Colon, 11, 12), (.KwPass, 13, 17), (.Newline, 17, 17), (.EndOfFile, 17, 17)] with
+    | some (.matched (.node (.module [.withStmt [.withItem (.name .Load ⟨5, 6⟩) (some (.name .Store ⟨10, 11⟩)) ⟨5, 11⟩] [.pass ⟨13, 17⟩] ⟨0, 17⟩])) 8) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "try: pass\nexcept E as e: pass" [(.KwTry, 0, 3), (.Colon, 3, 4), (.KwPass, 5, 9), (.Newline, 9, 10), (.KwExcept, 10, 16), (.Name, 17, 18), (.KwAs, 19, 21), (.Name, 22, 23), (.Colon, 23, 24), (.KwPass, 25, 29), (.Newline, 29, 29), (.EndOfFile, 29, 29)] with
+    | some (.matched (.node (.module [.tryStmt [.pass ⟨5, 9⟩] [.exceptHandler (some (.name .Load ⟨17, 18⟩)) (some ⟨22, 23⟩) [.pass ⟨25, 29⟩] ⟨10, 29⟩] [] [] ⟨0, 29⟩])) 12) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "try: pass\nexcept* E: pass" [(.KwTry, 0, 3), (.Colon, 3, 4), (.KwPass, 5, 9), (.Newline, 9, 10), (.KwExcept, 10, 16), (.Star, 16, 17), (.Name, 18, 19), (.Colon, 19, 20), (.KwPass, 21, 25), (.Newline, 25, 25), (.EndOfFile, 25, 25)] with
+    | some (.matched (.node (.module [.tryStarStmt [.pass ⟨5, 9⟩] [.exceptHandler (some (.name .Load ⟨18, 19⟩)) none [.pass ⟨21, 25⟩] ⟨10, 25⟩] [] [] ⟨0, 25⟩])) 11) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "try: pass\nexcept: pass\nelse: pass\nfinally: pass" [(.KwTry, 0, 3), (.Colon, 3, 4), (.KwPass, 5, 9), (.Newline, 9, 10), (.KwExcept, 10, 16), (.Colon, 16, 17), (.KwPass, 18, 22), (.Newline, 22, 23), (.KwElse, 23, 27), (.Colon, 27, 28), (.KwPass, 29, 33), (.Newline, 33, 34), (.KwFinally, 34, 41), (.Colon, 41, 42), (.KwPass, 43, 47), (.Newline, 47, 47), (.EndOfFile, 47, 47)] with
+    | some (.matched (.node (.module [.tryStmt [.pass ⟨5, 9⟩] [.exceptHandler none none [.pass ⟨18, 22⟩] ⟨10, 22⟩] [.pass ⟨29, 33⟩] [.pass ⟨43, 47⟩] ⟨0, 47⟩])) 17) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "for x in y pass" [(.KwFor, 0, 3), (.Name, 4, 5), (.KwIn, 6, 8), (.Name, 9, 10), (.KwPass, 11, 15), (.Newline, 15, 15), (.EndOfFile, 15, 15)] with
+    | some .noMatch => true
+    | _ => false) = true := by
+  decide +kernel
+
 def dotted : List Tok := lex [(.Name, 0, 1), (.Dot, 1, 2), (.Name, 2, 3), (.Dot, 3, 4), (.Name, 4, 5),
   (.Lpar, 5, 6), (.EndOfFile, 6, 6)]
 

@@ -109,6 +109,10 @@ def rank : Spec.Rule → Nat
   | .with_stmt => 46
   | .for_stmt => 46
   | .try_stmt => 46
+  | .with_item => 41
+  | .except_block => 46
+  | .except_star_block => 46
+  | .finally_block => 46
   | .match_stmt => 46
   | .simple_stmts => 47
   | .simple_stmt => 46

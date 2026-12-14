@@ -130,6 +130,7 @@ enum Separated {
     CommaArgument,
     CommaDottedAsName,
     CommaImportFromAsName,
+    CommaWithItem,
 }
 
 pub enum RuleValue {
@@ -653,7 +654,8 @@ fn separator(which: Separated) -> TokenKind {
         Separated::CommaSliceOrStarred
         | Separated::CommaArgument
         | Separated::CommaDottedAsName
-        | Separated::CommaImportFromAsName => TokenKind::Comma,
+        | Separated::CommaImportFromAsName
+        | Separated::CommaWithItem => TokenKind::Comma,
     }
 }
 
@@ -682,6 +684,7 @@ fn separated_item(
         Separated::CommaImportFromAsName => {
             import::parse_import_from_as_name(source, state, next, budget)
         }
+        Separated::CommaWithItem => compound::parse_with_item(source, state, next, budget),
     }
 }
 
@@ -1478,6 +1481,116 @@ mod tests {
         let inner = |count: usize| format!("y = {}x{}", "(".repeat(count), ")".repeat(count));
         assert_eq!(outcome(&nested_blocks("if", 90, &inner(16))), "ok");
         assert_eq!(outcome(&nested_blocks("if", 90, &inner(17))), "too deep");
+    }
+
+    fn headers_chain(header: &str, depth: usize, body: &str) -> String {
+        let mut source = String::new();
+        for level in 0..depth {
+            source = format!("{source}{}{header}\n", " ".repeat(level));
+        }
+        format!("{source}{}{body}\n", " ".repeat(depth))
+    }
+
+    fn try_chain(depth: usize, body: &str, closing: &str) -> String {
+        let mut source = headers_chain("try:", depth, body);
+        for level in (0..depth).rev() {
+            let pad = " ".repeat(level);
+            source = format!("{source}{pad}{closing}\n{pad} pass\n");
+        }
+        source
+    }
+
+    fn try_in_handler_chain(depth: usize, body: &str) -> String {
+        let mut source = String::new();
+        for level in 0..depth {
+            let pad = " ".repeat(level);
+            source = format!("{source}{pad}try:\n{pad} pass\n{pad}except A:\n");
+        }
+        format!("{source}{}{body}\n", " ".repeat(depth))
+    }
+
+    fn mixed_chain(depth: usize, body: &str) -> String {
+        let headers = ["for x in y:", "with a as b:", "try:", "if x:", "while x:"];
+        let mut source = String::new();
+        for level in 0..depth {
+            let header = headers[level % headers.len()];
+            source = format!("{source}{}{header}\n", " ".repeat(level));
+        }
+        source = format!("{source}{}{body}\n", " ".repeat(depth));
+        for level in (0..depth).rev() {
+            if level % headers.len() == 2 {
+                let pad = " ".repeat(level);
+                source = format!("{source}{pad}finally:\n{pad} pass\n");
+            }
+        }
+        source
+    }
+
+    #[test]
+    fn deepest_accepted_loop_and_try_chains_fit_a_default_thread() {
+        for header in [
+            "for x in y:",
+            "async for x in y:",
+            "with x:",
+            "with (x as y, z):",
+            "async with x as y:",
+        ] {
+            assert_eq!(outcome(&headers_chain(header, 99, "pass")), "ok");
+            assert_eq!(outcome(&headers_chain(header, 100, "pass")), "lex error");
+        }
+        for closing in ["finally:", "except A:", "except* A as e:", "except A, B:"] {
+            assert_eq!(outcome(&try_chain(99, "pass", closing)), "ok");
+            assert_eq!(outcome(&try_chain(100, "pass", closing)), "lex error");
+        }
+        assert_eq!(outcome(&try_in_handler_chain(99, "pass")), "ok");
+        assert_eq!(outcome(&mixed_chain(99, "pass")), "ok");
+        let inner = |count: usize| format!("y = {}x{}", "(".repeat(count), ")".repeat(count));
+        let combos = [
+            (
+                headers_chain("for x in y:", 90, &inner(16)),
+                headers_chain("for x in y:", 90, &inner(17)),
+            ),
+            (
+                headers_chain("with x:", 90, &inner(16)),
+                headers_chain("with x:", 90, &inner(17)),
+            ),
+            (
+                try_chain(90, &inner(16), "finally:"),
+                try_chain(90, &inner(17), "finally:"),
+            ),
+            (
+                try_in_handler_chain(99, &inner(9)),
+                try_in_handler_chain(99, &inner(10)),
+            ),
+            (mixed_chain(90, &inner(16)), mixed_chain(90, &inner(17))),
+        ];
+        for (accepted, refused) in combos {
+            assert_eq!(outcome(&accepted), "ok");
+            assert_eq!(outcome(&refused), "too deep");
+        }
+        let shapes = [
+            ("for x in ", "(", "y", ")", ":\n    pass", 38),
+            ("for ", "(", "x", ")", " in y:\n    pass", 39),
+            ("with ", "(", "x", ")", ":\n    pass", 39),
+            ("with (", "(", "x", ")", " as y):\n    pass", 38),
+            ("with x as ", "(", "y", ")", ":\n    pass", 39),
+            ("try:\n    pass\nexcept ", "(", "A", ")", ":\n    pass", 38),
+            ("try:\n    pass\nexcept* ", "(", "A", ")", ":\n    pass", 38),
+            (
+                "try:\n    pass\nexcept ",
+                "(A, ",
+                "B",
+                ")",
+                ", C:\n    pass",
+                37,
+            ),
+            ("for x in ", "(a, ", "y", ")", ":\n    pass", 36),
+        ];
+        for (pre, open, mid, close, post, accepted) in shapes {
+            let parts = [pre, open, mid, close, post];
+            assert_eq!(outcome(&wrapped(parts, accepted)), "ok");
+            assert_eq!(outcome(&wrapped(parts, accepted + 1)), "too deep");
+        }
     }
 
     #[test]

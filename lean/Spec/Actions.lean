@@ -70,6 +70,14 @@ inductive Node where
   | importFrom (source : Option Span) (names : List Node) (level : Nat) (span : Span)
   | ifStmt (test : Node) (body orelse : List Node) (span : Span)
   | whileStmt (test : Node) (body orelse : List Node) (span : Span)
+  | forStmt (target iter : Node) (body orelse : List Node) (span : Span)
+  | asyncForStmt (target iter : Node) (body orelse : List Node) (span : Span)
+  | withItem (context : Node) (vars : Option Node) (span : Span)
+  | withStmt (items body : List Node) (span : Span)
+  | asyncWithStmt (items body : List Node) (span : Span)
+  | tryStmt (body handlers orelse finalbody : List Node) (span : Span)
+  | tryStarStmt (body handlers orelse finalbody : List Node) (span : Span)
+  | exceptHandler (exc : Option Node) (bound : Option Span) (body : List Node) (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -1136,6 +1144,78 @@ def whileStmtAction (sp : Span) : PTree Value → Value
     .node (.whileStmt t b c sp)
   | _ => .none
 
+def orelseOf : PTree Value → Option (List Node)
+  | .opt none => some []
+  | .opt (some (.val (.nodes c))) => some c
+  | _ => none
+
+def forStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node t), .tok _, .empty, .val (.node i), .tok _, _,
+      .val (.nodes b), o]) =>
+    match orelseOf o with
+    | some c => .node (.forStmt t i b c sp)
+    | none => .none
+  | .alt 1 (.seq [.tok _, .tok _, .val (.node t), .tok _, .empty, .val (.node i), .tok _, _,
+      .val (.nodes b), o]) =>
+    match orelseOf o with
+    | some c => .node (.asyncForStmt t i b c sp)
+    | none => .none
+  | _ => .none
+
+def withStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok _, .list items, _, .tok _, .tok _, _, .val (.nodes b)]) =>
+    .node (.withStmt (nodesOf items) b sp)
+  | .alt 1 (.seq [.tok _, .list items, .tok _, _, .val (.nodes b)]) =>
+    .node (.withStmt (nodesOf items) b sp)
+  | .alt 2 (.seq [.tok _, .tok _, .tok _, .list items, _, .tok _, .tok _, .val (.nodes b)]) =>
+    .node (.asyncWithStmt (nodesOf items) b sp)
+  | .alt 3 (.seq [.tok _, .tok _, .list items, .tok _, _, .val (.nodes b)]) =>
+    .node (.asyncWithStmt (nodesOf items) b sp)
+  | _ => .none
+
+def withItemAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node e), .tok _, .val (.node t), .empty]) =>
+    .node (.withItem e (some t) sp)
+  | .alt 1 (.seq [.val (.node e)]) => .node (.withItem e none sp)
+  | _ => .none
+
+def tryStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok _, .val (.nodes b), .val (.nodes f)]) =>
+    .node (.tryStmt b [] [] f sp)
+  | .alt 1 (.seq [.tok _, .tok _, .val (.nodes b), .list hs, o, f]) =>
+    match orelseOf o, orelseOf f with
+    | some e, some g => .node (.tryStmt b (nodesOf hs) e g sp)
+    | _, _ => .none
+  | .alt 2 (.seq [.tok _, .tok _, .val (.nodes b), .list hs, o, f]) =>
+    match orelseOf o, orelseOf f with
+    | some e, some g => .node (.tryStarStmt b (nodesOf hs) e g sp)
+    | _, _ => .none
+  | _ => .none
+
+def exceptBlockAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node e), .tok _, .val (.nodes b)]) =>
+    .node (.exceptHandler (some e) none b sp)
+  | .alt 1 (.seq [.tok _, .val (.node e), .tok _, .tok j, .tok _, .val (.nodes b)]) =>
+    .node (.exceptHandler (some e) (some (tokSpan toks j)) b sp)
+  | .alt 2 (.seq [.tok _, .val (.node e), .tok _, .val (.nodes b)]) =>
+    .node (.exceptHandler (some e) none b sp)
+  | .alt 3 (.seq [.tok _, .tok _, .val (.nodes b)]) =>
+    .node (.exceptHandler none none b sp)
+  | _ => .none
+
+def exceptStarBlockAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok _, .val (.node e), .tok _, .val (.nodes b)]) =>
+    .node (.exceptHandler (some e) none b sp)
+  | .alt 1 (.seq [.tok _, .tok _, .val (.node e), .tok _, .tok j, .tok _, .val (.nodes b)]) =>
+    .node (.exceptHandler (some e) (some (tokSpan toks j)) b sp)
+  | .alt 2 (.seq [.tok _, .tok _, .val (.node e), .tok _, .val (.nodes b)]) =>
+    .node (.exceptHandler (some e) none b sp)
+  | _ => .none
+
+def finallyBlockAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok _, .val (.nodes b)]) => .nodes b
+  | _ => .none
+
 def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
@@ -1270,12 +1350,18 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .elif_stmt => ifStmtAction sp t
   | .else_block => elseBlockAction t
   | .while_stmt => whileStmtAction sp t
+  | .for_stmt => forStmtAction sp t
+  | .with_stmt => withStmtAction sp t
+  | .with_item => withItemAction sp t
+  | .try_stmt => tryStmtAction sp t
+  | .except_block => exceptBlockAction toks sp t
+  | .except_star_block => exceptStarBlockAction toks sp t
+  | .finally_block => finallyBlockAction t
   | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
   | .parameters | .slash_no_default | .slash_with_default | .star_etc | .kwds
   | .param_no_default | .param_no_default_star_annotation | .param_with_default
   | .param_maybe_default | .param | .param_star_annotation | .annotation | .star_annotation
-  | .for_stmt | .with_stmt | .with_item
-  | .try_stmt | .except_block | .except_star_block | .finally_block | .match_stmt
+  | .match_stmt
   | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
   | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number
   | .signed_real_number | .real_number | .imaginary_number | .capture_pattern

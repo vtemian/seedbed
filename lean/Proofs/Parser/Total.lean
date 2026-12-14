@@ -1,4 +1,5 @@
 import Proofs.Parser.TotalB
+import Proofs.Parser.WithItemTotal
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -111,7 +112,8 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_tstring_replacement_field := parse_tstring_replacement_field_total toks b hr ih',
       parse_tstring_full_format_spec := parse_tstring_full_format_spec_total toks b hr ih',
       parse_tstring_format_spec := parse_tstring_format_spec_total toks b hr ih',
-      parse_tstring_format_spec_replacement_field := parse_tstring_format_spec_replacement_field_total toks b hr ih' }
+      parse_tstring_format_spec_replacement_field := parse_tstring_format_spec_replacement_field_total toks b hr ih',
+      parse_with_item := parse_with_item_total toks b hr ih' }
 
 structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
   parse_star_expressions : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -610,6 +612,11 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
   repeat_assigned_target : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
     statement.repeat_assigned_target src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
 
+  parse_with_item : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → compound.parse_with_item src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  with_item_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → compound.with_item_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+
 theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usize) : Returns toks b := by
   have hD := allD toks hr b.val b rfl
   exact {
@@ -858,6 +865,8 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     annotation_value := fun src s pos hg hp => annotation_value_total toks b src s pos hg hD hr hp,
     repeat_assigned_target_loop := fun src s q hg hq => repeat_assigned_target_loop_total toks b src s q hg hD hr hq,
     repeat_assigned_target := fun src s q hg hq => repeat_assigned_target_total toks b src s q hg hD hr hq,
-    left_recursive := fun src s pos rule hg hp => left_recursive_total toks b src s pos rule hg hD hr hp }
+    left_recursive := fun src s pos rule hg hp => left_recursive_total toks b src s pos rule hg hD hr hp,
+    parse_with_item := hD.parse_with_item,
+    with_item_target := fun src s pos hg hp => with_item_target_total toks b src s pos hg hD hr hp }
 
 end seedbed_python.parser

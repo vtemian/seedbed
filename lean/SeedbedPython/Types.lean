@@ -773,7 +773,7 @@ structure parser.Sequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 123:0-133:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 123:0-134:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -785,6 +785,7 @@ inductive parser.Separated where
 | CommaArgument : parser.Separated
 | CommaDottedAsName : parser.Separated
 | CommaImportFromAsName : parser.Separated
+| CommaWithItem : parser.Separated
 
 /-- [seedbed_python::parser::Memoized]
     Source: 'crates/seedbed_python/src/parser.rs', lines 71:0-94:1 -/
@@ -954,9 +955,44 @@ structure parser.display.PairSequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::compound::Branch]
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 11:0-14:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 18:0-21:1 -/
 structure parser.compound.Branch where
   test : tree.NodeId
+  body : alloc.vec.Vec tree.NodeId
+
+/-- [seedbed_python::parser::compound::TryTail]
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 270:0-274:1 -/
+structure parser.compound.TryTail where
+  orelse : alloc.vec.Vec tree.NodeId
+  finalbody : alloc.vec.Vec tree.NodeId
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::compound::TryParts]
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 264:0-268:1 -/
+structure parser.compound.TryParts where
+  body : alloc.vec.Vec tree.NodeId
+  handlers : alloc.vec.Vec tree.NodeId
+  star : Bool
+
+/-- [seedbed_python::parser::compound::Flavor]
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 247:0-250:1 -/
+@[discriminant isize]
+inductive parser.compound.Flavor where
+| Plain : parser.compound.Flavor
+| Async : parser.compound.Flavor
+
+/-- [seedbed_python::parser::compound::ForParts]
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 252:0-257:1 -/
+structure parser.compound.ForParts where
+  target : tree.NodeId
+  iter : tree.NodeId
+  body : alloc.vec.Vec tree.NodeId
+  flavor : parser.compound.Flavor
+
+/-- [seedbed_python::parser::compound::WithClauses]
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 259:0-262:1 -/
+structure parser.compound.WithClauses where
+  items : alloc.vec.Vec tree.NodeId
   body : alloc.vec.Vec tree.NodeId
 
 /-- [seedbed_python::parser::dispatch::TypeParamRule]
@@ -1277,7 +1313,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 135:0-147:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 136:0-148:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1300,7 +1336,7 @@ inductive parser.RuleValue where
 | Operator : tree.Operator → parser.RuleValue
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 149:0-153:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 150:0-154:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree

@@ -4611,7 +4611,7 @@ def token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
   ok (self1 = other1)
 
 /-- [seedbed_python::parser::is_layout]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 400:0-405:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 401:0-406:1 -/
 def parser.is_layout (kind : token.TokenKind) : Result Bool := do
   let b ←
     token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
@@ -4635,7 +4635,7 @@ def parser.is_layout (kind : token.TokenKind) : Result Bool := do
           token.TokenKind.Dedent
 
 /-- [seedbed_python::parser::start_offset]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 384:0-390:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 385:0-391:1 -/
 def parser.start_offset
   (state : parser.Parser) (pos : Std.Usize) : Result Std.Usize := do
   let i := alloc.vec.Vec.len state.tokens
@@ -4648,7 +4648,7 @@ def parser.start_offset
   else ok 0#usize
 
 /-- [seedbed_python::parser::last_solid_end]: loop 0:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 413:4-415:5 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 414:4-416:5 -/
 @[rust_loop]
 def parser.last_solid_end_loop
   (v : alloc.vec.Vec token.Token) (index : Std.Usize) : Result Std.Usize := do
@@ -4666,7 +4666,7 @@ def parser.last_solid_end_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::last_solid_end]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 407:0-421:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 408:0-422:1 -/
 def parser.last_solid_end
   (state : parser.Parser) («end» : Std.Usize) (start : Std.Usize) :
   Result Std.Usize
@@ -4687,7 +4687,7 @@ def parser.last_solid_end
     ok t.range.end
 
 /-- [seedbed_python::parser::end_offset]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 392:0-398:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 393:0-399:1 -/
 def parser.end_offset
   (state : parser.Parser) (start : Std.Usize) («end» : Std.Usize) :
   Result Std.Usize
@@ -4756,7 +4756,7 @@ def parser.action.add_name
   ok (r, { state with arena := t })
 
 /-- [seedbed_python::parser::matched]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 459:0-461:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 460:0-462:1 -/
 def parser.matched
   {T : Type _} (value : T) («end» : Std.Usize) :
   Result (core.result.Result (Option (parser.Hit T)) error.ParseError)
@@ -5711,14 +5711,14 @@ def parser.argument.KeywordItem.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::first_item]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 688:0-693:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 691:0-696:1 -/
 def parser.first_item
   (value : tree.NodeId) («end» : Std.Usize) : Result parser.Sequence := do
   let v ← parser.action.singleton_seq value
   ok { items := v, «end» }
 
 /-- [seedbed_python::parser::separator]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 647:0-658:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 648:0-660:1 -/
 def parser.separator (which : parser.Separated) : Result token.TokenKind := do
   match which with
   | parser.Separated.CommaStarExpression => ok token.TokenKind.Comma
@@ -5730,9 +5730,10 @@ def parser.separator (which : parser.Separated) : Result token.TokenKind := do
   | parser.Separated.CommaArgument => ok token.TokenKind.Comma
   | parser.Separated.CommaDottedAsName => ok token.TokenKind.Comma
   | parser.Separated.CommaImportFromAsName => ok token.TokenKind.Comma
+  | parser.Separated.CommaWithItem => ok token.TokenKind.Comma
 
 /-- [seedbed_python::parser::no_match]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 447:0-449:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 448:0-450:1 -/
 def parser.no_match
   (T : Type _) :
   Result (core.result.Result (Option (parser.Hit T)) error.ParseError)
@@ -5740,7 +5741,7 @@ def parser.no_match
   ok (core.result.Result.Ok none)
 
 /-- [seedbed_python::parser::memo_found]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 551:0-556:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 552:0-557:1 -/
 def parser.memo_found
   (entry : parser.Memo) :
   Result (core.result.Result (Option (parser.Hit tree.NodeId))
@@ -5752,7 +5753,7 @@ def parser.memo_found
   | parser.Memo.Matched node «end» => parser.matched node «end»
 
 /-- [seedbed_python::parser::row_put]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 490:0-517:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 491:0-518:1 -/
 def parser.row_put
   (row : parser.MemoRow) (rule : parser.Memoized) (entry : parser.Memo) :
   Result parser.MemoRow
@@ -5783,7 +5784,7 @@ def parser.row_put
   | parser.Memoized.DottedName => ok { row with dotted_name := entry }
 
 /-- [seedbed_python::parser::memo_put]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 527:0-531:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 528:0-532:1 -/
 def parser.memo_put
   (state : parser.Parser) (pos : Std.Usize) (rule : parser.Memoized)
   (entry : parser.Memo) :
@@ -5804,7 +5805,7 @@ def parser.memo_put
   else ok state
 
 /-- [seedbed_python::parser::remember]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 533:0-549:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 534:0-550:1 -/
 def parser.remember
   (state : parser.Parser) (pos : Std.Usize) (rule : parser.Memoized)
   (found : Option (parser.Hit tree.NodeId)) :
@@ -5823,7 +5824,7 @@ def parser.remember
     ok (r, state1)
 
 /-- [seedbed_python::parser::row_get]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 463:0-488:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 464:0-489:1 -/
 def parser.row_get
   (row : parser.MemoRow) (rule : parser.Memoized) : Result parser.Memo := do
   match rule with
@@ -5851,7 +5852,7 @@ def parser.row_get
   | parser.Memoized.DottedName => ok row.dotted_name
 
 /-- [seedbed_python::parser::memo_get]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 519:0-525:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 520:0-526:1 -/
 def parser.memo_get
   (state : parser.Parser) (pos : Std.Usize) (rule : parser.Memoized) :
   Result parser.Memo
@@ -5866,7 +5867,7 @@ def parser.memo_get
   else ok parser.Memo.Unknown
 
 /-- [seedbed_python::parser::descend]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 433:0-441:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 434:0-442:1 -/
 def parser.descend
   (state : parser.Parser) (pos : Std.Usize) (budget : Std.Usize) :
   Result (core.result.Result Std.Usize error.ParseError)
@@ -5879,7 +5880,7 @@ def parser.descend
        ok (core.result.Result.Ok i)
 
 /-- [seedbed_python::parser::same_text]: loop 0:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 371:4-378:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 372:4-379:1 -/
 @[rust_loop]
 def parser.same_text_loop
   (source : Slice Std.U8) (i : Std.Usize) (word : Slice Std.U8)
@@ -5901,7 +5902,7 @@ def parser.same_text_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::same_text]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 365:0-378:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 366:0-379:1 -/
 def parser.same_text
   (source : Slice Std.U8) (range : text.TextRange) (word : Slice Std.U8) :
   Result Bool
@@ -5920,7 +5921,7 @@ def parser.same_text
       else parser.same_text_loop source range.start word 0#usize
 
 /-- [seedbed_python::parser::at]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 357:0-359:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 358:0-360:1 -/
 def parser.at
   (state : parser.Parser) (pos : Std.Usize) (kind : token.TokenKind) :
   Result Bool
@@ -5935,7 +5936,7 @@ def parser.at
   else ok false
 
 /-- [seedbed_python::parser::at_soft_keyword]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 380:0-382:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 381:0-383:1 -/
 def parser.at_soft_keyword
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (word : Slice Std.U8) :
@@ -5951,7 +5952,7 @@ def parser.at_soft_keyword
   else ok false
 
 /-- [seedbed_python::parser::optional]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 361:0-363:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 362:0-364:1 -/
 def parser.optional
   (state : parser.Parser) (pos : Std.Usize) (kind : token.TokenKind) :
   Result Std.Usize
@@ -5962,7 +5963,7 @@ def parser.optional
   else ok pos
 
 /-- [seedbed_python::parser::not_yet]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 451:0-453:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 452:0-454:1 -/
 def parser.not_yet
   (T : Type _) :
   Result (core.result.Result (Option (parser.Hit T)) error.ParseError)
@@ -9424,6 +9425,107 @@ def parser.argument.named_keyword
         ok (r1, state1)
     else let r ← parser.no_match tree.NodeId
          ok (r, state)
+  else let r ← parser.no_match tree.NodeId
+       ok (r, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::parse_with_item]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 495:0-519:1 -/
+def parser.compound.parse_with_item
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let r ← parser.descend state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (r1, state1) ←
+      parser.expression.parse_expression source state pos val
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      match val1 with
+      | none => let r2 ← parser.no_match tree.NodeId
+                ok (r2, state1)
+      | some context =>
+        let (r2, state2) ←
+          parser.compound.with_item_target source state1 context.end val
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          match val2 with
+          | none =>
+            parser.action.finish state2 (tree.NodeKind.WithItem
+              { context_expr := context.value, optional_vars := none }) pos
+              context.end
+          | some target =>
+            parser.action.finish state2 (tree.NodeKind.WithItem
+              {
+                context_expr := context.value,
+                optional_vars := (some target.value)
+              }) pos target.end
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+              error.ParseError) residual
+          ok (r3, state2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+          error.ParseError) residual
+      ok (r2, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::with_item_target]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 521:0-536:1 -/
+def parser.compound.with_item_target
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.KwAs
+  if b
+  then
+    let i ← pos + 1#usize
+    let (r, state1) ← parser.target.parse_star_target source state i budget
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      match val with
+      | none => let r1 ← parser.no_match tree.NodeId
+                ok (r1, state1)
+      | some target =>
+        let b1 ← parser.at state1 target.end token.TokenKind.Comma
+        let closes ←
+          if b1
+          then ok true
+          else
+            do
+            let b2 ← parser.at state1 target.end token.TokenKind.Rpar
+            if b2
+            then ok true
+            else parser.at state1 target.end token.TokenKind.Colon
+        if closes
+        then ok (core.result.Result.Ok val, state1)
+        else let r1 ← parser.no_match tree.NodeId
+             ok (r1, state1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+          error.ParseError) residual
+      ok (r1, state1)
   else let r ← parser.no_match tree.NodeId
        ok (r, state)
 partial_fixpoint
@@ -19504,7 +19606,7 @@ def parser.target.del_list
 partial_fixpoint
 
 /-- [seedbed_python::parser::memoized]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 558:0-572:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 559:0-573:1 -/
 def parser.memoized
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (rule : parser.Memoized) :
@@ -19533,7 +19635,7 @@ def parser.memoized
 partial_fixpoint
 
 /-- [seedbed_python::parser::left_recursive]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 574:0-585:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 575:0-586:1 -/
 def parser.left_recursive
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (rule : parser.Memoized) :
@@ -19551,7 +19653,7 @@ def parser.left_recursive
 partial_fixpoint
 
 /-- [seedbed_python::parser::grow]: loop 0:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 596:4-610:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 597:4-611:1 -/
 @[rust_loop]
 def parser.grow_loop
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -19584,7 +19686,7 @@ def parser.grow_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::grow]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 587:0-610:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 588:0-611:1 -/
 @[reducible]
 def parser.grow
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -19596,7 +19698,7 @@ def parser.grow
 partial_fixpoint
 
 /-- [seedbed_python::parser::memo_dispatch]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 612:0-645:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 613:0-646:1 -/
 def parser.memo_dispatch
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (rule : parser.Memoized) :
@@ -19649,7 +19751,7 @@ def parser.memo_dispatch
 partial_fixpoint
 
 /-- [seedbed_python::parser::separated_item]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 660:0-686:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 662:0-689:1 -/
 def parser.separated_item
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (which : parser.Separated) :
@@ -19680,12 +19782,14 @@ def parser.separated_item
       parser.import.parse_dotted_as_name source state next budget
     | parser.Separated.CommaImportFromAsName =>
       parser.import.parse_import_from_as_name source state next budget
+    | parser.Separated.CommaWithItem =>
+      parser.compound.parse_with_item source state next budget
   else let r ← parser.no_match tree.NodeId
        ok (r, state)
 partial_fixpoint
 
 /-- [seedbed_python::parser::repeat_separated]: loop 0:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 703:4-712:5 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 706:4-715:5 -/
 @[rust_loop]
 def parser.repeat_separated_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -19715,7 +19819,7 @@ def parser.repeat_separated_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::repeat_separated]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 695:0-713:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 698:0-716:1 -/
 @[reducible]
 def parser.repeat_separated
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -19729,7 +19833,7 @@ partial_fixpoint
 end
 
 /-- [seedbed_python::parser::forced]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 423:0-431:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 424:0-432:1 -/
 def parser.forced
   (state : parser.Parser) (pos : Std.Usize) (kind : token.TokenKind) :
   Result (core.result.Result Std.Usize error.ParseError)
@@ -19741,89 +19845,6 @@ def parser.forced
   else
     let i ← parser.start_offset state pos
     ok (core.result.Result.Err (error.ParseError.InvalidSyntax i))
-
-/-- [seedbed_python::parser::compound::parse_try_stmt]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 266:0-273:1 -/
-def parser.compound.parse_try_stmt
-  (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
-  (_budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let r ← parser.not_yet tree.NodeId
-  ok (r, _state)
-
-/-- [seedbed_python::parser::statement::compound_try]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 424:0-429:1 -/
-def parser.statement.compound_try
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let b ← parser.at state pos token.TokenKind.KwTry
-  if b
-  then parser.compound.parse_try_stmt source state pos budget
-  else let r ← parser.no_match tree.NodeId
-       ok (r, state)
-
-/-- [seedbed_python::parser::compound::parse_for_stmt]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 239:0-246:1 -/
-def parser.compound.parse_for_stmt
-  (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
-  (_budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let r ← parser.not_yet tree.NodeId
-  ok (r, _state)
-
-/-- [seedbed_python::parser::statement::compound_for]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 417:0-422:1 -/
-def parser.statement.compound_for
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let b ← parser.at state pos token.TokenKind.KwFor
-  if b
-  then parser.compound.parse_for_stmt source state pos budget
-  else
-    let b1 ← parser.at state pos token.TokenKind.KwAsync
-    if b1
-    then parser.compound.parse_for_stmt source state pos budget
-    else let r ← parser.no_match tree.NodeId
-         ok (r, state)
-
-/-- [seedbed_python::parser::compound::parse_with_stmt]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 248:0-255:1 -/
-def parser.compound.parse_with_stmt
-  (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
-  (_budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let r ← parser.not_yet tree.NodeId
-  ok (r, _state)
-
-/-- [seedbed_python::parser::statement::compound_with]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 410:0-415:1 -/
-def parser.statement.compound_with
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let b ← parser.at state pos token.TokenKind.KwWith
-  if b
-  then parser.compound.parse_with_stmt source state pos budget
-  else
-    let b1 ← parser.at state pos token.TokenKind.KwAsync
-    if b1
-    then parser.compound.parse_with_stmt source state pos budget
-    else let r ← parser.no_match tree.NodeId
-         ok (r, state)
 
 /-- [seedbed_python::parser::definition::parse_class_def]:
     Source: 'crates/seedbed_python/src/parser/definition.rs', lines 31:0-38:1 -/
@@ -20021,8 +20042,476 @@ def parser.pattern.parse_match_stmt
   let r ← parser.not_yet tree.NodeId
   ok (r, _state)
 
+/-- [seedbed_python::parser::expression::expressions_single]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1774:0-1795:1 -/
+def parser.expression.expressions_single
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.expression.parse_expression source state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => let r1 ← parser.no_match tree.NodeId
+              ok (r1, state1)
+    | some first =>
+      let b ← parser.at state1 first.end token.TokenKind.Comma
+      if b
+      then
+        let v ← parser.action.singleton_seq first.value
+        let s := alloc.vec.Vec.deref v
+        let (r1, state2) ← parser.action.add_list state1 s
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          let i ← first.end + 1#usize
+          parser.action.finish state2 (tree.NodeKind.Expr (tree.Expr.Tuple val1
+            tree.ExprContext.Load)) pos i
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r2 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+              error.ParseError) residual
+          ok (r2, state2)
+      else let r1 ← parser.no_match tree.NodeId
+           ok (r1, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state1)
+
+/-- [seedbed_python::parser::expression::expressions_tuple]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1752:0-1772:1 -/
+def parser.expression.expressions_tuple
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.expression.parse_expression source state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => let r1 ← parser.no_match tree.NodeId
+              ok (r1, state1)
+    | some first =>
+      let s ← parser.first_item first.value first.end
+      let (r1, state2) ←
+        parser.repeat_separated source state1 budget
+          parser.Separated.CommaExpression s
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        if val1.end = first.end
+        then let r2 ← parser.no_match tree.NodeId
+             ok (r2, state2)
+        else
+          let «end» ← parser.optional state2 val1.end token.TokenKind.Comma
+          let s1 := alloc.vec.Vec.deref val1.items
+          let (r2, state3) ← parser.action.add_list state2 s1
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            parser.action.finish state3 (tree.NodeKind.Expr (tree.Expr.Tuple
+              val2 tree.ExprContext.Load)) pos «end»
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r3 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+                error.ParseError) residual
+            ok (r3, state3)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+            error.ParseError) residual
+        ok (r2, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state1)
+
+/-- [seedbed_python::parser::expression::parse_expressions]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1734:0-1750:1 -/
+def parser.expression.parse_expressions
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let r ← parser.descend state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (r1, state1) ←
+      parser.expression.expressions_tuple source state pos val
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      match val1 with
+      | none =>
+        let (r2, state2) ←
+          parser.expression.expressions_single source state1 pos val
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          match val2 with
+          | none => parser.expression.parse_expression source state2 pos val
+          | some _ => ok (core.result.Result.Ok val2, state2)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+              error.ParseError) residual
+          ok (r3, state2)
+      | some _ => ok (core.result.Result.Ok val1, state1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+          error.ParseError) residual
+      ok (r2, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state)
+
+/-- [seedbed_python::parser::compound::expression_ends_at]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 835:0-840:1 -/
+def parser.compound.expression_ends_at
+  (state : parser.Parser) (start : Std.Usize) («end» : Std.Usize) :
+  Result Bool
+  := do
+  let m ← parser.memo_get state start parser.Memoized.Expression
+  match m with
+  | parser.Memo.Unknown => ok false
+  | parser.Memo.NoMatch => ok false
+  | parser.Memo.Matched _ matched => ok (matched = «end»)
+
+/-- [seedbed_python::parser::compound::finish_try]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 662:0-683:1 -/
+def parser.compound.finish_try
+  (state : parser.Parser) (pos : Std.Usize) (parts : parser.compound.TryParts)
+  (tail : parser.compound.TryTail) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let s := alloc.vec.Vec.deref parts.body
+  let (r, state1) ← parser.action.add_list state s
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let s1 := alloc.vec.Vec.deref parts.handlers
+    let (r1, state2) ← parser.action.add_list state1 s1
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let s2 := alloc.vec.Vec.deref tail.orelse
+      let (r2, state3) ← parser.action.add_list state2 s2
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let s3 := alloc.vec.Vec.deref tail.finalbody
+        let (r3, state4) ← parser.action.add_list state3 s3
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let s4 ←
+            if parts.star
+            then ok (tree.Stmt.TryStar val val1 val2 val3)
+            else ok (tree.Stmt.Try val val1 val2 val3)
+          parser.action.finish_solid state4 (tree.NodeKind.Stmt s4) pos
+            tail.end
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r4 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+              error.ParseError) residual
+          ok (r4, state4)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r3 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+            error.ParseError) residual
+        ok (r3, state3)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+          error.ParseError) residual
+      ok (r2, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state1)
+
+/-- [seedbed_python::parser::compound::with_items]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 485:0-493:1 -/
+def parser.compound.with_items
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
+    error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ← parser.compound.parse_with_item source state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let r1 ← parser.no_match (alloc.vec.Vec tree.NodeId)
+      ok (r1, state1)
+    | some first =>
+      let start ← parser.first_item first.value first.end
+      let (r1, state2) ←
+        parser.repeat_separated source state1 budget
+          parser.Separated.CommaWithItem start
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let r2 ← parser.matched val1.items val1.end
+        ok (r2, state2)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
+            (core.convert.FromSame error.ParseError) residual
+        ok (r2, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
+        (core.convert.FromSame error.ParseError) residual
+    ok (r1, state1)
+
+/-- [seedbed_python::parser::compound::with_plain_head]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 469:0-483:1 -/
+def parser.compound.with_plain_head
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
+    error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ← parser.compound.with_items source state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let r1 ← parser.no_match (alloc.vec.Vec tree.NodeId)
+      ok (r1, state1)
+    | some items =>
+      let b ← parser.at state1 items.end token.TokenKind.Colon
+      if b
+      then
+        let i ← items.end + 1#usize
+        let r1 ← parser.matched items.value i
+        ok (r1, state1)
+      else
+        let r1 ← parser.no_match (alloc.vec.Vec tree.NodeId)
+        ok (r1, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
+        (core.convert.FromSame error.ParseError) residual
+    ok (r1, state1)
+
+/-- [seedbed_python::parser::compound::with_parenthesised_head]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 445:0-467:1 -/
+def parser.compound.with_parenthesised_head
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.Lpar
+  if b
+  then
+    let i ← pos + 1#usize
+    let (r, state1) ← parser.compound.with_items source state i budget
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      match val with
+      | none =>
+        let r1 ← parser.no_match (alloc.vec.Vec tree.NodeId)
+        ok (r1, state1)
+      | some items =>
+        let b1 ← parser.at state1 items.end token.TokenKind.Comma
+        let close ← if b1
+                      then items.end + 1#usize
+                      else ok items.end
+        let b2 ← parser.at state1 close token.TokenKind.Rpar
+        if b2
+        then
+          let i1 ← close + 1#usize
+          let b3 ← parser.at state1 i1 token.TokenKind.Colon
+          if b3
+          then
+            let i2 ← close + 2#usize
+            let r1 ← parser.matched items.value i2
+            ok (r1, state1)
+          else
+            let r1 ← parser.no_match (alloc.vec.Vec tree.NodeId)
+            ok (r1, state1)
+        else
+          let r1 ← parser.no_match (alloc.vec.Vec tree.NodeId)
+          ok (r1, state1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
+          (core.convert.FromSame error.ParseError) residual
+      ok (r1, state1)
+  else let r ← parser.no_match (alloc.vec.Vec tree.NodeId)
+       ok (r, state)
+
+/-- [seedbed_python::parser::compound::block_was_tried]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 438:0-443:1 -/
+def parser.compound.block_was_tried
+  (tried : Option Std.Usize) («end» : Std.Usize) : Result Bool := do
+  match tried with
+  | none => ok false
+  | some position => ok (position = «end»)
+
+/-- [seedbed_python::parser::compound::finish_for]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 347:0-373:1 -/
+def parser.compound.finish_for
+  (state : parser.Parser) (pos : Std.Usize) (parts : parser.compound.ForParts)
+  (orelse : Slice tree.NodeId) («end» : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let s := alloc.vec.Vec.deref parts.body
+  let (r, state1) ← parser.action.add_list state s
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (r1, state2) ← parser.action.add_list state1 orelse
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let s1 ←
+        match parts.flavor with
+        | parser.compound.Flavor.Plain =>
+          ok (tree.Stmt.For parts.target parts.iter val val1 none)
+        | parser.compound.Flavor.Async =>
+          ok (tree.Stmt.AsyncFor parts.target parts.iter val val1 none)
+      parser.action.finish_solid state2 (tree.NodeKind.Stmt s1) pos «end»
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+          error.ParseError) residual
+      ok (r2, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state1)
+
+/-- [seedbed_python::parser::compound::for_header]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 324:0-345:1 -/
+def parser.compound.for_header
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (tree.NodeId ×
+    tree.NodeId))) error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ← parser.target.parse_star_targets source state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let r1 ← parser.no_match (tree.NodeId × tree.NodeId)
+      ok (r1, state1)
+    | some target =>
+      let b ← parser.at state1 target.end token.TokenKind.KwIn
+      if b
+      then
+        let i ← target.end + 1#usize
+        let (r1, state2) ←
+          parser.expression.parse_star_expressions source state1 i budget
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          match val1 with
+          | none =>
+            let r2 ← parser.no_match (tree.NodeId × tree.NodeId)
+            ok (r2, state2)
+          | some iter =>
+            let b1 ← parser.at state2 iter.end token.TokenKind.Colon
+            if b1
+            then
+              let i1 ← iter.end + 1#usize
+              let r2 ← parser.matched (target.value, iter.value) i1
+              ok (r2, state2)
+            else
+              let r2 ← parser.no_match (tree.NodeId × tree.NodeId)
+              ok (r2, state2)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r2 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option (parser.Hit (tree.NodeId × tree.NodeId)))
+              (core.convert.FromSame error.ParseError) residual
+          ok (r2, state2)
+      else
+        let r1 ← parser.no_match (tree.NodeId × tree.NodeId)
+        ok (r1, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit (tree.NodeId × tree.NodeId)))
+        (core.convert.FromSame error.ParseError) residual
+    ok (r1, state1)
+
+/-- [seedbed_python::parser::compound::flavor_at]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 283:0-291:1 -/
+def parser.compound.flavor_at
+  (state : parser.Parser) (pos : Std.Usize) (keyword : token.TokenKind) :
+  Result (Option parser.compound.Flavor)
+  := do
+  let b ← parser.at state pos keyword
+  if b
+  then ok (some parser.compound.Flavor.Plain)
+  else
+    let b1 ← parser.at state pos token.TokenKind.KwAsync
+    if b1
+    then
+      let i ← pos + 1#usize
+      let b2 ← parser.at state i keyword
+      if b2
+      then ok (some parser.compound.Flavor.Async)
+      else ok none
+    else ok none
+
+/-- [seedbed_python::parser::compound::after_keyword]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 276:0-281:1 -/
+def parser.compound.after_keyword
+  (pos : Std.Usize) (flavor : parser.compound.Flavor) : Result Std.Usize := do
+  match flavor with
+  | parser.compound.Flavor.Plain => pos + 1#usize
+  | parser.compound.Flavor.Async => pos + 2#usize
+
 /-- [seedbed_python::parser::compound::finish_while]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 222:0-237:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 229:0-244:1 -/
 def parser.compound.finish_while
   (state : parser.Parser) (pos : Std.Usize) (head : parser.compound.Branch)
   (orelse : Slice tree.NodeId) («end» : Std.Usize) :
@@ -20054,7 +20543,7 @@ def parser.compound.finish_while
     ok (r1, state1)
 
 /-- [seedbed_python::parser::compound::finish_if]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 173:0-188:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 180:0-195:1 -/
 def parser.compound.finish_if
   (state : parser.Parser) (pos : Std.Usize) (head : parser.compound.Branch)
   (orelse : Slice tree.NodeId) («end» : Std.Usize) :
@@ -20088,7 +20577,7 @@ def parser.compound.finish_if
 mutual
 
 /-- [seedbed_python::parser::compound::parse_block]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 16:0-28:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 23:0-35:1 -/
 def parser.compound.parse_block
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -20121,7 +20610,7 @@ def parser.compound.parse_block
 partial_fixpoint
 
 /-- [seedbed_python::parser::compound::block_indented]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 30:0-47:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 37:0-54:1 -/
 def parser.compound.block_indented
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -20168,7 +20657,7 @@ def parser.compound.block_indented
 partial_fixpoint
 
 /-- [seedbed_python::parser::compound::branch]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 100:0-128:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 107:0-135:1 -/
 def parser.compound.branch
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (keyword : token.TokenKind) :
@@ -20226,7 +20715,7 @@ def parser.compound.branch
 partial_fixpoint
 
 /-- [seedbed_python::parser::compound::parse_if_stmt]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 130:0-138:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 137:0-145:1 -/
 def parser.compound.parse_if_stmt
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -20247,7 +20736,7 @@ def parser.compound.parse_if_stmt
 partial_fixpoint
 
 /-- [seedbed_python::parser::compound::parse_elif_stmt]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 140:0-148:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 147:0-155:1 -/
 def parser.compound.parse_elif_stmt
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -20268,7 +20757,7 @@ def parser.compound.parse_elif_stmt
 partial_fixpoint
 
 /-- [seedbed_python::parser::compound::if_chain]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 150:0-171:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 157:0-178:1 -/
 def parser.compound.if_chain
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (keyword : token.TokenKind) :
@@ -20327,7 +20816,7 @@ def parser.compound.if_chain
 partial_fixpoint
 
 /-- [seedbed_python::parser::compound::parse_else_block]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 190:0-202:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 197:0-209:1 -/
 def parser.compound.parse_else_block
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -20364,7 +20853,7 @@ def parser.compound.parse_else_block
 partial_fixpoint
 
 /-- [seedbed_python::parser::compound::parse_while_stmt]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 204:0-220:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 211:0-227:1 -/
 def parser.compound.parse_while_stmt
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -20413,6 +20902,1008 @@ def parser.compound.parse_while_stmt
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
         (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
         error.ParseError) residual
+    ok (r1, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::parse_for_stmt]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 293:0-322:1 -/
+def parser.compound.parse_for_stmt
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let r ← parser.descend state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let o ← parser.compound.flavor_at state pos token.TokenKind.KwFor
+    match o with
+    | none => let r1 ← parser.no_match tree.NodeId
+              ok (r1, state)
+    | some flavor =>
+      let i ← parser.compound.after_keyword pos flavor
+      let (r1, state1) ← parser.compound.for_header source state i val
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        match val1 with
+        | none => let r2 ← parser.no_match tree.NodeId
+                  ok (r2, state1)
+        | some header =>
+          let (r2, state2) ←
+            parser.compound.parse_block source state1 header.end val
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            match val2 with
+            | none => let r3 ← parser.no_match tree.NodeId
+                      ok (r3, state2)
+            | some body =>
+              let (ni, ni1) := header.value
+              let (r3, state3) ←
+                parser.compound.parse_else_block source state2 body.end val
+              let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+              match cf3 with
+              | core.ops.control_flow.ControlFlow.Continue val3 =>
+                match val3 with
+                | none =>
+                  let s := alloc.vec.Vec.deref (alloc.vec.Vec.new tree.NodeId)
+                  parser.compound.finish_for state3 pos
+                    { target := ni, iter := ni1, body := body.value, flavor } s
+                    body.end
+                | some hit =>
+                  let s := alloc.vec.Vec.deref hit.value
+                  parser.compound.finish_for state3 pos
+                    { target := ni, iter := ni1, body := body.value, flavor } s
+                    hit.end
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r4 ←
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+                    error.ParseError) residual
+                ok (r4, state3)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r3 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+                error.ParseError) residual
+            ok (r3, state2)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+            error.ParseError) residual
+        ok (r2, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::parse_with_stmt]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 375:0-404:1 -/
+def parser.compound.parse_with_stmt
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let r ← parser.descend state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let o ← parser.compound.flavor_at state pos token.TokenKind.KwWith
+    match o with
+    | none => let r1 ← parser.no_match tree.NodeId
+              ok (r1, state)
+    | some flavor =>
+      let i ← parser.compound.after_keyword pos flavor
+      let (r1, state1) ← parser.compound.with_clauses source state i val
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        match val1 with
+        | none => let r2 ← parser.no_match tree.NodeId
+                  ok (r2, state1)
+        | some clauses =>
+          let s := alloc.vec.Vec.deref clauses.value.items
+          let (r2, state2) ← parser.action.add_list state1 s
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            let s1 := alloc.vec.Vec.deref clauses.value.body
+            let (r3, state3) ← parser.action.add_list state2 s1
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              let s2 ←
+                match flavor with
+                | parser.compound.Flavor.Plain =>
+                  ok (tree.Stmt.With val2 val3 none)
+                | parser.compound.Flavor.Async =>
+                  ok (tree.Stmt.AsyncWith val2 val3 none)
+              parser.action.finish_solid state3 (tree.NodeKind.Stmt s2) pos
+                clauses.end
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+                  error.ParseError) residual
+              ok (r4, state3)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r3 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+                error.ParseError) residual
+            ok (r3, state2)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+            error.ParseError) residual
+        ok (r2, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::with_clauses]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 406:0-436:1 -/
+def parser.compound.with_clauses
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit parser.compound.WithClauses))
+    error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.compound.with_parenthesised_head source state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let (r1, state2) ←
+        parser.compound.with_plain_head source state1 pos budget
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        match val1 with
+        | none =>
+          let r2 ← parser.no_match parser.compound.WithClauses
+          ok (r2, state2)
+        | some head =>
+          let b ← parser.compound.block_was_tried none head.end
+          if b
+          then
+            let r2 ← parser.no_match parser.compound.WithClauses
+            ok (r2, state2)
+          else
+            let (r2, state3) ←
+              parser.compound.parse_block source state2 head.end budget
+            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+            match cf2 with
+            | core.ops.control_flow.ControlFlow.Continue val2 =>
+              match val2 with
+              | none =>
+                let r3 ← parser.no_match parser.compound.WithClauses
+                ok (r3, state3)
+              | some body =>
+                let r3 ←
+                  parser.matched ({ items := head.value, body := body.value } :
+                    parser.compound.WithClauses) body.end
+                ok (r3, state3)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r3 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (Option (parser.Hit parser.compound.WithClauses))
+                  (core.convert.FromSame error.ParseError) residual
+              ok (r3, state3)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (parser.Hit parser.compound.WithClauses))
+            (core.convert.FromSame error.ParseError) residual
+        ok (r2, state2)
+    | some head =>
+      let (r1, state2) ←
+        parser.compound.parse_block source state1 head.end budget
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        match val1 with
+        | none =>
+          let (r2, state3) ←
+            parser.compound.with_plain_head source state2 pos budget
+          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf2 with
+          | core.ops.control_flow.ControlFlow.Continue val2 =>
+            match val2 with
+            | none =>
+              let r3 ← parser.no_match parser.compound.WithClauses
+              ok (r3, state3)
+            | some head1 =>
+              let b ←
+                parser.compound.block_was_tried (some head.end) head1.end
+              if b
+              then
+                let r3 ← parser.no_match parser.compound.WithClauses
+                ok (r3, state3)
+              else
+                let (r3, state4) ←
+                  parser.compound.parse_block source state3 head1.end budget
+                let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+                match cf3 with
+                | core.ops.control_flow.ControlFlow.Continue val3 =>
+                  match val3 with
+                  | none =>
+                    let r4 ← parser.no_match parser.compound.WithClauses
+                    ok (r4, state4)
+                  | some body =>
+                    let r4 ←
+                      parser.matched
+                        ({ items := head1.value, body := body.value } :
+                        parser.compound.WithClauses) body.end
+                    ok (r4, state4)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r4 ←
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      (Option (parser.Hit parser.compound.WithClauses))
+                      (core.convert.FromSame error.ParseError) residual
+                  ok (r4, state4)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r3 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option (parser.Hit parser.compound.WithClauses))
+                (core.convert.FromSame error.ParseError) residual
+            ok (r3, state3)
+        | some body =>
+          let r2 ←
+            parser.matched ({ items := head.value, body := body.value } :
+              parser.compound.WithClauses) body.end
+          ok (r2, state2)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (parser.Hit parser.compound.WithClauses))
+            (core.convert.FromSame error.ParseError) residual
+        ok (r2, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit parser.compound.WithClauses))
+        (core.convert.FromSame error.ParseError) residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::parse_try_stmt]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 538:0-596:1 -/
+def parser.compound.parse_try_stmt
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let r ← parser.descend state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b ← parser.at state pos token.TokenKind.KwTry
+    if b
+    then
+      let i ← pos + 1#usize
+      let r1 ← parser.forced state i token.TokenKind.Colon
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let (r2, state1) ← parser.compound.parse_block source state val1 val
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          match val2 with
+          | none => let r3 ← parser.no_match tree.NodeId
+                    ok (r3, state1)
+          | some body =>
+            let (r3, state2) ←
+              parser.compound.parse_finally_block source state1 body.end val
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              match val3 with
+              | none =>
+                let (r4, state3) ←
+                  parser.compound.repeat_except_block source state2 val
+                    {
+                      items := (alloc.vec.Vec.new tree.NodeId),
+                      «end» := body.end
+                    }
+                let cf4 ← core.result.Result.Insts.CoreOpsTry.branch r4
+                match cf4 with
+                | core.ops.control_flow.ControlFlow.Continue val4 =>
+                  if val4.end > body.end
+                  then
+                    let (r5, state4) ←
+                      parser.compound.try_tail source state3 val val4.end
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      parser.compound.finish_try state4 pos
+                        {
+                          body := body.value,
+                          handlers := val4.items,
+                          star := false
+                        } val5
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      let r6 ←
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          (Option (parser.Hit tree.NodeId))
+                          (core.convert.FromSame error.ParseError) residual
+                      ok (r6, state4)
+                  else
+                    let (r5, state4) ←
+                      parser.compound.repeat_except_star_block source state3
+                        val
+                        {
+                          items := (alloc.vec.Vec.new tree.NodeId),
+                          «end» := body.end
+                        }
+                    let cf5 ← core.result.Result.Insts.CoreOpsTry.branch r5
+                    match cf5 with
+                    | core.ops.control_flow.ControlFlow.Continue val5 =>
+                      if val5.end = body.end
+                      then
+                        let r6 ← parser.no_match tree.NodeId
+                        ok (r6, state4)
+                      else
+                        let (r6, state5) ←
+                          parser.compound.try_tail source state4 val val5.end
+                        let cf6 ←
+                          core.result.Result.Insts.CoreOpsTry.branch r6
+                        match cf6 with
+                        | core.ops.control_flow.ControlFlow.Continue val6 =>
+                          parser.compound.finish_try state5 pos
+                            {
+                              body := body.value,
+                              handlers := val5.items,
+                              star := true
+                            } val6
+                        | core.ops.control_flow.ControlFlow.Break residual =>
+                          let r7 ←
+                            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                              (Option (parser.Hit tree.NodeId))
+                              (core.convert.FromSame error.ParseError) residual
+                          ok (r7, state5)
+                    | core.ops.control_flow.ControlFlow.Break residual =>
+                      let r6 ←
+                        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                          (Option (parser.Hit tree.NodeId))
+                          (core.convert.FromSame error.ParseError) residual
+                      ok (r6, state4)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r5 ←
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+                      error.ParseError) residual
+                  ok (r5, state3)
+              | some finalbody =>
+                parser.compound.finish_try state2 pos
+                  {
+                    body := body.value,
+                    handlers := (alloc.vec.Vec.new tree.NodeId),
+                    star := false
+                  }
+                  {
+                    orelse := (alloc.vec.Vec.new tree.NodeId),
+                    finalbody := finalbody.value,
+                    «end» := finalbody.end
+                  }
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+                  error.ParseError) residual
+              ok (r4, state2)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+              error.ParseError) residual
+          ok (r3, state1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+            error.ParseError) residual
+        ok (r2, state)
+    else let r1 ← parser.no_match tree.NodeId
+         ok (r1, state)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::repeat_except_block]: loop 0:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 605:4-614:5 -/
+@[rust_loop]
+def parser.compound.repeat_except_block_loop
+  (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
+  (sequence : parser.Sequence) :
+  Result ((core.result.Result parser.Sequence error.ParseError) ×
+    parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.compound.parse_except_block source state sequence.end budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok sequence, state1)
+    | some hit =>
+      if hit.end > sequence.end
+      then
+        let v ← parser.action.singleton_seq hit.value
+        let s := alloc.vec.Vec.deref v
+        let v1 ← parser.action.seq_extend sequence.items s
+        parser.compound.repeat_except_block_loop source state1 budget
+          { items := v1, «end» := hit.end }
+      else ok (core.result.Result.Ok sequence, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.Sequence (core.convert.FromSame error.ParseError) residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::repeat_except_block]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 598:0-615:1 -/
+@[reducible]
+def parser.compound.repeat_except_block
+  (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
+  (sequence : parser.Sequence) :
+  Result ((core.result.Result parser.Sequence error.ParseError) ×
+    parser.Parser)
+  := do
+  parser.compound.repeat_except_block_loop source state budget sequence
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::repeat_except_star_block]: loop 0:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 624:4-633:5 -/
+@[rust_loop]
+def parser.compound.repeat_except_star_block_loop
+  (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
+  (sequence : parser.Sequence) :
+  Result ((core.result.Result parser.Sequence error.ParseError) ×
+    parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.compound.parse_except_star_block source state sequence.end budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok sequence, state1)
+    | some hit =>
+      if hit.end > sequence.end
+      then
+        let v ← parser.action.singleton_seq hit.value
+        let s := alloc.vec.Vec.deref v
+        let v1 ← parser.action.seq_extend sequence.items s
+        parser.compound.repeat_except_star_block_loop source state1 budget
+          { items := v1, «end» := hit.end }
+      else ok (core.result.Result.Ok sequence, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.Sequence (core.convert.FromSame error.ParseError) residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::repeat_except_star_block]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 617:0-634:1 -/
+@[reducible]
+def parser.compound.repeat_except_star_block
+  (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
+  (sequence : parser.Sequence) :
+  Result ((core.result.Result parser.Sequence error.ParseError) ×
+    parser.Parser)
+  := do
+  parser.compound.repeat_except_star_block_loop source state budget sequence
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::try_tail]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 636:0-660:1 -/
+def parser.compound.try_tail
+  (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
+  (pos : Std.Usize) :
+  Result ((core.result.Result parser.compound.TryTail error.ParseError) ×
+    parser.Parser)
+  := do
+  let (r, state1) ← parser.compound.parse_else_block source state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (orelse, after_else) ←
+      match val with
+      | none => ok (alloc.vec.Vec.new tree.NodeId, pos)
+      | some hit => ok (hit.value, hit.end)
+    let (r1, state2) ←
+      parser.compound.parse_finally_block source state1 after_else budget
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      match val1 with
+      | none =>
+        ok (core.result.Result.Ok
+          {
+            orelse,
+            finalbody := (alloc.vec.Vec.new tree.NodeId),
+            «end» := after_else
+          }, state2)
+      | some hit =>
+        ok (core.result.Result.Ok
+          { orelse, finalbody := hit.value, «end» := hit.end }, state2)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          parser.compound.TryTail (core.convert.FromSame error.ParseError)
+          residual
+      ok (r2, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.compound.TryTail (core.convert.FromSame error.ParseError)
+        residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::parse_except_block]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 685:0-705:1 -/
+def parser.compound.parse_except_block
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let r ← parser.descend state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (r1, state1) ← parser.compound.except_type source state pos val
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      match val1 with
+      | none =>
+        let (r2, state2) ← parser.compound.except_named source state1 pos val
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          match val2 with
+          | none =>
+            let (r3, state3) ←
+              parser.compound.except_types source state2 pos val
+            let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+            match cf3 with
+            | core.ops.control_flow.ControlFlow.Continue val3 =>
+              match val3 with
+              | none => parser.compound.except_bare source state3 pos val
+              | some _ => ok (core.result.Result.Ok val3, state3)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r4 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+                  error.ParseError) residual
+              ok (r4, state3)
+          | some _ => ok (core.result.Result.Ok val2, state2)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+              error.ParseError) residual
+          ok (r3, state2)
+      | some _ => ok (core.result.Result.Ok val1, state1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+          error.ParseError) residual
+      ok (r2, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::parse_except_star_block]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 707:0-723:1 -/
+def parser.compound.parse_except_star_block
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let r ← parser.descend state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (r1, state1) ← parser.compound.except_star_type source state pos val
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      match val1 with
+      | none =>
+        let (r2, state2) ←
+          parser.compound.except_star_named source state1 pos val
+        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          match val2 with
+          | none => parser.compound.except_star_types source state2 pos val
+          | some _ => ok (core.result.Result.Ok val2, state2)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r3 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+              error.ParseError) residual
+          ok (r3, state2)
+      | some _ => ok (core.result.Result.Ok val1, state1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+          error.ParseError) residual
+      ok (r2, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::except_type]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 725:0-730:1 -/
+def parser.compound.except_type
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.KwExcept
+  if b
+  then
+    let i ← pos + 1#usize
+    parser.compound.type_clause source state pos budget i
+  else let r ← parser.no_match tree.NodeId
+       ok (r, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::except_named]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 732:0-737:1 -/
+def parser.compound.except_named
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.KwExcept
+  if b
+  then
+    let i ← pos + 1#usize
+    parser.compound.named_clause source state pos budget i
+  else let r ← parser.no_match tree.NodeId
+       ok (r, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::except_types]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 739:0-744:1 -/
+def parser.compound.except_types
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.KwExcept
+  if b
+  then
+    let i ← pos + 1#usize
+    parser.compound.types_clause source state pos budget i
+  else let r ← parser.no_match tree.NodeId
+       ok (r, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::except_bare]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 746:0-751:1 -/
+def parser.compound.except_bare
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.KwExcept
+  if b
+  then
+    let i ← pos + 1#usize
+    let b1 ← parser.at state i token.TokenKind.Colon
+    if b1
+    then
+      let i1 ← pos + 2#usize
+      parser.compound.handler_body source state pos budget (none, none, i1)
+    else let r ← parser.no_match tree.NodeId
+         ok (r, state)
+  else let r ← parser.no_match tree.NodeId
+       ok (r, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::except_star_type]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 753:0-758:1 -/
+def parser.compound.except_star_type
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.KwExcept
+  if b
+  then
+    let i ← pos + 1#usize
+    let b1 ← parser.at state i token.TokenKind.Star
+    if b1
+    then
+      let i1 ← pos + 2#usize
+      parser.compound.type_clause source state pos budget i1
+    else let r ← parser.no_match tree.NodeId
+         ok (r, state)
+  else let r ← parser.no_match tree.NodeId
+       ok (r, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::except_star_named]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 760:0-765:1 -/
+def parser.compound.except_star_named
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.KwExcept
+  if b
+  then
+    let i ← pos + 1#usize
+    let b1 ← parser.at state i token.TokenKind.Star
+    if b1
+    then
+      let i1 ← pos + 2#usize
+      parser.compound.named_clause source state pos budget i1
+    else let r ← parser.no_match tree.NodeId
+         ok (r, state)
+  else let r ← parser.no_match tree.NodeId
+       ok (r, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::except_star_types]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 767:0-772:1 -/
+def parser.compound.except_star_types
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.KwExcept
+  if b
+  then
+    let i ← pos + 1#usize
+    let b1 ← parser.at state i token.TokenKind.Star
+    if b1
+    then
+      let i1 ← pos + 2#usize
+      parser.compound.types_clause source state pos budget i1
+    else let r ← parser.no_match tree.NodeId
+         ok (r, state)
+  else let r ← parser.no_match tree.NodeId
+       ok (r, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::type_clause]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 774:0-790:1 -/
+def parser.compound.type_clause
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) (start : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.expression.parse_expression source state start budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => let r1 ← parser.no_match tree.NodeId
+              ok (r1, state1)
+    | some kind =>
+      let b ← parser.at state1 kind.end token.TokenKind.Colon
+      if b
+      then
+        let i ← kind.end + 1#usize
+        parser.compound.handler_body source state1 pos budget (some kind.value,
+          none, i)
+      else let r1 ← parser.no_match tree.NodeId
+           ok (r1, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::named_clause]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 792:0-812:1 -/
+def parser.compound.named_clause
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) (start : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.expression.parse_expression source state start budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => let r1 ← parser.no_match tree.NodeId
+              ok (r1, state1)
+    | some kind =>
+      let b ← parser.at state1 kind.end token.TokenKind.KwAs
+      if b
+      then
+        let i ← kind.end + 1#usize
+        let b1 ← parser.at state1 i token.TokenKind.Name
+        if b1
+        then
+          let i1 ← kind.end + 2#usize
+          let b2 ← parser.at state1 i1 token.TokenKind.Colon
+          if b2
+          then
+            let «name» ← parser.action.node_range state1 i i1
+            let i2 ← kind.end + 3#usize
+            parser.compound.handler_body source state1 pos budget (some
+              kind.value, some «name», i2)
+          else let r1 ← parser.no_match tree.NodeId
+               ok (r1, state1)
+        else let r1 ← parser.no_match tree.NodeId
+             ok (r1, state1)
+      else let r1 ← parser.no_match tree.NodeId
+           ok (r1, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::types_clause]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 814:0-833:1 -/
+def parser.compound.types_clause
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) (start : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.expression.parse_expressions source state start budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => let r1 ← parser.no_match tree.NodeId
+              ok (r1, state1)
+    | some kinds =>
+      let b ← parser.at state1 kinds.end token.TokenKind.Colon
+      if b
+      then
+        let b1 ← parser.compound.expression_ends_at state1 start kinds.end
+        if b1
+        then let r1 ← parser.no_match tree.NodeId
+             ok (r1, state1)
+        else
+          let i ← kinds.end + 1#usize
+          parser.compound.handler_body source state1 pos budget (some
+            kinds.value, none, i)
+      else let r1 ← parser.no_match tree.NodeId
+           ok (r1, state1)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::handler_body]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 842:0-860:1 -/
+def parser.compound.handler_body
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize)
+  (parts : ((Option tree.NodeId) × (Option text.TextRange) × Std.Usize)) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let (o, o1, i) := parts
+  let (r, state1) ← parser.compound.parse_block source state i budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => let r1 ← parser.no_match tree.NodeId
+              ok (r1, state1)
+    | some body =>
+      let s := alloc.vec.Vec.deref body.value
+      let (r1, state2) ← parser.action.add_list state1 s
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        parser.action.finish_solid state2 (tree.NodeKind.ExceptHandler
+          (tree.ExceptHandler.ExceptHandler o o1 val1)) pos body.end
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+            error.ParseError) residual
+        ok (r2, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_python::parser::compound::parse_finally_block]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 862:0-874:1 -/
+def parser.compound.parse_finally_block
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
+    error.ParseError) × parser.Parser)
+  := do
+  let r ← parser.descend state pos budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let b ← parser.at state pos token.TokenKind.KwFinally
+    if b
+    then
+      let i ← pos + 1#usize
+      let r1 ← parser.forced state i token.TokenKind.Colon
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        parser.compound.parse_block source state val1 val
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
+            (core.convert.FromSame error.ParseError) residual
+        ok (r2, state)
+    else let r1 ← parser.no_match (alloc.vec.Vec tree.NodeId)
+         ok (r1, state)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
+        (core.convert.FromSame error.ParseError) residual
     ok (r1, state)
 partial_fixpoint
 
@@ -20675,6 +22166,59 @@ def parser.statement.compound_if
        ok (r, state)
 partial_fixpoint
 
+/-- [seedbed_python::parser::statement::compound_with]:
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 410:0-415:1 -/
+def parser.statement.compound_with
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.KwWith
+  if b
+  then parser.compound.parse_with_stmt source state pos budget
+  else
+    let b1 ← parser.at state pos token.TokenKind.KwAsync
+    if b1
+    then parser.compound.parse_with_stmt source state pos budget
+    else let r ← parser.no_match tree.NodeId
+         ok (r, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::statement::compound_for]:
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 417:0-422:1 -/
+def parser.statement.compound_for
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.KwFor
+  if b
+  then parser.compound.parse_for_stmt source state pos budget
+  else
+    let b1 ← parser.at state pos token.TokenKind.KwAsync
+    if b1
+    then parser.compound.parse_for_stmt source state pos budget
+    else let r ← parser.no_match tree.NodeId
+         ok (r, state)
+partial_fixpoint
+
+/-- [seedbed_python::parser::statement::compound_try]:
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 424:0-429:1 -/
+def parser.statement.compound_try
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.at state pos token.TokenKind.KwTry
+  if b
+  then parser.compound.parse_try_stmt source state pos budget
+  else let r ← parser.no_match tree.NodeId
+       ok (r, state)
+partial_fixpoint
+
 /-- [seedbed_python::parser::statement::compound_while]:
     Source: 'crates/seedbed_python/src/parser/statement.rs', lines 431:0-436:1 -/
 def parser.statement.compound_while
@@ -20693,7 +22237,7 @@ partial_fixpoint
 end
 
 /-- [seedbed_python::parser::compound::decorator]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 86:0-98:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 93:0-105:1 -/
 def parser.compound.decorator
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -20731,7 +22275,7 @@ def parser.compound.decorator
        ok (r, state)
 
 /-- [seedbed_python::parser::compound::repeat_decorator]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 74:4-83:5 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 81:4-90:5 -/
 @[rust_loop]
 def parser.compound.repeat_decorator_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -20763,7 +22307,7 @@ def parser.compound.repeat_decorator_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::compound::repeat_decorator]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 67:0-84:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 74:0-91:1 -/
 @[reducible]
 def parser.compound.repeat_decorator
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -20774,7 +22318,7 @@ def parser.compound.repeat_decorator
   parser.compound.repeat_decorator_loop source state budget sequence
 
 /-- [seedbed_python::parser::compound::parse_decorators]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 49:0-65:1 -/
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 56:0-72:1 -/
 def parser.compound.parse_decorators
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -20810,49 +22354,28 @@ def parser.compound.parse_decorators
         (core.convert.FromSame error.ParseError) residual
     ok (r1, state)
 
-/-- [seedbed_python::parser::compound::parse_with_item]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 257:0-264:1 -/
-def parser.compound.parse_with_item
-  (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
-  (_budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let r ← parser.not_yet tree.NodeId
-  ok (r, _state)
+/-- [seedbed_python::parser::compound::{impl core::clone::Clone for seedbed_python::parser::compound::Flavor}::clone]:
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 246:9-246:14
+    Visibility: public -/
+def parser.compound.Flavor.Insts.CoreCloneClone.clone
+  (self : parser.compound.Flavor) : Result parser.compound.Flavor := do
+  ok self
 
-/-- [seedbed_python::parser::compound::parse_except_block]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 275:0-282:1 -/
-def parser.compound.parse_except_block
-  (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
-  (_budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let r ← parser.not_yet tree.NodeId
-  ok (r, _state)
+/-- Trait implementation: [seedbed_python::parser::compound::{impl core::clone::Clone for seedbed_python::parser::compound::Flavor}]
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 246:9-246:14 -/
+@[reducible]
+def parser.compound.Flavor.Insts.CoreCloneClone : core.clone.Clone
+  parser.compound.Flavor := {
+  clone := parser.compound.Flavor.Insts.CoreCloneClone.clone
+}
 
-/-- [seedbed_python::parser::compound::parse_except_star_block]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 284:0-291:1 -/
-def parser.compound.parse_except_star_block
-  (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
-  (_budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let r ← parser.not_yet tree.NodeId
-  ok (r, _state)
-
-/-- [seedbed_python::parser::compound::parse_finally_block]:
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 293:0-300:1 -/
-def parser.compound.parse_finally_block
-  (_source : Slice Std.U8) (_state : parser.Parser) (_pos : Std.Usize)
-  (_budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let r ← parser.not_yet tree.NodeId
-  ok (r, _state)
+/-- Trait implementation: [seedbed_python::parser::compound::{impl core::marker::Copy for seedbed_python::parser::compound::Flavor}]
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 246:16-246:20 -/
+@[reducible]
+def parser.compound.Flavor.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.compound.Flavor := {
+  cloneInst := parser.compound.Flavor.Insts.CoreCloneClone
+}
 
 /-- [seedbed_python::parser::definition::parse_function_def_raw]:
     Source: 'crates/seedbed_python/src/parser/definition.rs', lines 13:0-20:1 -/
@@ -20936,7 +22459,7 @@ def parser.dispatch.ArgumentRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_arguments]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 257:0-262:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 258:0-263:1 -/
 def parser.from_arguments
   (step : core.result.Result (Option (parser.Hit ((alloc.vec.Vec tree.NodeId)
   × (alloc.vec.Vec tree.NodeId)))) error.ParseError) :
@@ -20957,7 +22480,7 @@ def parser.from_arguments
       error.ParseError) residual
 
 /-- [seedbed_python::parser::from_node]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 222:0-227:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 223:0-228:1 -/
 def parser.from_node
   (step : core.result.Result (Option (parser.Hit tree.NodeId))
   error.ParseError) :
@@ -21034,7 +22557,7 @@ def parser.dispatch.CompoundRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_nodes]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 243:0-248:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 244:0-249:1 -/
 def parser.from_nodes
   (step : core.result.Result (Option (parser.Hit (alloc.vec.Vec tree.NodeId)))
   error.ParseError) :
@@ -21117,7 +22640,7 @@ def parser.dispatch.CompoundRule.parse
   | parser.dispatch.CompoundRule.FinallyBlock =>
     let (r, state1) ←
       parser.compound.parse_finally_block source state pos budget
-    let r1 ← parser.from_node r
+    let r1 ← parser.from_nodes r
     ok (r1, state1)
 
 /-- [seedbed_python::parser::dispatch::{impl core::clone::Clone for seedbed_python::parser::dispatch::ComprehensionRule}::clone]:
@@ -21251,7 +22774,7 @@ def parser.dispatch.DisplayRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_pairs]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 271:0-276:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 272:0-277:1 -/
 def parser.from_pairs
   (step : core.result.Result (Option (parser.Hit ((alloc.vec.Vec (Option
   tree.NodeId)) × (alloc.vec.Vec tree.NodeId)))) error.ParseError) :
@@ -21272,7 +22795,7 @@ def parser.from_pairs
       error.ParseError) residual
 
 /-- [seedbed_python::parser::from_pair]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 264:0-269:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 265:0-270:1 -/
 def parser.from_pair
   (step : core.result.Result (Option (parser.Hit ((Option tree.NodeId) ×
   tree.NodeId))) error.ParseError) :
@@ -21346,7 +22869,7 @@ def parser.dispatch.ExpressionRule1.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_comparison]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 250:0-255:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 251:0-256:1 -/
 def parser.from_comparison
   (step : core.result.Result (Option (parser.Hit (tree.CmpOperator ×
   tree.NodeId))) error.ParseError) :
@@ -21365,152 +22888,6 @@ def parser.from_comparison
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       (Option (parser.Hit parser.RuleValue)) (core.convert.FromSame
       error.ParseError) residual
-
-/-- [seedbed_python::parser::expression::expressions_single]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1774:0-1795:1 -/
-def parser.expression.expressions_single
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let (r, state1) ←
-    parser.expression.parse_expression source state pos budget
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    match val with
-    | none => let r1 ← parser.no_match tree.NodeId
-              ok (r1, state1)
-    | some first =>
-      let b ← parser.at state1 first.end token.TokenKind.Comma
-      if b
-      then
-        let v ← parser.action.singleton_seq first.value
-        let s := alloc.vec.Vec.deref v
-        let (r1, state2) ← parser.action.add_list state1 s
-        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          let i ← first.end + 1#usize
-          parser.action.finish state2 (tree.NodeKind.Expr (tree.Expr.Tuple val1
-            tree.ExprContext.Load)) pos i
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let r2 ←
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-              (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-              error.ParseError) residual
-          ok (r2, state2)
-      else let r1 ← parser.no_match tree.NodeId
-           ok (r1, state1)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-        error.ParseError) residual
-    ok (r1, state1)
-
-/-- [seedbed_python::parser::expression::expressions_tuple]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1752:0-1772:1 -/
-def parser.expression.expressions_tuple
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let (r, state1) ←
-    parser.expression.parse_expression source state pos budget
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    match val with
-    | none => let r1 ← parser.no_match tree.NodeId
-              ok (r1, state1)
-    | some first =>
-      let s ← parser.first_item first.value first.end
-      let (r1, state2) ←
-        parser.repeat_separated source state1 budget
-          parser.Separated.CommaExpression s
-      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-      match cf1 with
-      | core.ops.control_flow.ControlFlow.Continue val1 =>
-        if val1.end = first.end
-        then let r2 ← parser.no_match tree.NodeId
-             ok (r2, state2)
-        else
-          let «end» ← parser.optional state2 val1.end token.TokenKind.Comma
-          let s1 := alloc.vec.Vec.deref val1.items
-          let (r2, state3) ← parser.action.add_list state2 s1
-          let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-          match cf2 with
-          | core.ops.control_flow.ControlFlow.Continue val2 =>
-            parser.action.finish state3 (tree.NodeKind.Expr (tree.Expr.Tuple
-              val2 tree.ExprContext.Load)) pos «end»
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            let r3 ←
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-                error.ParseError) residual
-            ok (r3, state3)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r2 ←
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-            error.ParseError) residual
-        ok (r2, state2)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-        error.ParseError) residual
-    ok (r1, state1)
-
-/-- [seedbed_python::parser::expression::parse_expressions]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1734:0-1750:1 -/
-def parser.expression.parse_expressions
-  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (budget : Std.Usize) :
-  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
-    error.ParseError) × parser.Parser)
-  := do
-  let r ← parser.descend state pos budget
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let (r1, state1) ←
-      parser.expression.expressions_tuple source state pos val
-    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      match val1 with
-      | none =>
-        let (r2, state2) ←
-          parser.expression.expressions_single source state1 pos val
-        let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-        match cf2 with
-        | core.ops.control_flow.ControlFlow.Continue val2 =>
-          match val2 with
-          | none => parser.expression.parse_expression source state2 pos val
-          | some _ => ok (core.result.Result.Ok val2, state2)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let r3 ←
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-              (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-              error.ParseError) residual
-          ok (r3, state2)
-      | some _ => ok (core.result.Result.Ok val1, state1)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r2 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-          error.ParseError) residual
-      ok (r2, state1)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-        error.ParseError) residual
-    ok (r1, state)
 
 /-- [seedbed_python::parser::dispatch::{seedbed_python::parser::dispatch::ExpressionRule1}::parse]:
     Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 228:4-301:5 -/
@@ -21872,7 +23249,7 @@ def parser.dispatch.LambdaRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_star_parameters]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 292:0-297:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 293:0-298:1 -/
 def parser.from_star_parameters
   (step : core.result.Result (Option (parser.Hit parser.StarEtc))
   error.ParseError) :
@@ -21892,7 +23269,7 @@ def parser.from_star_parameters
       error.ParseError) residual
 
 /-- [seedbed_python::parser::from_slash_defaults]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 285:0-290:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 286:0-291:1 -/
 def parser.from_slash_defaults
   (step : core.result.Result (Option (parser.Hit parser.SlashWithDefault))
   error.ParseError) :
@@ -21912,7 +23289,7 @@ def parser.from_slash_defaults
       error.ParseError) residual
 
 /-- [seedbed_python::parser::from_parameter]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 278:0-283:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 279:0-284:1 -/
 def parser.from_parameter
   (step : core.result.Result (Option (parser.Hit parser.NameDefaultPair))
   error.ParseError) :
@@ -22902,7 +24279,7 @@ def parser.dispatch.StatementRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_operator]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 236:0-241:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 237:0-242:1 -/
 def parser.from_operator
   (step : core.result.Result (Option (parser.Hit tree.Operator))
   error.ParseError) :
@@ -23220,7 +24597,7 @@ def parser.dispatch.TargetRule.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::from_lookahead]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 229:0-234:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 230:0-235:1 -/
 def parser.from_lookahead
   (step : core.result.Result (Option (parser.Hit Unit)) error.ParseError) :
   Result (core.result.Result (Option (parser.Hit parser.RuleValue))
@@ -23730,7 +25107,7 @@ def parser.Separated.Insts.CoreMarkerCopy : core.marker.Copy parser.Separated
 }
 
 /-- [seedbed_python::parser::empty_row]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 322:0-347:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 323:0-348:1 -/
 def parser.empty_row : Result parser.MemoRow := do
   ok
     {
@@ -23759,7 +25136,7 @@ def parser.empty_row : Result parser.MemoRow := do
     }
 
 /-- [seedbed_python::parser::empty_memo]: loop 0:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 351:4-353:5 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 352:4-354:5 -/
 @[rust_loop]
 def parser.empty_memo_loop
   (count : Std.Usize) (rows : alloc.vec.Vec parser.MemoRow) :
@@ -23775,7 +25152,7 @@ def parser.empty_memo_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::empty_memo]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 349:0-355:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 350:0-356:1 -/
 @[reducible]
 def parser.empty_memo
   (count : Std.Usize) : Result (alloc.vec.Vec parser.MemoRow) := do
@@ -23792,7 +25169,7 @@ impl_def token.TokenKind.Insts.CoreCmpPartialEqTokenKind : core.cmp.PartialEq
 }
 
 /-- [seedbed_python::parser::is_significant]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 299:0-303:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 300:0-304:1 -/
 def parser.is_significant (kind : token.TokenKind) : Result Bool := do
   let b ←
     core.cmp.PartialEq.ne.trait_default
@@ -23813,7 +25190,7 @@ def parser.is_significant (kind : token.TokenKind) : Result Bool := do
   else ok false
 
 /-- [seedbed_python::parser::significant_tokens]: loop 0:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 313:4-318:5 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 314:4-319:5 -/
 @[rust_loop]
 def parser.significant_tokens_loop
   (tokens : Slice token.Token) (kept : alloc.vec.Vec token.Token)
@@ -23834,14 +25211,14 @@ def parser.significant_tokens_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::significant_tokens]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 310:0-320:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 311:0-321:1 -/
 @[reducible]
 def parser.significant_tokens
   (tokens : Slice token.Token) : Result (alloc.vec.Vec token.Token) := do
   parser.significant_tokens_loop tokens (alloc.vec.Vec.new token.Token) 0#usize
 
 /-- [seedbed_python::parser::ends_with_end_of_file]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 305:0-308:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 306:0-309:1 -/
 def parser.ends_with_end_of_file
   (tokens : Slice token.Token) : Result Bool := do
   let count := Slice.len tokens
@@ -23854,7 +25231,7 @@ def parser.ends_with_end_of_file
   else ok false
 
 /-- [seedbed_python::parser::start_parser]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 155:0-176:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 156:0-177:1 -/
 def parser.start_parser
   (tokens : Slice token.Token) :
   Result (core.result.Result parser.Parser error.ParseError)
@@ -23887,7 +25264,7 @@ def parser.start_parser
     else ok (core.result.Result.Err (error.ParseError.InvalidSyntax 0#usize))
 
 /-- [seedbed_python::parser::refusal]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 191:0-200:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 192:0-201:1 -/
 def parser.refusal
   (source : Slice Std.U8) (state : parser.Parser) :
   Result ((core.result.Result error.ParseError error.ParseError) ×
@@ -23911,7 +25288,7 @@ def parser.refusal
     ok (r1, state1)
 
 /-- [seedbed_python::parser::parse]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 178:0-189:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 179:0-190:1
     Visibility: public -/
 def parser.parse
   (source : Slice Std.U8) (tokens : Slice token.Token) :
@@ -23946,7 +25323,7 @@ def parser.parse
       tree.Tree (core.convert.FromSame error.ParseError) residual
 
 /-- [seedbed_python::parser::parse_rule]:
-    Source: 'crates/seedbed_python/src/parser.rs', lines 202:0-220:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 203:0-221:1
     Visibility: public -/
 def parser.parse_rule
   (source : Slice Std.U8) (tokens : Slice token.Token)
