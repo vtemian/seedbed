@@ -1,0 +1,142 @@
+import Proofs.Parser.FstringFullStar
+import Proofs.Parser.Optional
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_python.parser
+
+theorem kind_colon_t (k : token.TokenKind) :
+    k.read_discriminant = token.TokenKind.Colon.read_discriminant ↔ k = .Colon := by
+  cases k <;> simp [token.TokenKind.read_discriminant]
+
+def fullBody : RuleFn := fun source state pos val => do
+  let b ← parser.at state pos token.TokenKind.Colon
+  if b
+  then
+    let i ← pos + 1#usize
+    let (r1, state1) ←
+      string.repeat_format_spec source state val { items := (alloc.vec.Vec.new tree.NodeId), «end» := i }
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 => fullTail source state1 pos val1
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
+      ok (r2, state1)
+  else
+    let r1 ← parser.no_match tree.NodeId
+    ok (r1, state)
+
+theorem parse_fstring_full_format_spec_eq :
+    string.parse_fstring_full_format_spec = viaDescend fullBody := by
+  funext src s pos x
+  unfold string.parse_fstring_full_format_spec viaDescend fullBody fullTail
+  rfl
+
+theorem full_body (st : Spec.Stubs) : (Spec.grammar st).body .fstring_full_format_spec =
+    .choice ([] ++ [fullAlt]) := rfl
+
+theorem full_not_leftRec (st : Spec.Stubs) :
+    (Spec.grammar st).leftRec .fstring_full_format_spec = false := by
+  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+
+theorem full_alt (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+    (src : Slice U8) (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
+    (hfit : SeedsFit .fstring_full_format_spec seeds pos.val) (he : EndsEof toks) (hr : Room toks)
+    (hP : RuleSpec st toks src .fstring_format_spec string.parse_fstring_format_spec x) :
+    AltSpec st toks src seeds pos fullBody x
+      (fun n => cx st (specSrc src) (specToks toks) pos.val n fullAlt) f
+      (FullQ st src toks pos) := by
+  intro s hg hml hm hms
+  have ht := hg.1
+  unfold fullBody
+  step with at_kind_spec s pos .Colon kind_colon_t as ⟨bb, hbb⟩
+  split
+  · rename_i hb
+    obtain ⟨hlt, hkk⟩ := hbb.mp hb
+    have hk' := kindAt_of_at toks s pos.val .Colon ht hlt hkk
+    have hpl : pos.val < toks.val.length := by rw [← ht]; exact hlt
+    step as ⟨i1, hi1⟩
+    have hnext := next_lt_at he ht hlt hkk (by simp)
+    unfold string.repeat_format_spec
+    step with repeat_format_spec_loop_step st toks src seeds hr he x f i1 hf
+      (fun e he' => SeedsFit.later hfit (by scalar_tac)) hP (toks.val.length - i1.val + 1) s
+      ⟨alloc.vec.Vec.new tree.NodeId, i1⟩ [] (by simp only []; scalar_tac) (Nat.le_refl _)
+      (by rw [hi1]; exact hnext)
+      (by unfold SeqL; simp [alloc.vec.Vec.new]; scalar_tac) hg hml hm hms as ⟨r1, s1, g1, g2, g3⟩
+    step as ⟨cf, hcf⟩
+    cases cf with
+    | Break residual =>
+      cases residual with
+      | Ok y => exact nomatch y
+      | Err e =>
+        simp only [unbranch] at hcf
+        subst hcf
+        step*
+        subst_vars
+        refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
+        cases e with
+        | InvalidSyntax o =>
+          simp only [RepPostN, hi1] at g3
+          exact lift_tok_ev st _ _ _ _ _ _ hk' (starN_error st _ _ _ _ _ g3)
+        | TooDeep o =>
+          show SQ st _ _ f (.tok .Colon :: [.star (.ref .fstring_format_spec)]) [] pos.val = none
+          rw [SQ_tok]
+          simp only [hk', ↓reduceIte]
+          simp only [RepPostN, hi1] at g3
+          exact starN_none st _ _ _ _ _ _ g3
+        | TooLarge => exact g3
+    | Continue q =>
+      simp only [unbranch] at hcf
+      subst hcf
+      obtain ⟨c1, c2, c3, c4, c5, ids, acc', c6, c7, c8, c9, c10⟩ := g3
+      simp only [] at c1 c2 c3 c6 c8 c9 c10
+      have hnew : (alloc.vec.Vec.new tree.NodeId).val = [] := rfl
+      rw [hnew, List.nil_append] at c6
+      simp only [List.nil_append] at c10
+      have hmeans := c7.meansAll
+      rw [← c6] at hmeans
+      have hev : Eventually (fun n => cx st (specSrc src) (specToks toks) pos.val n fullAlt)
+          (.ok (.seq [.tok pos.val, .list acc']) q.«end».val) := by
+        refine lift_tok_ev st _ _ _ _ _ _ hk' ?_
+        rw [hi1] at c10
+        exact starN_ev st src toks _ _ _ _ _ (by simpa using c10)
+      have hsol : q.«end».val = pos.val + 1 ∨ SolidEnd toks q.«end».val := by
+        rcases c3 with h | h
+        · exact Or.inl (by rw [h, hi1])
+        · exact Or.inr h
+      refine WP.spec_mono (full_tail_spec h32 st toks src seeds hr pos f s1 q acc' g1 hpl
+        (by simpa [ht] using hkk) c1.2 (by have := c2; rw [hi1] at this; scalar_tac) hsol hmeans hev c4 c5) ?_
+      rintro ⟨r', s'⟩ h
+      exact AltPost.lift g2 h
+  · rename_i hb
+    have hk' := kindAt_of_not_at toks s pos.val .Colon ht (fun h => hb (hbb.mpr h))
+    step*
+    obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
+      show SQ st (specSrc src) (specToks toks) n _ [] pos.val = some .fail
+      rw [SQ_tok]
+      simp [hk'])⟩
+
+theorem full_raw_step (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+    (src : Slice U8) (hr : Room toks) (x : Usize)
+    (hP : RuleSpec st toks src .fstring_format_spec string.parse_fstring_format_spec x) :
+    RawSpec st toks src .fstring_full_format_spec fullBody x := by
+  intro seeds s pos he hfit hg hp hml hm hms
+  refine raw_of_alt st toks src seeds .fstring_full_format_spec _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec st toks src seeds pos x _ _ _ 0 _
+      (full_alt h32 st toks src seeds pos x _ (by scalar_tac) hfit he hr hP))
+  rw [chain_run st _ _ .fstring_full_format_spec pos.val [] fullAlt (full_not_leftRec st)
+    (full_body st) n]
+  rfl
+
+theorem parse_fstring_full_format_spec_step (h32 : U32.max < Usize.max) (st : Spec.Stubs)
+    (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
+    (hP : ∀ c, c.val + 1 = b.val →
+      RuleSpec st toks src .fstring_format_spec string.parse_fstring_format_spec c) :
+    RuleSpec st toks src .fstring_full_format_spec string.parse_fstring_full_format_spec b := by
+  rw [parse_fstring_full_format_spec_eq]
+  exact desc_rule_step st toks src .fstring_full_format_spec fullBody b
+    (fun c hc => full_raw_step h32 st toks src hr c (hP c hc))
+
+end seedbed_python.parser

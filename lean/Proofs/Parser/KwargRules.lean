@@ -43,7 +43,7 @@ theorem kwarg_or_double_starred_not_leftRec (st : Spec.Stubs) :
 
 theorem named_action_ok (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (R : Spec.Rule) (p : Nat)
     (hR : R = .kwarg_or_starred ∨ R = .kwarg_or_double_starred) (q : Nat) (v : Spec.Node) :
-    (Spec.grammar st).action (specToks toks) R p q
+    (Spec.grammar st).action (specSrc src) (specToks toks) R p q
       (.alt 0 (.seq [.tok p, .tok (p + 1), .val (.node v)])) =
         .node (.keyword (some (Spec.tokSpan (specToks toks) p)) v (Spec.extra (specToks toks) p q)) := by
   rcases hR with rfl | rfl <;>

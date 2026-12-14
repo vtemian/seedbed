@@ -82,18 +82,18 @@ theorem choice_cx (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n
   simp [cx, Spec.exec]
 
 theorem atom_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q k : Nat) :
-    (Spec.grammar st).action toks .atom p q (.alt 0 (.seq [.tok k])) = .node (.name .Load (Spec.tokSpan toks k)) ∧
-    (Spec.grammar st).action toks .atom p q (.alt 1 (.seq [.tok k])) = .node (.constant .True (Spec.extra toks p q)) ∧
-    (Spec.grammar st).action toks .atom p q (.alt 2 (.seq [.tok k])) = .node (.constant .False (Spec.extra toks p q)) ∧
-    (Spec.grammar st).action toks .atom p q (.alt 3 (.seq [.tok k])) = .node (.constant .None (Spec.extra toks p q)) ∧
-    (Spec.grammar st).action toks .atom p q (.alt 5 (.seq [.tok k])) =
+    (Spec.grammar st).action src toks .atom p q (.alt 0 (.seq [.tok k])) = .node (.name .Load (Spec.tokSpan toks k)) ∧
+    (Spec.grammar st).action src toks .atom p q (.alt 1 (.seq [.tok k])) = .node (.constant .True (Spec.extra toks p q)) ∧
+    (Spec.grammar st).action src toks .atom p q (.alt 2 (.seq [.tok k])) = .node (.constant .False (Spec.extra toks p q)) ∧
+    (Spec.grammar st).action src toks .atom p q (.alt 3 (.seq [.tok k])) = .node (.constant .None (Spec.extra toks p q)) ∧
+    (Spec.grammar st).action src toks .atom p q (.alt 5 (.seq [.tok k])) =
       .node (.constant .Number (Spec.tokSpan toks k)) ∧
-    (Spec.grammar st).action toks .atom p q (.alt 9 (.seq [.tok k])) =
+    (Spec.grammar st).action src toks .atom p q (.alt 9 (.seq [.tok k])) =
       .node (.constant .Ellipsis (Spec.extra toks p q)) ∧
     (∀ i, (i = 4 ∨ i = 6 ∨ i = 7 ∨ i = 8) → ∀ v,
-      (Spec.grammar st).action toks .atom p q (.alt i (.seq [.empty, .val (.node v)])) = .node v) ∧
+      (Spec.grammar st).action src toks .atom p q (.alt i (.seq [.empty, .val (.node v)])) = .node v) ∧
     (∀ i, (i = 4 ∨ i = 6 ∨ i = 7 ∨ i = 8) → ∀ j v,
-      (Spec.grammar st).action toks .atom p q (.alt i (.seq [.empty, .alt j (.val (.node v))])) = .node v) := by
+      (Spec.grammar st).action src toks .atom p q (.alt i (.seq [.empty, .alt j (.val (.node v))])) = .node v) := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     first
       | (simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.atomAction]; done)
@@ -123,7 +123,7 @@ theorem choice_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
 
 def atomBody : RuleFn :=
   tokElse .Name nameProd (tokElse .KwTrue (constProd .True) (tokElse .KwFalse (constProd .False)
-    (tokElse .KwNone (constProd .None) (orElse (stringsGuard expression.parse_strings)
+    (tokElse .KwNone (constProd .None) (orElse (stringsGuard string.parse_strings)
       (tokElse .Number numProd (orElse
         (guardFn .Lpar (refChain (.tuple, expression.parse_tuple)
           [(.group, expression.parse_group), (.genexp, expression.parse_genexp)]))

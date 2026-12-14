@@ -112,7 +112,7 @@ abbrev sliceAlt0 : Spec.Peg Spec.Rule :=
 
 theorem sliceActionZero (st : Spec.Stubs) (toks : List Spec.Tok) (p q x : Nat)
     (a b c : Spec.PTree Spec.Value) :
-    (Spec.grammar st).action toks .slice p q (.alt 0 (.seq [a, .tok x, b, c])) =
+    (Spec.grammar st).action src toks .slice p q (.alt 0 (.seq [a, .tok x, b, c])) =
       .node (.slice (Spec.optNode a) (Spec.optNode b) (Spec.sliceStep c) (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.sliceAction]
 
@@ -122,7 +122,7 @@ theorem slice_range_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
     (hE : RuleSpec st toks src .expression expression.parse_expression x) :
     AltSpec st toks src seeds pos display.slice_range x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n sliceAlt0) f
-      (fun nodes t hit => ActQ st (specToks toks) .slice pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .slice pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have hfitE : SeedsFit .expression seeds pos.val := SeedsFit.lower hfit (by simp [rank])
   unfold display.slice_range

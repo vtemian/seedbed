@@ -43,7 +43,7 @@ theorem subscript_eq : expression.subscript = seedThen .Primary subTail := by
   rfl
 
 theorem action_sub (st : Spec.Stubs) (toks : List Spec.Tok) (p q k1 k2 : Nat) (a b : Spec.Node) :
-    (Spec.grammar st).action toks .primary p q (.alt 3 (.seq [.val (.node a), .tok k1, .val (.node b), .tok k2])) =
+    (Spec.grammar st).action src toks .primary p q (.alt 3 (.seq [.val (.node a), .tok k1, .val (.node b), .tok k2])) =
       .node (.subscript a b .Load (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.primaryAction]
 
@@ -51,7 +51,7 @@ theorem sub_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks) (hr : Room toks)
     (hS : RuleSpec st toks src .slices expression.parse_slices x) :
     TailSpec st toks src seeds pos x [.tok .Lsqb, .ref .slices, .tok .Rsqb] subTail f
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 3 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 3 t) hit) := by
   intro hfq s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   have ht := hg.1
   unfold subTail

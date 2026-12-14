@@ -86,13 +86,13 @@ theorem not_followed_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
     (seeds : Seeds) (R N : Spec.Rule) (i : Nat) (fN : RuleFn) (k : token.TokenKind)
     (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k)
     (pos y : Usize)
-    (hact : ∀ q v, (Spec.grammar st).action (specToks toks) R pos.val q
+    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq [.val (.node v), .empty])) = .node v)
     (f : Nat) (hfit : SeedsFit N seeds pos.val) (he : EndsEof toks)
     (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src N fN y) :
     AltSpec st toks src seeds pos (notFollowedFn k fN) y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.ref N, .notAhead (.tok k)])) f
-      (fun nodes t hit => ActQ st (specToks toks) R pos.val nodes (.alt i t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
   intro s hg hml hm hms
   have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.ref N, .notAhead (.tok k)])) =
       fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val N).bind

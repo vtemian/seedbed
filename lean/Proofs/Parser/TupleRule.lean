@@ -138,19 +138,19 @@ theorem tuple_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .tuple =
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem tupleActionNone (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) :
-    (Spec.grammar st).action toks .tuple p q (.alt 0 (.seq [.tok a, .opt none, .tok b])) =
+    (Spec.grammar st).action src toks .tuple p q (.alt 0 (.seq [.tok a, .opt none, .tok b])) =
       .node (.tuple [] .Load (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.tupleAction]
 
 theorem tupleActionOne (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b c : Nat) (y : Spec.Node) :
-    (Spec.grammar st).action toks .tuple p q
+    (Spec.grammar st).action src toks .tuple p q
       (.alt 0 (.seq [.tok a, .opt (some (.seq [.val (.node y), .tok c, .opt none])), .tok b])) =
       .node (.tuple [y] .Load (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.tupleAction]
 
 theorem tupleActionMany (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b c : Nat) (y : Spec.Node)
     (zs : List Spec.Node) :
-    (Spec.grammar st).action toks .tuple p q
+    (Spec.grammar st).action src toks .tuple p q
       (.alt 0 (.seq [.tok a, .opt (some (.seq [.val (.node y), .tok c, .opt (some (.val (.nodes zs)))])),
         .tok b])) =
       .node (.tuple (y :: zs) .Load (Spec.extra toks p q)) := by
@@ -164,7 +164,7 @@ theorem tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     (hL : ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions x) :
     AltSpec st toks src seeds pos tupleBody x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n tupleAlt) f
-      (fun nodes t hit => ActQ st (specToks toks) .tuple pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .tuple pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold tupleBody
@@ -246,7 +246,7 @@ theorem tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
         obtain ⟨t, vs, hev, hmv, hact⟩ : ∃ t vs, Eventually (fun n => SQ st (specSrc src) (specToks toks) n
             tiItems [] (pos.val + 1)) (.ok t inner.«end».val) ∧ MeansAll (viewOf s1) inner.value.val vs ∧
             ∀ (toks' : List Spec.Tok) (p q a b : Nat),
-              (Spec.grammar st).action toks' .tuple p q (.alt 0 (.seq [.tok a, .opt (some t), .tok b])) =
+              (Spec.grammar st).action (specSrc src) toks' .tuple p q (.alt 0 (.seq [.tok a, .opt (some t), .tok b])) =
                 .node (.tuple vs .Load (Spec.extra toks' p q)) := by
           rcases hdisj with ⟨y, c, hev, hmv⟩ | ⟨y, zs, c, hev, hmv⟩
           · exact ⟨_, _, hev, hmv, fun toks' p q a b => tupleActionOne st toks' p q a b c y⟩

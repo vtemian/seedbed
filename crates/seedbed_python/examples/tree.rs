@@ -198,7 +198,14 @@ impl Dump<'_> {
             Value::OptionalString(literal) => {
                 self.optional_text(depth, label, literal.map(|item| item.range));
             }
-            Value::Int(number) => self.line(depth, label, &number.to_string()),
+            Value::Int(number) => {
+                let text = if number == u32::MAX {
+                    String::from("-1")
+                } else {
+                    number.to_string()
+                };
+                self.line(depth, label, &text);
+            }
             Value::OptionalInt(number) => {
                 let text = number.map_or_else(|| String::from("None"), |item| item.to_string());
                 self.line(depth, label, &text);

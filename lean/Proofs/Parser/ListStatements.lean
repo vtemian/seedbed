@@ -30,7 +30,7 @@ theorem parse_statements_eq : statement.parse_statements = viaDescendL statement
   rfl
 
 theorem statements_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p : Nat) :
-    ∀ q items, (Spec.grammar st).action toks .statements p q (.alt 0 (.seq [.list items])) =
+    ∀ q items, (Spec.grammar st).action src toks .statements p q (.alt 0 (.seq [.list items])) =
       .nodes (Spec.flatten items) := by
   intro q items
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.statementsAction]
@@ -47,7 +47,7 @@ theorem statements_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
     (hP : ListSpec st toks src .statement statement.parse_statement x) :
     AltSpecV st toks src seeds pos statementsBody x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n statementsAlt) f
-      (fun nodes t hit => ActQL st (specToks toks) .statements pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .statements pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold statementsBody statement.repeat_statement
   step with repeat_statement_loop_step st toks src seeds hr he x f pos hf

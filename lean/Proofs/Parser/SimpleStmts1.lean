@@ -11,9 +11,9 @@ def gatherPeg : Spec.Peg Spec.Rule :=
   .seq [.gather (.tok .Semi) (.ref .simple_stmt), .opt (.tok .Semi), .tok .Newline]
 
 theorem simple_stmts_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) :
-    (∀ a j, (Spec.grammar st).action toks .simple_stmts p q (.alt 0 (.seq [.val (.node a), .empty, .tok j])) =
+    (∀ a j, (Spec.grammar st).action src toks .simple_stmts p q (.alt 0 (.seq [.val (.node a), .empty, .tok j])) =
       .nodes [a]) ∧
-    (∀ items o j, (Spec.grammar st).action toks .simple_stmts p q
+    (∀ items o j, (Spec.grammar st).action src toks .simple_stmts p q
       (.alt 1 (.seq [.list items, .opt o, .tok j])) = .nodes (Spec.nodesOf items)) := by
   refine ⟨fun a j => ?_, fun items o j => ?_⟩
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.simpleStmtsAction]
@@ -58,7 +58,7 @@ theorem simple_stmts_single_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.To
     (hS : RuleSpec st toks src .simple_stmt statement.parse_simple_stmt y) :
     AltSpecV st toks src seeds pos statement.simple_stmts_single y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n singlePeg) f
-      (fun nodes t hit => ActQL st (specToks toks) .simple_stmts pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .simple_stmts pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold statement.simple_stmts_single
   step with hS seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩

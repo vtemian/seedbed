@@ -52,7 +52,7 @@ theorem group_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .group =
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem group_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b j : Nat) (v : Spec.Node) :
-    (Spec.grammar st).action toks .group p q (.alt 0 (.seq [.tok a, .alt j (.val (.node v)), .tok b])) =
+    (Spec.grammar st).action src toks .group p q (.alt 0 (.seq [.tok a, .alt j (.val (.node v)), .tok b])) =
       .node v := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.groupAction]
 
@@ -77,7 +77,7 @@ theorem group_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     (hN : RuleSpec st toks src .named_expression expression.parse_named_expression x) :
     AltSpec st toks src seeds pos groupBody x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n grpAlt) f
-      (fun nodes t hit => ActQ st (specToks toks) .group pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .group pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold groupBody

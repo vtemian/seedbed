@@ -30,7 +30,7 @@ theorem parse_bitwise_and_step (st : Spec.Stubs)
     RuleSpec st toks src .bitwise_and expression.parse_bitwise_and b := by
   rw [parse_bitwise_and_eq]
   exact bin_rule_step st toks src b .BitwiseAnd .shift_expr expression.parse_shift_expr (bitwise_andAlts.map (·.bop)) bitwise_andAlts
-    bitwise_and_raw_eq rfl rfl (fun _ _ _ _ => rfl)
+    bitwise_and_raw_eq rfl rfl (fun _ _ _ _ _ => rfl)
     (by simp [grammar_leader, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leader, specRule])
     (by simp [specRule]) (by simp [rank, specRule]) bitwise_and_alts_ok (fun j => by rw [Nat.zero_add])
     (by simp [specRule, Spec.Rule.leftRecursive])
@@ -64,7 +64,7 @@ theorem parse_bitwise_xor_step (st : Spec.Stubs)
     RuleSpec st toks src .bitwise_xor expression.parse_bitwise_xor b := by
   rw [parse_bitwise_xor_eq]
   exact bin_rule_step st toks src b .BitwiseXor .bitwise_and expression.parse_bitwise_and (bitwise_xorAlts.map (·.bop)) bitwise_xorAlts
-    bitwise_xor_raw_eq rfl rfl (fun _ _ _ _ => rfl)
+    bitwise_xor_raw_eq rfl rfl (fun _ _ _ _ _ => rfl)
     (by simp [grammar_leader, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leader, specRule])
     (by simp [specRule]) (by simp [rank, specRule]) bitwise_xor_alts_ok (fun j => by rw [Nat.zero_add])
     (by simp [specRule, Spec.Rule.leftRecursive])
@@ -98,7 +98,7 @@ theorem parse_bitwise_or_step (st : Spec.Stubs)
     RuleSpec st toks src .bitwise_or expression.parse_bitwise_or b := by
   rw [parse_bitwise_or_eq]
   exact bin_rule_step st toks src b .BitwiseOr .bitwise_xor expression.parse_bitwise_xor (bitwise_orAlts.map (·.bop)) bitwise_orAlts
-    bitwise_or_raw_eq rfl rfl (fun _ _ _ _ => rfl)
+    bitwise_or_raw_eq rfl rfl (fun _ _ _ _ _ => rfl)
     (by simp [grammar_leader, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leader, specRule])
     (by simp [specRule]) (by simp [rank, specRule]) bitwise_or_alts_ok (fun j => by rw [Nat.zero_add])
     (by simp [specRule, Spec.Rule.leftRecursive])

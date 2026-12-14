@@ -14,7 +14,7 @@ theorem expr_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     (hT : RuleSpec st toks src .star_expressions expression.parse_star_expressions y) :
     AltSpec st toks src seeds pos statement.expression_statement y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt .star_expressions)) f
-      (fun nodes t hit => ActQ st (specToks toks) .simple_stmt pos.val nodes (.alt 2 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .simple_stmt pos.val nodes (.alt 2 t) hit) := by
   intro s hg hml hm hms
   unfold statement.expression_statement
   step with hT seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩

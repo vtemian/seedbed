@@ -167,7 +167,7 @@ theorem star_wrap (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (i :
 theorem cl_loop_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (isA : U32) (i : Nat) (pre : List (Spec.PTree Spec.Value))
     (hact : ∀ (toks : List Spec.Tok) (p q a : Nat) (tv iv : Spec.Node) (ifs : List (Spec.PTree Spec.Value)),
-      (Spec.grammar st).action toks .for_if_clause p q
+      (Spec.grammar st).action (specSrc src) toks .for_if_clause p q
         (.alt i (.seq (pre ++ [.val (.node tv), .tok a, .empty, .val (.node iv), .list ifs]))) =
         .node (.comprehension tv iv (Spec.seconds ifs) isA.val (Spec.extra toks p q)))
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .for_if_clause seeds pos.val)
@@ -182,7 +182,7 @@ theorem cl_loop_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
     clLoopRun isA src s2 x tgt iter iterEnd pos ⦃ r s' => AltPost st toks src seeds pos
       (fun n => SQCx st (specSrc src) (specToks toks) i n [ifsStar]
         ((pre ++ [.val (.node tv), .tok qe, .empty]) ++ [.val (.node iv)]) iterEnd.val) f
-      (fun nodes t hit => ActQ st (specToks toks) .for_if_clause pos.val nodes t hit) s2 r s' ⦄ := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .for_if_clause pos.val nodes t hit) s2 r s' ⦄ := by
   unfold clLoopRun comprehension.repeat_if_condition
   step with repeat_if_loop_step st toks src seeds hr x f iterEnd
     (fun e he' => tok_then_alt st toks src seeds .KwIf .disjunction expression.parse_disjunction e x f
@@ -233,7 +233,7 @@ theorem cl_loop_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
           pre ++ [.val (.node tv), .tok qe, .empty, .val (.node iv), .list acc'] := by simp
       refine ⟨.comprehension tv iv (Spec.seconds acc') isA.val (Spec.extra (specToks toks) pos.val q'.«end».val),
         ?_, ?_⟩
-      · show (Spec.grammar st).action (specToks toks) .for_if_clause pos.val q'.«end».val _ = _
+      · show (Spec.grammar st).action (specSrc src) (specToks toks) .for_if_clause pos.val q'.«end».val _ = _
         rw [e]
         exact hact _ _ _ _ tv iv acc'
       · obtain ⟨h0, hlt, hl⟩ := d3
@@ -244,7 +244,7 @@ theorem cl_loop_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
 theorem cl_after_in_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (isA : U32) (i : Nat) (pre : List (Spec.PTree Spec.Value))
     (hact : ∀ (toks : List Spec.Tok) (p q a : Nat) (tv iv : Spec.Node) (ifs : List (Spec.PTree Spec.Value)),
-      (Spec.grammar st).action toks .for_if_clause p q
+      (Spec.grammar st).action (specSrc src) toks .for_if_clause p q
         (.alt i (.seq (pre ++ [.val (.node tv), .tok a, .empty, .val (.node iv), .list ifs]))) =
         .node (.comprehension tv iv (Spec.seconds ifs) isA.val (Spec.extra toks p q)))
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .for_if_clause seeds pos.val)
@@ -258,7 +258,7 @@ theorem cl_after_in_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
     clAfterIn isA src s1 x tgt tend pos ⦃ r s' => AltPost st toks src seeds pos
       (fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (tend.val + 1) .disjunction).bind
         (kxC st (specSrc src) (specToks toks) i n [ifsStar] (pre ++ [.val (.node tv), .tok tend.val, .empty]))) f
-      (fun nodes t hit => ActQ st (specToks toks) .for_if_clause pos.val nodes t hit) s1 r s' ⦄ := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .for_if_clause pos.val nodes t hit) s1 r s' ⦄ := by
   unfold clAfterIn
   step as ⟨i1, hi1⟩
   have hi1' : i1.val = tend.val + 1 := hi1
@@ -282,7 +282,7 @@ theorem cl_after_in_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
       have hh := cc_err st toks src .disjunction (tend.val + 1) f (x.val / 2) hf (viewOf s2)
         (fun n => kxC st (specSrc src) (specToks toks) i n [ifsStar]
           (pre ++ [.val (.node tv), .tok tend.val, .empty])) hKe
-        (Q := fun t hit => ActQ st (specToks toks) .for_if_clause pos.val (viewOf s2) t hit) err c6
+        (Q := fun t hit => ActQ st (specSrc src) (specToks toks) .for_if_clause pos.val (viewOf s2) t hit) err c6
       exact hh
   | Continue val2 =>
     simp only [unbranch] at hcf2
@@ -307,7 +307,7 @@ theorem clause_core (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
     (isA : U32) (d i : Nat) (pre : List (Spec.PTree Spec.Value))
     (hd : (isA = 1#u32 ∧ d = 2) ∨ (isA = 0#u32 ∧ d = 1))
     (hact : ∀ (toks : List Spec.Tok) (p q a : Nat) (tv iv : Spec.Node) (ifs : List (Spec.PTree Spec.Value)),
-      (Spec.grammar st).action toks .for_if_clause p q
+      (Spec.grammar st).action (specSrc src) toks .for_if_clause p q
         (.alt i (.seq (pre ++ [.val (.node tv), .tok a, .empty, .val (.node iv), .list ifs]))) =
         .node (.comprehension tv iv (Spec.seconds ifs) isA.val (Spec.extra toks p q)))
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .for_if_clause seeds pos.val)
@@ -316,7 +316,7 @@ theorem clause_core (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
     (hD : RuleSpec st toks src .disjunction expression.parse_disjunction x) :
     AltSpec st toks src seeds pos (clBody isA) x
       (fun n => SQx st (specSrc src) (specToks toks) i n (.ref .star_targets :: clauseTail) pre (pos.val + d)) f
-      (fun nodes t hit => ActQ st (specToks toks) .for_if_clause pos.val nodes t hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .for_if_clause pos.val nodes t hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   have hd1 : 1 ≤ d := by rcases hd with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> scalar_tac
@@ -353,7 +353,7 @@ theorem clause_core (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       have hKe : ∀ n, kx st (specSrc src) (specToks toks) i n clauseTail pre .error = some .error := fun n => rfl
       exact cc_err st toks src .star_targets tp.val f (x.val / 2) hf (viewOf s1)
         (fun n => kx st (specSrc src) (specToks toks) i n clauseTail pre) hKe
-        (Q := fun t hit => ActQ st (specToks toks) .for_if_clause pos.val (viewOf s1) t hit) err g6
+        (Q := fun t hit => ActQ st (specSrc src) (specToks toks) .for_if_clause pos.val (viewOf s1) t hit) err g6
   | Continue val1 =>
     simp only [unbranch] at hcf1
     subst hcf1
@@ -427,7 +427,7 @@ theorem clause_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .for_if
 theorem clause_action (st : Spec.Stubs) (pre : List (Spec.PTree Spec.Value)) (i : Nat) (isA : U32)
     (hi : (i = 0 ∧ isA = 1#u32 ∧ ∃ a b, pre = [.tok a, .tok b]) ∨ (i = 1 ∧ isA = 0#u32 ∧ ∃ a, pre = [.tok a])) :
     ∀ (toks : List Spec.Tok) (p q a : Nat) (tv iv : Spec.Node) (ifs : List (Spec.PTree Spec.Value)),
-      (Spec.grammar st).action toks .for_if_clause p q
+      (Spec.grammar st).action (specSrc src) toks .for_if_clause p q
         (.alt i (.seq (pre ++ [.val (.node tv), .tok a, .empty, .val (.node iv), .list ifs]))) =
         .node (.comprehension tv iv (Spec.seconds ifs) isA.val (Spec.extra toks p q)) := by
   intro toks p q a tv iv ifs
@@ -474,7 +474,7 @@ theorem clause_disp_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
     AltSpec st toks src seeds pos clDisp x
       (fun n => (cx st (specSrc src) (specToks toks) pos.val n clAlt0).bind
         (chooseNext 0 ((cx st (specSrc src) (specToks toks) pos.val n clAlt1).bind (chooseNext 1 (some .fail)))))
-      f (fun nodes t hit => ActQ st (specToks toks) .for_if_clause pos.val nodes t hit) := by
+      f (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .for_if_clause pos.val nodes t hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold clDisp

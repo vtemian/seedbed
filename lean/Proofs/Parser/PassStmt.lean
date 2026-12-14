@@ -17,7 +17,7 @@ theorem pass_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .pass_stm
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem pass_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q k : Nat) :
-    (Spec.grammar st).action toks .pass_stmt p q (.alt 0 (.seq [.tok k])) = .node (.pass (Spec.extra toks p q)) := by
+    (Spec.grammar st).action src toks .pass_stmt p q (.alt 0 (.seq [.tok k])) = .node (.pass (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.passAction]
 
 theorem pass_means_prod (l : View) (id : tree.NodeId) (range : text.TextRange)

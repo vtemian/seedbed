@@ -15,6 +15,8 @@ inductive Constant where
   | None
   | Ellipsis
   | Number
+  | Str
+  | Bytes
 
 structure Span where
   start : Nat
@@ -46,6 +48,7 @@ inductive Node where
   | comprehension (target iter : Node) (ifs : List Node) (isAsync : Nat) (span : Span)
   | keyword (arg : Option Span) (value : Node) (span : Span)
   | ext (kind : String) (children : List Node) (span : Span)
+  | formatted (value : Node) (conversion : Nat) (format : Option Node) (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -425,7 +428,269 @@ def kwargOrDoubleStarredAction (toks : List Tok) (sp : Span) : PTree Value → V
   | .alt 1 (.seq [.tok _, .val (.node a)]) => .node (.keyword none a sp)
   | _ => .none
 
-def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
+def Node.start : Node → Nat
+  | .name _ sp => sp.start
+  | .ext _ _ sp => sp.start
+  | .constant _ sp => sp.start
+  | _ => 0
+
+def isLetter (b : Nat) : Bool := (97 ≤ b && b ≤ 122) || (65 ≤ b && b ≤ 90)
+
+def prefixEndLoop (src : List Nat) : Nat → Nat → Nat → Nat
+  | 0, _, i => i
+  | f + 1, e, i =>
+    match src[i]? with
+    | some b => if i < e && isLetter b then prefixEndLoop src f e (i + 1) else i
+    | none => i
+
+def prefixEnd (src : List Nat) (sp : Span) : Nat := prefixEndLoop src (sp.stop + 1) sp.stop sp.start
+
+def prefixHasLoop (src : List Nat) (lower upper : Nat) : Nat → Nat → Nat → Bool
+  | 0, _, _ => false
+  | f + 1, e, i =>
+    if i < e then
+      match src[i]? with
+      | some b => if b = lower || b = upper then true else prefixHasLoop src lower upper f e (i + 1)
+      | none => false
+    else false
+
+def prefixHas (src : List Nat) (sp : Span) (lower upper : Nat) : Bool :=
+  prefixHasLoop src lower upper (sp.stop + 1) (prefixEnd src sp) sp.start
+
+def stringKind (src : List Nat) (sp : Span) : Constant :=
+  if prefixHas src sp 98 66 then .Bytes else .Str
+
+def contentRange (src : List Nat) (sp : Span) : Span :=
+  let op := prefixEnd src sp
+  let nothing : Span := ⟨sp.stop, sp.stop⟩
+  if sp.stop > src.length || op ≥ sp.stop then nothing
+  else
+    match src[op]? with
+    | none => nothing
+    | some quote =>
+      let triple := sp.stop ≥ op + 6 && src[op + 1]? == some quote && src[op + 2]? == some quote
+      let w := if triple then 3 else 1
+      if sp.stop < op + 2 * w then nothing else ⟨op + w, sp.stop - w⟩
+
+def continuationWidth (src : List Nat) (i e : Nat) : Nat :=
+  if src[i]? != some 92 || i + 1 ≥ e then 0
+  else
+    match src[i + 1]? with
+    | some 10 => 2
+    | some 13 => if i + 2 < e && src[i + 2]? == some 10 then 3 else 2
+    | _ => 0
+
+def textEmptyLoop (src : List Nat) (e : Nat) : Nat → Nat → Bool
+  | 0, _ => true
+  | f + 1, i =>
+    if i < e then
+      if continuationWidth src i e = 0 then false else textEmptyLoop src e f (i + continuationWidth src i e)
+    else true
+
+def textIsEmpty (src : List Nat) (sp : Span) (raw : Bool) : Bool :=
+  if sp.stop > src.length then false
+  else if raw then decide (sp.start ≥ sp.stop)
+  else textEmptyLoop src sp.stop (sp.stop + 1) sp.start
+
+def plainIsEmpty (src : List Nat) (sp : Span) : Bool :=
+  textIsEmpty src (contentRange src sp) (prefixHas src sp 114 82)
+
+def escapeEnd (src : List Nat) (i e : Nat) (raw named : Bool) : Nat × Bool :=
+  if i + 1 ≥ e then (e, named)
+  else
+    match src[i + 1]? with
+    | some 123 => (i + 1, named)
+    | some 125 => (i + 1, named)
+    | some 78 => if !raw && i + 2 < e && src[i + 2]? == some 123 then (i + 3, true) else (i + 2, named)
+    | _ => (i + 2, named)
+
+def lastPairLoop (src : List Nat) (e : Nat) (raw : Bool) : Nat → Nat → Bool → Nat → Nat
+  | 0, _, _, last => last
+  | f + 1, i, named, last =>
+    if i < e && e ≤ src.length then
+      match src[i]? with
+      | none => last
+      | some byte =>
+        if byte = 125 && named then lastPairLoop src e raw f (i + 1) false (i + 1)
+        else if byte = 123 || byte = 125 then
+          let j := if e - i ≥ 2 then i + 2 else e
+          lastPairLoop src e raw f j named j
+        else if byte = 92 then
+          lastPairLoop src e raw f (escapeEnd src i e raw named).1 (escapeEnd src i e raw named).2 last
+        else lastPairLoop src e raw f (i + 1) named last
+    else last
+
+def trimmedRange (src : List Nat) (sp : Span) (raw : Bool) : Span :=
+  let last := lastPairLoop src sp.stop raw (sp.stop + 1) sp.start false sp.start
+  if last > sp.start && last < sp.stop && textIsEmpty src ⟨last, sp.stop⟩ raw then ⟨sp.start, last⟩ else sp
+
+def nodeValues (src : List Nat) (raw : Bool) (values : List Node) : Node → List Node
+  | .constant c sp =>
+    if textIsEmpty src sp raw then values else values ++ [.constant c (trimmedRange src sp raw)]
+  | .ext "JoinedStr" vs _ => values ++ vs
+  | n => values ++ [n]
+
+def joinedValues (src : List Nat) (raw : Bool) (nodes : List Node) : List Node :=
+  nodes.foldl (nodeValues src raw) []
+
+structure Item where
+  node : Node
+  lit : Option (Constant × Span)
+  empty : Bool
+
+def litOf : Node → Option (Constant × Span)
+  | .constant c sp => some (c, sp)
+  | _ => none
+
+def nodeItem (n : Node) : Item := ⟨n, litOf n, false⟩
+
+def partItems (src : List Nat) (items : List Item) : Node → List Item
+  | .constant c sp => items ++ [⟨.constant c sp, some (c, sp), plainIsEmpty src sp⟩]
+  | .ext "JoinedStr" vs _ => items ++ vs.map nodeItem
+  | n => items ++ [nodeItem n]
+
+def runEndLoop (items : List Item) : Nat → Nat → Nat
+  | 0, e => e
+  | f + 1, e => if e < items.length && ((items[e]?).bind Item.lit).isSome then runEndLoop items f (e + 1) else e
+
+def runEnd (items : List Item) (from_ : Nat) : Nat :=
+  if ((items[from_]?).bind Item.lit).isNone then from_ + 1 else runEndLoop items items.length (from_ + 1)
+
+def allEmpty (items : List Item) (from_ upto : Nat) : Bool :=
+  ((items.drop from_).take (upto - from_)).all Item.empty
+
+def foldRun (items : List Item) (from_ upto : Nat) (values : List Node) : List Node :=
+  match items[from_]? with
+  | none => values
+  | some first =>
+    match first.lit with
+    | none => values ++ [first.node]
+    | some (k, fsp) =>
+      if allEmpty items from_ upto then values
+      else if upto = from_ + 1 then values ++ [first.node]
+      else
+        let stop := match (items[upto - 1]?).bind Item.lit with
+          | some (_, lsp) => lsp.stop
+          | none => fsp.stop
+        values ++ [.constant k ⟨fsp.start, stop⟩]
+
+def foldItemsLoop (items : List Item) : Nat → Nat → List Node → List Node
+  | 0, _, values => values
+  | f + 1, i, values =>
+    if i < items.length then foldItemsLoop items f (runEnd items i) (foldRun items i (runEnd items i) values)
+    else values
+
+def foldItems (items : List Item) : List Node := foldItemsLoop items items.length 0 []
+
+def isJoined : Node → Bool
+  | .ext "JoinedStr" _ _ => true
+  | _ => false
+
+def firstKind : Node → Constant
+  | .constant c _ => c
+  | _ => .Str
+
+def concatenateStrings (src : List Nat) (sp : Span) (parts : List Node) : Node :=
+  if parts.any isJoined then
+    .ext "JoinedStr" (foldItems (parts.foldl (partItems src) [])) sp
+  else
+    match parts with
+    | [one] => one
+    | first :: _ => .constant (firstKind first) sp
+    | [] => .constant .Str sp
+
+def stringAction (src : List Nat) (toks : List Tok) : PTree Value → Value
+  | .alt 0 (.seq [.tok i]) => .node (.constant (stringKind src (tokSpan toks i)) (tokSpan toks i))
+  | _ => .none
+
+def stringsAction (src : List Nat) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.list items]) => .node (concatenateStrings src sp (altNodes items))
+  | _ => .none
+
+def annotatedRhsAction : PTree Value → Value
+  | .alt _ t => passOn t
+  | _ => .none
+
+def fstringMiddleAction (toks : List Tok) : PTree Value → Value
+  | .alt 0 (.seq [.val v]) => v
+  | .alt 1 (.seq [.tok i]) => .node (.constant .Str (tokSpan toks i))
+  | _ => .none
+
+def fstringFormatSpecAction (toks : List Tok) : PTree Value → Value
+  | .alt 0 (.seq [.tok i]) => .node (.constant .Str (tokSpan toks i))
+  | .alt 1 (.seq [.val v]) => v
+  | _ => .none
+
+def fstringConversionAction (toks : List Tok) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok i]) => .node (.name .Load (tokSpan toks i))
+  | _ => .none
+
+def fstringAction (src : List Nat) (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok s, .list items, .tok _]) =>
+    .node (.ext "JoinedStr"
+      (joinedValues src (prefixHas src (tokSpan toks s) 114 82) (nodesOf items)) sp)
+  | _ => .none
+
+def enclosingRawLoop (src : List Nat) (toks : List Tok) : Nat → Nat → Nat → Bool
+  | 0, _, _ => false
+  | f + 1, i, depth =>
+    if i > 0 && i ≤ toks.length then
+      match toks[i - 1]? with
+      | none => false
+      | some t =>
+        if t.kind = .FstringEnd || t.kind = .TstringEnd then enclosingRawLoop src toks f (i - 1) (depth + 1)
+        else if t.kind = .FstringStart || t.kind = .TstringStart then
+          if depth = 0 then prefixHas src ⟨t.start, t.stop⟩ 114 82
+          else enclosingRawLoop src toks f (i - 1) (depth - 1)
+        else enclosingRawLoop src toks f (i - 1) depth
+    else false
+
+def enclosingRaw (src : List Nat) (toks : List Tok) (p : Nat) : Bool :=
+  enclosingRawLoop src toks (p + 1) p 0
+
+def fullFormatSpecAction (src : List Nat) (toks : List Tok) (p : Nat) (sp : Span) :
+    PTree Value → Value
+  | .alt 0 (.seq [.tok _, .list items]) =>
+    .node (.ext "JoinedStr"
+      (foldItems ((joinedValues src (enclosingRaw src toks p) (nodesOf items)).map nodeItem)) sp)
+  | _ => .none
+
+def isSome' : PTree Value → Bool
+  | .opt (some _) => true
+  | _ => false
+
+def conversionCode (src : List Nat) (conv format : Option Node) (debug : Bool) : Nat :=
+  match conv with
+  | some c => (src[c.start]?).getD 4294967295
+  | none =>
+    match format with
+    | some _ => 4294967295
+    | none => if debug then 114 else 4294967295
+
+def after (src : List Nat) (i : Nat) : Nat := if i < src.length then i + 1 else i
+
+def debugEnd (src : List Nat) (toks : List Tok) (close : Nat) (conv format : Option Node) : Nat :=
+  match conv with
+  | some c => c.start
+  | none =>
+    match format with
+    | some f => after src f.start
+    | none => (tokSpan toks close).stop
+
+def fieldNode (src : List Nat) (toks : List Tok) (sp : Span) (v : Node) (debug : Bool)
+    (conv format : Option Node) (close : Nat) : Node :=
+  let formatted := Node.formatted v (conversionCode src conv format debug) format sp
+  if debug then
+    let stop := debugEnd src toks close conv format
+    .ext "JoinedStr" [.constant .Str ⟨after src sp.start, stop - 1⟩, formatted] ⟨sp.start, stop⟩
+  else formatted
+
+def fstringFieldAction (src : List Nat) (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node v), eq, conv, format, .tok close]) =>
+    .node (fieldNode src toks sp v (isSome' eq) (optNode conv) (optNode format) close)
+  | _ => .none
+
+def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
   | .file => fileAction t
@@ -481,6 +746,15 @@ def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Val
   | .starred_expression => starredExpressionAction sp t
   | .kwarg_or_starred => kwargOrStarredAction toks sp t
   | .kwarg_or_double_starred => kwargOrDoubleStarredAction toks sp t
+  | .string => stringAction src toks t
+  | .strings => stringsAction src sp t
+  | .annotated_rhs => annotatedRhsAction t
+  | .fstring => fstringAction src toks sp t
+  | .fstring_middle => fstringMiddleAction toks t
+  | .fstring_format_spec => fstringFormatSpecAction toks t
+  | .fstring_conversion => fstringConversionAction toks t
+  | .fstring_full_format_spec => fullFormatSpecAction src toks p sp t
+  | .fstring_replacement_field => fstringFieldAction src toks sp t
   | .compare_op_bitwise_or_pair => compareOperatorAction t
   | .eq_bitwise_or => comparePairAction .Eq 1 t
   | .noteq_bitwise_or => comparePairAction .NotEq 1 t
@@ -502,20 +776,20 @@ structure Stubs where
   body : Rule → Peg Rule
   leftRec : Rule → Bool
   leader : Rule → Option Rule
-  action : List Tok → Rule → Nat → Nat → PTree Value → Value
+  action : List Nat → List Tok → Rule → Nat → Nat → PTree Value → Value
   advancing : ∀ r, r.isStub = true → Rule.advances r = true → (body r).mayStayW Rule.advances = false
 
 def grammar (s : Stubs) : Grammar Rule Value where
   body := spine s.body
   leftRec r := if r.isStub then s.leftRec r else r.leftRecursive
   leader r := if r.isStub then s.leader r else r.leader
-  action toks r p q t := if r.isStub then s.action toks r p q t else spineAction toks r p q t
+  action src toks r p q t := if r.isStub then s.action src toks r p q t else spineAction src toks r p q t
 
 def noMatchStubs : Stubs where
   body := noMatchBodies
   leftRec _ := false
   leader _ := none
-  action _ _ _ _ _ := .none
+  action _ _ _ _ _ _ := .none
   advancing _ _ _ := rfl
 
 def stubbedGrammar : Grammar Rule Value := grammar noMatchStubs
@@ -524,7 +798,7 @@ def pegenStubs : Stubs where
   body := Rule.body
   leftRec := Rule.leftRecursive
   leader := Rule.leader
-  action _ _ _ _ _ := .none
+  action _ _ _ _ _ _ := .none
   advancing r _ h := Rule.advances_body r h
 
 def pythonGrammar : Grammar Rule Value := grammar pegenStubs

@@ -83,13 +83,13 @@ theorem prefix_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
     (hmk : ∀ (l : View) (id operand : tree.NodeId) (range : text.TextRange) (v : Spec.Node),
       id.val = l.nodes.length → Means l operand v →
       Means (l.push ⟨mk operand, range⟩) id (mkS v (specSpan range)))
-    (hact : ∀ q v, (Spec.grammar st).action (specToks toks) R pos.val q
+    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq [.tok pos.val, .val (.node v)])) = .node (mkS v (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit R seeds pos.val) (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
     (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src N fN y) :
     AltSpec st toks src seeds pos (prefixFn k mk fN) y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt k N)) f
-      (fun nodes t hit => ActQ st (specToks toks) R pos.val nodes (.alt i t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold prefixFn

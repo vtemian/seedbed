@@ -67,6 +67,7 @@ enum Memoized {
     Sum,
     Term,
     Primary,
+    Strings,
 }
 
 #[derive(Clone, Copy)]
@@ -86,6 +87,7 @@ struct MemoRow {
     sum: Memo,
     term: Memo,
     primary: Memo,
+    strings: Memo,
 }
 
 #[derive(Clone, Copy)]
@@ -260,6 +262,7 @@ fn empty_row() -> MemoRow {
         sum: Memo::Unknown,
         term: Memo::Unknown,
         primary: Memo::Unknown,
+        strings: Memo::Unknown,
     }
 }
 
@@ -384,6 +387,7 @@ fn row_get(row: MemoRow, rule: Memoized) -> Memo {
         Memoized::Sum => row.sum,
         Memoized::Term => row.term,
         Memoized::Primary => row.primary,
+        Memoized::Strings => row.strings,
     }
 }
 
@@ -405,6 +409,7 @@ fn row_put(row: MemoRow, rule: Memoized, entry: Memo) -> MemoRow {
         Memoized::Sum => row.sum = entry,
         Memoized::Term => row.term = entry,
         Memoized::Primary => row.primary = entry,
+        Memoized::Strings => row.strings = entry,
     }
     row
 }
@@ -525,6 +530,7 @@ fn memo_dispatch(
         Memoized::Sum => expression::sum_raw(source, state, pos, budget),
         Memoized::Term => expression::term_raw(source, state, pos, budget),
         Memoized::Primary => expression::primary_raw(source, state, pos, budget),
+        Memoized::Strings => string::strings_raw(source, state, pos, budget),
     }
 }
 
@@ -1286,6 +1292,26 @@ mod tests {
         for operator in ["<", "not in", "is not"] {
             assert_eq!(outcome(&comparison_chain(operator, 35)), "ok");
             assert_eq!(outcome(&comparison_chain(operator, 36)), "too deep");
+        }
+    }
+
+    #[test]
+    fn deepest_accepted_fstring_chains_fit_a_default_thread() {
+        let shapes = [
+            ("f\"{", "}\"", 32),
+            ("f\"{", "=}\"", 32),
+            ("f\"{x:{", "}}\"", 28),
+            ("f\"{(", ")}\"", 17),
+            ("f\"{f(", ")}\"", 18),
+            ("f\"{[", "]}\"", 17),
+            ("f\"{(yield ", ")}\"", 17),
+            ("f\"{x | (", ")}\"", 17),
+            ("f\"{x < (", ")}\"", 16),
+            ("f\"{ 'a' \"a\" f'{", "}'}\"", 16),
+        ];
+        for (opening, closing, depth) in shapes {
+            assert_eq!(outcome(&enclosed(opening, closing, depth)), "ok");
+            assert_eq!(outcome(&enclosed(opening, closing, depth + 1)), "too deep");
         }
     }
 

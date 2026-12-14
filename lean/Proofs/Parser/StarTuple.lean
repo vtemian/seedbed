@@ -10,7 +10,7 @@ def tupleFn : RuleFn := fun src s pos x => expression.star_expressions_tuple src
 
 theorem star_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat)
-    (hact : ∀ q a items o, (Spec.grammar st).action (specToks toks) .star_expressions pos.val q
+    (hact : ∀ q a items o, (Spec.grammar st).action (specSrc src) (specToks toks) .star_expressions pos.val q
       (.alt 0 (.seq [.val (.node a), .list items, .opt o])) =
         .node (.tuple (a :: Spec.seconds items) .Load (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit .star_expression seeds pos.val) (he : EndsEof toks) (hr : Room toks)
@@ -18,7 +18,7 @@ theorem star_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
     (hT : RuleSpec st toks src .star_expression expression.parse_star_expression y) :
     AltSpec st toks src seeds pos tupleFn y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n starTupleAlt) f
-      (fun nodes t hit => ActQ st (specToks toks) .star_expressions pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .star_expressions pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold tupleFn
   unfold expression.star_expressions_tuple

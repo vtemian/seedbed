@@ -25,7 +25,7 @@ theorem keyword_means (l : View) (id operand : tree.NodeId) (arg : Option text.T
 
 theorem named_keyword_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (R : Spec.Rule) (i : Nat) (pos y : Usize) (f : Nat)
-    (hact : ∀ q v, (Spec.grammar st).action (specToks toks) R pos.val q
+    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq [.tok pos.val, .tok (pos.val + 1), .val (.node v)])) =
         .node (.keyword (some (Spec.tokSpan (specToks toks) pos.val)) v
           (Spec.extra (specToks toks) pos.val q)))
@@ -33,7 +33,7 @@ theorem named_keyword_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
     (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src .expression expression.parse_expression y) :
     AltSpec st toks src seeds pos argument.named_keyword y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt2 .Name .Equal .expression)) f
-      (fun nodes t hit => ActQ st (specToks toks) R pos.val nodes (.alt i t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold argument.named_keyword

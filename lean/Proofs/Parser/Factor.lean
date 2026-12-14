@@ -23,9 +23,9 @@ theorem grammar_leftRec (r : Spec.Rule) :
 theorem grammar_leader (r : Spec.Rule) :
     (Spec.grammar st).leader r = if r.isStub then st.leader r else r.leader := rfl
 
-theorem grammar_action (r : Spec.Rule) (tk : List Spec.Tok) (p q : Nat) (t : Spec.PTree Spec.Value) :
-    (Spec.grammar st).action tk r p q t =
-      if r.isStub then st.action tk r p q t else Spec.spineAction tk r p q t := rfl
+theorem grammar_action (r : Spec.Rule) (src : List Nat) (tk : List Spec.Tok) (p q : Nat) (t : Spec.PTree Spec.Value) :
+    (Spec.grammar st).action src tk r p q t =
+      if r.isStub then st.action src tk r p q t else Spec.spineAction src tk r p q t := rfl
 
 macro "spec_unfold" : tactic => `(tactic| simp [Spec.parseRule, Spec.run_succ,
   grammar_body, grammar_leftRec, grammar_action, Spec.spine, Spec.Rule.isStub,

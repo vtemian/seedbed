@@ -127,9 +127,9 @@ theorem simple_stmt_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
   have hf : ((x.val + 1) / 2 - 1) ≤ x.val / 2 := by scalar_tac
   have hl : ∀ N, rank N < rank .simple_stmt → SeedsFit N seeds pos.val :=
     fun N hN => SeedsFit.lower hfit hN
-  have ha := simple_stmt_actions st (specToks toks) pos.val
+  have ha := simple_stmt_actions (src := specSrc src) st (specToks toks) pos.val
   refine raw_of_alt st toks src seeds .simple_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
-    (altChain_spec st toks src seeds pos x _ (ActQ st (specToks toks) .simple_stmt pos.val) simpleLast
+    (altChain_spec st toks src seeds pos x _ (ActQ st (specSrc src) (specToks toks) .simple_stmt pos.val) simpleLast
       simpleHead 0 ?_ ?_)
   · rw [chain_run st _ _ .simple_stmt pos.val (simpleHead.map Prod.snd) simpleLast.2
       (simple_stmt_not_leftRec st) (simple_stmt_body st) n]

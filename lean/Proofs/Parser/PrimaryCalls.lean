@@ -186,7 +186,7 @@ theorem call_with_generator_eq : expression.call_with_generator = seedThen .Prim
   rfl
 
 theorem action_call_gen (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) (a b : Spec.Node) :
-    (Spec.grammar st).action toks .primary p q (.alt 1 (.seq [.val (.node a), .val (.node b)])) =
+    (Spec.grammar st).action src toks .primary p q (.alt 1 (.seq [.val (.node a), .val (.node b)])) =
       .node (.call a [b] [] (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.primaryAction]
 
@@ -194,7 +194,7 @@ theorem gen_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks) (hr : Room toks)
     (hG : RuleSpec st toks src .genexp expression.parse_genexp x) :
     TailSpec st toks src seeds pos x [.ref .genexp] genTail f
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 1 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 1 t) hit) := by
   intro hfq s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   unfold genTail
   step with hG seeds s left.«end» he (hfq .genexp left.«end».val hpq) hg hqlt hml hm hms as
@@ -244,7 +244,7 @@ theorem gen_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         simp [alloc.vec.Vec.deref, alloc.vec.Vec.new]
       refine addTwo_spec toks s2 _ _ _ (fun r s' => AltPost st toks src seeds pos
         (fun n => SQ st (specSrc src) (specToks toks) n [.ref .genexp] [.val (.node lv)] left.«end».val) f
-        (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 1 t) hit) s r s')
+        (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 1 t) hit) s r s')
         g1 hr ?_ ?_
       · intro val2 val3 s4 k1 k2 k3 k4 k5 k6 k7 k8
         have hlt3 : pos.val < gen.«end».val := by scalar_tac

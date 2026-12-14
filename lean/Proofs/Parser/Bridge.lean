@@ -43,8 +43,8 @@ def constantOf : tree.LiteralKind → Option Spec.Constant
   | .False => some .False
   | .None => some .None
   | .Ellipsis => some .Ellipsis
-  | .Str => none
-  | .Bytes => none
+  | .Str => some .Str
+  | .Bytes => some .Bytes
 
 def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
   | 0, _ => none
@@ -109,6 +109,9 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
       | .Expr (.Slice lo up st) => do
         pure (.slice (← lo.mapM one) (← up.mapM one) (← st.mapM one) sp)
       | .Expr (.Yield value) => (value.mapM one).map (fun v => .ext "Yield" v.toList sp)
+      | .Expr (.JoinedStr values) => (many values).map (fun vs => .ext "JoinedStr" vs sp)
+      | .Expr (.FormattedValue e conv fmt) => do
+        pure (.formatted (← one e) conv.val (← fmt.mapM one) sp)
       | .Expr (.YieldFrom e) => (one e).map (fun e => .ext "YieldFrom" [e] sp)
       | _ => none
 
@@ -175,6 +178,7 @@ theorem meaning_le_gen {l l' : View} (hp : l.Sub l') :
         | exact Spec.Le.bind (ihk _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (iho _ _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
+        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _))) _ h
 
 theorem meaning_le {l l' : View} (hp : l.Sub l') (k : Nat) (id : tree.NodeId) :
@@ -235,6 +239,7 @@ def specRule : Memoized → Spec.Rule
   | .Sum => .sum
   | .Term => .term
   | .Primary => .primary
+  | .Strings => .strings
 
 abbrev Seeds := Memoized → Nat → Option (Spec.Res Spec.Value)
 

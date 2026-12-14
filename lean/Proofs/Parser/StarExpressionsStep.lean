@@ -20,12 +20,12 @@ theorem star_expressions_not_leftRec (st : Spec.Stubs) :
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem star_expressions_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p : Nat) :
-    (∀ q a items o, (Spec.grammar st).action toks .star_expressions p q
+    (∀ q a items o, (Spec.grammar st).action src toks .star_expressions p q
       (.alt 0 (.seq [.val (.node a), .list items, .opt o])) =
         .node (.tuple (a :: Spec.seconds items) .Load (Spec.extra toks p q))) ∧
-    (∀ q a j, (Spec.grammar st).action toks .star_expressions p q
+    (∀ q a j, (Spec.grammar st).action src toks .star_expressions p q
       (.alt 1 (.seq [.val (.node a), .tok j])) = .node (.tuple [a] .Load (Spec.extra toks p q))) ∧
-    (∀ q v, (Spec.grammar st).action toks .star_expressions p q (.alt 2 (.seq [.val (.node v)])) = .node v) := by
+    (∀ q v, (Spec.grammar st).action src toks .star_expressions p q (.alt 2 (.seq [.val (.node v)])) = .node v) := by
   refine ⟨fun q a items o => ?_, fun q a j => ?_, fun q v => ?_⟩
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.starExpressionsAction]
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.starExpressionsAction]

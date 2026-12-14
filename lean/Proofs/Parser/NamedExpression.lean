@@ -20,9 +20,9 @@ theorem named_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .named_e
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem named_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q v, (Spec.grammar st).action toks .named_expression p q
+    (∀ p q v, (Spec.grammar st).action src toks .named_expression p q
       (.alt 0 (.seq [.val (.node v)])) = .node v) ∧
-    (∀ p q v, (Spec.grammar st).action toks .named_expression p q
+    (∀ p q v, (Spec.grammar st).action src toks .named_expression p q
       (.alt 1 (.seq [.val (.node v), .empty])) = .node v) := by
   refine ⟨fun p q v => ?_, fun p q v => ?_⟩ <;>
     simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,

@@ -47,8 +47,8 @@ theorem parse_statement_eq : statement.parse_statement = viaDescendL statementBo
 
 
 theorem statement_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p : Nat) :
-    (∀ q a, (Spec.grammar st).action toks .statement p q (.alt 0 (.seq [.val (.node a)])) = .nodes [a]) ∧
-    (∀ q vs, (Spec.grammar st).action toks .statement p q (.alt 1 (.seq [.val (.nodes vs)])) = .nodes vs) := by
+    (∀ q a, (Spec.grammar st).action src toks .statement p q (.alt 0 (.seq [.val (.node a)])) = .nodes [a]) ∧
+    (∀ q vs, (Spec.grammar st).action src toks .statement p q (.alt 1 (.seq [.val (.nodes vs)])) = .nodes vs) := by
   refine ⟨fun q a => ?_, fun q vs => ?_⟩
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.statementAction]
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.statementAction]
@@ -62,7 +62,7 @@ theorem statement_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       (fun n => (cx st (specSrc src) (specToks toks) pos.val n (passAlt .compound_stmt)).bind
         (chooseNext 0 ((cx st (specSrc src) (specToks toks) pos.val n (passAlt .simple_stmts)).bind
           (chooseNext 1 (some .fail))))) f
-      (ActQL st (specToks toks) .statement pos.val) := by
+      (ActQL st (specSrc src) (specToks toks) .statement pos.val) := by
   intro s hg hml hm hms
   unfold statementBody
   step with hC seeds s pos he (SeedsFit.lower hfit (by simp [rank])) hg hp hml hm hms as
@@ -101,7 +101,7 @@ theorem statement_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
           (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .simple_stmts).bind
             (tailRes (fun tr => .seq [tr])) := funext (fun n => passX st _ _ pos.val n .simple_stmts)
       have hA1 := agreeV_tail (k := fun tr => .seq [tr])
-        (Q' := fun t hit => ActQL st (specToks toks) .statement pos.val (viewOf s2) (.alt 1 t) hit)
+        (Q' := fun t hit => ActQL st (specSrc src) (specToks toks) .statement pos.val (viewOf s2) (.alt 1 t) hit)
         (agreeV_of_agreesL (agreesL_fuel_le st _ _ .simple_stmts _ _ hf _ b6)
           (Q := fun t hit => ∃ vs, t = .val (.nodes vs) ∧ MeansAll (viewOf s2) hit.value.val vs)
           (fun vs _ h => ⟨vs, rfl, h⟩))
@@ -125,7 +125,7 @@ theorem statement_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         subst hid
         exact h33
       · have h0 : AgreeV (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt .compound_stmt)) f
-            (fun t hit' => ActQL st (specToks toks) .statement pos.val (viewOf s1) (.alt 0 t) hit') (viewOf s1).Big
+            (fun t hit' => ActQL st (specSrc src) (specToks toks) .statement pos.val (viewOf s1) (.alt 0 t) hit') (viewOf s1).Big
             (core.result.Result.Ok (some (⟨v, hit.«end»⟩ : Hit (alloc.vec.Vec tree.NodeId)))) :=
           ⟨.seq [.val (.node vv)], hev, [vv], (statement_actions st _ pos.val).1 _ _, by
             simp only []

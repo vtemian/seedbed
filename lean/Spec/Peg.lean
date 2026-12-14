@@ -107,7 +107,7 @@ structure Grammar (R V : Type) where
   body : R → Peg R
   leftRec : R → Bool
   leader : R → Option R
-  action : List Tok → R → Nat → Nat → PTree V → V
+  action : List Nat → List Tok → R → Nat → Nat → PTree V → V
 
 abbrev Seeds (R V : Type) := List (R × Nat × Res V)
 
@@ -156,8 +156,8 @@ def plusRes {V : Type} : Res V → Res V
   | .ok (.list []) _ => .fail
   | r => r
 
-def ruleRes {R V : Type} (g : Grammar R V) (toks : List Tok) (r : R) (p : Nat) : Res V → Res V
-  | .ok t q => .ok (.val (g.action toks r p q t)) q
+def ruleRes {R V : Type} (g : Grammar R V) (src : List Nat) (toks : List Tok) (r : R) (p : Nat) : Res V → Res V
+  | .ok t q => .ok (.val (g.action src toks r p q t)) q
   | .error => .error
   | .fail => .fail
   | .cutFail => .fail
@@ -248,8 +248,8 @@ def run {R V : Type} [DecidableEq R] (g : Grammar R V) (src : List Nat) (toks : 
     let go := fun kept =>
       if g.leftRec r then
         growLoop (fun best => (exec src toks (run g src toks n ((r, p, best) :: kept))
-          ((r, p, best) :: kept) (g.body r) p).map (ruleRes g toks r p)) (toks.length + 1) .fail p
-      else (exec src toks (run g src toks n kept) kept (g.body r) p).map (ruleRes g toks r p)
+          ((r, p, best) :: kept) (g.body r) p).map (ruleRes g src toks r p)) (toks.length + 1) .fail p
+      else (exec src toks (run g src toks n kept) kept (g.body r) p).map (ruleRes g src toks r p)
     match g.leader r with
     | none => go []
     | some l => go (seeds.filter fun s => decide (s.1 = l))

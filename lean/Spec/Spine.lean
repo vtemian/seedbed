@@ -67,6 +67,15 @@ def Rule.written : Rule → Option (Peg Rule)
   | .in_bitwise_or => some Body.in_bitwise_or
   | .isnot_bitwise_or => some Body.isnot_bitwise_or
   | .is_bitwise_or => some Body.is_bitwise_or
+  | .annotated_rhs => some Body.annotated_rhs
+  | .strings => some Body.strings
+  | .string => some Body.string
+  | .fstring => some Body.fstring
+  | .fstring_middle => some Body.fstring_middle
+  | .fstring_replacement_field => some Body.fstring_replacement_field
+  | .fstring_conversion => some Body.fstring_conversion
+  | .fstring_full_format_spec => some Body.fstring_full_format_spec
+  | .fstring_format_spec => some Body.fstring_format_spec
   | _ => none
 
 def Rule.isStub (r : Rule) : Bool := r.written.isNone

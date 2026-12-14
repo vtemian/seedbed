@@ -732,7 +732,7 @@ theorem run_some {rank : R → Bool → Nat} {K : Nat}
       apply growLoop_some
         (fun best hb => Fits.map (exec_fits src toks
           (fun q x hq => run_fits src toks g m _ q x (SeedFits.cons hb (hs.keep g r)) hq)
-          (SeedFits.cons hb (hs.keep g r)) _ p hp) (ruleRes_fits g toks r))
+          (SeedFits.cons hb (hs.keep g r)) _ p hp) (ruleRes_fits g src toks r))
         _ _ .fail p ResFits.fail hp (Nat.lt_succ_of_le (Nat.sub_le _ _))
       intro best hb
       rw [Option.isSome_map]
@@ -773,7 +773,7 @@ theorem growLoop_adv {p : Nat} {round : Res V → Option (Res V)} :
 
 omit [DecidableEq R] in
 theorem Adv.map_ruleRes {p : Nat} {o : Option (Res V)} (g : Grammar R V) (r : R) (p0 : Nat)
-    (h : Adv p o) : Adv p (o.map (ruleRes g toks r p0)) := by
+    (h : Adv p o) : Adv p (o.map (ruleRes g src toks r p0)) := by
   intro t q hq
   cases o with
   | none => simp at hq
@@ -798,7 +798,7 @@ theorem run_adv {adv : R → Bool} (hg : ∀ r, adv r = true → (g.body r).mayS
     split
     · exact growLoop_adv _ _ _ (Nat.le_refl p) (fun t q h => nomatch h)
     · simp only [keep_nil]
-      apply Adv.map_ruleRes (toks := toks)
+      apply Adv.map_ruleRes (src := src) (toks := toks)
       exact exec_advW src toks (fun q x hq => run_fits src toks g n [] q x (fun _ hx => by cases hx) hq)
         (fun q x hq hx => ih q x hq hx) (fun _ hx => by cases hx)
         (fun r' q s h => by simp [seedFor] at h) (g.body r) p hp (hg r ha)

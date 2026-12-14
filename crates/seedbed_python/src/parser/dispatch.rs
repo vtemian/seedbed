@@ -316,7 +316,6 @@ pub enum ExpressionRule2 {
     Atom,
     Group,
     Lambdef,
-    Strings,
     List,
     Tuple,
     Set,
@@ -357,7 +356,6 @@ impl ExpressionRule2 {
             Self::Atom => from_node(expression::parse_atom(source, state, pos, budget)),
             Self::Group => from_node(expression::parse_group(source, state, pos, budget)),
             Self::Lambdef => from_node(expression::parse_lambdef(source, state, pos, budget)),
-            Self::Strings => from_node(expression::parse_strings(source, state, pos, budget)),
             Self::List => from_node(expression::parse_list(source, state, pos, budget)),
             Self::Tuple => from_node(expression::parse_tuple(source, state, pos, budget)),
             Self::Set => from_node(expression::parse_set(source, state, pos, budget)),
@@ -768,6 +766,7 @@ pub enum StringRule {
     TstringMiddle,
     Tstring,
     String,
+    Strings,
 }
 
 impl StringRule {
@@ -812,6 +811,7 @@ impl StringRule {
             }
             Self::Tstring => from_node(string::parse_tstring(source, state, pos, budget)),
             Self::String => from_node(string::parse_string(source, state, pos, budget)),
+            Self::Strings => from_node(string::parse_strings(source, state, pos, budget)),
         }
     }
 }

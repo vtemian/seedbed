@@ -130,12 +130,12 @@ theorem round_of_agree {st : Spec.Stubs} {src : List Nat}
     {toks : List Spec.Tok} {r : Spec.Rule} {p f : Nat} {b : Spec.Res Spec.Value}
     {nodes : View} {C : Nat → Option (Spec.Res Spec.Value)}
     {res : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (hC : ∀ n, roundOf st src toks r p n b = (C n).map (Spec.ruleRes (Spec.grammar st) toks r p))
-    (h : Agree C f (fun t hit => ∃ v, (Spec.grammar st).action toks r p hit.«end».val t = .node v ∧
+    (hC : ∀ n, roundOf st src toks r p n b = (C n).map (Spec.ruleRes (Spec.grammar st) src toks r p))
+    (h : Agree C f (fun t hit => ∃ v, (Spec.grammar st).action src toks r p hit.«end».val t = .node v ∧
       Means nodes hit.value v) (nodes.Big) res) :
     RoundAgrees (roundOf st src toks r p) b f nodes res := by
   have ev : ∀ {x}, Eventually C x →
-      Eventually (fun n => roundOf st src toks r p n b) (Spec.ruleRes (Spec.grammar st) toks r p x) := by
+      Eventually (fun n => roundOf st src toks r p n b) (Spec.ruleRes (Spec.grammar st) src toks r p x) := by
     intro x hx
     obtain ⟨n₀, hn⟩ := hx
     exact ⟨n₀, fun n h => by show roundOf st src toks r p n b = _; rw [hC n, hn n h]; rfl⟩
@@ -185,7 +185,7 @@ theorem term_drop (n q : Nat) :
 theorem sum_round (n : Nat) : roundOf st src toks .sum p n b =
     ((sx st src toks p b n (sumAlt .Plus)).bind (chooseNext 0 ((sx st src toks p b n (sumAlt .Minus)).bind
       (chooseNext 1 ((sx st src toks p b n termAlt).bind (chooseNext 2 (some .fail))))))).map
-      (Spec.ruleRes (Spec.grammar st) toks .sum p) := by
+      (Spec.ruleRes (Spec.grammar st) src toks .sum p) := by
   simp only [roundOf, grammar_body, Spec.spine, Spec.Rule.written, Spec.Body.sum, Spec.Body.rule,
     List.map, Spec.exec, execChoice_cons, sx, sumAlt, termAlt]
   rfl
@@ -216,21 +216,21 @@ theorem termAlt_exec (n : Nat) : sx st src toks p b n termAlt =
 
 theorem sum_action_bin (q k : Nat) (l r : Spec.Node) (i : Nat) (op : tree.Operator)
     (hi : [tree.Operator.Add, tree.Operator.Sub][i]? = some op) :
-    (Spec.grammar st).action toks .sum p q (.alt i (.seq [.val (.node l), .tok k, .val (.node r)])) =
+    (Spec.grammar st).action src toks .sum p q (.alt i (.seq [.val (.node l), .tok k, .val (.node r)])) =
       .node (.binOp l op r (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.binaryRule, hi,
     Spec.binary]
 
 theorem sum_action_term (q : Nat) (v : Spec.Node) :
-    (Spec.grammar st).action toks .sum p q (.alt 2 (.seq [.val (.node v)])) = .node v := by
+    (Spec.grammar st).action src toks .sum p q (.alt 2 (.seq [.val (.node v)])) = .node v := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.binaryRule,
     Spec.passOn]
 
 end
 
-def SumQ (st : Spec.Stubs) (toks : List Spec.Tok)
+def SumQ (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
     (p : Nat) (nodes : View) (t : Spec.PTree Spec.Value) (hit : Hit tree.NodeId) : Prop :=
-  ∃ v, (Spec.grammar st).action toks .sum p hit.«end».val t = .node v ∧ Means nodes hit.value v
+  ∃ v, (Spec.grammar st).action src toks .sum p hit.«end».val t = .node v ∧ Means nodes hit.value v
 
 theorem binop_means (l : View) (id left right : tree.NodeId) (op : tree.Operator)
     (range : text.TextRange) (lv rv : Spec.Node) (hid : id.val = l.nodes.length) (hl : Means l left lv)
@@ -357,7 +357,7 @@ theorem binary_sum_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
       Solid toks r ∧ IfOk r (MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds .Sum pos.val b)
         (viewOf s') s'.memo.val ∧ MemoSolid toks s'.memo.val) ∧
       Agree (fun n => sx st (specSrc src) (specToks toks) pos.val b n (sumAlt op)) (x.val / 2)
-        (fun t hit => SumQ st (specToks toks) pos.val (viewOf s') (.alt i t) hit)
+        (fun t hit => SumQ st (specSrc src) (specToks toks) pos.val (viewOf s') (.alt i t) hit)
         (viewOf s').Big r ⦄ := by
   have ht := hg.1
   have hl : pos.val < s.memo.val.length := by rw [hml]; exact hp
@@ -474,7 +474,7 @@ theorem binary_sum_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
               · rw [hF]
                 exact eventually_bind (ev_run hsa) (eventually_const (fun _ => rfl))
               · refine ⟨.binOp lv bop rv (Spec.extra (specToks toks) pos.val right.«end».val),
-                  sum_action_bin st _ pos.val _ _ _ _ _ _ hbi, ?_⟩
+                  sum_action_bin st _ _ pos.val _ _ _ _ _ _ hbi, ?_⟩
                 rw [extra_range toks pos.val right.«end».val hpl hel hs0 hs2, hn]
                 exact binop_means (viewOf s2) _ _ _ _ _ _ _ hid (hmv.grow g2.2) hmr
       · rename_i hb
@@ -601,10 +601,10 @@ theorem sum_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
                   (tailRes (fun tr => .seq [tr])) :=
               funext (fun n => termAlt_exec st _ _ _ b n)
             have hA3 := agree_tail (k := fun tr => .seq [tr])
-              (Q' := fun t hit => SumQ st (specToks toks) pos.val (viewOf s3) (.alt 2 t) hit)
+              (Q' := fun t hit => SumQ st (specSrc src) (specToks toks) pos.val (viewOf s3) (.alt 2 t) hit)
               (agree_of_agrees c6 (Q := fun t hit => ∃ v, t = .val (.node v) ∧ Means (viewOf s3) hit.value v)
                 (fun v _ h => ⟨v, rfl, h⟩))
-              (fun t hit ⟨v, htv, hmv⟩ => ⟨v, by rw [htv]; exact sum_action_term st _ _ _ v, hmv⟩)
+              (fun t hit ⟨v, htv, hmv⟩ => ⟨v, by rw [htv]; exact sum_action_term st _ _ _ _ v, hmv⟩)
             rw [← hF3] at hA3
             exact ⟨c1, a2.trans (b2.trans c2), c3, c4, IfOk.and c5 c7, round_of_agree
               (fun n => sum_round st _ _ _ _ n) (agree_next (sx_mono st _ _ _ _ _) a6

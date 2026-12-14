@@ -14,7 +14,7 @@ theorem singleton_seq_content (node : tree.NodeId) :
 
 theorem star_single_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat)
-    (hact : ∀ q a j, (Spec.grammar st).action (specToks toks) .star_expressions pos.val q
+    (hact : ∀ q a j, (Spec.grammar st).action (specSrc src) (specToks toks) .star_expressions pos.val q
       (.alt 1 (.seq [.val (.node a), .tok j])) =
         .node (.tuple [a] .Load (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit .star_expression seeds pos.val) (he : EndsEof toks) (hr : Room toks)
@@ -22,7 +22,7 @@ theorem star_single_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
     (hT : RuleSpec st toks src .star_expression expression.parse_star_expression y) :
     AltSpec st toks src seeds pos singleFn y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n starSingleAlt) f
-      (fun nodes t hit => ActQ st (specToks toks) .star_expressions pos.val nodes (.alt 1 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .star_expressions pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   unfold singleFn
   unfold expression.star_expressions_single

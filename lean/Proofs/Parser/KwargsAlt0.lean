@@ -45,7 +45,7 @@ theorem kwargs_alt0 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
     (hS2 : RuleSpec st toks src .kwarg_or_double_starred argument.parse_kwarg_or_double_starred y) :
     AltSpecG st toks src seeds pos argument.starred_then_double_starred y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n kwargsAlt0) f
-      (fun nodes t hit => ActQG st (specToks toks) .kwargs pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) .kwargs pos.val nodes (.alt 0 t) hit) := by
   intro s hgd hml hm hms
   unfold argument.starred_then_double_starred
   step with kw_gather_step st toks src seeds hr .OrStarred argument.parse_kwarg_or_starred .kwarg_or_starred y f

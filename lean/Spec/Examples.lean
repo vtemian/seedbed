@@ -17,7 +17,7 @@ def testBody : Rule → Peg Rule
       .ref .simple_stmts]]
   | _ => Peg.never
 
-def testAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
+def testAction (_src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r, t with
   | .slices, .alt 0 (.seq [.val v]) => v

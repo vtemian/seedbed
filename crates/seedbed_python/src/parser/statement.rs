@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use super::action::{add_list, finish, seq_extend, singleton_seq};
-use super::expression::{parse_expression, parse_star_expressions};
+use super::expression::{parse_expression, parse_star_expressions, parse_yield_expr};
 use super::{
     Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item, matched,
     memoized, no_match, not_yet, optional, repeat_separated,
@@ -483,12 +483,17 @@ pub(super) fn parse_nonlocal_stmt(
 }
 
 pub(super) fn parse_annotated_rhs(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_yield_expr(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_star_expressions(source, state, pos, budget)
 }
 
 pub(super) fn parse_augassign(

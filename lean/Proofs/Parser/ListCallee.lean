@@ -152,7 +152,7 @@ theorem lc_yes (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice
   eventually_bind (ev_run a) (eventually_const (fun n => by simpa [kont, resOf] using hT n))
 
 theorem setActionHolds (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) (ns : List Spec.Node) :
-    (Spec.grammar st).action toks .set p q (.alt 0 (.seq [.tok a, .val (.nodes ns), .tok b])) =
+    (Spec.grammar st).action src toks .set p q (.alt 0 (.seq [.tok a, .val (.nodes ns), .tok b])) =
       .node (.set ns (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.setAction]
 
@@ -168,7 +168,7 @@ theorem set_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
     (hL : ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions x) :
     AltSpec st toks src seeds pos setBody x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n setAlt) f
-      (fun nodes t hit => ActQ st (specToks toks) .set pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .set pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold setBody

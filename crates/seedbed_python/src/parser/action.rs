@@ -148,3 +148,85 @@ pub(super) fn seq_extend(items: Vec<NodeId>, more: &[NodeId]) -> Vec<NodeId> {
 pub(super) fn seq_insert_in_front(first: NodeId, rest: &[NodeId]) -> Vec<NodeId> {
     seq_extend(singleton_seq(first), rest)
 }
+
+pub(super) enum Shape {
+    Constant(Literal, Option<Literal>),
+    Joined(NodeList),
+    Other,
+}
+
+pub(super) fn widen(value: u32) -> usize {
+    let mut rest = value;
+    let mut step: u32 = 2_147_483_648;
+    let mut weight: usize = 2_147_483_648;
+    let mut total: usize = 0;
+    while step > 0 {
+        if rest >= step {
+            rest -= step;
+            total += weight;
+        }
+        step /= 2;
+        weight /= 2;
+    }
+    total
+}
+
+pub(super) fn shape_of(state: &Parser, id: NodeId) -> Shape {
+    let index = widen(id.0);
+    if index >= state.arena.nodes.len() {
+        return Shape::Other;
+    }
+    let range = state.arena.nodes[index].range;
+    let kind = &state.arena.nodes[index].kind;
+    if let NodeKind::Expr(Expr::Constant { value, kind }) = kind {
+        let literal = Literal {
+            range,
+            kind: value.kind,
+        };
+        return Shape::Constant(literal, *kind);
+    }
+    if let NodeKind::Expr(Expr::JoinedStr { values }) = kind {
+        return Shape::Joined(*values);
+    }
+    Shape::Other
+}
+
+pub(super) fn list_items(state: &Parser, list: NodeList) -> Vec<NodeId> {
+    let start = widen(list.start);
+    let count = widen(list.len);
+    let mut items = Vec::new();
+    let mut offset = 0;
+    while offset < count && start + offset < state.arena.lists.len() {
+        items.push(state.arena.lists[start + offset]);
+        offset += 1;
+    }
+    items
+}
+
+pub(super) fn add_with_range(
+    state: &mut Parser,
+    kind: NodeKind,
+    range: TextRange,
+) -> Result<NodeId, ParseError> {
+    state.arena.push(Node { kind, range })
+}
+
+pub(super) fn add_literal(
+    state: &mut Parser,
+    literal: Literal,
+    unicode: Option<Literal>,
+) -> Result<NodeId, ParseError> {
+    let kind = NodeKind::Expr(Expr::Constant {
+        value: literal,
+        kind: unicode,
+    });
+    add_with_range(state, kind, literal.range)
+}
+
+pub(super) fn node_start(state: &Parser, id: NodeId) -> usize {
+    let index = widen(id.0);
+    if index >= state.arena.nodes.len() {
+        return 0;
+    }
+    state.arena.nodes[index].range.start
+}

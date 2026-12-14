@@ -60,12 +60,12 @@ theorem dict_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .dict = f
 
 theorem dictActionSome (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat)
     (ks : List (Option Spec.Node)) (vs : List Spec.Node) :
-    (Spec.grammar st).action toks .dict p q (.alt 0 (.seq [.tok a, .opt (some (.val (.pairs ks vs))), .tok b])) =
+    (Spec.grammar st).action src toks .dict p q (.alt 0 (.seq [.tok a, .opt (some (.val (.pairs ks vs))), .tok b])) =
       .node (.dict ks vs (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.dictAction]
 
 theorem dictActionNone (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) :
-    (Spec.grammar st).action toks .dict p q (.alt 0 (.seq [.tok a, .opt none, .tok b])) =
+    (Spec.grammar st).action src toks .dict p q (.alt 0 (.seq [.tok a, .opt none, .tok b])) =
       .node (.dict [] [] (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.dictAction]
 
@@ -75,7 +75,7 @@ theorem dict_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     (hD : SpecG st toks src .double_starred_kvpairs display.parse_double_starred_kvpairs x) :
     AltSpec st toks src seeds pos dictBody x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n dictAlt) f
-      (fun nodes t hit => ActQ st (specToks toks) .dict pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .dict pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold dictBody

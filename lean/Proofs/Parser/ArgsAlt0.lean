@@ -15,12 +15,12 @@ theorem args_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .args = f
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem args_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) :
-    (∀ items, (Spec.grammar st).action toks .args p q (.alt 0 (.seq [.list items, .opt none])) =
+    (∀ items, (Spec.grammar st).action src toks .args p q (.alt 0 (.seq [.list items, .opt none])) =
       .args (Spec.argumentNodes items) []) ∧
-    (∀ items c ss ks, (Spec.grammar st).action toks .args p q
+    (∀ items c ss ks, (Spec.grammar st).action src toks .args p q
       (.alt 0 (.seq [.list items, .opt (some (.seq [.tok c, .val (.args ss ks)]))])) =
       .args (Spec.argumentNodes items ++ ss) ks) ∧
-    (∀ v, (Spec.grammar st).action toks .args p q (.alt 1 (.seq [.val v])) = v) := by
+    (∀ v, (Spec.grammar st).action src toks .args p q (.alt 1 (.seq [.val v])) = v) := by
   refine ⟨fun items => ?_, fun items c ss ks => ?_, fun v => ?_⟩ <;>
     simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.argsAction]
 
@@ -41,7 +41,7 @@ theorem args_alt0 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     (hK : SpecG st toks src .kwargs argument.parse_kwargs y) :
     AltSpecG st toks src seeds pos argument.positional_arguments y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n argsAlt0) f
-      (fun nodes t hit => ActQG st (specToks toks) .args pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) .args pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold argument.positional_arguments
   have hItem : AltSpec st toks src seeds pos argument.argument_item y

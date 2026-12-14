@@ -167,10 +167,10 @@ theorem run_succ (n : Nat) (seeds : Seeds R V) (p : Nat) (r : R) :
     run g src toks (n + 1) seeds p r =
       if g.leftRec r then
         growLoop (fun best => (exec src toks (run g src toks n ((r, p, best) :: g.keep r seeds))
-          ((r, p, best) :: g.keep r seeds) (g.body r) p).map (ruleRes g toks r p))
+          ((r, p, best) :: g.keep r seeds) (g.body r) p).map (ruleRes g src toks r p))
           (toks.length + 1) .fail p
       else (exec src toks (run g src toks n (g.keep r seeds)) (g.keep r seeds) (g.body r) p).map
-        (ruleRes g toks r p) := by
+        (ruleRes g src toks r p) := by
   unfold run Grammar.keep
   cases g.leader r <;> rfl
 
@@ -402,8 +402,8 @@ theorem plusRes_fits {V : Type} {len p : Nat} (r : Res V) (h : ResFits len p r) 
   · exact ResFits.fail
   · exact h
 
-theorem ruleRes_fits {R V : Type} {len p : Nat} (g : Grammar R V) (toks : List Tok) (r : R)
-    (res : Res V) (h : ResFits len p res) : ResFits len p (ruleRes g toks r p res) := by
+theorem ruleRes_fits {R V : Type} {len p : Nat} (g : Grammar R V) (src : List Nat) (toks : List Tok) (r : R)
+    (res : Res V) (h : ResFits len p res) : ResFits len p (ruleRes g src toks r p res) := by
   cases res with
   | ok t q => exact ResFits.retag h _
   | error => exact ResFits.error
@@ -565,10 +565,10 @@ theorem run_fits : ∀ n seeds p r, SeedFits toks.length seeds → p ≤ toks.le
       intro best hb
       have hseed := SeedFits.cons (r := r) hb (hs.keep g r)
       exact Fits.map (exec_fits src toks (fun q r' hq => ih _ q r' hseed hq) hseed _ p hp)
-        (ruleRes_fits g toks r)
+        (ruleRes_fits g src toks r)
     · have hseed := hs.keep g r
       exact Fits.map (exec_fits src toks (fun q r' hq => ih _ q r' hseed hq) hseed _ p hp)
-        (ruleRes_fits g toks r)
+        (ruleRes_fits g src toks r)
 
 theorem run_bounds {n p : Nat} {seeds : Seeds R V} {r : R} {t : PTree V} {q : Nat}
     (hs : SeedFits toks.length seeds) (hp : p ≤ toks.length)

@@ -204,7 +204,7 @@ theorem file_tail_spec (toks : alloc.vec.Vec token.Token) (hr : Room toks) (s1 :
 
 
 theorem file_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) :
-    (∀ ns j, (Spec.grammar st).action toks .file p q (.alt 0 (.seq [.opt (some (.val (.nodes ns))), .tok j])) =
+    (∀ ns j, (Spec.grammar st).action src toks .file p q (.alt 0 (.seq [.opt (some (.val (.nodes ns))), .tok j])) =
       .node (.module ns)) := by
   intro ns j
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.fileAction]
@@ -217,7 +217,7 @@ theorem file_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .file = f
 theorem file_agrees_of (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (pos x : Usize)
     (nodes : View) (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError)
     (h : Agree (fun n => cx st (specSrc src) (specToks toks) pos.val n fileAlt) ((x.val + 1) / 2 - 1)
-      (fun t hit => ActQ st (specToks toks) .file pos.val nodes (.alt 0 t) hit) nodes.Big r) :
+      (fun t hit => ActQ st (specSrc src) (specToks toks) .file pos.val nodes (.alt 0 t) hit) nodes.Big r) :
     Agrees st (specSrc src) (specToks toks) .file pos.val ((x.val + 1) / 2) nodes r := by
   refine agrees_of_chain st _ _ .file pos.val
     (fun n => (cx st (specSrc src) (specToks toks) pos.val n fileAlt).bind (chooseNext 0 (some .fail)))
@@ -244,7 +244,7 @@ theorem file_ag_yes (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
     (hk : Spec.kindAt (specToks toks) after = some .EndOfFile) (hi : i.val = after + 1)
     (hmean : Means nodes id (.module vs)) :
     Agree (fun n => cx st (specSrc src) (specToks toks) pos.val n fileAlt) f
-      (fun t hit => ActQ st (specToks toks) .file pos.val nodes (.alt 0 t) hit) nodes.Big
+      (fun t hit => ActQ st (specSrc src) (specToks toks) .file pos.val nodes (.alt 0 t) hit) nodes.Big
       (.Ok (some ⟨id, i⟩)) := by
   refine ⟨.seq [.opt (some (.val (.nodes vs))), .tok after], ?_, ⟨.module vs, ?_, hmean⟩⟩
   · rw [hi]
@@ -259,7 +259,7 @@ theorem file_ag_yes_none (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
     (hk : Spec.kindAt (specToks toks) pos.val = some .EndOfFile) (hi : i.val = pos.val + 1)
     (hmean : Means nodes id (.module [])) :
     Agree (fun n => cx st (specSrc src) (specToks toks) pos.val n fileAlt) f
-      (fun t hit => ActQ st (specToks toks) .file pos.val nodes (.alt 0 t) hit) nodes.Big
+      (fun t hit => ActQ st (specSrc src) (specToks toks) .file pos.val nodes (.alt 0 t) hit) nodes.Big
       (.Ok (some ⟨id, i⟩)) := by
   refine ⟨.seq [.opt none, .tok pos.val], ?_, ⟨.module [], ?_, hmean⟩⟩
   · rw [hi]

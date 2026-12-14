@@ -49,7 +49,7 @@ theorem parse_star_named_expressions_eq :
   rfl
 
 theorem star_named_expressions_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) :
-    ∀ items o, (Spec.grammar st).action toks .star_named_expressions p q
+    ∀ items o, (Spec.grammar st).action src toks .star_named_expressions p q
       (.alt 0 (.seq [.list items, .opt o])) = .nodes (Spec.nodesOf items) := by
   intro items o
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
@@ -69,7 +69,7 @@ theorem star_named_expressions_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token
     (hS : RuleSpec st toks src .star_named_expression expression.parse_star_named_expression y) :
     AltSpecV st toks src seeds pos starNamedExpressionsBody y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n starNamedExpressionsAlt) f
-      (fun nodes t hit => ActQL st (specToks toks) .star_named_expressions pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .star_named_expressions pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold starNamedExpressionsBody
   step with hS seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩

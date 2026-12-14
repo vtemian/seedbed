@@ -73,12 +73,12 @@ theorem yield_expr_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .yi
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem yield_expr_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q t u a, (Spec.grammar st).action toks .yield_expr p q
+    (∀ p q t u a, (Spec.grammar st).action src toks .yield_expr p q
       (.alt 0 (.seq [.tok t, .tok u, .val (.node a)])) =
         .node (.ext "YieldFrom" [a] (Spec.extra toks p q))) ∧
-    (∀ p q t, (Spec.grammar st).action toks .yield_expr p q (.alt 1 (.seq [.tok t, .opt none])) =
+    (∀ p q t, (Spec.grammar st).action src toks .yield_expr p q (.alt 1 (.seq [.tok t, .opt none])) =
         .node (.ext "Yield" [] (Spec.extra toks p q))) ∧
-    (∀ p q t a, (Spec.grammar st).action toks .yield_expr p q
+    (∀ p q t a, (Spec.grammar st).action src toks .yield_expr p q
       (.alt 1 (.seq [.tok t, .opt (some (.val (.node a)))])) =
         .node (.ext "Yield" [a] (Spec.extra toks p q))) := by
   refine ⟨fun p q t u a => ?_, fun p q t => ?_, fun p q t a => ?_⟩
@@ -90,7 +90,7 @@ theorem yield_from_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
     (hE : RuleSpec st toks src .expression expression.parse_expression y) :
     AltSpec st toks src seeds pos expression.yield_from y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt2 .KwYield .KwFrom .expression)) f
-      (fun nodes t hit => ActQ st (specToks toks) .yield_expr pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .yield_expr pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold expression.yield_from
@@ -181,7 +181,7 @@ theorem yield_value_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
     (hS : RuleSpec st toks src .star_expressions expression.parse_star_expressions y) :
     AltSpec st toks src seeds pos expression.yield_value y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n yieldAlt1) f
-      (fun nodes t hit => ActQ st (specToks toks) .yield_expr pos.val nodes (.alt 1 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .yield_expr pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold expression.yield_value

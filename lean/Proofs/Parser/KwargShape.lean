@@ -92,7 +92,7 @@ theorem kwarg_or_starred_shape (st : Spec.Stubs) (src : List Nat) (toks : List S
       (Spec.kindAt toks p ≠ some .Star ∧ Spec.isKeyword v = true) := by
   rw [chain_run st src toks .kwarg_or_starred p [preAlt2 .Name .Equal .expression] (passAlt .starred_expression)
     (kwarg_or_starred_not_leftRec st) (kwarg_or_starred_body st) n] at h
-  have fall : Option.map (Spec.ruleRes (Spec.grammar st) toks Spec.Rule.kwarg_or_starred p)
+  have fall : Option.map (Spec.ruleRes (Spec.grammar st) src toks Spec.Rule.kwarg_or_starred p)
       ((cx st src toks p n (passAlt .starred_expression)).bind (chooseNext (0 + 1) (some Spec.Res.fail))) =
       some (Spec.Res.ok (Spec.PTree.val (Spec.Value.node v)) q) →
       (Spec.kindAt toks p = some .Star ∧ Spec.isStarred v = true) ∨
@@ -100,7 +100,7 @@ theorem kwarg_or_starred_shape (st : Spec.Stubs) (src : List Nat) (toks : List S
     intro h
     by_cases hk : Spec.kindAt toks p = some .Star
     · left
-      have hK : ∀ t q', Option.map (Spec.ruleRes (Spec.grammar st) toks Spec.Rule.kwarg_or_starred p)
+      have hK : ∀ t q', Option.map (Spec.ruleRes (Spec.grammar st) src toks Spec.Rule.kwarg_or_starred p)
           (chooseNext (0 + 1) (some Spec.Res.fail) (.ok (.seq [t]) q')) =
             some (.ok (.val (.node v)) q) → t = .val (.node v) := by
         intro t q' h'
@@ -108,7 +108,7 @@ theorem kwarg_or_starred_shape (st : Spec.Stubs) (src : List Nat) (toks : List S
           Spec.spineAction, Spec.kwargOrStarredAction] at h'
         exact passOn_singleton t _ h'.1 (by simp)
       obtain ⟨m, q', rfl, hr⟩ := pass_last_value st src toks n p q v _
-        (Spec.ruleRes (Spec.grammar st) toks Spec.Rule.kwarg_or_starred p) hK
+        (Spec.ruleRes (Spec.grammar st) src toks Spec.Rule.kwarg_or_starred p) hK
         (by simp [chooseNext, Spec.ruleRes]) (by simp [chooseNext, Spec.ruleRes]) h
       exact starred_expression_shape st src toks m p q' v hr
     · right
@@ -155,7 +155,7 @@ theorem kwarg_or_double_starred_shape (st : Spec.Stubs) (src : List Nat) (toks :
   rw [chain_run st src toks .kwarg_or_double_starred p [preAlt2 .Name .Equal .expression]
     (preAlt .DoubleStar .expression)
     (kwarg_or_double_starred_not_leftRec st) (kwarg_or_double_starred_body st) n] at h
-  have fall : Option.map (Spec.ruleRes (Spec.grammar st) toks Spec.Rule.kwarg_or_double_starred p)
+  have fall : Option.map (Spec.ruleRes (Spec.grammar st) src toks Spec.Rule.kwarg_or_double_starred p)
       ((cx st src toks p n (preAlt .DoubleStar .expression)).bind (chooseNext (0 + 1) (some Spec.Res.fail))) =
       some (Spec.Res.ok (Spec.PTree.val (Spec.Value.node v)) q) →
       Spec.kindAt toks p ≠ some .Star ∧ Spec.isKeyword v = true := by
