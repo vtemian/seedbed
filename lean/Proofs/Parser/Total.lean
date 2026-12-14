@@ -1,4 +1,4 @@
-import Proofs.Parser.StarTargetTotal
+import Proofs.Parser.TargetTotal
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -780,6 +780,30 @@ theorem left_recursive_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src
     left_recursive src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold left_recursive
   cases rule <;> auto_total
+
+theorem parse_t_primary_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    target.parse_t_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold target.parse_t_primary
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_del_target_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    target.parse_del_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold target.parse_del_target
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
 
 theorem parse_star_expressions_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
@@ -1902,6 +1926,13 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_star_target := parse_star_target_total toks b hr ih',
       parse_target_with_star_atom := parse_target_with_star_atom_total toks b hr ih',
       parse_star_atom := parse_star_atom_total toks b hr ih',
+      parse_t_primary := parse_t_primary_total toks b hr ih',
+      parse_t_lookahead := parse_t_lookahead_total toks b hr ih',
+      parse_single_target := parse_single_target_total toks b hr ih',
+      parse_single_subscript_attribute_target := parse_single_subscript_attribute_target_total toks b hr ih',
+      parse_del_targets := parse_del_targets_total toks b hr ih',
+      parse_del_target := parse_del_target_total toks b hr ih',
+      parse_del_t_atom := parse_del_t_atom_total toks b hr ih',
       parse_simple_stmt := parse_simple_stmt_total toks b hr ih',
       parse_raise_stmt := parse_raise_stmt_total toks b hr ih',
       parse_compare_op_bitwise_or_pair := parse_compare_op_bitwise_or_pair_total toks b hr ih',
@@ -2227,8 +2258,8 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → target.starred_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   star_target_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → target.star_target_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
-  subscript_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → target.subscript_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  subscript_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (ctx : tree.ExprContext), Good toks s →
+    pos.val ≤ toks.val.length → target.subscript_target src s pos b ctx ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   target_with_star_atom_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → target.target_with_star_atom_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parenthesized_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -2245,6 +2276,50 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     target.repeat_star_target_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
   repeat_star_target : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
     target.repeat_star_target src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  parse_t_primary : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.parse_t_primary src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_t_lookahead : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.parse_t_lookahead src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
+  parse_single_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.parse_single_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_single_subscript_attribute_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.parse_single_subscript_attribute_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_del_targets : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.parse_del_targets src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄
+  parse_del_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.parse_del_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_del_t_atom : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.parse_del_t_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  followed_by_lookahead : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.followed_by_lookahead src s pos b ⦃ _ s' => Good toks s' ∧ Grow s s' ⦄
+  attribute_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (ctx : tree.ExprContext), Good toks s →
+    pos.val ≤ toks.val.length → target.attribute_target src s pos b ctx ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  t_primary_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.t_primary_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  t_primary_attribute : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.t_primary_attribute src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  t_primary_subscript : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.t_primary_subscript src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  t_primary_generator : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.t_primary_generator src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  t_primary_call : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.t_primary_call src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  t_primary_atom : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.t_primary_atom src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  single_target_group : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.single_target_group src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  del_target_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.del_target_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  del_parenthesized : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.del_parenthesized src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  del_tuple : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.del_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  del_list : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → target.del_list src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  repeat_del_target_loop : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    target.repeat_del_target_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  repeat_del_target : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    target.repeat_del_target src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
   parse_strings : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → string.parse_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_annotated_rhs : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -2456,11 +2531,18 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     parse_star_target := hD.parse_star_target,
     parse_target_with_star_atom := hD.parse_target_with_star_atom,
     parse_star_atom := hD.parse_star_atom,
+    parse_t_primary := hD.parse_t_primary,
+    parse_t_lookahead := hD.parse_t_lookahead,
+    parse_single_target := hD.parse_single_target,
+    parse_single_subscript_attribute_target := hD.parse_single_subscript_attribute_target,
+    parse_del_targets := hD.parse_del_targets,
+    parse_del_target := hD.parse_del_target,
+    parse_del_t_atom := hD.parse_del_t_atom,
     single_star_target := fun src s pos hg hp => single_star_target_total toks b src s pos hg hD hr hp,
     star_targets_tuple := fun src s pos hg hp => star_targets_tuple_total toks b src s pos hg hD hr hp,
     starred_target := fun src s pos hg hp => starred_target_total toks b src s pos hg hD hr hp,
     star_target_raw := fun src s pos hg hp => star_target_raw_total toks b src s pos hg hD hr hp,
-    subscript_target := fun src s pos hg hp => subscript_target_total toks b src s pos hg hD hr hp,
+    subscript_target := fun src s pos ctx hg hp => subscript_target_total toks b src s pos ctx hg hD hr hp,
     target_with_star_atom_raw := fun src s pos hg hp => target_with_star_atom_raw_total toks b src s pos hg hD hr hp,
     parenthesized_target := fun src s pos hg hp => parenthesized_target_total toks b src s pos hg hD hr hp,
     tuple_target := fun src s pos hg hp => tuple_target_total toks b src s pos hg hD hr hp,
@@ -2469,6 +2551,21 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     star_targets_one_comma := fun src s pos hg hp => star_targets_one_comma_total toks b src s pos hg hD hr hp,
     repeat_star_target_loop := fun src s q hg hq => repeat_star_target_loop_total toks b src s q hg hD hr hq,
     repeat_star_target := fun src s q hg hq => repeat_star_target_total toks b src s q hg hD hr hq,
+    followed_by_lookahead := fun src s pos hg hp => followed_by_lookahead_total toks b src s pos hg hD hr hp,
+    attribute_target := fun src s pos ctx hg hp => attribute_target_total toks b src s pos ctx hg hD hr hp,
+    t_primary_raw := fun src s pos hg hp => t_primary_raw_total toks b src s pos hg hD hr hp,
+    t_primary_attribute := fun src s pos hg hp => t_primary_attribute_total toks b src s pos hg hD hr hp,
+    t_primary_subscript := fun src s pos hg hp => t_primary_subscript_total toks b src s pos hg hD hr hp,
+    t_primary_generator := fun src s pos hg hp => t_primary_generator_total toks b src s pos hg hD hr hp,
+    t_primary_call := fun src s pos hg hp => t_primary_call_total toks b src s pos hg hD hr hp,
+    t_primary_atom := fun src s pos hg hp => t_primary_atom_total toks b src s pos hg hD hr hp,
+    single_target_group := fun src s pos hg hp => single_target_group_total toks b src s pos hg hD hr hp,
+    del_target_raw := fun src s pos hg hp => del_target_raw_total toks b src s pos hg hD hr hp,
+    del_parenthesized := fun src s pos hg hp => del_parenthesized_total toks b src s pos hg hD hr hp,
+    del_tuple := fun src s pos hg hp => del_tuple_total toks b src s pos hg hD hr hp,
+    del_list := fun src s pos hg hp => del_list_total toks b src s pos hg hD hr hp,
+    repeat_del_target_loop := fun src s q hg hq => repeat_del_target_loop_total toks b src s q hg hD hr hq,
+    repeat_del_target := fun src s q hg hq => repeat_del_target_total toks b src s q hg hD hr hq,
     parse_strings := hD.parse_strings,
     parse_annotated_rhs := hD.parse_annotated_rhs,
     parse_fstring := hD.parse_fstring,

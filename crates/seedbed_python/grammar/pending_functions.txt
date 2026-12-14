@@ -92,11 +92,4 @@ type_param
 type_param_bound
 type_param_default
 type_param_starred_default
-single_target
-single_subscript_attribute_target
-t_primary
-t_lookahead
-del_targets
-del_target
-del_t_atom
 func_type_comment

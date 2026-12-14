@@ -73,6 +73,9 @@ attribute [step] parse_file_total parse_star_expressions_total parse_star_expres
   parse_lambda_param_with_default_total parse_lambda_param_maybe_default_total parse_default_total
   parse_star_targets_total parse_star_targets_list_seq_total parse_star_targets_tuple_seq_total
   parse_star_target_total parse_target_with_star_atom_total parse_star_atom_total
+  parse_t_primary_total parse_t_lookahead_total parse_single_target_total
+  parse_single_subscript_attribute_target_total parse_del_targets_total parse_del_target_total
+  parse_del_t_atom_total
 
 @[step]
 theorem from_node_spec (step : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) :
@@ -86,6 +89,20 @@ theorem from_node_spec (step : core.result.Result (Option (Hit tree.NodeId)) err
     | some hit =>
       step*
       simp_all [HitEnd, HitOk, unbranch]
+  | Break e => step*; simp_all [HitEnd, unbranch]
+
+@[step]
+theorem from_lookahead_spec (step : core.result.Result (Option (Hit Unit)) error.ParseError) :
+    from_lookahead step ⦃ r => ∀ toks pos, HitEnd toks pos step → HitEnd toks pos r ⦄ := by
+  unfold from_lookahead
+  step as ⟨cf, hcf⟩
+  cases cf with
+  | Continue v =>
+    cases v with
+    | none => step*; simp_all [HitEnd, unbranch]
+    | some hit =>
+      step*
+      simp_all [HitEnd, unbranch]
   | Break e => step*; simp_all [HitEnd, unbranch]
 
 @[step]

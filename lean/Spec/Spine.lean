@@ -100,7 +100,33 @@ def Rule.written : Rule → Option (Peg Rule)
   | .star_target => some Body.star_target
   | .target_with_star_atom => some Body.target_with_star_atom
   | .star_atom => some Body.star_atom
-  | _ => none
+  | .single_target => some Body.single_target
+  | .single_subscript_attribute_target => some Body.single_subscript_attribute_target
+  | .t_primary => some Body.t_primary
+  | .t_lookahead => some Body.t_lookahead
+  | .del_targets => some Body.del_targets
+  | .del_target => some Body.del_target
+  | .del_t_atom => some Body.del_t_atom
+  | .compound_stmt | .assignment | .augassign | .return_stmt | .break_stmt | .continue_stmt
+  | .global_stmt | .nonlocal_stmt | .del_stmt | .yield_stmt | .assert_stmt | .import_stmt
+  | .import_name | .import_from | .import_from_targets | .import_from_as_names
+  | .import_from_as_name | .dotted_as_names | .dotted_as_name | .dotted_name | .block
+  | .decorators | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
+  | .parameters | .slash_no_default | .slash_with_default | .star_etc | .kwds
+  | .param_no_default | .param_no_default_star_annotation | .param_with_default
+  | .param_maybe_default | .param | .param_star_annotation | .annotation | .star_annotation
+  | .if_stmt | .elif_stmt | .else_block | .while_stmt | .for_stmt | .with_stmt | .with_item
+  | .try_stmt | .except_block | .except_star_block | .finally_block | .match_stmt
+  | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
+  | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number
+  | .signed_real_number | .real_number | .imaginary_number | .capture_pattern
+  | .pattern_capture_target | .wildcard_pattern | .value_pattern | .attr | .name_or_attr
+  | .group_pattern | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
+  | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
+  | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
+  | .keyword_patterns | .keyword_pattern | .type_alias | .type_params | .type_param_seq
+  | .type_param | .type_param_bound | .type_param_default | .type_param_starred_default
+  | .func_type_comment => none
 
 def Rule.isStub (r : Rule) : Bool := r.written.isNone
 

@@ -1,8 +1,8 @@
 use super::{
     Parser, RuleValue, Step, argument, compound, comprehension, definition, display, expression,
-    from_arguments, from_comparison, from_node, from_nodes, from_pair, from_pairs, from_parameter,
-    from_slash_defaults, from_star_parameters, import, lambda, parameter, pattern, statement,
-    string, target, type_param,
+    from_arguments, from_comparison, from_lookahead, from_node, from_nodes, from_pair, from_pairs,
+    from_parameter, from_slash_defaults, from_star_parameters, import, lambda, parameter, pattern,
+    statement, string, target, type_param,
 };
 
 #[derive(Clone, Copy)]
@@ -862,8 +862,10 @@ impl TargetRule {
                 target::parse_single_subscript_attribute_target(source, state, pos, budget),
             ),
             Self::TPrimary => from_node(target::parse_t_primary(source, state, pos, budget)),
-            Self::TLookahead => from_node(target::parse_t_lookahead(source, state, pos, budget)),
-            Self::DelTargets => from_node(target::parse_del_targets(source, state, pos, budget)),
+            Self::TLookahead => {
+                from_lookahead(target::parse_t_lookahead(source, state, pos, budget))
+            }
+            Self::DelTargets => from_nodes(target::parse_del_targets(source, state, pos, budget)),
             Self::DelTarget => from_node(target::parse_del_target(source, state, pos, budget)),
             Self::DelTAtom => from_node(target::parse_del_t_atom(source, state, pos, budget)),
         }

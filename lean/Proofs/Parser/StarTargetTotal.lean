@@ -54,9 +54,23 @@ theorem star_target_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (sr
   auto_total
 
 @[step]
+theorem followed_by_lookahead_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    target.followed_by_lookahead src s pos b ⦃ _ s' => Good toks s' ∧ Grow s s' ⦄ := by
+  unfold target.followed_by_lookahead
+  auto_total
+
+@[step]
+theorem attribute_target_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (ctx : tree.ExprContext) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    target.attribute_target src s pos b ctx ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold target.attribute_target
+  auto_total
+
+@[step]
 theorem subscript_target_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
-    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
-    target.subscript_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+    (ctx : tree.ExprContext) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
+    target.subscript_target src s pos b ctx ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold target.subscript_target
   auto_total
 

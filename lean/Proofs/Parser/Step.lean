@@ -198,7 +198,12 @@ def rank : Spec.Rule → Nat
   | .star_targets_tuple_seq => 30
   | .star_target => 29
   | .target_with_star_atom => 28
+  | .single_target => 30
+  | .single_subscript_attribute_target => 29
   | .t_primary => 27
+  | .del_targets => 30
+  | .del_target => 29
+  | .del_t_atom => 22
   | .star_atom => 22
   | .t_lookahead => 20
   | _ => 100

@@ -28,7 +28,8 @@ mod tests {
             | RuleValue::Pairs(..)
             | RuleValue::Parameter(..)
             | RuleValue::SlashDefaults(..)
-            | RuleValue::StarParameters(..) => None,
+            | RuleValue::StarParameters(..)
+            | RuleValue::Lookahead => None,
         }
     }
 
