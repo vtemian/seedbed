@@ -317,6 +317,13 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   lexer's own limit) and 1000 unary minus but not 3000; one parenthesis costs 20 units of depth,
   so no cap keeps more than half of a debug test thread free and accepts more than about 47. The
   tests in `parser.rs` run on default test threads; re-measure when a rule joins a cycle.
+  Lambdas (Batch 36) put `lambdef`, `lambda_params`, `lambda_parameters`, the parameter rules and
+  `default` on the cycle through the default values. Smallest stack that does not overflow at 800, in KiB
+  (deepest accepted levels): `lambda: lambda: ...` 388: 705; `lambda x=lambda x=...: x: x` 110 and
+  `lambda *, x=` 110: 753 and 721; `lambda a, /, x=` 129: 801; `(lambda: (lambda: ...` 35: 849;
+  `f(lambda: f(lambda: ...` 40: 929; `f(a=lambda: ...` 35: 945; `x | (lambda: ` 35: 881; `x < (lambda x=` 26:
+  817. The worst is 945, within the 1024 KiB half of a 2 MiB thread, so `MAX_DEPTH` and the 38
+  parentheses are unchanged; the tests pin the first six shapes.
   Measured at 800 on a spawned thread, smallest stack that does not overflow, in KiB (deepest
   accepted levels): `f(f(...))` 45 and `f(x)(f(x)(...` 45: 963 (966 after the string rules); `f(*` 40, `f(**` 38, `f(a=` 38: 947;
   `x[x[...` 43: 932; `x | (` 38: 885; parentheses 38 and `x < (` 35: 870; `{**` 55: 870; `[` 36:
@@ -576,7 +583,7 @@ pub fn parse_rule(
 It starts the parser exactly as `parse` does (`start_parser`), runs the rule's `parse_<rule>` at the first
 significant token and returns `None` when the rule does not match, or a `RuleMatch`: the `tree`
 built, the `value` (`RuleValue::Node`, `Nodes` for the list rules, `Comparison` for
-`compare_op_bitwise_or_pair`, `Arguments` for `arguments`, `Pair` for `double_starred_kvpair` and `kvpair`, `Pairs` for `double_starred_kvpairs`) and `end`, the byte offset where the
+`compare_op_bitwise_or_pair`, `Arguments` for `arguments`, `Pair` for `double_starred_kvpair` and `kvpair`, `Pairs` for `double_starred_kvpairs`, `Parameter` (a `NameDefaultPair`) for `lambda_param_with_default` and `lambda_param_maybe_default`, `SlashDefaults` (a `SlashWithDefault`) for `lambda_slash_with_default`, `StarParameters` (a `StarEtc`) for `lambda_star_etc`) and `end`, the byte offset where the
 match ended. `Rule` is generated into `parser/dispatch.rs` by `tools/gen_dispatch.py` (`make
 generate`, checked by `make generated`) from the required rules of `python.gram` and the
 `parse_<rule>` functions: one enum per parser file, split in two when it holds more than 24 rules
@@ -609,6 +616,14 @@ Helpers, in `parser.rs` unless named otherwise:
   does; a non-empty match still ends at token `end - 1` even when that is layout (see Known gaps);
   `add_node`, `add_name`, `store_name` (a `Name` in `Store` context), `add_constant`,
   `add_number`, `add_list` and `add_cmp_operators` (push a sequence, return its list),
+  `make_arguments(state, parts, start, end)` (`_PyPegen_make_arguments`: an `ArgumentParts` of the
+  slash lists, the plain names, the names with defaults and an optional `StarEtc` becomes an `Arguments`
+  node: positional-only are the slash names, then the names of a `SlashWithDefault`; `defaults` are
+  the slash defaults then the others; `kw_defaults` has one entry per keyword-only name),
+  `empty_arguments` (an empty `Arguments` at an empty range, as `finish` ranges an empty match),
+  `name_default_pair`, `slash_with_default`, `star_etc` (`NameDefaultPair`, `SlashWithDefault` and
+  `StarEtc`, the plain structs of `parser.rs` that `RuleValue` carries), `add_arg` (an `Arg` whose
+  range and `arg` are the name token), `pair_names`, `pair_defaults`, `pair_optional_defaults`,
   `singleton_seq`, `seq_extend`. Port
   CPython's `_PyPegen_*` helpers here.
 
@@ -1103,15 +1118,19 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
   example `_PyPegen_concatenate_strings` refuses `b"a" "a"` and `_PyPegen_check_barry_as_flufl`
   refuses a `NOTEQUAL` token spelled `<>` (and `!=` under `barry_as_FLUFL`); the spec checks
   neither.
+- Inputs that CPython refuses inside its actions, such as `b'a' 'b'` (a bytes literal concatenated
+  with a str literal) or an invalid conversion character as in `f'{x!z}'`, are accepted here: the
+  spec matches whenever the items do. The check pass of plan Batch 72, specified in Lean over the
+  spec's tree and proved, built after the grammar run, will refuse them.
 - The spec has no memoisation, so evaluating it is exponential in the worst case. It serves the
   proofs and the small `Examples.lean`, not differential testing on large inputs.
 
 ## Proof template
 
 Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
-strong induction on the budget, `AllSpec` (one field per proved rule) from the 79 step lemmas, and
+strong induction on the budget, `AllSpec` (one field per proved rule) from the 91 step lemmas, and
 each `parse_<rule>_spec` is a field of `allSpec`. They are generic in `st : Spec.Stubs`, under
-`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 14 stub functions meets its
+`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 13 stub functions meets its
 spec kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`, where the Rust stubs return "no
 match"). The whole-file statements are `parse_file_correct_of_stubs`, `parse_file_correct`,
 `tokenize_then_parse_correct` and `parse_file_no_too_deep` (`File*.lean`). Known gaps are listed at
@@ -1371,7 +1390,7 @@ The method for the mutual group:
   Most of these lemmas are mechanical and alike: write a new one by copying its neighbour.
 - Correctness. A step lemma assumes `RuleSpec` of each callee at the budget it is called with
   (`c.val + 1 = b.val`, or `+ 2` when a helper descends in between) and proves `RuleSpec` of the
-  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 73 step lemmas into
+  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 91 step lemmas into
   the `parse_<rule>_spec` theorems (Assembly, above).
 - The memo invariant is carried in `RuleSpec`'s hypotheses and `RulePost`. `MemoCorrect st src
   toks seeds nodes memo`: every memo entry is `Unknown` or the specification's answer
@@ -1760,10 +1779,10 @@ may stay in `Spec` namespaces for dot notation.
 The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alternatives in
 `python.gram`; a differential run of 24000 random programs against `ast.parse` found no
 difference. Alternatives that reach only stubs have no fixture: `assignment`, `type_alias`, the
-keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, generator expressions, comprehensions (their loop target is `star_targets`, a stub), and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
+keyword statements other than `raise` and `pass`, `compound_stmt`, generator expressions, comprehensions (their loop target is `star_targets`, a stub), and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
 
-Every grammar rule has a `parse_<rule>` function (Batch 17): 79 written in full (the 28 of the spine, the
-11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs` and the six `tstring` rules), 120 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+Every grammar rule has a `parse_<rule>` function (Batch 17): 91 written in full (the 28 of the spine, the
+11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs` the six `tstring` rules, `default` and the eleven lambda rules `lambdef`, `lambda_params`, `lambda_parameters`, `lambda_slash_no_default`, `lambda_slash_with_default`, `lambda_star_etc`, `lambda_kwds`, `lambda_param_no_default`, `lambda_param_with_default`, `lambda_param_maybe_default` and `lambda_param`), 108 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
 took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
 the proofs needed no change.
 
@@ -1809,7 +1828,7 @@ and this file together.
 Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print axioms` on
 `tokenize_total`, `tokenize_well_formed`, `tokenize_correct`, `parse_total`, `parse_file_total`,
 `tokenize_then_parse`, `parse_pass_stmt_spec`, `grammar_fuel_enough`, `parseRule_fuel_stable`,
-the step lemmas, the 79 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
+the step lemmas, the 91 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
 `parse_file_correct`, `tokenize_then_parse_correct` and `parse_file_no_too_deep` lists only
 `propext`, `Classical.choice` and `Quot.sound`):
 
@@ -2235,7 +2254,7 @@ mirrors the Rust (the loop of `Tokens.lean`, the indentation procedure, `between
 f-string steps of `FStrings.lean`), that equality is a change of representation and checks
 nothing against a description written apart from the Rust. For the parser: that
 the specification agrees with CPython's grammar (only tested, by the unit tests in `parser.rs`,
-the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the 126 stub
+the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the 108 stub
 rules, and the gaps listed at the end of Proof template.
 
 ## Proof cost
@@ -2246,10 +2265,10 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
 - Rust in the verified crate `crates/seedbed_python/src`: 8921 lines outside `#[cfg(test)]`
   modules, 11148 in total, generated files (`tree.rs`, `lexer/xid.rs`, `parser/dispatch.rs`)
   included. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 5324 and 6059 of them at Batch 19: 28 rules
-  written, 171 stubs; now 73 written and 126 stubs. Batch 19 changed no Rust.
+  written, 171 stubs; now 91 written and 108 stubs. Batch 19 changed no Rust.
 - Generated Lean, `lean/SeedbedPython`: 14378 lines (`Funs.lean` 13247, `Types.lean` 1131). The
   recursive functions are one `mutual` block of 114 `partial_fixpoint` definitions and 4357 lines
-  (`Funs.lean`; 161 and 6191 lines after the string rules, Batch 33, 175 and 6766 after the tstring rules, Batch 34, 175 and 6786 after the format spec fix); it had 106 and 4031 lines before the dict rules, 71 and 2815 lines from Batch 17 to Batch 19 and 88 and 3315 before the display rules.
+  (`Funs.lean`; 161 and 6191 lines after the string rules, Batch 33, 175 and 6766 after the tstring rules, Batch 34, 175 and 6786 after the format spec fix, 199 and 7815 after the lambda rules, Batch 36); it had 106 and 4031 lines before the dict rules, 71 and 2815 lines from Batch 17 to Batch 19 and 88 and 3315 before the display rules.
 - Hand-written Lean, recounted at Batch 19: 42664 lines in 187 files. Specification `lean/Spec`:
   5521 (21 files, of which `lean/Spec/Lexical` 1569). Proofs `lean/Proofs`: 37143 (166 files), of
   which the parser, `lean/Proofs/Parser`, 17140 (92 files: Batch 19 wrote about 12200 lines, the
@@ -2552,6 +2571,8 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
 - Batch 33 (proofs of the string rules): `parse_<rule>_spec` for the nine rules are fields of `AllSpec` and left `pending_proofs.txt`; `StubsAgree` lost `strings` and gained `tstring` (15 fields, as before). The mutual block is 161 `partial_fixpoint` definitions and 6191 lines (145 and 5639 before). Against `efeedb4`, the whole commit `f33091a` changed 391 files (11748 insertions, 1072 deletions): 264 files and 1665 lines added under `crates` (fixtures included), 2636 added and 664 removed in the generated Lean, 7400 added and 331 removed in hand-written Lean under `lean/Proofs` and `lean/Spec` (new files `String*.lean` in `lean/Proofs/Parser`, about 4000 lines). `make verify` warm: 175 s wall, 859 s user. `parse_strings_spec` depends on the body of the `tstring` stub (Strings). A review found that a line continuation after the `}` that closes `\N{...}` stayed in a middle `Constant`'s range where CPython trims it; the fix changed `pair_step`, `lastPairLoop` and `pairModel` by one value (the closing `}` sets the last piece end) and added fixtures `fstring_middle__11` to `19`. A later fix made `parse_fstring_full_format_spec` return a bare `Constant` when the format spec holds two or more text pieces (`f"{x:\N{DIGIT ONE}a}"`), as CPython and the t-string rule do: `fullFormatSpecAction` tests `textPieces` like `tstringFullFormatSpecAction`, `FstringFullTail.lean` and the totality lemma follow `TstringFullTail.lean`, and `fstring_full_format_spec__18` to `25` cover it.
 - Batch 34 (t-string rules, Rust): `tstring`, `tstring_middle`, `tstring_replacement_field`, `tstring_full_format_spec`, `tstring_format_spec`, `tstring_format_spec_replacement_field` and the third alternative of `strings` (`template_strings`, `concatenate_tstrings`, `build_interpolation`) are written in `parser/string.rs` and `action.rs`; `tstring` is memoised (`Memoized::Tstring`); fixtures under `resources/ast/tstring` and `reject/tstring`. Lean groundwork: `Rule.written` arms, `tstringAction`, `tstringFieldAction`, `tstringFullFormatSpecAction`, `concatenateTemplates` in `Actions.lean`, `Interpolation` and `TemplateStr` arms of `meaning` in `Bridge.lean`, ranks. The mutual block is 175 `partial_fixpoint` definitions and 6766 lines. Depth: see Parser.
 - Batch 35 (proofs of the t-string rules): `parse_tstring_spec`, `parse_tstring_middle_spec`, `parse_tstring_replacement_field_spec`, `parse_tstring_full_format_spec_spec`, `parse_tstring_format_spec_spec` and `parse_tstring_format_spec_replacement_field_spec` are fields of `AllSpec` and left `pending_proofs.txt` (120 names, as many as `pending_functions.txt`); `StubsAgree` lost `tstring` (14 fields). New files in `lean/Proofs/Parser`: `Tstring*.lean` (the step lemmas, `TstringConcat` for `concatenate_tstrings`, `TstringPlusLoop`) and `StringsTemplate`, which holds the third alternative of `strings`. The action of `strings` now reads the `tstring+` items with `nodesOf` (the plus items are `.val` nodes, not `.alt`). Name clashes between the f-string and t-string files were resolved by renaming (`kind_tstart`, `kind_tend`).
+- Batch 36 (lambda rules, Rust and groundwork): `lambdef` stays in `expression.rs` (so the generated `Rule::Expression2(ExpressionRule2::Lambdef)` is unchanged), the ten `lambda_*` rules are in `parser/lambda.rs` and `default` (`'=' expression`, `invalid_default` dropped) in `parser/parameter.rs`. Every rule descends once and calls its callees at the smaller budget. `lambda_param_no_default`, `lambda_param_with_default`, `lambda_param_maybe_default`, `lambda_slash_no_default` and `lambda_slash_with_default` try the `','` then the `&':'` alternative through one helper with the enum `Follow`; `lambda_parameters` has one helper per alternative and the loops `repeat_param_no_default`, `repeat_param_with_default`, `repeat_param_maybe_default` in their own functions. A parameter is an `Arg`, a default a `NameDefaultPair { arg, value: Option<NodeId> }`, `lambda_slash_with_default` a `SlashWithDefault { plain_names, names_with_defaults }` and `lambda_star_etc` a `StarEtc { vararg, kwonlyargs, kwarg }`; they are `pub` in `parser.rs`, re-exported from `lib.rs`, and `RuleValue` gained `Parameter`, `SlashDefaults` and `StarParameters` (wrappers `from_parameter`, `from_slash_defaults`, `from_star_parameters` in `tools/gen_dispatch.py`). An `Arguments` node ranges from the first token of the parameters to the last, an empty one (`lambda: 0`) at `finish`'s empty range, from the colon to the end of `lambda`. Aeneas refuses `if let Some(v) = items[i].value` ("Not allowed to expand enumerations with several variants"): the field is read into a local first. `Option` fields in a struct passed by reference (`&Option<T>`) are refused by clippy, so `make_arguments` takes the struct by value and destructures it. `make translate` gives no external function and no `axiom`: the mutual block is 199 `partial_fixpoint` definitions and 7815 lines (175 and 6786 before), `Funs.lean` 20356 lines and `Types.lean` 1278. Fixtures: 104 under `resources/ast/lambda` and 32 under `resources/reject/lambda`; `tests/lambda_rules.rs` pins the shapes and ranges; 600 random lambda programs matched `ast.parse` (276 accepted, 324 refused by both). Lean groundwork: `Rule.written` arms for the twelve rules, `Node.arg`, `Node.arguments` and `Node.lambda` and `Value.param`, `Value.slashDefaults` and `Value.starEtc` in `Actions.lean` with the actions `lambdefAction`, `lambdaParametersAction` and one per rule, the `meaning` arms of `Arg`, `Arguments` and `Lambda` in `Bridge.lean` (the identifier text is not read), ranks 36 to 32 and 21 in `Step.lean`. The proofs are Batch 37.
+- Batch 37 (proofs of the lambda rules): `parse_lambdef_spec`, `parse_default_spec`, `parse_lambda_params_spec`, `parse_lambda_parameters_spec`, `parse_lambda_slash_no_default_spec`, `parse_lambda_slash_with_default_spec`, `parse_lambda_star_etc_spec`, `parse_lambda_kwds_spec`, `parse_lambda_param_no_default_spec`, `parse_lambda_param_with_default_spec`, `parse_lambda_param_maybe_default_spec` and `parse_lambda_param_spec` are fields of `AllSpec` and left `pending_proofs.txt` (108 names, as many as `pending_functions.txt`); `StubsAgree` lost `lambdef` (13 fields). 91 rules written in full, 108 stubs. The mutual block is 199 `partial_fixpoint` definitions and 7815 lines, as after the Rust. New files: 49 `Lambda*.lean` in `lean/Proofs/Parser`, 6287 lines, and `TotalBase.lean`, 651 lines. `lambda_slash_no_default` is a `ListSpec`; `lambda_param_with_default`, `lambda_param_maybe_default`, `lambda_slash_with_default` and `lambda_star_etc` return a `NameDefaultPair`, a `SlashWithDefault` and a `StarEtc`, so they are `SpecG` over three new `Hitty` instances (`LambdaHitty.lean`, with `MeansPair`, `MeansPairs`, `PairBound`); the rest are `RuleSpec`. `HitSz sz toks pos` (`LambdaBase.lean`) is `HitOk` for a hit whose size `sz value` (the number of list entries, `vecSz`, `slashSz`, `starSz`) fits between the start and the end of the match: a loop that builds a sequence of `n` entries from `n` tokens needs it for the capacity of `seq_extend` and `add_list`, and `HitSz.hitEnd` gives back `HitEnd`. `Total.lean` was split because the lambda totality lemmas made it take 196 s: `TotalBase.lean` holds `AllD` and every lemma that does not mention a lambda function, `LambdaTotal.lean` (218 lines) the loops and the `parse_lambdef_total` family, and `Total.lean` (2416 lines, 2916 before) the induction `allD` and `parse_total`. The proofs: `make_arguments_means` and `finish_parameters_means` (`LambdaParamsMake.lean`, `LambdaParamsFinish.lean`) prove that the `Arguments` node built from the five parts means `Spec.arguments` of the content lists, through `arguments_means` and the `*_content` lemmas of the pair helpers; `LambdaParams*` has one file per alternative of `lambda_parameters` (`LambdaParamsAlt0` to `Alt4`) and the node and action helpers they share; `LambdaFollowAlt.lean` proves the `','` then `&':'` alternatives of `Follow` for `lambda_param_no_default` and `lambda_slash_no_default`. `lambdef` is `LambdaDef*.lean`: the optional `[lambda_params]` is an `opt (ref ..)` in the specification, lifted by `lift_opt_some` and `lift_opt_none` (`agree_bind` over `optRefK`, as `lift_ref` does for a plain reference), and the rest of the rule after the optional is `lambdefTail`, a definition equal to the Rust by `rfl` (`LambdaDefTail.lean`) whose two cases, parameters present (`lambdef_tail_some`) and absent (`lambdef_tail_none`), are separate theorems because the absent case builds the empty `Arguments` node. That node ranges over an empty match, so `make_arguments_means` (which needs `start < end`) does not apply: `empty_arguments_means` and `add_node_empty` (`LambdaEmptyArgs.lean`) prove that it means `.arguments [] [] none [] [] none [] (extra toks (p + 1) (p + 1))` through `end_offset_solid` and `extra_eq_solidStop`, which is what `lambdefAction` says. `Spec/Examples.lean` has two lambda examples (`lambda: x`, `lambda x: x`) checked by `decide +kernel`. Traps: a field of `AllSpec` named `expression` makes `expression.parse_lambdef` in a later field a projection, so the fields name the functions as `parser.expression.parse_lambdef`; `lco_err` already exists for `AgreesL` (the new one for `Agrees` is `lco_errN`); `step with ... as ⟨r, s, t1, ..., t6⟩` cannot destructure an `AltPost`, which is a definition: name the post and `obtain` it.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of

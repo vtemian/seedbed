@@ -141,6 +141,18 @@ example : (match check "raise X from Y" [(.KwRaise, 0, 5), (.Name, 6, 7), (.KwFr
     | _ => false) = true := by
   decide +kernel
 
+example : (match check "lambda: x" [(.KwLambda, 0, 6), (.Colon, 6, 7), (.Name, 8, 9), (.Newline, 9, 9), (.EndOfFile, 9, 9)] with
+    | some (.matched (.node (.module [.expr (.lambda (.arguments [] [] none [] [] none [] ⟨6, 6⟩)
+        (.name .Load ⟨8, 9⟩) ⟨0, 9⟩) ⟨0, 9⟩])) 5) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "lambda x: x" [(.KwLambda, 0, 6), (.Name, 7, 8), (.Colon, 8, 9), (.Name, 10, 11), (.Newline, 11, 11), (.EndOfFile, 11, 11)] with
+    | some (.matched (.node (.module [.expr (.lambda (.arguments [] [.arg ⟨7, 8⟩] none [] [] none [] ⟨7, 8⟩)
+        (.name .Load ⟨10, 11⟩) ⟨0, 11⟩) ⟨0, 11⟩])) 6) => true
+    | _ => false) = true := by
+  decide +kernel
+
 example : (match check "True" [(.KwTrue, 0, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
     | some (.matched (.node (.module [.expr (.constant .True ⟨0, 4⟩) ⟨0, 4⟩])) 3) => true
     | _ => false) = true := by

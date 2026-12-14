@@ -54,6 +54,17 @@ import Proofs.Parser.TstringFmtField
 import Proofs.Parser.TstringFullStep
 import Proofs.Parser.TstringWholeStep
 import Proofs.Parser.TstringSpecs
+import Proofs.Parser.LambdaDef
+import Proofs.Parser.LambdaDefaultStep
+import Proofs.Parser.LambdaParamStep
+import Proofs.Parser.LambdaNoDefaultStep
+import Proofs.Parser.LambdaSlashRule
+import Proofs.Parser.LambdaWithDefaultStep
+import Proofs.Parser.LambdaMaybeStep
+import Proofs.Parser.LambdaSlashDefRule
+import Proofs.Parser.LambdaStarEtcRule
+import Proofs.Parser.LambdaParametersRule
+import Proofs.Parser.LambdaParamsStep
 open Aeneas Aeneas.Std Result
 open seedbed_python seedbed_python.parser
 
@@ -139,6 +150,18 @@ structure AllSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
   tstring_full_format_spec : RuleSpec st toks src .tstring_full_format_spec parser.string.parse_tstring_full_format_spec b
   tstring_format_spec : RuleSpec st toks src .tstring_format_spec parser.string.parse_tstring_format_spec b
   tstring_format_spec_replacement_field : RuleSpec st toks src .tstring_format_spec_replacement_field parser.string.parse_tstring_format_spec_replacement_field b
+  lambdef : RuleSpec st toks src .lambdef parser.expression.parse_lambdef b
+  default : RuleSpec st toks src .default parser.parameter.parse_default b
+  lambda_params : RuleSpec st toks src .lambda_params parser.lambda.parse_lambda_params b
+  lambda_parameters : RuleSpec st toks src .lambda_parameters parser.lambda.parse_lambda_parameters b
+  lambda_slash_no_default : ListSpec st toks src .lambda_slash_no_default parser.lambda.parse_lambda_slash_no_default b
+  lambda_slash_with_default : SpecG st toks src .lambda_slash_with_default parser.lambda.parse_lambda_slash_with_default b
+  lambda_star_etc : SpecG st toks src .lambda_star_etc parser.lambda.parse_lambda_star_etc b
+  lambda_kwds : RuleSpec st toks src .lambda_kwds parser.lambda.parse_lambda_kwds b
+  lambda_param_no_default : RuleSpec st toks src .lambda_param_no_default parser.lambda.parse_lambda_param_no_default b
+  lambda_param_with_default : SpecG st toks src .lambda_param_with_default parser.lambda.parse_lambda_param_with_default b
+  lambda_param_maybe_default : SpecG st toks src .lambda_param_maybe_default parser.lambda.parse_lambda_param_maybe_default b
+  lambda_param : RuleSpec st toks src .lambda_param parser.lambda.parse_lambda_param b
 
 theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (hs : StubsAgree st toks src) : ∀ b : Usize, AllSpec st toks src b := by
@@ -159,7 +182,7 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_pass_stmt_rule_step st toks src b hr,
         parse_star_expressions_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_expression),
         parse_star_expression_step st toks src b hr (fun c h => (ih c (by scalar_tac)).bitwise_or) (fun c h => (ih c (by scalar_tac)).expression),
-        parse_expression_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression) (fun c h => (ih c (by scalar_tac)).disjunction) (fun c h => (ih c (by scalar_tac)).disjunction) (fun c _ => hs.lambdef c),
+        parse_expression_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression) (fun c h => (ih c (by scalar_tac)).disjunction) (fun c h => (ih c (by scalar_tac)).disjunction) (fun c h => (ih c (by scalar_tac)).lambdef),
         parse_disjunction_step st toks src b hr (fun c h => (ih c (by scalar_tac)).conjunction),
         parse_conjunction_step st toks src b hr (fun c h => (ih c (by scalar_tac)).inversion),
         parse_inversion_step st toks src b hr (fun c h => (ih c (by scalar_tac)).inversion) (fun c h => (ih c (by scalar_tac)).comparison),
@@ -228,7 +251,19 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_tstring_replacement_field_step st toks src b hr (fun c h => (ih c (by scalar_tac)).annotated_rhs) (fun c h => (ih c (by scalar_tac)).fstring_conversion) (fun c h => (ih c (by scalar_tac)).tstring_full_format_spec),
         parse_tstring_full_format_spec_step hr.1 st toks src b hr (fun c h => (ih c (by scalar_tac)).tstring_format_spec),
         parse_tstring_format_spec_step st toks src b hr (fun c h => (ih c (by scalar_tac)).tstring_format_spec_replacement_field),
-        parse_tstring_format_spec_replacement_field_step st toks src b hr (fun c h => (ih c (by scalar_tac)).annotated_rhs) (fun c h => (ih c (by scalar_tac)).fstring_conversion) (fun c h => (ih c (by scalar_tac)).tstring_full_format_spec)⟩
+        parse_tstring_format_spec_replacement_field_step st toks src b hr (fun c h => (ih c (by scalar_tac)).annotated_rhs) (fun c h => (ih c (by scalar_tac)).fstring_conversion) (fun c h => (ih c (by scalar_tac)).tstring_full_format_spec),
+        parse_lambdef_step st toks src b hr (fun c h => (ih c (by scalar_tac)).lambda_params) (fun c h => (ih c (by scalar_tac)).expression),
+        parse_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
+        parse_lambda_params_step st toks src b (fun c h => (ih c (by scalar_tac)).lambda_parameters),
+        parse_lambda_parameters_step st toks src b hr (fun c h => (ih c (by scalar_tac)).lambda_slash_no_default) (fun c h => (ih c (by scalar_tac)).lambda_param_no_default) (fun c h => (ih c (by scalar_tac)).lambda_param_with_default) (fun c h => (ih c (by scalar_tac)).lambda_slash_with_default) (fun c h => (ih c (by scalar_tac)).lambda_star_etc),
+        parse_lambda_slash_no_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).lambda_param_no_default),
+        parse_lambda_slash_with_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).lambda_param_no_default) (fun c h => (ih c (by scalar_tac)).lambda_param_with_default),
+        parse_lambda_star_etc_step st toks src b hr (fun c h => (ih c (by scalar_tac)).lambda_param_no_default) (fun c h => (ih c (by scalar_tac)).lambda_param_maybe_default) (fun c h => (ih c (by scalar_tac)).lambda_kwds),
+        parse_lambda_kwds_step st toks src b hr (fun c h => (ih c (by scalar_tac)).lambda_param_no_default),
+        parse_lambda_param_no_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).lambda_param),
+        parse_lambda_param_with_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).lambda_param) (fun c h => (ih c (by scalar_tac)).default),
+        parse_lambda_param_maybe_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).lambda_param) (fun c h => (ih c (by scalar_tac)).default),
+        parse_lambda_param_step st toks src b hr⟩
   exact fun b => key b.val b rfl
 
 theorem parse_file_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -625,5 +660,65 @@ theorem parse_tstring_format_spec_replacement_field_spec (st : Spec.Stubs) (toks
     (hr : Room toks) (hs : StubsAgree st toks src) :
     ∀ b, RuleSpec st toks src .tstring_format_spec_replacement_field parser.string.parse_tstring_format_spec_replacement_field b :=
   fun b => (allSpec st toks src hr hs b).tstring_format_spec_replacement_field
+
+theorem parse_lambdef_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .lambdef expression.parse_lambdef b :=
+  fun b => (allSpec st toks src hr hs b).lambdef
+
+theorem parse_default_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .default parameter.parse_default b :=
+  fun b => (allSpec st toks src hr hs b).default
+
+theorem parse_lambda_params_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .lambda_params lambda.parse_lambda_params b :=
+  fun b => (allSpec st toks src hr hs b).lambda_params
+
+theorem parse_lambda_parameters_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .lambda_parameters lambda.parse_lambda_parameters b :=
+  fun b => (allSpec st toks src hr hs b).lambda_parameters
+
+theorem parse_lambda_slash_no_default_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, ListSpec st toks src .lambda_slash_no_default lambda.parse_lambda_slash_no_default b :=
+  fun b => (allSpec st toks src hr hs b).lambda_slash_no_default
+
+theorem parse_lambda_slash_with_default_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, SpecG st toks src .lambda_slash_with_default lambda.parse_lambda_slash_with_default b :=
+  fun b => (allSpec st toks src hr hs b).lambda_slash_with_default
+
+theorem parse_lambda_star_etc_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, SpecG st toks src .lambda_star_etc lambda.parse_lambda_star_etc b :=
+  fun b => (allSpec st toks src hr hs b).lambda_star_etc
+
+theorem parse_lambda_kwds_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .lambda_kwds lambda.parse_lambda_kwds b :=
+  fun b => (allSpec st toks src hr hs b).lambda_kwds
+
+theorem parse_lambda_param_no_default_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .lambda_param_no_default lambda.parse_lambda_param_no_default b :=
+  fun b => (allSpec st toks src hr hs b).lambda_param_no_default
+
+theorem parse_lambda_param_with_default_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, SpecG st toks src .lambda_param_with_default lambda.parse_lambda_param_with_default b :=
+  fun b => (allSpec st toks src hr hs b).lambda_param_with_default
+
+theorem parse_lambda_param_maybe_default_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, SpecG st toks src .lambda_param_maybe_default lambda.parse_lambda_param_maybe_default b :=
+  fun b => (allSpec st toks src hr hs b).lambda_param_maybe_default
+
+theorem parse_lambda_param_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .lambda_param lambda.parse_lambda_param b :=
+  fun b => (allSpec st toks src hr hs b).lambda_param
 
 end seedbed_python.parser

@@ -50,6 +50,10 @@ inductive Node where
   | ext (kind : String) (children : List Node) (span : Span)
   | formatted (value : Node) (conversion : Nat) (format : Option Node) (span : Span)
   | interpolation (value : Node) (conversion : Nat) (format : Option Node) (span : Span)
+  | arg (span : Span)
+  | arguments (posonly args : List Node) (vararg : Option Node) (kwonly : List Node)
+      (kwDefaults : List (Option Node)) (kwarg : Option Node) (defaults : List Node) (span : Span)
+  | lambda (args body : Node) (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -58,6 +62,9 @@ inductive Value where
   | args (args keywords : List Node)
   | pair (key : Option Node) (value : Node)
   | pairs (keys : List (Option Node)) (values : List Node)
+  | param (arg : Node) (value : Option Node)
+  | slashDefaults (plain : List Node) (pairs : List (Node × Option Node))
+  | starEtc (vararg : Option Node) (kwonly : List (Node × Option Node)) (kwarg : Option Node)
   | none
 
 def isLayoutKind : TokenKind → Bool
@@ -767,6 +774,98 @@ def tstringFieldAction (src : List Nat) (toks : List Tok) (sp : Span) : PTree Va
     .node (interpolationNode src toks sp v (isSome' eq) (optNode conv) (optNode format) close)
   | _ => .none
 
+def pairOf : PTree Value → Option (Node × Option Node)
+  | .val (.param a d) => some (a, d)
+  | _ => none
+
+def pairsOf : List (PTree Value) → List (Node × Option Node)
+  | [] => []
+  | t :: rest =>
+    match pairOf t with
+    | some p => p :: pairsOf rest
+    | none => pairsOf rest
+
+def namesOf (ps : List (Node × Option Node)) : List Node := ps.map (fun p => p.1)
+
+def defaultsOf (ps : List (Node × Option Node)) : List Node := ps.filterMap (fun p => p.2)
+
+def starParts : PTree Value → Option Node × List (Node × Option Node) × Option Node
+  | .opt (some (.val (.starEtc v k w))) => (v, k, w)
+  | _ => (none, [], none)
+
+def argumentsNode (sp : Span) (without slashPlain : List Node)
+    (slashPairs : List (Node × Option Node)) (plain : List Node)
+    (pairs : List (Node × Option Node)) (star : PTree Value) : Node :=
+  let parts := starParts star
+  .arguments (without ++ slashPlain ++ namesOf slashPairs) (plain ++ namesOf pairs) parts.1
+    (namesOf parts.2.1) (parts.2.1.map (fun p => p.2)) parts.2.2
+    (defaultsOf slashPairs ++ defaultsOf pairs) sp
+
+def lambdaParametersAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.nodes a), .list b, .list c, d]) =>
+    .node (argumentsNode sp a [] [] (nodesOf b) (pairsOf c) d)
+  | .alt 1 (.seq [.val (.slashDefaults a ps), .list b, d]) =>
+    .node (argumentsNode sp [] a ps [] (pairsOf b) d)
+  | .alt 2 (.seq [.list a, .list b, d]) =>
+    .node (argumentsNode sp [] [] [] (nodesOf a) (pairsOf b) d)
+  | .alt 3 (.seq [.list a, d]) => .node (argumentsNode sp [] [] [] [] (pairsOf a) d)
+  | .alt 4 (.seq [d]) => .node (argumentsNode sp [] [] [] [] [] (.opt (some d)))
+  | _ => .none
+
+def lambdaSlashNoDefaultAction : PTree Value → Value
+  | .alt 0 (.seq [.list a, .tok _, .tok _]) => .nodes (nodesOf a)
+  | .alt 1 (.seq [.list a, .tok _, .empty]) => .nodes (nodesOf a)
+  | _ => .none
+
+def lambdaSlashWithDefaultAction : PTree Value → Value
+  | .alt 0 (.seq [.list a, .list b, .tok _, .tok _]) => .slashDefaults (nodesOf a) (pairsOf b)
+  | .alt 1 (.seq [.list a, .list b, .tok _, .empty]) => .slashDefaults (nodesOf a) (pairsOf b)
+  | _ => .none
+
+def lambdaStarEtcAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node a), .list b, k]) => .starEtc (some a) (pairsOf b) (optNode k)
+  | .alt 1 (.seq [.tok _, .tok _, .list b, k]) => .starEtc none (pairsOf b) (optNode k)
+  | .alt 2 (.seq [.val (.node k)]) => .starEtc none [] (some k)
+  | _ => .none
+
+def lambdaKwdsAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node a)]) => .node a
+  | _ => .none
+
+def lambdaParamNoDefaultAction : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .tok _]) => .node a
+  | .alt 1 (.seq [.val (.node a), .empty]) => .node a
+  | _ => .none
+
+def lambdaParamWithDefaultAction : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .val (.node d), .tok _]) => .param a (some d)
+  | .alt 1 (.seq [.val (.node a), .val (.node d), .empty]) => .param a (some d)
+  | _ => .none
+
+def lambdaParamMaybeDefaultAction : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), d, .tok _]) => .param a (optNode d)
+  | .alt 1 (.seq [.val (.node a), d, .empty]) => .param a (optNode d)
+  | _ => .none
+
+def lambdaParamAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _]) => .node (.arg sp)
+  | _ => .none
+
+def lambdaParamsAction : PTree Value → Value
+  | .alt 0 (.seq [.val v]) => v
+  | _ => .none
+
+def defaultAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node e)]) => .node e
+  | _ => .none
+
+def lambdefAction (toks : List Tok) (p : Nat) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .opt (some (.val (.node a))), .tok _, .val (.node b)]) =>
+    .node (.lambda a b sp)
+  | .alt 0 (.seq [.tok _, .opt none, .tok _, .val (.node b)]) =>
+    .node (.lambda (.arguments [] [] none [] [] none [] (extra toks (p + 1) (p + 1))) b sp)
+  | _ => .none
+
 def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
@@ -838,6 +937,18 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .tstring_full_format_spec => tstringFullFormatSpecAction src toks p sp t
   | .tstring_replacement_field => tstringFieldAction src toks sp t
   | .tstring_format_spec_replacement_field => fstringFieldAction src toks sp t
+  | .lambdef => lambdefAction toks p sp t
+  | .lambda_params => lambdaParamsAction t
+  | .lambda_parameters => lambdaParametersAction sp t
+  | .lambda_slash_no_default => lambdaSlashNoDefaultAction t
+  | .lambda_slash_with_default => lambdaSlashWithDefaultAction t
+  | .lambda_star_etc => lambdaStarEtcAction t
+  | .lambda_kwds => lambdaKwdsAction t
+  | .lambda_param_no_default => lambdaParamNoDefaultAction t
+  | .lambda_param_with_default => lambdaParamWithDefaultAction t
+  | .lambda_param_maybe_default => lambdaParamMaybeDefaultAction t
+  | .lambda_param => lambdaParamAction sp t
+  | .default => defaultAction t
   | .compare_op_bitwise_or_pair => compareOperatorAction t
   | .eq_bitwise_or => comparePairAction .Eq 1 t
   | .noteq_bitwise_or => comparePairAction .NotEq 1 t

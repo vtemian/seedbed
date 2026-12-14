@@ -1,7 +1,8 @@
 use super::{
     Parser, RuleValue, Step, argument, compound, comprehension, definition, display, expression,
-    from_arguments, from_comparison, from_node, from_nodes, from_pair, from_pairs, import, lambda,
-    parameter, pattern, statement, string, target, type_param,
+    from_arguments, from_comparison, from_node, from_nodes, from_pair, from_pairs, from_parameter,
+    from_slash_defaults, from_star_parameters, import, lambda, parameter, pattern, statement,
+    string, target, type_param,
 };
 
 #[derive(Clone, Copy)]
@@ -443,25 +444,25 @@ impl LambdaRule {
             Self::LambdaParameters => {
                 from_node(lambda::parse_lambda_parameters(source, state, pos, budget))
             }
-            Self::LambdaSlashNoDefault => from_node(lambda::parse_lambda_slash_no_default(
+            Self::LambdaSlashNoDefault => from_nodes(lambda::parse_lambda_slash_no_default(
                 source, state, pos, budget,
             )),
-            Self::LambdaSlashWithDefault => from_node(lambda::parse_lambda_slash_with_default(
-                source, state, pos, budget,
-            )),
+            Self::LambdaSlashWithDefault => from_slash_defaults(
+                lambda::parse_lambda_slash_with_default(source, state, pos, budget),
+            ),
             Self::LambdaStarEtc => {
-                from_node(lambda::parse_lambda_star_etc(source, state, pos, budget))
+                from_star_parameters(lambda::parse_lambda_star_etc(source, state, pos, budget))
             }
             Self::LambdaKwds => from_node(lambda::parse_lambda_kwds(source, state, pos, budget)),
             Self::LambdaParamNoDefault => from_node(lambda::parse_lambda_param_no_default(
                 source, state, pos, budget,
             )),
-            Self::LambdaParamWithDefault => from_node(lambda::parse_lambda_param_with_default(
-                source, state, pos, budget,
-            )),
-            Self::LambdaParamMaybeDefault => from_node(lambda::parse_lambda_param_maybe_default(
-                source, state, pos, budget,
-            )),
+            Self::LambdaParamWithDefault => from_parameter(
+                lambda::parse_lambda_param_with_default(source, state, pos, budget),
+            ),
+            Self::LambdaParamMaybeDefault => from_parameter(
+                lambda::parse_lambda_param_maybe_default(source, state, pos, budget),
+            ),
             Self::LambdaParam => from_node(lambda::parse_lambda_param(source, state, pos, budget)),
         }
     }
