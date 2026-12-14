@@ -254,6 +254,14 @@ pub(super) fn node_start(state: &Parser, id: NodeId) -> usize {
     state.arena.nodes[index].range.start
 }
 
+pub(super) fn node_text_range(state: &Parser, id: NodeId) -> TextRange {
+    let index = widen(id.0);
+    if index >= state.arena.nodes.len() {
+        return TextRange { start: 0, end: 0 };
+    }
+    state.arena.nodes[index].range
+}
+
 pub(super) struct ArgumentParts {
     pub(super) slash_without_default: Vec<NodeId>,
     pub(super) slash_with_default: Option<SlashWithDefault>,

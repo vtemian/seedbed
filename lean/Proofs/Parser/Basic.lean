@@ -27,6 +27,7 @@ def memoAt (row : MemoRow) : Memoized → Memo
   | .TargetWithStarAtom => row.target_with_star_atom
   | .TPrimary => row.t_primary
   | .DelTarget => row.del_target
+  | .DottedName => row.dotted_name
 
 def MemoFits (len count i : Nat) : Memo → Prop
   | .Matched node e => node.val < count ∧ i ≤ e.val ∧ e.val ≤ len
@@ -34,7 +35,7 @@ def MemoFits (len count i : Nat) : Memo → Prop
   | .Unknown => True
 
 def Room (toks : alloc.vec.Vec token.Token) : Prop :=
-  U32.max < Usize.max ∧ toks.val.length + 2 ≤ Usize.max
+  U32.max < Usize.max ∧ toks.val.length + 2 ≤ Usize.max ∧ 3 * toks.val.length ≤ U32.max
 
 def Good (toks : alloc.vec.Vec token.Token) (s : Parser) : Prop :=
   s.tokens = toks ∧ ∀ i (h : i < s.memo.val.length) rule,
@@ -347,6 +348,7 @@ theorem row_put_spec (P : Memo → Prop) (row : MemoRow) (rule : Memoized) (e : 
     | exact hrow .Sum | exact hrow .Term | exact hrow .Primary | exact hrow .Strings
     | exact hrow .Tstring | exact hrow .StarTarget | exact hrow .TargetWithStarAtom
     | exact hrow .TPrimary | exact hrow .DelTarget
+    | exact hrow .DottedName
 
 @[step]
 theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)

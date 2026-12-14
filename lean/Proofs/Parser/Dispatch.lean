@@ -77,7 +77,9 @@ attribute [step] parse_file_total parse_star_expressions_total parse_star_expres
   parse_single_subscript_attribute_target_total parse_del_targets_total parse_del_target_total
   parse_del_t_atom_total parse_assignment_total parse_return_stmt_total parse_break_stmt_total
   parse_continue_stmt_total parse_del_stmt_total parse_yield_stmt_total parse_assert_stmt_total
-  parse_type_alias_total
+  parse_type_alias_total parse_import_stmt_total parse_import_name_total parse_import_from_total
+  parse_import_from_targets_total parse_import_from_as_names_total parse_import_from_as_name_total
+  parse_dotted_as_names_total parse_dotted_as_name_total parse_dotted_name_total
 
 @[step]
 theorem from_node_spec (step : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) :

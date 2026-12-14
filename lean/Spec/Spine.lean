@@ -118,10 +118,17 @@ def Rule.written : Rule → Option (Peg Rule)
   | .del_targets => some Body.del_targets
   | .del_target => some Body.del_target
   | .del_t_atom => some Body.del_t_atom
+  | .import_stmt => some Body.import_stmt
+  | .import_name => some Body.import_name
+  | .import_from => some Body.import_from
+  | .import_from_targets => some Body.import_from_targets
+  | .import_from_as_names => some Body.import_from_as_names
+  | .import_from_as_name => some Body.import_from_as_name
+  | .dotted_as_names => some Body.dotted_as_names
+  | .dotted_as_name => some Body.dotted_as_name
+  | .dotted_name => some Body.dotted_name
   | .compound_stmt
-  | .import_stmt
-  | .import_name | .import_from | .import_from_targets | .import_from_as_names
-  | .import_from_as_name | .dotted_as_names | .dotted_as_name | .dotted_name | .block
+  | .block
   | .decorators | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
   | .parameters | .slash_no_default | .slash_with_default | .star_etc | .kwds
   | .param_no_default | .param_no_default_star_annotation | .param_with_default

@@ -86,10 +86,14 @@ theorem start_parser_correct (tokens : Slice token.Token) (h32 : U32.max < Usize
           Spec.endsWithEndOfFile (specToks p.tokens) = true ∧ Good p.tokens p ∧ Room p.tokens ∧
           p = ⟨p.tokens, emptyTree, p.memo⟩ ∧ AllUnknown p.memo.val ∧
           p.memo.val.length = p.tokens.val.length
-      | .Err e => (∃ o, e = .InvalidSyntax o) ∧
-          Spec.endsWithEndOfFile ((tokens.val.map specTok).filter Spec.isSignificant) = false ⦄ := by
+      | .Err e => e = .TooLarge ∨ ((∃ o, e = .InvalidSyntax o) ∧
+          Spec.endsWithEndOfFile ((tokens.val.map specTok).filter Spec.isSignificant) = false) ⦄ := by
   unfold start_parser
   step with significant_tokens_eq as ⟨sig, hsig⟩
+  split
+  · simp
+  rename_i hsmall
+  simp only [parser.MAX_TOKENS] at hsmall
   step with ends_with_eq as ⟨b, hb⟩
   have e : (tokens.val.map specTok).filter Spec.isSignificant = sig.val.map specTok := by
     rw [hsig, List.filter_map]
@@ -104,13 +108,13 @@ theorem start_parser_correct (tokens : Slice token.Token) (h32 : U32.max < Usize
       rw [hsig]; exact List.length_filter_le _ _
     have hmlen : memo.val.length = sig.val.length := by
       simpa using hml
-    refine ⟨hsig, hc, ⟨rfl, fun i hi rule => ?_⟩, ⟨h32, by scalar_tac⟩, hmu, hmlen⟩
+    refine ⟨hsig, hc, ⟨rfl, fun i hi rule => ?_⟩, ⟨h32, by scalar_tac, by scalar_tac⟩, hmu, hmlen⟩
     simp only [] at hi ⊢
     rw [hmu i hi rule]
     trivial
   · rename_i hbf
     simp only [WP.spec_ok]
-    refine ⟨⟨_, rfl⟩, ?_⟩
+    refine Or.inr ⟨⟨_, rfl⟩, ?_⟩
     rw [e]
     simpa [hb] using hbf
 

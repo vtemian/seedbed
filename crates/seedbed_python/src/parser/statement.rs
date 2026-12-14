@@ -4,6 +4,7 @@ use super::action::{
     add_list, finish, node_range, seq_extend, singleton_range, singleton_seq, store_name,
 };
 use super::expression::{parse_expression, parse_star_expressions, parse_yield_expr};
+use super::import::{parse_import_from, parse_import_name};
 use super::target::{
     parse_del_targets, parse_single_subscript_attribute_target, parse_single_target,
     parse_star_targets,
@@ -371,12 +372,17 @@ pub(super) fn parse_type_alias(
 }
 
 pub(super) fn parse_import_stmt(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_import_name(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_import_from(source, state, pos, budget)
 }
 
 pub(super) fn parse_raise_stmt(

@@ -59,6 +59,13 @@ impl Dump<'_> {
         }
     }
 
+    fn identifier_text(&self, range: TextRange) -> String {
+        self.text(range)
+            .chars()
+            .filter(|found| !found.is_whitespace() && *found != '\\')
+            .collect()
+    }
+
     fn node(&mut self, depth: usize, label: &str, id: NodeId) {
         let found = usize::try_from(id.0)
             .ok()
@@ -154,7 +161,7 @@ impl Dump<'_> {
     fn identifiers(&mut self, depth: usize, label: &str, list: IdentifierList) {
         let items = slice(&self.tree.identifiers, list.start, list.len);
         for (index, range) in self.list(depth, label, items).into_iter().enumerate() {
-            let text = self.text(range);
+            let text = self.identifier_text(range);
             self.line(depth + 1, &index.to_string(), &text);
         }
     }
@@ -181,14 +188,22 @@ impl Dump<'_> {
         self.line(depth, label, &text);
     }
 
+    fn optional_identifier(&mut self, depth: usize, label: &str, range: Option<TextRange>) {
+        let text = match range {
+            Some(range) => self.identifier_text(range),
+            None => String::from("None"),
+        };
+        self.line(depth, label, &text);
+    }
+
     fn value(&mut self, depth: usize, label: &str, value: &Value) {
         match *value {
             Value::Node(id) => self.node(depth, label, id),
             Value::OptionalNode(id) => self.optional_node(depth, label, id),
             Value::Nodes(list) => self.nodes(depth, label, list),
             Value::OptionalNodes(list) => self.optional_nodes(depth, label, list),
-            Value::Identifier(range) => self.optional_text(depth, label, Some(range)),
-            Value::OptionalIdentifier(range) => self.optional_text(depth, label, range),
+            Value::Identifier(range) => self.optional_identifier(depth, label, Some(range)),
+            Value::OptionalIdentifier(range) => self.optional_identifier(depth, label, range),
             Value::Identifiers(list) => self.identifiers(depth, label, list),
             Value::Constant(literal) => {
                 let kind = literal_kind_name(literal.kind);

@@ -24,6 +24,7 @@ use crate::tree::{CmpOperator, NodeId, Operator, Tree};
 use dispatch::Rule;
 
 const MAX_DEPTH: usize = 800;
+const MAX_TOKENS: usize = 1_431_655_765;
 
 struct Parser {
     tokens: Vec<Token>,
@@ -89,6 +90,7 @@ enum Memoized {
     TargetWithStarAtom,
     TPrimary,
     DelTarget,
+    DottedName,
 }
 
 #[derive(Clone, Copy)]
@@ -114,6 +116,7 @@ struct MemoRow {
     target_with_star_atom: Memo,
     t_primary: Memo,
     del_target: Memo,
+    dotted_name: Memo,
 }
 
 #[derive(Clone, Copy)]
@@ -125,6 +128,8 @@ enum Separated {
     SemiSimpleStmt,
     CommaSliceOrStarred,
     CommaArgument,
+    CommaDottedAsName,
+    CommaImportFromAsName,
 }
 
 pub enum RuleValue {
@@ -149,6 +154,9 @@ pub struct RuleMatch {
 
 fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
     let significant = significant_tokens(tokens);
+    if significant.len() > MAX_TOKENS {
+        return Err(ParseError::TooLarge);
+    }
     if !ends_with_end_of_file(&significant) {
         return Err(ParseError::InvalidSyntax { offset: 0 });
     }
@@ -334,6 +342,7 @@ fn empty_row() -> MemoRow {
         target_with_star_atom: Memo::Unknown,
         t_primary: Memo::Unknown,
         del_target: Memo::Unknown,
+        dotted_name: Memo::Unknown,
     }
 }
 
@@ -464,6 +473,7 @@ fn row_get(row: &MemoRow, rule: Memoized) -> Memo {
         Memoized::TargetWithStarAtom => row.target_with_star_atom,
         Memoized::TPrimary => row.t_primary,
         Memoized::DelTarget => row.del_target,
+        Memoized::DottedName => row.dotted_name,
     }
 }
 
@@ -491,6 +501,7 @@ fn row_put(row: &MemoRow, rule: Memoized, entry: Memo) -> MemoRow {
         Memoized::TargetWithStarAtom => row.target_with_star_atom = entry,
         Memoized::TPrimary => row.t_primary = entry,
         Memoized::DelTarget => row.del_target = entry,
+        Memoized::DottedName => row.dotted_name = entry,
     }
     row
 }
@@ -619,6 +630,7 @@ fn memo_dispatch(
         }
         Memoized::TPrimary => target::t_primary_raw(source, state, pos, budget),
         Memoized::DelTarget => target::del_target_raw(source, state, pos, budget),
+        Memoized::DottedName => import::dotted_name_raw(source, state, pos, budget),
     }
 }
 
@@ -628,7 +640,10 @@ fn separator(which: Separated) -> TokenKind {
         Separated::OrConjunction => TokenKind::KwOr,
         Separated::AndInversion => TokenKind::KwAnd,
         Separated::SemiSimpleStmt => TokenKind::Semi,
-        Separated::CommaSliceOrStarred | Separated::CommaArgument => TokenKind::Comma,
+        Separated::CommaSliceOrStarred
+        | Separated::CommaArgument
+        | Separated::CommaDottedAsName
+        | Separated::CommaImportFromAsName => TokenKind::Comma,
     }
 }
 
@@ -653,6 +668,10 @@ fn separated_item(
         Separated::SemiSimpleStmt => statement::parse_simple_stmt(source, state, next, budget),
         Separated::CommaSliceOrStarred => expression::slice_or_starred(source, state, next, budget),
         Separated::CommaArgument => argument::argument_item(source, state, next, budget),
+        Separated::CommaDottedAsName => import::parse_dotted_as_name(source, state, next, budget),
+        Separated::CommaImportFromAsName => {
+            import::parse_import_from_as_name(source, state, next, budget)
+        }
     }
 }
 

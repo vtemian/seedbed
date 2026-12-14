@@ -89,12 +89,13 @@ abbrev emptyTree : tree.Tree :=
 theorem start_state (st : Spec.Stubs) (src : Slice U8)
     (tokens : alloc.vec.Vec token.Token) (memo : alloc.vec.Vec MemoRow)
     (hu : AllUnknown memo.val)
-    (h32 : U32.max < Usize.max) (hlen : tokens.val.length + 2 ≤ Usize.max) :
+    (h32 : U32.max < Usize.max) (hlen : tokens.val.length + 2 ≤ Usize.max)
+    (h3 : 3 * tokens.val.length ≤ U32.max) :
     let s : Parser := ⟨tokens, emptyTree, memo⟩
     Good tokens s ∧ Room tokens ∧
       MemoCorrect st (specSrc src) (specToks tokens) noSeeds (viewOf s) s.memo.val ∧
       MemoSolid tokens s.memo.val := by
-  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, hlen⟩, MemoCorrect.unknown _ _ _ _ _ hu,
+  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, hlen, h3⟩, MemoCorrect.unknown _ _ _ _ _ hu,
     fun i hi rule node e he => ?_⟩
   · simp only [] at hi ⊢
     rw [hu i hi rule]
@@ -107,10 +108,14 @@ theorem start_parser_spec (tokens : Slice token.Token) (h32 : U32.max < Usize.ma
     start_parser tokens ⦃ r => ∀ p, r = .Ok p → Good p.tokens p ∧ Room p.tokens ⦄ := by
   unfold start_parser
   step as ⟨k, hk⟩
+  split
+  · simp
+  rename_i hsmall
+  simp only [parser.MAX_TOKENS] at hsmall
   step*
   intro p hp
   cases hp
-  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, by scalar_tac⟩⟩
+  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, by scalar_tac, by scalar_tac⟩⟩
   simp only [] at hi ⊢
   rw [memo_post1 i hi rule]
   trivial
