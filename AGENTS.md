@@ -322,8 +322,8 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   (deepest accepted levels): `lambda: lambda: ...` 388: 705; `lambda x=lambda x=...: x: x` 110 and
   `lambda *, x=` 110: 753 and 721; `lambda a, /, x=` 129: 801; `(lambda: (lambda: ...` 35: 849;
   `f(lambda: f(lambda: ...` 40: 929; `f(a=lambda: ...` 35: 945; `x | (lambda: ` 35: 881; `x < (lambda x=` 26:
-  817. The worst is 945, within the 1024 KiB half of a 2 MiB thread, so `MAX_DEPTH` and the 38
-  parentheses are unchanged; the tests pin the first six shapes.
+  817. The worst of the lambda shapes is 945 (the parser's worst stays `f(f(...))`), within the 1024 KiB half of a 2 MiB thread, so `MAX_DEPTH` and the 38
+  parentheses are unchanged; the tests pin seven shapes (not `x | (lambda: ` and `x < (lambda x=`).
   Measured at 800 on a spawned thread, smallest stack that does not overflow, in KiB (deepest
   accepted levels): `f(f(...))` 45 and `f(x)(f(x)(...` 45: 963 (966 after the string rules); `f(*` 40, `f(**` 38, `f(a=` 38: 947;
   `x[x[...` 43: 932; `x | (` 38: 885; parentheses 38 and `x < (` 35: 870; `{**` 55: 870; `[` 36:
@@ -1460,6 +1460,7 @@ Known gaps:
 - The offset of `InvalidSyntax` is the start of the first unparsed statement, not CPython's
   furthest token; the refusal pass computes it (`FileRefusal.lean`) and the spec says nothing about
   it.
+- `Means` does not check `Arg.arg` (the identifier range), `Arg.annotation` or the fields of `Arguments` beyond what `meaning` reads and the node spans; the Rust leaves `annotation` and `type_comment` as `None`.
 - `Means` does not check `Name.id`, `Constant.kind` and `Module.type_ignores`, so a tree with the
   wrong identifier, kind or type-ignore list can still `Means` the spec's tree.
 - `Spec.atomAction` lumps `Int`, `Float` and `Complex` into `.Number`, and `meaning` maps all
