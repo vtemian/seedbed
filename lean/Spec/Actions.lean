@@ -65,6 +65,9 @@ inductive Node where
   | arguments (posonly args : List Node) (vararg : Option Node) (kwonly : List Node)
       (kwDefaults : List (Option Node)) (kwarg : Option Node) (defaults : List Node) (span : Span)
   | lambda (args body : Node) (span : Span)
+  | importAlias (target : Span) (asname : Option Span) (span : Span)
+  | importStmt (names : List Node) (span : Span)
+  | importFrom (source : Option Span) (names : List Node) (level : Nat) (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -1038,6 +1041,61 @@ def typeAliasAction (toks : List Tok) (sp : Span) : PTree Value → Value
     .node (.typeAlias (.name .Store (tokSpan toks i)) ps b sp)
   | _ => .none
 
+def importStmtAction : PTree Value → Value
+  | .alt _ t => passOn t
+  | _ => .none
+
+def importNameAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.nodes ns)]) => .node (.importStmt ns sp)
+  | _ => .none
+
+def dotCount : List (PTree Value) → Nat
+  | [] => 0
+  | .alt 0 _ :: rest => 1 + dotCount rest
+  | .alt 1 _ :: rest => 3 + dotCount rest
+  | _ :: rest => dotCount rest
+
+def importFromAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .list dots, .val (.node (.name _ msp)), .tok _, .val (.nodes ns)]) =>
+    .node (.importFrom (some msp) ns (dotCount dots) sp)
+  | .alt 1 (.seq [.tok _, .list dots, .tok _, .val (.nodes ns)]) =>
+    .node (.importFrom none ns (dotCount dots) sp)
+  | _ => .none
+
+def importFromTargetsAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.nodes ns), .opt _, .tok _]) => .nodes ns
+  | .alt 1 (.seq [.val (.nodes ns), .empty]) => .nodes ns
+  | .alt 2 (.seq [.tok i]) => .nodes [.importAlias (tokSpan toks i) none sp]
+  | _ => .none
+
+def importFromAsNamesAction : PTree Value → Value
+  | .alt 0 (.seq [.list items]) => .nodes (nodesOf items)
+  | _ => .none
+
+def asnameOf (toks : List Tok) : PTree Value → Option (Option Span)
+  | .opt none => some none
+  | .opt (some (.seq [.tok _, .tok j])) => some (some (tokSpan toks j))
+  | _ => none
+
+def importFromAsNameAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok i, z]) =>
+    match asnameOf toks z with
+    | some a => .node (.importAlias (tokSpan toks i) a sp)
+    | none => .none
+  | _ => .none
+
+def dottedAsNameAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node (.name _ nsp)), z]) =>
+    match asnameOf toks z with
+    | some a => .node (.importAlias nsp a sp)
+    | none => .none
+  | _ => .none
+
+def dottedNameAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node _), .tok _, .tok _]) => .node (.name .Load sp)
+  | .alt 1 (.seq [.tok _]) => .node (.name .Load sp)
+  | _ => .none
+
 def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
@@ -1156,10 +1214,17 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .in_bitwise_or => comparePairAction .In 1 t
   | .isnot_bitwise_or => comparePairAction .IsNot 2 t
   | .is_bitwise_or => comparePairAction .Is 1 t
+  | .import_stmt => importStmtAction t
+  | .import_name => importNameAction sp t
+  | .import_from => importFromAction sp t
+  | .import_from_targets => importFromTargetsAction toks sp t
+  | .import_from_as_names => importFromAsNamesAction t
+  | .import_from_as_name => importFromAsNameAction toks sp t
+  | .dotted_as_names => importFromAsNamesAction t
+  | .dotted_as_name => dottedAsNameAction toks sp t
+  | .dotted_name => dottedNameAction sp t
   | .compound_stmt
-  | .import_stmt
-  | .import_name | .import_from | .import_from_targets | .import_from_as_names
-  | .import_from_as_name | .dotted_as_names | .dotted_as_name | .dotted_name | .block
+  | .block
   | .decorators | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
   | .parameters | .slash_no_default | .slash_with_default | .star_etc | .kwds
   | .param_no_default | .param_no_default_star_annotation | .param_with_default

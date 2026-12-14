@@ -395,17 +395,17 @@ impl ImportRule {
         match self {
             Self::ImportName => from_node(import::parse_import_name(source, state, pos, budget)),
             Self::ImportFrom => from_node(import::parse_import_from(source, state, pos, budget)),
-            Self::ImportFromTargets => from_node(import::parse_import_from_targets(
+            Self::ImportFromTargets => from_nodes(import::parse_import_from_targets(
                 source, state, pos, budget,
             )),
-            Self::ImportFromAsNames => from_node(import::parse_import_from_as_names(
+            Self::ImportFromAsNames => from_nodes(import::parse_import_from_as_names(
                 source, state, pos, budget,
             )),
             Self::ImportFromAsName => from_node(import::parse_import_from_as_name(
                 source, state, pos, budget,
             )),
             Self::DottedAsNames => {
-                from_node(import::parse_dotted_as_names(source, state, pos, budget))
+                from_nodes(import::parse_dotted_as_names(source, state, pos, budget))
             }
             Self::DottedAsName => {
                 from_node(import::parse_dotted_as_name(source, state, pos, budget))

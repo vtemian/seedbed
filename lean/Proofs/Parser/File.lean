@@ -76,7 +76,7 @@ theorem parse_file_correct_of_stubs (st : Spec.Stubs) (source : Slice U8)
       rw [hfile]
       exact statements_none_file_none st _ _ n h
     have he := endsEof_of_spec v.tokens hc
-    have hst := start_state st source v.tokens v.memo hu h32 hroom.2
+    have hst := start_state st source v.tokens v.memo hu h32 hroom.2.1 hroom.2.2
     obtain ⟨_, _, hmc, hms⟩ := hst
     have hview : viewOf v = viewOf ⟨v.tokens, emptyTree, v.memo⟩ := congrArg viewOf hveq
     rw [← hview] at hmc
@@ -165,7 +165,10 @@ theorem parse_file_correct_of_stubs (st : Spec.Stubs) (source : Slice U8)
     · cases x
     · have hr0 : r0 = .Err e' := by simpa [unbranch] using hcf
       rw [hr0] at h0
-      obtain ⟨⟨o, rfl⟩, hend⟩ := h0
+      rcases h0 with rfl | ⟨⟨o, rfl⟩, hend⟩
+      · have h1 : r1 = .Err .TooLarge := by simpa [resErr] using r1_post
+        rw [h1]
+        trivial
       have h1 : r1 = .Err (.InvalidSyntax o) := by simpa [resErr] using r1_post
       rw [h1]
       refine ⟨0, fun n _ => Or.inl ?_⟩

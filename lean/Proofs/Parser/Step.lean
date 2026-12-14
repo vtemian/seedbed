@@ -106,6 +106,14 @@ def rank : Spec.Rule → Nat
   | .type_alias => 45
   | .return_stmt => 45
   | .import_stmt => 45
+  | .import_name => 44
+  | .import_from => 44
+  | .import_from_targets => 43
+  | .import_from_as_names => 42
+  | .dotted_as_names => 42
+  | .import_from_as_name => 41
+  | .dotted_as_name => 41
+  | .dotted_name => 40
   | .del_stmt => 45
   | .yield_stmt => 45
   | .assert_stmt => 45

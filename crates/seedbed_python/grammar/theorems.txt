@@ -133,3 +133,12 @@ parse_del_stmt_spec
 parse_yield_stmt_spec
 parse_assert_stmt_spec
 parse_type_alias_spec
+parse_import_stmt_spec
+parse_import_name_spec
+parse_import_from_spec
+parse_import_from_targets_spec
+parse_import_from_as_names_spec
+parse_import_from_as_name_spec
+parse_dotted_as_names_spec
+parse_dotted_as_name_spec
+parse_dotted_name_spec

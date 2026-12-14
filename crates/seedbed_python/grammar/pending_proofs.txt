@@ -1,13 +1,4 @@
 compound_stmt
-import_stmt
-import_name
-import_from
-import_from_targets
-import_from_as_names
-import_from_as_name
-dotted_as_names
-dotted_as_name
-dotted_name
 block
 decorators
 class_def

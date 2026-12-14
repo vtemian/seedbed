@@ -29,6 +29,8 @@ import Proofs.Parser.Term
 import Proofs.Parser.Bitwise
 import Proofs.Parser.PairCompare
 import Proofs.Parser.StubsAgree
+import Proofs.Parser.ImportFrom
+import Proofs.Parser.ImportDottedName
 import Proofs.Parser.YieldExpr
 import Proofs.Parser.Expressions
 import Proofs.Parser.StarNamedExpression
@@ -209,6 +211,15 @@ structure AllSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
   yield_stmt : RuleSpec st toks src .yield_stmt parser.statement.parse_yield_stmt b
   assert_stmt : RuleSpec st toks src .assert_stmt parser.statement.parse_assert_stmt b
   type_alias : RuleSpec st toks src .type_alias parser.statement.parse_type_alias b
+  import_stmt : RuleSpec st toks src .import_stmt parser.statement.parse_import_stmt b
+  import_name : RuleSpec st toks src .import_name parser.import.parse_import_name b
+  import_from : RuleSpec st toks src .import_from parser.import.parse_import_from b
+  import_from_targets : ListSpec st toks src .import_from_targets parser.import.parse_import_from_targets b
+  import_from_as_names : ListSpec st toks src .import_from_as_names parser.import.parse_import_from_as_names b
+  import_from_as_name : RuleSpec st toks src .import_from_as_name parser.import.parse_import_from_as_name b
+  dotted_as_names : ListSpec st toks src .dotted_as_names parser.import.parse_dotted_as_names b
+  dotted_as_name : RuleSpec st toks src .dotted_as_name parser.import.parse_dotted_as_name b
+  dotted_name : RuleSpec st toks src .dotted_name parser.import.parse_dotted_name b
 
 theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (hs : StubsAgree st toks src) : ∀ b : Usize, AllSpec st toks src b := by
@@ -224,7 +235,7 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_statements_step st toks src b hr (fun c h => (ih c (by scalar_tac)).statement),
         parse_statement_step st toks src b hr (fun c _ => hs.compound_stmt c) (fun c h => (ih c (by scalar_tac)).simple_stmts),
         parse_simple_stmts_step st toks src b hr (fun c h => (ih c (by scalar_tac)).simple_stmt),
-        parse_simple_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).assignment) (fun c h => (ih c (by scalar_tac)).type_alias) (fun c h => (ih c (by scalar_tac)).star_expressions) (fun c h => (ih c (by scalar_tac)).return_stmt) (fun c _ => hs.import_stmt c) (fun c h => (ih c (by scalar_tac)).raise_stmt) (fun c h => (ih c (by scalar_tac)).pass_stmt) (fun c h => (ih c (by scalar_tac)).del_stmt) (fun c h => (ih c (by scalar_tac)).yield_stmt) (fun c h => (ih c (by scalar_tac)).assert_stmt) (fun c h => (ih c (by scalar_tac)).break_stmt) (fun c h => (ih c (by scalar_tac)).continue_stmt) (fun c h => (ih c (by scalar_tac)).global_stmt) (fun c h => (ih c (by scalar_tac)).nonlocal_stmt),
+        parse_simple_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).assignment) (fun c h => (ih c (by scalar_tac)).type_alias) (fun c h => (ih c (by scalar_tac)).star_expressions) (fun c h => (ih c (by scalar_tac)).return_stmt) (fun c h => (ih c (by scalar_tac)).import_stmt) (fun c h => (ih c (by scalar_tac)).raise_stmt) (fun c h => (ih c (by scalar_tac)).pass_stmt) (fun c h => (ih c (by scalar_tac)).del_stmt) (fun c h => (ih c (by scalar_tac)).yield_stmt) (fun c h => (ih c (by scalar_tac)).assert_stmt) (fun c h => (ih c (by scalar_tac)).break_stmt) (fun c h => (ih c (by scalar_tac)).continue_stmt) (fun c h => (ih c (by scalar_tac)).global_stmt) (fun c h => (ih c (by scalar_tac)).nonlocal_stmt),
         parse_raise_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
         parse_pass_stmt_rule_step st toks src b hr,
         parse_star_expressions_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_expression),
@@ -334,7 +345,16 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_del_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).del_targets) (fun c h => del_targets_solid_step st toks src c hr (fun c' h' => (ih c' (by scalar_tac)).del_target)),
         parse_yield_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).yield_expr),
         parse_assert_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
-        parse_type_alias_step st toks src b hr (fun c _ => hs.type_params c) (fun c h => (ih c (by scalar_tac)).expression)⟩
+        parse_type_alias_step st toks src b hr (fun c _ => hs.type_params c) (fun c h => (ih c (by scalar_tac)).expression),
+        parse_import_stmt_step st toks src b (fun c h => (ih c (by scalar_tac)).import_name) (fun c h => (ih c (by scalar_tac)).import_from),
+        parse_import_name_step st toks src b hr (fun c h => (ih c (by scalar_tac)).dotted_as_names) (fun c h => dotted_as_names_solid_step st toks src c hr (fun c' h' => (ih c' (by scalar_tac)).dotted_as_name)),
+        parse_import_from_step st toks src b hr (fun c h => (ih c (by scalar_tac)).dotted_name) (fun c h => (ih c (by scalar_tac)).import_from_targets) (fun c h => targets_solid_step st toks src c hr (fun c' h' => (ih c' (by scalar_tac)).import_from_as_names) (fun c' h' => import_from_as_names_solid_step st toks src c' hr (fun c'' h'' => (ih c'' (by scalar_tac)).import_from_as_name))),
+        parse_import_from_targets_step st toks src b hr (fun c h => (ih c (by scalar_tac)).import_from_as_names),
+        parse_import_from_as_names_step st toks src b hr (fun c h => (ih c (by scalar_tac)).import_from_as_name),
+        parse_import_from_as_name_step st toks src b hr,
+        parse_dotted_as_names_step st toks src b hr (fun c h => (ih c (by scalar_tac)).dotted_as_name),
+        parse_dotted_as_name_step st toks src b hr (fun c h => (ih c (by scalar_tac)).dotted_name),
+        parse_dotted_name_step st toks src b hr⟩
   exact fun b => key b.val b rfl
 
 theorem parse_file_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -912,5 +932,50 @@ theorem parse_type_alias_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Toke
     (hr : Room toks) (hs : StubsAgree st toks src) :
     ∀ b, RuleSpec st toks src .type_alias parser.statement.parse_type_alias b :=
   fun b => (allSpec st toks src hr hs b).type_alias
+
+theorem parse_import_stmt_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .import_stmt parser.statement.parse_import_stmt b :=
+  fun b => (allSpec st toks src hr hs b).import_stmt
+
+theorem parse_import_name_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .import_name parser.import.parse_import_name b :=
+  fun b => (allSpec st toks src hr hs b).import_name
+
+theorem parse_import_from_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .import_from parser.import.parse_import_from b :=
+  fun b => (allSpec st toks src hr hs b).import_from
+
+theorem parse_import_from_targets_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, ListSpec st toks src .import_from_targets parser.import.parse_import_from_targets b :=
+  fun b => (allSpec st toks src hr hs b).import_from_targets
+
+theorem parse_import_from_as_names_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, ListSpec st toks src .import_from_as_names parser.import.parse_import_from_as_names b :=
+  fun b => (allSpec st toks src hr hs b).import_from_as_names
+
+theorem parse_import_from_as_name_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .import_from_as_name parser.import.parse_import_from_as_name b :=
+  fun b => (allSpec st toks src hr hs b).import_from_as_name
+
+theorem parse_dotted_as_names_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, ListSpec st toks src .dotted_as_names parser.import.parse_dotted_as_names b :=
+  fun b => (allSpec st toks src hr hs b).dotted_as_names
+
+theorem parse_dotted_as_name_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .dotted_as_name parser.import.parse_dotted_as_name b :=
+  fun b => (allSpec st toks src hr hs b).dotted_as_name
+
+theorem parse_dotted_name_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .dotted_name parser.import.parse_dotted_name b :=
+  fun b => (allSpec st toks src hr hs b).dotted_name
 
 end seedbed_python.parser

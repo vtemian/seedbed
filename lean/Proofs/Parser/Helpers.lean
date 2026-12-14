@@ -400,13 +400,6 @@ theorem at_soft_keyword_spec (toks : alloc.vec.Vec token.Token) (source : Slice 
   step*
 
 @[step]
-theorem parse_import_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    statement.parse_import_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold statement.parse_import_stmt
-  auto_total
-
-@[step]
 theorem parse_type_params_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
     type_param.parse_type_params src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄ := by

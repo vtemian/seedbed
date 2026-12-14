@@ -73,6 +73,11 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
         pure (.annAssign (← one target) (← one annotation) (← value.mapM one) simple.val sp)
       | .Stmt (.Global names) => (slice v.ids names.start.val names.len.val).map (fun l => .globalStmt l.length sp)
       | .Stmt (.Nonlocal names) => (slice v.ids names.start.val names.len.val).map (fun l => .nonlocalStmt l.length sp)
+      | .Stmt (.Import names) => (many names).map (fun ns => .importStmt ns sp)
+      | .Stmt (.ImportFrom m names level) => do
+        let l ← level
+        pure (.importFrom (m.map specSpan) (← many names) l.val sp)
+      | .Alias a => some (.importAlias (specSpan a.name) (a.asname.map specSpan) sp)
       | .Stmt (.Delete targets) => (many targets).map (fun ts => .deleteStmt ts sp)
       | .Stmt (.Assert test msg) => do pure (.assertStmt (← one test) (← msg.mapM one) sp)
       | .Stmt (.TypeAlias tgt params value) => do
@@ -215,6 +220,7 @@ theorem meaning_le_gen {l l' : View} (hp : l.Sub l') :
         | exact Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihk _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))))))) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
+        | exact Spec.Le.bind (Spec.Le.refl _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _))) _ h
 
 theorem meaning_le {l l' : View} (hp : l.Sub l') (k : Nat) (id : tree.NodeId) :
@@ -281,6 +287,7 @@ def specRule : Memoized → Spec.Rule
   | .TargetWithStarAtom => .target_with_star_atom
   | .TPrimary => .t_primary
   | .DelTarget => .del_target
+  | .DottedName => .dotted_name
 
 abbrev Seeds := Memoized → Nat → Option (Spec.Res Spec.Value)
 

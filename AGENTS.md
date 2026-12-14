@@ -352,6 +352,9 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   pins the assignment shapes (`a: (` and `a += (` and `return (` 38, `a: f(` and `return f(` 45, `a = x ** ` 387). The worst shapes,
   `f(f(...)).a = 1` and `f(a=f(a=...)).b = 1`, need 950 to 1000 KiB of debug stack (850 fails, 1000 passes),
   under the 1024 KiB half, so `MAX_DEPTH` stays 800; release not re-measured.
+  The import rules (Batch 46) add no cycle beyond `dotted_name`'s own left recursion, which reads a `NAME`
+  at each round: `from a import (b, c, ...)` and the gathers are flat, so the deepest accepted input is
+  still that of the statement paths above.
   The simple statements (Batch 44: `del`, `assert`, `yield`, `global`, `nonlocal`, `type`) add no cycle: the deepest accepted input of each new shape needs at most 961 KiB of debug stack, the figure of `f(f(...)).a = 1`.
   Time of a refused input (`f(f(...x...)) +`, or an error inside the innermost call, with
   `*`, `**`, `a=`, `a, b=`, `[f(` and `{1: f(` nesting) grows linearly with the depth: at 36 levels
@@ -442,6 +445,15 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   on the group that matters. The five enumerations `expr_context`, `boolop`, `operator`,
   `unaryop`, `cmpop` are plain enums (`ExprContext`, `BoolOperator`, `Operator`,
   `UnaryOperator`, `CmpOperator`).
+- An `Alias` is one node with a position: `name` is a `TextRange`, for `import a . b` the range from
+  the start of `a` to the end of `b` (whitespace and backslash joinings between the names are inside
+  it), and `asname` the `TextRange` of the name after `as`. `from ... import *` is an `Alias` whose
+  `name` is the range of the `*` token and `asname` is `None`. `dotted_name` returns an `Expr::Name`
+  node whose `id` and range are that range, as CPython's `expr_ty`; `dotted_as_name` and
+  `import_from` read the range from the node and keep no other text. `ImportFrom.level` is always
+  `Some`: the number of dots, a `Dot` token counting 1 and an `Ellipsis` token 3. The tree example
+  prints identifiers without whitespace and backslashes, which no identifier holds, so `a . b`
+  prints as `a.b`, the name CPython builds.
 - Field types: a child node is a `NodeId`, `T?` is an `Option`, `identifier` is the `TextRange`
   of the name, `constant` and `string` are a `Literal` (the `TextRange` of the literal and a
   `LiteralKind`: int, float, complex, str, bytes, true, false, none, ellipsis), `int` is a `u32`.
@@ -1117,7 +1129,7 @@ and fails if the graph has a cycle. The theorem is about `pythonGrammar` only: a
 other stubs (`noMatchStubs`) has other leaders and needs its own ranks.
 
 `lean/Spec/Spine.lean` is hand-written: `Rule.written` has a `some Body.<rule>` arm for each rule
-the Rust writes in full (the 115: the 28 of the spine, the 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules and the six comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, the six argument rules `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs`, and the six `tstring` rules, `default`, the eleven lambda rules and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom` and `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target` and `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt` and `continue_stmt`, and the six rules `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt` and `type_alias`) and `none` for the rest, the stubs, which `Rule.written` lists by name with no catch-all; `Rule.isStub`,
+the Rust writes in full (the 124: the 28 of the spine, the 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules and the six comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, the six argument rules `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs`, and the six `tstring` rules, `default`, the eleven lambda rules and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom` and `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target` and `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt` and `continue_stmt`, and the six rules `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt` and `type_alias`, and the nine import rules `import_stmt`, `import_name`, `import_from`, `import_from_targets`, `import_from_as_names`, `import_from_as_name`, `dotted_as_names`, `dotted_as_name` and `dotted_name`) and `none` for the rest, the stubs, which `Rule.written` lists by name with no catch-all; `Rule.isStub`,
 `spine` and `noMatchBodies` build `Spec.grammar st` from it (see Stubs under Proof template).
 `lean/Spec/Phase1.lean` keeps the 28 hand bodies of Phase 1 as `Spec.Phase1.<rule>`, copied from
 `lean/Spec/Grammar.lean` at `ce4915d` with only the parameter `{X : Type}` removed (`Rule X` is now
@@ -1146,6 +1158,15 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
   with a str literal) or an invalid conversion character as in `f'{x!z}'`, are accepted here: the
   spec matches whenever the items do. The check pass of plan Batch 72, specified in Lean over the
   spec's tree and proved, built after the grammar run, will refuse them.
+- The import rules (`import_from` above all) leave to that pass what `_PyPegen_checked_future_import`
+  and the other import actions refuse: `from __future__ import <name>` with a name that is not a
+  future feature (`braces` is refused as "not a chance", `*` and `nope` as "future feature ... is
+  not defined"; the features are `nested_scopes`, `generators`, `division`, `absolute_import`,
+  `with_statement`, `print_function`, `unicode_literals`, `barry_as_FLUFL`, `generator_stop` and
+  `annotations`), and `barry_as_FLUFL` switching the `<>` check. They are accepted here. A star
+  import inside a function or class and a `__future__` import after other statements are refused by
+  `compile` only, not by `ast.parse`, so they are no difference. A relative level has no limit
+  here beyond `u32` (`TooLarge`).
 - The spec has no memoisation, so evaluating it is exponential in the worst case. It serves the
   proofs and the small `Examples.lean`, not differential testing on large inputs.
 
@@ -1154,7 +1175,7 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
 strong induction on the budget, `AllSpec` (one field per proved rule) from the step lemmas, and
 each `parse_<rule>_spec` is a field of `allSpec`. They are generic in `st : Spec.Stubs`, under
-`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 3 stub functions meets its
+`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 2 stub functions meets its
 spec kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`, where the Rust stubs return "no
 match"). The whole-file statements are `parse_file_correct_of_stubs`, `parse_file_correct`,
 `tokenize_then_parse_correct` and `parse_file_no_too_deep` (`File*.lean`). Known gaps are listed at
@@ -1305,7 +1326,10 @@ action are), then the raw step, then the wrapper. Statements are in the files na
   the seed `b`), built from one `seed_then_spec` per alternative that starts with the rule itself
   (`SeedAlt.lean`: `rest` is the spec's sequence after the seed, `tail` the Rust function of the
   rest, `TailSpec` its specification) and `pass_seeded` for the last. Shortest: `PrimaryStep.lean`
-  (117 lines, `primary_dispatch`, `parse_primary_step`).
+  (117 lines, `primary_dispatch`, `parse_primary_step`). `lr_stepG` is kept as it is; `GrowG.lean` also
+  has the generalised internal combinators `DispatchSpecW` and `lr_stepW`, which `dotted_name`
+  (`ImportDottedName.lean`, `parse_dotted_name_step`) uses because its raw body is one seed alternative
+  and a token-built first alternative.
 - Prefix token (`not x`, `await x`, `* x`, `**`): `prefix_alt` (`Prefix.lean`: `k` a `PrefixKind`,
   `mk` the node constructor, `hmk` how `Means` extends over the pushed node, `hact` the spec's
   action), used as the first alternative of the `orElse` chain; `at_prefix_spec` and
@@ -1453,6 +1477,7 @@ The method for the mutual group:
 Known gaps:
 
 - `Room` assumes `U32.max < Usize.max`, a `usize` wider than 32 bits.
+- `Room` also says `3 * tokens.length <= U32.max`: `start_parser` refuses a token list of more than `MAX_TOKENS` (1431655765) significant tokens with `TooLarge`, which `FileAgrees` leaves unconstrained. It makes the dot count of `import_from` (at most 3 per token) fit in `u32`, so `skip_dots` and `level_of` never fail inside a rule and `Agrees`' `TooLarge` clause (`nodes.Big`) is not needed for them.
 - `finish` and `end_offset` end a NON-empty match at the end of token `end - 1` even when that token
   is layout (`Dedent`, `Newline`, `EndOfFile`), whereas `Spec.extra` and CPython end a node at the
   last non-layout token. The two agree while no written rule ends on layout; they diverge once one
@@ -1485,6 +1510,7 @@ Known gaps:
   furthest token; the refusal pass computes it (`FileRefusal.lean`) and the spec says nothing about
   it.
 - `Means` does not check `Arg.arg` (the identifier range), `Arg.annotation` or the fields of `Arguments` beyond what `meaning` reads and the node spans; the Rust leaves `annotation` and `type_comment` as `None`.
+- `Means` does not check `Name.id` of a dotted name (`import_from`'s module and `dotted_as_name`'s name are read from the node's range, which `meaning` maps to the span, so the range is checked, not an identifier text). For imports, the alias `name` and `asname` spans, the module span of `import_from` and its `level` (the dot count, a `Dot` token 1 and an `Ellipsis` 3) are checked.
 - `Means` does not check `Assign.type_comment` (the Rust leaves it `None`, and the specification's `TYPE_COMMENT` never matches), `AnnAssign.simple` beyond what `meaning` reads, the identifier text ranges of `Global` and `Nonlocal` (only the count and the existence of the slice are checked), `Name.id`, `Constant.kind` and `Module.type_ignores`, so a tree with the
   wrong identifier, kind or type-ignore list can still `Means` the spec's tree.
 - `Spec.atomAction` lumps `Int`, `Float` and `Complex` into `.Number`, and `meaning` maps all
@@ -1771,7 +1797,7 @@ may stay in `Spec` namespaces for dot notation.
   `resources/reject`, `ast.parse` must raise `SyntaxError` (otherwise the fixture is wrong) and the
   example must exit 1. Any difference makes `make ast` exit 1.
 - Known gaps that no fixture may cover yet: more than 40 nested parentheses, 37 nested brackets or 39 nested comprehension target parentheses (`MAX_DEPTH`; CPython
-  accepts 200); `import`, `type X[T] = ...` (`type_params` is a stub) and every compound statement, so a file holds only simple statements made of assignments, `return`, `raise`, `pass`, `break`, `continue`, `del`, `global`, `nonlocal`, `assert`, `yield`, `type X = ...` and expression statements; and decoded string values, escape errors and CPython's action refusals (see Strings).
+  accepts 200); `type X[T] = ...` (`type_params` is a stub) and every compound statement, so a file holds only simple statements made of assignments, `import` and `from ... import`, `return`, `raise`, `pass`, `break`, `continue`, `del`, `global`, `nonlocal`, `assert`, `yield`, `type X = ...` and expression statements; and decoded string values, escape errors and CPython's action refusals (see Strings).
 - A test belongs in an existing file when one covers the behaviour.
 - `make corpus-tokens` (not part of `make check`) runs `tools/corpus_tokens.py`, which compares
   seedbed's tokens with `tokenize`'s on every `.py` file under `sysconfig.get_path("stdlib")` of
@@ -1803,10 +1829,10 @@ may stay in `Spec` namespaces for dot notation.
 
 The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alternatives in
 `python.gram`; a differential run of 24000 random programs against `ast.parse` found no
-difference. Alternatives that reach only stubs have no fixture: `import_stmt`, `compound_stmt`, the optional `type_params` of `type_alias`, and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
+difference. Alternatives that reach only stubs have no fixture: `compound_stmt`, the optional `type_params` of `type_alias`, and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
 
-Every grammar rule has a `parse_<rule>` function (Batch 17): 115 written in full (the 28 of the spine, the
-11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs` the six `tstring` rules, `default` and the eleven lambda rules `lambdef`, `lambda_params`, `lambda_parameters`, `lambda_slash_no_default`, `lambda_slash_with_default`, `lambda_star_etc`, `lambda_kwds`, `lambda_param_no_default`, `lambda_param_with_default`, `lambda_param_maybe_default` and `lambda_param`, and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom`, `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target`, `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt`, `continue_stmt`, `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt`, `type_alias`), 84 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+Every grammar rule has a `parse_<rule>` function (Batch 17): 124 written in full (the 28 of the spine, the
+11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs` the six `tstring` rules, `default` and the eleven lambda rules `lambdef`, `lambda_params`, `lambda_parameters`, `lambda_slash_no_default`, `lambda_slash_with_default`, `lambda_star_etc`, `lambda_kwds`, `lambda_param_no_default`, `lambda_param_with_default`, `lambda_param_maybe_default` and `lambda_param`, and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom`, `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target`, `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt`, `continue_stmt`, `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt`, `type_alias`, and the nine import rules), 75 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
 took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
 the proofs needed no change.
 
@@ -1856,7 +1882,7 @@ and this file together.
 Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print axioms` on
 `tokenize_total`, `tokenize_well_formed`, `tokenize_correct`, `parse_total`, `parse_file_total`,
 `tokenize_then_parse`, `parse_pass_stmt_spec`, `grammar_fuel_enough`, `parseRule_fuel_stable`,
-the step lemmas, the 115 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
+the step lemmas, the 124 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
 `parse_file_correct`, `tokenize_then_parse_correct` and `parse_file_no_too_deep` lists only
 `propext`, `Classical.choice` and `Quot.sound`):
 
@@ -2282,7 +2308,7 @@ mirrors the Rust (the loop of `Tokens.lean`, the indentation procedure, `between
 f-string steps of `FStrings.lean`), that equality is a change of representation and checks
 nothing against a description written apart from the Rust. For the parser: that
 the specification agrees with CPython's grammar (only tested, by the unit tests in `parser.rs`,
-the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the 84 stub
+the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the 75 stub
 rules, and the gaps listed at the end of Proof template.
 
 ## Proof cost
@@ -2293,7 +2319,7 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
 - Rust in the verified crate `crates/seedbed_python/src`: 8921 lines outside `#[cfg(test)]`
   modules, 11148 in total, generated files (`tree.rs`, `lexer/xid.rs`, `parser/dispatch.rs`)
   included. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 5324 and 6059 of them at Batch 19: 28 rules
-  written, 171 stubs; now 115 written and 84 stubs. Batch 19 changed no Rust.
+  written, 171 stubs; now 124 written and 75 stubs. Batch 19 changed no Rust.
 - Generated Lean, `lean/SeedbedPython`: 14378 lines (`Funs.lean` 13247, `Types.lean` 1131). The
   recursive functions are one `mutual` block of 114 `partial_fixpoint` definitions and 4357 lines
   (`Funs.lean`; 161 and 6191 lines after the string rules, Batch 33, 175 and 6766 after the tstring rules, Batch 34, 175 and 6786 after the format spec fix, 199 and 7815 after the lambda rules, Batch 36); it had 106 and 4031 lines before the dict rules, 71 and 2815 lines from Batch 17 to Batch 19 and 88 and 3315 before the display rules.
@@ -2609,6 +2635,8 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
 - Batch 43 (proofs of the assignment rules): `parse_assignment_spec`, `parse_return_stmt_spec`, `parse_break_stmt_spec` and `parse_continue_stmt_spec` are `RuleSpec`, `parse_augassign_spec` is `AugassignSpec` (`SpecG` of a `Hitty Operator` instance, `OperatorInst.lean`, no `Room` and no callee); all five are fields of `AllSpec` (109 fields), are in `theorems.txt` and left `pending_proofs.txt`. `StubsAgree` lost `assignment`, `return_stmt`, `break_stmt` and `continue_stmt` (8 fields, from 12) and `stubsAgree_noMatch` has 8. `simple_stmt` now reads those four from the induction (`(ih c _).assignment` and so on) instead of `hs.<rule>`. `parse_assignment_step` takes `hE`, `hA`, `hS`, `hP`, `hT` (the callees `expression`, `annotated_rhs`, `star_targets`, `single_target`, `single_subscript_attribute_target`) and `hO` (`augassign`). New files in `lean/Proofs/Parser`: `AssignmentAug`, `AssignmentBase`, `AssignmentChain`, `AssignmentChainAlt`, `AssignmentLoop`, `AssignmentName`, `AssignmentOp`, `AssignmentStep`, `AssignmentTarget`, `AssignmentTargetAlt`, `AssignmentTotal`, `AugassignSpec`, `AugassignStep`, `BreakContinue`, `OperatorInst` and `ReturnStmt`. `Means` does not check `Assign.type_comment`. No statement of an existing top-level theorem changed.
 - Batch 44 (simple statements `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt`, `type_alias`): all in `parser/statement.rs`, fixtures under `resources/ast/simple` and `resources/reject/simple`, `tests/simple_rules.rs`. `global` and `nonlocal` push the names' ranges with `Tree::push_identifiers` and keep the `IdentifierList`; `del` ends before its `;` or `Newline` (a positive lookahead); `type_alias` calls the stub `parse_type_params`, which now returns `Step<Vec<NodeId>>`, and stores an empty `NodeList` when it does not match. Lean: `Node.globalStmt`, `nonlocalStmt` (the number of names), `deleteStmt`, `assertStmt`, `typeAlias`, their actions and `meaning` arms; `Means` checks the number of names of a `global` or `nonlocal`, not their text. The deepest accepted input of each new shape needs at most 961 KiB of debug stack (the same as `f(f(...)).a = 1`), `MAX_DEPTH` is unchanged. A differential run of 24000 random programs found no difference from `ast.parse`; no new CPython difference.
 - Batch 45 (proofs of the simple rules): `parse_global_stmt_spec`, `parse_nonlocal_stmt_spec`, `parse_del_stmt_spec`, `parse_yield_stmt_spec`, `parse_assert_stmt_spec` and `parse_type_alias_spec` are `RuleSpec`, fields of `AllSpec` (115 fields), in `theorems.txt`, and left `pending_proofs.txt` (84 names, as many as `pending_functions.txt`). 115 rules written in full, 84 stubs. `StubsAgree` lost `del_stmt`, `yield_stmt`, `assert_stmt`, `global_stmt`, `nonlocal_stmt` and `type_alias` and now has 3 fields, `import_stmt`, `type_params` and `compound_stmt`; `type_params` is a `ListSpec` field (the Rust stub returns `Step<Vec<NodeId>>`, `stub_list_spec` in `StubsNoMatch.lean` discharges it at `noMatchStubs`), and `parse_type_alias_step` takes it as `hL`, so the proof of `type_alias` holds for any body of `type_params`. `simple_stmt` now reads these six from the induction instead of `hs.<rule>`. `View` has a fifth list, `ids` (the arena's `identifiers`), so `View.Sub`, `View.Big` and `View.push` cover it, and `meaning` reads a `Global` or `Nonlocal` through `slice v.ids`: `Means` checks that the slice of identifiers exists and its length (the Spec's `Node.globalStmt` and `nonlocalStmt` carry the number of names), not the text of the names, which is the existing identifier gap. `del_stmt` ends with the lookahead `&(';' | NEWLINE)`, whose proof needs the end of `del_targets` to be solid: `DelSolid` (`DelTargetsSolid.lean`) says that `parse_del_targets`, run in any state that meets the hypotheses of `RuleSpec`, returns a match that does not end right after a layout token (`SolidEndL`), and `del_targets_solid_step` proves it from the `RuleSpec` of `del_target` alone; `parse_del_stmt_step` takes it as `hD` next to `hL` (the `ListSpec` of `del_targets`), and `allSpec` supplies it with `del_targets_solid_step`. New files in `lean/Proofs/Parser`: `AssertStmt`, `DelStmt`, `DelTargetsSolid`, `GlobalStmt`, `GlobalStmtAlt`, `GlobalStmtRule`, `IdList`, `NamesLoop`, `SimpleTotal` (the totality lemmas of the six rules, imported by `Total.lean`), `TypeAlias`, `TypeAliasAlt`, `TypeAliasTail` and `YieldStmt`, 1973 lines. The mutual block is 254 `partial_fixpoint` definitions and 10333 lines (248 and 10032 before the six rules). The whole of Batches 44 and 45 against `main`: 229 lines added and 33 removed in `crates/seedbed_python/src`, 373 added and 12 removed in the tests and fixtures under `crates` (47 fixtures in `resources/ast/simple`, 32 in `resources/reject/simple`, `tests/simple_rules.rs` 287 lines), 645 added and 267 removed in the generated Lean (`Funs.lean` 23010 lines, `Types.lean` 1300), 2257 added and 171 removed in hand-written Lean. No statement of an existing top-level theorem changed.
+- Batch 46 (the import rules `import_stmt`, `import_name`, `import_from`, `import_from_targets`, `import_from_as_names`, `import_from_as_name`, `dotted_as_names`, `dotted_as_name`, `dotted_name`, Rust and groundwork; the proofs are the next batch) Rust: all in `parser/import.rs` except `import_stmt`, which stays in `statement.rs` where its stub was. `dotted_name` is left-recursive and memoised (`Memoized::DottedName`, `MemoRow.dotted_name`); `import_from_targets`, `import_from_as_names` and `dotted_as_names` return `Step<Vec<NodeId>>` (`RuleValue::Nodes`); the two comma gathers use `repeat_separated` with the new variants `CommaDottedAsName` and `CommaImportFromAsName`; the dots of `import_from` are counted by the loop `skip_dots`, and the count is a `usize` narrowed to `u32` with `u32::try_from` (`TooLarge` otherwise). `action.rs` gained `node_text_range`. Fixtures: 88 under `resources/ast/import` and 87 under `resources/reject/import`, `tests/import_rules.rs`. No fixture holds a compound statement (stubs). A differential run of 2500 random import statements (with dropped, duplicated and inserted tokens, spaces, tabs and backslash joinings around the dots) against `ast.parse` found no difference. CPython's action refusals are Known differences. Lean groundwork: `Rule.written` arms, `Node.importAlias`, `importStmt`, `importFrom` (module span, level) and the actions in `Actions.lean`, `meaning` arms in `Bridge.lean` (`Means` checks the name and `as` spans of an alias, the module span and the level of an `ImportFrom`, so it is stronger than for `Global`; `Name.id` of a dotted name stays unchecked, as every `Name.id`), `DottedName` in `memoAt` and `specRule`, ranks 44 (`import_name`, `import_from`), 43, 42, 41 and 40 (`dotted_name`). The mutual block is 268 `partial_fixpoint` definitions and 10940 lines (254 and 10333 before). `import_stmt` is still a field of `StubsAgree`, so the tree is red until its proof lands: the totality lemmas of the nine rules and of `separated_item` (two new `Separated` variants), `parse_import_stmt_total` in `Helpers.lean` and `stubsAgree_noMatch`.
+- Batch 47 (proofs of the import rules): `parse_import_stmt_spec`, `parse_import_name_spec`, `parse_import_from_spec`, `parse_import_from_as_name_spec`, `parse_dotted_as_name_spec` and `parse_dotted_name_spec` are `RuleSpec`, `parse_import_from_targets_spec`, `parse_import_from_as_names_spec` and `parse_dotted_as_names_spec` are `ListSpec`; all nine are fields of `AllSpec` (124 fields), in `theorems.txt`, and left `pending_proofs.txt`. 124 rules written in full, 75 stubs. `StubsAgree` lost `import_stmt` and has 2 fields, `type_params` and `compound_stmt`. New files in `lean/Proofs/Parser`: `ImportDots` (`dotScan`, `skip_dots_scan`, `star_dots_exec`), `ImportAlias`, `ImportAsName`, `ImportDottedValue`, `ImportDottedAs`, `ImportDottedAsNames`, `ImportFromAsNames`, `ImportDottedName`, `ImportTargets`, `ImportName`, and for `import_from` `ImportFromBase` (`level_of_ok`, `dotScan_le`), `ImportFromSolid`, `ImportFromDefs` (the two alternatives `fromModFn` and `fromDotsFn` as Lean definitions equal to the Rust by `rfl`), `ImportFromFacts` (`dotScan_lt`, `star_dots3`, `plus_dots3`, `second_ev`, `second_deep`), `ImportFromTail` (`from_finish_spec`, `import_from_means`), `ImportFromMod`, `ImportFromDots` and `ImportFrom` (`parse_import_from_step`, `parse_import_stmt_step`). A match of `import_name` and `import_from` ends after a token the rule checked, which `RulePost`'s `Solid` needs and `ListSpec`'s `SolidL` (`NotEof`) does not give; `DottedSolid` (`dotted_as_names_solid_step`), `FromNamesSolid` (`import_from_as_names_solid_step`) and `TargetsSolid` (`targets_solid_step`, which runs the three alternatives of `import_from_targets` through `orElseV_solid`) state it for the three list callees and the assembly supplies them, as `DelSolid` does for `del_stmt`. The dot count is checked against `Spec.dotCount`, which needs `3 * tokens.length <= U32.max` (`Room`'s third conjunct, `MAX_TOKENS`), so `level_of` never fails inside the rule. `Means` gaps for imports: see Known gaps.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of
