@@ -310,7 +310,7 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   rules on the cycle, about 1.2 KiB a budget unit against 1.1 for parentheses, which is why
   `MAX_DEPTH` went from 832 to 800: at 832 `f(a=f(a=...))` needed 1025 KiB, more than half of a
   2 MiB thread. So 38 nested
-  parentheses are accepted, where CPython 3.14 accepts 200, 38 nested `yield` expressions, 35 nested comparisons (36 are
+  parentheses are accepted, where CPython 3.14 accepts 200, 36 nested `yield` expressions, 35 nested comparisons (36 are
   refused; with the cap lifted a debug build fits 87 on a 2 MiB thread), and 388 nested unary operators. With
   the cap lifted and a 2 MiB spawned thread, a debug build overflows at 92 nested parentheses
   (91 fit) and at 1200 nested unary minus (1100 fit), a release build fits 200 parentheses (the
@@ -1638,7 +1638,7 @@ may stay in `Spec` namespaces for dot notation.
   matches no fixture. For a file under
   `resources/reject`, `ast.parse` must raise `SyntaxError` (otherwise the fixture is wrong) and the
   example must exit 1. Any difference makes `make ast` exit 1.
-- Known gaps that no fixture may cover yet: more than 40 nested parentheses (`MAX_DEPTH`; CPython
+- Known gaps that no fixture may cover yet: more than 38 nested parentheses (`MAX_DEPTH`; CPython
   accepts 200), and string literals (`parse_strings` is a stub).
 - A test belongs in an existing file when one covers the behaviour.
 - `make corpus-tokens` (not part of `make check`) runs `tools/corpus_tokens.py`, which compares
@@ -1672,8 +1672,7 @@ may stay in `Spec` namespaces for dot notation.
 The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alternatives in
 `python.gram`; a differential run of 24000 random programs against `ast.parse` found no
 difference. Alternatives that reach only stubs have no fixture: `assignment`, `type_alias`, the
-keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, strings, generator expressions, dicts, comprehensions, call
-arguments, starred subscript items (`starred_expression`), and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
+keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, strings, generator expressions, comprehensions (their loop target is `star_targets`, a stub), and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
 
 Every grammar rule has a `parse_<rule>` function (Batch 17): 64 written in full (the 28 of the spine, the
 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred`), 135 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
