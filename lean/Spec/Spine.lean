@@ -76,6 +76,12 @@ def Rule.written : Rule → Option (Peg Rule)
   | .fstring_conversion => some Body.fstring_conversion
   | .fstring_full_format_spec => some Body.fstring_full_format_spec
   | .fstring_format_spec => some Body.fstring_format_spec
+  | .tstring => some Body.tstring
+  | .tstring_middle => some Body.tstring_middle
+  | .tstring_replacement_field => some Body.tstring_replacement_field
+  | .tstring_full_format_spec => some Body.tstring_full_format_spec
+  | .tstring_format_spec => some Body.tstring_format_spec
+  | .tstring_format_spec_replacement_field => some Body.tstring_format_spec_replacement_field
   | _ => none
 
 def Rule.isStub (r : Rule) : Bool := r.written.isNone

@@ -69,6 +69,25 @@ mod tests {
                     describe(tree, *value)
                 )
             }
+            Expr::TemplateStr { values } => {
+                format!("P@{span}[{}]", items(tree, values.start, values.len))
+            }
+            Expr::Interpolation {
+                value,
+                str,
+                conversion,
+                format_spec,
+            } => {
+                let spec =
+                    format_spec.map_or_else(String::new, |s| format!(";{}", describe(tree, s)));
+                format!(
+                    "I@{span}/{}<{}..{}>[{}{spec}]",
+                    i64::from(*conversion).min(1000),
+                    str.range.start,
+                    str.range.end,
+                    describe(tree, *value)
+                )
+            }
             Expr::Name { .. } => format!("N@{span}"),
             Expr::Tuple { elts, .. } => format!("T@{span}[{}]", items(tree, elts.start, elts.len)),
             Expr::Yield { .. } | Expr::YieldFrom { .. } => format!("Y@{span}"),
@@ -88,8 +107,6 @@ mod tests {
             | Expr::Await { .. }
             | Expr::Compare { .. }
             | Expr::Call { .. }
-            | Expr::Interpolation { .. }
-            | Expr::TemplateStr { .. }
             | Expr::Attribute { .. }
             | Expr::Subscript { .. }
             | Expr::List { .. }
@@ -142,6 +159,30 @@ mod tests {
 
     fn spec() -> Rule {
         Rule::String(StringRule::FstringFormatSpec)
+    }
+
+    fn tstring() -> Rule {
+        Rule::String(StringRule::Tstring)
+    }
+
+    fn tmiddle() -> Rule {
+        Rule::String(StringRule::TstringMiddle)
+    }
+
+    fn tfield() -> Rule {
+        Rule::String(StringRule::TstringReplacementField)
+    }
+
+    fn tfull_spec() -> Rule {
+        Rule::String(StringRule::TstringFullFormatSpec)
+    }
+
+    fn tspec() -> Rule {
+        Rule::String(StringRule::TstringFormatSpec)
+    }
+
+    fn tspec_field() -> Rule {
+        Rule::String(StringRule::TstringFormatSpecReplacementField)
     }
 
     fn rhs() -> Rule {
@@ -360,6 +401,218 @@ mod tests {
         );
         shape("{y}\n", spec(), None, 3, "F@0..3/1000[N@1..2]");
         refuses("f'{x:ab}'\n", spec(), Some(TokenKind::Colon));
+    }
+
+    #[test]
+    fn strings_joins_template_strings_into_one() {
+        shape("t'a' t'b'\n", strings(), None, 9, "P@0..9[S@2..8]");
+        shape(
+            "t'a{b}' t'{c}'\n",
+            strings(),
+            None,
+            14,
+            "P@0..14[S@2..3,I@3..6/1000<4..5>[N@4..5],I@10..13/1000<11..12>[N@11..12]]",
+        );
+        shape(
+            "t'{a=}' t'b'\n",
+            strings(),
+            None,
+            12,
+            "P@0..12[S@3..5,I@2..6/114<3..4>[N@3..4],S@10..11]",
+        );
+        shape("t'' t''\n", strings(), None, 7, "P@0..7[]");
+        shape("t'a'\n", strings(), None, 4, "P@0..4[S@2..3]");
+        shape(
+            "t'{x}' t'{{'\n",
+            strings(),
+            None,
+            12,
+            "P@0..12[I@2..5/1000<3..4>[N@3..4],S@9..11]",
+        );
+        refuses("'a' t'b'\n", tstring(), None);
+        shape("'a' t'b'\n", strings(), None, 3, "S@0..3");
+        shape("t'a' 'b'\n", strings(), None, 4, "P@0..4[S@2..3]");
+        shape("t'a' f'b'\n", strings(), None, 4, "P@0..4[S@2..3]");
+        shape("f'a' t'b'\n", strings(), None, 4, "J@0..4[S@2..3]");
+    }
+
+    #[test]
+    fn tstring_flattens_debug_text_and_drops_empty_pieces() {
+        shape(
+            "t'a{x=}b'\n",
+            tstring(),
+            None,
+            9,
+            "P@0..9[S@2..3,S@4..6,I@3..7/114<4..5>[N@4..5],S@7..8]",
+        );
+        shape(
+            "t'\\\n{x}'\n",
+            tstring(),
+            None,
+            8,
+            "P@0..8[I@4..7/1000<5..6>[N@5..6]]",
+        );
+        shape("rt'\\\n'\n", tstring(), None, 6, "P@0..6[S@3..5]");
+        shape("t'{{x}}'\n", tstring(), None, 8, "P@0..8[S@2..7]");
+        shape("t'{{\\\n'\n", tstring(), None, 7, "P@0..7[S@2..4]");
+        shape("T'a'\n", tstring(), None, 4, "P@0..4[S@2..3]");
+        refuses("'a'\n", tstring(), None);
+        refuses("f'a'\n", tstring(), None);
+        refuses("t'{x\n", tstring(), None);
+    }
+
+    #[test]
+    fn tstring_middle_takes_text_or_a_field() {
+        shape(
+            "t'ab{x}'\n",
+            tmiddle(),
+            Some(TokenKind::TstringMiddle),
+            4,
+            "S@2..4",
+        );
+        shape(
+            "t'ab{x}'\n",
+            tmiddle(),
+            Some(TokenKind::Lbrace),
+            7,
+            "I@4..7/1000<5..6>[N@5..6]",
+        );
+        refuses("t'ab{x}'\n", tmiddle(), Some(TokenKind::TstringEnd));
+        refuses("t'ab'\n", tmiddle(), Some(TokenKind::TstringStart));
+    }
+
+    #[test]
+    fn tstring_replacement_field_builds_an_interpolation() {
+        shape("{x}\n", tfield(), None, 3, "I@0..3/1000<1..2>[N@1..2]");
+        shape(
+            "t'{x!r}'\n",
+            tfield(),
+            Some(TokenKind::Lbrace),
+            7,
+            "I@2..7/114<3..4>[N@3..4]",
+        );
+        shape(
+            "t'{x!s:>5}'\n",
+            tfield(),
+            Some(TokenKind::Lbrace),
+            10,
+            "I@2..10/115<3..4>[N@3..4;J@6..9[S@7..9]]",
+        );
+        shape(
+            "t'{x=}'\n",
+            tfield(),
+            Some(TokenKind::Lbrace),
+            6,
+            "J@2..6[S@3..5,I@2..6/114<3..4>[N@3..4]]",
+        );
+        shape(
+            "t'{x=:>5}'\n",
+            tfield(),
+            Some(TokenKind::Lbrace),
+            9,
+            "J@2..6[S@3..5,I@2..9/1000<3..4>[N@3..4;J@5..8[S@6..8]]]",
+        );
+        shape(
+            "t'{ x  }'\n",
+            tfield(),
+            Some(TokenKind::Lbrace),
+            8,
+            "I@2..8/1000<3..5>[N@4..5]",
+        );
+        shape(
+            "t'{(x) !r}'\n",
+            tfield(),
+            Some(TokenKind::Lbrace),
+            10,
+            "I@2..10/114<3..6>[N@4..5]",
+        );
+        shape(
+            "t'{x,}'\n",
+            tfield(),
+            Some(TokenKind::Lbrace),
+            6,
+            "I@2..6/1000<3..5>[T@3..5[N@3..4]]",
+        );
+        refuses("t'{}'\n", tfield(), Some(TokenKind::Lbrace));
+        refuses("t'{x!}'\n", tfield(), Some(TokenKind::Lbrace));
+        refuses("t'{=}'\n", tfield(), Some(TokenKind::Lbrace));
+        refuses("x\n", tfield(), None);
+    }
+
+    #[test]
+    fn tstring_full_format_spec_folds_its_pieces_into_formatted_values() {
+        shape(
+            "t'{x:}'\n",
+            tfull_spec(),
+            Some(TokenKind::Colon),
+            5,
+            "J@4..5[]",
+        );
+        shape(
+            "t'{x:ab}'\n",
+            tfull_spec(),
+            Some(TokenKind::Colon),
+            7,
+            "J@4..7[S@5..7]",
+        );
+        shape(
+            "t'{x:a{y}b}'\n",
+            tfull_spec(),
+            Some(TokenKind::Colon),
+            10,
+            "J@4..10[S@5..6,F@6..9/1000[N@7..8],S@9..10]",
+        );
+        shape(
+            "t'{x:a{y=}}'\n",
+            tfull_spec(),
+            Some(TokenKind::Colon),
+            10,
+            "J@4..10[S@5..9,F@6..10/114[N@7..8]]",
+        );
+        shape(
+            "t'{x:\\\n}'\n",
+            tfull_spec(),
+            Some(TokenKind::Colon),
+            7,
+            "J@4..7[]",
+        );
+        shape(
+            "t'{x:\\N{DIGIT ONE}a}'\n",
+            tfull_spec(),
+            Some(TokenKind::Colon),
+            19,
+            "S@4..19",
+        );
+        shape(
+            "t'{x:\\N{DIGIT ONE}\\\n}'\n",
+            tfull_spec(),
+            Some(TokenKind::Colon),
+            20,
+            "J@4..20[S@5..18]",
+        );
+        refuses("t'{x!r}'\n", tfull_spec(), Some(TokenKind::Exclamation));
+    }
+
+    #[test]
+    fn tstring_format_spec_takes_text_or_a_formatted_value() {
+        shape(
+            "t'{x:ab{y}}'\n",
+            tspec(),
+            Some(TokenKind::TstringMiddle),
+            7,
+            "S@5..7",
+        );
+        shape("{y}\n", tspec(), None, 3, "F@0..3/1000[N@1..2]");
+        shape(
+            "t'{x:{y!r:>{z}}}'\n",
+            tfull_spec(),
+            Some(TokenKind::Colon),
+            15,
+            "J@4..15[F@5..15/114[N@6..7;J@9..14[S@10..11,F@11..14/1000[N@12..13]]]]",
+        );
+        refuses("t'{x:ab}'\n", tspec(), Some(TokenKind::Colon));
+        refuses("{}\n", tspec_field(), None);
+        shape("{y}\n", tspec_field(), None, 3, "F@0..3/1000[N@1..2]");
     }
 
     #[test]

@@ -49,6 +49,11 @@ import Proofs.Parser.FstringField
 import Proofs.Parser.FstringFullStep
 import Proofs.Parser.FstringWholeStep
 import Proofs.Parser.StringsStep
+import Proofs.Parser.TstringField
+import Proofs.Parser.TstringFmtField
+import Proofs.Parser.TstringFullStep
+import Proofs.Parser.TstringWholeStep
+import Proofs.Parser.TstringSpecs
 open Aeneas Aeneas.Std Result
 open seedbed_python seedbed_python.parser
 
@@ -128,6 +133,12 @@ structure AllSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
   fstring_full_format_spec : RuleSpec st toks src .fstring_full_format_spec parser.string.parse_fstring_full_format_spec b
   fstring : RuleSpec st toks src .fstring parser.string.parse_fstring b
   strings : RuleSpec st toks src .strings parser.string.parse_strings b
+  tstring : RuleSpec st toks src .tstring parser.string.parse_tstring b
+  tstring_middle : RuleSpec st toks src .tstring_middle parser.string.parse_tstring_middle b
+  tstring_replacement_field : RuleSpec st toks src .tstring_replacement_field parser.string.parse_tstring_replacement_field b
+  tstring_full_format_spec : RuleSpec st toks src .tstring_full_format_spec parser.string.parse_tstring_full_format_spec b
+  tstring_format_spec : RuleSpec st toks src .tstring_format_spec parser.string.parse_tstring_format_spec b
+  tstring_format_spec_replacement_field : RuleSpec st toks src .tstring_format_spec_replacement_field parser.string.parse_tstring_format_spec_replacement_field b
 
 theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (hs : StubsAgree st toks src) : ∀ b : Usize, AllSpec st toks src b := by
@@ -211,7 +222,13 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_fstring_replacement_field_step st toks src b hr (fun c h => (ih c (by scalar_tac)).annotated_rhs) (fun c h => (ih c (by scalar_tac)).fstring_conversion) (fun c h => (ih c (by scalar_tac)).fstring_full_format_spec),
         parse_fstring_full_format_spec_step hr.1 st toks src b hr (fun c h => (ih c (by scalar_tac)).fstring_format_spec),
         parse_fstring_step hr.1 st toks src b hr (fun c h => (ih c (by scalar_tac)).fstring_middle),
-        parse_strings_step hr.1 st toks src b hr (fun c h => (ih c (by scalar_tac)).fstring) (fun c h => (ih c (by scalar_tac)).string) (fun c _ => hs.tstring c)⟩
+        parse_strings_step hr.1 st toks src b hr (fun c h => (ih c (by scalar_tac)).fstring) (fun c h => (ih c (by scalar_tac)).string) (fun c h => (ih c (by scalar_tac)).tstring),
+        parse_tstring_step hr.1 st toks src b hr (fun c h => (ih c (by scalar_tac)).tstring_middle),
+        parse_tstring_middle_step st toks src b hr (fun c h => (ih c (by scalar_tac)).tstring_replacement_field),
+        parse_tstring_replacement_field_step st toks src b hr (fun c h => (ih c (by scalar_tac)).annotated_rhs) (fun c h => (ih c (by scalar_tac)).fstring_conversion) (fun c h => (ih c (by scalar_tac)).tstring_full_format_spec),
+        parse_tstring_full_format_spec_step hr.1 st toks src b hr (fun c h => (ih c (by scalar_tac)).tstring_format_spec),
+        parse_tstring_format_spec_step st toks src b hr (fun c h => (ih c (by scalar_tac)).tstring_format_spec_replacement_field),
+        parse_tstring_format_spec_replacement_field_step st toks src b hr (fun c h => (ih c (by scalar_tac)).annotated_rhs) (fun c h => (ih c (by scalar_tac)).fstring_conversion) (fun c h => (ih c (by scalar_tac)).tstring_full_format_spec)⟩
   exact fun b => key b.val b rfl
 
 theorem parse_file_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -578,5 +595,35 @@ theorem parse_strings_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
     (hr : Room toks) (hs : StubsAgree st toks src) :
     ∀ b, RuleSpec st toks src .strings parser.string.parse_strings b :=
   fun b => (allSpec st toks src hr hs b).strings
+
+theorem parse_tstring_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .tstring parser.string.parse_tstring b :=
+  fun b => (allSpec st toks src hr hs b).tstring
+
+theorem parse_tstring_middle_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .tstring_middle parser.string.parse_tstring_middle b :=
+  fun b => (allSpec st toks src hr hs b).tstring_middle
+
+theorem parse_tstring_replacement_field_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .tstring_replacement_field parser.string.parse_tstring_replacement_field b :=
+  fun b => (allSpec st toks src hr hs b).tstring_replacement_field
+
+theorem parse_tstring_full_format_spec_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .tstring_full_format_spec parser.string.parse_tstring_full_format_spec b :=
+  fun b => (allSpec st toks src hr hs b).tstring_full_format_spec
+
+theorem parse_tstring_format_spec_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .tstring_format_spec parser.string.parse_tstring_format_spec b :=
+  fun b => (allSpec st toks src hr hs b).tstring_format_spec
+
+theorem parse_tstring_format_spec_replacement_field_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .tstring_format_spec_replacement_field parser.string.parse_tstring_format_spec_replacement_field b :=
+  fun b => (allSpec st toks src hr hs b).tstring_format_spec_replacement_field
 
 end seedbed_python.parser

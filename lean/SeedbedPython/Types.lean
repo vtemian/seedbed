@@ -675,7 +675,7 @@ inductive parser.Memo where
 | Matched : tree.NodeId → Std.Usize → parser.Memo
 
 /-- [seedbed_python::parser::MemoRow]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 74:0-91:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 75:0-93:1 -/
 structure parser.MemoRow where
   simple_stmt : parser.Memo
   star_expression : parser.Memo
@@ -693,6 +693,7 @@ structure parser.MemoRow where
   term : parser.Memo
   primary : parser.Memo
   strings : parser.Memo
+  tstring : parser.Memo
 
 /-- [seedbed_python::parser::Parser]
     Source: 'crates/seedbed_python/src/parser.rs', lines 28:0-32:1 -/
@@ -736,7 +737,7 @@ structure parser.Sequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 94:0-102:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 96:0-104:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -748,7 +749,7 @@ inductive parser.Separated where
 | CommaArgument : parser.Separated
 
 /-- [seedbed_python::parser::Memoized]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 54:0-71:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 54:0-72:1 -/
 @[discriminant isize]
 inductive parser.Memoized where
 | SimpleStmt : parser.Memoized
@@ -767,24 +768,33 @@ inductive parser.Memoized where
 | Term : parser.Memoized
 | Primary : parser.Memoized
 | Strings : parser.Memoized
+| Tstring : parser.Memoized
 
 /-- [seedbed_python::parser::string::Field]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 25:0-30:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 23:0-28:1 -/
 structure parser.string.Field where
   value : tree.NodeId
   debug : Bool
   conversion : Option tree.NodeId
   format : Option tree.NodeId
 
+/-- [seedbed_python::parser::string::Template]
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1071:0-1076:1 -/
+structure parser.string.Template where
+  field : parser.string.Field
+  text : text.TextRange
+  «open» : Std.Usize
+  close : Std.Usize
+
 /-- [seedbed_python::parser::string::PairScan]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 502:0-506:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 566:0-570:1 -/
 structure parser.string.PairScan where
   index : Std.Usize
   named : Bool
   last : Std.Usize
 
 /-- [seedbed_python::parser::string::Item]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 18:0-23:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 16:0-21:1 -/
 structure parser.string.Item where
   node : tree.NodeId
   literal : Option tree.Literal
@@ -1180,7 +1190,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 104:0-111:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 106:0-113:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1198,7 +1208,7 @@ inductive parser.RuleValue where
   parser.RuleValue
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 113:0-117:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 115:0-119:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree

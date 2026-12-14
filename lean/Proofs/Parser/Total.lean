@@ -1,6 +1,7 @@
 import Proofs.Parser.OptList
 import Proofs.Parser.StringHelpers2
 import Proofs.Parser.StringValues
+import Proofs.Parser.TstringHelpers
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -185,6 +186,18 @@ structure AllD (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → string.parse_fstring_full_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_fstring_format_spec : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → string.parse_fstring_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring_middle : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring_middle src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring_replacement_field : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring_replacement_field src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring_full_format_spec : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring_full_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring_format_spec : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring_format_spec_replacement_field : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring_format_spec_replacement_field src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
 
 @[step]
 theorem parse_star_expressions_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -473,6 +486,42 @@ theorem parse_fstring_format_spec_of (toks : alloc.vec.Vec token.Token) (b : Usi
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
     string.parse_fstring_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_fstring_format_spec src s pos hg hp
+
+@[step]
+theorem parse_tstring_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_tstring src s pos hg hp
+
+@[step]
+theorem parse_tstring_middle_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring_middle src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_tstring_middle src s pos hg hp
+
+@[step]
+theorem parse_tstring_replacement_field_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring_replacement_field src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_tstring_replacement_field src s pos hg hp
+
+@[step]
+theorem parse_tstring_full_format_spec_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring_full_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_tstring_full_format_spec src s pos hg hp
+
+@[step]
+theorem parse_tstring_format_spec_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_tstring_format_spec src s pos hg hp
+
+@[step]
+theorem parse_tstring_format_spec_replacement_field_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring_format_spec_replacement_field src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_tstring_format_spec_replacement_field src s pos hg hp
 
 @[step]
 theorem parse_args_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -1135,6 +1184,86 @@ theorem repeat_string_part_total (toks : alloc.vec.Vec token.Token) (b : Usize) 
     string.repeat_string_part src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → PartsPost toks s' q q' ⦄ := by
   unfold string.repeat_string_part
   exact repeat_string_part_loop_total toks b src s q hg hD hr hq hn
+
+@[step]
+theorem repeat_tstring_middle_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hq : SeqOk toks q) :
+    string.repeat_tstring_middle_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold string.repeat_tstring_middle_loop
+  auto_total
+termination_by Usize.max - q.«end».val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem repeat_tstring_middle_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hq : SeqOk toks q) :
+    string.repeat_tstring_middle src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold string.repeat_tstring_middle
+  auto_total
+
+@[step]
+theorem repeat_tstring_format_spec_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hq : SeqOk toks q) :
+    string.repeat_tstring_format_spec_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold string.repeat_tstring_format_spec_loop
+  auto_total
+termination_by Usize.max - q.«end».val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem repeat_tstring_format_spec_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hq : SeqOk toks q) :
+    string.repeat_tstring_format_spec src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold string.repeat_tstring_format_spec
+  auto_total
+
+@[step]
+theorem repeat_tstring_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hq : SeqOk toks q) :
+    string.repeat_tstring_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold string.repeat_tstring_loop
+  auto_total
+termination_by Usize.max - q.«end».val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem repeat_tstring_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hq : SeqOk toks q) :
+    string.repeat_tstring src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold string.repeat_tstring
+  auto_total
+
+@[step]
+theorem tstring_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    string.tstring_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold string.tstring_raw
+  auto_total
+
+@[step]
+theorem template_strings_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    string.template_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  have h32 := hr.1
+  unfold string.template_strings
+  step with repeat_tstring_total toks b src s ⟨alloc.vec.Vec.new tree.NodeId, pos⟩ hg hD hr
+    (by unfold SeqOk; exact ⟨hp, Nat.zero_le _⟩) as ⟨r, s1, g1, g2, g3⟩
+  step as ⟨cf, hcf⟩
+  cases cf with
+  | Continue q =>
+    have hv : r = .Ok q := by simp [hcf, unbranch]
+    subst hv
+    obtain ⟨p1, p2, p3⟩ := g3 q rfl
+    simp only []
+    split
+    · step as ⟨r2, hr2⟩
+      simp only [hr2, HitOk]
+      exact ⟨g1, g2, trivial⟩
+    · rename_i hne
+      step with concatenate_tstrings_spec h32 toks s1 q.items.deref pos q.«end» g1 hr (by scalar_tac) p1.1
+        as ⟨r2, s2, k1, k2, k3⟩
+      exact ⟨k1, Grow.trans g2 k2, k3⟩
+  | Break e => auto_total
 
 @[step]
 theorem strings_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -2108,6 +2237,82 @@ theorem parse_fstring_format_spec_total (toks : alloc.vec.Vec token.Token) (b : 
     auto_total
   | Err e => auto_total
 
+theorem parse_tstring_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold string.parse_tstring
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_tstring_middle_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring_middle src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold string.parse_tstring_middle
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_tstring_replacement_field_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring_replacement_field src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold string.parse_tstring_replacement_field
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_tstring_full_format_spec_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring_full_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold string.parse_tstring_full_format_spec
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    step*
+    all_goals first
+      | close_post
+      | close_side
+      | (simp_all [unbranch, SeqOk, HitOk, Room, alloc.vec.Vec.new]; first | scalar_tac | exact ⟨by grow_chain, by scalar_tac⟩)
+  | Err e => auto_total
+
+theorem parse_tstring_format_spec_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold string.parse_tstring_format_spec
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_tstring_format_spec_replacement_field_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    string.parse_tstring_format_spec_replacement_field src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold string.parse_tstring_format_spec_replacement_field
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
 theorem parse_args_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
@@ -2244,7 +2449,13 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_fstring_middle := parse_fstring_middle_total toks b hr ih',
       parse_fstring_replacement_field := parse_fstring_replacement_field_total toks b hr ih',
       parse_fstring_full_format_spec := parse_fstring_full_format_spec_total toks b hr ih',
-      parse_fstring_format_spec := parse_fstring_format_spec_total toks b hr ih' }
+      parse_fstring_format_spec := parse_fstring_format_spec_total toks b hr ih',
+      parse_tstring := parse_tstring_total toks b hr ih',
+      parse_tstring_middle := parse_tstring_middle_total toks b hr ih',
+      parse_tstring_replacement_field := parse_tstring_replacement_field_total toks b hr ih',
+      parse_tstring_full_format_spec := parse_tstring_full_format_spec_total toks b hr ih',
+      parse_tstring_format_spec := parse_tstring_format_spec_total toks b hr ih',
+      parse_tstring_format_spec_replacement_field := parse_tstring_format_spec_replacement_field_total toks b hr ih' }
 
 structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
   parse_star_expressions : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -2499,6 +2710,18 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → string.parse_fstring_full_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_fstring_format_spec : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → string.parse_fstring_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring_middle : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring_middle src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring_replacement_field : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring_replacement_field src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring_full_format_spec : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring_full_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring_format_spec : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_tstring_format_spec_replacement_field : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.parse_tstring_format_spec_replacement_field src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   string_part : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → string.string_part src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   atom_strings : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -2517,6 +2740,22 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     string.repeat_string_part_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → PartsPost toks s' q q' ⦄
   repeat_string_part : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q → NodesIn s q.items.val →
     string.repeat_string_part src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → PartsPost toks s' q q' ⦄
+  repeat_tstring_middle_loop : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    string.repeat_tstring_middle_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  repeat_tstring_middle : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    string.repeat_tstring_middle src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  repeat_tstring_format_spec_loop : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    string.repeat_tstring_format_spec_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  repeat_tstring_format_spec : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    string.repeat_tstring_format_spec src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  repeat_tstring_loop : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    string.repeat_tstring_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  repeat_tstring : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    string.repeat_tstring src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  tstring_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.tstring_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  template_strings : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → string.template_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
 
 theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usize) : Returns toks b := by
   have hD := allD toks hr b.val b rfl
@@ -2645,6 +2884,12 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     parse_fstring_replacement_field := hD.parse_fstring_replacement_field,
     parse_fstring_full_format_spec := hD.parse_fstring_full_format_spec,
     parse_fstring_format_spec := hD.parse_fstring_format_spec,
+    parse_tstring := hD.parse_tstring,
+    parse_tstring_middle := hD.parse_tstring_middle,
+    parse_tstring_replacement_field := hD.parse_tstring_replacement_field,
+    parse_tstring_full_format_spec := hD.parse_tstring_full_format_spec,
+    parse_tstring_format_spec := hD.parse_tstring_format_spec,
+    parse_tstring_format_spec_replacement_field := hD.parse_tstring_format_spec_replacement_field,
     string_part := fun src s pos hg hp => string_part_total toks b src s pos hg hD hr hp,
     atom_strings := fun src s pos hg hp => atom_strings_total toks b src s pos hg hD hr hp,
     strings_raw := fun src s pos hg hp => strings_raw_total toks b src s pos hg hD hr hp,
@@ -2654,6 +2899,14 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     repeat_format_spec := fun src s q hg hq => repeat_format_spec_total toks b src s q hg hD hr hq,
     repeat_string_part_loop := fun src s q hg hq hn => repeat_string_part_loop_total toks b src s q hg hD hr hq hn,
     repeat_string_part := fun src s q hg hq hn => repeat_string_part_total toks b src s q hg hD hr hq hn,
+    repeat_tstring_middle_loop := fun src s q hg hq => repeat_tstring_middle_loop_total toks b src s q hg hD hr hq,
+    repeat_tstring_middle := fun src s q hg hq => repeat_tstring_middle_total toks b src s q hg hD hr hq,
+    repeat_tstring_format_spec_loop := fun src s q hg hq => repeat_tstring_format_spec_loop_total toks b src s q hg hD hr hq,
+    repeat_tstring_format_spec := fun src s q hg hq => repeat_tstring_format_spec_total toks b src s q hg hD hr hq,
+    repeat_tstring_loop := fun src s q hg hq => repeat_tstring_loop_total toks b src s q hg hD hr hq,
+    repeat_tstring := fun src s q hg hq => repeat_tstring_total toks b src s q hg hD hr hq,
+    tstring_raw := fun src s pos hg hp => tstring_raw_total toks b src s pos hg hD hr hp,
+    template_strings := fun src s pos hg hp => template_strings_total toks b src s pos hg hD hr hp,
     left_recursive := fun src s pos rule hg hp => left_recursive_total toks b src s pos rule hg hD hr hp }
 
 end seedbed_python.parser

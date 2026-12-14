@@ -68,6 +68,7 @@ enum Memoized {
     Term,
     Primary,
     Strings,
+    Tstring,
 }
 
 #[derive(Clone, Copy)]
@@ -88,6 +89,7 @@ struct MemoRow {
     term: Memo,
     primary: Memo,
     strings: Memo,
+    tstring: Memo,
 }
 
 #[derive(Clone, Copy)]
@@ -263,6 +265,7 @@ fn empty_row() -> MemoRow {
         term: Memo::Unknown,
         primary: Memo::Unknown,
         strings: Memo::Unknown,
+        tstring: Memo::Unknown,
     }
 }
 
@@ -370,7 +373,7 @@ fn matched<T>(value: T, end: usize) -> Step<T> {
     Ok(Some(Hit { value, end }))
 }
 
-fn row_get(row: MemoRow, rule: Memoized) -> Memo {
+fn row_get(row: &MemoRow, rule: Memoized) -> Memo {
     match rule {
         Memoized::SimpleStmt => row.simple_stmt,
         Memoized::StarExpression => row.star_expression,
@@ -388,11 +391,12 @@ fn row_get(row: MemoRow, rule: Memoized) -> Memo {
         Memoized::Term => row.term,
         Memoized::Primary => row.primary,
         Memoized::Strings => row.strings,
+        Memoized::Tstring => row.tstring,
     }
 }
 
-fn row_put(row: MemoRow, rule: Memoized, entry: Memo) -> MemoRow {
-    let mut row = row;
+fn row_put(row: &MemoRow, rule: Memoized, entry: Memo) -> MemoRow {
+    let mut row = *row;
     match rule {
         Memoized::SimpleStmt => row.simple_stmt = entry,
         Memoized::StarExpression => row.star_expression = entry,
@@ -410,13 +414,14 @@ fn row_put(row: MemoRow, rule: Memoized, entry: Memo) -> MemoRow {
         Memoized::Term => row.term = entry,
         Memoized::Primary => row.primary = entry,
         Memoized::Strings => row.strings = entry,
+        Memoized::Tstring => row.tstring = entry,
     }
     row
 }
 
 fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
     if pos < state.memo.len() {
-        row_get(state.memo[pos], rule)
+        row_get(&state.memo[pos], rule)
     } else {
         Memo::Unknown
     }
@@ -424,7 +429,7 @@ fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
 
 fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo) {
     if pos < state.memo.len() {
-        state.memo[pos] = row_put(state.memo[pos], rule, entry);
+        state.memo[pos] = row_put(&state.memo[pos], rule, entry);
     }
 }
 
@@ -531,6 +536,7 @@ fn memo_dispatch(
         Memoized::Term => expression::term_raw(source, state, pos, budget),
         Memoized::Primary => expression::primary_raw(source, state, pos, budget),
         Memoized::Strings => string::strings_raw(source, state, pos, budget),
+        Memoized::Tstring => string::tstring_raw(source, state, pos, budget),
     }
 }
 
@@ -1308,6 +1314,26 @@ mod tests {
             ("f\"{x | (", ")}\"", 17),
             ("f\"{x < (", ")}\"", 16),
             ("f\"{ 'a' \"a\" f'{", "}'}\"", 16),
+        ];
+        for (opening, closing, depth) in shapes {
+            assert_eq!(outcome(&enclosed(opening, closing, depth)), "ok");
+            assert_eq!(outcome(&enclosed(opening, closing, depth + 1)), "too deep");
+        }
+    }
+
+    #[test]
+    fn deepest_accepted_tstring_chains_fit_a_default_thread() {
+        let shapes = [
+            ("t\"{", "}\"", 32),
+            ("t\"{", "=}\"", 32),
+            ("t\"{x:{", "}}\"", 28),
+            ("t\"{(", ")}\"", 17),
+            ("t\"{f(", ")}\"", 18),
+            ("t\"{[", "]}\"", 17),
+            ("t\"{(yield ", ")}\"", 17),
+            ("t\"{x | (", ")}\"", 17),
+            ("t\"{x < (", ")}\"", 16),
+            ("t\"{ f'a' f'{", "}'}\"", 16),
         ];
         for (opening, closing, depth) in shapes {
             assert_eq!(outcome(&enclosed(opening, closing, depth)), "ok");
