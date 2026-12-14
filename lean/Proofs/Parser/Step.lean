@@ -156,7 +156,11 @@ def rank : Spec.Rule → Nat
   | .set => 23
   | .dictcomp => 23
   | .setcomp => 23
-  | .arguments => 44
+  | .arguments => 47
+  | .args => 46
+  | .kwargs => 45
+  | .kwarg_or_starred => 44
+  | .kwarg_or_double_starred => 41
   | .slices => 44
   | .eq_bitwise_or => 33
   | .noteq_bitwise_or => 33

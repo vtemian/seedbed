@@ -50,6 +50,12 @@ def Rule.written : Rule → Option (Peg Rule)
   | .setcomp => some Body.setcomp
   | .genexp => some Body.genexp
   | .dictcomp => some Body.dictcomp
+  | .arguments => some Body.arguments
+  | .args => some Body.args
+  | .kwargs => some Body.kwargs
+  | .starred_expression => some Body.starred_expression
+  | .kwarg_or_starred => some Body.kwarg_or_starred
+  | .kwarg_or_double_starred => some Body.kwarg_or_double_starred
   | .compare_op_bitwise_or_pair => some Body.compare_op_bitwise_or_pair
   | .eq_bitwise_or => some Body.eq_bitwise_or
   | .noteq_bitwise_or => some Body.noteq_bitwise_or

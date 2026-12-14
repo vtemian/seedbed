@@ -706,6 +706,20 @@ structure parser.Hit (T : Type _) where
   value : T
   «end» : Std.Usize
 
+/-- [seedbed_python::parser::argument::KeywordItem]
+    Source: 'crates/seedbed_python/src/parser/argument.rs', lines 13:0-16:1 -/
+@[discriminant isize]
+inductive parser.argument.KeywordItem where
+| OrStarred : parser.argument.KeywordItem
+| OrDoubleStarred : parser.argument.KeywordItem
+
+/-- [seedbed_python::parser::argument::KeywordGather]
+    Source: 'crates/seedbed_python/src/parser/argument.rs', lines 18:0-22:1 -/
+structure parser.argument.KeywordGather where
+  starred : alloc.vec.Vec tree.NodeId
+  keywords : alloc.vec.Vec tree.NodeId
+  «end» : Std.Usize
+
 /-- [seedbed_python::parser::Sequence]
     Source: 'crates/seedbed_python/src/parser.rs', lines 41:0-44:1 -/
 structure parser.Sequence where
@@ -713,7 +727,7 @@ structure parser.Sequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 92:0-99:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 92:0-100:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -722,6 +736,7 @@ inductive parser.Separated where
 | AndInversion : parser.Separated
 | SemiSimpleStmt : parser.Separated
 | CommaSliceOrStarred : parser.Separated
+| CommaArgument : parser.Separated
 
 /-- [seedbed_python::parser::Memoized]
     Source: 'crates/seedbed_python/src/parser.rs', lines 54:0-70:1 -/
@@ -1132,7 +1147,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 101:0-108:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 102:0-109:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1150,7 +1165,7 @@ inductive parser.RuleValue where
   parser.RuleValue
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 110:0-114:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 111:0-115:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree

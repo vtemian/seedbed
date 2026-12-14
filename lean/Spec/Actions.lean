@@ -44,6 +44,7 @@ inductive Node where
   | slice (lower upper step : Option Node) (span : Span)
   | dict (keys : List (Option Node)) (values : List Node) (span : Span)
   | comprehension (target iter : Node) (ifs : List Node) (isAsync : Nat) (span : Span)
+  | keyword (arg : Option Span) (value : Node) (span : Span)
   | ext (kind : String) (children : List Node) (span : Span)
 
 inductive Value where
@@ -369,6 +370,61 @@ def sliceAction (sp : Span) : PTree Value → Value
   | .alt 1 t => passOn t
   | _ => .none
 
+def isStarred : Node → Bool
+  | .starred _ _ _ => true
+  | _ => false
+
+def isKeyword : Node → Bool
+  | .keyword _ _ _ => true
+  | _ => false
+
+def keywordArgs (ns : List Node) : Value :=
+  .args (ns.filter isStarred) (ns.filter isKeyword)
+
+def argumentNode : PTree Value → Option Node
+  | .alt 0 (.val (.node n)) => some n
+  | .alt 1 (.seq [.alt 0 (.val (.node n)), .empty]) => some n
+  | .alt 1 (.seq [.alt 1 (.seq [.val (.node n), .empty]), .empty]) => some n
+  | _ => none
+
+def argumentNodes : List (PTree Value) → List Node
+  | [] => []
+  | t :: rest =>
+    match argumentNode t with
+    | some n => n :: argumentNodes rest
+    | none => argumentNodes rest
+
+def argumentsAction : PTree Value → Value
+  | .alt 0 (.seq [.val v, .opt _, .empty]) => v
+  | _ => .none
+
+def argsAction : PTree Value → Value
+  | .alt 0 (.seq [.list items, .opt none]) => .args (argumentNodes items) []
+  | .alt 0 (.seq [.list items, .opt (some (.seq [.tok _, .val (.args ss ks)]))]) =>
+    .args (argumentNodes items ++ ss) ks
+  | .alt 1 (.seq [.val v]) => v
+  | _ => .none
+
+def kwargsAction : PTree Value → Value
+  | .alt 0 (.seq [.list a, .tok _, .list b]) => keywordArgs (nodesOf a ++ nodesOf b)
+  | .alt 1 (.seq [.list a]) => keywordArgs (nodesOf a)
+  | .alt 2 (.seq [.list a]) => keywordArgs (nodesOf a)
+  | _ => .none
+
+def starredExpressionAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node a)]) => .node (.starred a .Load sp)
+  | _ => .none
+
+def kwargOrStarredAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok i, .tok _, .val (.node b)]) => .node (.keyword (some (tokSpan toks i)) b sp)
+  | .alt 1 t => passOn t
+  | _ => .none
+
+def kwargOrDoubleStarredAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok i, .tok _, .val (.node b)]) => .node (.keyword (some (tokSpan toks i)) b sp)
+  | .alt 1 (.seq [.tok _, .val (.node a)]) => .node (.keyword none a sp)
+  | _ => .none
+
 def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
@@ -419,6 +475,12 @@ def spineAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Val
   | .setcomp => comprehensionBracketAction "SetComp" sp t
   | .genexp => genexpAction sp t
   | .dictcomp => dictcompAction sp t
+  | .arguments => argumentsAction t
+  | .args => argsAction t
+  | .kwargs => kwargsAction t
+  | .starred_expression => starredExpressionAction sp t
+  | .kwarg_or_starred => kwargOrStarredAction toks sp t
+  | .kwarg_or_double_starred => kwargOrDoubleStarredAction toks sp t
   | .compare_op_bitwise_or_pair => compareOperatorAction t
   | .eq_bitwise_or => comparePairAction .Eq 1 t
   | .noteq_bitwise_or => comparePairAction .NotEq 1 t

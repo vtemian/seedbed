@@ -296,7 +296,7 @@ not moved, so some rules sit in another file than the table names (`statement.rs
 - `parse` refuses a token list that is empty or does not end with `EndOfFile`. Then every rule
   is entered at a position below `memo.len()`: a rule only steps past a token it has checked,
   and no rule but `file` steps past `EndOfFile`.
-- `MAX_DEPTH` is 832, measured so that `parse` fits in the smallest default stack, a 2 MiB
+- `MAX_DEPTH` is 800, measured so that `parse` fits in the smallest default stack, a 2 MiB
   spawned or `cargo test` thread, in a debug build, with more than half of it to spare. In
   debug, a level of plain parentheses costs 20 budget units and 21.6 KiB of stack (1106 bytes a
   unit); the costliest cycle is a comparison around parentheses, `x < (x < (...))`, with `not in`
@@ -304,9 +304,14 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   around parentheses, `x | (x | (...))`, costs 20 units and 23.2 KiB (1188 bytes a unit). A level of `-`, `not`, `**` or a conditional
   expression costs 2 units and 1.44 to 1.92 KiB (736 to 984 bytes a unit). In release a
   parenthesized level costs 7.2 to 7.4 KiB (387 to 400 bytes a unit). The deepest accepted
-  input needs at most 980 KiB of stack in debug and 308 KiB in release. So 40 nested
-  parentheses are accepted, where CPython 3.14 accepts 200, 38 nested `yield` expressions, 36 nested comparisons (37 are
-  refused; with the cap lifted a debug build fits 87 on a 2 MiB thread), and 404 nested unary operators. With
+  input needs at most 980 KiB of stack in debug (nested calls `f(f(...))`, 45 levels, the costliest
+  accepted shape; `f(*f(*...))` 40 levels and `f(a=f(a=...))` 38 need 960 KiB, 38 parentheses about
+  880 KiB) and 308 KiB in release. Nesting calls puts `arguments`, `args`, `kwargs` and the keyword
+  rules on the cycle, about 1.2 KiB a budget unit against 1.1 for parentheses, which is why
+  `MAX_DEPTH` went from 832 to 800: at 832 `f(a=f(a=...))` needed 1025 KiB, more than half of a
+  2 MiB thread. So 38 nested
+  parentheses are accepted, where CPython 3.14 accepts 200, 38 nested `yield` expressions, 35 nested comparisons (36 are
+  refused; with the cap lifted a debug build fits 87 on a 2 MiB thread), and 388 nested unary operators. With
   the cap lifted and a 2 MiB spawned thread, a debug build overflows at 92 nested parentheses
   (91 fit) and at 1200 nested unary minus (1100 fit), a release build fits 200 parentheses (the
   lexer's own limit) and 1000 unary minus but not 3000; one parenthesis costs 20 units of depth,
@@ -868,7 +873,8 @@ above.
 
 `rank` (`lean/Proofs/Parser/Step.lean`). Every rule and every stub has a rank, and a rule must rank
 above every other rule it can call at its own position without consuming a token (`sum` 30 above
-`term` 29, `atom` 24 above `group` 23; the stubs `arguments` and `slices` are 44). A
+`term` 29, `atom` 24 above `group` 23, `arguments` 47 above `args` 46, `kwargs` 45 and
+`kwarg_or_starred` 44). A
 left-recursive rule's call to itself is exempt: it reads its own seed. `attr` and `name_or_attr`
 call each other at one position, so no rank orders them: whoever writes them extends `SeedsFit`
 to let a rule of a cycle read its leader's seed. Every other rule of
@@ -987,7 +993,7 @@ and fails if the graph has a cycle. The theorem is about `pythonGrammar` only: a
 other stubs (`noMatchStubs`) has other leaders and needs its own ranks.
 
 `lean/Spec/Spine.lean` is hand-written: `Rule.written` has a `some Body.<rule>` arm for each rule
-the Rust writes in full (the 58: the 28 of the spine, the 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules and the six comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`) and `none` for the rest, the stubs; `Rule.isStub`,
+the Rust writes in full (the 64: the 28 of the spine, the 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules and the six comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp` and the six argument rules `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred`) and `none` for the rest, the stubs; `Rule.isStub`,
 `spine` and `noMatchBodies` build `Spec.grammar st` from it (see Stubs under Proof template).
 `lean/Spec/Phase1.lean` keeps the 28 hand bodies of Phase 1 as `Spec.Phase1.<rule>`, copied from
 `lean/Spec/Grammar.lean` at `ce4915d` with only the parameter `{X : Type}` removed (`Rule X` is now
@@ -1015,9 +1021,9 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 ## Proof template
 
 Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
-strong induction on the budget, `AllSpec` (one field per proved rule) from the 58 step lemmas, and
+strong induction on the budget, `AllSpec` (one field per proved rule) from the 64 step lemmas, and
 each `parse_<rule>_spec` is a field of `allSpec`. They are generic in `st : Spec.Stubs`, under
-`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 17 stub functions meets its
+`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 15 stub functions meets its
 spec kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`, where the Rust stubs return "no
 match"). The whole-file statements are `parse_file_correct_of_stubs`, `parse_file_correct`,
 `tokenize_then_parse_correct` and `parse_file_no_too_deep` (`File*.lean`). Known gaps are listed at
@@ -1277,7 +1283,7 @@ The method for the mutual group:
   Most of these lemmas are mechanical and alike: write a new one by copying its neighbour.
 - Correctness. A step lemma assumes `RuleSpec` of each callee at the budget it is called with
   (`c.val + 1 = b.val`, or `+ 2` when a helper descends in between) and proves `RuleSpec` of the
-  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 52 step lemmas into
+  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 64 step lemmas into
   the `parse_<rule>_spec` theorems (Assembly, above).
 - The memo invariant is carried in `RuleSpec`'s hypotheses and `RulePost`. `MemoCorrect st src
   toks seeds nodes memo`: every memo entry is `Unknown` or the specification's answer
@@ -1669,8 +1675,8 @@ difference. Alternatives that reach only stubs have no fixture: `assignment`, `t
 keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, strings, generator expressions, dicts, comprehensions, call
 arguments, starred subscript items (`starred_expression`), and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
 
-Every grammar rule has a `parse_<rule>` function (Batch 17): 58 written in full (the 28 of the spine, the
-11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`), 141 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+Every grammar rule has a `parse_<rule>` function (Batch 17): 64 written in full (the 28 of the spine, the
+11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred`), 135 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
 took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
 the proofs needed no change.
 
@@ -1716,7 +1722,7 @@ and this file together.
 Proved, in `lean/Proofs` against `lean/Spec` (no `sorry`, no new axiom; `#print axioms` on
 `tokenize_total`, `tokenize_well_formed`, `tokenize_correct`, `parse_total`, `parse_file_total`,
 `tokenize_then_parse`, `parse_pass_stmt_spec`, `grammar_fuel_enough`, `parseRule_fuel_stable`,
-the step lemmas, the 52 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
+the step lemmas, the 64 `parse_<rule>_spec`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`,
 `parse_file_correct`, `tokenize_then_parse_correct` and `parse_file_no_too_deep` lists only
 `propext`, `Classical.choice` and `Quot.sound`):
 
@@ -2142,7 +2148,7 @@ mirrors the Rust (the loop of `Tokens.lean`, the indentation procedure, `between
 f-string steps of `FStrings.lean`), that equality is a change of representation and checks
 nothing against a description written apart from the Rust. For the parser: that
 the specification agrees with CPython's grammar (only tested, by the unit tests in `parser.rs`,
-the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the 156 stub
+the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the 135 stub
 rules, and the gaps listed at the end of Proof template.
 
 ## Proof cost
@@ -2153,7 +2159,7 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
 - Rust in the verified crate `crates/seedbed_python/src`: 8921 lines outside `#[cfg(test)]`
   modules, 11148 in total, generated files (`tree.rs`, `lexer/xid.rs`, `parser/dispatch.rs`)
   included. The parser (`parser.rs`, `parser/*.rs`, `tree.rs`) is 5324 and 6059 of them at Batch 19: 28 rules
-  written, 171 stubs; now 58 written and 141 stubs. Batch 19 changed no Rust.
+  written, 171 stubs; now 64 written and 135 stubs. Batch 19 changed no Rust.
 - Generated Lean, `lean/SeedbedPython`: 14378 lines (`Funs.lean` 13247, `Types.lean` 1131). The
   recursive functions are one `mutual` block of 114 `partial_fixpoint` definitions and 4357 lines
   (`Funs.lean`); it had 106 and 4031 lines before the dict rules, 71 and 2815 lines from Batch 17 to Batch 19 and 88 and 3315 before the display rules.
@@ -2179,7 +2185,7 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
 - Batch 26 (dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair`) Rust: `dict` stays in `expression.rs` and the three pair rules in `display.rs`; a pair is `(Option<NodeId>, NodeId)` (key `None` for `**x`) and the pairs are `(Vec<Option<NodeId>>, Vec<NodeId>)`, the keys and values `_PyPegen_get_keys` and `_PyPegen_get_values` give, built with `Tree::push_optional_list` and `add_list`; the gather has its own loop `repeat_pairs` over `PairSequence` because `Sequence` holds node ids only. `RuleValue` gained `Pair` and `Pairs`, `tools/gen_dispatch.py` the wrappers `from_pair` and `from_pairs`. The mutual block grew from 106 to 114 `partial_fixpoint` definitions and 4031 to 4357 lines, no external function and no `axiom`. A level of `{1: {1: ...}}` costs about 22 budget units, `{**{**...}}` about 15; the deepest accepted input of each shape (38 and 57 levels) needs between 880 and 900 KiB of debug stack on a spawned thread, within the 916 KiB above, so `MAX_DEPTH` is unchanged. Lean groundwork: `Rule.written` arms, the four actions in `Actions.lean` (new `Node.dict`, `Value.pair`, `Value.pairs`), the ranks 43, 42 and 41 in `Step.lean`.
 - Batch 27 (proofs of the dict rules): `parse_dict_spec`, `parse_double_starred_kvpairs_spec`, `parse_double_starred_kvpair_spec` and `parse_kvpair_spec` are fields of `AllSpec` and left `pending_proofs.txt`; `StubsAgree` lost `dict`. `View` has a fourth list, `olists` (the arena's `optional_lists`), so `View.Sub`, `View.Big` and `View.push` cover it, `meaning` reads a `Dict`'s keys through `slice v.olists`, and `add_optional_list_content` (`OptList.lean`) is the content lemma of `add_list_content` for it. The pair rules return a tuple, not a `NodeId`, so `KvBase.lean` states the convention C statement once for any hit type: the class `Hitty T` (`bound`, `mean`, `grow`), `HitOkG`, `AgreesG`, `PostG`, `SpecG` and `orElseG`, `AltSpecG`, `raw_of_altG`, `viaDescendG`, `desc_g_step`; the older `PairSpec` stack of `compare_op_bitwise_or_pair` is kept as it is (generalising it in place broke the `rfl` of `parse_compare_op_bitwise_or_pair_eq`, whose matchers are not defeq to the generic ones). `KvInst.lean` has the two instances (a pair means `.pair ko n` with `MeansO`, the pairs mean `.pairs ks vs` with `MeansOAll` and `MeansAll`); `KvPair.lean`, `KvPair2.lean`, `KvGather.lean` (the gather over `double_starred_kvpair`, `GD`, `gatherKD`), `KvLoop.lean` (`repeat_pairs_loop` against `GD`, `CollectsD`), `KvRules.lean` (`double_starred_kvpairs`), `KvDict.lean` (`dict_means`, `dict_tail_spec`) and `KvDictRule.lean` (`dict`) hold the step lemmas, about 1850 lines of hand-written Lean; `Total.lean` gained `auto_kv` and the four `_total` lemmas, `Spec.Rule.rank` 43, 42 and 41 for the pair rules. Known gap: `Means` does not check that a `Dict`'s key and value counts agree beyond what `meaning` reads.
 - Batch 28 (comprehensions, Rust and groundwork) Rust: `for_if_clauses` (a `Vec<NodeId>`, the loop `repeat_for_if_clause`) and `for_if_clause` (`clause_after_for` builds the `Comprehension` node from `async`/`for` to the last `if` condition, with `repeat_if_condition`) are in `parser/comprehension.rs`; `listcomp`, `setcomp`, `genexp` (`genexp_element`) and `dictcomp` stay in `expression.rs`; `dictcomp` reads `kvpair` and refuses a `None` key. The cut after `in` has no code: the second alternative cannot match when the first reached it. `star_targets` is still a stub, so no comprehension parses from a file and `resources/ast/comprehension` holds no fixture (only `resources/reject/comprehension`); `tests/comprehension_rules.rs` has the shape tests marked `#[ignore = "star_targets is a stub"]`, run with a throwaway `star_targets` that reads one name, and the 22 fixtures matched `ast.parse` the same way; both come back when `star_targets` lands. Depth, measured with that throwaway: a nested `[x for x in [x for x in ...]]` (and the generator, set and dict forms) accepts 44 levels, `[[[x for x in y] ...` and `{x: {x: ...` 38; the deepest accepted input needs 970 KiB (`x | [x for x in ...`) to 980 KiB (`[x for x in y if x | [...`) of debug stack and under 280 KiB in release, so `MAX_DEPTH` is unchanged. The mutual block gained 12 members. Lean groundwork: `Rule.written` arms, `Node.comprehension` and the six actions (`ListComp`, `SetComp`, `GeneratorExp`, `DictComp` as `Node.ext`), `meaning` arms in `Bridge.lean`, ranks 23 (`for_if_clauses`) and 22 (`for_if_clause`), the totality lemmas in `Total.lean` and `Helpers.lean` (`parse_star_targets_total`), `star_targets` in `StubsAgree`, and `Examples.lean` runs the generator and list comprehension through a `star_targets` that reads one name. The step lemmas and `Assembly.lean` are Batch 29.
-- Batch 29 (proofs of the comprehension rules): `parse_for_if_clauses_spec`, `parse_for_if_clause_spec`, `parse_listcomp_spec`, `parse_setcomp_spec`, `parse_genexp_spec` and `parse_dictcomp_spec` are fields of `AllSpec` and left `pending_proofs.txt`; `StubsAgree` lost `genexp`, `listcomp`, `dictcomp` and `setcomp` and gained `star_targets` (a stub `for_if_clause` calls, 17 fields now). The mutual block is 126 `partial_fixpoint` definitions and 4928 lines. New files in `lean/Proofs/Parser`: `CompBracket` (`listcomp` and `setcomp`, one `comp_alt` over the opening and closing token), `CompGenexp`, `CompDict`, `CompClauses` and `CompForIfClauses` (`for_if_clauses`, the `plus` of `for_if_clause`, a `ListSpec`), `CompIfLoop` (the loop of `if` conditions, `repeat_if_loop_step`), `CompClause` (the spec side of the cut: `SQC`, `SQx`, `SQCx`, `kx`, `kxC`, and the `star_*`, `cc_*` lemmas that turn a callee's answer into an `Agree` of the sequence around it) and `CompForIfClause` (`for_if_clause`). The cut after `in` is local to the specification: after it a failing item makes `execSeq` return `cutFail`, which `chooseNext` turns into a failure of the whole rule, and that is the answer of the Rust, since the other alternative cannot start where the first reached `in`. `for_if_clause` is split in three layers (`clLoopRun`, `clAfterIn`, `clBody`) because one theorem for all of it exceeds the heartbeat limit, which `set_option` cannot raise here; a `cc_err` call needs its `Q` given explicitly, or the unifier times out.
+- Batch 29 (proofs of the comprehension rules): `parse_for_if_clauses_spec`, `parse_for_if_clause_spec`, `parse_listcomp_spec`, `parse_setcomp_spec`, `parse_genexp_spec` and `parse_dictcomp_spec` are fields of `AllSpec` and left `pending_proofs.txt`; `StubsAgree` lost `genexp`, `listcomp`, `dictcomp` and `setcomp` and gained `star_targets` (a stub `for_if_clause` calls, 17 fields then). The mutual block is 126 `partial_fixpoint` definitions and 4928 lines. New files in `lean/Proofs/Parser`: `CompBracket` (`listcomp` and `setcomp`, one `comp_alt` over the opening and closing token), `CompGenexp`, `CompDict`, `CompClauses` and `CompForIfClauses` (`for_if_clauses`, the `plus` of `for_if_clause`, a `ListSpec`), `CompIfLoop` (the loop of `if` conditions, `repeat_if_loop_step`), `CompClause` (the spec side of the cut: `SQC`, `SQx`, `SQCx`, `kx`, `kxC`, and the `star_*`, `cc_*` lemmas that turn a callee's answer into an `Agree` of the sequence around it) and `CompForIfClause` (`for_if_clause`). The cut after `in` is local to the specification: after it a failing item makes `execSeq` return `cutFail`, which `chooseNext` turns into a failure of the whole rule, and that is the answer of the Rust, since the other alternative cannot start where the first reached `in`. `for_if_clause` is split in three layers (`clLoopRun`, `clAfterIn`, `clBody`) because one theorem for all of it exceeds the heartbeat limit, which `set_option` cannot raise here; a `cc_err` call needs its `Q` given explicitly, or the unifier times out.
 - Batch 25 (proofs of the display rules): `parse_tuple_spec`, `parse_list_spec`, `parse_set_spec`, `parse_slices_spec` and `parse_slice_spec` are fields of `AllSpec`, all `RuleSpec`, and the five left `pending_proofs.txt`; `StubsAgree` lost `tuple`, `list`, `set` and `slices` and gained `starred_expression` (a stub `slices` reaches, rank 43). New files in `lean/Proofs/Parser`: `ListCallee`, `ListRule`, `SeqCombinators`, `TupleItems`, `TupleRule` (a rule that calls a list rule as a callee, `lc_*`), `SliceParts`, `SliceRange`, `SliceRule`, and `SliceLoop`, `SlicesItem`, `SlicesGather`, `SlicesStep`, `ElemAdv`, `SlicesAlt`, `SlicesRule` (the gather over `(slice|starred_expression)`, whose element is a `choice` of two rules, so `GS` and `CollectsS` replace `GStep` and `Collects`), about 3500 lines of hand-written Lean.
 - The generated grammar (Task 16.1 of the plan): `tools/gen_lean_grammar.py` is 388 lines and
   writes `lean/Spec/Grammar.lean`, 1624 lines (199 rules), which replaces the 295 hand-written
@@ -2453,6 +2459,8 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
   comparison is `examples/tree.rs` (244 lines), the generated `examples/tree/fields.rs` (729),
   `tools/diff_ast.py` (172) and 150 lines more in `tools/gen_tree.py`, with 96 fixtures and 3
   refusals under `resources/ast/spine` and `resources/reject/spine`.
+- Batch 30 (argument rules `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred`) Rust, part 1: `arguments` stays in `expression.rs` and returns the Call's `(args, keywords)` as `(Vec<NodeId>, Vec<NodeId>)`, without a memo entry (the memo holds node ids only and `primary` is the one caller); `args` and `kwargs` return the same pair, `kwargs` as `(starred, keywords)` with the starred items classified by the `*` token that starts them (`kwarg_or_starred` and `kwarg_or_double_starred` return a `Keyword` or `Starred` node id). `_PyPegen_collect_call_seqs` is `positional ++ starred` in `positional_arguments`, `_PyPegen_join_sequences` is `double_starred_after`, and no dummy Call node is built. A `Keyword` carries `arg: Some(range of the NAME)` or `None` for `**`; the Lean `Node.keyword` carries the same span, which `meaning` checks. `RuleValue` and the dispatcher are unchanged (`kwargs` reuses `from_arguments`). New `Separated::CommaArgument`; two private gather loops over `KeywordGather`. `MAX_DEPTH` 832 to 800 (see Parser). Lean groundwork: `Rule.written` arms, six actions in `Actions.lean` (`Node.keyword`, `keywordArgs`, `argumentNodes`), `Bridge.meaning` arm for `Keyword`, ranks 47 to 41 in `Step.lean`, seven examples in `Spec/Examples.lean` replacing `call_with_argument_refused_while_arguments_is_stubbed`.
+- Batch 31 (proofs of the argument rules): `parse_starred_expression_spec`, `parse_kwarg_or_starred_spec`, `parse_kwarg_or_double_starred_spec`, `parse_kwargs_spec`, `parse_args_spec` and `parse_arguments_spec` are fields of `AllSpec` and left `pending_proofs.txt`; `StubsAgree` lost `starred_expression` and `arguments` (15 fields now). The mutual block is 145 `partial_fixpoint` definitions and 5639 lines (126 and 4928 before the argument rules), no external function and no `axiom`. `arguments` has no `Memoized` entry although `python.gram` marks it `(memo)`: the specification has no memo and a memoised rule only adds entries that `MemoCorrect` already constrains, so `RuleSpec` for an unmemoised rule says the same; `primary` is its only caller. The three rules that return a pair of vectors use `SpecG` over `Hitty ArgsT` (`KwargsAlts.lean`), and `arguments` gives `ArgsSpec` to `primary` through `argsSpec_of_specG`. `Hitty.bound` now takes the hit's start and end besides the arena size, and has a `shift` law: `ArgsT`'s bound says `starred.len + keywords.len + start <= end + 1`, which is what the capacity of `seq_extend` in `positional_arguments` needs; the dict instances ignore the two new arguments. New files in `lean/Proofs/Parser`: `StarredExpression`, `KwargRules` and `NamedKeyword` (the three single-token rules), `KwargShape`, `KwLoop`, `KwLoop2`, `KwGather`, `KwGather2`, `KwGather3` (the gather over `kwarg_or_starred` and `kwarg_or_double_starred` that classifies items by their `*` token, `RepPostK`, `KSplit`), `KwargsAlts`, `KwargsAlt0`, `KwargsRule` (`kwargs`, three alternatives), `ArgGather` (`GA`, `CollectsA`, `repeat_loop_stepA`, the copy of the slices gather for the element `elemA` with `argumentNode` decoding of the three tree shapes), `ArgItem` (`not_followed_gen`, a lookahead over any `AltSpec`, `argX_alt`, `elem_alt`), `ArgGatherAlt`, `ArgsGather`, `ArgsAlt0`, `ArgsRule` and `ArgumentsRule` (`argK`, the `opt` and `&')'` tail), about 2740 lines of hand-written Lean. Traps: `rfl` between the Rust's flat `match` chain and an `orElseG` chain fails (the auxiliary matchers differ and `Result` has the `vis` constructor), so `parse_kwargs_eq` and `parse_args_eq` rewrite one bind at a time with `refine congrArg (fun k => Std.bind _ k) ?_` and `funext`, then `cases` on each control-flow value; `step as` takes at most three names; a lint-clean `all_goals first` in `Total.lean` must list only alternatives that run, and `first | (simp_all [..]; scalar_tac) | simp_all [..]` replaces a `done` guard that the linter calls redundant.
 - Hardest steps in the tokenizer: the `lex_dedents` loop, where `levels + (1 if indent > 0)` is the
   measure and the token count bound needs two facts about the indentation stack that only hold
   together (`levels = 0` implies the `tab_to_eight` column of `indent` is 0, and the same column of

@@ -7,7 +7,8 @@ abbrev PairFnT (T : Type) := Slice U8 → Parser → Usize → Usize →
   Result (core.result.Result (Option (Hit T)) error.ParseError × Parser)
 
 class Hitty (T : Type) where
-  bound : T → Nat → Prop
+  bound : T → Nat → Nat → Nat → Prop
+  shift : ∀ {t n p p' e}, bound t n p e → p' ≤ p → bound t n p' e
   mean : T → Spec.Value → View → Prop
   grow : ∀ {t v l l'}, mean t v l → View.Sub l l' → mean t v l'
 
@@ -17,7 +18,7 @@ variable {T : Type}
 def HitOkG [Hitty T] (toks : alloc.vec.Vec token.Token) (pos : Usize) (s : Parser) :
     core.result.Result (Option (Hit T)) error.ParseError → Prop
   | .Ok (some hit) => pos.val ≤ hit.«end».val ∧ hit.«end».val ≤ toks.val.length ∧
-    Hitty.bound hit.value s.arena.nodes.val.length
+    Hitty.bound hit.value s.arena.nodes.val.length pos.val hit.«end».val
   | .Ok none => True
   | .Err _ => True
 

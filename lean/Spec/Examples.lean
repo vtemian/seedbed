@@ -11,7 +11,6 @@ def check (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome
   parseFile (noMatchStubs) (Body.word src) (lex ts) 1000
 
 def testBody : Rule → Peg Rule
-  | .arguments => .choice [.seq [.ref .expression, .ahead (.tok .Rpar)]]
   | .slices => .choice [.seq [.ref .expression]]
   | .star_targets => .choice [.seq [.tok .Name]]
   | .compound_stmt => .choice [.seq [.tok .KwIf, .ref .named_expression, .tok .Colon,
@@ -21,7 +20,6 @@ def testBody : Rule → Peg Rule
 def testAction (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r, t with
-  | .arguments, .alt 0 (.seq [.val (.node n), .empty]) => .args [n] []
   | .slices, .alt 0 (.seq [.val v]) => v
   | .star_targets, .alt 0 (.seq [.tok i]) => .node (.name .Store (tokSpan toks i))
   | .compound_stmt, .alt 0 (.seq [.tok _, .val (.node c), .tok _, .val (.nodes b)]) =>
@@ -210,10 +208,57 @@ example : (match check "(a := 1 := 2)" [(.Lpar, 0, 1), (.Name, 1, 2), (.ColonEqu
     | _ => false) = true := by
   decide +kernel
 
-theorem call_with_argument_refused_while_arguments_is_stubbed :
-    (match check "f(x)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.Rpar, 3, 4),
+example : (match check "f(x)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.Rpar, 3, 4),
       (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
+    | some (.matched (.node (.module [.expr (.call (.name .Load ⟨0, 1⟩) [.name .Load ⟨2, 3⟩] [] ⟨0, 4⟩) ⟨0, 4⟩])) 6) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "f(a, *b, c=d, **e,)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.Comma, 3, 4),
+      (.Star, 5, 6), (.Name, 6, 7), (.Comma, 7, 8), (.Name, 9, 10), (.Equal, 10, 11), (.Name, 11, 12),
+      (.Comma, 12, 13), (.DoubleStar, 14, 16), (.Name, 16, 17), (.Comma, 17, 18), (.Rpar, 18, 19),
+      (.Newline, 19, 19), (.EndOfFile, 19, 19)] with
+    | some (.matched (.node (.module [.expr (.call (.name .Load ⟨0, 1⟩)
+        [.name .Load ⟨2, 3⟩, .starred (.name .Load ⟨6, 7⟩) .Load ⟨5, 7⟩]
+        [.keyword (some ⟨9, 10⟩) (.name .Load ⟨11, 12⟩) ⟨9, 12⟩,
+         .keyword none (.name .Load ⟨16, 17⟩) ⟨14, 17⟩] ⟨0, 19⟩) ⟨0, 19⟩])) 17) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "f(a=b, *c)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.Equal, 3, 4),
+      (.Name, 4, 5), (.Comma, 5, 6), (.Star, 7, 8), (.Name, 8, 9), (.Rpar, 9, 10),
+      (.Newline, 10, 10), (.EndOfFile, 10, 10)] with
+    | some (.matched (.node (.module [.expr (.call (.name .Load ⟨0, 1⟩)
+        [.starred (.name .Load ⟨8, 9⟩) .Load ⟨7, 9⟩]
+        [.keyword (some ⟨2, 3⟩) (.name .Load ⟨4, 5⟩) ⟨2, 5⟩] ⟨0, 10⟩) ⟨0, 10⟩])) 11) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "f(a=b, c)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.Equal, 3, 4),
+      (.Name, 4, 5), (.Comma, 5, 6), (.Name, 7, 8), (.Rpar, 8, 9), (.Newline, 9, 9),
+      (.EndOfFile, 9, 9)] with
     | some .noMatch => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "f(**a, *b)" [(.Name, 0, 1), (.Lpar, 1, 2), (.DoubleStar, 2, 4), (.Name, 4, 5),
+      (.Comma, 5, 6), (.Star, 7, 8), (.Name, 8, 9), (.Rpar, 9, 10), (.Newline, 10, 10),
+      (.EndOfFile, 10, 10)] with
+    | some .noMatch => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "f(a := 1)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.ColonEqual, 4, 6),
+      (.Number, 7, 8), (.Rpar, 8, 9), (.Newline, 9, 9), (.EndOfFile, 9, 9)] with
+    | some (.matched (.node (.module [.expr (.call (.name .Load ⟨0, 1⟩)
+        [.namedExpr (.name .Store ⟨2, 3⟩) (.constant .Number ⟨7, 8⟩) ⟨2, 8⟩] [] ⟨0, 9⟩) ⟨0, 9⟩])) 8) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "a[*b]" [(.Name, 0, 1), (.Lsqb, 1, 2), (.Star, 2, 3), (.Name, 3, 4),
+      (.Rsqb, 4, 5), (.Newline, 5, 5), (.EndOfFile, 5, 5)] with
+    | some (.matched (.node (.module [.expr (.subscript (.name .Load ⟨0, 1⟩)
+        (.tuple [.starred (.name .Load ⟨3, 4⟩) .Load ⟨2, 4⟩] .Load ⟨2, 4⟩) .Load ⟨0, 5⟩) ⟨0, 5⟩])) 7) => true
     | _ => false) = true := by
   decide +kernel
 

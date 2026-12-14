@@ -3,6 +3,69 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
+def HitPairN (toks : alloc.vec.Vec token.Token) (p : Nat) :
+    core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId × alloc.vec.Vec tree.NodeId)))
+      error.ParseError → Prop
+  | .Ok (some hit) => p ≤ hit.«end».val ∧ hit.«end».val ≤ toks.val.length ∧
+    hit.value.1.val.length + hit.value.2.val.length + p ≤ hit.«end».val + 1
+  | .Ok none => True
+  | .Err _ => True
+
+def HitPair (toks : alloc.vec.Vec token.Token) (pos : Usize)
+    (r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId × alloc.vec.Vec tree.NodeId)))
+      error.ParseError) : Prop :=
+  HitPairN toks pos.val r
+
+theorem HitPair.shift {toks : alloc.vec.Vec token.Token} {pos i : Usize}
+    {r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId × alloc.vec.Vec tree.NodeId))) error.ParseError}
+    (h : HitPair toks i r) (hi : i.val = pos.val + 1) : HitPair toks pos r := by
+  unfold HitPair at *
+  rcases r with (_ | o) | e
+  · trivial
+  · obtain ⟨h1, h2, h3⟩ := h
+    exact ⟨by scalar_tac, h2, by scalar_tac⟩
+  · trivial
+
+def HitKw (toks : alloc.vec.Vec token.Token) (pos : Usize) :
+    core.result.Result (Option (Hit argument.KeywordGather)) error.ParseError → Prop
+  | .Ok (some hit) => pos.val ≤ hit.«end».val ∧ hit.«end».val ≤ toks.val.length ∧
+    hit.value.starred.val.length + hit.value.keywords.val.length + pos.val ≤ hit.«end».val + 1 ∧
+    hit.value.«end» = hit.«end»
+  | .Ok none => True
+  | .Err _ => True
+
+def KwSeqOk (toks : alloc.vec.Vec token.Token) (q : argument.KeywordGather) : Prop :=
+  q.«end».val ≤ toks.val.length ∧
+    q.starred.val.length + q.keywords.val.length ≤ q.«end».val + 1
+
+@[step]
+theorem add_keyword_item_spec (toks : alloc.vec.Vec token.Token) (s : Parser)
+    (q : argument.KeywordGather) (item_pos : Usize) (value : tree.NodeId) (e : Usize)
+    (hg : Good toks s) (hr : Room toks) (hq : KwSeqOk toks q) :
+    argument.add_keyword_item s q item_pos value e ⦃ q' => q'.«end» = e ∧
+      q'.starred.val.length + q'.keywords.val.length =
+        q.starred.val.length + q.keywords.val.length + 1 ⦄ := by
+  unfold argument.add_keyword_item
+  unfold KwSeqOk at hq
+  unfold Room at hr
+  step*
+  all_goals (simp_all; scalar_tac)
+
+syntax "auto_hp" : tactic
+macro_rules
+  | `(tactic| auto_hp) => `(tactic| (step*; all_goals first
+    | close_post
+    | (rcases hit with ⟨⟨v1, v2⟩, e⟩; dsimp only; step*; all_goals (simp_all [unbranch, HitPair, HitPairN, SeqOk, Room, alloc.vec.Vec.deref]; try (refine ⟨by assumption, by grow_chain, ?_⟩; simp_all [HitPair, HitPairN, unbranch, alloc.vec.Vec.deref])); done)
+    | exact ⟨by assumption, by assumption, HitPair.shift (by assumption) (by scalar_tac)⟩
+    | (refine ⟨by assumption, by grow_chain, ?_⟩; first
+      | (simp_all [unbranch, HitPair, HitPairN, HitKw, KwSeqOk, HitOk, HitEnd, SeqOk, Room, alloc.vec.Vec.deref]; done)
+      | (simp_all [unbranch, HitPair, HitPairN, HitKw, KwSeqOk, HitOk, HitEnd, SeqOk, Room, alloc.vec.Vec.deref]; scalar_tac)
+      | (simp_all [unbranch, HitPair, HitPairN, HitKw, KwSeqOk, HitOk, HitEnd, SeqOk, Room, alloc.vec.Vec.deref]; and_intros <;> scalar_tac))
+    | (simp_all [unbranch, HitPair, HitPairN, HitKw, KwSeqOk, HitOk, HitEnd, SeqOk, Room, alloc.vec.Vec.deref]; done)
+    | (simp_all [unbranch, HitPair, HitPairN, HitKw, KwSeqOk, HitOk, HitEnd, SeqOk, Room, alloc.vec.Vec.deref]; scalar_tac)
+    | (simp_all [unbranch, HitPair, HitPairN, HitKw, KwSeqOk, HitOk, HitEnd, SeqOk, Room, alloc.vec.Vec.deref]; and_intros <;> scalar_tac)
+    | (split <;> auto_hp)))
+
 structure AllD (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
   parse_star_expressions : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_star_expressions src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
@@ -86,6 +149,18 @@ structure AllD (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → comprehension.parse_for_if_clauses src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄
   parse_for_if_clause : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → comprehension.parse_for_if_clause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_args : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.parse_args src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄
+  parse_kwargs : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.parse_kwargs src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄
+  parse_starred_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.parse_starred_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_kwarg_or_starred : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.parse_kwarg_or_starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_kwarg_or_double_starred : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.parse_kwarg_or_double_starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_arguments : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_arguments src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   parse_simple_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -340,6 +415,42 @@ theorem parse_for_if_clause_of (toks : alloc.vec.Vec token.Token) (b : Usize) (s
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
     comprehension.parse_for_if_clause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_for_if_clause src s pos hg hp
+
+@[step]
+theorem parse_args_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    argument.parse_args src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄ :=
+  hD.parse_args src s pos hg hp
+
+@[step]
+theorem parse_kwargs_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    argument.parse_kwargs src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄ :=
+  hD.parse_kwargs src s pos hg hp
+
+@[step]
+theorem parse_starred_expression_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    argument.parse_starred_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_starred_expression src s pos hg hp
+
+@[step]
+theorem parse_kwarg_or_starred_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    argument.parse_kwarg_or_starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_kwarg_or_starred src s pos hg hp
+
+@[step]
+theorem parse_kwarg_or_double_starred_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    argument.parse_kwarg_or_double_starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_kwarg_or_double_starred src s pos hg hp
+
+@[step]
+theorem parse_arguments_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_arguments src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ :=
+  hD.parse_arguments src s pos hg hp
 
 @[step]
 theorem parse_simple_stmt_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -691,6 +802,20 @@ theorem raise_cause_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : 
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
     statement.raise_cause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.raise_cause
+  auto_total
+
+@[step]
+theorem named_or_plain_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    argument.named_or_plain_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold argument.named_or_plain_expression
+  auto_total
+
+@[step]
+theorem argument_item_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    argument.argument_item src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold argument.argument_item
   auto_total
 
 @[step]
@@ -1475,6 +1600,127 @@ theorem clause_after_for_total (toks : alloc.vec.Vec token.Token) (b : Usize) (s
   unfold comprehension.clause_after_for
   auto_total
 
+@[step]
+theorem named_keyword_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    argument.named_keyword src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold argument.named_keyword
+  auto_total
+
+@[step]
+theorem keyword_item_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (which : argument.KeywordItem) (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    argument.keyword_item src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold argument.keyword_item
+  cases which <;> auto_total
+
+@[step]
+theorem comma_keyword_item_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (which : argument.KeywordItem) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
+    argument.comma_keyword_item src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold argument.comma_keyword_item
+  auto_total
+
+@[step]
+theorem trailing_keywords_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
+    argument.trailing_keywords src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPairN toks (pos.val + 1) r ⦄ := by
+  unfold argument.trailing_keywords
+  auto_hp
+
+@[step]
+theorem repeat_keywords_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (which : argument.KeywordItem) (q : argument.KeywordGather) (hg : Good toks s) (hD : AllD toks b)
+    (hr : Room toks) (hq : KwSeqOk toks q) :
+    argument.repeat_keywords_loop src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ q', r = .Ok q' → KwSeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧
+        q'.starred.val.length + q'.keywords.val.length + q.«end».val ≤
+          q'.«end».val + (q.starred.val.length + q.keywords.val.length) ⦄ := by
+  unfold argument.repeat_keywords_loop
+  step*
+  all_goals first
+    | close_post
+    | (simp_all [unbranch, KwSeqOk, HitOk, Room]; done)
+    | (simp_all [unbranch, KwSeqOk, HitOk, Room]; scalar_tac)
+termination_by Usize.max - q.«end».val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem repeat_keywords_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
+    (which : argument.KeywordItem) (q : argument.KeywordGather) (hg : Good toks s) (hD : AllD toks b)
+    (hr : Room toks) (hq : KwSeqOk toks q) :
+    argument.repeat_keywords src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ q', r = .Ok q' → KwSeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧
+        q'.starred.val.length + q'.keywords.val.length + q.«end».val ≤
+          q'.«end».val + (q.starred.val.length + q.keywords.val.length) ⦄ := by
+  unfold argument.repeat_keywords
+  exact repeat_keywords_loop_total toks b src s which q hg hD hr hq
+
+@[step]
+theorem keyword_gather_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (which : argument.KeywordItem) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    argument.keyword_gather src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitKw toks pos r ⦄ := by
+  unfold argument.keyword_gather
+  step*
+  all_goals first
+    | close_post
+    | (refine ⟨by assumption, by grow_chain, ?_⟩; first
+      | (simp_all [unbranch, HitKw, KwSeqOk, HitOk, Room]; scalar_tac)
+      | simp_all [unbranch, HitKw, KwSeqOk, HitOk, Room])
+    | (simp_all [unbranch, KwSeqOk, HitOk, Room])
+
+@[step]
+theorem keywords_only_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (which : argument.KeywordItem) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    argument.keywords_only src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄ := by
+  unfold argument.keywords_only
+  auto_hp
+
+theorem double_starred_after_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (first : Hit argument.KeywordGather) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (_h1 : pos.val ≤ first.«end».val) (_h2 : first.«end».val ≤ toks.val.length)
+    (h3 : first.value.starred.val.length + first.value.keywords.val.length + pos.val ≤ first.«end».val + 1) :
+    argument.double_starred_after src s b first ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄ := by
+  unfold argument.double_starred_after
+  auto_hp
+
+@[step]
+theorem starred_then_double_starred_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    argument.starred_then_double_starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄ := by
+  unfold argument.starred_then_double_starred
+  step as ⟨r, s1, g1, g2, g3⟩
+  cases r with
+  | Err e =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch]
+    auto_hp
+  | Ok v =>
+    cases v with
+    | none =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch]
+      auto_hp
+    | some first =>
+      obtain ⟨g4, g5, g6, g7⟩ := g3
+      simp only [core.result.Result.Insts.CoreOpsTry.branch]
+      step with double_starred_after_total toks b src s1 pos first g1 hD hr g4 g5 g6 as ⟨r2, s2, h1, h2, h3⟩
+      auto_hp
+
+@[step]
+theorem positional_arguments_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    argument.positional_arguments src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄ := by
+  unfold argument.positional_arguments
+  step*
+  all_goals try close_post
+  all_goals try (rcases hit with ⟨⟨v1, v2⟩, e⟩)
+  all_goals try dsimp only
+  all_goals try step*
+  all_goals first
+    | (simp_all [unbranch, HitPair, HitPairN, HitOk, SeqOk, Room, alloc.vec.Vec.deref]; done)
+    | (refine ⟨by assumption, by grow_chain, ?_⟩; simp_all [unbranch, HitPair, HitPairN, HitOk, SeqOk, Room, alloc.vec.Vec.deref]; done)
+    | (simp_all [unbranch, HitPair, HitPairN, HitOk, SeqOk, Room, alloc.vec.Vec.deref]; scalar_tac)
+    | (refine ⟨by assumption, by grow_chain, ?_⟩; simp_all [unbranch, HitPair, HitPairN, HitOk, SeqOk, Room, alloc.vec.Vec.deref]; scalar_tac)
+
 theorem parse_dict_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
@@ -1605,6 +1851,78 @@ theorem parse_for_if_clause_total (toks : alloc.vec.Vec token.Token) (b : Usize)
     auto_total
   | Err e => auto_total
 
+theorem parse_args_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    argument.parse_args src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄ := by
+  unfold argument.parse_args
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_hp
+  | Err e => auto_hp
+
+theorem parse_kwargs_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    argument.parse_kwargs src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄ := by
+  unfold argument.parse_kwargs
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_hp
+  | Err e => auto_hp
+
+theorem parse_starred_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    argument.parse_starred_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold argument.parse_starred_expression
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_kwarg_or_starred_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    argument.parse_kwarg_or_starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold argument.parse_kwarg_or_starred
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_kwarg_or_double_starred_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    argument.parse_kwarg_or_double_starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold argument.parse_kwarg_or_double_starred
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_arguments_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.parse_arguments src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold expression.parse_arguments
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_hp
+  | Err e => auto_hp
+
 theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Usize), b.val = n → AllD toks b := by
   intro n
   induction n using Nat.strong_induction_on with
@@ -1653,6 +1971,12 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_dictcomp := parse_dictcomp_total toks b hr ih',
       parse_for_if_clauses := parse_for_if_clauses_total toks b hr ih',
       parse_for_if_clause := parse_for_if_clause_total toks b hr ih',
+      parse_args := parse_args_total toks b hr ih',
+      parse_kwargs := parse_kwargs_total toks b hr ih',
+      parse_starred_expression := parse_starred_expression_total toks b hr ih',
+      parse_kwarg_or_starred := parse_kwarg_or_starred_total toks b hr ih',
+      parse_kwarg_or_double_starred := parse_kwarg_or_double_starred_total toks b hr ih',
+      parse_arguments := parse_arguments_total toks b hr ih',
       parse_simple_stmt := parse_simple_stmt_total toks b hr ih',
       parse_raise_stmt := parse_raise_stmt_total toks b hr ih',
       parse_compare_op_bitwise_or_pair := parse_compare_op_bitwise_or_pair_total toks b hr ih',
@@ -1741,6 +2065,18 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → comprehension.parse_for_if_clauses src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄
   parse_for_if_clause : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → comprehension.parse_for_if_clause src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_args : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.parse_args src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄
+  parse_kwargs : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.parse_kwargs src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄
+  parse_starred_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.parse_starred_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_kwarg_or_starred : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.parse_kwarg_or_starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_kwarg_or_double_starred : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.parse_kwarg_or_double_starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_arguments : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.parse_arguments src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   parse_simple_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -1811,6 +2147,32 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     comprehension.repeat_if_condition_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
   repeat_if_condition : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
     comprehension.repeat_if_condition src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  argument_item : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.argument_item src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  named_or_plain_expression : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.named_or_plain_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  trailing_keywords : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.trailing_keywords src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPairN toks (pos.val + 1) r ⦄
+  positional_arguments : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.positional_arguments src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄
+  keywords_only : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : argument.KeywordItem), Good toks s →
+    pos.val ≤ toks.val.length → argument.keywords_only src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄
+  starred_then_double_starred : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.starred_then_double_starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄
+  double_starred_after : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (first : Hit argument.KeywordGather), Good toks s →
+    pos.val ≤ first.«end».val → first.«end».val ≤ toks.val.length →
+    first.value.starred.val.length + first.value.keywords.val.length + pos.val ≤ first.«end».val + 1 →
+    argument.double_starred_after src s b first ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitPair toks pos r ⦄
+  keyword_gather : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : argument.KeywordItem), Good toks s →
+    pos.val ≤ toks.val.length → argument.keyword_gather src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitKw toks pos r ⦄
+  keyword_item : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : argument.KeywordItem), Good toks s →
+    pos.val ≤ toks.val.length → argument.keyword_item src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  named_keyword : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → argument.named_keyword src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  repeat_keywords_loop : ∀ (src : Slice U8) (s : Parser) (which : argument.KeywordItem) (q : argument.KeywordGather), Good toks s → KwSeqOk toks q →
+    argument.repeat_keywords_loop src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → KwSeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.starred.val.length + q'.keywords.val.length + q.«end».val ≤ q'.«end».val + (q.starred.val.length + q.keywords.val.length) ⦄
+  repeat_keywords : ∀ (src : Slice U8) (s : Parser) (which : argument.KeywordItem) (q : argument.KeywordGather), Good toks s → KwSeqOk toks q →
+    argument.repeat_keywords src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → KwSeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.starred.val.length + q'.keywords.val.length + q.«end».val ≤ q'.«end».val + (q.starred.val.length + q.keywords.val.length) ⦄
   repeat_separated_loop : ∀ (src : Slice U8) (s : Parser) (which : Separated) (q : Sequence), Good toks s → SeqOk toks q →
     repeat_separated_loop src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
   keyword_statements : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -1904,6 +2266,24 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     parse_dictcomp := hD.parse_dictcomp,
     parse_for_if_clauses := hD.parse_for_if_clauses,
     parse_for_if_clause := hD.parse_for_if_clause,
+    parse_args := hD.parse_args,
+    parse_kwargs := hD.parse_kwargs,
+    parse_starred_expression := hD.parse_starred_expression,
+    parse_kwarg_or_starred := hD.parse_kwarg_or_starred,
+    parse_kwarg_or_double_starred := hD.parse_kwarg_or_double_starred,
+    parse_arguments := hD.parse_arguments,
+    argument_item := fun src s pos hg hp => argument_item_total toks b src s pos hg hD hr hp,
+    named_or_plain_expression := fun src s pos hg hp => named_or_plain_expression_total toks b src s pos hg hD hr hp,
+    trailing_keywords := fun src s pos hg hp => trailing_keywords_total toks b src s pos hg hD hr hp,
+    positional_arguments := fun src s pos hg hp => positional_arguments_total toks b src s pos hg hD hr hp,
+    keywords_only := fun src s pos which hg hp => keywords_only_total toks b src s pos which hg hD hr hp,
+    starred_then_double_starred := fun src s pos hg hp => starred_then_double_starred_total toks b src s pos hg hD hr hp,
+    double_starred_after := fun src s pos first hg h1 h2 h3 => double_starred_after_total toks b src s pos first hg hD hr h1 h2 h3,
+    keyword_gather := fun src s pos which hg hp => keyword_gather_total toks b src s pos which hg hD hr hp,
+    keyword_item := fun src s pos which hg hp => keyword_item_total toks b src s pos which hg hD hr hp,
+    named_keyword := fun src s pos hg hp => named_keyword_total toks b src s pos hg hD hr hp,
+    repeat_keywords_loop := fun src s which q hg hq => repeat_keywords_loop_total toks b src s which q hg hD hr hq,
+    repeat_keywords := fun src s which q hg hq => repeat_keywords_total toks b src s which q hg hD hr hq,
     genexp_element := fun src s pos hg hp => genexp_element_total toks b src s pos hg hD hr hp,
     clause_after_for := fun src s pos is_async hg hp => clause_after_for_total toks b src s pos is_async hg hD hr hp,
     repeat_for_if_clause_loop := fun src s q hg hq => repeat_for_if_clause_loop_total toks b src s q hg hD hr hq,

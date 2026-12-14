@@ -119,12 +119,6 @@ tstring_middle
 tstring
 string
 strings
-arguments
-args
-kwargs
-starred_expression
-kwarg_or_starred
-kwarg_or_double_starred
 star_targets
 star_targets_list_seq
 star_targets_tuple_seq
