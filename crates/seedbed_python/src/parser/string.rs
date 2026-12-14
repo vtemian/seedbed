@@ -958,6 +958,15 @@ pub(super) fn parse_fstring_full_format_spec(
     };
     let sequence = repeat_format_spec(source, state, budget, empty)?;
     let raw = enclosing_raw(source, state, pos);
+    if text_pieces(source, state, &sequence.items, raw) >= 2 {
+        let range = node_range(state, pos, sequence.end);
+        let literal = Literal {
+            range,
+            kind: LiteralKind::Str,
+        };
+        let node = add_literal(state, literal, None)?;
+        return matched(node, sequence.end);
+    }
     let nodes = joined_values(source, state, &sequence.items, raw)?;
     let items = nodes_items(state, Vec::new(), &nodes);
     let values = fold_items(state, &items)?;

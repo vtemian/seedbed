@@ -2222,7 +2222,11 @@ theorem parse_fstring_full_format_spec_total (toks : alloc.vec.Vec token.Token) 
   cases r with
   | Ok v =>
     have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
-    auto_total
+    step*
+    all_goals first
+      | close_post
+      | close_side
+      | (simp_all [unbranch, SeqOk, HitOk, Room, alloc.vec.Vec.new]; first | scalar_tac | exact ⟨by grow_chain, by scalar_tac⟩)
   | Err e => auto_total
 
 theorem parse_fstring_format_spec_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)

@@ -645,13 +645,6 @@ def enclosingRawLoop (src : List Nat) (toks : List Tok) : Nat → Nat → Nat �
 def enclosingRaw (src : List Nat) (toks : List Tok) (p : Nat) : Bool :=
   enclosingRawLoop src toks (p + 1) p 0
 
-def fullFormatSpecAction (src : List Nat) (toks : List Tok) (p : Nat) (sp : Span) :
-    PTree Value → Value
-  | .alt 0 (.seq [.tok _, .list items]) =>
-    .node (.ext "JoinedStr"
-      (foldItems ((joinedValues src (enclosingRaw src toks p) (nodesOf items)).map nodeItem)) sp)
-  | _ => .none
-
 def isSome' : PTree Value → Bool
   | .opt (some _) => true
   | _ => false
@@ -731,6 +724,15 @@ def textPieces (src : List Nat) (raw : Bool) : List Node → Nat → Nat
   | [], total => total
   | .constant _ sp :: rest, total => textPieces src raw rest (addPieces total (pieceCount src sp raw))
   | _ :: _, _ => 0
+
+def fullFormatSpecAction (src : List Nat) (toks : List Tok) (p : Nat) (sp : Span) :
+    PTree Value → Value
+  | .alt 0 (.seq [.tok _, .list items]) =>
+    if textPieces src (enclosingRaw src toks p) (nodesOf items) 0 ≥ 2 then .node (.constant .Str sp)
+    else
+      .node (.ext "JoinedStr"
+        (foldItems ((joinedValues src (enclosingRaw src toks p) (nodesOf items)).map nodeItem)) sp)
+  | _ => .none
 
 def tstringAction (src : List Nat) (toks : List Tok) (sp : Span) : PTree Value → Value
   | .alt 0 (.seq [.tok s, .list items, .tok _]) =>
