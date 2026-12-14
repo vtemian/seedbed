@@ -211,6 +211,14 @@ structure AllD (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_assignment : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_assignment src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_return_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_return_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_break_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_break_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_continue_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_continue_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_compare_op_bitwise_or_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   compare_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Compare), Good toks s →
@@ -613,6 +621,30 @@ theorem parse_raise_stmt_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src 
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
     statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_raise_stmt src s pos hg hp
+
+@[step]
+theorem parse_assignment_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    statement.parse_assignment src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_assignment src s pos hg hp
+
+@[step]
+theorem parse_return_stmt_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    statement.parse_return_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_return_stmt src s pos hg hp
+
+@[step]
+theorem parse_break_stmt_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    statement.parse_break_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_break_stmt src s pos hg hp
+
+@[step]
+theorem parse_continue_stmt_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    statement.parse_continue_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_continue_stmt src s pos hg hp
 
 @[step]
 theorem parse_compare_op_bitwise_or_pair_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)

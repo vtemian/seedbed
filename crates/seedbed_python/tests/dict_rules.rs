@@ -93,7 +93,8 @@ mod tests {
             | RuleValue::Parameter(..)
             | RuleValue::SlashDefaults(..)
             | RuleValue::StarParameters(..)
-            | RuleValue::Lookahead => panic!("{source:?} gave no pairs"),
+            | RuleValue::Lookahead
+            | RuleValue::Operator(_) => panic!("{source:?} gave no pairs"),
         };
         assert_eq!(text, shape, "{source:?}");
         assert_eq!(found.end, end, "{source:?}");

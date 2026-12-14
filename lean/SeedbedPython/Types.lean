@@ -13,7 +13,7 @@ set_option linter.style.longLine false
 set_option linter.internalConstructors false
 
 /- You can set the `maxHeartbeats` value with the `-max-heartbeats` CLI option -/
-set_option maxHeartbeats 1000000
+set_option maxHeartbeats 2000000
 
 /- You can set the `maxRecDepth` value with the `-max-recdepth` CLI option -/
 set_option maxRecDepth 2048
@@ -841,7 +841,7 @@ structure parser.string.Item where
   empty : Bool
 
 /-- [seedbed_python::parser::statement::KeywordStatement]
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 14:0-26:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 17:0-29:1 -/
 @[discriminant isize]
 inductive parser.statement.KeywordStatement where
 | Return : parser.statement.KeywordStatement
@@ -938,7 +938,7 @@ structure parser.display.PairSequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::dispatch::TypeParamRule]
-    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 876:0-883:1
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 878:0-885:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.TypeParamRule where
@@ -950,7 +950,7 @@ inductive parser.dispatch.TypeParamRule where
 | TypeParamStarredDefault : parser.dispatch.TypeParamRule
 
 /-- [seedbed_python::parser::dispatch::TargetRule]
-    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 821:0-835:1
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 823:0-837:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.TargetRule where
@@ -969,7 +969,7 @@ inductive parser.dispatch.TargetRule where
 | DelTAtom : parser.dispatch.TargetRule
 
 /-- [seedbed_python::parser::dispatch::StringRule]
-    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 756:0-771:1
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 758:0-773:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.StringRule where
@@ -1255,7 +1255,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 130:0-141:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 130:0-142:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1275,9 +1275,10 @@ inductive parser.RuleValue where
 | SlashDefaults : parser.SlashWithDefault → parser.RuleValue
 | StarParameters : parser.StarEtc → parser.RuleValue
 | Lookahead : parser.RuleValue
+| Operator : tree.Operator → parser.RuleValue
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 143:0-147:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 144:0-148:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree

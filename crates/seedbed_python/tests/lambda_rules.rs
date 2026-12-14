@@ -108,7 +108,8 @@ mod tests {
             | RuleValue::Arguments(..)
             | RuleValue::Pair(..)
             | RuleValue::Pairs(..)
-            | RuleValue::Lookahead => panic!("{source:?} gave no lambda value"),
+            | RuleValue::Lookahead
+            | RuleValue::Operator(_) => panic!("{source:?} gave no lambda value"),
         };
         assert_eq!(text, expected, "{source:?}");
         assert_eq!(found.end, end, "{source:?}");

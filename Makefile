@@ -60,7 +60,7 @@ tools:
 translate: tools
 	cd crates/seedbed_python && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_python.llbc
 	rm -rf lean/SeedbedPython
-	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_python.llbc -dest lean/SeedbedPython -split-files -loops-to-rec
+	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_python.llbc -dest lean/SeedbedPython -split-files -loops-to-rec -max-heartbeats 2000000
 
 verify: translate
 	git diff --exit-code -- lean/SeedbedPython

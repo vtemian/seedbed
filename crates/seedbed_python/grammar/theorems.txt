@@ -122,3 +122,8 @@ parse_single_target_spec
 parse_del_t_atom_spec
 parse_del_target_spec
 parse_del_targets_spec
+parse_assignment_spec
+parse_return_stmt_spec
+parse_break_stmt_spec
+parse_continue_stmt_spec
+parse_augassign_spec

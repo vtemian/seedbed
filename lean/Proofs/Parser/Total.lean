@@ -1,4 +1,4 @@
-import Proofs.Parser.TargetTotal
+import Proofs.Parser.AssignmentTotal
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -1935,6 +1935,10 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_del_t_atom := parse_del_t_atom_total toks b hr ih',
       parse_simple_stmt := parse_simple_stmt_total toks b hr ih',
       parse_raise_stmt := parse_raise_stmt_total toks b hr ih',
+      parse_assignment := parse_assignment_total toks b hr ih',
+      parse_return_stmt := parse_return_stmt_total toks b hr ih',
+      parse_break_stmt := parse_break_stmt_total toks b hr ih',
+      parse_continue_stmt := parse_continue_stmt_total toks b hr ih',
       parse_compare_op_bitwise_or_pair := parse_compare_op_bitwise_or_pair_total toks b hr ih',
       compare_pair := fun src s pos which hg hp => compare_pair_total toks b hr ih' src s pos which hg hp,
       parse_strings := parse_strings_total toks b hr ih',
@@ -2066,6 +2070,14 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → statement.parse_simple_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_raise_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.parse_raise_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_assignment : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_assignment src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_return_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_return_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_break_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_break_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_continue_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_continue_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_compare_op_bitwise_or_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   compare_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Compare), Good toks s →
@@ -2380,6 +2392,23 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → string.tstring_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   template_strings : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → string.template_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  annotated_name : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.annotated_name src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  annotated_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.annotated_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parenthesized_single_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parenthesized_single_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  chained_assignment : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.chained_assignment src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  augmented_assignment : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.augmented_assignment src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  annotation_value : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.annotation_value src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ v, r = .Ok v → pos.val ≤ v.2.val ∧ v.2.val ≤ toks.val.length ⦄
+  repeat_assigned_target_loop : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    statement.repeat_assigned_target_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
+  repeat_assigned_target : ∀ (src : Slice U8) (s : Parser) (q : Sequence), Good toks s → SeqOk toks q →
+    statement.repeat_assigned_target src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
 
 theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usize) : Returns toks b := by
   have hD := allD toks hr b.val b rfl
@@ -2475,6 +2504,10 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     repeat_if_condition := fun src s q hg hq => repeat_if_condition_total toks b src s q hg hD hr hq,
     parse_simple_stmt := hD.parse_simple_stmt,
     parse_raise_stmt := hD.parse_raise_stmt,
+    parse_assignment := hD.parse_assignment,
+    parse_return_stmt := hD.parse_return_stmt,
+    parse_break_stmt := hD.parse_break_stmt,
+    parse_continue_stmt := hD.parse_continue_stmt,
     parse_compare_op_bitwise_or_pair := hD.parse_compare_op_bitwise_or_pair,
     compare_pair := hD.compare_pair,
     star_expressions_single := fun src s pos hg hp => star_expressions_single_total toks b src s pos hg hD hr hp,
@@ -2596,6 +2629,14 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     repeat_tstring := fun src s q hg hq => repeat_tstring_total toks b src s q hg hD hr hq,
     tstring_raw := fun src s pos hg hp => tstring_raw_total toks b src s pos hg hD hr hp,
     template_strings := fun src s pos hg hp => template_strings_total toks b src s pos hg hD hr hp,
+    annotated_name := fun src s pos hg hp => annotated_name_total toks b src s pos hg hD hr hp,
+    annotated_target := fun src s pos hg hp => annotated_target_total toks b src s pos hg hD hr hp,
+    parenthesized_single_target := fun src s pos hg hp => parenthesized_single_target_total toks b src s pos hg hD hr hp,
+    chained_assignment := fun src s pos hg hp => chained_assignment_total toks b src s pos hg hD hr hp,
+    augmented_assignment := fun src s pos hg hp => augmented_assignment_total toks b src s pos hg hD hr hp,
+    annotation_value := fun src s pos hg hp => annotation_value_total toks b src s pos hg hD hr hp,
+    repeat_assigned_target_loop := fun src s q hg hq => repeat_assigned_target_loop_total toks b src s q hg hD hr hq,
+    repeat_assigned_target := fun src s q hg hq => repeat_assigned_target_total toks b src s q hg hD hr hq,
     left_recursive := fun src s pos rule hg hp => left_recursive_total toks b src s pos rule hg hD hr hp }
 
 end seedbed_python.parser

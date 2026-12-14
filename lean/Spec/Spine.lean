@@ -68,6 +68,11 @@ def Rule.written : Rule → Option (Peg Rule)
   | .isnot_bitwise_or => some Body.isnot_bitwise_or
   | .is_bitwise_or => some Body.is_bitwise_or
   | .annotated_rhs => some Body.annotated_rhs
+  | .assignment => some Body.assignment
+  | .augassign => some Body.augassign
+  | .return_stmt => some Body.return_stmt
+  | .break_stmt => some Body.break_stmt
+  | .continue_stmt => some Body.continue_stmt
   | .strings => some Body.strings
   | .string => some Body.string
   | .fstring => some Body.fstring
@@ -107,7 +112,7 @@ def Rule.written : Rule → Option (Peg Rule)
   | .del_targets => some Body.del_targets
   | .del_target => some Body.del_target
   | .del_t_atom => some Body.del_t_atom
-  | .compound_stmt | .assignment | .augassign | .return_stmt | .break_stmt | .continue_stmt
+  | .compound_stmt
   | .global_stmt | .nonlocal_stmt | .del_stmt | .yield_stmt | .assert_stmt | .import_stmt
   | .import_name | .import_from | .import_from_targets | .import_from_as_names
   | .import_from_as_name | .dotted_as_names | .dotted_as_name | .dotted_name | .block

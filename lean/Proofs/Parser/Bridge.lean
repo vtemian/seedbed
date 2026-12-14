@@ -63,6 +63,14 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
         let a ← exc.mapM one
         let c ← cause.mapM one
         pure (.raise a c sp)
+      | .Stmt (.Return value) => (value.mapM one).map (fun v => .returnStmt v sp)
+      | .Stmt .Break => some (.breakStmt sp)
+      | .Stmt .Continue => some (.continueStmt sp)
+      | .Stmt (.Assign targets value _) => do pure (.assign (← many targets) (← one value) sp)
+      | .Stmt (.AugAssign target op value) => do
+        pure (.augAssign (← one target) op (← one value) sp)
+      | .Stmt (.AnnAssign target annotation value simple) => do
+        pure (.annAssign (← one target) (← one annotation) (← value.mapM one) simple.val sp)
       | .Expr (.BoolOp op values) => (many values).map (fun vs => .boolOp op vs sp)
       | .Expr (.NamedExpr t e) => do pure (.namedExpr (← one t) (← one e) sp)
       | .Expr (.BinOp l op r) => do pure (.binOp (← one l) op (← one r) sp)
@@ -189,6 +197,8 @@ theorem meaning_le_gen {l l' : View} (hp : l.Sub l') :
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
+        | exact Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _)) _ h
+        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (ihk _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (iho _ _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
