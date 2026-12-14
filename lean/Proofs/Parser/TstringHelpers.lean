@@ -16,6 +16,54 @@ theorem last_token_end_spec (s : Parser) (e : Usize) :
   auto_str
 
 @[step]
+theorem token_start_spec (s : Parser) (index : Usize) :
+    string.token_start s index ⦃ _ => True ⦄ := by
+  unfold string.token_start
+  auto_str
+
+@[step]
+theorem stop_start_spec (s : Parser) (index : Usize) (debug : Bool) :
+    string.stop_start s index debug ⦃ _ => True ⦄ := by
+  unfold string.stop_start
+  auto_str
+
+@[step]
+theorem next_found_spec (byte : U8) (next found : Usize) (in_comment : Bool) :
+    string.next_found byte next found in_comment ⦃ _ => True ⦄ := by
+  unfold string.next_found
+  auto_str
+
+@[step]
+theorem next_in_comment_spec (byte : U8) (in_comment : Bool) :
+    string.next_in_comment byte in_comment ⦃ _ => True ⦄ := by
+  unfold string.next_in_comment
+  auto_str
+
+theorem continuation_end_loop_spec (source : Slice U8) (stop index found : Usize) (in_comment : Bool) :
+    string.continuation_end_loop source stop index found in_comment ⦃ _ => True ⦄ := by
+  unfold string.continuation_end_loop
+  split
+  · dsimp only
+    split
+    · have := Slice.len_val source
+      step as ⟨b⟩
+      step as ⟨i1, hi1⟩
+      step as ⟨f⟩
+      step as ⟨c⟩
+      exact continuation_end_loop_spec source stop i1 f c
+    · simp
+  · simp
+termination_by source.length - index.val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem field_text_end_spec (source : Slice U8) (s : Parser) (value_end : Usize) (debug : Bool) :
+    string.field_text_end source s value_end debug ⦃ _ => True ⦄ := by
+  unfold string.field_text_end string.continuation_end
+  step*
+  exact continuation_end_loop_spec source _ _ _ _
+
+@[step]
 theorem pieces_added_spec (total extra : Usize) :
     string.pieces_added total extra ⦃ _ => True ⦄ := by
   unfold string.pieces_added

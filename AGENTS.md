@@ -343,7 +343,9 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   `tstring_format_spec_replacement_field`); `strings`' third alternative repeats `tstring` and
   calls `_PyPegen_concatenate_tstrings` (`template_strings`, `concatenate_tstrings`). `strings` and
   `tstring` are memoised (`Memoized::Strings`, `Memoized::Tstring`). A replacement field of a
-  t-string is an `Interpolation` node (`value`, `str` the range of the expression text,
+  t-string is an `Interpolation` node (`value`, `str` the range of the expression text, from after the `{` to the end of the last token of the
+  expression, or to just after the last backslash continuation (outside a comment) between that token and the
+  token that ends the expression (`=`'s successor, `!`, `:` or `}`), `=` included then, as CPython does,
   `conversion`, `format_spec`) where an f-string has a `FormattedValue`; a t-string is a
   `TemplateStr` of `Constant` and `Interpolation` values, and a `strings` run of t-strings is one
   `TemplateStr` that concatenates the parts. The format specification of an interpolation is a

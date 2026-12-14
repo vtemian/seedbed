@@ -12,7 +12,7 @@ def tiFieldClose2 (source : Slice U8) (state3 : Parser) (pos : Usize) (vend : Us
   if b1
   then do
     let i1 ← string.token_end state3 pos
-    let i2 ← string.last_token_end state3 vend
+    let i2 ← string.field_text_end source state3 vend debug
     string.build_interpolation source state3
       { field := { value := value, debug, conversion, format }, text := { start := i1, «end» := i2 },
         «open» := pos, close }
