@@ -115,3 +115,10 @@ parse_star_targets_tuple_seq_spec
 parse_star_target_spec
 parse_target_with_star_atom_spec
 parse_star_atom_spec
+parse_t_lookahead_spec
+parse_t_primary_spec
+parse_single_subscript_attribute_target_spec
+parse_single_target_spec
+parse_del_t_atom_spec
+parse_del_target_spec
+parse_del_targets_spec

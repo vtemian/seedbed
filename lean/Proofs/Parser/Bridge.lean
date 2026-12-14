@@ -259,6 +259,8 @@ def specRule : Memoized → Spec.Rule
   | .Tstring => .tstring
   | .StarTarget => .star_target
   | .TargetWithStarAtom => .target_with_star_atom
+  | .TPrimary => .t_primary
+  | .DelTarget => .del_target
 
 abbrev Seeds := Memoized → Nat → Option (Spec.Res Spec.Value)
 

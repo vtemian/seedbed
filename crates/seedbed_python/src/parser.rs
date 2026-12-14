@@ -87,6 +87,8 @@ enum Memoized {
     Tstring,
     StarTarget,
     TargetWithStarAtom,
+    TPrimary,
+    DelTarget,
 }
 
 #[derive(Clone, Copy)]
@@ -110,6 +112,8 @@ struct MemoRow {
     tstring: Memo,
     star_target: Memo,
     target_with_star_atom: Memo,
+    t_primary: Memo,
+    del_target: Memo,
 }
 
 #[derive(Clone, Copy)]
@@ -133,6 +137,7 @@ pub enum RuleValue {
     Parameter(NameDefaultPair),
     SlashDefaults(SlashWithDefault),
     StarParameters(StarEtc),
+    Lookahead,
 }
 
 pub struct RuleMatch {
@@ -208,6 +213,13 @@ pub fn parse_rule(
 fn from_node(step: Step<NodeId>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Node(hit.value), hit.end),
+        None => no_match(),
+    }
+}
+
+fn from_lookahead(step: Step<()>) -> Step<RuleValue> {
+    match step? {
+        Some(hit) => matched(RuleValue::Lookahead, hit.end),
         None => no_match(),
     }
 }
@@ -312,6 +324,8 @@ fn empty_row() -> MemoRow {
         tstring: Memo::Unknown,
         star_target: Memo::Unknown,
         target_with_star_atom: Memo::Unknown,
+        t_primary: Memo::Unknown,
+        del_target: Memo::Unknown,
     }
 }
 
@@ -440,6 +454,8 @@ fn row_get(row: &MemoRow, rule: Memoized) -> Memo {
         Memoized::Tstring => row.tstring,
         Memoized::StarTarget => row.star_target,
         Memoized::TargetWithStarAtom => row.target_with_star_atom,
+        Memoized::TPrimary => row.t_primary,
+        Memoized::DelTarget => row.del_target,
     }
 }
 
@@ -465,6 +481,8 @@ fn row_put(row: &MemoRow, rule: Memoized, entry: Memo) -> MemoRow {
         Memoized::Tstring => row.tstring = entry,
         Memoized::StarTarget => row.star_target = entry,
         Memoized::TargetWithStarAtom => row.target_with_star_atom = entry,
+        Memoized::TPrimary => row.t_primary = entry,
+        Memoized::DelTarget => row.del_target = entry,
     }
     row
 }
@@ -591,6 +609,8 @@ fn memo_dispatch(
         Memoized::TargetWithStarAtom => {
             target::target_with_star_atom_raw(source, state, pos, budget)
         }
+        Memoized::TPrimary => target::t_primary_raw(source, state, pos, budget),
+        Memoized::DelTarget => target::del_target_raw(source, state, pos, budget),
     }
 }
 
@@ -661,7 +681,8 @@ mod tests {
     use alloc::string::String;
     use alloc::vec::Vec;
 
-    use super::{end_offset, parse, start_parser};
+    use super::dispatch::{Rule, TargetRule};
+    use super::{end_offset, parse, parse_rule, start_parser};
     use crate::error::ParseError;
     use crate::lexer::tokenize;
     use crate::tree::{
@@ -1383,12 +1404,30 @@ mod tests {
     #[test]
     fn deepest_accepted_target_and_comprehension_chains_fit_a_default_thread() {
         let shapes = [
-            ("[0 for ", "(", "x", ")", " in y]", 199, "lex error"),
-            ("[0 for ", "[", "x", "]", " in y]", 192, "too deep"),
-            ("[0 for ", "(a, ", "b", ")", " in y]", 192, "too deep"),
-            ("[0 for ", "[a, ", "b", "]", " in y]", 192, "too deep"),
-            ("[0 for ", "(", "x", ",)", " in y]", 199, "lex error"),
-            ("[0 for ", "(*a, ", "b", ")", " in y]", 192, "too deep"),
+            ("[0 for ", "(", "x", ")", " in y]", 38, "too deep"),
+            ("[0 for ", "[", "x", "]", " in y]", 36, "too deep"),
+            ("[0 for ", "(a, ", "b", ")", " in y]", 36, "too deep"),
+            ("[0 for ", "[a, ", "b", "]", " in y]", 36, "too deep"),
+            ("[0 for ", "(", "x", ",)", " in y]", 38, "too deep"),
+            ("[0 for ", "(*a, ", "b", ")", " in y]", 36, "too deep"),
+            ("[0 for ", "f(", "x", ")", ".a in y]", 45, "too deep"),
+            ("[0 for ", "a[", "x", "]", ".b in y]", 42, "too deep"),
+            ("[0 for ", "[", "x", "]", ".a in y]", 36, "too deep"),
+            ("[0 for ", "(", "x", ")", ".a in y]", 38, "too deep"),
+            ("[0 for ", "f(a=", "x", ")", ".b in y]", 38, "too deep"),
+            ("[0 for ", "f(*", "x", ")", ".b in y]", 40, "too deep"),
+            ("[0 for ", "f(**", "x", ")", ".b in y]", 38, "too deep"),
+            ("[0 for ", "a[1:", "x", "]", ".b in y]", 42, "too deep"),
+            (
+                "[0 for ",
+                "f(lambda: ",
+                "x",
+                ")",
+                ".b in y]",
+                40,
+                "too deep",
+            ),
+            ("[0 for ", "(a.b, ", "c.d", ")", " in y]", 36, "too deep"),
             ("", "[x for x in ", "y", "]", "", 42, "too deep"),
             ("", "(x for x in ", "y", ")", "", 43, "too deep"),
             ("", "{x for x in ", "y", "}", "", 42, "too deep"),
@@ -1402,6 +1441,38 @@ mod tests {
             let parts = [pre, open, mid, close, post];
             assert_eq!(outcome(&wrapped(parts, accepted)), "ok");
             assert_eq!(outcome(&wrapped(parts, accepted + 1)), next);
+        }
+    }
+
+    #[test]
+    fn deepest_accepted_single_and_del_target_chains_fit_a_default_thread() {
+        let shapes = [
+            (TargetRule::DelTarget, "", "(a.b, ", "c.d", ")", "", 37),
+            (TargetRule::DelTarget, "", "[a.b, ", "c.d", "]", "", 37),
+            (TargetRule::DelTarget, "", "(", "x", ")", "", 39),
+            (TargetRule::DelTarget, "", "[", "x", "]", "", 37),
+            (TargetRule::DelTarget, "", "(", "x", ",)", "", 39),
+            (TargetRule::DelTarget, "", "f(", "x", ")", ".a", 46),
+            (TargetRule::DelTarget, "", "a[", "x", "]", "", 44),
+            (TargetRule::SingleTarget, "", "(", "x", ")", "", 39),
+            (TargetRule::SingleTarget, "", "f(", "x", ")", ".a", 46),
+        ];
+        for (rule, pre, open, mid, close, post, accepted) in shapes {
+            let parts = [pre, open, mid, close, post];
+            for (depth, expected) in [(accepted, "ok"), (accepted + 1, "too deep")] {
+                let source = wrapped(parts, depth);
+                let found = tokenize(source.as_bytes())
+                    .ok()
+                    .map(|tokens| parse_rule(source.as_bytes(), &tokens, Rule::Target(rule)));
+                let shown = match found {
+                    Some(Ok(Some(_))) => "ok",
+                    Some(Ok(None)) => "no match",
+                    Some(Err(ParseError::TooDeep { .. })) => "too deep",
+                    Some(Err(ParseError::InvalidSyntax { .. } | ParseError::TooLarge)) => "error",
+                    None => "lex error",
+                };
+                assert_eq!(shown, expected, "{source:?}");
+            }
         }
     }
 

@@ -3,7 +3,7 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-def subTail2 : Hit tree.NodeId → RuleFn := fun value src state1 pos budget => do
+def subTail2 (ctx : tree.ExprContext) : Hit tree.NodeId → RuleFn := fun value src state1 pos budget => do
   let b ← parser.«at» state1 value.«end» token.TokenKind.Lsqb
   if b
   then
@@ -21,18 +21,16 @@ def subTail2 : Hit tree.NodeId → RuleFn := fun value src state1 pos budget => 
         if b1
         then
           let i1 ← slice.«end» + 1#usize
-          let (r2, state3) ← target.parse_t_lookahead src state2 i1 budget
+          let (r2, state3) ← target.followed_by_lookahead src state2 i1 budget
           let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
           match cf2 with
           | core.ops.control_flow.ControlFlow.Continue val2 =>
-            let b2 := core.option.Option.is_some val2
-            if b2
+            if val2
             then
               let r3 ← no_match tree.NodeId
               ok (r3, state3)
             else
-              action.finish state3 (tree.NodeKind.Expr (tree.Expr.Subscript value.value slice.value
-                tree.ExprContext.Store)) pos i1
+              action.finish state3 (tree.NodeKind.Expr (tree.Expr.Subscript value.value slice.value ctx)) pos i1
           | core.ops.control_flow.ControlFlow.Break residual =>
             let r3 ←
               core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -50,10 +48,10 @@ def subTail2 : Hit tree.NodeId → RuleFn := fun value src state1 pos budget => 
     let r1 ← no_match tree.NodeId
     ok (r1, state1)
 
-def subBody : RuleFn := refThen target.parse_t_primary subTail2
+def subBody (ctx : tree.ExprContext) : RuleFn := refThen target.parse_t_primary (subTail2 ctx)
 
-theorem subscript_eq' : target.subscript_target = subBody := by
-  funext src s pos x
+theorem subscript_eq' (ctx : tree.ExprContext) (src : Slice U8) (s : Parser) (pos x : Usize) :
+    target.subscript_target src s pos x ctx = subBody ctx src s pos x := by
   unfold target.subscript_target subBody refThen subTail2
   rfl
 

@@ -6,10 +6,14 @@ namespace seedbed_python.parser
 theorem sub_tail2_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (he : EndsEof toks) (hr : Room toks) (hf : f ≤ x.val / 2)
     (hS : RuleSpec st toks src .slices expression.parse_slices x)
-    (hL : RuleSpec st toks src .t_lookahead target.parse_t_lookahead x) :
+    (hL : LookaheadSpec st toks src x) (ctx : tree.ExprContext) (R : Spec.Rule)
+    (hAct : ∀ (tk : List Spec.Tok) (p q k j : Nat) (a b : Spec.Node),
+      (Spec.grammar st).action (specSrc src) tk R p q
+        (.alt 1 (.seq [.val (.node a), .tok k, .val (.node b), .tok j, .empty])) =
+        .node (.subscript a b ctx (Spec.extra tk p q))) :
     Tail2 st toks src seeds pos x
-      [.tok .Lsqb, .ref .slices, .tok .Rsqb, .notAhead (.ref .t_lookahead)] subTail2 f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .target_with_star_atom pos.val nodes (.alt 1 t) hit) := by
+      [.tok .Lsqb, .ref .slices, .tok .Rsqb, .notAhead (.ref .t_lookahead)] (subTail2 ctx) f
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt 1 t) hit) := by
   intro hlater s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   have ht := hg.1
   unfold subTail2
@@ -86,9 +90,8 @@ theorem sub_tail2_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
             funext n
             simp only [kont, resOf, SQ_tok, hk1', ↓reduceIte, SQ_nlook, hi1q, List.cons_append,
               List.nil_append]
-          step with hL seeds s1 i1 he (hlater _ _ (by scalar_tac)) g1 (by rw [hi1q]; exact hnext1)
-            (by rw [g2.1]; exact hml) g5 g7 as ⟨r2, s2, k1⟩
-          obtain ⟨j1, j2, j3, j4, j5, j6, j7⟩ := k1
+          step with followed_spec st toks src x hL seeds s1 i1 he (hlater _ _ (by scalar_tac)) g1
+            (by rw [hi1q]; exact hnext1) (by rw [g2.1]; exact hml) g5 g7 as ⟨r2, s2, j1, j2, j5, j6, j7⟩
           step as ⟨cf2, hcf2⟩
           cases cf2 with
           | Break residual =>
@@ -102,25 +105,25 @@ theorem sub_tail2_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
               refine ⟨j1, g2.trans j2, trivial, trivial, trivial, ?_⟩
               refine agree_bind (mono_run st _ _ (left.«end».val + 1) .slices) (ev_run hsa) ?_
               rw [hK]
-              exact lk_err st toks src _ _ _ _ hf _ _ _ _ j6
+              exact lk_err st toks src _ _ _ hf _ _ _ _ j6
           | Continue val2 =>
             simp only [unbranch] at hcf2
             subst hcf2
             cases val2 with
-            | some w =>
-              simp only [Option.isSome_some, ↓reduceIte]
+            | true =>
+              simp only [↓reduceIte]
               step*
               obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-              obtain ⟨w', hsb, -⟩ := j6
+              obtain ⟨w', q2, hsb⟩ := j6
               refine ⟨j1, g2.trans j2, trivial, trivial, ⟨j5, j7⟩, ?_⟩
               refine eventually_bind (ev_run hsa) ?_
               rw [hK]
               exact lk_some st toks src _ _ _ _ _ _ hsb
-            | none =>
-              simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+            | false =>
+              simp only [Bool.false_eq_true, ↓reduceIte]
               have hlt' : pos.val < i1.val := by scalar_tac
               have hle : i1.val ≤ toks.val.length := by scalar_tac
-              step with finish_range toks s2 (.Expr (.Subscript left.value slice.value .Store)) pos i1 j1 hr
+              step with finish_range toks s2 (.Expr (.Subscript left.value slice.value ctx)) pos i1 j1 hr
                 hlt' hle as ⟨r3, s3, f1, f2, f3, f4⟩
               rcases f4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hpl, hel, hn⟩
               · exact ⟨f1, (g2.trans j2).trans f2, trivial, trivial, trivial, hlen⟩
@@ -134,13 +137,13 @@ theorem sub_tail2_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
                   ⟨by scalar_tac, hel, hs2⟩,
                   ⟨by rw [f3]; exact MemoCorrect.grow j5 f2.2, by rw [f3]; exact j7⟩,
                   .seq [.val (.node lv), .tok left.«end».val, .val (.node sv), .tok slice.«end».val, .empty],
-                  ?_, ⟨.subscript lv sv .Store (Spec.extra (specToks toks) pos.val i1.val),
-                    subActionHolds st _ _ _ _ _ _ _, ?_⟩⟩
+                  ?_, ⟨.subscript lv sv ctx (Spec.extra (specToks toks) pos.val i1.val),
+                    hAct _ _ _ _ _ _ _, ?_⟩⟩
                 · refine eventually_bind (ev_run hsa) ?_
                   rw [hK]
                   exact lk_none st toks src _ _ _ _ j6
                 · rw [extra_range toks pos.val i1.val hpl hel (by scalar_tac) hs2, hn]
-                  exact subscriptStore_means (viewOf s2) _ _ _ _ _ _ hid
+                  exact subscript_ctx_means ctx (viewOf s2) _ _ _ _ _ _ hid
                     (hmv.grow (g2.trans j2).2) (hsm.grow hgrow)
         · rename_i hbb1
           have hk1' := kindAt_of_not_at toks s1 slice.«end».val .Rsqb g1.1 (fun h => hbb1 (hb1.mpr h))

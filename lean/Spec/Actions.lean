@@ -903,6 +903,47 @@ def starAtomAction (toks : List Tok) (sp : Span) : PTree Value → Value
   | .alt 3 (.seq [.tok _, .opt (some (.val (.nodes ns))), .tok _]) => .node (.list ns .Store sp)
   | _ => .none
 
+def singleTargetAction (toks : List Tok) : PTree Value → Value
+  | .alt 0 t => passOn t
+  | .alt 1 (.seq [.tok i]) => .node (.name .Store (tokSpan toks i))
+  | .alt 2 (.seq [.tok _, .val (.node a), .tok _]) => .node a
+  | _ => .none
+
+def attributeSubscriptAction (toks : List Tok) (sp : Span) (ctx : ExprContext) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .tok _, .tok i, .empty]) =>
+    .node (.attribute a (tokSpan toks i) ctx sp)
+  | .alt 1 (.seq [.val (.node a), .tok _, .val (.node b), .tok _, .empty]) =>
+    .node (.subscript a b ctx sp)
+  | _ => .none
+
+def singleSubscriptAttributeTargetAction (toks : List Tok) (sp : Span) : PTree Value → Value :=
+  attributeSubscriptAction toks sp .Store
+
+def tPrimaryAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .tok _, .tok i, .empty]) =>
+    .node (.attribute a (tokSpan toks i) .Load sp)
+  | .alt 1 (.seq [.val (.node a), .tok _, .val (.node b), .tok _, .empty]) =>
+    .node (.subscript a b .Load sp)
+  | .alt 2 (.seq [.val (.node a), .val (.node b), .empty]) => .node (.call a [b] [] sp)
+  | .alt 3 (.seq [.val (.node a), .tok _, .opt none, .tok _, .empty]) => .node (.call a [] [] sp)
+  | .alt 3 (.seq [.val (.node a), .tok _, .opt (some (.val (.args xs ks))), .tok _, .empty]) =>
+    .node (.call a xs ks sp)
+  | .alt 4 (.seq [.val v, .empty]) => v
+  | _ => .none
+
+def delTargetAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 2 t => passOn t
+  | t => attributeSubscriptAction toks sp .Del t
+
+def delTAtomAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok i]) => .node (.name .Del (tokSpan toks i))
+  | .alt 1 (.seq [.tok _, .val (.node a), .tok _]) => .node a
+  | .alt 2 (.seq [.tok _, .opt none, .tok _]) => .node (.tuple [] .Del sp)
+  | .alt 2 (.seq [.tok _, .opt (some (.val (.nodes ns))), .tok _]) => .node (.tuple ns .Del sp)
+  | .alt 3 (.seq [.tok _, .opt none, .tok _]) => .node (.list [] .Del sp)
+  | .alt 3 (.seq [.tok _, .opt (some (.val (.nodes ns))), .tok _]) => .node (.list ns .Del sp)
+  | _ => .none
+
 def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
@@ -992,6 +1033,13 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .star_target => starTargetAction sp t
   | .target_with_star_atom => targetWithStarAtomAction toks sp t
   | .star_atom => starAtomAction toks sp t
+  | .single_target => singleTargetAction toks t
+  | .single_subscript_attribute_target => singleSubscriptAttributeTargetAction toks sp t
+  | .t_primary => tPrimaryAction toks sp t
+  | .t_lookahead => .none
+  | .del_targets => starTargetsListSeqAction t
+  | .del_target => delTargetAction toks sp t
+  | .del_t_atom => delTAtomAction toks sp t
   | .compare_op_bitwise_or_pair => compareOperatorAction t
   | .eq_bitwise_or => comparePairAction .Eq 1 t
   | .noteq_bitwise_or => comparePairAction .NotEq 1 t
@@ -1003,7 +1051,26 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .in_bitwise_or => comparePairAction .In 1 t
   | .isnot_bitwise_or => comparePairAction .IsNot 2 t
   | .is_bitwise_or => comparePairAction .Is 1 t
-  | _ => .none
+  | .compound_stmt | .assignment | .augassign | .return_stmt | .break_stmt | .continue_stmt
+  | .global_stmt | .nonlocal_stmt | .del_stmt | .yield_stmt | .assert_stmt | .import_stmt
+  | .import_name | .import_from | .import_from_targets | .import_from_as_names
+  | .import_from_as_name | .dotted_as_names | .dotted_as_name | .dotted_name | .block
+  | .decorators | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
+  | .parameters | .slash_no_default | .slash_with_default | .star_etc | .kwds
+  | .param_no_default | .param_no_default_star_annotation | .param_with_default
+  | .param_maybe_default | .param | .param_star_annotation | .annotation | .star_annotation
+  | .if_stmt | .elif_stmt | .else_block | .while_stmt | .for_stmt | .with_stmt | .with_item
+  | .try_stmt | .except_block | .except_star_block | .finally_block | .match_stmt
+  | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
+  | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number
+  | .signed_real_number | .real_number | .imaginary_number | .capture_pattern
+  | .pattern_capture_target | .wildcard_pattern | .value_pattern | .attr | .name_or_attr
+  | .group_pattern | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
+  | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
+  | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
+  | .keyword_patterns | .keyword_pattern | .type_alias | .type_params | .type_param_seq
+  | .type_param | .type_param_bound | .type_param_default | .type_param_starred_default
+  | .func_type_comment => .none
 
 theorem Rule.advances_body (r : Rule) (h : Rule.advances r = true) :
     (Rule.body r).mayStayW Rule.advances = false := by

@@ -25,6 +25,8 @@ def memoAt (row : MemoRow) : Memoized → Memo
   | .Tstring => row.tstring
   | .StarTarget => row.star_target
   | .TargetWithStarAtom => row.target_with_star_atom
+  | .TPrimary => row.t_primary
+  | .DelTarget => row.del_target
 
 def MemoFits (len count i : Nat) : Memo → Prop
   | .Matched node e => node.val < count ∧ i ≤ e.val ∧ e.val ≤ len
@@ -336,14 +338,14 @@ theorem row_put_spec (P : Memo → Prop) (row : MemoRow) (rule : Memoized) (e : 
     (hrow : ∀ r, P (memoAt row r)) (he : P e) :
     row_put row rule e ⦃ row' => ∀ r, P (memoAt row' r) ⦄ := by
   unfold row_put
-  cases rule <;> simp only [WP.spec_ok] <;> intro r <;> cases r <;> simp_all [memoAt]
-  all_goals first
-    | exact hrow .SimpleStmt | exact hrow .StarExpression | exact hrow .Expression
+  cases rule <;> simp only [WP.spec_ok] <;> intro r <;> cases r <;> first
+    | exact he | exact hrow .SimpleStmt | exact hrow .StarExpression | exact hrow .Expression
     | exact hrow .Disjunction | exact hrow .Conjunction | exact hrow .Inversion
     | exact hrow .Factor | exact hrow .AwaitPrimary | exact hrow .BitwiseOr
     | exact hrow .BitwiseXor | exact hrow .BitwiseAnd | exact hrow .ShiftExpr
-    | exact hrow .Sum | exact hrow .Term | exact hrow .Primary | exact hrow .Strings | exact hrow .Tstring
-    | exact hrow .StarTarget | exact hrow .TargetWithStarAtom
+    | exact hrow .Sum | exact hrow .Term | exact hrow .Primary | exact hrow .Strings
+    | exact hrow .Tstring | exact hrow .StarTarget | exact hrow .TargetWithStarAtom
+    | exact hrow .TPrimary | exact hrow .DelTarget
 
 @[step]
 theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
