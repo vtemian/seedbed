@@ -131,7 +131,7 @@ theorem star_comma_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       rw [star_comma_eq st src toks pos.val hk' hk2]
       unfold lambda.repeat_param_maybe_default
       step with repeat_md_loop_step st toks src seeds hr he y f i1 hf
-        (fun e he' => fit_ge hfit (by simp [rank]) (by scalar_tac)) hM
+        (fun e he' => fit_ge hfit (by decide) (by scalar_tac)) hM
         (toks.val.length - i1.val + 1) s ⟨alloc.vec.Vec.new NameDefaultPair, i1⟩ []
         (by simp only []; scalar_tac) (Nat.le_refl _) (by rw [hi1']; exact hnext2)
         (by unfold NdSeqL; simp [alloc.vec.Vec.new]; scalar_tac) hg hml hm hms
@@ -190,7 +190,7 @@ theorem star_comma_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
             · exact h
           have hq1lt : q1.«end».val < toks.val.length := solidEnd_lt he hsolQ
           step with optional_kwds_spec st toks src seeds y f hf he q1.«end» hq1lt
-            (fit_ge hfit (by simp [rank]) (by scalar_tac)) hK s1 d1 (by rw [d2.1]; exact hml) e4 e5
+            (fit_ge hfit (by decide) (by scalar_tac)) hK s1 d1 (by rw [d2.1]; exact hml) e4 e5
             as ⟨r3, s3, k1, k2, k3⟩
           step as ⟨cf2, hcf2⟩
           cases cf2 with

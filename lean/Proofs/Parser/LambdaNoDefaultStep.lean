@@ -35,12 +35,12 @@ theorem lambda_param_no_default_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec
       (then_follow_alt st toks src seeds .lambda_param_no_default .lambda_param 0 _ .Comma pos x
         (fun q e v => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
           Spec.lambdaParamNoDefaultAction, followTail])
-        _ (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hP)
+        _ (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hP)
       (last_spec st toks src seeds pos x _ _ _ 1 _
         (then_follow_alt st toks src seeds .lambda_param_no_default .lambda_param 1 _ .Colon pos x
           (fun q e v => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
             Spec.lambdaParamNoDefaultAction, followTail])
-          _ (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hP)))
+          _ (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hP)))
   rw [chain_run st _ _ .lambda_param_no_default pos.val [.seq [.ref .lambda_param, followPeg .Comma]]
     (.seq [.ref .lambda_param, followPeg .Colon]) (lambda_param_no_default_not_leftRec st)
     (lambda_param_no_default_body st) n]

@@ -142,7 +142,7 @@ theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
           rfl
         unfold lambda.repeat_param_maybe_default
         step with repeat_md_loop_step st toks src seeds hr he y f vararg.«end» hf
-          (fun e he' => fit_ge hfit (by simp [rank]) (by scalar_tac)) hM
+          (fun e he' => fit_ge hfit (by decide) (by scalar_tac)) hM
           (toks.val.length - vararg.«end».val + 1) s1 ⟨alloc.vec.Vec.new NameDefaultPair, vararg.«end»⟩ []
           (by simp only []; scalar_tac) (Nat.le_refl _) hvl
           (by unfold NdSeqL; simp [alloc.vec.Vec.new]; scalar_tac) g1 (by rw [g2.1]; exact hml) g5 g7
@@ -177,7 +177,7 @@ theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
             · rw [h]; exact hvl
             · exact solidEnd_lt he h
           step with optional_kwds_spec st toks src seeds y f hf he q1.«end» hq1lt
-            (fit_ge hfit (by simp [rank]) (by scalar_tac)) hK s2 d1 (by rw [d2.1, g2.1]; exact hml) e4 e5
+            (fit_ge hfit (by decide) (by scalar_tac)) hK s2 d1 (by rw [d2.1, g2.1]; exact hml) e4 e5
             as ⟨r3, s3, k1, k2, k3⟩
           step as ⟨cf2, hcf2⟩
           cases cf2 with

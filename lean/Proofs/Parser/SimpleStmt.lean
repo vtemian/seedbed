@@ -135,34 +135,34 @@ theorem simple_stmt_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
       (simple_stmt_not_leftRec st) (simple_stmt_body st) n]
     rfl
   · refine ⟨pass_alt st toks src seeds .simple_stmt .assignment 0 _ pos x _
-      (fun q v => (ha q).2.1 0 v (by decide)) (hl .assignment (by simp [rank])) he hp hf hA, ?_⟩
+      (fun q v => (ha q).2.1 0 v (by decide)) (hl .assignment (by decide)) he hp hf hA, ?_⟩
     refine ⟨guarded_pred_alt st toks src seeds .simple_stmt .type_alias 1 _ typeGuard
       (.soft (Spec.Body.word "type")) pos x _ (fun s' hg' => type_guard_spec st toks src pos s' hg')
-      (fun q v => (ha q).2.2 1 v (by decide)) (hl .type_alias (by simp [rank])) he hp hf hT, ?_⟩
-    refine ⟨expr_alt st toks src seeds pos x _ hf (hl .star_expressions (by simp [rank])) he hr hp hS, ?_⟩
+      (fun q v => (ha q).2.2 1 v (by decide)) (hl .type_alias (by decide)) he hp hf hT, ?_⟩
+    refine ⟨expr_alt st toks src seeds pos x _ hf (hl .star_expressions (by decide)) he hr hp hS, ?_⟩
     refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .return_stmt 3 _ .KwReturn pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
-      (fun q v => (ha q).2.2 3 v (by decide)) (hl .return_stmt (by simp [rank])) he hp hf hRet, ?_⟩
+      (fun q v => (ha q).2.2 3 v (by decide)) (hl .return_stmt (by decide)) he hp hf hRet, ?_⟩
     refine ⟨guarded_pred_alt st toks src seeds .simple_stmt .import_stmt 4 _ importGuard
       (.choice [.tok .KwImport, .tok .KwFrom]) pos x _ (fun s' hg' => import_guard_spec st toks src pos s' hg')
-      (fun q v => (ha q).2.2 4 v (by decide)) (hl .import_stmt (by simp [rank])) he hp hf hImp, ?_⟩
+      (fun q v => (ha q).2.2 4 v (by decide)) (hl .import_stmt (by decide)) he hp hf hImp, ?_⟩
     refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .raise_stmt 5 _ .KwRaise pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
-      (fun q v => (ha q).2.2 5 v (by decide)) (hl .raise_stmt (by simp [rank])) he hp hf hRai, ?_⟩
+      (fun q v => (ha q).2.2 5 v (by decide)) (hl .raise_stmt (by decide)) he hp hf hRai, ?_⟩
     refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .pass_stmt 6 _ .KwPass pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
-      (fun q v => (ha q).2.2 6 v (by decide)) (hl .pass_stmt (by simp [rank])) he hp hf hPas, ?_⟩
+      (fun q v => (ha q).2.2 6 v (by decide)) (hl .pass_stmt (by decide)) he hp hf hPas, ?_⟩
     refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .del_stmt 7 _ .KwDel pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
-      (fun q v => (ha q).2.2 7 v (by decide)) (hl .del_stmt (by simp [rank])) he hp hf hDel, ?_⟩
+      (fun q v => (ha q).2.2 7 v (by decide)) (hl .del_stmt (by decide)) he hp hf hDel, ?_⟩
     refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .yield_stmt 8 _ .KwYield pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
-      (fun q v => (ha q).2.2 8 v (by decide)) (hl .yield_stmt (by simp [rank])) he hp hf hYie, ?_⟩
+      (fun q v => (ha q).2.2 8 v (by decide)) (hl .yield_stmt (by decide)) he hp hf hYie, ?_⟩
     refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .assert_stmt 9 _ .KwAssert pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
-      (fun q v => (ha q).2.2 9 v (by decide)) (hl .assert_stmt (by simp [rank])) he hp hf hAss, ?_⟩
+      (fun q v => (ha q).2.2 9 v (by decide)) (hl .assert_stmt (by decide)) he hp hf hAss, ?_⟩
     refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .break_stmt 10 _ .KwBreak pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
-      (fun q v => (ha q).2.2 10 v (by decide)) (hl .break_stmt (by simp [rank])) he hp hf hBre, ?_⟩
+      (fun q v => (ha q).2.2 10 v (by decide)) (hl .break_stmt (by decide)) he hp hf hBre, ?_⟩
     refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .continue_stmt 11 _ .KwContinue pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
-      (fun q v => (ha q).2.2 11 v (by decide)) (hl .continue_stmt (by simp [rank])) he hp hf hCon, ?_⟩
+      (fun q v => (ha q).2.2 11 v (by decide)) (hl .continue_stmt (by decide)) he hp hf hCon, ?_⟩
     exact ⟨guarded_tok_alt st toks src seeds .simple_stmt .global_stmt 12 _ .KwGlobal pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
-      (fun q v => (ha q).2.2 12 v (by decide)) (hl .global_stmt (by simp [rank])) he hp hf hGlo, trivial⟩
+      (fun q v => (ha q).2.2 12 v (by decide)) (hl .global_stmt (by decide)) he hp hf hGlo, trivial⟩
   · exact guarded_tok_alt st toks src seeds .simple_stmt .nonlocal_stmt 13 _ .KwNonlocal pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
-      (fun q v => (ha q).2.2 13 v (by decide)) (hl .nonlocal_stmt (by simp [rank])) he hp hf hNon
+      (fun q v => (ha q).2.2 13 v (by decide)) (hl .nonlocal_stmt (by decide)) he hp hf hNon
 
 theorem parse_simple_stmt_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)

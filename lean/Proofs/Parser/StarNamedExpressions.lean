@@ -185,7 +185,7 @@ theorem star_named_expressions_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec 
   refine raw_of_altV st toks src seeds .star_named_expressions _ x pos s _ (fun n => ?_) hg hml hm hms
     (last_specV st toks src seeds pos x _ _ _ 0 _
       (star_named_expressions_alt st toks src seeds pos x _ (by scalar_tac)
-        (SeedsFit.lower hfit (by simp [rank])) he hr hp hS))
+        (SeedsFit.lower hfit (by decide)) he hr hp hS))
   rw [chain_run st _ _ .star_named_expressions pos.val [] starNamedExpressionsAlt
     (star_named_expressions_not_leftRec st) (star_named_expressions_body st) n]
   rfl

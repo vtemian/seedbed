@@ -5,7 +5,8 @@ open seedbed_python seedbed_python.parser
 namespace seedbed_python.parser
 
 structure StubsAgree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) : Prop where
-  star_targets : ∀ b, RuleSpec st toks src .star_targets target.parse_star_targets b
+  t_primary : ∀ b, RuleSpec st toks src .t_primary target.parse_t_primary b
+  t_lookahead : ∀ b, RuleSpec st toks src .t_lookahead target.parse_t_lookahead b
   assignment : ∀ b, RuleSpec st toks src .assignment statement.parse_assignment b
   type_alias : ∀ b, RuleSpec st toks src .type_alias statement.parse_type_alias b
   return_stmt : ∀ b, RuleSpec st toks src .return_stmt statement.parse_return_stmt b
@@ -21,8 +22,10 @@ structure StubsAgree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
 
 theorem stubsAgree_noMatch (toks : alloc.vec.Vec token.Token) (src : Slice U8) :
     StubsAgree Spec.noMatchStubs toks src where
-  star_targets := stub_rule_spec toks src .star_targets rfl target.parse_star_targets
-    (fun _ _ _ _ => by simp [target.parse_star_targets, not_yet, no_match])
+  t_primary := stub_rule_spec toks src .t_primary rfl target.parse_t_primary
+    (fun _ _ _ _ => by simp [target.parse_t_primary, not_yet, no_match])
+  t_lookahead := stub_rule_spec toks src .t_lookahead rfl target.parse_t_lookahead
+    (fun _ _ _ _ => by simp [target.parse_t_lookahead, not_yet, no_match])
   assignment := stub_rule_spec toks src .assignment rfl statement.parse_assignment
     (fun _ _ _ _ => by simp [statement.parse_assignment, not_yet, no_match])
   type_alias := stub_rule_spec toks src .type_alias rfl statement.parse_type_alias

@@ -675,7 +675,7 @@ inductive parser.Memo where
 | Matched : tree.NodeId → Std.Usize → parser.Memo
 
 /-- [seedbed_python::parser::MemoRow]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 91:0-109:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 93:0-113:1 -/
 structure parser.MemoRow where
   simple_stmt : parser.Memo
   star_expression : parser.Memo
@@ -694,6 +694,8 @@ structure parser.MemoRow where
   primary : parser.Memo
   strings : parser.Memo
   tstring : parser.Memo
+  star_target : parser.Memo
+  target_with_star_atom : parser.Memo
 
 /-- [seedbed_python::parser::Parser]
     Source: 'crates/seedbed_python/src/parser.rs', lines 28:0-32:1 -/
@@ -768,7 +770,7 @@ structure parser.Sequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 112:0-120:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 116:0-124:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -780,7 +782,7 @@ inductive parser.Separated where
 | CommaArgument : parser.Separated
 
 /-- [seedbed_python::parser::Memoized]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 70:0-88:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 70:0-90:1 -/
 @[discriminant isize]
 inductive parser.Memoized where
 | SimpleStmt : parser.Memoized
@@ -800,6 +802,8 @@ inductive parser.Memoized where
 | Primary : parser.Memoized
 | Strings : parser.Memoized
 | Tstring : parser.Memoized
+| StarTarget : parser.Memoized
+| TargetWithStarAtom : parser.Memoized
 
 /-- [seedbed_python::parser::string::Field]
     Source: 'crates/seedbed_python/src/parser/string.rs', lines 23:0-28:1 -/
@@ -1247,7 +1251,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 122:0-132:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 126:0-136:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1268,7 +1272,7 @@ inductive parser.RuleValue where
 | StarParameters : parser.StarEtc → parser.RuleValue
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 134:0-138:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 138:0-142:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree

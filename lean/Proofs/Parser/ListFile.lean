@@ -306,7 +306,7 @@ theorem file_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     RawFile st toks src fileBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold fileBody
-  step with hS seeds s pos he (SeedsFit.lower hfit (by simp [rank])) hg hp hml hm hms as ⟨r1, s1, h1⟩
+  step with hS seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := h1
   step as ⟨cf, hcf⟩
   cases cf with

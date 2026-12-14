@@ -33,7 +33,7 @@ theorem parse_term_step (st : Spec.Stubs)
   exact bin_rule_step st toks src b .Term .factor expression.parse_factor (termAlts.map (·.bop)) termAlts
     term_raw_eq rfl rfl (fun _ _ _ _ _ => rfl)
     (by simp [grammar_leader, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leader, specRule])
-    (by simp [specRule]) (by simp [rank, specRule]) term_alts_ok (fun j => by rw [Nat.zero_add])
+    (by simp [specRule]) (by decide) term_alts_ok (fun j => by rw [Nat.zero_add])
     (by simp [specRule, Spec.Rule.leftRecursive])
     (by simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, specRule, Spec.Rule.leftRecursive])
     hr hF

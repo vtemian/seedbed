@@ -46,7 +46,7 @@ theorem template_strings_alt (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks
   have hf : (x.val + 1) / 2 - 1 ≤ x.val / 2 := by scalar_tac
   unfold string.template_strings string.repeat_tstring
   step with repeat_tstring_loop_step st toks src seeds hr he x ((x.val + 1) / 2 - 1) pos hf
-    (fun e he' => strings_fit .tstring hfit (by simp [rank]) e he') hT
+    (fun e he' => strings_fit .tstring hfit (by decide) e he') hT
     (toks.val.length - pos.val + 1) s ⟨alloc.vec.Vec.new tree.NodeId, pos⟩ []
     (by simp only []; scalar_tac) (Nat.le_refl _) hp ⟨by simp [alloc.vec.Vec.new], Nat.le_of_lt hp⟩
     hg hml hm hms as ⟨r1, s1, g1, g2, g3⟩

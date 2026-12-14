@@ -37,11 +37,11 @@ theorem comparison_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (orElse_spec st toks src seeds pos x compareFn _ _ _ ((x.val + 1) / 2 - 1) 0 _
       (cx_mono st (specSrc src) (specToks toks) pos.val cmpAlt)
       (compare_alt st toks src seeds pos x _ (fun q a pairs => (comparison_actions st _ pos.val).1 q a pairs)
-        (SeedsFit.lower hfit (by simp [rank])) (SeedsFit.lower hfit (by simp [rank])) he hr hp
+        (SeedsFit.lower hfit (by decide)) (SeedsFit.lower hfit (by decide)) he hr hp
         (by scalar_tac) hB hP)
       (last_spec st toks src seeds pos x _ _ _ 1 _ (pass_alt st toks src seeds .comparison .bitwise_or 1 _
         pos x _ (fun q v => (comparison_actions st _ pos.val).2 q v)
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hB)))
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hB)))
   rw [chain_run st _ _ .comparison pos.val [cmpAlt] (passAlt .bitwise_or)
     (comparison_not_leftRec st) (comparison_body st) n]
   rfl

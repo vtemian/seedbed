@@ -48,7 +48,7 @@ theorem tformat_spec_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Toke
       (const_prod toks .Str .Str rfl)
       (last_spec st toks src seeds pos x _ _ _ 1 _ (pass_alt st toks src seeds .tstring_format_spec
         .tstring_format_spec_replacement_field 1 _ pos x _ (fun q v => (tformat_spec_actions st _ pos.val q).2 v)
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hF)))
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hF)))
   rw [chain_run st _ _ .tstring_format_spec pos.val [.seq [.tok .TstringMiddle]]
     (passAlt .tstring_format_spec_replacement_field) (tformat_spec_not_leftRec st) (tformat_spec_body st) n]
   rfl
@@ -98,7 +98,7 @@ theorem tmiddle_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
       (cx_mono st (specSrc src) (specToks toks) pos.val (passAlt .tstring_replacement_field))
       (pass_alt st toks src seeds .tstring_middle .tstring_replacement_field 0 _ pos x _
         (fun q v => (tmiddle_actions st _ pos.val q).1 v)
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hF)
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hF)
       (tok_else_spec st toks src seeds pos x .TstringMiddle kind_tmiddle (by simp [Spec.isLayoutKind])
         (constProd .Str) (fun sp => .constant .Str sp) noMatchFn (fun _ => some .fail)
         ((x.val + 1) / 2 - 1) 1 _ hr hp

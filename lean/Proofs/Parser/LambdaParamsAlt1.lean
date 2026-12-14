@@ -28,7 +28,7 @@ theorem params_alt1 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
     rw [SQ_ref]
   rw [hF]
   unfold lambda.slash_with_default_parameters
-  step with hD seeds s pos he (SeedsFit.lower hfit (by simp [rank])) hg hp hml hm hms as ⟨r1, s1, h1⟩
+  step with hD seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   step as ⟨cf, hcf⟩
   cases cf with
@@ -69,8 +69,8 @@ theorem params_alt1 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
         specAns_adv st _ _ .lambda_slash_with_default pos.val _ _ rfl hpl hsa
       have hsz : slashSz slash.value + pos.val ≤ slash.«end».val := h33.2
       step with parameters_tail_spec st toks src seeds hr he x f hf slash.«end» hqlt
-        (fun e h => fit_ge hfit (by simp [rank]) (by scalar_tac))
-        (fun e h => fit_ge hfit (by simp [rank]) (by scalar_tac)) hW hS s1 g1
+        (fun e h => fit_ge hfit (by decide) (by scalar_tac))
+        (fun e h => fit_ge hfit (by decide) (by scalar_tac)) hW hS s1 g1
         (by rw [g2.1]; exact hml) g5 g7 as ⟨r2, s2, k1, k2, k3⟩
       step as ⟨cf1, hcf1⟩
       cases cf1 with

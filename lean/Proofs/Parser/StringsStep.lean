@@ -33,7 +33,7 @@ theorem strings_raw_alt (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : al
   unfold string.strings_raw string.repeat_string_part
   step with repeat_string_part_loop_step st toks src seeds hr he x ((x.val + 1) / 2 - 1) pos
     (fun p hpp hpl => string_part_alt st toks src seeds p x _
-      (strings_fit .fstring hfit (by simp [rank]) p hpp) (strings_fit .string hfit (by simp [rank]) p hpp)
+      (strings_fit .fstring hfit (by decide) p hpp) (strings_fit .string hfit (by decide) p hpp)
       he hpl hf hF hS)
     (toks.val.length - pos.val + 1) s ⟨alloc.vec.Vec.new tree.NodeId, pos⟩ []
     (by simp only []; scalar_tac) (Nat.le_refl _) hp ⟨by simp [alloc.vec.Vec.new], Nat.le_of_lt hp⟩

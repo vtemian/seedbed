@@ -48,7 +48,7 @@ theorem inversion_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
   · refine raw_of_alt st toks src seeds .inversion _ x pos s _ (fun n => ?_) hg hml hm hms
       (orElse_spec st toks src seeds pos x notAlt _ _ _ ((x.val + 1) / 2 - 1) 0 _
         (cx_mono st (specSrc src) (specToks toks) pos.val (preAlt .KwNot .inversion)) ?_ (last_spec st toks src seeds pos x _ _ _ 1 _ (pass_alt st toks src seeds
-          .inversion .comparison 1 _ pos x _ ?_ (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hC)))
+          .inversion .comparison 1 _ pos x _ ?_ (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hC)))
     · rw [chain_run st _ _ .inversion pos.val [preAlt .KwNot .inversion] (passAlt .comparison)
         (inversion_not_leftRec st) (inversion_body st) n]
       rfl

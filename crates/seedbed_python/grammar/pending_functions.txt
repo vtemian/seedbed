@@ -92,12 +92,6 @@ type_param
 type_param_bound
 type_param_default
 type_param_starred_default
-star_targets
-star_targets_list_seq
-star_targets_tuple_seq
-star_target
-target_with_star_atom
-star_atom
 single_target
 single_subscript_attribute_target
 t_primary

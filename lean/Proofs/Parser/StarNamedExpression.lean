@@ -40,7 +40,7 @@ theorem star_named_expression_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec t
         .star_named_expression .named_expression 1 _ pos x _
         (fun q v => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
           Spec.starNamedExpressionAction, Spec.passOn])
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hN)))
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hN)))
   rw [chain_run st _ _ .star_named_expression pos.val [preAlt .Star .bitwise_or]
     (passAlt .named_expression) (star_named_expression_not_leftRec st) (star_named_expression_body st) n]
   rfl

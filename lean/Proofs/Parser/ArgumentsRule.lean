@@ -173,7 +173,7 @@ theorem arguments_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
   refine raw_of_altG st toks src seeds .arguments _ x pos s _ (fun n => ?_) hg hml hm hms
     (last_specG st toks src seeds pos x _ _ _ 0 _
       (arguments_alt st toks src seeds pos x _ (by scalar_tac) he hp
-        (SeedsFit.lower hfit (by simp [rank])) hK))
+        (SeedsFit.lower hfit (by decide)) hK))
   rw [chain_run st _ _ .arguments pos.val [] argumentsAlt (arguments_not_leftRec st) (arguments_body st) n]
   rfl
 

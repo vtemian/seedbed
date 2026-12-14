@@ -12,7 +12,6 @@ def check (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome
 
 def testBody : Rule → Peg Rule
   | .slices => .choice [.seq [.ref .expression]]
-  | .star_targets => .choice [.seq [.tok .Name]]
   | .compound_stmt => .choice [.seq [.tok .KwIf, .ref .named_expression, .tok .Colon,
       .ref .simple_stmts]]
   | _ => Peg.never
@@ -21,7 +20,6 @@ def testAction (_src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   let sp := extra toks p q
   match r, t with
   | .slices, .alt 0 (.seq [.val v]) => v
-  | .star_targets, .alt 0 (.seq [.tok i]) => .node (.name .Store (tokSpan toks i))
   | .compound_stmt, .alt 0 (.seq [.tok _, .val (.node c), .tok _, .val (.nodes b)]) =>
     .node (.ext "If" (c :: b) sp)
   | _, _ => .none

@@ -158,7 +158,7 @@ theorem dskv_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       (unp_alt st toks src seeds pos x _ (by scalar_tac) hfit he hp hB)
       (last_specG st toks src seeds pos x _ _ _ 1 _
         (pass_altG st toks src seeds .double_starred_kvpair .kvpair 1 _ pos x _
-          (fun q v => dskvPassHolds st _ _ q v) (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hK)))
+          (fun q v => dskvPassHolds st _ _ q v) (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hK)))
   rw [chain_run st _ _ .double_starred_kvpair pos.val [preAlt .DoubleStar .bitwise_or] (passAlt .kvpair)
     (dskv_not_leftRec st) (dskv_body st) n]
   rfl

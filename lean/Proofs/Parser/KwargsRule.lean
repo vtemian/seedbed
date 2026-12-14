@@ -87,12 +87,12 @@ theorem kwargs_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       (orElseG_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 1 _
         (cx_mono st (specSrc src) (specToks toks) pos.val kwargsAlt1)
         (kw_only_alt st toks src seeds hr .OrStarred argument.parse_kwarg_or_starred .kwarg_or_starred x _
-          (by scalar_tac) pos he (SeedsFit.lower hfit (by simp [rank])) hp rfl keyword_item_starred hS1
+          (by scalar_tac) pos he (SeedsFit.lower hfit (by decide)) hp rfl keyword_item_starred hS1
           (fun m p q v h => kwarg_or_starred_shape st _ _ m p q v h) 1
           (fun q a => (kwargs_action st (specToks toks) pos.val q).2.1 a))
         (last_specG st toks src seeds pos x _ _ _ 2 _
           (kw_only_alt st toks src seeds hr .OrDoubleStarred argument.parse_kwarg_or_double_starred
-            .kwarg_or_double_starred x _ (by scalar_tac) pos he (SeedsFit.lower hfit (by simp [rank])) hp rfl
+            .kwarg_or_double_starred x _ (by scalar_tac) pos he (SeedsFit.lower hfit (by decide)) hp rfl
             keyword_item_double hS2
             (fun m p q v h => by
               obtain ⟨h1, h2⟩ := kwarg_or_double_starred_shape st _ _ m p q v h

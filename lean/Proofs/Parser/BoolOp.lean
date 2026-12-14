@@ -245,10 +245,10 @@ theorem conjunction_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
             simp [parser.separator])
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp)
           (fun q a items => (conjunction_actions st _).1 pos.val q a items)
-          (SeedsFit.lower hfit (by simp [rank])) he hr hp (by scalar_tac) hI)
+          (SeedsFit.lower hfit (by decide)) he hr hp (by scalar_tac) hI)
         (last_spec st toks src seeds pos x _ _ _ 1 _ (pass_alt st toks src seeds .conjunction .inversion 1 _ pos x _
           (fun q v => (conjunction_actions st _).2 pos.val q v)
-          (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hI)))
+          (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hI)))
     rw [chain_run st _ _ .conjunction pos.val [boolAlt .inversion .KwAnd] (passAlt .inversion)
       (conjunction_not_leftRec st) (conjunction_body st) n]
     rfl
@@ -316,10 +316,10 @@ theorem disjunction_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
             simp [parser.separator])
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp)
           (fun q a items => (disjunction_actions st _).1 pos.val q a items)
-          (SeedsFit.lower hfit (by simp [rank])) he hr hp (by scalar_tac) hI)
+          (SeedsFit.lower hfit (by decide)) he hr hp (by scalar_tac) hI)
         (last_spec st toks src seeds pos x _ _ _ 1 _ (pass_alt st toks src seeds .disjunction .conjunction 1 _ pos x _
           (fun q v => (disjunction_actions st _).2 pos.val q v)
-          (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hI)))
+          (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hI)))
     rw [chain_run st _ _ .disjunction pos.val [boolAlt .conjunction .KwOr] (passAlt .conjunction)
       (disjunction_not_leftRec st) (disjunction_body st) n]
     rfl

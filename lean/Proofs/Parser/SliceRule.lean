@@ -30,7 +30,7 @@ theorem slice_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         .slice .named_expression 1 _ pos x _
         (fun q v => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
           Spec.sliceAction, Spec.passOn])
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hN)))
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hN)))
   rw [chain_run st _ _ .slice pos.val [sliceAlt0] (passAlt .named_expression) (slice_not_leftRec st)
     (slice_body st) n]
   rfl

@@ -844,10 +844,10 @@ impl TargetRule {
     ) -> Step<RuleValue> {
         match self {
             Self::StarTargets => from_node(target::parse_star_targets(source, state, pos, budget)),
-            Self::StarTargetsListSeq => from_node(target::parse_star_targets_list_seq(
+            Self::StarTargetsListSeq => from_nodes(target::parse_star_targets_list_seq(
                 source, state, pos, budget,
             )),
-            Self::StarTargetsTupleSeq => from_node(target::parse_star_targets_tuple_seq(
+            Self::StarTargetsTupleSeq => from_nodes(target::parse_star_targets_tuple_seq(
                 source, state, pos, budget,
             )),
             Self::StarTarget => from_node(target::parse_star_target(source, state, pos, budget)),

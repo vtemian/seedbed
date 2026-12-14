@@ -29,7 +29,7 @@ theorem lambda_params_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
     (last_spec st toks src seeds pos x _ _ _ 0 _ (pass_alt st toks src seeds
       .lambda_params .lambda_parameters 0 _ pos x _
       (fun q v => lambda_params_actions st _ pos.val q v)
-      (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hP))
+      (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hP))
   rw [chain_run st _ _ .lambda_params pos.val [] (passAlt .lambda_parameters)
     (lambda_params_not_leftRec st) (lambda_params_body st) n]
   rfl

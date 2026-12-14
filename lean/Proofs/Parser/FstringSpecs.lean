@@ -47,7 +47,7 @@ theorem format_spec_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
       (const_prod toks .Str .Str rfl)
       (last_spec st toks src seeds pos x _ _ _ 1 _ (pass_alt st toks src seeds .fstring_format_spec
         .fstring_replacement_field 1 _ pos x _ (fun q v => (format_spec_actions st _ pos.val q).2 v)
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hF)))
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hF)))
   rw [chain_run st _ _ .fstring_format_spec pos.val [.seq [.tok .FstringMiddle]]
     (passAlt .fstring_replacement_field) (format_spec_not_leftRec st) (format_spec_body st) n]
   rfl
@@ -95,7 +95,7 @@ theorem middle_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       (cx_mono st (specSrc src) (specToks toks) pos.val (passAlt .fstring_replacement_field))
       (pass_alt st toks src seeds .fstring_middle .fstring_replacement_field 0 _ pos x _
         (fun q v => (middle_actions st _ pos.val q).1 v)
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hF)
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hF)
       (tok_else_spec st toks src seeds pos x .FstringMiddle kind_fmiddle (by simp [Spec.isLayoutKind])
         (constProd .Str) (fun sp => .constant .Str sp) noMatchFn (fun _ => some .fail)
         ((x.val + 1) / 2 - 1) 1 _ hr hp

@@ -162,7 +162,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "star_targets is a stub"]
     fn clause_reads_target_iterable_and_conditions() {
         shape("for x in y\n", clause(), 10, "0..10(t4..5 i9..10 [])");
         shape(
@@ -181,7 +180,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "star_targets is a stub"]
     fn clauses_repeat() {
         shape(
             "for x in a for y in b async for z in c\n",
@@ -192,7 +190,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "star_targets is a stub"]
     fn comprehension_brackets() {
         shape(
             "[x for x in y] z\n",
@@ -221,7 +218,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "star_targets is a stub"]
     fn elements_are_named_expressions_or_walrus_free_expressions() {
         shape(
             "[y := x for x in z]\n",

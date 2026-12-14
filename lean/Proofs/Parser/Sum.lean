@@ -426,7 +426,7 @@ theorem binary_sum_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
         step as ⟨i1, hi1⟩
         rw [binary_right_sum src s i1 x which hw2]
         step with hT (addSeed seeds .Sum pos.val (.ok (.val (.node lv)) q.val)) s i1 he
-          (SeedsFit.later (SeedsFit.add (rule := (.term : Spec.Rule)) _ hfit (by simp [rank, specRule]))
+          (SeedsFit.later (SeedsFit.add (rule := (.term : Spec.Rule)) _ hfit (by decide))
             (by scalar_tac)) hg
           (by scalar_tac) hml hm hms as ⟨r2, s2, hpost⟩
         obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := hpost
@@ -593,7 +593,7 @@ theorem sum_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
           | none =>
             simp only []
             step with hT (addSeed seeds .Sum pos.val b) s2 pos he
-              (SeedsFit.add (rule := (.term : Spec.Rule)) _ hfit (by simp [rank, specRule])) b1 hp
+              (SeedsFit.add (rule := (.term : Spec.Rule)) _ hfit (by decide)) b1 hp
               (by rw [b2.1, a2.1]; exact hml) b5.1 b5.2 as ⟨r3, s3, hpost⟩
             obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := hpost
             have hF3 : (fun n => sx st (specSrc src) (specToks toks) pos.val b n termAlt) = fun n =>

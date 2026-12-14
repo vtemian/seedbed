@@ -32,7 +32,7 @@ theorem parse_shift_expr_step (st : Spec.Stubs)
   exact bin_rule_step st toks src b .ShiftExpr .sum expression.parse_sum (shift_exprAlts.map (·.bop)) shift_exprAlts
     shift_expr_raw_eq rfl rfl (fun _ _ _ _ _ => rfl)
     (by simp [grammar_leader, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leader, specRule])
-    (by simp [specRule]) (by simp [rank, specRule]) shift_expr_alts_ok (fun j => by rw [Nat.zero_add])
+    (by simp [specRule]) (by decide) shift_expr_alts_ok (fun j => by rw [Nat.zero_add])
     (by simp [specRule, Spec.Rule.leftRecursive])
     (by simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, specRule, Spec.Rule.leftRecursive])
     hr hN

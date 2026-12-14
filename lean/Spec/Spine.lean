@@ -94,6 +94,12 @@ def Rule.written : Rule → Option (Peg Rule)
   | .lambda_param_maybe_default => some Body.lambda_param_maybe_default
   | .lambda_param => some Body.lambda_param
   | .default => some Body.default
+  | .star_targets => some Body.star_targets
+  | .star_targets_list_seq => some Body.star_targets_list_seq
+  | .star_targets_tuple_seq => some Body.star_targets_tuple_seq
+  | .star_target => some Body.star_target
+  | .target_with_star_atom => some Body.target_with_star_atom
+  | .star_atom => some Body.star_atom
   | _ => none
 
 def Rule.isStub (r : Rule) : Bool := r.written.isNone

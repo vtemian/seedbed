@@ -65,11 +65,11 @@ theorem lambda_slash_with_default_raw_step (st : Spec.Stubs) (toks : alloc.vec.V
     (orElseG_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
       (cx_mono st (specSrc src) (specToks toks) pos.val (slashDefAlt .Comma))
       (slash_def_then_alt st toks src seeds 0 .Comma pos x _ (by scalar_tac) hr he hp
-        (slash_def_fit seeds _ _ hfit (by simp [rank])) (slash_def_fit seeds _ _ hfit (by simp [rank]))
+        (slash_def_fit seeds _ _ hfit (by decide)) (slash_def_fit seeds _ _ hfit (by decide))
         (fun q a b e1 e2 => lambda_slash_with_default_action st _ _ pos.val q 0 .Comma rfl a b e1 e2) hN hW)
       (last_specG st toks src seeds pos x _ _ _ 1 _
         (slash_def_then_alt st toks src seeds 1 .Colon pos x _ (by scalar_tac) hr he hp
-          (slash_def_fit seeds _ _ hfit (by simp [rank])) (slash_def_fit seeds _ _ hfit (by simp [rank]))
+          (slash_def_fit seeds _ _ hfit (by decide)) (slash_def_fit seeds _ _ hfit (by decide))
           (fun q a b e1 e2 => lambda_slash_with_default_action st _ _ pos.val q 1 .Colon rfl a b e1 e2)
           hN hW)))
   rw [chain_run st _ _ .lambda_slash_with_default pos.val [slashDefAlt .Comma] (slashDefAlt .Colon)

@@ -68,7 +68,7 @@ theorem power_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
   rw [hFe]
   intro s hg hml hm hms
   unfold powerOp expression.power_operator
-  step with hA seeds s pos he (SeedsFit.lower hfit (by simp [rank])) hg hp hml hm hms as ⟨r1, s1, h1⟩
+  step with hA seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   have hAg := agrees_fuel_le st _ _ .await_primary _ _ hf _ g6
   have hAA := agree_of_agrees hAg (Q := fun _ _ => True) (fun _ _ _ => trivial)
@@ -191,7 +191,7 @@ theorem power_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       (power_alt st toks src seeds pos x _ (by scalar_tac) hfit he hr hp hA hF)
       (last_spec st toks src seeds pos x _ _ _ 1 _ (pass_alt st toks src seeds
         .power .await_primary 1 _ pos x _ (fun q v => (power_actions st _).2 _ q v)
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hA)))
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hA)))
   rw [chain_run st _ _ .power pos.val [binAlt .await_primary .factor .DoubleStar] (passAlt .await_primary)
     (power_not_leftRec st) (power_body st) n]
   rfl
