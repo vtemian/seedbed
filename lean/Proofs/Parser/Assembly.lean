@@ -1,4 +1,8 @@
 import Proofs.Parser.Assign
+import Proofs.Parser.AssignmentStep
+import Proofs.Parser.AugassignSpec
+import Proofs.Parser.BreakContinue
+import Proofs.Parser.ReturnStmt
 import Proofs.Parser.AwaitPrimary
 import Proofs.Parser.AtomStep
 import Proofs.Parser.BoolOp
@@ -188,6 +192,11 @@ structure AllSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
   del_t_atom : RuleSpec st toks src .del_t_atom parser.target.parse_del_t_atom b
   del_target : RuleSpec st toks src .del_target parser.target.parse_del_target b
   del_targets : ListSpec st toks src .del_targets parser.target.parse_del_targets b
+  assignment : RuleSpec st toks src .assignment parser.statement.parse_assignment b
+  return_stmt : RuleSpec st toks src .return_stmt parser.statement.parse_return_stmt b
+  break_stmt : RuleSpec st toks src .break_stmt parser.statement.parse_break_stmt b
+  continue_stmt : RuleSpec st toks src .continue_stmt parser.statement.parse_continue_stmt b
+  augassign : AugassignSpec st toks src b
 
 theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (hs : StubsAgree st toks src) : ∀ b : Usize, AllSpec st toks src b := by
@@ -203,7 +212,7 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_statements_step st toks src b hr (fun c h => (ih c (by scalar_tac)).statement),
         parse_statement_step st toks src b hr (fun c _ => hs.compound_stmt c) (fun c h => (ih c (by scalar_tac)).simple_stmts),
         parse_simple_stmts_step st toks src b hr (fun c h => (ih c (by scalar_tac)).simple_stmt),
-        parse_simple_stmt_step st toks src b hr (fun c _ => hs.assignment c) (fun c _ => hs.type_alias c) (fun c h => (ih c (by scalar_tac)).star_expressions) (fun c _ => hs.return_stmt c) (fun c _ => hs.import_stmt c) (fun c h => (ih c (by scalar_tac)).raise_stmt) (fun c h => (ih c (by scalar_tac)).pass_stmt) (fun c _ => hs.del_stmt c) (fun c _ => hs.yield_stmt c) (fun c _ => hs.assert_stmt c) (fun c _ => hs.break_stmt c) (fun c _ => hs.continue_stmt c) (fun c _ => hs.global_stmt c) (fun c _ => hs.nonlocal_stmt c),
+        parse_simple_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).assignment) (fun c _ => hs.type_alias c) (fun c h => (ih c (by scalar_tac)).star_expressions) (fun c h => (ih c (by scalar_tac)).return_stmt) (fun c _ => hs.import_stmt c) (fun c h => (ih c (by scalar_tac)).raise_stmt) (fun c h => (ih c (by scalar_tac)).pass_stmt) (fun c _ => hs.del_stmt c) (fun c _ => hs.yield_stmt c) (fun c _ => hs.assert_stmt c) (fun c h => (ih c (by scalar_tac)).break_stmt) (fun c h => (ih c (by scalar_tac)).continue_stmt) (fun c _ => hs.global_stmt c) (fun c _ => hs.nonlocal_stmt c),
         parse_raise_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
         parse_pass_stmt_rule_step st toks src b hr,
         parse_star_expressions_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_expression),
@@ -302,7 +311,12 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_single_target_step st toks src b hr (fun c h => (ih c (by scalar_tac)).single_subscript_attribute_target) (fun c h => (ih c (by scalar_tac)).single_target),
         parse_del_t_atom_step st toks src b hr (fun c h => (ih c (by scalar_tac)).del_target) (fun c h => (ih c (by scalar_tac)).del_targets),
         parse_del_target_step st toks src b hr (fun c h => (ih c (by scalar_tac)).t_primary) (fun c h => (ih c (by scalar_tac)).t_lookahead) (fun c h => (ih c (by scalar_tac)).slices) (fun c h => (ih c (by scalar_tac)).del_t_atom),
-        parse_del_targets_step st toks src b hr (fun c h => (ih c (by scalar_tac)).del_target)⟩
+        parse_del_targets_step st toks src b hr (fun c h => (ih c (by scalar_tac)).del_target),
+        parse_assignment_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression) (fun c h => (ih c (by scalar_tac)).annotated_rhs) (fun c h => (ih c (by scalar_tac)).star_targets) (fun c h => (ih c (by scalar_tac)).single_target) (fun c h => (ih c (by scalar_tac)).single_subscript_attribute_target) (fun c h => (ih c (by scalar_tac)).augassign),
+        parse_return_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_expressions),
+        parse_break_stmt_step st toks src b hr,
+        parse_continue_stmt_step st toks src b hr,
+        parse_augassign_step st toks src b⟩
   exact fun b => key b.val b rfl
 
 theorem parse_file_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -825,5 +839,30 @@ theorem parse_del_targets_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
     (hr : Room toks) (hs : StubsAgree st toks src) :
     ∀ b, ListSpec st toks src .del_targets parser.target.parse_del_targets b :=
   fun b => (allSpec st toks src hr hs b).del_targets
+
+theorem parse_assignment_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .assignment parser.statement.parse_assignment b :=
+  fun b => (allSpec st toks src hr hs b).assignment
+
+theorem parse_return_stmt_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .return_stmt parser.statement.parse_return_stmt b :=
+  fun b => (allSpec st toks src hr hs b).return_stmt
+
+theorem parse_break_stmt_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .break_stmt parser.statement.parse_break_stmt b :=
+  fun b => (allSpec st toks src hr hs b).break_stmt
+
+theorem parse_continue_stmt_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .continue_stmt parser.statement.parse_continue_stmt b :=
+  fun b => (allSpec st toks src hr hs b).continue_stmt
+
+theorem parse_augassign_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, AugassignSpec st toks src b :=
+  fun b => (allSpec st toks src hr hs b).augassign
 
 end seedbed_python.parser

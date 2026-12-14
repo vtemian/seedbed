@@ -27,6 +27,12 @@ inductive Node where
   | expr (value : Node) (span : Span)
   | pass (span : Span)
   | raise (exc cause : Option Node) (span : Span)
+  | returnStmt (value : Option Node) (span : Span)
+  | breakStmt (span : Span)
+  | continueStmt (span : Span)
+  | assign (targets : List Node) (value : Node) (span : Span)
+  | augAssign (target : Node) (op : Operator) (value : Node) (span : Span)
+  | annAssign (target annotation : Node) (value : Option Node) (simple : Nat) (span : Span)
   | boolOp (op : BoolOperator) (values : List Node) (span : Span)
   | namedExpr (target value : Node) (span : Span)
   | binOp (left : Node) (op : Operator) (right : Node) (span : Span)
@@ -59,6 +65,7 @@ inductive Value where
   | node (n : Node)
   | nodes (ns : List Node)
   | cmp (op : CmpOperator) (n : Node)
+  | op (o : Operator)
   | args (args keywords : List Node)
   | pair (key : Option Node) (value : Node)
   | pairs (keys : List (Option Node)) (values : List Node)
@@ -944,6 +951,59 @@ def delTAtomAction (toks : List Tok) (sp : Span) : PTree Value → Value
   | .alt 3 (.seq [.tok _, .opt (some (.val (.nodes ns))), .tok _]) => .node (.list ns .Del sp)
   | _ => .none
 
+def firsts : List (PTree Value) → List Node
+  | [] => []
+  | .seq [.val (.node n), _] :: rest => n :: firsts rest
+  | _ :: rest => firsts rest
+
+def returnStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .opt none]) => .node (.returnStmt none sp)
+  | .alt 0 (.seq [.tok _, .opt (some (.val (.node a)))]) => .node (.returnStmt (some a) sp)
+  | _ => .none
+
+def breakStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _]) => .node (.breakStmt sp)
+  | _ => .none
+
+def continueStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _]) => .node (.continueStmt sp)
+  | _ => .none
+
+def augassignOperators : List Operator :=
+  [.Add, .Sub, .Mult, .MatMult, .Div, .Mod, .BitAnd, .BitOr, .BitXor, .LShift, .RShift, .Pow,
+    .FloorDiv]
+
+def augassignAction : PTree Value → Value
+  | .alt i (.seq [.tok _]) =>
+    match augassignOperators[i]? with
+    | some o => .op o
+    | none => .none
+  | _ => .none
+
+def annotationValue : PTree Value → Option (Option Node)
+  | .opt none => some none
+  | .opt (some (.seq [.tok _, .val (.node c)])) => some (some c)
+  | _ => none
+
+def assignmentAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok i, .tok _, .val (.node b), v]) =>
+    match annotationValue v with
+    | some c => .node (.annAssign (.name .Store (tokSpan toks i)) b c 1 sp)
+    | none => .none
+  | .alt 1 (.seq [.alt 0 (.seq [.tok _, .val (.node a), .tok _]), .tok _, .val (.node b), v]) =>
+    match annotationValue v with
+    | some c => .node (.annAssign a b c 0 sp)
+    | none => .none
+  | .alt 1 (.seq [.alt 1 (.val (.node a)), .tok _, .val (.node b), v]) =>
+    match annotationValue v with
+    | some c => .node (.annAssign a b c 0 sp)
+    | none => .none
+  | .alt 2 (.seq [.list items, .val (.node b), .empty, .opt none]) =>
+    .node (.assign (firsts items) b sp)
+  | .alt 3 (.seq [.val (.node a), .val (.op o), .empty, .val (.node c)]) =>
+    .node (.augAssign a o c sp)
+  | _ => .none
+
 def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
@@ -954,6 +1014,11 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .simple_stmt => simpleStmtAction sp t
   | .pass_stmt => passAction sp t
   | .raise_stmt => raiseAction sp t
+  | .return_stmt => returnStmtAction sp t
+  | .break_stmt => breakStmtAction sp t
+  | .continue_stmt => continueStmtAction sp t
+  | .augassign => augassignAction t
+  | .assignment => assignmentAction toks sp t
   | .expressions => expressionsAction sp t
   | .yield_expr => yieldExprAction sp t
   | .star_expressions => starExpressionsAction sp t
@@ -1051,7 +1116,7 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .in_bitwise_or => comparePairAction .In 1 t
   | .isnot_bitwise_or => comparePairAction .IsNot 2 t
   | .is_bitwise_or => comparePairAction .Is 1 t
-  | .compound_stmt | .assignment | .augassign | .return_stmt | .break_stmt | .continue_stmt
+  | .compound_stmt
   | .global_stmt | .nonlocal_stmt | .del_stmt | .yield_stmt | .assert_stmt | .import_stmt
   | .import_name | .import_from | .import_from_targets | .import_from_as_names
   | .import_from_as_name | .dotted_as_names | .dotted_as_name | .dotted_name | .block

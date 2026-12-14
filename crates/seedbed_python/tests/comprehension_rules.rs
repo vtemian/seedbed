@@ -86,7 +86,8 @@ mod tests {
             | RuleValue::Parameter(..)
             | RuleValue::SlashDefaults(..)
             | RuleValue::StarParameters(..)
-            | RuleValue::Lookahead => panic!("{source:?} gave no nodes"),
+            | RuleValue::Lookahead
+            | RuleValue::Operator(_) => panic!("{source:?} gave no nodes"),
         };
         assert_eq!(text, expected, "{source:?}");
         assert_eq!(found.end, end, "{source:?}");

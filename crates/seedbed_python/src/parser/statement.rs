@@ -1,14 +1,17 @@
 use alloc::vec::Vec;
 
-use super::action::{add_list, finish, seq_extend, singleton_seq};
+use super::action::{add_list, finish, seq_extend, singleton_seq, store_name};
 use super::expression::{parse_expression, parse_star_expressions, parse_yield_expr};
+use super::target::{
+    parse_single_subscript_attribute_target, parse_single_target, parse_star_targets,
+};
 use super::{
     Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item, matched,
     memoized, no_match, not_yet, optional, repeat_separated,
 };
 use crate::error::ParseError;
 use crate::token::TokenKind;
-use crate::tree::{Mod, NodeId, NodeKind, Stmt};
+use crate::tree::{Mod, NodeId, NodeKind, Operator, Stmt};
 
 #[derive(Clone, Copy)]
 enum KeywordStatement {
@@ -330,25 +333,7 @@ pub(super) fn parse_compound_stmt(
     not_yet()
 }
 
-pub(super) fn parse_assignment(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
-}
-
 pub(super) fn parse_type_alias(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
-}
-
-pub(super) fn parse_return_stmt(
     _source: &[u8],
     _state: &mut Parser,
     _pos: usize,
@@ -446,24 +431,6 @@ pub(super) fn parse_assert_stmt(
     not_yet()
 }
 
-pub(super) fn parse_break_stmt(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
-}
-
-pub(super) fn parse_continue_stmt(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
-}
-
 pub(super) fn parse_global_stmt(
     _source: &[u8],
     _state: &mut Parser,
@@ -498,9 +465,270 @@ pub(super) fn parse_annotated_rhs(
 
 pub(super) fn parse_augassign(
     _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
+    state: &mut Parser,
+    pos: usize,
     _budget: usize,
+) -> Step<Operator> {
+    if at(state, pos, TokenKind::PlusEqual) {
+        return matched(Operator::Add, pos + 1);
+    }
+    if at(state, pos, TokenKind::MinEqual) {
+        return matched(Operator::Sub, pos + 1);
+    }
+    if at(state, pos, TokenKind::StarEqual) {
+        return matched(Operator::Mult, pos + 1);
+    }
+    if at(state, pos, TokenKind::AtEqual) {
+        return matched(Operator::MatMult, pos + 1);
+    }
+    if at(state, pos, TokenKind::SlashEqual) {
+        return matched(Operator::Div, pos + 1);
+    }
+    if at(state, pos, TokenKind::PercentEqual) {
+        return matched(Operator::Mod, pos + 1);
+    }
+    if at(state, pos, TokenKind::AmperEqual) {
+        return matched(Operator::BitAnd, pos + 1);
+    }
+    if at(state, pos, TokenKind::VbarEqual) {
+        return matched(Operator::BitOr, pos + 1);
+    }
+    if at(state, pos, TokenKind::CircumflexEqual) {
+        return matched(Operator::BitXor, pos + 1);
+    }
+    if at(state, pos, TokenKind::LeftShiftEqual) {
+        return matched(Operator::LShift, pos + 1);
+    }
+    if at(state, pos, TokenKind::RightShiftEqual) {
+        return matched(Operator::RShift, pos + 1);
+    }
+    if at(state, pos, TokenKind::DoubleStarEqual) {
+        return matched(Operator::Pow, pos + 1);
+    }
+    if at(state, pos, TokenKind::DoubleSlashEqual) {
+        return matched(Operator::FloorDiv, pos + 1);
+    }
+    no_match()
+}
+
+pub(super) fn parse_assignment(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = annotated_name(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = annotated_target(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = chained_assignment(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    augmented_assignment(source, state, pos, budget)
+}
+
+fn annotated_name(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::Name) || !at(state, pos + 1, TokenKind::Colon) {
+        return no_match();
+    }
+    let found = parse_expression(source, state, pos + 2, budget)?;
+    let Some(annotation) = found else {
+        return no_match();
+    };
+    let (value, end) = annotation_value(source, state, annotation.end, budget)?;
+    let target = store_name(state, pos)?;
+    let kind = NodeKind::Stmt(Stmt::AnnAssign {
+        target,
+        annotation: annotation.value,
+        value,
+        simple: 1,
+    });
+    finish(state, kind, pos, end)
+}
+
+fn annotated_target(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parenthesized_single_target(source, state, pos, budget)?;
+    let found = match found {
+        Some(hit) => Some(hit),
+        None => parse_single_subscript_attribute_target(source, state, pos, budget)?,
+    };
+    let Some(target) = found else {
+        return no_match();
+    };
+    if !at(state, target.end, TokenKind::Colon) {
+        return no_match();
+    }
+    let found = parse_expression(source, state, target.end + 1, budget)?;
+    let Some(annotation) = found else {
+        return no_match();
+    };
+    let (value, end) = annotation_value(source, state, annotation.end, budget)?;
+    let kind = NodeKind::Stmt(Stmt::AnnAssign {
+        target: target.value,
+        annotation: annotation.value,
+        value,
+        simple: 0,
+    });
+    finish(state, kind, pos, end)
+}
+
+fn parenthesized_single_target(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::Lpar) {
+        return no_match();
+    }
+    let found = parse_single_target(source, state, pos + 1, budget)?;
+    let Some(inner) = found else {
+        return no_match();
+    };
+    if !at(state, inner.end, TokenKind::Rpar) {
+        return no_match();
+    }
+    matched(inner.value, inner.end + 1)
+}
+
+fn annotation_value(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Result<(Option<NodeId>, usize), ParseError> {
+    if !at(state, pos, TokenKind::Equal) {
+        return Ok((None, pos));
+    }
+    let found = parse_annotated_rhs(source, state, pos + 1, budget)?;
+    match found {
+        Some(hit) => Ok((Some(hit.value), hit.end)),
+        None => Ok((None, pos)),
+    }
+}
+
+fn chained_assignment(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let empty = Sequence {
+        items: Vec::new(),
+        end: pos,
+    };
+    let targets = repeat_assigned_target(source, state, budget, empty)?;
+    if targets.end == pos {
+        return no_match();
+    }
+    let found = parse_annotated_rhs(source, state, targets.end, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    if at(state, value.end, TokenKind::Equal) {
+        return no_match();
+    }
+    let targets = add_list(state, &targets.items)?;
+    let kind = NodeKind::Stmt(Stmt::Assign {
+        targets,
+        value: value.value,
+        type_comment: None,
+    });
+    finish(state, kind, pos, value.end)
+}
+
+fn repeat_assigned_target(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError> {
+    let mut sequence = sequence;
+    loop {
+        let found = parse_star_targets(source, state, sequence.end, budget)?;
+        let Some(hit) = found else {
+            return Ok(sequence);
+        };
+        if !at(state, hit.end, TokenKind::Equal) {
+            return Ok(sequence);
+        }
+        sequence.items.push(hit.value);
+        sequence.end = hit.end + 1;
+    }
+}
+
+fn augmented_assignment(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = parse_single_target(source, state, pos, budget)?;
+    let Some(target) = found else {
+        return no_match();
+    };
+    let found = parse_augassign(source, state, target.end, budget)?;
+    let Some(op) = found else {
+        return no_match();
+    };
+    let found = parse_annotated_rhs(source, state, op.end, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    let kind = NodeKind::Stmt(Stmt::AugAssign {
+        target: target.value,
+        op: op.value,
+        value: value.value,
+    });
+    finish(state, kind, pos, value.end)
+}
+
+pub(super) fn parse_return_stmt(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::KwReturn) {
+        return no_match();
+    }
+    let found = parse_star_expressions(source, state, pos + 1, budget)?;
+    let (value, end) = match found {
+        Some(hit) => (Some(hit.value), hit.end),
+        None => (None, pos + 1),
+    };
+    finish(state, NodeKind::Stmt(Stmt::Return { value }), pos, end)
+}
+
+pub(super) fn parse_break_stmt(
+    _source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::KwBreak) {
+        return no_match();
+    }
+    finish(state, NodeKind::Stmt(Stmt::Break), pos, pos + 1)
+}
+
+pub(super) fn parse_continue_stmt(
+    _source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::KwContinue) {
+        return no_match();
+    }
+    finish(state, NodeKind::Stmt(Stmt::Continue), pos, pos + 1)
 }

@@ -1,8 +1,8 @@
 use super::{
     Parser, RuleValue, Step, argument, compound, comprehension, definition, display, expression,
-    from_arguments, from_comparison, from_lookahead, from_node, from_nodes, from_pair, from_pairs,
-    from_parameter, from_slash_defaults, from_star_parameters, import, lambda, parameter, pattern,
-    statement, string, target, type_param,
+    from_arguments, from_comparison, from_lookahead, from_node, from_nodes, from_operator,
+    from_pair, from_pairs, from_parameter, from_slash_defaults, from_star_parameters, import,
+    lambda, parameter, pattern, statement, string, target, type_param,
 };
 
 #[derive(Clone, Copy)]
@@ -731,7 +731,9 @@ impl StatementRule {
             Self::AnnotatedRhs => {
                 from_node(statement::parse_annotated_rhs(source, state, pos, budget))
             }
-            Self::Augassign => from_node(statement::parse_augassign(source, state, pos, budget)),
+            Self::Augassign => {
+                from_operator(statement::parse_augassign(source, state, pos, budget))
+            }
             Self::ReturnStmt => from_node(statement::parse_return_stmt(source, state, pos, budget)),
             Self::RaiseStmt => from_node(statement::parse_raise_stmt(source, state, pos, budget)),
             Self::PassStmt => from_node(statement::parse_pass_stmt(source, state, pos, budget)),

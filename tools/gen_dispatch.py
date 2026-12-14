@@ -20,6 +20,7 @@ WRAPPERS = {
     "SlashWithDefault": "from_slash_defaults",
     "StarEtc": "from_star_parameters",
     "()": "from_lookahead",
+    "Operator": "from_operator",
 }
 SIGNATURE = re.compile(r"fn parse_(\w+)\(\s*_?source: &\[u8\],\s*_?state: &mut Parser,\s*_?pos: usize,\s*_?budget: usize,\s*\) -> Step<(.*)> \{")
 

@@ -206,6 +206,7 @@ def rank : Spec.Rule → Nat
   | .del_t_atom => 22
   | .star_atom => 22
   | .t_lookahead => 20
+  | .augassign => 20
   | _ => 100
 
 def SeedsFit (rule : Spec.Rule) (seeds : Seeds) (pos : Nat) : Prop :=
