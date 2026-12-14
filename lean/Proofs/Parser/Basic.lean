@@ -23,6 +23,8 @@ def memoAt (row : MemoRow) : Memoized → Memo
   | .Primary => row.primary
   | .Strings => row.strings
   | .Tstring => row.tstring
+  | .StarTarget => row.star_target
+  | .TargetWithStarAtom => row.target_with_star_atom
 
 def MemoFits (len count i : Nat) : Memo → Prop
   | .Matched node e => node.val < count ∧ i ≤ e.val ∧ e.val ≤ len
@@ -341,6 +343,7 @@ theorem row_put_spec (P : Memo → Prop) (row : MemoRow) (rule : Memoized) (e : 
     | exact hrow .Factor | exact hrow .AwaitPrimary | exact hrow .BitwiseOr
     | exact hrow .BitwiseXor | exact hrow .BitwiseAnd | exact hrow .ShiftExpr
     | exact hrow .Sum | exact hrow .Term | exact hrow .Primary | exact hrow .Strings | exact hrow .Tstring
+    | exact hrow .StarTarget | exact hrow .TargetWithStarAtom
 
 @[step]
 theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)

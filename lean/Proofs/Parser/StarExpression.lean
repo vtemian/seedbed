@@ -69,7 +69,7 @@ theorem star_expression_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.T
         .star_expression .expression 1 _ pos x _
         (fun q v => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
           Spec.starExpressionAction, Spec.passOn])
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hE)))
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hE)))
   rw [chain_run st _ _ .star_expression pos.val [preAlt .Star .bitwise_or] (passAlt .expression)
     (star_expression_not_leftRec st) (star_expression_body st) n]
   rfl

@@ -312,14 +312,14 @@ theorem expressions_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
     (orElse_spec st toks src seeds pos x exprTupleFn _ _ _ ((x.val + 1) / 2 - 1) 0 _
       (cx_mono st (specSrc src) (specToks toks) pos.val exprTupleAlt)
       (expr_tuple_alt st toks src seeds pos x _ (fun q a items o => (expressions_actions st _ pos.val).1 q a items o)
-        (SeedsFit.lower hfit (by simp [rank])) he hr hp (by scalar_tac) hS)
+        (SeedsFit.lower hfit (by decide)) he hr hp (by scalar_tac) hS)
       (orElse_spec st toks src seeds pos x exprSingleFn _ _ _ ((x.val + 1) / 2 - 1) 1 _
         (cx_mono st (specSrc src) (specToks toks) pos.val exprSingleAlt)
         (expr_single_alt st toks src seeds pos x _ (fun q a j => (expressions_actions st _ pos.val).2.1 q a j)
-          (SeedsFit.lower hfit (by simp [rank])) he hr hp (by scalar_tac) hS)
+          (SeedsFit.lower hfit (by decide)) he hr hp (by scalar_tac) hS)
         (last_spec st toks src seeds pos x _ _ _ 2 _ (pass_alt st toks src seeds .expressions
           .expression 2 _ pos x _ (fun q v => (expressions_actions st _ pos.val).2.2 q v)
-          (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hS))))
+          (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hS))))
   rw [chain_run st _ _ .expressions pos.val [exprTupleAlt, exprSingleAlt] (passAlt .expression)
     (expressions_not_leftRec st) (expressions_body st) n]
   rfl

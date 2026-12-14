@@ -4312,7 +4312,7 @@ Commit with message `Record the final measurements`.
 
 ### Batch 72: syntax checks after parse (model: opus)
 
-Decided by Vlad on 2026-12-15. CPython refuses some programs inside its tree-building actions, not
+Decided by Vlad on 2026-12-14. CPython refuses some programs inside its tree-building actions, not
 in the grammar: `'a' b'b'` (bytes mixed with text, `_PyPegen_concatenate_strings`), an invalid
 f-string or t-string conversion (`f"{x!z}"`), and whatever else `AGENTS.md` lists under "Known
 differences" as accepted here and refused by CPython when this batch starts. The specification's

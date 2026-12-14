@@ -21,9 +21,9 @@ theorem params_alt3 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
         [.plus (.ref .lambda_param_with_default), .opt (.ref .lambda_star_etc)] [] pos.val := rfl
   rw [hF]
   have hfitW : ∀ e : Nat, pos.val ≤ e → SeedsFit .lambda_param_with_default seeds e :=
-    fun e h => fit_ge hfit (by simp [rank]) h
+    fun e h => fit_ge hfit (by decide) h
   have hfitS : ∀ e : Nat, pos.val ≤ e → SeedsFit .lambda_star_etc seeds e :=
-    fun e h => fit_ge hfit (by simp [rank]) h
+    fun e h => fit_ge hfit (by decide) h
   unfold lambda.defaulted_parameters lambda.repeat_param_with_default
   step with repeat_wd_loop_step st toks src seeds hr he x f pos hf hfitW hW
     (toks.val.length - pos.val + 1) s ⟨alloc.vec.Vec.new NameDefaultPair, pos⟩ []

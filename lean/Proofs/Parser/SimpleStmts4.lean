@@ -52,11 +52,11 @@ theorem simple_stmts_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Toke
   intro seeds s pos he hfit hg hp hml hm hms
   refine raw_of_altV st toks src seeds .simple_stmts _ x pos s _ (fun n => ?_) hg hml hm hms
     (orElseV_spec st toks src seeds pos x _ _ _ _ _ 0 _ (cx_mono st _ _ pos.val _)
-      (simple_stmts_single_alt st toks src seeds pos x _ (by scalar_tac) (SeedsFit.lower hfit (by simp [rank]))
+      (simple_stmts_single_alt st toks src seeds pos x _ (by scalar_tac) (SeedsFit.lower hfit (by decide))
         he hp hS)
       (last_specV st toks src seeds pos x _ _ _ 1 _
         (simple_stmts_gathered_alt st toks src seeds pos x _ (by scalar_tac)
-          (SeedsFit.lower hfit (by simp [rank])) he hr hp hS)))
+          (SeedsFit.lower hfit (by decide)) he hr hp hS)))
   rw [chain_run st _ _ .simple_stmts pos.val [singlePeg] gatherPeg (simple_stmts_not_leftRec st)
     (simple_stmts_body st) n]
   rfl

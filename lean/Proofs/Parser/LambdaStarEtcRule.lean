@@ -39,7 +39,7 @@ theorem star_kwds_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         (tailRes (fun tr => .seq [tr])) := funext (fun n => passX st _ _ pos.val n .lambda_kwds)
   rw [hF]
   unfold starKwds
-  step with hK seeds s pos he (SeedsFit.lower hfit (by simp [rank])) hg hp hml hm hms as ⟨r1, s1, h1⟩
+  step with hK seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   step as ⟨cf, hcf⟩
   cases cf with

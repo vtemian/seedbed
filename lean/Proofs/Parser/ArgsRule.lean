@@ -37,11 +37,11 @@ theorem args_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     (orElseG_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
       (cx_mono st (specSrc src) (specToks toks) pos.val argsAlt0)
       (args_alt0 st toks src seeds hr pos x _ (by scalar_tac) he hp
-        (SeedsFit.lower hfit (by simp [rank])) (SeedsFit.lower hfit (by simp [rank]))
-        (SeedsFit.lower hfit (by simp [rank])) (SeedsFit.lower hfit (by simp [rank])) hT hA hE hK)
+        (SeedsFit.lower hfit (by decide)) (SeedsFit.lower hfit (by decide))
+        (SeedsFit.lower hfit (by decide)) (SeedsFit.lower hfit (by decide)) hT hA hE hK)
       (last_specG st toks src seeds pos x _ _ _ 1 _
         (pass_altG st toks src seeds .args .kwargs 1 argument.parse_kwargs pos x _
-          (fun q v => (args_action st _ _ _).2.2 v) (SeedsFit.lower hfit (by simp [rank])) he hp
+          (fun q v => (args_action st _ _ _).2.2 v) (SeedsFit.lower hfit (by decide)) he hp
           (by scalar_tac) hK)))
   rw [chain_run st _ _ .args pos.val [argsAlt0] argsAlt1 (args_not_leftRec st) (args_body st) n]
   rfl

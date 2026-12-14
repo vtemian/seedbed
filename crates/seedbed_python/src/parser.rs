@@ -85,6 +85,8 @@ enum Memoized {
     Primary,
     Strings,
     Tstring,
+    StarTarget,
+    TargetWithStarAtom,
 }
 
 #[derive(Clone, Copy)]
@@ -106,6 +108,8 @@ struct MemoRow {
     primary: Memo,
     strings: Memo,
     tstring: Memo,
+    star_target: Memo,
+    target_with_star_atom: Memo,
 }
 
 #[derive(Clone, Copy)]
@@ -306,6 +310,8 @@ fn empty_row() -> MemoRow {
         primary: Memo::Unknown,
         strings: Memo::Unknown,
         tstring: Memo::Unknown,
+        star_target: Memo::Unknown,
+        target_with_star_atom: Memo::Unknown,
     }
 }
 
@@ -432,6 +438,8 @@ fn row_get(row: &MemoRow, rule: Memoized) -> Memo {
         Memoized::Primary => row.primary,
         Memoized::Strings => row.strings,
         Memoized::Tstring => row.tstring,
+        Memoized::StarTarget => row.star_target,
+        Memoized::TargetWithStarAtom => row.target_with_star_atom,
     }
 }
 
@@ -455,6 +463,8 @@ fn row_put(row: &MemoRow, rule: Memoized, entry: Memo) -> MemoRow {
         Memoized::Primary => row.primary = entry,
         Memoized::Strings => row.strings = entry,
         Memoized::Tstring => row.tstring = entry,
+        Memoized::StarTarget => row.star_target = entry,
+        Memoized::TargetWithStarAtom => row.target_with_star_atom = entry,
     }
     row
 }
@@ -577,6 +587,10 @@ fn memo_dispatch(
         Memoized::Primary => expression::primary_raw(source, state, pos, budget),
         Memoized::Strings => string::strings_raw(source, state, pos, budget),
         Memoized::Tstring => string::tstring_raw(source, state, pos, budget),
+        Memoized::StarTarget => target::star_target_raw(source, state, pos, budget),
+        Memoized::TargetWithStarAtom => {
+            target::target_with_star_atom_raw(source, state, pos, budget)
+        }
     }
 }
 
@@ -974,6 +988,15 @@ mod tests {
         format!("{}x{}\n", opening.repeat(depth), closing.repeat(depth))
     }
 
+    fn wrapped(parts: [&str; 5], depth: usize) -> String {
+        let [pre, open, mid, close, post] = parts;
+        format!(
+            "{pre}{}{mid}{}{post}\n",
+            open.repeat(depth),
+            close.repeat(depth)
+        )
+    }
+
     fn comparison_chain(operator: &str, depth: usize) -> String {
         format!(
             "{}x{}\n",
@@ -1354,6 +1377,31 @@ mod tests {
         for operator in ["<", "not in", "is not"] {
             assert_eq!(outcome(&comparison_chain(operator, 35)), "ok");
             assert_eq!(outcome(&comparison_chain(operator, 36)), "too deep");
+        }
+    }
+
+    #[test]
+    fn deepest_accepted_target_and_comprehension_chains_fit_a_default_thread() {
+        let shapes = [
+            ("[0 for ", "(", "x", ")", " in y]", 199, "lex error"),
+            ("[0 for ", "[", "x", "]", " in y]", 192, "too deep"),
+            ("[0 for ", "(a, ", "b", ")", " in y]", 192, "too deep"),
+            ("[0 for ", "[a, ", "b", "]", " in y]", 192, "too deep"),
+            ("[0 for ", "(", "x", ",)", " in y]", 199, "lex error"),
+            ("[0 for ", "(*a, ", "b", ")", " in y]", 192, "too deep"),
+            ("", "[x for x in ", "y", "]", "", 42, "too deep"),
+            ("", "(x for x in ", "y", ")", "", 43, "too deep"),
+            ("", "{x for x in ", "y", "}", "", 42, "too deep"),
+            ("", "{k: v for k in ", "y", "}", "", 42, "too deep"),
+            ("", "[", "x for x in y", "]", "", 36, "too deep"),
+            ("", "x | [x for x in ", "x", "]", "", 42, "too deep"),
+            ("", "[x for x in y if x | ", "x", "]", "", 42, "too deep"),
+            ("", "[x for x in y if [", "x", "]]", "", 19, "too deep"),
+        ];
+        for (pre, open, mid, close, post, accepted, next) in shapes {
+            let parts = [pre, open, mid, close, post];
+            assert_eq!(outcome(&wrapped(parts, accepted)), "ok");
+            assert_eq!(outcome(&wrapped(parts, accepted + 1)), next);
         }
     }
 

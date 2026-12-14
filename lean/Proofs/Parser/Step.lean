@@ -193,6 +193,14 @@ def rank : Spec.Rule → Nat
   | .lambda_kwds => 33
   | .lambda_param => 32
   | .default => 21
+  | .star_targets => 30
+  | .star_targets_list_seq => 30
+  | .star_targets_tuple_seq => 30
+  | .star_target => 29
+  | .target_with_star_atom => 28
+  | .t_primary => 27
+  | .star_atom => 22
+  | .t_lookahead => 20
   | _ => 100
 
 def SeedsFit (rule : Spec.Rule) (seeds : Seeds) (pos : Nat) : Prop :=

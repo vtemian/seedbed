@@ -32,7 +32,7 @@ theorem parse_bitwise_and_step (st : Spec.Stubs)
   exact bin_rule_step st toks src b .BitwiseAnd .shift_expr expression.parse_shift_expr (bitwise_andAlts.map (·.bop)) bitwise_andAlts
     bitwise_and_raw_eq rfl rfl (fun _ _ _ _ _ => rfl)
     (by simp [grammar_leader, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leader, specRule])
-    (by simp [specRule]) (by simp [rank, specRule]) bitwise_and_alts_ok (fun j => by rw [Nat.zero_add])
+    (by simp [specRule]) (by decide) bitwise_and_alts_ok (fun j => by rw [Nat.zero_add])
     (by simp [specRule, Spec.Rule.leftRecursive])
     (by simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, specRule, Spec.Rule.leftRecursive])
     hr hN
@@ -66,7 +66,7 @@ theorem parse_bitwise_xor_step (st : Spec.Stubs)
   exact bin_rule_step st toks src b .BitwiseXor .bitwise_and expression.parse_bitwise_and (bitwise_xorAlts.map (·.bop)) bitwise_xorAlts
     bitwise_xor_raw_eq rfl rfl (fun _ _ _ _ _ => rfl)
     (by simp [grammar_leader, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leader, specRule])
-    (by simp [specRule]) (by simp [rank, specRule]) bitwise_xor_alts_ok (fun j => by rw [Nat.zero_add])
+    (by simp [specRule]) (by decide) bitwise_xor_alts_ok (fun j => by rw [Nat.zero_add])
     (by simp [specRule, Spec.Rule.leftRecursive])
     (by simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, specRule, Spec.Rule.leftRecursive])
     hr hN
@@ -100,7 +100,7 @@ theorem parse_bitwise_or_step (st : Spec.Stubs)
   exact bin_rule_step st toks src b .BitwiseOr .bitwise_xor expression.parse_bitwise_xor (bitwise_orAlts.map (·.bop)) bitwise_orAlts
     bitwise_or_raw_eq rfl rfl (fun _ _ _ _ _ => rfl)
     (by simp [grammar_leader, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leader, specRule])
-    (by simp [specRule]) (by simp [rank, specRule]) bitwise_or_alts_ok (fun j => by rw [Nat.zero_add])
+    (by simp [specRule]) (by decide) bitwise_or_alts_ok (fun j => by rw [Nat.zero_add])
     (by simp [specRule, Spec.Rule.leftRecursive])
     (by simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, specRule, Spec.Rule.leftRecursive])
     hr hN

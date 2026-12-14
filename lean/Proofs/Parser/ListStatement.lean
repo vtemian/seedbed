@@ -65,7 +65,7 @@ theorem statement_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       (ActQL st (specSrc src) (specToks toks) .statement pos.val) := by
   intro s hg hml hm hms
   unfold statementBody
-  step with hC seeds s pos he (SeedsFit.lower hfit (by simp [rank])) hg hp hml hm hms as
+  step with hC seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as
     ⟨r1, s1, h1⟩
   obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := h1
   have hF0 : (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt .compound_stmt)) = fun n =>
@@ -94,7 +94,7 @@ theorem statement_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     cases val with
     | none =>
       simp only []
-      step with hS seeds s1 pos he (SeedsFit.lower hfit (by simp [rank])) a1 hp (by rw [a2.1]; exact hml) a5 a7
+      step with hS seeds s1 pos he (SeedsFit.lower hfit (by decide)) a1 hp (by rw [a2.1]; exact hml) a5 a7
         as ⟨r2, s2, h2⟩
       obtain ⟨b1, b2, b3, b4, b5, b6, b7⟩ := h2
       have hF1 : (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt .simple_stmts)) = fun n =>

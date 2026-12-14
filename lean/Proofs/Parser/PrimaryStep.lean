@@ -18,7 +18,7 @@ theorem pass_seeded (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 4 t) hit) := by
   intro s hg hml hm hms
   step with hT (addSeed seeds .Primary pos.val b) s pos he
-    (SeedsFit.add (rule := .atom) _ hfit (by simp [rank, specRule])) hg hp hml hm hms as ⟨r3, s3, hpost⟩
+    (SeedsFit.add (rule := .atom) _ hfit (by decide)) hg hp hml hm hms as ⟨r3, s3, hpost⟩
   obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := hpost
   have hF3 : (fun n => bx st (specSrc src) (specToks toks) .primary pos.val b n (passAlt .atom)) = fun n =>
       (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .atom).bind

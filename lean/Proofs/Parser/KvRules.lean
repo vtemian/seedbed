@@ -248,7 +248,7 @@ theorem dskvs_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
   intro seeds s pos he hfit hg hp hml hm hms
   refine raw_of_altG st toks src seeds .double_starred_kvpairs _ x pos s _ (fun n => ?_) hg hml hm hms
     (last_specG st toks src seeds pos x _ _ _ 0 _
-      (dskvs_alt st toks src seeds pos x _ (by scalar_tac) (SeedsFit.lower hfit (by simp [rank])) he hr hp hK))
+      (dskvs_alt st toks src seeds pos x _ (by scalar_tac) (SeedsFit.lower hfit (by decide)) he hr hp hK))
   rw [chain_run st _ _ .double_starred_kvpairs pos.val [] dskvsAlt (dskvs_not_leftRec st) (dskvs_body st) n]
   rfl
 

@@ -186,10 +186,10 @@ theorem slices_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       (not_followed_alt st toks src seeds .slices .slice 0 _ .Comma kind_comma pos x
         (fun q v => by
           simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.slicesAction])
-        _ (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hS)
+        _ (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hS)
       (last_spec st toks src seeds pos x _ _ _ 1 _
         (slices_tuple_alt st toks src seeds pos x _ (by scalar_tac)
-          (SeedsFit.lower hfit (by simp [rank])) (SeedsFit.lower hfit (by simp [rank])) he hr hp hS hT)))
+          (SeedsFit.lower hfit (by decide)) (SeedsFit.lower hfit (by decide)) he hr hp hS hT)))
   rw [chain_run st _ _ .slices pos.val [.seq [.ref .slice, .notAhead (.tok .Comma)]] slicesAlt1
     (slices_not_leftRec st) (slices_body st) n]
   rfl

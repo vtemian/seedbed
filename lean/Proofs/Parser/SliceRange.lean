@@ -124,7 +124,7 @@ theorem slice_range_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       (fun n => cx st (specSrc src) (specToks toks) pos.val n sliceAlt0) f
       (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .slice pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
-  have hfitE : SeedsFit .expression seeds pos.val := SeedsFit.lower hfit (by simp [rank])
+  have hfitE : SeedsFit .expression seeds pos.val := SeedsFit.lower hfit (by decide)
   unfold display.slice_range
   step with optional_expression_spec st toks src x f hf hE seeds s pos he hfitE hg hp hml hm hms
     as ⟨r1, s1, g1, g2, g5, g6⟩

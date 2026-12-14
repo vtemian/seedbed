@@ -568,7 +568,7 @@ theorem factor_raw_step (st : Spec.Stubs)
                 (Or.inr (Or.inr rfl)) _ _ _ _ d6 (by simp), d7⟩
             | none =>
               simp only []
-              step with hP seeds s3 pos he (SeedsFit.lower hfit (by simp [rank])) d1 hp
+              step with hP seeds s3 pos he (SeedsFit.lower hfit (by decide)) d1 hp
                 (by rw [d2.1, c2.1, a2.1]; exact hml) d5 d7 as ⟨r4, s4, e1⟩
               obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := e1
               exact ⟨e1, a2.trans (c2.trans (d2.trans e2)), e3, e4, e5,
@@ -593,7 +593,7 @@ theorem parse_factor_step (st : Spec.Stubs)
       simp only [unbranch, core.result.Result.Ok.injEq] at hcf
       subst hcf
       simp only []
-      have hseed : seeds .Factor pos.val = none := SeedsFit.none_at hfit (by simp [rank, specRule])
+      have hseed : seeds .Factor pos.val = none := SeedsFit.none_at hfit (by decide)
       have hfuel : (x.val + 1) / 2 = b.val / 2 := by rw [hx]
       unfold memoized
       step with memo_get_exact as ⟨m, hm1, hm2⟩

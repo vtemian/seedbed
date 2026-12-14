@@ -49,7 +49,7 @@ theorem kwargs_alt0 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
   intro s hgd hml hm hms
   unfold argument.starred_then_double_starred
   step with kw_gather_step st toks src seeds hr .OrStarred argument.parse_kwarg_or_starred .kwarg_or_starred y f
-    hf pos he (SeedsFit.lower hfit (by simp [rank])) hp rfl keyword_item_starred hS1
+    hf pos he (SeedsFit.lower hfit (by decide)) hp rfl keyword_item_starred hS1
     (fun m p q v h => kwarg_or_starred_shape st _ _ m p q v h) s hgd hml hm hms as ⟨r1, s1, g1, g2, g3⟩
   step as ⟨cf, hcf⟩
   cases cf with

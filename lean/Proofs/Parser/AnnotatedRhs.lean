@@ -36,11 +36,11 @@ theorem annotated_rhs_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
       (cx_mono st (specSrc src) (specToks toks) pos.val (passAlt .yield_expr))
       (pass_alt st toks src seeds .annotated_rhs .yield_expr 0 _ pos x _
         (fun q v => annotated_rhs_actions st _ pos.val q 0 v)
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hY)
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hY)
       (last_spec st toks src seeds pos x _ _ _ 1 _ (pass_alt st toks src seeds
         .annotated_rhs .star_expressions 1 _ pos x _
         (fun q v => annotated_rhs_actions st _ pos.val q 1 v)
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hS)))
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hS)))
   rw [chain_run st _ _ .annotated_rhs pos.val [passAlt .yield_expr] (passAlt .star_expressions)
     (annotated_rhs_not_leftRec st) (annotated_rhs_body st) n]
   rfl

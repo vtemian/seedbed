@@ -30,7 +30,7 @@ theorem params_alt0 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
     rw [SQ_ref]
   rw [hF]
   unfold lambda.slash_no_default_parameters lambda.repeat_param_no_default
-  step with WP.spec_and (hS0 seeds s pos he (SeedsFit.lower hfit (by simp [rank])) hg hp hml hm hms)
+  step with WP.spec_and (hS0 seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms)
     (parse_lambda_slash_no_default_solid toks src s pos x hg hr (by scalar_tac)) as ⟨r1, s1, h1, hsol⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   step as ⟨cf, hcf⟩
@@ -76,7 +76,7 @@ theorem params_alt0 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
         · exact h
         · scalar_tac
       have hfitN : ∀ e : Nat, slash.«end».val ≤ e → SeedsFit .lambda_param_no_default seeds e :=
-        fun e h => fit_ge hfit (by simp [rank]) (by scalar_tac)
+        fun e h => fit_ge hfit (by decide) (by scalar_tac)
       step with repeat_nd_loop_step st toks src seeds hr he x f slash.«end» hf hfitN hN
         (toks.val.length - slash.«end».val + 1) s1 ⟨alloc.vec.Vec.new tree.NodeId, slash.«end»⟩ []
         (by simp only []; scalar_tac) (Nat.le_refl _) hqlt
@@ -112,8 +112,8 @@ theorem params_alt0 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
           · exact h
         have hqlt2 : q.«end».val < toks.val.length := solidEnd_lt he hsolq
         step with parameters_tail_spec st toks src seeds hr he x f hf q.«end» hqlt2
-          (fun e h => fit_ge hfit (by simp [rank]) (by scalar_tac))
-          (fun e h => fit_ge hfit (by simp [rank]) (by scalar_tac)) hW hS s2 l1
+          (fun e h => fit_ge hfit (by decide) (by scalar_tac))
+          (fun e h => fit_ge hfit (by decide) (by scalar_tac)) hW hS s2 l1
           (by rw [l2.1, g2.1]; exact hml) c4 c5 as ⟨r3, s3, k1, k2, k3⟩
         step as ⟨cf1, hcf1⟩
         cases cf1 with

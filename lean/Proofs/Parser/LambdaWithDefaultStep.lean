@@ -57,18 +57,18 @@ theorem lambda_param_with_default_raw_step (st : Spec.Stubs) (toks : alloc.vec.V
     (orElseG_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
       (cx_mono st (specSrc src) (specToks toks) pos.val (defaultAlt .Comma))
       (default_then_alt st toks src seeds .lambda_param_with_default 0 .Comma pos x _ (by scalar_tac) he hp
-        (SeedsFit.lower hfit (by simp [rank]))
+        (SeedsFit.lower hfit (by decide))
         (fun e he' => by
           rcases Nat.eq_or_lt_of_le he' with h | h
-          · rw [← h]; exact SeedsFit.lower hfit (by simp [rank])
+          · rw [← h]; exact SeedsFit.lower hfit (by decide)
           · exact SeedsFit.later hfit (by scalar_tac))
         (fun q a d e => lambda_param_with_default_action st _ _ pos.val q 0 .Comma rfl a d e) hP hD)
       (last_specG st toks src seeds pos x _ _ _ 1 _
         (default_then_alt st toks src seeds .lambda_param_with_default 1 .Colon pos x _ (by scalar_tac) he hp
-          (SeedsFit.lower hfit (by simp [rank]))
+          (SeedsFit.lower hfit (by decide))
           (fun e he' => by
             rcases Nat.eq_or_lt_of_le he' with h | h
-            · rw [← h]; exact SeedsFit.lower hfit (by simp [rank])
+            · rw [← h]; exact SeedsFit.lower hfit (by decide)
             · exact SeedsFit.later hfit (by scalar_tac))
           (fun q a d e => lambda_param_with_default_action st _ _ pos.val q 1 .Colon rfl a d e) hP hD)))
   rw [chain_run st _ _ .lambda_param_with_default pos.val [defaultAlt .Comma] (defaultAlt .Colon)

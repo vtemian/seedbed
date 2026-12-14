@@ -61,8 +61,8 @@ theorem slash_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
   step with repeat_nd_loop_step st toks src seeds hr he x f pos hf
     (fun e he' => by
       rcases Nat.eq_or_lt_of_le he' with h | h
-      · rw [← h]; exact SeedsFit.lower (rule' := .lambda_param_no_default) hfit (by simp [rank])
-      · exact SeedsFit.later (SeedsFit.lower (rule' := .lambda_param_no_default) hfit (by simp [rank])) h)
+      · rw [← h]; exact SeedsFit.lower (rule' := .lambda_param_no_default) hfit (by decide)
+      · exact SeedsFit.later (SeedsFit.lower (rule' := .lambda_param_no_default) hfit (by decide)) h)
     hP (toks.val.length - pos.val + 1) s ⟨alloc.vec.Vec.new tree.NodeId, pos⟩ [] (by simp only []; scalar_tac)
     (Nat.le_refl _) hp (by unfold SeqL; simp [alloc.vec.Vec.new]; scalar_tac) hg hml hm hms as ⟨r1, s1, g1, g2, g3⟩
   step as ⟨cf, hcf⟩

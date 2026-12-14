@@ -71,6 +71,8 @@ attribute [step] parse_file_total parse_star_expressions_total parse_star_expres
   parse_lambdef_total parse_lambda_params_total parse_lambda_parameters_total
   parse_lambda_slash_with_default_total parse_lambda_star_etc_total
   parse_lambda_param_with_default_total parse_lambda_param_maybe_default_total parse_default_total
+  parse_star_targets_total parse_star_targets_list_seq_total parse_star_targets_tuple_seq_total
+  parse_star_target_total parse_target_with_star_atom_total parse_star_atom_total
 
 @[step]
 theorem from_node_spec (step : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) :

@@ -66,7 +66,7 @@ theorem await_primary_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
         .await_primary .primary 1 _ pos x _
         (fun q v => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
           Spec.awaitPrimaryAction, Spec.passOn])
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hP)))
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hP)))
   rw [chain_run st _ _ .await_primary pos.val [preAlt .KwAwait .primary] (passAlt .primary)
     (await_primary_not_leftRec st) (await_primary_body st) n]
   rfl

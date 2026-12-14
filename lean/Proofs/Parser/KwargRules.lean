@@ -67,7 +67,7 @@ theorem kwarg_or_starred_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.
         .kwarg_or_starred .starred_expression 1 _ pos x _
         (fun q v => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
           Spec.kwargOrStarredAction, Spec.passOn])
-        (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hS)))
+        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hS)))
   rw [chain_run st _ _ .kwarg_or_starred pos.val [preAlt2 .Name .Equal .expression] (passAlt .starred_expression)
     (kwarg_or_starred_not_leftRec st) (kwarg_or_starred_body st) n]
   rfl

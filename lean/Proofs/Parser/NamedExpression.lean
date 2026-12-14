@@ -39,11 +39,11 @@ theorem named_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
     (orElse_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
       (cx_mono st (specSrc src) (specToks toks) pos.val (passAlt .assignment_expression))
       (pass_alt st toks src seeds .named_expression .assignment_expression 0 _ pos x _
-        (fun q v => (named_actions st _).1 _ q v) (SeedsFit.lower hfit (by simp [rank])) he hp
+        (fun q v => (named_actions st _).1 _ q v) (SeedsFit.lower hfit (by decide)) he hp
         (by scalar_tac) hA)
       (last_spec st toks src seeds pos x _ _ _ 1 _
         (not_followed_alt st toks src seeds .named_expression .expression 1 _ .ColonEqual kind_colon pos x
-          (fun q v => (named_actions st _).2 _ q v) _ (SeedsFit.lower hfit (by simp [rank])) he hp
+          (fun q v => (named_actions st _).2 _ q v) _ (SeedsFit.lower hfit (by decide)) he hp
           (by scalar_tac) hE)))
   rw [chain_run st _ _ .named_expression pos.val [passAlt .assignment_expression]
     (.seq [.ref .expression, .notAhead (.tok .ColonEqual)])

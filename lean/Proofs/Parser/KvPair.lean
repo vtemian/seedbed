@@ -106,7 +106,7 @@ theorem kv_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice
     rw [SQ_ref]
   rw [hF]
   unfold kvBody
-  step with hE seeds s pos he (SeedsFit.lower hfit (by simp [rank])) hg hp hml hm hms as ⟨r1, s1, h1⟩
+  step with hE seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   step as ⟨cf1, hcf1⟩
   cases cf1 with

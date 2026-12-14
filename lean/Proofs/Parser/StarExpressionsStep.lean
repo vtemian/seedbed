@@ -42,14 +42,14 @@ theorem star_expressions_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.
     (orElse_spec st toks src seeds pos x tupleFn _ _ _ ((x.val + 1) / 2 - 1) 0 _
       (cx_mono st (specSrc src) (specToks toks) pos.val starTupleAlt)
       (star_tuple_alt st toks src seeds pos x _ (fun q a items o => (star_expressions_actions st _ pos.val).1 q a items o)
-        (SeedsFit.lower hfit (by simp [rank])) he hr hp (by scalar_tac) hS)
+        (SeedsFit.lower hfit (by decide)) he hr hp (by scalar_tac) hS)
       (orElse_spec st toks src seeds pos x singleFn _ _ _ ((x.val + 1) / 2 - 1) 1 _
         (cx_mono st (specSrc src) (specToks toks) pos.val starSingleAlt)
         (star_single_alt st toks src seeds pos x _ (fun q a j => (star_expressions_actions st _ pos.val).2.1 q a j)
-          (SeedsFit.lower hfit (by simp [rank])) he hr hp (by scalar_tac) hS)
+          (SeedsFit.lower hfit (by decide)) he hr hp (by scalar_tac) hS)
         (last_spec st toks src seeds pos x _ _ _ 2 _ (pass_alt st toks src seeds .star_expressions
           .star_expression 2 _ pos x _ (fun q v => (star_expressions_actions st _ pos.val).2.2 q v)
-          (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hS))))
+          (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hS))))
   rw [chain_run st _ _ .star_expressions pos.val [starTupleAlt, starSingleAlt] (passAlt .star_expression)
     (star_expressions_not_leftRec st) (star_expressions_body st) n]
   rfl

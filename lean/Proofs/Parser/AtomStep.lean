@@ -57,7 +57,7 @@ theorem atom_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         (.dict, expression.parse_dict)
         [(.set, expression.parse_set), (.dictcomp, expression.parse_dictcomp),
           (.setcomp, expression.parse_setcomp)] _ hf he hp
-        (fun y hy => hlow _ (by simp at hy; rcases hy with rfl | rfl | rfl | rfl <;> simp [rank]))
+        (fun y hy => hlow _ (by simp at hy; rcases hy with rfl | rfl | rfl | rfl <;> decide))
         (fun y hy => by
           simp at hy
           rcases hy with rfl | rfl | rfl | rfl
@@ -70,7 +70,7 @@ theorem atom_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       (choice_alt st toks src seeds pos x .Lsqb
         (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
         (.list, expression.parse_list) [(.listcomp, expression.parse_listcomp)] _ hf he hp
-        (fun y hy => hlow _ (by simp at hy; rcases hy with rfl | rfl <;> simp [rank]))
+        (fun y hy => hlow _ (by simp at hy; rcases hy with rfl | rfl <;> decide))
         (fun y hy => by
           simp at hy
           rcases hy with rfl | rfl
@@ -84,7 +84,7 @@ theorem atom_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
         (.tuple, expression.parse_tuple)
         [(.group, expression.parse_group), (.genexp, expression.parse_genexp)] _ hf he hp
-        (fun y hy => hlow _ (by simp at hy; rcases hy with rfl | rfl | rfl <;> simp [rank]))
+        (fun y hy => hlow _ (by simp at hy; rcases hy with rfl | rfl | rfl <;> decide))
         (fun y hy => by
           simp at hy
           rcases hy with rfl | rfl | rfl
@@ -100,7 +100,7 @@ theorem atom_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     (cx_mono st (specSrc src) (specToks toks) pos.val _)
     (AltSpec.mono st toks src seeds pos _ x _ _ (fun nodes t hit h => hQ 4 (by simp) nodes _ hit (Or.inl h))
       (strings_alt st toks src seeds pos x _ _ _
-        (ref_alt st toks src seeds .strings _ pos x _ hf (hlow _ (by simp [rank])) he hp hS)))
+        (ref_alt st toks src seeds .strings _ pos x _ hf (hlow _ (by decide)) he hp hS)))
     c5
   have c3 := tok_else_spec st toks src seeds pos x .KwNone
     (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp [Spec.isLayoutKind])

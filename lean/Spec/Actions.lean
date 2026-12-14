@@ -866,6 +866,43 @@ def lambdefAction (toks : List Tok) (p : Nat) (sp : Span) : PTree Value → Valu
     .node (.lambda (.arguments [] [] none [] [] none [] (extra toks (p + 1) (p + 1))) b sp)
   | _ => .none
 
+def starTargetsAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val v, .empty]) => v
+  | .alt 1 (.seq [.val (.node a), .list items, .opt _]) =>
+    .node (.tuple (a :: seconds items) .Store sp)
+  | _ => .none
+
+def starTargetsListSeqAction : PTree Value → Value
+  | .alt 0 (.seq [.list items, .opt _]) => .nodes (nodesOf items)
+  | _ => .none
+
+def starTargetsTupleSeqAction : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .list items, .opt _]) => .nodes (a :: seconds items)
+  | .alt 1 (.seq [.val (.node a), .tok _]) => .nodes [a]
+  | _ => .none
+
+def starTargetAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .seq [.empty, .val (.node a)]]) => .node (.starred a .Store sp)
+  | .alt 1 t => passOn t
+  | _ => .none
+
+def targetWithStarAtomAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .tok _, .tok i, .empty]) =>
+    .node (.attribute a (tokSpan toks i) .Store sp)
+  | .alt 1 (.seq [.val (.node a), .tok _, .val (.node b), .tok _, .empty]) =>
+    .node (.subscript a b .Store sp)
+  | .alt 2 t => passOn t
+  | _ => .none
+
+def starAtomAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok i]) => .node (.name .Store (tokSpan toks i))
+  | .alt 1 (.seq [.tok _, .val (.node a), .tok _]) => .node a
+  | .alt 2 (.seq [.tok _, .opt none, .tok _]) => .node (.tuple [] .Store sp)
+  | .alt 2 (.seq [.tok _, .opt (some (.val (.nodes ns))), .tok _]) => .node (.tuple ns .Store sp)
+  | .alt 3 (.seq [.tok _, .opt none, .tok _]) => .node (.list [] .Store sp)
+  | .alt 3 (.seq [.tok _, .opt (some (.val (.nodes ns))), .tok _]) => .node (.list ns .Store sp)
+  | _ => .none
+
 def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
@@ -949,6 +986,12 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .lambda_param_maybe_default => lambdaParamMaybeDefaultAction t
   | .lambda_param => lambdaParamAction sp t
   | .default => defaultAction t
+  | .star_targets => starTargetsAction sp t
+  | .star_targets_list_seq => starTargetsListSeqAction t
+  | .star_targets_tuple_seq => starTargetsTupleSeqAction t
+  | .star_target => starTargetAction sp t
+  | .target_with_star_atom => targetWithStarAtomAction toks sp t
+  | .star_atom => starAtomAction toks sp t
   | .compare_op_bitwise_or_pair => compareOperatorAction t
   | .eq_bitwise_or => comparePairAction .Eq 1 t
   | .noteq_bitwise_or => comparePairAction .NotEq 1 t

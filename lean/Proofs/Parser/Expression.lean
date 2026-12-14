@@ -26,7 +26,7 @@ theorem cond_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
       (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .expression pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold condBody
-  step with hD seeds s pos he (SeedsFit.lower hfit (by simp [rank])) hg hp hml hm hms as ⟨r1, s1, h1⟩
+  step with hD seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   have hAA := agree_of_agrees (agrees_fuel_le st _ _ .disjunction _ _ hf _ g6) (Q := fun _ _ => True)
     (fun _ _ _ => trivial)
@@ -221,11 +221,11 @@ theorem expression_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
           (cx_mono st (specSrc src) (specToks toks) pos.val (passAlt .disjunction))
           (pass_alt st toks src seeds .expression .disjunction 1 _ pos x _
             (fun q v => (expression_actions st _).2 pos.val q 1 v (by scalar_tac) (by scalar_tac))
-            (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hD1)
+            (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hD1)
           (last_spec st toks src seeds pos x _ _ _ 2 _ (pass_alt st toks src seeds
             .expression .lambdef 2 _ pos x _
             (fun q v => (expression_actions st _).2 pos.val q 2 v (by scalar_tac) (by scalar_tac))
-            (SeedsFit.lower hfit (by simp [rank])) he hp (by scalar_tac) hL))))
+            (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hL))))
     rw [chain_run st _ _ .expression pos.val [condAlt, passAlt .disjunction] (passAlt .lambdef)
       (expression_not_leftRec st) (expression_body st) n]
     rfl
