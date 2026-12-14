@@ -43,7 +43,7 @@ theorem fmt_spanned (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p
   simp only [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
     Spec.fullFormatSpecAction, Option.isNone_some, Bool.false_eq_true, ↓reduceIte] at ht
   split at ht
-  · cases ht; trivial
+  · split at ht <;> (cases ht; trivial)
   · exact absurd ht (by simp)
 
 end seedbed_python.parser

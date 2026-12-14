@@ -38,7 +38,6 @@ param
 param_star_annotation
 annotation
 star_annotation
-default
 if_stmt
 elif_stmt
 else_block
@@ -93,17 +92,6 @@ type_param
 type_param_bound
 type_param_default
 type_param_starred_default
-lambdef
-lambda_params
-lambda_parameters
-lambda_slash_no_default
-lambda_slash_with_default
-lambda_star_etc
-lambda_kwds
-lambda_param_no_default
-lambda_param_with_default
-lambda_param_maybe_default
-lambda_param
 star_targets
 star_targets_list_seq
 star_targets_tuple_seq

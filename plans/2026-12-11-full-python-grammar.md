@@ -231,6 +231,7 @@ name. Merge after every batch, or after each pair of rule and proof batches.
 | 69 | 6 | opus | Proofs: mapping_pattern | `lean/Spec/Actions/MappingPattern.lean`, `lean/Proofs/Parser/MappingPattern.lean`, `crates/seedbed_python/grammar/pending_proofs.txt` |
 | 70 | 7 | opus | Whole-file theorem and corpus agreement | `lean/Proofs/Parser/File.lean`, `tools/corpus_ast.py`, `Makefile`, `crates/seedbed_python/grammar/theorems.txt` |
 | 71 | 7 | sonnet | Measurements and write-up | `AGENTS.md`, `crates/seedbed_python/benches/**` or `examples/**`, `Makefile` |
+| 72 | 7 | opus | Syntax checks after parse (runs before Batch 71) | `crates/seedbed_python/src/check.rs`, `lean/Spec/Checks.lean`, `lean/Proofs/Check.lean`, `crates/seedbed_python/grammar/theorems.txt`, `AGENTS.md` |
 
 ---
 
@@ -4308,6 +4309,60 @@ are no longer true.
 Commit with message `Record the final measurements`.
 
 ---
+
+### Batch 72: syntax checks after parse (model: opus)
+
+Decided by Vlad on 2026-12-15. CPython refuses some programs inside its tree-building actions, not
+in the grammar: `'a' b'b'` (bytes mixed with text, `_PyPegen_concatenate_strings`), an invalid
+f-string or t-string conversion (`f"{x!z}"`), and whatever else `AGENTS.md` lists under "Known
+differences" as accepted here and refused by CPython when this batch starts. The specification's
+actions cannot fail, and they stay that way. The refusals are a separate pass over the finished
+tree, specified in Lean over the specification's tree and proved equal to the Rust pass. The parser
+theorems do not change. Run this batch before Batch 71, so the write-up and the timings include it.
+
+#### Task 72.1: the list of refusals
+
+Collect every input class that seedbed accepts and `python3.14`'s `ast.parse` refuses: the entries
+of `AGENTS.md`, plus a differential run of generated programs over every rule group. For each,
+name the CPython action or check that refuses it. Leave out what the lexer already refuses and
+what belongs to `invalid_*` rules (error messages, not acceptance). A refusal that needs the
+decoded text of a string (an invalid escape sequence) is listed, and done only if the
+specification can state it without decoding strings in full; otherwise it stays a documented
+difference.
+
+#### Task 72.2: the specification
+
+`lean/Spec/Checks.lean`: `Spec.check : Node → Option CheckError`, a plain recursive function over
+the specification's tree that returns the first refusal in source order, with one small function
+per check. Examples by `decide +kernel` in `lean/Spec/Examples.lean`, each compared with
+`ast.parse`.
+
+#### Task 72.3: the Rust pass
+
+`crates/seedbed_python/src/check.rs`: `check(source, tree) -> Result<(), ParseError>`, one loop
+over `tree.nodes` (the arena is flat: no recursion, one loop per function), called by the public
+entry point after `parse`. Test-first: reject fixtures under `resources/reject/checks/` that
+`make ast` shows accepted before the pass exists. The error is `InvalidSyntax` at the start of the
+offending node.
+
+#### Task 72.4: the proof
+
+`lean/Proofs/Check.lean`: the pass returns, and for a tree `t` with `Means (viewOf t) root v`,
+`check source t` refuses exactly when `Spec.check v` does. Then restate the whole-file theorem for
+the new entry point: tokenize, parse, then check agrees with the specification's tokens, `file`
+and `Spec.check`. Add the theorem names to `theorems.txt`. If `Means` does not carry what a check
+needs (a literal's kind, an identifier's text), extend `Means` for that field first and say so in
+`AGENTS.md`; do not prove a check against less than it reads.
+
+#### Task 72.5: cost
+
+Time `parse` with and without the pass over the standard library in a release build and record
+the difference in `AGENTS.md`.
+
+Commit: `crates/seedbed_python/src/check.rs`, `crates/seedbed_python/src/lib.rs`,
+`crates/seedbed_python/resources/reject/checks/**`, `lean/Spec/Checks.lean`,
+`lean/Spec/Examples.lean`, `lean/Proofs/Check.lean`, `lean/SeedbedPython/**`,
+`crates/seedbed_python/grammar/theorems.txt`, `AGENTS.md`.
 
 ## Out of scope
 

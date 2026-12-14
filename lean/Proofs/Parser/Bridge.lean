@@ -105,6 +105,18 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
         let i ← one c.iter
         let fs ← many c.ifs
         pure (.comprehension t i fs c.is_async.val sp)
+      | .Arg _ => some (.arg sp)
+      | .Arguments a => do
+        let po ← many a.posonlyargs
+        let ar ← many a.args
+        let va ← a.vararg.mapM one
+        let ko ← many a.kwonlyargs
+        let kd ← (slice v.olists a.kw_defaults.start.val a.kw_defaults.len.val).bind
+          (fun ids => ids.mapM (fun o => o.mapM one))
+        let kw ← a.kwarg.mapM one
+        let df ← many a.defaults
+        pure (.arguments po ar va ko kd kw df sp)
+      | .Expr (.Lambda args body) => do pure (.lambda (← one args) (← one body) sp)
       | .Keyword k => (one k.value).map (fun v => .keyword (k.arg.map specSpan) v sp)
       | .Expr (.Slice lo up st) => do
         pure (.slice (← lo.mapM one) (← up.mapM one) (← st.mapM one) sp)
@@ -180,6 +192,7 @@ theorem meaning_le_gen {l l' : View} (hp : l.Sub l') :
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
         | exact Spec.Le.bind (ihk _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (iho _ _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
+        | exact Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihk _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))))))) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
         | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _))) _ h

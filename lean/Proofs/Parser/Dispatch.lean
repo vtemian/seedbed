@@ -1,4 +1,5 @@
 import Proofs.Parser.Entry
+import Proofs.Parser.LambdaBase
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -43,6 +44,7 @@ macro "close_arm" : tactic => `(tactic| first
   | (refine ⟨‹Good _ _›, ‹Grow _ _›, ?_⟩; apply_assumption; exact HitList.hitEnd ‹_›)
   | (refine ⟨‹Good _ _›, ‹Grow _ _›, ?_⟩; apply_assumption; exact HitLen.hitEnd ‹_›)
   | (refine ⟨‹Good _ _›, ‹Grow _ _›, ?_⟩; apply_assumption; exact HitPair.hitEnd ‹_›)
+  | (refine ⟨‹Good _ _›, ‹Grow _ _›, ?_⟩; apply_assumption; exact HitSz.hitEnd ‹_›)
   | (refine ⟨‹Good _ _›, Grow.refl _, ?_⟩; apply_assumption <;>
     first | exact ‹Parser› | simp_all [HitOk, HitEnd]))
 
@@ -66,6 +68,9 @@ attribute [step] parse_file_total parse_star_expressions_total parse_star_expres
   parse_fstring_format_spec_total parse_tstring_total parse_tstring_middle_total
   parse_tstring_replacement_field_total parse_tstring_full_format_spec_total
   parse_tstring_format_spec_total parse_tstring_format_spec_replacement_field_total
+  parse_lambdef_total parse_lambda_params_total parse_lambda_parameters_total
+  parse_lambda_slash_with_default_total parse_lambda_star_etc_total
+  parse_lambda_param_with_default_total parse_lambda_param_maybe_default_total parse_default_total
 
 @[step]
 theorem from_node_spec (step : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) :
@@ -158,6 +163,51 @@ theorem from_pairs_spec
     | none => step*; simp_all [HitEnd, unbranch]
     | some hit =>
       rcases hit with ⟨⟨v1, v2⟩, e⟩
+      step*
+      simp_all [HitEnd, unbranch]
+  | Break e => step*; simp_all [HitEnd, unbranch]
+
+@[step]
+theorem from_parameter_spec
+    (step : core.result.Result (Option (Hit NameDefaultPair)) error.ParseError) :
+    from_parameter step ⦃ r => ∀ toks pos, HitEnd toks pos step → HitEnd toks pos r ⦄ := by
+  unfold from_parameter
+  step as ⟨cf, hcf⟩
+  cases cf with
+  | Continue v =>
+    cases v with
+    | none => step*; simp_all [HitEnd, unbranch]
+    | some hit =>
+      step*
+      simp_all [HitEnd, unbranch]
+  | Break e => step*; simp_all [HitEnd, unbranch]
+
+@[step]
+theorem from_slash_defaults_spec
+    (step : core.result.Result (Option (Hit SlashWithDefault)) error.ParseError) :
+    from_slash_defaults step ⦃ r => ∀ toks pos, HitEnd toks pos step → HitEnd toks pos r ⦄ := by
+  unfold from_slash_defaults
+  step as ⟨cf, hcf⟩
+  cases cf with
+  | Continue v =>
+    cases v with
+    | none => step*; simp_all [HitEnd, unbranch]
+    | some hit =>
+      step*
+      simp_all [HitEnd, unbranch]
+  | Break e => step*; simp_all [HitEnd, unbranch]
+
+@[step]
+theorem from_star_parameters_spec
+    (step : core.result.Result (Option (Hit StarEtc)) error.ParseError) :
+    from_star_parameters step ⦃ r => ∀ toks pos, HitEnd toks pos step → HitEnd toks pos r ⦄ := by
+  unfold from_star_parameters
+  step as ⟨cf, hcf⟩
+  cases cf with
+  | Continue v =>
+    cases v with
+    | none => step*; simp_all [HitEnd, unbranch]
+    | some hit =>
       step*
       simp_all [HitEnd, unbranch]
   | Break e => step*; simp_all [HitEnd, unbranch]

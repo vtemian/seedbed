@@ -182,6 +182,17 @@ def rank : Spec.Rule → Nat
   | .in_bitwise_or => 33
   | .isnot_bitwise_or => 33
   | .is_bitwise_or => 33
+  | .lambda_params => 36
+  | .lambda_parameters => 35
+  | .lambda_slash_no_default => 34
+  | .lambda_slash_with_default => 34
+  | .lambda_star_etc => 34
+  | .lambda_param_no_default => 33
+  | .lambda_param_with_default => 33
+  | .lambda_param_maybe_default => 33
+  | .lambda_kwds => 33
+  | .lambda_param => 32
+  | .default => 21
   | _ => 100
 
 def SeedsFit (rule : Spec.Rule) (seeds : Seeds) (pos : Nat) : Prop :=

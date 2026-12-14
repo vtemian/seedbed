@@ -25,7 +25,10 @@ mod tests {
             | RuleValue::Comparison(..)
             | RuleValue::Arguments(..)
             | RuleValue::Pair(..)
-            | RuleValue::Pairs(..) => None,
+            | RuleValue::Pairs(..)
+            | RuleValue::Parameter(..)
+            | RuleValue::SlashDefaults(..)
+            | RuleValue::StarParameters(..) => None,
         }
     }
 

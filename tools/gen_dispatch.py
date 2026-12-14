@@ -16,6 +16,9 @@ WRAPPERS = {
     "(Vec<NodeId>, Vec<NodeId>)": "from_arguments",
     "(Option<NodeId>, NodeId)": "from_pair",
     "(Vec<Option<NodeId>>, Vec<NodeId>)": "from_pairs",
+    "NameDefaultPair": "from_parameter",
+    "SlashWithDefault": "from_slash_defaults",
+    "StarEtc": "from_star_parameters",
 }
 SIGNATURE = re.compile(r"fn parse_(\w+)\(\s*_?source: &\[u8\],\s*_?state: &mut Parser,\s*_?pos: usize,\s*_?budget: usize,\s*\) -> Step<(.*)> \{")
 

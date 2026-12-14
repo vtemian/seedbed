@@ -484,13 +484,6 @@ theorem parse_compound_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slic
   auto_total
 
 @[step]
-theorem parse_lambdef_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_lambdef src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_lambdef
-  auto_total
-
-@[step]
 theorem parse_star_targets_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
     target.parse_star_targets src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by

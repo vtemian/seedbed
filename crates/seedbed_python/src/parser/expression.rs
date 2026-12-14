@@ -1,16 +1,17 @@
 use alloc::vec::Vec;
 
 use super::action::{
-    add_cmp_operators, add_constant, add_list, add_name, add_number, add_optional_list, finish,
-    seq_insert_in_front, singleton_seq, store_name,
+    add_cmp_operators, add_constant, add_list, add_name, add_number, add_optional_list,
+    empty_arguments, finish, seq_insert_in_front, singleton_seq, store_name,
 };
 use super::argument::{parse_args, parse_starred_expression};
 use super::comprehension::parse_for_if_clauses;
 use super::display::{parse_double_starred_kvpairs, parse_kvpair, parse_slice};
+use super::lambda::parse_lambda_params;
 use super::string::parse_strings;
 use super::{
     Memoized, Parser, Separated, Sequence, Step, at, descend, first_item, left_recursive, matched,
-    memoized, no_match, not_yet, optional, repeat_separated,
+    memoized, no_match, optional, repeat_separated,
 };
 use crate::error::ParseError;
 use crate::token::TokenKind;
@@ -1197,12 +1198,36 @@ fn group_inner(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> 
 }
 
 pub(super) fn parse_lambdef(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::KwLambda) {
+        return no_match();
+    }
+    let found = parse_lambda_params(source, state, pos + 1, budget)?;
+    let (params, colon) = match found {
+        Some(hit) => (Some(hit.value), hit.end),
+        None => (None, pos + 1),
+    };
+    if !at(state, colon, TokenKind::Colon) {
+        return no_match();
+    }
+    let found = parse_expression(source, state, colon + 1, budget)?;
+    let Some(body) = found else {
+        return no_match();
+    };
+    let args = match params {
+        Some(args) => args,
+        None => empty_arguments(state, pos + 1)?,
+    };
+    let kind = NodeKind::Expr(Expr::Lambda {
+        args,
+        body: body.value,
+    });
+    finish(state, kind, pos, body.end)
 }
 
 pub(super) fn parse_compare_op_bitwise_or_pair(

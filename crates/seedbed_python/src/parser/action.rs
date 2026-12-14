@@ -1,11 +1,13 @@
 use alloc::vec::Vec;
 
-use super::{Parser, Step, end_offset, matched, start_offset};
+use super::{
+    NameDefaultPair, Parser, SlashWithDefault, StarEtc, Step, end_offset, matched, start_offset,
+};
 use crate::error::ParseError;
 use crate::text::TextRange;
 use crate::tree::{
-    CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Node, NodeId, NodeKind,
-    NodeList, OptionalNodeList,
+    Arg, Arguments, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Node,
+    NodeId, NodeKind, NodeList, OptionalNodeList,
 };
 
 pub(super) fn node_range(state: &Parser, start: usize, end: usize) -> TextRange {
@@ -240,4 +242,153 @@ pub(super) fn node_start(state: &Parser, id: NodeId) -> usize {
         return 0;
     }
     state.arena.nodes[index].range.start
+}
+
+pub(super) struct ArgumentParts {
+    pub(super) slash_without_default: Vec<NodeId>,
+    pub(super) slash_with_default: Option<SlashWithDefault>,
+    pub(super) plain_names: Vec<NodeId>,
+    pub(super) names_with_default: Vec<NameDefaultPair>,
+    pub(super) star_etc: Option<StarEtc>,
+}
+
+pub(super) fn name_default_pair(arg: NodeId, value: Option<NodeId>) -> NameDefaultPair {
+    NameDefaultPair { arg, value }
+}
+
+pub(super) fn slash_with_default(
+    plain_names: Vec<NodeId>,
+    names_with_defaults: Vec<NameDefaultPair>,
+) -> SlashWithDefault {
+    SlashWithDefault {
+        plain_names,
+        names_with_defaults,
+    }
+}
+
+pub(super) fn star_etc(
+    vararg: Option<NodeId>,
+    kwonlyargs: Vec<NameDefaultPair>,
+    kwarg: Option<NodeId>,
+) -> StarEtc {
+    StarEtc {
+        vararg,
+        kwonlyargs,
+        kwarg,
+    }
+}
+
+pub(super) fn empty_parts() -> ArgumentParts {
+    ArgumentParts {
+        slash_without_default: Vec::new(),
+        slash_with_default: None,
+        plain_names: Vec::new(),
+        names_with_default: Vec::new(),
+        star_etc: None,
+    }
+}
+
+pub(super) fn pair_names(pairs: &[NameDefaultPair]) -> Vec<NodeId> {
+    let mut names = Vec::new();
+    let mut index = 0;
+    while index < pairs.len() {
+        names.push(pairs[index].arg);
+        index += 1;
+    }
+    names
+}
+
+pub(super) fn pair_defaults(pairs: &[NameDefaultPair]) -> Vec<NodeId> {
+    let mut values = Vec::new();
+    let mut index = 0;
+    while index < pairs.len() {
+        let value = pairs[index].value;
+        if let Some(node) = value {
+            values.push(node);
+        }
+        index += 1;
+    }
+    values
+}
+
+pub(super) fn pair_optional_defaults(pairs: &[NameDefaultPair]) -> Vec<Option<NodeId>> {
+    let mut values = Vec::new();
+    let mut index = 0;
+    while index < pairs.len() {
+        values.push(pairs[index].value);
+        index += 1;
+    }
+    values
+}
+
+fn split_slash(
+    without_default: Vec<NodeId>,
+    with_default: Option<SlashWithDefault>,
+) -> (Vec<NodeId>, Vec<NodeId>) {
+    match with_default {
+        Some(slash) => (
+            seq_extend(
+                seq_extend(without_default, &slash.plain_names),
+                &pair_names(&slash.names_with_defaults),
+            ),
+            pair_defaults(&slash.names_with_defaults),
+        ),
+        None => (without_default, Vec::new()),
+    }
+}
+
+pub(super) fn make_arguments(
+    state: &mut Parser,
+    parts: ArgumentParts,
+    start: usize,
+    end: usize,
+) -> Result<NodeId, ParseError> {
+    let ArgumentParts {
+        slash_without_default,
+        slash_with_default,
+        plain_names,
+        names_with_default,
+        star_etc,
+    } = parts;
+    let (posonly, slash_defaults) = split_slash(slash_without_default, slash_with_default);
+    let posonlyargs = add_list(state, &posonly)?;
+    let positional = seq_extend(plain_names, &pair_names(&names_with_default));
+    let args = add_list(state, &positional)?;
+    let defaults = seq_extend(slash_defaults, &pair_defaults(&names_with_default));
+    let defaults = add_list(state, &defaults)?;
+    let (vararg, kwonly, kw_defaults, kwarg) = match &star_etc {
+        Some(star) => (
+            star.vararg,
+            pair_names(&star.kwonlyargs),
+            pair_optional_defaults(&star.kwonlyargs),
+            star.kwarg,
+        ),
+        None => (None, Vec::new(), Vec::new(), None),
+    };
+    let kwonlyargs = add_list(state, &kwonly)?;
+    let kw_defaults = add_optional_list(state, &kw_defaults)?;
+    let kind = NodeKind::Arguments(Arguments {
+        posonlyargs,
+        args,
+        vararg,
+        kwonlyargs,
+        kw_defaults,
+        kwarg,
+        defaults,
+    });
+    add_node(state, kind, start, end)
+}
+
+pub(super) fn empty_arguments(state: &mut Parser, pos: usize) -> Result<NodeId, ParseError> {
+    make_arguments(state, empty_parts(), pos, pos)
+}
+
+pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId> {
+    let name = node_range(state, pos, pos + 1);
+    let kind = NodeKind::Arg(Arg {
+        arg: name,
+        annotation: None,
+        type_comment: None,
+    });
+    finish(state, kind, pos, pos + 1)
 }

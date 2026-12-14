@@ -82,6 +82,18 @@ def Rule.written : Rule → Option (Peg Rule)
   | .tstring_full_format_spec => some Body.tstring_full_format_spec
   | .tstring_format_spec => some Body.tstring_format_spec
   | .tstring_format_spec_replacement_field => some Body.tstring_format_spec_replacement_field
+  | .lambdef => some Body.lambdef
+  | .lambda_params => some Body.lambda_params
+  | .lambda_parameters => some Body.lambda_parameters
+  | .lambda_slash_no_default => some Body.lambda_slash_no_default
+  | .lambda_slash_with_default => some Body.lambda_slash_with_default
+  | .lambda_star_etc => some Body.lambda_star_etc
+  | .lambda_kwds => some Body.lambda_kwds
+  | .lambda_param_no_default => some Body.lambda_param_no_default
+  | .lambda_param_with_default => some Body.lambda_param_with_default
+  | .lambda_param_maybe_default => some Body.lambda_param_maybe_default
+  | .lambda_param => some Body.lambda_param
+  | .default => some Body.default
   | _ => none
 
 def Rule.isStub (r : Rule) : Bool := r.written.isNone

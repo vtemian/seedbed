@@ -38,6 +38,22 @@ struct Hit<T> {
 
 type Step<T> = Result<Option<Hit<T>>, ParseError>;
 
+pub struct NameDefaultPair {
+    pub arg: NodeId,
+    pub value: Option<NodeId>,
+}
+
+pub struct SlashWithDefault {
+    pub plain_names: Vec<NodeId>,
+    pub names_with_defaults: Vec<NameDefaultPair>,
+}
+
+pub struct StarEtc {
+    pub vararg: Option<NodeId>,
+    pub kwonlyargs: Vec<NameDefaultPair>,
+    pub kwarg: Option<NodeId>,
+}
+
 struct Sequence {
     items: Vec<NodeId>,
     end: usize,
@@ -110,6 +126,9 @@ pub enum RuleValue {
     Arguments(Vec<NodeId>, Vec<NodeId>),
     Pair(Option<NodeId>, NodeId),
     Pairs(Vec<Option<NodeId>>, Vec<NodeId>),
+    Parameter(NameDefaultPair),
+    SlashDefaults(SlashWithDefault),
+    StarParameters(StarEtc),
 }
 
 pub struct RuleMatch {
@@ -220,6 +239,27 @@ fn from_pair(step: Step<(Option<NodeId>, NodeId)>) -> Step<RuleValue> {
 fn from_pairs(step: Step<(Vec<Option<NodeId>>, Vec<NodeId>)>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Pairs(hit.value.0, hit.value.1), hit.end),
+        None => no_match(),
+    }
+}
+
+fn from_parameter(step: Step<NameDefaultPair>) -> Step<RuleValue> {
+    match step? {
+        Some(hit) => matched(RuleValue::Parameter(hit.value), hit.end),
+        None => no_match(),
+    }
+}
+
+fn from_slash_defaults(step: Step<SlashWithDefault>) -> Step<RuleValue> {
+    match step? {
+        Some(hit) => matched(RuleValue::SlashDefaults(hit.value), hit.end),
+        None => no_match(),
+    }
+}
+
+fn from_star_parameters(step: Step<StarEtc>) -> Step<RuleValue> {
+    match step? {
+        Some(hit) => matched(RuleValue::StarParameters(hit.value), hit.end),
         None => no_match(),
     }
 }
@@ -1295,6 +1335,22 @@ mod tests {
         assert_eq!(outcome(&enclosed("{1: ", "}", 37)), "too deep");
         assert_eq!(outcome(&enclosed("{**", "}", 55)), "ok");
         assert_eq!(outcome(&enclosed("{**", "}", 56)), "too deep");
+        assert_eq!(outcome(&prefixed("lambda: ", 388)), "ok");
+        assert_eq!(outcome(&prefixed("lambda: ", 389)), "too deep");
+        for (opening, closing, accepted) in [
+            ("lambda x=", ": x", 110),
+            ("lambda *, x=", ": x", 110),
+            ("lambda a, /, x=", ": x", 129),
+            ("(lambda: ", ")", 35),
+            ("f(a=lambda: ", ")", 35),
+            ("f(lambda: ", ")", 40),
+        ] {
+            assert_eq!(outcome(&enclosed(opening, closing, accepted)), "ok");
+            assert_eq!(
+                outcome(&enclosed(opening, closing, accepted + 1)),
+                "too deep"
+            );
+        }
         for operator in ["<", "not in", "is not"] {
             assert_eq!(outcome(&comparison_chain(operator, 35)), "ok");
             assert_eq!(outcome(&comparison_chain(operator, 36)), "too deep");
