@@ -918,6 +918,10 @@ mod tests {
         format!("{}x{}\n", opening.repeat(depth), ")".repeat(depth))
     }
 
+    fn enclosed(opening: &str, closing: &str, depth: usize) -> String {
+        format!("{}x{}\n", opening.repeat(depth), closing.repeat(depth))
+    }
+
     fn comparison_chain(operator: &str, depth: usize) -> String {
         format!(
             "{}x{}\n",
@@ -1271,6 +1275,14 @@ mod tests {
         assert_eq!(outcome(&nested_calls("f(*", 41)), "too deep");
         assert_eq!(outcome(&nested_calls("f(a=", 38)), "ok");
         assert_eq!(outcome(&nested_calls("f(a=", 39)), "too deep");
+        assert_eq!(outcome(&nested_calls("f(**", 38)), "ok");
+        assert_eq!(outcome(&nested_calls("f(**", 39)), "too deep");
+        assert_eq!(outcome(&enclosed("[", "]", 36)), "ok");
+        assert_eq!(outcome(&enclosed("[", "]", 37)), "too deep");
+        assert_eq!(outcome(&enclosed("{1: ", "}", 36)), "ok");
+        assert_eq!(outcome(&enclosed("{1: ", "}", 37)), "too deep");
+        assert_eq!(outcome(&enclosed("{**", "}", 55)), "ok");
+        assert_eq!(outcome(&enclosed("{**", "}", 56)), "too deep");
         for operator in ["<", "not in", "is not"] {
             assert_eq!(outcome(&comparison_chain(operator, 35)), "ok");
             assert_eq!(outcome(&comparison_chain(operator, 36)), "too deep");

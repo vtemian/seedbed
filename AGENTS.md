@@ -317,6 +317,16 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   lexer's own limit) and 1000 unary minus but not 3000; one parenthesis costs 20 units of depth,
   so no cap keeps more than half of a debug test thread free and accepts more than about 47. The
   tests in `parser.rs` run on default test threads; re-measure when a rule joins a cycle.
+  Measured at 800 on a spawned thread, smallest stack that does not overflow, in KiB (deepest
+  accepted levels): `f(f(...))` 45 and `f(x)(f(x)(...` 45: 963; `f(*` 40, `f(**` 38, `f(a=` 38: 947;
+  `x[x[...` 43: 932; `x | (` 38: 885; parentheses 38 and `x < (` 35: 870; `{**` 55: 870; `[` 36:
+  823; `{1: ` 36 and `{`: 854; `[x for x in [` 19: 839; `f(x for x in ` 45: 947 (comprehensions
+  with a throwaway `star_targets`); the worst is 963, 1085 KiB free. The tests pin 45 calls,
+  38 `**`, 36 lists, 36 dicts and 55 `**` dicts.
+  Time of a refused input (`f(f(...x...)) +`, or an error inside the innermost call, with
+  `*`, `**`, `a=`, `a, b=`, `[f(` and `{1: f(` nesting) grows linearly with the depth: at 36 levels
+  25 to 100 microseconds in release and 0.2 to 0.9 ms in debug, so `arguments` needs no memo
+  entry; `primary` is memoised and the only caller.
 
 ### Tree
 
