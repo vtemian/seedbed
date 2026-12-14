@@ -57,7 +57,7 @@ theorem await_primary_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
     (orElse_spec st toks src seeds pos x awaitAlt _ _ _ ((x.val + 1) / 2 - 1) 0 _
       (cx_mono st (specSrc src) (specToks toks) pos.val (preAlt .KwAwait .primary))
       (prefix_alt st toks src seeds .await_primary .primary 0 expression.parse_primary .KwAwait _ _ pos x _
-        (Or.inr (Or.inr rfl))
+        (Or.inr (Or.inr (Or.inl rfl)))
         (fun l id operand range v hid hv => await_means l id operand range v hid hv)
         (fun q v => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
           Spec.awaitPrimaryAction])

@@ -27,14 +27,14 @@ def prefixFn (k : token.TokenKind) (mk : tree.NodeId → tree.NodeKind) (fN : Ru
     let r ← no_match tree.NodeId
     ok (r, s)
 
-def PrefixKind (k : token.TokenKind) : Prop := k = .Star ∨ k = .KwNot ∨ k = .KwAwait
+def PrefixKind (k : token.TokenKind) : Prop := k = .Star ∨ k = .KwNot ∨ k = .KwAwait ∨ k = .DoubleStar
 
 theorem kind_iff_prefix (k k' : token.TokenKind) (hk' : PrefixKind k') :
     k.read_discriminant = k'.read_discriminant ↔ k = k' := by
-  rcases hk' with rfl | rfl | rfl <;> cases k <;> simp [token.TokenKind.read_discriminant]
+  rcases hk' with rfl | rfl | rfl | rfl <;> cases k <;> simp [token.TokenKind.read_discriminant]
 
 theorem PrefixKind.ne_eof {k : token.TokenKind} (hk : PrefixKind k) : k ≠ .EndOfFile := by
-  rcases hk with rfl | rfl | rfl <;> simp
+  rcases hk with rfl | rfl | rfl | rfl <;> simp
 
 theorem at_prefix_spec (s : Parser) (pos : Usize) (k : token.TokenKind) (hk : PrefixKind k) :
     parser.«at» s pos k ⦃ b => b = true ↔

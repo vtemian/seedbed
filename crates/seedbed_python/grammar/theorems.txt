@@ -76,3 +76,9 @@ parse_setcomp_spec
 parse_dictcomp_spec
 parse_for_if_clauses_spec
 parse_for_if_clause_spec
+parse_starred_expression_spec
+parse_kwarg_or_starred_spec
+parse_kwarg_or_double_starred_spec
+parse_kwargs_spec
+parse_args_spec
+parse_arguments_spec

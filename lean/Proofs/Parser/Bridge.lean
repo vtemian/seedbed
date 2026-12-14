@@ -105,6 +105,7 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
         let i ← one c.iter
         let fs ← many c.ifs
         pure (.comprehension t i fs c.is_async.val sp)
+      | .Keyword k => (one k.value).map (fun v => .keyword (k.arg.map specSpan) v sp)
       | .Expr (.Slice lo up st) => do
         pure (.slice (← lo.mapM one) (← up.mapM one) (← st.mapM one) sp)
       | .Expr (.Yield value) => (value.mapM one).map (fun v => .ext "Yield" v.toList sp)

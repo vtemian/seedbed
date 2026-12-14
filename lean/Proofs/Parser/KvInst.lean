@@ -69,12 +69,14 @@ theorem MeansOAll.lt {l : View} {ids : List (Option tree.NodeId)} {vs : List (Op
         · exact ih hr o hmem k hk
 
 instance : Hitty (Option tree.NodeId × tree.NodeId) where
-  bound t n := (∀ k, t.1 = some k → k.val < n) ∧ t.2.val < n
+  bound t n _ _ := (∀ k, t.1 = some k → k.val < n) ∧ t.2.val < n
+  shift := fun h _ => h
   mean t v l := ∃ ko vn, v = .pair ko vn ∧ MeansO l t.1 ko ∧ Means l t.2 vn
   grow := fun ⟨ko, vn, hv, h1, h2⟩ hs => ⟨ko, vn, hv, h1.grow hs, h2.grow hs⟩
 
 instance : Hitty (alloc.vec.Vec (Option tree.NodeId) × alloc.vec.Vec tree.NodeId) where
-  bound t n := (∀ o ∈ t.1.val, ∀ k, o = some k → k.val < n) ∧ ∀ i ∈ t.2.val, i.val < n
+  bound t n _ _ := (∀ o ∈ t.1.val, ∀ k, o = some k → k.val < n) ∧ ∀ i ∈ t.2.val, i.val < n
+  shift := fun h _ => h
   mean t v l := ∃ ks vs, v = .pairs ks vs ∧ MeansOAll l t.1.val ks ∧ MeansAll l t.2.val vs
   grow := fun ⟨ks, vs, hv, h1, h2⟩ hs => ⟨ks, vs, hv, h1.grow hs, h2.grow hs⟩
 

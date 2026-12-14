@@ -20,8 +20,6 @@ structure StubsAgree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
   global_stmt : ∀ b, RuleSpec st toks src .global_stmt statement.parse_global_stmt b
   nonlocal_stmt : ∀ b, RuleSpec st toks src .nonlocal_stmt statement.parse_nonlocal_stmt b
   compound_stmt : ∀ b, StmtSpec st toks src .compound_stmt statement.parse_compound_stmt b
-  starred_expression : ∀ b, RuleSpec st toks src .starred_expression argument.parse_starred_expression b
-  arguments : ∀ b, ArgsSpec st toks src .arguments expression.parse_arguments b
 
 theorem stubsAgree_noMatch (toks : alloc.vec.Vec token.Token) (src : Slice U8) :
     StubsAgree Spec.noMatchStubs toks src where
@@ -55,9 +53,5 @@ theorem stubsAgree_noMatch (toks : alloc.vec.Vec token.Token) (src : Slice U8) :
     (fun _ _ _ _ => by simp [statement.parse_nonlocal_stmt, not_yet, no_match])
   compound_stmt := stub_stmt_spec toks src .compound_stmt rfl statement.parse_compound_stmt
     (fun _ _ _ _ => by simp [statement.parse_compound_stmt, not_yet, no_match])
-  starred_expression := stub_rule_spec toks src .starred_expression rfl argument.parse_starred_expression
-    (fun _ _ _ _ => by simp [argument.parse_starred_expression, not_yet, no_match])
-  arguments := stub_args_spec toks src .arguments rfl expression.parse_arguments
-    (fun _ _ _ _ => by simp [expression.parse_arguments, not_yet, no_match])
 
 end seedbed_python.parser

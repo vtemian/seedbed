@@ -29,10 +29,20 @@ theorem HitList.hitEnd {toks : alloc.vec.Vec token.Token} {pos : Usize}
   · exact ⟨h.1, h.2.1⟩
   · trivial
 
+theorem HitPair.hitEnd {toks : alloc.vec.Vec token.Token} {pos : Usize}
+    {r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId × alloc.vec.Vec tree.NodeId))) error.ParseError}
+    (h : HitPair toks pos r) : HitEnd toks pos r := by
+  unfold HitPair at h
+  rcases r with (_ | o) | e
+  · trivial
+  · exact ⟨h.1, h.2.1⟩
+  · trivial
+
 macro "close_arm" : tactic => `(tactic| first
   | exact ⟨by assumption, by assumption, by apply_assumption; assumption⟩
   | (refine ⟨‹Good _ _›, ‹Grow _ _›, ?_⟩; apply_assumption; exact HitList.hitEnd ‹_›)
   | (refine ⟨‹Good _ _›, ‹Grow _ _›, ?_⟩; apply_assumption; exact HitLen.hitEnd ‹_›)
+  | (refine ⟨‹Good _ _›, ‹Grow _ _›, ?_⟩; apply_assumption; exact HitPair.hitEnd ‹_›)
   | (refine ⟨‹Good _ _›, Grow.refl _, ?_⟩; apply_assumption <;>
     first | exact ‹Parser› | simp_all [HitOk, HitEnd]))
 
@@ -49,6 +59,8 @@ attribute [step] parse_file_total parse_star_expressions_total parse_star_expres
   parse_star_named_expressions_total parse_dict_total parse_double_starred_kvpairs_total
   parse_double_starred_kvpair_total parse_kvpair_total parse_genexp_total parse_listcomp_total
   parse_setcomp_total parse_dictcomp_total parse_for_if_clauses_total parse_for_if_clause_total
+  parse_args_total parse_kwargs_total parse_starred_expression_total parse_kwarg_or_starred_total
+  parse_kwarg_or_double_starred_total parse_arguments_total
 
 @[step]
 theorem from_node_spec (step : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) :

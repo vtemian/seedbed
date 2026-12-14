@@ -42,8 +42,8 @@ impl ArgumentRule {
         budget: usize,
     ) -> Step<RuleValue> {
         match self {
-            Self::Args => from_node(argument::parse_args(source, state, pos, budget)),
-            Self::Kwargs => from_node(argument::parse_kwargs(source, state, pos, budget)),
+            Self::Args => from_arguments(argument::parse_args(source, state, pos, budget)),
+            Self::Kwargs => from_arguments(argument::parse_kwargs(source, state, pos, budget)),
             Self::StarredExpression => from_node(argument::parse_starred_expression(
                 source, state, pos, budget,
             )),

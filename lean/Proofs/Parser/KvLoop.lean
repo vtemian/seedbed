@@ -12,7 +12,7 @@ theorem hitOkG_shift {T : Type} [Hitty T] {toks : alloc.vec.Vec token.Token} {po
     (hp : pos.val ≤ i.val) : HitOkG toks pos s r := by
   rcases r with (_ | o) | e
   · trivial
-  · exact ⟨Nat.le_trans hp h.1, h.2⟩
+  · exact ⟨Nat.le_trans hp h.1, h.2.1, Hitty.shift h.2.2 hp⟩
   · trivial
 
 def SepQD (nodes : View) (t : Spec.PTree Spec.Value) (hit : Hit KvT) : Prop :=

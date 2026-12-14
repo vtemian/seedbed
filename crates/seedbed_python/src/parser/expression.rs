@@ -4,7 +4,7 @@ use super::action::{
     add_cmp_operators, add_constant, add_list, add_name, add_number, add_optional_list, finish,
     seq_insert_in_front, singleton_seq, store_name,
 };
-use super::argument::parse_starred_expression;
+use super::argument::{parse_args, parse_starred_expression};
 use super::comprehension::parse_for_if_clauses;
 use super::display::{parse_double_starred_kvpairs, parse_kvpair, parse_slice};
 use super::{
@@ -1569,12 +1569,21 @@ pub(super) fn parse_setcomp(
 }
 
 pub(super) fn parse_arguments(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_args(source, state, pos, budget)?;
+    let Some(hit) = found else {
+        return no_match();
+    };
+    let end = optional(state, hit.end, TokenKind::Comma);
+    if !at(state, end, TokenKind::Rpar) {
+        return no_match();
+    }
+    matched(hit.value, end)
 }
 
 pub(super) fn parse_yield_expr(
