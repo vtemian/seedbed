@@ -9,9 +9,9 @@ theorem raise_means (l : View) (id : tree.NodeId) (exc cause : Option tree.NodeI
     (h1 : exc.mapM (meaning l k) = some ev) (h2 : cause.mapM (meaning l k) = some cv) :
     Means (l.push ⟨.Stmt (.Raise exc cause), range⟩) id (.raise ev cv (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
-  have h1' : exc.mapM (meaning ⟨l.nodes ++ [⟨.Stmt (.Raise exc cause), range⟩], l.lists, l.ops, l.olists⟩ k) = some ev :=
+  have h1' : exc.mapM (meaning ⟨l.nodes ++ [⟨.Stmt (.Raise exc cause), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k) = some ev :=
     optionMapM_le (fun a => meaning_le (View.Sub.push l ⟨.Stmt (.Raise exc cause), range⟩) k a) exc ev h1
-  have h2' : cause.mapM (meaning ⟨l.nodes ++ [⟨.Stmt (.Raise exc cause), range⟩], l.lists, l.ops, l.olists⟩ k) = some cv :=
+  have h2' : cause.mapM (meaning ⟨l.nodes ++ [⟨.Stmt (.Raise exc cause), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k) = some cv :=
     optionMapM_le (fun a => meaning_le (View.Sub.push l ⟨.Stmt (.Raise exc cause), range⟩) k a) cause cv h2
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,

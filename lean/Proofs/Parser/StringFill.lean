@@ -25,7 +25,7 @@ theorem fill_lists_loop_spec (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec t
         Good.more hg rfl rfl (by simp)
       step with fill_lists_loop_spec h32 toks _ filler count i1 hg' as ⟨r2, s2, h1, h2, h3, h4⟩
       have g0 : Grow s ({ s with arena := { s.arena with lists := v } } : Parser) := by
-        refine ⟨rfl, List.prefix_refl _, ?_, List.prefix_refl _, List.prefix_refl _⟩
+        refine ⟨rfl, List.prefix_refl _, ?_, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
         show s.arena.lists.val <+: v.val
         rw [hv]
         exact List.prefix_append _ _

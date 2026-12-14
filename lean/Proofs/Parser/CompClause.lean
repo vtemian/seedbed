@@ -182,12 +182,12 @@ theorem compr_means (l : View) (id tt ii : tree.NodeId) (nl : tree.NodeList) (ra
     (ht : meaning l k tt = some t) (hi : meaning l k ii = some i) (hm : ids.mapM (meaning l k) = some vs) :
     Means (l.push ⟨.Comprehension ⟨tt, ii, nl, a⟩, range⟩) id (.comprehension t i vs a.val (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
-  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Comprehension ⟨tt, ii, nl, a⟩, range⟩], l.lists, l.ops, l.olists⟩ k)
+  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Comprehension ⟨tt, ii, nl, a⟩, range⟩], l.lists, l.ops, l.olists, l.ids⟩ k)
       = some vs :=
     listMapM_le (fun a' => meaning_le (View.Sub.push l ⟨.Comprehension ⟨tt, ii, nl, a⟩, range⟩) k a') ids vs hm
-  have ht' : meaning ⟨l.nodes ++ [⟨.Comprehension ⟨tt, ii, nl, a⟩, range⟩], l.lists, l.ops, l.olists⟩ k tt = some t :=
+  have ht' : meaning ⟨l.nodes ++ [⟨.Comprehension ⟨tt, ii, nl, a⟩, range⟩], l.lists, l.ops, l.olists, l.ids⟩ k tt = some t :=
     meaning_le (View.Sub.push l ⟨.Comprehension ⟨tt, ii, nl, a⟩, range⟩) k tt t ht
-  have hi' : meaning ⟨l.nodes ++ [⟨.Comprehension ⟨tt, ii, nl, a⟩, range⟩], l.lists, l.ops, l.olists⟩ k ii = some i :=
+  have hi' : meaning ⟨l.nodes ++ [⟨.Comprehension ⟨tt, ii, nl, a⟩, range⟩], l.lists, l.ops, l.olists, l.ids⟩ k ii = some i :=
     meaning_le (View.Sub.push l ⟨.Comprehension ⟨tt, ii, nl, a⟩, range⟩) k ii i hi
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,

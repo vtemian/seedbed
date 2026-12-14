@@ -229,7 +229,7 @@ theorem annassign_means (l : View) (id tid aid : tree.NodeId) (vo : Option tree.
   have h1' := meaning_le hp k tid tv h1
   have h2' := meaning_le hp k aid av h2
   have h3' : vo.mapM (meaning ⟨l.nodes ++ [⟨.Stmt (.AnnAssign tid aid vo simple), range⟩], l.lists, l.ops,
-      l.olists⟩ k) = some o :=
+      l.olists, l.ids⟩ k) = some o :=
     optionMapM_le (fun a => meaning_le hp k a) vo o h3
   simp only [View.push] at h1' h2'
   rw [meaning]
@@ -286,7 +286,7 @@ theorem assign_means (l : View) (id vid : tree.NodeId) (nl : tree.NodeList) (ids
     Means (l.push ⟨.Stmt (.Assign nl vid tc), range⟩) id (.assign vs vv (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
   have hp := View.Sub.push l ⟨.Stmt (.Assign nl vid tc), range⟩
-  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Stmt (.Assign nl vid tc), range⟩], l.lists, l.ops, l.olists⟩ k)
+  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Stmt (.Assign nl vid tc), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k)
       = some vs :=
     listMapM_le (fun a' => meaning_le hp k a') ids vs hm
   have h2' := meaning_le hp k vid vv h2

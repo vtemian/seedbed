@@ -364,9 +364,9 @@ theorem genexp_means (l : View) (id e : tree.NodeId) (nl : tree.NodeList) (range
     (he : meaning l k e = some a) (hm : ids.mapM (meaning l k) = some vs) :
     Means (l.push ⟨.Expr (.GeneratorExp e nl), range⟩) id (.ext "GeneratorExp" (a :: vs) (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
-  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.GeneratorExp e nl), range⟩], l.lists, l.ops, l.olists⟩ k) = some vs :=
+  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.GeneratorExp e nl), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k) = some vs :=
     listMapM_le (fun a => meaning_le (View.Sub.push l ⟨.Expr (.GeneratorExp e nl), range⟩) k a) ids vs hm
-  have he' : meaning ⟨l.nodes ++ [⟨.Expr (.GeneratorExp e nl), range⟩], l.lists, l.ops, l.olists⟩ k e = some a :=
+  have he' : meaning ⟨l.nodes ++ [⟨.Expr (.GeneratorExp e nl), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k e = some a :=
     meaning_le (View.Sub.push l ⟨.Expr (.GeneratorExp e nl), range⟩) k e a he
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,

@@ -1,17 +1,22 @@
 use alloc::vec::Vec;
 
-use super::action::{add_list, finish, seq_extend, singleton_seq, store_name};
+use super::action::{
+    add_list, finish, node_range, seq_extend, singleton_range, singleton_seq, store_name,
+};
 use super::expression::{parse_expression, parse_star_expressions, parse_yield_expr};
 use super::target::{
-    parse_single_subscript_attribute_target, parse_single_target, parse_star_targets,
+    parse_del_targets, parse_single_subscript_attribute_target, parse_single_target,
+    parse_star_targets,
 };
+use super::type_param::parse_type_params;
 use super::{
     Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item, matched,
     memoized, no_match, not_yet, optional, repeat_separated,
 };
 use crate::error::ParseError;
+use crate::text::TextRange;
 use crate::token::TokenKind;
-use crate::tree::{Mod, NodeId, NodeKind, Operator, Stmt};
+use crate::tree::{IdentifierList, Mod, NodeId, NodeKind, Operator, Stmt};
 
 #[derive(Clone, Copy)]
 enum KeywordStatement {
@@ -334,12 +339,35 @@ pub(super) fn parse_compound_stmt(
 }
 
 pub(super) fn parse_type_alias(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at_soft_keyword(source, state, pos, b"type") || !at(state, pos + 1, TokenKind::Name) {
+        return no_match();
+    }
+    let found = parse_type_params(source, state, pos + 2, budget)?;
+    let (params, after) = match found {
+        Some(hit) => (hit.value, hit.end),
+        None => (Vec::new(), pos + 2),
+    };
+    if !at(state, after, TokenKind::Equal) {
+        return no_match();
+    }
+    let found = parse_expression(source, state, after + 1, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    let name = store_name(state, pos + 1)?;
+    let type_params = add_list(state, &params)?;
+    let kind = NodeKind::Stmt(Stmt::TypeAlias {
+        name,
+        type_params,
+        value: value.value,
+    });
+    finish(state, kind, pos, value.end)
 }
 
 pub(super) fn parse_import_stmt(
@@ -405,48 +433,154 @@ fn raise_cause(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> 
 }
 
 pub(super) fn parse_del_stmt(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::KwDel) {
+        return no_match();
+    }
+    let found = parse_del_targets(source, state, pos + 1, budget)?;
+    let Some(targets) = found else {
+        return no_match();
+    };
+    if !at(state, targets.end, TokenKind::Semi) && !at(state, targets.end, TokenKind::Newline) {
+        return no_match();
+    }
+    let targets_list = add_list(state, &targets.value)?;
+    let kind = NodeKind::Stmt(Stmt::Delete {
+        targets: targets_list,
+    });
+    finish(state, kind, pos, targets.end)
 }
 
 pub(super) fn parse_yield_stmt(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_yield_expr(source, state, pos, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    finish(
+        state,
+        NodeKind::Stmt(Stmt::Expr { value: value.value }),
+        pos,
+        value.end,
+    )
 }
 
 pub(super) fn parse_assert_stmt(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::KwAssert) {
+        return no_match();
+    }
+    let found = parse_expression(source, state, pos + 1, budget)?;
+    let Some(test) = found else {
+        return no_match();
+    };
+    let found = assert_message(source, state, test.end, budget)?;
+    let (msg, end) = match found {
+        Some(hit) => (Some(hit.value), hit.end),
+        None => (None, test.end),
+    };
+    let kind = NodeKind::Stmt(Stmt::Assert {
+        test: test.value,
+        msg,
+    });
+    finish(state, kind, pos, end)
+}
+
+fn assert_message(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::Comma) {
+        return no_match();
+    }
+    parse_expression(source, state, pos + 1, budget)
 }
 
 pub(super) fn parse_global_stmt(
     _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::KwGlobal) {
+        return no_match();
+    }
+    let Some(names) = gathered_names(state, pos + 1)? else {
+        return no_match();
+    };
+    let kind = NodeKind::Stmt(Stmt::Global { names: names.list });
+    finish(state, kind, pos, names.end)
 }
 
 pub(super) fn parse_nonlocal_stmt(
     _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::KwNonlocal) {
+        return no_match();
+    }
+    let Some(names) = gathered_names(state, pos + 1)? else {
+        return no_match();
+    };
+    let kind = NodeKind::Stmt(Stmt::Nonlocal { names: names.list });
+    finish(state, kind, pos, names.end)
+}
+
+struct NameSequence {
+    items: Vec<TextRange>,
+    end: usize,
+}
+
+struct GatheredNames {
+    list: IdentifierList,
+    end: usize,
+}
+
+fn gathered_names(state: &mut Parser, pos: usize) -> Result<Option<GatheredNames>, ParseError> {
+    if !at(state, pos, TokenKind::Name) {
+        return Ok(None);
+    }
+    let first = node_range(state, pos, pos + 1);
+    let sequence = NameSequence {
+        items: singleton_range(first),
+        end: pos + 1,
+    };
+    let sequence = repeat_name(state, sequence);
+    let list = state.arena.push_identifiers(&sequence.items)?;
+    Ok(Some(GatheredNames {
+        list,
+        end: sequence.end,
+    }))
+}
+
+fn repeat_name(state: &Parser, sequence: NameSequence) -> NameSequence {
+    let mut sequence = sequence;
+    loop {
+        if !at(state, sequence.end, TokenKind::Comma)
+            || !at(state, sequence.end + 1, TokenKind::Name)
+        {
+            return sequence;
+        }
+        let range = node_range(state, sequence.end + 1, sequence.end + 2);
+        sequence.items.push(range);
+        sequence.end += 2;
+    }
 }
 
 pub(super) fn parse_annotated_rhs(

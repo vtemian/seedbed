@@ -713,7 +713,7 @@ structure parser.Hit (T : Type _) where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::action::Shape]
-    Source: 'crates/seedbed_python/src/parser/action.rs', lines 154:0-158:1 -/
+    Source: 'crates/seedbed_python/src/parser/action.rs', lines 164:0-168:1 -/
 @[discriminant isize]
 inductive parser.action.Shape where
 | Constant : tree.Literal → Option tree.Literal → parser.action.Shape
@@ -743,7 +743,7 @@ structure parser.SlashWithDefault where
   names_with_defaults : alloc.vec.Vec parser.NameDefaultPair
 
 /-- [seedbed_python::parser::action::ArgumentParts]
-    Source: 'crates/seedbed_python/src/parser/action.rs', lines 247:0-253:1 -/
+    Source: 'crates/seedbed_python/src/parser/action.rs', lines 257:0-263:1 -/
 structure parser.action.ArgumentParts where
   slash_without_default : alloc.vec.Vec tree.NodeId
   slash_with_default : Option parser.SlashWithDefault
@@ -840,8 +840,20 @@ structure parser.string.Item where
   unicode : Option tree.Literal
   empty : Bool
 
+/-- [seedbed_python::parser::statement::NameSequence]
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 545:0-548:1 -/
+structure parser.statement.NameSequence where
+  items : alloc.vec.Vec text.TextRange
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::statement::GatheredNames]
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 550:0-553:1 -/
+structure parser.statement.GatheredNames where
+  list : tree.IdentifierList
+  «end» : Std.Usize
+
 /-- [seedbed_python::parser::statement::KeywordStatement]
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 17:0-29:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 22:0-34:1 -/
 @[discriminant isize]
 inductive parser.statement.KeywordStatement where
 | Return : parser.statement.KeywordStatement

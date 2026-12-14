@@ -45,28 +45,29 @@ structure View where
   lists : List tree.NodeId
   ops : List tree.CmpOperator
   olists : List (Option tree.NodeId)
+  ids : List text.TextRange
 
-def treeView (t : tree.Tree) : View := ⟨t.nodes.val, t.lists.val, t.cmp_operators.val, t.optional_lists.val⟩
+def treeView (t : tree.Tree) : View := ⟨t.nodes.val, t.lists.val, t.cmp_operators.val, t.optional_lists.val, t.identifiers.val⟩
 
 def viewOf (s : Parser) : View := treeView s.arena
 
-def View.push (v : View) (n : tree.Node) : View := ⟨v.nodes ++ [n], v.lists, v.ops, v.olists⟩
+def View.push (v : View) (n : tree.Node) : View := ⟨v.nodes ++ [n], v.lists, v.ops, v.olists, v.ids⟩
 
 def View.Sub (a b : View) : Prop := a.nodes <+: b.nodes ∧ a.lists <+: b.lists ∧ a.ops <+: b.ops ∧
-  a.olists <+: b.olists
+  a.olists <+: b.olists ∧ a.ids <+: b.ids
 
 def View.Big (v : View) : Prop :=
   U32.max < v.nodes.length ∨ U32.max < v.lists.length ∨ U32.max < v.ops.length ∨
-    U32.max < v.olists.length
+    U32.max < v.olists.length ∨ U32.max < v.ids.length
 
 theorem View.Sub.refl (v : View) : v.Sub v :=
-  ⟨List.prefix_refl _, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
+  ⟨List.prefix_refl _, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
 
 theorem View.Sub.trans {a b c : View} (h1 : a.Sub b) (h2 : b.Sub c) : a.Sub c :=
-  ⟨h1.1.trans h2.1, h1.2.1.trans h2.2.1, h1.2.2.1.trans h2.2.2.1, h1.2.2.2.trans h2.2.2.2⟩
+  ⟨h1.1.trans h2.1, h1.2.1.trans h2.2.1, h1.2.2.1.trans h2.2.2.1, h1.2.2.2.1.trans h2.2.2.2.1, h1.2.2.2.2.trans h2.2.2.2.2⟩
 
 theorem View.Sub.push (v : View) (n : tree.Node) : v.Sub (v.push n) :=
-  ⟨List.prefix_append _ _, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
+  ⟨List.prefix_append _ _, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
 
 def Grow (s s' : Parser) : Prop :=
   s'.memo.val.length = s.memo.val.length ∧ (viewOf s).Sub (viewOf s')

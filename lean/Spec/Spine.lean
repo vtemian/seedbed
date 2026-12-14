@@ -73,6 +73,12 @@ def Rule.written : Rule → Option (Peg Rule)
   | .return_stmt => some Body.return_stmt
   | .break_stmt => some Body.break_stmt
   | .continue_stmt => some Body.continue_stmt
+  | .global_stmt => some Body.global_stmt
+  | .nonlocal_stmt => some Body.nonlocal_stmt
+  | .del_stmt => some Body.del_stmt
+  | .yield_stmt => some Body.yield_stmt
+  | .assert_stmt => some Body.assert_stmt
+  | .type_alias => some Body.type_alias
   | .strings => some Body.strings
   | .string => some Body.string
   | .fstring => some Body.fstring
@@ -113,7 +119,7 @@ def Rule.written : Rule → Option (Peg Rule)
   | .del_target => some Body.del_target
   | .del_t_atom => some Body.del_t_atom
   | .compound_stmt
-  | .global_stmt | .nonlocal_stmt | .del_stmt | .yield_stmt | .assert_stmt | .import_stmt
+  | .import_stmt
   | .import_name | .import_from | .import_from_targets | .import_from_as_names
   | .import_from_as_name | .dotted_as_names | .dotted_as_name | .dotted_name | .block
   | .decorators | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
@@ -129,7 +135,7 @@ def Rule.written : Rule → Option (Peg Rule)
   | .group_pattern | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
   | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
   | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
-  | .keyword_patterns | .keyword_pattern | .type_alias | .type_params | .type_param_seq
+  | .keyword_patterns | .keyword_pattern | .type_params | .type_param_seq
   | .type_param | .type_param_bound | .type_param_default | .type_param_starred_default
   | .func_type_comment => none
 

@@ -72,7 +72,7 @@ termination_by items.length - index.val
 decreasing_by scalar_decr_tac
 
 theorem push_optional_list_content (t : tree.Tree) (items : Slice (Option tree.NodeId)) (h32 : U32.max < Usize.max) :
-    tree.Tree.push_optional_list t items ⦃ r t' => (treeView t).Sub (treeView t') ∧ t'.nodes = t.nodes ∧
+    tree.Tree.push_optional_list t items ⦃ r t' => (treeView t).Sub (treeView t') ∧ t'.nodes = t.nodes ∧ t'.identifiers = t.identifiers ∧
       (∀ e, r = .Err e → e = .TooLarge ∧ (treeView t').Big) ∧
       ∀ nl, r = .Ok nl → t'.optional_lists.val = t.optional_lists.val ++ items.val ∧
         t'.lists = t.lists ∧ t'.cmp_operators = t.cmp_operators ∧ nl.start.val = t.optional_lists.val.length ∧ nl.len.val = items.val.length ⦄ := by
@@ -90,7 +90,7 @@ theorem push_optional_list_content (t : tree.Tree) (items : Slice (Option tree.N
     subst hy
     step with push_optional_list_loop_content t.optional_lists items x 0#usize h32 (by scalar_tac) (by scalar_tac) as
       ⟨r1, v1, hp1, he1, hc1⟩
-    refine ⟨⟨List.prefix_refl _, List.prefix_refl _, List.prefix_refl _, hp1⟩, fun e h => ⟨(he1 e h).1, Or.inr (Or.inr (Or.inr (he1 e h).2))⟩,
+    refine ⟨⟨List.prefix_refl _, List.prefix_refl _, List.prefix_refl _, hp1, List.prefix_refl _⟩, fun e h => ⟨(he1 e h).1, Or.inr (Or.inr (Or.inr (Or.inl (he1 e h).2)))⟩,
       fun nl hnl => ?_⟩
     obtain ⟨c1, c2, c3⟩ := hc1 nl hnl
     refine ⟨by simpa using c1, ?_, ?_⟩
@@ -101,7 +101,7 @@ theorem push_optional_list_content (t : tree.Tree) (items : Slice (Option tree.N
       scalar_tac
   | Err e =>
     simp only [WP.spec_ok]
-    refine ⟨View.Sub.refl _, rfl, fun e h => ⟨by cases h; rfl, Or.inr (Or.inr (Or.inr ?_))⟩, (fun nl h => by cases h)⟩
+    refine ⟨View.Sub.refl _, rfl, rfl, fun e h => ⟨by cases h; rfl, Or.inr (Or.inr (Or.inr (Or.inl ?_)))⟩, (fun nl h => by cases h)⟩
     show U32.max < t.optional_lists.val.length
     by_contra hc'
     obtain ⟨x, hx, _⟩ := hr1 (by scalar_tac)
@@ -114,22 +114,22 @@ theorem push_optional_list_spec (t : tree.Tree) (items : Slice (Option tree.Node
       ∀ e, r = .Err e → (treeView t').Big ⦄ :=
   WP.spec_mono (push_optional_list_content t items h32) (by
     rintro ⟨r, t'⟩ h
-    exact ⟨h.1, h.2.1, fun e he => (h.2.2.1 e he).2⟩)
+    exact ⟨h.1, h.2.1, fun e he => (h.2.2.2.1 e he).2⟩)
 
 theorem add_optional_list_content (toks : alloc.vec.Vec token.Token) (s : Parser)
     (items : Slice (Option tree.NodeId)) (hg : Good toks s) (hr : Room toks) :
     action.add_optional_list s items ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
       (∀ e, r = .Err e → e = .TooLarge ∧ (viewOf s').Big) ∧
       ∀ nl, r = .Ok nl →
-        viewOf s' = ⟨(viewOf s).nodes, (viewOf s).lists, (viewOf s).ops, (viewOf s).olists ++ items.val⟩ ∧
+        viewOf s' = ⟨(viewOf s).nodes, (viewOf s).lists, (viewOf s).ops, (viewOf s).olists ++ items.val, (viewOf s).ids⟩ ∧
         nl.start.val = (viewOf s).olists.length ∧ nl.len.val = items.val.length ⦄ := by
   unfold action.add_optional_list
-  step with push_optional_list_content s.arena items hr.1 as ⟨r, t', hs, hn, he, hc⟩
+  step with push_optional_list_content s.arena items hr.1 as ⟨r, t', hs, hn, hi, he, hc⟩
   obtain ⟨l1, l2, l3⟩ := list_post toks s hg t' hs hn
   refine ⟨l1, l2, he, fun nl hnl => ?_⟩
   obtain ⟨c1, c2, c2', c3, c4⟩ := hc nl hnl
   refine ⟨?_, c3, c4⟩
-  simp only [viewOf, treeView, hn, c1, c2, c2']
+  simp only [viewOf, treeView, hn, hi, c1, c2, c2']
 
 @[step]
 theorem add_optional_list_spec (toks : alloc.vec.Vec token.Token) (s : Parser)

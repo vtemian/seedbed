@@ -8,7 +8,7 @@ theorem starTgtTuple_means (l : View) (id : tree.NodeId) (nl : tree.NodeList) (r
     (hs : slice l.lists nl.start.val nl.len.val = some ids) (hm : ids.mapM (meaning l k) = some vs) :
     Means (l.push ⟨.Expr (.Tuple nl .Store), range⟩) id (.tuple vs .Store (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
-  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Tuple nl .Store), range⟩], l.lists, l.ops, l.olists⟩ k) = some vs :=
+  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Tuple nl .Store), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k) = some vs :=
     listMapM_le (fun a => meaning_le (View.Sub.push l ⟨.Expr (.Tuple nl .Store), range⟩) k a) ids vs hm
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
@@ -64,7 +64,7 @@ theorem starTgtTuple_tail_spec (toks : alloc.vec.Vec token.Token) (hr : Room tok
       as ⟨r4, s4, f1, f2, f3, f4⟩
     have hgrow : (viewOf s1).Sub (viewOf s2) := by
       rw [e2]
-      exact ⟨List.prefix_refl _, by simp, List.prefix_refl _, List.prefix_refl _⟩
+      exact ⟨List.prefix_refl _, by simp, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
     rcases f4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hh1, hh2, hv⟩
     · exact ⟨f1, g2.trans f2, by rw [f3, g3], Or.inl ⟨rfl, hlen⟩⟩
     · refine ⟨f1, g2.trans f2, by rw [f3, g3], Or.inr ⟨id, i, rfl, by scalar_tac, ?_, ?_⟩⟩

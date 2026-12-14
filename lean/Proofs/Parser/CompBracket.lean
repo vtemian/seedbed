@@ -85,9 +85,9 @@ theorem listcomp_means (l : View) (id e : tree.NodeId) (nl : tree.NodeList) (ran
     (he : meaning l k e = some a) (hm : ids.mapM (meaning l k) = some vs) :
     Means (l.push ⟨.Expr (.ListComp e nl), range⟩) id (.ext "ListComp" (a :: vs) (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
-  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.ListComp e nl), range⟩], l.lists, l.ops, l.olists⟩ k) = some vs :=
+  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.ListComp e nl), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k) = some vs :=
     listMapM_le (fun a => meaning_le (View.Sub.push l ⟨.Expr (.ListComp e nl), range⟩) k a) ids vs hm
-  have he' : meaning ⟨l.nodes ++ [⟨.Expr (.ListComp e nl), range⟩], l.lists, l.ops, l.olists⟩ k e = some a :=
+  have he' : meaning ⟨l.nodes ++ [⟨.Expr (.ListComp e nl), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k e = some a :=
     meaning_le (View.Sub.push l ⟨.Expr (.ListComp e nl), range⟩) k e a he
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
@@ -100,9 +100,9 @@ theorem setcomp_means (l : View) (id e : tree.NodeId) (nl : tree.NodeList) (rang
     (he : meaning l k e = some a) (hm : ids.mapM (meaning l k) = some vs) :
     Means (l.push ⟨.Expr (.SetComp e nl), range⟩) id (.ext "SetComp" (a :: vs) (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
-  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.SetComp e nl), range⟩], l.lists, l.ops, l.olists⟩ k) = some vs :=
+  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.SetComp e nl), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k) = some vs :=
     listMapM_le (fun a => meaning_le (View.Sub.push l ⟨.Expr (.SetComp e nl), range⟩) k a) ids vs hm
-  have he' : meaning ⟨l.nodes ++ [⟨.Expr (.SetComp e nl), range⟩], l.lists, l.ops, l.olists⟩ k e = some a :=
+  have he' : meaning ⟨l.nodes ++ [⟨.Expr (.SetComp e nl), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k e = some a :=
     meaning_le (View.Sub.push l ⟨.Expr (.SetComp e nl), range⟩) k e a he
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
@@ -150,7 +150,7 @@ theorem comp_tail_spec (toks : alloc.vec.Vec token.Token) (hr : Room toks)
       as ⟨r4, s4, f1, f2, f3, f4⟩
     have hgrow : (viewOf s1).Sub (viewOf s2) := by
       rw [e2]
-      exact ⟨List.prefix_refl _, by simp, List.prefix_refl _, List.prefix_refl _⟩
+      exact ⟨List.prefix_refl _, by simp, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
     rcases f4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hh1, hh2, hv⟩
     · exact ⟨f1, g2.trans f2, by rw [f3, g3], Or.inl ⟨rfl, hlen⟩⟩
     · refine ⟨f1, g2.trans f2, by rw [f3, g3], Or.inr ⟨id, i, rfl, by scalar_tac, ?_, ?_⟩⟩
