@@ -134,12 +134,18 @@ def Rule.written : Rule → Option (Peg Rule)
   | .elif_stmt => some Body.elif_stmt
   | .else_block => some Body.else_block
   | .while_stmt => some Body.while_stmt
+  | .for_stmt => some Body.for_stmt
+  | .with_stmt => some Body.with_stmt
+  | .with_item => some Body.with_item
+  | .try_stmt => some Body.try_stmt
+  | .except_block => some Body.except_block
+  | .except_star_block => some Body.except_star_block
+  | .finally_block => some Body.finally_block
   | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
   | .parameters | .slash_no_default | .slash_with_default | .star_etc | .kwds
   | .param_no_default | .param_no_default_star_annotation | .param_with_default
   | .param_maybe_default | .param | .param_star_annotation | .annotation | .star_annotation
-  | .for_stmt | .with_stmt | .with_item
-  | .try_stmt | .except_block | .except_star_block | .finally_block | .match_stmt
+  | .match_stmt
   | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
   | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number
   | .signed_real_number | .real_number | .imaginary_number | .capture_pattern

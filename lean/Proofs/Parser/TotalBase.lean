@@ -275,6 +275,8 @@ structure AllD (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → string.parse_tstring_format_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_tstring_format_spec_replacement_field : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → string.parse_tstring_format_spec_replacement_field src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_with_item : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → compound.parse_with_item src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
 
 @[step]
 theorem parse_star_expressions_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -725,6 +727,12 @@ theorem parse_import_from_as_names_of (toks : alloc.vec.Vec token.Token) (b : Us
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
     import.parse_import_from_as_names src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄ :=
   hD.parse_import_from_as_names src s pos hg hp
+
+@[step]
+theorem parse_with_item_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
+    compound.parse_with_item src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_with_item src s pos hg hp
 
 @[step]
 theorem parse_import_from_as_name_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)

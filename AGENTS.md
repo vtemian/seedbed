@@ -1135,7 +1135,7 @@ and fails if the graph has a cycle. The theorem is about `pythonGrammar` only: a
 other stubs (`noMatchStubs`) has other leaders and needs its own ranks.
 
 `lean/Spec/Spine.lean` is hand-written: `Rule.written` has a `some Body.<rule>` arm for each rule
-the Rust writes in full (the 131: the 28 of the spine, the 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules and the six comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, the six argument rules `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs`, and the six `tstring` rules, `default`, the eleven lambda rules and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom` and `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target` and `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt` and `continue_stmt`, and the six rules `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt` and `type_alias`, and the nine import rules `import_stmt`, `import_name`, `import_from`, `import_from_targets`, `import_from_as_names`, `import_from_as_name`, `dotted_as_names`, `dotted_as_name` and `dotted_name`, and the seven branch rules `compound_stmt`, `block`, `decorators`, `if_stmt`, `elif_stmt`, `else_block` and `while_stmt`) and `none` for the rest, the stubs, which `Rule.written` lists by name with no catch-all; `Rule.isStub`,
+the Rust writes in full (the 138: the 28 of the spine, the 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules and the six comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, the six argument rules `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs`, and the six `tstring` rules, `default`, the eleven lambda rules and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom` and `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target` and `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt` and `continue_stmt`, and the six rules `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt` and `type_alias`, and the nine import rules `import_stmt`, `import_name`, `import_from`, `import_from_targets`, `import_from_as_names`, `import_from_as_name`, `dotted_as_names`, `dotted_as_name` and `dotted_name`, the seven branch rules `compound_stmt`, `block`, `decorators`, `if_stmt`, `elif_stmt`, `else_block` and `while_stmt`, and the seven loop and try rules `for_stmt`, `with_stmt`, `with_item`, `try_stmt`, `except_block`, `except_star_block` and `finally_block`) and `none` for the rest, the stubs, which `Rule.written` lists by name with no catch-all; `Rule.isStub`,
 `spine` and `noMatchBodies` build `Spec.grammar st` from it (see Stubs under Proof template).
 `lean/Spec/Phase1.lean` keeps the 28 hand bodies of Phase 1 as `Spec.Phase1.<rule>`, copied from
 `lean/Spec/Grammar.lean` at `ce4915d` with only the parameter `{X : Type}` removed (`Rule X` is now
@@ -1186,7 +1186,7 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
 strong induction on the budget, `AllSpec` (one field per proved rule) from the step lemmas, and
 each `parse_<rule>_spec` is a field of `allSpec`. They are generic in `st : Spec.Stubs`, under
-`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 7 stub functions meets its
+`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 4 stub functions meets its
 spec kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`, where the Rust stubs return "no
 match"). The whole-file statements are `parse_file_correct_of_stubs`, `parse_file_correct`,
 `tokenize_then_parse_correct` and `parse_file_no_too_deep` (`File*.lean`). Known gaps are listed at
@@ -1855,6 +1855,18 @@ may stay in `Spec` namespaces for dot notation.
 
 ## Status
 
+Batch 51 (proofs of the loop and try rules): `parse_with_item_spec` is `RuleSpec`, `parse_finally_block_spec`
+is `ListSpec`, `parse_except_block_spec`, `parse_except_star_block_spec`, `parse_for_stmt_spec`,
+`parse_with_stmt_spec` and `parse_try_stmt_spec` are `StmtSpec`; all seven are fields of `AllSpec`, in
+`theorems.txt`, and left `pending_proofs.txt`. `StubsAgree` lost `with_stmt`, `for_stmt` and `try_stmt` and has
+4 fields left: `type_params`, `function_def`, `class_def` and `match_stmt`. `compound_stmt` now reads
+`with_stmt`, `for_stmt` and `try_stmt` from the induction instead of `StubsAgree`. 138 rules are written and
+61 are stubs. No statement of an existing top-level theorem changed. The proofs follow the Rust of Batch 50, so
+`except_block` and `except_star_block` are proved with their head helpers and `handler_body` (`HandlerBody`,
+`ExceptAlts`, `ExceptClauses`, `ExceptNamed`). `Spec.Examples` gained seven checks (`for`, `async for`, `with ... as`,
+`try ... except E as e`, `except*`, `try/except/else/finally`, and the refusal of a `for` header without its
+colon), each compared by hand with `ast.parse` positions of python3.14.
+
 Batch 49 (proofs of the branch rules): `parse_block_spec`, `parse_decorators_spec`,
 `parse_else_block_spec` are `ListSpec`, `parse_if_stmt_spec`, `parse_elif_stmt_spec`,
 `parse_while_stmt_spec` and `parse_compound_stmt_spec` are `StmtSpec`; all seven are fields of
@@ -1863,6 +1875,33 @@ gained `function_def`, `class_def`, `with_stmt`, `for_stmt`, `try_stmt` and `mat
 with `type_params`). Those six are `StmtSpec`, not `RuleSpec`, because the real rules end after a
 `Dedent`; `compound_stmt` calls them through `StmtSpec`, which also lets a stub be replaced without
 changing `compound_stmt`'s proof. No statement of an existing top-level theorem changed.
+
+Batch 50 (the loop and try rules, Rust): `for_stmt`, `with_stmt`, `with_item`, `try_stmt`, `except_block`,
+`except_star_block` and `finally_block` (in `compound.rs`; `finally_block` returns `Step<Vec<NodeId>>` like
+`else_block`) are written, 138 rules in all, 61 stubs. `for_stmt` and `with_stmt` read the optional `async` in
+one function (`flavor_at`, the enum `Flavor`): the plain and `async` alternatives start with different tokens,
+so the factoring accepts the same inputs. `for_stmt` has no code for the cut: after `in` a failure is a no
+match, as the `async` alternative cannot start. `try_stmt` parses `'try' &&':' block` once and then tries
+`finally_block`, `except_block+`, `except_star_block+` in grammar order, each followed by the optional `else`
+and `finally` (`try_tail`); the three alternatives of the grammar differ only after the block, and the block is
+a function of its position. `except_block` and `except_star_block` parse `expression` once and read the next
+token: `:` or `as NAME :` finish the first two alternatives, the only way the third (`expressions`) could still
+match there is by reaching the same `:`, which would run the same failed block again; any other token goes to
+`expressions`. `with_stmt` tries the parenthesised head, then the plain head, and skips the second block
+when its head ends at the colon the first already ran `block` after (`block_was_tried`), so `with (a):` nested
+with an error inside costs one parse of the inner block a level, not two; `with_item` parses `expression`
+once and then looks for `'as' star_target &(',' | ')' | ':')`. `Separated` gained `CommaWithItem`. Nodes ending on a block use
+`finish_solid`. Not refused by the rules, as in CPython's actions: `try` with `except` and `except*` mixed
+(the `except*` after a plain handler stays unparsed, so the file is refused at it anyway), and
+`CHECK_VERSION`. Depth (debug, spawned thread, each at 99 levels of the block shape accepted by the lexer):
+`for`, `async for`, `with`, `with (x as y, z)`, `try/finally`, `try/except`, `try/except*`, `try/except/else/finally`,
+a `try` nested in a handler and a mix of the five block keywords all accept 99 levels, needing 423 to 758 KiB;
+with an expression of parentheses in a header the accepted depth is 38 (`for x in`, `with (x as y)`, `except`,
+`except*`), 39 (`for` target, `with`, `with ... as`), 37 (`except (A, ...`), 36 (`for x in (a, ...`), at most 870
+KiB; 90 nested blocks with `y = ((x))` in the body accept 16 parentheses, a `try` nested in a handler at 99
+levels 9 (950 KiB, the largest figure, under the 1024 KiB half of a 2 MiB thread). `make translate` gives no
+external function and no `axiom`; `Funs.lean` is 25812 lines, `Types.lean` 1346, the first `mutual`
+block 270 functions, the second 41 (1656 lines, from 15 and 605).
 
 Batch 48 (the branch rules): `compound_stmt` (in `statement.rs`, where its stub was), `block`,
 `decorators`, `if_stmt`, `elif_stmt`, `else_block` and `while_stmt` (in `compound.rs`) are written,
@@ -1876,8 +1915,8 @@ The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alt
 `python.gram`; a differential run of 24000 random programs against `ast.parse` found no
 difference. Alternatives that reach only stubs have no fixture: the alternatives of `compound_stmt` other than `if` and `while`, the optional `type_params` of `type_alias`, and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
 
-Every grammar rule has a `parse_<rule>` function (Batch 17): 131 written in full (the 28 of the spine, the
-11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs` the six `tstring` rules, `default` and the eleven lambda rules `lambdef`, `lambda_params`, `lambda_parameters`, `lambda_slash_no_default`, `lambda_slash_with_default`, `lambda_star_etc`, `lambda_kwds`, `lambda_param_no_default`, `lambda_param_with_default`, `lambda_param_maybe_default` and `lambda_param`, and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom`, `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target`, `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt`, `continue_stmt`, `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt`, `type_alias`, and the nine import rules, and the seven branch rules), 68 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+Every grammar rule has a `parse_<rule>` function (Batch 17): 138 written in full (the 28 of the spine, the
+11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs` the six `tstring` rules, `default` and the eleven lambda rules `lambdef`, `lambda_params`, `lambda_parameters`, `lambda_slash_no_default`, `lambda_slash_with_default`, `lambda_star_etc`, `lambda_kwds`, `lambda_param_no_default`, `lambda_param_with_default`, `lambda_param_maybe_default` and `lambda_param`, and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom`, `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target`, `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt`, `continue_stmt`, `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt`, `type_alias`, and the nine import rules, the seven branch rules and the seven loop and try rules `for_stmt`, `with_stmt`, `with_item`, `try_stmt`, `except_block`, `except_star_block`, `finally_block`), 61 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
 took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
 the proofs needed no change.
 
@@ -2714,5 +2753,18 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
   memoised in Rust, so `MemoSolid` and the memo entries are
   unchanged. Mutual blocks: 268 functions and 15. `make translate` and the Lean build
   were green before the proofs; the build of all three libraries took 8 s with everything cached.
+- Batch 51 (proofs of the loop and try rules, the whole `loop_try` group): Rust `compound.rs` +604 -40 and
+  `parser.rs` +114 -1 (718 added, 41 removed with the one-line `dispatch.rs` change), `tests/loop_try_rules.rs` 489
+  lines, 86 fixtures under `resources/ast/loop_try` and 54 under `resources/reject/loop_try`. Generated Lean:
+  `Funs.lean` 24452 to 25812 lines, `Types.lean` 1346 (+40 -4 lines); the second `mutual` block 15 to 41
+  functions (605 to 1656 lines), the first 270. Hand-written Lean: 44 new files in `lean/Proofs/Parser`, 6028
+  lines (`LoopTryBase`, `LoopTryHelpers`, `LoopTryTotal` 321, `ForStmt*` and `ForStmtRule`, `WithItem*`,
+  `WithStmt*`, `TryStmt*`, `Except*`, `HandlerBody`, `FinallyBlock`), and 286 added and 301 removed lines in
+  existing Lean (`Assembly` +57, `BranchTotal` +49 -185, `Top` +1 -33, `Bridge` +24 -19, `Actions` +88 -2,
+  `Examples` +35, `Spine` +8 -2, `Total` +11 -2, `TotalBase` +8, `StubsAgree` -9). `TailPost` of `TryStmtTail`
+  clashed with a name of `LambdaParamsTail` and is `TryTailPost`. Builds: `SeedbedPython.Funs` 91 s alone,
+  `Spec.Examples` 61 s alone, `Proofs.Parser.Assembly` 10 s wall (`lake env lean`, imports built);
+  `lake build --wfail Spec Proofs SeedbedPython` after the Assembly change, 102 s wall;
+  `make verify` with everything built, 17 s wall.
 
 `attic/` holds an earlier throwaway spike built on ruff and oxc. Do not build on it.

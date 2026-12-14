@@ -16,13 +16,6 @@ param
 param_star_annotation
 annotation
 star_annotation
-for_stmt
-with_stmt
-with_item
-try_stmt
-except_block
-except_star_block
-finally_block
 match_stmt
 subject_expr
 case_block

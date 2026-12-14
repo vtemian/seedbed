@@ -79,6 +79,18 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
         pure (.importFrom (m.map specSpan) (← many names) l.val sp)
       | .Stmt (.If t b o) => do pure (.ifStmt (← one t) (← many b) (← many o) sp)
       | .Stmt (.While t b o) => do pure (.whileStmt (← one t) (← many b) (← many o) sp)
+      | .Stmt (.For t i b o _) => do pure (.forStmt (← one t) (← one i) (← many b) (← many o) sp)
+      | .Stmt (.AsyncFor t i b o _) => do
+        pure (.asyncForStmt (← one t) (← one i) (← many b) (← many o) sp)
+      | .Stmt (.With items b _) => do pure (.withStmt (← many items) (← many b) sp)
+      | .Stmt (.AsyncWith items b _) => do pure (.asyncWithStmt (← many items) (← many b) sp)
+      | .WithItem w => do pure (.withItem (← one w.context_expr) (← w.optional_vars.mapM one) sp)
+      | .Stmt (.Try b h o f) => do
+        pure (.tryStmt (← many b) (← many h) (← many o) (← many f) sp)
+      | .Stmt (.TryStar b h o f) => do
+        pure (.tryStarStmt (← many b) (← many h) (← many o) (← many f) sp)
+      | .ExceptHandler (.ExceptHandler t n b) => do
+        pure (.exceptHandler (← t.mapM one) (n.map specSpan) (← many b) sp)
       | .Alias a => some (.importAlias (specSpan a.name) (a.asname.map specSpan) sp)
       | .Stmt (.Delete targets) => (many targets).map (fun ts => .deleteStmt ts sp)
       | .Stmt (.Assert test msg) => do pure (.assertStmt (← one test) (← msg.mapM one) sp)
@@ -205,25 +217,18 @@ theorem meaning_le_gen {l l' : View} (hp : l.Sub l') :
       all_goals first
         | exact h
         | cases h
-        | exact Spec.Le.map _ (ih _) _ h
-        | exact Spec.Le.map _ (ihm _) _ h
-        | exact Spec.Le.map _ (ihi _ _) _ h
-        | exact Spec.Le.map _ (optionMapM_le ih _) _ h
-        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _)) _ h
-        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _))) _ h
-        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
-        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _))) _ h
-        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
-        | exact Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.refl _)) _ h
-        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _))) _ h
-        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
-        | exact Spec.Le.bind (ihk _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
-        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (iho _ _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))) _ h
-        | exact Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.bind (ihk _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _))))))) _ h
-        | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
-        | exact Spec.Le.bind (ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _)) _ h
-        | exact Spec.Le.bind (Spec.Le.refl _) (fun _ => Spec.Le.bind (ihm _) (fun _ => Spec.Le.refl _)) _ h
-        | exact Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.bind (optionMapM_le ih _) (fun _ => Spec.Le.refl _))) _ h
+        | (revert n h
+           change Spec.Le _ _
+           repeat (first
+             | exact ih _
+             | exact ihm _
+             | exact iho _ _
+             | exact ihi _ _
+             | exact ihk _
+             | exact optionMapM_le ih _
+             | refine Spec.Le.map _ ?_
+             | refine Spec.Le.bind ?_ (fun _ => ?_)
+             | exact Spec.Le.refl _))
 
 theorem meaning_le {l l' : View} (hp : l.Sub l') (k : Nat) (id : tree.NodeId) :
     Spec.Le (meaning l k id) (meaning l' k id) :=

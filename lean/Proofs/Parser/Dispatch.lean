@@ -72,6 +72,7 @@ attribute [step] parse_file_total parse_star_expressions_total parse_star_expres
   parse_type_alias_total parse_import_stmt_total parse_import_name_total parse_import_from_total
   parse_import_from_targets_total parse_import_from_as_names_total parse_import_from_as_name_total
   parse_dotted_as_names_total parse_dotted_as_name_total parse_dotted_name_total
+  parse_with_item_total
 
 @[step]
 theorem from_node_spec (step : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) :

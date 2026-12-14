@@ -101,7 +101,7 @@ impl CompoundRule {
                 source, state, pos, budget,
             )),
             Self::FinallyBlock => {
-                from_node(compound::parse_finally_block(source, state, pos, budget))
+                from_nodes(compound::parse_finally_block(source, state, pos, budget))
             }
         }
     }
