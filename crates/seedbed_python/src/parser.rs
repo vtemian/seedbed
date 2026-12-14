@@ -1515,6 +1515,56 @@ mod tests {
     }
 
     #[test]
+    fn deepest_accepted_simple_statement_chains_fit_a_default_thread() {
+        let shapes = [
+            ("del ", "(", "a", ")", "", 39),
+            ("del ", "[", "a", "]", "", 37),
+            ("del ", "(a, ", "b", ")", "", 37),
+            ("del ", "f(", "x", ")", ".a", 46),
+            ("del ", "a[", "x", "]", "", 43),
+            ("del ", "a[1:", "x", "]", "", 43),
+            ("del ", "a[(", "x", ")]", "", 20),
+            ("del ", "f(a=", "x", ")", ".b", 39),
+            ("del ", "f(*", "x", ")", ".b", 41),
+            ("del ", "f(lambda: ", "x", ")", ".b", 41),
+            ("assert ", "(", "x", ")", "", 38),
+            ("assert ", "[", "x", "]", "", 37),
+            ("assert ", "f(", "x", ")", "", 45),
+            ("assert ", "-", "x", "", "", 388),
+            ("assert ", "x ** ", "x", "", "", 388),
+            ("assert ", "lambda: ", "x", "", "", 388),
+            ("assert ", "x if y else ", "x", "", "", 388),
+            ("assert x, ", "(", "x", ")", "", 38),
+            ("assert x, ", "f(", "x", ")", "", 45),
+            ("assert ", "x < (", "x", ")", "", 35),
+            ("assert ", "x | (", "x", ")", "", 38),
+            ("assert ", "(yield ", "x", ")", "", 37),
+            ("yield ", "(", "x", ")", "", 38),
+            ("yield ", "f(", "x", ")", "", 45),
+            ("yield ", "(yield ", "x", ")", "", 36),
+            ("yield from ", "(", "x", ")", "", 38),
+            ("yield from ", "(yield from ", "x", ")", "", 40),
+            ("yield ", "[", "x", "]", "", 36),
+            ("yield ", "-", "x", "", "", 387),
+            ("yield ", "x, (", "x", ")", "", 36),
+            ("type X = ", "(", "x", ")", "", 38),
+            ("type X = ", "f(", "x", ")", "", 45),
+            ("type X = ", "[", "x", "]", "", 37),
+            ("type X = ", "(yield ", "x", ")", "", 37),
+            ("type X = ", "-", "x", "", "", 388),
+        ];
+        for (pre, open, mid, close, post, accepted) in shapes {
+            let parts = [pre, open, mid, close, post];
+            assert_eq!(outcome(&wrapped(parts, accepted)), "ok", "{parts:?}");
+            assert_eq!(
+                outcome(&wrapped(parts, accepted + 1)),
+                "too deep",
+                "{parts:?}"
+            );
+        }
+    }
+
+    #[test]
     fn deepest_accepted_fstring_chains_fit_a_default_thread() {
         let shapes = [
             ("f\"{", "}\"", 32),

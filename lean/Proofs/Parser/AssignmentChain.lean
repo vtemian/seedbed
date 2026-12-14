@@ -176,7 +176,7 @@ theorem chain_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       step with finish_range toks s3 _ pos value.«end» g1 hr hlo hle as ⟨r4, s4, f1, f2, f3, f4⟩
       have hgrow : (viewOf s2).Sub (viewOf s3) := by
         rw [e2]
-        exact ⟨List.prefix_refl _, by simp, List.prefix_refl _, List.prefix_refl _⟩
+        exact ⟨List.prefix_refl _, by simp, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
       have hm4 : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s4) s4.memo.val := by
         rw [f3, g3]; exact (hm.grow (g2.2.trans f2.2))
       have hms4 : MemoSolid toks s4.memo.val := by rw [f3, g3]; exact hms

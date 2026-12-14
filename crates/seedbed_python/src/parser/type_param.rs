@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use super::{Parser, Step, not_yet};
 use crate::tree::NodeId;
 
@@ -6,7 +8,7 @@ pub(super) fn parse_type_params(
     _state: &mut Parser,
     _pos: usize,
     _budget: usize,
-) -> Step<NodeId> {
+) -> Step<Vec<NodeId>> {
     not_yet()
 }
 

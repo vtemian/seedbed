@@ -1,4 +1,4 @@
-import Proofs.Parser.AssignmentTotal
+import Proofs.Parser.SimpleTotal
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -1939,6 +1939,10 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_return_stmt := parse_return_stmt_total toks b hr ih',
       parse_break_stmt := parse_break_stmt_total toks b hr ih',
       parse_continue_stmt := parse_continue_stmt_total toks b hr ih',
+      parse_del_stmt := parse_del_stmt_total toks b hr ih',
+      parse_yield_stmt := parse_yield_stmt_total toks b hr ih',
+      parse_assert_stmt := parse_assert_stmt_total toks b hr ih',
+      parse_type_alias := parse_type_alias_total toks b hr ih',
       parse_compare_op_bitwise_or_pair := parse_compare_op_bitwise_or_pair_total toks b hr ih',
       compare_pair := fun src s pos which hg hp => compare_pair_total toks b hr ih' src s pos which hg hp,
       parse_strings := parse_strings_total toks b hr ih',
@@ -2078,6 +2082,18 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → statement.parse_break_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_continue_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.parse_continue_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_del_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_del_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_yield_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_yield_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_assert_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_assert_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_type_alias : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.parse_type_alias src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  assert_message : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.assert_message src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  type_alias_statement : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → statement.type_alias_statement src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_compare_op_bitwise_or_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   compare_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Compare), Good toks s →
@@ -2508,6 +2524,12 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     parse_return_stmt := hD.parse_return_stmt,
     parse_break_stmt := hD.parse_break_stmt,
     parse_continue_stmt := hD.parse_continue_stmt,
+    parse_del_stmt := hD.parse_del_stmt,
+    parse_yield_stmt := hD.parse_yield_stmt,
+    parse_assert_stmt := hD.parse_assert_stmt,
+    parse_type_alias := hD.parse_type_alias,
+    assert_message := fun src s pos hg hp => assert_message_total toks b src s pos hg hD hr hp,
+    type_alias_statement := fun src s pos hg hp => type_alias_statement_total toks b src s pos hg hD hr hp,
     parse_compare_op_bitwise_or_pair := hD.parse_compare_op_bitwise_or_pair,
     compare_pair := hD.compare_pair,
     star_expressions_single := fun src s pos hg hp => star_expressions_single_total toks b src s pos hg hD hr hp,

@@ -32,6 +32,14 @@ theorem stub_stmt_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (r : 
   simp only [Aeneas.Std.WP.spec_ok, Aeneas.Std.WP.uncurry']
   exact ⟨hg, Grow.refl _, trivial, trivial, hm, stub_noMatch _ _ _ _ hr, hms⟩
 
+theorem stub_list_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (r : Spec.Rule)
+    (hr : r.isStub = true) (f : ListFn) (hf : ∀ a s p b, f a s p b = ok (.Ok none, s)) (b : Usize) :
+    ListSpec Spec.noMatchStubs toks src r f b := by
+  intro seeds s pos he hfit hg hp hml hm hms
+  rw [hf]
+  simp only [Aeneas.Std.WP.spec_ok, Aeneas.Std.WP.uncurry']
+  exact ⟨hg, Grow.refl _, trivial, trivial, hm, stub_noMatch _ _ _ _ hr, hms⟩
+
 theorem stub_pair_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (r : Spec.Rule)
     (hr : r.isStub = true) (f : PairFn) (hf : ∀ a s p b, f a s p b = ok (.Ok none, s)) (b : Usize) :
     PairSpec Spec.noMatchStubs toks src r f b := by

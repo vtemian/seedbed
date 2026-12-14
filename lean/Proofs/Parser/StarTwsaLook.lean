@@ -58,7 +58,7 @@ theorem attribute_ctx_means (ctx : tree.ExprContext) (l : View) (id left : tree.
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
     List.getElem?_cons_zero]
-  rw [show meaning ⟨l.nodes ++ [⟨.Expr (.Attribute left attr ctx), range⟩], l.lists, l.ops, l.olists⟩ k left =
+  rw [show meaning ⟨l.nodes ++ [⟨.Expr (.Attribute left attr ctx), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k left =
     some lv from meaning_le (View.Sub.push l _) k left lv hk]
   rfl
 
@@ -68,10 +68,10 @@ theorem subscript_ctx_means (ctx : tree.ExprContext) (l : View) (id value slice'
   obtain ⟨k1, h1⟩ := hv
   obtain ⟨k2, h2⟩ := hs
   refine ⟨max k1 k2 + 1, ?_⟩
-  have e1 : meaning ⟨l.nodes ++ [⟨.Expr (.Subscript value slice' ctx), range⟩], l.lists, l.ops, l.olists⟩
+  have e1 : meaning ⟨l.nodes ++ [⟨.Expr (.Subscript value slice' ctx), range⟩], l.lists, l.ops, l.olists, l.ids⟩
       (max k1 k2) value = some vv :=
     meaning_le_gen (View.Sub.push l _) k1 _ (Nat.le_max_left _ _) value vv h1
-  have e2 : meaning ⟨l.nodes ++ [⟨.Expr (.Subscript value slice' ctx), range⟩], l.lists, l.ops, l.olists⟩
+  have e2 : meaning ⟨l.nodes ++ [⟨.Expr (.Subscript value slice' ctx), range⟩], l.lists, l.ops, l.olists, l.ids⟩
       (max k1 k2) slice' = some sv :=
     meaning_le_gen (View.Sub.push l _) k2 _ (Nat.le_max_right _ _) slice' sv h2
   rw [meaning]

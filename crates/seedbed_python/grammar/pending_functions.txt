@@ -1,9 +1,4 @@
 compound_stmt
-global_stmt
-nonlocal_stmt
-del_stmt
-yield_stmt
-assert_stmt
 import_stmt
 import_name
 import_from
@@ -80,7 +75,6 @@ class_pattern
 positional_patterns
 keyword_patterns
 keyword_pattern
-type_alias
 type_params
 type_param_seq
 type_param

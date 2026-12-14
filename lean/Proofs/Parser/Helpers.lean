@@ -174,7 +174,7 @@ theorem push_list_spec (t : tree.Tree) (items : Slice tree.NodeId) (h32 : U32.ma
     injection hy with hy
     subst hy
     step with push_list_loop_spec t.lists items x 0#usize h32 (by scalar_tac) as ⟨r1, v1, hp1, he1⟩
-    exact ⟨⟨List.prefix_refl _, hp1, List.prefix_refl _, List.prefix_refl _⟩, fun e h => Or.inr (Or.inl (he1 e h))⟩
+    exact ⟨⟨List.prefix_refl _, hp1, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩, fun e h => Or.inr (Or.inl (he1 e h))⟩
   | Err e =>
     simp only [WP.spec_ok]
     refine ⟨View.Sub.refl _, rfl, fun _ _ => Or.inr (Or.inl ?_)⟩
@@ -202,7 +202,7 @@ theorem push_cmp_operators_spec (t : tree.Tree) (items : Slice tree.CmpOperator)
     subst hy
     step with push_cmp_operators_loop_spec t.cmp_operators items x 0#usize h32 (by scalar_tac) as
       ⟨r1, v1, hp1, he1⟩
-    exact ⟨⟨List.prefix_refl _, List.prefix_refl _, hp1, List.prefix_refl _⟩, fun e h => Or.inr (Or.inr (Or.inl (he1 e h)))⟩
+    exact ⟨⟨List.prefix_refl _, List.prefix_refl _, hp1, List.prefix_refl _, List.prefix_refl _⟩, fun e h => Or.inr (Or.inr (Or.inl (he1 e h)))⟩
   | Err e =>
     simp only [WP.spec_ok]
     refine ⟨View.Sub.refl _, rfl, fun _ _ => Or.inr (Or.inr (Or.inl ?_))⟩
@@ -400,41 +400,6 @@ theorem at_soft_keyword_spec (toks : alloc.vec.Vec token.Token) (source : Slice 
   step*
 
 @[step]
-theorem parse_nonlocal_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    statement.parse_nonlocal_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold statement.parse_nonlocal_stmt
-  auto_total
-
-@[step]
-theorem parse_global_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    statement.parse_global_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold statement.parse_global_stmt
-  auto_total
-
-@[step]
-theorem parse_assert_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    statement.parse_assert_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold statement.parse_assert_stmt
-  auto_total
-
-@[step]
-theorem parse_yield_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    statement.parse_yield_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold statement.parse_yield_stmt
-  auto_total
-
-@[step]
-theorem parse_del_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    statement.parse_del_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold statement.parse_del_stmt
-  auto_total
-
-@[step]
 theorem parse_import_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
     statement.parse_import_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
@@ -442,11 +407,13 @@ theorem parse_import_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice 
   auto_total
 
 @[step]
-theorem parse_type_alias_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
+theorem parse_type_params_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) :
-    statement.parse_type_alias src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold statement.parse_type_alias
-  auto_total
+    type_param.parse_type_params src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄ := by
+  unfold type_param.parse_type_params
+  step as ⟨r, hr⟩
+  subst hr
+  exact ⟨hg, Grow.refl _, trivial⟩
 
 @[step]
 theorem parse_compound_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
@@ -460,13 +427,6 @@ theorem parse_pass_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8
     (pos b : Usize) (hg : Good toks s) (hr : Room toks) :
     statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_pass_stmt
-  auto_total
-
-@[step]
-theorem type_alias_statement_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    statement.type_alias_statement src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold statement.type_alias_statement
   auto_total
 
 @[simp]

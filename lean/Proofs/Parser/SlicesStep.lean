@@ -50,7 +50,7 @@ theorem tuple_fin_spec (toks : alloc.vec.Vec token.Token) (hr : Room toks) (s1 :
       as ⟨r4, s4, f1, f2, f3, f4⟩
     have hgrow : (viewOf s1).Sub (viewOf s2) := by
       rw [e2]
-      exact ⟨List.prefix_refl _, by simp, List.prefix_refl _, List.prefix_refl _⟩
+      exact ⟨List.prefix_refl _, by simp, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
     rcases f4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hh1, hh2, hv⟩
     · exact ⟨f1, g2.trans f2, by rw [f3, g3], Or.inl ⟨rfl, hlen⟩⟩
     · refine ⟨f1, g2.trans f2, by rw [f3, g3], Or.inr ⟨id, rfl, ?_, ?_⟩⟩

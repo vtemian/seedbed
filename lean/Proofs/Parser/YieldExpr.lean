@@ -13,7 +13,7 @@ theorem yield_from_means (l : View) (id operand : tree.NodeId) (range : text.Tex
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
     List.getElem?_cons_zero]
-  rw [show meaning ⟨l.nodes ++ [⟨.Expr (.YieldFrom operand), range⟩], l.lists, l.ops, l.olists⟩ k operand = some v from
+  rw [show meaning ⟨l.nodes ++ [⟨.Expr (.YieldFrom operand), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k operand = some v from
     meaning_le (View.Sub.push l _) k operand v hk]
   rfl
 
@@ -22,7 +22,7 @@ theorem yield_means (l : View) (id : tree.NodeId) (value : Option tree.NodeId) (
     (h : value.mapM (meaning l k) = some vv) :
     Means (l.push ⟨.Expr (.Yield value), range⟩) id (.ext "Yield" vv.toList (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
-  have h' : value.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Yield value), range⟩], l.lists, l.ops, l.olists⟩ k) = some vv :=
+  have h' : value.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Yield value), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k) = some vv :=
     optionMapM_le (fun a => meaning_le (View.Sub.push l ⟨.Expr (.Yield value), range⟩) k a) value vv h
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,

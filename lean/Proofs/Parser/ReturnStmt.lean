@@ -10,7 +10,7 @@ theorem return_means (l : View) (id : tree.NodeId) (value : Option tree.NodeId) 
     (h : value.mapM (meaning l k) = some vv) :
     Means (l.push ⟨.Stmt (.Return value), range⟩) id (.returnStmt vv (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
-  have h' : value.mapM (meaning ⟨l.nodes ++ [⟨.Stmt (.Return value), range⟩], l.lists, l.ops, l.olists⟩ k) = some vv :=
+  have h' : value.mapM (meaning ⟨l.nodes ++ [⟨.Stmt (.Return value), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k) = some vv :=
     optionMapM_le (fun a => meaning_le (View.Sub.push l ⟨.Stmt (.Return value), range⟩) k a) value vv h
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,

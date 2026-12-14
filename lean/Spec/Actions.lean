@@ -33,6 +33,11 @@ inductive Node where
   | assign (targets : List Node) (value : Node) (span : Span)
   | augAssign (target : Node) (op : Operator) (value : Node) (span : Span)
   | annAssign (target annotation : Node) (value : Option Node) (simple : Nat) (span : Span)
+  | globalStmt (count : Nat) (span : Span)
+  | nonlocalStmt (count : Nat) (span : Span)
+  | deleteStmt (targets : List Node) (span : Span)
+  | assertStmt (test : Node) (msg : Option Node) (span : Span)
+  | typeAlias (target : Node) (params : List Node) (value : Node) (span : Span)
   | boolOp (op : BoolOperator) (values : List Node) (span : Span)
   | namedExpr (target value : Node) (span : Span)
   | binOp (left : Node) (op : Operator) (right : Node) (span : Span)
@@ -1004,6 +1009,35 @@ def assignmentAction (toks : List Tok) (sp : Span) : PTree Value → Value
     .node (.augAssign a o c sp)
   | _ => .none
 
+def globalStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .list items]) => .node (.globalStmt items.length sp)
+  | _ => .none
+
+def nonlocalStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .list items]) => .node (.nonlocalStmt items.length sp)
+  | _ => .none
+
+def delStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.nodes ns), .empty]) => .node (.deleteStmt ns sp)
+  | _ => .none
+
+def yieldStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node y)]) => .node (.expr y sp)
+  | _ => .none
+
+def assertStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node a), .opt none]) => .node (.assertStmt a none sp)
+  | .alt 0 (.seq [.tok _, .val (.node a), .opt (some (.seq [.tok _, .val (.node b)]))]) =>
+    .node (.assertStmt a (some b) sp)
+  | _ => .none
+
+def typeAliasAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok i, .opt none, .tok _, .val (.node b)]) =>
+    .node (.typeAlias (.name .Store (tokSpan toks i)) [] b sp)
+  | .alt 0 (.seq [.tok _, .tok i, .opt (some (.val (.nodes ps))), .tok _, .val (.node b)]) =>
+    .node (.typeAlias (.name .Store (tokSpan toks i)) ps b sp)
+  | _ => .none
+
 def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
@@ -1018,6 +1052,12 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .break_stmt => breakStmtAction sp t
   | .continue_stmt => continueStmtAction sp t
   | .augassign => augassignAction t
+  | .global_stmt => globalStmtAction sp t
+  | .nonlocal_stmt => nonlocalStmtAction sp t
+  | .del_stmt => delStmtAction sp t
+  | .yield_stmt => yieldStmtAction sp t
+  | .assert_stmt => assertStmtAction sp t
+  | .type_alias => typeAliasAction toks sp t
   | .assignment => assignmentAction toks sp t
   | .expressions => expressionsAction sp t
   | .yield_expr => yieldExprAction sp t
@@ -1117,7 +1157,7 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .isnot_bitwise_or => comparePairAction .IsNot 2 t
   | .is_bitwise_or => comparePairAction .Is 1 t
   | .compound_stmt
-  | .global_stmt | .nonlocal_stmt | .del_stmt | .yield_stmt | .assert_stmt | .import_stmt
+  | .import_stmt
   | .import_name | .import_from | .import_from_targets | .import_from_as_names
   | .import_from_as_name | .dotted_as_names | .dotted_as_name | .dotted_name | .block
   | .decorators | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
@@ -1133,7 +1173,7 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .group_pattern | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
   | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
   | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
-  | .keyword_patterns | .keyword_pattern | .type_alias | .type_params | .type_param_seq
+  | .keyword_patterns | .keyword_pattern | .type_params | .type_param_seq
   | .type_param | .type_param_bound | .type_param_default | .type_param_starred_default
   | .func_type_comment => .none
 

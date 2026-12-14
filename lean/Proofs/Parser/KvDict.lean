@@ -12,10 +12,10 @@ theorem dict_means (l : View) (id : tree.NodeId) (kl : tree.OptionalNodeList) (v
     Means (l.push ⟨.Expr (.Dict kl vl), range⟩) id (.dict kn vn (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
   have hsub := View.Sub.push l ⟨.Expr (.Dict kl vl), range⟩
-  have hmk' : ks.mapM (fun o => o.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Dict kl vl), range⟩], l.lists, l.ops, l.olists⟩ k))
+  have hmk' : ks.mapM (fun o => o.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Dict kl vl), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k))
       = some kn :=
     listMapM_le (fun o => optionMapM_le (fun a => meaning_le hsub k a) o) ks kn hmk
-  have hmv' : vs.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Dict kl vl), range⟩], l.lists, l.ops, l.olists⟩ k) = some vn :=
+  have hmv' : vs.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.Dict kl vl), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k) = some vn :=
     listMapM_le (fun a => meaning_le hsub k a) vs vn hmv
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,

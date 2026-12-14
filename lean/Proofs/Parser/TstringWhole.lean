@@ -10,7 +10,7 @@ theorem tmpl_means (l : View) (id : tree.NodeId) (nl : tree.NodeList) (range : t
     (hm : ids.mapM (meaning l k) = some vs) :
     Means (l.push ⟨.Expr (.TemplateStr nl), range⟩) id (.ext "TemplateStr" vs (specSpan range)) := by
   refine ⟨k + 1, ?_⟩
-  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.TemplateStr nl), range⟩], l.lists, l.ops, l.olists⟩ k)
+  have hm' : ids.mapM (meaning ⟨l.nodes ++ [⟨.Expr (.TemplateStr nl), range⟩], l.lists, l.ops, l.olists, l.ids⟩ k)
       = some vs :=
     listMapM_le (fun a' => meaning_le (View.Sub.push l ⟨.Expr (.TemplateStr nl), range⟩) k a') ids vs hm
   rw [meaning]

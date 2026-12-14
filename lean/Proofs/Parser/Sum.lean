@@ -239,10 +239,10 @@ theorem binop_means (l : View) (id left right : tree.NodeId) (op : tree.Operator
   obtain ⟨k1, h1⟩ := hl
   obtain ⟨k2, h2⟩ := hr
   refine ⟨max k1 k2 + 1, ?_⟩
-  have e1 : meaning ⟨l.nodes ++ [⟨.Expr (.BinOp left op right), range⟩], l.lists, l.ops, l.olists⟩ (max k1 k2) left =
+  have e1 : meaning ⟨l.nodes ++ [⟨.Expr (.BinOp left op right), range⟩], l.lists, l.ops, l.olists, l.ids⟩ (max k1 k2) left =
       some lv := meaning_le_gen (View.Sub.push l ⟨.Expr (.BinOp left op right), range⟩) k1 (max k1 k2)
     (Nat.le_max_left _ _) left lv h1
-  have e2 : meaning ⟨l.nodes ++ [⟨.Expr (.BinOp left op right), range⟩], l.lists, l.ops, l.olists⟩ (max k1 k2) right =
+  have e2 : meaning ⟨l.nodes ++ [⟨.Expr (.BinOp left op right), range⟩], l.lists, l.ops, l.olists, l.ids⟩ (max k1 k2) right =
       some rv := meaning_le_gen (View.Sub.push l ⟨.Expr (.BinOp left op right), range⟩) k2 (max k1 k2)
     (Nat.le_max_right _ _) right rv h2
   rw [meaning]

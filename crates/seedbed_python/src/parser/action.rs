@@ -137,6 +137,16 @@ pub(super) fn singleton_seq(node: NodeId) -> Vec<NodeId> {
     items
 }
 
+#[expect(
+    clippy::vec_init_then_push,
+    reason = "vec! has no model in the Aeneas library"
+)]
+pub(super) fn singleton_range(range: TextRange) -> Vec<TextRange> {
+    let mut items = Vec::new();
+    items.push(range);
+    items
+}
+
 pub(super) fn seq_extend(items: Vec<NodeId>, more: &[NodeId]) -> Vec<NodeId> {
     let mut items = items;
     let mut index = 0;

@@ -19,7 +19,7 @@ theorem keyword_means (l : View) (id operand : tree.NodeId) (arg : Option text.T
   rw [meaning]
   simp only [View.push, hid, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
     List.getElem?_cons_zero]
-  rw [show meaning ⟨l.nodes ++ [⟨.Keyword ⟨arg, operand⟩, range⟩], l.lists, l.ops, l.olists⟩ k operand = some v from
+  rw [show meaning ⟨l.nodes ++ [⟨.Keyword ⟨arg, operand⟩, range⟩], l.lists, l.ops, l.olists, l.ids⟩ k operand = some v from
     meaning_le (View.Sub.push l _) k operand v hk]
   rfl
 
