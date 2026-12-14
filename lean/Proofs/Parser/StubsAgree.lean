@@ -5,7 +5,7 @@ open seedbed_python seedbed_python.parser
 namespace seedbed_python.parser
 
 structure StubsAgree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) : Prop where
-  strings : ∀ b, RuleSpec st toks src .strings expression.parse_strings b
+  tstring : ∀ b, RuleSpec st toks src .tstring string.parse_tstring b
   star_targets : ∀ b, RuleSpec st toks src .star_targets target.parse_star_targets b
   lambdef : ∀ b, RuleSpec st toks src .lambdef expression.parse_lambdef b
   assignment : ∀ b, RuleSpec st toks src .assignment statement.parse_assignment b
@@ -23,8 +23,8 @@ structure StubsAgree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
 
 theorem stubsAgree_noMatch (toks : alloc.vec.Vec token.Token) (src : Slice U8) :
     StubsAgree Spec.noMatchStubs toks src where
-  strings := stub_rule_spec toks src .strings rfl expression.parse_strings
-    (fun _ _ _ _ => by simp [expression.parse_strings, not_yet, no_match])
+  tstring := stub_rule_spec toks src .tstring rfl string.parse_tstring
+    (fun _ _ _ _ => by simp [string.parse_tstring, not_yet, no_match])
   star_targets := stub_rule_spec toks src .star_targets rfl target.parse_star_targets
     (fun _ _ _ _ => by simp [target.parse_star_targets, not_yet, no_match])
   lambdef := stub_rule_spec toks src .lambdef rfl expression.parse_lambdef

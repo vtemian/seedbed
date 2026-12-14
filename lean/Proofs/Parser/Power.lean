@@ -47,11 +47,11 @@ theorem power_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .power =
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem power_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q k l r, (Spec.grammar st).action toks .power p q (.alt 0 (.seq [.val (.node l), .tok k, .val (.node r)])) =
+    (∀ p q k l r, (Spec.grammar st).action src toks .power p q (.alt 0 (.seq [.val (.node l), .tok k, .val (.node r)])) =
       .node (.binOp l .Pow r (Spec.extra toks p q))) ∧
-    (∀ p q v, (Spec.grammar st).action toks .power p q (.alt 1 (.seq [.val (.node v)])) = .node v) :=
-  ⟨fun p q k l r => action_bin st toks .power [.Pow] rfl (fun _ _ _ _ => rfl) p q k 0 .Pow l r rfl,
-    fun p q v => action_pass st toks .power [.Pow] rfl (fun _ _ _ _ => rfl) p q 1 v rfl⟩
+    (∀ p q v, (Spec.grammar st).action src toks .power p q (.alt 1 (.seq [.val (.node v)])) = .node v) :=
+  ⟨fun p q k l r => action_bin st toks .power [.Pow] rfl (fun _ _ _ _ _ => rfl) p q k 0 .Pow l r rfl,
+    fun p q v => action_pass st toks .power [.Pow] rfl (fun _ _ _ _ _ => rfl) p q 1 v rfl⟩
 
 theorem power_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .power seeds pos.val)
@@ -60,7 +60,7 @@ theorem power_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     (hF : RuleSpec st toks src .factor expression.parse_factor x) :
     AltSpec st toks src seeds pos powerOp x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (binAlt .await_primary .factor .DoubleStar)) f
-      (fun nodes t hit => ActQ st (specToks toks) .power pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .power pos.val nodes (.alt 0 t) hit) := by
   have hFe : (fun n => cx st (specSrc src) (specToks toks) pos.val n (binAlt .await_primary .factor .DoubleStar)) =
       fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .await_primary).bind
         (seqK st (specSrc src) (specToks toks) .DoubleStar .factor n) :=

@@ -21,7 +21,7 @@ theorem compare_op_not_leftRec (st : Spec.Stubs) :
 
 theorem compare_op_actions (st : Spec.Stubs) (tk : List Spec.Tok) (p q : Nat) (i : Nat) (op : tree.CmpOperator)
     (v : Spec.Node) :
-    (Spec.grammar st).action tk .compare_op_bitwise_or_pair p q (.alt i (.seq [.val (.cmp op v)])) = .cmp op v := by
+    (Spec.grammar st).action src tk .compare_op_bitwise_or_pair p q (.alt i (.seq [.val (.cmp op v)])) = .cmp op v := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.compareOperatorAction,
     Spec.passOn]
 
@@ -38,7 +38,7 @@ theorem compare_op_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (his : PairSpec st toks src .is_bitwise_or expression.parse_is_bitwise_or x) :
     RawSpecP st toks src .compare_op_bitwise_or_pair compareOpBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  have hact : ∀ q op v i, (Spec.grammar st).action (specToks toks) .compare_op_bitwise_or_pair pos.val q
+  have hact : ∀ q op v i, (Spec.grammar st).action (specSrc src) (specToks toks) .compare_op_bitwise_or_pair pos.val q
       (.alt i (.seq [.val (.cmp op v)])) = .cmp op v := fun q op v i => compare_op_actions st _ _ q i op v
   unfold compareOpBody
   refine raw_of_altP st toks src seeds .compare_op_bitwise_or_pair _ x pos s _ (fun n => ?_) hg hml hm hms

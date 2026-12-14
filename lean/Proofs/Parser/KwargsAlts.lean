@@ -30,11 +30,11 @@ theorem kwargs_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .kwargs
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem kwargs_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) :
-    (∀ a x b, (Spec.grammar st).action toks .kwargs p q (.alt 0 (.seq [.list a, .tok x, .list b])) =
+    (∀ a x b, (Spec.grammar st).action src toks .kwargs p q (.alt 0 (.seq [.list a, .tok x, .list b])) =
       Spec.keywordArgs (Spec.nodesOf a ++ Spec.nodesOf b)) ∧
-    (∀ a, (Spec.grammar st).action toks .kwargs p q (.alt 1 (.seq [.list a])) =
+    (∀ a, (Spec.grammar st).action src toks .kwargs p q (.alt 1 (.seq [.list a])) =
       Spec.keywordArgs (Spec.nodesOf a)) ∧
-    (∀ a, (Spec.grammar st).action toks .kwargs p q (.alt 2 (.seq [.list a])) =
+    (∀ a, (Spec.grammar st).action src toks .kwargs p q (.alt 2 (.seq [.list a])) =
       Spec.keywordArgs (Spec.nodesOf a)) := by
   refine ⟨fun a x b => ?_, fun a => ?_, fun a => ?_⟩ <;>
     simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.kwargsAction]
@@ -51,11 +51,11 @@ theorem kw_only_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       (Spec.kindAt (specToks toks) p = some .Star ∧ Spec.isStarred v = true) ∨
         (Spec.kindAt (specToks toks) p ≠ some .Star ∧ Spec.isKeyword v = true))
     (i : Nat)
-    (hact : ∀ q a, (Spec.grammar st).action (specToks toks) .kwargs pos.val q (.alt i (.seq [.list a])) =
+    (hact : ∀ q a, (Spec.grammar st).action (specSrc src) (specToks toks) .kwargs pos.val q (.alt i (.seq [.list a])) =
       Spec.keywordArgs (Spec.nodesOf a)) :
     AltSpecG st toks src seeds pos (fun src s pos x => argument.keywords_only src s pos x which) y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.gather (.tok .Comma) (.ref N)])) f
-      (fun nodes t hit => ActQG st (specToks toks) .kwargs pos.val nodes (.alt i t) hit) := by
+      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) .kwargs pos.val nodes (.alt i t) hit) := by
   intro s hgd hml hm hms
   unfold argument.keywords_only
   step with kw_gather_step st toks src seeds hr which g N y f hf pos he hfit hp hadv hg hS hshape s hgd hml hm

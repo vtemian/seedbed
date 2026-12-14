@@ -77,7 +77,7 @@ theorem kv_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .kvpair = f
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem kvActionHolds (st : Spec.Stubs) (toks : List Spec.Tok) (p q c : Nat) (a b : Spec.Node) :
-    (Spec.grammar st).action toks .kvpair p q (.alt 0 (.seq [.val (.node a), .tok c, .val (.node b)])) =
+    (Spec.grammar st).action src toks .kvpair p q (.alt 0 (.seq [.val (.node a), .tok c, .val (.node b)])) =
       .pair (some a) b := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.kvpairAction]
 
@@ -96,7 +96,7 @@ theorem kv_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice
     (hE : RuleSpec st toks src .expression expression.parse_expression x) :
     AltSpecG st toks src seeds pos kvBody x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n kvAlt) f
-      (fun nodes t hit => ActQG st (specToks toks) .kvpair pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) .kvpair pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n kvAlt) = fun n =>
       (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .expression).bind

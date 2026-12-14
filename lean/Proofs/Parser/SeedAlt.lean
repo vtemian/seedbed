@@ -72,7 +72,7 @@ theorem bx_seq_ok (n : Nat) (t : Spec.PTree Spec.Value) (q : Nat)
 theorem round_chain_gen (b : Spec.Res Spec.Value) (alts : List (Spec.Peg Spec.Rule))
     (last : Spec.Peg Spec.Rule) (hbody : (Spec.grammar st).body R = .choice (alts ++ [last])) (n : Nat) :
     roundOf st src toks R p n b = (chainTo (alts.map fun a => bx st src toks R p b n a) 0
-      (bx st src toks R p b n last)).map (Spec.ruleRes (Spec.grammar st) toks R p) := by
+      (bx st src toks R p b n last)).map (Spec.ruleRes (Spec.grammar st) src toks R p) := by
   simp only [roundOf, hbody, Spec.exec, execChoice_chain]
   rfl
 

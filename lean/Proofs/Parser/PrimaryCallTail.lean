@@ -7,7 +7,7 @@ theorem call_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks) (hr : Room toks)
     (hAr : ArgsSpec st toks src .arguments expression.parse_arguments x) :
     TailSpec st toks src seeds pos x [.tok .Lpar, .opt (.ref .arguments), .tok .Rpar] callTail f
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 2 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 2 t) hit) := by
   intro hfq s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   have ht := hg.1
   unfold callTail

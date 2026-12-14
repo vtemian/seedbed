@@ -213,7 +213,7 @@ theorem kvpair_not_none_key (st : Spec.Stubs) (src : List Nat) (toks : List Spec
 
 theorem dictcomp_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) (k v : Spec.Node)
     (gs : List Spec.Node) :
-    (Spec.grammar st).action toks .dictcomp p q
+    (Spec.grammar st).action src toks .dictcomp p q
       (.alt 0 (.seq [.tok a, .val (.pair (some k) v), .val (.nodes gs), .tok b])) =
       .node (.ext "DictComp" (k :: v :: gs) (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.dictcompAction]
@@ -225,7 +225,7 @@ theorem dictcomp_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
     (hC : ListSpec st toks src .for_if_clauses comprehension.parse_for_if_clauses x) :
     AltSpec st toks src seeds pos dictcompBody x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n dictAltS) f
-      (fun nodes t hit => ActQ st (specToks toks) .dictcomp pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .dictcomp pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold dictcompBody

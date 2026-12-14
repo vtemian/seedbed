@@ -51,14 +51,14 @@ theorem tokspan_eq (toks : alloc.vec.Vec token.Token) (i : Nat) (hi : i < toks.v
   simp [Spec.tokSpan, specToks, specTok, specSpan, hi]
 
 theorem action_attr (st : Spec.Stubs) (toks : List Spec.Tok) (p q k i : Nat) (a : Spec.Node) :
-    (Spec.grammar st).action toks .primary p q (.alt 0 (.seq [.val (.node a), .tok k, .tok i])) =
+    (Spec.grammar st).action src toks .primary p q (.alt 0 (.seq [.val (.node a), .tok k, .tok i])) =
       .node (.attribute a (Spec.tokSpan toks i) .Load (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.primaryAction]
 
 theorem attr_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hr : Room toks) :
     TailSpec st toks src seeds pos x [.tok .Dot, .tok .Name] attrTail f
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 0 t) hit) := by
   intro _ s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   have ht := hg.1
   unfold attrTail

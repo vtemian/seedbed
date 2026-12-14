@@ -257,19 +257,19 @@ theorem orElseG_zero (f0 fr : PairFnT T) (src : Slice U8) (s : Parser) (pos x : 
 
 
 
-def ActQG [Hitty T] (st : Spec.Stubs) (toks : List Spec.Tok) (R : Spec.Rule) (p : Nat) (nodes : View)
+def ActQG [Hitty T] (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule) (p : Nat) (nodes : View)
     (t : Spec.PTree Spec.Value) (hit : Hit T) : Prop :=
-  ∃ v, (Spec.grammar st).action toks R p hit.«end».val t = v ∧ Hitty.mean hit.value v nodes
+  ∃ v, (Spec.grammar st).action src toks R p hit.«end».val t = v ∧ Hitty.mean hit.value v nodes
 
 theorem agreesG_of_chain [Hitty T] (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule) (p : Nat)
     (C : Nat → Option (Spec.Res Spec.Value))
     (hC : ∀ n, Spec.run (Spec.grammar st) src toks (n + 1) [] p R =
-      (C n).map (Spec.ruleRes (Spec.grammar st) toks R p))
+      (C n).map (Spec.ruleRes (Spec.grammar st) src toks R p))
     (nodes : View) (f φ : Nat) (hφ : φ ≤ f + 1)
     (r : core.result.Result (Option (Hit T)) error.ParseError)
-    (h : AgreeG C f (ActQG st toks R p nodes) nodes.Big r) : AgreesG st src toks R p φ nodes r := by
+    (h : AgreeG C f (ActQG st src toks R p nodes) nodes.Big r) : AgreesG st src toks R p φ nodes r := by
   have ev : ∀ {x}, Eventually C x →
-      SpecAns st src toks R p (Spec.Res.outcome (Spec.ruleRes (Spec.grammar st) toks R p x)) := by
+      SpecAns st src toks R p (Spec.Res.outcome (Spec.ruleRes (Spec.grammar st) src toks R p x)) := by
     intro x hx
     obtain ⟨n₀, hn⟩ := hx
     refine ⟨n₀ + 1, fun n hn' => ?_⟩
@@ -304,12 +304,12 @@ def RawSpecG [Hitty T] (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
 theorem raw_of_altG [Hitty T] (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R : Spec.Rule) (g : PairFnT T) (x pos : Usize) (s : Parser) (C : Nat → Option (Spec.Res Spec.Value))
     (hC : ∀ n, Spec.run (Spec.grammar st) (specSrc src) (specToks toks) (n + 1) [] pos.val R =
-      (C n).map (Spec.ruleRes (Spec.grammar st) (specToks toks) R pos.val))
+      (C n).map (Spec.ruleRes (Spec.grammar st) (specSrc src) (specToks toks) R pos.val))
     (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
     (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (h : AltSpecG st toks src seeds pos g x C ((x.val + 1) / 2 - 1)
-      (ActQG st (specToks toks) R pos.val)) :
+      (ActQG st (specSrc src) (specToks toks) R pos.val)) :
     g src s pos x ⦃ r s' => PostG st toks src seeds R pos ((x.val + 1) / 2) s r s' ⦄ := by
   refine WP.spec_mono (h s hg hml hm hms) ?_
   rintro ⟨r, s1⟩ ⟨a1, a2, a3, a4, a5, a6⟩

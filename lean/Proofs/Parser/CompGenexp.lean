@@ -44,7 +44,7 @@ theorem comp_alt2 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
       Means (l.push ⟨mk e nl, range⟩) id (.ext kind (a :: vs) (specSpan range)))
     (hact : ∀ (toks : List Spec.Tok) (p q a b : Nat) (m : Spec.PTree Spec.Value) (e : Spec.Node)
       (gs : List Spec.Node), QS m e →
-      (Spec.grammar st).action toks R p q (.alt 0 (.seq [.tok a, m, .val (.nodes gs), .tok b])) =
+      (Spec.grammar st).action (specSrc src) toks R p q (.alt 0 (.seq [.tok a, m, .val (.nodes gs), .tok b])) =
         .node (.ext kind (e :: gs) (Spec.extra toks p q)))
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit R seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
@@ -54,7 +54,7 @@ theorem comp_alt2 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     (hC : ListSpec st toks src .for_if_clauses comprehension.parse_for_if_clauses x) :
     AltSpec st toks src seeds pos (compBody kO kC fE mk) x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (compAltS2 kO kC I)) f
-      (fun nodes t hit => ActQ st (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold compBody
@@ -188,7 +188,7 @@ theorem comp_raw_step2 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       Means (l.push ⟨mk e nl, range⟩) id (.ext kind (a :: vs) (specSpan range)))
     (hact : ∀ (toks : List Spec.Tok) (p q a b : Nat) (m : Spec.PTree Spec.Value) (e : Spec.Node)
       (gs : List Spec.Node), QS m e →
-      (Spec.grammar st).action toks R p q (.alt 0 (.seq [.tok a, m, .val (.nodes gs), .tok b])) =
+      (Spec.grammar st).action (specSrc src) toks R p q (.alt 0 (.seq [.tok a, m, .val (.nodes gs), .tok b])) =
         .node (.ext kind (e :: gs) (Spec.extra toks p q)))
     (hleft : (Spec.grammar st).leftRec R = false)
     (hbody : (Spec.grammar st).body R = .choice ([] ++ [compAltS2 kO kC I]))
@@ -376,7 +376,7 @@ theorem genexp_means (l : View) (id e : tree.NodeId) (nl : tree.NodeList) (range
 theorem genexp_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) (m : Spec.PTree Spec.Value)
     (e : Spec.Node) (gs : List Spec.Node)
     (h : m = .alt 0 (.val (.node e)) ∨ m = .alt 1 (.seq [.val (.node e), .empty])) :
-    (Spec.grammar st).action toks .genexp p q (.alt 0 (.seq [.tok a, m, .val (.nodes gs), .tok b])) =
+    (Spec.grammar st).action src toks .genexp p q (.alt 0 (.seq [.tok a, m, .val (.nodes gs), .tok b])) =
       .node (.ext "GeneratorExp" (e :: gs) (Spec.extra toks p q)) := by
   rcases h with rfl | rfl <;>
     simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.genexpAction]

@@ -55,7 +55,7 @@ theorem gatherS_none (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec to
 
 theorem slicesActionOne (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat)
     (items : List (Spec.PTree Spec.Value)) (o : Option (Spec.PTree Spec.Value)) :
-    (Spec.grammar st).action toks .slices p q (.alt 1 (.seq [.list items, .opt o])) =
+    (Spec.grammar st).action src toks .slices p q (.alt 1 (.seq [.list items, .opt o])) =
       .node (.tuple (Spec.altNodes items) .Load (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.slicesAction]
 
@@ -67,7 +67,7 @@ theorem slices_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
     (hT : RuleSpec st toks src .starred_expression argument.parse_starred_expression y) :
     AltSpec st toks src seeds pos expression.slices_tuple y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n slicesAlt1) f
-      (fun nodes t hit => ActQ st (specToks toks) .slices pos.val nodes (.alt 1 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .slices pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   unfold expression.slices_tuple
   step with item_alt st toks src seeds pos y f hf he hp hfS hfT hS hT s hg hml hm hms as ⟨r1, s1, h1⟩

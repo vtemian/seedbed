@@ -19,17 +19,17 @@ theorem agree_of_agreesP {st : Spec.Stubs} {src : List Nat}
 
 theorem pass_altP (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R N : Spec.Rule) (i : Nat) (fN : PairFn) (pos y : Usize) (f : Nat)
-    (hact : ∀ q op v, (Spec.grammar st).action (specToks toks) R pos.val q
+    (hact : ∀ q op v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq [.val (.cmp op v)])) = .cmp op v)
     (hfit : SeedsFit N seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hf : f ≤ y.val / 2) (hT : PairSpec st toks src N fN y) :
     AltSpecP st toks src seeds pos fN y (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt N)) f
-      (fun nodes t hit => ActQP st (specToks toks) R pos.val nodes (.alt i t) hit) := by
+      (fun nodes t hit => ActQP st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
   intro s hg hml hm hms
   refine WP.spec_mono (hT seeds s pos he hfit hg hp hml hm hms) ?_
   rintro ⟨r, s1⟩ ⟨c1, c2, c3, c4, c5, c6, c7⟩
   have hA := agreeP_tail (k := fun tr => .seq [tr])
-    (Q' := fun t hit => ActQP st (specToks toks) R pos.val (viewOf s1) (.alt i t) hit)
+    (Q' := fun t hit => ActQP st (specSrc src) (specToks toks) R pos.val (viewOf s1) (.alt i t) hit)
     (agree_of_agreesP (agreesP_fuel_le st _ _ N _ _ hf _ c6)
       (Q := fun t hit => ∃ v, t = .val (.cmp hit.value.1 v) ∧ Means (viewOf s1) hit.value.2 v)
       (fun v _ h => ⟨v, rfl, h⟩))
@@ -47,14 +47,14 @@ theorem cmp1_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     (ho : expression.compare_operator which = ok op)
     (hbody : (Spec.grammar st).body R = .choice ([] ++ [preAlt k1 .bitwise_or]))
     (hlr : (Spec.grammar st).leftRec R = false)
-    (hact : ∀ (tk : List Spec.Tok) p q v, (Spec.grammar st).action tk R p q
+    (hact : ∀ (sr : List Nat) (tk : List Spec.Tok) p q v, (Spec.grammar st).action sr tk R p q
       (.alt 0 (.seq [.tok p, .val (.node v)])) = .cmp op v)
     (x : Usize) (hB : RuleSpec st toks src .bitwise_or expression.parse_bitwise_or x) :
     RawSpecP st toks src R (cmpBody which) x := by
   intro seeds s pos he hfit hg hp hml hm hms
   refine raw_of_altP st toks src seeds R _ x pos s _ (fun n => ?_) hg hml hm hms
     (last_specP st toks src seeds pos x _ _ _ 0 _
-      (cmp1_alt st toks src seeds R which k1 op pos x _ hk h1 h2 ho (fun q v => hact _ _ q v) hfit he hp
+      (cmp1_alt st toks src seeds R which k1 op pos x _ hk h1 h2 ho (fun q v => hact _ _ _ q v) hfit he hp
         (by scalar_tac) hB))
   rw [chain_run st _ _ R pos.val [] (preAlt k1 .bitwise_or) hlr hbody n]
   rfl
@@ -66,14 +66,14 @@ theorem cmp2_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     (ho : expression.compare_operator which = ok op)
     (hbody : (Spec.grammar st).body R = .choice ([] ++ [preAlt2 k1 k2 .bitwise_or]))
     (hlr : (Spec.grammar st).leftRec R = false)
-    (hact : ∀ (tk : List Spec.Tok) p q v, (Spec.grammar st).action tk R p q
+    (hact : ∀ (sr : List Nat) (tk : List Spec.Tok) p q v, (Spec.grammar st).action sr tk R p q
       (.alt 0 (.seq [.tok p, .tok (p + 1), .val (.node v)])) = .cmp op v)
     (x : Usize) (hB : RuleSpec st toks src .bitwise_or expression.parse_bitwise_or x) :
     RawSpecP st toks src R (cmpBody which) x := by
   intro seeds s pos he hfit hg hp hml hm hms
   refine raw_of_altP st toks src seeds R _ x pos s _ (fun n => ?_) hg hml hm hms
     (last_specP st toks src seeds pos x _ _ _ 0 _
-      (cmp2_alt st toks src seeds R which k1 k2 op pos x _ hk hk2 h1 h2 ho (fun q v => hact _ _ q v) hfit he hp
+      (cmp2_alt st toks src seeds R which k1 k2 op pos x _ hk hk2 h1 h2 ho (fun q v => hact _ _ _ q v) hfit he hp
         (by scalar_tac) hB))
   rw [chain_run st _ _ R pos.val [] (preAlt2 k1 k2 .bitwise_or) hlr hbody n]
   rfl

@@ -85,13 +85,13 @@ theorem cmp1_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     (h1 : expression.compare_first_token which = ok k1)
     (h2 : expression.compare_second_token which = ok none)
     (ho : expression.compare_operator which = ok op)
-    (hact : ∀ q v, (Spec.grammar st).action (specToks toks) R pos.val q
+    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
       (.alt 0 (.seq [.tok pos.val, .val (.node v)])) = .cmp op v)
     (hfit : SeedsFit R seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hf : f ≤ y.val / 2) (hB : RuleSpec st toks src .bitwise_or expression.parse_bitwise_or y) :
     AltSpecP st toks src seeds pos (cmpBody which) y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt k1 .bitwise_or)) f
-      (fun nodes t hit => ActQP st (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQP st (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold cmpBody
@@ -159,13 +159,13 @@ theorem cmp2_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     (h1 : expression.compare_first_token which = ok k1)
     (h2 : expression.compare_second_token which = ok (some k2))
     (ho : expression.compare_operator which = ok op)
-    (hact : ∀ q v, (Spec.grammar st).action (specToks toks) R pos.val q
+    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
       (.alt 0 (.seq [.tok pos.val, .tok (pos.val + 1), .val (.node v)])) = .cmp op v)
     (hfit : SeedsFit R seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hf : f ≤ y.val / 2) (hB : RuleSpec st toks src .bitwise_or expression.parse_bitwise_or y) :
     AltSpecP st toks src seeds pos (cmpBody which) y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt2 k1 k2 .bitwise_or)) f
-      (fun nodes t hit => ActQP st (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQP st (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold cmpBody

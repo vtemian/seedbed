@@ -138,12 +138,12 @@ theorem list_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .list = f
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem listActionSome (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) (ns : List Spec.Node) :
-    (Spec.grammar st).action toks .list p q (.alt 0 (.seq [.tok a, .opt (some (.val (.nodes ns))), .tok b])) =
+    (Spec.grammar st).action src toks .list p q (.alt 0 (.seq [.tok a, .opt (some (.val (.nodes ns))), .tok b])) =
       .node (.list ns .Load (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.listAction]
 
 theorem listActionNone (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) :
-    (Spec.grammar st).action toks .list p q (.alt 0 (.seq [.tok a, .opt none, .tok b])) =
+    (Spec.grammar st).action src toks .list p q (.alt 0 (.seq [.tok a, .opt none, .tok b])) =
       .node (.list [] .Load (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.listAction]
 
@@ -153,7 +153,7 @@ theorem list_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     (hL : ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions x) :
     AltSpec st toks src seeds pos listBody x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n listAlt) f
-      (fun nodes t hit => ActQ st (specToks toks) .list pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .list pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold listBody

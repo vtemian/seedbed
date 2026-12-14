@@ -70,7 +70,7 @@ theorem parse_arguments_eq : expression.parse_arguments = viaDescendG argumentsB
 
 theorem arguments_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) (v : Spec.Value)
     (o : Option (Spec.PTree Spec.Value)) :
-    (Spec.grammar st).action toks .arguments p q (.alt 0 (.seq [.val v, .opt o, .empty])) = v := by
+    (Spec.grammar st).action src toks .arguments p q (.alt 0 (.seq [.val v, .opt o, .empty])) = v := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.argumentsAction]
 
 theorem arguments_body (st : Spec.Stubs) : (Spec.grammar st).body .arguments =
@@ -85,7 +85,7 @@ theorem arguments_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     (hK : SpecG st toks src .args argument.parse_args y) :
     AltSpecG st toks src seeds pos argumentsBody y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n argumentsAlt) f
-      (fun nodes t hit => ActQG st (specToks toks) .arguments pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) .arguments pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n argumentsAlt) = fun n =>
       (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .args).bind

@@ -318,15 +318,57 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   so no cap keeps more than half of a debug test thread free and accepts more than about 47. The
   tests in `parser.rs` run on default test threads; re-measure when a rule joins a cycle.
   Measured at 800 on a spawned thread, smallest stack that does not overflow, in KiB (deepest
-  accepted levels): `f(f(...))` 45 and `f(x)(f(x)(...` 45: 963; `f(*` 40, `f(**` 38, `f(a=` 38: 947;
+  accepted levels): `f(f(...))` 45 and `f(x)(f(x)(...` 45: 963 (966 after the string rules); `f(*` 40, `f(**` 38, `f(a=` 38: 947;
   `x[x[...` 43: 932; `x | (` 38: 885; parentheses 38 and `x < (` 35: 870; `{**` 55: 870; `[` 36:
   823; `{1: ` 36 and `{`: 854; `[x for x in [` 19: 839; `f(x for x in ` 45: 947 (comprehensions
-  with a throwaway `star_targets`); the worst is 963, 1085 KiB free. The tests pin 45 calls,
-  38 `**`, 36 lists, 36 dicts and 55 `**` dicts.
+  with a throwaway `star_targets`); the worst is 966, 1082 KiB free. The tests pin 45 calls,
+  38 `**`, 36 lists, 36 dicts and 55 `**` dicts. F-string nesting `f"{f"{...}"}"` accepts 32 levels
+  (806 to 870 KiB), 28 with a format specification, 16 to 18 around calls, lists, parentheses,
+  `yield`, `x | (`, `x < (` and `'a' "a" f'{...` (822 to 870 KiB); `MAX_DEPTH` is unchanged and the
+  tests pin them.
   Time of a refused input (`f(f(...x...)) +`, or an error inside the innermost call, with
   `*`, `**`, `a=`, `a, b=`, `[f(` and `{1: f(` nesting) grows linearly with the depth: at 36 levels
   25 to 100 microseconds in release and 0.2 to 0.9 ms in debug, so `arguments` needs no memo
   entry; `primary` is memoised and the only caller.
+
+### Strings
+
+- `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`,
+  `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec` and `annotated_rhs` are
+  written in full; the `tstring` rules are stubs, and `strings`' third alternative calls the
+  `tstring` stub (`template_strings` returns no match whichever way it goes: Batch 34 writes
+  `_PyPegen_concatenate_tstrings` there). `strings` is memoised (`Memoized::Strings`). Every
+  rule returns a `NodeId`: `fstring_conversion` the `Name` node of the conversion character,
+  `fstring_full_format_spec` the `JoinedStr` of the specification (CPython's
+  `ResultTokenWithMetadata` only adds the text of the debug expression, which is a range here).
+- Contents are never decoded: a `Constant` is its token range (`Literal` with kind `Str` or
+  `Bytes` from the prefix; `kind` holds the one-byte range of a lowercase `u` prefix). What the
+  ports need from the text is whether a decoded piece is empty: a piece is empty when it holds
+  only backslashes each followed by a line end (`\n`, `\r\n` or `\r`) in a non-raw string.
+- `action.rs` reads the arena back: `shape_of` (a `Constant`, a `JoinedStr` with its `NodeList`,
+  or other), `list_items`, and `widen`, a `u32` to `usize` conversion by bit weights because
+  `usize::try_from(u32)` has no model in the Aeneas library.
+- `_PyPegen_formatted_value`: a field is a `FormattedValue` from `{` to `}`. `conversion` is the
+  first byte of the conversion name, `114` for a debug field without conversion or specification,
+  and `u32::MAX` for none (CPython's -1; `examples/tree.rs` prints it as `-1`). A debug field
+  (`{x=}`) builds the two-value `JoinedStr` of CPython (the text `Constant`, which starts after
+  `{` and ends at the `!`, the `:` or the `}`, then the `FormattedValue`), which the callers
+  flatten (`node_values`).
+- `fstring` (`_PyPegen_joined_str`) flattens debug pairs and drops a middle `Constant` whose
+  decoded text is empty (raw-ness from the prefix of the `FstringStart`). A middle that ends in
+  line continuations after a doubled brace loses them from its range (`trimmed_range`), because
+  CPython splits its middle tokens after each `{{` or `}}` and drops the empty last piece.
+  `fstring_full_format_spec` does the same through `enclosing_raw`, which walks back to the
+  `FstringStart` that holds the colon, then folds the pieces. `strings`
+  (`_PyPegen_concatenate_strings`) concatenates plain strings into one `Constant` over all the
+  parts, and with an f-string part flattens every part and folds each run of adjacent constants,
+  empty plain ones included, into one `Constant` from the start of the first to the end of the
+  last; a run that is all empty vanishes, a single constant is kept as it is.
+- Not reproduced, because the specification cannot express a failing action (Known differences)
+  and a Rust refusal would make the proofs false: mixing bytes and text literals (the result takes
+  the kind of the first part), an invalid conversion character (`!z`, `!rs`, `!é`) or a space
+  between `!` and it, and the escape errors of string decoding (`'\x'`, `'\N{foo}'`,
+  `b'\x1'`, `'\U00110000'`).
 
 ### Tree
 
@@ -1649,7 +1691,7 @@ may stay in `Spec` namespaces for dot notation.
   `resources/reject`, `ast.parse` must raise `SyntaxError` (otherwise the fixture is wrong) and the
   example must exit 1. Any difference makes `make ast` exit 1.
 - Known gaps that no fixture may cover yet: more than 38 nested parentheses (`MAX_DEPTH`; CPython
-  accepts 200), and string literals (`parse_strings` is a stub).
+  accepts 200); and decoded string values, escape errors and CPython's action refusals (see Strings).
 - A test belongs in an existing file when one covers the behaviour.
 - `make corpus-tokens` (not part of `make check`) runs `tools/corpus_tokens.py`, which compares
   seedbed's tokens with `tokenize`'s on every `.py` file under `sysconfig.get_path("stdlib")` of
@@ -1682,7 +1724,7 @@ may stay in `Spec` namespaces for dot notation.
 The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alternatives in
 `python.gram`; a differential run of 24000 random programs against `ast.parse` found no
 difference. Alternatives that reach only stubs have no fixture: `assignment`, `type_alias`, the
-keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, strings, generator expressions, comprehensions (their loop target is `star_targets`, a stub), and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
+keyword statements other than `raise` and `pass`, `compound_stmt`, `lambdef`, generator expressions, comprehensions (their loop target is `star_targets`, a stub), and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
 
 Every grammar rule has a `parse_<rule>` function (Batch 17): 64 written in full (the 28 of the spine, the
 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred`), 135 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`

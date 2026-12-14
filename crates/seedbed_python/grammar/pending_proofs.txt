@@ -1,6 +1,5 @@
 compound_stmt
 assignment
-annotated_rhs
 augassign
 return_stmt
 break_stmt
@@ -105,20 +104,12 @@ lambda_param_no_default
 lambda_param_with_default
 lambda_param_maybe_default
 lambda_param
-fstring_middle
-fstring_replacement_field
-fstring_conversion
-fstring_full_format_spec
-fstring_format_spec
-fstring
 tstring_format_spec_replacement_field
 tstring_format_spec
 tstring_full_format_spec
 tstring_replacement_field
 tstring_middle
 tstring
-string
-strings
 star_targets
 star_targets_list_seq
 star_targets_tuple_seq

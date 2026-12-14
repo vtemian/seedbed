@@ -40,13 +40,13 @@ theorem opt_ref_some_ev (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok
 
 theorem action_call_args (st : Spec.Stubs) (toks : List Spec.Tok) (p q k1 k2 : Nat) (a : Spec.Node)
     (xs ks : List Spec.Node) :
-    (Spec.grammar st).action toks .primary p q
+    (Spec.grammar st).action src toks .primary p q
       (.alt 2 (.seq [.val (.node a), .tok k1, .opt (some (.val (.args xs ks))), .tok k2])) =
       .node (.call a xs ks (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.primaryAction]
 
 theorem action_call_none (st : Spec.Stubs) (toks : List Spec.Tok) (p q k1 k2 : Nat) (a : Spec.Node) :
-    (Spec.grammar st).action toks .primary p q
+    (Spec.grammar st).action src toks .primary p q
       (.alt 2 (.seq [.val (.node a), .tok k1, .opt none, .tok k2])) =
       .node (.call a [] [] (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.primaryAction]
@@ -63,13 +63,13 @@ theorem call_rest_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
     (hargs : (alloc.vec.Vec.deref args).val = ids) (hkws : (alloc.vec.Vec.deref kws).val = kids)
     (hma : MeansAll (viewOf s2) ids avs) (hmk : MeansAll (viewOf s2) kids kvs)
     (hpos : pos.val ≤ after.val)
-    (hAct : ∀ q, (Spec.grammar st).action (specToks toks) .primary pos.val q
+    (hAct : ∀ q, (Spec.grammar st).action (specSrc src) (specToks toks) .primary pos.val q
       (.alt 2 (.seq [.val (.node lv), .tok left.«end».val, .opt mid, .tok after.val])) =
         .node (.call lv avs kvs (Spec.extra (specToks toks) pos.val q)))
     (hlink : ∀ X, Eventually (fun n => SQ st (specSrc src) (specToks toks) n [.tok .Rpar]
       [.val (.node lv), .tok left.«end».val, .opt mid] after.val) X → Eventually F X) :
     callRest left pos args kws after s2 ⦃ r s' => AltPost st toks src seeds pos F f
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 2 t) hit) s r s' ⦄ := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 2 t) hit) s r s' ⦄ := by
   unfold callRest
   have ht2 := hg1.1
   step with at_kind_spec s2 after .Rpar
@@ -85,7 +85,7 @@ theorem call_rest_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         (after.val + 1)) :=
       hlink _ (eventually_const (fun n => by simp [SQ_tok, hk2', SQ_nil]))
     refine addTwo_spec toks s2 _ _ _ (fun r s' => AltPost st toks src seeds pos F f
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 2 t) hit) s r s')
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 2 t) hit) s r s')
       hg1 hr ?_ ?_
     · intro val2 val3 s4 k1 k2 k3 k4 k5 k6 k7 k8
       step as ⟨i1, hi1⟩

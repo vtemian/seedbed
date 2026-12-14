@@ -6,7 +6,7 @@ namespace seedbed_python.parser
 theorem file_run_succ (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n : Nat) :
     Spec.run (Spec.grammar st) src toks (n + 1) [] 0 .file =
       (Spec.exec src toks (Spec.run (Spec.grammar st) src toks n []) []
-        (Spec.Body.file) 0).map (Spec.ruleRes (Spec.grammar st) toks .file 0) := by
+        (Spec.Body.file) 0).map (Spec.ruleRes (Spec.grammar st) src toks .file 0) := by
   rw [Spec.run_succ]
   rfl
 
@@ -27,7 +27,7 @@ theorem file_matched_module (st : Spec.Stubs) (src : List Nat) (toks : List Spec
       cases res with
       | ok t q' =>
         simp only [Spec.ruleRes, Spec.Res.outcome] at h
-        have e : (Spec.grammar st).action toks .file 0 q' t = .node v := by
+        have e : (Spec.grammar st).action src toks .file 0 q' t = .node v := by
           simp only [Spec.Outcome.matched.injEq] at h
           exact h.1
         simp only [Spec.grammar] at e

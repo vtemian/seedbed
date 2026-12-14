@@ -132,7 +132,7 @@ theorem dskvs_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .double_
 
 theorem dskvsActionHolds (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat)
     (items : List (Spec.PTree Spec.Value)) (o : Option (Spec.PTree Spec.Value)) :
-    (Spec.grammar st).action toks .double_starred_kvpairs p q (.alt 0 (.seq [.list items, .opt o])) =
+    (Spec.grammar st).action src toks .double_starred_kvpairs p q (.alt 0 (.seq [.list items, .opt o])) =
       .pairs (Spec.pairKeys items) (Spec.pairValues items) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.doubleStarredKvpairsAction]
 
@@ -142,7 +142,7 @@ theorem dskvs_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     (hK : SpecG st toks src .double_starred_kvpair display.parse_double_starred_kvpair y) :
     AltSpecG st toks src seeds pos dskvsBody y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n dskvsAlt) f
-      (fun nodes t hit => ActQG st (specToks toks) .double_starred_kvpairs pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) .double_starred_kvpairs pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold dskvsBody
   step with hK seeds s pos he hfD hg hp hml hm hms as ⟨r1, s1, h1⟩

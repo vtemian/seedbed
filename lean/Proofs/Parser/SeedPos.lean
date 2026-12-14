@@ -253,7 +253,7 @@ theorem run_congr : ∀ n seeds seeds' q r, SeedFits toks.length seeds → SeedA
           (fun q' r' h2 => run_fits src toks g n _ q' r' hsb h2) hsb hb' _ q (Nat.le_refl _) hq]
       · have hsb := SeedFits.cons (r := r) hb hks
         exact Fits.map (exec_fits src toks (fun q' r' h2 => run_fits src toks g n _ q' r' hsb h2) hsb _ q hq)
-          (ruleRes_fits g toks r)
+          (ruleRes_fits g src toks r)
     · simp only [hl, Bool.false_eq_true, ↓reduceIte]
       rw [exec_congr src toks q
         (fun q' r' h1 h2 => ih _ _ q' r' hks (hk.mono h1) h2)

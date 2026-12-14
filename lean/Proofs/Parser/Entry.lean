@@ -81,7 +81,6 @@ theorem ends_with_end_of_file_spec (tokens : Slice token.Token) :
     ends_with_end_of_file tokens ⦃ _ => True ⦄ := by
   unfold ends_with_end_of_file
   step*
-  simp [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq]
 
 abbrev emptyTree : tree.Tree :=
   ⟨alloc.vec.Vec.new tree.Node, alloc.vec.Vec.new tree.NodeId, alloc.vec.Vec.new text.TextRange,

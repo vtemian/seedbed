@@ -498,13 +498,6 @@ theorem parse_star_targets_total (toks : alloc.vec.Vec token.Token) (src : Slice
   auto_total
 
 @[step]
-theorem parse_strings_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.parse_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_strings
-  auto_total
-
-@[step]
 theorem parse_pass_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) (hr : Room toks) :
     statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
@@ -516,13 +509,6 @@ theorem type_alias_statement_total (toks : alloc.vec.Vec token.Token) (src : Sli
     (s : Parser) (pos b : Usize) (hg : Good toks s) :
     statement.type_alias_statement src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.type_alias_statement
-  auto_total
-
-@[step]
-theorem atom_strings_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    expression.atom_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.atom_strings
   auto_total
 
 @[simp]

@@ -34,8 +34,8 @@ theorem growLoop_shaped {round : Spec.Res Spec.Value → Option (Spec.Res Spec.V
       | .fail, _ => cases h; exact hb
       | .error, _ => cases h; trivial
 
-theorem ruleRes_shaped (g : Spec.Grammar Spec.Rule Spec.Value) (toks : List Spec.Tok)
-    (r : Spec.Rule) (p : Nat) (x : Spec.Res Spec.Value) : Shaped (Spec.ruleRes g toks r p x) := by
+theorem ruleRes_shaped (g : Spec.Grammar Spec.Rule Spec.Value) (src : List Nat) (toks : List Spec.Tok)
+    (r : Spec.Rule) (p : Nat) (x : Spec.Res Spec.Value) : Shaped (Spec.ruleRes g src toks r p x) := by
   cases x <;> trivial
 
 theorem run_shaped (g : Spec.Grammar Spec.Rule Spec.Value)
@@ -47,9 +47,9 @@ theorem run_shaped (g : Spec.Grammar Spec.Rule Spec.Value)
     split at h
     · refine growLoop_shaped (fun b x hx => ?_) _ _ _ _ h trivial
       obtain ⟨y, _, rfl⟩ := Option.map_eq_some_iff.mp hx
-      exact ruleRes_shaped _ _ _ _ _
+      exact ruleRes_shaped _ _ _ _ _ _
     · obtain ⟨y, _, rfl⟩ := Option.map_eq_some_iff.mp h
-      exact ruleRes_shaped _ _ _ _ _
+      exact ruleRes_shaped _ _ _ _ _ _
 
 theorem run_of_parseRule {g : Spec.Grammar Spec.Rule Spec.Value}
     {src : List Nat} {toks : List Spec.Tok} {n p : Nat} {r : Spec.Rule}
@@ -143,6 +143,12 @@ def rank : Spec.Rule → Nat
   | .atom => 24
   | .group => 23
   | .strings => 23
+  | .fstring => 22
+  | .string => 22
+  | .tstring => 22
+  | .fstring_middle => 21
+  | .fstring_format_spec => 21
+  | .fstring_replacement_field => 20
   | .tuple => 23
   | .genexp => 23
   | .list => 23

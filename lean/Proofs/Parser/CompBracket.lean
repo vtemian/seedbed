@@ -226,7 +226,7 @@ theorem comp_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
       meaning l k e = some a → ids.mapM (meaning l k) = some vs →
       Means (l.push ⟨mk e nl, range⟩) id (.ext kind (a :: vs) (specSpan range)))
     (hact : ∀ (toks : List Spec.Tok) (p q a b : Nat) (e : Spec.Node) (gs : List Spec.Node),
-      (Spec.grammar st).action toks R p q (.alt 0 (.seq [.tok a, .val (.node e), .val (.nodes gs), .tok b])) =
+      (Spec.grammar st).action (specSrc src) toks R p q (.alt 0 (.seq [.tok a, .val (.node e), .val (.nodes gs), .tok b])) =
         .node (.ext kind (e :: gs) (Spec.extra toks p q)))
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit R seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
@@ -234,7 +234,7 @@ theorem comp_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     (hC : ListSpec st toks src .for_if_clauses comprehension.parse_for_if_clauses x) :
     AltSpec st toks src seeds pos (compBody kO kC fE mk) x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (compAltS kO kC N)) f
-      (fun nodes t hit => ActQ st (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold compBody
@@ -366,7 +366,7 @@ theorem comp_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       meaning l k e = some a → ids.mapM (meaning l k) = some vs →
       Means (l.push ⟨mk e nl, range⟩) id (.ext kind (a :: vs) (specSpan range)))
     (hact : ∀ (toks : List Spec.Tok) (p q a b : Nat) (e : Spec.Node) (gs : List Spec.Node),
-      (Spec.grammar st).action toks R p q (.alt 0 (.seq [.tok a, .val (.node e), .val (.nodes gs), .tok b])) =
+      (Spec.grammar st).action (specSrc src) toks R p q (.alt 0 (.seq [.tok a, .val (.node e), .val (.nodes gs), .tok b])) =
         .node (.ext kind (e :: gs) (Spec.extra toks p q)))
     (hleft : (Spec.grammar st).leftRec R = false)
     (hbody : (Spec.grammar st).body R = .choice ([] ++ [compAltS kO kC N]))
@@ -383,13 +383,13 @@ theorem comp_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
 
 theorem listcomp_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) (e : Spec.Node)
     (gs : List Spec.Node) :
-    (Spec.grammar st).action toks .listcomp p q (.alt 0 (.seq [.tok a, .val (.node e), .val (.nodes gs), .tok b])) =
+    (Spec.grammar st).action src toks .listcomp p q (.alt 0 (.seq [.tok a, .val (.node e), .val (.nodes gs), .tok b])) =
       .node (.ext "ListComp" (e :: gs) (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.comprehensionBracketAction]
 
 theorem setcomp_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) (e : Spec.Node)
     (gs : List Spec.Node) :
-    (Spec.grammar st).action toks .setcomp p q (.alt 0 (.seq [.tok a, .val (.node e), .val (.nodes gs), .tok b])) =
+    (Spec.grammar st).action src toks .setcomp p q (.alt 0 (.seq [.tok a, .val (.node e), .val (.nodes gs), .tok b])) =
       .node (.ext "SetComp" (e :: gs) (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.comprehensionBracketAction]
 

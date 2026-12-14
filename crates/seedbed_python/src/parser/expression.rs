@@ -7,6 +7,7 @@ use super::action::{
 use super::argument::{parse_args, parse_starred_expression};
 use super::comprehension::parse_for_if_clauses;
 use super::display::{parse_double_starred_kvpairs, parse_kvpair, parse_slice};
+use super::string::parse_strings;
 use super::{
     Memoized, Parser, Separated, Sequence, Step, at, descend, first_item, left_recursive, matched,
     memoized, no_match, not_yet, optional, repeat_separated,
@@ -1248,15 +1249,6 @@ pub(super) fn parse_compare_op_bitwise_or_pair(
         return Ok(Some(hit));
     }
     parse_is_bitwise_or(source, state, pos, budget)
-}
-
-pub(super) fn parse_strings(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
 }
 
 pub(super) fn parse_tuple(

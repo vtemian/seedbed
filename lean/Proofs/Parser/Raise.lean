@@ -62,13 +62,13 @@ theorem raise_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .raise_s
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem raise_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q t a, (Spec.grammar st).action toks .raise_stmt p q
+    (∀ p q t a, (Spec.grammar st).action src toks .raise_stmt p q
       (.alt 0 (.seq [.tok t, .val (.node a), .opt none])) =
         .node (.raise (some a) none (Spec.extra toks p q))) ∧
-    (∀ p q t u a b, (Spec.grammar st).action toks .raise_stmt p q
+    (∀ p q t u a b, (Spec.grammar st).action src toks .raise_stmt p q
       (.alt 0 (.seq [.tok t, .val (.node a), .opt (some (.seq [.tok u, .val (.node b)]))])) =
         .node (.raise (some a) (some b) (Spec.extra toks p q))) ∧
-    (∀ p q t, (Spec.grammar st).action toks .raise_stmt p q (.alt 1 (.seq [.tok t])) =
+    (∀ p q t, (Spec.grammar st).action src toks .raise_stmt p q (.alt 1 (.seq [.tok t])) =
         .node (.raise none none (Spec.extra toks p q))) := by
   refine ⟨fun p q t a => ?_, fun p q t u a b => ?_, fun p q t => ?_⟩
   all_goals simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.raiseAction]
@@ -79,7 +79,7 @@ theorem raise_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     (hE : RuleSpec st toks src .expression expression.parse_expression y) :
     AltSpec st toks src seeds pos statement.raise_with_exception y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n raiseAlt0) f
-      (fun nodes t hit => ActQ st (specToks toks) .raise_stmt pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .raise_stmt pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold statement.raise_with_exception

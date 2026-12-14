@@ -47,14 +47,14 @@ theorem bool_op_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
     (hsb : parser.expression.bool_separator op ⦃ w => w = which ⦄)
     (hsep : ∀ src s pos x, parser.separated_item src s pos x which = tokThen k fN src s pos x)
     (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k) (hne : k ≠ .EndOfFile)
-    (hact : ∀ q a items, (Spec.grammar st).action (specToks toks) R pos.val q
+    (hact : ∀ q a items, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
       (.alt 0 (.seq [.val (.node a), .list items])) =
         .node (.boolOp op (a :: Spec.seconds items) (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit N seeds pos.val) (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
     (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src N fN y) :
     AltSpec st toks src seeds pos (boolFn op) y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (boolAlt N k)) f
-      (fun nodes t hit => ActQ st (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold boolFn
   unfold parser.expression.bool_op
@@ -212,10 +212,10 @@ theorem conjunction_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .c
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem conjunction_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q a items, (Spec.grammar st).action toks .conjunction p q
+    (∀ p q a items, (Spec.grammar st).action src toks .conjunction p q
       (.alt 0 (.seq [.val (.node a), .list items])) =
         .node (.boolOp .And (a :: Spec.seconds items) (Spec.extra toks p q))) ∧
-    (∀ p q v, (Spec.grammar st).action toks .conjunction p q (.alt 1 (.seq [.val (.node v)])) = .node v) := by
+    (∀ p q v, (Spec.grammar st).action src toks .conjunction p q (.alt 1 (.seq [.val (.node v)])) = .node v) := by
   refine ⟨fun p q a items => ?_, fun p q v => ?_⟩
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.boolAction]
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.boolAction, Spec.passOn]
@@ -283,10 +283,10 @@ theorem disjunction_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .d
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem disjunction_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q a items, (Spec.grammar st).action toks .disjunction p q
+    (∀ p q a items, (Spec.grammar st).action src toks .disjunction p q
       (.alt 0 (.seq [.val (.node a), .list items])) =
         .node (.boolOp .Or (a :: Spec.seconds items) (Spec.extra toks p q))) ∧
-    (∀ p q v, (Spec.grammar st).action toks .disjunction p q (.alt 1 (.seq [.val (.node v)])) = .node v) := by
+    (∀ p q v, (Spec.grammar st).action src toks .disjunction p q (.alt 1 (.seq [.val (.node v)])) = .node v) := by
   refine ⟨fun p q a items => ?_, fun p q v => ?_⟩
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.boolAction]
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.boolAction, Spec.passOn]

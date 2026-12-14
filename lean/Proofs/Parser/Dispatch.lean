@@ -60,7 +60,10 @@ attribute [step] parse_file_total parse_star_expressions_total parse_star_expres
   parse_double_starred_kvpair_total parse_kvpair_total parse_genexp_total parse_listcomp_total
   parse_setcomp_total parse_dictcomp_total parse_for_if_clauses_total parse_for_if_clause_total
   parse_args_total parse_kwargs_total parse_starred_expression_total parse_kwarg_or_starred_total
-  parse_kwarg_or_double_starred_total parse_arguments_total
+  parse_kwarg_or_double_starred_total parse_arguments_total parse_strings_total
+  parse_annotated_rhs_total parse_fstring_total parse_fstring_middle_total
+  parse_fstring_replacement_field_total parse_fstring_full_format_spec_total
+  parse_fstring_format_spec_total
 
 @[step]
 theorem from_node_spec (step : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) :

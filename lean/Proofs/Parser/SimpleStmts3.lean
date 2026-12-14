@@ -43,7 +43,7 @@ theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.
     (hS : RuleSpec st toks src .simple_stmt statement.parse_simple_stmt y) :
     AltSpecV st toks src seeds pos statement.simple_stmts_gathered y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n gatherPeg) f
-      (fun nodes t hit => ActQL st (specToks toks) .simple_stmts pos.val nodes (.alt 1 t) hit) := by
+      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .simple_stmts pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   unfold statement.simple_stmts_gathered
   step with hS seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
@@ -138,7 +138,7 @@ theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.
                 eventually_const (fun n => by rw [sq_semi_newline]; simp [hk2', hi, hv])⟩
           obtain ⟨o, j, hrest⟩ := hrest
           have hgA : AltPostV st toks src seeds pos (fun n => cx st (specSrc src) (specToks toks) pos.val n gatherPeg)
-              f (fun nodes t hit => ActQL st (specToks toks) .simple_stmts pos.val nodes (.alt 1 t) hit) s
+              f (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .simple_stmts pos.val nodes (.alt 1 t) hit) s
               (core.result.Result.Ok (some ⟨val1.items, i⟩)) s2 := by
             refine ⟨b1, g2.trans b2, ⟨by scalar_tac, by scalar_tac, Or.inl ?_, ?_⟩, ?_, ⟨c4, c5⟩,
               .seq [.list (.val (.node av) :: acc'.map gUnwrap), .opt o, .tok j],

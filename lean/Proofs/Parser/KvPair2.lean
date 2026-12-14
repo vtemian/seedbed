@@ -19,16 +19,16 @@ theorem agreeG_of_agreesG {T : Type} [Hitty T] {st : Spec.Stubs} {src : List Nat
 
 theorem pass_altG {T : Type} [Hitty T] (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (R N : Spec.Rule) (i : Nat) (fN : PairFnT T) (pos y : Usize) (f : Nat)
-    (hact : ∀ q v, (Spec.grammar st).action (specToks toks) R pos.val q (.alt i (.seq [.val v])) = v)
+    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q (.alt i (.seq [.val v])) = v)
     (hfit : SeedsFit N seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hf : f ≤ y.val / 2) (hT : SpecG st toks src N fN y) :
     AltSpecG st toks src seeds pos fN y (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt N)) f
-      (fun nodes t hit => ActQG st (specToks toks) R pos.val nodes (.alt i t) hit) := by
+      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
   intro s hg hml hm hms
   refine WP.spec_mono (hT seeds s pos he hfit hg hp hml hm hms) ?_
   rintro ⟨r, s1⟩ ⟨c1, c2, c3, c4, c5, c6, c7⟩
   have hA := agreeG_tail (k := fun tr => .seq [tr])
-    (Q' := fun t hit => ActQG st (specToks toks) R pos.val (viewOf s1) (.alt i t) hit)
+    (Q' := fun t hit => ActQG st (specSrc src) (specToks toks) R pos.val (viewOf s1) (.alt i t) hit)
     (agreeG_of_agreesG (agreesG_fuel_le st _ _ N _ _ hf _ c6)
       (Q := fun t hit => ∃ v, t = .val v ∧ Hitty.mean hit.value v (viewOf s1))
       (fun v _ h => ⟨v, rfl, h⟩))
@@ -40,12 +40,12 @@ theorem pass_altG {T : Type} [Hitty T] (st : Spec.Stubs) (toks : alloc.vec.Vec t
   exact ⟨c1, c2, c3, c4, IfOk.and c5 c7, hA⟩
 
 theorem unpActionHolds (st : Spec.Stubs) (toks : List Spec.Tok) (p q c : Nat) (a : Spec.Node) :
-    (Spec.grammar st).action toks .double_starred_kvpair p q (.alt 0 (.seq [.tok c, .val (.node a)])) =
+    (Spec.grammar st).action src toks .double_starred_kvpair p q (.alt 0 (.seq [.tok c, .val (.node a)])) =
       .pair none a := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.doubleStarredKvpairAction]
 
 theorem dskvPassHolds (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) (v : Spec.Value) :
-    (Spec.grammar st).action toks .double_starred_kvpair p q (.alt 1 (.seq [.val v])) = v := by
+    (Spec.grammar st).action src toks .double_starred_kvpair p q (.alt 1 (.seq [.val v])) = v := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.doubleStarredKvpairAction,
     Spec.passOn]
 
@@ -55,7 +55,7 @@ theorem unp_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
     (hB : RuleSpec st toks src .bitwise_or expression.parse_bitwise_or y) :
     AltSpecG st toks src seeds pos display.unpacked_pair y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt .DoubleStar .bitwise_or)) f
-      (fun nodes t hit => ActQG st (specToks toks) .double_starred_kvpair pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) .double_starred_kvpair pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold display.unpacked_pair

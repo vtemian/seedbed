@@ -4,7 +4,7 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_python.parser
 
 theorem action_atom_pass (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) (v : Spec.Node) :
-    (Spec.grammar st).action toks .primary p q (.alt 4 (.seq [.val (.node v)])) = .node v := by
+    (Spec.grammar st).action src toks .primary p q (.alt 4 (.seq [.val (.node v)])) = .node v := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.primaryAction,
     Spec.passOn]
 
@@ -15,7 +15,7 @@ theorem pass_seeded (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
     (hT : RuleSpec st toks src .atom expression.parse_atom x) :
     AltSpec st toks src (addSeed seeds .Primary pos.val b) pos expression.parse_atom x
       (fun n => bx st (specSrc src) (specToks toks) .primary pos.val b n (passAlt .atom)) (x.val / 2)
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 4 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 4 t) hit) := by
   intro s hg hml hm hms
   step with hT (addSeed seeds .Primary pos.val b) s pos he
     (SeedsFit.add (rule := .atom) _ hfit (by simp [rank, specRule])) hg hp hml hm hms as ⟨r3, s3, hpost⟩
@@ -25,7 +25,7 @@ theorem pass_seeded (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
         (tailRes (fun tr => .seq [tr])) :=
     funext (fun n => passAlt_exec st _ _ _ _ b .atom hN (by simp) n)
   have hA3 := agree_tail (k := fun tr => .seq [tr])
-    (Q' := fun t hit => ActQ st (specToks toks) .primary pos.val (viewOf s3) (.alt 4 t) hit)
+    (Q' := fun t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val (viewOf s3) (.alt 4 t) hit)
     (agree_of_agrees c6 (Q := fun t hit => ∃ v, t = .val (.node v) ∧ Means (viewOf s3) hit.value v)
       (fun v _ h => ⟨v, rfl, h⟩))
     (fun t hit ⟨v, htv, hmv⟩ => ⟨v, by rw [htv]; exact action_atom_pass st _ _ _ v, hmv⟩)
@@ -63,35 +63,35 @@ theorem primary_dispatch (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
   · have hx' : 0 < x.val := by scalar_tac
     have hfq : ∀ N q, pos.val < q → SeedsFit N seeds q := fun N q h => SeedsFit.later hfit h
     have A0 := seed_then_spec st toks src seeds b pos x .Primary [.tok .Dot, .tok .Name] attrTail
-      (x.val / 2) (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 0 t) hit)
+      (x.val / 2) (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 0 t) hit)
       he hx' hlt hp hfit (attr_tail_spec st toks src _ pos x (x.val / 2) hr)
     have A1 := seed_then_spec st toks src seeds b pos x .Primary [.ref .genexp] genTail
-      (x.val / 2) (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 1 t) hit)
+      (x.val / 2) (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 1 t) hit)
       he hx' hlt hp hfit (gen_tail_spec st toks src _ pos x (x.val / 2) (Nat.le_refl _) he hr hG)
     have A2 := seed_then_spec st toks src seeds b pos x .Primary
       [.tok .Lpar, .opt (.ref .arguments), .tok .Rpar] callTail
-      (x.val / 2) (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 2 t) hit)
+      (x.val / 2) (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 2 t) hit)
       he hx' hlt hp hfit (call_tail_spec st toks src _ pos x (x.val / 2) (Nat.le_refl _) he hr hAr)
     have A3 := seed_then_spec st toks src seeds b pos x .Primary [.tok .Lsqb, .ref .slices, .tok .Rsqb] subTail
-      (x.val / 2) (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes (.alt 3 t) hit)
+      (x.val / 2) (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 3 t) hit)
       he hx' hlt hp hfit (sub_tail_spec st toks src _ pos x (x.val / 2) (Nat.le_refl _) he hr hS)
     have A4 := pass_seeded st toks src seeds b pos x he hfit hp hN hA
     have hmono : ∀ e, Mono (fun n => bx st (specSrc src) (specToks toks) (specRule .Primary) pos.val b n e) :=
       fun e => bx_mono st _ _ _ _ _ e
     have C4 := last_spec st toks src (addSeed seeds .Primary pos.val b) pos x expression.parse_atom _ (x.val / 2) 4
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes t hit) A4
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes t hit) A4
     have C3 := orElse_spec st toks src (addSeed seeds .Primary pos.val b) pos x (seedThen .Primary subTail)
       expression.parse_atom _ _ (x.val / 2) 3
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes t hit) (hmono _) A3 C4
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes t hit) (hmono _) A3 C4
     have C2 := orElse_spec st toks src (addSeed seeds .Primary pos.val b) pos x (seedThen .Primary callTail)
       _ _ _ (x.val / 2) 2
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes t hit) (hmono _) A2 C3
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes t hit) (hmono _) A2 C3
     have C1 := orElse_spec st toks src (addSeed seeds .Primary pos.val b) pos x (seedThen .Primary genTail)
       _ _ _ (x.val / 2) 1
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes t hit) (hmono _) A1 C2
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes t hit) (hmono _) A1 C2
     have C := orElse_spec st toks src (addSeed seeds .Primary pos.val b) pos x (seedThen .Primary attrTail)
       _ _ _ (x.val / 2) 0
-      (fun nodes t hit => ActQ st (specToks toks) .primary pos.val nodes t hit) (hmono _) A0 C1
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes t hit) (hmono _) A0 C1
     refine WP.spec_mono (C s hg hml hm hms) ?_
     rintro ⟨r, s1⟩ ⟨a1, a2, a3, a4, a5, a6⟩
     refine ⟨a1, a2, a3, a4, a5, round_of_agree (fun n => round_chain_gen st _ _ _ _ b

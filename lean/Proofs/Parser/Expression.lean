@@ -4,10 +4,10 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_python.parser
 
 theorem expression_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q k1 k2 a b c, (Spec.grammar st).action toks .expression p q
+    (∀ p q k1 k2 a b c, (Spec.grammar st).action src toks .expression p q
       (.alt 0 (.seq [.val (.node a), .tok k1, .val (.node b), .tok k2, .val (.node c)])) =
         .node (.ifExp b a c (Spec.extra toks p q))) ∧
-    (∀ p q i v, 1 ≤ i → i ≤ 2 → (Spec.grammar st).action toks .expression p q
+    (∀ p q i v, 1 ≤ i → i ≤ 2 → (Spec.grammar st).action src toks .expression p q
       (.alt i (.seq [.val (.node v)])) = .node v) := by
   refine ⟨fun p q k1 k2 a b c => ?_, fun p q i v h1 h2 => ?_⟩
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.expressionAction]
@@ -23,7 +23,7 @@ theorem cond_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     (hE : RuleSpec st toks src .expression expression.parse_expression y) :
     AltSpec st toks src seeds pos condBody y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n condAlt) f
-      (fun nodes t hit => ActQ st (specToks toks) .expression pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .expression pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold condBody
   step with hD seeds s pos he (SeedsFit.lower hfit (by simp [rank])) hg hp hml hm hms as ⟨r1, s1, h1⟩

@@ -30,7 +30,7 @@ theorem parse_for_if_clauses_eq : comprehension.parse_for_if_clauses = viaDescen
   rfl
 
 theorem clauses_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p : Nat) :
-    ∀ q items, (Spec.grammar st).action toks .for_if_clauses p q (.alt 0 (.seq [.list items])) =
+    ∀ q items, (Spec.grammar st).action src toks .for_if_clauses p q (.alt 0 (.seq [.list items])) =
       .nodes (Spec.nodesOf items) := by
   intro q items
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.forIfClausesAction]
@@ -47,7 +47,7 @@ theorem clauses_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
     (hP : RuleSpec st toks src .for_if_clause comprehension.parse_for_if_clause x) :
     AltSpecV st toks src seeds pos clausesBody x
       (fun n => cx st (specSrc src) (specToks toks) pos.val n clausesAlt) f
-      (fun nodes t hit => ActQL st (specToks toks) .for_if_clauses pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .for_if_clauses pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold clausesBody comprehension.repeat_for_if_clause
   step with repeat_clause_loop_step st toks src seeds hr he x f pos hf

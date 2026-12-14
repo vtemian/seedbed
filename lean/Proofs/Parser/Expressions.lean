@@ -10,7 +10,7 @@ def exprTupleFn : RuleFn := fun src s pos x => expression.expressions_tuple src 
 
 theorem expr_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat)
-    (hact : ∀ q a items o, (Spec.grammar st).action (specToks toks) .expressions pos.val q
+    (hact : ∀ q a items o, (Spec.grammar st).action (specSrc src) (specToks toks) .expressions pos.val q
       (.alt 0 (.seq [.val (.node a), .list items, .opt o])) =
         .node (.tuple (a :: Spec.seconds items) .Load (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit .expression seeds pos.val) (he : EndsEof toks) (hr : Room toks)
@@ -18,7 +18,7 @@ theorem expr_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
     (hT : RuleSpec st toks src .expression expression.parse_expression y) :
     AltSpec st toks src seeds pos exprTupleFn y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n exprTupleAlt) f
-      (fun nodes t hit => ActQ st (specToks toks) .expressions pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .expressions pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold exprTupleFn
   unfold expression.expressions_tuple
@@ -172,7 +172,7 @@ def exprSingleFn : RuleFn := fun src s pos x => expression.expressions_single sr
 
 theorem expr_single_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat)
-    (hact : ∀ q a j, (Spec.grammar st).action (specToks toks) .expressions pos.val q
+    (hact : ∀ q a j, (Spec.grammar st).action (specSrc src) (specToks toks) .expressions pos.val q
       (.alt 1 (.seq [.val (.node a), .tok j])) =
         .node (.tuple [a] .Load (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit .expression seeds pos.val) (he : EndsEof toks) (hr : Room toks)
@@ -180,7 +180,7 @@ theorem expr_single_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
     (hT : RuleSpec st toks src .expression expression.parse_expression y) :
     AltSpec st toks src seeds pos exprSingleFn y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n exprSingleAlt) f
-      (fun nodes t hit => ActQ st (specToks toks) .expressions pos.val nodes (.alt 1 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .expressions pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   unfold exprSingleFn
   unfold expression.expressions_single
@@ -290,12 +290,12 @@ theorem expressions_not_leftRec (st : Spec.Stubs) :
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem expressions_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p : Nat) :
-    (∀ q a items o, (Spec.grammar st).action toks .expressions p q
+    (∀ q a items o, (Spec.grammar st).action src toks .expressions p q
       (.alt 0 (.seq [.val (.node a), .list items, .opt o])) =
         .node (.tuple (a :: Spec.seconds items) .Load (Spec.extra toks p q))) ∧
-    (∀ q a j, (Spec.grammar st).action toks .expressions p q
+    (∀ q a j, (Spec.grammar st).action src toks .expressions p q
       (.alt 1 (.seq [.val (.node a), .tok j])) = .node (.tuple [a] .Load (Spec.extra toks p q))) ∧
-    (∀ q v, (Spec.grammar st).action toks .expressions p q (.alt 2 (.seq [.val (.node v)])) = .node v) := by
+    (∀ q v, (Spec.grammar st).action src toks .expressions p q (.alt 2 (.seq [.val (.node v)])) = .node v) := by
   refine ⟨fun q a items o => ?_, fun q a j => ?_, fun q v => ?_⟩
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.expressionsAction, Spec.starExpressionsAction]
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.expressionsAction, Spec.starExpressionsAction]

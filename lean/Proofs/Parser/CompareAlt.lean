@@ -34,7 +34,7 @@ theorem compare_means (l : View) (id left : tree.NodeId) (opsl : tree.CmpOperato
 
 theorem compare_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat)
-    (hact : ∀ q a pairs, (Spec.grammar st).action (specToks toks) .comparison pos.val q
+    (hact : ∀ q a pairs, (Spec.grammar st).action (specSrc src) (specToks toks) .comparison pos.val q
       (.alt 0 (.seq [.val (.node a), .list pairs])) =
         .node (.compare a (Spec.cmpOps pairs) (Spec.cmpExprs pairs) (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit .bitwise_or seeds pos.val) (hfitP : SeedsFit .compare_op_bitwise_or_pair seeds pos.val)
@@ -44,7 +44,7 @@ theorem compare_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
     (hP : PairSpec st toks src .compare_op_bitwise_or_pair expression.parse_compare_op_bitwise_or_pair y) :
     AltSpec st toks src seeds pos compareFn y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n cmpAlt) f
-      (fun nodes t hit => ActQ st (specToks toks) .comparison pos.val nodes (.alt 0 t) hit) := by
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .comparison pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold compareFn
   unfold expression.compare

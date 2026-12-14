@@ -95,7 +95,7 @@ variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
 
 def roundOf (r : Spec.Rule) (p : Nat) : Nat → Spec.Res Spec.Value → Option (Spec.Res Spec.Value) :=
   fun n b => (Spec.exec src toks (Spec.run (Spec.grammar st) src toks n [(r, p, b)]) [(r, p, b)]
-    ((Spec.grammar st).body r) p).map (Spec.ruleRes (Spec.grammar st) toks r p)
+    ((Spec.grammar st).body r) p).map (Spec.ruleRes (Spec.grammar st) src toks r p)
 
 theorem roundOf_mono (r : Spec.Rule) (p : Nat) :
     ∀ n m b, n ≤ m → Spec.Le (roundOf st src toks r p n b) (roundOf st src toks r p m b) :=

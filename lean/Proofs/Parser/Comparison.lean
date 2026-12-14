@@ -17,10 +17,10 @@ theorem comparison_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .co
   simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
 
 theorem comparison_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p : Nat) :
-    (∀ q a pairs, (Spec.grammar st).action toks .comparison p q
+    (∀ q a pairs, (Spec.grammar st).action src toks .comparison p q
       (.alt 0 (.seq [.val (.node a), .list pairs])) =
         .node (.compare a (Spec.cmpOps pairs) (Spec.cmpExprs pairs) (Spec.extra toks p q))) ∧
-    (∀ q v, (Spec.grammar st).action toks .comparison p q (.alt 1 (.seq [.val (.node v)])) = .node v) := by
+    (∀ q v, (Spec.grammar st).action src toks .comparison p q (.alt 1 (.seq [.val (.node v)])) = .node v) := by
   refine ⟨fun q a pairs => ?_, fun q v => ?_⟩
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.comparisonAction]
   · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.comparisonAction,
