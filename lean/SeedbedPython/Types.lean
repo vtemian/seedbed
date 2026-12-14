@@ -777,7 +777,7 @@ structure parser.string.Field where
   format : Option tree.NodeId
 
 /-- [seedbed_python::parser::string::PairScan]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 505:0-509:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 502:0-506:1 -/
 structure parser.string.PairScan where
   index : Std.Usize
   named : Bool

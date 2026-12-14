@@ -511,7 +511,7 @@ def lastPairLoop (src : List Nat) (e : Nat) (raw : Bool) : Nat → Nat → Bool 
       match src[i]? with
       | none => last
       | some byte =>
-        if byte = 125 && named then lastPairLoop src e raw f (i + 1) false last
+        if byte = 125 && named then lastPairLoop src e raw f (i + 1) false (i + 1)
         else if byte = 123 || byte = 125 then
           let j := if e - i ≥ 2 then i + 2 else e
           lastPairLoop src e raw f j named j

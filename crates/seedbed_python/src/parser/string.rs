@@ -475,11 +475,8 @@ fn string_part(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> 
 }
 
 fn template_strings(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
-    let found = parse_tstring(source, state, pos, budget)?;
-    match found {
-        Some(_) => not_yet(),
-        None => no_match(),
-    }
+    parse_tstring(source, state, pos, budget)?;
+    no_match()
 }
 
 fn escape_end(source: &[u8], index: usize, end: usize, raw: bool, named: bool) -> (usize, bool) {
@@ -515,7 +512,7 @@ fn pair_step(source: &[u8], end: usize, raw: bool, scan: PairScan) -> PairScan {
         return PairScan {
             index: scan.index + 1,
             named: false,
-            last: scan.last,
+            last: scan.index + 1,
         };
     }
     if is_brace(byte) {

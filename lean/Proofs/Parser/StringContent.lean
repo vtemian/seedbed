@@ -233,7 +233,7 @@ theorem escape_end_eq (source : Slice U8) (index e : Usize) (raw named : Bool) (
 
 def pairModel (src : List Nat) (e : Nat) (raw : Bool) (i : Nat) (named : Bool) (last : Nat) (byte : Nat) :
     Nat × Bool × Nat :=
-  if byte = 125 && named then (i + 1, false, last)
+  if byte = 125 && named then (i + 1, false, i + 1)
   else if byte = 123 || byte = 125 then
     (if e - i ≥ 2 then i + 2 else e, named, if e - i ≥ 2 then i + 2 else e)
   else if byte = 92 then
