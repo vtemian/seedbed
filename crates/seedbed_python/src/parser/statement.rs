@@ -3,8 +3,13 @@ use alloc::vec::Vec;
 use super::action::{
     add_list, finish, node_range, seq_extend, singleton_range, singleton_seq, store_name,
 };
+use super::compound::{
+    parse_for_stmt, parse_if_stmt, parse_try_stmt, parse_while_stmt, parse_with_stmt,
+};
+use super::definition::{parse_class_def, parse_function_def};
 use super::expression::{parse_expression, parse_star_expressions, parse_yield_expr};
 use super::import::{parse_import_from, parse_import_name};
+use super::pattern::parse_match_stmt;
 use super::target::{
     parse_del_targets, parse_single_subscript_attribute_target, parse_single_target,
     parse_star_targets,
@@ -12,7 +17,7 @@ use super::target::{
 use super::type_param::parse_type_params;
 use super::{
     Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item, matched,
-    memoized, no_match, not_yet, optional, repeat_separated,
+    memoized, no_match, optional, repeat_separated,
 };
 use crate::error::ParseError;
 use crate::text::TextRange;
@@ -331,12 +336,103 @@ pub(super) fn parse_pass_stmt(
 }
 
 pub(super) fn parse_compound_stmt(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = compound_function_def(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = compound_if(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = compound_class_def(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = compound_with(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = compound_for(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = compound_try(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = compound_while(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_match_stmt(source, state, pos, budget)
+}
+
+fn compound_function_def(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwDef)
+        && !at(state, pos, TokenKind::At)
+        && !at(state, pos, TokenKind::KwAsync)
+    {
+        return no_match();
+    }
+    parse_function_def(source, state, pos, budget)
+}
+
+fn compound_if(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwIf) {
+        return no_match();
+    }
+    parse_if_stmt(source, state, pos, budget)
+}
+
+fn compound_class_def(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwClass) && !at(state, pos, TokenKind::At) {
+        return no_match();
+    }
+    parse_class_def(source, state, pos, budget)
+}
+
+fn compound_with(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwWith) && !at(state, pos, TokenKind::KwAsync) {
+        return no_match();
+    }
+    parse_with_stmt(source, state, pos, budget)
+}
+
+fn compound_for(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwFor) && !at(state, pos, TokenKind::KwAsync) {
+        return no_match();
+    }
+    parse_for_stmt(source, state, pos, budget)
+}
+
+fn compound_try(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwTry) {
+        return no_match();
+    }
+    parse_try_stmt(source, state, pos, budget)
+}
+
+fn compound_while(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::KwWhile) {
+        return no_match();
+    }
+    parse_while_stmt(source, state, pos, budget)
 }
 
 pub(super) fn parse_type_alias(

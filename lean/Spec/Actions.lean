@@ -68,6 +68,8 @@ inductive Node where
   | importAlias (target : Span) (asname : Option Span) (span : Span)
   | importStmt (names : List Node) (span : Span)
   | importFrom (source : Option Span) (names : List Node) (level : Nat) (span : Span)
+  | ifStmt (test : Node) (body orelse : List Node) (span : Span)
+  | whileStmt (test : Node) (body orelse : List Node) (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -1096,6 +1098,44 @@ def dottedNameAction (sp : Span) : PTree Value → Value
   | .alt 1 (.seq [.tok _]) => .node (.name .Load sp)
   | _ => .none
 
+def compoundStmtAction : PTree Value → Value
+  | .alt _ t => passOn t
+  | _ => .none
+
+def blockAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok _, .val (.nodes ns), .tok _]) => .nodes ns
+  | .alt 1 (.seq [.val (.nodes ns)]) => .nodes ns
+  | _ => .none
+
+def middles : List (PTree Value) → List Node
+  | [] => []
+  | .seq [_, .val (.node n), _] :: rest => n :: middles rest
+  | _ :: rest => middles rest
+
+def decoratorsAction : PTree Value → Value
+  | .alt 0 (.seq [.list items]) => .nodes (middles items)
+  | _ => .none
+
+def ifStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node t), .tok _, .val (.nodes b), .val (.node e)]) =>
+    .node (.ifStmt t b [e] sp)
+  | .alt 1 (.seq [.tok _, .val (.node t), .tok _, .val (.nodes b), .opt none]) =>
+    .node (.ifStmt t b [] sp)
+  | .alt 1 (.seq [.tok _, .val (.node t), .tok _, .val (.nodes b), .opt (some (.val (.nodes c)))]) =>
+    .node (.ifStmt t b c sp)
+  | _ => .none
+
+def elseBlockAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok _, .val (.nodes b)]) => .nodes b
+  | _ => .none
+
+def whileStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node t), .tok _, .val (.nodes b), .opt none]) =>
+    .node (.whileStmt t b [] sp)
+  | .alt 0 (.seq [.tok _, .val (.node t), .tok _, .val (.nodes b), .opt (some (.val (.nodes c)))]) =>
+    .node (.whileStmt t b c sp)
+  | _ => .none
+
 def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
   let sp := extra toks p q
   match r with
@@ -1223,13 +1263,18 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .dotted_as_names => importFromAsNamesAction t
   | .dotted_as_name => dottedAsNameAction toks sp t
   | .dotted_name => dottedNameAction sp t
-  | .compound_stmt
-  | .block
-  | .decorators | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
+  | .compound_stmt => compoundStmtAction t
+  | .block => blockAction t
+  | .decorators => decoratorsAction t
+  | .if_stmt => ifStmtAction sp t
+  | .elif_stmt => ifStmtAction sp t
+  | .else_block => elseBlockAction t
+  | .while_stmt => whileStmtAction sp t
+  | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
   | .parameters | .slash_no_default | .slash_with_default | .star_etc | .kwds
   | .param_no_default | .param_no_default_star_annotation | .param_with_default
   | .param_maybe_default | .param | .param_star_annotation | .annotation | .star_annotation
-  | .if_stmt | .elif_stmt | .else_block | .while_stmt | .for_stmt | .with_stmt | .with_item
+  | .for_stmt | .with_stmt | .with_item
   | .try_stmt | .except_block | .except_star_block | .finally_block | .match_stmt
   | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
   | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number

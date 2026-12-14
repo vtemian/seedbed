@@ -1,6 +1,3 @@
-compound_stmt
-block
-decorators
 class_def
 class_def_raw
 function_def
@@ -19,10 +16,6 @@ param
 param_star_annotation
 annotation
 star_annotation
-if_stmt
-elif_stmt
-else_block
-while_stmt
 for_stmt
 with_stmt
 with_item

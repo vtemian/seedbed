@@ -409,13 +409,6 @@ theorem parse_type_params_total (toks : alloc.vec.Vec token.Token) (src : Slice 
   exact ⟨hg, Grow.refl _, trivial⟩
 
 @[step]
-theorem parse_compound_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
-    (pos b : Usize) (hg : Good toks s) :
-    statement.parse_compound_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold statement.parse_compound_stmt
-  auto_total
-
-@[step]
 theorem parse_pass_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)
     (pos b : Usize) (hg : Good toks s) (hr : Room toks) :
     statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by

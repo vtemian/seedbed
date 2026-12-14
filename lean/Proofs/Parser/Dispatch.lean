@@ -22,14 +22,6 @@ elab "unfold_stubs" : tactic => do
           pure [next]
     | _ => pure ()
 
-theorem HitList.hitEnd {toks : alloc.vec.Vec token.Token} {pos : Usize}
-    {r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError}
-    (h : HitList toks pos r) : HitEnd toks pos r := by
-  rcases r with (_ | o) | e
-  · trivial
-  · exact ⟨h.1, h.2.1⟩
-  · trivial
-
 theorem HitPair.hitEnd {toks : alloc.vec.Vec token.Token} {pos : Usize}
     {r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId × alloc.vec.Vec tree.NodeId))) error.ParseError}
     (h : HitPair toks pos r) : HitEnd toks pos r := by

@@ -84,11 +84,11 @@ impl CompoundRule {
         budget: usize,
     ) -> Step<RuleValue> {
         match self {
-            Self::Block => from_node(compound::parse_block(source, state, pos, budget)),
-            Self::Decorators => from_node(compound::parse_decorators(source, state, pos, budget)),
+            Self::Block => from_nodes(compound::parse_block(source, state, pos, budget)),
+            Self::Decorators => from_nodes(compound::parse_decorators(source, state, pos, budget)),
             Self::IfStmt => from_node(compound::parse_if_stmt(source, state, pos, budget)),
             Self::ElifStmt => from_node(compound::parse_elif_stmt(source, state, pos, budget)),
-            Self::ElseBlock => from_node(compound::parse_else_block(source, state, pos, budget)),
+            Self::ElseBlock => from_nodes(compound::parse_else_block(source, state, pos, budget)),
             Self::WhileStmt => from_node(compound::parse_while_stmt(source, state, pos, budget)),
             Self::ForStmt => from_node(compound::parse_for_stmt(source, state, pos, budget)),
             Self::WithStmt => from_node(compound::parse_with_stmt(source, state, pos, budget)),

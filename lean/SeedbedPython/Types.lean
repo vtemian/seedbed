@@ -714,7 +714,7 @@ structure parser.Hit (T : Type _) where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::action::Shape]
-    Source: 'crates/seedbed_python/src/parser/action.rs', lines 164:0-168:1 -/
+    Source: 'crates/seedbed_python/src/parser/action.rs', lines 179:0-183:1 -/
 @[discriminant isize]
 inductive parser.action.Shape where
 | Constant : tree.Literal → Option tree.Literal → parser.action.Shape
@@ -744,7 +744,7 @@ structure parser.SlashWithDefault where
   names_with_defaults : alloc.vec.Vec parser.NameDefaultPair
 
 /-- [seedbed_python::parser::action::ArgumentParts]
-    Source: 'crates/seedbed_python/src/parser/action.rs', lines 265:0-271:1 -/
+    Source: 'crates/seedbed_python/src/parser/action.rs', lines 280:0-286:1 -/
 structure parser.action.ArgumentParts where
   slash_without_default : alloc.vec.Vec tree.NodeId
   slash_with_default : Option parser.SlashWithDefault
@@ -845,19 +845,19 @@ structure parser.string.Item where
   empty : Bool
 
 /-- [seedbed_python::parser::statement::NameSequence]
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 551:0-554:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 647:0-650:1 -/
 structure parser.statement.NameSequence where
   items : alloc.vec.Vec text.TextRange
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::statement::GatheredNames]
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 556:0-559:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 652:0-655:1 -/
 structure parser.statement.GatheredNames where
   list : tree.IdentifierList
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::statement::KeywordStatement]
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 23:0-35:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 28:0-40:1 -/
 @[discriminant isize]
 inductive parser.statement.KeywordStatement where
 | Return : parser.statement.KeywordStatement
@@ -952,6 +952,12 @@ structure parser.display.PairSequence where
   keys : alloc.vec.Vec (Option tree.NodeId)
   values : alloc.vec.Vec tree.NodeId
   «end» : Std.Usize
+
+/-- [seedbed_python::parser::compound::Branch]
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 11:0-14:1 -/
+structure parser.compound.Branch where
+  test : tree.NodeId
+  body : alloc.vec.Vec tree.NodeId
 
 /-- [seedbed_python::parser::dispatch::TypeParamRule]
     Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 878:0-885:1

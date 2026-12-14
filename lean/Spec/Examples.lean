@@ -12,16 +12,11 @@ def check (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome
 
 def testBody : Rule → Peg Rule
   | .slices => .choice [.seq [.ref .expression]]
-  | .compound_stmt => .choice [.seq [.tok .KwIf, .ref .named_expression, .tok .Colon,
-      .ref .simple_stmts]]
   | _ => Peg.never
 
-def testAction (_src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : PTree Value) : Value :=
-  let sp := extra toks p q
+def testAction (_src : List Nat) (_toks : List Tok) (r : Rule) (_p _q : Nat) (t : PTree Value) : Value :=
   match r, t with
   | .slices, .alt 0 (.seq [.val v]) => v
-  | .compound_stmt, .alt 0 (.seq [.tok _, .val (.node c), .tok _, .val (.nodes b)]) =>
-    .node (.ext "If" (c :: b) sp)
   | _, _ => .none
 
 def testStubs : Stubs where
@@ -324,7 +319,22 @@ example : (match checkStubs "[x async for y in z if w]" [(.Lsqb, 0, 1), (.Name, 
   decide +kernel
 
 example : (match checkStubs "if x: pass" [(.KwIf, 0, 2), (.Name, 3, 4), (.Colon, 4, 5), (.KwPass, 6, 10), (.Newline, 10, 10), (.EndOfFile, 10, 10)] with
-    | some (.matched (.node (.module [.ext "If" [.name .Load ⟨3, 4⟩, .pass ⟨6, 10⟩] ⟨0, 10⟩])) 6) => true
+    | some (.matched (.node (.module [.ifStmt (.name .Load ⟨3, 4⟩) [.pass ⟨6, 10⟩] [] ⟨0, 10⟩])) 6) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match checkStubs "if x:\n pass\nelse: pass" [(.KwIf, 0, 2), (.Name, 3, 4), (.Colon, 4, 5), (.Newline, 5, 6), (.Indent, 6, 7), (.KwPass, 7, 11), (.Newline, 11, 12), (.Dedent, 12, 12), (.KwElse, 12, 16), (.Colon, 16, 17), (.KwPass, 18, 22), (.Newline, 22, 23), (.EndOfFile, 23, 23)] with
+    | some (.matched (.node (.module [.ifStmt (.name .Load ⟨3, 4⟩) [.pass ⟨7, 11⟩] [.pass ⟨18, 22⟩] ⟨0, 22⟩])) 13) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match checkStubs "while x:\n pass\n" [(.KwWhile, 0, 5), (.Name, 6, 7), (.Colon, 7, 8), (.Newline, 8, 9), (.Indent, 9, 10), (.KwPass, 10, 14), (.Newline, 14, 15), (.Dedent, 15, 15), (.EndOfFile, 15, 15)] with
+    | some (.matched (.node (.module [.whileStmt (.name .Load ⟨6, 7⟩) [.pass ⟨10, 14⟩] [] ⟨0, 14⟩])) 9) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match checkStubs "if x:\n pass\nelse pass" [(.KwIf, 0, 2), (.Name, 3, 4), (.Colon, 4, 5), (.Newline, 5, 6), (.Indent, 6, 7), (.KwPass, 7, 11), (.Newline, 11, 12), (.Dedent, 12, 12), (.KwElse, 12, 16), (.KwPass, 17, 21), (.Newline, 21, 22), (.EndOfFile, 22, 22)] with
+    | some .error => true
     | _ => false) = true := by
   decide +kernel
 
