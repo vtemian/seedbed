@@ -127,13 +127,18 @@ def Rule.written : Rule → Option (Peg Rule)
   | .dotted_as_names => some Body.dotted_as_names
   | .dotted_as_name => some Body.dotted_as_name
   | .dotted_name => some Body.dotted_name
-  | .compound_stmt
-  | .block
-  | .decorators | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
+  | .compound_stmt => some Body.compound_stmt
+  | .block => some Body.block
+  | .decorators => some Body.decorators
+  | .if_stmt => some Body.if_stmt
+  | .elif_stmt => some Body.elif_stmt
+  | .else_block => some Body.else_block
+  | .while_stmt => some Body.while_stmt
+  | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
   | .parameters | .slash_no_default | .slash_with_default | .star_etc | .kwds
   | .param_no_default | .param_no_default_star_annotation | .param_with_default
   | .param_maybe_default | .param | .param_star_annotation | .annotation | .star_annotation
-  | .if_stmt | .elif_stmt | .else_block | .while_stmt | .for_stmt | .with_stmt | .with_item
+  | .for_stmt | .with_stmt | .with_item
   | .try_stmt | .except_block | .except_star_block | .finally_block | .match_stmt
   | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
   | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number

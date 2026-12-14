@@ -1,7 +1,8 @@
 use alloc::vec::Vec;
 
 use super::{
-    NameDefaultPair, Parser, SlashWithDefault, StarEtc, Step, end_offset, matched, start_offset,
+    NameDefaultPair, Parser, SlashWithDefault, StarEtc, Step, end_offset, last_solid_end, matched,
+    start_offset,
 };
 use crate::error::ParseError;
 use crate::text::TextRange;
@@ -120,6 +121,20 @@ fn has_float_mark(source: &[u8], start: usize, end: usize) -> bool {
 
 pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usize) -> Step<NodeId> {
     let node = add_node(state, kind, start, end)?;
+    matched(node, end)
+}
+
+pub(super) fn finish_solid(
+    state: &mut Parser,
+    kind: NodeKind,
+    start: usize,
+    end: usize,
+) -> Step<NodeId> {
+    let range = TextRange {
+        start: start_offset(state, start),
+        end: last_solid_end(state, end, start),
+    };
+    let node = state.arena.push(Node { kind, range })?;
     matched(node, end)
 }
 

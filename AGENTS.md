@@ -295,7 +295,11 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   `InvalidSyntax` itself yet, so there is no state to track a furthest token in.
 - `parse` refuses a token list that is empty or does not end with `EndOfFile`. Then every rule
   is entered at a position below `memo.len()`: a rule only steps past a token it has checked,
-  and no rule but `file` steps past `EndOfFile`.
+  and no rule but `file` steps past `EndOfFile`. `start_parser` also refuses a token list with
+  more than `MAX_TOKENS` (1431655765) significant tokens with `TooLarge`, the third conjunct of
+  `Room` (`3 * tokens.length <= U32.max`). That is a design decision of the run that wrote the
+  import rules, whose approval was relayed by the dispatcher and is not verified; it keeps the dot
+  count of `import_from` inside `u32`.
 - `MAX_DEPTH` is 800, measured so that `parse` fits in the smallest default stack, a 2 MiB
   spawned or `cargo test` thread, in a debug build, with more than half of it to spare. In
   debug, a level of plain parentheses costs 20 budget units and 21.6 KiB of stack (1106 bytes a
@@ -830,8 +834,10 @@ fn expression_without_walrus(
 A cut (`assignment_expression: NAME ':=' ~ expression`). After the cut a failure returns
 `no_match()` from the whole rule instead of trying a later alternative. This rule has one
 alternative, so the cut has no code of its own; no rule with a cut before a later alternative is
-written yet, and neither is a forced token (`&&':'`), which returns `Err(ParseError::InvalidSyntax { offset })`
-on a mismatch.
+written yet. A forced token (`&&':'`) is the helper `forced(state, pos, kind)` in `parser.rs`: it
+returns `Ok(pos + 1)` when the token is there and `Err(ParseError::InvalidSyntax { offset })`, the
+start of the token at `pos`, otherwise; `else_block` uses it, and `Agrees` maps that error to the
+specification's `.error`, offsets unchecked.
 
 ```rust
 pub(super) fn parse_assignment_expression(
@@ -1129,7 +1135,7 @@ and fails if the graph has a cycle. The theorem is about `pythonGrammar` only: a
 other stubs (`noMatchStubs`) has other leaders and needs its own ranks.
 
 `lean/Spec/Spine.lean` is hand-written: `Rule.written` has a `some Body.<rule>` arm for each rule
-the Rust writes in full (the 124: the 28 of the spine, the 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules and the six comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, the six argument rules `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs`, and the six `tstring` rules, `default`, the eleven lambda rules and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom` and `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target` and `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt` and `continue_stmt`, and the six rules `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt` and `type_alias`, and the nine import rules `import_stmt`, `import_name`, `import_from`, `import_from_targets`, `import_from_as_names`, `import_from_as_name`, `dotted_as_names`, `dotted_as_name` and `dotted_name`) and `none` for the rest, the stubs, which `Rule.written` lists by name with no catch-all; `Rule.isStub`,
+the Rust writes in full (the 131: the 28 of the spine, the 11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules and the six comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, the six argument rules `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs`, and the six `tstring` rules, `default`, the eleven lambda rules and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom` and `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target` and `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt` and `continue_stmt`, and the six rules `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt` and `type_alias`, and the nine import rules `import_stmt`, `import_name`, `import_from`, `import_from_targets`, `import_from_as_names`, `import_from_as_name`, `dotted_as_names`, `dotted_as_name` and `dotted_name`, and the seven branch rules `compound_stmt`, `block`, `decorators`, `if_stmt`, `elif_stmt`, `else_block` and `while_stmt`) and `none` for the rest, the stubs, which `Rule.written` lists by name with no catch-all; `Rule.isStub`,
 `spine` and `noMatchBodies` build `Spec.grammar st` from it (see Stubs under Proof template).
 `lean/Spec/Phase1.lean` keeps the 28 hand bodies of Phase 1 as `Spec.Phase1.<rule>`, copied from
 `lean/Spec/Grammar.lean` at `ce4915d` with only the parameter `{X : Type}` removed (`Rule X` is now
@@ -1144,6 +1150,11 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
   through `invalid_kvpair`, so in pegen the alternative either fails or raises. The spec cannot
   express a failing action, so it drops the alternative: at that position `dict` gives no match
   where pegen raises `.error`. Not observed to change which files are accepted.
+- The branch rules skip `invalid_if_stmt`, `invalid_elif_stmt`, `invalid_else_stmt`,
+  `invalid_while_stmt` and `invalid_block`, like every `invalid_*` alternative; each only raises
+  "expected ':'" or "expected an indented block" on input the valid alternatives also refuse, so
+  acceptance does not change; only the offset of `InvalidSyntax` (the start of the first statement
+  that failed) differs from CPython's.
 - `f"{x:\N{DIGIT ONE}a}"` is a `JoinedStr` here where CPython gives a bare `Constant` for the
   specification; the t-string version `t"{x:\N{DIGIT ONE}a}"` matches CPython. Known open
   difference of the f-string rules.
@@ -1175,7 +1186,7 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
 strong induction on the budget, `AllSpec` (one field per proved rule) from the step lemmas, and
 each `parse_<rule>_spec` is a field of `allSpec`. They are generic in `st : Spec.Stubs`, under
-`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 2 stub functions meets its
+`Room toks` and `StubsAgree st toks src` (`StubsAgree.lean`: each of the 7 stub functions meets its
 spec kind; `stubsAgree_noMatch` proves it at `Spec.noMatchStubs`, where the Rust stubs return "no
 match"). The whole-file statements are `parse_file_correct_of_stubs`, `parse_file_correct`,
 `tokenize_then_parse_correct` and `parse_file_no_too_deep` (`File*.lean`). Known gaps are listed at
@@ -1377,7 +1388,7 @@ action are), then the raw step, then the wrapper. Statements are in the files na
   `_total` lemma with its `Returns` or `AllD` entry in place of the stub's `parse_<rule>_total` in
   `Helpers.lean`, and the name off `pending_functions.txt`. To add a stub that a written
   rule newly calls: add a field `<stub> : ∀ b, <Kind> st toks src .<stub> <Ns>.parse_<stub> b`
-  to `StubsAgree` (`RuleSpec` for a `NodeId` rule, `StmtSpec` for `compound_stmt`, `PairSpec` for
+  to `StubsAgree` (`RuleSpec` for a `NodeId` rule, `StmtSpec` for a compound statement, which may end after a `Dedent`, `PairSpec` for
   `compare_op_bitwise_or_pair`, `ArgsSpec` for `arguments`; a new return type needs a new
   variant), and prove it in `stubsAgree_noMatch` with the matching instance of `StubsNoMatch.lean`:
   `stub_rule_spec toks src .<stub> rfl <Ns>.parse_<stub> (fun _ _ _ _ => by simp [<Ns>.parse_<stub>,
@@ -1481,12 +1492,26 @@ Known gaps:
 - `finish` and `end_offset` end a NON-empty match at the end of token `end - 1` even when that token
   is layout (`Dedent`, `Newline`, `EndOfFile`), whereas `Spec.extra` and CPython end a node at the
   last non-layout token. The two agree while no written rule ends on layout; they diverge once one
-  does (`block`, ending on `Dedent`). When compound statements are written, call `last_solid_end`
-  for every match, and re-prove the `finish` lemmas.
-- `block` will be memoised, return a list and end after a `Dedent`: `MemoSolid` ("a memoised match
-  never ends right after a layout token") and the `NodeId`-only memo entries must change then, and
-  every lemma that mentions them: `MemoSolid` is defined in `Step.lean` and appears in 23 files
-  today (`grep -l MemoSolid lean/Proofs/Parser`).
+  does. `block` ends on `Dedent`, and so do the compound statements that contain one: they are
+  built with `finish_solid` (`parser/action.rs`), which gives the node the range from the start of
+  token `start` to `last_solid_end(state, end, start)` and returns `matched(node, end)`, where `end`
+  is the index after the block's `Dedent`. `finish` itself was not changed (about 70 proof callers
+  in 58 files): it is safe for every rule that uses it because none of them ends on layout. A
+  compound-statement rule must use `finish_solid`, and the proofs of `if_stmt`, `elif_stmt` and
+  `while_stmt` need a lemma that the node's range is `Spec.extra` (`last_solid_end_exact`,
+  `solidStop`) where the `finish` lemmas give `end_offset`. `Solid`/`MemoSolid` stay as they are,
+  because no memoised rule ends on layout: `block` is not memoised in Rust.
+- `block` is memoised in the specification (`Rule.memoised`) but not in the Rust, as `arguments`.
+  Without a memo, the specification's two alternatives of `if_stmt` and `elif_stmt` parse the same
+  `'if' named_expression ':' block` twice, which is exponential in the nesting (x1.8 a level, 53 ms
+  at 18 nested `if`). The Rust parses the head and the block once, then tries `elif_stmt`, and builds
+  `If` with `orelse = [elif]` if it matches; otherwise it tries `[else_block]`. That is the two
+  alternatives of the specification, because the block parse is deterministic and a forced-token
+  error of `elif_stmt` or `else_block` propagates in both. The step lemma has to show that equality.
+  `finish_solid` and the factored form are the only places where the Rust differs from the shape of
+  the grammar.
+- An `elif` chain is recursive (`elif_stmt` calls itself), one budget unit a link, so a chain of
+  more than 771 `elif` (770 with a final `else`) is `TooDeep`, where CPython accepts 1000 and more.
 - `Agrees` excuses `TooDeep` when the specification runs out of fuel at `b / 2`. The
   specification's fuel counts only nested rule calls (see Fuel and seeds under The grammar in
   Lean), and the Rust spends budget only in `descend`, never per round of `grow` or per item of
@@ -1510,6 +1535,7 @@ Known gaps:
   furthest token; the refusal pass computes it (`FileRefusal.lean`) and the spec says nothing about
   it.
 - `Means` does not check `Arg.arg` (the identifier range), `Arg.annotation` or the fields of `Arguments` beyond what `meaning` reads and the node spans; the Rust leaves `annotation` and `type_comment` as `None`.
+- `Means` checks an `If` and a `While` by their test, their body, their `orelse` and their span (`Node.ifStmt` and `Node.whileStmt`: the test node, the body's nodes, the `orelse`'s nodes, `Spec.extra`). A nested `elif` is an `orelse` of one `If` node whose own span is checked. Nothing else is left to check: `If` and `While` have no other field.
 - `Means` does not check `Name.id` of a dotted name (`import_from`'s module and `dotted_as_name`'s name are read from the node's range, which `meaning` maps to the span, so the range is checked, not an identifier text). For imports, the alias `name` and `asname` spans, the module span of `import_from` and its `level` (the dot count, a `Dot` token 1 and an `Ellipsis` 3) are checked.
 - `Means` does not check `Assign.type_comment` (the Rust leaves it `None`, and the specification's `TYPE_COMMENT` never matches), `AnnAssign.simple` beyond what `meaning` reads, the identifier text ranges of `Global` and `Nonlocal` (only the count and the existence of the slice are checked), `Name.id`, `Constant.kind` and `Module.type_ignores`, so a tree with the
   wrong identifier, kind or type-ignore list can still `Means` the spec's tree.
@@ -1827,12 +1853,29 @@ may stay in `Spec` namespaces for dot notation.
 
 ## Status
 
+Batch 49 (proofs of the branch rules): `parse_block_spec`, `parse_decorators_spec`,
+`parse_else_block_spec` are `ListSpec`, `parse_if_stmt_spec`, `parse_elif_stmt_spec`,
+`parse_while_stmt_spec` and `parse_compound_stmt_spec` are `StmtSpec`; all seven are fields of
+`AllSpec`, in `theorems.txt`, and left `pending_proofs.txt`. `StubsAgree` lost `compound_stmt` and
+gained `function_def`, `class_def`, `with_stmt`, `for_stmt`, `try_stmt` and `match_stmt` (7 fields
+with `type_params`). Those six are `StmtSpec`, not `RuleSpec`, because the real rules end after a
+`Dedent`; `compound_stmt` calls them through `StmtSpec`, which also lets a stub be replaced without
+changing `compound_stmt`'s proof. No statement of an existing top-level theorem changed.
+
+Batch 48 (the branch rules): `compound_stmt` (in `statement.rs`, where its stub was), `block`,
+`decorators`, `if_stmt`, `elif_stmt`, `else_block` and `while_stmt` (in `compound.rs`) are written,
+131 rules in all, 68 stubs. The new cycle `statement -> compound_stmt -> if_stmt -> block ->
+statements -> statement` costs 5 budget units a level (each rule calls `descend` once; the helpers
+`branch`, `block_indented`, `if_chain`, `compound_*` do not). Aeneas puts it in a second `mutual`
+block of 15 functions (605 lines), after the 268 of the expression cycle; `Funs.lean` is 24452
+lines, `Types.lean` 1310. See the Batch 48 entry in Proof cost for the measurements.
+
 The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alternatives in
 `python.gram`; a differential run of 24000 random programs against `ast.parse` found no
-difference. Alternatives that reach only stubs have no fixture: `compound_stmt`, the optional `type_params` of `type_alias`, and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
+difference. Alternatives that reach only stubs have no fixture: the alternatives of `compound_stmt` other than `if` and `while`, the optional `type_params` of `type_alias`, and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
 
-Every grammar rule has a `parse_<rule>` function (Batch 17): 124 written in full (the 28 of the spine, the
-11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs` the six `tstring` rules, `default` and the eleven lambda rules `lambdef`, `lambda_params`, `lambda_parameters`, `lambda_slash_no_default`, `lambda_slash_with_default`, `lambda_star_etc`, `lambda_kwds`, `lambda_param_no_default`, `lambda_param_with_default`, `lambda_param_maybe_default` and `lambda_param`, and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom`, `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target`, `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt`, `continue_stmt`, `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt`, `type_alias`, and the nine import rules), 75 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+Every grammar rule has a `parse_<rule>` function (Batch 17): 131 written in full (the 28 of the spine, the
+11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs` the six `tstring` rules, `default` and the eleven lambda rules `lambdef`, `lambda_params`, `lambda_parameters`, `lambda_slash_no_default`, `lambda_slash_with_default`, `lambda_star_etc`, `lambda_kwds`, `lambda_param_no_default`, `lambda_param_with_default`, `lambda_param_maybe_default` and `lambda_param`, and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom`, `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target`, `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt`, `continue_stmt`, `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt`, `type_alias`, and the nine import rules, and the seven branch rules), 68 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
 took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
 the proofs needed no change.
 
@@ -2645,5 +2688,29 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
   over a pushed token, which are statements about neighbouring list indices. In the parser: the
   memo invariant under seed growing (`Seeds`, `SeedsFit`, `rank`), and matching Rust's
   `grow_loop` with `Spec.growLoop` (`Grow.lean`).
+
+- Batch 48 (the branch rules, Rust and groundwork; the proofs are the next batch) Rust: `block` returns `Step<Vec<NodeId>>` (`block_indented`, else `simple_stmts`; `invalid_block` skipped), `else_block` the block's list (forced `:` through `forced`), `decorators` a `Vec<NodeId>` of expressions (`repeat_decorator`, `decorator`), `if_stmt` and `elif_stmt` share `if_chain` (`branch` parses `kw named_expression ':' block` once, `finish_if` builds the node), `while_stmt` uses `branch` and `finish_while`; `compound_stmt` has the eight alternatives as helpers `compound_function_def`, `compound_if`, `compound_class_def`, `compound_with`, `compound_for`, `compound_try`, `compound_while` (the lookaheads) and `parse_match_stmt`; it returns a `NodeId` (statement wraps it in a list), the stubs `function_def`, `class_def`, `with_stmt`, `for_stmt`, `try_stmt` and `match_stmt` are called, so `def`, `class`, `with`, `for`, `try` and `match` do not parse yet. `action.rs` gained `finish_solid`, `parser.rs` `forced`. Depth (debug, smallest stack on a spawned thread, deepest accepted input): 99 nested `if` (lexer limit) 487 KiB, 99 nested `while` 455, nested `if`/`else` 455, nested `if`/`elif` 566, an `elif` chain of 771 links 726 (about 0.9 KiB a link), `if (((x))):` 38 parentheses 870, `while` the same, a body `y = (((x)))` 39 parentheses 870, 38 under 4 nested `if` 870, 90 nested `if` then 16 parentheses 790 (60 nested, 24 parentheses: 822), 90 nested `if` then `x < (x < ...` 14 levels 790 and `x | (...` 16 levels 806, 60 nested and 23 binary levels 838: all under 1024 KiB, so `MAX_DEPTH` stays 800 and plain parentheses stay at 38; `deepest_accepted_branch_chains_fit_a_default_thread` in `parser.rs` pins them. Time, release (debug): 90 nested `if` with an error at the end 128 us (1.1 ms), 20 nested 100 us, an `if` followed by 5000 statements 4.3 ms (36 ms), an `if` with a 5000-statement block 4.0 ms (37 ms), 5000 sibling `if` 7.6 ms (68 ms), an `elif` chain of 700 1.2 ms (9 ms): linear. Fixtures: 58 under `resources/ast/branch`, 33 under `resources/reject/branch`; `tests/branch_rules.rs` (12 tests: node ranges end at the last statement, `elif` as the single `orelse` statement, the forced colon, decorators). The compound statements other than `if` and `while` are stubs, so no fixture holds one, and decorators are only tested with `parse_rule`. A differential run of 4300 random programs (nests of `if`/`elif`/`else`/`while`, one-line and block bodies, comments, blank lines, dedents to several levels, tabs or spaces, a missing final newline, and mutations that delete or insert tokens) against `ast.parse` found no difference in acceptance or in the tree with its ranges. Lean groundwork: `Rule.written` and `spineAction` arms, `Node.ifStmt` and `Node.whileStmt` (test, body, orelse, span), `compoundStmtAction`, `blockAction`, `decoratorsAction`, `ifStmtAction` (also for `elif_stmt`), `elseBlockAction` and `whileStmtAction`, `meaning` arms for `If` and `While` in `Bridge.lean`, ranks in `Step.lean` (`block` 48, `compound_stmt` 47, the branch rules and the stubs `function_def`, `class_def`, `with_stmt`, `for_stmt`, `try_stmt`, `match_stmt` 46, `decorators` 45), `Spec/Examples.lean` (the `If` example now uses the real rule, two more examples and a refused `else` without a colon). `lean/Proofs/Parser/Forced.lean` holds `SQ_forced`, `lift_forced`, `forced_miss` and `forced_miss_agree`, the specification side of the forced token. `compound_stmt` is a field of `StubsAgree`, so the proofs are red until the next batch: totality of the second mutual block (`AllD` and `parse_total` cover the 268 functions only; `parse_compound_stmt_total` in `Helpers.lean` still unfolds the old stub and no longer proves), `forced_spec`, the step lemmas, `Assembly.lean` and `stubsAgree_noMatch`.
+- Batch 49 (proofs of the branch rules): 19 new files in `lean/Proofs/Parser`, 3018 lines (`StmtBase`
+  71, `Forced` 45, `BranchSpec` 171, `BranchFinish` 227, `BranchBase` 254, `BranchTotal` 312,
+  `TopA` 48, `Block` 222, `ElseBlock` 210, `DecoratorLoop` 200, `DecoratorStep` 128,
+  `DecoratorsRule` 132, `WhileRule` 117, `WhileAlt` 131, `IfAlt` 50, `IfChain` 169, `IfRule` 51,
+  `CompoundAlt` 480, `Assembly` +57), each module building in 2 to 8 s alone (`lake env lean`,
+  imports included): `BranchTotal` 8, `CompoundAlt` 8, `Assembly` 7, `Block` 6. Design: the three
+  rules that may end on a `Dedent` (`if_stmt`, `elif_stmt`, `while_stmt`) and `compound_stmt` use
+  `StmtSpec`, whose `StmtEnd` says the match does not end right after `EndOfFile` where `RuleSpec`'s
+  `Solid` says it does not end after any layout token; the combinators of `RuleSpec` alternatives
+  were copied for it (`StmtBase`: `AltSpecS`, `RawSpecS`, `raw_of_altS`, `last_specS`,
+  `desc_stmt_step`; `CompoundAlt`: `ref_altS`, `pass_altS`, `orElse_specS`, `altChain_specS`,
+  `guard_pred_altS`, with the guards `guard1`, `guard2` and `guard3` for `&tok` and `&(a | b | c)`
+  and one equation per Rust helper `compound_*`). `finish_solid` (`BranchFinish`) is the one
+  place where a node's range is the last solid token (`Spec.extra`) rather than `end - 1`;
+  `finish` and every proof about it are unchanged. `forced_spec` (`BranchBase`) is the Rust side
+  of the forced `:` of `else_block` and `Forced` the specification side. Totality: the second
+  mutual block of 15 functions has its own structure `AllD2` and induction (`BranchTotal`, helper
+  lemmas in `BranchBase`), which takes the first block's `AllD` (268 functions) as a hypothesis;
+  the part of `Top.lean` that the two share moved to `TopA`, so `Top.lean` shrank. `block` is not
+  memoised in Rust, so `MemoSolid` and the memo entries are
+  unchanged. Mutual blocks: 268 functions and 15. `make translate` and the Lean build
+  were green before the proofs; the build of all three libraries took 8 s with everything cached.
 
 `attic/` holds an earlier throwaway spike built on ruff and oxc. Do not build on it.

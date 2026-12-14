@@ -77,6 +77,8 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
       | .Stmt (.ImportFrom m names level) => do
         let l ← level
         pure (.importFrom (m.map specSpan) (← many names) l.val sp)
+      | .Stmt (.If t b o) => do pure (.ifStmt (← one t) (← many b) (← many o) sp)
+      | .Stmt (.While t b o) => do pure (.whileStmt (← one t) (← many b) (← many o) sp)
       | .Alias a => some (.importAlias (specSpan a.name) (a.asname.map specSpan) sp)
       | .Stmt (.Delete targets) => (many targets).map (fun ts => .deleteStmt ts sp)
       | .Stmt (.Assert test msg) => do pure (.assertStmt (← one test) (← msg.mapM one) sp)

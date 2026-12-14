@@ -420,6 +420,16 @@ fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize {
     }
 }
 
+fn forced(state: &Parser, pos: usize, kind: TokenKind) -> Result<usize, ParseError> {
+    if at(state, pos, kind) {
+        Ok(pos + 1)
+    } else {
+        Err(ParseError::InvalidSyntax {
+            offset: start_offset(state, pos),
+        })
+    }
+}
+
 fn descend(state: &Parser, pos: usize, budget: usize) -> Result<usize, ParseError> {
     if budget == 0 {
         Err(ParseError::TooDeep {
@@ -1426,6 +1436,48 @@ mod tests {
             assert_eq!(outcome(&comparison_chain(operator, 35)), "ok");
             assert_eq!(outcome(&comparison_chain(operator, 36)), "too deep");
         }
+    }
+
+    fn elif_chain(count: usize, tail: &str) -> String {
+        format!("if x:\n pass\n{}{tail}", "elif x:\n pass\n".repeat(count))
+    }
+
+    fn nested_blocks(keyword: &str, depth: usize, body: &str) -> String {
+        let mut source = String::new();
+        for level in 0..depth {
+            source = format!("{source}{}{keyword} x:\n", " ".repeat(level));
+        }
+        source = format!("{source}{}{body}\n", " ".repeat(depth));
+        source
+    }
+
+    #[test]
+    fn deepest_accepted_branch_chains_fit_a_default_thread() {
+        assert_eq!(outcome(&elif_chain(771, "")), "ok");
+        assert_eq!(outcome(&elif_chain(772, "")), "too deep");
+        assert_eq!(outcome(&elif_chain(770, "else:\n pass\n")), "ok");
+        assert_eq!(outcome(&elif_chain(771, "else:\n pass\n")), "too deep");
+        for keyword in ["if", "while"] {
+            assert_eq!(outcome(&nested_blocks(keyword, 99, "pass")), "ok");
+            assert_eq!(outcome(&nested_blocks(keyword, 100, "pass")), "lex error");
+            assert_eq!(
+                outcome(&format!(
+                    "{keyword} {}:\n pass\n",
+                    "(".repeat(38) + "x" + &")".repeat(38)
+                )),
+                "ok"
+            );
+            assert_eq!(
+                outcome(&format!(
+                    "{keyword} {}:\n pass\n",
+                    "(".repeat(39) + "x" + &")".repeat(39)
+                )),
+                "too deep"
+            );
+        }
+        let inner = |count: usize| format!("y = {}x{}", "(".repeat(count), ")".repeat(count));
+        assert_eq!(outcome(&nested_blocks("if", 90, &inner(16))), "ok");
+        assert_eq!(outcome(&nested_blocks("if", 90, &inner(17))), "too deep");
     }
 
     #[test]
