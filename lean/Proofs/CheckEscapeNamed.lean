@@ -1,0 +1,137 @@
+import Proofs.CheckEscapeStep
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_python.checkpass
+
+theorem fixed_escape_eq (ok : Bool) (from_ width : Usize)
+    (h : ok = true → from_.val + width.val ≤ Usize.max) :
+    check.fixed_escape ok from_ width ⦃ r =>
+      EscEq r (Spec.Check.fixedEscape ok (from_.val + width.val)) ⦄ := by
+  unfold check.fixed_escape
+  split
+  next hok =>
+    have := h hok
+    step as ⟨i, hi⟩
+    simp [EscEq, Spec.Check.fixedEscape, hok, hi]
+  next hok =>
+    simp only [WP.spec_ok]
+    have : ok = false := by simpa using hok
+    simp [EscEq, Spec.Check.fixedEscape, this]
+
+theorem wide_escape_eq (source : Slice U8) (from_ e : Usize) :
+    check.wide_escape source from_ e ⦃ r =>
+      EscEq r (Spec.Check.fixedEscape
+        (Spec.Check.hexRun (parser.specSrc source) from_.val e.val 8 &&
+          Spec.Check.unicodeRangeOk (parser.specSrc source) from_.val) (from_.val + 8)) ⦄ := by
+  unfold check.wide_escape
+  step with hex_run_eq source from_ e 8#usize as ⟨b, hb⟩
+  cases b with
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte, bind_ok]
+    step with fixed_escape_eq false from_ 8#usize (by simp) as ⟨r, hr⟩
+    rw [← hb, Bool.false_and]
+    exact hr
+  | true =>
+    simp only [↓reduceIte]
+    step with unicode_range_ok_eq source from_ as ⟨b2, hb2⟩
+    have hle := hexRun_true_le (parser.specSrc source) e.val 8 from_.val hb.symm (by decide)
+    step with fixed_escape_eq b2 from_ 8#usize (by intro _; scalar_tac) as ⟨r, hr⟩
+    rw [← hb, Bool.true_and, ← hb2]
+    exact hr
+
+theorem named_loop_eq (source : Slice U8) (e : Usize) (n : Nat) :
+    ∀ pos : Usize, e.val - pos.val = n →
+    check.named_escape_loop source e pos ⦃ r =>
+      ∀ f, e.val - pos.val ≤ f →
+        Spec.Check.seekClose (parser.specSrc source) e.val f pos.val = r.val ⦄ := by
+  induction n using Nat.strongRecOn with
+  | _ n ih =>
+  intro pos hn
+  unfold check.named_escape_loop
+  split
+  next hlt =>
+    step with byte_at_eq source pos as ⟨i, hi⟩
+    split
+    next hne =>
+      step as ⟨pos1, hpos1⟩
+      step with ih _ (by scalar_tac) pos1 rfl as ⟨r, hr⟩
+      rename_i f hf
+      obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by scalar_tac⟩
+      have hne' : ¬ i.val = 125 := by simpa [bne_iff_ne, u8_eq_iff] using hne
+      have hb : Spec.Check.byteAt (parser.specSrc source) pos.val ≠ 125 := by
+        rw [← hi]; exact hne'
+      have hlt' : pos.val < e.val := by scalar_tac
+      have hc : (decide (pos.val < e.val) && (Spec.Check.byteAt (parser.specSrc source) pos.val != 125)) = true := by
+        simp [hb, hlt']
+      rw [Spec.Check.seekClose]
+      simp only [hc, ↓reduceIte]
+      rw [← hpos1]
+      exact hr f' (by scalar_tac)
+    next hne =>
+      simp only [WP.spec_ok]
+      intro f hf
+      obtain ⟨f', rfl⟩ : ∃ f', f = f' + 1 := ⟨f - 1, by scalar_tac⟩
+      have hb : Spec.Check.byteAt (parser.specSrc source) pos.val = 125 := by
+        have h125 : i.val = 125 := by simpa [bne_iff_ne, u8_eq_iff] using hne
+        rw [← hi]; exact h125
+      rw [Spec.Check.seekClose]
+      simp [hb]
+  next hge =>
+    simp only [WP.spec_ok]
+    intro f hf
+    cases f with
+    | zero => simp [Spec.Check.seekClose]
+    | succ f =>
+      rw [Spec.Check.seekClose]
+      have : ¬ pos.val < e.val := by scalar_tac
+      simp [this]
+
+theorem named_escape_eq (source : Slice U8) (from_ e : Usize) :
+    check.named_escape source from_ e ⦃ r =>
+      EscEq r (Spec.Check.namedEscape (parser.specSrc source) from_.val e.val) ⦄ := by
+  unfold check.named_escape
+  split
+  next hge =>
+    simp only [WP.spec_ok]
+    have : e.val ≤ from_.val := by scalar_tac
+    simp [EscEq, Spec.Check.namedEscape, this]
+  next hlt =>
+    step with byte_at_eq source from_ as ⟨i, hi⟩
+    have hlt' : from_.val < e.val := by scalar_tac
+    split
+    next hne =>
+      simp only [WP.spec_ok]
+      have hne' : ¬ i.val = 123 := by simpa [bne_iff_ne, u8_eq_iff] using hne
+      have hb : Spec.Check.byteAt (parser.specSrc source) from_.val ≠ 123 := by
+        rw [← hi]; exact hne'
+      simp [EscEq, Spec.Check.namedEscape, hb]
+    next hne =>
+      have h123 : i.val = 123 := by simpa [bne_iff_ne, u8_eq_iff] using hne
+      have hb : Spec.Check.byteAt (parser.specSrc source) from_.val = 123 := by
+        rw [← hi]; exact h123
+      step as ⟨pos, hpos⟩
+      step with named_loop_eq source e _ pos rfl as ⟨p1, hp1⟩
+      have hs := hp1 e.val (by scalar_tac)
+      unfold Spec.Check.namedEscape
+      simp only [hb, hlt', ge_iff_le, Nat.not_le.mpr, decide_false, Bool.false_or, bne_self_eq_false,
+        Bool.false_eq_true, ↓reduceIte, ← hpos, hs]
+      split
+      next hp =>
+        have hp' : p1.val < e.val := by scalar_tac
+        step as ⟨i1, hi1⟩
+        split
+        next hg =>
+          step as ⟨i2, hi2⟩
+          have c : p1.val < e.val ∧ pos.val < p1.val := ⟨hp', by scalar_tac⟩
+          simp only [c, EscEq]
+          scalar_tac
+        next hg =>
+          simp only [WP.spec_ok]
+          have c : ¬ (p1.val < e.val ∧ p1.val > pos.val) := by scalar_tac
+          simp [c, EscEq]
+      next hp =>
+        simp only [WP.spec_ok]
+        have c : ¬ (p1.val < e.val ∧ p1.val > pos.val) := by scalar_tac
+        simp [c, EscEq]
+
+end seedbed_python.checkpass

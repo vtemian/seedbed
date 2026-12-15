@@ -218,3 +218,9 @@ parse_keyword_pattern_spec
 check_mixed_bytes_correct
 check_conversions_correct
 check_int_digits_correct
+escape_step_eq
+scan_escapes_eq
+string_escapes_eq
+escape_token_eq
+escape_iff
+check_escapes_correct
