@@ -1883,7 +1883,7 @@ may stay in `Spec` namespaces for dot notation.
   `resources/ast/checks/<kind>__<n>.py` (143 files, the same kinds) are valid near-misses compared
   tree for tree. `make ast ONLY=checks` runs both. `check.rs` has unit tests, and the specification
   has its examples (Check pass).
-- Known gaps that no fixture may cover yet: more than 40 nested parentheses, 37 nested brackets or 39 nested comprehension target parentheses (`MAX_DEPTH`; CPython
+- Known gaps that no fixture may cover yet: nested parentheses beyond 38 to 40, nested brackets beyond 36 to 37 or comprehension target parentheses beyond 39, the count depending on the position (`MAX_DEPTH`; CPython
   accepts 200); decoded string values, `\N{name}` lookups and what only `compile` refuses (see Check
   pass).
 - A test belongs in an existing file when one covers the behaviour.
@@ -1935,8 +1935,8 @@ the timers. The script then times `ast.parse` on the same bytes, best of 7 runs,
 example prints integer nanoseconds only, since float arithmetic is forbidden in the workspace lints.
 
 Measured on 2026-12-16, Apple M1 Max (10 cores), macOS 27.0.1, release profile (`lto = "fat"`,
-`codegen-units = 1`), rustc 1.96.0, python 3.14.7, on a machine shared with other work (load average 7 to 9
-on 10 cores during the runs, from other work). 1863 files of 1870 (the 7 others are refused by
+`codegen-units = 1`), rustc 1.96.0, python 3.14.7, on a machine shared with other work (load average at the start of the runs 7 to 9 on 10 cores, from other
+work; the 5 and 15 minute averages, 22 and 44, were inflated by my own translation and Lean build just before). 1863 files of 1870 (the 7 others are refused by
 both or by design), 36.54 MB, 6.41 million tokens (every token kind counted, comments and newlines included).
 Two runs in a row gave the figures below within 1 percent for the seedbed stages and 5 percent for Python:
 
@@ -1946,7 +1946,7 @@ Two runs in a row gave the figures below within 1 percent for the seedbed stages
 | `parse` | 1201 | 30.4 | 5.3 |
 | `check` | 76 | 480 | 84 |
 | `tokenize` + `parse_checked` | 1494 | 24.5 | 4.3 |
-| `ast.parse` (CPython 3.14.7) | 3825 to 4029 | 9.1 to 9.6 | not measured |
+| `ast.parse` (CPython 3.14.7) | 3800 to 4100 | 9.0 to 9.6 | not measured |
 
 So the whole of seedbed (tokens, tree and check pass) is about 2.6 to 2.7 times faster than `ast.parse`
 on the same files, the check pass costs about 6 percent of `parse`, and `parse` is 80 percent of the
@@ -1979,7 +1979,9 @@ What is proved, in plain words:
 
 - The tokenizer never panics, its tokens cover the source with only blank gaps between them (so the
   source can be rebuilt), and its result, errors and offsets included, is exactly what the Lean
-  specification of the lexical rules computes (`tokenize_correct`).
+  specification of the lexical rules computes (`tokenize_correct`). Parts of that specification (the
+  main loop, the indentation procedure and the f-string steps) are declared mirrors of the Rust, so for
+  them the theorem certifies a change of representation, not agreement with an independent description.
 - The parser never panics, and for every rule and every input its answer (match and where it ends, no
   match, hard error, or too deep) agrees with the specification, a PEG semantics of `python.gram` with
   CPython's tree actions. For a whole file (`parse_file_correct`) the tree it returns means the tree the
@@ -1989,8 +1991,9 @@ What is proved, in plain words:
 
 What is only tested, not proved:
 
-- That the lexical specification agrees with CPython's tokenizer, and that the grammar specification
-  (the generated grammar and the hand-written actions) agrees with CPython's parser. The oracle is
+- That the lexical specification agrees with CPython's tokenizer, that the grammar specification
+  (the generated grammar and the hand-written actions) agrees with CPython's parser, and that the six
+  checks of `lean/Spec/Checks.lean` are CPython's action refusals. The oracle is
   python3.14: the fixtures, the standard library corpus and differential runs of generated programs.
 - The offsets in errors (they are the start of the first unparsed statement or token, not CPython's), and
   error messages (there are none).
@@ -2004,7 +2007,10 @@ Where seedbed differs from CPython (details in the Tokens, Check pass and Known 
   `parse`.
 - Refused here by design: source that is not UTF-8 and every encoding declaration but UTF-8, a lone `!`
   outside a replacement field, `<>` (so `barry_as_FLUFL` is not supported), U+FEFF anywhere but as a
-  leading byte order mark.
+  leading byte order mark, a bytes literal holding a byte at or above `0x80` (`b'é'`, which CPython refuses
+  only in `compile`), and a token list of more than 1431655765 significant tokens (`TooLarge`). The
+  encoding declaration is read on lines that end at `\n` only, as `tokenize.detect_encoding` does, where
+  the interpreter also ends a line at a lone `\r`.
 - Accepted here, refused by CPython's `ast.parse`: `\N{name}` with an unknown name and non-ASCII names in
   a conversion or a `__future__` import (the check pass does not do NFKC or the Unicode name database).
 - Accepted by both, refused only by `compile`: duplicate parameter names, `case [*a, *b]`, duplicate
@@ -2424,7 +2430,7 @@ the step lemmas, the 199 `parse_<rule>_spec`,
   not proved. That the specification agrees with CPython is tested, not proved: the examples in `lean/Spec/Lexical/`, `make tokens` and
   `make corpus-tokens`.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
-  wider than `u32`, and room for two more tokens) and every budget, each of the 291 functions that
+  wider than `u32`, and room for two more tokens) and every budget, each of the 294 functions that
   `Returns` lists (the rules on the two recursion cycles and their helpers) returns; the arena only grows by appending, the memo keeps its
   length, and every match ends inside the token list and names a node in the arena.
   `parse_file_total` is the same for `parse_file`.
@@ -2476,11 +2482,11 @@ the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs)
 Final figures, counted on 2026-12-16 on the tree after Batch 72 (`wc -l` per tracked file; "outside
 tests" stops each Rust file at its first `#[cfg(test)]` line).
 
-- Rust in the verified crate `crates/seedbed_python/src`: 33 files, 17415 lines outside tests (20698 in
+- Rust in the verified crate `crates/seedbed_python/src`: 33 files, 17387 lines outside tests (20665 in
   all). 3147 lines are generated (`tree.rs`, `lexer/xid.rs`, `parser/dispatch.rs`). `check.rs` is 1150
   lines outside tests (1579 in all). Tests and examples outside `src`: 23 files and 6248 lines under
-  `tests/`, 3 examples (`tokens`, `tree` and `bench`). The crate has 456
-  `#[test]` functions in all. Tools: 12 files in `tools/`, 2344 lines of Python and shell.
+  `tests/`, 3 examples (`tokens`, `tree` and `bench`). The crate has 422
+  `#[test]` functions in all. Tools: 13 files in `tools/`, 2415 lines of Python and shell.
 - Fixtures: 1897 files in `resources/ast` (26 groups), 868 in `resources/reject` (25 groups), 67 in
   `resources/tokens` and 74 in `resources/tokens_reject`.
 - Generated Lean, `lean/SeedbedPython`: 34616 lines (`Funs.lean` 33097, `Types.lean` 1519). The
@@ -2507,8 +2513,9 @@ tests" stops each Rust file at its first `#[cfg(test)]` line).
   - So a cold `make verify` is about 1160 s wall (19 minutes), about 4900 s user and 1030 s system. A
     change to any Rust file of the verified crate regenerates `Funs.lean` and rebuilds everything that
     imports it, which is most of the proofs; a change that touches only Lean files rebuilds only what
-    depends on them. Warm, with nothing changed, `make verify` is the translation (182 s) plus a few
-    seconds of `lake build`.
+    depends on them. Warm, with the Lean built, `make check` (everything the pre-commit hook runs) took 249 s wall,
+    1265 s user and 32 s system for a commit that changed no Rust under `src` and no Lean; the
+    translation is 182 s of it and `lake build` a few seconds.
   - The slowest modules cold (Built times): `SeedbedPython.Funs` 195 s, `Spec.CheckExamples` 158 s,
     `Spec.CheckExamplesComplex` 127 s, `Spec.CheckExamplesFuture` 97 s, `Spec.Examples` 83 s,
     `Spec.CheckExamplesEscape` 69 s, `Proofs.Parser.TotalB` 48 s, `Proofs.Parser.TotalA` 46 s,
