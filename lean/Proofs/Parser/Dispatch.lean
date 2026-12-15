@@ -73,6 +73,8 @@ attribute [step] parse_file_total parse_star_expressions_total parse_star_expres
   parse_type_alias_total parse_import_stmt_total parse_import_name_total parse_import_from_total
   parse_import_from_targets_total parse_import_from_as_names_total parse_import_from_as_name_total
   parse_dotted_as_names_total parse_dotted_as_name_total parse_dotted_name_total
+  parse_type_params_total parse_type_param_seq_total parse_type_param_total
+  parse_type_param_bound_total parse_type_param_default_total parse_type_param_starred_default_total
   parse_with_item_total
 
 @[step]

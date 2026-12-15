@@ -1,0 +1,1 @@
+def f[not](): pass

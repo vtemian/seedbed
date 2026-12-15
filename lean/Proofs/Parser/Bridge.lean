@@ -93,6 +93,10 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
       | .Stmt (.ClassDef nm bases kws body decs tps) => do
         pure (.classDef (specSpan nm) (← many bases) (← many kws) (← many body)
           (← many decs) (← many tps) sp)
+      | .TypeParam (.TypeVar nm b d) => do
+        pure (.typeVar (specSpan nm) (← b.mapM one) (← d.mapM one) sp)
+      | .TypeParam (.TypeVarTuple nm d) => do pure (.typeVarTuple (specSpan nm) (← d.mapM one) sp)
+      | .TypeParam (.ParamSpec nm d) => do pure (.paramSpec (specSpan nm) (← d.mapM one) sp)
       | .WithItem w => do pure (.withItem (← one w.context_expr) (← w.optional_vars.mapM one) sp)
       | .Stmt (.Try b h o f) => do
         pure (.tryStmt (← many b) (← many h) (← many o) (← many f) sp)

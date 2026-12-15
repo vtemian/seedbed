@@ -98,6 +98,12 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_dotted_as_names := parse_dotted_as_names_total toks b hr ih',
       parse_dotted_as_name := parse_dotted_as_name_total toks b hr ih',
       parse_dotted_name := parse_dotted_name_total toks b hr ih',
+      parse_type_params := parse_type_params_total toks b hr ih',
+      parse_type_param_seq := parse_type_param_seq_total toks b hr ih',
+      parse_type_param := parse_type_param_total toks b hr ih',
+      parse_type_param_bound := parse_type_param_bound_total toks b hr ih',
+      parse_type_param_default := parse_type_param_default_total toks b hr ih',
+      parse_type_param_starred_default := parse_type_param_starred_default_total toks b hr ih',
       parse_compare_op_bitwise_or_pair := parse_compare_op_bitwise_or_pair_total toks b hr ih',
       compare_pair := fun src s pos which hg hp => compare_pair_total toks b hr ih' src s pos which hg hp,
       parse_strings := parse_strings_total toks b hr ih',
@@ -280,6 +286,24 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → import.dotted_name_extend src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   dotted_name_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → import.dotted_name_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_type_params : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → type_param.parse_type_params src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄
+  parse_type_param_seq : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → type_param.parse_type_param_seq src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄
+  parse_type_param : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → type_param.parse_type_param src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_type_param_bound : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → type_param.parse_type_param_bound src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_type_param_default : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → type_param.parse_type_param_default src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_type_param_starred_default : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → type_param.parse_type_param_starred_default src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  type_var : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → type_param.type_var src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  type_var_tuple : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → type_param.type_var_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  param_spec : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → type_param.param_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_compare_op_bitwise_or_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   compare_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Compare), Good toks s →
@@ -736,6 +760,15 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     targets_plain := fun src s pos hg hp => targets_plain_total toks b src s pos hg hD hr hp,
     dotted_name_extend := fun src s pos hg hp => dotted_name_extend_total toks b src s pos hg hD hr hp,
     dotted_name_raw := fun src s pos hg hp => dotted_name_raw_total toks b src s pos hg hD hr hp,
+    parse_type_params := hD.parse_type_params,
+    parse_type_param_seq := hD.parse_type_param_seq,
+    parse_type_param := hD.parse_type_param,
+    parse_type_param_bound := hD.parse_type_param_bound,
+    parse_type_param_default := hD.parse_type_param_default,
+    parse_type_param_starred_default := hD.parse_type_param_starred_default,
+    type_var := fun src s pos hg hp => type_var_total toks b src s pos hg hD hr hp,
+    type_var_tuple := fun src s pos hg hp => type_var_tuple_total toks b src s pos hg hD hr hp,
+    param_spec := fun src s pos hg hp => param_spec_total toks b src s pos hg hD hr hp,
     parse_compare_op_bitwise_or_pair := hD.parse_compare_op_bitwise_or_pair,
     compare_pair := hD.compare_pair,
     star_expressions_single := fun src s pos hg hp => star_expressions_single_total toks b src s pos hg hD hr hp,

@@ -34,9 +34,3 @@ class_pattern
 positional_patterns
 keyword_patterns
 keyword_pattern
-type_params
-type_param_seq
-type_param
-type_param_bound
-type_param_default
-type_param_starred_default

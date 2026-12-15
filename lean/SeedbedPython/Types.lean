@@ -773,7 +773,7 @@ structure parser.Sequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 123:0-134:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 123:0-135:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -786,6 +786,7 @@ inductive parser.Separated where
 | CommaDottedAsName : parser.Separated
 | CommaImportFromAsName : parser.Separated
 | CommaWithItem : parser.Separated
+| CommaTypeParam : parser.Separated
 
 /-- [seedbed_python::parser::Memoized]
     Source: 'crates/seedbed_python/src/parser.rs', lines 71:0-94:1 -/
@@ -1382,7 +1383,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 136:0-148:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 137:0-149:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1405,7 +1406,7 @@ inductive parser.RuleValue where
 | Operator : tree.Operator → parser.RuleValue
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 150:0-154:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 151:0-155:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree

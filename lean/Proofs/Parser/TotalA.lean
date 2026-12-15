@@ -1,4 +1,4 @@
-import Proofs.Parser.ImportTotal
+import Proofs.Parser.TypeParamTotal
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser

@@ -899,7 +899,7 @@ impl TypeParamRule {
                 from_nodes(type_param::parse_type_params(source, state, pos, budget))
             }
             Self::TypeParamSeq => {
-                from_node(type_param::parse_type_param_seq(source, state, pos, budget))
+                from_nodes(type_param::parse_type_param_seq(source, state, pos, budget))
             }
             Self::TypeParam => from_node(type_param::parse_type_param(source, state, pos, budget)),
             Self::TypeParamBound => from_node(type_param::parse_type_param_bound(

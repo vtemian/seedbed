@@ -160,6 +160,12 @@ def Rule.written : Rule → Option (Peg Rule)
   | .function_def => some Body.function_def
   | .function_def_raw => some Body.function_def_raw
   | .func_type_comment => some Body.func_type_comment
+  | .type_params => some Body.type_params
+  | .type_param_seq => some Body.type_param_seq
+  | .type_param => some Body.type_param
+  | .type_param_bound => some Body.type_param_bound
+  | .type_param_default => some Body.type_param_default
+  | .type_param_starred_default => some Body.type_param_starred_default
   | .match_stmt
   | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
   | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number
@@ -168,8 +174,7 @@ def Rule.written : Rule → Option (Peg Rule)
   | .group_pattern | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
   | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
   | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
-  | .keyword_patterns | .keyword_pattern | .type_params | .type_param_seq
-  | .type_param | .type_param_bound | .type_param_default | .type_param_starred_default => none
+  | .keyword_patterns | .keyword_pattern => none
 
 def Rule.isStub (r : Rule) : Bool := r.written.isNone
 
