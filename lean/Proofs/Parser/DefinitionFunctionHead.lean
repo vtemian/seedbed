@@ -39,27 +39,27 @@ def fnFromDef (source : Slice U8) (state : Parser) (pos x def_ : Usize) (is_asyn
     let r ← no_match tree.NodeId
     ok (r, state)
 
-theorem fn_from_def_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem fn_from_def_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (pos x def_ : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hfit : SeedsFit .function_def_raw seeds pos.val) (he : EndsEof toks)
-    (hL : ListSpec st toks src .type_params type_param.parse_type_params x)
-    (hP : RuleSpec st toks src .params parameter.parse_params x)
-    (hE : RuleSpec st toks src .expression expression.parse_expression x)
-    (hF : RuleSpec st toks src .func_type_comment definition.parse_func_type_comment x)
-    (hB : ListSpec st toks src .block compound.parse_block x)
+    (hL : ListSpec toks src .type_params type_param.parse_type_params x)
+    (hP : RuleSpec toks src .params parameter.parse_params x)
+    (hE : RuleSpec toks src .expression expression.parse_expression x)
+    (hF : RuleSpec toks src .func_type_comment definition.parse_func_type_comment x)
+    (hB : ListSpec toks src .block compound.parse_block x)
     (s : Parser) (decs : Slice tree.NodeId) (isA : Bool) (k : Nat) (dv : List Spec.Node)
     (accD : List (Spec.PTree Spec.Value))
     (hpos : pos.val ≤ def_.val) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hmem : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hmem : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) (hmd : MeansAll (viewOf s) decs.val dv)
     (hfn : ∀ tv optT lp rp ps av, Spec.orelseOf optT = some tv →
       Spec.paramsOf (specToks toks) lp ps = some av →
-      FnAct st (specSrc src) (specToks toks) pos.val k isA (Spec.tokSpan (specToks toks) (def_.val + 1)) tv av
+      FnAct (specSrc src) (specToks toks) pos.val k isA (Spec.tokSpan (specToks toks) (def_.val + 1)) tv av
         ((accD ++ [.tok def_.val, .tok (def_.val + 1), optT]) ++ [.tok lp, ps, .tok rp])) :
     fnFromDef src s pos x def_ isA decs ⦃ r s' =>
-      AltPostS st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n (.tok .KwDef :: .tok .Name :: fnRest) accD def_.val)
-        f (FunQ st (specSrc src) (specToks toks) pos.val k dv) s r s' ⦄ := by
+      AltPostS toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n (.tok .KwDef :: .tok .Name :: fnRest) accD def_.val)
+        f (FunQ (specSrc src) (specToks toks) pos.val k dv) s r s' ⦄ := by
   have ht := hg.1
   unfold fnFromDef
   step with at_kind_spec s def_ .KwDef
@@ -98,8 +98,8 @@ theorem fn_from_def_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
           step*
           obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
           exact ⟨g1, g2, trivial, trivial, trivial,
-            lift_tok st _ _ _ _ _ _ _ hk0 (lift_tok st _ _ _ _ _ _ _ hk1'
-              (olc_err st toks src _ _ _ _ hf _ _ _ _ g6))⟩
+            lift_tok _ _ _ _ _ _ _ hk0 (lift_tok _ _ _ _ _ _ _ hk1'
+              (olc_err toks src _ _ _ _ hf _ _ _ _ g6))⟩
       | Continue val1 =>
         simp only [unbranch] at hcf1
         subst hcf1
@@ -107,7 +107,7 @@ theorem fn_from_def_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
         | none =>
           simp only [bind_ok]
           have hT : Spec.orelseOf (.opt none) = some [] := rfl
-          refine WP.spec_mono (fn_params_spec st toks src seeds hr pos x f hf hfit he hP hE hF hB s s1
+          refine WP.spec_mono (fn_params_spec toks src seeds hr pos x f hf hfit he hP hE hF hB s s1
             { start := pos, next := i1, is_async := isA, «name» := t.range,
               type_params := alloc.vec.Vec.new tree.NodeId, params := none, empty_at := i1 }
             decs i isA k [] dv (((accD ++ [.tok def_.val]) ++ [.tok (def_.val + 1)]) ++ [.opt none])
@@ -117,14 +117,14 @@ theorem fn_from_def_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
               rw [hi]; simpa using hfn [] (.opt none) lp rp ps av hT hP')) ?_
           rintro ⟨r2, s2⟩ ⟨t1, t2, t3, t4, t5, t6⟩
           rw [hi1'] at t6
-          exact ⟨t1, t2, t3, t4, t5, lift_tok st _ _ _ _ _ _ _ hk0 (lift_tok st _ _ _ _ _ _ _ hk1'
-            (lift_optref_miss st _ _ _ _ _ _ _ (ev_run g6) t6))⟩
+          exact ⟨t1, t2, t3, t4, t5, lift_tok _ _ _ _ _ _ _ hk0 (lift_tok _ _ _ _ _ _ _ hk1'
+            (lift_optref_miss _ _ _ _ _ _ _ (ev_run g6) t6))⟩
         | some hit =>
           simp only [bind_ok]
           obtain ⟨vs, hsa, hmv⟩ := g6
           obtain ⟨g31, g32, g33, g34⟩ := g3
           have hT : Spec.orelseOf (.opt (some (.val (.nodes vs)))) = some vs := rfl
-          refine WP.spec_mono (fn_params_spec st toks src seeds hr pos x f hf hfit he hP hE hF hB s s1
+          refine WP.spec_mono (fn_params_spec toks src seeds hr pos x f hf hfit he hP hE hF hB s s1
             { start := pos, next := hit.«end», is_async := isA, «name» := t.range,
               type_params := hit.value, params := none, empty_at := hit.«end» }
             decs i isA k vs dv
@@ -133,8 +133,8 @@ theorem fn_from_def_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
             (fun lp rp ps av hP' => by
               rw [hi]; simpa using hfn vs (.opt (some (.val (.nodes vs)))) lp rp ps av hT hP')) ?_
           rintro ⟨r2, s2⟩ ⟨t1, t2, t3, t4, t5, t6⟩
-          exact ⟨t1, t2, t3, t4, t5, lift_tok st _ _ _ _ _ _ _ hk0 (lift_tok st _ _ _ _ _ _ _ hk1'
-            (lift_optref_hit st _ _ _ _ _ _ _ _ _ (ev_run hsa) t6))⟩
+          exact ⟨t1, t2, t3, t4, t5, lift_tok _ _ _ _ _ _ _ hk0 (lift_tok _ _ _ _ _ _ _ hk1'
+            (lift_optref_hit _ _ _ _ _ _ _ _ _ (ev_run hsa) t6))⟩
     · rename_i hb1t
       have hk1 := kindAt_of_not_at toks s i.val .Name ht (fun h => hb1t (hb1.mpr h))
       have hk1' : Spec.kindAt (specToks toks) (def_.val + 1) ≠ some .Name := by rw [← hi]; exact hk1

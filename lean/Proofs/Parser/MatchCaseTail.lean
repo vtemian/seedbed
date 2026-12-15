@@ -40,23 +40,23 @@ def caseTailM (source : Slice U8) (state2 : Parser) (val pos : Usize) (pat : tre
     let r3 ← no_match tree.NodeId
     ok (r3, state2)
 
-theorem case_tail (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem case_tail (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (he : EndsEof toks) (x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (pos after : Usize) (hpe : pos.val < after.val) (hfit : SeedsFit .case_block seeds pos.val)
-    (hB : ListSpec st toks src .block compound.parse_block x)
+    (hB : ListSpec toks src .block compound.parse_block x)
     (pat : tree.NodeId) (gd : Option tree.NodeId) (pv : Spec.Node) (gv : Option Spec.Node)
     (acc : List (Spec.PTree Spec.Value))
-    (hact : ∀ q a bs, (Spec.grammar st).action (specSrc src) (specToks toks) .case_block pos.val q
+    (hact : ∀ q a bs, Spec.pythonGrammar.action (specSrc src) (specToks toks) .case_block pos.val q
       (.alt 0 (.seq (acc ++ [.tok a, .val (.nodes bs)]))) =
         .node (.matchCase pv gv bs (Spec.extra (specToks toks) pos.val q)))
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (hpm : Means (viewOf s) pat pv) (hgm : OMeans (viewOf s) gd gv) :
     caseTailM src s x pos pat gd after ⦃ r s' =>
-      AltPostS st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n [.tok .Colon, .ref .block] acc after.val) f
-        (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .case_block pos.val nodes (.alt 0 t) hit)
+      AltPostS toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n [.tok .Colon, .ref .block] acc after.val) f
+        (fun nodes t hit => ActQ (specSrc src) (specToks toks) .case_block pos.val nodes (.alt 0 t) hit)
         s r s' ⦄ := by
   have ht := hg.1
   unfold caseTailM
@@ -84,8 +84,8 @@ theorem case_tail (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
         exact ⟨g1, g2, trivial, trivial, trivial,
-          lift_tok st _ _ _ _ _ _ _ hkC (exit_ref st _ _ _ _ _ _
-            (agree_err_runL st _ _ .block _ _ _ hf _ (Q := fun _ _ => True) e g6) (by simp [resErr]))⟩
+          lift_tok _ _ _ _ _ _ _ hkC (exit_ref _ _ _ _ _ _
+            (agree_err_runL _ _ .block _ _ _ hf _ (Q := fun _ _ => True) e g6) (by simp [resErr]))⟩
     | Continue val3 =>
       simp only [unbranch] at hcf3
       subst hcf3
@@ -95,7 +95,7 @@ theorem case_tail (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
         exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩,
-          lift_tok st _ _ _ _ _ _ _ hkC (exit_ref st _ _ _ _ _ _ (agree_none_runL st _ _ .block _ _ _ (Q := fun _ _ => True) g6)
+          lift_tok _ _ _ _ _ _ _ hkC (exit_ref _ _ _ _ _ _ (agree_none_runL _ _ .block _ _ _ (Q := fun _ _ => True) g6)
             (by simp))⟩
       | some body =>
         simp only []
@@ -136,7 +136,7 @@ theorem case_tail (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
             refine ⟨f1, hgrow, ⟨by scalar_tac, h32, hid'⟩, g4,
               ⟨by rw [hmem]; exact MemoCorrect.grow g5 (a2.trans f2).2, by rw [hmem]; exact g7⟩,
               .seq (acc ++ [.tok after.val, .val (.nodes vs)]), ?_, ?_⟩
-            · refine lift_tok_ev st _ _ _ _ _ _ hkC (ev_ref_ok st _ _ .block _ _ _ _ _ (ev_run hsa)
+            · refine lift_tok_ev _ _ _ _ _ _ hkC (ev_ref_ok _ _ .block _ _ _ _ _ (ev_run hsa)
                 (eventually_const (fun n => by simp [SQ_nil])))
             · refine ⟨_, hact _ _ _, ?_⟩
               obtain ⟨k1, hk1⟩ := hpm
@@ -170,6 +170,6 @@ theorem case_tail (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     have hkC := kindAt_of_not_at toks s after.val .Colon ht (fun h => hbf (hb1.mpr h))
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, ev_tok_no st _ _ _ _ _ _ hkC⟩
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, ev_tok_no _ _ _ _ _ _ hkC⟩
 
 end seedbed_python.parser

@@ -29,14 +29,14 @@ def paramNoDefaultFam : NoDefaultFam where
     funext src s pos x
     unfold parameter.parse_param_no_default viaDescend noDefaultBodyK orElse thenK
     rfl
-  noDefault_body := fun _ => rfl
-  noDefault_leftRec := fun st => by
-    simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
-  noDefault_act0 := fun st src toks p q e v => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  noDefault_body := rfl
+  noDefault_leftRec := by
+    simp [grammar_leftRec, Spec.Rule.leftRecursive]
+  noDefault_act0 := fun src toks p q e v => by
+    simp [grammar_action, Spec.spineAction,
       Spec.paramNoDefaultAction, defKit]
-  noDefault_act1 := fun st src toks p q e v => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  noDefault_act1 := fun src toks p q e v => by
+    simp [grammar_action, Spec.spineAction,
       Spec.paramNoDefaultAction, defKit]
   noDefault_rank := by decide
 
@@ -52,14 +52,14 @@ def paramStarNoDefaultFam : NoDefaultFam where
     funext src s pos x
     unfold parameter.parse_param_no_default_star_annotation viaDescend noDefaultBodyK orElse thenK
     rfl
-  noDefault_body := fun _ => rfl
-  noDefault_leftRec := fun st => by
-    simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
-  noDefault_act0 := fun st src toks p q e v => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  noDefault_body := rfl
+  noDefault_leftRec := by
+    simp [grammar_leftRec, Spec.Rule.leftRecursive]
+  noDefault_act0 := fun src toks p q e v => by
+    simp [grammar_action, Spec.spineAction,
       Spec.paramNoDefaultAction, defKit]
-  noDefault_act1 := fun st src toks p q e v => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  noDefault_act1 := fun src toks p q e v => by
+    simp [grammar_action, Spec.spineAction,
       Spec.paramNoDefaultAction, defKit]
   noDefault_rank := by decide
 
@@ -109,55 +109,55 @@ def paramFam : ParamFam :=
         cases cf1 with
         | Break residual => rfl
         | Continue val1 => cases val1 <;> rfl
-    with_body := fun _ => rfl
-    maybe_body := fun _ => rfl
-    with_leftRec := fun st => by
-      simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
-    maybe_leftRec := fun st => by
-      simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
-    with_act0 := fun st src toks p q a d e => by
-      simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+    with_body := rfl
+    maybe_body := rfl
+    with_leftRec := by
+      simp [grammar_leftRec, Spec.Rule.leftRecursive]
+    maybe_leftRec := by
+      simp [grammar_leftRec, Spec.Rule.leftRecursive]
+    with_act0 := fun src toks p q a d e => by
+      simp [grammar_action, Spec.spineAction,
         Spec.paramWithDefaultAction, defKit, paramNoDefaultFam]
-    with_act1 := fun st src toks p q a d e => by
-      simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+    with_act1 := fun src toks p q a d e => by
+      simp [grammar_action, Spec.spineAction,
         Spec.paramWithDefaultAction, defKit, paramNoDefaultFam]
-    maybe_act0 := fun st src toks p q a d e => by
-      simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+    maybe_act0 := fun src toks p q a d e => by
+      simp [grammar_action, Spec.spineAction,
         Spec.paramMaybeDefaultAction, defKit, paramNoDefaultFam]
-    maybe_act1 := fun st src toks p q a d e => by
-      simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+    maybe_act1 := fun src toks p q a d e => by
+      simp [grammar_action, Spec.spineAction,
         Spec.paramMaybeDefaultAction, defKit, paramNoDefaultFam]
     with_rank_param := by decide
     with_rank_default := by decide
     maybe_rank_param := by decide
     maybe_rank_default := by decide }
 
-theorem parse_param_no_default_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_param_no_default_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
-    (hP : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .param parameter.parse_param c) :
-    RuleSpec st toks src .param_no_default parameter.parse_param_no_default b :=
-  paramFam.noDefault_step st toks src b hr hP
+    (hP : ∀ c, c.val + 1 = b.val → RuleSpec toks src .param parameter.parse_param c) :
+    RuleSpec toks src .param_no_default parameter.parse_param_no_default b :=
+  paramFam.noDefault_step toks src b hr hP
 
-theorem parse_param_no_default_star_annotation_step (st : Spec.Stubs)
+theorem parse_param_no_default_star_annotation_step 
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
     (hP : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .param_star_annotation parameter.parse_param_star_annotation c) :
-    RuleSpec st toks src .param_no_default_star_annotation
+      RuleSpec toks src .param_star_annotation parameter.parse_param_star_annotation c) :
+    RuleSpec toks src .param_no_default_star_annotation
       parameter.parse_param_no_default_star_annotation b :=
-  paramStarNoDefaultFam.noDefault_step st toks src b hr hP
+  paramStarNoDefaultFam.noDefault_step toks src b hr hP
 
-theorem parse_param_with_default_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_param_with_default_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
-    (hP : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .param parameter.parse_param c)
-    (hD : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .default parameter.parse_default c) :
-    SpecG st toks src .param_with_default parameter.parse_param_with_default b :=
-  paramFam.with_step st toks src b hr hP hD
+    (hP : ∀ c, c.val + 1 = b.val → RuleSpec toks src .param parameter.parse_param c)
+    (hD : ∀ c, c.val + 1 = b.val → RuleSpec toks src .default parameter.parse_default c) :
+    SpecG toks src .param_with_default parameter.parse_param_with_default b :=
+  paramFam.with_step toks src b hr hP hD
 
-theorem parse_param_maybe_default_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_param_maybe_default_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
-    (hP : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .param parameter.parse_param c)
-    (hD : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .default parameter.parse_default c) :
-    SpecG st toks src .param_maybe_default parameter.parse_param_maybe_default b :=
-  paramFam.maybe_step st toks src b hr hP hD
+    (hP : ∀ c, c.val + 1 = b.val → RuleSpec toks src .param parameter.parse_param c)
+    (hD : ∀ c, c.val + 1 = b.val → RuleSpec toks src .default parameter.parse_default c) :
+    SpecG toks src .param_maybe_default parameter.parse_param_maybe_default b :=
+  paramFam.maybe_step toks src b hr hP hD
 
 end seedbed_python.parser

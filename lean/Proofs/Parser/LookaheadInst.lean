@@ -9,27 +9,27 @@ instance : Hitty Unit where
   mean _ v _ := v = Spec.Value.none
   grow := fun h _ => h
 
-abbrev LookaheadSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+abbrev LookaheadSpec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) : Prop :=
-  SpecG st toks src .t_lookahead target.parse_t_lookahead b
+  SpecG toks src .t_lookahead target.parse_t_lookahead b
 
-def FollowAns (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p fuel : Nat) (nodes : View) :
+def FollowAns (src : List Nat) (toks : List Spec.Tok) (p fuel : Nat) (nodes : View) :
     core.result.Result Bool error.ParseError → Prop
-  | .Ok true => ∃ v q, SpecAns st src toks .t_lookahead p (.matched v q)
-  | .Ok false => SpecAns st src toks .t_lookahead p .noMatch
-  | .Err (.InvalidSyntax _) => SpecAns st src toks .t_lookahead p .error
-  | .Err (.TooDeep _) => Spec.parseRule (Spec.grammar st) src toks fuel .t_lookahead p = none
+  | .Ok true => ∃ v q, SpecAns src toks .t_lookahead p (.matched v q)
+  | .Ok false => SpecAns src toks .t_lookahead p .noMatch
+  | .Err (.InvalidSyntax _) => SpecAns src toks .t_lookahead p .error
+  | .Err (.TooDeep _) => Spec.parseRule Spec.pythonGrammar src toks fuel .t_lookahead p = none
   | .Err .TooLarge => nodes.Big
 
-theorem followed_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (x : Usize)
-    (hL : LookaheadSpec st toks src x) (seeds : Seeds) (s : Parser) (pos : Usize)
+theorem followed_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (x : Usize)
+    (hL : LookaheadSpec toks src x) (seeds : Seeds) (s : Parser) (pos : Usize)
     (he : EndsEof toks) (hfit : SeedsFit .t_lookahead seeds pos.val) (hg : Good toks s)
     (hp : pos.val < toks.val.length) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     target.followed_by_lookahead src s pos x ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
-      FollowAns st (specSrc src) (specToks toks) pos.val (x.val / 2) (viewOf s') r ∧
+      IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
+      FollowAns (specSrc src) (specToks toks) pos.val (x.val / 2) (viewOf s') r ∧
       IfOk r (MemoSolid toks s'.memo.val) ⦄ := by
   unfold target.followed_by_lookahead
   step with hL seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩

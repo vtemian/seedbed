@@ -23,17 +23,17 @@ theorem keyword_means (l : View) (id operand : tree.NodeId) (arg : Option text.T
     meaning_le (View.Sub.push l _) k operand v hk]
   rfl
 
-theorem named_keyword_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem named_keyword_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (R : Spec.Rule) (i : Nat) (pos y : Usize) (f : Nat)
-    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
+    (hact : ∀ q v, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq [.tok pos.val, .tok (pos.val + 1), .val (.node v)])) =
         .node (.keyword (some (Spec.tokSpan (specToks toks) pos.val)) v
           (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit R seeds pos.val) (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
-    (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src .expression expression.parse_expression y) :
-    AltSpec st toks src seeds pos argument.named_keyword y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt2 .Name .Equal .expression)) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
+    (hf : f ≤ y.val / 2) (hT : RuleSpec toks src .expression expression.parse_expression y) :
+    AltSpec toks src seeds pos argument.named_keyword y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt2 .Name .Equal .expression)) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold argument.named_keyword
@@ -55,12 +55,12 @@ theorem named_keyword_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
       obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
       have hi1' : i1.val = pos.val + 2 := by scalar_tac
       rw [hi1'] at g6
-      have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt2 .Name .Equal .expression)) =
-          fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 2) .expression).bind
+      have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt2 .Name .Equal .expression)) =
+          fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 2) .expression).bind
             (tailRes (fun tr => .seq [.tok pos.val, .tok (pos.val + 1), tr])) :=
-        funext (fun n => preAlt2_yes st _ _ pos.val n .Name .Equal .expression hk' hk2')
+        funext (fun n => preAlt2_yes _ _ pos.val n .Name .Equal .expression hk' hk2')
       have hA := agree_tail (k := fun tr => .seq [.tok pos.val, .tok (pos.val + 1), tr]) (Q' := fun _ _ => True)
-        (agree_of_agrees (agrees_fuel_le st _ _ .expression _ _ hf _ g6) (Q := fun _ _ => True) (fun _ _ _ => trivial))
+        (agree_of_agrees (agrees_fuel_le _ _ .expression _ _ hf _ g6) (Q := fun _ _ => True) (fun _ _ _ => trivial))
         (fun _ _ _ => trivial)
       rw [← hF] at hA
       step as ⟨cf1, hcf1⟩
@@ -110,14 +110,14 @@ theorem named_keyword_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
     · rename_i hb2
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      refine ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no2 st _ _ pos.val n
+      refine ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no2 _ _ pos.val n
         .Name .Equal .expression hk' ?_)⟩
       rw [← hi]
       exact kindAt_of_not_at toks s i.val _ ht (fun h => hb2 (hbb2.mpr h))
   · rename_i hb
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no1 st _ _ pos.val n
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no1 _ _ pos.val n
       .Name .Equal .expression (kindAt_of_not_at toks s pos.val _ ht (fun h => hb (hbb.mpr h))))⟩
 
 end seedbed_python.parser

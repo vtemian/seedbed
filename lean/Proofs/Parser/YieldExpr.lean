@@ -49,48 +49,48 @@ def yieldOptK (p : Nat) : Spec.Res Spec.Value → Option (Spec.Res Spec.Value)
   | .error => some .error
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem yield1_yes (p n : Nat) (hk : Spec.kindAt toks p = some .KwYield) :
-    cx st src toks p n yieldAlt1 =
-      (Spec.run (Spec.grammar st) src toks n [] (p + 1) .star_expressions).bind (yieldOptK p) := by
+    cx src toks p n yieldAlt1 =
+      (Spec.run Spec.pythonGrammar src toks n [] (p + 1) .star_expressions).bind (yieldOptK p) := by
   simp only [cx, yieldAlt1, Spec.exec, Spec.execSeq, Spec.seedFor, hk, ↓reduceIte, Spec.Peg.isCut]
   simp only [Option.bind_some]
-  cases hr : Spec.run (Spec.grammar st) src toks n [] (p + 1) Spec.Rule.star_expressions with
+  cases hr : Spec.run Spec.pythonGrammar src toks n [] (p + 1) Spec.Rule.star_expressions with
   | none => rfl
   | some res => cases res <;> simp [yieldOptK, Spec.optRes]
 
 theorem yield1_no (p n : Nat) (hk : Spec.kindAt toks p ≠ some .KwYield) :
-    cx st src toks p n yieldAlt1 = some .fail := by
+    cx src toks p n yieldAlt1 = some .fail := by
   simp [cx, yieldAlt1, Spec.exec, Spec.execSeq, hk, Spec.Peg.isCut]
 
 end
 
-theorem yield_expr_body (st : Spec.Stubs) : (Spec.grammar st).body .yield_expr =
+theorem yield_expr_body : Spec.pythonGrammar.body .yield_expr =
     .choice ([preAlt2 .KwYield .KwFrom .expression] ++ [yieldAlt1]) := rfl
 
-theorem yield_expr_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .yield_expr = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem yield_expr_not_leftRec : Spec.pythonGrammar.leftRec .yield_expr = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem yield_expr_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q t u a, (Spec.grammar st).action src toks .yield_expr p q
+theorem yield_expr_actions (toks : List Spec.Tok) :
+    (∀ p q t u a, Spec.pythonGrammar.action src toks .yield_expr p q
       (.alt 0 (.seq [.tok t, .tok u, .val (.node a)])) =
         .node (.ext "YieldFrom" [a] (Spec.extra toks p q))) ∧
-    (∀ p q t, (Spec.grammar st).action src toks .yield_expr p q (.alt 1 (.seq [.tok t, .opt none])) =
+    (∀ p q t, Spec.pythonGrammar.action src toks .yield_expr p q (.alt 1 (.seq [.tok t, .opt none])) =
         .node (.ext "Yield" [] (Spec.extra toks p q))) ∧
-    (∀ p q t a, (Spec.grammar st).action src toks .yield_expr p q
+    (∀ p q t a, Spec.pythonGrammar.action src toks .yield_expr p q
       (.alt 1 (.seq [.tok t, .opt (some (.val (.node a)))])) =
         .node (.ext "Yield" [a] (Spec.extra toks p q))) := by
   refine ⟨fun p q t u a => ?_, fun p q t => ?_, fun p q t a => ?_⟩
-  all_goals simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.yieldExprAction]
+  all_goals simp [grammar_action, Spec.spineAction, Spec.yieldExprAction]
 
-theorem yield_from_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem yield_from_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (hfit : SeedsFit .yield_expr seeds pos.val)
     (he : EndsEof toks) (hr : Room toks)
-    (hE : RuleSpec st toks src .expression expression.parse_expression y) :
-    AltSpec st toks src seeds pos expression.yield_from y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt2 .KwYield .KwFrom .expression)) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .yield_expr pos.val nodes (.alt 0 t) hit) := by
+    (hE : RuleSpec toks src .expression expression.parse_expression y) :
+    AltSpec toks src seeds pos expression.yield_from y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt2 .KwYield .KwFrom .expression)) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .yield_expr pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold expression.yield_from
@@ -113,14 +113,14 @@ theorem yield_from_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       step with hE seeds s i2 he (SeedsFit.later hfit (by scalar_tac)) hg (by scalar_tac) hml hm hms as
         ⟨r1, s1, h1⟩
       obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-      have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt2 .KwYield .KwFrom .expression)) =
-          fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 2)
+      have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt2 .KwYield .KwFrom .expression)) =
+          fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 2)
             .expression).bind (tailRes (fun tr => .seq [.tok pos.val, .tok (pos.val + 1), tr])) :=
-        funext (fun n => preAlt2_yes st _ _ pos.val n .KwYield .KwFrom .expression hk' hk1)
+        funext (fun n => preAlt2_yes _ _ pos.val n .KwYield .KwFrom .expression hk' hk1)
       have hi2' : i2.val = pos.val + 2 := by scalar_tac
       rw [hi2'] at g6
       have hA := agree_tail (k := fun tr => .seq [.tok pos.val, .tok (pos.val + 1), tr]) (Q' := fun _ _ => True)
-        (agree_of_agrees (agrees_fuel_le st _ _ .expression _ _ hf _ g6) (Q := fun _ _ => True)
+        (agree_of_agrees (agrees_fuel_le _ _ .expression _ _ hf _ g6) (Q := fun _ _ => True)
           (fun _ _ _ => trivial)) (fun _ _ _ => trivial)
       rw [← hF] at hA
       step as ⟨cf1, hcf1⟩
@@ -157,7 +157,7 @@ theorem yield_from_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
               ⟨hs0, hs1, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.tok pos.val, .tok (pos.val + 1), .val (.node v)], ?_,
               ⟨.ext "YieldFrom" [v] (Spec.extra (specToks toks) pos.val operand.«end».val),
-                (yield_expr_actions st _).1 _ _ _ _ _, ?_⟩⟩
+                (yield_expr_actions _).1 _ _ _ _ _, ?_⟩⟩
             · rw [hF]
               exact eventually_bind (ev_run hsa) (eventually_const (fun _ => rfl))
             · rw [extra_range toks pos.val operand.«end».val hpl hel hs0 hs2, hn]
@@ -165,23 +165,23 @@ theorem yield_from_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
     · rename_i hb1
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      refine ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no2 st _ _
+      refine ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no2 _ _
         pos.val n .KwYield .KwFrom .expression hk' ?_)⟩
       rw [← hi1]
       exact kindAt_of_not_at toks s i1.val .KwFrom ht (fun h => hb1 (hbb1.mpr h))
   · rename_i hb
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no1 st _ _ pos.val n
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no1 _ _ pos.val n
       .KwYield .KwFrom .expression (kindAt_of_not_at toks s pos.val .KwYield ht (fun h => hb (hbb.mpr h))))⟩
 
-theorem yield_value_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem yield_value_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (hfit : SeedsFit .yield_expr seeds pos.val)
     (he : EndsEof toks) (hr : Room toks)
-    (hS : RuleSpec st toks src .star_expressions expression.parse_star_expressions y) :
-    AltSpec st toks src seeds pos expression.yield_value y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n yieldAlt1) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .yield_expr pos.val nodes (.alt 1 t) hit) := by
+    (hS : RuleSpec toks src .star_expressions expression.parse_star_expressions y) :
+    AltSpec toks src seeds pos expression.yield_value y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n yieldAlt1) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .yield_expr pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold expression.yield_value
@@ -196,13 +196,13 @@ theorem yield_value_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
     step with hS seeds s i1 he (SeedsFit.later hfit (by scalar_tac)) hg (by scalar_tac) hml hm hms as
       ⟨r1, s1, h1⟩
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n yieldAlt1) =
-        fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 1)
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n yieldAlt1) =
+        fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 1)
           .star_expressions).bind (yieldOptK pos.val) :=
-      funext (fun n => yield1_yes st _ _ pos.val n hk')
+      funext (fun n => yield1_yes _ _ pos.val n hk')
     have hi1' : i1.val = pos.val + 1 := by scalar_tac
     rw [hi1'] at g6
-    have hAA := agree_of_agrees (agrees_fuel_le st _ _ .star_expressions _ _ hf _ g6) (Q := fun _ _ => True)
+    have hAA := agree_of_agrees (agrees_fuel_le _ _ .star_expressions _ _ hf _ g6) (Q := fun _ _ => True)
       (fun _ _ _ => trivial)
     step as ⟨cf1, hcf1⟩
     cases cf1 with
@@ -219,7 +219,7 @@ theorem yield_value_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
         cases err with
         | InvalidSyntax o => exact eventually_bind hAA (eventually_const (fun _ => rfl))
         | TooDeep o =>
-          have h0 : Spec.run (Spec.grammar st) (specSrc src) (specToks s.tokens) f [] (pos.val + 1)
+          have h0 : Spec.run Spec.pythonGrammar (specSrc src) (specToks s.tokens) f [] (pos.val + 1)
             .star_expressions = none := hAA
           simp only [Agree, resErr, h0, Option.bind_none]
         | TooLarge => exact hAA
@@ -244,7 +244,7 @@ theorem yield_value_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
             ⟨hs0, hs1, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
             .seq [.tok pos.val, .opt none], ?_,
             ⟨.ext "Yield" [] (Spec.extra (specToks toks) pos.val i1.val),
-              (yield_expr_actions st _).2.1 _ _ _, ?_⟩⟩
+              (yield_expr_actions _).2.1 _ _ _, ?_⟩⟩
           · rw [hF]
             exact eventually_bind hAA (eventually_const (fun _ => by simp [yieldOptK, hi1']))
           · rw [extra_range toks pos.val i1.val hpl hel hs0 hs2, hn]
@@ -262,7 +262,7 @@ theorem yield_value_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
             ⟨hs0, hs1, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
             .seq [.tok pos.val, .opt (some (.val (.node v)))], ?_,
             ⟨.ext "Yield" [v] (Spec.extra (specToks toks) pos.val hit.«end».val),
-              (yield_expr_actions st _).2.2 _ _ _ _, ?_⟩⟩
+              (yield_expr_actions _).2.2 _ _ _ _, ?_⟩⟩
           · rw [hF]
             exact eventually_bind (ev_run hsa) (eventually_const (fun _ => rfl))
           · rw [extra_range toks pos.val hit.«end».val hpl hel hs0 hs2, hn]
@@ -270,7 +270,7 @@ theorem yield_value_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
   · rename_i hb
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => yield1_no st _ _ pos.val n
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => yield1_no _ _ pos.val n
       (kindAt_of_not_at toks s pos.val .KwYield ht (fun h => hb (hbb.mpr h))))⟩
 
 def yieldBody : RuleFn := orElse expression.yield_from expression.yield_value
@@ -280,31 +280,31 @@ theorem parse_yield_expr_eq : expression.parse_yield_expr = viaDescend yieldBody
   unfold expression.parse_yield_expr viaDescend yieldBody orElse
   rfl
 
-theorem yield_expr_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem yield_expr_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hE : RuleSpec st toks src .expression expression.parse_expression x)
-    (hS : RuleSpec st toks src .star_expressions expression.parse_star_expressions x) :
-    RawSpec st toks src .yield_expr yieldBody x := by
+    (hE : RuleSpec toks src .expression expression.parse_expression x)
+    (hS : RuleSpec toks src .star_expressions expression.parse_star_expressions x) :
+    RawSpec toks src .yield_expr yieldBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold yieldBody
-  refine raw_of_alt st toks src seeds .yield_expr _ x pos s _ (fun n => ?_) hg hml hm hms
-    (orElse_spec st toks src seeds pos x expression.yield_from _ _ _ ((x.val + 1) / 2 - 1) 0 _
-      (cx_mono st (specSrc src) (specToks toks) pos.val (preAlt2 .KwYield .KwFrom .expression))
-      (yield_from_alt st toks src seeds pos x _ (by scalar_tac) hfit he hr hE)
-      (last_spec st toks src seeds pos x _ _ _ 1 _
-        (yield_value_alt st toks src seeds pos x _ (by scalar_tac) hfit he hr hS)))
-  rw [chain_run st _ _ .yield_expr pos.val [preAlt2 .KwYield .KwFrom .expression] yieldAlt1
-    (yield_expr_not_leftRec st) (yield_expr_body st) n]
+  refine raw_of_alt toks src seeds .yield_expr _ x pos s _ (fun n => ?_) hg hml hm hms
+    (orElse_spec toks src seeds pos x expression.yield_from _ _ _ ((x.val + 1) / 2 - 1) 0 _
+      (cx_mono (specSrc src) (specToks toks) pos.val (preAlt2 .KwYield .KwFrom .expression))
+      (yield_from_alt toks src seeds pos x _ (by scalar_tac) hfit he hr hE)
+      (last_spec toks src seeds pos x _ _ _ 1 _
+        (yield_value_alt toks src seeds pos x _ (by scalar_tac) hfit he hr hS)))
+  rw [chain_run _ _ .yield_expr pos.val [preAlt2 .KwYield .KwFrom .expression] yieldAlt1
+    (yield_expr_not_leftRec) (yield_expr_body) n]
   rfl
 
-theorem parse_yield_expr_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_yield_expr_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hE : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .expression expression.parse_expression c)
+    (hE : ∀ c, c.val + 1 = b.val → RuleSpec toks src .expression expression.parse_expression c)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .star_expressions expression.parse_star_expressions c) :
-    RuleSpec st toks src .yield_expr expression.parse_yield_expr b := by
+      RuleSpec toks src .star_expressions expression.parse_star_expressions c) :
+    RuleSpec toks src .yield_expr expression.parse_yield_expr b := by
   rw [parse_yield_expr_eq]
-  exact desc_rule_step st toks src .yield_expr yieldBody b
-    (fun c hc => yield_expr_raw_step st toks src hr c (hE c hc) (hS c hc))
+  exact desc_rule_step toks src .yield_expr yieldBody b
+    (fun c hc => yield_expr_raw_step toks src hr c (hE c hc) (hS c hc))
 
 end seedbed_python.parser

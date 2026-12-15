@@ -4,11 +4,11 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem specAns_adv (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (r : Spec.Rule)
+theorem specAns_adv (src : List Nat) (toks : List Spec.Tok) (r : Spec.Rule)
     (p q : Nat) (v : Spec.Value) (hadv : Spec.Rule.advances r = true) (hp : p ≤ toks.length)
-    (h : SpecAns st src toks r p (.matched v q)) : p < q := by
+    (h : SpecAns src toks r p (.matched v q)) : p < q := by
   obtain ⟨n0, hn⟩ := h
-  exact Spec.parseRule_adv st src toks r p n0 q v hp hadv (hn n0 (Nat.le_refl n0))
+  exact Spec.parseRule_adv src toks r p n0 q v hp hadv (hn n0 (Nat.le_refl n0))
 
 def starNamedExpressionsAlt : Spec.Peg Spec.Rule :=
   .seq [.gather (.tok .Comma) (.ref .star_named_expression), .opt (.tok .Comma)]
@@ -48,33 +48,33 @@ theorem parse_star_named_expressions_eq :
   unfold expression.parse_star_named_expressions viaDescendL starNamedExpressionsBody
   rfl
 
-theorem star_named_expressions_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) :
-    ∀ items o, (Spec.grammar st).action src toks .star_named_expressions p q
+theorem star_named_expressions_actions (toks : List Spec.Tok) (p q : Nat) :
+    ∀ items o, Spec.pythonGrammar.action src toks .star_named_expressions p q
       (.alt 0 (.seq [.list items, .opt o])) = .nodes (Spec.nodesOf items) := by
   intro items o
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.starNamedExpressionsAction]
 
-theorem star_named_expressions_body (st : Spec.Stubs) : (Spec.grammar st).body .star_named_expressions =
+theorem star_named_expressions_body : Spec.pythonGrammar.body .star_named_expressions =
     .choice ([] ++ [starNamedExpressionsAlt]) := rfl
 
-theorem star_named_expressions_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .star_named_expressions = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem star_named_expressions_not_leftRec :
+    Spec.pythonGrammar.leftRec .star_named_expressions = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem star_named_expressions_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem star_named_expressions_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2)
     (hfit : SeedsFit .star_named_expression seeds pos.val) (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length)
-    (hS : RuleSpec st toks src .star_named_expression expression.parse_star_named_expression y) :
-    AltSpecV st toks src seeds pos starNamedExpressionsBody y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n starNamedExpressionsAlt) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .star_named_expressions pos.val nodes (.alt 0 t) hit) := by
+    (hS : RuleSpec toks src .star_named_expression expression.parse_star_named_expression y) :
+    AltSpecV toks src seeds pos starNamedExpressionsBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n starNamedExpressionsAlt) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .star_named_expressions pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold starNamedExpressionsBody
   step with hS seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAA := agree_of_agrees (agrees_fuel_le st _ _ .star_named_expression _ _ hf _ g6) (Q := fun _ _ => True)
+  have hAA := agree_of_agrees (agrees_fuel_le _ _ .star_named_expression _ _ hf _ g6) (Q := fun _ _ => True)
     (fun _ _ _ => trivial)
   have ht1 := g1.1
   step as ⟨cf, hcf⟩
@@ -88,7 +88,7 @@ theorem star_named_expressions_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token
       step*
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-      exact gatherV_err st src _ .Comma .star_named_expression _ _ _ _ hAA
+      exact gatherV_err src _ .Comma .star_named_expression _ _ _ _ hAA
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -98,7 +98,7 @@ theorem star_named_expressions_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token
       step*
       subst_vars
       exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩,
-        gatherV_none st src _ .Comma .star_named_expression _ _ _ _ hAA⟩
+        gatherV_none src _ .Comma .star_named_expression _ _ _ _ hAA⟩
     | some first =>
       simp only []
       obtain ⟨av, hsa, hmv⟩ := g6
@@ -107,14 +107,14 @@ theorem star_named_expressions_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token
         have hpl : pos.val ≤ (specToks toks).length := by
           simp only [specToks, List.length_map]
           exact Nat.le_of_lt hp
-        exact specAns_adv st _ _ .star_named_expression pos.val _ _ rfl hpl hsa
+        exact specAns_adv _ _ .star_named_expression pos.val _ _ rfl hpl hsa
       obtain ⟨g31, g32, g33⟩ := g3
       step with first_item_content as ⟨q0, hq0, hq0i⟩
       obtain ⟨items0, e0⟩ := q0
       simp only [] at hq0 hq0i
       subst hq0
-      step with star_gather_step st toks src seeds hr y f first.«end»
-        (fun e he' => tok_then_alt st toks src seeds .Comma .star_named_expression
+      step with star_gather_step toks src seeds hr y f first.«end»
+        (fun e he' => tok_then_alt toks src seeds .Comma .star_named_expression
           expression.parse_star_named_expression e y f
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) he hf
           (SeedsFit.later hfit (by scalar_tac)) hS) s1 first (.val (.node av)) items0 hq0i (Nat.le_refl _)
@@ -132,9 +132,9 @@ theorem star_named_expressions_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token
           refine ⟨b1, g2.trans b2, trivial, trivial, trivial, ?_⟩
           cases e with
           | InvalidSyntax o =>
-            exact gatherR_error st src _ .Comma .star_named_expression _ _ _ _ _ hev b3
+            exact gatherR_error src _ .Comma .star_named_expression _ _ _ _ _ hev b3
           | TooDeep o =>
-            exact gatherR_none st src _ .Comma .star_named_expression _ _ f _ _ _ hev b3
+            exact gatherR_none src _ .Comma .star_named_expression _ _ f _ _ _ hev b3
           | TooLarge => exact b3
       | Continue val1 =>
         simp only [unbranch] at hcf1
@@ -149,7 +149,7 @@ theorem star_named_expressions_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token
         simp only [List.length_cons, List.length_map] at hlen
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (some _)›
-        have hrest : Eventually (fun n => SQ st (specSrc src) (specToks toks) n
+        have hrest : Eventually (fun n => SQ (specSrc src) (specToks toks) n
             [.opt (.tok .Comma)] ([] ++ [.list (.val (.node av) :: acc'.map gUnwrap)]) val1.«end».val)
             (.ok (.seq [.list (.val (.node av) :: acc'.map gUnwrap), .opt
               (if Spec.kindAt (specToks toks) val1.«end».val = some .Comma
@@ -162,7 +162,7 @@ theorem star_named_expressions_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token
           .seq [.list (.val (.node av) :: acc'.map gUnwrap), .opt
             (if Spec.kindAt (specToks toks) val1.«end».val = some .Comma
               then some (.tok val1.«end».val) else none)],
-          gatherR_ok st src toks .Comma .star_named_expression _ _ _ _ _ _ _ hev c8 hrest,
+          gatherR_ok src toks .Comma .star_named_expression _ _ _ _ _ _ _ hev c8 hrest,
           Spec.nodesOf (.val (.node av) :: acc'.map gUnwrap), ?_, ?_⟩
         · simp only [c6, List.length_cons, hcl]
           scalar_tac
@@ -173,30 +173,30 @@ theorem star_named_expressions_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token
           · exact collects_lt c7 id hid
         · obtain ⟨h0, h1, h2⟩ := o1
           exact ⟨h0, h1, fun hk => by simp [hk, Spec.isLayoutKind] at h2⟩
-        · exact star_named_expressions_actions st _ pos.val _ _ _
+        · exact star_named_expressions_actions _ pos.val _ _ _
         · simp only [c6, collects_nodesOf c7, Spec.nodesOf]
           exact meansAll_cons (hmv.grow b2.2) c7
 
-theorem star_named_expressions_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem star_named_expressions_raw_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (hr : Room toks) (x : Usize)
-    (hS : RuleSpec st toks src .star_named_expression expression.parse_star_named_expression x) :
-    RawSpecL st toks src .star_named_expressions starNamedExpressionsBody x := by
+    (hS : RuleSpec toks src .star_named_expression expression.parse_star_named_expression x) :
+    RawSpecL toks src .star_named_expressions starNamedExpressionsBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altV st toks src seeds .star_named_expressions _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_specV st toks src seeds pos x _ _ _ 0 _
-      (star_named_expressions_alt st toks src seeds pos x _ (by scalar_tac)
+  refine raw_of_altV toks src seeds .star_named_expressions _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_specV toks src seeds pos x _ _ _ 0 _
+      (star_named_expressions_alt toks src seeds pos x _ (by scalar_tac)
         (SeedsFit.lower hfit (by decide)) he hr hp hS))
-  rw [chain_run st _ _ .star_named_expressions pos.val [] starNamedExpressionsAlt
-    (star_named_expressions_not_leftRec st) (star_named_expressions_body st) n]
+  rw [chain_run _ _ .star_named_expressions pos.val [] starNamedExpressionsAlt
+    (star_named_expressions_not_leftRec) (star_named_expressions_body) n]
   rfl
 
-theorem parse_star_named_expressions_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_star_named_expressions_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .star_named_expression expression.parse_star_named_expression c) :
-    ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions b := by
+      RuleSpec toks src .star_named_expression expression.parse_star_named_expression c) :
+    ListSpec toks src .star_named_expressions expression.parse_star_named_expressions b := by
   rw [parse_star_named_expressions_eq]
-  exact desc_list_step st toks src .star_named_expressions starNamedExpressionsBody b
-    (fun c hc => star_named_expressions_raw_step st toks src hr c (hS c hc))
+  exact desc_list_step toks src .star_named_expressions starNamedExpressionsBody b
+    (fun c hc => star_named_expressions_raw_step toks src hr c (hS c hc))
 
 end seedbed_python.parser

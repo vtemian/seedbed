@@ -6,7 +6,7 @@ PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 
-.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens fmt generate tools translate verify
+.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast fmt generate tools translate verify
 
 check: toolchain format clippy test core grammar generated tokens ast verify
 	@echo "all checks passed"
@@ -50,6 +50,10 @@ ast:
 corpus-tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens
 	$(PYTHON) tools/corpus_tokens.py
+
+corpus-ast:
+	cargo build --quiet --locked --package seedbed_python --example tree
+	$(PYTHON) tools/corpus_ast.py
 
 fmt:
 	cargo fmt --all

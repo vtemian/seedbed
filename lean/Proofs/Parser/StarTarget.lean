@@ -51,18 +51,18 @@ def starredAlt : Spec.Peg Spec.Rule :=
   .seq [.tok .Star, .seq [.notAhead (.tok .Star), .ref .star_target]]
 
 theorem starredAlt_no (p n : Nat) (hk : Spec.kindAt toks p ≠ some .Star) :
-    cx st src toks p n starredAlt = some .fail := by
+    cx src toks p n starredAlt = some .fail := by
   simp [cx, starredAlt, Spec.exec, Spec.execSeq, Spec.seedFor, hk, Spec.Peg.isCut]
 
 theorem starredAlt_two (p n : Nat) (hk : Spec.kindAt toks p = some .Star)
     (hk2 : Spec.kindAt toks (p + 1) = some .Star) :
-    cx st src toks p n starredAlt = some .fail := by
+    cx src toks p n starredAlt = some .fail := by
   simp [cx, starredAlt, Spec.exec, Spec.execSeq, Spec.seedFor, hk, hk2, Spec.notAheadRes, Spec.Peg.isCut]
 
 theorem starredAlt_yes (p n : Nat) (hk : Spec.kindAt toks p = some .Star)
     (hk2 : Spec.kindAt toks (p + 1) ≠ some .Star) :
-    cx st src toks p n starredAlt =
-      (Spec.run (Spec.grammar st) src toks n [] (p + 1) .star_target).bind
+    cx src toks p n starredAlt =
+      (Spec.run Spec.pythonGrammar src toks n [] (p + 1) .star_target).bind
         (tailRes (fun tr => .seq [.tok p, .seq [.empty, tr]])) := by
   simp [cx, starredAlt, Spec.exec, Spec.execSeq, Spec.seedFor, hk, hk2, Spec.notAheadRes, Spec.Peg.isCut,
     Option.bind_assoc]
@@ -70,19 +70,19 @@ theorem starredAlt_yes (p n : Nat) (hk : Spec.kindAt toks p = some .Star)
   funext res
   cases res <;> simp [tailRes]
 
-theorem starredAction (st : Spec.Stubs) (toks : List Spec.Tok) (p q a : Nat) (v : Spec.Node) :
-    (Spec.grammar st).action src toks .star_target p q
+theorem starredAction (toks : List Spec.Tok) (p q a : Nat) (v : Spec.Node) :
+    Spec.pythonGrammar.action src toks .star_target p q
       (.alt 0 (.seq [.tok a, .seq [.empty, .val (.node v)]])) =
       .node (.starred v .Store (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.starTargetAction]
+  simp [grammar_action, Spec.spineAction, Spec.starTargetAction]
 
-theorem starred_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem starred_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hfit : SeedsFit .star_target seeds pos.val)
     (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
-    (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src .star_target target.parse_star_target y) :
-    AltSpec st toks src seeds pos starredFn y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n starredAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .star_target pos.val nodes (.alt 0 t) hit) := by
+    (hf : f ≤ y.val / 2) (hT : RuleSpec toks src .star_target target.parse_star_target y) :
+    AltSpec toks src seeds pos starredFn y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n starredAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .star_target pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold starredFn
@@ -110,12 +110,12 @@ theorem starred_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
         (by rw [hi1]; exact hnext) hml hm hms as ⟨r1, s1, h1⟩
       obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
       rw [hi1] at g6
-      have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n starredAlt) =
-          fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 1) .star_target).bind
+      have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n starredAlt) =
+          fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 1) .star_target).bind
             (tailRes (fun tr => .seq [.tok pos.val, .seq [.empty, tr]])) :=
         funext (fun n => starredAlt_yes pos.val n hk' hk2)
       have hA := agree_tail (k := fun tr => .seq [.tok pos.val, .seq [.empty, tr]]) (Q' := fun _ _ => True)
-        (agree_of_agrees (agrees_fuel_le st _ _ .star_target _ _ hf _ g6) (Q := fun _ _ => True)
+        (agree_of_agrees (agrees_fuel_le _ _ .star_target _ _ hf _ g6) (Q := fun _ _ => True)
           (fun _ _ _ => trivial)) (fun _ _ _ => trivial)
       rw [← hF] at hA
       step as ⟨cf1, hcf1⟩
@@ -152,7 +152,7 @@ theorem starred_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
               ⟨hs0, hs1, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.tok pos.val, .seq [.empty, .val (.node v)]], ?_,
               ⟨.starred v .Store (Spec.extra (specToks toks) pos.val operand.«end».val),
-                starredAction st _ _ _ _ _, ?_⟩⟩
+                starredAction _ _ _ _ _, ?_⟩⟩
             · rw [hF]
               exact eventually_bind (ev_run hsa) (eventually_const (fun _ => rfl))
             · rw [extra_range toks pos.val operand.«end».val hpl hel hs0 hs2, hn]

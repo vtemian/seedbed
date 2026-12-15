@@ -3,14 +3,14 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem attr_tail_gen_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem attr_tail_gen_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hr : Room toks) (R : Spec.Rule)
     (hact : ∀ (p q k i : Nat) (a : Spec.Node),
-      (Spec.grammar st).action (specSrc src) (specToks toks) R p q
+      Spec.pythonGrammar.action (specSrc src) (specToks toks) R p q
         (.alt 0 (.seq [.val (.node a), .tok k, .tok i])) =
       .node (.attribute a (Spec.tokSpan (specToks toks) i) .Load (Spec.extra (specToks toks) p q))) :
-    Tail2 st toks src seeds pos x [.tok .Dot, .tok .Name] attrTail f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
+    Tail2 toks src seeds pos x [.tok .Dot, .tok .Name] attrTail f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
   intro _ s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   have ht := hg.1
   unfold attrTail
@@ -45,7 +45,7 @@ theorem attr_tail_gen_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
           rfl
         have hiq : i.val = left.«end».val + 1 := by scalar_tac
         have h1q : i1.val = left.«end».val + 1 + 1 := by scalar_tac
-        have hF : ∀ n, SQ st (specSrc src) (specToks toks) n [.tok .Dot, .tok .Name] [.val (.node lv)]
+        have hF : ∀ n, SQ (specSrc src) (specToks toks) n [.tok .Dot, .tok .Name] [.val (.node lv)]
             left.«end».val = some (.ok (.seq [.val (.node lv), .tok left.«end».val,
               .tok (left.«end».val + 1)]) i1.val) := by
           intro n

@@ -37,19 +37,19 @@ def returnOptK (p : Nat) : Spec.Res Spec.Value → Option (Spec.Res Spec.Value)
   | .error => some .error
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem return1_yes (p n : Nat) (hk : Spec.kindAt toks p = some .KwReturn) :
-    cx st src toks p n returnAlt0 =
-      (Spec.run (Spec.grammar st) src toks n [] (p + 1) .star_expressions).bind (returnOptK p) := by
+    cx src toks p n returnAlt0 =
+      (Spec.run Spec.pythonGrammar src toks n [] (p + 1) .star_expressions).bind (returnOptK p) := by
   simp only [cx, returnAlt0, Spec.exec, Spec.execSeq, Spec.seedFor, hk, ↓reduceIte, Spec.Peg.isCut]
   simp only [Option.bind_some]
-  cases hr : Spec.run (Spec.grammar st) src toks n [] (p + 1) Spec.Rule.star_expressions with
+  cases hr : Spec.run Spec.pythonGrammar src toks n [] (p + 1) Spec.Rule.star_expressions with
   | none => rfl
   | some res => cases res <;> simp [returnOptK, Spec.optRes]
 
 theorem return1_no (p n : Nat) (hk : Spec.kindAt toks p ≠ some .KwReturn) :
-    cx st src toks p n returnAlt0 = some .fail := by
+    cx src toks p n returnAlt0 = some .fail := by
   simp [cx, returnAlt0, Spec.exec, Spec.execSeq, hk, Spec.Peg.isCut]
 
 end
@@ -82,28 +82,28 @@ theorem parse_return_stmt_eq : statement.parse_return_stmt = viaDescend returnBo
   unfold statement.parse_return_stmt viaDescend returnBody
   rfl
 
-theorem return_stmt_body (st : Spec.Stubs) : (Spec.grammar st).body .return_stmt =
+theorem return_stmt_body : Spec.pythonGrammar.body .return_stmt =
     .choice ([] ++ [returnAlt0]) := rfl
 
-theorem return_stmt_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .return_stmt = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem return_stmt_not_leftRec : Spec.pythonGrammar.leftRec .return_stmt = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem return_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q t, (Spec.grammar st).action src toks .return_stmt p q (.alt 0 (.seq [.tok t, .opt none])) =
+theorem return_actions (toks : List Spec.Tok) :
+    (∀ p q t, Spec.pythonGrammar.action src toks .return_stmt p q (.alt 0 (.seq [.tok t, .opt none])) =
         .node (.returnStmt none (Spec.extra toks p q))) ∧
-    (∀ p q t a, (Spec.grammar st).action src toks .return_stmt p q
+    (∀ p q t a, Spec.pythonGrammar.action src toks .return_stmt p q
       (.alt 0 (.seq [.tok t, .opt (some (.val (.node a)))])) =
         .node (.returnStmt (some a) (Spec.extra toks p q))) := by
   refine ⟨fun p q t => ?_, fun p q t a => ?_⟩
-  all_goals simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.returnStmtAction]
+  all_goals simp [grammar_action, Spec.spineAction, Spec.returnStmtAction]
 
-theorem return_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem return_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (hfit : SeedsFit .return_stmt seeds pos.val)
     (he : EndsEof toks) (hr : Room toks)
-    (hS : RuleSpec st toks src .star_expressions expression.parse_star_expressions y) :
-    AltSpec st toks src seeds pos returnBody y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n returnAlt0) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .return_stmt pos.val nodes (.alt 0 t) hit) := by
+    (hS : RuleSpec toks src .star_expressions expression.parse_star_expressions y) :
+    AltSpec toks src seeds pos returnBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n returnAlt0) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .return_stmt pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold returnBody
@@ -118,13 +118,13 @@ theorem return_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
     step with hS seeds s i1 he (SeedsFit.later hfit (by scalar_tac)) hg (by scalar_tac) hml hm hms as
       ⟨r1, s1, h1⟩
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n returnAlt0) =
-        fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 1)
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n returnAlt0) =
+        fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 1)
           .star_expressions).bind (returnOptK pos.val) :=
-      funext (fun n => return1_yes st _ _ pos.val n hk')
+      funext (fun n => return1_yes _ _ pos.val n hk')
     have hi1' : i1.val = pos.val + 1 := by scalar_tac
     rw [hi1'] at g6
-    have hAA := agree_of_agrees (agrees_fuel_le st _ _ .star_expressions _ _ hf _ g6) (Q := fun _ _ => True)
+    have hAA := agree_of_agrees (agrees_fuel_le _ _ .star_expressions _ _ hf _ g6) (Q := fun _ _ => True)
       (fun _ _ _ => trivial)
     step as ⟨cf1, hcf1⟩
     cases cf1 with
@@ -141,7 +141,7 @@ theorem return_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
         cases err with
         | InvalidSyntax o => exact eventually_bind hAA (eventually_const (fun _ => rfl))
         | TooDeep o =>
-          have h0 : Spec.run (Spec.grammar st) (specSrc src) (specToks s.tokens) f [] (pos.val + 1)
+          have h0 : Spec.run Spec.pythonGrammar (specSrc src) (specToks s.tokens) f [] (pos.val + 1)
             .star_expressions = none := hAA
           simp only [Agree, resErr, h0, Option.bind_none]
         | TooLarge => exact hAA
@@ -166,7 +166,7 @@ theorem return_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
             ⟨hs0, hs1, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
             .seq [.tok pos.val, .opt none], ?_,
             ⟨.returnStmt none (Spec.extra (specToks toks) pos.val i1.val),
-              (return_actions st _).1 _ _ _, ?_⟩⟩
+              (return_actions _).1 _ _ _, ?_⟩⟩
           · rw [hF]
             exact eventually_bind hAA (eventually_const (fun _ => by simp [returnOptK, hi1']))
           · rw [extra_range toks pos.val i1.val hpl hel hs0 hs2, hn]
@@ -184,7 +184,7 @@ theorem return_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
             ⟨hs0, hs1, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
             .seq [.tok pos.val, .opt (some (.val (.node v)))], ?_,
             ⟨.returnStmt (some v) (Spec.extra (specToks toks) pos.val hit.«end».val),
-              (return_actions st _).2 _ _ _ _, ?_⟩⟩
+              (return_actions _).2 _ _ _ _, ?_⟩⟩
           · rw [hF]
             exact eventually_bind (ev_run hsa) (eventually_const (fun _ => rfl))
           · rw [extra_range toks pos.val hit.«end».val hpl hel hs0 hs2, hn]
@@ -192,28 +192,28 @@ theorem return_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
   · rename_i hb
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => return1_no st _ _ pos.val n
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => return1_no _ _ pos.val n
       (kindAt_of_not_at toks s pos.val .KwReturn ht (fun h => hb (hbb.mpr h))))⟩
 
-theorem return_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem return_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hS : RuleSpec st toks src .star_expressions expression.parse_star_expressions x) :
-    RawSpec st toks src .return_stmt returnBody x := by
+    (hS : RuleSpec toks src .star_expressions expression.parse_star_expressions x) :
+    RawSpec toks src .return_stmt returnBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .return_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (return_alt st toks src seeds pos x _ (by scalar_tac) hfit he hr hS))
-  rw [chain_run st _ _ .return_stmt pos.val [] returnAlt0
-    (return_stmt_not_leftRec st) (return_stmt_body st) n]
+  refine raw_of_alt toks src seeds .return_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (return_alt toks src seeds pos x _ (by scalar_tac) hfit he hr hS))
+  rw [chain_run _ _ .return_stmt pos.val [] returnAlt0
+    (return_stmt_not_leftRec) (return_stmt_body) n]
   rfl
 
-theorem parse_return_stmt_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_return_stmt_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .star_expressions expression.parse_star_expressions c) :
-    RuleSpec st toks src .return_stmt statement.parse_return_stmt b := by
+      RuleSpec toks src .star_expressions expression.parse_star_expressions c) :
+    RuleSpec toks src .return_stmt statement.parse_return_stmt b := by
   rw [parse_return_stmt_eq]
-  exact desc_rule_step st toks src .return_stmt returnBody b
-    (fun c hc => return_raw_step st toks src hr c (hS c hc))
+  exact desc_rule_step toks src .return_stmt returnBody b
+    (fun c hc => return_raw_step toks src hr c (hS c hc))
 
 end seedbed_python.parser

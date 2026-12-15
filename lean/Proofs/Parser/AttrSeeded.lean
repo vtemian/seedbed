@@ -3,9 +3,9 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem seeded_name_or_attr_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem seeded_name_or_attr_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize) :
-    SeededSpec st toks src .Attr .name_or_attr pattern.parse_name_or_attr x := by
+    SeededSpec toks src .Attr .name_or_attr pattern.parse_name_or_attr x := by
   intro seeds bs s pos he hlt hg hp hml hm hms
   rw [parse_name_or_attr_eq]
   have ht := hg.1
@@ -72,7 +72,7 @@ theorem seeded_name_or_attr_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.T
             · refine ⟨1, fun n hn => ?_⟩
               cases n with
               | zero => exact absurd hn (by decide)
-              | succ m => simp only [he]; exact noa_seeded_name st _ _ m pos.val hk'
+              | succ m => simp only [he]; exact noa_seeded_name _ _ m pos.val hk'
             · refine ⟨_, rfl, ?_⟩
               rw [tokspan_eq toks pos.val hp]
               exact hmv
@@ -85,7 +85,7 @@ theorem seeded_name_or_attr_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.T
             ⟨1, fun n hn => by
               cases n with
               | zero => exact absurd hn (by decide)
-              | succ m => exact noa_seeded_none st _ _ m pos.val hk'⟩⟩
+              | succ m => exact noa_seeded_none _ _ m pos.val hk'⟩⟩
     · rw [hE] at hfits
       have hsol := hsolid node q hE
       obtain ⟨hn0, -, hqle⟩ := hfits
@@ -109,6 +109,6 @@ theorem seeded_name_or_attr_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.T
           .val (.node lv), ⟨1, fun n hn => ?_⟩, lv, rfl, hmv⟩
         cases n with
         | zero => exact absurd hn (by decide)
-        | succ m => exact noa_seeded_ok st _ _ m pos.val q.val lv
+        | succ m => exact noa_seeded_ok _ _ m pos.val q.val lv
 
 end seedbed_python.parser

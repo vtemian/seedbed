@@ -22,21 +22,21 @@ def defStarKwds : PairFnT StarEtc := fun source state pos budget => do
         (Option (Hit StarEtc)) (core.convert.FromSame error.ParseError) residual
     ok (r4, state3)
 
-theorem def_star_kwds_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem def_star_kwds_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (he : EndsEof toks)
     (hp : pos.val < toks.val.length)
     (hfit : SeedsFit .star_etc seeds pos.val)
-    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) .star_etc pos.val q
+    (hact : ∀ q v, Spec.pythonGrammar.action (specSrc src) (specToks toks) .star_etc pos.val q
       (.alt 3 (.seq [.val (.node v)])) = .starEtc none [] (some v))
-    (hK : RuleSpec st toks src .kwds parameter.parse_kwds y) :
-    AltSpecG st toks src seeds pos defStarKwds y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt .kwds)) f
-      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) .star_etc pos.val nodes
+    (hK : RuleSpec toks src .kwds parameter.parse_kwds y) :
+    AltSpecG toks src seeds pos defStarKwds y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (passAlt .kwds)) f
+      (fun nodes t hit => ActQG (specSrc src) (specToks toks) .star_etc pos.val nodes
         (.alt 3 t) hit) := by
   intro s hg hml hm hms
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt .kwds)) = fun n =>
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .kwds).bind
-        (tailRes (fun tr => .seq [tr])) := funext (fun n => passX st _ _ pos.val n .kwds)
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (passAlt .kwds)) = fun n =>
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val .kwds).bind
+        (tailRes (fun tr => .seq [tr])) := funext (fun n => passX _ _ pos.val n .kwds)
   rw [hF]
   unfold defStarKwds
   step with hK seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
@@ -52,7 +52,7 @@ theorem def_star_kwds_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
       step*
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
       exact ⟨g1, g2, trivial, trivial, trivial,
-        opk_err st toks src _ _ _ _ hf _ (fun _ => tailRes (fun tr => .seq [tr])) (fun n => rfl) _ g6⟩
+        opk_err toks src _ _ _ _ hf _ (fun _ => tailRes (fun tr => .seq [tr])) (fun n => rfl) _ g6⟩
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -124,80 +124,80 @@ theorem parse_star_etc_eq : parameter.parse_star_etc = viaDescendG defStarEtcBod
   unfold parameter.parse_star_etc viaDescendG orLvl defStarKwds
   rfl
 
-theorem star_etc_body (st : Spec.Stubs) :
-    (Spec.grammar st).body .star_etc =
+theorem star_etc_body :
+    Spec.pythonGrammar.body .star_etc =
       .choice ([defStarNameAlt .param_no_default, defStarNameAlt .param_no_default_star_annotation,
         defStarCommaAlt] ++ [passAlt .kwds]) := rfl
 
-theorem star_etc_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .star_etc = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem star_etc_not_leftRec :
+    Spec.pythonGrammar.leftRec .star_etc = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem star_etc_action (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q : Nat) :
-    (∀ i, i < 2 → ∀ e a b k, (Spec.grammar st).action src toks .star_etc p q
+theorem star_etc_action (src : List Nat) (toks : List Spec.Tok) (p q : Nat) :
+    (∀ i, i < 2 → ∀ e a b k, Spec.pythonGrammar.action src toks .star_etc p q
       (.alt i (.seq [.tok e, .val (.node a), .list b, k])) =
         .starEtc (some a) (Spec.pairsOf b) (Spec.optNode k)) ∧
-    (∀ e1 e2 b k, (Spec.grammar st).action src toks .star_etc p q
+    (∀ e1 e2 b k, Spec.pythonGrammar.action src toks .star_etc p q
       (.alt 2 (.seq [.tok e1, .tok e2, .list b, k])) =
         .starEtc none (Spec.pairsOf b) (Spec.optNode k)) ∧
-    (∀ v, (Spec.grammar st).action src toks .star_etc p q (.alt 3 (.seq [.val (.node v)])) =
+    (∀ v, Spec.pythonGrammar.action src toks .star_etc p q (.alt 3 (.seq [.val (.node v)])) =
         .starEtc none [] (some v)) := by
   refine ⟨fun i hi e a b k => ?_, fun e1 e2 b k => ?_, fun v => ?_⟩
   · match i, hi with
     | 0, _ =>
-      simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.starEtcAction]
+      simp [grammar_action, Spec.spineAction, Spec.starEtcAction]
     | 1, _ =>
-      simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.starEtcAction]
-  · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.starEtcAction]
-  · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.starEtcAction]
+      simp [grammar_action, Spec.spineAction, Spec.starEtcAction]
+  · simp [grammar_action, Spec.spineAction, Spec.starEtcAction]
+  · simp [grammar_action, Spec.spineAction, Spec.starEtcAction]
 
-theorem star_etc_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem star_etc_raw_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (hr : Room toks) (x : Usize)
-    (hN : RuleSpec st toks src .param_no_default parameter.parse_param_no_default x)
-    (hS : RuleSpec st toks src .param_no_default_star_annotation
+    (hN : RuleSpec toks src .param_no_default parameter.parse_param_no_default x)
+    (hS : RuleSpec toks src .param_no_default_star_annotation
       parameter.parse_param_no_default_star_annotation x)
-    (hM : SpecG st toks src .param_maybe_default parameter.parse_param_maybe_default x)
-    (hK : RuleSpec st toks src .kwds parameter.parse_kwds x) :
-    RawSpecG st toks src .star_etc defStarEtcBody x := by
+    (hM : SpecG toks src .param_maybe_default parameter.parse_param_maybe_default x)
+    (hK : RuleSpec toks src .kwds parameter.parse_kwds x) :
+    RawSpecG toks src .star_etc defStarEtcBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold defStarEtcBody
-  refine raw_of_altG st toks src seeds .star_etc _ x pos s _ (fun n => ?_) hg hml hm hms
-    (orElseG_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
-      (cx_mono st (specSrc src) (specToks toks) pos.val (defStarNameAlt .param_no_default))
+  refine raw_of_altG toks src seeds .star_etc _ x pos s _ (fun n => ?_) hg hml hm hms
+    (orElseG_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
+      (cx_mono (specSrc src) (specToks toks) pos.val (defStarNameAlt .param_no_default))
       (def_star_name_alt .Plain .param_no_default parameter.parse_param_no_default (fun _ _ _ _ => rfl) 0
-        st toks src seeds hr pos x _ (by scalar_tac) he hfit
-        (fun q e a b k => (star_etc_action st _ _ pos.val q).1 0 (by decide) e a b k) hN hM hK)
-      (orElseG_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 1 _
-        (cx_mono st (specSrc src) (specToks toks) pos.val (defStarNameAlt .param_no_default_star_annotation))
+        toks src seeds hr pos x _ (by scalar_tac) he hfit
+        (fun q e a b k => (star_etc_action _ _ pos.val q).1 0 (by decide) e a b k) hN hM hK)
+      (orElseG_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 1 _
+        (cx_mono (specSrc src) (specToks toks) pos.val (defStarNameAlt .param_no_default_star_annotation))
         (def_star_name_alt .Star .param_no_default_star_annotation
           parameter.parse_param_no_default_star_annotation (fun _ _ _ _ => rfl) 1
-          st toks src seeds hr pos x _ (by scalar_tac) he hfit
-          (fun q e a b k => (star_etc_action st _ _ pos.val q).1 1 (by decide) e a b k) hS hM hK)
-        (orElseG_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 2 _
-          (cx_mono st (specSrc src) (specToks toks) pos.val defStarCommaAlt)
-          (def_star_comma_alt st toks src seeds hr pos x _ (by scalar_tac) he hfit
-            (fun q e1 e2 b k => (star_etc_action st _ _ pos.val q).2.1 e1 e2 b k) hM hK)
-          (last_specG st toks src seeds pos x _ _ _ 3 _
-            (def_star_kwds_alt st toks src seeds pos x _ (by scalar_tac) he hp hfit
-              (fun q v => (star_etc_action st _ _ pos.val q).2.2 v) hK)))))
-  rw [chain_run st _ _ .star_etc pos.val [defStarNameAlt .param_no_default,
+          toks src seeds hr pos x _ (by scalar_tac) he hfit
+          (fun q e a b k => (star_etc_action _ _ pos.val q).1 1 (by decide) e a b k) hS hM hK)
+        (orElseG_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 2 _
+          (cx_mono (specSrc src) (specToks toks) pos.val defStarCommaAlt)
+          (def_star_comma_alt toks src seeds hr pos x _ (by scalar_tac) he hfit
+            (fun q e1 e2 b k => (star_etc_action _ _ pos.val q).2.1 e1 e2 b k) hM hK)
+          (last_specG toks src seeds pos x _ _ _ 3 _
+            (def_star_kwds_alt toks src seeds pos x _ (by scalar_tac) he hp hfit
+              (fun q v => (star_etc_action _ _ pos.val q).2.2 v) hK)))))
+  rw [chain_run _ _ .star_etc pos.val [defStarNameAlt .param_no_default,
     defStarNameAlt .param_no_default_star_annotation, defStarCommaAlt] (passAlt .kwds)
-    (star_etc_not_leftRec st) (star_etc_body st) n]
+    (star_etc_not_leftRec) (star_etc_body) n]
   rfl
 
-theorem parse_star_etc_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_star_etc_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
     (hN : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .param_no_default parameter.parse_param_no_default c)
+      RuleSpec toks src .param_no_default parameter.parse_param_no_default c)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .param_no_default_star_annotation
+      RuleSpec toks src .param_no_default_star_annotation
         parameter.parse_param_no_default_star_annotation c)
     (hM : ∀ c, c.val + 1 = b.val →
-      SpecG st toks src .param_maybe_default parameter.parse_param_maybe_default c)
-    (hK : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .kwds parameter.parse_kwds c) :
-    SpecG st toks src .star_etc parameter.parse_star_etc b := by
+      SpecG toks src .param_maybe_default parameter.parse_param_maybe_default c)
+    (hK : ∀ c, c.val + 1 = b.val → RuleSpec toks src .kwds parameter.parse_kwds c) :
+    SpecG toks src .star_etc parameter.parse_star_etc b := by
   rw [parse_star_etc_eq]
-  exact desc_g_step st toks src .star_etc defStarEtcBody b
-    (fun c hc => star_etc_raw_step st toks src hr c (hN c hc) (hS c hc) (hM c hc) (hK c hc))
+  exact desc_g_step toks src .star_etc defStarEtcBody b
+    (fun c hc => star_etc_raw_step toks src hr c (hN c hc) (hS c hc) (hM c hc) (hK c hc))
 
 end seedbed_python.parser

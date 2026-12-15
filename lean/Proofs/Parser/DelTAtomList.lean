@@ -114,23 +114,23 @@ def delListBody : RuleFn := fun source state pos val => do
     ok (r1, state)
 
 def delListAlt : Spec.Peg Spec.Rule := .seq [.tok .Lsqb, .opt (.ref .del_targets), .tok .Rsqb]
-theorem delListActionSome (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) (ns : List Spec.Node) :
-    (Spec.grammar st).action src toks .del_t_atom p q (.alt 3 (.seq [.tok a, .opt (some (.val (.nodes ns))), .tok b])) =
+theorem delListActionSome (toks : List Spec.Tok) (p q a b : Nat) (ns : List Spec.Node) :
+    Spec.pythonGrammar.action src toks .del_t_atom p q (.alt 3 (.seq [.tok a, .opt (some (.val (.nodes ns))), .tok b])) =
       .node (.list ns .Del (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.delTAtomAction]
+  simp [grammar_action, Spec.spineAction, Spec.delTAtomAction]
 
-theorem delListActionNone (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) :
-    (Spec.grammar st).action src toks .del_t_atom p q (.alt 3 (.seq [.tok a, .opt none, .tok b])) =
+theorem delListActionNone (toks : List Spec.Tok) (p q a b : Nat) :
+    Spec.pythonGrammar.action src toks .del_t_atom p q (.alt 3 (.seq [.tok a, .opt none, .tok b])) =
       .node (.list [] .Del (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.delTAtomAction]
+  simp [grammar_action, Spec.spineAction, Spec.delTAtomAction]
 
-theorem delList_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem delList_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .del_t_atom seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hL : ListSpec st toks src .del_targets target.parse_del_targets x) :
-    AltSpec st toks src seeds pos delListBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n delListAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .del_t_atom pos.val nodes (.alt 3 t) hit) := by
+    (hL : ListSpec toks src .del_targets target.parse_del_targets x) :
+    AltSpec toks src seeds pos delListBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n delListAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .del_t_atom pos.val nodes (.alt 3 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold delListBody
@@ -143,11 +143,11 @@ theorem delList_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
     have hnext := next_lt_at he ht hlt hkk (by simp)
     step as ⟨i, hi⟩
     have hi' : i.val = pos.val + 1 := hi
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n delListAlt) = fun n =>
-        SQ st (specSrc src) (specToks toks) n [.opt (.ref .del_targets), .tok .Rsqb]
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n delListAlt) = fun n =>
+        SQ (specSrc src) (specToks toks) n [.opt (.ref .del_targets), .tok .Rsqb]
           [.tok pos.val] (pos.val + 1) := by
       funext n
-      show SQ st _ _ n _ [] pos.val = _
+      show SQ _ _ n _ [] pos.val = _
       rw [SQ_tok]
       simp only [hk', ↓reduceIte, List.nil_append]
     rw [hF]
@@ -165,7 +165,7 @@ theorem delList_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
         subst hcf1
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-        exact ⟨g1, g2, trivial, trivial, trivial, lco_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+        exact ⟨g1, g2, trivial, trivial, trivial, lco_err toks src _ _ _ _ hf _ _ _ _ g6⟩
     | Continue val1 =>
       simp only [unbranch] at hcf1
       subst hcf1
@@ -193,9 +193,9 @@ theorem delList_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
               ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.tok pos.val, .opt none, .tok i.val], ?_, ?_⟩
             · simp only [e0, hkt, Spec.isLayoutKind]
-            · exact opt_ref_fail st _ _ .del_targets [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
+            · exact opt_ref_fail _ _ .del_targets [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
                 (ev_run g6) (eventually_const (fun n => by simp [SQ_tok, hk1'', SQ_nil, hi', hi2]))
-            · refine ⟨_, delListActionNone st _ _ _ _ _, ?_⟩
+            · refine ⟨_, delListActionNone _ _ _ _ _, ?_⟩
               rw [extra_range toks pos.val i2.val hp (by scalar_tac) (by scalar_tac)
                 (by simp only [e0, hkt, Spec.isLayoutKind])]
               simpa only [e0] using hmean
@@ -205,7 +205,7 @@ theorem delList_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
           exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, by
-            exact opt_ref_fail st _ _ .del_targets [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
+            exact opt_ref_fail _ _ .del_targets [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
               (ev_run g6) (eventually_const (fun n => by simp [SQ_tok, hk1'']))⟩
       | some inner =>
         simp only []
@@ -231,10 +231,10 @@ theorem delList_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
               ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.tok pos.val, .opt (some (.val (.nodes vs))), .tok inner.«end».val], ?_, ?_⟩
             · simp only [e0, hkt, Spec.isLayoutKind]
-            · exact opt_ref_ok st _ _ .del_targets [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
+            · exact opt_ref_ok _ _ .del_targets [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
                 inner.«end».val _ (ev_run hsa)
                 (eventually_const (fun n => by simp [SQ_tok, hk1', SQ_nil, hi2]))
-            · refine ⟨_, delListActionSome st _ _ _ _ _ _, ?_⟩
+            · refine ⟨_, delListActionSome _ _ _ _ _ _, ?_⟩
               rw [extra_range toks pos.val i2.val hp (by scalar_tac) (by scalar_tac)
                 (by simp only [e0, hkt, Spec.isLayoutKind])]
               simpa only [e0] using hmean
@@ -243,7 +243,7 @@ theorem delList_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
           exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, by
-            exact opt_ref_ok st _ _ .del_targets [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
+            exact opt_ref_ok _ _ .del_targets [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
               inner.«end».val _ (ev_run hsa) (eventually_const (fun n => by simp [SQ_tok, hk1']))⟩
   · rename_i hb
     have hk' := kindAt_of_not_at toks s pos.val .Lsqb ht (fun h => hb (hbb.mpr h))

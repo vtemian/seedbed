@@ -36,20 +36,20 @@ theorem parse_match_stmt_eq : pattern.parse_match_stmt = viaDescend matchBody :=
   unfold pattern.parse_match_stmt viaDescend matchBody matchRestM
   rfl
 
-theorem match_body (st : Spec.Stubs) : (Spec.grammar st).body .match_stmt =
+theorem match_body : Spec.pythonGrammar.body .match_stmt =
     .choice ([] ++ [matchAlt]) := rfl
 
-theorem match_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .match_stmt = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem match_not_leftRec : Spec.pythonGrammar.leftRec .match_stmt = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem match_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem match_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hfit : SeedsFit .match_stmt seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
-    (hS : RuleSpec st toks src .subject_expr pattern.parse_subject_expr x)
-    (hC : StmtSpec st toks src .case_block pattern.parse_case_block x) :
-    AltSpecS st toks src seeds pos matchBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n matchAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .match_stmt pos.val nodes (.alt 0 t) hit) := by
+    (hS : RuleSpec toks src .subject_expr pattern.parse_subject_expr x)
+    (hC : StmtSpec toks src .case_block pattern.parse_case_block x) :
+    AltSpecS toks src seeds pos matchBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n matchAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .match_stmt pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold matchBody
@@ -81,8 +81,8 @@ theorem match_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
         exact ⟨g1, g2, trivial, trivial, trivial,
-          lift_soft st _ _ _ _ _ _ _ hsoft (exit_ref st _ _ _ _ _ _
-            (agree_err_run st _ _ .subject_expr _ _ _ hf _ (Q := fun _ _ => True) e
+          lift_soft _ _ _ _ _ _ _ hsoft (exit_ref _ _ _ _ _ _
+            (agree_err_run _ _ .subject_expr _ _ _ hf _ (Q := fun _ _ => True) e
               (by simpa using g6)) (by simp [resErr]))⟩
     | Continue val1 =>
       simp only [unbranch] at hcf1
@@ -93,19 +93,19 @@ theorem match_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
         exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩,
-          lift_soft st _ _ _ _ _ _ _ hsoft (exit_ref st _ _ _ _ _ _
-            (agree_none_run st _ _ .subject_expr _ _ _ (Q := fun _ _ => True)
-              (agrees_fuel_le st _ _ .subject_expr _ _ hf _ g6))
+          lift_soft _ _ _ _ _ _ _ hsoft (exit_ref _ _ _ _ _ _
+            (agree_none_run _ _ .subject_expr _ _ _ (Q := fun _ _ => True)
+              (agrees_fuel_le _ _ .subject_expr _ _ hf _ g6))
             (by simp))⟩
       | some subject =>
         simp only []
         obtain ⟨sv, hsa, hmv⟩ := g6
         obtain ⟨h31, h32, h33⟩ := g3
-        step with match_rest st toks src seeds hr he x f hf pos subject (by scalar_tac) hfit hC sv s1 g1
+        step with match_rest toks src seeds hr he x f hf pos subject (by scalar_tac) hfit hC sv s1 g1
           (by rw [g2.1]; exact hml) g5 g7 hmv as ⟨r3, s3, tt⟩
         obtain ⟨t1, t2, t3, t4, t5, t6⟩ := tt
-        exact ⟨t1, g2.trans t2, t3, t4, t5, lift_soft st _ _ _ _ _ _ _ hsoft
-          (lift_ref st _ _ _ _ _ _ _ _ _ (ev_run hsa) t6)⟩
+        exact ⟨t1, g2.trans t2, t3, t4, t5, lift_soft _ _ _ _ _ _ _ hsoft
+          (lift_ref _ _ _ _ _ _ _ _ _ (ev_run hsa) t6)⟩
   · rename_i hbt
     have hsoft : Spec.softAt (specSrc src) (specToks toks) pos.val (Spec.Body.word "match") = false := by
       cases h : Spec.softAt (specSrc src) (specToks toks) pos.val (Spec.Body.word "match")
@@ -116,25 +116,25 @@ theorem match_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [matchAlt, matchItems, cx_seq, SQ_soft, hsoft])⟩
 
-theorem match_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem match_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hS : RuleSpec st toks src .subject_expr pattern.parse_subject_expr x)
-    (hC : StmtSpec st toks src .case_block pattern.parse_case_block x) :
-    RawSpecS st toks src .match_stmt matchBody x := by
+    (hS : RuleSpec toks src .subject_expr pattern.parse_subject_expr x)
+    (hC : StmtSpec toks src .case_block pattern.parse_case_block x) :
+    RawSpecS toks src .match_stmt matchBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altS st toks src seeds .match_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_specS st toks src seeds pos x _ _ _ 0 _
-      (match_alt st toks src seeds hr pos x _ (by scalar_tac) hfit he hp hS hC))
-  rw [chain_run st _ _ .match_stmt pos.val [] matchAlt (match_not_leftRec st) (match_body st) n]
+  refine raw_of_altS toks src seeds .match_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_specS toks src seeds pos x _ _ _ 0 _
+      (match_alt toks src seeds hr pos x _ (by scalar_tac) hfit he hp hS hC))
+  rw [chain_run _ _ .match_stmt pos.val [] matchAlt (match_not_leftRec) (match_body) n]
   rfl
 
-theorem parse_match_stmt_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_match_stmt_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hS : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .subject_expr pattern.parse_subject_expr c)
-    (hC : ∀ c, c.val + 1 = b.val → StmtSpec st toks src .case_block pattern.parse_case_block c) :
-    StmtSpec st toks src .match_stmt pattern.parse_match_stmt b := by
+    (hS : ∀ c, c.val + 1 = b.val → RuleSpec toks src .subject_expr pattern.parse_subject_expr c)
+    (hC : ∀ c, c.val + 1 = b.val → StmtSpec toks src .case_block pattern.parse_case_block c) :
+    StmtSpec toks src .match_stmt pattern.parse_match_stmt b := by
   rw [parse_match_stmt_eq]
-  exact desc_stmt_step st toks src .match_stmt matchBody b
-    (fun c hc => match_raw_step st toks src hr c (hS c hc) (hC c hc))
+  exact desc_stmt_step toks src .match_stmt matchBody b
+    (fun c hc => match_raw_step toks src hr c (hS c hc) (hC c hc))
 
 end seedbed_python.parser

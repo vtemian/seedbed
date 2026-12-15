@@ -72,20 +72,20 @@ theorem parse_del_stmt_eq : statement.parse_del_stmt = viaDescend delBody := by
   unfold statement.parse_del_stmt viaDescend delBody delTail
   rfl
 
-theorem del_stmt_body (st : Spec.Stubs) : (Spec.grammar st).body .del_stmt =
+theorem del_stmt_body : Spec.pythonGrammar.body .del_stmt =
     .choice ([] ++ [delAlt]) := rfl
 
-theorem del_stmt_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .del_stmt = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem del_stmt_not_leftRec : Spec.pythonGrammar.leftRec .del_stmt = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem del_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q a : Nat) (ns : List Spec.Node) :
-    (Spec.grammar st).action src toks .del_stmt p q (.alt 0 (.seq [.tok a, .val (.nodes ns), .empty])) =
+theorem del_actions (toks : List Spec.Tok) (p q a : Nat) (ns : List Spec.Node) :
+    Spec.pythonGrammar.action src toks .del_stmt p q (.alt 0 (.seq [.tok a, .val (.nodes ns), .empty])) =
       .node (.deleteStmt ns (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.delStmtAction]
+  simp [grammar_action, Spec.spineAction, Spec.delStmtAction]
 
-theorem SQ_ahead_semi_newline (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n : Nat)
+theorem SQ_ahead_semi_newline (src : List Nat) (toks : List Spec.Tok) (n : Nat)
     (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
-    SQ st src toks n [.ahead (.choice [.tok .Semi, .tok .Newline])] acc q =
+    SQ src toks n [.ahead (.choice [.tok .Semi, .tok .Newline])] acc q =
       if Spec.kindAt toks q = some .Semi ∨ Spec.kindAt toks q = some .Newline
       then some (.ok (.seq (acc ++ [.empty])) q) else some .fail := by
   by_cases h1 : Spec.kindAt toks q = some .Semi
@@ -94,20 +94,20 @@ theorem SQ_ahead_semi_newline (st : Spec.Stubs) (src : List Nat) (toks : List Sp
     · simp [SQ, Spec.execSeq, Spec.exec, Spec.execChoice, Spec.aheadRes, h2]
     · simp [SQ, Spec.execSeq, Spec.exec, Spec.execChoice, Spec.aheadRes, h1, h2]
 
-theorem del_tail_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem del_tail_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (s s1 : Parser) (body : alloc.vec.Vec tree.NodeId) (pos after : Usize)
     (vs : List Spec.Node) (f : Nat) (g1 : Good toks s1) (g2 : Grow s s1)
-    (hmem : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hmem : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms : MemoSolid toks s1.memo.val)
     (hp : pos.val < toks.val.length) (hlt : pos.val < after.val) (hle : after.val ≤ toks.val.length)
     (hs0 : 0 < after.val) (hs1 : after.val - 1 < toks.val.length)
     (hs2 : Spec.isLayoutKind (toks.val[after.val - 1]).kind = false)
     (hmv : MeansAll (viewOf s1) body.val vs)
-    (hev : Eventually (fun n => cx st (specSrc src) (specToks toks) pos.val n delAlt)
+    (hev : Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n delAlt)
       (.ok (.seq [.tok pos.val, .val (.nodes vs), .empty]) after.val)) :
-    delTail s1 body pos after ⦃ r s2 => AltPost st toks src seeds pos
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n delAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .del_stmt pos.val nodes (.alt 0 t) hit)
+    delTail s1 body pos after ⦃ r s2 => AltPost toks src seeds pos
+      (fun n => cx (specSrc src) (specToks toks) pos.val n delAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .del_stmt pos.val nodes (.alt 0 t) hit)
       s r s2 ⦄ := by
   unfold delTail
   step with add_list_content toks s1 (alloc.vec.Vec.deref body) g1 hr as ⟨r2, s2, a1, a2, a3, a4, a5⟩
@@ -137,7 +137,7 @@ theorem del_tail_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
         ⟨hs0, hs1, hs2⟩, ⟨by rw [f3, a3]; exact MemoCorrect.grow hmem (a2.2.trans f2.2),
           by rw [f3, a3]; exact hms⟩,
         .seq [.tok pos.val, .val (.nodes vs), .empty], hev,
-        ⟨.deleteStmt vs (Spec.extra (specToks toks) pos.val after.val), del_actions st _ _ _ _ _, ?_⟩⟩
+        ⟨.deleteStmt vs (Spec.extra (specToks toks) pos.val after.val), del_actions _ _ _ _ _, ?_⟩⟩
       rw [extra_range toks pos.val after.val hp hs1 hs0 hs2, hn]
       have hgrow : (viewOf s1).Sub (viewOf s2) := a2.2
       obtain ⟨K, hK⟩ := hmv.grow hgrow
@@ -148,14 +148,14 @@ theorem del_tail_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
       have := slice_append (viewOf s1).lists body.val
       simpa [e2, st2, ln2, alloc.vec.Vec.deref] using this
 
-theorem del_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem del_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .del_stmt seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hL : ListSpec st toks src .del_targets target.parse_del_targets x)
-    (hD : DelSolid toks src st x) :
-    AltSpec st toks src seeds pos delBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n delAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .del_stmt pos.val nodes (.alt 0 t) hit) := by
+    (hL : ListSpec toks src .del_targets target.parse_del_targets x)
+    (hD : DelSolid toks src x) :
+    AltSpec toks src seeds pos delBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n delAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .del_stmt pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold delBody
@@ -167,13 +167,13 @@ theorem del_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
     have hk' := kindAt_of_at toks s pos.val .KwDel ht hlt hkk
     have hnext := next_lt_at he ht hlt hkk (by simp)
     step as ⟨i, hi⟩
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n delAlt) = fun n =>
-        (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 1)
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n delAlt) = fun n =>
+        (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 1)
           .del_targets).bind
-          (kont st (specSrc src) (specToks toks) n
+          (kont (specSrc src) (specToks toks) n
             [.ahead (.choice [.tok .Semi, .tok .Newline])] [.tok pos.val]) := by
       funext n
-      show SQ st _ _ n _ [] pos.val = _
+      show SQ _ _ n _ [] pos.val = _
       rw [SQ_tok]
       simp only [hk', ↓reduceIte]
       rw [SQ_ref]
@@ -197,7 +197,7 @@ theorem del_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
         exact ⟨g1, g2, trivial, trivial, trivial,
-          lc_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+          lc_err toks src _ _ _ _ hf _ _ _ _ g6⟩
     | Continue val1 =>
       simp only [unbranch] at hcf1
       subst hcf1
@@ -206,7 +206,7 @@ theorem del_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         simp only []
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none st toks src _ _ _ _ g6⟩
+        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none toks src _ _ _ _ g6⟩
       | some inner =>
         simp only []
         obtain ⟨vs, hsa, hmv⟩ := g6
@@ -214,11 +214,11 @@ theorem del_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         obtain ⟨hs0, hs1, hs2⟩ := hsol
         have hev : ∀ k : token.TokenKind, Spec.kindAt (specToks toks) inner.«end».val = some k →
             (k = .Semi ∨ k = .Newline) →
-            Eventually (fun n => cx st (specSrc src) (specToks toks) pos.val n delAlt)
+            Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n delAlt)
               (.ok (.seq [.tok pos.val, .val (.nodes vs), .empty]) inner.«end».val) := by
           intro k hkq hk2
           rw [hF]
-          refine lc_yes st toks src _ _ _ vs _ _ _ hsa (fun n => ?_)
+          refine lc_yes toks src _ _ _ vs _ _ _ hsa (fun n => ?_)
           rw [SQ_ahead_semi_newline]
           have : Spec.kindAt (specToks toks) inner.«end».val = some .Semi ∨
               Spec.kindAt (specToks toks) inner.«end».val = some .Newline := by
@@ -230,7 +230,7 @@ theorem del_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         · rename_i hbb1
           obtain ⟨hlt1, hk1⟩ := hb1.mp hbb1
           have hk1' := kindAt_of_at toks s1 inner.«end».val .Semi g1.1 hlt1 hk1
-          step with del_tail_alt st toks src seeds hr s s1 inner.value pos inner.«end» vs f g1 g2
+          step with del_tail_alt toks src seeds hr s s1 inner.value pos inner.«end» vs f g1 g2
             g5 g7 hp (by scalar_tac) h32 hs0 hs1 hs2 hmv
             (hev .Semi hk1' (Or.inl rfl)) as ⟨r2, s2, f1⟩
           rw [hF] at f1
@@ -243,7 +243,7 @@ theorem del_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
           · rename_i hbb2
             obtain ⟨hlt2, hk2⟩ := hb2.mp hbb2
             have hk2' := kindAt_of_at toks s1 inner.«end».val .Newline g1.1 hlt2 hk2
-            step with del_tail_alt st toks src seeds hr s s1 inner.value pos inner.«end» vs f g1 g2
+            step with del_tail_alt toks src seeds hr s s1 inner.value pos inner.«end» vs f g1 g2
               g5 g7 hp (by scalar_tac) h32 hs0 hs1 hs2 hmv
               (hev .Newline hk2' (Or.inr rfl)) as ⟨r2, s2, f1⟩
             rw [hF] at f1
@@ -252,7 +252,7 @@ theorem del_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
             have hk2' := kindAt_of_not_at toks s1 inner.«end».val .Newline g1.1 (fun h => hbb2 (hb2.mpr h))
             step*
             obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-            exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_yes st toks src _ _ _ vs _ _ _ hsa (fun n => by
+            exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_yes toks src _ _ _ vs _ _ _ hsa (fun n => by
               rw [SQ_ahead_semi_newline]
               simp [hk1', hk2'])⟩
   · rename_i hb
@@ -262,24 +262,24 @@ theorem del_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [cx, delAlt, Spec.exec, Spec.execSeq, hk'])⟩
 
-theorem del_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
-    (x : Usize) (hL : ListSpec st toks src .del_targets target.parse_del_targets x)
-    (hD : DelSolid toks src st x) :
-    RawSpec st toks src .del_stmt delBody x := by
+theorem del_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
+    (x : Usize) (hL : ListSpec toks src .del_targets target.parse_del_targets x)
+    (hD : DelSolid toks src x) :
+    RawSpec toks src .del_stmt delBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .del_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (del_alt st toks src seeds pos x _ (by scalar_tac) hfit he hp hr hL hD))
-  rw [chain_run st _ _ .del_stmt pos.val [] delAlt (del_stmt_not_leftRec st) (del_stmt_body st) n]
+  refine raw_of_alt toks src seeds .del_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (del_alt toks src seeds pos x _ (by scalar_tac) hfit he hp hr hL hD))
+  rw [chain_run _ _ .del_stmt pos.val [] delAlt (del_stmt_not_leftRec) (del_stmt_body) n]
   rfl
 
-theorem parse_del_stmt_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_del_stmt_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hL : ∀ c, c.val + 1 = b.val →
-      ListSpec st toks src .del_targets target.parse_del_targets c)
-    (hD : ∀ c, c.val + 1 = b.val → DelSolid toks src st c) :
-    RuleSpec st toks src .del_stmt statement.parse_del_stmt b := by
+      ListSpec toks src .del_targets target.parse_del_targets c)
+    (hD : ∀ c, c.val + 1 = b.val → DelSolid toks src c) :
+    RuleSpec toks src .del_stmt statement.parse_del_stmt b := by
   rw [parse_del_stmt_eq]
-  exact desc_rule_step st toks src .del_stmt delBody b (fun c hc => del_raw_step st toks src hr c (hL c hc) (hD c hc))
+  exact desc_rule_step toks src .del_stmt delBody b (fun c hc => del_raw_step toks src hr c (hL c hc) (hD c hc))
 
 end seedbed_python.parser

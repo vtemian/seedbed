@@ -3,14 +3,14 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-def tiFieldQ (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (pos : Usize) :
+def tiFieldQ (src : Slice U8) (toks : alloc.vec.Vec token.Token) (pos : Usize) :
     View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop :=
-  fun nodes t hit => ActQ st (specSrc src) (specToks toks) .tstring_replacement_field pos.val nodes (.alt 0 t) hit
+  fun nodes t hit => ActQ (specSrc src) (specToks toks) .tstring_replacement_field pos.val nodes (.alt 0 t) hit
 
-theorem ti_field_close_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem ti_field_close_spec (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (hr : Room toks) (pos vend : Usize) (f : Nat) (state3 : Parser)
     (hg : Good toks state3)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf state3) state3.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf state3) state3.memo.val)
     (hms : MemoSolid toks state3.memo.val) (hp : pos.val < toks.val.length)
     (value : tree.NodeId) (vv : Spec.Node) (hmv : Means (viewOf state3) value vv)
     (debug : Bool) (eqT : Spec.PTree Spec.Value) (heq : Spec.isSome' eqT = debug)
@@ -20,10 +20,10 @@ theorem ti_field_close_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks 
     (hsf : ∀ c, fv = some c → Spanned c) (fmtT : Spec.PTree Spec.Value) (hfT : Spec.optNode fmtT = fv)
     (close : Usize) (hpc : pos.val < close.val) :
     tiFieldClose2 src state3 pos vend value debug conversion format close ⦃ r s' =>
-      AltPost st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n [.tok .Rbrace]
+      AltPost toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n [.tok .Rbrace]
           [.tok pos.val, .val (.node vv), eqT, convT, fmtT] close.val) f
-        (tiFieldQ st src toks pos) state3 r s' ⦄ := by
+        (tiFieldQ src toks pos) state3 r s' ⦄ := by
   have ht := hg.1
   unfold tiFieldClose2
   step with at_kind_spec state3 close .Rbrace kind_rbrace as ⟨b1, hb1⟩
@@ -52,7 +52,7 @@ theorem ti_field_close_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks 
         rfl
       · refine ⟨Spec.interpolationNode (specSrc src) (specToks toks) (Spec.extra (specToks toks) pos.val e.val) vv
           debug cv fv close.val, ?_, ?_⟩
-        · show (Spec.grammar st).action (specSrc src) (specToks toks) .tstring_replacement_field pos.val
+        · show Spec.pythonGrammar.action (specSrc src) (specToks toks) .tstring_replacement_field pos.val
             e.val (.alt 0 (.seq [.tok pos.val, .val (.node vv), eqT, convT, fmtT, .tok close.val])) =
             .node (Spec.interpolationNode (specSrc src) (specToks toks) (Spec.extra (specToks toks) pos.val e.val) vv
               debug cv fv close.val)

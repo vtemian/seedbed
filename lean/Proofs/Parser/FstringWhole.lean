@@ -6,9 +6,9 @@ namespace seedbed_python.parser
 def fstringAlt : Spec.Peg Spec.Rule :=
   .seq [.tok .FstringStart, .star (.ref .fstring_middle), .tok .FstringEnd]
 
-def FstrQ (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (pos : Usize) :
+def FstrQ (src : Slice U8) (toks : alloc.vec.Vec token.Token) (pos : Usize) :
     View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop :=
-  fun nodes t hit => ActQ st (specSrc src) (specToks toks) .fstring pos.val nodes (.alt 0 t) hit
+  fun nodes t hit => ActQ (specSrc src) (specToks toks) .fstring pos.val nodes (.alt 0 t) hit
 
 def fstringTail (source : Slice U8) (state1 : Parser) (pos : Usize) (val1 : Sequence) :
     Result ((core.result.Result (Option (Hit tree.NodeId)) error.ParseError) × Parser) := do
@@ -37,18 +37,18 @@ def fstringTail (source : Slice U8) (state1 : Parser) (pos : Usize) (val1 : Sequ
         (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
     ok (r3, state2)
 
-theorem fstring_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem fstring_tail_spec (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (hr : Room toks) (pos : Usize) (f : Nat) (s1 : Parser) (q : Sequence)
     (L : List (Spec.PTree Spec.Value)) (hg : Good toks s1) (hp : pos.val < toks.val.length)
     (hqe : q.«end».val < toks.val.length) (hqp : pos.val + 1 ≤ q.«end».val)
     (hkend : (toks.val[q.«end».val]'hqe).kind = .FstringEnd)
     (hmeans : MeansAll (viewOf s1) q.items.val (Spec.nodesOf L))
-    (hev : Eventually (fun n => cx st (specSrc src) (specToks toks) pos.val n fstringAlt)
+    (hev : Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n fstringAlt)
       (.ok (.seq [.tok pos.val, .list L, .tok q.«end».val]) (q.«end».val + 1)))
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms : MemoSolid toks s1.memo.val) :
-    fstringTail src s1 pos q ⦃ r s' => AltPost st toks src seeds pos
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n fstringAlt) f (FstrQ st src toks pos) s1 r s' ⦄ := by
+    fstringTail src s1 pos q ⦃ r s' => AltPost toks src seeds pos
+      (fun n => cx (specSrc src) (specToks toks) pos.val n fstringAlt) f (FstrQ src toks pos) s1 r s' ⦄ := by
   unfold fstringTail
   have ht := hg.1
   step as ⟨t, ht'⟩
@@ -61,7 +61,7 @@ theorem fstring_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : 
     (by rw [hdv]; exact hmeans) as ⟨r2, s2, h1, h2, hm2, h3, h4⟩
   step as ⟨cf2, hcf2⟩
   cases cf2 with
-  | Break res => exact break_alt st toks src seeds pos _ f _ s1 s2 r2 h1 h2 h3 res hcf2
+  | Break res => exact break_alt toks src seeds pos _ f _ s1 s2 r2 h1 h2 h3 res hcf2
   | Continue val2 =>
     have hr2 : r2 = .Ok val2 := by simp [hcf2, unbranch]
     obtain ⟨h4a, h4b⟩ := h4 val2 hr2
@@ -69,7 +69,7 @@ theorem fstring_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : 
     step with add_list_content toks s2 (alloc.vec.Vec.deref val2) h1 hr as ⟨r4, s4, l1, l2, lm, l4, l5⟩
     step as ⟨cf4, hcf4⟩
     cases cf4 with
-    | Break res => exact break_alt st toks src seeds pos _ f _ s1 s4 r4 l1 (h2.trans l2) l4 res hcf4
+    | Break res => exact break_alt toks src seeds pos _ f _ s1 s4 r4 l1 (h2.trans l2) l4 res hcf4
     | Continue nl =>
       have hr4 : r4 = .Ok nl := by simp [hcf4, unbranch]
       obtain ⟨hv4, hs4, hl4⟩ := l5 nl hr4
@@ -89,7 +89,7 @@ theorem fstring_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : 
         (by scalar_tac) hsolf' as ⟨r5, s5, f1, f2, fm, f4⟩
       have hgrow : Grow s1 s5 := ((h2.trans l2).trans f2)
       rcases f4 with ⟨rfl, hbig⟩ | ⟨id, rfl, hid, range, hv5, hrange⟩
-      · exact altpost_err st toks src seeds pos _ f _ s1 s5 _ f1 hgrow rfl hbig
+      · exact altpost_err toks src seeds pos _ f _ s1 s5 _ f1 hgrow rfl hbig
       · have hmemo : s5.memo = s1.memo := by rw [fm, lm, hm2]
         refine ⟨f1, hgrow, ⟨by scalar_tac, by scalar_tac, ?_⟩, ⟨by scalar_tac, hsolf' (by scalar_tac)⟩,
           ⟨by rw [hmemo]; exact MemoCorrect.grow hm hgrow.2, by rw [hmemo]; exact hms⟩,
@@ -109,11 +109,9 @@ theorem fstring_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : 
           have hj := fstr_joined_means (viewOf s4) id nl range _ _ K hid' hs hm4
           rw [← hv5] at hj
           refine ⟨.ext "JoinedStr" (Spec.joinedValues (specSrc src) raw (Spec.nodesOf L)) (specSpan range), ?_, ?_⟩
-          · simp only [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+          · simp only [grammar_action, Spec.spineAction,
               Spec.fstringAction]
             rw [hrange, tokSpan_spec toks pos.val hp, ← htt, hraw]
-            have hii : i1.val = q.«end».val + 1 := hi1
-            simp [hii]
           · simpa using hj
 
 end seedbed_python.parser

@@ -30,10 +30,10 @@ def followK (toks : List Spec.Tok) (follow : lambda.Follow) :
   | .cutFail => some .fail
   | .error => some .error
 
-theorem follow_eq (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat) (N : Spec.Rule)
+theorem follow_eq (src : List Nat) (toks : List Spec.Tok) (p n : Nat) (N : Spec.Rule)
     (follow : lambda.Follow) :
-    cx st src toks p n (.seq [.ref N, followPeg follow]) =
-      (Spec.run (Spec.grammar st) src toks n [] p N).bind (followK toks follow) := by
+    cx src toks p n (.seq [.ref N, followPeg follow]) =
+      (Spec.run Spec.pythonGrammar src toks n [] p N).bind (followK toks follow) := by
   simp only [cx, Spec.exec, Spec.execSeq, Spec.seedFor]
   simp only [reduceCtorEq, ↓reduceIte]
   congr 1
@@ -77,7 +77,7 @@ def lambdaKit : FollowKit where
   w_layout := fun f h => by cases f <;> simp_all [followWidth, followKind, Spec.isLayoutKind]
   follows_exact := follows_exact
   width_exact := fun f => by cases f <;> simp [lambda.Follow.width, followWidth]
-  pegs_exec := fun st src toks n acc p f => by
+  pegs_exec := fun src toks n acc p f => by
     cases f
     · by_cases h : Spec.kindAt toks p = some .Comma <;>
         simp [SQ, Spec.execSeq, Spec.exec, followPeg, followKind, followTail, followWidth, h]
@@ -92,15 +92,15 @@ theorem param_then_eq (src : Slice U8) (s : Parser) (pos b : Usize) (follow : la
   unfold lambda.param_then thenFn thenK
   rfl
 
-theorem then_follow_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem then_follow_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (R N : Spec.Rule) (i : Nat) (fN : RuleFn) (follow : lambda.Follow) (pos y : Usize)
-    (hact : ∀ q e v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
+    (hact : ∀ q e v, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq [.val (.node v), followTail follow e])) = .node v)
     (f : Nat) (hfit : SeedsFit N seeds pos.val) (he : EndsEof toks)
-    (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src N fN y) :
-    AltSpec st toks src seeds pos (thenFn fN follow) y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.ref N, followPeg follow])) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) :=
-  then_follow_alt_k lambdaKit st toks src seeds R N i fN follow pos y hact f hfit he hp hf hT
+    (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2) (hT : RuleSpec toks src N fN y) :
+    AltSpec toks src seeds pos (thenFn fN follow) y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq [.ref N, followPeg follow])) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) :=
+  then_follow_alt_k lambdaKit toks src seeds R N i fN follow pos y hact f hfit he hp hf hT
 
 end seedbed_python.parser

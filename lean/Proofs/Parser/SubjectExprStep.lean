@@ -11,41 +11,41 @@ theorem parse_subject_expr_eq : pattern.parse_subject_expr = viaDescend subjectB
   rw [subject_tuple_eq]
   rfl
 
-theorem subject_expr_body (st : Spec.Stubs) : (Spec.grammar st).body .subject_expr =
+theorem subject_expr_body : Spec.pythonGrammar.body .subject_expr =
     .choice ([.seq tiItems] ++ [passAlt .named_expression]) := rfl
 
-theorem subject_expr_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .subject_expr = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem subject_expr_not_leftRec :
+    Spec.pythonGrammar.leftRec .subject_expr = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem subjectActionOne (st : Spec.Stubs) (toks : List Spec.Tok) (p q c : Nat) (y : Spec.Node) :
-    (Spec.grammar st).action src toks .subject_expr p q
+theorem subjectActionOne (toks : List Spec.Tok) (p q c : Nat) (y : Spec.Node) :
+    Spec.pythonGrammar.action src toks .subject_expr p q
       (.alt 0 (.seq [.val (.node y), .tok c, .opt none])) =
       .node (.tuple [y] .Load (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.subjectExprAction]
+  simp [grammar_action, Spec.spineAction, Spec.subjectExprAction]
 
-theorem subjectActionMany (st : Spec.Stubs) (toks : List Spec.Tok) (p q c : Nat) (y : Spec.Node)
+theorem subjectActionMany (toks : List Spec.Tok) (p q c : Nat) (y : Spec.Node)
     (zs : List Spec.Node) :
-    (Spec.grammar st).action src toks .subject_expr p q
+    Spec.pythonGrammar.action src toks .subject_expr p q
       (.alt 0 (.seq [.val (.node y), .tok c, .opt (some (.val (.nodes zs)))])) =
       .node (.tuple (y :: zs) .Load (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.subjectExprAction]
+  simp [grammar_action, Spec.spineAction, Spec.subjectExprAction]
 
-theorem subject_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem subject_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .subject_expr seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hS : RuleSpec st toks src .star_named_expression expression.parse_star_named_expression x)
-    (hL : ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions x)
-    (hSol : StarSolid toks src st x) :
-    AltSpec st toks src seeds pos subjectTupleBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq tiItems)) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .subject_expr pos.val nodes (.alt 0 t) hit) := by
+    (hS : RuleSpec toks src .star_named_expression expression.parse_star_named_expression x)
+    (hL : ListSpec toks src .star_named_expressions expression.parse_star_named_expressions x)
+    (hSol : StarSolid toks src x) :
+    AltSpec toks src seeds pos subjectTupleBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq tiItems)) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .subject_expr pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold subjectTupleBody
   have hfit' : SeedsFit .star_named_expression seeds pos.val := SeedsFit.lower hfit (by decide)
   step with WP.spec_and
-    (tuple_items_spec st toks src hr x f hf hS hL seeds s pos he hfit' hg hp hml hm hms)
-    (tuple_items_solid st toks src hr x hS hL hSol seeds s pos he hfit' hg hp hml hm hms)
+    (tuple_items_spec toks src hr x f hf hS hL seeds s pos he hfit' hg hp hml hm hms)
+    (tuple_items_solid toks src hr x hS hL hSol seeds s pos he hfit' hg hp hml hm hms)
     as ⟨r1, s1, g1, g2, g5, g6, hsol⟩
   step as ⟨cf1, hcf1⟩
   cases cf1 with
@@ -72,14 +72,14 @@ theorem subject_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       simp only []
       obtain ⟨hq, hdisj⟩ := g6
       obtain ⟨hs0, hs1, hs2⟩ := hsol
-      obtain ⟨t, vs, hev, hmv, hact⟩ : ∃ t vs, Eventually (fun n => SQ st (specSrc src) (specToks toks) n
+      obtain ⟨t, vs, hev, hmv, hact⟩ : ∃ t vs, Eventually (fun n => SQ (specSrc src) (specToks toks) n
           tiItems [] pos.val) (.ok t inner.«end».val) ∧ MeansAll (viewOf s1) inner.value.val vs ∧
           ∀ (toks' : List Spec.Tok) (p q : Nat),
-            (Spec.grammar st).action (specSrc src) toks' .subject_expr p q (.alt 0 t) =
+            Spec.pythonGrammar.action (specSrc src) toks' .subject_expr p q (.alt 0 t) =
               .node (.tuple vs .Load (Spec.extra toks' p q)) := by
         rcases hdisj with ⟨y, c, hev, hmv⟩ | ⟨y, zs, c, hev, hmv⟩
-        · exact ⟨_, _, hev, hmv, fun toks' p q => subjectActionOne st toks' p q c y⟩
-        · exact ⟨_, _, hev, hmv, fun toks' p q => subjectActionMany st toks' p q c y zs⟩
+        · exact ⟨_, _, hev, hmv, fun toks' p q => subjectActionOne toks' p q c y⟩
+        · exact ⟨_, _, hev, hmv, fun toks' p q => subjectActionMany toks' p q c y zs⟩
       step with subject_tail_spec toks hr s1 inner.value pos inner.«end» g1 hp hq hs1 vs hmv
         as ⟨r2, s2, f1, f2, f3, f4⟩
       rcases f4 with ⟨rfl, hbig⟩ | ⟨id, rfl, hid, hmean⟩
@@ -90,40 +90,40 @@ theorem subject_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
         rw [extra_range toks pos.val inner.«end».val hp hs1 hs0 hs2]
         exact hmean
 
-theorem subject_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem subject_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hS : RuleSpec st toks src .star_named_expression expression.parse_star_named_expression x)
-    (hL : ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions x)
-    (hSol : StarSolid toks src st x)
-    (hN : RuleSpec st toks src .named_expression expression.parse_named_expression x) :
-    RawSpec st toks src .subject_expr subjectBody x := by
+    (hS : RuleSpec toks src .star_named_expression expression.parse_star_named_expression x)
+    (hL : ListSpec toks src .star_named_expressions expression.parse_star_named_expressions x)
+    (hSol : StarSolid toks src x)
+    (hN : RuleSpec toks src .named_expression expression.parse_named_expression x) :
+    RawSpec toks src .subject_expr subjectBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold subjectBody
-  refine raw_of_alt st toks src seeds .subject_expr _ x pos s _ (fun n => ?_) hg hml hm hms
-    (orElse_spec st toks src seeds pos x subjectTupleBody _ _ _ ((x.val + 1) / 2 - 1) 0 _
-      (cx_mono st (specSrc src) (specToks toks) pos.val (.seq tiItems))
-      (subject_alt st toks src seeds pos x _ (by scalar_tac) hfit he hp hr hS hL hSol)
-      (last_spec st toks src seeds pos x _ _ _ 1 _ (pass_alt st toks src seeds
+  refine raw_of_alt toks src seeds .subject_expr _ x pos s _ (fun n => ?_) hg hml hm hms
+    (orElse_spec toks src seeds pos x subjectTupleBody _ _ _ ((x.val + 1) / 2 - 1) 0 _
+      (cx_mono (specSrc src) (specToks toks) pos.val (.seq tiItems))
+      (subject_alt toks src seeds pos x _ (by scalar_tac) hfit he hp hr hS hL hSol)
+      (last_spec toks src seeds pos x _ _ _ 1 _ (pass_alt toks src seeds
         .subject_expr .named_expression 1 _ pos x _
-        (fun q v => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+        (fun q v => by simp [grammar_action, Spec.spineAction,
           Spec.subjectExprAction, Spec.passOn])
         (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hN)))
-  rw [chain_run st _ _ .subject_expr pos.val [.seq tiItems]
-    (passAlt .named_expression) (subject_expr_not_leftRec st) (subject_expr_body st) n]
+  rw [chain_run _ _ .subject_expr pos.val [.seq tiItems]
+    (passAlt .named_expression) (subject_expr_not_leftRec) (subject_expr_body) n]
   rfl
 
-theorem parse_subject_expr_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_subject_expr_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .star_named_expression expression.parse_star_named_expression c)
+      RuleSpec toks src .star_named_expression expression.parse_star_named_expression c)
     (hL : ∀ c, c.val + 1 = b.val →
-      ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions c)
-    (hSol : ∀ c, c.val + 1 = b.val → StarSolid toks src st c)
+      ListSpec toks src .star_named_expressions expression.parse_star_named_expressions c)
+    (hSol : ∀ c, c.val + 1 = b.val → StarSolid toks src c)
     (hN : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .named_expression expression.parse_named_expression c) :
-    RuleSpec st toks src .subject_expr pattern.parse_subject_expr b := by
+      RuleSpec toks src .named_expression expression.parse_named_expression c) :
+    RuleSpec toks src .subject_expr pattern.parse_subject_expr b := by
   rw [parse_subject_expr_eq]
-  exact desc_rule_step st toks src .subject_expr subjectBody b
-    (fun c hc => subject_raw_step st toks src hr c (hS c hc) (hL c hc) (hSol c hc) (hN c hc))
+  exact desc_rule_step toks src .subject_expr subjectBody b
+    (fun c hc => subject_raw_step toks src hr c (hS c hc) (hL c hc) (hSol c hc) (hN c hc))
 
 end seedbed_python.parser

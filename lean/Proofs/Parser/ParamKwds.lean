@@ -10,35 +10,35 @@ theorem parse_kwds_eq : parameter.parse_kwds = viaDescend defKwdsBody := by
   unfold parameter.parse_kwds viaDescend defKwdsBody tokThen
   rfl
 
-theorem kwds_body (st : Spec.Stubs) : (Spec.grammar st).body .kwds =
+theorem kwds_body : Spec.pythonGrammar.body .kwds =
     .choice ([] ++ [preAlt .DoubleStar .param_no_default]) := rfl
 
-theorem kwds_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .kwds = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem kwds_not_leftRec : Spec.pythonGrammar.leftRec .kwds = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem kwds_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem kwds_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (x : Usize)
-    (hE : RuleSpec st toks src .param_no_default parameter.parse_param_no_default x) :
-    RawSpec st toks src .kwds defKwdsBody x := by
+    (hE : RuleSpec toks src .param_no_default parameter.parse_param_no_default x) :
+    RawSpec toks src .kwds defKwdsBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold defKwdsBody
-  refine raw_of_alt st toks src seeds .kwds _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (tok_pass_alt st toks src seeds .kwds .param_no_default 0 _ .DoubleStar pos x _
+  refine raw_of_alt toks src seeds .kwds _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (tok_pass_alt toks src seeds .kwds .param_no_default 0 _ .DoubleStar pos x _
         (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp)
-        (fun q e v => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+        (fun q e v => by simp [grammar_action, Spec.spineAction,
           Spec.lambdaKwdsAction])
         (SeedsFit.later hfit (by scalar_tac)) he (by scalar_tac) hE))
-  rw [chain_run st _ _ .kwds pos.val [] (preAlt .DoubleStar .param_no_default) (kwds_not_leftRec st)
-    (kwds_body st) n]
+  rw [chain_run _ _ .kwds pos.val [] (preAlt .DoubleStar .param_no_default) (kwds_not_leftRec)
+    (kwds_body) n]
   rfl
 
-theorem parse_kwds_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_kwds_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (_hr : Room toks)
     (hE : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .param_no_default parameter.parse_param_no_default c) :
-    RuleSpec st toks src .kwds parameter.parse_kwds b := by
+      RuleSpec toks src .param_no_default parameter.parse_param_no_default c) :
+    RuleSpec toks src .kwds parameter.parse_kwds b := by
   rw [parse_kwds_eq]
-  exact desc_rule_step st toks src .kwds defKwdsBody b (fun c hc => kwds_raw_step st toks src c (hE c hc))
+  exact desc_rule_step toks src .kwds defKwdsBody b (fun c hc => kwds_raw_step toks src c (hE c hc))
 
 end seedbed_python.parser

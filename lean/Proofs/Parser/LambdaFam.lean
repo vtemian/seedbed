@@ -62,32 +62,32 @@ def lambdaFam : ParamFam where
       cases cf1 with
       | Break residual => rfl
       | Continue val1 => cases val1 <;> rfl
-  noDefault_body := fun _ => rfl
-  with_body := fun _ => rfl
-  maybe_body := fun _ => rfl
-  noDefault_leftRec := fun st => by
-    simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
-  with_leftRec := fun st => by
-    simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
-  maybe_leftRec := fun st => by
-    simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
-  noDefault_act0 := fun st src toks p q e v => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  noDefault_body := rfl
+  with_body := rfl
+  maybe_body := rfl
+  noDefault_leftRec := by
+    simp [grammar_leftRec, Spec.Rule.leftRecursive]
+  with_leftRec := by
+    simp [grammar_leftRec, Spec.Rule.leftRecursive]
+  maybe_leftRec := by
+    simp [grammar_leftRec, Spec.Rule.leftRecursive]
+  noDefault_act0 := fun src toks p q e v => by
+    simp [grammar_action, Spec.spineAction,
       Spec.lambdaParamNoDefaultAction, lambdaKit, followTail]
-  noDefault_act1 := fun st src toks p q e v => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  noDefault_act1 := fun src toks p q e v => by
+    simp [grammar_action, Spec.spineAction,
       Spec.lambdaParamNoDefaultAction, lambdaKit, followTail]
-  with_act0 := fun st src toks p q a d e => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  with_act0 := fun src toks p q a d e => by
+    simp [grammar_action, Spec.spineAction,
       Spec.lambdaParamWithDefaultAction, lambdaKit, followTail]
-  with_act1 := fun st src toks p q a d e => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  with_act1 := fun src toks p q a d e => by
+    simp [grammar_action, Spec.spineAction,
       Spec.lambdaParamWithDefaultAction, lambdaKit, followTail]
-  maybe_act0 := fun st src toks p q a d e => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  maybe_act0 := fun src toks p q a d e => by
+    simp [grammar_action, Spec.spineAction,
       Spec.lambdaParamMaybeDefaultAction, lambdaKit, followTail]
-  maybe_act1 := fun st src toks p q a d e => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  maybe_act1 := fun src toks p q a d e => by
+    simp [grammar_action, Spec.spineAction,
       Spec.lambdaParamMaybeDefaultAction, lambdaKit, followTail]
   noDefault_rank := by decide
   with_rank_param := by decide

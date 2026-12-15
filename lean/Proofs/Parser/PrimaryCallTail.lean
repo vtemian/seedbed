@@ -3,11 +3,11 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem call_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem call_tail_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks) (hr : Room toks)
-    (hAr : ArgsSpec st toks src .arguments expression.parse_arguments x) :
-    TailSpec st toks src seeds pos x [.tok .Lpar, .opt (.ref .arguments), .tok .Rpar] callTail f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 2 t) hit) := by
+    (hAr : ArgsSpec toks src .arguments expression.parse_arguments x) :
+    TailSpec toks src seeds pos x [.tok .Lpar, .opt (.ref .arguments), .tok .Rpar] callTail f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .primary pos.val nodes (.alt 2 t) hit) := by
   intro hfq s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   have ht := hg.1
   unfold callTail
@@ -35,13 +35,13 @@ theorem call_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         step*
         subst_vars
         refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-        refine lift_tok st _ _ .Lpar _ _ _ _ hk' ?_
+        refine lift_tok _ _ .Lpar _ _ _ _ hk' ?_
         simp only [sq_opt_ref]
         cases e with
         | InvalidSyntax o =>
           exact eventually_bind (ev_run g6) (eventually_const (fun n => rfl))
         | TooDeep o =>
-          have h0 := run_none_of_parseRule (parseRule_none_le st _ _ hf g6)
+          have h0 := run_none_of_parseRule (parseRule_none_le _ _ hf g6)
           show (Spec.run _ _ _ f [] _ _).bind _ = none
           rw [h0]
           rfl
@@ -53,14 +53,14 @@ theorem call_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       | none =>
         dsimp only
         have hev := ev_run g6
-        have key := (call_rest_spec st toks src seeds pos f hr s s2 (fun n => SQ st (specSrc src) (specToks toks) n [.tok .Lpar, .opt (.ref .arguments), .tok .Rpar] [.val (.node lv)] left.«end».val) left lv none i
+        have key := (call_rest_spec toks src seeds pos f hr s s2 (fun n => SQ (specSrc src) (specToks toks) n [.tok .Lpar, .opt (.ref .arguments), .tok .Rpar] [.val (.node lv)] left.«end».val) left lv none i
           (alloc.vec.Vec.new tree.NodeId) (alloc.vec.Vec.new tree.NodeId) [] [] [] [] g1 g2 g5 g7 (hmv.grow g2.2)
           (by simp [alloc.vec.Vec.deref, alloc.vec.Vec.new]) (by simp [alloc.vec.Vec.deref, alloc.vec.Vec.new])
           (MeansAll.nil _) (MeansAll.nil _) (by scalar_tac)
-          (fun q => action_call_none st _ _ _ _ _ _) (by
+          (fun q => action_call_none _ _ _ _ _ _) (by
           intro X hX
-          refine lift_tok_ev st _ _ .Lpar _ _ _ hk' ?_
-          exact opt_ref_none_ev st _ _ _ _ _ _ hev (by rw [← hi]; exact hX)))
+          refine lift_tok_ev _ _ .Lpar _ _ _ hk' ?_
+          exact opt_ref_none_ev _ _ _ _ _ _ hev (by rw [← hi]; exact hX)))
         step with key as ⟨r', s', hh⟩
         exact hh
       | some hit =>
@@ -69,13 +69,13 @@ theorem call_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         obtain ⟨xs, ks, hsa, hma, hmk⟩ := g6
         have hev := ev_run hsa
         obtain ⟨g31, g32, g33, g34⟩ := g3
-        have key := (call_rest_spec st toks src seeds pos f hr s s2 (fun n => SQ st (specSrc src) (specToks toks) n [.tok .Lpar, .opt (.ref .arguments), .tok .Rpar] [.val (.node lv)] left.«end».val) left lv
+        have key := (call_rest_spec toks src seeds pos f hr s s2 (fun n => SQ (specSrc src) (specToks toks) n [.tok .Lpar, .opt (.ref .arguments), .tok .Rpar] [.val (.node lv)] left.«end».val) left lv
           (some (.val (.args xs ks))) e v v1 v.val v1.val xs ks g1 g2 g5 g7 (hmv.grow g2.2)
           (by simp [alloc.vec.Vec.deref]) (by simp [alloc.vec.Vec.deref]) hma hmk (by scalar_tac)
-          (fun q => action_call_args st _ _ _ _ _ _ _ _) (by
+          (fun q => action_call_args _ _ _ _ _ _ _ _) (by
           intro X hX
-          refine lift_tok_ev st _ _ .Lpar _ _ _ hk' ?_
-          exact opt_ref_some_ev st _ _ _ _ _ _ _ _ hev hX))
+          refine lift_tok_ev _ _ .Lpar _ _ _ hk' ?_
+          exact opt_ref_some_ev _ _ _ _ _ _ _ _ hev hX))
         step with key as ⟨r', s', hh⟩
         exact hh
   · rename_i hb

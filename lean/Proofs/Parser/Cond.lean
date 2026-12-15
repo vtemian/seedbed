@@ -4,23 +4,23 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_python.parser
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 def SQ (n : Nat) (items : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value)) (p : Nat) :
     Option (Spec.Res Spec.Value) :=
-  Spec.execSeq src toks (Spec.run (Spec.grammar st) src toks n []) [] items false acc p
+  Spec.execSeq src toks (Spec.run Spec.pythonGrammar src toks n []) [] items false acc p
 
 def kont (n : Nat) (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value)) :
     Spec.Res Spec.Value → Option (Spec.Res Spec.Value)
-  | .ok t q => SQ st src toks n rest (acc ++ [t]) q
+  | .ok t q => SQ src toks n rest (acc ++ [t]) q
   | .fail => some .fail
   | .cutFail => some .fail
   | .error => some .error
 
 theorem SQ_ref (n : Nat) (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p : Nat) :
-    SQ st src toks n (.ref N :: rest) acc p =
-      (Spec.run (Spec.grammar st) src toks n [] p N).bind (kont st src toks n rest acc) := by
+    SQ src toks n (.ref N :: rest) acc p =
+      (Spec.run Spec.pythonGrammar src toks n [] p N).bind (kont src toks n rest acc) := by
   simp only [SQ, Spec.execSeq, Spec.exec, Spec.seedFor]
   congr 1
   funext res
@@ -28,17 +28,17 @@ theorem SQ_ref (n : Nat) (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
 
 theorem SQ_tok (n : Nat) (k : token.TokenKind) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p : Nat) :
-    SQ st src toks n (.tok k :: rest) acc p =
-      if Spec.kindAt toks p = some k then SQ st src toks n rest (acc ++ [.tok p]) (p + 1)
+    SQ src toks n (.tok k :: rest) acc p =
+      if Spec.kindAt toks p = some k then SQ src toks n rest (acc ++ [.tok p]) (p + 1)
       else some .fail := by
   simp only [SQ, Spec.execSeq, Spec.exec]
   split <;> simp [Spec.Peg.isCut]
 
 theorem SQ_nil (n : Nat) (acc : List (Spec.PTree Spec.Value)) (p : Nat) :
-    SQ st src toks n [] acc p = some (.ok (.seq acc) p) := rfl
+    SQ src toks n [] acc p = some (.ok (.seq acc) p) := rfl
 
 theorem cx_seq (p n : Nat) (items : List (Spec.Peg Spec.Rule)) :
-    cx st src toks p n (.seq items) = SQ st src toks n items [] p := rfl
+    cx src toks p n (.seq items) = SQ src toks n items [] p := rfl
 
 end
 
@@ -153,20 +153,20 @@ theorem agree_exit {Fa : Nat → Option (Spec.Res Spec.Value)}
   | .Err .TooLarge, h => exact h
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem lift_ref_tok (N : Spec.Rule) (k : token.TokenKind) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p q : Nat) (t : Spec.PTree Spec.Value) (f : Nat)
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop} {L : Prop}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (hev : Eventually (fun n => Spec.run (Spec.grammar st) src toks n [] p N) (.ok t q))
+    (hev : Eventually (fun n => Spec.run Spec.pythonGrammar src toks n [] p N) (.ok t q))
     (hk : Spec.kindAt toks q = some k)
-    (h : Agree (fun n => SQ st src toks n rest (acc ++ [t, .tok q]) (q + 1)) f Q L r) :
-    Agree (fun n => SQ st src toks n (.ref N :: .tok k :: rest) acc p) f Q L r := by
+    (h : Agree (fun n => SQ src toks n rest (acc ++ [t, .tok q]) (q + 1)) f Q L r) :
+    Agree (fun n => SQ src toks n (.ref N :: .tok k :: rest) acc p) f Q L r := by
   simp only [SQ_ref]
-  refine agree_bind (mono_run st src toks p N) hev ?_
-  have e : (fun n => kont st src toks n (.tok k :: rest) acc (.ok t q)) =
-      fun n => SQ st src toks n rest (acc ++ [t, .tok q]) (q + 1) :=
+  refine agree_bind (mono_run src toks p N) hev ?_
+  have e : (fun n => kont src toks n (.tok k :: rest) acc (.ok t q)) =
+      fun n => SQ src toks n rest (acc ++ [t, .tok q]) (q + 1) :=
     funext fun n => by simp [kont, SQ_tok, hk]
   rw [e]
   exact h
@@ -174,30 +174,30 @@ theorem lift_ref_tok (N : Spec.Rule) (k : token.TokenKind) (rest : List (Spec.Pe
 theorem lift_ref_tok_ev (N : Spec.Rule) (k : token.TokenKind) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p q : Nat) (t : Spec.PTree Spec.Value)
     {x : Spec.Res Spec.Value}
-    (hev : Eventually (fun n => Spec.run (Spec.grammar st) src toks n [] p N) (.ok t q))
+    (hev : Eventually (fun n => Spec.run Spec.pythonGrammar src toks n [] p N) (.ok t q))
     (hk : Spec.kindAt toks q = some k)
-    (h : Eventually (fun n => SQ st src toks n rest (acc ++ [t, .tok q]) (q + 1)) x) :
-    Eventually (fun n => SQ st src toks n (.ref N :: .tok k :: rest) acc p) x := by
+    (h : Eventually (fun n => SQ src toks n rest (acc ++ [t, .tok q]) (q + 1)) x) :
+    Eventually (fun n => SQ src toks n (.ref N :: .tok k :: rest) acc p) x := by
   simp only [SQ_ref]
-  have e : (fun n => kont st src toks n (.tok k :: rest) acc (.ok t q)) =
-      fun n => SQ st src toks n rest (acc ++ [t, .tok q]) (q + 1) :=
+  have e : (fun n => kont src toks n (.tok k :: rest) acc (.ok t q)) =
+      fun n => SQ src toks n rest (acc ++ [t, .tok q]) (q + 1) :=
     funext fun n => by simp [kont, SQ_tok, hk]
   exact eventually_bind hev (by rw [e]; exact h)
 
 theorem lift_ref_no (N : Spec.Rule) (k : token.TokenKind) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p q : Nat) (t : Spec.PTree Spec.Value)
-    (hev : Eventually (fun n => Spec.run (Spec.grammar st) src toks n [] p N) (.ok t q))
+    (hev : Eventually (fun n => Spec.run Spec.pythonGrammar src toks n [] p N) (.ok t q))
     (hk : Spec.kindAt toks q ≠ some k) :
-    Eventually (fun n => SQ st src toks n (.ref N :: .tok k :: rest) acc p) .fail := by
+    Eventually (fun n => SQ src toks n (.ref N :: .tok k :: rest) acc p) .fail := by
   simp only [SQ_ref]
   exact eventually_bind hev (eventually_const (fun n => by simp [kont, SQ_tok, hk]))
 
 theorem exit_ref {N : Spec.Rule} (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
     (p f : Nat) {Q Q' : Spec.PTree Spec.Value → Hit tree.NodeId → Prop} {L : Prop}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (h : Agree (fun n => Spec.run (Spec.grammar st) src toks n [] p N) f Q' L r)
+    (h : Agree (fun n => Spec.run Spec.pythonGrammar src toks n [] p N) f Q' L r)
     (hn : ∀ hit, r ≠ .Ok (some hit)) :
-    Agree (fun n => SQ st src toks n (.ref N :: rest) acc p) f Q L r := by
+    Agree (fun n => SQ src toks n (.ref N :: rest) acc p) f Q L r := by
   simp only [SQ_ref]
   exact agree_exit (fun _ => rfl) (fun _ => rfl) h hn
 

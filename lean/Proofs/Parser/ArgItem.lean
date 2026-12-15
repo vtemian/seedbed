@@ -5,9 +5,9 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem nf_eq_gen (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
+theorem nf_eq_gen (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
     (e : Spec.Peg Spec.Rule) (k : token.TokenKind) (hc : e.isCut = false) :
-    cx st src toks p n (.seq [e, .notAhead (.tok k)]) = (cx st src toks p n e).bind (nfK toks k) := by
+    cx src toks p n (.seq [e, .notAhead (.tok k)]) = (cx src toks p n e).bind (nfK toks k) := by
   simp only [cx, Spec.exec, Spec.execSeq, hc]
   simp only [reduceCtorEq, ↓reduceIte, Bool.false_or]
   congr 1
@@ -21,12 +21,12 @@ theorem nf_eq_gen (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n
   | cutFail => simp [nfK]
   | error => simp [nfK]
 
-theorem not_followed_gen (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem not_followed_gen (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (g : RuleFn) (pos y : Usize) (F : Nat → Option (Spec.Res Spec.Value)) (f : Nat)
     (Q0 : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop) (k : token.TokenKind)
     (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k)
-    (hI : AltSpec st toks src seeds pos g y F f Q0) :
-    AltSpec st toks src seeds pos (notFollowedFn k g) y (fun n => (F n).bind (nfK (specToks toks) k)) f
+    (hI : AltSpec toks src seeds pos g y F f Q0) :
+    AltSpec toks src seeds pos (notFollowedFn k g) y (fun n => (F n).bind (nfK (specToks toks) k)) f
       (fun nodes t hit => ∃ t0, t = .seq [t0, .empty] ∧ Q0 nodes t0 hit) := by
   intro s hg hml hm hms
   unfold notFollowedFn
@@ -85,52 +85,52 @@ theorem argument_item_eq : argument.argument_item = argItemFn := by
   unfold argument.argument_item argItemFn orElse notFollowedFn namedBody argument.named_or_plain_expression
   rfl
 
-theorem AltSpec.congrF (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem AltSpec.congrF (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (g : RuleFn) (x : Usize) {F F' : Nat → Option (Spec.Res Spec.Value)} (f : Nat)
     {Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop} (h : ∀ n, F n = F' n)
-    (hA : AltSpec st toks src seeds pos g x F f Q) : AltSpec st toks src seeds pos g x F' f Q := by
+    (hA : AltSpec toks src seeds pos g x F f Q) : AltSpec toks src seeds pos g x F' f Q := by
   rw [show F' = F from funext (fun n => (h n).symm)]
   exact hA
 
-theorem cx_choice2 (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
+theorem cx_choice2 (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
     (A B : Spec.Peg Spec.Rule) :
-    cx st src toks p n (.choice [A, B]) =
-      (cx st src toks p n A).bind (chooseNext 0 ((cx st src toks p n B).bind (chooseNext 1 (some .fail)))) := by
+    cx src toks p n (.choice [A, B]) =
+      (cx src toks p n A).bind (chooseNext 0 ((cx src toks p n B).bind (chooseNext 1 (some .fail)))) := by
   simp only [cx, Spec.exec, execChoice_cons, execChoice_nil]
 
-theorem nf_alt_ref (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem nf_alt_ref (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (N : Spec.Rule) (fN : RuleFn) (k : token.TokenKind)
     (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k) (pos y : Usize) (f : Nat)
     (hf : f ≤ y.val / 2) (hfit : SeedsFit N seeds pos.val) (he : EndsEof toks)
-    (hp : pos.val < toks.val.length) (hT : RuleSpec st toks src N fN y) :
-    AltSpec st toks src seeds pos (notFollowedFn k fN) y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.ref N, .notAhead (.tok k)])) f
+    (hp : pos.val < toks.val.length) (hT : RuleSpec toks src N fN y) :
+    AltSpec toks src seeds pos (notFollowedFn k fN) y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq [.ref N, .notAhead (.tok k)])) f
       (fun nodes t hit => ∃ v, t = .seq [.val (.node v), .empty] ∧ Means nodes hit.value v) := by
-  refine AltSpec.congrF st toks src seeds pos _ y f (fun n => (nf_eq_gen st _ _ pos.val n (.ref N) k rfl).symm)
-    (AltSpec.mono st toks src seeds pos _ y _ f (fun nodes t hit h => ?_)
-      (not_followed_gen st toks src seeds fN pos y _ f _ k hk
-        (ref_alt st toks src seeds N fN pos y f hf hfit he hp hT)))
+  refine AltSpec.congrF toks src seeds pos _ y f (fun n => (nf_eq_gen _ _ pos.val n (.ref N) k rfl).symm)
+    (AltSpec.mono toks src seeds pos _ y _ f (fun nodes t hit h => ?_)
+      (not_followed_gen toks src seeds fN pos y _ f _ k hk
+        (ref_alt toks src seeds N fN pos y f hf hfit he hp hT)))
   obtain ⟨t0, rfl, v, rfl, hm⟩ := h
   exact ⟨v, rfl, hm⟩
 
 def QX (nodes : View) (t : Spec.PTree Spec.Value) (hit : Hit tree.NodeId) : Prop :=
   ∃ v, (t = .alt 0 (.val (.node v)) ∨ t = .alt 1 (.seq [.val (.node v), .empty])) ∧ Means nodes hit.value v
 
-theorem argX_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem argX_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hfA : SeedsFit .assignment_expression seeds pos.val) (hfE : SeedsFit .expression seeds pos.val)
-    (hA : RuleSpec st toks src .assignment_expression expression.parse_assignment_expression y)
-    (hE : RuleSpec st toks src .expression expression.parse_expression y) :
-    AltSpec st toks src seeds pos namedBody y (fun n => cx st (specSrc src) (specToks toks) pos.val n argX) f QX := by
+    (hA : RuleSpec toks src .assignment_expression expression.parse_assignment_expression y)
+    (hE : RuleSpec toks src .expression expression.parse_expression y) :
+    AltSpec toks src seeds pos namedBody y (fun n => cx (specSrc src) (specToks toks) pos.val n argX) f QX := by
   unfold namedBody
-  refine AltSpec.congrF st toks src seeds pos _ y f (fun n => (cx_choice2 st _ _ pos.val n _ _).symm)
-    (orElse_spec st toks src seeds pos y _ _ _ _ f 0 _
-      (cx_mono st (specSrc src) (specToks toks) pos.val (.ref .assignment_expression))
-      (AltSpec.mono st toks src seeds pos _ y _ f (fun nodes t hit h => ?_)
-        (ref_alt st toks src seeds .assignment_expression _ pos y f hf hfA he hp hA))
-      (last_spec st toks src seeds pos y _ _ f 1 _
-        (AltSpec.mono st toks src seeds pos _ y _ f (fun nodes t hit h => ?_)
-          (nf_alt_ref st toks src seeds .expression _ .ColonEqual kind_colon pos y f hf hfE he hp hE))))
+  refine AltSpec.congrF toks src seeds pos _ y f (fun n => (cx_choice2 _ _ pos.val n _ _).symm)
+    (orElse_spec toks src seeds pos y _ _ _ _ f 0 _
+      (cx_mono (specSrc src) (specToks toks) pos.val (.ref .assignment_expression))
+      (AltSpec.mono toks src seeds pos _ y _ f (fun nodes t hit h => ?_)
+        (ref_alt toks src seeds .assignment_expression _ pos y f hf hfA he hp hA))
+      (last_spec toks src seeds pos y _ _ f 1 _
+        (AltSpec.mono toks src seeds pos _ y _ f (fun nodes t hit h => ?_)
+          (nf_alt_ref toks src seeds .expression _ .ColonEqual kind_colon pos y f hf hfE he hp hE))))
   · obtain ⟨v, rfl, hm⟩ := h
     exact ⟨v, Or.inl rfl, hm⟩
   · obtain ⟨v, rfl, hm⟩ := h
@@ -145,26 +145,26 @@ theorem argument_node_of_QX {nodes : View} {t : Spec.PTree Spec.Value} {hit : Hi
   · subst h1
     exact ⟨v, rfl, hm⟩
 
-theorem elem_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem elem_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hfT : SeedsFit .starred_expression seeds pos.val)
     (hfA : SeedsFit .assignment_expression seeds pos.val) (hfE : SeedsFit .expression seeds pos.val)
-    (hT : RuleSpec st toks src .starred_expression argument.parse_starred_expression y)
-    (hA : RuleSpec st toks src .assignment_expression expression.parse_assignment_expression y)
-    (hE : RuleSpec st toks src .expression expression.parse_expression y) :
-    AltSpec st toks src seeds pos argItemFn y (fun n => cx st (specSrc src) (specToks toks) pos.val n elemA) f
+    (hT : RuleSpec toks src .starred_expression argument.parse_starred_expression y)
+    (hA : RuleSpec toks src .assignment_expression expression.parse_assignment_expression y)
+    (hE : RuleSpec toks src .expression expression.parse_expression y) :
+    AltSpec toks src seeds pos argItemFn y (fun n => cx (specSrc src) (specToks toks) pos.val n elemA) f
       SepQA := by
   unfold argItemFn
-  refine AltSpec.congrF st toks src seeds pos _ y f (fun n => (cx_choice2 st _ _ pos.val n _ _).symm)
-    (orElse_spec st toks src seeds pos y _ _ _ _ f 0 _
-      (cx_mono st (specSrc src) (specToks toks) pos.val (.ref .starred_expression))
-      (AltSpec.mono st toks src seeds pos _ y _ f (fun nodes t hit h => ?_)
-        (ref_alt st toks src seeds .starred_expression _ pos y f hf hfT he hp hT))
-      (last_spec st toks src seeds pos y _ _ f 1 _
-        (AltSpec.mono st toks src seeds pos _ y _ f (fun nodes t hit h => ?_)
-          (AltSpec.congrF st toks src seeds pos _ y f (fun n => (nf_eq_gen st _ _ pos.val n argX .Equal rfl).symm)
-            (not_followed_gen st toks src seeds namedBody pos y _ f _ .Equal kind_equal
-              (argX_alt st toks src seeds pos y f hf he hp hfA hfE hA hE))))))
+  refine AltSpec.congrF toks src seeds pos _ y f (fun n => (cx_choice2 _ _ pos.val n _ _).symm)
+    (orElse_spec toks src seeds pos y _ _ _ _ f 0 _
+      (cx_mono (specSrc src) (specToks toks) pos.val (.ref .starred_expression))
+      (AltSpec.mono toks src seeds pos _ y _ f (fun nodes t hit h => ?_)
+        (ref_alt toks src seeds .starred_expression _ pos y f hf hfT he hp hT))
+      (last_spec toks src seeds pos y _ _ f 1 _
+        (AltSpec.mono toks src seeds pos _ y _ f (fun nodes t hit h => ?_)
+          (AltSpec.congrF toks src seeds pos _ y f (fun n => (nf_eq_gen _ _ pos.val n argX .Equal rfl).symm)
+            (not_followed_gen toks src seeds namedBody pos y _ f _ .Equal kind_equal
+              (argX_alt toks src seeds pos y f hf he hp hfA hfE hA hE))))))
   · obtain ⟨v, rfl, hm⟩ := h
     exact ⟨v, rfl, hm⟩
   · obtain ⟨t0, rfl, hq⟩ := h

@@ -21,52 +21,52 @@ def SolidP (toks : alloc.vec.Vec token.Token) :
   | .Ok none => True
   | .Err _ => True
 
-def AgreesP (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+def AgreesP (src : List Nat) (toks : List Spec.Tok)
     (rule : Spec.Rule) (p fuel : Nat) (nodes : View) :
     core.result.Result (Option (Hit (tree.CmpOperator × tree.NodeId))) error.ParseError → Prop
-  | .Ok none => SpecAns st src toks rule p .noMatch
-  | .Ok (some hit) => ∃ v, SpecAns st src toks rule p (.matched (.cmp hit.value.1 v) hit.«end».val) ∧
+  | .Ok none => SpecAns src toks rule p .noMatch
+  | .Ok (some hit) => ∃ v, SpecAns src toks rule p (.matched (.cmp hit.value.1 v) hit.«end».val) ∧
     Means nodes hit.value.2 v
-  | .Err (.InvalidSyntax _) => SpecAns st src toks rule p .error
-  | .Err (.TooDeep _) => Spec.parseRule (Spec.grammar st) src toks fuel rule p = none
+  | .Err (.InvalidSyntax _) => SpecAns src toks rule p .error
+  | .Err (.TooDeep _) => Spec.parseRule Spec.pythonGrammar src toks fuel rule p = none
   | .Err .TooLarge => nodes.Big
 
-def PairPost (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+def PairPost (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (rule : Spec.Rule) (pos : Usize) (fuel : Nat) (s : Parser)
     (r : core.result.Result (Option (Hit (tree.CmpOperator × tree.NodeId))) error.ParseError)
     (s' : Parser) : Prop :=
   Good toks s' ∧ Grow s s' ∧ HitOkP toks pos s' r ∧ SolidP toks r ∧
-    IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
-    AgreesP st (specSrc src) (specToks toks) rule pos.val fuel (viewOf s') r ∧
+    IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
+    AgreesP (specSrc src) (specToks toks) rule pos.val fuel (viewOf s') r ∧
     IfOk r (MemoSolid toks s'.memo.val)
 
-def PairSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (rule : Spec.Rule)
+def PairSpec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (rule : Spec.Rule)
     (f : PairFn) (b : Usize) : Prop :=
   ∀ seeds s pos, EndsEof toks → SeedsFit rule seeds pos.val → Good toks s →
     pos.val < toks.val.length → s.memo.val.length = toks.val.length →
-    MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+    MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
-    f src s pos b ⦃ r s' => PairPost st toks src seeds rule pos (b.val / 2) s r s' ⦄
+    f src s pos b ⦃ r s' => PairPost toks src seeds rule pos (b.val / 2) s r s' ⦄
 
-theorem agreesP_fuel_le (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule) (p : Nat)
+theorem agreesP_fuel_le (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule) (p : Nat)
     (nodes : View) {φ f : Nat} (hf : f ≤ φ)
     (r : core.result.Result (Option (Hit (tree.CmpOperator × tree.NodeId))) error.ParseError)
-    (h : AgreesP st src toks R p φ nodes r) : AgreesP st src toks R p f nodes r := by
+    (h : AgreesP src toks R p φ nodes r) : AgreesP src toks R p f nodes r := by
   match r, h with
   | .Ok none, h => exact h
   | .Ok (some hit), h => exact h
   | .Err (.InvalidSyntax _), h => exact h
-  | .Err (.TooDeep _), h => exact parseRule_none_le st src toks hf h
+  | .Err (.TooDeep _), h => exact parseRule_none_le src toks hf h
   | .Err .TooLarge, h => exact h
 
-def StepP (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) : Nat → Nat → Option (Spec.Res Spec.Value) :=
-  fun n e => Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] e .compare_op_bitwise_or_pair
+def StepP (src : Slice U8) (toks : alloc.vec.Vec token.Token) : Nat → Nat → Option (Spec.Res Spec.Value) :=
+  fun n e => Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] e .compare_op_bitwise_or_pair
 
-theorem sq_plus_ref_rest (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+theorem sq_plus_ref_rest (src : Slice U8) (toks : alloc.vec.Vec token.Token)
     (rest : List (Spec.Peg Spec.Rule)) (n : Nat) (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
-    SQ st (specSrc src) (specToks toks) n (.plus (.ref .compare_op_bitwise_or_pair) :: rest) acc q =
-      ((Spec.iterate (StepP st src toks n) (toks.val.length + 1) q []).map Spec.plusRes).bind
-        (plusKR st (specSrc src) (specToks toks) n rest acc) := by
+    SQ (specSrc src) (specToks toks) n (.plus (.ref .compare_op_bitwise_or_pair) :: rest) acc q =
+      ((Spec.iterate (StepP src toks n) (toks.val.length + 1) q []).map Spec.plusRes).bind
+        (plusKR (specSrc src) (specToks toks) n rest acc) := by
   have hl : (specToks toks).length = toks.val.length := by simp [specToks]
   simp only [SQ, Spec.execSeq, Spec.exec, hl, Spec.seedFor]
   congr 1
@@ -74,12 +74,12 @@ theorem sq_plus_ref_rest (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Ve
   cases res <;> simp [plusKR, SQ, Spec.Peg.isCut]
 
 section
-variable (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+variable (src : Slice U8) (toks : alloc.vec.Vec token.Token)
   (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
 
 theorem plusP_fail (q e : Nat)
-    (h : IterAns (StepP st src toks) toks.val.length [] q (.ok (.list []) e)) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (.plus (.ref .compare_op_bitwise_or_pair) :: rest) acc q)
+    (h : IterAns (StepP src toks) toks.val.length [] q (.ok (.list []) e)) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (.plus (.ref .compare_op_bitwise_or_pair) :: rest) acc q)
       .fail := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
@@ -89,9 +89,9 @@ theorem plusP_fail (q e : Nat)
 
 theorem plusP_ok (q e : Nat) (a : Spec.PTree Spec.Value) (rs : List (Spec.PTree Spec.Value))
     {x : Spec.Res Spec.Value}
-    (h : IterAns (StepP st src toks) toks.val.length [] q (.ok (.list (a :: rs)) e))
-    (hr : Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list (a :: rs)]) e) x) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (.plus (.ref .compare_op_bitwise_or_pair) :: rest) acc q)
+    (h : IterAns (StepP src toks) toks.val.length [] q (.ok (.list (a :: rs)) e))
+    (hr : Eventually (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list (a :: rs)]) e) x) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (.plus (.ref .compare_op_bitwise_or_pair) :: rest) acc q)
       x := by
   obtain ⟨n₀, hn⟩ := h
   obtain ⟨m₀, hm⟩ := hr
@@ -101,8 +101,8 @@ theorem plusP_ok (q e : Nat) (a : Spec.PTree Spec.Value) (rs : List (Spec.PTree 
   simp only [Spec.plusRes, Option.map_some, Option.bind_some, plusKR]
   exact hm n (by scalar_tac)
 
-theorem plusP_error (q : Nat) (h : IterAns (StepP st src toks) toks.val.length [] q .error) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (.plus (.ref .compare_op_bitwise_or_pair) :: rest) acc q)
+theorem plusP_error (q : Nat) (h : IterAns (StepP src toks) toks.val.length [] q .error) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (.plus (.ref .compare_op_bitwise_or_pair) :: rest) acc q)
       .error := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
@@ -110,8 +110,8 @@ theorem plusP_error (q : Nat) (h : IterAns (StepP st src toks) toks.val.length [
   rw [sq_plus_ref_rest, hn n (toks.val.length + 1) hn' (by scalar_tac)]
   simp [Spec.plusRes, plusKR]
 
-theorem plusP_none (q f : Nat) (h : IterNone (StepP st src toks) f [] q) :
-    SQ st (specSrc src) (specToks toks) f (.plus (.ref .compare_op_bitwise_or_pair) :: rest) acc q = none := by
+theorem plusP_none (q f : Nat) (h : IterNone (StepP src toks) f [] q) :
+    SQ (specSrc src) (specToks toks) f (.plus (.ref .compare_op_bitwise_or_pair) :: rest) acc q = none := by
   rw [sq_plus_ref_rest, h (toks.val.length + 1)]
   rfl
 

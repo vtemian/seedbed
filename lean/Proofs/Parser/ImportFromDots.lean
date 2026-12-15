@@ -3,15 +3,15 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem from_dots_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem from_dots_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hfit : SeedsFit .import_from seeds pos.val) (he : EndsEof toks)
     (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hL : ListSpec st toks src .import_from_targets import.parse_import_from_targets x)
-    (hT : TargetsSolid toks src st x) :
-    AltSpec st toks src seeds pos fromDotsFn x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n fromDotsAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .import_from pos.val nodes (.alt 1 t) hit) := by
+    (hL : ListSpec toks src .import_from_targets import.parse_import_from_targets x)
+    (hT : TargetsSolid toks src x) :
+    AltSpec toks src seeds pos fromDotsFn x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n fromDotsAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .import_from pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold fromDotsFn
@@ -64,10 +64,10 @@ theorem from_dots_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
         refine ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => ?_)⟩
-        show SQ st _ _ n _ [] pos.val = _
+        show SQ _ _ n _ [] pos.val = _
         rw [SQ_tok]
         simp only [hk', ↓reduceIte]
-        rw [SQ_gen st _ _ n _ (by simp [Spec.Peg.isCut])]
+        rw [SQ_gen _ _ n _ (by simp [Spec.Peg.isCut])]
         rw [hplus]
         simp only [Option.bind_some, Spec.plusRes, kont]
       · rename_i hq
@@ -100,15 +100,15 @@ theorem from_dots_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
           obtain ⟨hlt3, hk3⟩ := hb1.mp hb2
           have hk3' := kindAt_of_at toks s ad.val .KwImport ht hlt3 hk3
           have hnext3 := next_lt_at he ht hlt3 hk3 (by simp)
-          have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n fromDotsAlt) = fun n =>
-              (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (ad.val + 1)
+          have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n fromDotsAlt) = fun n =>
+              (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (ad.val + 1)
                 .import_from_targets).bind
-                (kont st (specSrc src) (specToks toks) n [] [.tok pos.val, .list items, .tok ad.val]) := by
+                (kont (specSrc src) (specToks toks) n [] [.tok pos.val, .list items, .tok ad.val]) := by
             funext n
-            show SQ st _ _ n _ [] pos.val = _
+            show SQ _ _ n _ [] pos.val = _
             rw [SQ_tok]
             simp only [hk', ↓reduceIte]
-            rw [SQ_gen st _ _ n _ (by simp [Spec.Peg.isCut])]
+            rw [SQ_gen _ _ n _ (by simp [Spec.Peg.isCut])]
             rw [hplus, hpr]
             simp only [Option.bind_some, kont]
             rw [SQ_tok]
@@ -136,7 +136,7 @@ theorem from_dots_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
               step*
               obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
               exact ⟨m1, m2, trivial, trivial, trivial,
-                lc_err st toks src _ _ _ _ hf _ _ _ _ m6⟩
+                lc_err toks src _ _ _ _ hf _ _ _ _ m6⟩
           | Continue val2 =>
             simp only [unbranch] at hcf2
             subst hcf2
@@ -145,7 +145,7 @@ theorem from_dots_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
               simp only []
               step*
               obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-              exact ⟨m1, m2, trivial, trivial, ⟨m5, m7⟩, lc_none st toks src _ _ _ _ m6⟩
+              exact ⟨m1, m2, trivial, trivial, ⟨m5, m7⟩, lc_none toks src _ _ _ _ m6⟩
             | some targets =>
               simp only []
               obtain ⟨vs, hsa2, hmv2⟩ := m6
@@ -182,11 +182,11 @@ theorem from_dots_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
                     ⟨hs0, hs1, hs2⟩, ⟨by rw [f3, a3]; exact MemoCorrect.grow m5 (a2.2.trans f2.2),
                       by rw [f3, a3]; exact m7⟩,
                     .seq [.tok pos.val, .list items, .tok ad.val, .val (.nodes vs)],
-                    lc_yes st toks src .import_from_targets _ targets.«end».val vs [] _ _ hsa2
+                    lc_yes toks src .import_from_targets _ targets.«end».val vs [] _ _ hsa2
                       (fun n => by simp [SQ_nil]),
                     ⟨.importFrom none vs (Spec.dotCount items)
                       (Spec.extra (specToks toks) pos.val targets.«end».val),
-                      import_from_act1 st _ _ _ _ _ _ _, ?_⟩⟩
+                      import_from_act1 _ _ _ _ _ _ _, ?_⟩⟩
                   rw [extra_range toks pos.val targets.«end».val hp hs1 hs0 hs2, hn]
                   obtain ⟨K, hK⟩ := hmv2.grow hgrow
                   have := import_from_means (viewOf s3) id val3
@@ -206,10 +206,10 @@ theorem from_dots_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
           refine ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => ?_)⟩
-          show SQ st _ _ n _ [] pos.val = _
+          show SQ _ _ n _ [] pos.val = _
           rw [SQ_tok]
           simp only [hk', ↓reduceIte]
-          rw [SQ_gen st _ _ n _ (by simp [Spec.Peg.isCut])]
+          rw [SQ_gen _ _ n _ (by simp [Spec.Peg.isCut])]
           rw [hplus, hpr]
           simp only [Option.bind_some, kont]
           rw [SQ_tok]

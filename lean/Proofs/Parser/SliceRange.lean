@@ -10,15 +10,15 @@ theorem agree_err_any {F : Nat → Option (Spec.Res Spec.Value)} {f : Nat}
 
 abbrev stepItems : List (Spec.Peg Spec.Rule) := [.tok .Colon, .opt (.ref .expression)]
 
-theorem agree_tok_yes (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (k : token.TokenKind)
+theorem agree_tok_yes (src : List Nat) (toks : List Spec.Tok) (k : token.TokenKind)
     (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value)) (p f : Nat)
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop} {L : Prop}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
     (hk : Spec.kindAt toks p = some k)
-    (h : Agree (fun n => SQ st src toks n rest (acc ++ [.tok p]) (p + 1)) f Q L r) :
-    Agree (fun n => SQ st src toks n (.tok k :: rest) acc p) f Q L r := by
-  have : (fun n => SQ st src toks n (.tok k :: rest) acc p) = fun n =>
-      SQ st src toks n rest (acc ++ [.tok p]) (p + 1) := by
+    (h : Agree (fun n => SQ src toks n rest (acc ++ [.tok p]) (p + 1)) f Q L r) :
+    Agree (fun n => SQ src toks n (.tok k :: rest) acc p) f Q L r := by
+  have : (fun n => SQ src toks n (.tok k :: rest) acc p) = fun n =>
+      SQ src toks n rest (acc ++ [.tok p]) (p + 1) := by
     funext n
     rw [SQ_tok]
     simp [hk]
@@ -31,26 +31,26 @@ theorem solid_of_kind (toks : alloc.vec.Vec token.Token) (p : Nat) (k : token.To
   refine ⟨by scalar_tac, by scalar_tac, ?_⟩
   simp only [Nat.add_sub_cancel, hk, hl]
 
-def SSAgree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (pos f : Nat) (nodes : View) :
+def SSAgree (toks : alloc.vec.Vec token.Token) (src : Slice U8) (pos f : Nat) (nodes : View) :
     core.result.Result (Option tree.NodeId × Usize) error.ParseError → Prop
   | .Ok (o, e) => ∃ (c : Spec.PTree Spec.Value) (nc : Option Spec.Node), OMeans nodes o nc ∧
       Spec.sliceStep c = nc ∧ (e.val = pos ∨ SolidEnd toks e.val) ∧ pos ≤ e.val ∧ e.val ≤ toks.val.length ∧
-      ∀ acc, Eventually (fun n => SQ st (specSrc src) (specToks toks) n [.opt (.seq stepItems)] acc pos)
+      ∀ acc, Eventually (fun n => SQ (specSrc src) (specToks toks) n [.opt (.seq stepItems)] acc pos)
         (.ok (.seq (acc ++ [c])) e.val)
-  | .Err err => ∀ acc, Agree (fun n => SQ st (specSrc src) (specToks toks) n [.opt (.seq stepItems)] acc pos) f
+  | .Err err => ∀ acc, Agree (fun n => SQ (specSrc src) (specToks toks) n [.opt (.seq stepItems)] acc pos) f
       (fun _ _ => True) nodes.Big (.Err err)
 
-theorem slice_step_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem slice_step_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
-    (hE : RuleSpec st toks src .expression expression.parse_expression x)
+    (hE : RuleSpec toks src .expression expression.parse_expression x)
     (seeds : Seeds) (s : Parser) (pos : Usize) (he : EndsEof toks)
     (hfit : SeedsFit .expression seeds pos.val) (hg : Good toks s) (hq : pos.val ≤ toks.val.length)
     (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     display.slice_step src s pos x ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
-        MemoSolid toks s'.memo.val) ∧ SSAgree st toks src pos.val f (viewOf s') r ⦄ := by
+      IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+        MemoSolid toks s'.memo.val) ∧ SSAgree toks src pos.val f (viewOf s') r ⦄ := by
   have ht := hg.1
   unfold display.slice_step
   step with at_kind_spec s pos .Colon (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
@@ -66,7 +66,7 @@ theorem slice_step_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       have := ht
       subst this
       exact hkk
-    step with optional_expression_spec st toks src x f hf hE seeds s i he
+    step with optional_expression_spec toks src x f hf hE seeds s i he
       (SeedsFit.later hfit (by rw [hi']; scalar_tac)) hg (by rw [hi']; exact hnext) hml hm hms
       as ⟨r1, s1, g1, g2, g5, g6⟩
     rw [hi'] at g6
@@ -91,42 +91,42 @@ theorem slice_step_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       · cases ni with
         | none => obtain ⟨he', -⟩ := hoe.2; rw [he']; scalar_tac
         | some v => exact hoe.2.2.2.1
-      · refine ev_optseq_ok st _ _ stepItems [] acc pos.val e.val _ ?_ (eventually_const (fun n => rfl))
-        exact ev_tok_yes st _ _ .Colon _ [] pos.val hk'
-          (oe_lift st toks src _ _ o e ni hoe _ _ (eventually_const (fun n => by simp [SQ_nil])))
+      · refine ev_optseq_ok _ _ stepItems [] acc pos.val e.val _ ?_ (eventually_const (fun n => rfl))
+        exact ev_tok_yes _ _ .Colon _ [] pos.val hk'
+          (oe_lift toks src _ _ o e ni hoe _ _ (eventually_const (fun n => by simp [SQ_nil])))
     | Err err =>
-      refine ⟨g1, g2, trivial, fun acc => optseq_err st toks src _ [] acc pos.val f _ err ?_⟩
-      exact agree_tok_yes st _ _ .Colon _ [] pos.val f hk'
-        (agree_oe_err st toks src _ _ f f (Nat.le_refl _) _ _ err g6)
+      refine ⟨g1, g2, trivial, fun acc => optseq_err toks src _ [] acc pos.val f _ err ?_⟩
+      exact agree_tok_yes _ _ .Colon _ [] pos.val f hk'
+        (agree_oe_err toks src _ _ f f (Nat.le_refl _) _ _ err g6)
   · rename_i hb
     have hk' := kindAt_of_not_at toks s pos.val .Colon ht (fun h => hb (hbb.mpr h))
     simp only [WP.spec_ok]
     refine ⟨hg, Grow.refl _, ⟨hm, hms⟩, .opt none, none, trivial, rfl, Or.inl rfl, Nat.le_refl _,
       hq, fun acc => ?_⟩
-    exact ev_optseq_fail st _ _ stepItems [] acc pos.val (ev_tok_no st _ _ .Colon _ [] pos.val hk')
+    exact ev_optseq_fail _ _ stepItems [] acc pos.val (ev_tok_no _ _ .Colon _ [] pos.val hk')
       (eventually_const (fun n => rfl))
 
 
 abbrev sliceAlt0 : Spec.Peg Spec.Rule :=
   .seq [.opt (.ref .expression), .tok .Colon, .opt (.ref .expression), .opt (.seq stepItems)]
 
-theorem sliceActionZero (st : Spec.Stubs) (toks : List Spec.Tok) (p q x : Nat)
+theorem sliceActionZero (toks : List Spec.Tok) (p q x : Nat)
     (a b c : Spec.PTree Spec.Value) :
-    (Spec.grammar st).action src toks .slice p q (.alt 0 (.seq [a, .tok x, b, c])) =
+    Spec.pythonGrammar.action src toks .slice p q (.alt 0 (.seq [a, .tok x, b, c])) =
       .node (.slice (Spec.optNode a) (Spec.optNode b) (Spec.sliceStep c) (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.sliceAction]
+  simp [grammar_action, Spec.spineAction, Spec.sliceAction]
 
-theorem slice_range_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem slice_range_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .slice seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hE : RuleSpec st toks src .expression expression.parse_expression x) :
-    AltSpec st toks src seeds pos display.slice_range x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n sliceAlt0) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .slice pos.val nodes (.alt 0 t) hit) := by
+    (hE : RuleSpec toks src .expression expression.parse_expression x) :
+    AltSpec toks src seeds pos display.slice_range x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n sliceAlt0) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .slice pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have hfitE : SeedsFit .expression seeds pos.val := SeedsFit.lower hfit (by decide)
   unfold display.slice_range
-  step with optional_expression_spec st toks src x f hf hE seeds s pos he hfitE hg hp hml hm hms
+  step with optional_expression_spec toks src x f hf hE seeds s pos he hfitE hg hp hml hm hms
     as ⟨r1, s1, g1, g2, g5, g6⟩
   step as ⟨cf, hcf⟩
   cases cf with
@@ -138,7 +138,7 @@ theorem slice_range_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       subst hcf
       step*
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-      exact ⟨g1, g2, trivial, trivial, trivial, agree_oe_err st toks src _ pos.val f f (Nat.le_refl _) _ _ err g6⟩
+      exact ⟨g1, g2, trivial, trivial, trivial, agree_oe_err toks src _ pos.val f f (Nat.le_refl _) _ _ err g6⟩
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -162,7 +162,7 @@ theorem slice_range_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
         exact hk1
       step as ⟨i, hi⟩
       have hi' : i.val = a1.val + 1 := hi
-      step with optional_expression_spec st toks src x f hf hE seeds s1 i he
+      step with optional_expression_spec toks src x f hf hE seeds s1 i he
         (SeedsFit.later hfitE (by rw [hi']; scalar_tac)) g1 (by rw [hi']; exact hnext)
         (by rw [g2.1]; exact hml) g5.1 g5.2 as ⟨r2, s2, h1, h2, h5, h6⟩
       rw [hi'] at h6
@@ -177,9 +177,9 @@ theorem slice_range_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
           step*
           obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
           exact ⟨h1, g2.trans h2, trivial, trivial, trivial,
-            agree_oe st toks src _ pos.val o1 a1 n1 hoe1 _ [] f
-              (agree_tok_yes st _ _ .Colon _ _ a1.val f hk1'
-                (agree_oe_err st toks src _ _ f f (Nat.le_refl _) _ _ err h6))⟩
+            agree_oe toks src _ pos.val o1 a1 n1 hoe1 _ [] f
+              (agree_tok_yes _ _ .Colon _ _ a1.val f hk1'
+                (agree_oe_err toks src _ _ f f (Nat.le_refl _) _ _ err h6))⟩
       | Continue val1 =>
         simp only [unbranch] at hcf1
         subst hcf1
@@ -201,7 +201,7 @@ theorem slice_range_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
           cases n2 with
           | none => obtain ⟨he', -⟩ := hoe2.2; scalar_tac
           | some v => exact hoe2.2.2.2.1
-        step with slice_step_spec st toks src x f hf hE seeds s2 a2 he
+        step with slice_step_spec toks src x f hf hE seeds s2 a2 he
           (SeedsFit.later hfitE (by scalar_tac)) h1 ha2l (by rw [h2.1, g2.1]; exact hml) h5.1 h5.2
           as ⟨r3, s3, k1, k2, k5, k6⟩
         step as ⟨cf2, hcf2⟩
@@ -215,9 +215,9 @@ theorem slice_range_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
             step*
             obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
             refine ⟨k1, g2.trans (h2.trans k2), trivial, trivial, trivial, ?_⟩
-            exact agree_oe st toks src _ pos.val o1 a1 n1 hoe1 _ [] f
-              (agree_tok_yes st _ _ .Colon _ _ a1.val f hk1'
-                (agree_oe st toks src _ _ o2 a2 n2 hoe2 _ _ f (agree_err_any (k6 _))))
+            exact agree_oe toks src _ pos.val o1 a1 n1 hoe1 _ [] f
+              (agree_tok_yes _ _ .Colon _ _ a1.val f hk1'
+                (agree_oe toks src _ _ o2 a2 n2 hoe2 _ _ f (agree_err_any (k6 _))))
         | Continue val3 =>
           simp only [unbranch] at hcf2
           subst hcf2
@@ -240,11 +240,11 @@ theorem slice_range_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
                 .opt (n2.map (fun v => .val (.node v))), c], ?_, ?_⟩
             · rw [viewOf_nodes hv]
               simp [hid]
-            · have hh := oe_lift st toks src _ pos.val o1 a1 n1 hoe1 (.tok .Colon :: [.opt (.ref .expression), .opt (.seq stepItems)]) []
+            · have hh := oe_lift toks src _ pos.val o1 a1 n1 hoe1 (.tok .Colon :: [.opt (.ref .expression), .opt (.seq stepItems)]) []
                 (x := .ok (.seq [.opt (n1.map (fun v => .val (.node v))), .tok a1.val,
                   .opt (n2.map (fun v => .val (.node v))), c]) e.val)
-                (ev_tok_yes st _ _ .Colon _ _ a1.val hk1'
-                  (oe_lift st toks src _ _ o2 a2 n2 hoe2 [.opt (.seq stepItems)] _
+                (ev_tok_yes _ _ .Colon _ _ a1.val hk1'
+                  (oe_lift toks src _ _ o2 a2 n2 hoe2 [.opt (.seq stepItems)] _
                     (hev ([.opt (n1.map (fun v => .val (.node v)))] ++ [.tok a1.val] ++
                       [.opt (n2.map (fun v => .val (.node v)))]))))
               exact hh
@@ -260,6 +260,6 @@ theorem slice_range_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
       exact ⟨g1, g2, trivial, trivial, ⟨g5.1, g5.2⟩,
-        oe_lift st toks src _ pos.val o1 a1 n1 hoe1 _ [] (ev_tok_no st _ _ .Colon _ _ a1.val hk1')⟩
+        oe_lift toks src _ pos.val o1 a1 n1 hoe1 _ [] (ev_tok_no _ _ .Colon _ _ a1.val hk1')⟩
 
 end seedbed_python.parser

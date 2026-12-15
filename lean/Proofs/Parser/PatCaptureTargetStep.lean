@@ -16,11 +16,11 @@ theorem soft_false (toks : alloc.vec.Vec token.Token) (src : Slice U8) (pos : Us
   · rfl
   · exact absurd (hb.mpr h) hbt
 
-theorem pt_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem pt_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hr : Room toks) (hp : pos.val < toks.val.length) :
-    AltSpec st toks src seeds pos ptBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n ptAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .pattern_capture_target pos.val nodes
+    AltSpec toks src seeds pos ptBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n ptAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .pattern_capture_target pos.val nodes
         (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
@@ -81,20 +81,20 @@ theorem pt_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice
       exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩,
         eventually_const (fun n => by simp [cx_pt, hsoft, hk'])⟩
 
-theorem pt_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem pt_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize) :
-    RawSpec st toks src .pattern_capture_target ptBody x := by
+    RawSpec toks src .pattern_capture_target ptBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .pattern_capture_target _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _ (pt_alt st toks src seeds pos x _ hr hp))
-  rw [chain_run st _ _ .pattern_capture_target pos.val [] ptAlt (pt_leftRec st) (pt_body st) n]
+  refine raw_of_alt toks src seeds .pattern_capture_target _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _ (pt_alt toks src seeds pos x _ hr hp))
+  rw [chain_run _ _ .pattern_capture_target pos.val [] ptAlt (pt_leftRec) (pt_body) n]
   rfl
 
-theorem parse_pattern_capture_target_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_pattern_capture_target_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks) :
-    RuleSpec st toks src .pattern_capture_target pattern.parse_pattern_capture_target b := by
+    RuleSpec toks src .pattern_capture_target pattern.parse_pattern_capture_target b := by
   rw [parse_pattern_capture_target_eq]
-  exact desc_rule_step st toks src .pattern_capture_target ptBody b
-    (fun c _ => pt_raw_step st toks src hr c)
+  exact desc_rule_step toks src .pattern_capture_target ptBody b
+    (fun c _ => pt_raw_step toks src hr c)
 
 end seedbed_python.parser

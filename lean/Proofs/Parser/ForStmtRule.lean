@@ -69,38 +69,38 @@ theorem flavor_at_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Us
       exact ⟨hk0, Or.inl hk1⟩
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
+variable (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
 
 theorem for_F_plain (hA : Spec.kindAt toks p = some .KwFor) :
-    (cx st src toks p n forAlt0).bind (chooseNext 0 ((cx st src toks p n forAlt1).bind (chooseNext 1 (some .fail)))) =
-      SQx st src toks 0 n (.ref .star_targets :: forTail) [.tok p] (p + 1) := by
+    (cx src toks p n forAlt0).bind (chooseNext 0 ((cx src toks p n forAlt1).bind (chooseNext 1 (some .fail)))) =
+      SQx src toks 0 n (.ref .star_targets :: forTail) [.tok p] (p + 1) := by
   simp [cx_seq, forAlt0, forAlt1, SQ_tok, hA, SQx, chooseNext]
 
 theorem for_F_async (hA : Spec.kindAt toks p = some .KwAsync) (hF : Spec.kindAt toks (p + 1) = some .KwFor) :
-    (cx st src toks p n forAlt0).bind (chooseNext 0 ((cx st src toks p n forAlt1).bind (chooseNext 1 (some .fail)))) =
-      SQx st src toks 1 n (.ref .star_targets :: forTail) [.tok p, .tok (p + 1)] (p + 2) := by
+    (cx src toks p n forAlt0).bind (chooseNext 0 ((cx src toks p n forAlt1).bind (chooseNext 1 (some .fail)))) =
+      SQx src toks 1 n (.ref .star_targets :: forTail) [.tok p, .tok (p + 1)] (p + 2) := by
   simp [cx_seq, forAlt0, forAlt1, SQ_tok, hA, hF, SQx, chooseNext]
 
 theorem for_F_none (hA : Spec.kindAt toks p ≠ some .KwFor)
     (hB : Spec.kindAt toks p ≠ some .KwAsync ∨ Spec.kindAt toks (p + 1) ≠ some .KwFor) :
-    (cx st src toks p n forAlt0).bind (chooseNext 0 ((cx st src toks p n forAlt1).bind (chooseNext 1 (some .fail)))) =
+    (cx src toks p n forAlt0).bind (chooseNext 0 ((cx src toks p n forAlt1).bind (chooseNext 1 (some .fail)))) =
       some .fail := by
   rcases hB with hB | hB <;>
   simp [cx_seq, forAlt0, forAlt1, SQ_tok, hA, hB, chooseNext]
 
 end
 
-theorem for_disp_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem for_disp_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (he : EndsEof toks) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hfit : SeedsFit .for_stmt seeds pos.val)
-    (hS : RuleSpec st toks src .star_targets target.parse_star_targets x)
-    (hX : RuleSpec st toks src .star_expressions expression.parse_star_expressions x)
-    (hB : ListSpec st toks src .block compound.parse_block x)
-    (hE : ListSpec st toks src .else_block compound.parse_else_block x) :
-    AltSpecS st toks src seeds pos forBody x
-      (fun n => (cx st (specSrc src) (specToks toks) pos.val n forAlt0).bind
-        (chooseNext 0 ((cx st (specSrc src) (specToks toks) pos.val n forAlt1).bind (chooseNext 1 (some .fail)))))
-      f (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .for_stmt pos.val nodes t hit) := by
+    (hS : RuleSpec toks src .star_targets target.parse_star_targets x)
+    (hX : RuleSpec toks src .star_expressions expression.parse_star_expressions x)
+    (hB : ListSpec toks src .block compound.parse_block x)
+    (hE : ListSpec toks src .else_block compound.parse_else_block x) :
+    AltSpecS toks src seeds pos forBody x
+      (fun n => (cx (specSrc src) (specToks toks) pos.val n forAlt0).bind
+        (chooseNext 0 ((cx (specSrc src) (specToks toks) pos.val n forAlt1).bind (chooseNext 1 (some .fail)))))
+      f (fun nodes t hit => ActQ (specSrc src) (specToks toks) .for_stmt pos.val nodes t hit) := by
   intro s hg hml hm hms
   unfold forBody
   step with flavor_at_spec toks s pos he hg as ⟨o, ho⟩
@@ -110,57 +110,57 @@ theorem for_disp_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩,
-      eventually_const (fun n => for_F_none st _ _ pos.val n h1 h2)⟩
+      eventually_const (fun n => for_F_none _ _ pos.val n h1 h2)⟩
   | some fl =>
     cases fl with
     | Plain =>
       obtain ⟨h1, h2⟩ := ho
       simp only []
-      have hFe : (fun n => (cx st (specSrc src) (specToks toks) pos.val n forAlt0).bind
-          (chooseNext 0 ((cx st (specSrc src) (specToks toks) pos.val n forAlt1).bind (chooseNext 1 (some .fail))))) =
-          fun n => SQx st (specSrc src) (specToks toks) (forIdx .Plain) n (.ref .star_targets :: forTail)
+      have hFe : (fun n => (cx (specSrc src) (specToks toks) pos.val n forAlt0).bind
+          (chooseNext 0 ((cx (specSrc src) (specToks toks) pos.val n forAlt1).bind (chooseNext 1 (some .fail))))) =
+          fun n => SQx (specSrc src) (specToks toks) (forIdx .Plain) n (.ref .star_targets :: forTail)
             (forPre .Plain pos.val) (pos.val + flavorLen .Plain) := by
         funext n
-        exact for_F_plain st _ _ pos.val n h1
+        exact for_F_plain _ _ pos.val n h1
       rw [hFe]
-      exact for_after_spec st toks src seeds hr he .Plain pos x f hf hfit (by simp [flavorLen]; scalar_tac)
+      exact for_after_spec toks src seeds hr he .Plain pos x f hf hfit (by simp [flavorLen]; scalar_tac)
         hS hX hB hE s hg hml hm hms
     | Async =>
       obtain ⟨h1, h2, h3⟩ := ho
       simp only []
-      have hFe : (fun n => (cx st (specSrc src) (specToks toks) pos.val n forAlt0).bind
-          (chooseNext 0 ((cx st (specSrc src) (specToks toks) pos.val n forAlt1).bind (chooseNext 1 (some .fail))))) =
-          fun n => SQx st (specSrc src) (specToks toks) (forIdx .Async) n (.ref .star_targets :: forTail)
+      have hFe : (fun n => (cx (specSrc src) (specToks toks) pos.val n forAlt0).bind
+          (chooseNext 0 ((cx (specSrc src) (specToks toks) pos.val n forAlt1).bind (chooseNext 1 (some .fail))))) =
+          fun n => SQx (specSrc src) (specToks toks) (forIdx .Async) n (.ref .star_targets :: forTail)
             (forPre .Async pos.val) (pos.val + flavorLen .Async) := by
         funext n
-        exact for_F_async st _ _ pos.val n h1 h2
+        exact for_F_async _ _ pos.val n h1 h2
       rw [hFe]
-      exact for_after_spec st toks src seeds hr he .Async pos x f hf hfit (by simp [flavorLen]; scalar_tac)
+      exact for_after_spec toks src seeds hr he .Async pos x f hf hfit (by simp [flavorLen]; scalar_tac)
         hS hX hB hE s hg hml hm hms
 
-theorem for_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
+theorem for_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (x : Usize)
-    (hS : RuleSpec st toks src .star_targets target.parse_star_targets x)
-    (hX : RuleSpec st toks src .star_expressions expression.parse_star_expressions x)
-    (hB : ListSpec st toks src .block compound.parse_block x)
-    (hE : ListSpec st toks src .else_block compound.parse_else_block x) :
-    RawSpecS st toks src .for_stmt forBody x := by
+    (hS : RuleSpec toks src .star_targets target.parse_star_targets x)
+    (hX : RuleSpec toks src .star_expressions expression.parse_star_expressions x)
+    (hB : ListSpec toks src .block compound.parse_block x)
+    (hE : ListSpec toks src .else_block compound.parse_else_block x) :
+    RawSpecS toks src .for_stmt forBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altS st toks src seeds .for_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
-    (for_disp_alt st toks src seeds hr he pos x _ (by scalar_tac) hfit hS hX hB hE)
-  rw [chain_run st _ _ .for_stmt pos.val [forAlt0] forAlt1 (for_not_leftRec st) (for_body st) n]
+  refine raw_of_altS toks src seeds .for_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
+    (for_disp_alt toks src seeds hr he pos x _ (by scalar_tac) hfit hS hX hB hE)
+  rw [chain_run _ _ .for_stmt pos.val [forAlt0] forAlt1 (for_not_leftRec) (for_body) n]
   rfl
 
-theorem parse_for_stmt_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_for_stmt_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hS : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .star_targets target.parse_star_targets c)
+    (hS : ∀ c, c.val + 1 = b.val → RuleSpec toks src .star_targets target.parse_star_targets c)
     (hX : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .star_expressions expression.parse_star_expressions c)
-    (hB : ∀ c, c.val + 1 = b.val → ListSpec st toks src .block compound.parse_block c)
-    (hE : ∀ c, c.val + 1 = b.val → ListSpec st toks src .else_block compound.parse_else_block c) :
-    StmtSpec st toks src .for_stmt compound.parse_for_stmt b := by
+      RuleSpec toks src .star_expressions expression.parse_star_expressions c)
+    (hB : ∀ c, c.val + 1 = b.val → ListSpec toks src .block compound.parse_block c)
+    (hE : ∀ c, c.val + 1 = b.val → ListSpec toks src .else_block compound.parse_else_block c) :
+    StmtSpec toks src .for_stmt compound.parse_for_stmt b := by
   rw [parse_for_stmt_eq]
-  exact desc_stmt_step st toks src .for_stmt forBody b
-    (fun c hc => for_raw_step st toks src hr c (hS c hc) (hX c hc) (hB c hc) (hE c hc))
+  exact desc_stmt_step toks src .for_stmt forBody b
+    (fun c hc => for_raw_step toks src hr c (hS c hc) (hX c hc) (hB c hc) (hE c hc))
 
 end seedbed_python.parser

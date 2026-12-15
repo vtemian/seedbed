@@ -6,15 +6,15 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_python.parser
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem ev_forced_yes (k : token.TokenKind) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p : Nat) {x : Spec.Res Spec.Value}
     (hk : Spec.kindAt toks p = some k)
-    (h : Eventually (fun n => SQ st src toks n rest (acc ++ [.tok p]) (p + 1)) x) :
-    Eventually (fun n => SQ st src toks n (.forced k :: rest) acc p) x := by
-  have : (fun n => SQ st src toks n (.forced k :: rest) acc p) = fun n =>
-      SQ st src toks n rest (acc ++ [.tok p]) (p + 1) := by
+    (h : Eventually (fun n => SQ src toks n rest (acc ++ [.tok p]) (p + 1)) x) :
+    Eventually (fun n => SQ src toks n (.forced k :: rest) acc p) x := by
+  have : (fun n => SQ src toks n (.forced k :: rest) acc p) = fun n =>
+      SQ src toks n rest (acc ++ [.tok p]) (p + 1) := by
     funext n
     rw [SQ_forced]
     simp [hk]
@@ -23,15 +23,15 @@ theorem ev_forced_yes (k : token.TokenKind) (rest : List (Spec.Peg Spec.Rule))
 
 theorem sq_forced_none (k : token.TokenKind) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p f : Nat) (hk : Spec.kindAt toks p = some k)
-    (h : SQ st src toks f rest (acc ++ [.tok p]) (p + 1) = none) :
-    SQ st src toks f (.forced k :: rest) acc p = none := by
+    (h : SQ src toks f rest (acc ++ [.tok p]) (p + 1) = none) :
+    SQ src toks f (.forced k :: rest) acc p = none := by
   rw [SQ_forced]
   simp [hk, h]
 
 theorem sq_tok_none (k : token.TokenKind) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p f : Nat) (hk : Spec.kindAt toks p = some k)
-    (h : SQ st src toks f rest (acc ++ [.tok p]) (p + 1) = none) :
-    SQ st src toks f (.tok k :: rest) acc p = none := by
+    (h : SQ src toks f rest (acc ++ [.tok p]) (p + 1) = none) :
+    SQ src toks f (.tok k :: rest) acc p = none := by
   rw [SQ_tok]
   simp [hk, h]
 
@@ -79,54 +79,54 @@ theorem parse_else_block_eq : compound.parse_else_block = viaDescendL elseBlockB
   unfold compound.parse_else_block viaDescendL elseBlockBody
   rfl
 
-theorem else_block_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) (vs : List Spec.Node) :
-    (Spec.grammar st).action src toks .else_block p q (.alt 0 (.seq [.tok a, .tok b, .val (.nodes vs)])) =
+theorem else_block_actions (toks : List Spec.Tok) (p q a b : Nat) (vs : List Spec.Node) :
+    Spec.pythonGrammar.action src toks .else_block p q (.alt 0 (.seq [.tok a, .tok b, .val (.nodes vs)])) =
       .nodes vs := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.elseBlockAction]
+  simp [grammar_action, Spec.spineAction, Spec.elseBlockAction]
 
-theorem else_block_body (st : Spec.Stubs) : (Spec.grammar st).body .else_block =
+theorem else_block_body : Spec.pythonGrammar.body .else_block =
     .choice ([] ++ [elseBlockAlt]) := rfl
 
-theorem else_block_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .else_block = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem else_block_not_leftRec : Spec.pythonGrammar.leftRec .else_block = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem else_tail (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (pos f f' : Nat)
+theorem else_tail (toks : alloc.vec.Vec token.Token) (src : Slice U8) (pos f f' : Nat)
     (hf : f ≤ f') (nodes : View)
     (hk0 : Spec.kindAt (specToks toks) pos = some .KwElse)
     (hk1 : Spec.kindAt (specToks toks) (pos + 1) = some .Colon)
     (r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError)
-    (a : AgreesL st (specSrc src) (specToks toks) .block (pos + 1 + 1) f' nodes r) :
-    AgreeV (fun n => cx st (specSrc src) (specToks toks) pos n elseBlockAlt) f
-      (fun t hit => ActQL st (specSrc src) (specToks toks) .else_block pos nodes (.alt 0 t) hit)
+    (a : AgreesL (specSrc src) (specToks toks) .block (pos + 1 + 1) f' nodes r) :
+    AgreeV (fun n => cx (specSrc src) (specToks toks) pos n elseBlockAlt) f
+      (fun t hit => ActQL (specSrc src) (specToks toks) .else_block pos nodes (.alt 0 t) hit)
       nodes.Big r := by
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos n elseBlockAlt) = fun n =>
-      SQ st (specSrc src) (specToks toks) n [.tok .KwElse, .forced .Colon, .ref .block] [] pos := rfl
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos n elseBlockAlt) = fun n =>
+      SQ (specSrc src) (specToks toks) n [.tok .KwElse, .forced .Colon, .ref .block] [] pos := rfl
   rw [hF]
   match r, a with
   | .Ok none, a =>
-    exact ev_tok_yes st _ _ _ _ _ pos hk0 (ev_forced_yes st _ _ _ _ _ (pos + 1) hk1
-      (ev_ref_fail st _ _ .block _ _ _ (ev_run a)))
+    exact ev_tok_yes _ _ _ _ _ pos hk0 (ev_forced_yes _ _ _ _ _ (pos + 1) hk1
+      (ev_ref_fail _ _ .block _ _ _ (ev_run a)))
   | .Ok (some hit), ⟨vs, h1, h2⟩ =>
     refine ⟨.seq [.tok pos, .tok (pos + 1), .val (.nodes vs)],
-      ev_tok_yes st _ _ _ _ _ pos hk0 (ev_forced_yes st _ _ _ _ _ (pos + 1) hk1
-        (ev_ref_ok st _ _ .block _ _ _ _ _ (ev_run h1) (eventually_const (fun n => rfl)))),
-      vs, else_block_actions st _ pos _ _ _ vs, h2⟩
+      ev_tok_yes _ _ _ _ _ pos hk0 (ev_forced_yes _ _ _ _ _ (pos + 1) hk1
+        (ev_ref_ok _ _ .block _ _ _ _ _ (ev_run h1) (eventually_const (fun n => rfl)))),
+      vs, else_block_actions _ pos _ _ _ vs, h2⟩
   | .Err (.InvalidSyntax _), a =>
-    exact ev_tok_yes st _ _ _ _ _ pos hk0 (ev_forced_yes st _ _ _ _ _ (pos + 1) hk1
-      (ev_ref_error st _ _ .block _ _ _ (ev_run a)))
+    exact ev_tok_yes _ _ _ _ _ pos hk0 (ev_forced_yes _ _ _ _ _ (pos + 1) hk1
+      (ev_ref_error _ _ .block _ _ _ (ev_run a)))
   | .Err (.TooDeep _), a =>
-    show SQ st (specSrc src) (specToks toks) f [.tok .KwElse, .forced .Colon, .ref .block] [] pos = none
-    exact sq_tok_none st _ _ _ _ _ _ _ hk0 (sq_forced_none st _ _ _ _ _ _ _ hk1
-      (ev_ref_none st _ _ .block _ _ _ _ (run_none_of_parseRule (parseRule_none_le st _ _ hf a))))
+    show SQ (specSrc src) (specToks toks) f [.tok .KwElse, .forced .Colon, .ref .block] [] pos = none
+    exact sq_tok_none _ _ _ _ _ _ _ hk0 (sq_forced_none _ _ _ _ _ _ _ hk1
+      (ev_ref_none _ _ .block _ _ _ _ (run_none_of_parseRule (parseRule_none_le _ _ hf a))))
   | .Err .TooLarge, a => exact a
 
-theorem else_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem else_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .else_block seeds pos.val)
     (he : EndsEof toks) (_hp : pos.val < toks.val.length)
-    (hB : ListSpec st toks src .block compound.parse_block x) :
-    AltSpecV st toks src seeds pos elseBlockBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n elseBlockAlt) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .else_block pos.val nodes (.alt 0 t) hit) := by
+    (hB : ListSpec toks src .block compound.parse_block x) :
+    AltSpecV toks src seeds pos elseBlockBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n elseBlockAlt) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .else_block pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold elseBlockBody
@@ -153,10 +153,10 @@ theorem else_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
         refine ⟨hg, Grow.refl _, trivial, trivial, trivial, ?_⟩
-        show Eventually (fun n => SQ st (specSrc src) (specToks toks) n
+        show Eventually (fun n => SQ (specSrc src) (specToks toks) n
           [.tok .KwElse, .forced .Colon, .ref .block] [] pos.val) .error
         rw [hi'] at hne
-        exact ev_tok_yes st _ _ _ _ _ pos.val hk' (forced_miss st _ _ _ _ _ _ hne)
+        exact ev_tok_yes _ _ _ _ _ pos.val hk' (forced_miss _ _ _ _ _ _ hne)
     | Continue val1 =>
       simp only [unbranch] at hcf
       subst hcf
@@ -171,7 +171,7 @@ theorem else_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
       obtain ⟨b1, b2, b3, b4, b5, b6, b7⟩ := h2
       have hv : val1.val = pos.val + 1 + 1 := by scalar_tac
       rw [hv] at b6
-      refine ⟨b1, b2, ?_, ?_, IfOk.and b5 b7, else_tail st toks src pos.val f _ hf _ hk' hk1' r2 b6⟩
+      refine ⟨b1, b2, ?_, ?_, IfOk.and b5 b7, else_tail toks src pos.val f _ hf _ hk' hk1' r2 b6⟩
       · cases r2 with
         | Ok o =>
           cases o with
@@ -189,22 +189,22 @@ theorem else_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [cx, elseBlockAlt, Spec.exec, Spec.execSeq, hk'])⟩
 
-theorem else_block_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (x : Usize) (hB : ListSpec st toks src .block compound.parse_block x) :
-    RawSpecL st toks src .else_block elseBlockBody x := by
+theorem else_block_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (x : Usize) (hB : ListSpec toks src .block compound.parse_block x) :
+    RawSpecL toks src .else_block elseBlockBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altV st toks src seeds .else_block _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_specV st toks src seeds pos x _ _ _ 0 _
-      (else_alt st toks src seeds pos x _ (by scalar_tac) hfit he hp hB))
-  rw [chain_run st _ _ .else_block pos.val [] elseBlockAlt (else_block_not_leftRec st)
-    (else_block_body st) n]
+  refine raw_of_altV toks src seeds .else_block _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_specV toks src seeds pos x _ _ _ 0 _
+      (else_alt toks src seeds pos x _ (by scalar_tac) hfit he hp hB))
+  rw [chain_run _ _ .else_block pos.val [] elseBlockAlt (else_block_not_leftRec)
+    (else_block_body) n]
   rfl
 
-theorem parse_else_block_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (b : Usize) (hB : ∀ c, c.val + 1 = b.val → ListSpec st toks src .block compound.parse_block c) :
-    ListSpec st toks src .else_block compound.parse_else_block b := by
+theorem parse_else_block_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (b : Usize) (hB : ∀ c, c.val + 1 = b.val → ListSpec toks src .block compound.parse_block c) :
+    ListSpec toks src .else_block compound.parse_else_block b := by
   rw [parse_else_block_eq]
-  exact desc_list_step st toks src .else_block elseBlockBody b
-    (fun c hc => else_block_raw_step st toks src c (hB c hc))
+  exact desc_list_step toks src .else_block elseBlockBody b
+    (fun c hc => else_block_raw_step toks src c (hB c hc))
 
 end seedbed_python.parser

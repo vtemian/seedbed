@@ -24,26 +24,26 @@ def refK (fN : RuleFn) (src : Slice U8) (s : Parser) (p x : Usize)
         (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
     ok (r1, s1)
 
-theorem refK_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem refK_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (N : Spec.Rule) (fN : RuleFn) (pos p x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (he : EndsEof toks) (hpl : p.val < toks.val.length) (hfit : SeedsFit N seeds p.val)
-    (hN : RuleSpec st toks src N fN x)
+    (hN : RuleSpec toks src N fN x)
     (G : Nat → Spec.Res Spec.Value → Option (Spec.Res Spec.Value))
     (hGf : ∀ n, G n .fail = some .fail) (hGe : ∀ n, G n .error = some .error)
     (Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop)
     (tail : Hit tree.NodeId → Parser → StepOut)
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (hT : ∀ (s1 : Parser) (hit : Hit tree.NodeId) (tv : Spec.Node), Grow s s1 → Good toks s1 →
       s1.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val →
       MemoSolid toks s1.memo.val → Means (viewOf s1) hit.value tv →
       HitOk toks p s1 (.Ok (some hit)) → Solid toks (.Ok (some hit)) →
-      tail hit s1 ⦃ r s' => AltPost st toks src seeds pos
+      tail hit s1 ⦃ r s' => AltPost toks src seeds pos
         (fun n => G n (.ok (.val (.node tv)) hit.«end».val)) f Q s1 r s' ⦄) :
-    refK fN src s p x tail ⦃ r s' => AltPost st toks src seeds pos
-      (fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] p.val N).bind (G n)) f Q
+    refK fN src s p x tail ⦃ r s' => AltPost toks src seeds pos
+      (fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] p.val N).bind (G n)) f Q
       s r s' ⦄ := by
   unfold refK
   step with hN seeds s p he hfit hg hpl hml hm hms as ⟨r1, s1, h1⟩
@@ -59,7 +59,7 @@ theorem refK_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
       step*
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-      exact cc_err st toks src N p.val f (x.val / 2) hf (viewOf s1) G hGe
+      exact cc_err toks src N p.val f (x.val / 2) hf (viewOf s1) G hGe
         (Q := Q (viewOf s1)) err g6
   | Continue val =>
     simp only [unbranch] at hcf
@@ -69,35 +69,35 @@ theorem refK_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, cc_none st _ _ _ _ G hGf g6⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, cc_none _ _ _ _ G hGf g6⟩
     | some hit =>
       simp only []
       obtain ⟨tv, hsa, hmv⟩ := g6
       have hTail := hT s1 hit tv g2 g1 (by rw [g2.1]; exact hml) g5 g7 hmv g3 g4
       refine WP.spec_mono hTail ?_
       rintro ⟨r, s2⟩ ⟨a1, a2, a3, a4, a5, a6⟩
-      exact ⟨a1, g2.trans a2, a3, a4, a5, cc_ok st _ _ N p.val hit.«end».val f tv G hsa a6⟩
+      exact ⟨a1, g2.trans a2, a3, a4, a5, cc_ok _ _ N p.val hit.«end».val f tv G hsa a6⟩
 
-theorem altK_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem altK_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (g : RuleFn) (pos p x : Usize) (f : Nat)
     (Fa : Nat → Option (Spec.Res Spec.Value)) (hmono : Mono Fa)
     (Q0 : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop)
-    (hAlt : AltSpec st toks src seeds p g x Fa f Q0)
+    (hAlt : AltSpec toks src seeds p g x Fa f Q0)
     (G : Nat → Spec.Res Spec.Value → Option (Spec.Res Spec.Value))
     (hGf : ∀ n, G n .fail = some .fail) (hGe : ∀ n, G n .error = some .error)
     (Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop)
     (tail : Hit tree.NodeId → Parser → StepOut)
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (hT : ∀ (s1 : Parser) (hit : Hit tree.NodeId) (t : Spec.PTree Spec.Value), Grow s s1 → Good toks s1 →
       s1.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val →
       MemoSolid toks s1.memo.val → Q0 (viewOf s1) t hit →
       HitOk toks p s1 (.Ok (some hit)) → Solid toks (.Ok (some hit)) →
-      tail hit s1 ⦃ r s' => AltPost st toks src seeds pos
+      tail hit s1 ⦃ r s' => AltPost toks src seeds pos
         (fun n => G n (.ok t hit.«end».val)) f Q s1 r s' ⦄) :
-    refK g src s p x tail ⦃ r s' => AltPost st toks src seeds pos
+    refK g src s p x tail ⦃ r s' => AltPost toks src seeds pos
       (fun n => (Fa n).bind (G n)) f Q s r s' ⦄ := by
   unfold refK
   step with hAlt s hg hml hm hms as ⟨r1, s1, h1⟩
@@ -160,36 +160,36 @@ theorem annotation_value_eq (src : Slice U8) (s : Parser) (q x : Usize) (hq1 : q
     | Err e =>
       simp [core.result.Result.Insts.CoreOpsTry.branch, core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, mapAnn]
 
-def AnnPost (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+def AnnPost (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (q : Usize) (f : Nat) (acc : List (Spec.PTree Spec.Value)) (s' : Parser) :
     core.result.Result (Option tree.NodeId × Usize) error.ParseError → Prop
   | .Ok (vo, e) => q.val ≤ e.val ∧ e.val ≤ toks.val.length ∧ (e = q ∨ SolidEnd toks e.val) ∧
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
       MemoSolid toks s'.memo.val ∧
       ∃ o k, vo.mapM (meaning (viewOf s') k) = some o ∧
-        Eventually (fun n => SQ st (specSrc src) (specToks toks) n
+        Eventually (fun n => SQ (specSrc src) (specToks toks) n
           [.opt (preAlt token.TokenKind.Equal Spec.Rule.annotated_rhs)] acc q.val)
           (.ok (.seq (acc ++ [.opt (o.map (fun c => .seq [.tok q.val, .val (.node c)]))])) e.val)
   | .Err (.InvalidSyntax _) =>
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n
         [.opt (preAlt token.TokenKind.Equal Spec.Rule.annotated_rhs)] acc q.val) .error
   | .Err (.TooDeep _) =>
-      SQ st (specSrc src) (specToks toks) f
+      SQ (specSrc src) (specToks toks) f
         [.opt (preAlt token.TokenKind.Equal Spec.Rule.annotated_rhs)] acc q.val = none
   | .Err .TooLarge => (viewOf s').Big
 
-theorem annotation_value_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem annotation_value_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (x q : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks)
     (hql : q.val ≤ toks.val.length) (hfit : SeedsFit Spec.Rule.annotated_rhs seeds (q.val + 1))
-    (hA : RuleSpec st toks src Spec.Rule.annotated_rhs statement.parse_annotated_rhs x)
+    (hA : RuleSpec toks src Spec.Rule.annotated_rhs statement.parse_annotated_rhs x)
     (acc : List (Spec.PTree Spec.Value)) (s : Parser) (hg : Good toks s)
     (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     statement.annotation_value src s q x ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      AnnPost st toks src seeds q f acc s' r ⦄ := by
+      AnnPost toks src seeds q f acc s' r ⦄ := by
   rw [annotation_value_eq src s q x (by have := hr.2; scalar_tac)]
-  have hI := tok_then_alt st toks src seeds token.TokenKind.Equal Spec.Rule.annotated_rhs
+  have hI := tok_then_alt toks src seeds token.TokenKind.Equal Spec.Rule.annotated_rhs
     statement.parse_annotated_rhs q x f (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
     (by simp) he hf hfit hA
   step with hI s hg hml hm hms as ⟨r1, s1, h1⟩
@@ -201,7 +201,7 @@ theorem annotation_value_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Toke
     | none =>
       simp only [mapAnn, AnnPost]
       exact ⟨Nat.le_refl _, hql, Or.inl trivial, a5.1, a5.2, none, 0, rfl,
-        opt_fail st _ _ token.TokenKind.Equal Spec.Rule.annotated_rhs acc q.val a6⟩
+        opt_fail _ _ token.TokenKind.Equal Spec.Rule.annotated_rhs acc q.val a6⟩
     | some hit =>
       obtain ⟨t, hev, v, htv, hmv⟩ := a6
       subst htv
@@ -209,13 +209,13 @@ theorem annotation_value_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Toke
       obtain ⟨k, hk⟩ := hmv
       simp only [mapAnn, AnnPost]
       exact ⟨h1', h2', Or.inr a4, a5.1, a5.2, some v, k, by simp [hk],
-        opt_hit st _ _ token.TokenKind.Equal Spec.Rule.annotated_rhs acc q.val hit.«end».val _ hev⟩
+        opt_hit _ _ token.TokenKind.Equal Spec.Rule.annotated_rhs acc q.val hit.«end».val _ hev⟩
   | Err e =>
     cases e with
     | InvalidSyntax o =>
-      exact opt_error st _ _ token.TokenKind.Equal Spec.Rule.annotated_rhs acc q.val a6
+      exact opt_error _ _ token.TokenKind.Equal Spec.Rule.annotated_rhs acc q.val a6
     | TooDeep o =>
-      exact opt_none st _ _ token.TokenKind.Equal Spec.Rule.annotated_rhs acc q.val f a6
+      exact opt_none _ _ token.TokenKind.Equal Spec.Rule.annotated_rhs acc q.val f a6
     | TooLarge => exact a6
 
 theorem annassign_means (l : View) (id tid aid : tree.NodeId) (vo : Option tree.NodeId) (simple : U32)
@@ -313,39 +313,39 @@ abbrev annAlt2 : Spec.Peg Spec.Rule :=
 
 abbrev annAlt3 : Spec.Peg Spec.Rule := .seq [.ref .single_target, .ref .augassign, .cut, .ref .annotated_rhs]
 
-theorem assignment_body (st : Spec.Stubs) : (Spec.grammar st).body .assignment =
+theorem assignment_body : Spec.pythonGrammar.body .assignment =
     .choice ([annAlt0, annAlt1, annAlt2] ++ [annAlt3]) := rfl
 
-theorem assignment_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .assignment = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem assignment_not_leftRec : Spec.pythonGrammar.leftRec .assignment = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem assignment_act0 (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q i j u : Nat)
+theorem assignment_act0 (src : List Nat) (toks : List Spec.Tok) (p q i j u : Nat)
     (b : Spec.Node) (o : Option Spec.Node) :
-    (Spec.grammar st).action src toks .assignment p q
+    Spec.pythonGrammar.action src toks .assignment p q
       (.alt 0 (.seq [.tok i, .tok j, .val (.node b), .opt (o.map (fun c => .seq [.tok u, .val (.node c)]))])) =
       .node (.annAssign (.name .Store (Spec.tokSpan toks i)) b o 1 (Spec.extra toks p q)) := by
   cases o <;>
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.assignmentAction,
+    simp [grammar_action, Spec.spineAction, Spec.assignmentAction,
       Spec.annotationValue]
 
-theorem assignment_act1 (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q i j u w : Nat)
+theorem assignment_act1 (src : List Nat) (toks : List Spec.Tok) (p q i j u w : Nat)
     (a b : Spec.Node) (o : Option Spec.Node) :
-    (Spec.grammar st).action src toks .assignment p q
+    Spec.pythonGrammar.action src toks .assignment p q
       (.alt 1 (.seq [.alt 0 (.seq [.tok i, .val (.node a), .tok j]), .tok u, .val (.node b),
         .opt (o.map (fun c => .seq [.tok w, .val (.node c)]))])) =
       .node (.annAssign a b o 0 (Spec.extra toks p q)) := by
   cases o <;>
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.assignmentAction,
+    simp [grammar_action, Spec.spineAction, Spec.assignmentAction,
       Spec.annotationValue]
 
-theorem assignment_act1b (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q u w : Nat)
+theorem assignment_act1b (src : List Nat) (toks : List Spec.Tok) (p q u w : Nat)
     (a b : Spec.Node) (o : Option Spec.Node) :
-    (Spec.grammar st).action src toks .assignment p q
+    Spec.pythonGrammar.action src toks .assignment p q
       (.alt 1 (.seq [.alt 1 (.val (.node a)), .tok u, .val (.node b),
         .opt (o.map (fun c => .seq [.tok w, .val (.node c)]))])) =
       .node (.annAssign a b o 0 (Spec.extra toks p q)) := by
   cases o <;>
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.assignmentAction,
+    simp [grammar_action, Spec.spineAction, Spec.assignmentAction,
       Spec.annotationValue]
 
 end seedbed_python.parser

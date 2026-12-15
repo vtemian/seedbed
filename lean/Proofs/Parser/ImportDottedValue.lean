@@ -38,16 +38,16 @@ theorem growLoop_inv (P : Spec.Res Spec.Value → Prop)
       | cutFail => simp at h; subst h; exact hb
       | error => simp at h; subst h; exact he
 
-theorem dotted_name_run_name (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n p : Nat)
+theorem dotted_name_run_name (src : List Nat) (toks : List Spec.Tok) (n p : Nat)
     (r : Spec.Res Spec.Value)
-    (h : Spec.run (Spec.grammar st) src toks n [] p .dotted_name = some r) : NameVal r := by
+    (h : Spec.run Spec.pythonGrammar src toks n [] p .dotted_name = some r) : NameVal r := by
   cases n with
   | zero => simp [Spec.run] at h
   | succ n =>
-    have hl : (Spec.grammar st).leftRec .dotted_name = true := by
-      simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
-    have hd : (Spec.grammar st).leader .dotted_name = some .dotted_name := by
-      simp [grammar_leader, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leader]
+    have hl : Spec.pythonGrammar.leftRec .dotted_name = true := by
+      simp [grammar_leftRec, Spec.Rule.leftRecursive]
+    have hd : Spec.pythonGrammar.leader .dotted_name = some .dotted_name := by
+      simp [grammar_leader, Spec.Rule.leader]
     simp only [Spec.run, hd, hl, ↓reduceIte] at h
     refine growLoop_inv NameVal _ ?_ trivial trivial (toks.length + 1) .fail p r trivial h
     intro b r' hr'
@@ -55,9 +55,9 @@ theorem dotted_name_run_name (st : Spec.Stubs) (src : List Nat) (toks : List Spe
     cases x with
     | ok t q =>
       simp only [Spec.ruleRes, NameVal]
-      have hact : (Spec.grammar st).action src toks .dotted_name p q t =
+      have hact : Spec.pythonGrammar.action src toks .dotted_name p q t =
           Spec.dottedNameAction (Spec.extra toks p q) t := by
-        simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction]
+        simp [grammar_action, Spec.spineAction]
       rw [hact]
       cases hx : Spec.dottedNameAction (Spec.extra toks p q) t <;>
         first | exact ⟨_, dottedNameAction_name _ _ _ hx⟩ | trivial
@@ -65,14 +65,14 @@ theorem dotted_name_run_name (st : Spec.Stubs) (src : List Nat) (toks : List Spe
     | cutFail => trivial
     | error => trivial
 
-theorem dotted_name_specans_name (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q : Nat)
-    (v : Spec.Node) (h : SpecAns st src toks .dotted_name p (.matched (.node v) q)) :
+theorem dotted_name_specans_name (src : List Nat) (toks : List Spec.Tok) (p q : Nat)
+    (v : Spec.Node) (h : SpecAns src toks .dotted_name p (.matched (.node v) q)) :
     ∃ sp, v = .name .Load sp := by
   obtain ⟨n0, hn⟩ := h
   have h1 := hn n0 (Nat.le_refl _)
   simp only [Spec.parseRule, Option.map_eq_some_iff] at h1
   obtain ⟨r, hr, hro⟩ := h1
-  have hnv := dotted_name_run_name st src toks n0 p r hr
+  have hnv := dotted_name_run_name src toks n0 p r hr
   cases r with
   | ok t q' =>
     cases t with

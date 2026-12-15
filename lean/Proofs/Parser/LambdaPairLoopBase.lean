@@ -29,18 +29,18 @@ theorem CollectsND.means {vw : View} {ids : List NameDefaultPair} {acc : List (S
 def NdSeqL (toks : alloc.vec.Vec token.Token) (pos0 : Usize) (q : lambda.PairSequence) : Prop :=
   q.items.val.length + pos0.val ≤ q.«end».val ∧ q.«end».val ≤ toks.val.length
 
-def NdRepPost (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+def NdRepPost (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (N : Spec.Rule) (f : Nat) (pos0 : Usize) (q : lambda.PairSequence) (acc : List (Spec.PTree Spec.Value))
     (s' : Parser) : core.result.Result lambda.PairSequence error.ParseError → Prop
   | .Ok q' => NdSeqL toks pos0 q' ∧ q.«end».val ≤ q'.«end».val ∧
       (q'.«end».val = q.«end».val ∨ SolidEnd toks q'.«end».val) ∧
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
       MemoSolid toks s'.memo.val ∧
       ∃ ids acc', q'.items.val = q.items.val ++ ids ∧ CollectsND (viewOf s') ids acc' ∧
         (acc' = [] → q'.«end».val = q.«end».val) ∧ (acc' ≠ [] → q.«end».val < q'.«end».val) ∧
-        IterAns (StepN st src toks N) toks.val.length acc q.«end».val (.ok (.list (acc ++ acc')) q'.«end».val)
-  | .Err (.InvalidSyntax _) => IterAns (StepN st src toks N) toks.val.length acc q.«end».val .error
-  | .Err (.TooDeep _) => IterNone (StepN st src toks N) f acc q.«end».val
+        IterAns (StepN src toks N) toks.val.length acc q.«end».val (.ok (.list (acc ++ acc')) q'.«end».val)
+  | .Err (.InvalidSyntax _) => IterAns (StepN src toks N) toks.val.length acc q.«end».val .error
+  | .Err (.TooDeep _) => IterNone (StepN src toks N) f acc q.«end».val
   | .Err .TooLarge => (viewOf s').Big
 
 end seedbed_python.parser

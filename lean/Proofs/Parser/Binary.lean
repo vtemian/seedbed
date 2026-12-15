@@ -109,7 +109,7 @@ theorem binary_zero_gen (src : Slice U8) (s : Parser) (pos x : Usize) (which : e
       simp_all [resErr]
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
   (R : Spec.Rule) (p : Nat) (b : Spec.Res Spec.Value)
 
 def binAlt (N : Spec.Rule) (op : token.TokenKind) : Spec.Peg Spec.Rule :=
@@ -118,10 +118,10 @@ def binAlt (N : Spec.Rule) (op : token.TokenKind) : Spec.Peg Spec.Rule :=
 def passAlt (N : Spec.Rule) : Spec.Peg Spec.Rule := .seq [.ref N]
 
 def bx (n : Nat) (e : Spec.Peg Spec.Rule) : Option (Spec.Res Spec.Value) :=
-  Spec.exec src toks (Spec.run (Spec.grammar st) src toks n [(R, p, b)]) [(R, p, b)] e p
+  Spec.exec src toks (Spec.run Spec.pythonGrammar src toks n [(R, p, b)]) [(R, p, b)] e p
 
-theorem bx_mono (e : Spec.Peg Spec.Rule) : Mono (fun n => bx st src toks R p b n e) :=
-  fun n m h => Spec.exec_le src toks (fun q r' => Spec.run_le src toks (Spec.grammar st) n m h _ q r') _ e p
+theorem bx_mono (e : Spec.Peg Spec.Rule) : Mono (fun n => bx src toks R p b n e) :=
+  fun n m h => Spec.exec_le src toks (fun q r' => Spec.run_le src toks Spec.pythonGrammar n m h _ q r') _ e p
 
 theorem keep_nil (g : Spec.Grammar Spec.Rule Spec.Value) (N R : Spec.Rule) (p : Nat) (b : Spec.Res Spec.Value)
     (h : g.leader N ≠ some R) : g.keep N [(R, p, b)] = [] := by
@@ -134,59 +134,57 @@ theorem keep_nil (g : Spec.Grammar Spec.Rule Spec.Value) (N R : Spec.Rule) (p : 
       exact absurd hl h
     · simp [List.filter, hRl]
 
-theorem N_drop (N : Spec.Rule) (hN : (Spec.grammar st).leader N ≠ some R) (n q : Nat) :
-    Spec.run (Spec.grammar st) src toks n [(R, p, b)] q N =
-      Spec.run (Spec.grammar st) src toks n [] q N :=
+theorem N_drop (N : Spec.Rule) (hN : Spec.pythonGrammar.leader N ≠ some R) (n q : Nat) :
+    Spec.run Spec.pythonGrammar src toks n [(R, p, b)] q N =
+      Spec.run Spec.pythonGrammar src toks n [] q N :=
   Spec.run_drop src toks _ (keep_nil _ N R p b hN) q
 
 theorem binAlt_fail (N : Spec.Rule) (op : token.TokenKind) (n : Nat) :
-    bx st src toks R p .fail n (binAlt R N op) = some .fail := by
+    bx src toks R p .fail n (binAlt R N op) = some .fail := by
   simp [bx, binAlt, Spec.exec, Spec.execSeq, Spec.seedFor]
 
 theorem binAlt_no (N : Spec.Rule) (op : token.TokenKind) (n q : Nat) (t : Spec.PTree Spec.Value)
-    (hk : Spec.kindAt toks q ≠ some op) : bx st src toks R p (.ok t q) n (binAlt R N op) = some .fail := by
+    (hk : Spec.kindAt toks q ≠ some op) : bx src toks R p (.ok t q) n (binAlt R N op) = some .fail := by
   simp [bx, binAlt, Spec.exec, Spec.execSeq, Spec.seedFor, hk, Spec.Peg.isCut]
 
-theorem binAlt_yes (N : Spec.Rule) (hN : (Spec.grammar st).leader N ≠ some R) (hRN : R ≠ N)
+theorem binAlt_yes (N : Spec.Rule) (hN : Spec.pythonGrammar.leader N ≠ some R) (hRN : R ≠ N)
     (op : token.TokenKind) (n q : Nat) (t : Spec.PTree Spec.Value)
-    (hk : Spec.kindAt toks q = some op) : bx st src toks R p (.ok t q) n (binAlt R N op) =
-      (Spec.run (Spec.grammar st) src toks n [] (q + 1) N).bind
+    (hk : Spec.kindAt toks q = some op) : bx src toks R p (.ok t q) n (binAlt R N op) =
+      (Spec.run Spec.pythonGrammar src toks n [] (q + 1) N).bind
         (tailRes (fun tr => .seq [t, .tok q, tr])) := by
   simp only [bx, binAlt, Spec.exec, Spec.execSeq, Spec.seedFor, Spec.Peg.isCut]
   simp only [and_self, ↓reduceIte, Option.bind_some, Bool.or_false, List.nil_append,
-    List.cons_append, reduceCtorEq, false_and, N_drop st src toks R p _ N hN, hRN]
+    List.cons_append, reduceCtorEq, false_and, N_drop src toks R p _ N hN, hRN]
   rw [ite_eq_left_iff.mpr (fun h => absurd hk h)]
   congr 1
 
-theorem passAlt_exec (N : Spec.Rule) (hN : (Spec.grammar st).leader N ≠ some R) (hRN : R ≠ N) (n : Nat) :
-    bx st src toks R p b n (passAlt N) =
-      (Spec.run (Spec.grammar st) src toks n [] p N).bind (tailRes (fun tr => .seq [tr])) := by
+theorem passAlt_exec (N : Spec.Rule) (hN : Spec.pythonGrammar.leader N ≠ some R) (hRN : R ≠ N) (n : Nat) :
+    bx src toks R p b n (passAlt N) =
+      (Spec.run Spec.pythonGrammar src toks n [] p N).bind (tailRes (fun tr => .seq [tr])) := by
   simp only [bx, passAlt, Spec.exec, Spec.execSeq, Spec.seedFor]
-  simp only [reduceCtorEq, false_and, ↓reduceIte, List.nil_append, N_drop st src toks R p _ N hN, hRN]
+  simp only [reduceCtorEq, false_and, ↓reduceIte, List.nil_append, N_drop src toks R p _ N hN, hRN]
   congr 1
 
 end
 
-theorem action_bin (st : Spec.Stubs) (toks : List Spec.Tok) (R : Spec.Rule) (ops : List tree.Operator)
-    (hR : R.isStub = false)
+theorem action_bin (toks : List Spec.Tok) (R : Spec.Rule) (ops : List tree.Operator)
     (hs : ∀ src toks p q t, Spec.spineAction src toks R p q t = Spec.binaryRule (Spec.extra toks p q) ops t)
     (p q k i : Nat) (bop : tree.Operator) (l r : Spec.Node) (hi : ops[i]? = some bop) :
-    (Spec.grammar st).action src toks R p q (.alt i (.seq [.val (.node l), .tok k, .val (.node r)])) =
+    Spec.pythonGrammar.action src toks R p q (.alt i (.seq [.val (.node l), .tok k, .val (.node r)])) =
       .node (.binOp l bop r (Spec.extra toks p q)) := by
-  simp [grammar_action, hR, hs, Spec.binaryRule, hi, Spec.binary]
+  simp [grammar_action, hs, Spec.binaryRule, hi, Spec.binary]
 
-theorem action_pass (st : Spec.Stubs) (toks : List Spec.Tok) (R : Spec.Rule) (ops : List tree.Operator)
-    (hR : R.isStub = false)
+theorem action_pass (toks : List Spec.Tok) (R : Spec.Rule) (ops : List tree.Operator)
     (hs : ∀ src toks p q t, Spec.spineAction src toks R p q t = Spec.binaryRule (Spec.extra toks p q) ops t)
     (p q i : Nat) (v : Spec.Node) (hi : ops[i]? = none) :
-    (Spec.grammar st).action src toks R p q (.alt i (.seq [.val (.node v)])) = .node v := by
-  simp [grammar_action, hR, hs, Spec.binaryRule, hi, Spec.passOn]
+    Spec.pythonGrammar.action src toks R p q (.alt i (.seq [.val (.node v)])) = .node v := by
+  simp [grammar_action, hs, Spec.binaryRule, hi, Spec.passOn]
 
-def BinQ (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule)
+def BinQ (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule)
     (p : Nat) (nodes : View) (t : Spec.PTree Spec.Value) (hit : Hit tree.NodeId) : Prop :=
-  ∃ v, (Spec.grammar st).action src toks R p hit.«end».val t = .node v ∧ Means nodes hit.value v
+  ∃ v, Spec.pythonGrammar.action src toks R p hit.«end».val t = .node v ∧ Means nodes hit.value v
 
-theorem binary_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem binary_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (b : Spec.Res Spec.Value) (s : Parser) (pos x : Usize)
     (M : Memoized) (N : Spec.Rule) (fN : RuleFn) (which : expression.Binary)
     (op : token.TokenKind) (bop : tree.Operator) (ops : List tree.Operator) (i : Nat)
@@ -194,21 +192,21 @@ theorem binary_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (hbr : ∀ src s pos x, expression.binary_right src s pos x which = fN src s pos x)
     (hbt : expression.binary_token which ⦃ k => k = op ⦄)
     (hbo : expression.binary_operator which ⦃ k => k = bop ⦄)
-    (hop : BinKind op) (hbi : ops[i]? = some bop) (hR : (specRule M).isStub = false)
+    (hop : BinKind op) (hbi : ops[i]? = some bop)
     (hs : ∀ src toks p q t, Spec.spineAction src toks (specRule M) p q t =
       Spec.binaryRule (Spec.extra toks p q) ops t)
-    (hN : (Spec.grammar st).leader N ≠ some (specRule M)) (hRN : specRule M ≠ N) (hrk : rank N < rank (specRule M))
+    (hN : Spec.pythonGrammar.leader N ≠ some (specRule M)) (hRN : specRule M ≠ N) (hrk : rank N < rank (specRule M))
     (hx : 0 < x.val) (he : EndsEof toks) (hr : Room toks) (hfit : SeedsFit (specRule M) seeds pos.val)
     (hg : Good toks s) (hp : pos.val < toks.val.length) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds M pos.val b) (viewOf s)
+    (hm : MemoCorrect (specSrc src) (specToks toks) (addSeed seeds M pos.val b) (viewOf s)
       s.memo.val)
-    (hms : MemoSolid toks s.memo.val) (hT : RuleSpec st toks src N fN x) :
+    (hms : MemoSolid toks s.memo.val) (hT : RuleSpec toks src N fN x) :
     expression.binary src s pos x which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧
-      Solid toks r ∧ IfOk r (MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds M pos.val b)
+      Solid toks r ∧ IfOk r (MemoCorrect (specSrc src) (specToks toks) (addSeed seeds M pos.val b)
         (viewOf s') s'.memo.val ∧ MemoSolid toks s'.memo.val) ∧
-      Agree (fun n => bx st (specSrc src) (specToks toks) (specRule M) pos.val b n (binAlt (specRule M) N op))
+      Agree (fun n => bx (specSrc src) (specToks toks) (specRule M) pos.val b n (binAlt (specRule M) N op))
         (x.val / 2)
-        (fun t hit => BinQ st (specSrc src) (specToks toks) (specRule M) pos.val (viewOf s') (.alt i t) hit)
+        (fun t hit => BinQ (specSrc src) (specToks toks) (specRule M) pos.val (viewOf s') (.alt i t) hit)
         (viewOf s').Big r ⦄ := by
   have ht := hg.1
   have hl : pos.val < s.memo.val.length := by rw [hml]; exact hp
@@ -237,7 +235,7 @@ theorem binary_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
       step*
       subst_vars
       exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩,
-        eventually_const (fun n => binAlt_fail st _ _ _ _ _ op n)⟩
+        eventually_const (fun n => binAlt_fail _ _ _ _ _ op n)⟩
   · rw [hE] at hfits
     have hsol := hsolid node q hE
     obtain ⟨hn0, hpq, hqle⟩ := hfits
@@ -263,11 +261,11 @@ theorem binary_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
       · rename_i hb
         obtain ⟨hlt, hk⟩ := hbb.mp hb
         have hk' := kindAt_of_at toks s q.val op ht hlt hk
-        have hF : (fun n => bx st (specSrc src) (specToks toks) (specRule M) pos.val
+        have hF : (fun n => bx (specSrc src) (specToks toks) (specRule M) pos.val
             (.ok (.val (.node lv)) q.val) n (binAlt (specRule M) N op)) =
-            fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (q.val + 1)
+            fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (q.val + 1)
               N).bind (tailRes (fun tr => .seq [.val (.node lv), .tok q.val, tr])) :=
-          funext (fun n => binAlt_yes st _ _ _ _ N hN hRN op n q.val _ hk')
+          funext (fun n => binAlt_yes _ _ _ _ N hN hRN op n q.val _ hk')
         have hnext := next_lt_at he ht hlt hk hne
         step as ⟨i1, hi1⟩
         rw [hbr]
@@ -318,45 +316,45 @@ theorem binary_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
               · rw [hF]
                 exact eventually_bind (ev_run hsa) (eventually_const (fun _ => rfl))
               · refine ⟨.binOp lv bop rv (Spec.extra (specToks toks) pos.val right.«end».val),
-                  action_bin st _ _ ops hR hs pos.val _ _ i bop _ _ hbi, ?_⟩
+                  action_bin _ _ ops hs pos.val _ _ i bop _ _ hbi, ?_⟩
                 rw [extra_range toks pos.val right.«end».val hpl hel hs0 hs2, hn]
                 exact binop_means (viewOf s2) _ _ _ _ _ _ _ hid (hmv.grow g2.2) hmr
       · rename_i hb
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-        exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => binAlt_no st _ _ _ _ N
+        exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => binAlt_no _ _ _ _ N
           op n q.val _ (kindAt_of_not_at toks s q.val _ ht (fun h => hb (hbb.mpr h))))⟩
 
-theorem pass_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem pass_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (b : Spec.Res Spec.Value) (s : Parser) (pos x : Usize)
     (M : Memoized) (N : Spec.Rule) (fN : RuleFn) (ops : List tree.Operator) (i : Nat)
-    (hi : ops[i]? = none) (hR : (specRule M).isStub = false)
+    (hi : ops[i]? = none)
     (hs : ∀ src toks p q t, Spec.spineAction src toks (specRule M) p q t =
       Spec.binaryRule (Spec.extra toks p q) ops t)
-    (hN : (Spec.grammar st).leader N ≠ some (specRule M)) (hRN : specRule M ≠ N) (hrk : rank N < rank (specRule M))
+    (hN : Spec.pythonGrammar.leader N ≠ some (specRule M)) (hRN : specRule M ≠ N) (hrk : rank N < rank (specRule M))
     (he : EndsEof toks) (hfit : SeedsFit (specRule M) seeds pos.val)
     (hg : Good toks s) (hp : pos.val < toks.val.length) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds M pos.val b) (viewOf s)
+    (hm : MemoCorrect (specSrc src) (specToks toks) (addSeed seeds M pos.val b) (viewOf s)
       s.memo.val)
-    (hms : MemoSolid toks s.memo.val) (hT : RuleSpec st toks src N fN x) :
+    (hms : MemoSolid toks s.memo.val) (hT : RuleSpec toks src N fN x) :
     fN src s pos x ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧
-      Solid toks r ∧ IfOk r (MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds M pos.val b)
+      Solid toks r ∧ IfOk r (MemoCorrect (specSrc src) (specToks toks) (addSeed seeds M pos.val b)
         (viewOf s') s'.memo.val ∧ MemoSolid toks s'.memo.val) ∧
-      Agree (fun n => bx st (specSrc src) (specToks toks) (specRule M) pos.val b n (passAlt N))
-        (x.val / 2) (fun t hit => BinQ st (specSrc src) (specToks toks) (specRule M) pos.val (viewOf s') (.alt i t) hit)
+      Agree (fun n => bx (specSrc src) (specToks toks) (specRule M) pos.val b n (passAlt N))
+        (x.val / 2) (fun t hit => BinQ (specSrc src) (specToks toks) (specRule M) pos.val (viewOf s') (.alt i t) hit)
         (viewOf s').Big r ⦄ := by
   step with hT (addSeed seeds M pos.val b) s pos he
     (SeedsFit.add (rule := N) _ hfit hrk) hg hp hml hm hms as ⟨r3, s3, hpost⟩
   obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := hpost
-  have hF3 : (fun n => bx st (specSrc src) (specToks toks) (specRule M) pos.val b n (passAlt N)) = fun n =>
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val N).bind
+  have hF3 : (fun n => bx (specSrc src) (specToks toks) (specRule M) pos.val b n (passAlt N)) = fun n =>
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val N).bind
         (tailRes (fun tr => .seq [tr])) :=
-    funext (fun n => passAlt_exec st _ _ _ _ b N hN hRN n)
+    funext (fun n => passAlt_exec _ _ _ _ b N hN hRN n)
   have hA3 := agree_tail (k := fun tr => .seq [tr])
-    (Q' := fun t hit => BinQ st (specSrc src) (specToks toks) (specRule M) pos.val (viewOf s3) (.alt i t) hit)
+    (Q' := fun t hit => BinQ (specSrc src) (specToks toks) (specRule M) pos.val (viewOf s3) (.alt i t) hit)
     (agree_of_agrees c6 (Q := fun t hit => ∃ v, t = .val (.node v) ∧ Means (viewOf s3) hit.value v)
       (fun v _ h => ⟨v, rfl, h⟩))
-    (fun t hit ⟨v, htv, hmv⟩ => ⟨v, by rw [htv]; exact action_pass st _ _ ops hR hs _ _ i v hi, hmv⟩)
+    (fun t hit ⟨v, htv, hmv⟩ => ⟨v, by rw [htv]; exact action_pass _ _ ops hs _ _ i v hi, hmv⟩)
   rw [← hF3] at hA3
   exact ⟨c1, c2, c3, c4, IfOk.and c5 c7, hA3⟩
 
@@ -375,33 +373,33 @@ theorem chainTo_none {V : Type} (alts : List (Option (Spec.Res V))) (i : Nat) (l
     · simp [chainTo]
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
   (R N : Spec.Rule) (p : Nat) (b : Spec.Res Spec.Value)
 
-theorem binAlt_zero (hN : (Spec.grammar st).leader N ≠ some R) (hRN : R ≠ N)
+theorem binAlt_zero (hN : Spec.pythonGrammar.leader N ≠ some R) (hRN : R ≠ N)
     (hb : b = .fail ∨ ∃ t q, b = .ok t q) (op : token.TokenKind) :
-    bx st src toks R p b 0 (binAlt R N op) = some .fail ∨ bx st src toks R p b 0 (binAlt R N op) = none := by
+    bx src toks R p b 0 (binAlt R N op) = some .fail ∨ bx src toks R p b 0 (binAlt R N op) = none := by
   rcases hb with rfl | ⟨t, q, rfl⟩
-  · exact Or.inl (binAlt_fail st src toks R p N op 0)
+  · exact Or.inl (binAlt_fail src toks R p N op 0)
   · by_cases hk : Spec.kindAt toks q = some op
     · refine Or.inr ?_
-      rw [binAlt_yes st src toks R p N hN hRN op 0 q t hk]
+      rw [binAlt_yes src toks R p N hN hRN op 0 q t hk]
       rfl
-    · exact Or.inl (binAlt_no st src toks R p N op 0 q t hk)
+    · exact Or.inl (binAlt_no src toks R p N op 0 q t hk)
 
-theorem passAlt_zero (hN : (Spec.grammar st).leader N ≠ some R) (hRN : R ≠ N) :
-    bx st src toks R p b 0 (passAlt N) = none := by
-  rw [passAlt_exec st src toks R p b N hN hRN 0]
+theorem passAlt_zero (hN : Spec.pythonGrammar.leader N ≠ some R) (hRN : R ≠ N) :
+    bx src toks R p b 0 (passAlt N) = none := by
+  rw [passAlt_exec src toks R p b N hN hRN 0]
   rfl
 
 end
 
-theorem lr_step (M : Memoized) (st : Spec.Stubs)
+theorem lr_step (M : Memoized) 
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize)
-    (hlr : (specRule M).leftRecursive = true) (hgl : (Spec.grammar st).leftRec (specRule M) = true)
+    (hlr : (specRule M).leftRecursive = true) (hgl : Spec.pythonGrammar.leftRec (specRule M) = true)
     (hD : ∀ seeds pos x, EndsEof toks → SeedsFit (specRule M) seeds pos.val →
-      pos.val < toks.val.length → x.val + 1 = b.val → DispatchSpec st toks src seeds M pos x) :
-    RuleSpec st toks src (specRule M) (parseLR M) b := by
+      pos.val < toks.val.length → x.val + 1 = b.val → DispatchSpec toks src seeds M pos x) :
+    RuleSpec toks src (specRule M) (parseLR M) b := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold parseLR
   step with descend_full as ⟨r0, hr0⟩
@@ -417,7 +415,7 @@ theorem lr_step (M : Memoized) (st : Spec.Stubs)
       simp only []
       have hfuel : (x.val + 1) / 2 = b.val / 2 := by rw [hx]
       rw [← hfuel]
-      exact left_recursive_step st toks src seeds M s pos x hlr hgl hfit hg hp hml hm hms
+      exact left_recursive_step toks src seeds M s pos x hlr hgl hfit hg hp hml hm hms
         (hD seeds pos x he hfit hp hx)
   · cases cf with
     | Continue y => simp [unbranch] at hcf
@@ -431,7 +429,7 @@ theorem lr_step (M : Memoized) (st : Spec.Stubs)
         subst r1_post
         refine ⟨hg, Grow.refl s, trivial, trivial, trivial, ?_, trivial⟩
         simp only [resErr, Agrees, hb0, Nat.zero_div]
-        exact parseRule_zero st _ _ _ _
+        exact parseRule_zero _ _ _ _
 
 structure BinAlt where
   which : expression.Binary
@@ -462,10 +460,10 @@ def AltOk (M : Memoized) (fN : RuleFn) (a : BinAlt) : Prop :=
   expression.binary_operator a.which ⦃ k => k = a.bop ⦄ ∧
   BinKind a.op
 
-theorem b_cases {st : Spec.Stubs} {src : Slice U8} {toks : alloc.vec.Vec token.Token}
+theorem b_cases {src : Slice U8} {toks : alloc.vec.Vec token.Token}
     {seeds : Seeds} {M : Memoized} {pos : Usize} {b : Spec.Res Spec.Value} {s : Parser}
     (hl : pos.val < s.memo.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds M pos.val b) (viewOf s)
+    (hm : MemoCorrect (specSrc src) (specToks toks) (addSeed seeds M pos.val b) (viewOf s)
       s.memo.val) : b = .fail ∨ ∃ t q, b = .ok t q := by
   have hseed := hm.2 pos.val hl M
   simp only [addSeed, and_self, ↓reduceIte] at hseed
@@ -473,27 +471,26 @@ theorem b_cases {st : Spec.Stubs} {src : Slice U8} {toks : alloc.vec.Vec token.T
   · exact Or.inl rfl
   · exact Or.inr ⟨_, _, rfl⟩
 
-theorem rawChain_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem rawChain_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Spec.Res Spec.Value) (pos x : Usize)
     (M : Memoized) (N : Spec.Rule) (fN : RuleFn) (ops : List tree.Operator)
-    (hR : (specRule M).isStub = false)
     (hs : ∀ src toks p q t, Spec.spineAction src toks (specRule M) p q t =
       Spec.binaryRule (Spec.extra toks p q) ops t)
-    (hN : (Spec.grammar st).leader N ≠ some (specRule M)) (hRN : specRule M ≠ N) (hrk : rank N < rank (specRule M))
+    (hN : Spec.pythonGrammar.leader N ≠ some (specRule M)) (hRN : specRule M ≠ N) (hrk : rank N < rank (specRule M))
     (he : EndsEof toks) (hr : Room toks) (seeds : Seeds) (hfit : SeedsFit (specRule M) seeds pos.val)
-    (hp : pos.val < toks.val.length) (hT : RuleSpec st toks src N fN x) :
+    (hp : pos.val < toks.val.length) (hT : RuleSpec toks src N fN x) :
     ∀ (l : List BinAlt) (i0 : Nat), (∀ a ∈ l, AltOk M fN a) →
       (∀ j, ops[i0 + j]? = (l.map (·.bop))[j]?) → ∀ (s : Parser), Good toks s →
       s.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds M pos.val b) (viewOf s) s.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) (addSeed seeds M pos.val b) (viewOf s) s.memo.val →
       MemoSolid toks s.memo.val →
       rawChain fN l src s pos x ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧
-        Solid toks r ∧ IfOk r (MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds M pos.val b)
+        Solid toks r ∧ IfOk r (MemoCorrect (specSrc src) (specToks toks) (addSeed seeds M pos.val b)
           (viewOf s') s'.memo.val ∧ MemoSolid toks s'.memo.val) ∧
-        Agree (fun n => chainTo (l.map fun a => bx st (specSrc src) (specToks toks) (specRule M) pos.val b n
+        Agree (fun n => chainTo (l.map fun a => bx (specSrc src) (specToks toks) (specRule M) pos.val b n
           (binAlt (specRule M) N a.op)) i0
-          (bx st (specSrc src) (specToks toks) (specRule M) pos.val b n (passAlt N))) (x.val / 2)
-          (fun t hit => BinQ st (specSrc src) (specToks toks) (specRule M) pos.val (viewOf s') t hit)
+          (bx (specSrc src) (specToks toks) (specRule M) pos.val b n (passAlt N))) (x.val / 2)
+          (fun t hit => BinQ (specSrc src) (specToks toks) (specRule M) pos.val (viewOf s') t hit)
           (viewOf s').Big r ⦄ := by
   intro l
   induction l with
@@ -501,7 +498,7 @@ theorem rawChain_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     intro i0 _ hbis s hg hml hm hms
     have hi : ops[i0]? = none := by simpa using hbis 0
     unfold rawChain
-    step with pass_step st toks src seeds b s pos x M N fN ops i0 hi hR hs hN hRN hrk he hfit hg hp hml hm
+    step with pass_step toks src seeds b s pos x M N fN ops i0 hi hs hN hRN hrk he hfit hg hp hml hm
       hms hT as ⟨r1, s1, a1, a2, a3, a4, a5, a6⟩
     exact ⟨a1, a2, a3, a4, a5, agree_last a6⟩
   | cons a l ih =>
@@ -514,7 +511,7 @@ theorem rawChain_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
       simp only [List.map_cons, List.getElem?_cons_succ] at this
       rw [Nat.add_right_comm] at this
       exact this
-    have hb := b_cases (st := st) (src := src) (toks := toks) (by rw [hml]; exact hp) hm
+    have hb := b_cases (src := src) (toks := toks) (by rw [hml]; exact hp) hm
     unfold rawChain
     by_cases hx : x.val = 0
     · step with binary_zero_gen src s pos x a.which M hbl hx as ⟨r1, s1, h1, o, h2⟩
@@ -533,17 +530,17 @@ theorem rawChain_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
           obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
           refine ⟨hg, Grow.refl _, trivial, trivial, trivial, ?_⟩
           have hxz : x.val / 2 = 0 := by rw [hx]
-          show chainTo (List.map (fun a => bx st (specSrc src) (specToks toks) (specRule M) pos.val b
+          show chainTo (List.map (fun a => bx (specSrc src) (specToks toks) (specRule M) pos.val b
             (x.val / 2) (binAlt (specRule M) N a.op)) (a :: l)) i0
-            (bx st (specSrc src) (specToks toks) (specRule M) pos.val b (x.val / 2) (passAlt N)) = none
+            (bx (specSrc src) (specToks toks) (specRule M) pos.val b (x.val / 2) (passAlt N)) = none
           rw [hxz]
-          refine chainTo_none _ _ _ ?_ (passAlt_zero st _ _ _ N _ b hN hRN)
+          refine chainTo_none _ _ _ ?_ (passAlt_zero _ _ _ N _ b hN hRN)
           intro a' ha'
           obtain ⟨a'', -, rfl⟩ := List.mem_map.mp ha'
-          exact binAlt_zero st _ _ _ N _ b hN hRN hb a''.op
+          exact binAlt_zero _ _ _ N _ b hN hRN hb a''.op
     · have hx' : 0 < x.val := by scalar_tac
-      step with binary_step st toks src seeds b s pos x M N fN a.which a.op a.bop ops i0 hbl hbr hbt hbo hop hi
-        hR hs hN hRN hrk hx' he hr hfit hg hp hml hm hms hT as ⟨r1, s1, a1, a2, a3, a4, a5, a6⟩
+      step with binary_step toks src seeds b s pos x M N fN a.which a.op a.bop ops i0 hbl hbr hbt hbo hop hi
+        hs hN hRN hrk hx' he hr hfit hg hp hml hm hms hT as ⟨r1, s1, a1, a2, a3, a4, a5, a6⟩
       step as ⟨cf, hcf⟩
       cases cf with
       | Break residual =>
@@ -566,7 +563,7 @@ theorem rawChain_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
           simp only []
           step with ih (i0 + 1) (fun a' ha' => hl a' (List.mem_cons_of_mem _ ha')) hbis' s1 a1
             (by rw [a2.1]; exact hml) a5.1 a5.2 as ⟨r2, s2, b1, b2, b3, b4, b5, b6⟩
-          exact ⟨b1, a2.trans b2, b3, b4, b5, agree_next (bx_mono st _ _ _ _ _ _) a6 b6⟩
+          exact ⟨b1, a2.trans b2, b3, b4, b5, agree_next (bx_mono _ _ _ _ _ _) a6 b6⟩
 
 theorem execChoice_chain {R V : Type} [DecidableEq R] (src : List Nat) (toks : List Spec.Tok)
     (call : Nat → R → Option (Spec.Res V)) (seeds : Spec.Seeds R V) (last : Spec.Peg R) (p : Nat) :
@@ -582,51 +579,49 @@ theorem execChoice_chain {R V : Type} [DecidableEq R] (src : List Nat) (toks : L
     intro i
     simp only [List.cons_append, execChoice_cons, chainTo, List.map_cons, ih]
 
-theorem round_chain (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (R N : Spec.Rule)
+theorem round_chain (src : List Nat) (toks : List Spec.Tok) (R N : Spec.Rule)
     (p : Nat) (b : Spec.Res Spec.Value) (alts : List BinAlt)
-    (hbody : (Spec.grammar st).body R = .choice (alts.map (fun a => binAlt R N a.op) ++ [passAlt N])) (n : Nat) :
-    roundOf st src toks R p n b = (chainTo (alts.map fun a => bx st src toks R p b n (binAlt R N a.op)) 0
-      (bx st src toks R p b n (passAlt N))).map (Spec.ruleRes (Spec.grammar st) src toks R p) := by
+    (hbody : Spec.pythonGrammar.body R = .choice (alts.map (fun a => binAlt R N a.op) ++ [passAlt N])) (n : Nat) :
+    roundOf src toks R p n b = (chainTo (alts.map fun a => bx src toks R p b n (binAlt R N a.op)) 0
+      (bx src toks R p b n (passAlt N))).map (Spec.ruleRes Spec.pythonGrammar src toks R p) := by
   simp only [roundOf, hbody, Spec.exec, execChoice_chain, List.map_map]
   rfl
 
-theorem bin_dispatch (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem bin_dispatch (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (pos x : Usize)
     (M : Memoized) (N : Spec.Rule) (fN : RuleFn) (ops : List tree.Operator) (alts : List BinAlt)
     (hraw : ∀ src s pos x, memo_dispatch src s pos x M = rawChain fN alts src s pos x)
-    (hbody : (Spec.grammar st).body (specRule M) =
+    (hbody : Spec.pythonGrammar.body (specRule M) =
       .choice (alts.map (fun a => binAlt (specRule M) N a.op) ++ [passAlt N]))
-    (hR : (specRule M).isStub = false)
     (hs : ∀ src toks p q t, Spec.spineAction src toks (specRule M) p q t =
       Spec.binaryRule (Spec.extra toks p q) ops t)
-    (hN : (Spec.grammar st).leader N ≠ some (specRule M)) (hRN : specRule M ≠ N) (hrk : rank N < rank (specRule M))
+    (hN : Spec.pythonGrammar.leader N ≠ some (specRule M)) (hRN : specRule M ≠ N) (hrk : rank N < rank (specRule M))
     (hl : ∀ a ∈ alts, AltOk M fN a) (hbis : ∀ j, ops[0 + j]? = (alts.map (·.bop))[j]?)
     (he : EndsEof toks) (hr : Room toks) (hfit : SeedsFit (specRule M) seeds pos.val)
-    (hp : pos.val < toks.val.length) (hT : RuleSpec st toks src N fN x) :
-    DispatchSpec st toks src seeds M pos x := by
+    (hp : pos.val < toks.val.length) (hT : RuleSpec toks src N fN x) :
+    DispatchSpec toks src seeds M pos x := by
   intro s b hg hml hm hms
   rw [hraw]
-  refine WP.spec_mono (rawChain_step st toks src b pos x M N fN ops hR hs hN hRN hrk he hr seeds hfit hp hT
+  refine WP.spec_mono (rawChain_step toks src b pos x M N fN ops hs hN hRN hrk he hr seeds hfit hp hT
     alts 0 hl hbis s hg hml hm hms) ?_
   rintro ⟨r, s1⟩ ⟨a1, a2, a3, a4, a5, a6⟩
-  exact ⟨a1, a2, a3, a4, a5, round_of_agree (fun n => round_chain st _ _ _ N _ b alts hbody n) a6⟩
+  exact ⟨a1, a2, a3, a4, a5, round_of_agree (fun n => round_chain _ _ _ N _ b alts hbody n) a6⟩
 
-theorem bin_rule_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem bin_rule_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (M : Memoized) (N : Spec.Rule) (fN : RuleFn) (ops : List tree.Operator)
     (alts : List BinAlt)
     (hraw : ∀ src s pos x, memo_dispatch src s pos x M = rawChain fN alts src s pos x)
-    (hbody : (Spec.grammar st).body (specRule M) =
+    (hbody : Spec.pythonGrammar.body (specRule M) =
       .choice (alts.map (fun a => binAlt (specRule M) N a.op) ++ [passAlt N]))
-    (hR : (specRule M).isStub = false)
     (hs : ∀ src toks p q t, Spec.spineAction src toks (specRule M) p q t =
       Spec.binaryRule (Spec.extra toks p q) ops t)
-    (hN : (Spec.grammar st).leader N ≠ some (specRule M)) (hRN : specRule M ≠ N) (hrk : rank N < rank (specRule M))
+    (hN : Spec.pythonGrammar.leader N ≠ some (specRule M)) (hRN : specRule M ≠ N) (hrk : rank N < rank (specRule M))
     (hl : ∀ a ∈ alts, AltOk M fN a) (hbis : ∀ j, ops[0 + j]? = (alts.map (·.bop))[j]?)
-    (hlr : (specRule M).leftRecursive = true) (hgl : (Spec.grammar st).leftRec (specRule M) = true)
-    (hr : Room toks) (hT : ∀ c, c.val + 1 = b.val → RuleSpec st toks src N fN c) :
-    RuleSpec st toks src (specRule M) (parseLR M) b :=
-  lr_step M st toks src b hlr hgl (fun seeds pos x he hfit hp hx =>
-    bin_dispatch st toks src seeds pos x M N fN ops alts hraw hbody hR hs hN hRN hrk hl hbis he hr hfit hp
+    (hlr : (specRule M).leftRecursive = true) (hgl : Spec.pythonGrammar.leftRec (specRule M) = true)
+    (hr : Room toks) (hT : ∀ c, c.val + 1 = b.val → RuleSpec toks src N fN c) :
+    RuleSpec toks src (specRule M) (parseLR M) b :=
+  lr_step M toks src b hlr hgl (fun seeds pos x he hfit hp hx =>
+    bin_dispatch toks src seeds pos x M N fN ops alts hraw hbody hs hN hRN hrk hl hbis he hr hfit hp
       (hT x hx))
 
 end seedbed_python.parser

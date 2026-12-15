@@ -5,9 +5,9 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-def StepT (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) :
+def StepT (src : Slice U8) (toks : alloc.vec.Vec token.Token) :
     Nat → Nat → Option (Spec.Res Spec.Value) :=
-  fun n e => cx st (specSrc src) (specToks toks) e n assignItem
+  fun n e => cx (specSrc src) (specToks toks) e n assignItem
 
 inductive CollectsT (vw : View) : List tree.NodeId → List (Spec.PTree Spec.Value) → Prop
   | nil : CollectsT vw [] []
@@ -47,38 +47,38 @@ theorem CollectsT.append {vw : View} {ids1 ids2 : List tree.NodeId} {acc1 acc2 :
   | cons hm _ ih => exact .cons hm ih
 
 section
-variable (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+variable (src : Slice U8) (toks : alloc.vec.Vec token.Token)
 
 theorem stepT_unfold (n e : Nat) :
-    StepT st src toks n e = SQ st (specSrc src) (specToks toks) n [.ref .star_targets, .tok .Equal] [] e := rfl
+    StepT src toks n e = SQ (specSrc src) (specToks toks) n [.ref .star_targets, .tok .Equal] [] e := rfl
 
 theorem stepT_ok (e e2 : Nat) (tv : Spec.Node)
-    (hsa : SpecAns st (specSrc src) (specToks toks) .star_targets e (.matched (.node tv) e2))
+    (hsa : SpecAns (specSrc src) (specToks toks) .star_targets e (.matched (.node tv) e2))
     (hk : Spec.kindAt (specToks toks) e2 = some .Equal) :
-    Eventually (fun n => StepT st src toks n e) (.ok (.seq [.val (.node tv), .tok e2]) (e2 + 1)) :=
-  lift_ref_tok_ev st (specSrc src) (specToks toks) .star_targets .Equal [] [] e e2 (.val (.node tv))
+    Eventually (fun n => StepT src toks n e) (.ok (.seq [.val (.node tv), .tok e2]) (e2 + 1)) :=
+  lift_ref_tok_ev (specSrc src) (specToks toks) .star_targets .Equal [] [] e e2 (.val (.node tv))
     (ev_run hsa) hk (eventually_const (fun _ => rfl))
 
 theorem stepT_no (e e2 : Nat) (tv : Spec.Node)
-    (hsa : SpecAns st (specSrc src) (specToks toks) .star_targets e (.matched (.node tv) e2))
+    (hsa : SpecAns (specSrc src) (specToks toks) .star_targets e (.matched (.node tv) e2))
     (hk : Spec.kindAt (specToks toks) e2 ≠ some .Equal) :
-    Eventually (fun n => StepT st src toks n e) .fail :=
-  lift_ref_no st (specSrc src) (specToks toks) .star_targets .Equal [] [] e e2 (.val (.node tv))
+    Eventually (fun n => StepT src toks n e) .fail :=
+  lift_ref_no (specSrc src) (specToks toks) .star_targets .Equal [] [] e e2 (.val (.node tv))
     (ev_run hsa) hk
 
-theorem stepT_fail (e : Nat) (a : SpecAns st (specSrc src) (specToks toks) .star_targets e .noMatch) :
-    Eventually (fun n => StepT st src toks n e) .fail := by
+theorem stepT_fail (e : Nat) (a : SpecAns (specSrc src) (specToks toks) .star_targets e .noMatch) :
+    Eventually (fun n => StepT src toks n e) .fail := by
   simp only [stepT_unfold, SQ_ref]
   exact eventually_bind (ev_run a) (eventually_const (fun n => by simp [resOf, kont]))
 
-theorem stepT_error (e : Nat) (a : SpecAns st (specSrc src) (specToks toks) .star_targets e .error) :
-    Eventually (fun n => StepT st src toks n e) .error := by
+theorem stepT_error (e : Nat) (a : SpecAns (specSrc src) (specToks toks) .star_targets e .error) :
+    Eventually (fun n => StepT src toks n e) .error := by
   simp only [stepT_unfold, SQ_ref]
   exact eventually_bind (ev_run a) (eventually_const (fun n => by simp [resOf, kont]))
 
 theorem stepT_none (f e : Nat)
-    (a : Spec.parseRule (Spec.grammar st) (specSrc src) (specToks toks) f .star_targets e = none) :
-    StepT st src toks f e = none := by
+    (a : Spec.parseRule Spec.pythonGrammar (specSrc src) (specToks toks) f .star_targets e = none) :
+    StepT src toks f e = none := by
   simp only [stepT_unfold, SQ_ref]
   rw [run_none_of_parseRule a]
   rfl
@@ -97,33 +97,33 @@ theorem solidEnd_succ (toks : alloc.vec.Vec token.Token) (e : Nat) (k : token.To
   simp only [Nat.add_sub_cancel, hk]
   exact hl
 
-def RepPostT (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+def RepPostT (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (f : Nat) (q : Sequence) (acc : List (Spec.PTree Spec.Value)) (s' : Parser) :
     core.result.Result Sequence error.ParseError → Prop
   | .Ok q' => SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
       MemoSolid toks s'.memo.val ∧
       ∃ ids acc', q'.items.val = q.items.val ++ ids ∧ (ids = [] → q'.«end».val = q.«end».val) ∧
         (ids ≠ [] → q.«end».val < q'.«end».val ∧ SolidEnd toks q'.«end».val ∧
           q'.«end».val < toks.val.length) ∧
         CollectsT (viewOf s') ids acc' ∧
-        IterAns (StepT st src toks) toks.val.length acc q.«end».val (.ok (.list (acc ++ acc')) q'.«end».val)
-  | .Err (.InvalidSyntax _) => IterAns (StepT st src toks) toks.val.length acc q.«end».val .error
-  | .Err (.TooDeep _) => IterNone (StepT st src toks) f acc q.«end».val
+        IterAns (StepT src toks) toks.val.length acc q.«end».val (.ok (.list (acc ++ acc')) q'.«end».val)
+  | .Err (.InvalidSyntax _) => IterAns (StepT src toks) toks.val.length acc q.«end».val .error
+  | .Err (.TooDeep _) => IterNone (StepT src toks) f acc q.«end».val
   | .Err .TooLarge => (viewOf s').Big
 
-theorem repeat_target_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem repeat_target_loop_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (he : EndsEof toks) (y : Usize) (f : Nat) (pos0 : Usize)
     (hf : f ≤ y.val / 2)
     (hfitE : ∀ e : Nat, pos0.val ≤ e → SeedsFit Spec.Rule.star_targets seeds e)
-    (hS : RuleSpec st toks src Spec.Rule.star_targets target.parse_star_targets y) :
+    (hS : RuleSpec toks src Spec.Rule.star_targets target.parse_star_targets y) :
     ∀ (n : Nat) (s : Parser) (q : Sequence) (acc : List (Spec.PTree Spec.Value)),
       toks.val.length - q.«end».val < n → pos0.val ≤ q.«end».val → q.«end».val < toks.val.length →
       SeqOk toks q → Good toks s → s.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
       MemoSolid toks s.memo.val →
       statement.repeat_assigned_target_loop src s y q ⦃ r s' =>
-        Good toks s' ∧ Grow s s' ∧ RepPostT st toks src seeds f q acc s' r ⦄ := by
+        Good toks s' ∧ Grow s s' ∧ RepPostT toks src seeds f q acc s' r ⦄ := by
   intro n
   induction n with
   | zero =>
@@ -146,9 +146,9 @@ theorem repeat_target_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.To
         subst_vars
         refine ⟨a1, a2, ?_⟩
         cases e with
-        | InvalidSyntax o => exact iterAns_error _ (stepT_error st src toks _ a6)
+        | InvalidSyntax o => exact iterAns_error _ (stepT_error src toks _ a6)
         | TooDeep o =>
-          exact iterNone_here _ (stepT_none st src toks _ _ (parseRule_none_le st _ _ hf a6))
+          exact iterNone_here _ (stepT_none src toks _ _ (parseRule_none_le _ _ hf a6))
         | TooLarge => exact a6
     | Continue val =>
       simp only [unbranch] at hcf
@@ -159,7 +159,7 @@ theorem repeat_target_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.To
         step*
         refine ⟨a1, a2, hq, Nat.le_refl _, a5, a7, [], [], by simp, fun _ => rfl, fun h => absurd rfl h, .nil, ?_⟩
         rw [List.append_nil]
-        exact iterAns_fail (StepT st src toks) (stepT_fail st src toks _ a6)
+        exact iterAns_fail (StepT src toks) (stepT_fail src toks _ a6)
       | some hit =>
         simp only []
         obtain ⟨tv, hsa, hmv⟩ := a6
@@ -167,7 +167,7 @@ theorem repeat_target_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.To
         obtain ⟨hq1, hq2⟩ := hq
         have hr2 := hr.2
         have hlt' : q.«end».val < hit.«end».val :=
-          specAns_adv st _ _ .star_targets q.«end».val _ _ rfl (by simp [specToks]; scalar_tac) hsa
+          specAns_adv _ _ .star_targets q.«end».val _ _ rfl (by simp [specToks]; scalar_tac) hsa
         step with at_kind_spec s1 hit.«end» .Equal (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
           as ⟨b, hb⟩
         split
@@ -175,13 +175,13 @@ theorem repeat_target_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.To
           obtain ⟨hlt2, hk⟩ := hb.mp hbb
           have hk' := kindAt_of_at toks s1 hit.«end».val .Equal a1.1 hlt2 hk
           have hnext := next_lt_at he a1.1 hlt2 hk (by simp)
-          have hev : Eventually (fun n => StepT st src toks n q.«end».val)
+          have hev : Eventually (fun n => StepT src toks n q.«end».val)
               (.ok (.seq [.val (.node tv), .tok hit.«end».val]) (hit.«end».val + 1)) :=
-            stepT_ok st src toks _ _ tv hsa hk'
+            stepT_ok src toks _ _ tv hsa hk'
           step as ⟨items1, hitems1⟩
           step as ⟨i, hi⟩
           have hi' : i.val = hit.«end».val + 1 := hi
-          have hev' : Eventually (fun n => StepT st src toks n q.«end».val)
+          have hev' : Eventually (fun n => StepT src toks n q.«end».val)
               (.ok (.seq [.val (.node tv), .tok hit.«end».val]) i.val) := by rw [hi']; exact hev
           have hsol : SolidEnd toks i.val := by
             rw [hi']; exact solidEnd_succ toks _ _ hk' (by simp [Spec.isLayoutKind])
@@ -214,7 +214,7 @@ theorem repeat_target_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.To
               exact iterAns_next _ hev' (by scalar_tac) (by scalar_tac) c10
           | .Err (.InvalidSyntax _), c => exact iterAns_next _ hev' (by scalar_tac) (by scalar_tac) c
           | .Err (.TooDeep _), c =>
-            exact iterNone_next _ (cx_mono st (specSrc src) (specToks toks) q.«end».val assignItem) hev'
+            exact iterNone_next _ (cx_mono (specSrc src) (specToks toks) q.«end».val assignItem) hev'
               (by scalar_tac) c
           | .Err .TooLarge, c => exact c
         · rename_i hbb
@@ -223,6 +223,6 @@ theorem repeat_target_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.To
           refine ⟨a1, a2, ⟨hq1, hq2⟩, Nat.le_refl _, a5, a7, [], [], by simp, fun _ => rfl,
             fun h => absurd rfl h, .nil, ?_⟩
           rw [List.append_nil]
-          exact iterAns_fail (StepT st src toks) (stepT_no st src toks _ _ tv hsa hk')
+          exact iterAns_fail (StepT src toks) (stepT_no src toks _ _ tv hsa hk')
 
 end seedbed_python.parser

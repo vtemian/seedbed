@@ -5,12 +5,12 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem dotted_as_names_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem dotted_as_names_solid_body (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (pos y : Usize)
     (hfit : SeedsFit .dotted_as_name seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
-    (hS : RuleSpec st toks src .dotted_as_name import.parse_dotted_as_name y)
+    (hS : RuleSpec toks src .dotted_as_name import.parse_dotted_as_name y)
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     dotted_as_namesBody src s pos y ⦃ r _ => SolidEndL toks r ⦄ := by
   unfold dotted_as_namesBody
@@ -44,10 +44,10 @@ theorem dotted_as_names_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec token
       obtain ⟨items0, e0⟩ := q0
       simp only [] at hq0 hq0i
       subst hq0
-      step with gather_step st toks src seeds hr .CommaDottedAsName (tokThen .Comma import.parse_dotted_as_name)
+      step with gather_step toks src seeds hr .CommaDottedAsName (tokThen .Comma import.parse_dotted_as_name)
         .Comma .dotted_as_name y (y.val / 2) first.«end»
         (fun src s pos x => by unfold parser.separated_item tokThen; simp [parser.separator])
-        (fun e he' => tok_then_alt st toks src seeds .Comma .dotted_as_name import.parse_dotted_as_name e y
+        (fun e he' => tok_then_alt toks src seeds .Comma .dotted_as_name import.parse_dotted_as_name e y
           (y.val / 2)
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) he (Nat.le_refl _)
           (SeedsFit.later hfit (by scalar_tac)) hS) s1 first (.val (.node av)) items0 hq0i (Nat.le_refl _)
@@ -72,18 +72,18 @@ theorem dotted_as_names_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec token
         obtain rfl := ‹_ = core.result.Result.Ok (some _)›
         exact c3
 
-def DottedSolid (toks : alloc.vec.Vec token.Token) (src : Slice U8) (st : Spec.Stubs) (b : Usize) : Prop :=
+def DottedSolid (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) : Prop :=
   ∀ seeds s pos, EndsEof toks → SeedsFit .dotted_as_names seeds pos.val → Good toks s →
     pos.val < toks.val.length → s.memo.val.length = toks.val.length →
-    MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+    MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
     import.parse_dotted_as_names src s pos b ⦃ r _ => SolidEndL toks r ⦄
 
-theorem dotted_as_names_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem dotted_as_names_solid_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .dotted_as_name import.parse_dotted_as_name c) :
-    DottedSolid toks src st b := by
+      RuleSpec toks src .dotted_as_name import.parse_dotted_as_name c) :
+    DottedSolid toks src b := by
   intro seeds s pos he hfit hg hp hml hm hms
   rw [parse_dotted_as_names_eq]
   by_cases hb : b.val = 0
@@ -91,7 +91,7 @@ theorem dotted_as_names_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec token
     rintro ⟨r, s1⟩ ⟨rfl, o, rfl⟩
     exact trivial
   · refine viaDescendL_pos dotted_as_namesBody src s pos b (by scalar_tac) (fun y hy => ?_)
-    exact dotted_as_names_solid_body st toks src seeds hr pos y (SeedsFit.lower hfit (by decide)) he hp
+    exact dotted_as_names_solid_body toks src seeds hr pos y (SeedsFit.lower hfit (by decide)) he hp
       (hS y hy) s hg hml hm hms
 
 theorem import_means (l : View) (id : tree.NodeId) (nl : tree.NodeList) (range : text.TextRange)
@@ -150,31 +150,31 @@ theorem parse_import_name_eq : import.parse_import_name = viaDescend importNameB
   unfold import.parse_import_name viaDescend importNameBody importNameTail
   rfl
 
-theorem import_name_body (st : Spec.Stubs) : (Spec.grammar st).body .import_name =
+theorem import_name_body : Spec.pythonGrammar.body .import_name =
     .choice ([] ++ [importNameAlt]) := rfl
 
-theorem import_name_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .import_name = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem import_name_not_leftRec : Spec.pythonGrammar.leftRec .import_name = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem import_name_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q a : Nat) (ns : List Spec.Node) :
-    (Spec.grammar st).action src toks .import_name p q (.alt 0 (.seq [.tok a, .val (.nodes ns)])) =
+theorem import_name_actions (toks : List Spec.Tok) (p q a : Nat) (ns : List Spec.Node) :
+    Spec.pythonGrammar.action src toks .import_name p q (.alt 0 (.seq [.tok a, .val (.nodes ns)])) =
       .node (.importStmt ns (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.importNameAction]
+  simp [grammar_action, Spec.spineAction, Spec.importNameAction]
 
-theorem import_tail_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem import_tail_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (s s1 : Parser) (body : alloc.vec.Vec tree.NodeId) (pos after : Usize)
     (vs : List Spec.Node) (f : Nat) (g1 : Good toks s1) (g2 : Grow s s1)
-    (hmem : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hmem : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms : MemoSolid toks s1.memo.val)
     (hp : pos.val < toks.val.length) (hlt : pos.val < after.val) (hle : after.val ≤ toks.val.length)
     (hs0 : 0 < after.val) (hs1 : after.val - 1 < toks.val.length)
     (hs2 : Spec.isLayoutKind (toks.val[after.val - 1]).kind = false)
     (hmv : MeansAll (viewOf s1) body.val vs)
-    (hev : Eventually (fun n => cx st (specSrc src) (specToks toks) pos.val n importNameAlt)
+    (hev : Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n importNameAlt)
       (.ok (.seq [.tok pos.val, .val (.nodes vs)]) after.val)) :
-    importNameTail s1 body pos after ⦃ r s2 => AltPost st toks src seeds pos
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n importNameAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .import_name pos.val nodes (.alt 0 t) hit)
+    importNameTail s1 body pos after ⦃ r s2 => AltPost toks src seeds pos
+      (fun n => cx (specSrc src) (specToks toks) pos.val n importNameAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .import_name pos.val nodes (.alt 0 t) hit)
       s r s2 ⦄ := by
   unfold importNameTail
   step with add_list_content toks s1 (alloc.vec.Vec.deref body) g1 hr as ⟨r2, s2, a1, a2, a3, a4, a5⟩
@@ -204,7 +204,7 @@ theorem import_tail_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
         ⟨hs0, hs1, hs2⟩, ⟨by rw [f3, a3]; exact MemoCorrect.grow hmem (a2.2.trans f2.2),
           by rw [f3, a3]; exact hms⟩,
         .seq [.tok pos.val, .val (.nodes vs)], hev,
-        ⟨.importStmt vs (Spec.extra (specToks toks) pos.val after.val), import_name_actions st _ _ _ _ _, ?_⟩⟩
+        ⟨.importStmt vs (Spec.extra (specToks toks) pos.val after.val), import_name_actions _ _ _ _ _, ?_⟩⟩
       rw [extra_range toks pos.val after.val hp hs1 hs0 hs2, hn]
       have hgrow : (viewOf s1).Sub (viewOf s2) := a2.2
       obtain ⟨K, hK⟩ := hmv.grow hgrow
@@ -215,14 +215,14 @@ theorem import_tail_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       have := slice_append (viewOf s1).lists body.val
       simpa [e2, st2, ln2, alloc.vec.Vec.deref] using this
 
-theorem import_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem import_name_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .import_name seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hL : ListSpec st toks src .dotted_as_names import.parse_dotted_as_names x)
-    (hD : DottedSolid toks src st x) :
-    AltSpec st toks src seeds pos importNameBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n importNameAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .import_name pos.val nodes (.alt 0 t) hit) := by
+    (hL : ListSpec toks src .dotted_as_names import.parse_dotted_as_names x)
+    (hD : DottedSolid toks src x) :
+    AltSpec toks src seeds pos importNameBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n importNameAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .import_name pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold importNameBody
@@ -234,12 +234,12 @@ theorem import_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
     have hk' := kindAt_of_at toks s pos.val .KwImport ht hlt hkk
     have hnext := next_lt_at he ht hlt hkk (by simp)
     step as ⟨i, hi⟩
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n importNameAlt) = fun n =>
-        (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 1)
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n importNameAlt) = fun n =>
+        (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 1)
           .dotted_as_names).bind
-          (kont st (specSrc src) (specToks toks) n [] [.tok pos.val]) := by
+          (kont (specSrc src) (specToks toks) n [] [.tok pos.val]) := by
       funext n
-      show SQ st _ _ n _ [] pos.val = _
+      show SQ _ _ n _ [] pos.val = _
       rw [SQ_tok]
       simp only [hk', ↓reduceIte]
       rw [SQ_ref]
@@ -263,7 +263,7 @@ theorem import_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
         exact ⟨g1, g2, trivial, trivial, trivial,
-          lc_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+          lc_err toks src _ _ _ _ hf _ _ _ _ g6⟩
     | Continue val1 =>
       simp only [unbranch] at hcf1
       subst hcf1
@@ -272,17 +272,17 @@ theorem import_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
         simp only []
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none st toks src _ _ _ _ g6⟩
+        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none toks src _ _ _ _ g6⟩
       | some inner =>
         simp only []
         obtain ⟨vs, hsa, hmv⟩ := g6
         obtain ⟨h31, h32, h33⟩ := g3
         obtain ⟨hs0, hs1, hs2⟩ := hsol
-        have hev : Eventually (fun n => cx st (specSrc src) (specToks toks) pos.val n importNameAlt)
+        have hev : Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n importNameAlt)
             (.ok (.seq [.tok pos.val, .val (.nodes vs)]) inner.«end».val) := by
           rw [hF]
-          exact lc_yes st toks src _ _ _ vs _ _ _ hsa (fun n => by simp [SQ_nil])
-        step with import_tail_alt st toks src seeds hr s s1 inner.value pos inner.«end» vs f g1 g2
+          exact lc_yes toks src _ _ _ vs _ _ _ hsa (fun n => by simp [SQ_nil])
+        step with import_tail_alt toks src seeds hr s s1 inner.value pos inner.«end» vs f g1 g2
           g5 g7 hp (by scalar_tac) h32 hs0 hs1 hs2 hmv hev as ⟨r2, s2, f1⟩
         rw [hF] at f1
         exact f1
@@ -293,26 +293,26 @@ theorem import_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [cx, importNameAlt, Spec.exec, Spec.execSeq, hk'])⟩
 
-theorem import_name_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (hr : Room toks) (x : Usize) (hL : ListSpec st toks src .dotted_as_names import.parse_dotted_as_names x)
-    (hD : DottedSolid toks src st x) :
-    RawSpec st toks src .import_name importNameBody x := by
+theorem import_name_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (x : Usize) (hL : ListSpec toks src .dotted_as_names import.parse_dotted_as_names x)
+    (hD : DottedSolid toks src x) :
+    RawSpec toks src .import_name importNameBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .import_name _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (import_name_alt st toks src seeds pos x _ (by scalar_tac) hfit he hp hr hL hD))
-  rw [chain_run st _ _ .import_name pos.val [] importNameAlt (import_name_not_leftRec st)
-    (import_name_body st) n]
+  refine raw_of_alt toks src seeds .import_name _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (import_name_alt toks src seeds pos x _ (by scalar_tac) hfit he hp hr hL hD))
+  rw [chain_run _ _ .import_name pos.val [] importNameAlt (import_name_not_leftRec)
+    (import_name_body) n]
   rfl
 
-theorem parse_import_name_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_import_name_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hL : ∀ c, c.val + 1 = b.val →
-      ListSpec st toks src .dotted_as_names import.parse_dotted_as_names c)
-    (hD : ∀ c, c.val + 1 = b.val → DottedSolid toks src st c) :
-    RuleSpec st toks src .import_name import.parse_import_name b := by
+      ListSpec toks src .dotted_as_names import.parse_dotted_as_names c)
+    (hD : ∀ c, c.val + 1 = b.val → DottedSolid toks src c) :
+    RuleSpec toks src .import_name import.parse_import_name b := by
   rw [parse_import_name_eq]
-  exact desc_rule_step st toks src .import_name importNameBody b
-    (fun c hc => import_name_raw_step st toks src hr c (hL c hc) (hD c hc))
+  exact desc_rule_step toks src .import_name importNameBody b
+    (fun c hc => import_name_raw_step toks src hr c (hL c hc) (hD c hc))
 
 end seedbed_python.parser

@@ -4,27 +4,27 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_python.parser
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem lift_optseq_hit (items rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
     (p q : Nat) (t : Spec.PTree Spec.Value) (f : Nat)
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop} {L : Prop}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (hev : Eventually (fun n => SQ st src toks n items [] p) (.ok t q))
-    (h : Agree (fun n => SQ st src toks n rest (acc ++ [.opt (some t)]) q) f Q L r) :
-    Agree (fun n => SQ st src toks n (.opt (.seq items) :: rest) acc p) f Q L r := by
+    (hev : Eventually (fun n => SQ src toks n items [] p) (.ok t q))
+    (h : Agree (fun n => SQ src toks n rest (acc ++ [.opt (some t)]) q) f Q L r) :
+    Agree (fun n => SQ src toks n (.opt (.seq items) :: rest) acc p) f Q L r := by
   simp only [sq_opt_seq]
-  exact agree_bind (sq_mono st src toks items [] p) hev h
+  exact agree_bind (sq_mono src toks items [] p) hev h
 
 theorem lift_optseq_miss (items rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
     (p : Nat) (f : Nat)
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop} {L : Prop}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (hev : Eventually (fun n => SQ st src toks n items [] p) .fail)
-    (h : Agree (fun n => SQ st src toks n rest (acc ++ [.opt none]) p) f Q L r) :
-    Agree (fun n => SQ st src toks n (.opt (.seq items) :: rest) acc p) f Q L r := by
+    (hev : Eventually (fun n => SQ src toks n items [] p) .fail)
+    (h : Agree (fun n => SQ src toks n rest (acc ++ [.opt none]) p) f Q L r) :
+    Agree (fun n => SQ src toks n (.opt (.seq items) :: rest) acc p) f Q L r := by
   simp only [sq_opt_seq]
-  exact agree_bind (sq_mono st src toks items [] p) hev h
+  exact agree_bind (sq_mono src toks items [] p) hev h
 
 end
 
@@ -48,28 +48,28 @@ def classRest (source : Slice U8) (state1 : Parser) (t : token.Token)
         (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
     ok (r2, state2)
 
-theorem class_rest_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem class_rest_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hfit : SeedsFit .class_def_raw seeds pos.val) (he : EndsEof toks)
-    (hA : ArgsSpec st toks src .arguments expression.parse_arguments x)
-    (hB : ListSpec st toks src .block compound.parse_block x)
+    (hA : ArgsSpec toks src .arguments expression.parse_arguments x)
+    (hB : ListSpec toks src .block compound.parse_block x)
     (s s1 : Parser) (t : token.Token) (i lpar : Usize)
     (type_params : alloc.vec.Vec tree.NodeId) (decs : Slice tree.NodeId)
     (tvs dv : List Spec.Node) (optT : Spec.PTree Spec.Value)
     (hlp : pos.val + 2 ≤ lpar.val) (hti : i.val < toks.val.length)
     (htr : t.range = (toks.val[i.val]'hti).range)
     (hg1 : Good toks s1) (hgr : Grow s s1) (hml : s1.memo.val.length = toks.val.length)
-    (hmem : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hmem : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms : MemoSolid toks s1.memo.val)
     (hmt : MeansAll (viewOf s1) type_params.val tvs) (hmd : MeansAll (viewOf s1) decs.val dv)
     (hT : Spec.orelseOf optT = some tvs) :
     classRest src s1 t type_params lpar pos x decs ⦃ r s' =>
-      AltPostS st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n [.opt (.seq classGroup), .tok .Colon, .ref .block]
+      AltPostS toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n [.opt (.seq classGroup), .tok .Colon, .ref .block]
           [.tok pos.val, .tok i.val, optT] lpar.val) f
-        (ClassQ st (specSrc src) (specToks toks) pos.val dv) s r s' ⦄ := by
+        (ClassQ (specSrc src) (specToks toks) pos.val dv) s r s' ⦄ := by
   unfold classRest
-  step with class_arguments_spec st toks src seeds lpar x f hf he
+  step with class_arguments_spec toks src seeds lpar x f hf he
     (fun q hq => SeedsFit.later hfit (by scalar_tac)) hA s1 hg1 hml hmem hms as ⟨r1, s2, a1, a2, a3, a4, a5⟩
   step as ⟨cf1, hcf1⟩
   cases cf1 with
@@ -83,8 +83,8 @@ theorem class_rest_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
       refine ⟨a1, hgr.trans a2, trivial, trivial, trivial, ?_⟩
       cases e with
-      | InvalidSyntax o => exact ev_optseq_error st _ _ _ _ _ _ a5
-      | TooDeep o => exact optseq_none st _ _ _ _ _ _ _ a5
+      | InvalidSyntax o => exact ev_optseq_error _ _ _ _ _ _ a5
+      | TooDeep o => exact optseq_none _ _ _ _ _ _ _ a5
       | TooLarge => exact a5
   | Continue val1 =>
     simp only [unbranch] at hcf1
@@ -92,25 +92,25 @@ theorem class_rest_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
     cases val1 with
     | none =>
       simp only [bind_ok]
-      step with class_tail_spec st toks src seeds hr pos x f hf hfit he hB s s2 t i lpar type_params
+      step with class_tail_spec toks src seeds hr pos x f hf hfit he hB s s2 t i lpar type_params
         ⟨alloc.vec.Vec.new tree.NodeId, alloc.vec.Vec.new tree.NodeId⟩ decs [] [] tvs dv optT (.opt none)
         (by scalar_tac) hti htr a1 (hgr.trans a2) (by rw [a2.1]; exact hml) a4.1 a4.2
         (by simpa [alloc.vec.Vec.new] using MeansAll.nil _) (by simpa [alloc.vec.Vec.new] using MeansAll.nil _)
         (hmt.grow a2.2) (hmd.grow a2.2)
-        (fun q bs => class_actions st _ _ pos.val q _ _ _ _ _ _ _ _ _ hT rfl)
+        (fun q bs => class_actions _ _ pos.val q _ _ _ _ _ _ _ _ _ hT rfl)
         as ⟨r', s', h⟩
       obtain ⟨t1, t2, t3, t4, t5, t6⟩ := h
-      exact ⟨t1, t2, t3, t4, t5, lift_optseq_miss st _ _ _ _ _ _ _ a5 t6⟩
+      exact ⟨t1, t2, t3, t4, t5, lift_optseq_miss _ _ _ _ _ _ _ a5 t6⟩
     | some hit =>
       simp only [bind_ok]
       obtain ⟨tt, bs, ks, hev, hG, hmb, hmk⟩ := a5
-      step with class_tail_spec st toks src seeds hr pos x f hf hfit he hB s s2 t i hit.«end» type_params
+      step with class_tail_spec toks src seeds hr pos x f hf hfit he hB s s2 t i hit.«end» type_params
         hit.value decs bs ks tvs dv optT (.opt (some tt))
         (by have := a3.1; scalar_tac) hti htr a1 (hgr.trans a2) (by rw [a2.1]; exact hml) a4.1 a4.2
         hmb hmk (hmt.grow a2.2) (hmd.grow a2.2)
-        (fun q bs' => class_actions st _ _ pos.val q _ _ _ _ _ _ _ _ _ hT hG)
+        (fun q bs' => class_actions _ _ pos.val q _ _ _ _ _ _ _ _ _ hT hG)
         as ⟨r', s', h⟩
       obtain ⟨t1, t2, t3, t4, t5, t6⟩ := h
-      exact ⟨t1, t2, t3, t4, t5, lift_optseq_hit st _ _ _ _ _ _ _ _ _ hev t6⟩
+      exact ⟨t1, t2, t3, t4, t5, lift_optseq_hit _ _ _ _ _ _ _ _ _ hev t6⟩
 
 end seedbed_python.parser

@@ -3,36 +3,36 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem strings_body (st : Spec.Stubs) : (Spec.grammar st).body .strings =
+theorem strings_body : Spec.pythonGrammar.body .strings =
     .choice ([stringsAlt0] ++ [stringsAlt1]) := rfl
 
-theorem strings_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .strings = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem strings_not_leftRec : Spec.pythonGrammar.leftRec .strings = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-def StringsF (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (p : Nat) :
+def StringsF (src : Slice U8) (toks : alloc.vec.Vec token.Token) (p : Nat) :
     Nat → Option (Spec.Res Spec.Value) :=
-  fun n => (cx st (specSrc src) (specToks toks) p n stringsAlt0).bind
-    (chooseNext 0 ((cx st (specSrc src) (specToks toks) p n stringsAlt1).bind (chooseNext 1 (some .fail))))
+  fun n => (cx (specSrc src) (specToks toks) p n stringsAlt0).bind
+    (chooseNext 0 ((cx (specSrc src) (specToks toks) p n stringsAlt1).bind (chooseNext 1 (some .fail))))
 
-theorem strings_chain (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (p n : Nat) :
-    Spec.run (Spec.grammar st) (specSrc src) (specToks toks) (n + 1) [] p .strings =
-      (StringsF st src toks p n).map (Spec.ruleRes (Spec.grammar st) (specSrc src) (specToks toks) .strings p) := by
-  rw [chain_run st _ _ .strings p [stringsAlt0] stringsAlt1 (strings_not_leftRec st) (strings_body st) n]
+theorem strings_chain (src : Slice U8) (toks : alloc.vec.Vec token.Token) (p n : Nat) :
+    Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) (n + 1) [] p .strings =
+      (StringsF src toks p n).map (Spec.ruleRes Spec.pythonGrammar (specSrc src) (specToks toks) .strings p) := by
+  rw [chain_run _ _ .strings p [stringsAlt0] stringsAlt1 (strings_not_leftRec) (strings_body) n]
   rfl
 
-theorem strings_raw_alt (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem strings_raw_alt (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (hr : Room toks) (x pos : Usize) (he : EndsEof toks)
     (hfit : SeedsFit .strings seeds pos.val) (hp : pos.val < toks.val.length)
-    (hF : RuleSpec st toks src .fstring string.parse_fstring x)
-    (hS : RuleSpec st toks src .string string.parse_string x)
-    (hT : RuleSpec st toks src .tstring string.parse_tstring x) :
-    AltSpec st toks src seeds pos string.strings_raw x (StringsF st src toks pos.val) ((x.val + 1) / 2 - 1)
-      (ActQ st (specSrc src) (specToks toks) .strings pos.val) := by
+    (hF : RuleSpec toks src .fstring string.parse_fstring x)
+    (hS : RuleSpec toks src .string string.parse_string x)
+    (hT : RuleSpec toks src .tstring string.parse_tstring x) :
+    AltSpec toks src seeds pos string.strings_raw x (StringsF src toks pos.val) ((x.val + 1) / 2 - 1)
+      (ActQ (specSrc src) (specToks toks) .strings pos.val) := by
   intro s hg hml hm hms
   have hf : (x.val + 1) / 2 - 1 ≤ x.val / 2 := by scalar_tac
   unfold string.strings_raw string.repeat_string_part
-  step with repeat_string_part_loop_step st toks src seeds hr he x ((x.val + 1) / 2 - 1) pos
-    (fun p hpp hpl => string_part_alt st toks src seeds p x _
+  step with repeat_string_part_loop_step toks src seeds hr he x ((x.val + 1) / 2 - 1) pos
+    (fun p hpp hpl => string_part_alt toks src seeds p x _
       (strings_fit .fstring hfit (by decide) p hpp) (strings_fit .string hfit (by decide) p hpp)
       he hpl hf hF hS)
     (toks.val.length - pos.val + 1) s ⟨alloc.vec.Vec.new tree.NodeId, pos⟩ []
@@ -51,12 +51,12 @@ theorem strings_raw_alt (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : al
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
       cases e with
       | InvalidSyntax o =>
-        have h1 := plusC_error st src toks [] pos.val g3
-        refine agree_first (Fa := fun n => cx st (specSrc src) (specToks toks) pos.val n stringsAlt0) ?_ (by simp)
+        have h1 := plusC_error src toks [] pos.val g3
+        refine agree_first (Fa := fun n => cx (specSrc src) (specToks toks) pos.val n stringsAlt0) ?_ (by simp)
         exact h1
       | TooDeep o =>
-        have h1 := plusC_none st src toks [] pos.val _ g3
-        show (cx st (specSrc src) (specToks toks) pos.val _ stringsAlt0).bind _ = none
+        have h1 := plusC_none src toks [] pos.val _ g3
+        show (cx (specSrc src) (specToks toks) pos.val _ stringsAlt0).bind _ = none
         rw [strings_alt0_cx, h1]
         rfl
       | TooLarge => exact g3
@@ -110,18 +110,18 @@ theorem strings_raw_alt (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : al
         · exact hmn.lt
         · simp only [Solid, he2]; exact ⟨hsol.1, hsol.2⟩
         · rw [d3]; exact ⟨(c4.grow hsub), c5⟩
-        · have h1 : Eventually (fun n => SQ st (specSrc src) (specToks toks) n
+        · have h1 : Eventually (fun n => SQ (specSrc src) (specToks toks) n
               [.plus (.choice [.ref .fstring, .ref .string])] [] pos.val)
               (.ok (.seq ([] ++ [.list (a :: rest)])) val.«end».val) :=
-            plusC_ok st src toks [] pos.val val.«end».val a rest (by
+            plusC_ok src toks [] pos.val val.«end».val a rest (by
               have := c10
               rw [hac] at this
               simpa using this)
-          refine agree_first (Fa := fun n => cx st (specSrc src) (specToks toks) pos.val n stringsAlt0)
+          refine agree_first (Fa := fun n => cx (specSrc src) (specToks toks) pos.val n stringsAlt0)
             ?_ (by simp)
           refine ⟨.seq [.list (a :: rest)], ?_, ?_⟩
           · rw [he2]; exact h1
-          · refine ⟨_, strings_actions st _ _ pos.val _ _, ?_⟩
+          · refine ⟨_, strings_actions _ _ pos.val _ _, ?_⟩
             rw [he2, ← hac]
             simpa using hmn
     · rename_i hle
@@ -133,28 +133,28 @@ theorem strings_raw_alt (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : al
         have := c9 h
         scalar_tac
       subst hnil
-      have hev := plusC_fail st src toks [] pos.val pos.val (by
+      have hev := plusC_fail src toks [] pos.val pos.val (by
         have := c10
         rw [hend] at this
         simpa using this)
-      refine WP.spec_mono (template_strings_alt h32 st toks src seeds hr x pos he hfit hp hT s1 g1
+      refine WP.spec_mono (template_strings_alt h32 toks src seeds hr x pos he hfit hp hT s1 g1
         (by rw [g2.1]; exact hml) c4 c5) ?_
       rintro ⟨r2, s2⟩ ⟨b1, b2, b3, b4, b5, b6⟩
       refine ⟨b1, g2.trans b2, b3, b4, b5, ?_⟩
-      refine agree_next (Fa := fun n => cx st (specSrc src) (specToks toks) pos.val n stringsAlt0)
-        (cx_mono st (specSrc src) (specToks toks) pos.val stringsAlt0) hev ?_
+      refine agree_next (Fa := fun n => cx (specSrc src) (specToks toks) pos.val n stringsAlt0)
+        (cx_mono (specSrc src) (specToks toks) pos.val stringsAlt0) hev ?_
       exact agree_last b6
 
-theorem strings_raw_step (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem strings_raw_step (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (hr : Room toks) (x : Usize)
-    (hF : RuleSpec st toks src .fstring string.parse_fstring x)
-    (hS : RuleSpec st toks src .string string.parse_string x)
-    (hT : RuleSpec st toks src .tstring string.parse_tstring x) :
-    RawSpec st toks src (specRule .Strings) string.strings_raw x := by
+    (hF : RuleSpec toks src .fstring string.parse_fstring x)
+    (hS : RuleSpec toks src .string string.parse_string x)
+    (hT : RuleSpec toks src .tstring string.parse_tstring x) :
+    RawSpec toks src (specRule .Strings) string.strings_raw x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  exact raw_of_alt st toks src seeds .strings _ x pos s (StringsF st src toks pos.val)
-    (strings_chain st src toks pos.val) hg hml hm hms
-    (strings_raw_alt h32 st toks src seeds hr x pos he hfit hp hF hS hT)
+  exact raw_of_alt toks src seeds .strings _ x pos s (StringsF src toks pos.val)
+    (strings_chain src toks pos.val) hg hml hm hms
+    (strings_raw_alt h32 toks src seeds hr x pos he hfit hp hF hS hT)
 
 theorem parse_strings_eq : string.parse_strings = viaDescend (memoBody .Strings) := by
   funext src s pos x
@@ -166,14 +166,14 @@ theorem strings_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
   unfold memo_dispatch
   rfl
 
-theorem parse_strings_step (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_strings_step (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
-    (hF : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .fstring string.parse_fstring c)
-    (hS : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .string string.parse_string c)
-    (hT : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .tstring string.parse_tstring c) :
-    RuleSpec st toks src .strings string.parse_strings b := by
+    (hF : ∀ c, c.val + 1 = b.val → RuleSpec toks src .fstring string.parse_fstring c)
+    (hS : ∀ c, c.val + 1 = b.val → RuleSpec toks src .string string.parse_string c)
+    (hT : ∀ c, c.val + 1 = b.val → RuleSpec toks src .tstring string.parse_tstring c) :
+    RuleSpec toks src .strings string.parse_strings b := by
   rw [parse_strings_eq]
-  exact memo_rule_step st toks src .Strings string.strings_raw strings_dispatch_eq b
-    (fun c hc => strings_raw_step h32 st toks src hr c (hF c hc) (hS c hc) (hT c hc))
+  exact memo_rule_step toks src .Strings string.strings_raw strings_dispatch_eq b
+    (fun c hc => strings_raw_step h32 toks src hr c (hF c hc) (hS c hc) (hT c hc))
 
 end seedbed_python.parser

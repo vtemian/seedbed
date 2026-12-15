@@ -58,10 +58,10 @@ theorem subscript_eq' (ctx : tree.ExprContext) (src : Slice U8) (s : Parser) (po
 def subAlt : Spec.Peg Spec.Rule :=
   .seq [.ref .t_primary, .tok .Lsqb, .ref .slices, .tok .Rsqb, .notAhead (.ref .t_lookahead)]
 
-theorem subActionHolds (st : Spec.Stubs) (toks : List Spec.Tok) (p q k j : Nat) (a b : Spec.Node) :
-    (Spec.grammar st).action src toks .target_with_star_atom p q
+theorem subActionHolds (toks : List Spec.Tok) (p q k j : Nat) (a b : Spec.Node) :
+    Spec.pythonGrammar.action src toks .target_with_star_atom p q
       (.alt 1 (.seq [.val (.node a), .tok k, .val (.node b), .tok j, .empty])) =
       .node (.subscript a b .Store (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.targetWithStarAtomAction]
+  simp [grammar_action, Spec.spineAction, Spec.targetWithStarAtomAction]
 
 end seedbed_python.parser

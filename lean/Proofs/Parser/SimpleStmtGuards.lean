@@ -15,11 +15,11 @@ theorem type_alias_eq : statement.type_alias_statement = guardPFn typeGuard stat
   unfold statement.type_alias_statement guardPFn typeGuard
   simp [Std.bind_assoc]
 
-theorem type_guard_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (pos : Usize)
+theorem type_guard_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (pos : Usize)
     (s : Parser) (hg : Good toks s) : typeGuard src s pos ⦃ b =>
-      (b = true ∧ ∀ n, cx st (specSrc src) (specToks toks) pos.val n
+      (b = true ∧ ∀ n, cx (specSrc src) (specToks toks) pos.val n
         (.ahead (.soft (Spec.Body.word "type"))) = some (.ok .empty pos.val)) ∨
-      (b = false ∧ ∀ n, cx st (specSrc src) (specToks toks) pos.val n
+      (b = false ∧ ∀ n, cx (specSrc src) (specToks toks) pos.val n
         (.ahead (.soft (Spec.Body.word "type"))) = some .fail) ⦄ := by
   unfold typeGuard
   step as ⟨w, hw⟩
@@ -42,11 +42,11 @@ theorem type_guard_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       · exact absurd (hb.mpr h) hbt
     simp [cx, Spec.exec, Spec.aheadRes, this]
 
-theorem import_guard_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (pos : Usize)
+theorem import_guard_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (pos : Usize)
     (s : Parser) (hg : Good toks s) : importGuard src s pos ⦃ b =>
-      (b = true ∧ ∀ n, cx st (specSrc src) (specToks toks) pos.val n
+      (b = true ∧ ∀ n, cx (specSrc src) (specToks toks) pos.val n
         (.ahead (.choice [.tok .KwImport, .tok .KwFrom])) = some (.ok .empty pos.val)) ∨
-      (b = false ∧ ∀ n, cx st (specSrc src) (specToks toks) pos.val n
+      (b = false ∧ ∀ n, cx (specSrc src) (specToks toks) pos.val n
         (.ahead (.choice [.tok .KwImport, .tok .KwFrom])) = some .fail) ⦄ := by
   have ht := hg.1
   unfold importGuard statement.starts_keyword_statement

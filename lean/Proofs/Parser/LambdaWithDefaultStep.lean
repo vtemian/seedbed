@@ -4,11 +4,11 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem parse_lambda_param_with_default_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_lambda_param_with_default_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (_hr : Room toks)
-    (hP : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .lambda_param lambda.parse_lambda_param c)
-    (hD : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .default parameter.parse_default c) :
-    SpecG st toks src .lambda_param_with_default lambda.parse_lambda_param_with_default b :=
-  lambdaFam.with_step st toks src b _hr hP hD
+    (hP : ∀ c, c.val + 1 = b.val → RuleSpec toks src .lambda_param lambda.parse_lambda_param c)
+    (hD : ∀ c, c.val + 1 = b.val → RuleSpec toks src .default parameter.parse_default c) :
+    SpecG toks src .lambda_param_with_default lambda.parse_lambda_param_with_default b :=
+  lambdaFam.with_step toks src b _hr hP hD
 
 end seedbed_python.parser

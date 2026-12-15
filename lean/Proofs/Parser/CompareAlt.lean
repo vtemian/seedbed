@@ -32,25 +32,25 @@ theorem compare_means (l : View) (id left : tree.NodeId) (opsl : tree.CmpOperato
   rfl
 
 
-theorem compare_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem compare_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat)
-    (hact : ∀ q a pairs, (Spec.grammar st).action (specSrc src) (specToks toks) .comparison pos.val q
+    (hact : ∀ q a pairs, Spec.pythonGrammar.action (specSrc src) (specToks toks) .comparison pos.val q
       (.alt 0 (.seq [.val (.node a), .list pairs])) =
         .node (.compare a (Spec.cmpOps pairs) (Spec.cmpExprs pairs) (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit .bitwise_or seeds pos.val) (hfitP : SeedsFit .compare_op_bitwise_or_pair seeds pos.val)
     (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2)
-    (hB : RuleSpec st toks src .bitwise_or expression.parse_bitwise_or y)
-    (hP : PairSpec st toks src .compare_op_bitwise_or_pair expression.parse_compare_op_bitwise_or_pair y) :
-    AltSpec st toks src seeds pos compareFn y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n cmpAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .comparison pos.val nodes (.alt 0 t) hit) := by
+    (hB : RuleSpec toks src .bitwise_or expression.parse_bitwise_or y)
+    (hP : PairSpec toks src .compare_op_bitwise_or_pair expression.parse_compare_op_bitwise_or_pair y) :
+    AltSpec toks src seeds pos compareFn y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n cmpAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .comparison pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold compareFn
   unfold expression.compare
   step with hB seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAA := agree_of_agrees (agrees_fuel_le st _ _ .bitwise_or _ _ hf _ g6) (Q := fun _ _ => True)
+  have hAA := agree_of_agrees (agrees_fuel_le _ _ .bitwise_or _ _ hf _ g6) (Q := fun _ _ => True)
     (fun _ _ _ => trivial)
   step as ⟨cf, hcf⟩
   cases cf with
@@ -63,7 +63,7 @@ theorem compare_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       step*
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-      cases e <;> exact exit_ref st _ _ _ _ _ _ hAA (by simp [resErr])
+      cases e <;> exact exit_ref _ _ _ _ _ _ hAA (by simp [resErr])
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -72,13 +72,13 @@ theorem compare_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, exit_ref st _ _ _ _ _ _ hAA (by simp)⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, exit_ref _ _ _ _ _ _ hAA (by simp)⟩
     | some left =>
       simp only []
       obtain ⟨av, hsa, hmv⟩ := g6
       have hev := ev_run hsa
       obtain ⟨g31, g32, g33⟩ := g3
-      step with repeat_pairs_step st toks src seeds hr he y f left.«end» hf
+      step with repeat_pairs_step toks src seeds hr he y f left.«end» hf
         (fun e he' => by
           rcases Nat.eq_or_lt_of_le (Nat.le_trans g31 he') with h | h
           · rw [← h]; exact hfitP
@@ -98,8 +98,8 @@ theorem compare_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
           subst_vars
           refine ⟨b1, g2.trans b2, trivial, trivial, trivial, ?_⟩
           cases e with
-          | InvalidSyntax o => exact lift_ref st _ _ _ _ _ _ _ _ _ hev (plusP_error st src toks _ _ _ b3)
-          | TooDeep o => exact lift_ref st _ _ _ _ _ _ _ _ _ hev (plusP_none st src toks _ _ _ _ b3)
+          | InvalidSyntax o => exact lift_ref _ _ _ _ _ _ _ _ _ hev (plusP_error src toks _ _ _ b3)
+          | TooDeep o => exact lift_ref _ _ _ _ _ _ _ _ _ hev (plusP_none src toks _ _ _ _ b3)
           | TooLarge => exact b3
       | Continue val1 =>
         simp only [unbranch] at hcf1
@@ -118,7 +118,7 @@ theorem compare_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
           have hacc : acc' = [] := (CollectsP.nil_iff c7).mp hids
           subst hacc
           refine ⟨b1, g2.trans b2, trivial, trivial, ⟨c4, c5⟩, ?_⟩
-          exact lift_ref_ev st _ _ _ _ _ _ _ _ hev (plusP_fail st src toks _ _ _ _ (by simpa using c8))
+          exact lift_ref_ev _ _ _ _ _ _ _ _ hev (plusP_fail src toks _ _ _ _ (by simpa using c8))
         · rename_i hne
           have hids : ids ≠ [] := by
             intro h
@@ -194,7 +194,7 @@ theorem compare_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
                   rw [viewOf_nodes hn]; simp [hid]⟩, ⟨hs0, hs1, hs2⟩,
                   ⟨by rw [f3, em, dm]; exact MemoCorrect.grow c4 hsub, by rw [f3, em, dm]; exact c5⟩,
                   .seq [.val (.node av), .list (a' :: rest)],
-                  lift_ref_ev st _ _ _ _ _ _ _ _ hev (plusP_ok st src toks _ _ _ _ _ _ c8
+                  lift_ref_ev _ _ _ _ _ _ _ _ hev (plusP_ok src toks _ _ _ _ _ _ c8
                     (eventually_const (fun n => rfl))),
                   ⟨.compare av (Spec.cmpOps (a' :: rest)) (Spec.cmpExprs (a' :: rest))
                     (Spec.extra (specToks toks) pos.val val1.«end».val), hact _ _ _, ?_⟩⟩

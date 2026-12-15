@@ -36,36 +36,35 @@ theorem parse_capture_pattern_eq : pattern.parse_capture_pattern = viaDescend ca
   rfl
 
 section
-variable (st : Spec.Stubs)
 
-theorem cap_body : (Spec.grammar st).body .capture_pattern = .choice ([] ++ [passAlt .pattern_capture_target]) :=
+theorem cap_body : Spec.pythonGrammar.body .capture_pattern = .choice ([] ++ [passAlt .pattern_capture_target]) :=
   rfl
 
-theorem cap_leftRec : (Spec.grammar st).leftRec .capture_pattern = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem cap_leftRec : Spec.pythonGrammar.leftRec .capture_pattern = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
 theorem cap_action (src : List Nat) (toks : List Spec.Tok) (p q : Nat) (c : Spec.ExprContext) (nm : Spec.Span) :
-    (Spec.grammar st).action src toks .capture_pattern p q (.alt 0 (.seq [.val (.node (.name c nm))])) =
+    Spec.pythonGrammar.action src toks .capture_pattern p q (.alt 0 (.seq [.val (.node (.name c nm))])) =
       .node (.matchAs none (some nm) (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.capturePatternAction]
 
 end
 
-theorem capture_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem capture_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .capture_pattern seeds pos.val)
     (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
-    (hT : RuleSpec st toks src .pattern_capture_target pattern.parse_pattern_capture_target x) :
-    AltSpec st toks src seeds pos captureBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt .pattern_capture_target)) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .capture_pattern pos.val nodes
+    (hT : RuleSpec toks src .pattern_capture_target pattern.parse_pattern_capture_target x) :
+    AltSpec toks src seeds pos captureBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (passAlt .pattern_capture_target)) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .capture_pattern pos.val nodes
         (.alt 0 t) hit) := by
   intro s hg hml hm hms
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt .pattern_capture_target)) = fun n =>
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .pattern_capture_target).bind
-        (kont st (specSrc src) (specToks toks) n [] []) := by
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (passAlt .pattern_capture_target)) = fun n =>
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val .pattern_capture_target).bind
+        (kont (specSrc src) (specToks toks) n [] []) := by
     funext n
-    show SQ st _ _ n [.ref .pattern_capture_target] [] pos.val = _
+    show SQ _ _ n [.ref .pattern_capture_target] [] pos.val = _
     rw [SQ_ref]
   rw [hF]
   unfold captureBody
@@ -81,7 +80,7 @@ theorem capture_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       subst hcf1
       step*
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-      exact ⟨g1, g2, trivial, trivial, trivial, pe_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+      exact ⟨g1, g2, trivial, trivial, trivial, pe_err toks src _ _ _ _ hf _ _ _ _ g6⟩
   | Continue val1 =>
     simp only [unbranch] at hcf1
     subst hcf1
@@ -90,12 +89,12 @@ theorem capture_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none st toks src _ _ _ _ g6⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none toks src _ _ _ _ g6⟩
     | some target =>
       simp only []
       obtain ⟨v1, hsa1, hmv1⟩ := g6
       obtain ⟨h31, h32, h33⟩ := g3
-      obtain ⟨hend, hv⟩ := pt_inv st _ _ pos.val target.«end».val v1 hsa1
+      obtain ⟨hend, hv⟩ := pt_inv _ _ pos.val target.«end».val v1 hsa1
       step with node_range_exact s1 pos target.«end» (by rw [g1.1]; exact hp) hend as ⟨nm, hnm⟩
       step with finish_range toks s1 (.Pattern (.MatchAs none (some nm))) pos target.«end»
         g1 hr (by scalar_tac) h32 as ⟨r4, s4, f1, f2, f3, f4⟩
@@ -113,29 +112,29 @@ theorem capture_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
           .matchAs none (some (Spec.tokSpan (specToks toks) pos.val))
             (Spec.extra (specToks toks) pos.val target.«end».val), ?_, ?_⟩
         · rw [hv]
-          exact cap_action st _ _ _ _ _ _
+          exact cap_action _ _ _ _ _ _
         · rw [extra_range toks pos.val target.«end».val hp hel hs0 hs2, hn, ← hnm']
           exact match_as_cap_means (viewOf s1) id nm _ hid
 
-theorem capture_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem capture_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hT : RuleSpec st toks src .pattern_capture_target pattern.parse_pattern_capture_target x) :
-    RawSpec st toks src .capture_pattern captureBody x := by
+    (hT : RuleSpec toks src .pattern_capture_target pattern.parse_pattern_capture_target x) :
+    RawSpec toks src .capture_pattern captureBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .capture_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (capture_alt st toks src seeds pos x _ (by scalar_tac) hfit he hr hp hT))
-  rw [chain_run st _ _ .capture_pattern pos.val [] (passAlt .pattern_capture_target) (cap_leftRec st)
-    (cap_body st) n]
+  refine raw_of_alt toks src seeds .capture_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (capture_alt toks src seeds pos x _ (by scalar_tac) hfit he hr hp hT))
+  rw [chain_run _ _ .capture_pattern pos.val [] (passAlt .pattern_capture_target) (cap_leftRec)
+    (cap_body) n]
   rfl
 
-theorem parse_capture_pattern_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_capture_pattern_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hT : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .pattern_capture_target pattern.parse_pattern_capture_target c) :
-    RuleSpec st toks src .capture_pattern pattern.parse_capture_pattern b := by
+      RuleSpec toks src .pattern_capture_target pattern.parse_pattern_capture_target c) :
+    RuleSpec toks src .capture_pattern pattern.parse_capture_pattern b := by
   rw [parse_capture_pattern_eq]
-  exact desc_rule_step st toks src .capture_pattern captureBody b
-    (fun c hc => capture_raw_step st toks src hr c (hT c hc))
+  exact desc_rule_step toks src .capture_pattern captureBody b
+    (fun c hc => capture_raw_step toks src hr c (hT c hc))
 
 end seedbed_python.parser

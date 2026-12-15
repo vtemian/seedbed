@@ -73,22 +73,22 @@ theorem parse_or_pattern_eq : pattern.parse_or_pattern = viaDescend orPatternBod
 
 def orPatAlt : Spec.Peg Spec.Rule := .seq [.gather (.tok .Vbar) (.ref .closed_pattern)]
 
-theorem or_pattern_body (st : Spec.Stubs) : (Spec.grammar st).body .or_pattern =
+theorem or_pattern_body : Spec.pythonGrammar.body .or_pattern =
     .choice ([] ++ [orPatAlt]) := rfl
 
-theorem or_pattern_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .or_pattern = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem or_pattern_not_leftRec : Spec.pythonGrammar.leftRec .or_pattern = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem or_pattern_single (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat)
+theorem or_pattern_single (toks : List Spec.Tok) (p q : Nat)
     (items : List (Spec.PTree Spec.Value)) (n : Spec.Node) (h : Spec.nodesOf items = [n]) :
-    (Spec.grammar st).action src toks .or_pattern p q (.alt 0 (.seq [.list items])) = .node n := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.orPatternAction, h]
+    Spec.pythonGrammar.action src toks .or_pattern p q (.alt 0 (.seq [.list items])) = .node n := by
+  simp [grammar_action, Spec.spineAction, Spec.orPatternAction, h]
 
-theorem or_pattern_multi (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat)
+theorem or_pattern_multi (toks : List Spec.Tok) (p q : Nat)
     (items : List (Spec.PTree Spec.Value)) (a b : Spec.Node) (rest : List Spec.Node)
     (h : Spec.nodesOf items = a :: b :: rest) :
-    (Spec.grammar st).action src toks .or_pattern p q (.alt 0 (.seq [.list items])) =
+    Spec.pythonGrammar.action src toks .or_pattern p q (.alt 0 (.seq [.list items])) =
       .node (.matchOr (a :: b :: rest) (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.orPatternAction, h]
+  simp [grammar_action, Spec.spineAction, Spec.orPatternAction, h]
 
 end seedbed_python.parser

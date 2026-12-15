@@ -3,16 +3,16 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem from_mod_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem from_mod_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hfit : SeedsFit .import_from seeds pos.val) (he : EndsEof toks)
     (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hN : RuleSpec st toks src .dotted_name import.parse_dotted_name x)
-    (hL : ListSpec st toks src .import_from_targets import.parse_import_from_targets x)
-    (hT : TargetsSolid toks src st x) :
-    AltSpec st toks src seeds pos fromModFn x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n fromModAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .import_from pos.val nodes (.alt 0 t) hit) := by
+    (hN : RuleSpec toks src .dotted_name import.parse_dotted_name x)
+    (hL : ListSpec toks src .import_from_targets import.parse_import_from_targets x)
+    (hT : TargetsSolid toks src x) :
+    AltSpec toks src seeds pos fromModFn x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n fromModAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .import_from pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold fromModFn
@@ -61,15 +61,15 @@ theorem from_mod_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
       have hadge := dotScan_ge (specToks toks) (toks.val.length + 1) (pos.val + 1) 0
       have hadlt' : ad.val < toks.val.length := by scalar_tac
       have he : EndsEof toks := ⟨h0, hl⟩
-      have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n fromModAlt) = fun n =>
-          (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] ad.val .dotted_name).bind
-            (kont st (specSrc src) (specToks toks) n [.tok .KwImport, .ref .import_from_targets]
+      have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n fromModAlt) = fun n =>
+          (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] ad.val .dotted_name).bind
+            (kont (specSrc src) (specToks toks) n [.tok .KwImport, .ref .import_from_targets]
               [.tok pos.val, .list items]) := by
         funext n
-        show SQ st _ _ n _ [] pos.val = _
+        show SQ _ _ n _ [] pos.val = _
         rw [SQ_tok]
         simp only [hk', ↓reduceIte]
-        rw [SQ_gen st _ _ n _ (by simp [Spec.Peg.isCut])]
+        rw [SQ_gen _ _ n _ (by simp [Spec.Peg.isCut])]
         rw [hstar]
         simp only [Option.bind_some, kont, ← had]
         rw [SQ_ref]
@@ -77,7 +77,7 @@ theorem from_mod_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
       rw [hF]
       step with hN seeds s ad he (SeedsFit.later hfit (by scalar_tac)) hg hadlt' hml hm hms as ⟨r1, s1, h1⟩
       obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-      have hAA := agree_of_agrees (agrees_fuel_le st _ _ .dotted_name _ _ hf _ g6) (Q := fun _ _ => True)
+      have hAA := agree_of_agrees (agrees_fuel_le _ _ .dotted_name _ _ hf _ g6) (Q := fun _ _ => True)
         (fun _ _ _ => trivial)
       step as ⟨cf1, hcf1⟩
       cases cf1 with
@@ -93,7 +93,7 @@ theorem from_mod_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
           cases err with
           | InvalidSyntax o => exact eventually_bind hAA (eventually_const (fun _ => rfl))
           | TooDeep o =>
-            have h0 : Spec.run (Spec.grammar st) (specSrc src) (specToks s.tokens) f [] ad.val
+            have h0 : Spec.run Spec.pythonGrammar (specSrc src) (specToks s.tokens) f [] ad.val
               .dotted_name = none := hAA
             simp only [Agree, resErr, h0, Option.bind_none]
           | TooLarge => exact hAA
@@ -109,9 +109,9 @@ theorem from_mod_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
         | some module =>
           simp only []
           obtain ⟨v, hsa, hmv⟩ := g6
-          obtain ⟨sp, rfl⟩ := dotted_name_specans_name st _ _ _ _ v hsa
+          obtain ⟨sp, rfl⟩ := dotted_name_specans_name _ _ _ _ v hsa
           have hlt2 : ad.val < module.«end».val :=
-            specAns_adv st _ _ .dotted_name ad.val module.«end».val _ (by decide)
+            specAns_adv _ _ .dotted_name ad.val module.«end».val _ (by decide)
               (by rw [specToks_length]; exact Nat.le_of_lt hadlt') hsa
           step with at_kind_spec s1 module.«end» .KwImport
             (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) as ⟨b1, hb1⟩
@@ -142,13 +142,13 @@ theorem from_mod_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
                 refine ⟨m1, g2.trans m2, trivial, trivial, trivial, ?_⟩
                 cases err2 with
                 | InvalidSyntax o =>
-                  exact second_ev st _ _ .dotted_name .import_from_targets ad.val module.«end».val _ .KwImport
+                  exact second_ev _ _ .dotted_name .import_from_targets ad.val module.«end».val _ .KwImport
                     hk3' [] [.tok pos.val, .list items] .error hsa
                     (eventually_bind (ev_run m6) (eventually_const (fun n => by simp [kont, resOf])))
                 | TooDeep o =>
-                  exact second_deep st _ _ .dotted_name .import_from_targets ad.val module.«end».val _ .KwImport
+                  exact second_deep _ _ .dotted_name .import_from_targets ad.val module.«end».val _ .KwImport
                     hk3' [] [.tok pos.val, .list items] f hsa
-                    (run_none_of_parseRule (parseRule_none_le st _ _ hf m6))
+                    (run_none_of_parseRule (parseRule_none_le _ _ hf m6))
                 | TooLarge => exact m6
             | Continue val2 =>
               simp only [unbranch] at hcf2
@@ -159,9 +159,9 @@ theorem from_mod_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
                 step*
                 obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
                 exact ⟨m1, g2.trans m2, trivial, trivial, ⟨m5, m7⟩,
-                  second_ev st _ _ .dotted_name .import_from_targets ad.val module.«end».val _ .KwImport
+                  second_ev _ _ .dotted_name .import_from_targets ad.val module.«end».val _ .KwImport
                     hk3' [] [.tok pos.val, .list items] .fail hsa
-                    (lc_none st toks src .import_from_targets _ _ _ m6)⟩
+                    (lc_none toks src .import_from_targets _ _ _ m6)⟩
               | some targets =>
                 simp only []
                 obtain ⟨vs, hsa2, hmv2⟩ := m6
@@ -202,13 +202,13 @@ theorem from_mod_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
                         by rw [f3, a3]; exact m7⟩,
                       .seq [.tok pos.val, .list items, .val (.node (.name .Load sp)), .tok module.«end».val,
                         .val (.nodes vs)],
-                      second_ev st _ _ .dotted_name .import_from_targets ad.val module.«end».val _ .KwImport
+                      second_ev _ _ .dotted_name .import_from_targets ad.val module.«end».val _ .KwImport
                         hk3' [] [.tok pos.val, .list items] _ hsa
-                        (lc_yes st toks src .import_from_targets _ targets.«end».val vs [] _ _ hsa2
+                        (lc_yes toks src .import_from_targets _ targets.«end».val vs [] _ _ hsa2
                           (fun n => by simp [SQ_nil])),
                       ⟨.importFrom (some sp) vs (Spec.dotCount items)
                         (Spec.extra (specToks toks) pos.val targets.«end».val),
-                        import_from_act0 st _ _ _ _ _ _ _ _ _, ?_⟩⟩
+                        import_from_act0 _ _ _ _ _ _ _ _ _, ?_⟩⟩
                     rw [extra_range toks pos.val targets.«end».val hp hs1 hs0 hs2, hn]
                     obtain ⟨K, hK⟩ := hmv2.grow hgrow
                     have := import_from_means (viewOf s3) id val3

@@ -1,4 +1,4 @@
-import Spec.Spine
+import Spec.Grammar
 
 namespace Spec
 
@@ -1723,36 +1723,11 @@ theorem Rule.advances_body (r : Rule) (h : Rule.advances r = true) :
     (Rule.body r).mayStayW Rule.advances = false := by
   cases r <;> decide +kernel
 
-structure Stubs where
-  body : Rule → Peg Rule
-  leftRec : Rule → Bool
-  leader : Rule → Option Rule
-  action : List Nat → List Tok → Rule → Nat → Nat → PTree Value → Value
-  advancing : ∀ r, r.isStub = true → Rule.advances r = true → (body r).mayStayW Rule.advances = false
-
-def grammar (s : Stubs) : Grammar Rule Value where
-  body := spine s.body
-  leftRec r := if r.isStub then s.leftRec r else r.leftRecursive
-  leader r := if r.isStub then s.leader r else r.leader
-  action src toks r p q t := if r.isStub then s.action src toks r p q t else spineAction src toks r p q t
-
-def noMatchStubs : Stubs where
-  body := noMatchBodies
-  leftRec _ := false
-  leader _ := none
-  action _ _ _ _ _ _ := .none
-  advancing _ _ _ := rfl
-
-def stubbedGrammar : Grammar Rule Value := grammar noMatchStubs
-
-def pegenStubs : Stubs where
+def pythonGrammar : Grammar Rule Value where
   body := Rule.body
   leftRec := Rule.leftRecursive
   leader := Rule.leader
-  action _ _ _ _ _ _ := .none
-  advancing r _ h := Rule.advances_body r h
-
-def pythonGrammar : Grammar Rule Value := grammar pegenStubs
+  action := spineAction
 
 def fuelBound (tokens : Nat) : Nat := (tokens + 1) * Rule.count
 
@@ -1768,8 +1743,8 @@ def endsWithEndOfFile (toks : List Tok) : Bool :=
   | some t => decide (t.kind = .EndOfFile)
   | none => false
 
-def parseFile (s : Stubs) (src : List Nat) (raw : List Tok) (fuel : Nat) : Option (Outcome Value) :=
+def parseFile (src : List Nat) (raw : List Tok) (fuel : Nat) : Option (Outcome Value) :=
   let toks := raw.filter isSignificant
-  if endsWithEndOfFile toks then parseRule (grammar s) src toks fuel .file 0 else some .noMatch
+  if endsWithEndOfFile toks then parseRule pythonGrammar src toks fuel .file 0 else some .noMatch
 
 end Spec

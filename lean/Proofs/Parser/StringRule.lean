@@ -163,25 +163,25 @@ theorem parse_string_eq : string.parse_string = viaDescend stringBody := by
 
 def stringAlt : Spec.Peg Spec.Rule := .seq [.tok .String]
 
-theorem string_body (st : Spec.Stubs) : (Spec.grammar st).body .string = .choice ([] ++ [stringAlt]) := rfl
+theorem string_body : Spec.pythonGrammar.body .string = .choice ([] ++ [stringAlt]) := rfl
 
-theorem string_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .string = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem string_not_leftRec : Spec.pythonGrammar.leftRec .string = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem string_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q a : Nat) :
-    (Spec.grammar st).action src toks .string p q (.alt 0 (.seq [.tok a])) =
+theorem string_action (toks : List Spec.Tok) (p q a : Nat) :
+    Spec.pythonGrammar.action src toks .string p q (.alt 0 (.seq [.tok a])) =
       .node (.constant (Spec.stringKind src (Spec.tokSpan toks a)) (Spec.tokSpan toks a)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.stringAction]
+  simp [grammar_action, Spec.spineAction, Spec.stringAction]
 
 theorem kind_string (k : token.TokenKind) :
     k.read_discriminant = token.TokenKind.String.read_discriminant ↔ k = .String := by
   cases k <;> simp [token.TokenKind.read_discriminant]
 
-theorem string_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem string_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length) :
-    AltSpec st toks src seeds pos stringBody y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n stringAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .string pos.val nodes (.alt 0 t) hit) := by
+    AltSpec toks src seeds pos stringBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n stringAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .string pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold stringBody
@@ -244,17 +244,17 @@ theorem string_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [cx, stringAlt, Spec.exec, Spec.execSeq, hk'])⟩
 
-theorem string_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (hr : Room toks) (x : Usize) : RawSpec st toks src .string stringBody x := by
+theorem string_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (x : Usize) : RawSpec toks src .string stringBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .string _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _ (string_alt st toks src seeds pos x _ he hr hp))
-  rw [chain_run st _ _ .string pos.val [] stringAlt (string_not_leftRec st) (string_body st) n]
+  refine raw_of_alt toks src seeds .string _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _ (string_alt toks src seeds pos x _ he hr hp))
+  rw [chain_run _ _ .string pos.val [] stringAlt (string_not_leftRec) (string_body) n]
   rfl
 
-theorem parse_string_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (b : Usize) (hr : Room toks) : RuleSpec st toks src .string string.parse_string b := by
+theorem parse_string_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (b : Usize) (hr : Room toks) : RuleSpec toks src .string string.parse_string b := by
   rw [parse_string_eq]
-  exact desc_rule_step st toks src .string stringBody b (fun c hc => string_raw_step st toks src hr c)
+  exact desc_rule_step toks src .string stringBody b (fun c hc => string_raw_step toks src hr c)
 
 end seedbed_python.parser

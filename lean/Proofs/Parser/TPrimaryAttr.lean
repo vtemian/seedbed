@@ -42,11 +42,11 @@ theorem tp_attribute_eq : target.t_primary_attribute = seedThen .TPrimary attrTa
   rw [parse_tprimary_eq]
   rfl
 
-theorem attr_tailP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem attr_tailP_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (he : EndsEof toks) (hr : Room toks) (hf : f ≤ x.val / 2)
-    (hL : LookaheadSpec st toks src x) :
-    TailSpec st toks src seeds pos x [.tok .Dot, .tok .Name, .ahead (.ref .t_lookahead)] attrTailP f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .t_primary pos.val nodes (.alt 0 t) hit) := by
+    (hL : LookaheadSpec toks src x) :
+    TailSpec toks src seeds pos x [.tok .Dot, .tok .Name, .ahead (.ref .t_lookahead)] attrTailP f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .t_primary pos.val nodes (.alt 0 t) hit) := by
   intro hlater s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   have ht := hg.1
   unfold attrTailP
@@ -69,20 +69,20 @@ theorem attr_tailP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       have hlt2' : i.val < toks.val.length := by rw [← ht]; exact hlt2
       have hnext := next_lt_at he ht hlt2 hk2 (by simp)
       have hi1lt : i1.val < toks.val.length := by scalar_tac
-      have hF : ∀ n, SQ st (specSrc src) (specToks toks) n [.tok .Dot, .tok .Name, .ahead (.ref .t_lookahead)]
+      have hF : ∀ n, SQ (specSrc src) (specToks toks) n [.tok .Dot, .tok .Name, .ahead (.ref .t_lookahead)]
           [.val (.node lv)] left.«end».val =
-          (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] i1.val .t_lookahead).bind
+          (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] i1.val .t_lookahead).bind
             (aheadK (.seq [.val (.node lv), .tok left.«end».val, .tok (left.«end».val + 1), .empty]) i1.val) := by
         intro n
         rw [hiq] at hk2'
         simp only [SQ_tok, hk', hk2', ↓reduceIte, SQ_ahead, h1q, List.cons_append, List.nil_append]
-      have hfun : (fun n => SQ st (specSrc src) (specToks toks) n
+      have hfun : (fun n => SQ (specSrc src) (specToks toks) n
           [.tok .Dot, .tok .Name, .ahead (.ref .t_lookahead)] [.val (.node lv)] left.«end».val) = fun n =>
-          (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] i1.val .t_lookahead).bind
+          (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] i1.val .t_lookahead).bind
             (aheadK (.seq [.val (.node lv), .tok left.«end».val, .tok (left.«end».val + 1), .empty]) i1.val) :=
         funext hF
       rw [hfun]
-      step with followed_spec st toks src x hL seeds s i1 he (hlater _ _ (by scalar_tac)) hg hi1lt hml hm hms
+      step with followed_spec toks src x hL seeds s i1 he (hlater _ _ (by scalar_tac)) hg hi1lt hml hm hms
         as ⟨r1, s1, g1, g2, g5, g6, g7⟩
       step as ⟨cf1, hcf1⟩
       cases cf1 with
@@ -94,7 +94,7 @@ theorem attr_tailP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
           subst hcf1
           step*
           obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-          exact ⟨g1, g2, trivial, trivial, trivial, ak_err st toks src _ _ _ hf _ _ _ _ g6⟩
+          exact ⟨g1, g2, trivial, trivial, trivial, ak_err toks src _ _ _ hf _ _ _ _ g6⟩
       | Continue val1 =>
         simp only [unbranch] at hcf1
         subst hcf1
@@ -103,7 +103,7 @@ theorem attr_tailP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
           simp only [Bool.false_eq_true, ↓reduceIte]
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-          exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, ak_none st toks src _ _ _ g6⟩
+          exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, ak_none toks src _ _ _ g6⟩
         | true =>
           simp only [↓reduceIte]
           obtain ⟨w', q2, hsa⟩ := g6
@@ -127,8 +127,8 @@ theorem attr_tailP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
             refine ⟨f1, g2.trans f2, ⟨by scalar_tac, hle, by rw [viewOf_nodes hn]; simp [hid]⟩,
               ⟨by scalar_tac, hel, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.val (.node lv), .tok left.«end».val, .tok (left.«end».val + 1), .empty],
-              ak_some st toks src _ _ _ _ _ hsa, ⟨.attribute lv (Spec.tokSpan (specToks toks) (left.«end».val + 1))
-                .Load (Spec.extra (specToks toks) pos.val i1.val), tp_attr_action st _ _ _ _ _ _ _, ?_⟩⟩
+              ak_some toks src _ _ _ _ _ hsa, ⟨.attribute lv (Spec.tokSpan (specToks toks) (left.«end».val + 1))
+                .Load (Spec.extra (specToks toks) pos.val i1.val), tp_attr_action _ _ _ _ _ _ _, ?_⟩⟩
             rw [extra_range toks pos.val i1.val hpl hel (by scalar_tac) hs2, ← hiq,
               tokspan_eq toks i.val hlt2', hn]
             rw [← htr]

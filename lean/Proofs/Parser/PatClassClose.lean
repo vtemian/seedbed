@@ -44,10 +44,10 @@ def closeS (s1 : Parser) (pos : Usize) (cls : tree.NodeId) (a : Usize)
       let i ← e + 1#usize
       pattern.class_node s1 pos i cls arguments))
 
-theorem close_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem close_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (f : Nat) (Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop)
     (s1 : Parser) (hg : Good toks s1) (hr : Room toks) (he : EndsEof toks)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms : MemoSolid toks s1.memo.val) (a : Usize) (hpa : pos.val ≤ a.val)
     (cls : tree.NodeId) (arguments : pattern.ClassArguments) (acc : List (Spec.PTree Spec.Value))
     (cn : Spec.Node) (pn vn : List Spec.Node) (kn : List (Option Spec.Node))
@@ -59,16 +59,16 @@ theorem close_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
       Means nodes id (.matchClass cn pn (Spec.keywordNames kn) vn
         (Spec.extra (specToks toks) pos.val (e + 1))) →
       Q nodes (.seq (acc ++ [.opt (o.map Spec.PTree.tok)] ++ [.tok e])) ⟨id, i⟩) :
-    closeS s1 pos cls a arguments ⦃ r s' => AltPost st toks src seeds pos
-      (fun n => SQ st (specSrc src) (specToks toks) n [.opt (.tok .Comma), .tok .Rpar] acc a.val) f Q s1 r s' ⦄ := by
+    closeS s1 pos cls a arguments ⦃ r s' => AltPost toks src seeds pos
+      (fun n => SQ (specSrc src) (specToks toks) n [.opt (.tok .Comma), .tok .Rpar] acc a.val) f Q s1 r s' ⦄ := by
   unfold closeS
-  refine optS_at st toks src seeds pos f Q .Comma disc_comma s1 hg a a.val rfl _ _ _ ?_ ?_
+  refine optS_at toks src seeds pos f Q .Comma disc_comma s1 hg a a.val rfl _ _ _ ?_ ?_
   · intro e he' hkc
-    refine tokS_at st toks src seeds pos f Q .Rpar disc_rpar (by simp) he s1 hg hm hms e _ he' _ _ _ ?_
+    refine tokS_at toks src seeds pos f Q .Rpar disc_rpar (by simp) he s1 hg hm hms e _ he' _ _ _ ?_
     intro hkR hlt2
     obtain ⟨hel, hkind⟩ := nonlayout_at toks e.val .Rpar hkR (by simp [Spec.isLayoutKind])
     step as ⟨i2, hi2⟩
-    refine final_post st toks src seeds pos f Q s1 s1 _ e _ _
+    refine final_post toks src seeds pos f Q s1 s1 _ e _ _
       (.matchClass cn pn (Spec.keywordNames kn) vn (Spec.extra (specToks toks) pos.val (e.val + 1)))
       rfl (Grow.refl _) hm hms (by scalar_tac) hel hkind ?_ ?_
     · intro nodes id i' hi2' hmeans
@@ -78,11 +78,11 @@ theorem close_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
       rintro ⟨r, s'⟩ ⟨a1, a2, a3, a4⟩
       exact ⟨a1, a2, a3, a4⟩
   · intro e he' hkc
-    refine tokS_at st toks src seeds pos f Q .Rpar disc_rpar (by simp) he s1 hg hm hms e _ he' _ _ _ ?_
+    refine tokS_at toks src seeds pos f Q .Rpar disc_rpar (by simp) he s1 hg hm hms e _ he' _ _ _ ?_
     intro hkR hlt2
     obtain ⟨hel, hkind⟩ := nonlayout_at toks e.val .Rpar hkR (by simp [Spec.isLayoutKind])
     step as ⟨i2, hi2⟩
-    refine final_post st toks src seeds pos f Q s1 s1 _ e _ _
+    refine final_post toks src seeds pos f Q s1 s1 _ e _ _
       (.matchClass cn pn (Spec.keywordNames kn) vn (Spec.extra (specToks toks) pos.val (e.val + 1)))
       rfl (Grow.refl _) hm hms (by scalar_tac) hel hkind ?_ ?_
     · intro nodes id i' hi2' hmeans

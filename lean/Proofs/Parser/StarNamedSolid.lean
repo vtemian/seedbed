@@ -4,13 +4,13 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem star_named_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem star_named_solid_body (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (pos y : Usize)
     (hfit : SeedsFit .star_named_expression seeds pos.val) (he : EndsEof toks)
     (hp : pos.val < toks.val.length)
-    (hS : RuleSpec st toks src .star_named_expression expression.parse_star_named_expression y)
+    (hS : RuleSpec toks src .star_named_expression expression.parse_star_named_expression y)
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     starNamedExpressionsBody src s pos y ⦃ r _ => SolidEndL toks r ⦄ := by
   unfold starNamedExpressionsBody
@@ -44,8 +44,8 @@ theorem star_named_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec token.Toke
       obtain ⟨items0, e0⟩ := q0
       simp only [] at hq0 hq0i
       subst hq0
-      step with star_gather_step st toks src seeds hr y (y.val / 2) first.«end»
-        (fun e he' => tok_then_alt st toks src seeds .Comma .star_named_expression
+      step with star_gather_step toks src seeds hr y (y.val / 2) first.«end»
+        (fun e he' => tok_then_alt toks src seeds .Comma .star_named_expression
           expression.parse_star_named_expression e y (y.val / 2)
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) he (Nat.le_refl _)
           (SeedsFit.later hfit (by scalar_tac)) hS) s1 first (.val (.node av)) items0 hq0i (Nat.le_refl _)
@@ -73,18 +73,18 @@ theorem star_named_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec token.Toke
         obtain rfl := ‹_ = core.result.Result.Ok (some _)›
         exact o1
 
-def StarSolid (toks : alloc.vec.Vec token.Token) (src : Slice U8) (st : Spec.Stubs) (b : Usize) : Prop :=
+def StarSolid (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) : Prop :=
   ∀ seeds s pos, EndsEof toks → SeedsFit .star_named_expressions seeds pos.val → Good toks s →
     pos.val < toks.val.length → s.memo.val.length = toks.val.length →
-    MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+    MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
     expression.parse_star_named_expressions src s pos b ⦃ r _ => SolidEndL toks r ⦄
 
-theorem star_named_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem star_named_solid_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .star_named_expression expression.parse_star_named_expression c) :
-    StarSolid toks src st b := by
+      RuleSpec toks src .star_named_expression expression.parse_star_named_expression c) :
+    StarSolid toks src b := by
   intro seeds s pos he hfit hg hp hml hm hms
   rw [parse_star_named_expressions_eq]
   by_cases hb : b.val = 0
@@ -92,7 +92,7 @@ theorem star_named_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Toke
     rintro ⟨r, s1⟩ ⟨rfl, o, rfl⟩
     exact trivial
   · refine viaDescendL_pos starNamedExpressionsBody src s pos b (by scalar_tac) (fun y hy => ?_)
-    exact star_named_solid_body st toks src seeds hr pos y (SeedsFit.lower hfit (by decide)) he hp
+    exact star_named_solid_body toks src seeds hr pos y (SeedsFit.lower hfit (by decide)) he hp
       (hS y hy) s hg hml hm hms
 
 end seedbed_python.parser

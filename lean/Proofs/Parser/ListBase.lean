@@ -97,22 +97,22 @@ theorem agreeV_bind {Fa : Nat → Option (Spec.Res Spec.Value)}
   | .Err .TooLarge, h2 => exact h2
 
 
-def AltPostV (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+def AltPostV (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (F : Nat → Option (Spec.Res Spec.Value)) (f : Nat)
     (Q : View → Spec.PTree Spec.Value → Hit (alloc.vec.Vec tree.NodeId) → Prop) (s : Parser)
     (r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError) (s' : Parser) : Prop :=
   Good toks s' ∧ Grow s s' ∧ HitOkL toks pos s' r ∧ SolidL toks r ∧
-    IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+    IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
       MemoSolid toks s'.memo.val) ∧
     AgreeV F f (Q (viewOf s')) (viewOf s').Big r
 
-def AltSpecV (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+def AltSpecV (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (g : ListFn) (x : Usize) (F : Nat → Option (Spec.Res Spec.Value)) (f : Nat)
     (Q : View → Spec.PTree Spec.Value → Hit (alloc.vec.Vec tree.NodeId) → Prop) : Prop :=
   ∀ s, Good toks s → s.memo.val.length = toks.val.length →
-    MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+    MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
-    g src s pos x ⦃ r s' => AltPostV st toks src seeds pos F f Q s r s' ⦄
+    g src s pos x ⦃ r s' => AltPostV toks src seeds pos F f Q s r s' ⦄
 
 def orElseV (f0 fr : ListFn) : ListFn := fun src s pos x => do
   let (r, s1) ← f0 src s pos x
@@ -128,12 +128,12 @@ def orElseV (f0 fr : ListFn) : ListFn := fun src s pos x => do
         (Option (Hit (alloc.vec.Vec tree.NodeId))) (core.convert.FromSame error.ParseError) residual
     ok (r1, s1)
 
-theorem orElseV_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem orElseV_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f0 fr : ListFn) (F0 Fr : Nat → Option (Spec.Res Spec.Value)) (f i : Nat)
     (Q : View → Spec.PTree Spec.Value → Hit (alloc.vec.Vec tree.NodeId) → Prop) (hm : Mono F0)
-    (h0 : AltSpecV st toks src seeds pos f0 x F0 f (fun nodes t hit => Q nodes (.alt i t) hit))
-    (hr : AltSpecV st toks src seeds pos fr x Fr f Q) :
-    AltSpecV st toks src seeds pos (orElseV f0 fr) x (fun n => (F0 n).bind (chooseNext i (Fr n))) f Q := by
+    (h0 : AltSpecV toks src seeds pos f0 x F0 f (fun nodes t hit => Q nodes (.alt i t) hit))
+    (hr : AltSpecV toks src seeds pos fr x Fr f Q) :
+    AltSpecV toks src seeds pos (orElseV f0 fr) x (fun n => (F0 n).bind (chooseNext i (Fr n))) f Q := by
   intro s hg hml hm' hms
   unfold orElseV
   step with h0 s hg hml hm' hms as ⟨r1, s1, h1⟩
@@ -162,11 +162,11 @@ theorem orElseV_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
       obtain ⟨b1, b2, b3, b4, b5, b6⟩ := h2
       exact ⟨b1, a2.trans b2, b3, b4, b5, agreeV_next hm a6 b6⟩
 
-theorem last_specV (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem last_specV (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (g : ListFn) (F : Nat → Option (Spec.Res Spec.Value)) (f i : Nat)
     (Q : View → Spec.PTree Spec.Value → Hit (alloc.vec.Vec tree.NodeId) → Prop)
-    (h : AltSpecV st toks src seeds pos g x F f (fun nodes t hit => Q nodes (.alt i t) hit)) :
-    AltSpecV st toks src seeds pos g x (fun n => (F n).bind (chooseNext i (some .fail))) f Q := by
+    (h : AltSpecV toks src seeds pos g x F f (fun nodes t hit => Q nodes (.alt i t) hit)) :
+    AltSpecV toks src seeds pos g x (fun n => (F n).bind (chooseNext i (some .fail))) f Q := by
   intro s hg hml hm hms
   refine WP.spec_mono (h s hg hml hm hms) ?_
   rintro ⟨r, s1⟩ ⟨a1, a2, a3, a4, a5, a6⟩

@@ -36,27 +36,27 @@ def tryStmtOf : Bool → tree.NodeList → tree.NodeList → tree.NodeList → t
   | false, b, h, o, f => .Try b h o f
   | true, b, h, o, f => .TryStar b h o f
 
-theorem try_body (st : Spec.Stubs) : (Spec.grammar st).body .try_stmt =
+theorem try_body : Spec.pythonGrammar.body .try_stmt =
     .choice ([tryAlt0, tryAltN .except_block] ++ [tryAltN .except_star_block]) := rfl
 
-theorem try_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .try_stmt = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem try_not_leftRec : Spec.pythonGrammar.leftRec .try_stmt = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem try_actions0 (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (a b : Nat)
+theorem try_actions0 (src : List Nat) (toks : List Spec.Tok) (a b : Nat)
     (bs fs : List Spec.Node) (p e : Nat) :
-    (Spec.grammar st).action src toks .try_stmt p e
+    Spec.pythonGrammar.action src toks .try_stmt p e
       (.alt 0 (.seq [.tok a, .tok b, .val (.nodes bs), .val (.nodes fs)])) =
       .node (.tryStmt bs [] [] fs (Spec.extra toks p e)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.tryStmtAction]
+  simp [grammar_action, Spec.spineAction, Spec.tryStmtAction]
 
-theorem try_actionsN (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (star : Bool) (a b : Nat)
+theorem try_actionsN (src : List Nat) (toks : List Spec.Tok) (star : Bool) (a b : Nat)
     (bs : List Spec.Node) (items : List (Spec.PTree Spec.Value)) (oo fo : Option (List Spec.Node))
     (p e : Nat) :
-    (Spec.grammar st).action src toks .try_stmt p e
+    Spec.pythonGrammar.action src toks .try_stmt p e
       (.alt (tryIdx star) (.seq [.tok a, .tok b, .val (.nodes bs), .list items, optT oo, optT fo])) =
       .node (tryNode star bs (Spec.nodesOf items) (oo.getD []) (fo.getD []) (Spec.extra toks p e)) := by
   cases star <;> cases oo <;> cases fo <;>
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.tryStmtAction,
+  simp [grammar_action, Spec.spineAction, Spec.tryStmtAction,
     Spec.orelseOf, optT, tryNode, tryIdx]
 
 theorem try_means (star : Bool) (l : View) (id : tree.NodeId) (bl hl ol fl : tree.NodeList)

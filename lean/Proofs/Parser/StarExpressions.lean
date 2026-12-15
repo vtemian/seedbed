@@ -21,10 +21,10 @@ theorem optional_comma (s : Parser) (e : Usize) :
     exact fun h => hb (hbb.mpr h)
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem sq_opt_tok (n : Nat) (k : token.TokenKind) (acc : List (Spec.PTree Spec.Value)) (e : Nat) :
-    SQ st src toks n [.opt (.tok k)] acc e =
+    SQ src toks n [.opt (.tok k)] acc e =
       if Spec.kindAt toks e = some k then some (.ok (.seq (acc ++ [.opt (some (.tok e))])) (e + 1))
       else some (.ok (.seq (acc ++ [.opt none])) e) := by
   simp only [SQ, Spec.execSeq, Spec.exec]
@@ -32,20 +32,20 @@ theorem sq_opt_tok (n : Nat) (k : token.TokenKind) (acc : List (Spec.PTree Spec.
 
 end
 
-def plusKR (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n : Nat)
+def plusKR (src : List Nat) (toks : List Spec.Tok) (n : Nat)
     (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value)) :
     Spec.Res Spec.Value → Option (Spec.Res Spec.Value)
-  | .ok t q => SQ st src toks n rest (acc ++ [t]) q
+  | .ok t q => SQ src toks n rest (acc ++ [t]) q
   | .fail => some .fail
   | .cutFail => some .fail
   | .error => some .error
 
-theorem sq_plus_rest (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+theorem sq_plus_rest (src : Slice U8) (toks : alloc.vec.Vec token.Token)
     (k : token.TokenKind) (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule)) (n : Nat)
     (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
-    SQ st (specSrc src) (specToks toks) n (.plus (preAlt k N) :: rest) acc q =
-      ((Spec.iterate (StepF st src toks k N n) (toks.val.length + 1) q []).map Spec.plusRes).bind
-        (plusKR st (specSrc src) (specToks toks) n rest acc) := by
+    SQ (specSrc src) (specToks toks) n (.plus (preAlt k N) :: rest) acc q =
+      ((Spec.iterate (StepF src toks k N n) (toks.val.length + 1) q []).map Spec.plusRes).bind
+        (plusKR (specSrc src) (specToks toks) n rest acc) := by
   have hl : (specToks toks).length = toks.val.length := by simp [specToks]
   simp only [SQ, Spec.execSeq, Spec.exec, hl]
   congr 1
@@ -82,9 +82,9 @@ theorem iterate_list_end {V : Type} (stp : Nat → Option (Spec.Res V)) :
         simp only [hs, Option.bind_some, Option.some.injEq, Spec.Res.ok.injEq, Spec.PTree.list.injEq] at h
         left; exact ⟨h.1.symm, h.2.symm⟩
 
-theorem iterAns_nil_end (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+theorem iterAns_nil_end (src : Slice U8) (toks : alloc.vec.Vec token.Token)
     (k : token.TokenKind) (N : Spec.Rule) (e e' : Nat)
-    (h : IterAns (StepF st src toks k N) toks.val.length [] e (.ok (.list []) e')) : e' = e := by
+    (h : IterAns (StepF src toks k N) toks.val.length [] e (.ok (.list []) e')) : e' = e := by
   obtain ⟨n₀, hn⟩ := h
   have h1 := hn n₀ (toks.val.length - e + 1) (Nat.le_refl _) (Nat.lt_succ_self _)
   rcases iterate_list_end _ _ _ _ _ _ h1 with ⟨-, h2⟩ | h2
@@ -92,13 +92,13 @@ theorem iterAns_nil_end (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec
   · exact absurd h2 (by simp)
 
 section
-variable (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+variable (src : Slice U8) (toks : alloc.vec.Vec token.Token)
   (k : token.TokenKind) (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
   (acc : List (Spec.PTree Spec.Value))
 
 theorem plusR_fail (q e : Nat)
-    (h : IterAns (StepF st src toks k N) toks.val.length [] q (.ok (.list []) e)) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (.plus (preAlt k N) :: rest) acc q) .fail := by
+    (h : IterAns (StepF src toks k N) toks.val.length [] q (.ok (.list []) e)) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (.plus (preAlt k N) :: rest) acc q) .fail := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
   beta_reduce
@@ -107,9 +107,9 @@ theorem plusR_fail (q e : Nat)
 
 theorem plusR_ok (q e : Nat) (a : Spec.PTree Spec.Value) (rs : List (Spec.PTree Spec.Value))
     {x : Spec.Res Spec.Value}
-    (h : IterAns (StepF st src toks k N) toks.val.length [] q (.ok (.list (a :: rs)) e))
-    (hr : Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list (a :: rs)]) e) x) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (.plus (preAlt k N) :: rest) acc q) x := by
+    (h : IterAns (StepF src toks k N) toks.val.length [] q (.ok (.list (a :: rs)) e))
+    (hr : Eventually (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list (a :: rs)]) e) x) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (.plus (preAlt k N) :: rest) acc q) x := by
   obtain ⟨n₀, hn⟩ := h
   obtain ⟨m₀, hm⟩ := hr
   refine ⟨max n₀ m₀, fun n hn' => ?_⟩
@@ -118,25 +118,25 @@ theorem plusR_ok (q e : Nat) (a : Spec.PTree Spec.Value) (rs : List (Spec.PTree 
   simp only [Spec.plusRes, Option.map_some, Option.bind_some, plusKR]
   exact hm n (by scalar_tac)
 
-theorem plusR_error (q : Nat) (h : IterAns (StepF st src toks k N) toks.val.length [] q .error) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (.plus (preAlt k N) :: rest) acc q) .error := by
+theorem plusR_error (q : Nat) (h : IterAns (StepF src toks k N) toks.val.length [] q .error) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (.plus (preAlt k N) :: rest) acc q) .error := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
   beta_reduce
   rw [sq_plus_rest, hn n (toks.val.length + 1) hn' (by scalar_tac)]
   simp [Spec.plusRes, plusKR]
 
-theorem plusR_none (q f : Nat) (h : IterNone (StepF st src toks k N) f [] q) :
-    SQ st (specSrc src) (specToks toks) f (.plus (preAlt k N) :: rest) acc q = none := by
+theorem plusR_none (q f : Nat) (h : IterNone (StepF src toks k N) f [] q) :
+    SQ (specSrc src) (specToks toks) f (.plus (preAlt k N) :: rest) acc q = none := by
   rw [sq_plus_rest, h (toks.val.length + 1)]
   rfl
 
 end
 
-theorem opt_comma_ev (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+theorem opt_comma_ev (src : List Nat) (toks : List Spec.Tok)
     (acc : List (Spec.PTree Spec.Value)) (e e2 : Nat)
     (h : (Spec.kindAt toks e = some .Comma ∧ e2 = e + 1) ∨ (Spec.kindAt toks e ≠ some .Comma ∧ e2 = e)) :
-    ∃ o, Eventually (fun n => SQ st src toks n [.opt (.tok .Comma)] acc e) (.ok (.seq (acc ++ [.opt o])) e2) := by
+    ∃ o, Eventually (fun n => SQ src toks n [.opt (.tok .Comma)] acc e) (.ok (.seq (acc ++ [.opt o])) e2) := by
   rcases h with ⟨hk, rfl⟩ | ⟨hk, rfl⟩
   · exact ⟨some (.tok e), eventually_const (fun n => by rw [sq_opt_tok]; simp [hk])⟩
   · exact ⟨none, eventually_const (fun n => by rw [sq_opt_tok]; simp [hk])⟩

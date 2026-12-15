@@ -31,19 +31,19 @@ theorem star_loop_unfold (src : Slice U8) (s : Parser) (y : Usize) (q : Sequence
   | false => simp [no_match, core.result.Result.Insts.CoreOpsTry.branch]
   | true => simp; rfl
 
-theorem star_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem star_loop_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (y : Usize) (f : Nat) (pos0 : Usize)
     (hI : ∀ e : Usize, pos0.val ≤ e.val →
-      AltSpec st toks src seeds e (tokThen .Comma expression.parse_star_named_expression) y
-        (fun n => cx st (specSrc src) (specToks toks) e.val n (preAlt .Comma .star_named_expression))
+      AltSpec toks src seeds e (tokThen .Comma expression.parse_star_named_expression) y
+        (fun n => cx (specSrc src) (specToks toks) e.val n (preAlt .Comma .star_named_expression))
         f (SepQ e.val)) :
     ∀ (n : Nat) (s : Parser) (q : Sequence) (acc : List (Spec.PTree Spec.Value)),
       toks.val.length - q.«end».val < n → pos0.val ≤ q.«end».val → SeqOk toks q →
       SolidEnd toks q.«end».val → Good toks s → s.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
       MemoSolid toks s.memo.val →
       expression.repeat_star_named_expression_loop src s y q ⦃ r s' =>
-        Good toks s' ∧ Grow s s' ∧ RepPost st toks src seeds .Comma .star_named_expression f q acc s' r ⦄ := by
+        Good toks s' ∧ Grow s s' ∧ RepPost toks src seeds .Comma .star_named_expression f q acc s' r ⦄ := by
   intro n
   induction n with
   | zero =>
@@ -78,13 +78,13 @@ theorem star_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         step*
         refine ⟨a1, a2, hq, Nat.le_refl _, hse, a5.1, a5.2, [], [], by simp, fun h => absurd rfl h, .nil, ?_⟩
         rw [List.append_nil]
-        exact iterAns_fail (StepF st src toks .Comma .star_named_expression) a6
+        exact iterAns_fail (StepF src toks .Comma .star_named_expression) a6
       | some hit =>
         simp only []
         obtain ⟨t, hev, v, htv, hmv⟩ := a6
         obtain ⟨h1, h2, h3⟩ := a3
         subst htv
-        have hev' : Eventually (fun n => StepF st src toks .Comma .star_named_expression n q.«end».val) (.ok _ hit.«end».val) := hev
+        have hev' : Eventually (fun n => StepF src toks .Comma .star_named_expression n q.«end».val) (.ok _ hit.«end».val) := hev
         obtain ⟨hq1, hq2⟩ := hq
         have hr2 := hr.2
         split
@@ -110,31 +110,31 @@ theorem star_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
               exact iterAns_next _ hev' hgt' h2 c8
           | .Err (.InvalidSyntax _), c => exact iterAns_next _ hev' hgt' h2 c
           | .Err (.TooDeep _), c =>
-            exact iterNone_next _ (cx_mono st (specSrc src) (specToks toks) q.«end».val (preAlt .Comma .star_named_expression)) hev' hgt' c
+            exact iterNone_next _ (cx_mono (specSrc src) (specToks toks) q.«end».val (preAlt .Comma .star_named_expression)) hev' hgt' c
           | .Err .TooLarge, c => exact c
         · rename_i hle
           step*
           refine ⟨a1, a2, ⟨hq1, hq2⟩, Nat.le_refl _, hse, a5.1, a5.2, [], [], by simp, fun h => absurd rfl h, .nil, ?_⟩
           rw [List.append_nil]
-          exact iterAns_noprog (StepF st src toks .Comma .star_named_expression) hev' (by scalar_tac)
+          exact iterAns_noprog (StepF src toks .Comma .star_named_expression) hev' (by scalar_tac)
 
 
-theorem star_gather_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem star_gather_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (y : Usize) (f : Nat) (pos0 : Usize)
     (hI : ∀ e : Usize, pos0.val ≤ e.val →
-      AltSpec st toks src seeds e (tokThen .Comma expression.parse_star_named_expression) y
-        (fun n => cx st (specSrc src) (specToks toks) e.val n (preAlt .Comma .star_named_expression))
+      AltSpec toks src seeds e (tokThen .Comma expression.parse_star_named_expression) y
+        (fun n => cx (specSrc src) (specToks toks) e.val n (preAlt .Comma .star_named_expression))
         f (SepQ e.val))
     (s : Parser) (first : Hit tree.NodeId) (t0 : Spec.PTree Spec.Value) (items0 : alloc.vec.Vec tree.NodeId)
     (hi0 : items0.val = [first.value]) (hpe : pos0.val ≤ first.«end».val)
     (hq : first.«end».val ≤ toks.val.length) (hse : SolidEnd toks first.«end».val) (hgd : Good toks s)
     (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     expression.repeat_star_named_expression src s y ⟨items0, first.«end»⟩ ⦃ r s' =>
-      Good toks s' ∧ Grow s s' ∧ GPost st toks src seeds .Comma .star_named_expression f first t0 s' r ⦄ := by
+      Good toks s' ∧ Grow s s' ∧ GPost toks src seeds .Comma .star_named_expression f first t0 s' r ⦄ := by
   unfold expression.repeat_star_named_expression
-  refine WP.spec_mono (star_loop_step st toks src seeds hr y f pos0 hI (toks.val.length - first.«end».val + 1)
+  refine WP.spec_mono (star_loop_step toks src seeds hr y f pos0 hI (toks.val.length - first.«end».val + 1)
     s ⟨items0, first.«end»⟩ [] (by simp only []; scalar_tac) hpe
     (by unfold SeqOk; simp only [hi0]; exact ⟨hq, by simp⟩) hse hgd hml hm hms) ?_
   rintro ⟨r, s1⟩ ⟨a1, a2, a3⟩
@@ -145,14 +145,14 @@ theorem star_gather_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
     refine ⟨c1, c2, c3, c4, c5, ids, acc', ?_, c9, c7, ?_⟩
     · rw [c6, hi0]; rfl
     · simp only [List.nil_append] at c8
-      exact giterAns_of_iterAns st src toks .Comma .star_named_expression _ _ t0 acc' _ c8
-  | .Err (.InvalidSyntax _), c => exact giterAns_of_error st src toks .Comma .star_named_expression _ _ t0 c
-  | .Err (.TooDeep _), c => exact giterNone_of_none st src toks .Comma .star_named_expression _ _ t0 c
+      exact giterAns_of_iterAns src toks .Comma .star_named_expression _ _ t0 acc' _ c8
+  | .Err (.InvalidSyntax _), c => exact giterAns_of_error src toks .Comma .star_named_expression _ _ t0 c
+  | .Err (.TooDeep _), c => exact giterNone_of_none src toks .Comma .star_named_expression _ _ t0 c
   | .Err .TooLarge, c => exact c
 
-theorem sq_comma (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n : Nat)
+theorem sq_comma (src : List Nat) (toks : List Spec.Tok) (n : Nat)
     (acc : List (Spec.PTree Spec.Value)) (e : Nat) :
-    SQ st src toks n [.opt (.tok .Comma)] acc e =
+    SQ src toks n [.opt (.tok .Comma)] acc e =
       if Spec.kindAt toks e = some .Comma
       then some (.ok (.seq (acc ++ [.opt (some (.tok e))])) (e + 1))
       else some (.ok (.seq (acc ++ [.opt none])) e) := by

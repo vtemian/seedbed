@@ -29,56 +29,56 @@ theorem parse_del_t_atom_eq : target.parse_del_t_atom = viaDescend delTAtomBody 
   rw [del_paren_eq, del_tuple_eq, del_list_eq]
   rfl
 
-theorem del_t_atom_body (st : Spec.Stubs) : (Spec.grammar st).body .del_t_atom =
+theorem del_t_atom_body : Spec.pythonGrammar.body .del_t_atom =
     .choice ([.seq [.tok .Name], .seq [.tok .Lpar, .ref .del_target, .tok .Rpar], delTupleAlt] ++
       [delListAlt]) := rfl
 
-theorem del_t_atom_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .del_t_atom = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem del_t_atom_not_leftRec : Spec.pythonGrammar.leftRec .del_t_atom = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem del_t_atom_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem del_t_atom_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hT : RuleSpec st toks src .del_target target.parse_del_target x)
-    (hD : ListSpec st toks src .del_targets target.parse_del_targets x) :
-    RawSpec st toks src .del_t_atom delTAtomBody x := by
+    (hT : RuleSpec toks src .del_target target.parse_del_target x)
+    (hD : ListSpec toks src .del_targets target.parse_del_targets x) :
+    RawSpec toks src .del_t_atom delTAtomBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold delTAtomBody delTAtomRest
   have hf : (x.val + 1) / 2 - 1 ≤ x.val / 2 := by scalar_tac
-  have c3 := last_spec st toks src seeds pos x _ _ ((x.val + 1) / 2 - 1) 3
-    (ActQ st (specSrc src) (specToks toks) .del_t_atom pos.val)
-    (delList_alt st toks src seeds pos x _ hf hfit he hp hr hD)
-  have c2 := orElse_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 2
-    (ActQ st (specSrc src) (specToks toks) .del_t_atom pos.val)
-    (cx_mono st (specSrc src) (specToks toks) pos.val _)
-    (delTuple_alt st toks src seeds pos x _ hf hfit he hp hr hD) c3
-  have c1 := orElse_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 1
-    (ActQ st (specSrc src) (specToks toks) .del_t_atom pos.val)
-    (cx_mono st (specSrc src) (specToks toks) pos.val _)
-    (paren_gen_alt st toks src seeds .del_t_atom .del_target 1 _
+  have c3 := last_spec toks src seeds pos x _ _ ((x.val + 1) / 2 - 1) 3
+    (ActQ (specSrc src) (specToks toks) .del_t_atom pos.val)
+    (delList_alt toks src seeds pos x _ hf hfit he hp hr hD)
+  have c2 := orElse_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 2
+    (ActQ (specSrc src) (specToks toks) .del_t_atom pos.val)
+    (cx_mono (specSrc src) (specToks toks) pos.val _)
+    (delTuple_alt toks src seeds pos x _ hf hfit he hp hr hD) c3
+  have c1 := orElse_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 1
+    (ActQ (specSrc src) (specToks toks) .del_t_atom pos.val)
+    (cx_mono (specSrc src) (specToks toks) pos.val _)
+    (paren_gen_alt toks src seeds .del_t_atom .del_target 1 _
       (fun p q a b v => by
-        simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+        simp [grammar_action, Spec.spineAction,
           Spec.delTAtomAction])
       pos x _ hf hfit he hp hT) c2
-  have c0 := tok_else_spec st toks src seeds pos x .Name kind_name (by simp [Spec.isLayoutKind])
+  have c0 := tok_else_spec toks src seeds pos x .Name kind_name (by simp [Spec.isLayoutKind])
     (nameCtxProd .Del) (fun sp => .name .Del sp) _ _ ((x.val + 1) / 2 - 1) 0
-    (ActQ st (specSrc src) (specToks toks) .del_t_atom pos.val) hr hp
+    (ActQ (specSrc src) (specToks toks) .del_t_atom pos.val) hr hp
     (fun nodes hit he' hk hm' => ⟨_, by
-      simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+      simp [grammar_action, Spec.spineAction,
         Spec.delTAtomAction, tokSpan_spec toks pos.val hp], hm'⟩)
     (name_ctx_prod .Del toks) c1
-  refine raw_of_alt st toks src seeds .del_t_atom _ x pos s _ (fun n => ?_) hg hml hm hms c0
-  rw [chain_run st _ _ .del_t_atom pos.val
+  refine raw_of_alt toks src seeds .del_t_atom _ x pos s _ (fun n => ?_) hg hml hm hms c0
+  rw [chain_run _ _ .del_t_atom pos.val
     [.seq [.tok .Name], .seq [.tok .Lpar, .ref .del_target, .tok .Rpar], delTupleAlt] delListAlt
-    (del_t_atom_not_leftRec st) (del_t_atom_body st) n]
+    (del_t_atom_not_leftRec) (del_t_atom_body) n]
   rfl
 
-theorem parse_del_t_atom_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_del_t_atom_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hT : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .del_target target.parse_del_target c)
-    (hD : ∀ c, c.val + 1 = b.val → ListSpec st toks src .del_targets target.parse_del_targets c) :
-    RuleSpec st toks src .del_t_atom target.parse_del_t_atom b := by
+    (hT : ∀ c, c.val + 1 = b.val → RuleSpec toks src .del_target target.parse_del_target c)
+    (hD : ∀ c, c.val + 1 = b.val → ListSpec toks src .del_targets target.parse_del_targets c) :
+    RuleSpec toks src .del_t_atom target.parse_del_t_atom b := by
   rw [parse_del_t_atom_eq]
-  exact desc_rule_step st toks src .del_t_atom delTAtomBody b
-    (fun c hc => del_t_atom_raw_step st toks src hr c (hT c hc) (hD c hc))
+  exact desc_rule_step toks src .del_t_atom delTAtomBody b
+    (fun c hc => del_t_atom_raw_step toks src hr c (hT c hc) (hD c hc))
 
 end seedbed_python.parser

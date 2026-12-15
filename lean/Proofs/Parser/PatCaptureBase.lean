@@ -33,9 +33,9 @@ theorem exec_stop {V : Type} (src : List Nat) (toks : List Spec.Tok)
   · simp [Spec.exec, Spec.execChoice, h1, h2, h3, Spec.notAheadRes]
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
-theorem cx_pt (p n : Nat) : cx st src toks p n ptAlt =
+theorem cx_pt (p n : Nat) : cx src toks p n ptAlt =
     if Spec.softAt src toks p (Spec.Body.word "_") = true then some .fail
     else if Spec.kindAt toks p = some .Name then
       (if StopAt toks (p + 1) then some .fail else some (.ok (.seq [.empty, .tok p, .empty]) (p + 1)))
@@ -48,7 +48,7 @@ theorem cx_pt (p n : Nat) : cx st src toks p n ptAlt =
       · simp [cx, ptAlt, Spec.exec, Spec.execSeq, h1, h2, h3, exec_stop, Spec.notAheadRes, Spec.Peg.isCut]
     · simp [cx, ptAlt, Spec.exec, Spec.execSeq, h1, h2, Spec.notAheadRes, Spec.Peg.isCut]
 
-theorem cx_wild (p n : Nat) : cx st src toks p n wildAlt =
+theorem cx_wild (p n : Nat) : cx src toks p n wildAlt =
     if Spec.softAt src toks p (Spec.Body.word "_") = true then
       (if Spec.kindAt toks (p + 1) = some .Equal then some .fail
         else some (.ok (.seq [.tok p, .empty]) (p + 1)))

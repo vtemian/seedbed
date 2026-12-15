@@ -3,73 +3,73 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-def optKR (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n : Nat)
+def optKR (src : List Nat) (toks : List Spec.Tok) (n : Nat)
     (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
     Spec.Res Spec.Value → Option (Spec.Res Spec.Value)
-  | .ok t q' => SQ st src toks n rest (acc ++ [.opt (some t)]) q'
-  | .fail => SQ st src toks n rest (acc ++ [.opt none]) q
-  | .cutFail => SQ st src toks n rest (acc ++ [.opt none]) q
+  | .ok t q' => SQ src toks n rest (acc ++ [.opt (some t)]) q'
+  | .fail => SQ src toks n rest (acc ++ [.opt none]) q
+  | .cutFail => SQ src toks n rest (acc ++ [.opt none]) q
   | .error => some .error
 
-theorem sq_opt_ref (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n : Nat) (N : Spec.Rule)
+theorem sq_opt_ref (src : List Nat) (toks : List Spec.Tok) (n : Nat) (N : Spec.Rule)
     (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
-    SQ st src toks n (.opt (.ref N) :: rest) acc q =
-      (Spec.run (Spec.grammar st) src toks n [] q N).bind (optKR st src toks n rest acc q) := by
+    SQ src toks n (.opt (.ref N) :: rest) acc q =
+      (Spec.run Spec.pythonGrammar src toks n [] q N).bind (optKR src toks n rest acc q) := by
   simp only [SQ, Spec.execSeq, Spec.exec, Spec.seedFor]
-  cases hx : Spec.run (Spec.grammar st) src toks n [] q N with
+  cases hx : Spec.run Spec.pythonGrammar src toks n [] q N with
   | none => rfl
   | some res => cases res <;> simp [optKR, Spec.optRes, SQ, Spec.Peg.isCut]
 
-theorem opt_ref_none_ev (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
+theorem opt_ref_none_ev (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
     (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value)) (q : Nat)
     {X : Spec.Res Spec.Value}
-    (hev : Eventually (fun n => Spec.run (Spec.grammar st) src toks n [] q N) .fail)
-    (h : Eventually (fun n => SQ st src toks n rest (acc ++ [.opt none]) q) X) :
-    Eventually (fun n => SQ st src toks n (.opt (.ref N) :: rest) acc q) X := by
+    (hev : Eventually (fun n => Spec.run Spec.pythonGrammar src toks n [] q N) .fail)
+    (h : Eventually (fun n => SQ src toks n rest (acc ++ [.opt none]) q) X) :
+    Eventually (fun n => SQ src toks n (.opt (.ref N) :: rest) acc q) X := by
   simp only [sq_opt_ref]
   exact eventually_bind hev h
 
-theorem opt_ref_some_ev (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
+theorem opt_ref_some_ev (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
     (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value)) (q q' : Nat)
     (t : Spec.PTree Spec.Value) {X : Spec.Res Spec.Value}
-    (hev : Eventually (fun n => Spec.run (Spec.grammar st) src toks n [] q N) (.ok t q'))
-    (h : Eventually (fun n => SQ st src toks n rest (acc ++ [.opt (some t)]) q') X) :
-    Eventually (fun n => SQ st src toks n (.opt (.ref N) :: rest) acc q) X := by
+    (hev : Eventually (fun n => Spec.run Spec.pythonGrammar src toks n [] q N) (.ok t q'))
+    (h : Eventually (fun n => SQ src toks n rest (acc ++ [.opt (some t)]) q') X) :
+    Eventually (fun n => SQ src toks n (.opt (.ref N) :: rest) acc q) X := by
   simp only [sq_opt_ref]
   exact eventually_bind hev h
 
-theorem action_call_args (st : Spec.Stubs) (toks : List Spec.Tok) (p q k1 k2 : Nat) (a : Spec.Node)
+theorem action_call_args (toks : List Spec.Tok) (p q k1 k2 : Nat) (a : Spec.Node)
     (xs ks : List Spec.Node) :
-    (Spec.grammar st).action src toks .primary p q
+    Spec.pythonGrammar.action src toks .primary p q
       (.alt 2 (.seq [.val (.node a), .tok k1, .opt (some (.val (.args xs ks))), .tok k2])) =
       .node (.call a xs ks (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.primaryAction]
+  simp [grammar_action, Spec.spineAction, Spec.primaryAction]
 
-theorem action_call_none (st : Spec.Stubs) (toks : List Spec.Tok) (p q k1 k2 : Nat) (a : Spec.Node) :
-    (Spec.grammar st).action src toks .primary p q
+theorem action_call_none (toks : List Spec.Tok) (p q k1 k2 : Nat) (a : Spec.Node) :
+    Spec.pythonGrammar.action src toks .primary p q
       (.alt 2 (.seq [.val (.node a), .tok k1, .opt none, .tok k2])) =
       .node (.call a [] [] (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.primaryAction]
+  simp [grammar_action, Spec.spineAction, Spec.primaryAction]
 
-theorem call_rest_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem call_rest_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos : Usize) (f : Nat) (hr : Room toks) (s s2 : Parser)
     (F : Nat → Option (Spec.Res Spec.Value)) (left : Hit tree.NodeId) (lv : Spec.Node)
     (mid : Option (Spec.PTree Spec.Value)) (after : Usize) (args kws : alloc.vec.Vec tree.NodeId)
     (ids kids : List tree.NodeId) (avs kvs : List Spec.Node)
     (hg1 : Good toks s2) (hgrow : Grow s s2)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val)
     (hms : MemoSolid toks s2.memo.val)
     (hmv : Means (viewOf s2) left.value lv)
     (hargs : (alloc.vec.Vec.deref args).val = ids) (hkws : (alloc.vec.Vec.deref kws).val = kids)
     (hma : MeansAll (viewOf s2) ids avs) (hmk : MeansAll (viewOf s2) kids kvs)
     (hpos : pos.val ≤ after.val)
-    (hAct : ∀ q, (Spec.grammar st).action (specSrc src) (specToks toks) .primary pos.val q
+    (hAct : ∀ q, Spec.pythonGrammar.action (specSrc src) (specToks toks) .primary pos.val q
       (.alt 2 (.seq [.val (.node lv), .tok left.«end».val, .opt mid, .tok after.val])) =
         .node (.call lv avs kvs (Spec.extra (specToks toks) pos.val q)))
-    (hlink : ∀ X, Eventually (fun n => SQ st (specSrc src) (specToks toks) n [.tok .Rpar]
+    (hlink : ∀ X, Eventually (fun n => SQ (specSrc src) (specToks toks) n [.tok .Rpar]
       [.val (.node lv), .tok left.«end».val, .opt mid] after.val) X → Eventually F X) :
-    callRest left pos args kws after s2 ⦃ r s' => AltPost st toks src seeds pos F f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 2 t) hit) s r s' ⦄ := by
+    callRest left pos args kws after s2 ⦃ r s' => AltPost toks src seeds pos F f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .primary pos.val nodes (.alt 2 t) hit) s r s' ⦄ := by
   unfold callRest
   have ht2 := hg1.1
   step with at_kind_spec s2 after .Rpar
@@ -84,8 +84,8 @@ theorem call_rest_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
     have hEv : Eventually F (.ok (.seq [.val (.node lv), .tok left.«end».val, .opt mid, .tok after.val])
         (after.val + 1)) :=
       hlink _ (eventually_const (fun n => by simp [SQ_tok, hk2', SQ_nil]))
-    refine addTwo_spec toks s2 _ _ _ (fun r s' => AltPost st toks src seeds pos F f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 2 t) hit) s r s')
+    refine addTwo_spec toks s2 _ _ _ (fun r s' => AltPost toks src seeds pos F f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .primary pos.val nodes (.alt 2 t) hit) s r s')
       hg1 hr ?_ ?_
     · intro val2 val3 s4 k1 k2 k3 k4 k5 k6 k7 k8
       step as ⟨i1, hi1⟩

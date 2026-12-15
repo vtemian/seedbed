@@ -9,13 +9,13 @@ def QT (toks : alloc.vec.Vec token.Token) (mk : Spec.Span → Spec.Node) (pos : 
   t = .seq [.tok pos.val] ∧ hit.«end».val = pos.val + 1 ∧ (toks.val[pos.val]).kind = k ∧
     Means nodes hit.value (mk (specSpan (toks.val[pos.val]).range))
 
-theorem tok_one_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem tok_one_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (k : token.TokenKind)
     (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k)
     (hnl : Spec.isLayoutKind k = false) (prod : ProdFn) (mk : Spec.Span → Spec.Node) (f : Nat)
     (hr : Room toks) (hp : pos.val < toks.val.length) (hprod : ProdSpec toks mk prod) :
-    AltSpec st toks src seeds pos (tokElse k prod noMatchFn) x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.tok k])) f
+    AltSpec toks src seeds pos (tokElse k prod noMatchFn) x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq [.tok k])) f
       (QT toks mk pos hp k) := by
   intro s hg hml hm hms
   have ht := hg.1
@@ -25,7 +25,7 @@ theorem tok_one_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
   · rename_i hb
     obtain ⟨hlt, hkk⟩ := hbb.mp hb
     have hk' := kindAt_of_at toks s pos.val k ht hlt hkk
-    have hF : ∀ n, cx st (specSrc src) (specToks toks) pos.val n (.seq [.tok k]) =
+    have hF : ∀ n, cx (specSrc src) (specToks toks) pos.val n (.seq [.tok k]) =
         some (.ok (.seq [.tok pos.val]) (pos.val + 1)) := by
       intro n
       simp [cx, Spec.exec, Spec.execSeq, hk']
@@ -119,14 +119,14 @@ theorem constant_false : constantFn .False = tokElse .KwFalse (constProd .False)
   unfold constantFn pattern.constant_singleton pattern.singleton_token pattern.singleton_kind tokElse constProd noMatchFn
   simp only [bind_ok]
 
-theorem qt_to_act (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (R : Spec.Rule)
+theorem qt_to_act (toks : alloc.vec.Vec token.Token) (src : Slice U8) (R : Spec.Rule)
     (i : Nat) (pos : Usize) (hp : pos.val < toks.val.length) (k : token.TokenKind)
     (mk : Spec.Span → Spec.Node) (hnl : Spec.isLayoutKind k = false)
-    (hact : ∀ q j, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
+    (hact : ∀ q j, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq [.tok j])) = .node (mk (Spec.extra (specToks toks) pos.val q)))
     (nodes : View) (t : Spec.PTree Spec.Value) (hit : Hit tree.NodeId)
     (h : QT toks mk pos hp k nodes t hit) :
-    ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit := by
+    ActQ (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit := by
   obtain ⟨rfl, he, hk, hm⟩ := h
   refine ⟨mk (Spec.extra (specToks toks) pos.val hit.«end».val), ?_, ?_⟩
   · rw [hact]
@@ -145,21 +145,21 @@ theorem kw_false_kind (k' : token.TokenKind) :
     k'.read_discriminant = token.TokenKind.KwFalse.read_discriminant ↔ k' = .KwFalse := by
   cases k' <;> simp [token.TokenKind.read_discriminant]
 
-theorem sing_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem sing_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R : Spec.Rule) (i : Nat) (pos x : Usize) (which : pattern.Singleton) (k : token.TokenKind)
     (lk : tree.LiteralKind) (c : Spec.Constant) (f : Nat)
     (hkd : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k) (hnl : Spec.isLayoutKind k = false)
     (hl : pattern.singleton_kind which = ok lk) (hc : constantOf lk = some c)
     (hfn : singletonFn which = tokElse k (sprod which) noMatchFn)
     (hr : Room toks) (hp : pos.val < toks.val.length)
-    (hact : ∀ q j, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
+    (hact : ∀ q j, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq [.tok j])) = .node (.matchSingleton c (Spec.extra (specToks toks) pos.val q))) :
-    AltSpec st toks src seeds pos (singletonFn which) x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.tok k])) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
+    AltSpec toks src seeds pos (singletonFn which) x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq [.tok k])) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
   rw [hfn]
-  exact AltSpec.mono st toks src seeds pos _ x _ f
-    (fun nodes t hit h => qt_to_act st toks src R i pos hp k _ hnl hact nodes t hit h)
-    (tok_one_alt st toks src seeds pos x k hkd hnl (sprod which) _ f hr hp (sprod_spec toks which lk c hl hc))
+  exact AltSpec.mono toks src seeds pos _ x _ f
+    (fun nodes t hit h => qt_to_act toks src R i pos hp k _ hnl hact nodes t hit h)
+    (tok_one_alt toks src seeds pos x k hkd hnl (sprod which) _ f hr hp (sprod_spec toks which lk c hl hc))
 
 end seedbed_python.parser

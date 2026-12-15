@@ -49,32 +49,32 @@ theorem parse_case_block_eq : pattern.parse_case_block = viaDescend caseBody := 
   unfold pattern.parse_case_block viaDescend caseBody caseTailM
   rfl
 
-theorem case_actions (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q a b : Nat)
+theorem case_actions (src : List Nat) (toks : List Spec.Tok) (p q a b : Nat)
     (pv : Spec.Node) (bs : List Spec.Node) :
-    (Spec.grammar st).action src toks .case_block p q
+    Spec.pythonGrammar.action src toks .case_block p q
       (.alt 0 (.seq [.tok a, .val (.node pv), .opt none, .tok b, .val (.nodes bs)])) =
         .node (.matchCase pv none bs (Spec.extra toks p q)) ∧
-    ∀ g, (Spec.grammar st).action src toks .case_block p q
+    ∀ g, Spec.pythonGrammar.action src toks .case_block p q
       (.alt 0 (.seq [.tok a, .val (.node pv), .opt (some (.val (.node g))), .tok b, .val (.nodes bs)])) =
         .node (.matchCase pv (some g) bs (Spec.extra toks p q)) := by
   refine ⟨?_, fun g => ?_⟩
-  all_goals simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.caseBlockAction]
+  all_goals simp [grammar_action, Spec.spineAction, Spec.caseBlockAction]
 
-theorem case_body (st : Spec.Stubs) : (Spec.grammar st).body .case_block =
+theorem case_body : Spec.pythonGrammar.body .case_block =
     .choice ([] ++ [caseAlt]) := rfl
 
-theorem case_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .case_block = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem case_not_leftRec : Spec.pythonGrammar.leftRec .case_block = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem case_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem case_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hfit : SeedsFit .case_block seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
-    (hP : RuleSpec st toks src .patterns pattern.parse_patterns x)
-    (hG : RuleSpec st toks src .guard pattern.parse_guard x)
-    (hB : ListSpec st toks src .block compound.parse_block x) :
-    AltSpecS st toks src seeds pos caseBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n caseAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .case_block pos.val nodes (.alt 0 t) hit) := by
+    (hP : RuleSpec toks src .patterns pattern.parse_patterns x)
+    (hG : RuleSpec toks src .guard pattern.parse_guard x)
+    (hB : ListSpec toks src .block compound.parse_block x) :
+    AltSpecS toks src seeds pos caseBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n caseAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .case_block pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold caseBody
@@ -106,8 +106,8 @@ theorem case_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
         exact ⟨g1, g2, trivial, trivial, trivial,
-          lift_soft st _ _ _ _ _ _ _ hsoft (exit_ref st _ _ _ _ _ _
-            (agree_err_run st _ _ .patterns _ _ _ hf _ (Q := fun _ _ => True) e
+          lift_soft _ _ _ _ _ _ _ hsoft (exit_ref _ _ _ _ _ _
+            (agree_err_run _ _ .patterns _ _ _ hf _ (Q := fun _ _ => True) e
               (by simpa using g6)) (by simp [resErr]))⟩
     | Continue val1 =>
       simp only [unbranch] at hcf1
@@ -118,8 +118,8 @@ theorem case_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
         exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩,
-          lift_soft st _ _ _ _ _ _ _ hsoft (exit_ref st _ _ _ _ _ _
-            (agree_none_run st _ _ .patterns _ _ _ (Q := fun _ _ => True) (agrees_fuel_le st _ _ .patterns _ _ hf _ g6))
+          lift_soft _ _ _ _ _ _ _ hsoft (exit_ref _ _ _ _ _ _
+            (agree_none_run _ _ .patterns _ _ _ (Q := fun _ _ => True) (agrees_fuel_le _ _ .patterns _ _ hf _ g6))
             (by simp))⟩
       | some pat =>
         simp only []
@@ -140,8 +140,8 @@ theorem case_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
             step*
             obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
             refine ⟨a1, g2.trans a2, trivial, trivial, trivial, ?_⟩
-            refine lift_soft st _ _ _ _ _ _ _ hsoft (lift_ref st _ _ _ _ _ _ _ _ _ (ev_run hsa) ?_)
-            exact olc_err_agrees st toks src _ _ _ _ hf _ _ _ _ a6
+            refine lift_soft _ _ _ _ _ _ _ hsoft (lift_ref _ _ _ _ _ _ _ _ _ (ev_run hsa) ?_)
+            exact olc_err_agrees toks src _ _ _ _ hf _ _ _ _ a6
         | Continue val2 =>
           simp only [unbranch] at hcf2
           subst hcf2
@@ -149,28 +149,28 @@ theorem case_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
           cases val2 with
           | none =>
             simp only [bind_ok]
-            step with case_tail st toks src seeds hr he x f hf pos pat.«end» (by scalar_tac) hfit hB
+            step with case_tail toks src seeds hr he x f hf pos pat.«end» (by scalar_tac) hfit hB
               pat.value none pv none [.tok pos.val, .val (.node pv), .opt none]
-              (fun q a bs => (case_actions st (specSrc src) (specToks toks) pos.val q pos.val a pv bs).1)
+              (fun q a bs => (case_actions (specSrc src) (specToks toks) pos.val q pos.val a pv bs).1)
               s2 a1 (by rw [a2.1, g2.1]; exact hml) a5 a7 hmv' trivial
               as ⟨r3, s3, tt⟩
             obtain ⟨t1, t2, t3, t4, t5, t6⟩ := tt
-            exact ⟨t1, (g2.trans a2).trans t2, t3, t4, t5, lift_soft st _ _ _ _ _ _ _ hsoft
-              (lift_ref st _ _ _ _ _ _ _ _ _ (ev_run hsa) (lift_optref_miss st _ _ _ _ _ _ _ (ev_run a6) t6))⟩
+            exact ⟨t1, (g2.trans a2).trans t2, t3, t4, t5, lift_soft _ _ _ _ _ _ _ hsoft
+              (lift_ref _ _ _ _ _ _ _ _ _ (ev_run hsa) (lift_optref_miss _ _ _ _ _ _ _ (ev_run a6) t6))⟩
           | some hit =>
             simp only [bind_ok]
             obtain ⟨gv, hsg, hmg⟩ := a6
             obtain ⟨b1, b2, b3⟩ := a3
-            step with case_tail st toks src seeds hr he x f hf pos hit.«end» (by scalar_tac) hfit hB
+            step with case_tail toks src seeds hr he x f hf pos hit.«end» (by scalar_tac) hfit hB
               pat.value (some hit.value) pv (some gv)
               [.tok pos.val, .val (.node pv), .opt (some (.val (.node gv)))]
-              (fun q a bs => (case_actions st (specSrc src) (specToks toks) pos.val q pos.val a pv bs).2 gv)
+              (fun q a bs => (case_actions (specSrc src) (specToks toks) pos.val q pos.val a pv bs).2 gv)
               s2 a1 (by rw [a2.1, g2.1]; exact hml) a5 a7 hmv' hmg
               as ⟨r3, s3, tt⟩
             obtain ⟨t1, t2, t3, t4, t5, t6⟩ := tt
-            exact ⟨t1, (g2.trans a2).trans t2, t3, t4, t5, lift_soft st _ _ _ _ _ _ _ hsoft
-              (lift_ref st _ _ _ _ _ _ _ _ _ (ev_run hsa)
-                (lift_optref_hit st _ _ _ _ _ _ _ _ _ (ev_run hsg) t6))⟩
+            exact ⟨t1, (g2.trans a2).trans t2, t3, t4, t5, lift_soft _ _ _ _ _ _ _ hsoft
+              (lift_ref _ _ _ _ _ _ _ _ _ (ev_run hsa)
+                (lift_optref_hit _ _ _ _ _ _ _ _ _ (ev_run hsg) t6))⟩
   · rename_i hbt
     have hsoft : Spec.softAt (specSrc src) (specToks toks) pos.val (Spec.Body.word "case") = false := by
       cases h : Spec.softAt (specSrc src) (specToks toks) pos.val (Spec.Body.word "case")
@@ -181,27 +181,27 @@ theorem case_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [caseAlt, cx_seq, SQ_soft, hsoft])⟩
 
-theorem case_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem case_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hP : RuleSpec st toks src .patterns pattern.parse_patterns x)
-    (hG : RuleSpec st toks src .guard pattern.parse_guard x)
-    (hB : ListSpec st toks src .block compound.parse_block x) :
-    RawSpecS st toks src .case_block caseBody x := by
+    (hP : RuleSpec toks src .patterns pattern.parse_patterns x)
+    (hG : RuleSpec toks src .guard pattern.parse_guard x)
+    (hB : ListSpec toks src .block compound.parse_block x) :
+    RawSpecS toks src .case_block caseBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altS st toks src seeds .case_block _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_specS st toks src seeds pos x _ _ _ 0 _
-      (case_alt st toks src seeds hr pos x _ (by scalar_tac) hfit he hp hP hG hB))
-  rw [chain_run st _ _ .case_block pos.val [] caseAlt (case_not_leftRec st) (case_body st) n]
+  refine raw_of_altS toks src seeds .case_block _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_specS toks src seeds pos x _ _ _ 0 _
+      (case_alt toks src seeds hr pos x _ (by scalar_tac) hfit he hp hP hG hB))
+  rw [chain_run _ _ .case_block pos.val [] caseAlt (case_not_leftRec) (case_body) n]
   rfl
 
-theorem parse_case_block_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_case_block_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hP : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .patterns pattern.parse_patterns c)
-    (hG : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .guard pattern.parse_guard c)
-    (hB : ∀ c, c.val + 1 = b.val → ListSpec st toks src .block compound.parse_block c) :
-    StmtSpec st toks src .case_block pattern.parse_case_block b := by
+    (hP : ∀ c, c.val + 1 = b.val → RuleSpec toks src .patterns pattern.parse_patterns c)
+    (hG : ∀ c, c.val + 1 = b.val → RuleSpec toks src .guard pattern.parse_guard c)
+    (hB : ∀ c, c.val + 1 = b.val → ListSpec toks src .block compound.parse_block c) :
+    StmtSpec toks src .case_block pattern.parse_case_block b := by
   rw [parse_case_block_eq]
-  exact desc_stmt_step st toks src .case_block caseBody b
-    (fun c hc => case_raw_step st toks src hr c (hP c hc) (hG c hc) (hB c hc))
+  exact desc_stmt_step toks src .case_block caseBody b
+    (fun c hc => case_raw_step toks src hr c (hP c hc) (hG c hc) (hB c hc))
 
 end seedbed_python.parser

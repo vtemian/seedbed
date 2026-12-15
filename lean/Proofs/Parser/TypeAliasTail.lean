@@ -3,26 +3,26 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem ta_tail_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem ta_tail_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (s s1 : Parser) (pos i after x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hfit : SeedsFit .type_alias seeds pos.val) (he : EndsEof toks)
     (hi : i.val = pos.val + 1) (hpa : pos.val + 2 ≤ after.val) (hae : after.val ≤ toks.val.length)
     (hp : pos.val < toks.val.length)
-    (hE : RuleSpec st toks src .expression expression.parse_expression x)
+    (hE : RuleSpec toks src .expression expression.parse_expression x)
     (params : alloc.vec.Vec tree.NodeId) (pvs : List Spec.Node) (optT : Spec.PTree Spec.Value)
-    (hact : ∀ q e ev, (Spec.grammar st).action (specSrc src) (specToks toks) .type_alias pos.val q
+    (hact : ∀ q e ev, Spec.pythonGrammar.action (specSrc src) (specToks toks) .type_alias pos.val q
       (.alt 0 (.seq [.tok pos.val, .tok i.val, optT, .tok e, .val (.node ev)])) =
         .node (.typeAlias (.name .Store (Spec.tokSpan (specToks toks) i.val)) pvs ev
           (Spec.extra (specToks toks) pos.val q)))
     (g1 : Good toks s1) (g2 : Grow s s1)
     (hml : s1.memo.val.length = toks.val.length)
-    (hmem : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hmem : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms : MemoSolid toks s1.memo.val)
     (hmv : MeansAll (viewOf s1) params.val pvs) :
-    taRest src s1 params after i pos x ⦃ r s' => AltPost st toks src seeds pos
-      (fun n => SQ st (specSrc src) (specToks toks) n [.tok .Equal, .ref .expression]
+    taRest src s1 params after i pos x ⦃ r s' => AltPost toks src seeds pos
+      (fun n => SQ (specSrc src) (specToks toks) n [.tok .Equal, .ref .expression]
         [.tok pos.val, .tok i.val, optT] after.val) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .type_alias pos.val nodes (.alt 0 t) hit)
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .type_alias pos.val nodes (.alt 0 t) hit)
       s r s' ⦄ := by
   have ht := g1.1
   unfold taRest
@@ -38,7 +38,7 @@ theorem ta_tail_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       (by rw [hi2]; exact hnx) hml hmem hms as ⟨r2, s2, h2⟩
     obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := h2
     rw [hi2] at c6
-    have hA := agree_of_agrees (agrees_fuel_le st _ _ .expression _ _ hf _ c6) (Q := fun _ _ => True)
+    have hA := agree_of_agrees (agrees_fuel_le _ _ .expression _ _ hf _ c6) (Q := fun _ _ => True)
       (fun _ _ _ => trivial)
     step as ⟨cf2, hcf2⟩
     cases cf2 with
@@ -51,7 +51,7 @@ theorem ta_tail_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
         step*
         subst_vars
         refine ⟨c1, g2.trans c2, trivial, trivial, trivial, ?_⟩
-        exact lift_tok st _ _ _ _ _ _ _ hk' (exit_ref st _ _ _ _ _ _ hA (by simp [resErr]))
+        exact lift_tok _ _ _ _ _ _ _ hk' (exit_ref _ _ _ _ _ _ hA (by simp [resErr]))
     | Continue val2 =>
       simp only [unbranch] at hcf2
       subst hcf2
@@ -61,7 +61,7 @@ theorem ta_tail_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
         exact ⟨c1, g2.trans c2, trivial, trivial, ⟨c5, c7⟩,
-          lift_tok st _ _ _ _ _ _ _ hk' (exit_ref st _ _ _ _ _ _ hA (by simp))⟩
+          lift_tok _ _ _ _ _ _ _ hk' (exit_ref _ _ _ _ _ _ hA (by simp))⟩
       | some value =>
         simp only []
         obtain ⟨ev, hsa, hmv2⟩ := c6
@@ -128,8 +128,8 @@ theorem ta_tail_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
                   .seq [.tok pos.val, .tok i.val, optT, .tok after.val, .val (.node ev)], ?_,
                   ⟨.typeAlias (.name .Store (Spec.tokSpan (specToks toks) i.val)) pvs ev
                     (Spec.extra (specToks toks) pos.val value.«end».val), hact _ _ _, ?_⟩⟩
-                · refine lift_tok_ev st _ _ _ _ _ _ hk' ?_
-                  refine lift_ref_ev st _ _ _ _ _ _ _ _ hev ?_
+                · refine lift_tok_ev _ _ _ _ _ _ hk' ?_
+                  refine lift_ref_ev _ _ _ _ _ _ _ _ hev ?_
                   exact eventually_const (fun n => by simp [SQ_nil])
                 · rw [extra_range toks pos.val value.«end».val hp hs1 hs0 hs2, hn]
                   have hnm : (viewOf s4).nodes[val3.val]? = some ⟨.Expr (.Name (s2.tokens.val[i.val]).range .Store),

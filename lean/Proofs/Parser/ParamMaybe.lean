@@ -78,39 +78,39 @@ theorem maybe_tail_spec_k (K : FollowKit) (s2 : Parser) (param : tree.NodeId) (v
 def maybeAltK (K : FollowKit) (rParam : Spec.Rule) (follow : K.F) : Spec.Peg Spec.Rule :=
   .seq (.ref rParam :: .opt (.ref .default) :: K.pegs follow)
 
-theorem maybe_first_eq_k (K : FollowKit) (rParam : Spec.Rule) (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+theorem maybe_first_eq_k (K : FollowKit) (rParam : Spec.Rule) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
     (follow : K.F) (pos : Nat) :
-    (fun n => cx st (specSrc src) (specToks toks) pos n (maybeAltK K rParam follow)) = fun n =>
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos rParam).bind
-        (kont st (specSrc src) (specToks toks) n (.opt (.ref .default) :: K.pegs follow) []) := by
+    (fun n => cx (specSrc src) (specToks toks) pos n (maybeAltK K rParam follow)) = fun n =>
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos rParam).bind
+        (kont (specSrc src) (specToks toks) n (.opt (.ref .default) :: K.pegs follow) []) := by
   funext n
-  show SQ st _ _ n _ [] pos = _
+  show SQ _ _ n _ [] pos = _
   rw [SQ_ref]
 
-theorem maybe_second_eq_k (K : FollowKit) (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+theorem maybe_second_eq_k (K : FollowKit) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
     (follow : K.F) (e : Nat) (v : Spec.Node) :
-    (fun n => kont st (specSrc src) (specToks toks) n (.opt (.ref .default) :: K.pegs follow) []
+    (fun n => kont (specSrc src) (specToks toks) n (.opt (.ref .default) :: K.pegs follow) []
       (resOf (.matched (.node v) e))) = fun n =>
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] e .default).bind
-        (optKR st (specSrc src) (specToks toks) n (K.pegs follow) ([] ++ [.val (.node v)]) e) := by
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] e .default).bind
+        (optKR (specSrc src) (specToks toks) n (K.pegs follow) ([] ++ [.val (.node v)]) e) := by
   funext n
   simp only [resOf, kont]
   rw [sq_opt_ref]
 
-theorem opk_err {T : Type} (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem opk_err {T : Type} (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (N : Spec.Rule) (q f f' : Nat) (hf : f ≤ f') (nodes : View)
     (K : Nat → Spec.Res Spec.Value → Option (Spec.Res Spec.Value)) (hK : ∀ n, K n .error = some .error)
     {Q : Spec.PTree Spec.Value → Hit T → Prop} [Hitty T]
     (e : error.ParseError)
-    (a : Agrees st (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
-    AgreeG (fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] q N).bind (K n))
+    (a : Agrees (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
+    AgreeG (fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] q N).bind (K n))
       f Q nodes.Big (.Err e) := by
   cases e with
   | InvalidSyntax o =>
     exact eventually_bind (ev_run a) (eventually_const (fun n => by simpa [resOf] using hK n))
   | TooDeep o =>
-    show (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] q N).bind _ = none
-    rw [run_none_of_parseRule (parseRule_none_le st _ _ hf a)]
+    show (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] q N).bind _ = none
+    rw [run_none_of_parseRule (parseRule_none_le _ _ hf a)]
     rfl
   | TooLarge => exact a
 
@@ -130,18 +130,18 @@ theorem pair_hit_k (K : FollowKit) (toks : alloc.vec.Vec token.Token) (s2 : Pars
     simp only [hi1]
     exact solid_follow_k K toks follow _ hel hkk hsol
 
-theorem maybe_then_alt_k (K : FollowKit) (fParam : RuleFn) (rParam : Spec.Rule) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem maybe_then_alt_k (K : FollowKit) (fParam : RuleFn) (rParam : Spec.Rule) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (R : Spec.Rule) (i : Nat) (follow : K.F) (pos y : Usize) (f : Nat)
     (hf : f ≤ y.val / 2) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hfit1 : SeedsFit rParam seeds pos.val)
     (hfit2 : ∀ e : Nat, pos.val ≤ e → SeedsFit .default seeds e)
-    (hact : ∀ q a d e, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
+    (hact : ∀ q a d e, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq (.val (.node a) :: d :: K.tails follow e))) = .param a (Spec.optNode d))
-    (hP : RuleSpec st toks src rParam fParam y)
-    (hD : RuleSpec st toks src .default parameter.parse_default y) :
-    AltSpecG st toks src seeds pos (maybeThenK K fParam follow) y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (maybeAltK K rParam follow)) f
-      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
+    (hP : RuleSpec toks src rParam fParam y)
+    (hD : RuleSpec toks src .default parameter.parse_default y) :
+    AltSpecG toks src seeds pos (maybeThenK K fParam follow) y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (maybeAltK K rParam follow)) f
+      (fun nodes t hit => ActQG (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
   intro s hg hml hm hms
   rw [maybe_first_eq_k]
   unfold maybeThenK
@@ -157,7 +157,7 @@ theorem maybe_then_alt_k (K : FollowKit) (fParam : RuleFn) (rParam : Spec.Rule) 
       subst hcf1
       step*
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-      exact ⟨g1, g2, trivial, trivial, trivial, ke_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+      exact ⟨g1, g2, trivial, trivial, trivial, ke_err toks src _ _ _ _ hf _ _ _ _ g6⟩
   | Continue val1 =>
     simp only [unbranch] at hcf1
     subst hcf1
@@ -166,7 +166,7 @@ theorem maybe_then_alt_k (K : FollowKit) (fParam : RuleFn) (rParam : Spec.Rule) 
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit NameDefaultPair))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none st toks src _ _ _ _ g6⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none toks src _ _ _ _ g6⟩
     | some param =>
       simp only []
       obtain ⟨v1, hsa1, hmv1⟩ := g6
@@ -190,9 +190,9 @@ theorem maybe_then_alt_k (K : FollowKit) (fParam : RuleFn) (rParam : Spec.Rule) 
           step*
           obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
           refine ⟨c1, g2.trans c2, trivial, trivial, trivial, ?_⟩
-          refine agreeG_bind (run_mono_fn st _ _ _ _) (ev_run hsa1) ?_
-          rw [maybe_second_eq_k K st src toks follow _ v1]
-          exact opk_err st toks src _ _ _ _ hf _ _ (fun n => by simp [optKR]) _ c6
+          refine agreeG_bind (run_mono_fn _ _ _ _) (ev_run hsa1) ?_
+          rw [maybe_second_eq_k K src toks follow _ v1]
+          exact opk_err toks src _ _ _ _ hf _ _ (fun n => by simp [optKR]) _ c6
       | Continue val2 =>
         simp only [unbranch] at hcf2
         subst hcf2
@@ -218,7 +218,7 @@ theorem maybe_then_alt_k (K : FollowKit) (fParam : RuleFn) (rParam : Spec.Rule) 
             · simp only []
               rw [hi1]
               exact eventually_bind (ev_run hsa1) (by
-                rw [maybe_second_eq_k K st src toks follow _ v1]
+                rw [maybe_second_eq_k K src toks follow _ v1]
                 exact eventually_bind (ev_run c6) (eventually_const (fun n => by
                   simp [optKR, resOf, K.pegs_exec, hk'])))
             · exact hact _ _ _ _
@@ -227,7 +227,7 @@ theorem maybe_then_alt_k (K : FollowKit) (fParam : RuleFn) (rParam : Spec.Rule) 
             subst hr3
             refine ⟨c1, g2.trans c2, trivial, trivial, ⟨c5, c7⟩, ?_⟩
             exact eventually_bind (ev_run hsa1) (by
-              rw [maybe_second_eq_k K st src toks follow _ v1]
+              rw [maybe_second_eq_k K src toks follow _ v1]
               exact eventually_bind (ev_run c6) (eventually_const (fun n => by
                 simp [optKR, resOf, K.pegs_exec, hk'])))
         | some value =>
@@ -258,7 +258,7 @@ theorem maybe_then_alt_k (K : FollowKit) (fParam : RuleFn) (rParam : Spec.Rule) 
             · simp only []
               rw [hi1]
               exact eventually_bind (ev_run hsa1) (by
-                rw [maybe_second_eq_k K st src toks follow _ v1]
+                rw [maybe_second_eq_k K src toks follow _ v1]
                 exact eventually_bind (ev_run hsa2) (eventually_const (fun n => by
                   simp [optKR, resOf, K.pegs_exec, hk'])))
             · exact hact _ _ _ _
@@ -267,7 +267,7 @@ theorem maybe_then_alt_k (K : FollowKit) (fParam : RuleFn) (rParam : Spec.Rule) 
             subst hr3
             refine ⟨c1, g2.trans c2, trivial, trivial, ⟨c5, c7⟩, ?_⟩
             exact eventually_bind (ev_run hsa1) (by
-              rw [maybe_second_eq_k K st src toks follow _ v1]
+              rw [maybe_second_eq_k K src toks follow _ v1]
               exact eventually_bind (ev_run hsa2) (eventually_const (fun n => by
                 simp [optKR, resOf, K.pegs_exec, hk'])))
 

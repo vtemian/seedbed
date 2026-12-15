@@ -45,19 +45,19 @@ theorem if_loop_eq (src : Slice U8) (s : Parser) (y : Usize) (q : Sequence)
   · simp only [bind_ok, hi, ↓reduceIte]
     rfl
 
-theorem repeat_if_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem repeat_if_loop_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (y : Usize) (f : Nat) (pos0 : Usize)
     (hI : ∀ e : Usize, pos0.val ≤ e.val →
-      AltSpec st toks src seeds e (tokThen token.TokenKind.KwIf expression.parse_disjunction) y
-        (fun n => cx st (specSrc src) (specToks toks) e.val n (preAlt token.TokenKind.KwIf Spec.Rule.disjunction))
+      AltSpec toks src seeds e (tokThen token.TokenKind.KwIf expression.parse_disjunction) y
+        (fun n => cx (specSrc src) (specToks toks) e.val n (preAlt token.TokenKind.KwIf Spec.Rule.disjunction))
         f (SepQ e.val)) :
     ∀ (n : Nat) (s : Parser) (q : Sequence) (acc : List (Spec.PTree Spec.Value)),
       toks.val.length - q.«end».val < n → pos0.val ≤ q.«end».val → SeqOk toks q →
       SolidEnd toks q.«end».val → Good toks s → s.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
       MemoSolid toks s.memo.val →
       comprehension.repeat_if_condition_loop src s y q ⦃ r s' =>
-        Good toks s' ∧ Grow s s' ∧ RepPost st toks src seeds token.TokenKind.KwIf Spec.Rule.disjunction f q acc s' r ⦄ := by
+        Good toks s' ∧ Grow s s' ∧ RepPost toks src seeds token.TokenKind.KwIf Spec.Rule.disjunction f q acc s' r ⦄ := by
   intro n
   induction n with
   | zero =>
@@ -94,13 +94,13 @@ theorem repeat_if_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
         step*
         refine ⟨a1, a2, hq, Nat.le_refl _, hse, a5.1, a5.2, [], [], by simp, fun h => absurd rfl h, .nil, ?_⟩
         rw [List.append_nil]
-        exact iterAns_fail (StepF st src toks token.TokenKind.KwIf Spec.Rule.disjunction) a6
+        exact iterAns_fail (StepF src toks token.TokenKind.KwIf Spec.Rule.disjunction) a6
       | some hit =>
         simp only []
         obtain ⟨t, hev, v, htv, hmv⟩ := a6
         obtain ⟨h1, h2, h3⟩ := a3
         subst htv
-        have hev' : Eventually (fun n => StepF st src toks token.TokenKind.KwIf Spec.Rule.disjunction n q.«end».val) (.ok _ hit.«end».val) := hev
+        have hev' : Eventually (fun n => StepF src toks token.TokenKind.KwIf Spec.Rule.disjunction n q.«end».val) (.ok _ hit.«end».val) := hev
         obtain ⟨hq1, hq2⟩ := hq
         have hr2 := hr.2
         split
@@ -126,13 +126,13 @@ theorem repeat_if_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
               exact iterAns_next _ hev' hgt' h2 c8
           | .Err (.InvalidSyntax _), c => exact iterAns_next _ hev' hgt' h2 c
           | .Err (.TooDeep _), c =>
-            exact iterNone_next _ (cx_mono st (specSrc src) (specToks toks) q.«end».val (preAlt token.TokenKind.KwIf Spec.Rule.disjunction)) hev' hgt' c
+            exact iterNone_next _ (cx_mono (specSrc src) (specToks toks) q.«end».val (preAlt token.TokenKind.KwIf Spec.Rule.disjunction)) hev' hgt' c
           | .Err .TooLarge, c => exact c
         · rename_i hle
           step*
           refine ⟨a1, a2, ⟨hq1, hq2⟩, Nat.le_refl _, hse, a5.1, a5.2, [], [], by simp, fun h => absurd rfl h, .nil, ?_⟩
           rw [List.append_nil]
-          exact iterAns_noprog (StepF st src toks token.TokenKind.KwIf Spec.Rule.disjunction) hev' (by scalar_tac)
+          exact iterAns_noprog (StepF src toks token.TokenKind.KwIf Spec.Rule.disjunction) hev' (by scalar_tac)
 
 
 end seedbed_python.parser

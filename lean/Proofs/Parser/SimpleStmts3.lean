@@ -3,52 +3,52 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem gatherV_err (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+theorem gatherV_err (src : Slice U8) (toks : alloc.vec.Vec token.Token)
     (k : token.TokenKind) (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p f : Nat)
     {Q : Spec.PTree Spec.Value → Hit (alloc.vec.Vec tree.NodeId) → Prop} {L : Prop} {e : error.ParseError}
     {Q2 : Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
-    (h : Agree (fun n => Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] p N) f Q2 L (.Err e)) :
-    AgreeV (fun n => SQ st (specSrc src) (specToks toks) n (.gather (.tok k) (.ref N) :: rest) acc p) f Q L
+    (h : Agree (fun n => Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] p N) f Q2 L (.Err e)) :
+    AgreeV (fun n => SQ (specSrc src) (specToks toks) n (.gather (.tok k) (.ref N) :: rest) acc p) f Q L
       (.Err e) := by
-  have e1 : (fun n => SQ st (specSrc src) (specToks toks) n (.gather (.tok k) (.ref N) :: rest) acc p) =
-      fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] p N).bind
-        (gatherK st src toks k N n rest acc) := funext (fun n => sq_gather st src toks k N n rest acc p)
+  have e1 : (fun n => SQ (specSrc src) (specToks toks) n (.gather (.tok k) (.ref N) :: rest) acc p) =
+      fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] p N).bind
+        (gatherK src toks k N n rest acc) := funext (fun n => sq_gather src toks k N n rest acc p)
   rw [e1]
   cases e with
   | InvalidSyntax _ => exact eventually_bind h (eventually_const (fun n => rfl))
   | TooDeep _ => simp only [AgreeV, Agree] at h ⊢; simp [h]
   | TooLarge => exact h
 
-theorem gatherV_none (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+theorem gatherV_none (src : Slice U8) (toks : alloc.vec.Vec token.Token)
     (k : token.TokenKind) (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p f : Nat)
     {Q : Spec.PTree Spec.Value → Hit (alloc.vec.Vec tree.NodeId) → Prop} {L : Prop}
     {Q2 : Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
-    (h : Agree (fun n => Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] p N) f Q2 L (.Ok none)) :
-    AgreeV (fun n => SQ st (specSrc src) (specToks toks) n (.gather (.tok k) (.ref N) :: rest) acc p) f Q L
+    (h : Agree (fun n => Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] p N) f Q2 L (.Ok none)) :
+    AgreeV (fun n => SQ (specSrc src) (specToks toks) n (.gather (.tok k) (.ref N) :: rest) acc p) f Q L
       (.Ok none) := by
-  have e1 : (fun n => SQ st (specSrc src) (specToks toks) n (.gather (.tok k) (.ref N) :: rest) acc p) =
-      fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] p N).bind
-        (gatherK st src toks k N n rest acc) := funext (fun n => sq_gather st src toks k N n rest acc p)
+  have e1 : (fun n => SQ (specSrc src) (specToks toks) n (.gather (.tok k) (.ref N) :: rest) acc p) =
+      fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] p N).bind
+        (gatherK src toks k N n rest acc) := funext (fun n => sq_gather src toks k N n rest acc p)
   rw [e1]
   exact eventually_bind h (eventually_const (fun n => rfl))
 
 def gatherTail : List (Spec.Peg Spec.Rule) := [.opt (.tok .Semi), .tok .Newline]
 
-theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem simple_stmts_gathered_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2)
     (hfit : SeedsFit .simple_stmt seeds pos.val) (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length)
-    (hS : RuleSpec st toks src .simple_stmt statement.parse_simple_stmt y) :
-    AltSpecV st toks src seeds pos statement.simple_stmts_gathered y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n gatherPeg) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .simple_stmts pos.val nodes (.alt 1 t) hit) := by
+    (hS : RuleSpec toks src .simple_stmt statement.parse_simple_stmt y) :
+    AltSpecV toks src seeds pos statement.simple_stmts_gathered y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n gatherPeg) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .simple_stmts pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   unfold statement.simple_stmts_gathered
   step with hS seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAA := agree_of_agrees (agrees_fuel_le st _ _ .simple_stmt _ _ hf _ g6) (Q := fun _ _ => True)
+  have hAA := agree_of_agrees (agrees_fuel_le _ _ .simple_stmt _ _ hf _ g6) (Q := fun _ _ => True)
     (fun _ _ _ => trivial)
   have ht1 := g1.1
   step as ⟨cf, hcf⟩
@@ -62,7 +62,7 @@ theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.
       step*
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-      exact gatherV_err st src _ .Semi .simple_stmt _ _ _ _ hAA
+      exact gatherV_err src _ .Semi .simple_stmt _ _ _ _ hAA
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -71,7 +71,7 @@ theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.
       simp only []
       step*
       subst_vars
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, gatherV_none st src _ .Semi .simple_stmt _ _ _ _ hAA⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, gatherV_none src _ .Semi .simple_stmt _ _ _ _ hAA⟩
     | some first =>
       simp only []
       obtain ⟨av, hsa, hmv⟩ := g6
@@ -81,10 +81,10 @@ theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.
       obtain ⟨items0, e0⟩ := q0
       simp only [] at hq0 hq0i
       subst hq0
-      step with gather_step st toks src seeds hr .SemiSimpleStmt (tokThen .Semi statement.parse_simple_stmt)
+      step with gather_step toks src seeds hr .SemiSimpleStmt (tokThen .Semi statement.parse_simple_stmt)
         .Semi .simple_stmt y f first.«end»
         (fun src s pos x => by unfold parser.separated_item tokThen; simp [parser.separator])
-        (fun e he' => tok_then_alt st toks src seeds .Semi .simple_stmt statement.parse_simple_stmt e y f
+        (fun e he' => tok_then_alt toks src seeds .Semi .simple_stmt statement.parse_simple_stmt e y f
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) he hf
           (SeedsFit.later hfit (by scalar_tac)) hS) s1 first (.val (.node av)) items0 hq0i (Nat.le_refl _)
         g32 g4 g1 (by rw [g2.1]; exact hml) g5 g7 as ⟨r2, s2, b1, b2, b3⟩
@@ -100,8 +100,8 @@ theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.
           subst_vars
           refine ⟨b1, g2.trans b2, trivial, trivial, trivial, ?_⟩
           cases e with
-          | InvalidSyntax o => exact gatherR_error st src _ .Semi .simple_stmt _ _ _ _ _ hev b3
-          | TooDeep o => exact gatherR_none st src _ .Semi .simple_stmt _ _ f _ _ _ hev b3
+          | InvalidSyntax o => exact gatherR_error src _ .Semi .simple_stmt _ _ _ _ _ hev b3
+          | TooDeep o => exact gatherR_none src _ .Semi .simple_stmt _ _ f _ _ _ hev b3
           | TooLarge => exact b3
       | Continue val1 =>
         simp only [unbranch] at hcf1
@@ -124,7 +124,7 @@ theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.
           step as ⟨i, hi⟩
           step*
           subst r2_post
-          have hrest : ∃ o j, Eventually (fun n => SQ st (specSrc src) (specToks toks) n
+          have hrest : ∃ o j, Eventually (fun n => SQ (specSrc src) (specToks toks) n
               [.opt (.tok .Semi), .tok .Newline] ([] ++ [.list (.val (.node av) :: acc'.map gUnwrap)]) val1.«end».val)
               (.ok (.seq [.list (.val (.node av) :: acc'.map gUnwrap), .opt o, .tok j]) i.val) := by
             rcases o4 with ⟨hk, hee⟩ | ⟨hk, hee⟩
@@ -137,12 +137,12 @@ theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.
               exact ⟨none, val1.«end».val,
                 eventually_const (fun n => by rw [sq_semi_newline]; simp [hk2', hi, hv])⟩
           obtain ⟨o, j, hrest⟩ := hrest
-          have hgA : AltPostV st toks src seeds pos (fun n => cx st (specSrc src) (specToks toks) pos.val n gatherPeg)
-              f (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .simple_stmts pos.val nodes (.alt 1 t) hit) s
+          have hgA : AltPostV toks src seeds pos (fun n => cx (specSrc src) (specToks toks) pos.val n gatherPeg)
+              f (fun nodes t hit => ActQL (specSrc src) (specToks toks) .simple_stmts pos.val nodes (.alt 1 t) hit) s
               (core.result.Result.Ok (some ⟨val1.items, i⟩)) s2 := by
             refine ⟨b1, g2.trans b2, ⟨by scalar_tac, by scalar_tac, Or.inl ?_, ?_⟩, ?_, ⟨c4, c5⟩,
               .seq [.list (.val (.node av) :: acc'.map gUnwrap), .opt o, .tok j],
-              gatherR_ok st src toks .Semi .simple_stmt _ _ _ _ _ _ _ hev c8 hrest,
+              gatherR_ok src toks .Semi .simple_stmt _ _ _ _ _ _ _ hev c8 hrest,
               Spec.nodesOf (.val (.node av) :: acc'.map gUnwrap), ?_, ?_⟩
             · simp only [c6, List.length_cons, hcl]
               scalar_tac
@@ -159,7 +159,7 @@ theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.
                 exact h0
               simp only [this, hkk2']
               simp
-            · exact (simple_stmts_actions st _ pos.val _).2 _ o j
+            · exact (simple_stmts_actions _ pos.val _).2 _ o j
             · simp only [c6, collects_nodesOf c7, Spec.nodesOf]
               exact meansAll_cons (hmv.grow b2.2) c7
           exact hgA
@@ -167,7 +167,7 @@ theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.
           step*
           subst r2_post
           have hk2 := kindAt_of_not_at toks s2 e2.val .Newline ht2 (fun h => hb (hbb.mpr h))
-          have hrest : Eventually (fun n => SQ st (specSrc src) (specToks toks) n
+          have hrest : Eventually (fun n => SQ (specSrc src) (specToks toks) n
               [.opt (.tok .Semi), .tok .Newline] ([] ++ [.list (.val (.node av) :: acc'.map gUnwrap)]) val1.«end».val)
               .fail := by
             rcases o4 with ⟨hk, hee⟩ | ⟨hk, hee⟩
@@ -178,6 +178,6 @@ theorem simple_stmts_gathered_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.
               have hk2' : Spec.kindAt (specToks toks) val1.«end».val ≠ some .Newline := by rw [← hv]; exact hk2
               exact eventually_const (fun n => by rw [sq_semi_newline]; simp [hk, hk2'])
           exact ⟨b1, g2.trans b2, trivial, trivial, ⟨c4, c5⟩,
-            gatherR_ok st src toks .Semi .simple_stmt _ _ _ _ _ _ _ hev c8 hrest⟩
+            gatherR_ok src toks .Semi .simple_stmt _ _ _ _ _ _ _ hev c8 hrest⟩
 
 end seedbed_python.parser

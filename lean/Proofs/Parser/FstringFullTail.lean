@@ -10,19 +10,19 @@ namespace seedbed_python.parser
 
 def fullAlt : Spec.Peg Spec.Rule := .seq [.tok .Colon, .star (.ref .fstring_format_spec)]
 
-def FullQ (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (pos : Usize) :
+def FullQ (src : Slice U8) (toks : alloc.vec.Vec token.Token) (pos : Usize) :
     View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop :=
-  fun nodes t hit => ActQ st (specSrc src) (specToks toks) .fstring_full_format_spec pos.val nodes (.alt 0 t) hit
+  fun nodes t hit => ActQ (specSrc src) (specToks toks) .fstring_full_format_spec pos.val nodes (.alt 0 t) hit
 
-theorem altpost_err (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem altpost_err (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (F : Nat → Option (Spec.Res Spec.Value)) (f : Nat)
     (Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop) (s s' : Parser) (e : error.ParseError)
     (h1 : Good toks s') (h2 : Grow s s') (htl : e = .TooLarge) (hbig : (viewOf s').Big) :
-    AltPost st toks src seeds pos F f Q s (.Err e) s' := by
+    AltPost toks src seeds pos F f Q s (.Err e) s' := by
   subst htl
   exact ⟨h1, h2, trivial, trivial, trivial, hbig⟩
 
-theorem break_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem break_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (F : Nat → Option (Spec.Res Spec.Value)) (f : Nat)
     (Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop) (s s1 : Parser)
     {β : Type} (r : core.result.Result β error.ParseError)
@@ -34,7 +34,7 @@ theorem break_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
       let r1 ←
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
           (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) res
-      ok (r1, s1)) ⦃ r1 s' => AltPost st toks src seeds pos F f Q s r1 s' ⦄ := by
+      ok (r1, s1)) ⦃ r1 s' => AltPost toks src seeds pos F f Q s r1 s' ⦄ := by
   cases res with
   | Ok x => exact nomatch x
   | Err e0 =>
@@ -43,13 +43,13 @@ theorem break_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     simp only [resErr] at hr3
     simp only [hr3]
     obtain ⟨a, b⟩ := h3 e0 e1
-    exact altpost_err st toks src seeds pos F f Q s s1 e0 h1 h2 a b
+    exact altpost_err toks src seeds pos F f Q s s1 e0 h1 h2 a b
 
-theorem AltPost.lift {st : Spec.Stubs} {toks : alloc.vec.Vec token.Token} {src : Slice U8} {seeds : Seeds}
+theorem AltPost.lift {toks : alloc.vec.Vec token.Token} {src : Slice U8} {seeds : Seeds}
     {pos : Usize} {F : Nat → Option (Spec.Res Spec.Value)} {f : Nat}
     {Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop} {s s1 s' : Parser}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (h : Grow s s1) (a : AltPost st toks src seeds pos F f Q s1 r s') : AltPost st toks src seeds pos F f Q s r s' := by
+    (h : Grow s s1) (a : AltPost toks src seeds pos F f Q s1 r s') : AltPost toks src seeds pos F f Q s r s' := by
   obtain ⟨a1, a2, a3⟩ := a
   exact ⟨a1, h.trans a2, a3⟩
 
@@ -107,19 +107,19 @@ def fullTail (source : Slice U8) (state1 : Parser) (pos : Usize) (val1 : Sequenc
           (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
       ok (r3, state2)
 
-theorem full_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem full_tail_spec (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (hr : Room toks) (pos : Usize) (f : Nat) (s1 : Parser) (q : Sequence)
     (L : List (Spec.PTree Spec.Value)) (hg : Good toks s1) (hp : pos.val < toks.val.length)
     (hk : (toks.val[pos.val]'hp).kind = .Colon)
     (hqe : q.«end».val ≤ toks.val.length) (hqp : pos.val + 1 ≤ q.«end».val)
     (hsol : q.«end».val = pos.val + 1 ∨ SolidEnd toks q.«end».val)
     (hmeans : MeansAll (viewOf s1) q.items.val (Spec.nodesOf L))
-    (hev : Eventually (fun n => cx st (specSrc src) (specToks toks) pos.val n fullAlt)
+    (hev : Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n fullAlt)
       (.ok (.seq [.tok pos.val, .list L]) q.«end».val))
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms : MemoSolid toks s1.memo.val) :
-    fullTail src s1 pos q ⦃ r s' => AltPost st toks src seeds pos
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n fullAlt) f (FullQ st src toks pos) s1 r s' ⦄ := by
+    fullTail src s1 pos q ⦃ r s' => AltPost toks src seeds pos
+      (fun n => cx (specSrc src) (specToks toks) pos.val n fullAlt) f (FullQ src toks pos) s1 r s' ⦄ := by
   unfold fullTail
   step with enclosing_raw_eq toks src s1 hg.1 pos as ⟨raw, hraw⟩
   have hdv : (alloc.vec.Vec.deref q.items).val = q.items.val := by simp [alloc.vec.Vec.deref]
@@ -143,7 +143,7 @@ theorem full_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : all
     cases cf2 with
     | Break res =>
       rcases k4 with ⟨he, hbig⟩ | ⟨id, hid, _⟩
-      · exact break_alt st toks src seeds pos _ f _ s1 s2 r2 k1 k2
+      · exact break_alt toks src seeds pos _ f _ s1 s2 r2 k1 k2
           (fun e he' => ⟨by rw [he] at he'; cases he'; rfl, hbig⟩) res hcf2
       · rw [hid] at hcf2
         cases res with
@@ -172,7 +172,7 @@ theorem full_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : all
             .Str hid' rfl
           rw [← hv2] at hm5
           refine ⟨.constant .Str (specSpan range), ?_, hm5⟩
-          simp only [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+          simp only [grammar_action, Spec.spineAction,
             Spec.fullFormatSpecAction]
           rw [← hraw]
           simp [hge', hrange]
@@ -182,7 +182,7 @@ theorem full_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : all
       (by rw [hdv]; exact hmeans) as ⟨r2, s2, h1, h2, hm2, h3, h4⟩
     step as ⟨cf2, hcf2⟩
     cases cf2 with
-    | Break res => exact break_alt st toks src seeds pos _ f _ s1 s2 r2 h1 h2 h3 res hcf2
+    | Break res => exact break_alt toks src seeds pos _ f _ s1 s2 r2 h1 h2 h3 res hcf2
     | Continue val2 =>
       have hr2 : r2 = .Ok val2 := by simp [hcf2, unbranch]
       obtain ⟨h4a, h4b⟩ := h4 val2 hr2
@@ -199,14 +199,14 @@ theorem full_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : all
         as ⟨r3, s3, g1, g2, gm, g3, g4⟩
       step as ⟨cf3, hcf3⟩
       cases cf3 with
-      | Break res => exact break_alt st toks src seeds pos _ f _ s1 s3 r3 g1 (h2.trans g2) g3 res hcf3
+      | Break res => exact break_alt toks src seeds pos _ f _ s1 s3 r3 g1 (h2.trans g2) g3 res hcf3
       | Continue val3 =>
         have hr3 : r3 = .Ok val3 := by simp [hcf3, unbranch]
         have g4a := g4 val3 hr3
         step with add_list_content toks s3 (alloc.vec.Vec.deref val3) g1 hr as ⟨r4, s4, l1, l2, lm, l4, l5⟩
         step as ⟨cf4, hcf4⟩
         cases cf4 with
-        | Break res => exact break_alt st toks src seeds pos _ f _ s1 s4 r4 l1 ((h2.trans g2).trans l2) l4 res hcf4
+        | Break res => exact break_alt toks src seeds pos _ f _ s1 s4 r4 l1 ((h2.trans g2).trans l2) l4 res hcf4
         | Continue nl =>
           have hr4 : r4 = .Ok nl := by simp [hcf4, unbranch]
           obtain ⟨hv4, hs4, hl4⟩ := l5 nl hr4
@@ -214,7 +214,7 @@ theorem full_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : all
             as ⟨r5, s5, f1, f2, fm, f4⟩
           have hgrow : Grow s1 s5 := (((h2.trans g2).trans l2).trans f2)
           rcases f4 with ⟨rfl, hbig⟩ | ⟨id, rfl, hid, range, hv5, hrange⟩
-          · exact altpost_err st toks src seeds pos _ f _ s1 s5 _ f1 hgrow rfl hbig
+          · exact altpost_err toks src seeds pos _ f _ s1 s5 _ f1 hgrow rfl hbig
           · have hmemo : s5.memo = s1.memo := by rw [fm, lm, gm, hm2]
             have hsole : 0 < q.«end».val ∧ ∃ h : q.«end».val - 1 < toks.val.length,
                 Spec.isLayoutKind (toks.val[q.«end».val - 1]).kind = false := by
@@ -241,7 +241,7 @@ theorem full_tail_spec (h32 : U32.max < Usize.max) (st : Spec.Stubs) (toks : all
               rw [← hv5] at hj
               refine ⟨.ext "JoinedStr" (Spec.foldItems ((Spec.joinedValues (specSrc src) raw (Spec.nodesOf L)).map
                 Spec.nodeItem)) (specSpan range), ?_, ?_⟩
-              · simp only [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+              · simp only [grammar_action, Spec.spineAction,
                   Spec.fullFormatSpecAction]
                 rw [hrange, ← hraw]
                 simp [hlt']

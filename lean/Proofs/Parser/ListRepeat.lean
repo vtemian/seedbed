@@ -48,14 +48,14 @@ theorem seq_extend_content (items : alloc.vec.Vec tree.NodeId) (more : Slice tre
   simpa using hv
 
 
-def StepN (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule) :
+def StepN (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule) :
     Nat → Nat → Option (Spec.Res Spec.Value) :=
-  fun n e => Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] e N
+  fun n e => Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] e N
 
-theorem sq_plus_ref1 (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
+theorem sq_plus_ref1 (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
     (n : Nat) (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
-    SQ st (specSrc src) (specToks toks) n [.plus (.ref N)] acc q =
-      ((Spec.iterate (StepN st src toks N n) (toks.val.length + 1) q []).map Spec.plusRes).bind
+    SQ (specSrc src) (specToks toks) n [.plus (.ref N)] acc q =
+      ((Spec.iterate (StepN src toks N n) (toks.val.length + 1) q []).map Spec.plusRes).bind
         (plusK acc) := by
   have hl : (specToks toks).length = toks.val.length := by simp [specToks]
   simp only [SQ, Spec.execSeq, Spec.exec, Spec.seedFor, hl]
@@ -63,21 +63,21 @@ theorem sq_plus_ref1 (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec to
   funext res
   cases res <;> simp [plusK]
 
-theorem plusN_fail (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
+theorem plusN_fail (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
     (acc : List (Spec.PTree Spec.Value)) (q e : Nat)
-    (h : IterAns (StepN st src toks N) toks.val.length [] q (.ok (.list []) e)) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n [.plus (.ref N)] acc q) .fail := by
+    (h : IterAns (StepN src toks N) toks.val.length [] q (.ok (.list []) e)) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n [.plus (.ref N)] acc q) .fail := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
   beta_reduce
   rw [sq_plus_ref1, hn n (toks.val.length + 1) hn' (by scalar_tac)]
   simp [Spec.plusRes, plusK]
 
-theorem plusN_ok (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
+theorem plusN_ok (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
     (acc : List (Spec.PTree Spec.Value)) (q e : Nat)
     (a : Spec.PTree Spec.Value) (rest : List (Spec.PTree Spec.Value))
-    (h : IterAns (StepN st src toks N) toks.val.length [] q (.ok (.list (a :: rest)) e)) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n [.plus (.ref N)] acc q)
+    (h : IterAns (StepN src toks N) toks.val.length [] q (.ok (.list (a :: rest)) e)) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n [.plus (.ref N)] acc q)
       (.ok (.seq (acc ++ [.list (a :: rest)])) e) := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
@@ -85,20 +85,20 @@ theorem plusN_ok (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.
   rw [sq_plus_ref1, hn n (toks.val.length + 1) hn' (by scalar_tac)]
   simp [Spec.plusRes, plusK]
 
-theorem plusN_error (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
+theorem plusN_error (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
     (acc : List (Spec.PTree Spec.Value)) (q : Nat)
-    (h : IterAns (StepN st src toks N) toks.val.length [] q .error) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n [.plus (.ref N)] acc q) .error := by
+    (h : IterAns (StepN src toks N) toks.val.length [] q .error) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n [.plus (.ref N)] acc q) .error := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
   beta_reduce
   rw [sq_plus_ref1, hn n (toks.val.length + 1) hn' (by scalar_tac)]
   simp [Spec.plusRes, plusK]
 
-theorem plusN_none (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
+theorem plusN_none (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
     (acc : List (Spec.PTree Spec.Value)) (q f : Nat)
-    (h : IterNone (StepN st src toks N) f [] q) :
-    SQ st (specSrc src) (specToks toks) f [.plus (.ref N)] acc q = none := by
+    (h : IterNone (StepN src toks N) f [] q) :
+    SQ (specSrc src) (specToks toks) f [.plus (.ref N)] acc q = none := by
   rw [sq_plus_ref1, h (toks.val.length + 1)]
   rfl
 

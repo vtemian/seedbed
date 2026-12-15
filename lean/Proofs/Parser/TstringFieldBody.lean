@@ -102,24 +102,24 @@ theorem parse_tstring_replacement_field_eq :
   unfold string.parse_tstring_replacement_field viaDescend tiFieldBody tiFieldAfterRhs tiFieldAfterEq tiFieldAfterConv tiFieldFmt tiFieldClose tiFieldClose2
   rfl
 
-theorem ti_field_actions (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q : Nat) :
+theorem ti_field_actions (src : List Nat) (toks : List Spec.Tok) (p q : Nat) :
     ∀ t0 v eq conv fmt close,
-      (Spec.grammar st).action src toks .tstring_replacement_field p q
+      Spec.pythonGrammar.action src toks .tstring_replacement_field p q
         (.alt 0 (.seq [.tok t0, .val (.node v), eq, conv, fmt, .tok close])) =
       .node (Spec.interpolationNode src toks (Spec.extra toks p q) v (Spec.isSome' eq)
         (Spec.optNode conv) (Spec.optNode fmt) close) := by
   intro t0 v eq conv fmt close
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.tstringFieldAction]
+  simp [grammar_action, Spec.spineAction, Spec.tstringFieldAction]
 
 def tiFieldAlt : Spec.Peg Spec.Rule :=
   .seq [.tok .Lbrace, .ref .annotated_rhs, .opt (.tok .Equal), .opt (.ref .fstring_conversion),
     .opt (.ref .tstring_full_format_spec), .tok .Rbrace]
 
-theorem ti_field_body (st : Spec.Stubs) : (Spec.grammar st).body .tstring_replacement_field =
+theorem ti_field_body : Spec.pythonGrammar.body .tstring_replacement_field =
     .choice ([] ++ [tiFieldAlt]) := rfl
 
-theorem ti_field_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .tstring_replacement_field = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem ti_field_not_leftRec :
+    Spec.pythonGrammar.leftRec .tstring_replacement_field = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
 end seedbed_python.parser

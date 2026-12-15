@@ -33,7 +33,7 @@ def defKit : FollowKit where
     · exact at_kind_spec s pos .Comma (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
     · exact at_kind_spec s pos .Rpar (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
   width_exact := fun f => by cases f <;> simp [parameter.Follow.width, defFollowWidth]
-  pegs_exec := fun st src toks n acc p f => by
+  pegs_exec := fun src toks n acc p f => by
     cases f
     · by_cases h : Spec.kindAt toks p = some .Comma <;>
         simp [SQ, Spec.execSeq, Spec.exec, defFollowKind, defFollowWidth, h, Spec.Peg.never, Spec.execChoice, Spec.optRes,

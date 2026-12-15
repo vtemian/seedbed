@@ -30,18 +30,18 @@ def ndLoopBody (fP : RuleFn) (self : LoopFn) : LoopFn := fun source state budget
 
 theorem repeat_nd_loop_stepK (rP : Spec.Rule) (fP : RuleFn) (fLoop : LoopFn)
     (loop_eq : ∀ src s y q, fLoop src s y q = ndLoopBody fP fLoop src s y q)
-    (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (he : EndsEof toks) (y : Usize) (f : Nat) (pos0 : Usize)
     (hf : f ≤ y.val / 2)
     (hfitE : ∀ e : Nat, pos0.val ≤ e → SeedsFit rP seeds e)
-    (hP : RuleSpec st toks src rP fP y) :
+    (hP : RuleSpec toks src rP fP y) :
     ∀ (n : Nat) (s : Parser) (q : Sequence) (acc : List (Spec.PTree Spec.Value)),
       toks.val.length - q.«end».val < n → pos0.val ≤ q.«end».val → q.«end».val < toks.val.length →
       SeqL toks pos0 q → Good toks s → s.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
       MemoSolid toks s.memo.val →
       fLoop src s y q ⦃ r s' =>
-        Good toks s' ∧ Grow s s' ∧ RepPostN st toks src seeds rP f pos0 q acc s' r ⦄ := by
+        Good toks s' ∧ Grow s s' ∧ RepPostN toks src seeds rP f pos0 q acc s' r ⦄ := by
   intro n
   induction n with
   | zero =>
@@ -66,7 +66,7 @@ theorem repeat_nd_loop_stepK (rP : Spec.Rule) (fP : RuleFn) (fLoop : LoopFn)
         refine ⟨a1, a2, ?_⟩
         cases e with
         | InvalidSyntax o => exact iterAns_error _ (ev_run a6)
-        | TooDeep o => exact iterNone_here _ (run_none_of_parseRule (parseRule_none_le st _ _ hf a6))
+        | TooDeep o => exact iterNone_here _ (run_none_of_parseRule (parseRule_none_le _ _ hf a6))
         | TooLarge => exact a6
     | Continue val =>
       simp only [unbranch] at hcf
@@ -78,11 +78,11 @@ theorem repeat_nd_loop_stepK (rP : Spec.Rule) (fP : RuleFn) (fLoop : LoopFn)
         refine ⟨a1, a2, hq, Nat.le_refl _, Or.inl rfl, a5, a7, [], [], by simp, .nil, fun _ => rfl,
           fun h => absurd rfl h, ?_⟩
         rw [List.append_nil]
-        exact iterAns_fail (StepN st src toks rP) (ev_run a6)
+        exact iterAns_fail (StepN src toks rP) (ev_run a6)
       | some hit =>
         simp only []
         obtain ⟨v, hsa, hmv⟩ := a6
-        have hev : Eventually (fun n => StepN st src toks rP n q.«end».val)
+        have hev : Eventually (fun n => StepN src toks rP n q.«end».val)
             (.ok (.val (.node v)) hit.«end».val) := ev_run hsa
         obtain ⟨h1', h2', h3'⟩ := a3
         obtain ⟨hq1, hq2⟩ := hq
@@ -117,13 +117,13 @@ theorem repeat_nd_loop_stepK (rP : Spec.Rule) (fP : RuleFn) (fLoop : LoopFn)
               exact iterAns_next _ hev hgt' h2' c10
           | .Err (.InvalidSyntax _), c => exact iterAns_next _ hev hgt' h2' c
           | .Err (.TooDeep _), c =>
-            exact iterNone_next _ (mono_run st _ _ q.«end».val rP) hev hgt' c
+            exact iterNone_next _ (mono_run _ _ q.«end».val rP) hev hgt' c
           | .Err .TooLarge, c => exact c
         · rename_i hle
           step*
           refine ⟨a1, a2, ⟨hq1, hq2⟩, Nat.le_refl _, Or.inl rfl, a5, a7, [], [], by simp, .nil, fun _ => rfl,
             fun h => absurd rfl h, ?_⟩
           rw [List.append_nil]
-          exact iterAns_noprog (StepN st src toks rP) hev (by scalar_tac)
+          exact iterAns_noprog (StepN src toks rP) hev (by scalar_tac)
 
 end seedbed_python.parser

@@ -44,33 +44,33 @@ theorem parse_type_param_seq_eq :
   unfold type_param.parse_type_param_seq viaDescendL typeParamSeqBody
   rfl
 
-theorem type_param_seq_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) :
-    ∀ items o, (Spec.grammar st).action src toks .type_param_seq p q
+theorem type_param_seq_actions (toks : List Spec.Tok) (p q : Nat) :
+    ∀ items o, Spec.pythonGrammar.action src toks .type_param_seq p q
       (.alt 0 (.seq [.list items, .opt o])) = .nodes (Spec.nodesOf items) := by
   intro items o
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.starNamedExpressionsAction]
 
-theorem type_param_seq_body (st : Spec.Stubs) : (Spec.grammar st).body .type_param_seq =
+theorem type_param_seq_body : Spec.pythonGrammar.body .type_param_seq =
     .choice ([] ++ [typeParamSeqAlt]) := rfl
 
-theorem type_param_seq_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .type_param_seq = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem type_param_seq_not_leftRec :
+    Spec.pythonGrammar.leftRec .type_param_seq = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem type_param_seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem type_param_seq_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2)
     (hfit : SeedsFit .type_param seeds pos.val) (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length)
-    (hS : RuleSpec st toks src .type_param type_param.parse_type_param y) :
-    AltSpecV st toks src seeds pos typeParamSeqBody y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n typeParamSeqAlt) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .type_param_seq pos.val nodes (.alt 0 t) hit) := by
+    (hS : RuleSpec toks src .type_param type_param.parse_type_param y) :
+    AltSpecV toks src seeds pos typeParamSeqBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n typeParamSeqAlt) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .type_param_seq pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold typeParamSeqBody
   step with hS seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAA := agree_of_agrees (agrees_fuel_le st _ _ .type_param _ _ hf _ g6) (Q := fun _ _ => True)
+  have hAA := agree_of_agrees (agrees_fuel_le _ _ .type_param _ _ hf _ g6) (Q := fun _ _ => True)
     (fun _ _ _ => trivial)
   have ht1 := g1.1
   step as ⟨cf, hcf⟩
@@ -84,7 +84,7 @@ theorem type_param_seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
       step*
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-      exact gatherV_err st src _ .Comma .type_param _ _ _ _ hAA
+      exact gatherV_err src _ .Comma .type_param _ _ _ _ hAA
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -94,7 +94,7 @@ theorem type_param_seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
       step*
       subst_vars
       exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩,
-        gatherV_none st src _ .Comma .type_param _ _ _ _ hAA⟩
+        gatherV_none src _ .Comma .type_param _ _ _ _ hAA⟩
     | some first =>
       simp only []
       obtain ⟨av, hsa, hmv⟩ := g6
@@ -103,16 +103,16 @@ theorem type_param_seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
         have hpl : pos.val ≤ (specToks toks).length := by
           simp only [specToks, List.length_map]
           exact Nat.le_of_lt hp
-        exact specAns_adv st _ _ .type_param pos.val _ _ (by decide) hpl hsa
+        exact specAns_adv _ _ .type_param pos.val _ _ (by decide) hpl hsa
       obtain ⟨g31, g32, g33⟩ := g3
       step with first_item_content as ⟨q0, hq0, hq0i⟩
       obtain ⟨items0, e0⟩ := q0
       simp only [] at hq0 hq0i
       subst hq0
-      step with gather_step st toks src seeds hr .CommaTypeParam (tokThen .Comma type_param.parse_type_param)
+      step with gather_step toks src seeds hr .CommaTypeParam (tokThen .Comma type_param.parse_type_param)
         .Comma .type_param y f first.«end»
         (fun src s pos x => by unfold parser.separated_item tokThen; simp [parser.separator])
-        (fun e he' => tok_then_alt st toks src seeds .Comma .type_param type_param.parse_type_param e y f
+        (fun e he' => tok_then_alt toks src seeds .Comma .type_param type_param.parse_type_param e y f
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) he hf
           (SeedsFit.later hfit (by scalar_tac)) hS) s1 first (.val (.node av)) items0 hq0i (Nat.le_refl _)
         g32 g4 g1 (by rw [g2.1]; exact hml) g5 g7 as ⟨r2, s2, b1, b2, b3⟩
@@ -129,9 +129,9 @@ theorem type_param_seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
           refine ⟨b1, g2.trans b2, trivial, trivial, trivial, ?_⟩
           cases e with
           | InvalidSyntax o =>
-            exact gatherR_error st src _ .Comma .type_param _ _ _ _ _ hev b3
+            exact gatherR_error src _ .Comma .type_param _ _ _ _ _ hev b3
           | TooDeep o =>
-            exact gatherR_none st src _ .Comma .type_param _ _ f _ _ _ hev b3
+            exact gatherR_none src _ .Comma .type_param _ _ f _ _ _ hev b3
           | TooLarge => exact b3
       | Continue val1 =>
         simp only [unbranch] at hcf1
@@ -146,7 +146,7 @@ theorem type_param_seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
         simp only [List.length_cons, List.length_map] at hlen
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (some _)›
-        have hrest : Eventually (fun n => SQ st (specSrc src) (specToks toks) n
+        have hrest : Eventually (fun n => SQ (specSrc src) (specToks toks) n
             [.opt (.tok .Comma)] ([] ++ [.list (.val (.node av) :: acc'.map gUnwrap)]) val1.«end».val)
             (.ok (.seq [.list (.val (.node av) :: acc'.map gUnwrap), .opt
               (if Spec.kindAt (specToks toks) val1.«end».val = some .Comma
@@ -159,7 +159,7 @@ theorem type_param_seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
           .seq [.list (.val (.node av) :: acc'.map gUnwrap), .opt
             (if Spec.kindAt (specToks toks) val1.«end».val = some .Comma
               then some (.tok val1.«end».val) else none)],
-          gatherR_ok st src toks .Comma .type_param _ _ _ _ _ _ _ hev c8 hrest,
+          gatherR_ok src toks .Comma .type_param _ _ _ _ _ _ _ hev c8 hrest,
           Spec.nodesOf (.val (.node av) :: acc'.map gUnwrap), ?_, ?_⟩
         · simp only [c6, List.length_cons, hcl]
           scalar_tac
@@ -170,30 +170,30 @@ theorem type_param_seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
           · exact collects_lt c7 id hid
         · obtain ⟨h0, h1, h2⟩ := o1
           exact ⟨h0, h1, fun hk => by simp [hk, Spec.isLayoutKind] at h2⟩
-        · exact type_param_seq_actions st _ pos.val _ _ _
+        · exact type_param_seq_actions _ pos.val _ _ _
         · simp only [c6, collects_nodesOf c7, Spec.nodesOf]
           exact meansAll_cons (hmv.grow b2.2) c7
 
-theorem type_param_seq_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem type_param_seq_raw_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (hr : Room toks) (x : Usize)
-    (hS : RuleSpec st toks src .type_param type_param.parse_type_param x) :
-    RawSpecL st toks src .type_param_seq typeParamSeqBody x := by
+    (hS : RuleSpec toks src .type_param type_param.parse_type_param x) :
+    RawSpecL toks src .type_param_seq typeParamSeqBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altV st toks src seeds .type_param_seq _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_specV st toks src seeds pos x _ _ _ 0 _
-      (type_param_seq_alt st toks src seeds pos x _ (by scalar_tac)
+  refine raw_of_altV toks src seeds .type_param_seq _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_specV toks src seeds pos x _ _ _ 0 _
+      (type_param_seq_alt toks src seeds pos x _ (by scalar_tac)
         (SeedsFit.lower hfit (by decide)) he hr hp hS))
-  rw [chain_run st _ _ .type_param_seq pos.val [] typeParamSeqAlt
-    (type_param_seq_not_leftRec st) (type_param_seq_body st) n]
+  rw [chain_run _ _ .type_param_seq pos.val [] typeParamSeqAlt
+    (type_param_seq_not_leftRec) (type_param_seq_body) n]
   rfl
 
-theorem parse_type_param_seq_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_type_param_seq_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .type_param type_param.parse_type_param c) :
-    ListSpec st toks src .type_param_seq type_param.parse_type_param_seq b := by
+      RuleSpec toks src .type_param type_param.parse_type_param c) :
+    ListSpec toks src .type_param_seq type_param.parse_type_param_seq b := by
   rw [parse_type_param_seq_eq]
-  exact desc_list_step st toks src .type_param_seq typeParamSeqBody b
-    (fun c hc => type_param_seq_raw_step st toks src hr c (hS c hc))
+  exact desc_list_step toks src .type_param_seq typeParamSeqBody b
+    (fun c hc => type_param_seq_raw_step toks src hr c (hS c hc))
 
 end seedbed_python.parser

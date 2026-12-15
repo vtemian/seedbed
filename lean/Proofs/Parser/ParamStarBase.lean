@@ -15,16 +15,16 @@ theorem def_maybe_loop_eq (src : Slice U8) (s : Parser) (y : Usize) (q : paramet
   rw [parameter.repeat_param_maybe_default_loop]
   rfl
 
-theorem def_optional_kwds_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem def_optional_kwds_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (he : EndsEof toks) (p : Usize)
     (hp : p.val < toks.val.length) (hfit : SeedsFit .kwds seeds p.val)
-    (hK : RuleSpec st toks src .kwds parameter.parse_kwds y) (s : Parser)
+    (hK : RuleSpec toks src .kwds parameter.parse_kwds y) (s : Parser)
     (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     parameter.optional_kwds src s p y ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      OptKwdsPostK .kwds st toks src seeds p f s' r ⦄ :=
-  optional_kwds_specK .kwds parameter.parse_kwds parameter.optional_kwds def_optional_kwds_eq st toks src
+      OptKwdsPostK .kwds toks src seeds p f s' r ⦄ :=
+  optional_kwds_specK .kwds parameter.parse_kwds parameter.optional_kwds def_optional_kwds_eq toks src
     seeds y f hf he p hp hfit hK s hg hml hm hms
 
 end seedbed_python.parser

@@ -8,26 +8,7 @@ def lex (ts : List (TokenKind × Nat × Nat)) : List Tok :=
   ts.map fun (k, s, e) => ⟨k, s, e⟩
 
 def check (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome Value) :=
-  parseFile (noMatchStubs) (Body.word src) (lex ts) 1000
-
-def testBody : Rule → Peg Rule
-  | .slices => .choice [.seq [.ref .expression]]
-  | _ => Peg.never
-
-def testAction (_src : List Nat) (_toks : List Tok) (r : Rule) (_p _q : Nat) (t : PTree Value) : Value :=
-  match r, t with
-  | .slices, .alt 0 (.seq [.val v]) => v
-  | _, _ => .none
-
-def testStubs : Stubs where
-  body := testBody
-  leftRec _ := false
-  leader _ := none
-  action := testAction
-  advancing r _ _ := by cases r <;> decide +kernel
-
-def checkStubs (src : String) (ts : List (TokenKind × Nat × Nat)) : Option (Outcome Value) :=
-  parseFile testStubs (Body.word src) (lex ts) 1000
+  parseFile (Body.word src) (lex ts) 1000
 
 example : (match check "pass" [(.KwPass, 0, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
     | some (.matched (.node (.module [.pass ⟨0, 4⟩])) 3) => true
@@ -293,52 +274,52 @@ example : (match check "a ^ b" [(.Name, 0, 1), (.Circumflex, 2, 3), (.Name, 4, 5
     | _ => false) = true := by
   decide +kernel
 
-example : (match checkStubs "a < b" [(.Name, 0, 1), (.Less, 2, 3), (.Name, 4, 5), (.Newline, 5, 5), (.EndOfFile, 5, 5)] with
+example : (match check "a < b" [(.Name, 0, 1), (.Less, 2, 3), (.Name, 4, 5), (.Newline, 5, 5), (.EndOfFile, 5, 5)] with
     | some (.matched (.node (.module [.expr (.compare (.name .Load ⟨0, 1⟩) [.Lt] [.name .Load ⟨4, 5⟩] ⟨0, 5⟩) ⟨0, 5⟩])) 5) => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match checkStubs "a[b]" [(.Name, 0, 1), (.Lsqb, 1, 2), (.Name, 2, 3), (.Rsqb, 3, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
+example : (match check "a[b]" [(.Name, 0, 1), (.Lsqb, 1, 2), (.Name, 2, 3), (.Rsqb, 3, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
     | some (.matched (.node (.module [.expr (.subscript (.name .Load ⟨0, 1⟩) (.name .Load ⟨2, 3⟩) .Load ⟨0, 4⟩) ⟨0, 4⟩])) 6) => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match checkStubs "f(x)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.Rpar, 3, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
+example : (match check "f(x)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.Rpar, 3, 4), (.Newline, 4, 4), (.EndOfFile, 4, 4)] with
     | some (.matched (.node (.module [.expr (.call (.name .Load ⟨0, 1⟩) [.name .Load ⟨2, 3⟩] [] ⟨0, 4⟩) ⟨0, 4⟩])) 6) => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match checkStubs "f(x for y in z)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.KwFor, 4, 7), (.Name, 8, 9), (.KwIn, 10, 12), (.Name, 13, 14), (.Rpar, 14, 15), (.Newline, 15, 15), (.EndOfFile, 15, 15)] with
+example : (match check "f(x for y in z)" [(.Name, 0, 1), (.Lpar, 1, 2), (.Name, 2, 3), (.KwFor, 4, 7), (.Name, 8, 9), (.KwIn, 10, 12), (.Name, 13, 14), (.Rpar, 14, 15), (.Newline, 15, 15), (.EndOfFile, 15, 15)] with
     | some (.matched (.node (.module [.expr (.call (.name .Load ⟨0, 1⟩) [.ext "GeneratorExp" [.name .Load ⟨2, 3⟩, .comprehension (.name .Store ⟨8, 9⟩) (.name .Load ⟨13, 14⟩) [] 0 ⟨4, 14⟩] ⟨1, 15⟩] [] ⟨0, 15⟩) ⟨0, 15⟩])) 10) => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match checkStubs "[x async for y in z if w]" [(.Lsqb, 0, 1), (.Name, 1, 2), (.KwAsync, 3, 8), (.KwFor, 9, 12), (.Name, 13, 14), (.KwIn, 15, 17), (.Name, 18, 19), (.KwIf, 20, 22), (.Name, 23, 24), (.Rsqb, 24, 25), (.Newline, 25, 25), (.EndOfFile, 25, 25)] with
+example : (match check "[x async for y in z if w]" [(.Lsqb, 0, 1), (.Name, 1, 2), (.KwAsync, 3, 8), (.KwFor, 9, 12), (.Name, 13, 14), (.KwIn, 15, 17), (.Name, 18, 19), (.KwIf, 20, 22), (.Name, 23, 24), (.Rsqb, 24, 25), (.Newline, 25, 25), (.EndOfFile, 25, 25)] with
     | some (.matched (.node (.module [.expr (.ext "ListComp" [.name .Load ⟨1, 2⟩, .comprehension (.name .Store ⟨13, 14⟩) (.name .Load ⟨18, 19⟩) [.name .Load ⟨23, 24⟩] 1 ⟨3, 24⟩] ⟨0, 25⟩) ⟨0, 25⟩])) 12) => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match checkStubs "if x: pass" [(.KwIf, 0, 2), (.Name, 3, 4), (.Colon, 4, 5), (.KwPass, 6, 10), (.Newline, 10, 10), (.EndOfFile, 10, 10)] with
+example : (match check "if x: pass" [(.KwIf, 0, 2), (.Name, 3, 4), (.Colon, 4, 5), (.KwPass, 6, 10), (.Newline, 10, 10), (.EndOfFile, 10, 10)] with
     | some (.matched (.node (.module [.ifStmt (.name .Load ⟨3, 4⟩) [.pass ⟨6, 10⟩] [] ⟨0, 10⟩])) 6) => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match checkStubs "if x:\n pass\nelse: pass" [(.KwIf, 0, 2), (.Name, 3, 4), (.Colon, 4, 5), (.Newline, 5, 6), (.Indent, 6, 7), (.KwPass, 7, 11), (.Newline, 11, 12), (.Dedent, 12, 12), (.KwElse, 12, 16), (.Colon, 16, 17), (.KwPass, 18, 22), (.Newline, 22, 23), (.EndOfFile, 23, 23)] with
+example : (match check "if x:\n pass\nelse: pass" [(.KwIf, 0, 2), (.Name, 3, 4), (.Colon, 4, 5), (.Newline, 5, 6), (.Indent, 6, 7), (.KwPass, 7, 11), (.Newline, 11, 12), (.Dedent, 12, 12), (.KwElse, 12, 16), (.Colon, 16, 17), (.KwPass, 18, 22), (.Newline, 22, 23), (.EndOfFile, 23, 23)] with
     | some (.matched (.node (.module [.ifStmt (.name .Load ⟨3, 4⟩) [.pass ⟨7, 11⟩] [.pass ⟨18, 22⟩] ⟨0, 22⟩])) 13) => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match checkStubs "while x:\n pass\n" [(.KwWhile, 0, 5), (.Name, 6, 7), (.Colon, 7, 8), (.Newline, 8, 9), (.Indent, 9, 10), (.KwPass, 10, 14), (.Newline, 14, 15), (.Dedent, 15, 15), (.EndOfFile, 15, 15)] with
+example : (match check "while x:\n pass\n" [(.KwWhile, 0, 5), (.Name, 6, 7), (.Colon, 7, 8), (.Newline, 8, 9), (.Indent, 9, 10), (.KwPass, 10, 14), (.Newline, 14, 15), (.Dedent, 15, 15), (.EndOfFile, 15, 15)] with
     | some (.matched (.node (.module [.whileStmt (.name .Load ⟨6, 7⟩) [.pass ⟨10, 14⟩] [] ⟨0, 14⟩])) 9) => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match checkStubs "if x:\n pass\nelse pass" [(.KwIf, 0, 2), (.Name, 3, 4), (.Colon, 4, 5), (.Newline, 5, 6), (.Indent, 6, 7), (.KwPass, 7, 11), (.Newline, 11, 12), (.Dedent, 12, 12), (.KwElse, 12, 16), (.KwPass, 17, 21), (.Newline, 21, 22), (.EndOfFile, 22, 22)] with
+example : (match check "if x:\n pass\nelse pass" [(.KwIf, 0, 2), (.Name, 3, 4), (.Colon, 4, 5), (.Newline, 5, 6), (.Indent, 6, 7), (.KwPass, 7, 11), (.Newline, 11, 12), (.Dedent, 12, 12), (.KwElse, 12, 16), (.KwPass, 17, 21), (.Newline, 21, 22), (.EndOfFile, 22, 22)] with
     | some .error => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match checkStubs "(yield)" [(.Lpar, 0, 1), (.KwYield, 1, 6), (.Rpar, 6, 7), (.Newline, 7, 7), (.EndOfFile, 7, 7)] with
+example : (match check "(yield)" [(.Lpar, 0, 1), (.KwYield, 1, 6), (.Rpar, 6, 7), (.Newline, 7, 7), (.EndOfFile, 7, 7)] with
     | some (.matched (.node (.module [.expr (.ext "Yield" [] ⟨1, 6⟩) ⟨0, 7⟩])) 5) => true
     | _ => false) = true := by
   decide +kernel
@@ -363,7 +344,7 @@ def flatPasses : List (TokenKind × Nat × Nat) :=
     (.KwPass, 240, 244), (.Newline, 244, 245), (.KwPass, 245, 249), (.Newline, 249, 250),
     (.EndOfFile, 250, 250)]
 
-example : (match parseFile noMatchStubs (Body.word (String.join (List.replicate 50 "pass\n")))
+example : (match parseFile (Body.word (String.join (List.replicate 50 "pass\n")))
     (lex flatPasses) 40 with
     | some (.matched _ 101) => true
     | _ => false) = true := by
@@ -382,7 +363,7 @@ def flatSum : List (TokenKind × Nat × Nat) :=
     (.Name, 108, 109), (.Plus, 110, 111), (.Name, 112, 113), (.Plus, 114, 115), (.Name, 116, 117),
     (.Newline, 117, 117), (.EndOfFile, 117, 117)]
 
-example : (match parseFile noMatchStubs (Body.word (" + ".intercalate (List.replicate 30 "a")))
+example : (match parseFile (Body.word (" + ".intercalate (List.replicate 30 "a")))
     (lex flatSum) 40 with
     | some (.matched _ 61) => true
     | _ => false) = true := by
@@ -436,22 +417,22 @@ example : (match check "match x:\n case 1: pass\n" [(.Name, 0, 5), (.Name, 6, 7)
 def dotted : List Tok := lex [(.Name, 0, 1), (.Dot, 1, 2), (.Name, 2, 3), (.Dot, 3, 4), (.Name, 4, 5),
   (.Lpar, 5, 6), (.EndOfFile, 6, 6)]
 
-example : (match parseRule (grammar pegenStubs) (Body.word "a.b.c(") dotted 6 .name_or_attr 0 with
+example : (match parseRule (pythonGrammar) (Body.word "a.b.c(") dotted 6 .name_or_attr 0 with
     | some (.matched _ 5) => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match parseRule (grammar pegenStubs) (Body.word "a.b.c(") dotted 6 .attr 0 with
+example : (match parseRule (pythonGrammar) (Body.word "a.b.c(") dotted 6 .attr 0 with
     | some (.matched _ 5) => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match parseRule (grammar pegenStubs) (Body.word "a.b.c(") dotted 6 .attr 4 with
+example : (match parseRule (pythonGrammar) (Body.word "a.b.c(") dotted 6 .attr 4 with
     | some .noMatch => true
     | _ => false) = true := by
   decide +kernel
 
-example : (match parseRule (grammar pegenStubs) (Body.word "a.b.c(") dotted 6 .name_or_attr 4 with
+example : (match parseRule (pythonGrammar) (Body.word "a.b.c(") dotted 6 .name_or_attr 4 with
     | some (.matched _ 5) => true
     | _ => false) = true := by
   decide +kernel

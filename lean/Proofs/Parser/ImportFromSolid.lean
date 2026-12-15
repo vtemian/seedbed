@@ -4,12 +4,12 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem import_from_as_names_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem import_from_as_names_solid_body (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (pos y : Usize)
     (hfit : SeedsFit .import_from_as_name seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
-    (hS : RuleSpec st toks src .import_from_as_name import.parse_import_from_as_name y)
+    (hS : RuleSpec toks src .import_from_as_name import.parse_import_from_as_name y)
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     import_from_as_namesBody src s pos y ⦃ r _ => SolidEndL toks r ⦄ := by
   unfold import_from_as_namesBody
@@ -43,10 +43,10 @@ theorem import_from_as_names_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec 
       obtain ⟨items0, e0⟩ := q0
       simp only [] at hq0 hq0i
       subst hq0
-      step with gather_step st toks src seeds hr .CommaImportFromAsName (tokThen .Comma import.parse_import_from_as_name)
+      step with gather_step toks src seeds hr .CommaImportFromAsName (tokThen .Comma import.parse_import_from_as_name)
         .Comma .import_from_as_name y (y.val / 2) first.«end»
         (fun src s pos x => by unfold parser.separated_item tokThen; simp [parser.separator])
-        (fun e he' => tok_then_alt st toks src seeds .Comma .import_from_as_name import.parse_import_from_as_name e y
+        (fun e he' => tok_then_alt toks src seeds .Comma .import_from_as_name import.parse_import_from_as_name e y
           (y.val / 2)
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) he (Nat.le_refl _)
           (SeedsFit.later hfit (by scalar_tac)) hS) s1 first (.val (.node av)) items0 hq0i (Nat.le_refl _)
@@ -71,18 +71,18 @@ theorem import_from_as_names_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec 
         obtain rfl := ‹_ = core.result.Result.Ok (some _)›
         exact c3
 
-def FromNamesSolid (toks : alloc.vec.Vec token.Token) (src : Slice U8) (st : Spec.Stubs) (b : Usize) : Prop :=
+def FromNamesSolid (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) : Prop :=
   ∀ seeds s pos, EndsEof toks → SeedsFit .import_from_as_names seeds pos.val → Good toks s →
     pos.val < toks.val.length → s.memo.val.length = toks.val.length →
-    MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+    MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
     import.parse_import_from_as_names src s pos b ⦃ r _ => SolidEndL toks r ⦄
 
-theorem import_from_as_names_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem import_from_as_names_solid_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .import_from_as_name import.parse_import_from_as_name c) :
-    FromNamesSolid toks src st b := by
+      RuleSpec toks src .import_from_as_name import.parse_import_from_as_name c) :
+    FromNamesSolid toks src b := by
   intro seeds s pos he hfit hg hp hml hm hms
   rw [parse_import_from_as_names_eq]
   by_cases hb : b.val = 0
@@ -90,20 +90,20 @@ theorem import_from_as_names_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec 
     rintro ⟨r, s1⟩ ⟨rfl, o, rfl⟩
     exact trivial
   · refine viaDescendL_pos import_from_as_namesBody src s pos b (by scalar_tac) (fun y hy => ?_)
-    exact import_from_as_names_solid_body st toks src seeds hr pos y (SeedsFit.lower hfit (by decide)) he hp
+    exact import_from_as_names_solid_body toks src seeds hr pos y (SeedsFit.lower hfit (by decide)) he hp
       (hS y hy) s hg hml hm hms
 
 
-theorem orElseV_solid (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem orElseV_solid (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f0 fr : ListFn) (F0 : Nat → Option (Spec.Res Spec.Value)) (f : Nat)
     (Q : View → Spec.PTree Spec.Value → Hit (alloc.vec.Vec tree.NodeId) → Prop)
-    (h0 : AltSpecV st toks src seeds pos f0 x F0 f Q) (s : Parser) (hg : Good toks s)
+    (h0 : AltSpecV toks src seeds pos f0 x F0 f Q) (s : Parser) (hg : Good toks s)
     (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (hs0 : f0 src s pos x ⦃ r _ => SolidEndL toks r ⦄)
     (hsr : ∀ s1, Good toks s1 → s1.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val →
       MemoSolid toks s1.memo.val → fr src s1 pos x ⦃ r _ => SolidEndL toks r ⦄) :
     orElseV f0 fr src s pos x ⦃ r _ => SolidEndL toks r ⦄ := by
   unfold orElseV
@@ -131,11 +131,11 @@ theorem orElseV_solid (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       simp only []
       exact hsr s1 a1 (by rw [a2.1]; exact hml) a5.1 a5.2
 
-theorem targets_plain_solid (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem targets_plain_solid (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (hfit : SeedsFit .import_from_targets seeds pos.val) (he : EndsEof toks)
-    (hp : pos.val < toks.val.length) (hD : FromNamesSolid toks src st x) (s : Parser) (hg : Good toks s)
+    (hp : pos.val < toks.val.length) (hD : FromNamesSolid toks src x) (s : Parser) (hg : Good toks s)
     (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     targetsPlainFn src s pos x ⦃ r _ => SolidEndL toks r ⦄ := by
   unfold targetsPlainFn import.targets_plain
@@ -170,12 +170,12 @@ theorem targets_plain_solid (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
         exact hsol
 
 
-theorem targets_paren_solid (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem targets_paren_solid (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (hfit : SeedsFit .import_from_targets seeds pos.val) (he : EndsEof toks)
     (hp : pos.val < toks.val.length)
-    (hL : ListSpec st toks src .import_from_as_names import.parse_import_from_as_names x)
+    (hL : ListSpec toks src .import_from_as_names import.parse_import_from_as_names x)
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     targetsParenFn src s pos x ⦃ r _ => SolidEndL toks r ⦄ := by
   have ht := hg.1
@@ -289,37 +289,37 @@ theorem targets_star_solid (toks : alloc.vec.Vec token.Token) (hr : Room toks) (
     subst_vars
     simp only [SolidEndL]
 
-theorem targets_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem targets_solid_body (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (pos y : Usize)
     (hfit : SeedsFit .import_from_targets seeds pos.val) (he : EndsEof toks)
     (hp : pos.val < toks.val.length)
-    (hL : ListSpec st toks src .import_from_as_names import.parse_import_from_as_names y)
-    (hD : FromNamesSolid toks src st y)
+    (hL : ListSpec toks src .import_from_as_names import.parse_import_from_as_names y)
+    (hD : FromNamesSolid toks src y)
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     orElseV targetsParenFn (orElseV targetsPlainFn targetsStarFn) src s pos y ⦃ r _ => SolidEndL toks r ⦄ := by
-  refine orElseV_solid st toks src seeds pos y _ _ _ (y.val / 2) _
-    (targets_paren_alt st toks src seeds pos y _ (Nat.le_refl _) hfit he hp hL) s hg hml hm hms
-    (targets_paren_solid st toks src seeds pos y hfit he hp hL s hg hml hm hms) (fun s1 g1 l1 m1 ms1 => ?_)
-  refine orElseV_solid st toks src seeds pos y _ _ _ (y.val / 2) _
-    (targets_plain_alt st toks src seeds pos y _ (Nat.le_refl _) hfit he hp hL) s1 g1 l1 m1 ms1
-    (targets_plain_solid st toks src seeds pos y hfit he hp hD s1 g1 l1 m1 ms1) (fun s2 g2 l2 m2 ms2 => ?_)
+  refine orElseV_solid toks src seeds pos y _ _ _ (y.val / 2) _
+    (targets_paren_alt toks src seeds pos y _ (Nat.le_refl _) hfit he hp hL) s hg hml hm hms
+    (targets_paren_solid toks src seeds pos y hfit he hp hL s hg hml hm hms) (fun s1 g1 l1 m1 ms1 => ?_)
+  refine orElseV_solid toks src seeds pos y _ _ _ (y.val / 2) _
+    (targets_plain_alt toks src seeds pos y _ (Nat.le_refl _) hfit he hp hL) s1 g1 l1 m1 ms1
+    (targets_plain_solid toks src seeds pos y hfit he hp hD s1 g1 l1 m1 ms1) (fun s2 g2 l2 m2 ms2 => ?_)
   exact targets_star_solid toks hr pos s2 g2
 
-def TargetsSolid (toks : alloc.vec.Vec token.Token) (src : Slice U8) (st : Spec.Stubs) (b : Usize) : Prop :=
+def TargetsSolid (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) : Prop :=
   ∀ seeds s pos, EndsEof toks → SeedsFit .import_from_targets seeds pos.val → Good toks s →
     pos.val < toks.val.length → s.memo.val.length = toks.val.length →
-    MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+    MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
     import.parse_import_from_targets src s pos b ⦃ r _ => SolidEndL toks r ⦄
 
-theorem targets_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem targets_solid_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hL : ∀ c, c.val + 1 = b.val →
-      ListSpec st toks src .import_from_as_names import.parse_import_from_as_names c)
-    (hD : ∀ c, c.val + 1 = b.val → FromNamesSolid toks src st c) :
-    TargetsSolid toks src st b := by
+      ListSpec toks src .import_from_as_names import.parse_import_from_as_names c)
+    (hD : ∀ c, c.val + 1 = b.val → FromNamesSolid toks src c) :
+    TargetsSolid toks src b := by
   intro seeds s pos he hfit hg hp hml hm hms
   rw [parse_import_from_targets_eq]
   by_cases hb : b.val = 0
@@ -327,6 +327,6 @@ theorem targets_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
     rintro ⟨r, s1⟩ ⟨rfl, o, rfl⟩
     exact trivial
   · refine viaDescendL_pos _ src s pos b (by scalar_tac) (fun y hy => ?_)
-    exact targets_solid_body st toks src seeds hr pos y hfit he hp (hL y hy) (hD y hy) s hg hml hm hms
+    exact targets_solid_body toks src seeds hr pos y hfit he hp (hL y hy) (hD y hy) s hg hml hm hms
 
 end seedbed_python.parser

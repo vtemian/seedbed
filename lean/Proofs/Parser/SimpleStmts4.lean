@@ -38,35 +38,35 @@ theorem simple_stmts_body_eq :
     | some hit => simp [core.result.Result.Insts.CoreOpsTry.branch, parser.matched]
   | Err e => simp [core.result.Result.Insts.CoreOpsTry.branch]
 
-theorem simple_stmts_body (st : Spec.Stubs) : (Spec.grammar st).body .simple_stmts =
+theorem simple_stmts_body : Spec.pythonGrammar.body .simple_stmts =
     .choice ([singlePeg] ++ [gatherPeg]) := rfl
 
-theorem simple_stmts_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .simple_stmts = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem simple_stmts_not_leftRec : Spec.pythonGrammar.leftRec .simple_stmts = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem simple_stmts_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem simple_stmts_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hS : RuleSpec st toks src .simple_stmt statement.parse_simple_stmt x) :
-    RawSpecL st toks src .simple_stmts simpleStmtsBody x := by
+    (hS : RuleSpec toks src .simple_stmt statement.parse_simple_stmt x) :
+    RawSpecL toks src .simple_stmts simpleStmtsBody x := by
   rw [simple_stmts_body_eq]
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altV st toks src seeds .simple_stmts _ x pos s _ (fun n => ?_) hg hml hm hms
-    (orElseV_spec st toks src seeds pos x _ _ _ _ _ 0 _ (cx_mono st _ _ pos.val _)
-      (simple_stmts_single_alt st toks src seeds pos x _ (by scalar_tac) (SeedsFit.lower hfit (by decide))
+  refine raw_of_altV toks src seeds .simple_stmts _ x pos s _ (fun n => ?_) hg hml hm hms
+    (orElseV_spec toks src seeds pos x _ _ _ _ _ 0 _ (cx_mono _ _ pos.val _)
+      (simple_stmts_single_alt toks src seeds pos x _ (by scalar_tac) (SeedsFit.lower hfit (by decide))
         he hp hS)
-      (last_specV st toks src seeds pos x _ _ _ 1 _
-        (simple_stmts_gathered_alt st toks src seeds pos x _ (by scalar_tac)
+      (last_specV toks src seeds pos x _ _ _ 1 _
+        (simple_stmts_gathered_alt toks src seeds pos x _ (by scalar_tac)
           (SeedsFit.lower hfit (by decide)) he hr hp hS)))
-  rw [chain_run st _ _ .simple_stmts pos.val [singlePeg] gatherPeg (simple_stmts_not_leftRec st)
-    (simple_stmts_body st) n]
+  rw [chain_run _ _ .simple_stmts pos.val [singlePeg] gatherPeg (simple_stmts_not_leftRec)
+    (simple_stmts_body) n]
   rfl
 
-theorem parse_simple_stmts_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_simple_stmts_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hS : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .simple_stmt statement.parse_simple_stmt c) :
-    ListSpec st toks src .simple_stmts statement.parse_simple_stmts b := by
+    (hS : ∀ c, c.val + 1 = b.val → RuleSpec toks src .simple_stmt statement.parse_simple_stmt c) :
+    ListSpec toks src .simple_stmts statement.parse_simple_stmts b := by
   rw [parse_simple_stmts_eq]
-  exact desc_list_step st toks src .simple_stmts simpleStmtsBody b
-    (fun c hc => simple_stmts_raw_step st toks src hr c (hS c hc))
+  exact desc_list_step toks src .simple_stmts simpleStmtsBody b
+    (fun c hc => simple_stmts_raw_step toks src hr c (hS c hc))
 
 end seedbed_python.parser

@@ -24,17 +24,17 @@ theorem shift_expr_alts_ok : ∀ a ∈ shift_exprAlts, AltOk .ShiftExpr expressi
     simp [expression.binary_left, expression.binary_right, expression.binary_token,
       expression.binary_operator, parse_shift_expr_eq, BinKind]
 
-theorem parse_shift_expr_step (st : Spec.Stubs)
+theorem parse_shift_expr_step 
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
-    (hN : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .sum expression.parse_sum c) :
-    RuleSpec st toks src .shift_expr expression.parse_shift_expr b := by
+    (hN : ∀ c, c.val + 1 = b.val → RuleSpec toks src .sum expression.parse_sum c) :
+    RuleSpec toks src .shift_expr expression.parse_shift_expr b := by
   rw [parse_shift_expr_eq]
-  exact bin_rule_step st toks src b .ShiftExpr .sum expression.parse_sum (shift_exprAlts.map (·.bop)) shift_exprAlts
-    shift_expr_raw_eq rfl rfl (fun _ _ _ _ _ => rfl)
-    (by simp [grammar_leader, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leader, specRule])
+  exact bin_rule_step toks src b .ShiftExpr .sum expression.parse_sum (shift_exprAlts.map (·.bop)) shift_exprAlts
+    shift_expr_raw_eq rfl (fun _ _ _ _ _ => rfl)
+    (by simp [grammar_leader, Spec.Rule.leader, specRule])
     (by simp [specRule]) (by decide) shift_expr_alts_ok (fun j => by rw [Nat.zero_add])
     (by simp [specRule, Spec.Rule.leftRecursive])
-    (by simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, specRule, Spec.Rule.leftRecursive])
+    (by simp [grammar_leftRec, specRule, Spec.Rule.leftRecursive])
     hr hN
 
 end seedbed_python.parser

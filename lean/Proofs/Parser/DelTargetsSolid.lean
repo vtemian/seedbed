@@ -9,12 +9,12 @@ def SolidEndL (toks : alloc.vec.Vec token.Token) :
   | .Ok none => True
   | .Err _ => True
 
-theorem del_targets_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem del_targets_solid_body (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (pos y : Usize)
     (hfit : SeedsFit .del_target seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
-    (hS : RuleSpec st toks src .del_target target.parse_del_target y)
+    (hS : RuleSpec toks src .del_target target.parse_del_target y)
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     delTargetsBody src s pos y ⦃ r _ => SolidEndL toks r ⦄ := by
   unfold delTargetsBody
@@ -48,8 +48,8 @@ theorem del_targets_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
       obtain ⟨items0, e0⟩ := q0
       simp only [] at hq0 hq0i
       subst hq0
-      step with dtg_gather_step st toks src seeds hr y (y.val / 2) first.«end»
-        (fun e he' => tok_then_alt st toks src seeds .Comma .del_target
+      step with dtg_gather_step toks src seeds hr y (y.val / 2) first.«end»
+        (fun e he' => tok_then_alt toks src seeds .Comma .del_target
           target.parse_del_target e y (y.val / 2)
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) he (Nat.le_refl _)
           (SeedsFit.later hfit (by scalar_tac)) hS) s1 first (.val (.node av)) items0 hq0i (Nat.le_refl _)
@@ -77,18 +77,18 @@ theorem del_targets_solid_body (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
         obtain rfl := ‹_ = core.result.Result.Ok (some _)›
         exact o1
 
-def DelSolid (toks : alloc.vec.Vec token.Token) (src : Slice U8) (st : Spec.Stubs) (b : Usize) : Prop :=
+def DelSolid (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) : Prop :=
   ∀ seeds s pos, EndsEof toks → SeedsFit .del_targets seeds pos.val → Good toks s →
     pos.val < toks.val.length → s.memo.val.length = toks.val.length →
-    MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+    MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
     target.parse_del_targets src s pos b ⦃ r _ => SolidEndL toks r ⦄
 
-theorem del_targets_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem del_targets_solid_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .del_target target.parse_del_target c) :
-    DelSolid toks src st b := by
+      RuleSpec toks src .del_target target.parse_del_target c) :
+    DelSolid toks src b := by
   intro seeds s pos he hfit hg hp hml hm hms
   rw [parse_del_targets_eq]
   by_cases hb : b.val = 0
@@ -96,7 +96,7 @@ theorem del_targets_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
     rintro ⟨r, s1⟩ ⟨rfl, o, rfl⟩
     exact trivial
   · refine viaDescendL_pos delTargetsBody src s pos b (by scalar_tac) (fun y hy => ?_)
-    exact del_targets_solid_body st toks src seeds hr pos y (SeedsFit.lower hfit (by decide)) he hp
+    exact del_targets_solid_body toks src seeds hr pos y (SeedsFit.lower hfit (by decide)) he hp
       (hS y hy) s hg hml hm hms
 
 end seedbed_python.parser

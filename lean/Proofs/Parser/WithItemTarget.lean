@@ -7,25 +7,25 @@ def TargetQ (te : Spec.PTree Spec.Value) (e : Nat) (s : Parser) :
     Spec.PTree Spec.Value → Hit tree.NodeId → Prop :=
   fun t hit => ∃ tv, t = .seq [te, .tok e, .val (.node tv), .empty] ∧ Means (viewOf s) hit.value tv
 
-abbrev WIPost (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+abbrev WIPost (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (f : Nat) (e : Usize) (te : Spec.PTree Spec.Value) (s : Parser)
     (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) (s' : Parser) : Prop :=
   Good toks s' ∧ Grow s s' ∧ HitOk toks e s' r ∧
     Solid toks r ∧ (∀ h, r = .Ok (some h) → e.val < h.«end».val) ∧
-    IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+    IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
       MemoSolid toks s'.memo.val) ∧
-    Agree (fun n => SQ st (specSrc src) (specToks toks) n withItemR1 [te] e.val) f
+    Agree (fun n => SQ (specSrc src) (specToks toks) n withItemR1 [te] e.val) f
       (TargetQ te e.val s') (viewOf s').Big r
 
-theorem with_item_target_agree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem with_item_target_agree (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (he : EndsEof toks) (x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (e : Usize)
     (hfit : SeedsFit .star_target seeds (e.val + 1))
-    (hS : RuleSpec st toks src .star_target target.parse_star_target x)
+    (hS : RuleSpec toks src .star_target target.parse_star_target x)
     (te : Spec.PTree Spec.Value) (s : Parser) (hg : Good toks s)
     (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
-    compound.with_item_target src s e x ⦃ r s' => WIPost st toks src seeds f e te s r s' ⦄ := by
+    compound.with_item_target src s e x ⦃ r s' => WIPost toks src seeds f e te s r s' ⦄ := by
   have ht := hg.1
   unfold compound.with_item_target
   step with at_kind_spec s e .KwAs
@@ -39,12 +39,12 @@ theorem with_item_target_agree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
     have hfit' : SeedsFit .star_target seeds i.val := by rw [hi]; exact hfit
     step with hS seeds s i he hfit' hg hlt2 hml hm hms as ⟨r1, s1, hh⟩
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := hh
-    have hAA := agree_of_agrees (agrees_fuel_le st _ _ .star_target _ _ hf _ g6) (Q := fun _ _ => True)
+    have hAA := agree_of_agrees (agrees_fuel_le _ _ .star_target _ _ hf _ g6) (Q := fun _ _ => True)
       (fun _ _ _ => trivial)
     rw [hi] at hAA
-    have hF : (fun n => SQ st (specSrc src) (specToks toks) n withItemR1 [te] e.val) = fun n =>
-        (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (e.val + 1) .star_target).bind
-          (kont st (specSrc src) (specToks toks) n [.ahead withItemC] ([te] ++ [.tok e.val])) := by
+    have hF : (fun n => SQ (specSrc src) (specToks toks) n withItemR1 [te] e.val) = fun n =>
+        (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (e.val + 1) .star_target).bind
+          (kont (specSrc src) (specToks toks) n [.ahead withItemC] ([te] ++ [.tok e.val])) := by
       funext n
       simp only [withItemR1, SQ_tok, hk', ↓reduceIte, SQ_ref]
     step as ⟨cf, hcf⟩
@@ -62,8 +62,8 @@ theorem with_item_target_agree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
         cases e' with
         | InvalidSyntax o => exact eventually_bind hAA (eventually_const (fun _ => rfl))
         | TooDeep o =>
-          show ((Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] (e.val + 1) .star_target).bind _) = none
-          rw [show Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] (e.val + 1) .star_target = none
+          show ((Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] (e.val + 1) .star_target).bind _) = none
+          rw [show Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] (e.val + 1) .star_target = none
             from hAA]
           rfl
         | TooLarge => exact hAA
@@ -81,7 +81,7 @@ theorem with_item_target_agree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
       | some target =>
         simp only []
         obtain ⟨tv, hsa, hmv⟩ := g6
-        have hev : Eventually (fun n => Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n []
+        have hev : Eventually (fun n => Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n []
             (e.val + 1) .star_target) (.ok (.val (.node tv)) target.«end».val) := by
           rw [← hi]; exact ev_run hsa
         obtain ⟨g31, g32, g33⟩ := g3
@@ -89,7 +89,7 @@ theorem with_item_target_agree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
         have yes : (Spec.kindAt (specToks toks) target.«end».val = some .Comma ∨
             Spec.kindAt (specToks toks) target.«end».val = some .Rpar ∨
             Spec.kindAt (specToks toks) target.«end».val = some .Colon) →
-            WIPost st toks src seeds f e te s (core.result.Result.Ok (some target)) s1 := by
+            WIPost toks src seeds f e te s (core.result.Result.Ok (some target)) s1 := by
           intro hc
           refine ⟨g1, g2, ⟨hte.le, g32, g33⟩, g4, fun h hh => ?_, IfOk.and g5 g7, ?_⟩
           · cases hh
@@ -103,7 +103,7 @@ theorem with_item_target_agree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
         have no : ¬ (Spec.kindAt (specToks toks) target.«end».val = some .Comma ∨
             Spec.kindAt (specToks toks) target.«end».val = some .Rpar ∨
             Spec.kindAt (specToks toks) target.«end».val = some .Colon) →
-            WIPost st toks src seeds f e te s (core.result.Result.Ok none) s1 := by
+            WIPost toks src seeds f e te s (core.result.Result.Ok none) s1 := by
           intro hc
           refine ⟨g1, g2, trivial, trivial, by simp, ⟨g5, g7⟩, ?_⟩
           rw [hF]

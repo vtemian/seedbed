@@ -23,17 +23,17 @@ theorem alias_means (l : View) (id : tree.NodeId) (nm : text.TextRange) (asn : O
 def asPeg : Spec.Peg Spec.Rule := .opt (.seq [.tok .KwAs, .tok .Name])
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem sq_as_yes (n : Nat) (acc : List (Spec.PTree Spec.Value)) (q : Nat)
     (h1 : Spec.kindAt toks q = some .KwAs) (h2 : Spec.kindAt toks (q + 1) = some .Name) :
-    SQ st src toks n [asPeg] acc q =
+    SQ src toks n [asPeg] acc q =
       some (.ok (.seq (acc ++ [.opt (some (.seq [.tok q, .tok (q + 1)]))])) (q + 2)) := by
   simp [SQ, asPeg, Spec.execSeq, Spec.exec, Spec.optRes, Spec.Peg.isCut, h1, h2]
 
 theorem sq_as_no (n : Nat) (acc : List (Spec.PTree Spec.Value)) (q : Nat)
     (h : ¬ (Spec.kindAt toks q = some .KwAs ∧ Spec.kindAt toks (q + 1) = some .Name)) :
-    SQ st src toks n [asPeg] acc q = some (.ok (.seq (acc ++ [.opt none])) q) := by
+    SQ src toks n [asPeg] acc q = some (.ok (.seq (acc ++ [.opt none])) q) := by
   by_cases h1 : Spec.kindAt toks q = some .KwAs
   · have h2 : Spec.kindAt toks (q + 1) ≠ some .Name := fun h2 => h ⟨h1, h2⟩
     simp [SQ, asPeg, Spec.execSeq, Spec.exec, Spec.optRes, Spec.Peg.isCut, h1, h2]
@@ -59,38 +59,38 @@ theorem parse_import_from_as_name_eq : import.parse_import_from_as_name = viaDes
   unfold import.parse_import_from_as_name viaDescend importAsNameBody
   rfl
 
-theorem import_from_as_name_body (st : Spec.Stubs) : (Spec.grammar st).body .import_from_as_name =
+theorem import_from_as_name_body : Spec.pythonGrammar.body .import_from_as_name =
     .choice ([] ++ [asAlt]) := rfl
 
-theorem import_from_as_name_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .import_from_as_name = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem import_from_as_name_not_leftRec :
+    Spec.pythonGrammar.leftRec .import_from_as_name = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem import_from_as_name_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q i j k : Nat) :
-    (Spec.grammar st).action src toks .import_from_as_name p q (.alt 0 (.seq [.tok i, .opt none])) =
+theorem import_from_as_name_actions (toks : List Spec.Tok) (p q i j k : Nat) :
+    Spec.pythonGrammar.action src toks .import_from_as_name p q (.alt 0 (.seq [.tok i, .opt none])) =
       .node (.importAlias (Spec.tokSpan toks i) none (Spec.extra toks p q)) ∧
-    (Spec.grammar st).action src toks .import_from_as_name p q
+    Spec.pythonGrammar.action src toks .import_from_as_name p q
       (.alt 0 (.seq [.tok i, .opt (some (.seq [.tok j, .tok k]))])) =
       .node (.importAlias (Spec.tokSpan toks i) (some (Spec.tokSpan toks k)) (Spec.extra toks p q)) := by
   constructor <;>
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.importFromAsNameAction, Spec.asnameOf]
 
-theorem cx_as_alt_no (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
-    (h : Spec.kindAt toks p ≠ some .Name) : cx st src toks p n asAlt = some .fail := by
+theorem cx_as_alt_no (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
+    (h : Spec.kindAt toks p ≠ some .Name) : cx src toks p n asAlt = some .fail := by
   simp [cx, asAlt, Spec.exec, Spec.execSeq, h, Spec.Peg.isCut]
 
-theorem cx_as_alt (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
+theorem cx_as_alt (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
     (h : Spec.kindAt toks p = some .Name) :
-    cx st src toks p n asAlt = SQ st src toks n [asPeg] [.tok p] (p + 1) := by
+    cx src toks p n asAlt = SQ src toks n [asPeg] [.tok p] (p + 1) := by
   simp only [cx, asAlt, Spec.exec, Spec.execSeq, h, ↓reduceIte, Option.bind_some, Spec.Peg.isCut]
   rfl
 
-theorem import_from_as_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem import_from_as_name_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos y : Usize) (f : Nat) (he : EndsEof toks) (hr : Room toks) :
-    AltSpec st toks src seeds pos importAsNameBody y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n asAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .import_from_as_name pos.val nodes (.alt 0 t) hit) := by
+    AltSpec toks src seeds pos importAsNameBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n asAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .import_from_as_name pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold importAsNameBody
@@ -121,9 +121,9 @@ theorem import_from_as_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.To
         .seq [.tok pos.val, .opt none], ?_,
         ⟨.importAlias (Spec.tokSpan (specToks toks) pos.val) none
           (Spec.extra (specToks toks) pos.val i.val),
-          (import_from_as_name_actions st _ _ _ _ 0 0).1, ?_⟩⟩
+          (import_from_as_name_actions _ _ _ _ 0 0).1, ?_⟩⟩
       · refine eventually_const (fun n => ?_)
-        rw [cx_as_alt st _ _ _ n hk', sq_as_no st _ _ n _ _ (by rw [hi'] at hno; exact hno), hi']
+        rw [cx_as_alt _ _ _ n hk', sq_as_no _ _ n _ _ (by rw [hi'] at hno; exact hno), hi']
         simp
       · rw [extra_range toks pos.val i.val hlt' h2 hs0 hs2, hn, ← hnmv]
         exact alias_means (viewOf s) _ nm none _ hid
@@ -139,12 +139,12 @@ theorem import_from_as_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.To
         ⟨.importAlias (Spec.tokSpan (specToks toks) pos.val)
           (some (Spec.tokSpan (specToks toks) (pos.val + 1 + 1)))
           (Spec.extra (specToks toks) pos.val e.val),
-          (import_from_as_name_actions st _ _ _ _ (pos.val + 1) (pos.val + 1 + 1)).2, ?_⟩⟩
+          (import_from_as_name_actions _ _ _ _ (pos.val + 1) (pos.val + 1 + 1)).2, ?_⟩⟩
       · refine eventually_const (fun n => ?_)
         have hk1' : Spec.kindAt (specToks toks) (pos.val + 1) = some .KwAs := by rw [← hi']; exact hk1
         have hk2' : Spec.kindAt (specToks toks) (pos.val + 1 + 1) = some .Name := by
           rw [← hi']; exact hk2
-        rw [cx_as_alt st _ _ _ n hk', sq_as_yes st _ _ n _ _ hk1' hk2']
+        rw [cx_as_alt _ _ _ n hk', sq_as_yes _ _ n _ _ hk1' hk2']
         have he3 : e.val = pos.val + 1 + 2 := by scalar_tac
         rw [he3]
         simp
@@ -156,22 +156,22 @@ theorem import_from_as_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.To
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
-      rw [cx_as_alt_no st _ _ _ n (kindAt_of_not_at toks s pos.val .Name ht (fun h => hb (hbb.mpr h)))])⟩
+      rw [cx_as_alt_no _ _ _ n (kindAt_of_not_at toks s pos.val .Name ht (fun h => hb (hbb.mpr h)))])⟩
 
-theorem import_from_as_name_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (hr : Room toks) (x : Usize) : RawSpec st toks src .import_from_as_name importAsNameBody x := by
+theorem import_from_as_name_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (x : Usize) : RawSpec toks src .import_from_as_name importAsNameBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .import_from_as_name _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _ (import_from_as_name_alt st toks src seeds pos x _ he hr))
-  rw [chain_run st _ _ .import_from_as_name pos.val [] asAlt
-    (import_from_as_name_not_leftRec st) (import_from_as_name_body st) n]
+  refine raw_of_alt toks src seeds .import_from_as_name _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _ (import_from_as_name_alt toks src seeds pos x _ he hr))
+  rw [chain_run _ _ .import_from_as_name pos.val [] asAlt
+    (import_from_as_name_not_leftRec) (import_from_as_name_body) n]
   rfl
 
-theorem parse_import_from_as_name_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_import_from_as_name_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks) :
-    RuleSpec st toks src .import_from_as_name import.parse_import_from_as_name b := by
+    RuleSpec toks src .import_from_as_name import.parse_import_from_as_name b := by
   rw [parse_import_from_as_name_eq]
-  exact desc_rule_step st toks src .import_from_as_name importAsNameBody b
-    (fun c _ => import_from_as_name_raw_step st toks src hr c)
+  exact desc_rule_step toks src .import_from_as_name importAsNameBody b
+    (fun c _ => import_from_as_name_raw_step toks src hr c)
 
 end seedbed_python.parser

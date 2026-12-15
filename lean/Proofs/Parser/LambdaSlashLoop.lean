@@ -4,18 +4,18 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem repeat_nd_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem repeat_nd_loop_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (he : EndsEof toks) (y : Usize) (f : Nat) (pos0 : Usize)
     (hf : f ≤ y.val / 2)
     (hfitE : ∀ e : Nat, pos0.val ≤ e → SeedsFit .lambda_param_no_default seeds e)
-    (hP : RuleSpec st toks src .lambda_param_no_default lambda.parse_lambda_param_no_default y) :
+    (hP : RuleSpec toks src .lambda_param_no_default lambda.parse_lambda_param_no_default y) :
     ∀ (n : Nat) (s : Parser) (q : Sequence) (acc : List (Spec.PTree Spec.Value)),
       toks.val.length - q.«end».val < n → pos0.val ≤ q.«end».val → q.«end».val < toks.val.length →
       SeqL toks pos0 q → Good toks s → s.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
       MemoSolid toks s.memo.val →
       lambda.repeat_param_no_default_loop src s y q ⦃ r s' =>
-        Good toks s' ∧ Grow s s' ∧ RepPostN st toks src seeds .lambda_param_no_default f pos0 q acc s' r ⦄ := by
+        Good toks s' ∧ Grow s s' ∧ RepPostN toks src seeds .lambda_param_no_default f pos0 q acc s' r ⦄ := by
   intro n
   induction n with
   | zero =>
@@ -39,7 +39,7 @@ theorem repeat_nd_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
         refine ⟨a1, a2, ?_⟩
         cases e with
         | InvalidSyntax o => exact iterAns_error _ (ev_run a6)
-        | TooDeep o => exact iterNone_here _ (run_none_of_parseRule (parseRule_none_le st _ _ hf a6))
+        | TooDeep o => exact iterNone_here _ (run_none_of_parseRule (parseRule_none_le _ _ hf a6))
         | TooLarge => exact a6
     | Continue val =>
       simp only [unbranch] at hcf
@@ -51,11 +51,11 @@ theorem repeat_nd_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
         refine ⟨a1, a2, hq, Nat.le_refl _, Or.inl rfl, a5, a7, [], [], by simp, .nil, fun _ => rfl,
           fun h => absurd rfl h, ?_⟩
         rw [List.append_nil]
-        exact iterAns_fail (StepN st src toks .lambda_param_no_default) (ev_run a6)
+        exact iterAns_fail (StepN src toks .lambda_param_no_default) (ev_run a6)
       | some hit =>
         simp only []
         obtain ⟨v, hsa, hmv⟩ := a6
-        have hev : Eventually (fun n => StepN st src toks .lambda_param_no_default n q.«end».val)
+        have hev : Eventually (fun n => StepN src toks .lambda_param_no_default n q.«end».val)
             (.ok (.val (.node v)) hit.«end».val) := ev_run hsa
         obtain ⟨h1', h2', h3'⟩ := a3
         obtain ⟨hq1, hq2⟩ := hq
@@ -90,13 +90,13 @@ theorem repeat_nd_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
               exact iterAns_next _ hev hgt' h2' c10
           | .Err (.InvalidSyntax _), c => exact iterAns_next _ hev hgt' h2' c
           | .Err (.TooDeep _), c =>
-            exact iterNone_next _ (mono_run st _ _ q.«end».val .lambda_param_no_default) hev hgt' c
+            exact iterNone_next _ (mono_run _ _ q.«end».val .lambda_param_no_default) hev hgt' c
           | .Err .TooLarge, c => exact c
         · rename_i hle
           step*
           refine ⟨a1, a2, ⟨hq1, hq2⟩, Nat.le_refl _, Or.inl rfl, a5, a7, [], [], by simp, .nil, fun _ => rfl,
             fun h => absurd rfl h, ?_⟩
           rw [List.append_nil]
-          exact iterAns_noprog (StepN st src toks .lambda_param_no_default) hev (by scalar_tac)
+          exact iterAns_noprog (StepN src toks .lambda_param_no_default) hev (by scalar_tac)
 
 end seedbed_python.parser

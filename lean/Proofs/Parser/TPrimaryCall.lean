@@ -63,26 +63,26 @@ theorem tp_call_eq : target.t_primary_call = seedThen .TPrimary callTailP := by
   rw [parse_tprimary_eq]
   rfl
 
-theorem callRestP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem callRestP_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks) (hr : Room toks)
-    (hL : LookaheadSpec st toks src x) (hlater : ∀ N q, pos.val < q → SeedsFit N seeds q)
+    (hL : LookaheadSpec toks src x) (hlater : ∀ N q, pos.val < q → SeedsFit N seeds q)
     (s s2 : Parser) (left : Hit tree.NodeId) (lv : Spec.Node)
     (mid : Option (Spec.PTree Spec.Value)) (after : Usize) (args kws : alloc.vec.Vec tree.NodeId)
     (ids kids : List tree.NodeId) (avs kvs : List Spec.Node)
     (hg1 : Good toks s2) (hgrow : Grow s s2) (hml : s2.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val)
     (hms : MemoSolid toks s2.memo.val)
     (hmv : Means (viewOf s2) left.value lv)
     (hargs : (alloc.vec.Vec.deref args).val = ids) (hkws : (alloc.vec.Vec.deref kws).val = kids)
     (hma : MeansAll (viewOf s2) ids avs) (hmk : MeansAll (viewOf s2) kids kvs)
     (hpos : pos.val < after.val)
-    (hAct : ∀ q, (Spec.grammar st).action (specSrc src) (specToks toks) .t_primary pos.val q
+    (hAct : ∀ q, Spec.pythonGrammar.action (specSrc src) (specToks toks) .t_primary pos.val q
       (.alt 3 (.seq [.val (.node lv), .tok left.«end».val, .opt mid, .tok after.val, .empty])) =
         .node (.call lv avs kvs (Spec.extra (specToks toks) pos.val q))) :
-    callRestP left pos args kws after src x s2 ⦃ r s' => AltPost st toks src seeds pos
-      (fun n => SQ st (specSrc src) (specToks toks) n [.tok .Rpar, .ahead (.ref .t_lookahead)]
+    callRestP left pos args kws after src x s2 ⦃ r s' => AltPost toks src seeds pos
+      (fun n => SQ (specSrc src) (specToks toks) n [.tok .Rpar, .ahead (.ref .t_lookahead)]
         [.val (.node lv), .tok left.«end».val, .opt mid] after.val) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .t_primary pos.val nodes (.alt 3 t) hit)
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .t_primary pos.val nodes (.alt 3 t) hit)
       s r s' ⦄ := by
   unfold callRestP
   have ht2 := hg1.1
@@ -98,14 +98,14 @@ theorem callRestP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
     have hnext := next_lt_at he ht2 hlt2 hk2 (by simp)
     step as ⟨i1, hi1⟩
     have hi1q : i1.val = after.val + 1 := by scalar_tac
-    have hF : (fun n => SQ st (specSrc src) (specToks toks) n [.tok .Rpar, .ahead (.ref .t_lookahead)]
+    have hF : (fun n => SQ (specSrc src) (specToks toks) n [.tok .Rpar, .ahead (.ref .t_lookahead)]
         [.val (.node lv), .tok left.«end».val, .opt mid] after.val) = fun n =>
-        (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] i1.val .t_lookahead).bind
+        (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] i1.val .t_lookahead).bind
           (aheadK (.seq [.val (.node lv), .tok left.«end».val, .opt mid, .tok after.val, .empty]) i1.val) := by
       funext n
       simp only [SQ_tok, hk2', ↓reduceIte, SQ_ahead, hi1q, List.cons_append, List.nil_append]
     rw [hF]
-    step with followed_spec st toks src x hL seeds s2 i1 he (hlater _ _ (by scalar_tac)) hg1
+    step with followed_spec toks src x hL seeds s2 i1 he (hlater _ _ (by scalar_tac)) hg1
       (by rw [hi1q]; exact hnext) hml hm hms as ⟨r2, s3, j1, j2, j5, j6, j7⟩
     step as ⟨cf2, hcf2⟩
     cases cf2 with
@@ -117,7 +117,7 @@ theorem callRestP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         subst hcf2
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-        exact ⟨j1, hgrow.trans j2, trivial, trivial, trivial, ak_err st toks src _ _ _ hf _ _ _ _ j6⟩
+        exact ⟨j1, hgrow.trans j2, trivial, trivial, trivial, ak_err toks src _ _ _ hf _ _ _ _ j6⟩
     | Continue val2 =>
       simp only [unbranch] at hcf2
       subst hcf2
@@ -126,14 +126,14 @@ theorem callRestP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         simp only [Bool.false_eq_true, ↓reduceIte]
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-        exact ⟨j1, hgrow.trans j2, trivial, trivial, ⟨j5, j7⟩, ak_none st toks src _ _ _ j6⟩
+        exact ⟨j1, hgrow.trans j2, trivial, trivial, ⟨j5, j7⟩, ak_none toks src _ _ _ j6⟩
       | true =>
         simp only [↓reduceIte]
         obtain ⟨w', q2, hsb⟩ := j6
-        refine addTwo_spec toks s3 _ _ _ (fun r s' => AltPost st toks src seeds pos
-          (fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] i1.val .t_lookahead).bind
+        refine addTwo_spec toks s3 _ _ _ (fun r s' => AltPost toks src seeds pos
+          (fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] i1.val .t_lookahead).bind
             (aheadK (.seq [.val (.node lv), .tok left.«end».val, .opt mid, .tok after.val, .empty]) i1.val)) f
-          (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .t_primary pos.val nodes (.alt 3 t) hit)
+          (fun nodes t hit => ActQ (specSrc src) (specToks toks) .t_primary pos.val nodes (.alt 3 t) hit)
           s r s')
           j1 hr ?_ ?_
         · intro val2 val3 s4 k1 k2 k3 k4 k5 k6 k7 k8
@@ -165,7 +165,7 @@ theorem callRestP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
               ⟨by scalar_tac, hel, hs2⟩,
               ⟨by rw [f3, k3]; exact MemoCorrect.grow j5 (hsub.trans f2.2), by rw [f3, k3]; exact j7⟩,
               .seq [.val (.node lv), .tok left.«end».val, .opt mid, .tok after.val, .empty],
-              ak_some st toks src _ _ _ _ _ hsb,
+              ak_some toks src _ _ _ _ _ hsb,
               ⟨.call lv avs kvs (Spec.extra (specToks toks) pos.val i1.val), hAct _, ?_⟩⟩
             rw [extra_range toks pos.val i1.val hpl hel (by scalar_tac) hs2, hn]
             exact hcm

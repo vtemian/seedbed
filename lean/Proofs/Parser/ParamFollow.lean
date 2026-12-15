@@ -18,9 +18,9 @@ structure FollowKit where
   follows_exact : ∀ (s : Parser) (pos : Usize) (f : F), follows s pos f ⦃ b => b = true ↔
     ∃ h : pos.val < s.tokens.val.length, (s.tokens.val[pos.val]).kind = kind f ⦄
   width_exact : ∀ f, width f ⦃ x => x.val = w f ⦄
-  pegs_exec : ∀ (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n : Nat)
+  pegs_exec : ∀ (src : List Nat) (toks : List Spec.Tok) (n : Nat)
     (acc : List (Spec.PTree Spec.Value)) (p : Nat) (f : F),
-    SQ st src toks n (pegs f) acc p =
+    SQ src toks n (pegs f) acc p =
       if Spec.kindAt toks p = some (kind f)
       then some (.ok (.seq (acc ++ tails f p)) (p + w f)) else some .fail
 
@@ -39,11 +39,11 @@ def followK (K : FollowKit) (toks : List Spec.Tok) (follow : K.F) :
 
 end FollowKit
 
-theorem follow_eq_k (K : FollowKit) (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+theorem follow_eq_k (K : FollowKit) (src : List Nat) (toks : List Spec.Tok)
     (p n : Nat) (N : Spec.Rule) (follow : K.F) :
-    cx st src toks p n (.seq (.ref N :: K.pegs follow)) =
-      (Spec.run (Spec.grammar st) src toks n [] p N).bind (K.followK toks follow) := by
-  show SQ st src toks n _ [] p = _
+    cx src toks p n (.seq (.ref N :: K.pegs follow)) =
+      (Spec.run Spec.pythonGrammar src toks n [] p N).bind (K.followK toks follow) := by
+  show SQ src toks n _ [] p = _
   rw [SQ_ref]
   congr 1
   funext res
@@ -53,12 +53,12 @@ theorem follow_eq_k (K : FollowKit) (st : Spec.Stubs) (src : List Nat) (toks : L
   | cutFail => simp [kont, FollowKit.followK]
   | error => simp [kont, FollowKit.followK]
 
-theorem sq_follow_k (K : FollowKit) (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+theorem sq_follow_k (K : FollowKit) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
     (n : Nat) (follow : K.F) (acc : List (Spec.PTree Spec.Value)) (p : Nat) :
-    SQ st (specSrc src) (specToks toks) n (K.pegs follow) acc p =
+    SQ (specSrc src) (specToks toks) n (K.pegs follow) acc p =
       if Spec.kindAt (specToks toks) p = some (K.kind follow)
       then some (.ok (.seq (acc ++ K.tails follow p)) (p + K.w follow)) else some .fail :=
-  K.pegs_exec st _ _ n acc p follow
+  K.pegs_exec _ _ n acc p follow
 
 theorem solid_follow_k (K : FollowKit) (toks : alloc.vec.Vec token.Token) (follow : K.F) (e : Nat)
     (hel : e < toks.val.length) (hkk : (toks.val[e]'hel).kind = K.kind follow)
@@ -98,25 +98,25 @@ def thenK (K : FollowKit) (fN : RuleFn) (follow : K.F) : RuleFn := fun src s pos
         (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
     ok (r1, s1)
 
-theorem then_follow_alt_k (K : FollowKit) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem then_follow_alt_k (K : FollowKit) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8)
     (seeds : Seeds) (R N : Spec.Rule) (i : Nat) (fN : RuleFn) (follow : K.F) (pos y : Usize)
-    (hact : ∀ q e v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
+    (hact : ∀ q e v, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq (.val (.node v) :: K.tails follow e))) = .node v)
     (f : Nat) (hfit : SeedsFit N seeds pos.val) (he : EndsEof toks)
-    (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src N fN y) :
-    AltSpec st toks src seeds pos (thenK K fN follow) y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq (.ref N :: K.pegs follow))) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
+    (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2) (hT : RuleSpec toks src N fN y) :
+    AltSpec toks src seeds pos (thenK K fN follow) y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq (.ref N :: K.pegs follow))) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
   intro s hg hml hm hms
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq (.ref N :: K.pegs follow))) =
-      fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val N).bind
-        (K.followK (specToks toks) follow) := funext (fun n => follow_eq_k K st _ _ pos.val n N follow)
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq (.ref N :: K.pegs follow))) =
+      fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val N).bind
+        (K.followK (specToks toks) follow) := funext (fun n => follow_eq_k K _ _ pos.val n N follow)
   rw [hF]
   unfold thenK
   step with hT seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAg := agrees_fuel_le st _ _ N _ _ hf _ g6
+  have hAg := agrees_fuel_le _ _ N _ _ hf _ g6
   have hAA := agree_of_agrees hAg (Q := fun _ _ => True) (fun _ _ _ => trivial)
   step as ⟨cf, hcf⟩
   cases cf with
@@ -132,8 +132,8 @@ theorem then_follow_alt_k (K : FollowKit) (st : Spec.Stubs) (toks : alloc.vec.Ve
       cases e with
       | InvalidSyntax _ => exact eventually_bind hAA (eventually_const (fun _ => rfl))
       | TooDeep o =>
-        show ((Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] pos.val N).bind _) = none
-        rw [show Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] pos.val N = none from hAA]
+        show ((Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] pos.val N).bind _) = none
+        rw [show Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] pos.val N = none from hAA]
         rfl
       | TooLarge => exact hAA
   | Continue val =>

@@ -46,19 +46,19 @@ theorem import_from_means (l : View) (id : tree.NodeId) (nl : tree.NodeList) (ra
     List.getElem?_cons_zero, hs, Option.bind_some, hm']
   rfl
 
-theorem import_from_act0 (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) (dots : List (Spec.PTree Spec.Value))
+theorem import_from_act0 (toks : List Spec.Tok) (p q a b : Nat) (dots : List (Spec.PTree Spec.Value))
     (c : Spec.ExprContext) (msp : Spec.Span) (ns : List Spec.Node) :
-    (Spec.grammar st).action src toks .import_from p q
+    Spec.pythonGrammar.action src toks .import_from p q
       (.alt 0 (.seq [.tok a, .list dots, .val (.node (.name c msp)), .tok b, .val (.nodes ns)])) =
       .node (.importFrom (some msp) ns (Spec.dotCount dots) (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.importFromAction]
+  simp [grammar_action, Spec.spineAction, Spec.importFromAction]
 
-theorem import_from_act1 (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) (dots : List (Spec.PTree Spec.Value))
+theorem import_from_act1 (toks : List Spec.Tok) (p q a b : Nat) (dots : List (Spec.PTree Spec.Value))
     (ns : List Spec.Node) :
-    (Spec.grammar st).action src toks .import_from p q
+    Spec.pythonGrammar.action src toks .import_from p q
       (.alt 1 (.seq [.tok a, .list dots, .tok b, .val (.nodes ns)])) =
       .node (.importFrom none ns (Spec.dotCount dots) (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.importFromAction]
+  simp [grammar_action, Spec.spineAction, Spec.importFromAction]
 
 def fromModAlt : Spec.Peg Spec.Rule :=
   .seq [.tok .KwFrom, .star (.choice [.tok .Dot, .tok .Ellipsis]), .ref .dotted_name, .tok .KwImport,
@@ -67,10 +67,10 @@ def fromModAlt : Spec.Peg Spec.Rule :=
 def fromDotsAlt : Spec.Peg Spec.Rule :=
   .seq [.tok .KwFrom, .plus (.choice [.tok .Dot, .tok .Ellipsis]), .tok .KwImport, .ref .import_from_targets]
 
-theorem import_from_body (st : Spec.Stubs) : (Spec.grammar st).body .import_from =
+theorem import_from_body : Spec.pythonGrammar.body .import_from =
     .choice ([fromModAlt] ++ [fromDotsAlt]) := rfl
 
-theorem import_from_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .import_from = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem import_from_not_leftRec : Spec.pythonGrammar.leftRec .import_from = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
 end seedbed_python.parser

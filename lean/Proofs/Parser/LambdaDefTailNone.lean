@@ -3,16 +3,16 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem lambdef_tail_none (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem lambdef_tail_none (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x i : Usize) (f : Nat)
     (hf : f ≤ x.val / 2) (hfit : SeedsFit .lambdef seeds pos.val) (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length) (hi : i.val = pos.val + 1)
-    (hE : RuleSpec st toks src .expression expression.parse_expression x)
+    (hE : RuleSpec toks src .expression expression.parse_expression x)
     (s1 : Parser) (hg : Good toks s1) (hml : s1.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms : MemoSolid toks s1.memo.val) :
     lambdefTail src s1 none i pos i x ⦃ r s' =>
-      AltPost st toks src seeds pos (LamF st toks src pos i none) f (LamQ st toks src pos) s1 r s' ⦄ := by
+      AltPost toks src seeds pos (LamF toks src pos i none) f (LamQ toks src pos) s1 r s' ⦄ := by
   have ht := hg.1
   unfold lambdefTail
   step with at_kind_spec s1 i .Colon (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
@@ -27,7 +27,7 @@ theorem lambdef_tail_none (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
       as ⟨r2, s2, h1⟩
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
     rw [hi1] at g6
-    have hAA := agree_of_agrees (agrees_fuel_le st _ _ .expression _ _ hf _ g6) (Q := fun _ _ => True)
+    have hAA := agree_of_agrees (agrees_fuel_le _ _ .expression _ _ hf _ g6) (Q := fun _ _ => True)
       (fun _ _ _ => trivial)
     step as ⟨cf, hcf⟩
     cases cf with
@@ -40,7 +40,7 @@ theorem lambdef_tail_none (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
         step*
         subst_vars
         refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-        cases e <;> exact lift_tok st _ _ _ _ _ _ _ hk' (exit_ref st _ _ _ _ _ _ hAA (by simp [resErr]))
+        cases e <;> exact lift_tok _ _ _ _ _ _ _ hk' (exit_ref _ _ _ _ _ _ hAA (by simp [resErr]))
     | Continue val =>
       simp only [unbranch] at hcf
       subst hcf
@@ -50,7 +50,7 @@ theorem lambdef_tail_none (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
         exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩,
-          lift_tok st _ _ _ _ _ _ _ hk' (exit_ref st _ _ _ _ _ _ hAA (by simp))⟩
+          lift_tok _ _ _ _ _ _ _ hk' (exit_ref _ _ _ _ _ _ hAA (by simp))⟩
       | some body =>
         simp only []
         obtain ⟨bv, hsa, hmv⟩ := g6
@@ -88,12 +88,12 @@ theorem lambdef_tail_none (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
                 ⟨hs0, hs1, hs2⟩,
                 ⟨by rw [f3, e3]; exact MemoCorrect.grow g5 (e2.trans f2).2, by rw [f3, e3]; exact g7⟩,
                 .seq [.tok pos.val, optArg none, .tok i.val, .val (.node bv)],
-                lift_tok_ev st _ _ _ _ _ _ hk' (lift_ref_ev st _ _ _ _ _ _ _ _ hev
+                lift_tok_ev _ _ _ _ _ _ hk' (lift_ref_ev _ _ _ _ _ _ _ _ hev
                   (eventually_const (fun n => by simp [SQ_nil]))),
                 ⟨.lambda (.arguments [] [] none [] [] none []
                     (Spec.extra (specToks toks) (pos.val + 1) (pos.val + 1))) bv
                   (Spec.extra (specToks toks) pos.val body.«end».val),
-                  lambdef_action_none st _ _ _ _ _ _, ?_⟩⟩
+                  lambdef_action_none _ _ _ _ _ _, ?_⟩⟩
               rw [extra_range toks pos.val body.«end».val hpl hel hs0 hs2, hn]
               have hmean' : Means (viewOf s3) val3
                   (.arguments [] [] none [] [] none [] (Spec.extra (specToks toks) (pos.val + 1) (pos.val + 1))) := by

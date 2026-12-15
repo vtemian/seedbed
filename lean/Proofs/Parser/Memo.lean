@@ -72,19 +72,19 @@ theorem remember_exact (s : Parser) (pos : Usize) (rule : Memoized) (found : Opt
     step*
     exact ⟨by simp_all, h1, h2, h3, h4⟩
 
-theorem memo_update (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem memo_update (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (s s' : Parser) (pos : Usize) (rule : Memoized)
     (found : Option (Hit tree.NodeId)) (fuel : Nat)
-    (hg : Good toks s) (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hg : Good toks s) (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) (hf : HitOk toks pos s (.Ok found)) (hsol : Solid toks (.Ok found))
     (hseed : seeds rule pos.val = none)
-    (ha : Agrees st (specSrc src) (specToks toks) (specRule rule) pos.val fuel (viewOf s) (.Ok found))
+    (ha : Agrees (specSrc src) (specToks toks) (specRule rule) pos.val fuel (viewOf s) (.Ok found))
     (e1 : s'.tokens = s.tokens) (e2 : s'.arena = s.arena)
     (hl : s'.memo.val.length = s.memo.val.length)
     (e3 : ∀ i (h : i < s'.memo.val.length) r, memoAt s'.memo.val[i] r =
       if i = pos.val ∧ r = rule then entryOf found else memoAt (s.memo.val[i]'(hl ▸ h)) r) :
     Good toks s' ∧ Grow s s' ∧
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
       MemoSolid toks s'.memo.val := by
   refine ⟨⟨e1.trans hg.1, fun i hi r => ?_⟩, ⟨hl, by rw [show viewOf s' = viewOf s by simp only [viewOf, e2]]; exact View.Sub.refl _⟩, ⟨hm.1, fun i hi r => ?_⟩,
     fun i hi r node e he => ?_⟩

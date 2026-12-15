@@ -42,16 +42,16 @@ theorem subscript_eq : expression.subscript = seedThen .Primary subTail := by
   rw [parse_primary_eq]
   rfl
 
-theorem action_sub (st : Spec.Stubs) (toks : List Spec.Tok) (p q k1 k2 : Nat) (a b : Spec.Node) :
-    (Spec.grammar st).action src toks .primary p q (.alt 3 (.seq [.val (.node a), .tok k1, .val (.node b), .tok k2])) =
+theorem action_sub (toks : List Spec.Tok) (p q k1 k2 : Nat) (a b : Spec.Node) :
+    Spec.pythonGrammar.action src toks .primary p q (.alt 3 (.seq [.val (.node a), .tok k1, .val (.node b), .tok k2])) =
       .node (.subscript a b .Load (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.primaryAction]
+  simp [grammar_action, Spec.spineAction, Spec.primaryAction]
 
-theorem sub_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem sub_tail_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks) (hr : Room toks)
-    (hS : RuleSpec st toks src .slices expression.parse_slices x) :
-    TailSpec st toks src seeds pos x [.tok .Lsqb, .ref .slices, .tok .Rsqb] subTail f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 3 t) hit) := by
+    (hS : RuleSpec toks src .slices expression.parse_slices x) :
+    TailSpec toks src seeds pos x [.tok .Lsqb, .ref .slices, .tok .Rsqb] subTail f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .primary pos.val nodes (.alt 3 t) hit) := by
   intro hfq s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   have ht := hg.1
   unfold subTail
@@ -68,7 +68,7 @@ theorem sub_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     step with hS seeds s i he (hfq .slices i.val (by scalar_tac)) hg hip hml hm hms as
       ⟨r1, s2, h1⟩
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-    have hev0 := agree_of_agrees (agrees_fuel_le st _ _ .slices _ _ hf _ g6) (Q := fun _ _ => True)
+    have hev0 := agree_of_agrees (agrees_fuel_le _ _ .slices _ _ hf _ g6) (Q := fun _ _ => True)
       (fun _ _ _ => trivial)
     rw [hi] at hev0
     step as ⟨cf, hcf⟩
@@ -82,7 +82,7 @@ theorem sub_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         step*
         subst_vars
         refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-        cases e <;> exact lift_tok st _ _ .Lsqb _ _ _ _ hk' (exit_ref st _ _ _ _ _ _ hev0 (by simp [resErr]))
+        cases e <;> exact lift_tok _ _ .Lsqb _ _ _ _ hk' (exit_ref _ _ _ _ _ _ hev0 (by simp [resErr]))
     | Continue val1 =>
       simp only [unbranch] at hcf
       subst hcf
@@ -92,7 +92,7 @@ theorem sub_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
         exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩,
-          lift_tok st _ _ .Lsqb _ _ _ _ hk' (exit_ref st _ _ _ _ _ _ hev0 (by simp))⟩
+          lift_tok _ _ .Lsqb _ _ _ _ hk' (exit_ref _ _ _ _ _ _ hev0 (by simp))⟩
       | some sl =>
         simp only []
         obtain ⟨sv, hsa, hsm⟩ := g6
@@ -126,18 +126,18 @@ theorem sub_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
               ⟨by scalar_tac, hel, hs2⟩,
               ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.val (.node lv), .tok left.«end».val, .val (.node sv), .tok sl.«end».val],
-              lift_tok_ev st _ _ .Lsqb _ _ _ hk'
-                (lift_ref_tok_ev st _ _ .slices .Rsqb [] _ _ _ _ hev hk2' (eventually_const (fun n => by
+              lift_tok_ev _ _ .Lsqb _ _ _ hk'
+                (lift_ref_tok_ev _ _ .slices .Rsqb [] _ _ _ _ hev hk2' (eventually_const (fun n => by
                   simp only [SQ_nil, hi1]; rfl))),
               ⟨.subscript lv sv .Load (Spec.extra (specToks toks) pos.val i1.val),
-                action_sub st _ _ _ _ _ _ _, ?_⟩⟩
+                action_sub _ _ _ _ _ _ _, ?_⟩⟩
             rw [extra_range toks pos.val i1.val hpl hel (by scalar_tac) hs2, hn]
             exact subscript_means (viewOf s2) _ _ _ _ _ _ hid (hmv.grow hsub) hsm
         · rename_i hb2
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-          exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lift_tok_ev st _ _ .Lsqb _ _ _ hk'
-            (lift_ref_no st _ _ .slices .Rsqb [] _ _ _ _ hev
+          exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lift_tok_ev _ _ .Lsqb _ _ _ hk'
+            (lift_ref_no _ _ .slices .Rsqb [] _ _ _ _ hev
               (kindAt_of_not_at toks s2 _ _ ht2 (fun h => hb2 (hbb2.mpr h))))⟩
   · rename_i hb
     step*

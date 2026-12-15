@@ -29,46 +29,46 @@ theorem parse_dotted_as_name_eq : import.parse_dotted_as_name = viaDescend dotte
   unfold import.parse_dotted_as_name viaDescend dottedAsBody
   rfl
 
-theorem dotted_as_name_body (st : Spec.Stubs) : (Spec.grammar st).body .dotted_as_name =
+theorem dotted_as_name_body : Spec.pythonGrammar.body .dotted_as_name =
     .choice ([] ++ [dasAlt]) := rfl
 
-theorem dotted_as_name_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .dotted_as_name = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem dotted_as_name_not_leftRec :
+    Spec.pythonGrammar.leftRec .dotted_as_name = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem dotted_as_name_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q j k : Nat)
+theorem dotted_as_name_actions (toks : List Spec.Tok) (p q j k : Nat)
     (c : Spec.ExprContext) (nsp : Spec.Span) :
-    (Spec.grammar st).action src toks .dotted_as_name p q
+    Spec.pythonGrammar.action src toks .dotted_as_name p q
       (.alt 0 (.seq [.val (.node (.name c nsp)), .opt none])) =
       .node (.importAlias nsp none (Spec.extra toks p q)) ∧
-    (Spec.grammar st).action src toks .dotted_as_name p q
+    Spec.pythonGrammar.action src toks .dotted_as_name p q
       (.alt 0 (.seq [.val (.node (.name c nsp)), .opt (some (.seq [.tok j, .tok k]))])) =
       .node (.importAlias nsp (some (Spec.tokSpan toks k)) (Spec.extra toks p q)) := by
   constructor <;>
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.dottedAsNameAction, Spec.asnameOf]
 
-theorem cx_das (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p : Nat) :
-    (fun n => cx st src toks p n dasAlt) = fun n =>
-      (Spec.run (Spec.grammar st) src toks n [] p .dotted_name).bind (kont st src toks n [asPeg] []) := by
+theorem cx_das (src : List Nat) (toks : List Spec.Tok) (p : Nat) :
+    (fun n => cx src toks p n dasAlt) = fun n =>
+      (Spec.run Spec.pythonGrammar src toks n [] p .dotted_name).bind (kont src toks n [asPeg] []) := by
   funext n
   simp only [dasAlt]
   rw [cx_seq, SQ_ref]
 
-theorem dotted_as_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem dotted_as_name_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2)
     (hfit : SeedsFit .dotted_as_name seeds pos.val) (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length)
-    (hN : RuleSpec st toks src .dotted_name import.parse_dotted_name y) :
-    AltSpec st toks src seeds pos dottedAsBody y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n dasAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .dotted_as_name pos.val nodes (.alt 0 t) hit) := by
+    (hN : RuleSpec toks src .dotted_name import.parse_dotted_name y) :
+    AltSpec toks src seeds pos dottedAsBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n dasAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .dotted_as_name pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold dottedAsBody
   step with hN seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAA := agree_of_agrees (agrees_fuel_le st _ _ .dotted_name _ _ hf _ g6) (Q := fun _ _ => True)
+  have hAA := agree_of_agrees (agrees_fuel_le _ _ .dotted_name _ _ hf _ g6) (Q := fun _ _ => True)
     (fun _ _ _ => trivial)
   rw [cx_das]
   step as ⟨cf1, hcf1⟩
@@ -85,7 +85,7 @@ theorem dotted_as_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
       cases err with
       | InvalidSyntax o => exact eventually_bind hAA (eventually_const (fun _ => rfl))
       | TooDeep o =>
-        have h0 : Spec.run (Spec.grammar st) (specSrc src) (specToks s.tokens) f [] pos.val
+        have h0 : Spec.run Spec.pythonGrammar (specSrc src) (specToks s.tokens) f [] pos.val
           .dotted_name = none := hAA
         simp only [Agree, resErr, h0, Option.bind_none]
       | TooLarge => exact hAA
@@ -101,9 +101,9 @@ theorem dotted_as_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
     | some hit =>
       simp only []
       obtain ⟨v, hsa, hmv⟩ := g6
-      obtain ⟨sp, rfl⟩ := dotted_name_specans_name st _ _ _ _ v hsa
+      obtain ⟨sp, rfl⟩ := dotted_name_specans_name _ _ _ _ v hsa
       have hlt2 : pos.val < hit.«end».val :=
-        specAns_adv st _ _ .dotted_name pos.val hit.«end».val _ (by decide)
+        specAns_adv _ _ .dotted_name pos.val hit.«end».val _ (by decide)
           (by rw [specToks_length]; exact Nat.le_of_lt hp) hsa
       step with node_text_range_name hr.1 s1 hit.value sp .Load hmv as ⟨rg, hrg⟩
       step with alias_after_spec toks s1 rg pos hit.«end» g1 hr hlt2 g3.2.1 as ⟨r3, s3, hpost⟩
@@ -116,9 +116,9 @@ theorem dotted_as_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
           ⟨hs0, hs1, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
           .seq [.val (.node (.name .Load sp)), .opt none], ?_,
           ⟨.importAlias sp none (Spec.extra (specToks toks) pos.val hit.«end».val),
-            (dotted_as_name_actions st _ _ _ 0 0 .Load sp).1, ?_⟩⟩
+            (dotted_as_name_actions _ _ _ 0 0 .Load sp).1, ?_⟩⟩
         · refine eventually_bind hev (eventually_const (fun n => ?_))
-          simp only [kont, resOf, sq_as_no st _ _ n _ _ hno, List.cons_append, List.nil_append]
+          simp only [kont, resOf, sq_as_no _ _ n _ _ hno, List.cons_append, List.nil_append]
         · rw [extra_range toks pos.val hit.«end».val hp h2' hs0 hs2, hn, ← hrg]
           exact alias_means (viewOf s1) _ rg none _ hid
       · have hkn2 : (toks.val[hit.«end».val + 1]'h3).kind = .Name := kind_of_kindAt toks _ _ hk2 h3
@@ -132,30 +132,30 @@ theorem dotted_as_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
             .opt (some (.seq [.tok hit.«end».val, .tok (hit.«end».val + 1)]))], ?_,
           ⟨.importAlias sp (some (Spec.tokSpan (specToks toks) (hit.«end».val + 1)))
             (Spec.extra (specToks toks) pos.val e.val),
-            (dotted_as_name_actions st _ _ _ hit.«end».val (hit.«end».val + 1) .Load sp).2, ?_⟩⟩
+            (dotted_as_name_actions _ _ _ hit.«end».val (hit.«end».val + 1) .Load sp).2, ?_⟩⟩
         · refine eventually_bind hev (eventually_const (fun n => ?_))
-          simp only [kont, resOf, sq_as_yes st _ _ n _ _ hk1 hk2, List.cons_append, List.nil_append, he2]
+          simp only [kont, resOf, sq_as_yes _ _ n _ _ hk1 hk2, List.cons_append, List.nil_append, he2]
         · rw [extra_range toks pos.val e.val hp h2' hs0' hs2', hn, tokspan_eq toks _ h3, ← hrg]
           exact alias_means (viewOf s1) _ rg (some _) _ hid
 
-theorem dotted_as_name_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem dotted_as_name_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hN : RuleSpec st toks src .dotted_name import.parse_dotted_name x) :
-    RawSpec st toks src .dotted_as_name dottedAsBody x := by
+    (hN : RuleSpec toks src .dotted_name import.parse_dotted_name x) :
+    RawSpec toks src .dotted_as_name dottedAsBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .dotted_as_name _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (dotted_as_name_alt st toks src seeds pos x _ (by scalar_tac) hfit he hr hp hN))
-  rw [chain_run st _ _ .dotted_as_name pos.val [] dasAlt
-    (dotted_as_name_not_leftRec st) (dotted_as_name_body st) n]
+  refine raw_of_alt toks src seeds .dotted_as_name _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (dotted_as_name_alt toks src seeds pos x _ (by scalar_tac) hfit he hr hp hN))
+  rw [chain_run _ _ .dotted_as_name pos.val [] dasAlt
+    (dotted_as_name_not_leftRec) (dotted_as_name_body) n]
   rfl
 
-theorem parse_dotted_as_name_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_dotted_as_name_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hN : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .dotted_name import.parse_dotted_name c) :
-    RuleSpec st toks src .dotted_as_name import.parse_dotted_as_name b := by
+    (hN : ∀ c, c.val + 1 = b.val → RuleSpec toks src .dotted_name import.parse_dotted_name c) :
+    RuleSpec toks src .dotted_as_name import.parse_dotted_as_name b := by
   rw [parse_dotted_as_name_eq]
-  exact desc_rule_step st toks src .dotted_as_name dottedAsBody b
-    (fun c hc => dotted_as_name_raw_step st toks src hr c (hN c hc))
+  exact desc_rule_step toks src .dotted_as_name dottedAsBody b
+    (fun c hc => dotted_as_name_raw_step toks src hr c (hN c hc))
 
 end seedbed_python.parser

@@ -3,71 +3,71 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem tokS_at (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem tokS_at (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (f : Nat) (Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop)
     (k : token.TokenKind) (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k)
     (hne : k ≠ .EndOfFile) (he : EndsEof toks) (s : Parser) (hg : Good toks s)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) (q : Usize) (p : Nat) (hp : q.val = p)
     (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value)) (K : Result AltOut)
     (hK : Spec.kindAt (specToks toks) q.val = some k → q.val + 1 < toks.val.length →
-      K ⦃ r s' => AltPost st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.tok q.val]) (q.val + 1)) f Q s r s' ⦄) :
-    tokS s q k K ⦃ r s' => AltPost st toks src seeds pos
-      (fun n => SQ st (specSrc src) (specToks toks) n (.tok k :: rest) acc p) f Q s r s' ⦄ := by
+      K ⦃ r s' => AltPost toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.tok q.val]) (q.val + 1)) f Q s r s' ⦄) :
+    tokS s q k K ⦃ r s' => AltPost toks src seeds pos
+      (fun n => SQ (specSrc src) (specToks toks) n (.tok k :: rest) acc p) f Q s r s' ⦄ := by
   subst hp
-  exact tokS_spec st toks src seeds pos f Q k hk hne he s hg hm hms q rest acc K hK
+  exact tokS_spec toks src seeds pos f Q k hk hne he s hg hm hms q rest acc K hK
 
-theorem optS_at (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem optS_at (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (f : Nat) (Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop)
     (k : token.TokenKind) (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k)
     (s : Parser) (hg : Good toks s) (q : Usize) (p : Nat) (hp : q.val = p)
     (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value)) (K : Usize → Result AltOut)
     (hy : ∀ e : Usize, e.val = p + 1 → Spec.kindAt (specToks toks) p = some k →
-      K e ⦃ r s' => AltPost st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.opt (some (.tok p))]) (p + 1))
+      K e ⦃ r s' => AltPost toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.opt (some (.tok p))]) (p + 1))
         f Q s r s' ⦄)
     (hn : ∀ e : Usize, e.val = p → Spec.kindAt (specToks toks) p ≠ some k →
-      K e ⦃ r s' => AltPost st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.opt none]) p) f Q s r s' ⦄) :
-    optS s q k K ⦃ r s' => AltPost st toks src seeds pos
-      (fun n => SQ st (specSrc src) (specToks toks) n (.opt (.tok k) :: rest) acc p) f Q s r s' ⦄ := by
+      K e ⦃ r s' => AltPost toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.opt none]) p) f Q s r s' ⦄) :
+    optS s q k K ⦃ r s' => AltPost toks src seeds pos
+      (fun n => SQ (specSrc src) (specToks toks) n (.opt (.tok k) :: rest) acc p) f Q s r s' ⦄ := by
   subst hp
-  exact optS_spec st toks src seeds pos f Q k hk s hg q rest acc K hy hn
+  exact optS_spec toks src seeds pos f Q k hk s hg q rest acc K hy hn
 
-theorem callS_at {T : Type} (Mv : T → Spec.Value → View → Prop) (st : Spec.Stubs)
+theorem callS_at {T : Type} (Mv : T → Spec.Value → View → Prop) 
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (f : Nat) (Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop)
     (N : Spec.Rule) (fN : PairFnT T) (s : Parser) (i x : Usize) (p : Nat) (hp : i.val = p)
     (hf : f ≤ x.val / 2)
-    (hC : fN src s i x ⦃ r s1 => CalleeOK Mv st toks src seeds N i (x.val / 2) s s1 r ⦄)
+    (hC : fN src s i x ⦃ r s1 => CalleeOK Mv toks src seeds N i (x.val / 2) s s1 r ⦄)
     (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
     (K : Hit T → Parser → Result AltOut)
     (hK : ∀ s1 hit v, Good toks s1 → Grow s s1 → p ≤ hit.«end».val → hit.«end».val ≤ toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val →
       MemoSolid toks s1.memo.val → Mv hit.value v (viewOf s1) →
-      K hit s1 ⦃ r s' => AltPost st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.val v]) hit.«end».val) f Q s1 r s' ⦄) :
-    callS fN src s i x K ⦃ r s' => AltPost st toks src seeds pos
-      (fun n => SQ st (specSrc src) (specToks toks) n (.ref N :: rest) acc p) f Q s r s' ⦄ := by
+      K hit s1 ⦃ r s' => AltPost toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.val v]) hit.«end».val) f Q s1 r s' ⦄) :
+    callS fN src s i x K ⦃ r s' => AltPost toks src seeds pos
+      (fun n => SQ (specSrc src) (specToks toks) n (.ref N :: rest) acc p) f Q s r s' ⦄ := by
   subst hp
-  exact callS_spec Mv st toks src seeds pos f Q N fN s i x hf hC rest acc K
+  exact callS_spec Mv toks src seeds pos f Q N fN s i x hf hC rest acc K
     (fun s1 hit v a1 a2 a3 a4 a5 a6 a7 _ => hK s1 hit v a1 a2 a3 a4 a5 a6 a7)
 
-theorem final_postT (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem final_postT (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (f : Nat) (Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop)
     (s s1 : Parser) (m : Result AltOut) (e : Usize) (F : Nat → Option (Spec.Res Spec.Value))
     (T : Spec.PTree Spec.Value) (v : Spec.Node)
     (hF : ∀ n, F n = some (.ok T (e.val + 1)))
     (hgr : Grow s s1)
-    (hm1 : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hm1 : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms1 : MemoSolid toks s1.memo.val) (hpe : pos.val ≤ e.val) (hel : e.val < toks.val.length)
     (hkind : Spec.isLayoutKind (toks.val[e.val]'hel).kind = false)
     (hQ : ∀ nodes id i, i.val = e.val + 1 → Means nodes id v → Q nodes T ⟨id, i⟩)
     (hm : m ⦃ r s' => Good toks s' ∧ Grow s1 s' ∧ s'.memo = s1.memo ∧
       ((r = .Err .TooLarge ∧ (viewOf s').Big) ∨ ∃ id i, r = .Ok (some ⟨id, i⟩) ∧ i.val = e.val + 1 ∧
         id.val < s'.arena.nodes.val.length ∧ Means (viewOf s') id v) ⦄) :
-    m ⦃ r s' => AltPost st toks src seeds pos F f Q s r s' ⦄ := by
+    m ⦃ r s' => AltPost toks src seeds pos F f Q s r s' ⦄ := by
   refine WP.spec_mono hm ?_
   rintro ⟨r, s'⟩ ⟨a1, a2, a3, a4⟩
   rcases a4 with ⟨rfl, hbig⟩ | ⟨id, i, rfl, hi, hid, hmean⟩
@@ -78,21 +78,21 @@ theorem final_postT (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       ⟨by rw [a3]; exact MemoCorrect.grow hm1 a2.2, by rw [a3]; exact hms1⟩,
       T, eventually_const (fun n => by rw [hF n, hi]), hQ _ _ _ hi hmean⟩
 
-theorem final_post (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem final_post (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (f : Nat) (Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop)
     (s s1 : Parser) (m : Result AltOut) (e : Usize) (F : Nat → Option (Spec.Res Spec.Value))
     (acc : List (Spec.PTree Spec.Value)) (v : Spec.Node)
-    (hF : F = fun n => SQ st (specSrc src) (specToks toks) n [] acc (e.val + 1))
+    (hF : F = fun n => SQ (specSrc src) (specToks toks) n [] acc (e.val + 1))
     (hgr : Grow s s1)
-    (hm1 : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hm1 : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms1 : MemoSolid toks s1.memo.val) (hpe : pos.val ≤ e.val) (hel : e.val < toks.val.length)
     (hkind : Spec.isLayoutKind (toks.val[e.val]'hel).kind = false)
     (hQ : ∀ nodes id i, i.val = e.val + 1 → Means nodes id v → Q nodes (.seq acc) ⟨id, i⟩)
     (hm : m ⦃ r s' => Good toks s' ∧ Grow s1 s' ∧ s'.memo = s1.memo ∧
       ((r = .Err .TooLarge ∧ (viewOf s').Big) ∨ ∃ id i, r = .Ok (some ⟨id, i⟩) ∧ i.val = e.val + 1 ∧
         id.val < s'.arena.nodes.val.length ∧ Means (viewOf s') id v) ⦄) :
-    m ⦃ r s' => AltPost st toks src seeds pos F f Q s r s' ⦄ :=
-  final_postT st toks src seeds pos f Q s s1 m e F (.seq acc) v (fun n => by rw [hF]; rfl) hgr hm1 hms1 hpe
+    m ⦃ r s' => AltPost toks src seeds pos F f Q s r s' ⦄ :=
+  final_postT toks src seeds pos f Q s s1 m e F (.seq acc) v (fun n => by rw [hF]; rfl) hgr hm1 hms1 hpe
     hel hkind hQ hm
 
 theorem empty_pairs_eq : pattern.empty_pairs ⦃ p =>

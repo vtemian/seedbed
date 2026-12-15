@@ -55,7 +55,7 @@ theorem finish_prod (toks : alloc.vec.Vec token.Token) (kind : tree.NodeKind) (m
       rw [hv]
       exact hmean (viewOf s) id _ hid
 
-theorem tok_else_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem tok_else_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (k : token.TokenKind)
     (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k)
     (hnl : Spec.isLayoutKind k = false) (prod : ProdFn) (mk : Spec.Span → Spec.Node) (rest : RuleFn)
@@ -66,9 +66,9 @@ theorem tok_else_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       Means nodes hit.value (mk (specSpan (toks.val[pos.val]).range)) →
       Q nodes (.alt i (.seq [.tok pos.val])) hit)
     (hprod : ProdSpec toks mk prod)
-    (hrest : AltSpec st toks src seeds pos rest x Fr f Q) :
-    AltSpec st toks src seeds pos (tokElse k prod rest) x
-      (fun n => (cx st (specSrc src) (specToks toks) pos.val n (.seq [.tok k])).bind (chooseNext i (Fr n))) f
+    (hrest : AltSpec toks src seeds pos rest x Fr f Q) :
+    AltSpec toks src seeds pos (tokElse k prod rest) x
+      (fun n => (cx (specSrc src) (specToks toks) pos.val n (.seq [.tok k])).bind (chooseNext i (Fr n))) f
       Q := by
   intro s hg hml hm hms
   have ht := hg.1
@@ -78,7 +78,7 @@ theorem tok_else_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
   · rename_i hb
     obtain ⟨hlt, hkk⟩ := hbb.mp hb
     have hk' := kindAt_of_at toks s pos.val k ht hlt hkk
-    have hF : ∀ n, (cx st (specSrc src) (specToks toks) pos.val n (.seq [.tok k])).bind (chooseNext i (Fr n)) =
+    have hF : ∀ n, (cx (specSrc src) (specToks toks) pos.val n (.seq [.tok k])).bind (chooseNext i (Fr n)) =
         some (.ok (.alt i (.seq [.tok pos.val])) (pos.val + 1)) := by
       intro n
       simp [cx, Spec.exec, Spec.execSeq, hk', chooseNext]
@@ -96,8 +96,8 @@ theorem tok_else_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     have hk' := kindAt_of_not_at toks s pos.val k ht (fun h => hb (hbb.mpr h))
     step with hrest s hg hml hm hms as ⟨r2, s2, h2⟩
     obtain ⟨b1, b2, b3, b4, b5, b6⟩ := h2
-    have hF : Eventually (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.tok k])) .fail :=
+    have hF : Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq [.tok k])) .fail :=
       eventually_const (fun n => by simp [cx, Spec.exec, Spec.execSeq, hk'])
-    exact ⟨b1, b2, b3, b4, b5, agree_next (cx_mono st (specSrc src) (specToks toks) pos.val _) hF b6⟩
+    exact ⟨b1, b2, b3, b4, b5, agree_next (cx_mono (specSrc src) (specToks toks) pos.val _) hF b6⟩
 
 end seedbed_python.parser

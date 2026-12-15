@@ -19,32 +19,32 @@ def optKwdsBody (fK : RuleFn) : Slice U8 → Parser → Usize → Usize →
         (Option tree.NodeId × Usize) (core.convert.FromSame error.ParseError) residual
     ok (r1, state1)
 
-def OptKwdsPostK (rK : Spec.Rule) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+def OptKwdsPostK (rK : Spec.Rule) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (p : Usize) (f : Nat) (s' : Parser) :
     core.result.Result (Option tree.NodeId × Usize) error.ParseError → Prop
   | .Ok (ko, e) => p.val ≤ e.val ∧ e.val ≤ toks.val.length ∧ (e.val = p.val ∨ SolidEnd toks e.val) ∧
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
       MemoSolid toks s'.memo.val ∧ (∀ k, ko = some k → k.val < s'.arena.nodes.val.length) ∧
       ∃ T, OptRel (viewOf s') ko T ∧ ∀ acc, Eventually (fun n =>
-        SQ st (specSrc src) (specToks toks) n [.opt (.ref rK)] acc p.val)
+        SQ (specSrc src) (specToks toks) n [.opt (.ref rK)] acc p.val)
           (.ok (.seq (acc ++ [T])) e.val)
   | .Err (.InvalidSyntax _) => ∀ acc, Eventually (fun n =>
-      SQ st (specSrc src) (specToks toks) n [.opt (.ref rK)] acc p.val) .error
-  | .Err (.TooDeep _) => ∀ acc, SQ st (specSrc src) (specToks toks) f [.opt (.ref rK)] acc p.val = none
+      SQ (specSrc src) (specToks toks) n [.opt (.ref rK)] acc p.val) .error
+  | .Err (.TooDeep _) => ∀ acc, SQ (specSrc src) (specToks toks) f [.opt (.ref rK)] acc p.val = none
   | .Err .TooLarge => (viewOf s').Big
 
 theorem optional_kwds_specK (rK : Spec.Rule) (fK : RuleFn)
     (fOpt : Slice U8 → Parser → Usize → Usize →
       Result (core.result.Result (Option tree.NodeId × Usize) error.ParseError × Parser))
-    (opt_eq : ∀ src s p y, fOpt src s p y = optKwdsBody fK src s p y) (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (opt_eq : ∀ src s p y, fOpt src s p y = optKwdsBody fK src s p y) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (he : EndsEof toks) (p : Usize)
     (hp : p.val < toks.val.length) (hfit : SeedsFit rK seeds p.val)
-    (hK : RuleSpec st toks src rK fK y) (s : Parser)
+    (hK : RuleSpec toks src rK fK y) (s : Parser)
     (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     fOpt src s p y ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      OptKwdsPostK rK st toks src seeds p f s' r ⦄ := by
+      OptKwdsPostK rK toks src seeds p f s' r ⦄ := by
   rw [opt_eq]
   unfold optKwdsBody
   step with hK seeds s p he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
@@ -68,7 +68,7 @@ theorem optional_kwds_specK (rK : Spec.Rule) (fK : RuleFn)
       | TooDeep o =>
         intro acc
         simp only [sq_opt_ref]
-        rw [run_none_of_parseRule (parseRule_none_le st _ _ hf g6)]
+        rw [run_none_of_parseRule (parseRule_none_le _ _ hf g6)]
         rfl
       | TooLarge => exact g6
   | Continue val =>

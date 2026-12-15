@@ -44,12 +44,12 @@ def typeAliasAlt : Spec.Peg Spec.Rule :=
   .seq [.soft (Spec.Body.word "type"), .tok .Name, .opt (.ref .type_params), .tok .Equal, .ref .expression]
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem SQ_soft (n : Nat) (w : List Nat) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p : Nat) :
-    SQ st src toks n (.soft w :: rest) acc p =
-      if Spec.softAt src toks p w = true then SQ st src toks n rest (acc ++ [.tok p]) (p + 1)
+    SQ src toks n (.soft w :: rest) acc p =
+      if Spec.softAt src toks p w = true then SQ src toks n rest (acc ++ [.tok p]) (p + 1)
       else some .fail := by
   simp only [SQ, Spec.execSeq, Spec.exec]
   split <;> simp [Spec.Peg.isCut]
@@ -59,41 +59,41 @@ theorem lift_soft (w : List Nat) (rest : List (Spec.Peg Spec.Rule))
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop} {L : Prop}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
     (hk : Spec.softAt src toks p w = true)
-    (h : Agree (fun n => SQ st src toks n rest (acc ++ [.tok p]) (p + 1)) f Q L r) :
-    Agree (fun n => SQ st src toks n (.soft w :: rest) acc p) f Q L r := by
+    (h : Agree (fun n => SQ src toks n rest (acc ++ [.tok p]) (p + 1)) f Q L r) :
+    Agree (fun n => SQ src toks n (.soft w :: rest) acc p) f Q L r := by
   simp only [SQ_soft, hk, ↓reduceIte]
   exact h
 
 end
 
-theorem olc_err (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
+theorem olc_err (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
     (q f f' : Nat) (hf : f ≤ f') (nodes : View) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
     (e : error.ParseError)
-    (a : AgreesL st (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
-    Agree (fun n => SQ st (specSrc src) (specToks toks) n (.opt (.ref N) :: rest) acc q) f Q nodes.Big
+    (a : AgreesL (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
+    Agree (fun n => SQ (specSrc src) (specToks toks) n (.opt (.ref N) :: rest) acc q) f Q nodes.Big
       (.Err e) := by
   cases e with
-  | InvalidSyntax o => exact optref_error_ev st _ _ N rest acc q (ev_run a)
+  | InvalidSyntax o => exact optref_error_ev _ _ N rest acc q (ev_run a)
   | TooDeep o =>
-    exact optref_none st _ _ N rest acc q f (run_none_of_parseRule (parseRule_none_le st _ _ hf a))
+    exact optref_none _ _ N rest acc q f (run_none_of_parseRule (parseRule_none_le _ _ hf a))
   | TooLarge => exact a
 
-theorem type_alias_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b e : Nat) (ev : Spec.Node) :
-    (Spec.grammar st).action src toks .type_alias p q
+theorem type_alias_actions (toks : List Spec.Tok) (p q a b e : Nat) (ev : Spec.Node) :
+    Spec.pythonGrammar.action src toks .type_alias p q
       (.alt 0 (.seq [.tok a, .tok b, .opt none, .tok e, .val (.node ev)])) =
         .node (.typeAlias (.name .Store (Spec.tokSpan toks b)) [] ev (Spec.extra toks p q)) ∧
-    ∀ ps, (Spec.grammar st).action src toks .type_alias p q
+    ∀ ps, Spec.pythonGrammar.action src toks .type_alias p q
       (.alt 0 (.seq [.tok a, .tok b, .opt (some (.val (.nodes ps))), .tok e, .val (.node ev)])) =
         .node (.typeAlias (.name .Store (Spec.tokSpan toks b)) ps ev (Spec.extra toks p q)) := by
   refine ⟨?_, fun ps => ?_⟩
-  all_goals simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.typeAliasAction]
+  all_goals simp [grammar_action, Spec.spineAction, Spec.typeAliasAction]
 
-theorem type_alias_body (st : Spec.Stubs) : (Spec.grammar st).body .type_alias =
+theorem type_alias_body : Spec.pythonGrammar.body .type_alias =
     .choice ([] ++ [typeAliasAlt]) := rfl
 
-theorem type_alias_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .type_alias = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem type_alias_not_leftRec : Spec.pythonGrammar.leftRec .type_alias = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
 def taTail (state2 : Parser) (params : alloc.vec.Vec tree.NodeId) (i pos : Usize) (value : Hit tree.NodeId) :
     Result (core.result.Result (Option (Hit tree.NodeId)) error.ParseError × Parser) := do

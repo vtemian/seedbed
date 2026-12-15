@@ -94,54 +94,54 @@ def withAlt2 : Spec.Peg Spec.Rule := .seq (.tok .KwAsync :: .tok .KwWith :: parH
 
 def withAlt3 : Spec.Peg Spec.Rule := .seq (.tok .KwAsync :: .tok .KwWith :: plHead plTailL)
 
-theorem with_body (st : Spec.Stubs) : (Spec.grammar st).body .with_stmt =
+theorem with_body : Spec.pythonGrammar.body .with_stmt =
     .choice ([withAlt0, withAlt1, withAlt2] ++ [withAlt3]) := rfl
 
-theorem with_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .with_stmt = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem with_not_leftRec : Spec.pythonGrammar.leftRec .with_stmt = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
+variable (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
 
 theorem with_F_plain (hA : Spec.kindAt toks p = some .KwWith) :
-    chainTo [cx st src toks p n withAlt0, cx st src toks p n withAlt1, cx st src toks p n withAlt2] 0
-      (cx st src toks p n withAlt3) = Fw st src toks .Plain p (p + 1) n := by
+    chainTo [cx src toks p n withAlt0, cx src toks p n withAlt1, cx src toks p n withAlt2] 0
+      (cx src toks p n withAlt3) = Fw src toks .Plain p (p + 1) n := by
   simp [chainTo, cx_seq, withAlt0, withAlt1, withAlt2, withAlt3, SQ_tok, hA, Fw, FaF, FbF, forPre,
     chooseNext, parIdx]
 
 theorem with_F_async (hA : Spec.kindAt toks p = some .KwAsync) (hF : Spec.kindAt toks (p + 1) = some .KwWith) :
-    chainTo [cx st src toks p n withAlt0, cx st src toks p n withAlt1, cx st src toks p n withAlt2] 0
-      (cx st src toks p n withAlt3) = Fw st src toks .Async p (p + 1 + 1) n := by
+    chainTo [cx src toks p n withAlt0, cx src toks p n withAlt1, cx src toks p n withAlt2] 0
+      (cx src toks p n withAlt3) = Fw src toks .Async p (p + 1 + 1) n := by
   simp [chainTo, cx_seq, withAlt0, withAlt1, withAlt2, withAlt3, SQ_tok, hA, hF, Fw, FaF, FbF, forPre,
     chooseNext, parIdx]
 
 theorem with_F_none (hA : Spec.kindAt toks p ≠ some .KwWith)
     (hB : Spec.kindAt toks p ≠ some .KwAsync ∨ Spec.kindAt toks (p + 1) ≠ some .KwWith) :
-    chainTo [cx st src toks p n withAlt0, cx st src toks p n withAlt1, cx st src toks p n withAlt2] 0
-      (cx st src toks p n withAlt3) = some .fail := by
+    chainTo [cx src toks p n withAlt0, cx src toks p n withAlt1, cx src toks p n withAlt2] 0
+      (cx src toks p n withAlt3) = some .fail := by
   rcases hB with hB | hB <;>
   simp [chainTo, cx_seq, withAlt0, withAlt1, withAlt2, withAlt3, SQ_tok, hA, hB, chooseNext]
 
 end
 
-theorem with_after_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem with_after_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (he : EndsEof toks) (fl : compound.Flavor) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hfit : SeedsFit .with_stmt seeds pos.val) (hd : pos.val + flavorLen fl < toks.val.length)
-    (hW : RuleSpec st toks src .with_item compound.parse_with_item x)
-    (hB : ListSpec st toks src .block compound.parse_block x) :
+    (hW : RuleSpec toks src .with_item compound.parse_with_item x)
+    (hB : ListSpec toks src .block compound.parse_block x) :
     ∀ s, Good toks s → s.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
       MemoSolid toks s.memo.val →
       withAfterM fl src s pos x ⦃ r s' =>
-        AltPostS st toks src seeds pos
-          (Fw st (specSrc src) (specToks toks) fl pos.val (pos.val + flavorLen fl)) f
-          (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .with_stmt pos.val nodes t hit)
+        AltPostS toks src seeds pos
+          (Fw (specSrc src) (specToks toks) fl pos.val (pos.val + flavorLen fl)) f
+          (fun nodes t hit => ActQ (specSrc src) (specToks toks) .with_stmt pos.val nodes t hit)
           s r s' ⦄ := by
   intro s hg hml hm hms
   have hl1 : 1 ≤ flavorLen fl := by cases fl <;> simp [flavorLen]
   unfold withAfterM
   step with after_keyword_total toks fl pos hr hd.le as ⟨ip, hip⟩
-  step with with_clauses_spec st toks src seeds hr he x f hf fl pos.val ip (by scalar_tac) hfit
+  step with with_clauses_spec toks src seeds hr he x f hf fl pos.val ip (by scalar_tac) hfit
     (by scalar_tac) hW hB s hg hml hm hms as ⟨r1, s1, h1, h2, h3, h4, h5⟩
   rw [hip] at h5
   step as ⟨cf1, hcf1⟩

@@ -8,22 +8,22 @@ theorem number_kind_iff (k' : token.TokenKind) :
     k'.read_discriminant = token.TokenKind.Number.read_discriminant ↔ k' = .Number := by
   cases k' <;> simp [token.TokenKind.read_discriminant]
 
-theorem signed_finish (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem signed_finish (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos e : Usize) (f : Nat) (hr : Room toks) (s s2 : Parser)
     (kind : tree.NodeKind) (k : Nat) (nvf : Spec.Span → Spec.Node)
     (F : Nat → Option (Spec.Res Spec.Value)) (t : Spec.PTree Spec.Value)
     (hg2 : Good toks s2) (hgr : Grow s s2)
-    (hmem : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val)
+    (hmem : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val)
     (hms : MemoSolid toks s2.memo.val)
     (hlt : pos.val < e.val) (hle : e.val ≤ toks.val.length) (hel : e.val - 1 < toks.val.length)
     (hsol : Spec.isLayoutKind (toks.val[e.val - 1]).kind = false)
     (hmeans : ∀ id range, id.val = (viewOf s2).nodes.length →
       Means ((viewOf s2).push ⟨kind, range⟩) id (nvf (specSpan range)))
     (hev : Eventually F (.ok t e.val))
-    (hact : (Spec.grammar st).action (specSrc src) (specToks toks) .signed_number pos.val e.val
+    (hact : Spec.pythonGrammar.action (specSrc src) (specToks toks) .signed_number pos.val e.val
       (.alt k t) = .node (nvf (Spec.extra (specToks toks) pos.val e.val))) :
-    action.finish s2 kind pos e ⦃ r4 s4 => AltPost st toks src seeds pos F f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .signed_number pos.val nodes (.alt k t) hit)
+    action.finish s2 kind pos e ⦃ r4 s4 => AltPost toks src seeds pos F f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .signed_number pos.val nodes (.alt k t) hit)
       s r4 s4 ⦄ := by
   have hpl : pos.val < toks.val.length := by scalar_tac
   step with finish_range toks s2 kind pos e hg2 hr hlt hle as ⟨r4, s4, f1, f2, f3, f4⟩
@@ -40,11 +40,11 @@ def negNumberBody : RuleFn := fun src s pos _ => pattern.negated_number src s po
 
 def negSeq : Spec.Peg Spec.Rule := .seq [.tok .Minus, .tok .Number]
 
-theorem neg_number_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem neg_number_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hr : Room toks) :
-    AltSpec st toks src seeds pos negNumberBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n negSeq) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .signed_number pos.val nodes (.alt 1 t) hit) := by
+    AltSpec toks src seeds pos negNumberBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n negSeq) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .signed_number pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold negNumberBody pattern.negated_number
@@ -95,17 +95,17 @@ theorem neg_number_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
           have hnm : Spec.tokSpan (specToks toks) i.val = specSpan (toks.val[i.val]'hp1).range :=
             tokSpan_spec toks i.val hp1
           have he1 : e.val - 1 = i.val := by scalar_tac
-          refine signed_finish st toks src seeds pos e f hr s s1
+          refine signed_finish toks src seeds pos e f hr s s1
             (.Expr (.UnaryOp .USub id)) 1
             (fun sp => .unaryOp .USub (.constant .Number (Spec.tokSpan (specToks toks) i.val)) sp)
-            (fun n => cx st (specSrc src) (specToks toks) pos.val n negSeq) (.seq [.tok pos.val, .tok i.val])
+            (fun n => cx (specSrc src) (specToks toks) pos.val n negSeq) (.seq [.tok pos.val, .tok i.val])
             p1 p2 (by rw [p3]; exact MemoCorrect.grow hm p2.2) (by rw [p3]; exact hms) (by scalar_tac) (by rw [← ht]; scalar_tac)
             (by scalar_tac) (by simp only [he1, hkk1', Spec.isLayoutKind]) ?_ ?_ ?_
           · intro id' range hid'
             rw [hnm]
             exact unary_means _ _ _ _ _ _ hid' hmv
           · exact eventually_const (fun n => by simp [cx, negSeq, Spec.exec, Spec.execSeq, Spec.Peg.isCut, hk0, hk1']; scalar_tac)
-          · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+          · simp [grammar_action, Spec.spineAction,
               Spec.signedNumberAction]
     · rename_i hb2
       have hk1 := kindAt_of_not_at toks s i.val .Number ht (fun h => hb2 (hb1.mpr h))
@@ -128,34 +128,34 @@ theorem parse_signed_number_eq : pattern.parse_signed_number = viaDescend signed
   unfold pattern.parse_signed_number viaDescend signedNumberBody tokElse negNumberBody
   rfl
 
-theorem signed_number_body (st : Spec.Stubs) : (Spec.grammar st).body .signed_number =
+theorem signed_number_body : Spec.pythonGrammar.body .signed_number =
     .choice ([.seq [.tok .Number]] ++ [negSeq]) := rfl
 
-theorem signed_number_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .signed_number = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem signed_number_not_leftRec :
+    Spec.pythonGrammar.leftRec .signed_number = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem signed_number_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (hr : Room toks) (x : Usize) : RawSpec st toks src .signed_number signedNumberBody x := by
+theorem signed_number_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (x : Usize) : RawSpec toks src .signed_number signedNumberBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold signedNumberBody
-  have c0 := tok_else_spec st toks src seeds pos x .Number number_kind_iff (by simp [Spec.isLayoutKind])
-    numProd _ _ _ ((x.val + 1) / 2 - 1) 0 (ActQ st (specSrc src) (specToks toks) .signed_number pos.val) hr hp
+  have c0 := tok_else_spec toks src seeds pos x .Number number_kind_iff (by simp [Spec.isLayoutKind])
+    numProd _ _ _ ((x.val + 1) / 2 - 1) 0 (ActQ (specSrc src) (specToks toks) .signed_number pos.val) hr hp
     (fun nodes hit he' hk hm' => ⟨_, by
-      simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.signedNumberAction,
+      simp [grammar_action, Spec.spineAction, Spec.signedNumberAction,
         tokSpan_spec toks pos.val hp], hm'⟩)
     (num_prod toks)
-    (last_spec st toks src seeds pos x _ _ _ 1 _ (neg_number_alt st toks src seeds pos x _ hr))
-  refine raw_of_alt st toks src seeds .signed_number _ x pos s _ (fun n => ?_) hg hml hm hms c0
-  rw [chain_run st _ _ .signed_number pos.val [.seq [.tok .Number]] negSeq (signed_number_not_leftRec st)
-    (signed_number_body st) n]
+    (last_spec toks src seeds pos x _ _ _ 1 _ (neg_number_alt toks src seeds pos x _ hr))
+  refine raw_of_alt toks src seeds .signed_number _ x pos s _ (fun n => ?_) hg hml hm hms c0
+  rw [chain_run _ _ .signed_number pos.val [.seq [.tok .Number]] negSeq (signed_number_not_leftRec)
+    (signed_number_body) n]
   rfl
 
-theorem parse_signed_number_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_signed_number_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks) :
-    RuleSpec st toks src .signed_number pattern.parse_signed_number b := by
+    RuleSpec toks src .signed_number pattern.parse_signed_number b := by
   rw [parse_signed_number_eq]
-  exact desc_rule_step st toks src .signed_number signedNumberBody b
-    (fun c _ => signed_number_raw_step st toks src hr c)
+  exact desc_rule_step toks src .signed_number signedNumberBody b
+    (fun c _ => signed_number_raw_step toks src hr c)
 
 end seedbed_python.parser

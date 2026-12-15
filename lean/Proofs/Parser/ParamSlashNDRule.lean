@@ -4,13 +4,13 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_python.parser
 
 section
-variable (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+variable (src : Slice U8) (toks : alloc.vec.Vec token.Token)
 
 theorem SQ_plus_ref_k (N : Spec.Rule) (n : Nat) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
-    SQ st (specSrc src) (specToks toks) n (.plus (.ref N) :: rest) acc q =
-      ((Spec.iterate (StepN st src toks N n) (toks.val.length + 1) q []).map Spec.plusRes).bind
-        (kont st (specSrc src) (specToks toks) n rest acc) := by
+    SQ (specSrc src) (specToks toks) n (.plus (.ref N) :: rest) acc q =
+      ((Spec.iterate (StepN src toks N n) (toks.val.length + 1) q []).map Spec.plusRes).bind
+        (kont (specSrc src) (specToks toks) n rest acc) := by
   have hl : (specToks toks).length = toks.val.length := by simp [specToks]
   simp only [SQ, Spec.execSeq, Spec.exec, Spec.seedFor, hl]
   congr 1
@@ -23,18 +23,18 @@ def slashAltK (K : FollowKit) (rP : Spec.Rule) (follow : K.F) : Spec.Peg Spec.Ru
 variable (K : FollowKit) (rP : Spec.Rule)
 
 theorem slash_eqK (follow : K.F) (n pos : Nat) :
-    cx st (specSrc src) (specToks toks) pos n (slashAltK K rP follow) =
-      ((Spec.iterate (StepN st src toks rP n) (toks.val.length + 1) pos []).map
+    cx (specSrc src) (specToks toks) pos n (slashAltK K rP follow) =
+      ((Spec.iterate (StepN src toks rP n) (toks.val.length + 1) pos []).map
         Spec.plusRes).bind
-        (kont st (specSrc src) (specToks toks) n (.tok .Slash :: K.pegs follow) []) := by
+        (kont (specSrc src) (specToks toks) n (.tok .Slash :: K.pegs follow) []) := by
   rw [slashAltK, cx_seq, SQ_plus_ref_k]
 
 theorem slash_okK (follow : K.F) (pos e : Nat) (a : Spec.PTree Spec.Value)
     (rest : List (Spec.PTree Spec.Value))
-    (h : IterAns (StepN st src toks rP) toks.val.length [] pos (.ok (.list (a :: rest)) e))
+    (h : IterAns (StepN src toks rP) toks.val.length [] pos (.ok (.list (a :: rest)) e))
     (h1 : Spec.kindAt (specToks toks) e = some .Slash)
     (h2 : Spec.kindAt (specToks toks) (e + 1) = some (K.kind follow)) :
-    Eventually (fun n => cx st (specSrc src) (specToks toks) pos n (slashAltK K rP follow))
+    Eventually (fun n => cx (specSrc src) (specToks toks) pos n (slashAltK K rP follow))
       (.ok (.seq ([.list (a :: rest), .tok e] ++ K.tails follow (e + 1))) (e + 1 + K.w follow)) := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
@@ -43,8 +43,8 @@ theorem slash_okK (follow : K.F) (pos e : Nat) (a : Spec.PTree Spec.Value)
   simp [Spec.plusRes, kont, SQ_tok, h1, sq_follow_k, h2]
 
 theorem slash_fail_emptyK (follow : K.F) (pos e : Nat)
-    (h : IterAns (StepN st src toks rP) toks.val.length [] pos (.ok (.list []) e)) :
-    Eventually (fun n => cx st (specSrc src) (specToks toks) pos n (slashAltK K rP follow)) .fail := by
+    (h : IterAns (StepN src toks rP) toks.val.length [] pos (.ok (.list []) e)) :
+    Eventually (fun n => cx (specSrc src) (specToks toks) pos n (slashAltK K rP follow)) .fail := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
   beta_reduce
@@ -53,9 +53,9 @@ theorem slash_fail_emptyK (follow : K.F) (pos e : Nat)
 
 theorem slash_fail_slashK (follow : K.F) (pos e : Nat) (a : Spec.PTree Spec.Value)
     (rest : List (Spec.PTree Spec.Value))
-    (h : IterAns (StepN st src toks rP) toks.val.length [] pos (.ok (.list (a :: rest)) e))
+    (h : IterAns (StepN src toks rP) toks.val.length [] pos (.ok (.list (a :: rest)) e))
     (h1 : Spec.kindAt (specToks toks) e ≠ some .Slash) :
-    Eventually (fun n => cx st (specSrc src) (specToks toks) pos n (slashAltK K rP follow)) .fail := by
+    Eventually (fun n => cx (specSrc src) (specToks toks) pos n (slashAltK K rP follow)) .fail := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
   beta_reduce
@@ -64,10 +64,10 @@ theorem slash_fail_slashK (follow : K.F) (pos e : Nat) (a : Spec.PTree Spec.Valu
 
 theorem slash_fail_followK (follow : K.F) (pos e : Nat) (a : Spec.PTree Spec.Value)
     (rest : List (Spec.PTree Spec.Value))
-    (h : IterAns (StepN st src toks rP) toks.val.length [] pos (.ok (.list (a :: rest)) e))
+    (h : IterAns (StepN src toks rP) toks.val.length [] pos (.ok (.list (a :: rest)) e))
     (h1 : Spec.kindAt (specToks toks) e = some .Slash)
     (h2 : Spec.kindAt (specToks toks) (e + 1) ≠ some (K.kind follow)) :
-    Eventually (fun n => cx st (specSrc src) (specToks toks) pos n (slashAltK K rP follow)) .fail := by
+    Eventually (fun n => cx (specSrc src) (specToks toks) pos n (slashAltK K rP follow)) .fail := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
   beta_reduce
@@ -75,8 +75,8 @@ theorem slash_fail_followK (follow : K.F) (pos e : Nat) (a : Spec.PTree Spec.Val
   simp [Spec.plusRes, kont, SQ_tok, h1, sq_follow_k, h2]
 
 theorem slash_errorK (follow : K.F) (pos : Nat)
-    (h : IterAns (StepN st src toks rP) toks.val.length [] pos .error) :
-    Eventually (fun n => cx st (specSrc src) (specToks toks) pos n (slashAltK K rP follow)) .error := by
+    (h : IterAns (StepN src toks rP) toks.val.length [] pos .error) :
+    Eventually (fun n => cx (specSrc src) (specToks toks) pos n (slashAltK K rP follow)) .error := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
   beta_reduce
@@ -84,8 +84,8 @@ theorem slash_errorK (follow : K.F) (pos : Nat)
   simp [Spec.plusRes, kont]
 
 theorem slash_noneK (follow : K.F) (pos f : Nat)
-    (h : IterNone (StepN st src toks rP) f [] pos) :
-    cx st (specSrc src) (specToks toks) pos f (slashAltK K rP follow) = none := by
+    (h : IterNone (StepN src toks rP) f [] pos) :
+    cx (specSrc src) (specToks toks) pos f (slashAltK K rP follow) = none := by
   rw [slash_eqK, h (toks.val.length + 1)]
   rfl
 
@@ -129,21 +129,21 @@ def slashThenK (K : FollowKit) (fLoop : LoopFn) (follow : K.F) : ListFn := fun s
 theorem slash_then_altK (K : FollowKit) (rP rS : Spec.Rule) (fP : RuleFn) (fLoop : LoopFn)
     (loop_eq : ∀ src s y q, fLoop src s y q = ndLoopBody fP fLoop src s y q)
     (hrank : rank rP < rank rS)
-    (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (i : Nat) (follow : K.F) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hr : Room toks) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hfit : SeedsFit rS seeds pos.val)
-    (hact : ∀ q items e1 e2, (Spec.grammar st).action (specSrc src) (specToks toks)
+    (hact : ∀ q items e1 e2, Spec.pythonGrammar.action (specSrc src) (specToks toks)
       rS pos.val q (.alt i (.seq ([.list items, .tok e1] ++ K.tails follow e2))) =
         .nodes (Spec.nodesOf items))
-    (hP : RuleSpec st toks src rP fP x) :
-    AltSpecV st toks src seeds pos (slashThenK K fLoop follow) x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (slashAltK K rP follow)) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) rS pos.val nodes
+    (hP : RuleSpec toks src rP fP x) :
+    AltSpecV toks src seeds pos (slashThenK K fLoop follow) x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (slashAltK K rP follow)) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) rS pos.val nodes
         (.alt i t) hit) := by
   intro s hg hml hm hms
   unfold slashThenK
-  step with repeat_nd_loop_stepK rP fP fLoop loop_eq st toks src seeds hr he x f pos hf
+  step with repeat_nd_loop_stepK rP fP fLoop loop_eq toks src seeds hr he x f pos hf
     (fun e he' => by
       rcases Nat.eq_or_lt_of_le he' with h | h
       · rw [← h]; exact SeedsFit.lower hfit hrank
@@ -162,8 +162,8 @@ theorem slash_then_altK (K : FollowKit) (rP rS : Spec.Rule) (fP : RuleFn) (fLoop
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
       cases e with
-      | InvalidSyntax o => exact slash_errorK st src toks K rP follow _ g3
-      | TooDeep o => exact slash_noneK st src toks K rP follow _ _ g3
+      | InvalidSyntax o => exact slash_errorK src toks K rP follow _ g3
+      | TooDeep o => exact slash_noneK src toks K rP follow _ _ g3
       | TooLarge => exact g3
   | Continue q =>
     simp only [unbranch] at hcf
@@ -183,7 +183,7 @@ theorem slash_then_altK (K : FollowKit) (rP rS : Spec.Rule) (fP : RuleFn) (fLoop
         rw [hend] at this
         exact absurd this (Nat.lt_irrefl _)
       subst hacc
-      exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_emptyK st src toks K rP follow _ _ (by simpa using c10)⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_emptyK src toks K rP follow _ _ (by simpa using c10)⟩
     · have hne := hend
       simp only [hend, ↓reduceIte]
       obtain ⟨a', rest, hacc⟩ : ∃ a' rest, acc' = a' :: rest := by
@@ -198,7 +198,7 @@ theorem slash_then_altK (K : FollowKit) (rP rS : Spec.Rule) (fP : RuleFn) (fLoop
         · exact absurd (by scalar_tac) hne
         · exact notEof_of_solid h
       have hqlt : q.«end».val < toks.val.length := notEof_lt he hsol
-      have c10' : IterAns (StepN st src toks rP) toks.val.length [] pos.val
+      have c10' : IterAns (StepN src toks rP) toks.val.length [] pos.val
           (.ok (.list (a' :: rest)) q.«end».val) := by simpa using c10
       have ht1 : s1.tokens = toks := g1.1
       step with at_kind_spec s1 q.«end» .Slash
@@ -239,18 +239,18 @@ theorem slash_then_altK (K : FollowKit) (rP rS : Spec.Rule) (fP : RuleFn) (fLoop
           · exact fun id hid => by simpa [viewOf, treeView] using MeansAll.lt hmeans id hid
           · exact notEof_of_solid (by rw [hi2']; exact hso)
           · rw [hi2']
-            exact slash_okK st src toks K rP follow _ _ a' rest c10' hk' hk2
+            exact slash_okK src toks K rP follow _ _ a' rest c10' hk' hk2
           · exact hmeans
         · rename_i hb2
           have hk2 := kindAt_of_not_at _ s1 i0.val (K.kind follow) ht1 (fun h => hb2 (hbb2.mpr h))
           rw [hi0] at hk2
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
-          exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_followK st src toks K rP follow _ _ a' rest c10' hk' hk2⟩
+          exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_followK src toks K rP follow _ _ a' rest c10' hk' hk2⟩
       · rename_i hb
         have hk' := kindAt_of_not_at _ s1 q.«end».val .Slash ht1 (fun h => hb (hbb.mpr h))
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
-        exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_slashK st src toks K rP follow _ _ a' rest c10' hk'⟩
+        exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_slashK src toks K rP follow _ _ a' rest c10' hk'⟩
 
 end seedbed_python.parser

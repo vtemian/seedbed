@@ -96,24 +96,24 @@ theorem parse_tstring_format_spec_replacement_field_eq :
   unfold string.parse_tstring_format_spec_replacement_field viaDescend tfFieldBody tfFieldAfterRhs tfFieldAfterEq tfFieldAfterConv tfFieldFmt tfFieldClose tfFieldClose2
   rfl
 
-theorem tf_field_actions (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q : Nat) :
+theorem tf_field_actions (src : List Nat) (toks : List Spec.Tok) (p q : Nat) :
     ∀ t0 v eq conv fmt close,
-      (Spec.grammar st).action src toks .tstring_format_spec_replacement_field p q
+      Spec.pythonGrammar.action src toks .tstring_format_spec_replacement_field p q
         (.alt 0 (.seq [.tok t0, .val (.node v), eq, conv, fmt, .tok close])) =
       .node (Spec.fieldNode src toks (Spec.extra toks p q) v (Spec.isSome' eq)
         (Spec.optNode conv) (Spec.optNode fmt) close) := by
   intro t0 v eq conv fmt close
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.fstringFieldAction]
+  simp [grammar_action, Spec.spineAction, Spec.fstringFieldAction]
 
 def tfFieldAlt : Spec.Peg Spec.Rule :=
   .seq [.tok .Lbrace, .ref .annotated_rhs, .opt (.tok .Equal), .opt (.ref .fstring_conversion),
     .opt (.ref .tstring_full_format_spec), .tok .Rbrace]
 
-theorem tf_field_body (st : Spec.Stubs) : (Spec.grammar st).body .tstring_format_spec_replacement_field =
+theorem tf_field_body : Spec.pythonGrammar.body .tstring_format_spec_replacement_field =
     .choice ([] ++ [tfFieldAlt]) := rfl
 
-theorem tf_field_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .tstring_format_spec_replacement_field = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem tf_field_not_leftRec :
+    Spec.pythonGrammar.leftRec .tstring_format_spec_replacement_field = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
 end seedbed_python.parser

@@ -8,23 +8,23 @@ theorem agree_err_q {F : Nat → Option (Spec.Res Spec.Value)} {f : Nat}
     (h : Agree F f Q L (.Err e)) : Agree F f Q' L (.Err e) := by
   cases e <;> exact h
 
-theorem expr_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem expr_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (hfit : SeedsFit .star_expressions seeds pos.val)
     (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
-    (hT : RuleSpec st toks src .star_expressions expression.parse_star_expressions y) :
-    AltSpec st toks src seeds pos statement.expression_statement y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt .star_expressions)) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .simple_stmt pos.val nodes (.alt 2 t) hit) := by
+    (hT : RuleSpec toks src .star_expressions expression.parse_star_expressions y) :
+    AltSpec toks src seeds pos statement.expression_statement y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (passAlt .star_expressions)) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .simple_stmt pos.val nodes (.alt 2 t) hit) := by
   intro s hg hml hm hms
   unfold statement.expression_statement
   step with hT seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (passAlt .star_expressions)) = fun n =>
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .star_expressions).bind
-        (tailRes (fun tr => .seq [tr])) := funext (fun n => passX st _ _ pos.val n .star_expressions)
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (passAlt .star_expressions)) = fun n =>
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val .star_expressions).bind
+        (tailRes (fun tr => .seq [tr])) := funext (fun n => passX _ _ pos.val n .star_expressions)
   have hA0 := agree_tail (k := fun tr => .seq [tr])
     (Q' := fun t hit => ∃ v, t = .seq [.val (.node v)] ∧ Means (viewOf s1) hit.value v)
-    (agree_of_agrees (agrees_fuel_le st _ _ .star_expressions _ _ hf _ g6)
+    (agree_of_agrees (agrees_fuel_le _ _ .star_expressions _ _ hf _ g6)
       (Q := fun t hit => ∃ v, t = .val (.node v) ∧ Means (viewOf s1) hit.value v) (fun v _ h => ⟨v, rfl, h⟩))
     (fun t hit ⟨v, htv, hmv⟩ => ⟨v, by rw [htv], hmv⟩)
   rw [← hF] at hA0
@@ -61,7 +61,7 @@ theorem expr_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
         refine ⟨f1, g2.trans f2, ⟨g31, g32, by rw [viewOf_nodes hn]; simp [hid]⟩, g4,
           ⟨by rw [f3]; exact MemoCorrect.grow g5 hsub, by rw [f3]; exact g7⟩,
           .seq [.val (.node v)], hev, ⟨.expr v (Spec.extra (specToks toks) pos.val value.«end».val),
-            (simple_stmt_actions st _ pos.val _).1 v, ?_⟩⟩
+            (simple_stmt_actions _ pos.val _).1 v, ?_⟩⟩
         rw [← hsp, hn]
         exact expr_means (viewOf s1) id value.value range v hid hmv
 

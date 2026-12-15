@@ -79,20 +79,20 @@ theorem dotted_name_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
   unfold memo_dispatch
   rfl
 
-theorem action_dotted_0 (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q k i : Nat) (a : Spec.Node) :
-    (Spec.grammar st).action src toks .dotted_name p q (.alt 0 (.seq [.val (.node a), .tok k, .tok i])) =
+theorem action_dotted_0 (src : List Nat) (toks : List Spec.Tok) (p q k i : Nat) (a : Spec.Node) :
+    Spec.pythonGrammar.action src toks .dotted_name p q (.alt 0 (.seq [.val (.node a), .tok k, .tok i])) =
       .node (.name .Load (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.dottedNameAction]
+  simp [grammar_action, Spec.spineAction, Spec.dottedNameAction]
 
-theorem action_dotted_1 (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q i : Nat) :
-    (Spec.grammar st).action src toks .dotted_name p q (.alt 1 (.seq [.tok i])) =
+theorem action_dotted_1 (src : List Nat) (toks : List Spec.Tok) (p q i : Nat) :
+    Spec.pythonGrammar.action src toks .dotted_name p q (.alt 1 (.seq [.tok i])) =
       .node (.name .Load (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.dottedNameAction]
+  simp [grammar_action, Spec.spineAction, Spec.dottedNameAction]
 
-theorem dotted_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem dotted_tail_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hr : Room toks) :
-    TailSpec st toks src seeds pos x [.tok .Dot, .tok .Name] dottedTail f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .dotted_name pos.val nodes (.alt 0 t) hit) := by
+    TailSpec toks src seeds pos x [.tok .Dot, .tok .Name] dottedTail f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .dotted_name pos.val nodes (.alt 0 t) hit) := by
   intro _ s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   have ht := hg.1
   unfold dottedTail
@@ -125,7 +125,7 @@ theorem dotted_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
           rfl
         have hiq : i.val = left.«end».val + 1 := by scalar_tac
         have h1q : i1.val = left.«end».val + 1 + 1 := by scalar_tac
-        have hF : ∀ n, SQ st (specSrc src) (specToks toks) n [.tok .Dot, .tok .Name] [.val (.node lv)]
+        have hF : ∀ n, SQ (specSrc src) (specToks toks) n [.tok .Dot, .tok .Name] [.val (.node lv)]
             left.«end».val = some (.ok (.seq [.val (.node lv), .tok left.«end».val,
               .tok (left.«end».val + 1)]) i1.val) := by
           intro n
@@ -135,7 +135,7 @@ theorem dotted_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
           ⟨by scalar_tac, h2, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow hm f2.2, by rw [f3]; exact hms⟩,
           .seq [.val (.node lv), .tok left.«end».val, .tok (left.«end».val + 1)],
           eventually_const hF,
-          ⟨.name .Load (Spec.extra (specToks toks) pos.val i1.val), action_dotted_0 st _ _ _ _ _ _ _, ?_⟩⟩
+          ⟨.name .Load (Spec.extra (specToks toks) pos.val i1.val), action_dotted_0 _ _ _ _ _ _ _, ?_⟩⟩
         rw [extra_range toks pos.val i1.val h1 h2 (by scalar_tac) hs2, hn]
         exact dotted_name_means (viewOf s) _ _ hid
     · rename_i hb2
@@ -154,13 +154,13 @@ theorem dotted_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp only [SQ_tok, hn1, ↓reduceIte])⟩
 
-theorem dotted_first_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem dotted_first_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hr : Room toks)
     (F : Nat → Option (Spec.Res Spec.Value))
     (hF : ∀ n, F n = some (if Spec.kindAt (specToks toks) pos.val = some .Name
       then .ok (.seq [.tok pos.val]) (pos.val + 1) else .fail)) :
-    AltSpec st toks src seeds pos dottedFirst x F f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .dotted_name pos.val nodes (.alt 1 t) hit) := by
+    AltSpec toks src seeds pos dottedFirst x F f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .dotted_name pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold dottedFirst import.dotted_name_first
@@ -187,7 +187,7 @@ theorem dotted_first_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
       refine ⟨f1, f2, ⟨by scalar_tac, hle, by rw [viewOf_nodes hn]; simp [hid]⟩,
         ⟨by scalar_tac, h2, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow hm f2.2, by rw [f3]; exact hms⟩,
         .seq [.tok pos.val], eventually_const (fun n => by rw [hF n]; simp [hk', hi1]),
-        ⟨.name .Load (Spec.extra (specToks toks) pos.val i1.val), action_dotted_1 st _ _ _ _ _, ?_⟩⟩
+        ⟨.name .Load (Spec.extra (specToks toks) pos.val i1.val), action_dotted_1 _ _ _ _ _, ?_⟩⟩
       rw [extra_range toks pos.val i1.val h1 h2 (by scalar_tac) hs2, hn]
       exact dotted_name_means (viewOf s) _ _ hid
   · rename_i hb
@@ -198,10 +198,10 @@ theorem dotted_first_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       rw [hF n]; simp [hn1])⟩
 
-theorem dotted_dispatch (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem dotted_dispatch (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (he : EndsEof toks)
     (hfit : SeedsFit (specRule .DottedName) seeds pos.val) (hp : pos.val < toks.val.length)
-    (hr : Room toks) : DispatchSpecW st toks src seeds .DottedName pos x := by
+    (hr : Room toks) : DispatchSpecW toks src seeds .DottedName pos x := by
   intro s b hz hlt hg hml hm hms
   rw [dotted_name_dispatch_eq, dotted_name_raw_eq]
   by_cases hx : x.val = 0
@@ -211,33 +211,33 @@ theorem dotted_dispatch (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
     subst h1 h2
     exact ⟨hg, Grow.refl _, trivial, trivial, trivial, Or.inl hx, fun _ => ⟨o, rfl⟩⟩
   · have hx' : 0 < x.val := by scalar_tac
-    have A0 := seed_then_spec st toks src seeds b pos x .DottedName [.tok .Dot, .tok .Name] dottedTail
-      (x.val / 2) (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .dotted_name pos.val nodes (.alt 0 t) hit)
-      he hx' hlt hp hfit (dotted_tail_spec st toks src _ pos x (x.val / 2) hr)
-    have A1 := dotted_first_spec st toks src (addSeed seeds .DottedName pos.val b) pos x (x.val / 2) hr
-      (fun n => bx st (specSrc src) (specToks toks) (specRule .DottedName) pos.val b n (.seq [.tok .Name]))
+    have A0 := seed_then_spec toks src seeds b pos x .DottedName [.tok .Dot, .tok .Name] dottedTail
+      (x.val / 2) (fun nodes t hit => ActQ (specSrc src) (specToks toks) .dotted_name pos.val nodes (.alt 0 t) hit)
+      he hx' hlt hp hfit (dotted_tail_spec toks src _ pos x (x.val / 2) hr)
+    have A1 := dotted_first_spec toks src (addSeed seeds .DottedName pos.val b) pos x (x.val / 2) hr
+      (fun n => bx (specSrc src) (specToks toks) (specRule .DottedName) pos.val b n (.seq [.tok .Name]))
       (fun n => by
         by_cases hk : Spec.kindAt (specToks toks) pos.val = some .Name <;>
           simp [bx, Spec.exec, Spec.execSeq, hk])
-    have hmono : ∀ e, Mono (fun n => bx st (specSrc src) (specToks toks) (specRule .DottedName) pos.val b n e) :=
-      fun e => bx_mono st _ _ _ _ _ e
-    have C1 := last_spec st toks src (addSeed seeds .DottedName pos.val b) pos x dottedFirst _ (x.val / 2) 1
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .dotted_name pos.val nodes t hit) A1
-    have C := orElse_spec st toks src (addSeed seeds .DottedName pos.val b) pos x (seedThen .DottedName dottedTail)
+    have hmono : ∀ e, Mono (fun n => bx (specSrc src) (specToks toks) (specRule .DottedName) pos.val b n e) :=
+      fun e => bx_mono _ _ _ _ _ e
+    have C1 := last_spec toks src (addSeed seeds .DottedName pos.val b) pos x dottedFirst _ (x.val / 2) 1
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .dotted_name pos.val nodes t hit) A1
+    have C := orElse_spec toks src (addSeed seeds .DottedName pos.val b) pos x (seedThen .DottedName dottedTail)
       _ _ _ (x.val / 2) 0
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .dotted_name pos.val nodes t hit) (hmono _) A0 C1
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .dotted_name pos.val nodes t hit) (hmono _) A0 C1
     refine WP.spec_mono (C s hg hml hm hms) ?_
     rintro ⟨r, s1⟩ ⟨a1, a2, a3, a4, a5, a6⟩
-    refine ⟨a1, a2, a3, a4, a5, RoundAgreesW.of_agrees (round_of_agree (fun n => round_chain_gen st _ _ _ _ b
+    refine ⟨a1, a2, a3, a4, a5, RoundAgreesW.of_agrees (round_of_agree (fun n => round_chain_gen _ _ _ _ b
       [.seq [.ref .dotted_name, .tok .Dot, .tok .Name]] (.seq [.tok .Name]) rfl n) a6),
       fun h => absurd h hx⟩
 
-theorem parse_dotted_name_step (st : Spec.Stubs)
+theorem parse_dotted_name_step 
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks) :
-    RuleSpec st toks src .dotted_name import.parse_dotted_name b := by
+    RuleSpec toks src .dotted_name import.parse_dotted_name b := by
   rw [parse_dotted_name_eq]
-  exact lr_stepW .DottedName st toks src b (by simp [specRule, Spec.Rule.leftRecursive])
-    (by simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, specRule, Spec.Rule.leftRecursive])
-    (fun seeds pos x he hfit hp hx => dotted_dispatch st toks src seeds pos x he hfit hp hr)
+  exact lr_stepW .DottedName toks src b (by simp [specRule, Spec.Rule.leftRecursive])
+    (by simp [grammar_leftRec, specRule, Spec.Rule.leftRecursive])
+    (fun seeds pos x he hfit hp hx => dotted_dispatch toks src seeds pos x he hfit hp hr)
 
 end seedbed_python.parser

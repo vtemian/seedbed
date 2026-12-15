@@ -4,11 +4,11 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem AltSpec.mono (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem AltSpec.mono (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos : Usize) (g : RuleFn) (x : Usize) (F : Nat → Option (Spec.Res Spec.Value)) (f : Nat)
     {Q Q' : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
     (hq : ∀ nodes t hit, Q nodes t hit → Q' nodes t hit)
-    (h : AltSpec st toks src seeds pos g x F f Q) : AltSpec st toks src seeds pos g x F f Q' := by
+    (h : AltSpec toks src seeds pos g x F f Q) : AltSpec toks src seeds pos g x F f Q' := by
   intro s hg hml hm hms
   refine WP.spec_mono (h s hg hml hm hms) ?_
   rintro ⟨r, s1⟩ ⟨a1, a2, a3, a4, a5, a6⟩
@@ -24,9 +24,9 @@ def noMatchFn : RuleFn := fun _ s _ _ => do
   let r ← no_match tree.NodeId
   ok (r, s)
 
-theorem noMatch_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem noMatch_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop) :
-    AltSpec st toks src seeds pos noMatchFn x (fun _ => some .fail) f Q := by
+    AltSpec toks src seeds pos noMatchFn x (fun _ => some .fail) f Q := by
   intro s hg hml hm hms
   unfold noMatchFn
   step*
@@ -34,7 +34,7 @@ theorem noMatch_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
   exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun _ => rfl)⟩
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 def nfK (k : token.TokenKind) : Spec.Res Spec.Value → Option (Spec.Res Spec.Value)
   | .ok t q => if Spec.kindAt toks q = some k then some .fail else some (.ok (.seq [t, .empty]) q)
@@ -43,8 +43,8 @@ def nfK (k : token.TokenKind) : Spec.Res Spec.Value → Option (Spec.Res Spec.Va
   | .error => some .error
 
 theorem nf_eq (p n : Nat) (N : Spec.Rule) (k : token.TokenKind) :
-    cx st src toks p n (.seq [.ref N, .notAhead (.tok k)]) =
-      (Spec.run (Spec.grammar st) src toks n [] p N).bind (nfK toks k) := by
+    cx src toks p n (.seq [.ref N, .notAhead (.tok k)]) =
+      (Spec.run Spec.pythonGrammar src toks n [] p N).bind (nfK toks k) := by
   simp only [cx, Spec.exec, Spec.execSeq, Spec.seedFor]
   simp only [reduceCtorEq, ↓reduceIte]
   congr 1
@@ -82,26 +82,26 @@ def notFollowedFn (k : token.TokenKind) (fN : RuleFn) : RuleFn := fun src s pos 
         (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
     ok (r1, s1)
 
-theorem not_followed_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem not_followed_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (R N : Spec.Rule) (i : Nat) (fN : RuleFn) (k : token.TokenKind)
     (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k)
     (pos y : Usize)
-    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
+    (hact : ∀ q v, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq [.val (.node v), .empty])) = .node v)
     (f : Nat) (hfit : SeedsFit N seeds pos.val) (he : EndsEof toks)
-    (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src N fN y) :
-    AltSpec st toks src seeds pos (notFollowedFn k fN) y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.ref N, .notAhead (.tok k)])) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
+    (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2) (hT : RuleSpec toks src N fN y) :
+    AltSpec toks src seeds pos (notFollowedFn k fN) y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq [.ref N, .notAhead (.tok k)])) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
   intro s hg hml hm hms
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.ref N, .notAhead (.tok k)])) =
-      fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val N).bind
-        (nfK (specToks toks) k) := funext (fun n => nf_eq st _ _ pos.val n N k)
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq [.ref N, .notAhead (.tok k)])) =
+      fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val N).bind
+        (nfK (specToks toks) k) := funext (fun n => nf_eq _ _ pos.val n N k)
   rw [hF]
   unfold notFollowedFn
   step with hT seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAg := agrees_fuel_le st _ _ N _ _ hf _ g6
+  have hAg := agrees_fuel_le _ _ N _ _ hf _ g6
   have hAA := agree_of_agrees hAg (Q := fun _ _ => True) (fun _ _ _ => trivial)
   step as ⟨cf, hcf⟩
   cases cf with
@@ -117,8 +117,8 @@ theorem not_followed_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
       cases e with
       | InvalidSyntax _ => exact eventually_bind hAA (eventually_const (fun _ => rfl))
       | TooDeep o =>
-        show ((Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] pos.val N).bind _) = none
-        rw [show Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] pos.val N = none from hAA]
+        show ((Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] pos.val N).bind _) = none
+        rw [show Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] pos.val N = none from hAA]
         rfl
       | TooLarge => exact hAA
   | Continue val =>
