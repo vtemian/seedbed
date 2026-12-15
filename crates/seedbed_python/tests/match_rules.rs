@@ -144,7 +144,7 @@ mod tests {
         assert_eq!(run("1 as x", PatternRule1::AsPattern).unwrap().end, 6);
         assert_eq!(run("1 as x", PatternRule1::Pattern).unwrap().end, 6);
         assert_eq!(run("1 as 2", PatternRule1::Pattern).unwrap().end, 1);
-        assert_eq!(run("1, 2", PatternRule1::Patterns).unwrap().end, 1);
+        assert_eq!(run("1, 2", PatternRule1::Patterns).unwrap().end, 4);
     }
 
     #[test]

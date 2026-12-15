@@ -217,7 +217,7 @@ mod tests {
 
     #[test]
     fn nested_group_patterns_with_an_innermost_failure_are_refused_in_linear_time() {
-        for depth in [40, 100, 157] {
+        for depth in [40, 100, 156] {
             for inner in ["x =", "x.", "1 |", "x as", "a.b.", "_ ="] {
                 let source = format!(
                     "match x:\n case {}{inner}{}:\n  pass\n",

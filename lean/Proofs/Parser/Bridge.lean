@@ -104,6 +104,7 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
       | .Pattern (.MatchSequence ps) => (many ps).map (fun ps => .matchSequence ps sp)
       | .Pattern (.MatchAs p nm) => do pure (.matchAs (← p.mapM one) (nm.map specSpan) sp)
       | .Pattern (.MatchOr ps) => (many ps).map (fun ps => .matchOr ps sp)
+      | .Pattern (.MatchStar nm) => some (.matchStar (nm.map specSpan) sp)
       | .WithItem w => do pure (.withItem (← one w.context_expr) (← w.optional_vars.mapM one) sp)
       | .Stmt (.Try b h o f) => do
         pure (.tryStmt (← many b) (← many h) (← many o) (← many f) sp)
@@ -317,6 +318,7 @@ def specRule : Memoized → Spec.Rule
   | .DottedName => .dotted_name
   | .ClosedPattern => .closed_pattern
   | .Attr => .attr
+  | .StarPattern => .star_pattern
 
 abbrev Seeds := Memoized → Nat → Option (Spec.Res Spec.Value)
 

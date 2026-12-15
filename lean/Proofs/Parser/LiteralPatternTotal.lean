@@ -93,14 +93,6 @@ theorem complex_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slic
   auto_total
 
 @[step]
-theorem parse_sequence_pattern_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    pattern.parse_sequence_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold pattern.parse_sequence_pattern
-  auto_total
-
-@[step]
 theorem parse_mapping_pattern_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (s : Parser) (pos b : Usize) (hg : Good toks s) :
     pattern.parse_mapping_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
@@ -115,16 +107,6 @@ theorem parse_class_pattern_stub_total (toks : alloc.vec.Vec token.Token) (src :
       HitOk toks pos s' r ⦄ := by
   unfold pattern.parse_class_pattern
   auto_total
-
-@[step]
-theorem parse_open_sequence_pattern_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    pattern.parse_open_sequence_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitLen toks pos r ⦄ := by
-  unfold pattern.parse_open_sequence_pattern
-  step as ⟨r, hr⟩
-  subst hr
-  exact ⟨hg, Grow.refl _, trivial⟩
 
 @[step]
 theorem followed_by_pattern_stop_total (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
@@ -168,5 +150,72 @@ theorem patterns_sequence_total (toks : alloc.vec.Vec token.Token) (b : Usize) (
       HitOk toks pos s' r ⦄ := by
   unfold pattern.patterns_sequence
   auto_total
+
+@[step]
+theorem bracket_sequence_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (_hp : pos.val ≤ toks.val.length) :
+    pattern.bracket_sequence src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold pattern.bracket_sequence
+  auto_total
+
+@[step]
+theorem parenthesized_sequence_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (_hp : pos.val ≤ toks.val.length) :
+    pattern.parenthesized_sequence src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold pattern.parenthesized_sequence
+  auto_total
+
+@[step]
+theorem star_capture_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (_hp : pos.val ≤ toks.val.length) :
+    pattern.star_capture src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold pattern.star_capture
+  auto_total
+
+@[step]
+theorem star_wildcard_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (_hp : pos.val ≤ toks.val.length) :
+    pattern.star_wildcard src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold pattern.star_wildcard
+  auto_total
+
+@[step]
+theorem star_pattern_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    pattern.star_pattern_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold pattern.star_pattern_raw
+  auto_total
+
+@[step]
+theorem repeat_maybe_star_pattern_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (src : Slice U8) (s : Parser) (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (hq : SeqOk toks q) :
+    pattern.repeat_maybe_star_pattern_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧
+        q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold pattern.repeat_maybe_star_pattern_loop
+  auto_total
+termination_by Usize.max - q.«end».val
+decreasing_by scalar_decr_tac
+
+@[step]
+theorem repeat_maybe_star_pattern_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (src : Slice U8) (s : Parser) (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (hq : SeqOk toks q) :
+    pattern.repeat_maybe_star_pattern src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧
+        q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄ := by
+  unfold pattern.repeat_maybe_star_pattern
+  exact repeat_maybe_star_pattern_loop_total toks b src s q hg hD hr hq
 
 end seedbed_python.parser

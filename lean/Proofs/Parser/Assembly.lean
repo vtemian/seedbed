@@ -147,6 +147,7 @@ import Proofs.Parser.PatCaptureTargetStep
 import Proofs.Parser.PatWildcard
 import Proofs.Parser.PatValue
 import Proofs.Parser.PatGroup
+import Proofs.Parser.SequencePattern
 open Aeneas Aeneas.Std Result
 open seedbed_python seedbed_python.parser
 
@@ -339,6 +340,11 @@ structure AllSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
   capture_pattern : RuleSpec st toks src .capture_pattern parser.pattern.parse_capture_pattern b
   value_pattern : RuleSpec st toks src .value_pattern parser.pattern.parse_value_pattern b
   group_pattern : RuleSpec st toks src .group_pattern parser.pattern.parse_group_pattern b
+  star_pattern : RuleSpec st toks src .star_pattern parser.pattern.parse_star_pattern b
+  maybe_star_pattern : RuleSpec st toks src .maybe_star_pattern parser.pattern.parse_maybe_star_pattern b
+  maybe_sequence_pattern : ListSpec st toks src .maybe_sequence_pattern parser.pattern.parse_maybe_sequence_pattern b
+  open_sequence_pattern : ListSpec st toks src .open_sequence_pattern parser.pattern.parse_open_sequence_pattern b
+  sequence_pattern : RuleSpec st toks src .sequence_pattern parser.pattern.parse_sequence_pattern b
 
 theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (hs : StubsAgree st toks src) : ∀ b : Usize, AllSpec st toks src b := by
@@ -522,11 +528,11 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_literal_expr_step st toks src b hr (fun c h => (ih c (by scalar_tac)).signed_number) (fun c h => (ih c (by scalar_tac)).complex_number) (fun c h => (ih c (by scalar_tac)).strings),
         parse_guard_step st toks src b (fun c h => (ih c (by scalar_tac)).named_expression),
         parse_subject_expr_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_named_expression) (fun c h => (ih c (by scalar_tac)).star_named_expressions) (fun c h => star_named_solid_step st toks src c hr (fun c' h' => (ih c' (by scalar_tac)).star_named_expression)) (fun c h => (ih c (by scalar_tac)).named_expression),
-        parse_closed_pattern_step st toks src b (fun c h => (ih c (by scalar_tac)).literal_pattern) (fun c h => (ih c (by scalar_tac)).capture_pattern) (fun c h => (ih c (by scalar_tac)).wildcard_pattern) (fun c h => (ih c (by scalar_tac)).value_pattern) (fun c h => (ih c (by scalar_tac)).group_pattern) (fun c _ => hs.sequence_pattern c) (fun c _ => hs.mapping_pattern c) (fun c _ => hs.class_pattern c),
+        parse_closed_pattern_step st toks src b (fun c h => (ih c (by scalar_tac)).literal_pattern) (fun c h => (ih c (by scalar_tac)).capture_pattern) (fun c h => (ih c (by scalar_tac)).wildcard_pattern) (fun c h => (ih c (by scalar_tac)).value_pattern) (fun c h => (ih c (by scalar_tac)).group_pattern) (fun c h => (ih c (by scalar_tac)).sequence_pattern) (fun c _ => hs.mapping_pattern c) (fun c _ => hs.class_pattern c),
         parse_pattern_step st toks src b (fun c h => (ih c (by scalar_tac)).as_pattern) (fun c h => (ih c (by scalar_tac)).or_pattern),
         parse_as_pattern_step st toks src b hr (fun c h => (ih c (by scalar_tac)).or_pattern) (fun c h => (ih c (by scalar_tac)).pattern_capture_target),
         parse_or_pattern_step st toks src b hr (fun c h => (ih c (by scalar_tac)).closed_pattern),
-        parse_patterns_step st toks src b hr (fun c _ => (hs.open_sequence_pattern c).1) (fun c _ => (hs.open_sequence_pattern c).2) (fun c h => (ih c (by scalar_tac)).pattern),
+        parse_patterns_step st toks src b hr (fun c h => (ih c (by scalar_tac)).open_sequence_pattern) (fun c h => open_seq_solid_step st toks src c hr (fun c' h' => (ih c' (by scalar_tac)).maybe_star_pattern) (fun c' h' => (ih c' (by scalar_tac)).maybe_sequence_pattern) (fun c' h' => maybe_seq_solid_step st toks src c' hr (fun c'' h'' => (ih c'' (by scalar_tac)).maybe_star_pattern))) (fun c h => (ih c (by scalar_tac)).pattern),
         parse_case_block_step st toks src b hr (fun c h => (ih c (by scalar_tac)).patterns) (fun c h => (ih c (by scalar_tac)).guard) (fun c h => (ih c (by scalar_tac)).block),
         parse_match_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).subject_expr) (fun c h => (ih c (by scalar_tac)).case_block),
         parse_attr_step st toks src b hr (fun c _ => seeded_name_or_attr_step st toks src hr c),
@@ -535,7 +541,12 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_wildcard_pattern_step st toks src b hr,
         parse_capture_pattern_step st toks src b hr (fun c h => (ih c (by scalar_tac)).pattern_capture_target),
         parse_value_pattern_step st toks src b hr (fun c h => (ih c (by scalar_tac)).attr),
-        parse_group_pattern_step st toks src b (fun c h => (ih c (by scalar_tac)).pattern)⟩
+        parse_group_pattern_step st toks src b (fun c h => (ih c (by scalar_tac)).pattern),
+        parse_star_pattern_step st toks src b hr (fun c h => (ih c (by scalar_tac)).pattern_capture_target) (fun c h => (ih c (by scalar_tac)).wildcard_pattern),
+        parse_maybe_star_pattern_step st toks src b (fun c h => (ih c (by scalar_tac)).star_pattern) (fun c h => (ih c (by scalar_tac)).pattern),
+        parse_maybe_sequence_pattern_step st toks src b hr (fun c h => (ih c (by scalar_tac)).maybe_star_pattern),
+        parse_open_sequence_pattern_step st toks src b hr (fun c h => (ih c (by scalar_tac)).maybe_star_pattern) (fun c h => (ih c (by scalar_tac)).maybe_sequence_pattern) (fun c h => maybe_seq_solid_step st toks src c hr (fun c' h' => (ih c' (by scalar_tac)).maybe_star_pattern)),
+        parse_sequence_pattern_step st toks src b hr (fun c h => (ih c (by scalar_tac)).maybe_sequence_pattern) (fun c h => (ih c (by scalar_tac)).open_sequence_pattern)⟩
   exact fun b => key b.val b rfl
 
 theorem parse_file_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -1468,5 +1479,30 @@ theorem parse_group_pattern_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.T
     (hr : Room toks) (hs : StubsAgree st toks src) :
     ∀ b, RuleSpec st toks src .group_pattern parser.pattern.parse_group_pattern b :=
   fun b => (allSpec st toks src hr hs b).group_pattern
+
+theorem parse_star_pattern_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .star_pattern parser.pattern.parse_star_pattern b :=
+  fun b => (allSpec st toks src hr hs b).star_pattern
+
+theorem parse_maybe_star_pattern_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .maybe_star_pattern parser.pattern.parse_maybe_star_pattern b :=
+  fun b => (allSpec st toks src hr hs b).maybe_star_pattern
+
+theorem parse_maybe_sequence_pattern_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, ListSpec st toks src .maybe_sequence_pattern parser.pattern.parse_maybe_sequence_pattern b :=
+  fun b => (allSpec st toks src hr hs b).maybe_sequence_pattern
+
+theorem parse_open_sequence_pattern_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, ListSpec st toks src .open_sequence_pattern parser.pattern.parse_open_sequence_pattern b :=
+  fun b => (allSpec st toks src hr hs b).open_sequence_pattern
+
+theorem parse_sequence_pattern_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .sequence_pattern parser.pattern.parse_sequence_pattern b :=
+  fun b => (allSpec st toks src hr hs b).sequence_pattern
 
 end seedbed_python.parser
