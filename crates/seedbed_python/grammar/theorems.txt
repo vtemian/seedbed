@@ -245,3 +245,8 @@ forward_expr
 forward_from
 forward_alias
 forward_const
+step_all
+bad_iff
+mark_eq
+mark_list_eq
+is_imaginary_eq

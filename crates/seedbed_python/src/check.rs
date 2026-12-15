@@ -505,6 +505,15 @@ fn start_at(arena: &Tree, id: NodeId) -> usize {
     }
 }
 
+fn range_at(arena: &Tree, id: NodeId) -> TextRange {
+    let index = widen(id.0);
+    if index < arena.nodes.len() {
+        arena.nodes[index].range
+    } else {
+        TextRange { start: 0, end: 0 }
+    }
+}
+
 fn list_item(arena: &Tree, list: NodeList, offset: usize) -> Option<NodeId> {
     if offset >= widen(list.len) {
         return None;
@@ -882,7 +891,7 @@ fn is_imaginary(source: &[u8], range: TextRange) -> bool {
 fn is_number_with(source: &[u8], arena: &Tree, id: NodeId, imaginary: bool) -> bool {
     match expr_view(arena, id) {
         ExprView::Constant(literal) => {
-            is_number_kind(literal.kind) && is_imaginary(source, literal.range) == imaginary
+            is_number_kind(literal.kind) && is_imaginary(source, range_at(arena, id)) == imaginary
         }
         ExprView::Negated(..) | ExprView::Sum { .. } | ExprView::Other => false,
     }
@@ -1094,18 +1103,37 @@ fn fresh_marks(count: usize) -> Vec<bool> {
     marks
 }
 
-fn scan_marked(
-    source: &[u8],
-    arena: &Tree,
-    marks: &mut [bool],
-    from: usize,
-) -> Result<(), ParseError> {
-    let mut index = from;
+fn count_marked(marks: &[bool]) -> usize {
+    let mut count = 0;
+    let mut index = 0;
+    while index < marks.len() {
+        if marks[index] {
+            count += 1;
+        }
+        index += 1;
+    }
+    count
+}
+
+fn scan_marked(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError> {
+    let mut index = marks.len();
     while index > 0 {
         index -= 1;
-        if index < marks.len() && marks[index] {
+        if marks[index] {
             visit_marked(source, arena, marks, index)?;
         }
+    }
+    Ok(())
+}
+
+fn grow_marks(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), ParseError> {
+    let mut before = count_marked(marks);
+    let mut changed = true;
+    while changed {
+        scan_marked(source, arena, marks)?;
+        let after = count_marked(marks);
+        changed = after != before;
+        before = after;
     }
     Ok(())
 }
@@ -1117,7 +1145,7 @@ fn check_complex_parts(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
         return Ok(());
     }
     marks[root] = true;
-    scan_marked(source, arena, &mut marks, root + 1)
+    grow_marks(source, arena, &mut marks)
 }
 
 #[cfg(test)]
@@ -1397,6 +1425,43 @@ mod tests {
         let stmt = Stmt::Match { subject, cases };
         let stmt = pushed(&mut tree, NodeKind::Stmt(stmt), 0, 5);
         module_over(&mut tree, &[stmt]);
+        assert!(check(b"1 + 2", &[], &tree).is_err());
+    }
+
+    #[test]
+    fn parents_pushed_before_their_children_are_still_reached() {
+        let mut tree = bare_tree();
+        let empty = NodeList { start: 0, len: 0 };
+        let body = tree.push_list(&[NodeId(1)]).unwrap_or(empty);
+        let cases = tree.push_list(&[NodeId(2)]).unwrap_or(empty);
+        let no_body = tree.push_list(&[]).unwrap_or(empty);
+        let module = NodeKind::Mod(Mod::Module {
+            body,
+            type_ignores: empty,
+        });
+        pushed(&mut tree, module, 0, 5);
+        let stmt = Stmt::Match {
+            subject: NodeId(4),
+            cases,
+        };
+        pushed(&mut tree, NodeKind::Stmt(stmt), 0, 5);
+        let case = MatchCase {
+            pattern: NodeId(3),
+            guard: None,
+            body: no_body,
+        };
+        pushed(&mut tree, NodeKind::MatchCase(case), 0, 5);
+        let pattern = Pattern::MatchValue { value: NodeId(6) };
+        pushed(&mut tree, NodeKind::Pattern(pattern), 0, 5);
+        number(&mut tree, 0, 1);
+        number(&mut tree, 4, 5);
+        let sum = Expr::BinOp {
+            left: NodeId(4),
+            op: Operator::Add,
+            right: NodeId(5),
+        };
+        pushed(&mut tree, NodeKind::Expr(sum), 0, 5);
+        tree.root = NodeId(0);
         assert!(check(b"1 + 2", &[], &tree).is_err());
     }
 
