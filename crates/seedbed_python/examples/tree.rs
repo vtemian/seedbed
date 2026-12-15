@@ -8,7 +8,7 @@ use std::str;
 
 use seedbed_python::{
     CmpOperatorList, Expr, IdentifierList, LexError, Literal, LiteralKind, Node, NodeId, NodeKind,
-    NodeList, OptionalNodeList, ParseError, TextRange, Tree, parse, tokenize,
+    NodeList, OptionalNodeList, ParseError, TextRange, Tree, parse_checked, tokenize,
 };
 
 use fields::{cmp_operator_name, node_fields};
@@ -282,7 +282,7 @@ fn parse_error(error: ParseError) -> String {
 
 fn dump(source: &[u8]) -> Result<Vec<String>, String> {
     let tokens = tokenize(source).map_err(|error| format!("error {}", lex_offset(error)))?;
-    let tree = parse(source, &tokens).map_err(parse_error)?;
+    let tree = parse_checked(source, &tokens).map_err(parse_error)?;
     let mut state = Dump {
         source,
         tree: &tree,

@@ -5,10 +5,12 @@ import ast
 import subprocess
 import sys
 import unicodedata
+import warnings
 from pathlib import Path
 
 from gen_tree import BUILTINS, SOURCE, Definition, Field, is_simple, read_module
 
+warnings.simplefilter("ignore", SyntaxWarning)
 ROOT = Path(__file__).resolve().parent.parent
 BINARY = ROOT / "target" / "debug" / "examples" / "tree"
 RESOURCES = ROOT / "crates" / "seedbed_python" / "resources"
@@ -146,6 +148,8 @@ def differences(path: Path) -> list[str]:
         want = expected(source)
     except SyntaxError as error:
         return [f"{name}: python refuses it ({error.msg}, line {error.lineno}): a wrong fixture"]
+    except ValueError as error:
+        return [f"{name}: python refuses it ({error}): a wrong fixture"]
     done = run(path)
     if done.returncode != 0:
         return [f"{name}: seedbed exits {done.returncode}: {done.stdout.strip()}"]
@@ -157,7 +161,7 @@ def differences(path: Path) -> list[str]:
 def python_refuses(source: bytes) -> bool:
     try:
         ast.parse(source)
-    except SyntaxError:
+    except (SyntaxError, ValueError):
         return True
     return False
 
