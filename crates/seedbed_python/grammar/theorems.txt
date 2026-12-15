@@ -250,3 +250,10 @@ bad_iff
 mark_eq
 mark_list_eq
 is_imaginary_eq
+is_number_with_eq
+is_real_part_eq
+check_complex_value_eq
+check_complex_keys_loop_eq
+visit_marked_eq
+grow_loop_eq
+check_complex_parts_correct
