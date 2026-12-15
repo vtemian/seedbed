@@ -1018,8 +1018,9 @@ above every other rule it can call at its own position without consuming a token
 `term` 29, `atom` 24 above `group` 23, `arguments` 47 above `args` 46, `kwargs` 45 and
 `kwarg_or_starred` 44). A
 left-recursive rule's call to itself is exempt: it reads its own seed. `attr` and `name_or_attr`
-call each other at one position, so no rank orders them: whoever writes them extends `SeedsFit`
-to let a rule of a cycle read its leader's seed. Every other rule of
+call each other at one position; `rank` gives `attr` 23 and `name_or_attr` 24, so the unseeded
+`RuleSpec` of `name_or_attr` excludes an `attr` seed, and `attr`'s round uses `SeededSpec` for it
+(see Batches 64 and 65 in Proof cost). `SeedsFit` is unchanged. Every other rule of
 `Spec.Rule` ranks 100 through the catch-all arm of `rank`, so it needs its own rank once it is written or
 called at one position by a written rule. The
 memo proofs use it: a rule never finds another rule's seed by mistake, because seeds on the stack
@@ -1488,8 +1489,8 @@ The method for the mutual group:
   of a leader's growth is `roundOf` (`Grow.lean`), its body run with the seed list
   `[(rule, pos, best)]`; a callee outside the leader's cycle gets back to `parseRule`'s empty list
   through `Spec.run_drop` (`term_drop` in `Sum.lean`), so its `RuleSpec` applies unchanged. A
-  callee inside the cycle (`name_or_attr` for `attr`) sees the seed and needs a `RuleSpec` variant
-  that states it; none is written yet.
+  callee inside the cycle (`name_or_attr` for `attr`) sees the seed and uses `SeededSpec`
+  (`AttrBase.lean`), a variant that states it.
 - Stubs. The specification is `Spec.grammar st` for `st : Spec.Stubs`, which gives the bodies,
   left recursion and actions of the stub rules only; for a written rule `Spec.grammar st` ignores
   `st`. A stub rule is any rule of `Spec.Rule` (all 199 required rules) without a `some` arm in
