@@ -100,6 +100,14 @@ fn byte_at(source: &[u8], pos: usize) -> u8 {
     if pos < source.len() { source[pos] } else { 0 }
 }
 
+fn byte_plus(source: &[u8], pos: usize, offset: usize) -> u8 {
+    if offset < source.len() && pos < source.len() - offset {
+        source[pos + offset]
+    } else {
+        0
+    }
+}
+
 fn is_significant(kind: TokenKind) -> bool {
     kind != TokenKind::Comment
         && kind != TokenKind::NonLogicalNewline
@@ -203,7 +211,9 @@ fn conversion_name_ok(source: &[u8], tok: Token) -> bool {
         return true;
     }
     let letter = byte_at(source, start);
-    tok.range.end == start + 1 && (letter == b's' || letter == b'r' || letter == b'a')
+    tok.range.end > start
+        && tok.range.end - start == 1
+        && (letter == b's' || letter == b'r' || letter == b'a')
 }
 
 fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool {
@@ -249,21 +259,23 @@ fn check_conversions(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> 
 }
 
 fn hex_run(source: &[u8], from: usize, end: usize, count: usize) -> bool {
+    let mut pos = from;
     let mut offset = 0;
     while offset < count {
-        if from + offset >= end || !is_hex_digit(byte_at(source, from + offset)) {
+        if pos >= end || !is_hex_digit(byte_at(source, pos)) {
             return false;
         }
+        pos += 1;
         offset += 1;
     }
     true
 }
 
 fn unicode_range_ok(source: &[u8], from: usize) -> bool {
-    let third = byte_at(source, from + 2);
+    let third = byte_plus(source, from, 2);
     byte_at(source, from) == b'0'
-        && byte_at(source, from + 1) == b'0'
-        && (third == b'0' || (third == b'1' && byte_at(source, from + 3) == b'0'))
+        && byte_plus(source, from, 1) == b'0'
+        && (third == b'0' || (third == b'1' && byte_plus(source, from, 3) == b'0'))
 }
 
 fn named_escape(source: &[u8], from: usize, end: usize) -> Escape {
@@ -281,40 +293,41 @@ fn named_escape(source: &[u8], from: usize, end: usize) -> Escape {
     }
 }
 
-fn fixed_escape(ok: bool, next: usize) -> Escape {
+fn fixed_escape(ok: bool, from: usize, width: usize) -> Escape {
     if ok {
-        Escape::Next(next)
+        Escape::Next(from + width)
     } else {
         Escape::Invalid
     }
 }
 
-fn wide_escape(source: &[u8], at: usize, end: usize) -> Escape {
-    let ok = hex_run(source, at + 2, end, 8) && unicode_range_ok(source, at + 2);
-    fixed_escape(ok, at + 10)
+fn wide_escape(source: &[u8], from: usize, end: usize) -> Escape {
+    let ok = hex_run(source, from, end, 8) && unicode_range_ok(source, from);
+    fixed_escape(ok, from, 8)
 }
 
 fn escape_step(source: &[u8], at: usize, end: usize, bytes: bool) -> Escape {
-    if at + 1 >= end {
+    if end <= at || end - at == 1 {
         return Escape::Next(end);
     }
     let letter = byte_at(source, at + 1);
+    let from = at + 2;
     if letter == b'x' {
-        return fixed_escape(hex_run(source, at + 2, end, 2), at + 4);
+        return fixed_escape(hex_run(source, from, end, 2), from, 2);
     }
     if bytes {
-        return Escape::Next(at + 2);
+        return Escape::Next(from);
     }
     if letter == b'u' {
-        return fixed_escape(hex_run(source, at + 2, end, 4), at + 6);
+        return fixed_escape(hex_run(source, from, end, 4), from, 4);
     }
     if letter == b'U' {
-        return wide_escape(source, at, end);
+        return wide_escape(source, from, end);
     }
     if letter == b'N' {
-        return named_escape(source, at + 2, end);
+        return named_escape(source, from, end);
     }
-    Escape::Next(at + 2)
+    Escape::Next(from)
 }
 
 fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan {
@@ -334,9 +347,10 @@ fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan {
 
 fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize {
     let quote = byte_at(source, quote_at);
-    if end >= quote_at + 6
-        && byte_at(source, quote_at + 1) == quote
-        && byte_at(source, quote_at + 2) == quote
+    if end >= 6
+        && quote_at <= end - 6
+        && byte_plus(source, quote_at, 1) == quote
+        && byte_plus(source, quote_at, 2) == quote
     {
         3
     } else {
@@ -356,9 +370,12 @@ fn string_escapes(source: &[u8], tok: Token) -> Result<(), ParseError> {
     if prefix.raw {
         return Ok(());
     }
+    if prefix.quote_at >= tok.range.end {
+        return Ok(());
+    }
     let quotes = quote_len(source, prefix.quote_at, tok.range.end);
     let start = prefix.quote_at + quotes;
-    let end = if tok.range.end >= start + quotes {
+    let end = if tok.range.end - start >= quotes {
         tok.range.end - quotes
     } else {
         start
@@ -489,8 +506,11 @@ fn start_at(arena: &Tree, id: NodeId) -> usize {
 }
 
 fn list_item(arena: &Tree, list: NodeList, offset: usize) -> Option<NodeId> {
+    if offset >= widen(list.len) {
+        return None;
+    }
     let at = widen(list.start) + offset;
-    if offset < widen(list.len) && at < arena.lists.len() {
+    if at < arena.lists.len() {
         Some(arena.lists[at])
     } else {
         None
@@ -1109,6 +1129,7 @@ mod tests {
     use crate::lexer::tokenize;
     use crate::parser::parse;
     use crate::text::TextRange;
+    use crate::token::{Token, TokenKind};
     use crate::tree::{
         Expr, Literal, LiteralKind, MatchCase, Mod, Node, NodeId, NodeKind, NodeList, Operator,
         Pattern, Stmt, Tree,
@@ -1386,6 +1407,99 @@ mod tests {
         let mut tree = bare_tree();
         tree.root = NodeId(7);
         assert!(check(b"", &[], &tree).is_ok());
+    }
+
+    const TOP: usize = usize::MAX;
+
+    const KINDS: [TokenKind; 12] = [
+        TokenKind::String,
+        TokenKind::FstringStart,
+        TokenKind::FstringMiddle,
+        TokenKind::FstringEnd,
+        TokenKind::TstringStart,
+        TokenKind::TstringMiddle,
+        TokenKind::TstringEnd,
+        TokenKind::Exclamation,
+        TokenKind::Name,
+        TokenKind::Number,
+        TokenKind::Newline,
+        TokenKind::EndOfFile,
+    ];
+
+    const RANGES: [(usize, usize); 14] = [
+        (TOP, TOP),
+        (TOP, 0),
+        (0, 0),
+        (5, 2),
+        (TOP - 1, TOP),
+        (TOP - 3, TOP),
+        (TOP - 11, TOP),
+        (TOP - 20, TOP),
+        (TOP, TOP - 1),
+        (TOP - 5, TOP - 2),
+        (TOP - 7, TOP - 7),
+        (TOP - 12, TOP - 1),
+        (1, 3),
+        (0, 7),
+    ];
+
+    fn token(kind: TokenKind, start: usize, end: usize) -> Token {
+        Token {
+            kind,
+            range: TextRange { start, end },
+        }
+    }
+
+    fn all_tokens() -> Vec<Token> {
+        let mut tokens = Vec::new();
+        let mut kind = 0;
+        while kind < KINDS.len() {
+            let mut range = 0;
+            while range < RANGES.len() {
+                tokens.push(token(KINDS[kind], RANGES[range].0, RANGES[range].1));
+                range += 1;
+            }
+            kind += 1;
+        }
+        tokens
+    }
+
+    #[test]
+    fn extreme_token_ranges_never_overflow() {
+        let sources: [&[u8]; 3] = [b"", b"\\x\\U00110000\\N{a}", b"0123456789_"];
+        let all = all_tokens();
+        let tree = bare_tree();
+        let mut which = 0;
+        while which < sources.len() {
+            let mut index = 0;
+            while index < all.len() {
+                let pair = [all[index], token(TokenKind::Name, TOP, TOP)];
+                let _ = check(sources[which], &pair, &tree);
+                let _ = check(sources[which], &all[index..=index], &tree);
+                index += 1;
+            }
+            let _ = check(sources[which], &all, &tree);
+            which += 1;
+        }
+    }
+
+    #[test]
+    fn extreme_ranges_have_the_unbounded_meaning() {
+        let tree = bare_tree();
+        let bang = token(TokenKind::Exclamation, TOP - 1, TOP);
+        let name = token(TokenKind::Name, TOP, TOP);
+        assert!(check(b"", &[bang, name], &tree).is_err());
+        let lone = token(TokenKind::Name, TOP - 1, TOP);
+        assert!(check(b"", &[bang, lone], &tree).is_err());
+        let ok = token(TokenKind::Name, TOP, TOP);
+        let bang_at_top = token(TokenKind::Exclamation, TOP - 1, TOP);
+        assert!(check(b"", &[bang_at_top, ok], &tree).is_err());
+        let string = token(TokenKind::String, TOP - 3, TOP);
+        assert!(check(b"", &[string], &tree).is_ok());
+        let middle = token(TokenKind::FstringMiddle, TOP - 3, TOP);
+        assert!(check(b"", &[middle], &tree).is_ok());
+        let backwards = token(TokenKind::String, 9, 2);
+        assert!(check(b"'\\x'", &[backwards], &tree).is_ok());
     }
 
     #[test]

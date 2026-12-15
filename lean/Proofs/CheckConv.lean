@@ -36,8 +36,7 @@ theorem all_ascii_eq (source : Slice U8) (start e : Usize) :
   all_ascii_aux source e _ start rfl
 
 
-theorem conversion_name_ok_eq (source : Slice U8) (tok : token.Token)
-    (hfit : tok.range.start.val < Usize.max) :
+theorem conversion_name_ok_eq (source : Slice U8) (tok : token.Token) :
     check.conversion_name_ok source tok ⦃ b =>
       b = Spec.Check.conversionNameOk (parser.specSrc source) (parser.specTok tok) ⦄ := by
   unfold check.conversion_name_ok
@@ -45,35 +44,44 @@ theorem conversion_name_ok_eq (source : Slice U8) (tok : token.Token)
   split
   next hA =>
     step with byte_at_eq source tok.range.start as ⟨letter, hl⟩
-    step as ⟨i, hi⟩
     simp only [parser.specTok, Spec.Check.conversionNameOk, ← ha, hA, Bool.not_true, Bool.false_or]
     split
-    next he =>
-      have he' : tok.range.«end».val = tok.range.start.val + 1 := by scalar_tac
-      simp only [he', beq_self_eq_true, Bool.true_and, ← hl]
+    next hgt =>
+      step as ⟨i, hi⟩
       split
-      next h1 =>
-        have : letter.val = 115 := by rw [u8_eq_iff] at h1; simpa using h1
-        simp [this]
-      next h1 =>
+      next he =>
+        have he' : tok.range.«end».val = tok.range.start.val + 1 := by
+          have : i.val = 1 := by rw [he]; rfl
+          scalar_tac
+        simp only [he', beq_self_eq_true, Bool.true_and, ← hl]
         split
-        next h2 =>
-          have : letter.val = 114 := by rw [u8_eq_iff] at h2; simpa using h2
+        next h1 =>
+          have : letter.val = 115 := by rw [u8_eq_iff] at h1; simpa using h1
           simp [this]
-        next h2 =>
-          have n1 : letter.val ≠ 115 := fun e => h1 (by rw [u8_eq_iff]; simpa using e)
-          have n2 : letter.val ≠ 114 := fun e => h2 (by rw [u8_eq_iff]; simpa using e)
-          simp [n1, n2, u8_eq_iff, beq_eq_decide]
-    next he =>
+        next h1 =>
+          split
+          next h2 =>
+            have : letter.val = 114 := by rw [u8_eq_iff] at h2; simpa using h2
+            simp [this]
+          next h2 =>
+            have n1 : letter.val ≠ 115 := fun e => h1 (by rw [u8_eq_iff]; simpa using e)
+            have n2 : letter.val ≠ 114 := fun e => h2 (by rw [u8_eq_iff]; simpa using e)
+            simp [n1, n2, u8_eq_iff, beq_eq_decide]
+      next he =>
+        have he' : tok.range.«end».val ≠ tok.range.start.val + 1 := by
+          intro e; apply he
+          have : i.val = 1 := by scalar_tac
+          scalar_tac
+        simp [he']
+    next hgt =>
       have he' : tok.range.«end».val ≠ tok.range.start.val + 1 := by
-        intro e; apply he; scalar_tac
+        intro e; apply hgt; scalar_tac
       simp [he']
   next hA =>
     simp_all [Spec.Check.conversionNameOk, parser.specTok]
 
 
-theorem conversion_follows_eq (source : Slice U8) (tok : token.Token) (bang : check.Bang)
-    (hfit : tok.range.start.val < Usize.max) :
+theorem conversion_follows_eq (source : Slice U8) (tok : token.Token) (bang : check.Bang) :
     check.conversion_follows source tok bang ⦃ b =>
       b = follows (parser.specSrc source) bang.stop.val (parser.specTok tok) ⦄ := by
   unfold check.conversion_follows
@@ -82,7 +90,7 @@ theorem conversion_follows_eq (source : Slice U8) (tok : token.Token) (bang : ch
   next hN =>
     split
     next hs =>
-      step with conversion_name_ok_eq source tok hfit as ⟨c, hc⟩
+      step with conversion_name_ok_eq source tok as ⟨c, hc⟩
       have hN' : tok.kind = token.TokenKind.Name := by simpa using hb.symm.trans hN
       simp [follows, parser.specTok, hN', hc, hs]
     next hs =>
@@ -100,7 +108,7 @@ def BangInv (st : Option Nat) (bang : check.Bang) : Prop :=
   | some s => bang.waiting = true ∧ bang.stop.val = s
 
 theorem conversion_step_eq (source : Slice U8) (t : token.Token) (bang : check.Bang)
-    (st : Option Nat) (hinv : BangInv st bang) (hfit : t.range.start.val < Usize.max) :
+    (st : Option Nat) (hinv : BangInv st bang) :
     check.conversion_step source t bang ⦃ r =>
       (Spec.isSignificant (parser.specTok t) = false → r = .Ok bang) ∧
       (Spec.isSignificant (parser.specTok t) = true →
@@ -119,7 +127,7 @@ theorem conversion_step_eq (source : Slice U8) (t : token.Token) (bang : check.B
     | some s =>
       obtain ⟨hw, hst⟩ := hinv
       simp only [hw, ↓reduceIte]
-      step with conversion_follows_eq source t bang hfit as ⟨b1, hb1⟩
+      step with conversion_follows_eq source t bang as ⟨b1, hb1⟩
       rw [hst] at hb1
       split
       next hf =>
@@ -169,10 +177,7 @@ theorem conversion_step_eq (source : Slice U8) (t : token.Token) (bang : check.B
     trivial
 
 
-def StartsFit (tokens : Slice token.Token) : Prop :=
-  ∀ t ∈ tokens.val, t.range.start.val < Usize.max
-
-theorem conv_loop_aux (source : Slice U8) (tokens : Slice token.Token) (hfit : StartsFit tokens)
+theorem conv_loop_aux (source : Slice U8) (tokens : Slice token.Token)
     (n : Nat) :
     ∀ (index : Usize) (bang : check.Bang) (st : Option Nat), tokens.length - index.val = n →
     index.val ≤ tokens.length → BangInv st bang →
@@ -186,9 +191,7 @@ theorem conv_loop_aux (source : Slice U8) (tokens : Slice token.Token) (hfit : S
   split
   next hlt =>
     step as ⟨t, ht⟩
-    have htm : t ∈ tokens.val := by
-      rw [ht]; exact List.getElem_mem _
-    step with conversion_step_eq source t bang st hinv (hfit t htm) as ⟨r, h1, h2⟩
+    step with conversion_step_eq source t bang st hinv as ⟨r, h1, h2⟩
     have hd := sigDrop_cons tokens index.val t (by scalar_tac) (by rw [ht])
     rcases r with b' | e
     · step with core.result.Result.Insts.CoreOpsTry.branch_Ok.spec as ⟨cf, hcf⟩
@@ -250,12 +253,11 @@ theorem conv_loop_aux (source : Slice U8) (tokens : Slice token.Token) (hfit : S
       exact CheckResult.err rfl _ ⟨_, hpe⟩
 
 
-theorem check_conversions_correct (source : Slice U8) (tokens : Slice token.Token)
-    (hfit : StartsFit tokens) :
+theorem check_conversions_correct (source : Slice U8) (tokens : Slice token.Token) :
     check.check_conversions source tokens ⦃ r =>
       CheckResult (Spec.conversion (parser.specSrc source) (sigToks tokens)) r ⦄ := by
   unfold check.check_conversions
-  step with conv_loop_aux source tokens hfit _ 0#usize ⟨false, 0#usize⟩ none rfl (by scalar_tac)
+  step with conv_loop_aux source tokens _ 0#usize ⟨false, 0#usize⟩ none rfl (by scalar_tac)
     (show (false : Bool) = false from rfl) as ⟨r, hr⟩
   rw [sigDrop_zero] at hr
   exact hr.congr (conv_main _ _).1
