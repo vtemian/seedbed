@@ -215,3 +215,6 @@ parse_class_pattern_spec
 parse_positional_patterns_spec
 parse_keyword_patterns_spec
 parse_keyword_pattern_spec
+check_mixed_bytes_correct
+check_conversions_correct
+check_int_digits_correct
