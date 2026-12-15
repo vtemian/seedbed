@@ -51,12 +51,12 @@ theorem KSplit.kw {vw : View} {id : tree.NodeId} {v : Spec.Node} {ss ks : List t
   · simp only [List.filter_cons, hv, ↓reduceIte]
     exact MeansAll.cons hm h.2
 
-theorem stepF_run (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
+theorem stepF_run (src : Slice U8) (toks : alloc.vec.Vec token.Token) (N : Spec.Rule)
     (e q : Nat) (v : Spec.Node)
-    (hev : Eventually (fun n => StepF st src toks .Comma N n e)
+    (hev : Eventually (fun n => StepF src toks .Comma N n e)
       (.ok (.seq [.tok e, .val (.node v)]) q)) :
     Spec.kindAt (specToks toks) e = some .Comma ∧
-      ∃ m, Spec.run (Spec.grammar st) (specSrc src) (specToks toks) (m + 1) [] (e + 1) N =
+      ∃ m, Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) (m + 1) [] (e + 1) N =
         some (.ok (.val (.node v)) q) := by
   obtain ⟨n0, hn⟩ := hev
   have h := hn n0 (Nat.le_refl _)
@@ -64,8 +64,8 @@ theorem stepF_run (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token
   beta_reduce at h
   by_cases hk : Spec.kindAt (specToks toks) e = some .Comma
   · refine ⟨hk, ?_⟩
-    rw [preAlt_yes st (specSrc src) (specToks toks) e n0 .Comma N hk] at h
-    cases hr : Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n0 [] (e + 1) N with
+    rw [preAlt_yes (specSrc src) (specToks toks) e n0 .Comma N hk] at h
+    cases hr : Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n0 [] (e + 1) N with
     | none => simp [hr] at h
     | some r =>
       cases r with
@@ -79,7 +79,7 @@ theorem stepF_run (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token
       | fail => simp [hr, tailRes] at h
       | cutFail => simp [hr, tailRes] at h
       | error => simp [hr, tailRes] at h
-  · rw [preAlt_no st (specSrc src) (specToks toks) e n0 .Comma N hk] at h
+  · rw [preAlt_no (specSrc src) (specToks toks) e n0 .Comma N hk] at h
     simp at h
 
 theorem add_keyword_item_content (toks : alloc.vec.Vec token.Token) (s : Parser)

@@ -57,32 +57,32 @@ theorem parse_open_sequence_pattern_eq :
   unfold pattern.parse_open_sequence_pattern viaDescendL openSeqBody
   rfl
 
-def OSAgree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (q f : Nat) (nodes : View) :
+def OSAgree (toks : alloc.vec.Vec token.Token) (src : Slice U8) (q f : Nat) (nodes : View) :
     core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError → Prop
-  | .Ok none => Eventually (fun n => SQ st (specSrc src) (specToks toks) n osItems [] q) .fail
+  | .Ok none => Eventually (fun n => SQ (specSrc src) (specToks toks) n osItems [] q) .fail
   | .Ok (some hit) => q < hit.«end».val ∧
-      ((∃ y c, Eventually (fun n => SQ st (specSrc src) (specToks toks) n osItems [] q)
+      ((∃ y c, Eventually (fun n => SQ (specSrc src) (specToks toks) n osItems [] q)
           (.ok (.seq [.val (.node y), .tok c, .opt none]) hit.«end».val) ∧
           MeansAll nodes hit.value.val [y]) ∨
-       (∃ y zs c, Eventually (fun n => SQ st (specSrc src) (specToks toks) n osItems [] q)
+       (∃ y zs c, Eventually (fun n => SQ (specSrc src) (specToks toks) n osItems [] q)
           (.ok (.seq [.val (.node y), .tok c, .opt (some (.val (.nodes zs)))]) hit.«end».val) ∧
           MeansAll nodes hit.value.val (y :: zs)))
-  | .Err e => Agree (fun n => SQ st (specSrc src) (specToks toks) n osItems [] q) f (fun _ _ => True)
+  | .Err e => Agree (fun n => SQ (specSrc src) (specToks toks) n osItems [] q) f (fun _ _ => True)
       nodes.Big (.Err e)
 
-theorem open_seq_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
+theorem open_seq_items_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
-    (hS : RuleSpec st toks src .maybe_star_pattern pattern.parse_maybe_star_pattern x)
-    (hL : ListSpec st toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern x)
-    (hLS : MaybeSeqSolid toks src st x)
+    (hS : RuleSpec toks src .maybe_star_pattern pattern.parse_maybe_star_pattern x)
+    (hL : ListSpec toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern x)
+    (hLS : MaybeSeqSolid toks src x)
     (seeds : Seeds) (s : Parser) (q : Usize) (he : EndsEof toks)
     (hfit : SeedsFit .maybe_star_pattern seeds q.val) (hg : Good toks s) (hq : q.val < toks.val.length)
     (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     openSeqBody src s q x ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOkL toks q s' r ∧ SolidEndL toks r ∧
-      IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
-        MemoSolid toks s'.memo.val) ∧ OSAgree st toks src q.val f (viewOf s') r ⦄ := by
+      IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+        MemoSolid toks s'.memo.val) ∧ OSAgree toks src q.val f (viewOf s') r ⦄ := by
   unfold openSeqBody
   step with hS seeds s q he hfit hg hq hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
@@ -96,7 +96,7 @@ theorem open_seq_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
       subst hcf
       step*
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-      exact ⟨g1, g2, trivial, trivial, trivial, lcn_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+      exact ⟨g1, g2, trivial, trivial, trivial, lcn_err toks src _ _ _ _ hf _ _ _ _ g6⟩
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -105,7 +105,7 @@ theorem open_seq_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, ev_ref_fail st _ _ .maybe_star_pattern [.tok .Comma, .opt (.ref .maybe_sequence_pattern)]
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, ev_ref_fail _ _ .maybe_star_pattern [.tok .Comma, .opt (.ref .maybe_sequence_pattern)]
         [] q.val (ev_run g6)⟩
     | some first =>
       simp only []
@@ -136,9 +136,9 @@ theorem open_seq_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
             step*
             obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
             refine ⟨c1, g2.trans c2, trivial, trivial, trivial, ?_⟩
-            exact lift_ref_tok st _ _ .maybe_star_pattern .Comma [.opt (.ref .maybe_sequence_pattern)] [] q.val
+            exact lift_ref_tok _ _ .maybe_star_pattern .Comma [.opt (.ref .maybe_sequence_pattern)] [] q.val
               first.«end».val (.val (.node y)) f (ev_run hsa) hk1'
-              (lco_err st toks src _ _ _ _ hf _ _ _ _ c6)
+              (lco_err toks src _ _ _ _ hf _ _ _ _ c6)
         | Continue val1 =>
           simp only [unbranch] at hcf1
           subst hcf1
@@ -161,9 +161,9 @@ theorem open_seq_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
               subst hid
               exact Nat.lt_of_lt_of_le g33 c2.2.1.length_le
             · simp only [hi']
-              exact lift_ref_tok_ev st _ _ .maybe_star_pattern .Comma [.opt (.ref .maybe_sequence_pattern)] []
+              exact lift_ref_tok_ev _ _ .maybe_star_pattern .Comma [.opt (.ref .maybe_sequence_pattern)] []
                 q.val first.«end».val (.val (.node y)) (ev_run hsa) hk1'
-                (opt_ref_fail st _ _ .maybe_sequence_pattern [] ([] ++ [.val (.node y), .tok first.«end».val])
+                (opt_ref_fail _ _ .maybe_sequence_pattern [] ([] ++ [.val (.node y), .tok first.«end».val])
                   (first.«end».val + 1) (ev_run c6) (eventually_const (fun n => by simp [SQ_nil])))
             · simp only [hv]
               exact MeansAll.single (hmv.grow c2.2)
@@ -184,11 +184,11 @@ theorem open_seq_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
             have hpl : q.val ≤ (specToks toks).length := by
               simp only [specToks, List.length_map]
               exact Nat.le_of_lt hq
-            have hadv1 : q.val < first.«end».val := specAns_adv st _ _ .maybe_star_pattern q.val _ _ rfl hpl hsa
+            have hadv1 : q.val < first.«end».val := specAns_adv _ _ .maybe_star_pattern q.val _ _ rfl hpl hsa
             have hpl2 : i.val ≤ (specToks toks).length := by
               simp only [specToks, List.length_map]
               scalar_tac
-            have hadv2 : i.val < rest.«end».val := by rw [hi']; exact specAns_adv st _ _ .maybe_sequence_pattern (first.«end».val + 1) _ _ rfl (by rw [← hi']; exact hpl2) hsa2
+            have hadv2 : i.val < rest.«end».val := by rw [hi']; exact specAns_adv _ _ .maybe_sequence_pattern (first.«end».val + 1) _ _ rfl (by rw [← hi']; exact hpl2) hsa2
             have hlen : v.val.length = rest.value.val.length + 1 := by
               simp [hv, alloc.vec.Vec.deref]
             simp only [SolidEndL] at hsol
@@ -199,9 +199,9 @@ theorem open_seq_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
               rcases hid with rfl | hid
               · exact Nat.lt_of_lt_of_le g33 c2.2.1.length_le
               · exact d4 id (by simpa using hid)
-            · exact lift_ref_tok_ev st _ _ .maybe_star_pattern .Comma [.opt (.ref .maybe_sequence_pattern)] []
+            · exact lift_ref_tok_ev _ _ .maybe_star_pattern .Comma [.opt (.ref .maybe_sequence_pattern)] []
                 q.val first.«end».val (.val (.node y)) (ev_run hsa) hk1'
-                (opt_ref_ok st _ _ .maybe_sequence_pattern [] ([] ++ [.val (.node y), .tok first.«end».val])
+                (opt_ref_ok _ _ .maybe_sequence_pattern [] ([] ++ [.val (.node y), .tok first.«end».val])
                   (first.«end».val + 1) rest.«end».val (.val (.nodes zs)) (ev_run hsa2)
                   (eventually_const (fun n => by simp [SQ_nil])))
             · have hc := MeansAll.cons2 (hmv.grow c2.2) hmv2
@@ -210,43 +210,43 @@ theorem open_seq_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
         have hk1' := kindAt_of_not_at toks s1 first.«end».val .Comma g1.1 (fun h => hbb1 (hb1.mpr h))
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
-        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lift_ref_no st _ _ .maybe_star_pattern .Comma
+        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lift_ref_no _ _ .maybe_star_pattern .Comma
           [.opt (.ref .maybe_sequence_pattern)] [] q.val first.«end».val (.val (.node y)) (ev_run hsa) hk1'⟩
 
 
 def openSeqAlt : Spec.Peg Spec.Rule := .seq osItems
 
-theorem open_seq_body (st : Spec.Stubs) : (Spec.grammar st).body .open_sequence_pattern =
+theorem open_seq_body : Spec.pythonGrammar.body .open_sequence_pattern =
     .choice ([] ++ [openSeqAlt]) := rfl
 
-theorem open_seq_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .open_sequence_pattern = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem open_seq_not_leftRec :
+    Spec.pythonGrammar.leftRec .open_sequence_pattern = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem open_seq_action_one (st : Spec.Stubs) (toks : List Spec.Tok) (p q c : Nat) (y : Spec.Node) :
-    (Spec.grammar st).action src toks .open_sequence_pattern p q
+theorem open_seq_action_one (toks : List Spec.Tok) (p q c : Nat) (y : Spec.Node) :
+    Spec.pythonGrammar.action src toks .open_sequence_pattern p q
       (.alt 0 (.seq [.val (.node y), .tok c, .opt none])) = .nodes [y] := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.openSequencePatternAction]
 
-theorem open_seq_action_many (st : Spec.Stubs) (toks : List Spec.Tok) (p q c : Nat) (y : Spec.Node)
+theorem open_seq_action_many (toks : List Spec.Tok) (p q c : Nat) (y : Spec.Node)
     (zs : List Spec.Node) :
-    (Spec.grammar st).action src toks .open_sequence_pattern p q
+    Spec.pythonGrammar.action src toks .open_sequence_pattern p q
       (.alt 0 (.seq [.val (.node y), .tok c, .opt (some (.val (.nodes zs)))])) = .nodes (y :: zs) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.openSequencePatternAction]
 
-theorem open_seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem open_seq_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .maybe_star_pattern seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hS : RuleSpec st toks src .maybe_star_pattern pattern.parse_maybe_star_pattern x)
-    (hL : ListSpec st toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern x)
-    (hLS : MaybeSeqSolid toks src st x) :
-    AltSpecV st toks src seeds pos openSeqBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n openSeqAlt) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .open_sequence_pattern pos.val nodes (.alt 0 t) hit) := by
+    (hS : RuleSpec toks src .maybe_star_pattern pattern.parse_maybe_star_pattern x)
+    (hL : ListSpec toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern x)
+    (hLS : MaybeSeqSolid toks src x) :
+    AltSpecV toks src seeds pos openSeqBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n openSeqAlt) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .open_sequence_pattern pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
-  refine WP.spec_mono (open_seq_items_spec st toks src hr x f hf hS hL hLS seeds s pos he hfit hg hp hml hm hms) ?_
+  refine WP.spec_mono (open_seq_items_spec toks src hr x f hf hS hL hLS seeds s pos he hfit hg hp hml hm hms) ?_
   rintro ⟨r, s1⟩ ⟨a1, a2, a3, a4, a5, a6⟩
   refine ⟨a1, a2, a3, ?_, a5, ?_⟩
   · match r, a4 with
@@ -257,44 +257,44 @@ theorem open_seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src :
     | .Ok none, h => exact h
     | .Ok (some hit), ⟨hlt, h⟩ =>
       rcases h with ⟨y, c, hev, hmv⟩ | ⟨y, zs, c, hev, hmv⟩
-      · exact ⟨_, hev, [y], open_seq_action_one st _ _ _ c y, hmv⟩
-      · exact ⟨_, hev, y :: zs, open_seq_action_many st _ _ _ c y zs, hmv⟩
+      · exact ⟨_, hev, [y], open_seq_action_one _ _ _ c y, hmv⟩
+      · exact ⟨_, hev, y :: zs, open_seq_action_many _ _ _ c y zs, hmv⟩
     | .Err e, h => cases e <;> exact h
 
-theorem open_seq_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem open_seq_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hS : RuleSpec st toks src .maybe_star_pattern pattern.parse_maybe_star_pattern x)
-    (hL : ListSpec st toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern x)
-    (hLS : MaybeSeqSolid toks src st x) :
-    RawSpecL st toks src .open_sequence_pattern openSeqBody x := by
+    (hS : RuleSpec toks src .maybe_star_pattern pattern.parse_maybe_star_pattern x)
+    (hL : ListSpec toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern x)
+    (hLS : MaybeSeqSolid toks src x) :
+    RawSpecL toks src .open_sequence_pattern openSeqBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altV st toks src seeds .open_sequence_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_specV st toks src seeds pos x _ _ _ 0 _
-      (open_seq_alt st toks src seeds pos x _ (by scalar_tac) (SeedsFit.lower hfit (by decide)) he hp hr hS hL hLS))
-  rw [chain_run st _ _ .open_sequence_pattern pos.val [] openSeqAlt
-    (open_seq_not_leftRec st) (open_seq_body st) n]
+  refine raw_of_altV toks src seeds .open_sequence_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_specV toks src seeds pos x _ _ _ 0 _
+      (open_seq_alt toks src seeds pos x _ (by scalar_tac) (SeedsFit.lower hfit (by decide)) he hp hr hS hL hLS))
+  rw [chain_run _ _ .open_sequence_pattern pos.val [] openSeqAlt
+    (open_seq_not_leftRec) (open_seq_body) n]
   rfl
 
-theorem parse_open_sequence_pattern_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_open_sequence_pattern_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .maybe_star_pattern pattern.parse_maybe_star_pattern c)
+      RuleSpec toks src .maybe_star_pattern pattern.parse_maybe_star_pattern c)
     (hL : ∀ c, c.val + 1 = b.val →
-      ListSpec st toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern c)
-    (hLS : ∀ c, c.val + 1 = b.val → MaybeSeqSolid toks src st c) :
-    ListSpec st toks src .open_sequence_pattern pattern.parse_open_sequence_pattern b := by
+      ListSpec toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern c)
+    (hLS : ∀ c, c.val + 1 = b.val → MaybeSeqSolid toks src c) :
+    ListSpec toks src .open_sequence_pattern pattern.parse_open_sequence_pattern b := by
   rw [parse_open_sequence_pattern_eq]
-  exact desc_list_step st toks src .open_sequence_pattern openSeqBody b
-    (fun c hc => open_seq_raw_step st toks src hr c (hS c hc) (hL c hc) (hLS c hc))
+  exact desc_list_step toks src .open_sequence_pattern openSeqBody b
+    (fun c hc => open_seq_raw_step toks src hr c (hS c hc) (hL c hc) (hLS c hc))
 
-theorem open_seq_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem open_seq_solid_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hS : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .maybe_star_pattern pattern.parse_maybe_star_pattern c)
+      RuleSpec toks src .maybe_star_pattern pattern.parse_maybe_star_pattern c)
     (hL : ∀ c, c.val + 1 = b.val →
-      ListSpec st toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern c)
-    (hLS : ∀ c, c.val + 1 = b.val → MaybeSeqSolid toks src st c) :
-    OpenSeqSolid toks src st b := by
+      ListSpec toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern c)
+    (hLS : ∀ c, c.val + 1 = b.val → MaybeSeqSolid toks src c) :
+    OpenSeqSolid toks src b := by
   intro seeds s pos he hfit hg hp hml hm hms
   rw [parse_open_sequence_pattern_eq]
   by_cases hb : b.val = 0
@@ -302,7 +302,7 @@ theorem open_seq_solid_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     rintro ⟨r, s1⟩ ⟨rfl, o, rfl⟩
     exact trivial
   · refine viaDescendL_pos openSeqBody src s pos b (by scalar_tac) (fun y hy => ?_)
-    refine WP.spec_mono (open_seq_items_spec st toks src hr y (y.val / 2) (Nat.le_refl _) (hS y hy) (hL y hy)
+    refine WP.spec_mono (open_seq_items_spec toks src hr y (y.val / 2) (Nat.le_refl _) (hS y hy) (hL y hy)
       (hLS y hy) seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms) ?_
     rintro ⟨r, s1⟩ ⟨_, _, _, h, _⟩
     exact h

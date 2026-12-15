@@ -13,39 +13,39 @@ def lookK (T : Spec.PTree Spec.Value) (q' : Nat) : Spec.Res Spec.Value → Optio
   | .error => some .error
 
 theorem SQ_nlook (n : Nat) (N : Spec.Rule) (acc : List (Spec.PTree Spec.Value)) (p : Nat) :
-    SQ st src toks n [.notAhead (.ref N)] acc p =
-      (Spec.run (Spec.grammar st) src toks n [] p N).bind (lookK (.seq (acc ++ [.empty])) p) := by
+    SQ src toks n [.notAhead (.ref N)] acc p =
+      (Spec.run Spec.pythonGrammar src toks n [] p N).bind (lookK (.seq (acc ++ [.empty])) p) := by
   simp only [SQ, Spec.execSeq, Spec.exec, Spec.seedFor]
-  cases h : Spec.run (Spec.grammar st) src toks n [] p N with
+  cases h : Spec.run Spec.pythonGrammar src toks n [] p N with
   | none => rfl
   | some res => cases res <;> simp [lookK, Spec.notAheadRes]
 
-theorem lk_err (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem lk_err (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (q f f' : Nat) (hf : f ≤ f') (nodes : View) (T : Spec.PTree Spec.Value) (q' : Nat)
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop} (e : error.ParseError)
-    (a : FollowAns st (specSrc src) (specToks toks) q f' nodes (.Err e)) :
-    Agree (fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] q .t_lookahead).bind
+    (a : FollowAns (specSrc src) (specToks toks) q f' nodes (.Err e)) :
+    Agree (fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] q .t_lookahead).bind
       (lookK T q')) f Q nodes.Big (.Err e) := by
   cases e with
   | InvalidSyntax o =>
     exact eventually_bind (ev_run a) (eventually_const (fun n => by simp [lookK, resOf]))
   | TooDeep o =>
-    show (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] q .t_lookahead).bind _ = none
-    rw [run_none_of_parseRule (parseRule_none_le st _ _ hf a)]
+    show (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] q .t_lookahead).bind _ = none
+    rw [run_none_of_parseRule (parseRule_none_le _ _ hf a)]
     rfl
   | TooLarge => exact a
 
-theorem lk_none (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
+theorem lk_none (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
     (q : Nat) (T : Spec.PTree Spec.Value) (q' : Nat)
-    (a : SpecAns st (specSrc src) (specToks toks) N q .noMatch) :
-    Eventually (fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] q N).bind
+    (a : SpecAns (specSrc src) (specToks toks) N q .noMatch) :
+    Eventually (fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] q N).bind
       (lookK T q')) (.ok T q') :=
   eventually_bind (ev_run a) (eventually_const (fun n => by simp [lookK, resOf]))
 
-theorem lk_some (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
+theorem lk_some (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
     (q : Nat) (T : Spec.PTree Spec.Value) (q' q2 : Nat) (w : Spec.Value)
-    (a : SpecAns st (specSrc src) (specToks toks) N q (.matched w q2)) :
-    Eventually (fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] q N).bind
+    (a : SpecAns (specSrc src) (specToks toks) N q (.matched w q2)) :
+    Eventually (fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] q N).bind
       (lookK T q')) .fail :=
   eventually_bind (ev_run a) (eventually_const (fun n => by simp [lookK, resOf]))
 

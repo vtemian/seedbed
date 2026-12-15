@@ -29,28 +29,28 @@ theorem parse_decorators_eq : compound.parse_decorators = viaDescendL decorators
   unfold compound.parse_decorators viaDescendL decoratorsBody
   rfl
 
-theorem decorators_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p : Nat) :
-    ∀ q items, (Spec.grammar st).action src toks .decorators p q (.alt 0 (.seq [.list items])) =
+theorem decorators_actions (toks : List Spec.Tok) (p : Nat) :
+    ∀ q items, Spec.pythonGrammar.action src toks .decorators p q (.alt 0 (.seq [.list items])) =
       .nodes (Spec.middles items) := by
   intro q items
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.decoratorsAction]
+  simp [grammar_action, Spec.spineAction, Spec.decoratorsAction]
 
-theorem decorators_body (st : Spec.Stubs) : (Spec.grammar st).body .decorators =
+theorem decorators_body : Spec.pythonGrammar.body .decorators =
     .choice ([] ++ [decoratorsAlt]) := rfl
 
-theorem decorators_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .decorators = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem decorators_not_leftRec : Spec.pythonGrammar.leftRec .decorators = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem decorators_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem decorators_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hr : Room toks) (he : EndsEof toks)
     (hp : pos.val < toks.val.length) (hfit : SeedsFit .decorators seeds pos.val)
-    (hN : RuleSpec st toks src .named_expression expression.parse_named_expression x) :
-    AltSpecV st toks src seeds pos decoratorsBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n decoratorsAlt) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .decorators pos.val nodes (.alt 0 t) hit) := by
+    (hN : RuleSpec toks src .named_expression expression.parse_named_expression x) :
+    AltSpecV toks src seeds pos decoratorsBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n decoratorsAlt) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .decorators pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold decoratorsBody compound.repeat_decorator
-  step with repeat_decorator_loop_step st toks src seeds hr he x f pos hf
+  step with repeat_decorator_loop_step toks src seeds hr he x f pos hf
     (fun e he' => SeedsFit.later hfit he') hN (toks.val.length - pos.val + 1) s
     ⟨alloc.vec.Vec.new tree.NodeId, pos⟩ [] (by simp only []; scalar_tac) (Nat.le_refl _) hp
     (by unfold SeqL; simp [alloc.vec.Vec.new]; scalar_tac) hg hml hm hms as ⟨r1, s1, g1, g2, g3⟩
@@ -66,8 +66,8 @@ theorem decorators_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
       cases e with
-      | InvalidSyntax o => exact plusD_error st src toks _ _ g3
-      | TooDeep o => exact plusD_none st src toks _ _ _ g3
+      | InvalidSyntax o => exact plusD_error src toks _ _ g3
+      | TooDeep o => exact plusD_none src toks _ _ _ g3
       | TooLarge => exact g3
   | Continue q =>
     simp only [unbranch] at hcf
@@ -87,7 +87,7 @@ theorem decorators_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         rw [hend] at this
         exact absurd this (Nat.lt_irrefl _)
       subst hacc
-      exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, plusD_fail st src toks _ _ _ (by simpa using c10)⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, plusD_fail src toks _ _ _ (by simpa using c10)⟩
     · have hne := hend
       simp only [hend, ↓reduceIte]
       step*
@@ -100,33 +100,33 @@ theorem decorators_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       have hmeans := c7.meansAll
       rw [← c6] at hmeans
       refine ⟨g1, g2, ⟨by scalar_tac, c1.2, Or.inl (by have := c1.1; rw [c6]; scalar_tac), ?_⟩,
-        ?_, ⟨c4, c5⟩, ⟨.seq [.list (a' :: rest)], plusD_ok st src toks _ _ _ a' rest (by simpa using c10),
-          Spec.middles (a' :: rest), decorators_actions st _ _ _ _, ?_⟩⟩
+        ?_, ⟨c4, c5⟩, ⟨.seq [.list (a' :: rest)], plusD_ok src toks _ _ _ a' rest (by simpa using c10),
+          Spec.middles (a' :: rest), decorators_actions _ _ _ _, ?_⟩⟩
       · exact fun id hid => by simpa [viewOf, treeView] using MeansAll.lt hmeans id hid
       · rcases c3 with h | h
         · exact absurd (by scalar_tac) hne
         · exact h
       · exact hmeans
 
-theorem decorators_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem decorators_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hN : RuleSpec st toks src .named_expression expression.parse_named_expression x) :
-    RawSpecL st toks src .decorators decoratorsBody x := by
+    (hN : RuleSpec toks src .named_expression expression.parse_named_expression x) :
+    RawSpecL toks src .decorators decoratorsBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altV st toks src seeds .decorators _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_specV st toks src seeds pos x _ _ _ 0 _
-      (decorators_alt st toks src seeds pos x _ (by scalar_tac) hr he hp hfit hN))
-  rw [chain_run st _ _ .decorators pos.val [] decoratorsAlt (decorators_not_leftRec st)
-    (decorators_body st) n]
+  refine raw_of_altV toks src seeds .decorators _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_specV toks src seeds pos x _ _ _ 0 _
+      (decorators_alt toks src seeds pos x _ (by scalar_tac) hr he hp hfit hN))
+  rw [chain_run _ _ .decorators pos.val [] decoratorsAlt (decorators_not_leftRec)
+    (decorators_body) n]
   rfl
 
-theorem parse_decorators_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_decorators_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hN : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .named_expression expression.parse_named_expression c) :
-    ListSpec st toks src .decorators compound.parse_decorators b := by
+      RuleSpec toks src .named_expression expression.parse_named_expression c) :
+    ListSpec toks src .decorators compound.parse_decorators b := by
   rw [parse_decorators_eq]
-  exact desc_list_step st toks src .decorators decoratorsBody b
-    (fun c hc => decorators_raw_step st toks src hr c (hN c hc))
+  exact desc_list_step toks src .decorators decoratorsBody b
+    (fun c hc => decorators_raw_step toks src hr c (hN c hc))
 
 end seedbed_python.parser

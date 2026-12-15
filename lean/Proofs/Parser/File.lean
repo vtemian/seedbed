@@ -4,21 +4,21 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-def FileAgrees (st : Spec.Stubs) (source : Slice U8) (tokens : Slice token.Token) :
+def FileAgrees (source : Slice U8) (tokens : Slice token.Token) :
     core.result.Result tree.Tree error.ParseError → Prop
   | .Ok t => ∃ ns e,
       (∃ n₀, ∀ n, n₀ ≤ n →
-        Spec.parseFile st (specSrc source) (tokens.val.map specTok) n =
+        Spec.parseFile (specSrc source) (tokens.val.map specTok) n =
           some (.matched (.node (.module ns)) e)) ∧
       Means (treeView t) t.root (.module ns) ∧ t.root.val < t.nodes.val.length ∧
       0 < e ∧ e ≤ ((tokens.val.map specTok).filter Spec.isSignificant).length ∧
       ((tokens.val.map specTok).filter Spec.isSignificant)[e - 1]?.map (·.kind) =
         some .EndOfFile
   | .Err (.InvalidSyntax _) => ∃ n₀, ∀ n, n₀ ≤ n →
-      Spec.parseFile st (specSrc source) (tokens.val.map specTok) n = some .noMatch ∨
-      Spec.parseFile st (specSrc source) (tokens.val.map specTok) n = some .error
+      Spec.parseFile (specSrc source) (tokens.val.map specTok) n = some .noMatch ∨
+      Spec.parseFile (specSrc source) (tokens.val.map specTok) n = some .error
   | .Err (.TooDeep _) =>
-      Spec.parseFile st (specSrc source) (tokens.val.map specTok) (MAX_DEPTH.val / 2) = none
+      Spec.parseFile (specSrc source) (tokens.val.map specTok) (MAX_DEPTH.val / 2) = none
   | .Err .TooLarge => True
 
 theorem endsEof_of_spec (toks : alloc.vec.Vec token.Token)
@@ -47,12 +47,10 @@ theorem endsEof_of_spec (toks : alloc.vec.Vec token.Token)
       rw [← hl] at h
       simpa [specTok] using h
 
-theorem parse_file_correct_of_stubs (st : Spec.Stubs) (source : Slice U8)
+theorem parse_file_correct (source : Slice U8)
     (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
-    (hlen : tokens.length + 2 ≤ Usize.max)
-    (hs : ∀ sig : alloc.vec.Vec token.Token, sig.val = tokens.val.filter Significant →
-      StubsAgree st sig source) :
-    parse source tokens ⦃ r => FileAgrees st source tokens r ⦄ := by
+    (hlen : tokens.length + 2 ≤ Usize.max) :
+    parse source tokens ⦃ r => FileAgrees source tokens r ⦄ := by
   unfold parse
   step with start_parser_correct tokens h32 hlen as ⟨r0, h0⟩
   step as ⟨cf, hcf⟩
@@ -65,25 +63,24 @@ theorem parse_file_correct_of_stubs (st : Spec.Stubs) (source : Slice U8)
       unfold specToks
       rw [hsig, List.filter_map]
       rfl
-    have hfile : ∀ n, Spec.parseFile st (specSrc source) (tokens.val.map specTok) n =
-        Spec.parseRule (Spec.grammar st) (specSrc source) (specToks v.tokens) n .file 0 := by
+    have hfile : ∀ n, Spec.parseFile (specSrc source) (tokens.val.map specTok) n =
+        Spec.parseRule Spec.pythonGrammar (specSrc source) (specToks v.tokens) n .file 0 := by
       intro n
       rw [hsigspec] at hc ⊢
       simp [Spec.parseFile, hc]
-    have hstat : ∀ n, Spec.parseRule (Spec.grammar st) (specSrc source) (specToks v.tokens) n
-        .statements 0 = none → Spec.parseFile st (specSrc source) (tokens.val.map specTok) n =
+    have hstat : ∀ n, Spec.parseRule Spec.pythonGrammar (specSrc source) (specToks v.tokens) n
+        .statements 0 = none → Spec.parseFile (specSrc source) (tokens.val.map specTok) n =
         none := fun n h => by
       rw [hfile]
-      exact statements_none_file_none st _ _ n h
+      exact statements_none_file_none _ _ n h
     have he := endsEof_of_spec v.tokens hc
-    have hst := start_state st source v.tokens v.memo hu h32 hroom.2.1 hroom.2.2
+    have hst := start_state source v.tokens v.memo hu h32 hroom.2.1 hroom.2.2
     obtain ⟨_, _, hmc, hms⟩ := hst
     have hview : viewOf v = viewOf ⟨v.tokens, emptyTree, v.memo⟩ := congrArg viewOf hveq
     rw [← hview] at hmc
     have hv : v.memo.val.length = v.tokens.val.length := hml
     have hpos : 0 < v.tokens.val.length := he.1
-    have hs' := hs v.tokens hsig
-    step with parse_file_spec st v.tokens source hroom hs' MAX_DEPTH noSeeds v 0#usize he
+    step with parse_file_spec v.tokens source hroom MAX_DEPTH noSeeds v 0#usize he
       (fun _ _ _ h => by simp [noSeeds] at h) hgood hpos hv hmc hms as ⟨r, s', p1⟩
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := p1
     step as ⟨cf1, hcf1⟩
@@ -95,12 +92,12 @@ theorem parse_file_correct_of_stubs (st : Spec.Stubs) (source : Slice U8)
         have hr : r = .Ok none := by simpa [unbranch] using hcf1
         rw [hr] at g5 g6 g7
         have hl2 : s'.memo.val.length = v.tokens.val.length := by rw [g2.1]; exact hv
-        have hnm : ∀ o, FileAgrees st source tokens (.Err (.InvalidSyntax o)) := by
+        have hnm : ∀ o, FileAgrees source tokens (.Err (.InvalidSyntax o)) := by
           intro o
           simp only [Agrees] at g6
           obtain ⟨n₀, hn⟩ := g6
           exact ⟨n₀, fun n hn' => Or.inl (by rw [hfile]; exact hn n hn')⟩
-        step with refusal_correct st v.tokens source hroom hs' s' he g1 hl2 g5 g7 hpos as ⟨r2, s2, q1, q2, q3, q4⟩
+        step with refusal_correct v.tokens source hroom s' he g1 hl2 g5 g7 hpos as ⟨r2, s2, q1, q2, q3, q4⟩
         step as ⟨cf2, hcf2⟩
         cases cf2 with
         | Continue val3 =>
@@ -118,7 +115,7 @@ theorem parse_file_correct_of_stubs (st : Spec.Stubs) (source : Slice U8)
             cases e' with
             | InvalidSyntax o => exact hnm o
             | TooDeep o =>
-              show Spec.parseFile st (specSrc source) (tokens.val.map specTok) (MAX_DEPTH.val / 2) = none
+              show Spec.parseFile (specSrc source) (tokens.val.map specTok) (MAX_DEPTH.val / 2) = none
               exact hstat _ (q3 o hr2)
             | TooLarge => trivial
       | some hit =>
@@ -127,7 +124,7 @@ theorem parse_file_correct_of_stubs (st : Spec.Stubs) (source : Slice U8)
         rw [hr] at g3 g4 g6
         simp only [Agrees] at g6
         obtain ⟨vn, ⟨n₀, hn⟩, hm⟩ := g6
-        obtain ⟨ns, hvn⟩ := file_matched_module st _ _ n₀ vn hit.«end».val (hn n₀ le_rfl)
+        obtain ⟨ns, hvn⟩ := file_matched_module _ _ n₀ vn hit.«end».val (hn n₀ le_rfl)
         subst hvn
         obtain ⟨ge1, ge2, ge3⟩ := g3
         obtain ⟨gf1, gf2, gf3⟩ := g4
@@ -153,7 +150,7 @@ theorem parse_file_correct_of_stubs (st : Spec.Stubs) (source : Slice U8)
           exact ⟨n₀, fun n hn' => Or.inr (by rw [hfile]; exact hn n hn')⟩
         | TooDeep o =>
           simp only [Agrees] at g6
-          show Spec.parseFile st (specSrc source) (tokens.val.map specTok) (MAX_DEPTH.val / 2) = none
+          show Spec.parseFile (specSrc source) (tokens.val.map specTok) (MAX_DEPTH.val / 2) = none
           rw [hfile]
           exact g6
         | TooLarge =>
@@ -174,21 +171,13 @@ theorem parse_file_correct_of_stubs (st : Spec.Stubs) (source : Slice U8)
       refine ⟨0, fun n _ => Or.inl ?_⟩
       simp [Spec.parseFile, hend]
 
-theorem parse_file_correct (source : Slice U8) (tokens : Slice token.Token)
-    (h32 : U32.max < Usize.max) (hlen : tokens.length + 2 ≤ Usize.max) :
-    parse source tokens ⦃ r => FileAgrees Spec.noMatchStubs source tokens r ⦄ :=
-  parse_file_correct_of_stubs Spec.noMatchStubs source tokens h32 hlen
-    (fun sig _ => stubsAgree_noMatch sig source)
-
-theorem parse_file_no_too_deep (st : Spec.Stubs) (source : Slice U8)
+theorem parse_file_no_too_deep (source : Slice U8)
     (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
     (hlen : tokens.length + 2 ≤ Usize.max)
-    (hs : ∀ sig : alloc.vec.Vec token.Token, sig.val = tokens.val.filter Significant →
-      StubsAgree st sig source)
-    (hanswer : Spec.parseFile st (specSrc source) (tokens.val.map specTok)
+    (hanswer : Spec.parseFile (specSrc source) (tokens.val.map specTok)
       (MAX_DEPTH.val / 2) ≠ none) :
     parse source tokens ⦃ r => ∀ o, r ≠ .Err (.TooDeep o) ⦄ :=
-  WP.spec_mono (parse_file_correct_of_stubs st source tokens h32 hlen hs) (fun r h o ho => by
+  WP.spec_mono (parse_file_correct source tokens h32 hlen) (fun r h o ho => by
     subst ho
     exact hanswer h)
 

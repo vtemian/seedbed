@@ -3,8 +3,8 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem cx_ref (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat) (N : Spec.Rule) :
-    cx st src toks p n (.ref N) = Spec.run (Spec.grammar st) src toks n [] p N := by
+theorem cx_ref (src : List Nat) (toks : List Spec.Tok) (p n : Nat) (N : Spec.Rule) :
+    cx src toks p n (.ref N) = Spec.run Spec.pythonGrammar src toks n [] p N := by
   simp [cx, Spec.exec, Spec.seedFor]
 
 theorem hitOkG_shift {T : Type} [Hitty T] {toks : alloc.vec.Vec token.Token} {pos i : Usize} {s : Parser}
@@ -74,21 +74,21 @@ theorem CollectsD.values {vw : View} {ks : List (Option tree.NodeId)} {ids : Lis
     simp only [List.mapM_cons, h1, hk2 K' (by scalar_tac), Spec.pairValues]
     rfl
 
-theorem elemD_adv (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (p q : Nat)
+theorem elemD_adv (toks : alloc.vec.Vec token.Token) (src : Slice U8) (p q : Nat)
     (t : Spec.PTree Spec.Value) (hp : p ≤ toks.val.length)
-    (h : Eventually (fun n => cx st (specSrc src) (specToks toks) p n elemD) (.ok t q)) : p < q := by
+    (h : Eventually (fun n => cx (specSrc src) (specToks toks) p n elemD) (.ok t q)) : p < q := by
   obtain ⟨n0, hn⟩ := h
   have h0 := hn n0 (Nat.le_refl _)
   have hl : p ≤ (specToks toks).length := by simpa [specToks] using hp
   simp only [elemD, cx_ref] at h0
-  exact Spec.run_adv (specSrc src) (specToks toks) (Spec.grammar st) (adv := Spec.Rule.advances)
-    (Spec.grammar_body_advancing st) n0 p .double_starred_kvpair hl rfl t q h0
+  exact Spec.run_adv (specSrc src) (specToks toks) Spec.pythonGrammar (adv := Spec.Rule.advances)
+    (Spec.grammar_body_advancing) n0 p .double_starred_kvpair hl rfl t q h0
 
-theorem gd_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem gd_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (he : EndsEof toks)
     (hfD : SeedsFit .double_starred_kvpair seeds (pos.val + 1))
-    (hK : SpecG st toks src .double_starred_kvpair display.parse_double_starred_kvpair y) :
-    AltSpecG st toks src seeds pos display.comma_pair y (fun n => GD st src toks n pos.val) f SepQD := by
+    (hK : SpecG toks src .double_starred_kvpair display.parse_double_starred_kvpair y) :
+    AltSpecG toks src seeds pos display.comma_pair y (fun n => GD src toks n pos.val) f SepQD := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold display.comma_pair
@@ -102,44 +102,44 @@ theorem gd_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice
     have hnx : i1.val < toks.val.length := by rw [hi1]; exact next_lt_at he ht hlt hkk (by simp)
     step with hK seeds s i1 he (by rw [hi1]; exact hfD) hg hnx hml hm hms as ⟨r1, s1, h1⟩
     obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := h1
-    have hF : (fun n => GD st src toks n pos.val) =
-        fun n => cx st (specSrc src) (specToks toks) i1.val n elemD := by
+    have hF : (fun n => GD src toks n pos.val) =
+        fun n => cx (specSrc src) (specToks toks) i1.val n elemD := by
       funext n
-      rw [gd_yes st src toks n pos.val hk', hi1]
+      rw [gd_yes src toks n pos.val hk', hi1]
     rw [hF]
     refine ⟨c1, c2, hitOkG_shift c3 (by scalar_tac), c4, IfOk.and c5 c7, ?_⟩
     simp only [elemD, cx_ref]
-    exact agreeG_of_agreesG (agreesG_fuel_le st _ _ _ _ _ hf _ c6) (fun v hit h => ⟨v, rfl, h⟩)
+    exact agreeG_of_agreesG (agreesG_fuel_le _ _ _ _ _ hf _ c6) (fun v hit h => ⟨v, rfl, h⟩)
   · rename_i hb
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit KvT))›
-    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => gd_no st src toks n pos.val
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => gd_no src toks n pos.val
       (kindAt_of_not_at toks s pos.val .Comma ht (fun h => hb (hbb.mpr h))))⟩
 
-def RepPostD (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+def RepPostD (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (f : Nat) (q : display.PairSequence) (acc : List (Spec.PTree Spec.Value))
     (s' : Parser) : core.result.Result display.PairSequence error.ParseError → Prop
   | .Ok q' => PairSeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ SolidEnd toks q'.«end».val ∧
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
       MemoSolid toks s'.memo.val ∧
       ∃ ks ids acc', q'.keys.val = q.keys.val ++ ks ∧ q'.values.val = q.values.val ++ ids ∧
         (ids ≠ [] → q.«end».val < q'.«end».val) ∧ CollectsD (viewOf s') ks ids acc' ∧
-        IterAns (GD st src toks) toks.val.length acc q.«end».val (.ok (.list (acc ++ acc')) q'.«end».val)
-  | .Err (.InvalidSyntax _) => IterAns (GD st src toks) toks.val.length acc q.«end».val .error
-  | .Err (.TooDeep _) => IterNone (GD st src toks) f acc q.«end».val
+        IterAns (GD src toks) toks.val.length acc q.«end».val (.ok (.list (acc ++ acc')) q'.«end».val)
+  | .Err (.InvalidSyntax _) => IterAns (GD src toks) toks.val.length acc q.«end».val .error
+  | .Err (.TooDeep _) => IterNone (GD src toks) f acc q.«end».val
   | .Err .TooLarge => (viewOf s').Big
 
-theorem repeat_loop_stepD (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem repeat_loop_stepD (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (y : Usize) (f : Nat) (pos0 : Usize)
     (hI : ∀ e : Usize, pos0.val ≤ e.val →
-      AltSpecG st toks src seeds e display.comma_pair y (fun n => GD st src toks n e.val) f SepQD) :
+      AltSpecG toks src seeds e display.comma_pair y (fun n => GD src toks n e.val) f SepQD) :
     ∀ (n : Nat) (s : Parser) (q : display.PairSequence) (acc : List (Spec.PTree Spec.Value)),
       toks.val.length - q.«end».val < n → pos0.val ≤ q.«end».val → PairSeqOk toks q →
       SolidEnd toks q.«end».val → Good toks s → s.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
       MemoSolid toks s.memo.val →
       display.repeat_pairs_loop src s y q ⦃ r s' =>
-        Good toks s' ∧ Grow s s' ∧ RepPostD st toks src seeds f q acc s' r ⦄ := by
+        Good toks s' ∧ Grow s s' ∧ RepPostD toks src seeds f q acc s' r ⦄ := by
   intro n
   induction n with
   | zero =>
@@ -175,7 +175,7 @@ theorem repeat_loop_stepD (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
         refine ⟨a1, a2, hq, Nat.le_refl _, hse, a5.1, a5.2, [], [], [], by simp, by simp, fun h => absurd rfl h,
           .nil, ?_⟩
         rw [List.append_nil]
-        exact iterAns_fail (GD st src toks) a6
+        exact iterAns_fail (GD src toks) a6
       | some hit =>
         rcases hit with ⟨⟨o, ni⟩, hend⟩
         simp only []
@@ -183,7 +183,7 @@ theorem repeat_loop_stepD (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
         obtain ⟨ko, n', rfl, hmk, hmn⟩ := hmean
         subst htv
         obtain ⟨h1, h2, h3⟩ := a3
-        have hev' : Eventually (fun n => GD st src toks n q.«end».val) (.ok _ hend.val) := hev
+        have hev' : Eventually (fun n => GD src toks n q.«end».val) (.ok _ hend.val) := hev
         obtain ⟨hq1, hq2, hq3⟩ := hq
         have hr2 := hr.2
         split
@@ -217,13 +217,13 @@ theorem repeat_loop_stepD (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
               exact iterAns_next _ hev' hgt' h2 c8
           | .Err (.InvalidSyntax _), c => exact iterAns_next _ hev' hgt' h2 c
           | .Err (.TooDeep _), c =>
-            exact iterNone_next _ (gd_mono st src toks q.«end».val) hev' hgt' c
+            exact iterNone_next _ (gd_mono src toks q.«end».val) hev' hgt' c
           | .Err .TooLarge, c => exact c
         · rename_i hle
           step*
           refine ⟨a1, a2, ⟨hq1, hq2, hq3⟩, Nat.le_refl _, hse, a5.1, a5.2, [], [], [], by simp, by simp,
             fun h => absurd rfl h, .nil, ?_⟩
           rw [List.append_nil]
-          exact iterAns_noprog (GD st src toks) hev' (by scalar_tac)
+          exact iterAns_noprog (GD src toks) hev' (by scalar_tac)
 
 end seedbed_python.parser

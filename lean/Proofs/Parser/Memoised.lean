@@ -52,26 +52,26 @@ theorem viaDescend_pos {P : core.result.Result (Option (Hit tree.NodeId)) error.
       exact hg _ hy
   · scalar_tac
 
-theorem desc_rule_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (R : Spec.Rule)
-    (g : RuleFn) (b : Usize) (hg : ∀ c, c.val + 1 = b.val → RawSpec st toks src R g c) :
-    RuleSpec st toks src R (viaDescend g) b := by
+theorem desc_rule_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (R : Spec.Rule)
+    (g : RuleFn) (b : Usize) (hg : ∀ c, c.val + 1 = b.val → RawSpec toks src R g c) :
+    RuleSpec toks src R (viaDescend g) b := by
   intro seeds s pos he hfit hgd hp hml hm hms
   by_cases hb : b.val = 0
   · refine WP.spec_mono (viaDescend_zero g src s pos b hb) ?_
     rintro ⟨r, s1⟩ ⟨rfl, o, rfl⟩
     refine ⟨hgd, Grow.refl _, trivial, trivial, trivial, ?_, trivial⟩
     simp only [Agrees, hb, Nat.zero_div]
-    exact parseRule_zero st _ _ _ _
+    exact parseRule_zero _ _ _ _
   · refine viaDescend_pos g src s pos b (by scalar_tac) (fun y hy => ?_)
     have hf : (y.val + 1) / 2 = b.val / 2 := by rw [hy]
     have h := hg y hy seeds s pos he hfit hgd hp hml hm hms
     rw [hf] at h
     exact h
 
-theorem memoized_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (M : Memoized)
+theorem memoized_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (M : Memoized)
     (raw : RuleFn) (hraw : ∀ src s pos x, memo_dispatch src s pos x M = raw src s pos x)
-    (x : Usize) (hR : RawSpec st toks src (specRule M) raw x) :
-    RawSpec st toks src (specRule M) (memoBody M) x := by
+    (x : Usize) (hR : RawSpec toks src (specRule M) raw x) :
+    RawSpec toks src (specRule M) (memoBody M) x := by
   intro seeds s pos he hfit hg hp hml hm hms
   have hseed : seeds M pos.val = none := SeedsFit.none_at hfit (fun h => Nat.lt_irrefl _ h)
   unfold memoBody memoized
@@ -87,7 +87,7 @@ theorem memoized_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       subst hcf1
       simp only []
       step with remember_exact as ⟨r2, s2, k1, k2, k3, k4, k5⟩
-      obtain ⟨u1, u2, u3, u4⟩ := memo_update st toks src seeds s1 s2 pos M val _ g1 g5 g7
+      obtain ⟨u1, u2, u3, u4⟩ := memo_update toks src seeds s1 s2 pos M val _ g1 g5 g7
         g3 g4 hseed g6 k2 k3 k4 k5
       subst k1
       refine ⟨u1, g2.trans u2, ?_, g4, u3, ?_, u4⟩
@@ -125,11 +125,11 @@ theorem memoized_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     subst_vars
     exact ⟨hg, Grow.refl s, hitOk_memoRes hfit, hsol, hm, he, hms⟩
 
-theorem memo_rule_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (M : Memoized)
+theorem memo_rule_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (M : Memoized)
     (raw : RuleFn) (hraw : ∀ src s pos x, memo_dispatch src s pos x M = raw src s pos x)
-    (b : Usize) (hR : ∀ c, c.val + 1 = b.val → RawSpec st toks src (specRule M) raw c) :
-    RuleSpec st toks src (specRule M) (viaDescend (memoBody M)) b :=
-  desc_rule_step st toks src (specRule M) (memoBody M) b
-    (fun c hc => memoized_spec st toks src M raw hraw c (hR c hc))
+    (b : Usize) (hR : ∀ c, c.val + 1 = b.val → RawSpec toks src (specRule M) raw c) :
+    RuleSpec toks src (specRule M) (viaDescend (memoBody M)) b :=
+  desc_rule_step toks src (specRule M) (memoBody M) b
+    (fun c hc => memoized_spec toks src M raw hraw c (hR c hc))
 
 end seedbed_python.parser

@@ -3,7 +3,7 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem atom_body (st : Spec.Stubs) : (Spec.grammar st).body .atom =
+theorem atom_body : Spec.pythonGrammar.body .atom =
     .choice ([.seq [.tok .Name], .seq [.tok .KwTrue], .seq [.tok .KwFalse], .seq [.tok .KwNone],
       .seq [stringsAhead, .ref .strings], .seq [.tok .Number],
       .seq [.ahead (.tok .Lpar), .choice [.ref .tuple, .ref .group, .ref .genexp]],
@@ -11,48 +11,48 @@ theorem atom_body (st : Spec.Stubs) : (Spec.grammar st).body .atom =
       .seq [.ahead (.tok .Lbrace), .choice [.ref .dict, .ref .set, .ref .dictcomp, .ref .setcomp]]] ++
       [.seq [.tok .Ellipsis]]) := rfl
 
-theorem atom_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .atom = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem atom_not_leftRec : Spec.pythonGrammar.leftRec .atom = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem atom_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem atom_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hS : RuleSpec st toks src .strings string.parse_strings x)
-    (hT : RuleSpec st toks src .tuple expression.parse_tuple x)
-    (hG : RuleSpec st toks src .group expression.parse_group x)
-    (hGe : RuleSpec st toks src .genexp expression.parse_genexp x)
-    (hL : RuleSpec st toks src .list expression.parse_list x)
-    (hLc : RuleSpec st toks src .listcomp expression.parse_listcomp x)
-    (hD : RuleSpec st toks src .dict expression.parse_dict x)
-    (hSe : RuleSpec st toks src .set expression.parse_set x)
-    (hDc : RuleSpec st toks src .dictcomp expression.parse_dictcomp x)
-    (hSc : RuleSpec st toks src .setcomp expression.parse_setcomp x) :
-    RawSpec st toks src .atom atomBody x := by
+    (hS : RuleSpec toks src .strings string.parse_strings x)
+    (hT : RuleSpec toks src .tuple expression.parse_tuple x)
+    (hG : RuleSpec toks src .group expression.parse_group x)
+    (hGe : RuleSpec toks src .genexp expression.parse_genexp x)
+    (hL : RuleSpec toks src .list expression.parse_list x)
+    (hLc : RuleSpec toks src .listcomp expression.parse_listcomp x)
+    (hD : RuleSpec toks src .dict expression.parse_dict x)
+    (hSe : RuleSpec toks src .set expression.parse_set x)
+    (hDc : RuleSpec toks src .dictcomp expression.parse_dictcomp x)
+    (hSc : RuleSpec toks src .setcomp expression.parse_setcomp x) :
+    RawSpec toks src .atom atomBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold atomBody
   have hf : (x.val + 1) / 2 - 1 ≤ x.val / 2 := by scalar_tac
   have hlow : ∀ R : Spec.Rule, rank R < rank .atom → SeedsFit R seeds pos.val :=
     fun R h => SeedsFit.lower hfit h
-  have acts := atom_actions (src := specSrc src) st (specToks toks)
+  have acts := atom_actions (src := specSrc src) (specToks toks)
   have hQ : ∀ i, (i = 4 ∨ i = 6 ∨ i = 7 ∨ i = 8) → ∀ nodes t hit,
       ((∃ t', t = .seq [.empty, t'] ∧ ∃ v, t' = .val (.node v) ∧ Means nodes hit.value v) ∨
        (∃ t', t = .seq [.empty, t'] ∧ ∃ j v, t' = .alt j (.val (.node v)) ∧ Means nodes hit.value v)) →
-      ActQ st (specSrc src) (specToks toks) .atom pos.val nodes (.alt i t) hit := by
+      ActQ (specSrc src) (specToks toks) .atom pos.val nodes (.alt i t) hit := by
     intro i hi nodes t hit h
     rcases h with ⟨t', rfl, v, rfl, hm'⟩ | ⟨t', rfl, j, v, rfl, hm'⟩
     · exact ⟨v, (acts pos.val hit.«end».val 0).2.2.2.2.2.2.1 i hi v, hm'⟩
     · exact ⟨v, (acts pos.val hit.«end».val 0).2.2.2.2.2.2.2 i hi j v, hm'⟩
-  have c9 := tok_else_spec st toks src seeds pos x .Ellipsis
+  have c9 := tok_else_spec toks src seeds pos x .Ellipsis
     (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp [Spec.isLayoutKind])
     (constProd .Ellipsis) _ noMatchFn (fun _ => some .fail) ((x.val + 1) / 2 - 1) 9
-    (ActQ st (specSrc src) (specToks toks) .atom pos.val) hr hp
+    (ActQ (specSrc src) (specToks toks) .atom pos.val) hr hp
     (fun nodes hit he' hk hm' => ⟨_, by rw [he', (acts _ _ _).2.2.2.2.2.1,
       extra_tok toks pos.val hp (by simp [hk, Spec.isLayoutKind])], hm'⟩)
-    (const_prod toks .Ellipsis .Ellipsis rfl) (noMatch_alt st toks src seeds pos x _ _)
-  have c8 := orElse_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 8
-    (ActQ st (specSrc src) (specToks toks) .atom pos.val)
-    (cx_mono st (specSrc src) (specToks toks) pos.val _)
-    (AltSpec.mono st toks src seeds pos _ x _ _ (fun nodes t hit h => hQ 8 (by simp) nodes _ hit (Or.inr h))
-      (choice_alt st toks src seeds pos x .Lbrace
+    (const_prod toks .Ellipsis .Ellipsis rfl) (noMatch_alt toks src seeds pos x _ _)
+  have c8 := orElse_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 8
+    (ActQ (specSrc src) (specToks toks) .atom pos.val)
+    (cx_mono (specSrc src) (specToks toks) pos.val _)
+    (AltSpec.mono toks src seeds pos _ x _ _ (fun nodes t hit h => hQ 8 (by simp) nodes _ hit (Or.inr h))
+      (choice_alt toks src seeds pos x .Lbrace
         (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
         (.dict, expression.parse_dict)
         [(.set, expression.parse_set), (.dictcomp, expression.parse_dictcomp),
@@ -63,11 +63,11 @@ theorem atom_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
           rcases hy with rfl | rfl | rfl | rfl
           exacts [hD, hSe, hDc, hSc])))
     c9
-  have c7 := orElse_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 7
-    (ActQ st (specSrc src) (specToks toks) .atom pos.val)
-    (cx_mono st (specSrc src) (specToks toks) pos.val _)
-    (AltSpec.mono st toks src seeds pos _ x _ _ (fun nodes t hit h => hQ 7 (by simp) nodes _ hit (Or.inr h))
-      (choice_alt st toks src seeds pos x .Lsqb
+  have c7 := orElse_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 7
+    (ActQ (specSrc src) (specToks toks) .atom pos.val)
+    (cx_mono (specSrc src) (specToks toks) pos.val _)
+    (AltSpec.mono toks src seeds pos _ x _ _ (fun nodes t hit h => hQ 7 (by simp) nodes _ hit (Or.inr h))
+      (choice_alt toks src seeds pos x .Lsqb
         (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
         (.list, expression.parse_list) [(.listcomp, expression.parse_listcomp)] _ hf he hp
         (fun y hy => hlow _ (by simp at hy; rcases hy with rfl | rfl <;> decide))
@@ -76,11 +76,11 @@ theorem atom_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
           rcases hy with rfl | rfl
           exacts [hL, hLc])))
     c8
-  have c6 := orElse_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 6
-    (ActQ st (specSrc src) (specToks toks) .atom pos.val)
-    (cx_mono st (specSrc src) (specToks toks) pos.val _)
-    (AltSpec.mono st toks src seeds pos _ x _ _ (fun nodes t hit h => hQ 6 (by simp) nodes _ hit (Or.inr h))
-      (choice_alt st toks src seeds pos x .Lpar
+  have c6 := orElse_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 6
+    (ActQ (specSrc src) (specToks toks) .atom pos.val)
+    (cx_mono (specSrc src) (specToks toks) pos.val _)
+    (AltSpec.mono toks src seeds pos _ x _ _ (fun nodes t hit h => hQ 6 (by simp) nodes _ hit (Or.inr h))
+      (choice_alt toks src seeds pos x .Lpar
         (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
         (.tuple, expression.parse_tuple)
         [(.group, expression.parse_group), (.genexp, expression.parse_genexp)] _ hf he hp
@@ -90,60 +90,60 @@ theorem atom_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
           rcases hy with rfl | rfl | rfl
           exacts [hT, hG, hGe])))
     c7
-  have c5 := tok_else_spec st toks src seeds pos x .Number
+  have c5 := tok_else_spec toks src seeds pos x .Number
     (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp [Spec.isLayoutKind])
-    numProd _ _ _ ((x.val + 1) / 2 - 1) 5 (ActQ st (specSrc src) (specToks toks) .atom pos.val) hr hp
+    numProd _ _ _ ((x.val + 1) / 2 - 1) 5 (ActQ (specSrc src) (specToks toks) .atom pos.val) hr hp
     (fun nodes hit he' hk hm' => ⟨_, by rw [he', (acts _ _ _).2.2.2.2.1, tokSpan_spec toks pos.val hp], hm'⟩)
     (num_prod toks) c6
-  have c4 := orElse_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 4
-    (ActQ st (specSrc src) (specToks toks) .atom pos.val)
-    (cx_mono st (specSrc src) (specToks toks) pos.val _)
-    (AltSpec.mono st toks src seeds pos _ x _ _ (fun nodes t hit h => hQ 4 (by simp) nodes _ hit (Or.inl h))
-      (strings_alt st toks src seeds pos x _ _ _
-        (ref_alt st toks src seeds .strings _ pos x _ hf (hlow _ (by decide)) he hp hS)))
+  have c4 := orElse_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 4
+    (ActQ (specSrc src) (specToks toks) .atom pos.val)
+    (cx_mono (specSrc src) (specToks toks) pos.val _)
+    (AltSpec.mono toks src seeds pos _ x _ _ (fun nodes t hit h => hQ 4 (by simp) nodes _ hit (Or.inl h))
+      (strings_alt toks src seeds pos x _ _ _
+        (ref_alt toks src seeds .strings _ pos x _ hf (hlow _ (by decide)) he hp hS)))
     c5
-  have c3 := tok_else_spec st toks src seeds pos x .KwNone
+  have c3 := tok_else_spec toks src seeds pos x .KwNone
     (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp [Spec.isLayoutKind])
-    (constProd .None) _ _ _ ((x.val + 1) / 2 - 1) 3 (ActQ st (specSrc src) (specToks toks) .atom pos.val) hr hp
+    (constProd .None) _ _ _ ((x.val + 1) / 2 - 1) 3 (ActQ (specSrc src) (specToks toks) .atom pos.val) hr hp
     (fun nodes hit he' hk hm' => ⟨_, by rw [he', (acts _ _ _).2.2.2.1,
       extra_tok toks pos.val hp (by simp [hk, Spec.isLayoutKind])], hm'⟩)
     (const_prod toks .None .None rfl) c4
-  have c2 := tok_else_spec st toks src seeds pos x .KwFalse
+  have c2 := tok_else_spec toks src seeds pos x .KwFalse
     (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp [Spec.isLayoutKind])
-    (constProd .False) _ _ _ ((x.val + 1) / 2 - 1) 2 (ActQ st (specSrc src) (specToks toks) .atom pos.val) hr hp
+    (constProd .False) _ _ _ ((x.val + 1) / 2 - 1) 2 (ActQ (specSrc src) (specToks toks) .atom pos.val) hr hp
     (fun nodes hit he' hk hm' => ⟨_, by rw [he', (acts _ _ _).2.2.1,
       extra_tok toks pos.val hp (by simp [hk, Spec.isLayoutKind])], hm'⟩)
     (const_prod toks .False .False rfl) c3
-  have c1 := tok_else_spec st toks src seeds pos x .KwTrue
+  have c1 := tok_else_spec toks src seeds pos x .KwTrue
     (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp [Spec.isLayoutKind])
-    (constProd .True) _ _ _ ((x.val + 1) / 2 - 1) 1 (ActQ st (specSrc src) (specToks toks) .atom pos.val) hr hp
+    (constProd .True) _ _ _ ((x.val + 1) / 2 - 1) 1 (ActQ (specSrc src) (specToks toks) .atom pos.val) hr hp
     (fun nodes hit he' hk hm' => ⟨_, by rw [he', (acts _ _ _).2.1,
       extra_tok toks pos.val hp (by simp [hk, Spec.isLayoutKind])], hm'⟩)
     (const_prod toks .True .True rfl) c2
-  have c0 := tok_else_spec st toks src seeds pos x .Name kind_name (by simp [Spec.isLayoutKind])
-    nameProd _ _ _ ((x.val + 1) / 2 - 1) 0 (ActQ st (specSrc src) (specToks toks) .atom pos.val) hr hp
+  have c0 := tok_else_spec toks src seeds pos x .Name kind_name (by simp [Spec.isLayoutKind])
+    nameProd _ _ _ ((x.val + 1) / 2 - 1) 0 (ActQ (specSrc src) (specToks toks) .atom pos.val) hr hp
     (fun nodes hit he' hk hm' => ⟨_, by rw [(acts _ _ _).1, tokSpan_spec toks pos.val hp], hm'⟩)
     (name_prod toks) c1
-  refine raw_of_alt st toks src seeds .atom _ x pos s _ (fun n => ?_) hg hml hm hms c0
-  rw [chain_run st _ _ .atom pos.val _ (.seq [.tok .Ellipsis]) (atom_not_leftRec st) (atom_body st) n]
+  refine raw_of_alt toks src seeds .atom _ x pos s _ (fun n => ?_) hg hml hm hms c0
+  rw [chain_run _ _ .atom pos.val _ (.seq [.tok .Ellipsis]) (atom_not_leftRec) (atom_body) n]
   rfl
 
-theorem parse_atom_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_atom_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hS : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .strings string.parse_strings c)
-    (hT : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .tuple expression.parse_tuple c)
-    (hG : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .group expression.parse_group c)
-    (hGe : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .genexp expression.parse_genexp c)
-    (hL : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .list expression.parse_list c)
-    (hLc : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .listcomp expression.parse_listcomp c)
-    (hD : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .dict expression.parse_dict c)
-    (hSe : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .set expression.parse_set c)
-    (hDc : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .dictcomp expression.parse_dictcomp c)
-    (hSc : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .setcomp expression.parse_setcomp c) :
-    RuleSpec st toks src .atom expression.parse_atom b := by
+    (hS : ∀ c, c.val + 1 = b.val → RuleSpec toks src .strings string.parse_strings c)
+    (hT : ∀ c, c.val + 1 = b.val → RuleSpec toks src .tuple expression.parse_tuple c)
+    (hG : ∀ c, c.val + 1 = b.val → RuleSpec toks src .group expression.parse_group c)
+    (hGe : ∀ c, c.val + 1 = b.val → RuleSpec toks src .genexp expression.parse_genexp c)
+    (hL : ∀ c, c.val + 1 = b.val → RuleSpec toks src .list expression.parse_list c)
+    (hLc : ∀ c, c.val + 1 = b.val → RuleSpec toks src .listcomp expression.parse_listcomp c)
+    (hD : ∀ c, c.val + 1 = b.val → RuleSpec toks src .dict expression.parse_dict c)
+    (hSe : ∀ c, c.val + 1 = b.val → RuleSpec toks src .set expression.parse_set c)
+    (hDc : ∀ c, c.val + 1 = b.val → RuleSpec toks src .dictcomp expression.parse_dictcomp c)
+    (hSc : ∀ c, c.val + 1 = b.val → RuleSpec toks src .setcomp expression.parse_setcomp c) :
+    RuleSpec toks src .atom expression.parse_atom b := by
   rw [parse_atom_eq]
-  exact desc_rule_step st toks src .atom atomBody b
-    (fun c hc => atom_raw_step st toks src hr c (hS c hc) (hT c hc) (hG c hc) (hGe c hc) (hL c hc)
+  exact desc_rule_step toks src .atom atomBody b
+    (fun c hc => atom_raw_step toks src hr c (hS c hc) (hT c hc) (hG c hc) (hGe c hc) (hL c hc)
       (hLc c hc) (hD c hc) (hSe c hc) (hDc c hc) (hSc c hc))
 
 end seedbed_python.parser

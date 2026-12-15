@@ -4,15 +4,15 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem tuple_items_solid (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem tuple_items_solid (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hS : RuleSpec st toks src .star_named_expression expression.parse_star_named_expression x)
-    (hL : ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions x)
-    (hSol : StarSolid toks src st x)
+    (hS : RuleSpec toks src .star_named_expression expression.parse_star_named_expression x)
+    (hL : ListSpec toks src .star_named_expressions expression.parse_star_named_expressions x)
+    (hSol : StarSolid toks src x)
     (seeds : Seeds) (s : Parser) (q : Usize) (he : EndsEof toks)
     (hfit : SeedsFit .star_named_expression seeds q.val) (hg : Good toks s) (hq : q.val < toks.val.length)
     (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     expression.tuple_items src s q x ⦃ r _ => SolidEndL toks r ⦄ := by
   unfold expression.tuple_items

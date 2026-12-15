@@ -9,8 +9,8 @@ instance : Hitty tree.Operator where
   mean t v _ := v = Spec.Value.op t
   grow := fun h _ => h
 
-abbrev AugassignSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+abbrev AugassignSpec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) : Prop :=
-  SpecG st toks src .augassign statement.parse_augassign b
+  SpecG toks src .augassign statement.parse_augassign b
 
 end seedbed_python.parser

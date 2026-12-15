@@ -48,21 +48,21 @@ theorem tp_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
 
 def tpAtomAlt : Spec.Peg Spec.Rule := .seq [.ref .atom, .ahead (.ref .t_lookahead)]
 
-theorem atom_tailP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem atom_tailP_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks)
-    (hL : LookaheadSpec st toks src x) (hlk : ∀ q, pos.val ≤ q → SeedsFit .t_lookahead seeds q) :
-    Tail2 st toks src seeds pos x [.ahead (.ref .t_lookahead)] atomTailP f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .t_primary pos.val nodes (.alt 4 t) hit) := by
+    (hL : LookaheadSpec toks src x) (hlk : ∀ q, pos.val ≤ q → SeedsFit .t_lookahead seeds q) :
+    Tail2 toks src seeds pos x [.ahead (.ref .t_lookahead)] atomTailP f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .t_primary pos.val nodes (.alt 4 t) hit) := by
   intro hlater s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
-  have hFfun : (fun n => SQ st (specSrc src) (specToks toks) n [.ahead (.ref .t_lookahead)]
+  have hFfun : (fun n => SQ (specSrc src) (specToks toks) n [.ahead (.ref .t_lookahead)]
       [.val (.node lv)] left.«end».val) = fun n =>
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] left.«end».val .t_lookahead).bind
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] left.«end».val .t_lookahead).bind
         (aheadK (.seq [.val (.node lv), .empty]) left.«end».val) := by
     funext n
     simp only [SQ_ahead, List.cons_append, List.nil_append]
   rw [hFfun]
   unfold atomTailP
-  step with followed_spec st toks src x hL seeds s left.«end» he (hlk _ hpq) hg hqlt hml hm hms
+  step with followed_spec toks src x hL seeds s left.«end» he (hlk _ hpq) hg hqlt hml hm hms
     as ⟨r1, s1, g1, g2, g5, g6, g7⟩
   step as ⟨cf1, hcf1⟩
   cases cf1 with
@@ -74,7 +74,7 @@ theorem atom_tailP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       subst hcf1
       step*
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-      exact ⟨g1, g2, trivial, trivial, trivial, ak_err st toks src _ _ _ hf _ _ _ _ g6⟩
+      exact ⟨g1, g2, trivial, trivial, trivial, ak_err toks src _ _ _ hf _ _ _ _ g6⟩
   | Continue val1 =>
     simp only [unbranch] at hcf1
     subst hcf1
@@ -83,20 +83,20 @@ theorem atom_tailP_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       simp only [Bool.false_eq_true, ↓reduceIte]
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, ak_none st toks src _ _ _ g6⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, ak_none toks src _ _ _ g6⟩
     | true =>
       simp only [↓reduceIte]
       obtain ⟨w', q2, hsa⟩ := g6
       step*
       exact ⟨g1, g2, ⟨hpq, hqle, lt_of_lt_of_le hn0 g2.2.1.length_le⟩, hsol, ⟨g5, g7⟩,
-        .seq [.val (.node lv), .empty], ak_some st toks src _ _ _ _ _ hsa,
-        ⟨lv, tp_atom_action st _ _ _ _ _, hmv.grow g2.2⟩⟩
+        .seq [.val (.node lv), .empty], ak_some toks src _ _ _ _ _ hsa,
+        ⟨lv, tp_atom_action _ _ _ _ _, hmv.grow g2.2⟩⟩
 
-theorem bx_atom_alt (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
-    (b : Spec.Res Spec.Value) (hA : (Spec.grammar st).leader .atom ≠ some .t_primary)
-    (hK : (Spec.grammar st).leader .t_lookahead ≠ some .t_primary) :
-    bx st src toks .t_primary p b n tpAtomAlt = cx st src toks p n tpAtomAlt := by
+theorem bx_atom_alt (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
+    (b : Spec.Res Spec.Value) (hA : Spec.pythonGrammar.leader .atom ≠ some .t_primary)
+    (hK : Spec.pythonGrammar.leader .t_lookahead ≠ some .t_primary) :
+    bx src toks .t_primary p b n tpAtomAlt = cx src toks p n tpAtomAlt := by
   simp only [bx, cx, tpAtomAlt, Spec.exec, Spec.execSeq, Spec.seedFor, reduceCtorEq, false_and,
-    ↓reduceIte, N_drop st src toks .t_primary p b _ hA, N_drop st src toks .t_primary p b _ hK]
+    ↓reduceIte, N_drop src toks .t_primary p b _ hA, N_drop src toks .t_primary p b _ hK]
 
 end seedbed_python.parser

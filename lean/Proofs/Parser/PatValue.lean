@@ -33,23 +33,22 @@ theorem parse_value_pattern_eq : pattern.parse_value_pattern = viaDescend valueB
   rfl
 
 section
-variable (st : Spec.Stubs)
 
-theorem value_body : (Spec.grammar st).body .value_pattern = .choice ([] ++ [valueAlt]) := rfl
+theorem value_body : Spec.pythonGrammar.body .value_pattern = .choice ([] ++ [valueAlt]) := rfl
 
-theorem value_leftRec : (Spec.grammar st).leftRec .value_pattern = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem value_leftRec : Spec.pythonGrammar.leftRec .value_pattern = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
 theorem value_action (src : List Nat) (toks : List Spec.Tok) (p q : Nat) (a : Spec.Node) :
-    (Spec.grammar st).action src toks .value_pattern p q (.alt 0 (.seq [.val (.node a), .empty])) =
+    Spec.pythonGrammar.action src toks .value_pattern p q (.alt 0 (.seq [.val (.node a), .empty])) =
       .node (.matchValue a (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.valuePatternAction]
 
 variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem sq_stop (n : Nat) (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
-    SQ st src toks n [stopPeg] acc q =
+    SQ src toks n [stopPeg] acc q =
       if StopAt toks q then some .fail else some (.ok (.seq (acc ++ [.empty])) q) := by
   simp only [SQ, Spec.execSeq, exec_stop]
   by_cases h : StopAt toks q
@@ -58,20 +57,20 @@ theorem sq_stop (n : Nat) (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
 
 end
 
-theorem value_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem value_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .value_pattern seeds pos.val)
     (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
-    (hA : RuleSpec st toks src .attr pattern.parse_attr x) :
-    AltSpec st toks src seeds pos valueBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n valueAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .value_pattern pos.val nodes
+    (hA : RuleSpec toks src .attr pattern.parse_attr x) :
+    AltSpec toks src seeds pos valueBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n valueAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .value_pattern pos.val nodes
         (.alt 0 t) hit) := by
   intro s hg hml hm hms
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n valueAlt) = fun n =>
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .attr).bind
-        (kont st (specSrc src) (specToks toks) n [stopPeg] []) := by
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n valueAlt) = fun n =>
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val .attr).bind
+        (kont (specSrc src) (specToks toks) n [stopPeg] []) := by
     funext n
-    show SQ st _ _ n [.ref .attr, stopPeg] [] pos.val = _
+    show SQ _ _ n [.ref .attr, stopPeg] [] pos.val = _
     rw [SQ_ref]
   rw [hF]
   unfold valueBody
@@ -87,7 +86,7 @@ theorem value_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
       subst hcf1
       step*
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-      exact ⟨g1, g2, trivial, trivial, trivial, pe_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+      exact ⟨g1, g2, trivial, trivial, trivial, pe_err toks src _ _ _ _ hf _ _ _ _ g6⟩
   | Continue val1 =>
     simp only [unbranch] at hcf1
     subst hcf1
@@ -96,13 +95,13 @@ theorem value_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none st toks src _ _ _ _ g6⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none toks src _ _ _ _ g6⟩
     | some attr =>
       simp only []
       obtain ⟨v1, hsa1, hmv1⟩ := g6
       obtain ⟨h31, h32, h33⟩ := g3
       have hlt : pos.val < attr.«end».val :=
-        specAns_adv st _ _ .attr _ attr.«end».val _ (by decide)
+        specAns_adv _ _ .attr _ attr.«end».val _ (by decide)
           (by rw [specToks_length]; exact Nat.le_of_lt hp) hsa1
       step with stop_spec toks s1 attr.«end» g1 as ⟨b, hb⟩
       split
@@ -126,26 +125,26 @@ theorem value_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
             eventually_bind (ev_run hsa1) (eventually_const (fun n => by
               simp [kont, resOf, sq_stop, hstop])),
             .matchValue v1 (Spec.extra (specToks toks) pos.val attr.«end».val), ?_, ?_⟩
-          · exact value_action st _ _ _ _ _
+          · exact value_action _ _ _ _ _
           · rw [extra_range toks pos.val attr.«end».val hp hel hs0 hs2, hn]
             exact match_value_means (viewOf s1) id attr.value _ v1 hid hmv1
 
-theorem value_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (hr : Room toks) (x : Usize) (hA : RuleSpec st toks src .attr pattern.parse_attr x) :
-    RawSpec st toks src .value_pattern valueBody x := by
+theorem value_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (x : Usize) (hA : RuleSpec toks src .attr pattern.parse_attr x) :
+    RawSpec toks src .value_pattern valueBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .value_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (value_alt st toks src seeds pos x _ (by scalar_tac) hfit he hr hp hA))
-  rw [chain_run st _ _ .value_pattern pos.val [] valueAlt (value_leftRec st) (value_body st) n]
+  refine raw_of_alt toks src seeds .value_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (value_alt toks src seeds pos x _ (by scalar_tac) hfit he hr hp hA))
+  rw [chain_run _ _ .value_pattern pos.val [] valueAlt (value_leftRec) (value_body) n]
   rfl
 
-theorem parse_value_pattern_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_value_pattern_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hA : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .attr pattern.parse_attr c) :
-    RuleSpec st toks src .value_pattern pattern.parse_value_pattern b := by
+    (hA : ∀ c, c.val + 1 = b.val → RuleSpec toks src .attr pattern.parse_attr c) :
+    RuleSpec toks src .value_pattern pattern.parse_value_pattern b := by
   rw [parse_value_pattern_eq]
-  exact desc_rule_step st toks src .value_pattern valueBody b
-    (fun c hc => value_raw_step st toks src hr c (hA c hc))
+  exact desc_rule_step toks src .value_pattern valueBody b
+    (fun c hc => value_raw_step toks src hr c (hA c hc))
 
 end seedbed_python.parser

@@ -73,10 +73,10 @@ theorem subscript_means (l : View) (id value slice' : tree.NodeId) (range : text
     List.getElem?_cons_zero, e1, e2]
   rfl
 
-theorem SQ_single_ref (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n : Nat) (N : Spec.Rule)
+theorem SQ_single_ref (src : List Nat) (toks : List Spec.Tok) (n : Nat) (N : Spec.Rule)
     (acc : List (Spec.PTree Spec.Value)) (p : Nat) :
-    SQ st src toks n [.ref N] acc p =
-      (Spec.run (Spec.grammar st) src toks n [] p N).bind (tailRes (fun tr => .seq (acc ++ [tr]))) := by
+    SQ src toks n [.ref N] acc p =
+      (Spec.run Spec.pythonGrammar src toks n [] p N).bind (tailRes (fun tr => .seq (acc ++ [tr]))) := by
   rw [SQ_ref]
   congr 1
   funext res
@@ -185,29 +185,29 @@ theorem call_with_generator_eq : expression.call_with_generator = seedThen .Prim
   rw [parse_primary_eq]
   rfl
 
-theorem action_call_gen (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) (a b : Spec.Node) :
-    (Spec.grammar st).action src toks .primary p q (.alt 1 (.seq [.val (.node a), .val (.node b)])) =
+theorem action_call_gen (toks : List Spec.Tok) (p q : Nat) (a b : Spec.Node) :
+    Spec.pythonGrammar.action src toks .primary p q (.alt 1 (.seq [.val (.node a), .val (.node b)])) =
       .node (.call a [b] [] (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.primaryAction]
+  simp [grammar_action, Spec.spineAction, Spec.primaryAction]
 
-theorem gen_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem gen_tail_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks) (hr : Room toks)
-    (hG : RuleSpec st toks src .genexp expression.parse_genexp x) :
-    TailSpec st toks src seeds pos x [.ref .genexp] genTail f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 1 t) hit) := by
+    (hG : RuleSpec toks src .genexp expression.parse_genexp x) :
+    TailSpec toks src seeds pos x [.ref .genexp] genTail f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .primary pos.val nodes (.alt 1 t) hit) := by
   intro hfq s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   unfold genTail
   step with hG seeds s left.«end» he (hfq .genexp left.«end».val hpq) hg hqlt hml hm hms as
     ⟨r1, s2, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hF : (fun n => SQ st (specSrc src) (specToks toks) n [.ref .genexp] [.val (.node lv)]
-      left.«end».val) = fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n []
+  have hF : (fun n => SQ (specSrc src) (specToks toks) n [.ref .genexp] [.val (.node lv)]
+      left.«end».val) = fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n []
         left.«end».val .genexp).bind (tailRes (fun tr => .seq ([.val (.node lv)] ++ [tr]))) :=
-    funext (fun n => SQ_single_ref st _ _ n .genexp _ _)
+    funext (fun n => SQ_single_ref _ _ n .genexp _ _)
   have hA := agree_tail (k := fun tr => .seq ([.val (.node lv)] ++ [tr]))
     (Q' := fun t hit => ∃ gv, t = .seq ([.val (.node lv)] ++ [.val (.node gv)]) ∧
       Means (viewOf s2) hit.value gv)
-    (agree_of_agrees (agrees_fuel_le st _ _ .genexp _ _ hf _ g6)
+    (agree_of_agrees (agrees_fuel_le _ _ .genexp _ _ hf _ g6)
       (Q := fun t hit => ∃ v, t = .val (.node v) ∧ Means (viewOf s2) hit.value v)
       (fun v _ h => ⟨v, rfl, h⟩))
     (fun t hit ⟨v, htv, hmv'⟩ => ⟨v, by rw [htv], hmv'⟩)
@@ -242,9 +242,9 @@ theorem gen_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       have hargs : (alloc.vec.Vec.deref v).val = [gen.value] := by simpa [alloc.vec.Vec.deref] using hv
       have hkws : (alloc.vec.Vec.deref (alloc.vec.Vec.new tree.NodeId)).val = [] := by
         simp [alloc.vec.Vec.deref, alloc.vec.Vec.new]
-      refine addTwo_spec toks s2 _ _ _ (fun r s' => AltPost st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n [.ref .genexp] [.val (.node lv)] left.«end».val) f
-        (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 1 t) hit) s r s')
+      refine addTwo_spec toks s2 _ _ _ (fun r s' => AltPost toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n [.ref .genexp] [.val (.node lv)] left.«end».val) f
+        (fun nodes t hit => ActQ (specSrc src) (specToks toks) .primary pos.val nodes (.alt 1 t) hit) s r s')
         g1 hr ?_ ?_
       · intro val2 val3 s4 k1 k2 k3 k4 k5 k6 k7 k8
         have hlt3 : pos.val < gen.«end».val := by scalar_tac
@@ -270,7 +270,7 @@ theorem gen_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
             ⟨hs0, hs1, hs2⟩, ⟨by rw [f3, k3]; exact MemoCorrect.grow g5 (hsub.trans f2.2), by rw [f3, k3]; exact g7⟩,
             t, hev, ⟨.call lv [gv] [] (Spec.extra (specToks toks) pos.val gen.«end».val), ?_, ?_⟩⟩
           · rw [htt]
-            exact action_call_gen st _ _ _ lv gv
+            exact action_call_gen _ _ _ lv gv
           · rw [extra_range toks pos.val gen.«end».val hpl hel hs0 hs2, hn]
             exact hcm
       · intro s' h1' h2' h3'

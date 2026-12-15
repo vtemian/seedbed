@@ -106,19 +106,19 @@ theorem agree_tail {F : Nat → Option (Spec.Res Spec.Value)} {f : Nat} {k : Spe
     rfl
   | .Err .TooLarge, h => exact h
 
-theorem ev_run {st : Spec.Stubs} {src : List Nat} {toks : List Spec.Tok}
-    {r : Spec.Rule} {q : Nat} {o : Spec.Outcome Spec.Value} (h : SpecAns st src toks r q o) :
-    Eventually (fun n => Spec.run (Spec.grammar st) src toks n [] q r) (resOf o) := by
+theorem ev_run {src : List Nat} {toks : List Spec.Tok}
+    {r : Spec.Rule} {q : Nat} {o : Spec.Outcome Spec.Value} (h : SpecAns src toks r q o) :
+    Eventually (fun n => Spec.run Spec.pythonGrammar src toks n [] q r) (resOf o) := by
   obtain ⟨n₀, hn⟩ := h
   exact ⟨n₀, fun n h => run_of_parseRule (hn n h)⟩
 
-theorem agree_of_agrees {st : Spec.Stubs} {src : List Nat}
+theorem agree_of_agrees {src : List Nat}
     {toks : List Spec.Tok} {r : Spec.Rule} {q f : Nat} {nodes : View}
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
     {res : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (h : Agrees st src toks r q f nodes res)
+    (h : Agrees src toks r q f nodes res)
     (hq : ∀ v hit, Means nodes hit.value v → Q (.val (.node v)) hit) :
-    Agree (fun n => Spec.run (Spec.grammar st) src toks n [] q r) f Q (nodes.Big) res := by
+    Agree (fun n => Spec.run Spec.pythonGrammar src toks n [] q r) f Q (nodes.Big) res := by
   match res, h with
   | .Ok none, h => exact ev_run h
   | .Ok (some hit), ⟨v, h1, h2⟩ => exact ⟨_, ev_run h1, hq v hit h2⟩
@@ -126,19 +126,19 @@ theorem agree_of_agrees {st : Spec.Stubs} {src : List Nat}
   | .Err (.TooDeep _), h => exact run_none_of_parseRule h
   | .Err .TooLarge, h => exact h
 
-theorem round_of_agree {st : Spec.Stubs} {src : List Nat}
+theorem round_of_agree {src : List Nat}
     {toks : List Spec.Tok} {r : Spec.Rule} {p f : Nat} {b : Spec.Res Spec.Value}
     {nodes : View} {C : Nat → Option (Spec.Res Spec.Value)}
     {res : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (hC : ∀ n, roundOf st src toks r p n b = (C n).map (Spec.ruleRes (Spec.grammar st) src toks r p))
-    (h : Agree C f (fun t hit => ∃ v, (Spec.grammar st).action src toks r p hit.«end».val t = .node v ∧
+    (hC : ∀ n, roundOf src toks r p n b = (C n).map (Spec.ruleRes Spec.pythonGrammar src toks r p))
+    (h : Agree C f (fun t hit => ∃ v, Spec.pythonGrammar.action src toks r p hit.«end».val t = .node v ∧
       Means nodes hit.value v) (nodes.Big) res) :
-    RoundAgrees (roundOf st src toks r p) b f nodes res := by
+    RoundAgrees (roundOf src toks r p) b f nodes res := by
   have ev : ∀ {x}, Eventually C x →
-      Eventually (fun n => roundOf st src toks r p n b) (Spec.ruleRes (Spec.grammar st) src toks r p x) := by
+      Eventually (fun n => roundOf src toks r p n b) (Spec.ruleRes Spec.pythonGrammar src toks r p x) := by
     intro x hx
     obtain ⟨n₀, hn⟩ := hx
-    exact ⟨n₀, fun n h => by show roundOf st src toks r p n b = _; rw [hC n, hn n h]; rfl⟩
+    exact ⟨n₀, fun n h => by show roundOf src toks r p n b = _; rw [hC n, hn n h]; rfl⟩
   match res, h with
   | .Ok none, h => exact ev h
   | .Ok (some hit), ⟨t, h1, v, h2, h3⟩ =>
@@ -148,7 +148,7 @@ theorem round_of_agree {st : Spec.Stubs} {src : List Nat}
     exact this
   | .Err (.InvalidSyntax _), h => exact ev h
   | .Err (.TooDeep _), h =>
-    show roundOf st src toks r p f b = none
+    show roundOf src toks r p f b = none
     rw [hC f, show C f = none from h]
     rfl
   | .Err .TooLarge, h => exact h
@@ -163,7 +163,7 @@ theorem execChoice_cons {R V : Type} [DecidableEq R] (src : List Nat) (toks : Li
   congr 1
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
   (p : Nat) (b : Spec.Res Spec.Value)
 
 def sumAlt (op : token.TokenKind) : Spec.Peg Spec.Rule := .seq [.ref .sum, .tok op, .ref .term]
@@ -171,36 +171,36 @@ def sumAlt (op : token.TokenKind) : Spec.Peg Spec.Rule := .seq [.ref .sum, .tok 
 def termAlt : Spec.Peg Spec.Rule := .seq [.ref .term]
 
 def sx (n : Nat) (e : Spec.Peg Spec.Rule) : Option (Spec.Res Spec.Value) :=
-  Spec.exec src toks (Spec.run (Spec.grammar st) src toks n [(.sum, p, b)]) [(.sum, p, b)] e p
+  Spec.exec src toks (Spec.run Spec.pythonGrammar src toks n [(.sum, p, b)]) [(.sum, p, b)] e p
 
-theorem sx_mono (e : Spec.Peg Spec.Rule) : Mono (fun n => sx st src toks p b n e) :=
-  fun n m h => Spec.exec_le src toks (fun q r' => Spec.run_le src toks (Spec.grammar st) n m h _ q r') _ e p
+theorem sx_mono (e : Spec.Peg Spec.Rule) : Mono (fun n => sx src toks p b n e) :=
+  fun n m h => Spec.exec_le src toks (fun q r' => Spec.run_le src toks Spec.pythonGrammar n m h _ q r') _ e p
 
 theorem term_drop (n q : Nat) :
-    Spec.run (Spec.grammar st) src toks n [(.sum, p, b)] q .term =
-      Spec.run (Spec.grammar st) src toks n [] q .term :=
-  Spec.run_drop src toks _ (by simp [Spec.Grammar.keep, grammar_leader, Spec.Rule.isStub, Spec.Rule.written,
+    Spec.run Spec.pythonGrammar src toks n [(.sum, p, b)] q .term =
+      Spec.run Spec.pythonGrammar src toks n [] q .term :=
+  Spec.run_drop src toks _ (by simp [Spec.Grammar.keep, grammar_leader, 
     Spec.Rule.leader]) q
 
-theorem sum_round (n : Nat) : roundOf st src toks .sum p n b =
-    ((sx st src toks p b n (sumAlt .Plus)).bind (chooseNext 0 ((sx st src toks p b n (sumAlt .Minus)).bind
-      (chooseNext 1 ((sx st src toks p b n termAlt).bind (chooseNext 2 (some .fail))))))).map
-      (Spec.ruleRes (Spec.grammar st) src toks .sum p) := by
-  simp only [roundOf, grammar_body, Spec.spine, Spec.Rule.written, Spec.Body.sum, Spec.Body.rule,
+theorem sum_round (n : Nat) : roundOf src toks .sum p n b =
+    ((sx src toks p b n (sumAlt .Plus)).bind (chooseNext 0 ((sx src toks p b n (sumAlt .Minus)).bind
+      (chooseNext 1 ((sx src toks p b n termAlt).bind (chooseNext 2 (some .fail))))))).map
+      (Spec.ruleRes Spec.pythonGrammar src toks .sum p) := by
+  simp only [roundOf, grammar_body, Spec.Rule.body, Spec.Body.sum, Spec.Body.rule,
     List.map, Spec.exec, execChoice_cons, sx, sumAlt, termAlt]
   rfl
 
 theorem sumAlt_fail (op : token.TokenKind) (n : Nat) :
-    sx st src toks p .fail n (sumAlt op) = some .fail := by
+    sx src toks p .fail n (sumAlt op) = some .fail := by
   simp [sx, sumAlt, Spec.exec, Spec.execSeq, Spec.seedFor]
 
 theorem sumAlt_no (op : token.TokenKind) (n q : Nat) (t : Spec.PTree Spec.Value)
-    (hk : Spec.kindAt toks q ≠ some op) : sx st src toks p (.ok t q) n (sumAlt op) = some .fail := by
+    (hk : Spec.kindAt toks q ≠ some op) : sx src toks p (.ok t q) n (sumAlt op) = some .fail := by
   simp [sx, sumAlt, Spec.exec, Spec.execSeq, Spec.seedFor, hk, Spec.Peg.isCut]
 
 theorem sumAlt_yes (op : token.TokenKind) (n q : Nat) (t : Spec.PTree Spec.Value)
-    (hk : Spec.kindAt toks q = some op) : sx st src toks p (.ok t q) n (sumAlt op) =
-      (Spec.run (Spec.grammar st) src toks n [] (q + 1) .term).bind
+    (hk : Spec.kindAt toks q = some op) : sx src toks p (.ok t q) n (sumAlt op) =
+      (Spec.run Spec.pythonGrammar src toks n [] (q + 1) .term).bind
         (tailRes (fun tr => .seq [t, .tok q, tr])) := by
   simp only [sx, sumAlt, Spec.exec, Spec.execSeq, Spec.seedFor, Spec.Peg.isCut]
   simp only [and_self, ↓reduceIte, Option.bind_some, Bool.or_false, List.nil_append,
@@ -208,29 +208,29 @@ theorem sumAlt_yes (op : token.TokenKind) (n q : Nat) (t : Spec.PTree Spec.Value
   rw [ite_eq_left_iff.mpr (fun h => absurd hk h)]
   congr 1
 
-theorem termAlt_exec (n : Nat) : sx st src toks p b n termAlt =
-    (Spec.run (Spec.grammar st) src toks n [] p .term).bind (tailRes (fun tr => .seq [tr])) := by
+theorem termAlt_exec (n : Nat) : sx src toks p b n termAlt =
+    (Spec.run Spec.pythonGrammar src toks n [] p .term).bind (tailRes (fun tr => .seq [tr])) := by
   simp only [sx, termAlt, Spec.exec, Spec.execSeq, Spec.seedFor]
   simp only [reduceCtorEq, false_and, ↓reduceIte, List.nil_append, term_drop]
   congr 1
 
 theorem sum_action_bin (q k : Nat) (l r : Spec.Node) (i : Nat) (op : tree.Operator)
     (hi : [tree.Operator.Add, tree.Operator.Sub][i]? = some op) :
-    (Spec.grammar st).action src toks .sum p q (.alt i (.seq [.val (.node l), .tok k, .val (.node r)])) =
+    Spec.pythonGrammar.action src toks .sum p q (.alt i (.seq [.val (.node l), .tok k, .val (.node r)])) =
       .node (.binOp l op r (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.binaryRule, hi,
+  simp [grammar_action, Spec.spineAction, Spec.binaryRule, hi,
     Spec.binary]
 
 theorem sum_action_term (q : Nat) (v : Spec.Node) :
-    (Spec.grammar st).action src toks .sum p q (.alt 2 (.seq [.val (.node v)])) = .node v := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.binaryRule,
+    Spec.pythonGrammar.action src toks .sum p q (.alt 2 (.seq [.val (.node v)])) = .node v := by
+  simp [grammar_action, Spec.spineAction, Spec.binaryRule,
     Spec.passOn]
 
 end
 
-def SumQ (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+def SumQ (src : List Nat) (toks : List Spec.Tok)
     (p : Nat) (nodes : View) (t : Spec.PTree Spec.Value) (hit : Hit tree.NodeId) : Prop :=
-  ∃ v, (Spec.grammar st).action src toks .sum p hit.«end».val t = .node v ∧ Means nodes hit.value v
+  ∃ v, Spec.pythonGrammar.action src toks .sum p hit.«end».val t = .node v ∧ Means nodes hit.value v
 
 theorem binop_means (l : View) (id left right : tree.NodeId) (op : tree.Operator)
     (range : text.TextRange) (lv rv : Spec.Node) (hid : id.val = l.nodes.length) (hl : Means l left lv)
@@ -343,21 +343,21 @@ theorem binary_right_sum (src : Slice U8) (s : Parser) (pos x : Usize) (which : 
     expression.binary_right src s pos x which = expression.parse_term src s pos x := by
   rcases hw with rfl | rfl <;> simp [expression.binary_right]
 
-theorem binary_sum_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem binary_sum_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (b : Spec.Res Spec.Value) (s : Parser) (pos x : Usize)
     (which : expression.Binary) (op : token.TokenKind) (bop : tree.Operator) (i : Nat)
     (hw : (which = .Add ∧ op = .Plus ∧ bop = .Add ∧ i = 0) ∨
       (which = .Subtract ∧ op = .Minus ∧ bop = .Sub ∧ i = 1))
     (hx : 0 < x.val) (he : EndsEof toks) (hr : Room toks) (hfit : SeedsFit .sum seeds pos.val)
     (hg : Good toks s) (hp : pos.val < toks.val.length) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds .Sum pos.val b) (viewOf s)
+    (hm : MemoCorrect (specSrc src) (specToks toks) (addSeed seeds .Sum pos.val b) (viewOf s)
       s.memo.val)
-    (hms : MemoSolid toks s.memo.val) (hT : RuleSpec st toks src .term expression.parse_term x) :
+    (hms : MemoSolid toks s.memo.val) (hT : RuleSpec toks src .term expression.parse_term x) :
     expression.binary src s pos x which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧
-      Solid toks r ∧ IfOk r (MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds .Sum pos.val b)
+      Solid toks r ∧ IfOk r (MemoCorrect (specSrc src) (specToks toks) (addSeed seeds .Sum pos.val b)
         (viewOf s') s'.memo.val ∧ MemoSolid toks s'.memo.val) ∧
-      Agree (fun n => sx st (specSrc src) (specToks toks) pos.val b n (sumAlt op)) (x.val / 2)
-        (fun t hit => SumQ st (specSrc src) (specToks toks) pos.val (viewOf s') (.alt i t) hit)
+      Agree (fun n => sx (specSrc src) (specToks toks) pos.val b n (sumAlt op)) (x.val / 2)
+        (fun t hit => SumQ (specSrc src) (specToks toks) pos.val (viewOf s') (.alt i t) hit)
         (viewOf s').Big r ⦄ := by
   have ht := hg.1
   have hl : pos.val < s.memo.val.length := by rw [hml]; exact hp
@@ -391,7 +391,7 @@ theorem binary_sum_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
       step*
       subst_vars
       exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩,
-        eventually_const (fun n => sumAlt_fail st _ _ _ op n)⟩
+        eventually_const (fun n => sumAlt_fail _ _ _ op n)⟩
   · rw [hE] at hfits
     have hsol := hsolid node q hE
     obtain ⟨hn0, hpq, hqle⟩ := hfits
@@ -418,10 +418,10 @@ theorem binary_sum_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
       · rename_i hb
         obtain ⟨hlt, hk⟩ := hbb.mp hb
         have hk' := kindAt_of_at toks s q.val op ht hlt hk
-        have hF : (fun n => sx st (specSrc src) (specToks toks) pos.val (.ok (.val (.node lv)) q.val) n
-            (sumAlt op)) = fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (q.val + 1)
+        have hF : (fun n => sx (specSrc src) (specToks toks) pos.val (.ok (.val (.node lv)) q.val) n
+            (sumAlt op)) = fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (q.val + 1)
               .term).bind (tailRes (fun tr => .seq [.val (.node lv), .tok q.val, tr])) :=
-          funext (fun n => sumAlt_yes st _ _ _ op n q.val _ hk')
+          funext (fun n => sumAlt_yes _ _ _ op n q.val _ hk')
         have hnext := next_lt_at he ht hlt hk hne
         step as ⟨i1, hi1⟩
         rw [binary_right_sum src s i1 x which hw2]
@@ -474,13 +474,13 @@ theorem binary_sum_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
               · rw [hF]
                 exact eventually_bind (ev_run hsa) (eventually_const (fun _ => rfl))
               · refine ⟨.binOp lv bop rv (Spec.extra (specToks toks) pos.val right.«end».val),
-                  sum_action_bin st _ _ pos.val _ _ _ _ _ _ hbi, ?_⟩
+                  sum_action_bin _ _ pos.val _ _ _ _ _ _ hbi, ?_⟩
                 rw [extra_range toks pos.val right.«end».val hpl hel hs0 hs2, hn]
                 exact binop_means (viewOf s2) _ _ _ _ _ _ _ hid (hmv.grow g2.2) hmr
       · rename_i hb
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-        exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => sumAlt_no st _ _ _
+        exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => sumAlt_no _ _ _
           op n q.val _ (kindAt_of_not_at toks s q.val _ ht (fun h => hb (hbb.mpr h))))⟩
 
 theorem IfOk.and {T E : Type} {r : core.result.Result T E} {A B : Prop} (ha : IfOk r A) (hb : IfOk r B) :
@@ -489,31 +489,31 @@ theorem IfOk.and {T E : Type} {r : core.result.Result T E} {A B : Prop} (ha : If
   | Ok _ => exact ⟨ha, hb⟩
   | Err _ => trivial
 
-theorem round_sum_zero (st : Spec.Stubs) (src : List Nat)
+theorem round_sum_zero (src : List Nat)
     (toks : List Spec.Tok) (p : Nat) (b : Spec.Res Spec.Value) (hb : b = .fail ∨ ∃ t q, b = .ok t q) :
-    roundOf st src toks .sum p 0 b = none := by
+    roundOf src toks .sum p 0 b = none := by
   rw [sum_round]
-  have h3 : sx st src toks p b 0 termAlt = none := by rw [termAlt_exec]; rfl
-  have hr0 : ∀ q, Spec.run (Spec.grammar st) src toks 0 [] q .term = none := fun _ => rfl
+  have h3 : sx src toks p b 0 termAlt = none := by rw [termAlt_exec]; rfl
+  have hr0 : ∀ q, Spec.run Spec.pythonGrammar src toks 0 [] q .term = none := fun _ => rfl
   rcases hb with rfl | ⟨t, q, rfl⟩
   · simp [sumAlt_fail, chooseNext, h3]
   · by_cases hk1 : Spec.kindAt toks q = some .Plus
-    · simp [sumAlt_yes _ _ _ _ _ _ _ _ hk1, hr0]
+    · simp [sumAlt_yes _ _ _ _ _ _ _ hk1, hr0]
     · by_cases hk2 : Spec.kindAt toks q = some .Minus
-      · simp [sumAlt_no _ _ _ _ _ _ _ _ hk1, sumAlt_yes _ _ _ _ _ _ _ _ hk2, chooseNext, hr0]
-      · simp [sumAlt_no _ _ _ _ _ _ _ _ hk1, sumAlt_no _ _ _ _ _ _ _ _ hk2, chooseNext, h3]
+      · simp [sumAlt_no _ _ _ _ _ _ _ hk1, sumAlt_yes _ _ _ _ _ _ _ hk2, chooseNext, hr0]
+      · simp [sumAlt_no _ _ _ _ _ _ _ hk1, sumAlt_no _ _ _ _ _ _ _ hk2, chooseNext, h3]
 
-theorem sum_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem sum_raw_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (b : Spec.Res Spec.Value) (s : Parser) (pos x : Usize)
     (he : EndsEof toks) (hr : Room toks) (hfit : SeedsFit .sum seeds pos.val)
     (hg : Good toks s) (hp : pos.val < toks.val.length) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds .Sum pos.val b) (viewOf s)
+    (hm : MemoCorrect (specSrc src) (specToks toks) (addSeed seeds .Sum pos.val b) (viewOf s)
       s.memo.val)
-    (hms : MemoSolid toks s.memo.val) (hT : RuleSpec st toks src .term expression.parse_term x) :
+    (hms : MemoSolid toks s.memo.val) (hT : RuleSpec toks src .term expression.parse_term x) :
     expression.sum_raw src s pos x ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧
-      Solid toks r ∧ IfOk r (MemoCorrect st (specSrc src) (specToks toks) (addSeed seeds .Sum pos.val b)
+      Solid toks r ∧ IfOk r (MemoCorrect (specSrc src) (specToks toks) (addSeed seeds .Sum pos.val b)
         (viewOf s') s'.memo.val ∧ MemoSolid toks s'.memo.val) ∧
-      RoundAgrees (roundOf st (specSrc src) (specToks toks) .sum pos.val) b (x.val / 2) (viewOf s') r ⦄ := by
+      RoundAgrees (roundOf (specSrc src) (specToks toks) .sum pos.val) b (x.val / 2) (viewOf s') r ⦄ := by
   have hl : pos.val < s.memo.val.length := by rw [hml]; exact hp
   have hseed := hm.2 pos.val hl .Sum
   simp only [addSeed, and_self, ↓reduceIte] at hseed
@@ -538,11 +538,11 @@ theorem sum_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
         refine ⟨hg, Grow.refl _, trivial, trivial, trivial, ?_⟩
-        show roundOf st (specSrc src) (specToks toks) .sum pos.val (x.val / 2) b = none
+        show roundOf (specSrc src) (specToks toks) .sum pos.val (x.val / 2) b = none
         rw [hx]
-        exact round_sum_zero st _ _ _ b hb
+        exact round_sum_zero _ _ _ b hb
   · have hx' : 0 < x.val := by scalar_tac
-    step with binary_sum_step st toks src seeds b s pos x .Add .Plus .Add 0 (Or.inl ⟨rfl, rfl, rfl, rfl⟩)
+    step with binary_sum_step toks src seeds b s pos x .Add .Plus .Add 0 (Or.inl ⟨rfl, rfl, rfl, rfl⟩)
       hx' he hr hfit hg hp hml hm hms hT as ⟨r1, s1, a1, a2, a3, a4, a5, a6⟩
     step as ⟨cf, hcf⟩
     cases cf with
@@ -554,7 +554,7 @@ theorem sum_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
         subst hcf
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-        exact ⟨a1, a2, trivial, trivial, trivial, round_of_agree (fun n => sum_round st _ _ _ _ n)
+        exact ⟨a1, a2, trivial, trivial, trivial, round_of_agree (fun n => sum_round _ _ _ _ n)
           (agree_first a6 (by simp [resErr]))⟩
     | Continue val =>
       simp only [unbranch] at hcf
@@ -562,11 +562,11 @@ theorem sum_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
       cases val with
       | some hit =>
         simp only [WP.spec_ok]
-        exact ⟨a1, a2, a3, a4, a5, round_of_agree (fun n => sum_round st _ _ _ _ n)
+        exact ⟨a1, a2, a3, a4, a5, round_of_agree (fun n => sum_round _ _ _ _ n)
           (agree_first a6 (by simp))⟩
       | none =>
         simp only []
-        step with binary_sum_step st toks src seeds b s1 pos x .Subtract .Minus .Sub 1
+        step with binary_sum_step toks src seeds b s1 pos x .Subtract .Minus .Sub 1
           (Or.inr ⟨rfl, rfl, rfl, rfl⟩) hx' he hr hfit a1 hp (by rw [a2.1]; exact hml) a5.1 a5.2 hT as
           ⟨r2, s2, b1, b2, b3, b4, b5, b6⟩
         step as ⟨cf1, hcf1⟩
@@ -580,7 +580,7 @@ theorem sum_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
             step*
             obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
             exact ⟨b1, a2.trans b2, trivial, trivial, trivial, round_of_agree
-              (fun n => sum_round st _ _ _ _ n) (agree_next (sx_mono st _ _ _ _ _) a6
+              (fun n => sum_round _ _ _ _ n) (agree_next (sx_mono _ _ _ _ _) a6
                 (agree_first b6 (by simp [resErr])))⟩
         | Continue val1 =>
           simp only [unbranch] at hcf1
@@ -588,41 +588,41 @@ theorem sum_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
           cases val1 with
           | some hit =>
             simp only [WP.spec_ok]
-            exact ⟨b1, a2.trans b2, b3, b4, b5, round_of_agree (fun n => sum_round st _ _ _ _ n)
-              (agree_next (sx_mono st _ _ _ _ _) a6 (agree_first b6 (by simp)))⟩
+            exact ⟨b1, a2.trans b2, b3, b4, b5, round_of_agree (fun n => sum_round _ _ _ _ n)
+              (agree_next (sx_mono _ _ _ _ _) a6 (agree_first b6 (by simp)))⟩
           | none =>
             simp only []
             step with hT (addSeed seeds .Sum pos.val b) s2 pos he
               (SeedsFit.add (rule := (.term : Spec.Rule)) _ hfit (by decide)) b1 hp
               (by rw [b2.1, a2.1]; exact hml) b5.1 b5.2 as ⟨r3, s3, hpost⟩
             obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := hpost
-            have hF3 : (fun n => sx st (specSrc src) (specToks toks) pos.val b n termAlt) = fun n =>
-                (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .term).bind
+            have hF3 : (fun n => sx (specSrc src) (specToks toks) pos.val b n termAlt) = fun n =>
+                (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val .term).bind
                   (tailRes (fun tr => .seq [tr])) :=
-              funext (fun n => termAlt_exec st _ _ _ b n)
+              funext (fun n => termAlt_exec _ _ _ b n)
             have hA3 := agree_tail (k := fun tr => .seq [tr])
-              (Q' := fun t hit => SumQ st (specSrc src) (specToks toks) pos.val (viewOf s3) (.alt 2 t) hit)
+              (Q' := fun t hit => SumQ (specSrc src) (specToks toks) pos.val (viewOf s3) (.alt 2 t) hit)
               (agree_of_agrees c6 (Q := fun t hit => ∃ v, t = .val (.node v) ∧ Means (viewOf s3) hit.value v)
                 (fun v _ h => ⟨v, rfl, h⟩))
-              (fun t hit ⟨v, htv, hmv⟩ => ⟨v, by rw [htv]; exact sum_action_term st _ _ _ _ v, hmv⟩)
+              (fun t hit ⟨v, htv, hmv⟩ => ⟨v, by rw [htv]; exact sum_action_term _ _ _ _ v, hmv⟩)
             rw [← hF3] at hA3
             exact ⟨c1, a2.trans (b2.trans c2), c3, c4, IfOk.and c5 c7, round_of_agree
-              (fun n => sum_round st _ _ _ _ n) (agree_next (sx_mono st _ _ _ _ _) a6
-                (agree_next (sx_mono st _ _ _ _ _) b6 (agree_last hA3)))⟩
+              (fun n => sum_round _ _ _ _ n) (agree_next (sx_mono _ _ _ _ _) a6
+                (agree_next (sx_mono _ _ _ _ _) b6 (agree_last hA3)))⟩
 
-theorem sum_dispatch (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem sum_dispatch (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (pos x : Usize) (he : EndsEof toks) (hr : Room toks)
     (hfit : SeedsFit .sum seeds pos.val) (hp : pos.val < toks.val.length)
-    (hT : RuleSpec st toks src .term expression.parse_term x) :
-    DispatchSpec st toks src seeds .Sum pos x := by
+    (hT : RuleSpec toks src .term expression.parse_term x) :
+    DispatchSpec toks src seeds .Sum pos x := by
   intro s b hg hml hm hms
   unfold memo_dispatch
-  exact sum_raw_step st toks src seeds b s pos x he hr hfit hg hp hml hm hms hT
+  exact sum_raw_step toks src seeds b s pos x he hr hfit hg hp hml hm hms hT
 
-theorem parse_sum_step (st : Spec.Stubs)
+theorem parse_sum_step 
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
-    (hT : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .term expression.parse_term c) :
-    RuleSpec st toks src .sum expression.parse_sum b := by
+    (hT : ∀ c, c.val + 1 = b.val → RuleSpec toks src .term expression.parse_term c) :
+    RuleSpec toks src .sum expression.parse_sum b := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold expression.parse_sum
   step with descend_full as ⟨r0, hr0⟩
@@ -638,10 +638,10 @@ theorem parse_sum_step (st : Spec.Stubs)
       simp only []
       have hfuel : (x.val + 1) / 2 = b.val / 2 := by rw [hx]
       rw [← hfuel]
-      exact left_recursive_step st toks src seeds .Sum s pos x rfl
-        (by simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, specRule,
+      exact left_recursive_step toks src seeds .Sum s pos x rfl
+        (by simp [grammar_leftRec, specRule,
           Spec.Rule.leftRecursive])
-        hfit hg hp hml hm hms (sum_dispatch st toks src seeds pos x he hr hfit hp (hT x hx))
+        hfit hg hp hml hm hms (sum_dispatch toks src seeds pos x he hr hfit hp (hT x hx))
   · cases cf with
     | Continue y => simp [unbranch] at hcf
     | Break e =>
@@ -654,6 +654,6 @@ theorem parse_sum_step (st : Spec.Stubs)
         subst r1_post
         refine ⟨hg, Grow.refl s, trivial, trivial, trivial, ?_, trivial⟩
         simp only [resErr, Agrees, hb0, Nat.zero_div]
-        exact parseRule_zero st _ _ _ _
+        exact parseRule_zero _ _ _ _
 
 end seedbed_python.parser

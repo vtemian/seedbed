@@ -340,12 +340,12 @@ theorem SeedsFit.add {rule : Spec.Rule} {seeds : Seeds} {pos : Nat} {m : Memoize
     · exact Or.inl hi
     · exact Or.inr ⟨hi, Nat.lt_trans hr hk⟩
 
-def RulePost (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+def RulePost (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (rule : Spec.Rule) (pos : Usize) (fuel : Nat) (s : Parser)
     (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) (s' : Parser) : Prop :=
   Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧ Solid toks r ∧
-    IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
-    Agrees st (specSrc src) (specToks toks) rule pos.val fuel (viewOf s') r ∧
+    IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
+    Agrees (specSrc src) (specToks toks) rule pos.val fuel (viewOf s') r ∧
     IfOk r (MemoSolid toks s'.memo.val)
 
 def EndsEof (toks : alloc.vec.Vec token.Token) : Prop :=
@@ -361,11 +361,11 @@ theorem next_lt_at {toks : alloc.vec.Vec token.Token} {s : Parser} (he : EndsEof
   subst hp
   exact hne (hk ▸ hl)
 
-def RuleSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+def RuleSpec (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (rule : Spec.Rule) (f : RuleFn) (b : Usize) : Prop :=
   ∀ seeds s pos, EndsEof toks → SeedsFit rule seeds pos.val → Good toks s →
-    pos.val < toks.val.length → s.memo.val.length = toks.val.length → MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+    pos.val < toks.val.length → s.memo.val.length = toks.val.length → MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
-    f src s pos b ⦃ r s' => RulePost st toks src seeds rule pos (b.val / 2) s r s' ⦄
+    f src s pos b ⦃ r s' => RulePost toks src seeds rule pos (b.val / 2) s r s' ⦄
 
 end seedbed_python.parser

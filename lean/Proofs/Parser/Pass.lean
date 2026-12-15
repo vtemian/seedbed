@@ -4,13 +4,13 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem spec_pass_stmt (st : Spec.Stubs) (src : List Nat)
+theorem spec_pass_stmt (src : List Nat)
     (toks : List Spec.Tok) (n p : Nat) :
-    Spec.parseRule (Spec.grammar st) src toks (n + 1) .pass_stmt p =
+    Spec.parseRule Spec.pythonGrammar src toks (n + 1) .pass_stmt p =
       some (if Spec.kindAt toks p = some .KwPass
         then .matched (.node (.pass (Spec.extra toks p (p + 1)))) (p + 1) else .noMatch) := by
   by_cases h : Spec.kindAt toks p = some .KwPass <;>
-    simp [Spec.parseRule, Spec.run_succ, Spec.grammar, Spec.spine, Spec.Rule.written, Spec.Rule.isStub,
+    simp [Spec.parseRule, Spec.run_succ, Spec.pythonGrammar, Spec.Rule.body,
       Spec.Rule.leftRecursive, Spec.Body.pass_stmt, Spec.Body.rule, Spec.exec, Spec.execChoice,
       Spec.execSeq, Spec.ruleRes, Spec.spineAction, Spec.passAction, Spec.Res.outcome,
       h]
@@ -103,19 +103,19 @@ theorem extra_pass (toks : alloc.vec.Vec token.Token) (p : Nat) (hp : p < toks.v
   rw [Spec.extra_of_solid hq (by simp [specTok, hk, Spec.isLayoutKind])]
   simp [Spec.startOf, specToks, specTok, specSpan, hp]
 
-theorem pass_ans (st : Spec.Stubs) (src : List Nat)
+theorem pass_ans (src : List Nat)
     (toks : List Spec.Tok) (p : Nat) :
-    SpecAns st src toks .pass_stmt p (if Spec.kindAt toks p = some .KwPass
+    SpecAns src toks .pass_stmt p (if Spec.kindAt toks p = some .KwPass
       then .matched (.node (.pass (Spec.extra toks p (p + 1)))) (p + 1) else .noMatch) :=
-  SpecAns.of_fuel (spec_pass_stmt st src toks 0 p)
+  SpecAns.of_fuel (spec_pass_stmt src toks 0 p)
 
-theorem parse_pass_stmt_spec (st : Spec.Stubs)
+theorem parse_pass_stmt_spec 
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser) (pos b : Usize)
     (seeds : Seeds) (hg : Good toks s) (hr : Room toks)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val) :
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val) :
     statement.parse_pass_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ s'.memo = s.memo ∧
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
-      Agrees st (specSrc src) (specToks toks) .pass_stmt pos.val (b.val / 2) (viewOf s') r ⦄ := by
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      Agrees (specSrc src) (specToks toks) .pass_stmt pos.val (b.val / 2) (viewOf s') r ⦄ := by
   have ht := hg.1
   unfold statement.parse_pass_stmt
   step with descend_exact as ⟨r, hr0⟩
@@ -134,7 +134,7 @@ theorem parse_pass_stmt_spec (st : Spec.Stubs)
         step as ⟨i, hi⟩
         unfold action.finish
         step with add_node_next toks s (.Stmt .Pass) pos i hg hr hlt hi as ⟨r2, s2, g1, g2, g3, g4⟩
-        have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val := by
+        have hm2 : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val := by
           rw [g3]; exact hm.grow g2.2
         rcases g4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hn⟩
         · step*
@@ -169,7 +169,7 @@ theorem parse_pass_stmt_spec (st : Spec.Stubs)
                simp only [unbranch, core.result.Result.Ok.injEq] at cf_post
                subst cf_post
                subst r1_post
-               have ha := pass_ans st (specSrc src) (specToks toks) pos.val
+               have ha := pass_ans (specSrc src) (specToks toks) pos.val
                simp only [hk', ↓reduceIte] at ha
                refine ⟨.pass (Spec.extra (specToks toks) pos.val (pos.val + 1)), ?_, ?_⟩
                · rw [hi]; exact ha
@@ -194,7 +194,7 @@ theorem parse_pass_stmt_spec (st : Spec.Stubs)
           simp [hl] at ht1
           rw [ht1]
           exact ht2
-        have ha := pass_ans st (specSrc src) (specToks toks) pos.val
+        have ha := pass_ans (specSrc src) (specToks toks) pos.val
         simp only [hk', ↓reduceIte] at ha
         subst r1_post
         exact ha
@@ -212,6 +212,6 @@ theorem parse_pass_stmt_spec (st : Spec.Stubs)
         subst r1_post
         have hb' : b.val = 0 := hb0
         simp only [resErr, Agrees, hb', Nat.zero_div]
-        exact parseRule_zero st _ _ _ _
+        exact parseRule_zero _ _ _ _
 
 end seedbed_python.parser

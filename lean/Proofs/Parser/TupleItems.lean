@@ -31,31 +31,31 @@ theorem seq_insert_in_front_content (first : tree.NodeId) (rest : Slice tree.Nod
   step with seq_extend_content v rest (by rw [hv]; simp only [List.length_singleton]; scalar_tac) as ⟨w, hw⟩
   simp [hw, hv]
 
-def TIAgree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (q f : Nat) (nodes : View) :
+def TIAgree (toks : alloc.vec.Vec token.Token) (src : Slice U8) (q f : Nat) (nodes : View) :
     core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError → Prop
-  | .Ok none => Eventually (fun n => SQ st (specSrc src) (specToks toks) n tiItems [] q) .fail
+  | .Ok none => Eventually (fun n => SQ (specSrc src) (specToks toks) n tiItems [] q) .fail
   | .Ok (some hit) => q < hit.«end».val ∧
-      ((∃ y c, Eventually (fun n => SQ st (specSrc src) (specToks toks) n tiItems [] q)
+      ((∃ y c, Eventually (fun n => SQ (specSrc src) (specToks toks) n tiItems [] q)
           (.ok (.seq [.val (.node y), .tok c, .opt none]) hit.«end».val) ∧
           MeansAll nodes hit.value.val [y]) ∨
-       (∃ y zs c, Eventually (fun n => SQ st (specSrc src) (specToks toks) n tiItems [] q)
+       (∃ y zs c, Eventually (fun n => SQ (specSrc src) (specToks toks) n tiItems [] q)
           (.ok (.seq [.val (.node y), .tok c, .opt (some (.val (.nodes zs)))]) hit.«end».val) ∧
           MeansAll nodes hit.value.val (y :: zs)))
-  | .Err e => Agree (fun n => SQ st (specSrc src) (specToks toks) n tiItems [] q) f (fun _ _ => True)
+  | .Err e => Agree (fun n => SQ (specSrc src) (specToks toks) n tiItems [] q) f (fun _ _ => True)
       nodes.Big (.Err e)
 
-theorem tuple_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
+theorem tuple_items_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
-    (hS : RuleSpec st toks src .star_named_expression expression.parse_star_named_expression x)
-    (hL : ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions x)
+    (hS : RuleSpec toks src .star_named_expression expression.parse_star_named_expression x)
+    (hL : ListSpec toks src .star_named_expressions expression.parse_star_named_expressions x)
     (seeds : Seeds) (s : Parser) (q : Usize) (he : EndsEof toks)
     (hfit : SeedsFit .star_named_expression seeds q.val) (hg : Good toks s) (hq : q.val < toks.val.length)
     (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     expression.tuple_items src s q x ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
-        MemoSolid toks s'.memo.val) ∧ TIAgree st toks src q.val f (viewOf s') r ⦄ := by
+      IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+        MemoSolid toks s'.memo.val) ∧ TIAgree toks src q.val f (viewOf s') r ⦄ := by
   unfold expression.tuple_items
   step with hS seeds s q he hfit hg hq hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
@@ -69,7 +69,7 @@ theorem tuple_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
       subst hcf
       step*
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-      exact ⟨g1, g2, trivial, lcn_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+      exact ⟨g1, g2, trivial, lcn_err toks src _ _ _ _ hf _ _ _ _ g6⟩
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -78,7 +78,7 @@ theorem tuple_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
-      exact ⟨g1, g2, ⟨g5, g7⟩, ev_ref_fail st _ _ .star_named_expression [.tok .Comma, .opt (.ref .star_named_expressions)]
+      exact ⟨g1, g2, ⟨g5, g7⟩, ev_ref_fail _ _ .star_named_expression [.tok .Comma, .opt (.ref .star_named_expressions)]
         [] q.val (ev_run g6)⟩
     | some first =>
       simp only []
@@ -108,9 +108,9 @@ theorem tuple_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
             step*
             obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
             refine ⟨c1, g2.trans c2, trivial, ?_⟩
-            exact lift_ref_tok st _ _ .star_named_expression .Comma [.opt (.ref .star_named_expressions)] [] q.val
+            exact lift_ref_tok _ _ .star_named_expression .Comma [.opt (.ref .star_named_expressions)] [] q.val
               first.«end».val (.val (.node y)) f (ev_run hsa) hk1'
-              (lco_err st toks src _ _ _ _ hf _ _ _ _ c6)
+              (lco_err toks src _ _ _ _ hf _ _ _ _ c6)
         | Continue val1 =>
           simp only [unbranch] at hcf1
           subst hcf1
@@ -122,9 +122,9 @@ theorem tuple_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
             obtain rfl := ‹_ = core.result.Result.Ok (some _)›
             refine ⟨c1, g2.trans c2, ⟨c5, c7⟩, by scalar_tac, Or.inl ⟨y, first.«end».val, ?_, ?_⟩⟩
             · simp only [hi']
-              exact lift_ref_tok_ev st _ _ .star_named_expression .Comma [.opt (.ref .star_named_expressions)] []
+              exact lift_ref_tok_ev _ _ .star_named_expression .Comma [.opt (.ref .star_named_expressions)] []
                 q.val first.«end».val (.val (.node y)) (ev_run hsa) hk1'
-                (opt_ref_fail st _ _ .star_named_expressions [] ([] ++ [.val (.node y), .tok first.«end».val])
+                (opt_ref_fail _ _ .star_named_expressions [] ([] ++ [.val (.node y), .tok first.«end».val])
                   (first.«end».val + 1) (ev_run c6) (eventually_const (fun n => by simp [SQ_nil])))
             · simp only [hv]
               exact MeansAll.single (hmv.grow c2.2)
@@ -142,9 +142,9 @@ theorem tuple_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
             step*
             obtain rfl := ‹_ = core.result.Result.Ok (some _)›
             refine ⟨c1, g2.trans c2, ⟨c5, c7⟩, by scalar_tac, Or.inr ⟨y, zs, first.«end».val, ?_, ?_⟩⟩
-            · exact lift_ref_tok_ev st _ _ .star_named_expression .Comma [.opt (.ref .star_named_expressions)] []
+            · exact lift_ref_tok_ev _ _ .star_named_expression .Comma [.opt (.ref .star_named_expressions)] []
                 q.val first.«end».val (.val (.node y)) (ev_run hsa) hk1'
-                (opt_ref_ok st _ _ .star_named_expressions [] ([] ++ [.val (.node y), .tok first.«end».val])
+                (opt_ref_ok _ _ .star_named_expressions [] ([] ++ [.val (.node y), .tok first.«end».val])
                   (first.«end».val + 1) rest.«end».val (.val (.nodes zs)) (ev_run hsa2)
                   (eventually_const (fun n => by simp [SQ_nil])))
             · have hc := MeansAll.cons2 (hmv.grow c2.2) hmv2
@@ -153,7 +153,7 @@ theorem tuple_items_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
         have hk1' := kindAt_of_not_at toks s1 first.«end».val .Comma g1.1 (fun h => hbb1 (hb1.mpr h))
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
-        exact ⟨g1, g2, ⟨g5, g7⟩, lift_ref_no st _ _ .star_named_expression .Comma
+        exact ⟨g1, g2, ⟨g5, g7⟩, lift_ref_no _ _ .star_named_expression .Comma
           [.opt (.ref .star_named_expressions)] [] q.val first.«end».val (.val (.node y)) (ev_run hsa) hk1'⟩
 
 end seedbed_python.parser

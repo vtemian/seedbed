@@ -6,30 +6,30 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_python.parser
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem SQ_nah (n : Nat) (k : token.TokenKind) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
-    SQ st src toks n (.notAhead (.tok k) :: rest) acc q =
-      if Spec.kindAt toks q = some k then some .fail else SQ st src toks n rest (acc ++ [.empty]) q := by
+    SQ src toks n (.notAhead (.tok k) :: rest) acc q =
+      if Spec.kindAt toks q = some k then some .fail else SQ src toks n rest (acc ++ [.empty]) q := by
   by_cases h : Spec.kindAt toks q = some k
   · simp [SQ, Spec.execSeq, Spec.exec, Spec.notAheadRes, h]
   · simp [SQ, Spec.execSeq, Spec.exec, Spec.notAheadRes, h, Spec.Peg.isCut]
 
 theorem SQ_optnever (n : Nat) (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
-    SQ st src toks n [.opt Spec.Peg.never] acc q = some (.ok (.seq (acc ++ [.opt none])) q) := by
+    SQ src toks n [.opt Spec.Peg.never] acc q = some (.ok (.seq (acc ++ [.opt none])) q) := by
   simp [SQ, Spec.execSeq, Spec.exec, Spec.Peg.never, Spec.optRes, Spec.execChoice]
 
 end
 
 section
-variable (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+variable (src : Slice U8) (toks : alloc.vec.Vec token.Token)
   (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
 
 theorem sq_plus_item (n : Nat) (q : Nat) :
-    SQ st (specSrc src) (specToks toks) n (.plus assignItem :: rest) acc q =
-      ((Spec.iterate (StepT st src toks n) (toks.val.length + 1) q []).map Spec.plusRes).bind
-        (plusKR st (specSrc src) (specToks toks) n rest acc) := by
+    SQ (specSrc src) (specToks toks) n (.plus assignItem :: rest) acc q =
+      ((Spec.iterate (StepT src toks n) (toks.val.length + 1) q []).map Spec.plusRes).bind
+        (plusKR (specSrc src) (specToks toks) n rest acc) := by
   have hl : (specToks toks).length = toks.val.length := by simp [specToks]
   simp only [SQ, Spec.execSeq, Spec.exec, hl]
   congr 1
@@ -37,45 +37,45 @@ theorem sq_plus_item (n : Nat) (q : Nat) :
   cases res <;> simp [plusKR, SQ, Spec.Peg.isCut]
 
 theorem plusT_fail (q e : Nat)
-    (h : IterAns (StepT st src toks) toks.val.length [] q (.ok (.list []) e)) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (.plus assignItem :: rest) acc q) .fail := by
+    (h : IterAns (StepT src toks) toks.val.length [] q (.ok (.list []) e)) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (.plus assignItem :: rest) acc q) .fail := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
   beta_reduce
   rw [sq_plus_item, hn n (toks.val.length + 1) hn' (by scalar_tac)]
   simp [Spec.plusRes, plusKR]
 
-theorem plusT_error (q : Nat) (h : IterAns (StepT st src toks) toks.val.length [] q .error) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (.plus assignItem :: rest) acc q) .error := by
+theorem plusT_error (q : Nat) (h : IterAns (StepT src toks) toks.val.length [] q .error) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (.plus assignItem :: rest) acc q) .error := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
   beta_reduce
   rw [sq_plus_item, hn n (toks.val.length + 1) hn' (by scalar_tac)]
   simp [Spec.plusRes, plusKR]
 
-theorem plusT_none (q f : Nat) (h : IterNone (StepT st src toks) f [] q) :
-    SQ st (specSrc src) (specToks toks) f (.plus assignItem :: rest) acc q = none := by
+theorem plusT_none (q f : Nat) (h : IterNone (StepT src toks) f [] q) :
+    SQ (specSrc src) (specToks toks) f (.plus assignItem :: rest) acc q = none := by
   rw [sq_plus_item, h (toks.val.length + 1)]
   rfl
 
 theorem plusT_agree (q e : Nat) (a : Spec.PTree Spec.Value) (rs : List (Spec.PTree Spec.Value)) (f : Nat)
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop} {L : Prop}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
-    (h : IterAns (StepT st src toks) toks.val.length [] q (.ok (.list (a :: rs)) e))
-    (hr : Agree (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list (a :: rs)]) e) f Q L r) :
-    Agree (fun n => SQ st (specSrc src) (specToks toks) n (.plus assignItem :: rest) acc q) f Q L r := by
-  have hmono : Mono (fun n => (Spec.iterate (StepT st src toks n) (toks.val.length + 1) q []).map
+    (h : IterAns (StepT src toks) toks.val.length [] q (.ok (.list (a :: rs)) e))
+    (hr : Agree (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list (a :: rs)]) e) f Q L r) :
+    Agree (fun n => SQ (specSrc src) (specToks toks) n (.plus assignItem :: rest) acc q) f Q L r := by
+  have hmono : Mono (fun n => (Spec.iterate (StepT src toks n) (toks.val.length + 1) q []).map
       Spec.plusRes) := fun n m hnm =>
-    Spec.Le.map _ (Spec.iterate_le (fun q' => cx_mono st (specSrc src) (specToks toks) q' assignItem n m hnm)
+    Spec.Le.map _ (Spec.iterate_le (fun q' => cx_mono (specSrc src) (specToks toks) q' assignItem n m hnm)
       _ _ (Nat.le_refl _) q [])
-  have hev : Eventually (fun n => (Spec.iterate (StepT st src toks n) (toks.val.length + 1) q []).map
+  have hev : Eventually (fun n => (Spec.iterate (StepT src toks n) (toks.val.length + 1) q []).map
       Spec.plusRes) (.ok (.list (a :: rs)) e) := by
     obtain ⟨n₀, hn⟩ := h
     refine ⟨n₀, fun n hn' => ?_⟩
     simp only [hn n (toks.val.length + 1) hn' (by scalar_tac), Option.map_some, Spec.plusRes]
-  have e : (fun n => SQ st (specSrc src) (specToks toks) n (.plus assignItem :: rest) acc q) = fun n =>
-      ((Spec.iterate (StepT st src toks n) (toks.val.length + 1) q []).map Spec.plusRes).bind
-        (plusKR st (specSrc src) (specToks toks) n rest acc) := funext (fun n => sq_plus_item st src toks rest acc n q)
+  have e : (fun n => SQ (specSrc src) (specToks toks) n (.plus assignItem :: rest) acc q) = fun n =>
+      ((Spec.iterate (StepT src toks n) (toks.val.length + 1) q []).map Spec.plusRes).bind
+        (plusKR (specSrc src) (specToks toks) n rest acc) := funext (fun n => sq_plus_item src toks rest acc n q)
   rw [e]
   exact agree_bind hmono hev (by simpa only [plusKR] using hr)
 
@@ -126,19 +126,19 @@ theorem chained_assignment_eq : statement.chained_assignment = chainBody := by
   unfold chainBody chainAfter chainTail refK
   rfl
 
-theorem chain_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem chain_tail_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (pos : Usize) (f : Nat) (items : alloc.vec.Vec tree.NodeId) (ids : List tree.NodeId)
     (acc' : List (Spec.PTree Spec.Value)) (value : Hit tree.NodeId) (vv : Spec.Node)
     (s2 : Parser) (hg : Good toks s2) (_hml : s2.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val)
     (hms : MemoSolid toks s2.memo.val) (hitems : items.val = ids)
     (hcol : CollectsT (viewOf s2) ids acc') (hmv : Means (viewOf s2) value.value vv)
     (hlo : pos.val < value.«end».val) (hle : value.«end».val ≤ toks.val.length)
     (hsol : SolidEnd toks value.«end».val) :
-    chainTail pos items value s2 ⦃ r s' => AltPost st toks src seeds pos
-      (fun n => kont st (specSrc src) (specToks toks) n
+    chainTail pos items value s2 ⦃ r s' => AltPost toks src seeds pos
+      (fun n => kont (specSrc src) (specToks toks) n
         [.notAhead (.tok .Equal), .opt Spec.Peg.never] [.list acc'] (.ok (.val (.node vv)) value.«end».val)) f
-      (fun nodes t hit' => ActQ st (specSrc src) (specToks toks) .assignment pos.val nodes (.alt 2 t) hit')
+      (fun nodes t hit' => ActQ (specSrc src) (specToks toks) .assignment pos.val nodes (.alt 2 t) hit')
       s2 r s' ⦄ := by
   have ht := hg.1
   unfold chainTail
@@ -177,20 +177,20 @@ theorem chain_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       have hgrow : (viewOf s2).Sub (viewOf s3) := by
         rw [e2]
         exact ⟨List.prefix_refl _, by simp, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
-      have hm4 : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s4) s4.memo.val := by
+      have hm4 : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s4) s4.memo.val := by
         rw [f3, g3]; exact (hm.grow (g2.2.trans f2.2))
       have hms4 : MemoSolid toks s4.memo.val := by rw [f3, g3]; exact hms
       rcases f4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hpl', hel, hn3⟩
       · exact ⟨f1, g2.trans f2, trivial, trivial, trivial, hlen⟩
       · obtain ⟨hs0, hs1, hs2⟩ := hsol
-        have hF : Eventually (fun n => kont st (specSrc src) (specToks toks) n
+        have hF : Eventually (fun n => kont (specSrc src) (specToks toks) n
             [.notAhead (.tok .Equal), .opt Spec.Peg.never] [.list acc'] (.ok (.val (.node vv)) value.«end».val))
             (.ok (.seq [.list acc', .val (.node vv), .empty, .opt none]) value.«end».val) :=
           eventually_const (fun n => by simp [kont, SQ_nah, SQ_optnever, hk'])
         refine ⟨f1, g2.trans f2, ⟨by scalar_tac, hle, by rw [viewOf_nodes hn3]; simp [hid]⟩,
           ⟨hs0, hs1, hs2⟩, ⟨hm4, hms4⟩, .seq [.list acc', .val (.node vv), .empty, .opt none], hF, ?_⟩
         refine ⟨.assign (Spec.firsts acc') vv (Spec.extra (specToks toks) pos.val value.«end».val), ?_, ?_⟩
-        · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.assignmentAction]
+        · simp [grammar_action, Spec.spineAction, Spec.assignmentAction]
         · rw [extra_range toks pos.val value.«end».val hpl' hel hs0 hs2, hn3]
           obtain ⟨K, hK⟩ := (hcol.grow hgrow).mapM
           obtain ⟨kv, hkv⟩ := hmv.grow hgrow

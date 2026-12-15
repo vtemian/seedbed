@@ -9,78 +9,78 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_python.parser
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem ev_soft (w : List Nat) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p : Nat) {x : Spec.Res Spec.Value}
     (hk : Spec.softAt src toks p w = true)
-    (h : Eventually (fun n => SQ st src toks n rest (acc ++ [.tok p]) (p + 1)) x) :
-    Eventually (fun n => SQ st src toks n (.soft w :: rest) acc p) x := by
+    (h : Eventually (fun n => SQ src toks n rest (acc ++ [.tok p]) (p + 1)) x) :
+    Eventually (fun n => SQ src toks n (.soft w :: rest) acc p) x := by
   simp only [SQ_soft, hk, ↓reduceIte]
   exact h
 
 theorem sq_soft_none (w : List Nat) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p f : Nat)
     (hk : Spec.softAt src toks p w = true)
-    (h : SQ st src toks f rest (acc ++ [.tok p]) (p + 1) = none) :
-    SQ st src toks f (.soft w :: rest) acc p = none := by
+    (h : SQ src toks f rest (acc ++ [.tok p]) (p + 1) = none) :
+    SQ src toks f (.soft w :: rest) acc p = none := by
   simp only [SQ_soft, hk, ↓reduceIte]
   exact h
 
 theorem ev_soft_no (w : List Nat) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p : Nat)
     (hk : Spec.softAt src toks p w = false) :
-    Eventually (fun n => SQ st src toks n (.soft w :: rest) acc p) .fail := by
+    Eventually (fun n => SQ src toks n (.soft w :: rest) acc p) .fail := by
   refine eventually_const (fun n => ?_)
   simp [SQ_soft, hk]
 
 end
 
-theorem agree_err_runL (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
+theorem agree_err_runL (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
     (q f f' : Nat) (hf : f ≤ f') (nodes : View)
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop} (e : error.ParseError)
-    (a : AgreesL st src toks N q f' nodes (.Err e)) :
-    Agree (fun n => Spec.run (Spec.grammar st) src toks n [] q N) f Q nodes.Big (.Err e) := by
+    (a : AgreesL src toks N q f' nodes (.Err e)) :
+    Agree (fun n => Spec.run Spec.pythonGrammar src toks n [] q N) f Q nodes.Big (.Err e) := by
   cases e with
   | InvalidSyntax o => exact ev_run a
-  | TooDeep o => exact run_none_of_parseRule (parseRule_none_le st _ _ hf a)
+  | TooDeep o => exact run_none_of_parseRule (parseRule_none_le _ _ hf a)
   | TooLarge => exact a
 
-theorem agree_none_runL (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
+theorem agree_none_runL (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
     (q : Nat) (f : Nat) (nodes : View)
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
-    (a : AgreesL st src toks N q f nodes (.Ok none)) :
-    Agree (fun n => Spec.run (Spec.grammar st) src toks n [] q N) f Q nodes.Big (.Ok none) :=
+    (a : AgreesL src toks N q f nodes (.Ok none)) :
+    Agree (fun n => Spec.run Spec.pythonGrammar src toks n [] q N) f Q nodes.Big (.Ok none) :=
   ev_run a
 
-theorem agree_err_run (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
+theorem agree_err_run (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
     (q f f' : Nat) (hf : f ≤ f') (nodes : View)
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop} (e : error.ParseError)
-    (a : Agrees st src toks N q f' nodes (.Err e)) :
-    Agree (fun n => Spec.run (Spec.grammar st) src toks n [] q N) f Q nodes.Big (.Err e) := by
+    (a : Agrees src toks N q f' nodes (.Err e)) :
+    Agree (fun n => Spec.run Spec.pythonGrammar src toks n [] q N) f Q nodes.Big (.Err e) := by
   cases e with
   | InvalidSyntax o => exact ev_run a
-  | TooDeep o => exact run_none_of_parseRule (parseRule_none_le st _ _ hf a)
+  | TooDeep o => exact run_none_of_parseRule (parseRule_none_le _ _ hf a)
   | TooLarge => exact a
 
-theorem agree_none_run (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
+theorem agree_none_run (src : List Nat) (toks : List Spec.Tok) (N : Spec.Rule)
     (q : Nat) (f : Nat) (nodes : View)
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
-    (a : Agrees st src toks N q f nodes (.Ok none)) :
-    Agree (fun n => Spec.run (Spec.grammar st) src toks n [] q N) f Q nodes.Big (.Ok none) :=
+    (a : Agrees src toks N q f nodes (.Ok none)) :
+    Agree (fun n => Spec.run Spec.pythonGrammar src toks n [] q N) f Q nodes.Big (.Ok none) :=
   ev_run a
 
-theorem olc_err_agrees (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
+theorem olc_err_agrees (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
     (q f f' : Nat) (hf : f ≤ f') (nodes : View) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
     (e : error.ParseError)
-    (a : Agrees st (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
-    Agree (fun n => SQ st (specSrc src) (specToks toks) n (.opt (.ref N) :: rest) acc q) f Q nodes.Big
+    (a : Agrees (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
+    Agree (fun n => SQ (specSrc src) (specToks toks) n (.opt (.ref N) :: rest) acc q) f Q nodes.Big
       (.Err e) := by
   cases e with
-  | InvalidSyntax o => exact optref_error_ev st _ _ N rest acc q (ev_run a)
+  | InvalidSyntax o => exact optref_error_ev _ _ N rest acc q (ev_run a)
   | TooDeep o =>
-    exact optref_none st _ _ N rest acc q f (run_none_of_parseRule (parseRule_none_le st _ _ hf a))
+    exact optref_none _ _ N rest acc q f (run_none_of_parseRule (parseRule_none_le _ _ hf a))
   | TooLarge => exact a
 
 theorem soft_next_lt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (he : EndsEof toks) (p : Nat)

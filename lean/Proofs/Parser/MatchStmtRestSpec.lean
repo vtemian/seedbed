@@ -4,20 +4,20 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem match_rest (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem match_rest (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (he : EndsEof toks) (x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (pos : Usize) (subject : Hit tree.NodeId) (hpe : pos.val < subject.«end».val)
     (hfit : SeedsFit .match_stmt seeds pos.val)
-    (hC : StmtSpec st toks src .case_block pattern.parse_case_block x)
+    (hC : StmtSpec toks src .case_block pattern.parse_case_block x)
     (sv : Spec.Node) (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (hsm : Means (viewOf s) subject.value sv) :
     matchRestM src s x pos subject ⦃ r s' =>
-      AltPostS st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n matchItems
+      AltPostS toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n matchItems
           [.tok pos.val, .val (.node sv)] subject.«end».val) f
-        (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .match_stmt pos.val nodes (.alt 0 t) hit)
+        (fun nodes t hit => ActQ (specSrc src) (specToks toks) .match_stmt pos.val nodes (.alt 0 t) hit)
         s r s' ⦄ := by
   have ht := hg.1
   unfold matchRestM
@@ -52,7 +52,7 @@ theorem match_rest (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
         have hf3 : first.val = subject.«end».val + 1 + 1 + 1 := by scalar_tac
         have hflt : first.val < toks.val.length := by scalar_tac
         unfold pattern.repeat_case_block
-        step with repeat_case_block_loop_step st toks src seeds hr he x f first hf
+        step with repeat_case_block_loop_step toks src seeds hr he x f first hf
           (fun e he' => SeedsFit.later hfit (by scalar_tac)) hC (toks.val.length - first.val + 1) s
           ⟨alloc.vec.Vec.new tree.NodeId, first⟩ [] (by simp only []; scalar_tac) (Nat.le_refl _) hflt
           (by unfold SeqL; simp [alloc.vec.Vec.new]; scalar_tac) hg hml hm hms as ⟨r2, s2, g1, g2, g3⟩
@@ -67,16 +67,16 @@ theorem match_rest (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
             step*
             obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
             refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-            refine agree_three st _ _ _ _ _ _ hk0 hk1 hk2 ?_
+            refine agree_three _ _ _ _ _ _ hk0 hk1 hk2 ?_
             cases e with
             | InvalidSyntax o =>
-              have g3' : IterAns (StepN st src toks .case_block) toks.val.length []
+              have g3' : IterAns (StepN src toks .case_block) toks.val.length []
                   (subject.«end».val + 1 + 1 + 1) .error := by rw [← hf3]; exact g3
-              exact ev_plus_err st src toks .case_block [.tok .Dedent] _ _ g3'
+              exact ev_plus_err src toks .case_block [.tok .Dedent] _ _ g3'
             | TooDeep o =>
-              have g3' : IterNone (StepN st src toks .case_block) f []
+              have g3' : IterNone (StepN src toks .case_block) f []
                   (subject.«end».val + 1 + 1 + 1) := by rw [← hf3]; exact g3
-              exact none_plus_here st src toks .case_block [.tok .Dedent] _ _ _ g3'
+              exact none_plus_here src toks .case_block [.tok .Dedent] _ _ _ g3'
             | TooLarge => exact g3
         | Continue q =>
           simp only [unbranch] at hcf2
@@ -99,10 +99,10 @@ theorem match_rest (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
             step*
             obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
             refine ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, ?_⟩
-            refine agree_three st _ _ _ _ _ _ hk0 hk1 hk2 ?_
+            refine agree_three _ _ _ _ _ _ hk0 hk1 hk2 ?_
             have hend : q.«end».val = subject.«end».val + 1 + 1 + 1 := c8 rfl
             rw [hend] at c10
-            exact ev_plus_empty st src toks .case_block [.tok .Dedent] _ _ _ (by simpa using c10)
+            exact ev_plus_empty src toks .case_block [.tok .Dedent] _ _ _ (by simpa using c10)
           · rename_i hne
             obtain ⟨a', rest, hacc⟩ : ∃ a' rest, acc' = a' :: rest := by
               cases acc' with
@@ -119,7 +119,7 @@ theorem match_rest (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
                 exact absurd h (by scalar_tac)
               · exact h
             have hltq := notEof_lt he hneof
-            have hI : IterAns (StepN st src toks .case_block) toks.val.length []
+            have hI : IterAns (StepN src toks .case_block) toks.val.length []
                 (subject.«end».val + 1 + 1 + 1) (.ok (.list (a' :: rest)) q.«end».val) := by
               simpa using c10
             step with at_kind_spec s2 q.«end» .Dedent
@@ -175,12 +175,12 @@ theorem match_rest (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
                       subst this
                       exact hkk4
                     exact ⟨hltq, by rw [hkt]; simp⟩
-                  · refine agree_three_ev st _ _ _ _ _ hk0 hk1 hk2 ?_
-                    refine ev_plus_ok st src toks .case_block _ _ _ _ _ _ _ hI ?_
-                    refine ev_tok_yes st _ _ _ _ _ _ hkD (eventually_const (fun n => ?_))
+                  · refine agree_three_ev _ _ _ _ _ hk0 hk1 hk2 ?_
+                    refine ev_plus_ok src toks .case_block _ _ _ _ _ _ _ hI ?_
+                    refine ev_tok_yes _ _ _ _ _ _ hkD (eventually_const (fun n => ?_))
                     have hi3' : i3.val = q.«end».val + 1 := hi3
                     simp [SQ_nil, hi3']
-                  · refine ⟨_, match_actions st (specSrc src) (specToks toks) pos.val i3.val pos.val
+                  · refine ⟨_, match_actions (specSrc src) (specToks toks) pos.val i3.val pos.val
                       subject.«end».val (subject.«end».val + 1) (subject.«end».val + 1 + 1) q.«end».val
                       sv _, ?_⟩
                     obtain ⟨k1, hk1'⟩ := hsm
@@ -213,24 +213,24 @@ theorem match_rest (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
               step*
               obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
               refine ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, ?_⟩
-              refine agree_three st _ _ _ _ _ _ hk0 hk1 hk2 ?_
-              exact ev_plus_ok st src toks .case_block _ _ _ _ _ _ _ hI (ev_tok_no st _ _ _ _ _ _ hkD)
+              refine agree_three _ _ _ _ _ _ hk0 hk1 hk2 ?_
+              exact ev_plus_ok src toks .case_block _ _ _ _ _ _ _ hI (ev_tok_no _ _ _ _ _ _ hkD)
       · rename_i hbt3
         have hk2 := kindAt_of_not_at toks s i2.val .Indent ht (fun h => hbt3 (hb3.mpr h))
         rw [hi2'] at hk2
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-        exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, ev_three_miss2 st _ _ _ _ _ hk0 hk1 hk2⟩
+        exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, ev_three_miss2 _ _ _ _ _ hk0 hk1 hk2⟩
     · rename_i hbt2
       have hk1 := kindAt_of_not_at toks s i1.val .Newline ht (fun h => hbt2 (hb2.mpr h))
       rw [hi1'] at hk1
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, ev_three_miss1 st _ _ _ _ _ hk0 hk1⟩
+      exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, ev_three_miss1 _ _ _ _ _ hk0 hk1⟩
   · rename_i hbt
     have hk0 := kindAt_of_not_at toks s subject.«end».val .Colon ht (fun h => hbt (hb1.mpr h))
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, ev_tok_no st _ _ _ _ _ _ hk0⟩
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, ev_tok_no _ _ _ _ _ _ hk0⟩
 
 end seedbed_python.parser

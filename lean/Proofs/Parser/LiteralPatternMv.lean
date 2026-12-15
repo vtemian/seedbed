@@ -29,16 +29,16 @@ def orElseMv (g rest : RuleFn) : RuleFn := fun src s pos x => do
         (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
     ok (r1, s1)
 
-theorem orElseMv_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem orElseMv_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R : Spec.Rule) (i : Nat) (pos x : Usize) (g rest : RuleFn) (F0 Fr : Nat → Option (Spec.Res Spec.Value))
     (f : Nat) (T : Spec.Node → Spec.PTree Spec.Value) (hr : Room toks) (hm0 : Mono F0)
-    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q (.alt i (T v)) =
+    (hact : ∀ q v, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q (.alt i (T v)) =
       .node (.matchValue v (Spec.extra (specToks toks) pos.val q)))
-    (h0 : AltSpec st toks src seeds pos g x F0 f (QV pos T))
-    (hrest : AltSpec st toks src seeds pos rest x Fr f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes t hit)) :
-    AltSpec st toks src seeds pos (orElseMv g rest) x (fun n => (F0 n).bind (chooseNext i (Fr n))) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes t hit) := by
+    (h0 : AltSpec toks src seeds pos g x F0 f (QV pos T))
+    (hrest : AltSpec toks src seeds pos rest x Fr f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) R pos.val nodes t hit)) :
+    AltSpec toks src seeds pos (orElseMv g rest) x (fun n => (F0 n).bind (chooseNext i (Fr n))) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) R pos.val nodes t hit) := by
   intro s hg hml hm hms
   unfold orElseMv
   step with h0 s hg hml hm hms as ⟨r1, s1, h1⟩
@@ -54,7 +54,7 @@ theorem orElseMv_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       step*
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-      exact agree_first (Q := fun t hit => ActQ st (specSrc src) (specToks toks) R pos.val (viewOf s1) t hit)
+      exact agree_first (Q := fun t hit => ActQ (specSrc src) (specToks toks) R pos.val (viewOf s1) t hit)
         (by cases e <;> exact g6) (by simp)
   | Continue val =>
     simp only [unbranch] at hcf

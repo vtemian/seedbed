@@ -13,23 +13,22 @@ def isUnaryKind (k : token.TokenKind) : Bool :=
   k = .Plus || k = .Minus || k = .Tilde
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
-theorem grammar_body (r : Spec.Rule) : (Spec.grammar st).body r = Spec.spine st.body r := rfl
+theorem grammar_body (r : Spec.Rule) : Spec.pythonGrammar.body r = r.body := rfl
 
 theorem grammar_leftRec (r : Spec.Rule) :
-    (Spec.grammar st).leftRec r = if r.isStub then st.leftRec r else r.leftRecursive := rfl
+    Spec.pythonGrammar.leftRec r = r.leftRecursive := rfl
 
 theorem grammar_leader (r : Spec.Rule) :
-    (Spec.grammar st).leader r = if r.isStub then st.leader r else r.leader := rfl
+    Spec.pythonGrammar.leader r = r.leader := rfl
 
 theorem grammar_action (r : Spec.Rule) (src : List Nat) (tk : List Spec.Tok) (p q : Nat) (t : Spec.PTree Spec.Value) :
-    (Spec.grammar st).action src tk r p q t =
-      if r.isStub then st.action src tk r p q t else Spec.spineAction src tk r p q t := rfl
+    Spec.pythonGrammar.action src tk r p q t = Spec.spineAction src tk r p q t := rfl
 
 macro "spec_unfold" : tactic => `(tactic| simp [Spec.parseRule, Spec.run_succ,
-  grammar_body, grammar_leftRec, grammar_action, Spec.spine, Spec.Rule.isStub,
-  Spec.Rule.leftRecursive, Spec.Rule.written, Spec.Body.factor, Spec.Body.rule,
+  grammar_body, grammar_leftRec, grammar_action,
+  Spec.Rule.leftRecursive, Spec.Rule.body, Spec.Body.factor, Spec.Body.rule,
   Spec.exec, Spec.execChoice, Spec.execSeq, Spec.ruleRes, Spec.spineAction, Spec.unaryRule,
   Spec.unary, Spec.passOn, Spec.Res.outcome, Spec.seedFor, Spec.Peg.isCut])
 
@@ -37,33 +36,33 @@ macro "spec_close" : tactic => `(tactic| (spec_unfold <;> simp [*] <;> try spec_
 
 theorem spec_factor_hit (n p : Nat) (k : token.TokenKind) (op : tree.UnaryOperator)
     (hop : UnaryAlt k op) (hk : Spec.kindAt toks p = some k) (v : Spec.Node) (q : Nat)
-    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor = some (.ok (.val (.node v)) q)) :
-    Spec.parseRule (Spec.grammar st) src toks (n + 1) .factor p =
+    (hres : Spec.run Spec.pythonGrammar src toks n [] (p + 1) .factor = some (.ok (.val (.node v)) q)) :
+    Spec.parseRule Spec.pythonGrammar src toks (n + 1) .factor p =
       some (.matched (.node (.unaryOp op v (Spec.extra toks p q))) q) := by
   cases k <;> cases op <;> simp only [UnaryAlt] at hop <;> spec_unfold <;> simp [hk, hres] <;>
     spec_unfold
 
 theorem spec_factor_err (n p : Nat) (k : token.TokenKind) (op : tree.UnaryOperator)
     (hop : UnaryAlt k op) (hk : Spec.kindAt toks p = some k)
-    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor = some .error) :
-    Spec.parseRule (Spec.grammar st) src toks (n + 1) .factor p = some .error := by
+    (hres : Spec.run Spec.pythonGrammar src toks n [] (p + 1) .factor = some .error) :
+    Spec.parseRule Spec.pythonGrammar src toks (n + 1) .factor p = some .error := by
   cases k <;> cases op <;> simp only [UnaryAlt] at hop <;> spec_unfold <;> simp [hk, hres] <;>
     spec_unfold
 
 theorem spec_factor_none (n p : Nat) (k : token.TokenKind) (op : tree.UnaryOperator)
     (hop : UnaryAlt k op) (hk : Spec.kindAt toks p = some k)
-    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor = none) :
-    Spec.parseRule (Spec.grammar st) src toks (n + 1) .factor p = none := by
+    (hres : Spec.run Spec.pythonGrammar src toks n [] (p + 1) .factor = none) :
+    Spec.parseRule Spec.pythonGrammar src toks (n + 1) .factor p = none := by
   cases k <;> cases op <;> simp only [UnaryAlt] at hop <;> spec_unfold <;> simp [hk, hres]
 
 theorem spec_factor_fail (n p : Nat) (k : token.TokenKind) (op : tree.UnaryOperator)
     (hop : UnaryAlt k op) (hk : Spec.kindAt toks p = some k)
-    (hres : Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor = some .fail) :
-    Spec.parseRule (Spec.grammar st) src toks (n + 1) .factor p =
-      Spec.parseRule (Spec.grammar st) src toks n .power p := by
+    (hres : Spec.run Spec.pythonGrammar src toks n [] (p + 1) .factor = some .fail) :
+    Spec.parseRule Spec.pythonGrammar src toks (n + 1) .factor p =
+      Spec.parseRule Spec.pythonGrammar src toks n .power p := by
   cases k <;> cases op <;> simp only [UnaryAlt] at hop
   all_goals
-    cases hpw : Spec.run (Spec.grammar st) src toks n [] p .power with
+    cases hpw : Spec.run Spec.pythonGrammar src toks n [] p .power with
     | none => spec_close
     | some r =>
       have hs := run_shaped _ _ _ _ _ _ _ _ hpw
@@ -74,13 +73,13 @@ theorem spec_factor_fail (n p : Nat) (k : token.TokenKind) (op : tree.UnaryOpera
 
 theorem spec_factor_plain (n p : Nat)
     (hk : ∀ k op, UnaryAlt k op → Spec.kindAt toks p ≠ some k) :
-    Spec.parseRule (Spec.grammar st) src toks (n + 1) .factor p =
-      Spec.parseRule (Spec.grammar st) src toks n .power p := by
+    Spec.parseRule Spec.pythonGrammar src toks (n + 1) .factor p =
+      Spec.parseRule Spec.pythonGrammar src toks n .power p := by
   have h1 := hk .Plus .UAdd trivial
   have h2 := hk .Minus .USub trivial
   have h3 := hk .Tilde .Invert trivial
   clear hk
-  cases hpw : Spec.run (Spec.grammar st) src toks n [] p .power with
+  cases hpw : Spec.run Spec.pythonGrammar src toks n [] p .power with
   | none => spec_close
   | some r =>
     have hs := run_shaped _ _ _ _ _ _ _ _ hpw
@@ -94,26 +93,26 @@ theorem succ_of_le {n₀ n : Nat} (h : n₀ + 1 ≤ n) : ∃ m, n = m + 1 ∧ n�
 
 theorem ans_factor_hit (p : Nat) (k : token.TokenKind) (op : tree.UnaryOperator)
     (hop : UnaryAlt k op) (hk : Spec.kindAt toks p = some k) (v : Spec.Node) (q : Nat)
-    (h : SpecAns st src toks .factor (p + 1) (.matched (.node v) q)) :
-    SpecAns st src toks .factor p (.matched (.node (.unaryOp op v (Spec.extra toks p q))) q) := by
+    (h : SpecAns src toks .factor (p + 1) (.matched (.node v) q)) :
+    SpecAns src toks .factor p (.matched (.node (.unaryOp op v (Spec.extra toks p q))) q) := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀ + 1, fun n hn' => ?_⟩
   obtain ⟨m, rfl, hm⟩ := succ_of_le hn'
-  exact spec_factor_hit st src toks m p k op hop hk v q (run_of_parseRule (hn m hm))
+  exact spec_factor_hit src toks m p k op hop hk v q (run_of_parseRule (hn m hm))
 
 theorem ans_factor_err (p : Nat) (k : token.TokenKind) (op : tree.UnaryOperator)
     (hop : UnaryAlt k op) (hk : Spec.kindAt toks p = some k)
-    (h : SpecAns st src toks .factor (p + 1) .error) :
-    SpecAns st src toks .factor p .error := by
+    (h : SpecAns src toks .factor (p + 1) .error) :
+    SpecAns src toks .factor p .error := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀ + 1, fun n hn' => ?_⟩
   obtain ⟨m, rfl, hm⟩ := succ_of_le hn'
-  exact spec_factor_err st src toks m p k op hop hk (run_of_parseRule (hn m hm))
+  exact spec_factor_err src toks m p k op hop hk (run_of_parseRule (hn m hm))
 
 theorem parseRule_none_le {n m : Nat} {r : Spec.Rule} {p : Nat} (hnm : n ≤ m)
-    (h : Spec.parseRule (Spec.grammar st) src toks m r p = none) :
-    Spec.parseRule (Spec.grammar st) src toks n r p = none := by
-  cases hn : Spec.parseRule (Spec.grammar st) src toks n r p with
+    (h : Spec.parseRule Spec.pythonGrammar src toks m r p = none) :
+    Spec.parseRule Spec.pythonGrammar src toks n r p = none := by
+  cases hn : Spec.parseRule Spec.pythonGrammar src toks n r p with
   | none => rfl
   | some o =>
     rw [Spec.parseRule_mono src toks _ hnm hn] at h
@@ -121,36 +120,36 @@ theorem parseRule_none_le {n m : Nat} {r : Spec.Rule} {p : Nat} (hnm : n ≤ m)
 
 theorem factor_reduce (p : Nat)
     (hF : ∀ k op, UnaryAlt k op → Spec.kindAt toks p ≠ some k ∨
-      (Spec.kindAt toks p = some k ∧ SpecAns st src toks .factor (p + 1) .noMatch)) :
-    (∀ n, Spec.parseRule (Spec.grammar st) src toks n .power p = none →
-      Spec.parseRule (Spec.grammar st) src toks (n + 1) .factor p = none) ∧
-    (∃ n₀, ∀ n, n₀ ≤ n → Spec.parseRule (Spec.grammar st) src toks (n + 1) .factor p =
-      Spec.parseRule (Spec.grammar st) src toks n .power p) := by
+      (Spec.kindAt toks p = some k ∧ SpecAns src toks .factor (p + 1) .noMatch)) :
+    (∀ n, Spec.parseRule Spec.pythonGrammar src toks n .power p = none →
+      Spec.parseRule Spec.pythonGrammar src toks (n + 1) .factor p = none) ∧
+    (∃ n₀, ∀ n, n₀ ≤ n → Spec.parseRule Spec.pythonGrammar src toks (n + 1) .factor p =
+      Spec.parseRule Spec.pythonGrammar src toks n .power p) := by
   by_cases hk : ∃ k op, UnaryAlt k op ∧ Spec.kindAt toks p = some k
   · obtain ⟨k, op, hop, hkk⟩ := hk
     rcases hF k op hop with hne | ⟨_, n₀, hn₀⟩
     · exact absurd hkk hne
-    · have hfail : ∀ n, n₀ ≤ n → Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor = some .fail :=
+    · have hfail : ∀ n, n₀ ≤ n → Spec.run Spec.pythonGrammar src toks n [] (p + 1) .factor = some .fail :=
         fun n hn => run_of_parseRule (hn₀ n hn)
-      refine ⟨fun n hpw => ?_, n₀, fun n hn => spec_factor_fail st src toks n p k op hop hkk (hfail n hn)⟩
-      cases hr : Spec.run (Spec.grammar st) src toks n [] (p + 1) .factor with
-      | none => exact spec_factor_none st src toks n p k op hop hkk hr
+      refine ⟨fun n hpw => ?_, n₀, fun n hn => spec_factor_fail src toks n p k op hop hkk (hfail n hn)⟩
+      cases hr : Spec.run Spec.pythonGrammar src toks n [] (p + 1) .factor with
+      | none => exact spec_factor_none src toks n p k op hop hkk hr
       | some r =>
         have h1 := Spec.run_mono src toks _ (Nat.le_max_left n n₀) hr
         have h2 := hfail (max n n₀) (Nat.le_max_right n n₀)
         rw [h1] at h2
         cases h2
-        rw [spec_factor_fail st src toks n p k op hop hkk hr]
+        rw [spec_factor_fail src toks n p k op hop hkk hr]
         exact hpw
   · have hk' : ∀ k op, UnaryAlt k op → Spec.kindAt toks p ≠ some k :=
       fun k op hop h => hk ⟨k, op, hop, h⟩
-    exact ⟨fun n hpw => by rw [spec_factor_plain st src toks n p hk']; exact hpw, 0,
-      fun n _ => spec_factor_plain st src toks n p hk'⟩
+    exact ⟨fun n hpw => by rw [spec_factor_plain src toks n p hk']; exact hpw, 0,
+      fun n _ => spec_factor_plain src toks n p hk'⟩
 
 theorem ans_shift {r r' : Spec.Rule} {p : Nat} {o : Spec.Outcome Spec.Value}
-    (h : ∃ n₀, ∀ n, n₀ ≤ n → Spec.parseRule (Spec.grammar st) src toks (n + 1) r p =
-      Spec.parseRule (Spec.grammar st) src toks n r' p)
-    (ha : SpecAns st src toks r' p o) : SpecAns st src toks r p o := by
+    (h : ∃ n₀, ∀ n, n₀ ≤ n → Spec.parseRule Spec.pythonGrammar src toks (n + 1) r p =
+      Spec.parseRule Spec.pythonGrammar src toks n r' p)
+    (ha : SpecAns src toks r' p o) : SpecAns src toks r p o := by
   obtain ⟨n₀, hn⟩ := h
   obtain ⟨m₀, hm⟩ := ha
   refine ⟨max n₀ m₀ + 1, fun n hn' => ?_⟩
@@ -250,19 +249,19 @@ def unaryOpOf : expression.Unary → tree.UnaryOperator
   | .Minus => .USub
   | .Invert => .Invert
 
-def UPost (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+def UPost (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (which : expression.Unary) (pos b : Nat) (nodes : View) :
     core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
   | .Ok none => Spec.kindAt (specToks toks) pos ≠ some (unaryKind which) ∨
     (Spec.kindAt (specToks toks) pos = some (unaryKind which) ∧
-      SpecAns st (specSrc src) (specToks toks) .factor (pos + 1) .noMatch)
+      SpecAns (specSrc src) (specToks toks) .factor (pos + 1) .noMatch)
   | .Ok (some hit) => Spec.kindAt (specToks toks) pos = some (unaryKind which) ∧
-    ∃ v, SpecAns st (specSrc src) (specToks toks) .factor (pos + 1) (.matched (.node v) hit.«end».val) ∧
+    ∃ v, SpecAns (specSrc src) (specToks toks) .factor (pos + 1) (.matched (.node v) hit.«end».val) ∧
       Means nodes hit.value (.unaryOp (unaryOpOf which) v (Spec.extra (specToks toks) pos hit.«end».val))
   | .Err (.InvalidSyntax _) => Spec.kindAt (specToks toks) pos = some (unaryKind which) ∧
-    SpecAns st (specSrc src) (specToks toks) .factor (pos + 1) .error
+    SpecAns (specSrc src) (specToks toks) .factor (pos + 1) .error
   | .Err (.TooDeep _) => b = 0 ∨ (Spec.kindAt (specToks toks) pos = some (unaryKind which) ∧
-    Spec.parseRule (Spec.grammar st) (specSrc src) (specToks toks) ((b - 1) / 2) .factor (pos + 1) = none)
+    Spec.parseRule Spec.pythonGrammar (specSrc src) (specToks toks) ((b - 1) / 2) .factor (pos + 1) = none)
   | .Err .TooLarge => nodes.Big
 
 theorem unary_means (l : View) (id operand : tree.NodeId) (op : tree.UnaryOperator)
@@ -323,16 +322,16 @@ theorem unary_operator_exact (which : expression.Unary) :
     expression.unary_operator which ⦃ k => k = unaryOpOf which ⦄ := by
   cases which <;> simp [expression.unary_operator, unaryOpOf]
 
-theorem unary_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem unary_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (s : Parser) (pos b : Usize) (which : expression.Unary)
     (hw : which = .Plus ∨ which = .Minus ∨ which = .Invert) (hfit : SeedsFit .factor seeds pos.val)
     (he : EndsEof toks) (hml : s.memo.val.length = toks.val.length) (hg : Good toks s) (hr : Room toks)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
-    (hF : ∀ b', b'.val + 1 = b.val → RuleSpec st toks src .factor expression.parse_factor b') :
+    (hF : ∀ b', b'.val + 1 = b.val → RuleSpec toks src .factor expression.parse_factor b') :
     expression.unary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧
-      Solid toks r ∧ IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
-      UPost st toks src which pos.val b.val (viewOf s') r ∧ IfOk r (MemoSolid toks s'.memo.val) ⦄ := by
+      Solid toks r ∧ IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
+      UPost toks src which pos.val b.val (viewOf s') r ∧ IfOk r (MemoSolid toks s'.memo.val) ⦄ := by
   have ht := hg.1
   unfold expression.unary
   step with descend_full as ⟨r0, hr0⟩
@@ -382,7 +381,7 @@ theorem unary_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
               have hlt2 : pos.val < operand.«end».val := by have := g3.1; scalar_tac
               step with finish_range toks s1 _ pos operand.«end» g1 hr hlt2 g3.2.1 as
                 ⟨r2, s2, f1, f2, f3, f4⟩
-              have hm2 : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val := by
+              have hm2 : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val := by
                 rw [f3]; exact MemoCorrect.grow g5 f2.2
               rcases f4 with ⟨rfl, hlen⟩ | ⟨id, rfl, hid, hpl, hel, hn⟩
               · exact ⟨f1, g2.trans f2, trivial, trivial, trivial, hlen, trivial⟩
@@ -433,71 +432,71 @@ theorem unary_alt (which : expression.Unary)
     UnaryAlt (unaryKind which) (unaryOpOf which) := by
   rcases hw with rfl | rfl | rfl <;> trivial
 
-theorem unary_exit (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem unary_exit (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (which : expression.Unary)
     (hw : which = .Plus ∨ which = .Minus ∨ which = .Invert) (p b : Nat) (nodes : View)
     (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError)
-    (hu : UPost st toks src which p b nodes r) (hne : r ≠ .Ok none) :
-    Agrees st (specSrc src) (specToks toks) .factor p ((b + 1) / 2) nodes r := by
+    (hu : UPost toks src which p b nodes r) (hne : r ≠ .Ok none) :
+    Agrees (specSrc src) (specToks toks) .factor p ((b + 1) / 2) nodes r := by
   have hop := unary_alt which hw
   match r, hu with
   | .Ok none, _ => exact absurd rfl hne
   | .Ok (some hit), ⟨hk, v, hsa, hmv⟩ =>
-    exact ⟨_, ans_factor_hit st _ _ p _ _ hop hk v _ hsa, hmv⟩
-  | .Err (.InvalidSyntax _), ⟨hk, hsa⟩ => exact ans_factor_err st _ _ p _ _ hop hk hsa
+    exact ⟨_, ans_factor_hit _ _ p _ _ hop hk v _ hsa, hmv⟩
+  | .Err (.InvalidSyntax _), ⟨hk, hsa⟩ => exact ans_factor_err _ _ p _ _ hop hk hsa
   | .Err .TooLarge, h => exact h
   | .Err (.TooDeep _), h =>
     simp only [Agrees]
     by_cases hb : b = 0
     · subst hb
-      exact parseRule_zero st _ _ _ _
+      exact parseRule_zero _ _ _ _
     · rcases h with h | ⟨hk, hn⟩
       · exact absurd h hb
       · have he : (b + 1) / 2 = (b - 1) / 2 + 1 := by scalar_tac
         rw [he]
-        exact spec_factor_none st _ _ _ p _ _ hop hk (run_none_of_parseRule hn)
+        exact spec_factor_none _ _ _ p _ _ hop hk (run_none_of_parseRule hn)
 
-theorem factor_from_power (st : Spec.Stubs) (src : List Nat)
+theorem factor_from_power (src : List Nat)
     (toks : List Spec.Tok) (p b : Nat) (nodes : View)
     (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError)
     (hF : ∀ k op, UnaryAlt k op → Spec.kindAt toks p ≠ some k ∨
-      (Spec.kindAt toks p = some k ∧ SpecAns st src toks .factor (p + 1) .noMatch))
-    (h : Agrees st src toks .power p (b / 2) nodes r) :
-    Agrees st src toks .factor p ((b + 1) / 2) nodes r := by
-  obtain ⟨t1, t2⟩ := factor_reduce st src toks p hF
+      (Spec.kindAt toks p = some k ∧ SpecAns src toks .factor (p + 1) .noMatch))
+    (h : Agrees src toks .power p (b / 2) nodes r) :
+    Agrees src toks .factor p ((b + 1) / 2) nodes r := by
+  obtain ⟨t1, t2⟩ := factor_reduce src toks p hF
   match r, h with
-  | .Ok none, h => exact ans_shift st src toks t2 h
-  | .Ok (some hit), ⟨v, hsa, hmv⟩ => exact ⟨v, ans_shift st src toks t2 hsa, hmv⟩
-  | .Err (.InvalidSyntax _), h => exact ans_shift st src toks t2 h
+  | .Ok none, h => exact ans_shift src toks t2 h
+  | .Ok (some hit), ⟨v, hsa, hmv⟩ => exact ⟨v, ans_shift src toks t2 hsa, hmv⟩
+  | .Err (.InvalidSyntax _), h => exact ans_shift src toks t2 h
   | .Err .TooLarge, h => exact h
   | .Err (.TooDeep _), h =>
-    exact parseRule_none_le st src toks (by scalar_tac) (t1 _ h)
+    exact parseRule_none_le src toks (by scalar_tac) (t1 _ h)
 
-theorem unary_none_alt (st : Spec.Stubs)
+theorem unary_none_alt 
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (p b1 b2 b3 : Nat) (n1 n2 n3 : View)
-    (h1 : UPost st toks src .Plus p b1 n1 (.Ok none)) (h2 : UPost st toks src .Minus p b2 n2 (.Ok none))
-    (h3 : UPost st toks src .Invert p b3 n3 (.Ok none)) :
+    (h1 : UPost toks src .Plus p b1 n1 (.Ok none)) (h2 : UPost toks src .Minus p b2 n2 (.Ok none))
+    (h3 : UPost toks src .Invert p b3 n3 (.Ok none)) :
     ∀ k op, UnaryAlt k op → Spec.kindAt (specToks toks) p ≠ some k ∨
       (Spec.kindAt (specToks toks) p = some k ∧
-        SpecAns st (specSrc src) (specToks toks) .factor (p + 1) .noMatch) := by
+        SpecAns (specSrc src) (specToks toks) .factor (p + 1) .noMatch) := by
   intro k op hop
   cases k <;> cases op <;> simp only [UnaryAlt] at hop
   · exact h1
   · exact h2
   · exact h3
 
-theorem factor_raw_step (st : Spec.Stubs)
+theorem factor_raw_step 
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds) (s : Parser) (pos b : Usize)
     (hg : Good toks s) (hr : Room toks) (hp : pos.val < toks.val.length)
     (hml : s.memo.val.length = toks.val.length) (he : EndsEof toks) (hfit : SeedsFit .factor seeds pos.val)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
-    (hF : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .factor expression.parse_factor c)
-    (hP : RuleSpec st toks src .power expression.parse_power b) :
+    (hF : ∀ c, c.val + 1 = b.val → RuleSpec toks src .factor expression.parse_factor c)
+    (hP : RuleSpec toks src .power expression.parse_power b) :
     expression.factor_raw src s pos b ⦃ r s' =>
-      RulePost st toks src seeds .factor pos ((b.val + 1) / 2) s r s' ⦄ := by
+      RulePost toks src seeds .factor pos ((b.val + 1) / 2) s r s' ⦄ := by
   unfold expression.factor_raw
-  step with unary_step st toks src seeds s pos b .Plus (Or.inl rfl) hfit he hml hg hr hm hms hF as
+  step with unary_step toks src seeds s pos b .Plus (Or.inl rfl) hfit he hml hg hr hm hms hF as
     ⟨r1, s1, a1, a2, a3, a4, a5, a6, a7⟩
   step as ⟨cf, hcf⟩
   cases cf with
@@ -509,7 +508,7 @@ theorem factor_raw_step (st : Spec.Stubs)
       subst hcf
       step*
       subst_vars
-      exact ⟨a1, a2, trivial, trivial, a5, unary_exit st toks src .Plus (Or.inl rfl) _ _ _ _ a6
+      exact ⟨a1, a2, trivial, trivial, a5, unary_exit toks src .Plus (Or.inl rfl) _ _ _ _ a6
         (by simp [resErr]), a7⟩
   | Continue val =>
     simp only [unbranch] at hcf
@@ -517,10 +516,10 @@ theorem factor_raw_step (st : Spec.Stubs)
     cases val with
     | some hit =>
       simp only [WP.spec_ok]
-      exact ⟨a1, a2, a3, a4, a5, unary_exit st toks src .Plus (Or.inl rfl) _ _ _ _ a6 (by simp), a7⟩
+      exact ⟨a1, a2, a3, a4, a5, unary_exit toks src .Plus (Or.inl rfl) _ _ _ _ a6 (by simp), a7⟩
     | none =>
       simp only []
-      step with unary_step st toks src seeds s1 pos b .Minus (Or.inr (Or.inl rfl)) hfit he (by rw [a2.1]; exact hml) a1 hr a5 a7 hF as
+      step with unary_step toks src seeds s1 pos b .Minus (Or.inr (Or.inl rfl)) hfit he (by rw [a2.1]; exact hml) a1 hr a5 a7 hF as
         ⟨r2, s2, c1, c2, c3, c4, c5, c6, c7⟩
       step as ⟨cf2, hcf2⟩
       cases cf2 with
@@ -532,7 +531,7 @@ theorem factor_raw_step (st : Spec.Stubs)
           subst hcf2
           step*
           subst_vars
-          exact ⟨c1, a2.trans c2, trivial, trivial, c5, unary_exit st toks src .Minus
+          exact ⟨c1, a2.trans c2, trivial, trivial, c5, unary_exit toks src .Minus
             (Or.inr (Or.inl rfl)) _ _ _ _ c6 (by simp [resErr]), c7⟩
       | Continue val2 =>
         simp only [unbranch] at hcf2
@@ -540,11 +539,11 @@ theorem factor_raw_step (st : Spec.Stubs)
         cases val2 with
         | some hit =>
           simp only [WP.spec_ok]
-          exact ⟨c1, a2.trans c2, c3, c4, c5, unary_exit st toks src .Minus (Or.inr (Or.inl rfl))
+          exact ⟨c1, a2.trans c2, c3, c4, c5, unary_exit toks src .Minus (Or.inr (Or.inl rfl))
             _ _ _ _ c6 (by simp), c7⟩
         | none =>
           simp only []
-          step with unary_step st toks src seeds s2 pos b .Invert (Or.inr (Or.inr rfl)) hfit he (by rw [c2.1, a2.1]; exact hml) c1 hr c5 c7 hF as
+          step with unary_step toks src seeds s2 pos b .Invert (Or.inr (Or.inr rfl)) hfit he (by rw [c2.1, a2.1]; exact hml) c1 hr c5 c7 hF as
             ⟨r3, s3, d1, d2, d3, d4, d5, d6, d7⟩
           step as ⟨cf3, hcf3⟩
           cases cf3 with
@@ -556,7 +555,7 @@ theorem factor_raw_step (st : Spec.Stubs)
               subst hcf3
               step*
               subst_vars
-              exact ⟨d1, a2.trans (c2.trans d2), trivial, trivial, d5, unary_exit st toks src .Invert
+              exact ⟨d1, a2.trans (c2.trans d2), trivial, trivial, d5, unary_exit toks src .Invert
                 (Or.inr (Or.inr rfl)) _ _ _ _ d6 (by simp [resErr]), d7⟩
           | Continue val3 =>
             simp only [unbranch] at hcf3
@@ -564,7 +563,7 @@ theorem factor_raw_step (st : Spec.Stubs)
             cases val3 with
             | some hit =>
               simp only [WP.spec_ok]
-              exact ⟨d1, a2.trans (c2.trans d2), d3, d4, d5, unary_exit st toks src .Invert
+              exact ⟨d1, a2.trans (c2.trans d2), d3, d4, d5, unary_exit toks src .Invert
                 (Or.inr (Or.inr rfl)) _ _ _ _ d6 (by simp), d7⟩
             | none =>
               simp only []
@@ -572,14 +571,14 @@ theorem factor_raw_step (st : Spec.Stubs)
                 (by rw [d2.1, c2.1, a2.1]; exact hml) d5 d7 as ⟨r4, s4, e1⟩
               obtain ⟨e1, e2, e3, e4, e5, e6, e7⟩ := e1
               exact ⟨e1, a2.trans (c2.trans (d2.trans e2)), e3, e4, e5,
-                factor_from_power st _ _ pos.val b.val _ _
-                  (unary_none_alt st toks src pos.val _ _ _ _ _ _ a6 c6 d6) e6, e7⟩
+                factor_from_power _ _ pos.val b.val _ _
+                  (unary_none_alt toks src pos.val _ _ _ _ _ _ a6 c6 d6) e6, e7⟩
 
-theorem parse_factor_step (st : Spec.Stubs)
+theorem parse_factor_step 
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
-    (hF : ∀ c, c.val + 2 = b.val → RuleSpec st toks src .factor expression.parse_factor c)
-    (hP : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .power expression.parse_power c) :
-    RuleSpec st toks src .factor expression.parse_factor b := by
+    (hF : ∀ c, c.val + 2 = b.val → RuleSpec toks src .factor expression.parse_factor c)
+    (hP : ∀ c, c.val + 1 = b.val → RuleSpec toks src .power expression.parse_power c) :
+    RuleSpec toks src .factor expression.parse_factor b := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold expression.parse_factor
   step with descend_full as ⟨r0, hr0⟩
@@ -599,7 +598,7 @@ theorem parse_factor_step (st : Spec.Stubs)
       step with memo_get_exact as ⟨m, hm1, hm2⟩
       split
       · unfold memo_dispatch
-        step with factor_raw_step st toks src seeds s pos x hg hr hp hml he hfit hm hms
+        step with factor_raw_step toks src seeds s pos x hg hr hp hml he hfit hm hms
           (fun c hc => hF c (by scalar_tac)) (hP x hx) as ⟨r1, s1, h1⟩
         obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
         rw [hfuel] at g6
@@ -610,7 +609,7 @@ theorem parse_factor_step (st : Spec.Stubs)
           subst hcf1
           simp only []
           step with remember_exact as ⟨r2, s2, k1, k2, k3, k4, k5⟩
-          obtain ⟨u1, u2, u3, u4⟩ := memo_update st toks src seeds s1 s2 pos .Factor val _ g1 g5 g7
+          obtain ⟨u1, u2, u3, u4⟩ := memo_update toks src seeds s1 s2 pos .Factor val _ g1 g5 g7
             g3 g4 hseed g6 k2 k3 k4 k5
           subst k1
           refine ⟨u1, g2.trans u2, ?_, g4, u3, ?_, u4⟩
@@ -659,6 +658,6 @@ theorem parse_factor_step (st : Spec.Stubs)
         subst r1_post
         refine ⟨hg, Grow.refl s, trivial, trivial, trivial, ?_, trivial⟩
         simp only [resErr, Agrees, hb0, Nat.zero_div]
-        exact parseRule_zero st _ _ _ _
+        exact parseRule_zero _ _ _ _
 
 end seedbed_python.parser

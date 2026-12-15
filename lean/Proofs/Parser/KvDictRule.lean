@@ -3,17 +3,17 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem lco_errG (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
+theorem lco_errG (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
     (q f f' : Nat) (hf : f ≤ f') (nodes : View) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
     (e : error.ParseError)
-    (a : AgreesG (T := KvsT) st (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
-    Agree (fun n => SQ st (specSrc src) (specToks toks) n (.opt (.ref N) :: rest) acc q) f Q nodes.Big
+    (a : AgreesG (T := KvsT) (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
+    Agree (fun n => SQ (specSrc src) (specToks toks) n (.opt (.ref N) :: rest) acc q) f Q nodes.Big
       (.Err e) := by
   cases e with
-  | InvalidSyntax o => exact opt_ref_error st _ _ N rest acc q (ev_run a)
+  | InvalidSyntax o => exact opt_ref_error _ _ N rest acc q (ev_run a)
   | TooDeep o =>
-    exact opt_ref_none st _ _ N rest acc q f (run_none_of_parseRule (parseRule_none_le st _ _ hf a))
+    exact opt_ref_none _ _ N rest acc q f (run_none_of_parseRule (parseRule_none_le _ _ hf a))
   | TooLarge => exact a
 
 
@@ -53,29 +53,29 @@ theorem parse_dict_eq : expression.parse_dict = viaDescend dictBody := by
 
 def dictAlt : Spec.Peg Spec.Rule := .seq [.tok .Lbrace, .opt (.ref .double_starred_kvpairs), .tok .Rbrace]
 
-theorem dict_body (st : Spec.Stubs) : (Spec.grammar st).body .dict = .choice ([] ++ [dictAlt]) := rfl
+theorem dict_body : Spec.pythonGrammar.body .dict = .choice ([] ++ [dictAlt]) := rfl
 
-theorem dict_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .dict = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem dict_not_leftRec : Spec.pythonGrammar.leftRec .dict = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem dictActionSome (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat)
+theorem dictActionSome (toks : List Spec.Tok) (p q a b : Nat)
     (ks : List (Option Spec.Node)) (vs : List Spec.Node) :
-    (Spec.grammar st).action src toks .dict p q (.alt 0 (.seq [.tok a, .opt (some (.val (.pairs ks vs))), .tok b])) =
+    Spec.pythonGrammar.action src toks .dict p q (.alt 0 (.seq [.tok a, .opt (some (.val (.pairs ks vs))), .tok b])) =
       .node (.dict ks vs (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.dictAction]
+  simp [grammar_action, Spec.spineAction, Spec.dictAction]
 
-theorem dictActionNone (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) :
-    (Spec.grammar st).action src toks .dict p q (.alt 0 (.seq [.tok a, .opt none, .tok b])) =
+theorem dictActionNone (toks : List Spec.Tok) (p q a b : Nat) :
+    Spec.pythonGrammar.action src toks .dict p q (.alt 0 (.seq [.tok a, .opt none, .tok b])) =
       .node (.dict [] [] (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.dictAction]
+  simp [grammar_action, Spec.spineAction, Spec.dictAction]
 
-theorem dict_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem dict_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .dict seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hD : SpecG st toks src .double_starred_kvpairs display.parse_double_starred_kvpairs x) :
-    AltSpec st toks src seeds pos dictBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n dictAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .dict pos.val nodes (.alt 0 t) hit) := by
+    (hD : SpecG toks src .double_starred_kvpairs display.parse_double_starred_kvpairs x) :
+    AltSpec toks src seeds pos dictBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n dictAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .dict pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold dictBody
@@ -88,11 +88,11 @@ theorem dict_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     have hnext := next_lt_at he ht hlt hkk (by simp)
     step as ⟨i, hi⟩
     have hi' : i.val = pos.val + 1 := hi
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n dictAlt) = fun n =>
-        SQ st (specSrc src) (specToks toks) n [.opt (.ref .double_starred_kvpairs), .tok .Rbrace]
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n dictAlt) = fun n =>
+        SQ (specSrc src) (specToks toks) n [.opt (.ref .double_starred_kvpairs), .tok .Rbrace]
           [.tok pos.val] (pos.val + 1) := by
       funext n
-      show SQ st _ _ n _ [] pos.val = _
+      show SQ _ _ n _ [] pos.val = _
       rw [SQ_tok]
       simp only [hk', ↓reduceIte, List.nil_append]
     rw [hF]
@@ -110,7 +110,7 @@ theorem dict_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
         subst hcf1
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-        exact ⟨g1, g2, trivial, trivial, trivial, lco_errG st toks src _ _ _ _ hf _ _ _ _ g6⟩
+        exact ⟨g1, g2, trivial, trivial, trivial, lco_errG toks src _ _ _ _ hf _ _ _ _ g6⟩
     | Continue val1 =>
       simp only [unbranch] at hcf1
       subst hcf1
@@ -138,9 +138,9 @@ theorem dict_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
               ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.tok pos.val, .opt none, .tok i.val], ?_, ?_⟩
             · simp only [e0, hkt, Spec.isLayoutKind]
-            · exact opt_ref_fail st _ _ .double_starred_kvpairs [.tok .Rbrace] [.tok pos.val] (pos.val + 1)
+            · exact opt_ref_fail _ _ .double_starred_kvpairs [.tok .Rbrace] [.tok pos.val] (pos.val + 1)
                 (ev_run g6) (eventually_const (fun n => by simp [SQ_tok, hk1'', SQ_nil, hi', hi2]))
-            · refine ⟨_, dictActionNone st _ _ _ _ _, ?_⟩
+            · refine ⟨_, dictActionNone _ _ _ _ _, ?_⟩
               rw [extra_range toks pos.val i2.val hp (by scalar_tac) (by scalar_tac)
                 (by simp only [e0, hkt, Spec.isLayoutKind])]
               simpa only [e0] using hmean
@@ -150,7 +150,7 @@ theorem dict_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
           exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, by
-            exact opt_ref_fail st _ _ .double_starred_kvpairs [.tok .Rbrace] [.tok pos.val] (pos.val + 1)
+            exact opt_ref_fail _ _ .double_starred_kvpairs [.tok .Rbrace] [.tok pos.val] (pos.val + 1)
               (ev_run g6) (eventually_const (fun n => by simp [SQ_tok, hk1'']))⟩
       | some inner =>
         obtain ⟨⟨kk, vv0⟩, iend⟩ := inner
@@ -177,10 +177,10 @@ theorem dict_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
               ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.tok pos.val, .opt (some (.val (.pairs ks vs))), .tok iend.val], ?_, ?_⟩
             · simp only [e0, hkt, Spec.isLayoutKind]
-            · exact opt_ref_ok st _ _ .double_starred_kvpairs [.tok .Rbrace] [.tok pos.val] (pos.val + 1)
+            · exact opt_ref_ok _ _ .double_starred_kvpairs [.tok .Rbrace] [.tok pos.val] (pos.val + 1)
                 iend.val _ (ev_run hsa)
                 (eventually_const (fun n => by simp [SQ_tok, hk1', SQ_nil, hi2]))
-            · refine ⟨_, dictActionSome st _ _ _ _ _ _ _, ?_⟩
+            · refine ⟨_, dictActionSome _ _ _ _ _ _ _, ?_⟩
               rw [extra_range toks pos.val i2.val hp (by scalar_tac) (by scalar_tac)
                 (by simp only [e0, hkt, Spec.isLayoutKind])]
               simpa only [e0] using hmean
@@ -189,7 +189,7 @@ theorem dict_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
           exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, by
-            exact opt_ref_ok st _ _ .double_starred_kvpairs [.tok .Rbrace] [.tok pos.val] (pos.val + 1)
+            exact opt_ref_ok _ _ .double_starred_kvpairs [.tok .Rbrace] [.tok pos.val] (pos.val + 1)
               iend.val _ (ev_run hsa) (eventually_const (fun n => by simp [SQ_tok, hk1']))⟩
   · rename_i hb
     have hk' := kindAt_of_not_at toks s pos.val .Lbrace ht (fun h => hb (hbb.mpr h))
@@ -199,23 +199,23 @@ theorem dict_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
       simp [cx, dictAlt, Spec.exec, Spec.execSeq, hk'])⟩
 
 
-theorem dict_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
-    (x : Usize) (hD : SpecG st toks src .double_starred_kvpairs display.parse_double_starred_kvpairs x) :
-    RawSpec st toks src .dict dictBody x := by
+theorem dict_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
+    (x : Usize) (hD : SpecG toks src .double_starred_kvpairs display.parse_double_starred_kvpairs x) :
+    RawSpec toks src .dict dictBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .dict _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (dict_alt st toks src seeds pos x _ (by scalar_tac) hfit he hp hr hD))
-  rw [chain_run st _ _ .dict pos.val [] dictAlt (dict_not_leftRec st) (dict_body st) n]
+  refine raw_of_alt toks src seeds .dict _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (dict_alt toks src seeds pos x _ (by scalar_tac) hfit he hp hr hD))
+  rw [chain_run _ _ .dict pos.val [] dictAlt (dict_not_leftRec) (dict_body) n]
   rfl
 
-theorem parse_dict_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize)
+theorem parse_dict_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize)
     (hr : Room toks)
     (hD : ∀ c, c.val + 1 = b.val →
-      SpecG st toks src .double_starred_kvpairs display.parse_double_starred_kvpairs c) :
-    RuleSpec st toks src .dict expression.parse_dict b := by
+      SpecG toks src .double_starred_kvpairs display.parse_double_starred_kvpairs c) :
+    RuleSpec toks src .dict expression.parse_dict b := by
   rw [parse_dict_eq]
-  exact desc_rule_step st toks src .dict dictBody b
-    (fun c hc => dict_raw_step st toks src hr c (hD c hc))
+  exact desc_rule_step toks src .dict dictBody b
+    (fun c hc => dict_raw_step toks src hr c (hD c hc))
 
 end seedbed_python.parser

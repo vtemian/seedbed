@@ -3,18 +3,18 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem while_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem while_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .while_stmt seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hN : RuleSpec st toks src .named_expression expression.parse_named_expression x)
-    (hB : ListSpec st toks src .block compound.parse_block x)
-    (hE : ListSpec st toks src .else_block compound.parse_else_block x) :
-    AltSpecS st toks src seeds pos whileBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n whileAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .while_stmt pos.val nodes (.alt 0 t) hit) := by
+    (hN : RuleSpec toks src .named_expression expression.parse_named_expression x)
+    (hB : ListSpec toks src .block compound.parse_block x)
+    (hE : ListSpec toks src .else_block compound.parse_else_block x) :
+    AltSpecS toks src seeds pos whileBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n whileAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .while_stmt pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold whileBody
-  step with branch_step st toks src seeds he x f hf pos .KwWhile
+  step with branch_step toks src seeds he x f hf pos .KwWhile
     (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp)
     (SeedsFit.later hfit (by scalar_tac)) (fun e he' => SeedsFit.later hfit he') hN hB s hg hp hml hm hms
     as ⟨r1, s1, a1, a2, a3, a4, a5⟩
@@ -63,12 +63,12 @@ theorem while_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
           refine ⟨b1, a2.trans b2, trivial, trivial, trivial, ?_⟩
           cases e with
           | InvalidSyntax o =>
-            exact ev_branch_ok st _ _ .KwWhile pos.val e1 tv bs [.opt (.ref .else_block)] _ hk0 hsa hkC hsb
-              (ev_optref_error st _ _ .else_block _ _ _ (ev_run b6))
+            exact ev_branch_ok _ _ .KwWhile pos.val e1 tv bs [.opt (.ref .else_block)] _ hk0 hsa hkC hsb
+              (ev_optref_error _ _ .else_block _ _ _ (ev_run b6))
           | TooDeep o =>
-            exact sq_branch_ok_none st _ _ .KwWhile pos.val e1 tv bs [.opt (.ref .else_block)] _ _ hk0 hsa hkC hsb
-              (optref_none_at st _ _ .else_block _ _ _ _
-                (run_none_of_parseRule (parseRule_none_le st _ _ hf b6)))
+            exact sq_branch_ok_none _ _ .KwWhile pos.val e1 tv bs [.opt (.ref .else_block)] _ _ hk0 hsa hkC hsb
+              (optref_none_at _ _ .else_block _ _ _ _
+                (run_none_of_parseRule (parseRule_none_le _ _ hf b6)))
           | TooLarge => exact b6
       | Continue val2 =>
         simp only [unbranch] at hcf2
@@ -84,9 +84,9 @@ theorem while_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
           · refine ⟨f1, a2.trans (b2.trans f2), ⟨by scalar_tac, h32, hid⟩, h33,
               ⟨by rw [f3]; exact MemoCorrect.grow b5 f2.2, by rw [f3]; exact b7⟩,
               .seq [.tok pos.val, .val (.node tv), .tok e1, .val (.nodes bs), .opt none], ?_,
-              _, (while_actions st _ pos.val head.«end».val _ _ tv bs []).1, hmean⟩
-            exact ev_branch_ok st _ _ .KwWhile pos.val e1 tv bs [.opt (.ref .else_block)] _ hk0 hsa hkC hsb
-              (ev_optref_fail st _ _ .else_block _ _ _ (ev_run b6) (eventually_const (fun n => rfl)))
+              _, (while_actions _ pos.val head.«end».val _ _ tv bs []).1, hmean⟩
+            exact ev_branch_ok _ _ .KwWhile pos.val e1 tv bs [.opt (.ref .else_block)] _ hk0 hsa hkC hsb
+              (ev_optref_fail _ _ .else_block _ _ _ (ev_run b6) (eventually_const (fun n => rfl)))
         | some hit =>
           simp only []
           obtain ⟨os, hsE, hmE⟩ := b6
@@ -99,33 +99,33 @@ theorem while_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
               ⟨by rw [f3]; exact MemoCorrect.grow b5 f2.2, by rw [f3]; exact b7⟩,
               .seq [.tok pos.val, .val (.node tv), .tok e1, .val (.nodes bs),
                 .opt (some (.val (.nodes os)))], ?_,
-              _, (while_actions st _ pos.val hit.«end».val _ _ tv bs os).2, hmean⟩
-            exact ev_branch_ok st _ _ .KwWhile pos.val e1 tv bs [.opt (.ref .else_block)] _ hk0 hsa hkC hsb
-              (lift_optref_hit_ev st _ _ .else_block _ _ _ _ _ (ev_run hsE) (eventually_const (fun n => rfl)))
+              _, (while_actions _ pos.val hit.«end».val _ _ tv bs os).2, hmean⟩
+            exact ev_branch_ok _ _ .KwWhile pos.val e1 tv bs [.opt (.ref .else_block)] _ hk0 hsa hkC hsb
+              (lift_optref_hit_ev _ _ .else_block _ _ _ _ _ (ev_run hsE) (eventually_const (fun n => rfl)))
 
-theorem while_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem while_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hN : RuleSpec st toks src .named_expression expression.parse_named_expression x)
-    (hB : ListSpec st toks src .block compound.parse_block x)
-    (hE : ListSpec st toks src .else_block compound.parse_else_block x) :
-    RawSpecS st toks src .while_stmt whileBody x := by
+    (hN : RuleSpec toks src .named_expression expression.parse_named_expression x)
+    (hB : ListSpec toks src .block compound.parse_block x)
+    (hE : ListSpec toks src .else_block compound.parse_else_block x) :
+    RawSpecS toks src .while_stmt whileBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altS st toks src seeds .while_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_specS st toks src seeds pos x _ _ _ 0 _
-      (while_alt st toks src seeds pos x _ (by scalar_tac) hfit he hp hr hN hB hE))
-  rw [chain_run st _ _ .while_stmt pos.val [] whileAlt (while_not_leftRec st)
-    (while_body st) n]
+  refine raw_of_altS toks src seeds .while_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_specS toks src seeds pos x _ _ _ 0 _
+      (while_alt toks src seeds pos x _ (by scalar_tac) hfit he hp hr hN hB hE))
+  rw [chain_run _ _ .while_stmt pos.val [] whileAlt (while_not_leftRec)
+    (while_body) n]
   rfl
 
-theorem parse_while_stmt_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_while_stmt_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hN : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .named_expression expression.parse_named_expression c)
-    (hB : ∀ c, c.val + 1 = b.val → ListSpec st toks src .block compound.parse_block c)
-    (hE : ∀ c, c.val + 1 = b.val → ListSpec st toks src .else_block compound.parse_else_block c) :
-    StmtSpec st toks src .while_stmt compound.parse_while_stmt b := by
+      RuleSpec toks src .named_expression expression.parse_named_expression c)
+    (hB : ∀ c, c.val + 1 = b.val → ListSpec toks src .block compound.parse_block c)
+    (hE : ∀ c, c.val + 1 = b.val → ListSpec toks src .else_block compound.parse_else_block c) :
+    StmtSpec toks src .while_stmt compound.parse_while_stmt b := by
   rw [parse_while_stmt_eq]
-  exact desc_stmt_step st toks src .while_stmt whileBody b
-    (fun c hc => while_raw_step st toks src hr c (hN c hc) (hB c hc) (hE c hc))
+  exact desc_stmt_step toks src .while_stmt whileBody b
+    (fun c hc => while_raw_step toks src hr c (hN c hc) (hB c hc) (hE c hc))
 
 end seedbed_python.parser

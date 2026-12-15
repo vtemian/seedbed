@@ -50,15 +50,15 @@ theorem tokspan_eq (toks : alloc.vec.Vec token.Token) (i : Nat) (hi : i < toks.v
     Spec.tokSpan (specToks toks) i = specSpan (toks.val[i]).range := by
   simp [Spec.tokSpan, specToks, specTok, specSpan, hi]
 
-theorem action_attr (st : Spec.Stubs) (toks : List Spec.Tok) (p q k i : Nat) (a : Spec.Node) :
-    (Spec.grammar st).action src toks .primary p q (.alt 0 (.seq [.val (.node a), .tok k, .tok i])) =
+theorem action_attr (toks : List Spec.Tok) (p q k i : Nat) (a : Spec.Node) :
+    Spec.pythonGrammar.action src toks .primary p q (.alt 0 (.seq [.val (.node a), .tok k, .tok i])) =
       .node (.attribute a (Spec.tokSpan toks i) .Load (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.primaryAction]
+  simp [grammar_action, Spec.spineAction, Spec.primaryAction]
 
-theorem attr_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem attr_tail_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hr : Room toks) :
-    TailSpec st toks src seeds pos x [.tok .Dot, .tok .Name] attrTail f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .primary pos.val nodes (.alt 0 t) hit) := by
+    TailSpec toks src seeds pos x [.tok .Dot, .tok .Name] attrTail f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .primary pos.val nodes (.alt 0 t) hit) := by
   intro _ s left lv hg hml hm hms hmv hpq hqle hqlt hn0 hsol
   have ht := hg.1
   unfold attrTail
@@ -93,7 +93,7 @@ theorem attr_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
           rfl
         have hiq : i.val = left.«end».val + 1 := by scalar_tac
         have h1q : i1.val = left.«end».val + 1 + 1 := by scalar_tac
-        have hF : ∀ n, SQ st (specSrc src) (specToks toks) n [.tok .Dot, .tok .Name] [.val (.node lv)]
+        have hF : ∀ n, SQ (specSrc src) (specToks toks) n [.tok .Dot, .tok .Name] [.val (.node lv)]
             left.«end».val = some (.ok (.seq [.val (.node lv), .tok left.«end».val,
               .tok (left.«end».val + 1)]) i1.val) := by
           intro n
@@ -106,7 +106,7 @@ theorem attr_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
           .seq [.val (.node lv), .tok left.«end».val, .tok (left.«end».val + 1)],
           eventually_const hF,
           ⟨.attribute lv (Spec.tokSpan (specToks toks) (left.«end».val + 1)) .Load
-            (Spec.extra (specToks toks) pos.val i1.val), action_attr st _ _ _ _ _ _, ?_⟩⟩
+            (Spec.extra (specToks toks) pos.val i1.val), action_attr _ _ _ _ _ _, ?_⟩⟩
         rw [extra_range toks pos.val i1.val hpl hel (by scalar_tac) hs2, ← hiq,
           tokspan_eq toks i.val hlt2', hn]
         rw [← htr]

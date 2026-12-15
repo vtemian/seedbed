@@ -78,24 +78,24 @@ def optCall (g : RuleFn)
         (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
     ok (r1, state1)
 
-theorem optCall_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem optCall_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (N : Spec.Rule) (g : RuleFn) (y : Usize)
-    (hC : RuleSpec st toks src N g y)
+    (hC : RuleSpec toks src N g y)
     (K : Option (Hit tree.NodeId) → Parser →
       Result (core.result.Result (Option (Hit tree.NodeId)) error.ParseError × Parser))
     (post : core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Parser → Prop)
     (s : Parser) (q : Usize) (he : EndsEof toks) (hfit : SeedsFit N seeds q.val)
     (hg : Good toks s) (hq : q.val < toks.val.length) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (herr : ∀ s1 e, Good toks s1 → Grow s s1 →
-      Agrees st (specSrc src) (specToks toks) N q.val (y.val / 2) (viewOf s1) (.Err e) →
+      Agrees (specSrc src) (specToks toks) N q.val (y.val / 2) (viewOf s1) (.Err e) →
       post (.Err e) s1)
     (hK : ∀ val s1, Good toks s1 → Grow s s1 → s1.memo.val.length = toks.val.length →
       HitOk toks q s1 (.Ok val) → Solid toks (.Ok val) →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val →
       MemoSolid toks s1.memo.val →
-      Agrees st (specSrc src) (specToks toks) N q.val (y.val / 2) (viewOf s1) (.Ok val) →
+      Agrees (specSrc src) (specToks toks) N q.val (y.val / 2) (viewOf s1) (.Ok val) →
       K val s1 ⦃ r s' => post r s' ⦄) :
     optCall g K src s q y ⦃ r s' => post r s' ⦄ := by
   unfold optCall

@@ -24,33 +24,33 @@ def SolidA (toks : alloc.vec.Vec token.Token) :
   | .Ok none => True
   | .Err _ => True
 
-def AgreesA (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+def AgreesA (src : List Nat) (toks : List Spec.Tok)
     (rule : Spec.Rule) (p fuel : Nat) (nodes : View) :
     core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId × alloc.vec.Vec tree.NodeId)))
       error.ParseError → Prop
-  | .Ok none => SpecAns st src toks rule p .noMatch
-  | .Ok (some hit) => ∃ xs ks, SpecAns st src toks rule p (.matched (.args xs ks) hit.«end».val) ∧
+  | .Ok none => SpecAns src toks rule p .noMatch
+  | .Ok (some hit) => ∃ xs ks, SpecAns src toks rule p (.matched (.args xs ks) hit.«end».val) ∧
     MeansAll nodes hit.value.1.val xs ∧ MeansAll nodes hit.value.2.val ks
-  | .Err (.InvalidSyntax _) => SpecAns st src toks rule p .error
-  | .Err (.TooDeep _) => Spec.parseRule (Spec.grammar st) src toks fuel rule p = none
+  | .Err (.InvalidSyntax _) => SpecAns src toks rule p .error
+  | .Err (.TooDeep _) => Spec.parseRule Spec.pythonGrammar src toks fuel rule p = none
   | .Err .TooLarge => nodes.Big
 
-def ArgsPost (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+def ArgsPost (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (rule : Spec.Rule) (pos : Usize) (fuel : Nat) (s : Parser)
     (r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId × alloc.vec.Vec tree.NodeId)))
       error.ParseError) (s' : Parser) : Prop :=
   Good toks s' ∧ Grow s s' ∧ HitOkA toks pos s' r ∧ SolidA toks r ∧
-    IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
-    AgreesA st (specSrc src) (specToks toks) rule pos.val fuel (viewOf s') r ∧
+    IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val) ∧
+    AgreesA (specSrc src) (specToks toks) rule pos.val fuel (viewOf s') r ∧
     IfOk r (MemoSolid toks s'.memo.val)
 
-def ArgsSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (rule : Spec.Rule)
+def ArgsSpec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (rule : Spec.Rule)
     (f : ArgsFn) (b : Usize) : Prop :=
   ∀ seeds s pos, EndsEof toks → SeedsFit rule seeds pos.val → Good toks s →
     pos.val < toks.val.length → s.memo.val.length = toks.val.length →
-    MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+    MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
-    f src s pos b ⦃ r s' => ArgsPost st toks src seeds rule pos (b.val / 2) s r s' ⦄
+    f src s pos b ⦃ r s' => ArgsPost toks src seeds rule pos (b.val / 2) s r s' ⦄
 
 def callRest (func : Hit tree.NodeId) (pos : Usize) (args kws : alloc.vec.Vec tree.NodeId)
     (after : Usize) (state2 : Parser) :

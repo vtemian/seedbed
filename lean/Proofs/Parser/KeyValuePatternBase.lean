@@ -27,11 +27,11 @@ theorem agreeG_exit_err {T : Type} [Hitty T] {Fa : Nat → Option (Spec.Res Spec
     rfl
   | TooLarge => exact h
 
-theorem pair_second (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n q : Nat)
+theorem pair_second (src : List Nat) (toks : List Spec.Tok) (n q : Nat)
     (N : Spec.Rule) (t : Spec.PTree Spec.Value) (hk : Spec.kindAt toks q = some .Colon) :
-    kont st src toks n [.tok .Colon, .ref N] [] (.ok t q) =
-      (Spec.run (Spec.grammar st) src toks n [] (q + 1) N).bind
-        (kont st src toks n [] ([] ++ [t] ++ [.tok q])) := by
+    kont src toks n [.tok .Colon, .ref N] [] (.ok t q) =
+      (Spec.run Spec.pythonGrammar src toks n [] (q + 1) N).bind
+        (kont src toks n [] ([] ++ [t] ++ [.tok q])) := by
   simp only [kont, SQ_tok, hk, ↓reduceIte, SQ_ref]
 
 end seedbed_python.parser

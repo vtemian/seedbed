@@ -35,29 +35,29 @@ theorem parse_param_eq : parameter.parse_param = viaDescend defParamBody := by
 
 def paramAlt : Spec.Peg Spec.Rule := .seq [.tok .Name, .opt (.ref .annotation)]
 
-theorem param_body (st : Spec.Stubs) : (Spec.grammar st).body .param =
+theorem param_body : Spec.pythonGrammar.body .param =
     .choice ([] ++ [paramAlt]) := rfl
 
-theorem param_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .param = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem param_not_leftRec : Spec.pythonGrammar.leftRec .param = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem param_action_none (st : Spec.Stubs) (toks : List Spec.Tok) (p q t : Nat) :
-    (Spec.grammar st).action src toks .param p q (.alt 0 (.seq [.tok t, .opt none])) =
+theorem param_action_none (toks : List Spec.Tok) (p q t : Nat) :
+    Spec.pythonGrammar.action src toks .param p q (.alt 0 (.seq [.tok t, .opt none])) =
       .node (.arg none (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.paramAction]
+  simp [grammar_action, Spec.spineAction, Spec.paramAction]
 
-theorem param_action_some (st : Spec.Stubs) (toks : List Spec.Tok) (p q t : Nat) (a : Spec.Node) :
-    (Spec.grammar st).action src toks .param p q (.alt 0 (.seq [.tok t, .opt (some (.val (.node a)))])) =
+theorem param_action_some (toks : List Spec.Tok) (p q t : Nat) (a : Spec.Node) :
+    Spec.pythonGrammar.action src toks .param p q (.alt 0 (.seq [.tok t, .opt (some (.val (.node a)))])) =
       .node (.arg (some a) (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.paramAction]
+  simp [grammar_action, Spec.spineAction, Spec.paramAction]
 
-theorem param_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem param_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .param seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hA : RuleSpec st toks src .annotation parameter.parse_annotation x) :
-    AltSpec st toks src seeds pos defParamBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n paramAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .param pos.val nodes (.alt 0 t) hit) := by
+    (hA : RuleSpec toks src .annotation parameter.parse_annotation x) :
+    AltSpec toks src seeds pos defParamBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n paramAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .param pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold defParamBody
@@ -72,10 +72,10 @@ theorem param_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
       subst ht; exact hkk
     step as ⟨i, hi⟩
     have hi' : i.val = pos.val + 1 := hi
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n paramAlt) = fun n =>
-        SQ st (specSrc src) (specToks toks) n [.opt (.ref .annotation)] [.tok pos.val] (pos.val + 1) := by
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n paramAlt) = fun n =>
+        SQ (specSrc src) (specToks toks) n [.opt (.ref .annotation)] [.tok pos.val] (pos.val + 1) := by
       funext n
-      show SQ st _ _ n _ [] pos.val = _
+      show SQ _ _ n _ [] pos.val = _
       rw [SQ_tok]
       simp only [hk', ↓reduceIte, List.nil_append]
     rw [hF]
@@ -93,7 +93,7 @@ theorem param_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
         subst hcf1
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-        exact ⟨g1, g2, trivial, trivial, trivial, lco_errN st toks src _ _ _ _ hf _ _ _ _ g6⟩
+        exact ⟨g1, g2, trivial, trivial, trivial, lco_errN toks src _ _ _ _ hf _ _ _ _ g6⟩
     | Continue val1 =>
       simp only [unbranch] at hcf1
       subst hcf1
@@ -110,12 +110,12 @@ theorem param_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
           refine ⟨f1, g2.trans f2, ⟨by scalar_tac, by scalar_tac, by rw [viewOf_nodes hn]; simp [hid]⟩,
             ⟨by scalar_tac, by scalar_tac, hsol⟩,
             ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩, ?_⟩
-          refine lift_opt_none st _ _ .annotation _ [.tok pos.val] (pos.val + 1) f (ev_run g6) ?_
+          refine lift_opt_none _ _ .annotation _ [.tok pos.val] (pos.val + 1) f (ev_run g6) ?_
           refine ⟨.seq [.tok pos.val, .opt none], eventually_const (fun n => by
-              show SQ _ _ _ n [] _ _ = some (.ok _ i.val)
+              show SQ _ _ n [] _ _ = some (.ok _ i.val)
               rw [hi']; rfl),
             .arg none (Spec.extra (specToks toks) pos.val i.val), ?_, ?_⟩
-          · exact param_action_none st _ _ _ _
+          · exact param_action_none _ _ _ _
           · rw [extra_range toks pos.val i.val hp (by scalar_tac) (by scalar_tac) hsol, hn]
             exact arg_means (viewOf s1) id nm _ hid
       | some hit =>
@@ -133,11 +133,11 @@ theorem param_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
           refine ⟨f1, g2.trans f2, ⟨by scalar_tac, g32, by rw [viewOf_nodes hn]; simp [hid]⟩,
             ⟨hs0, hs1, hs2⟩,
             ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩, ?_⟩
-          refine lift_opt_some st _ _ .annotation _ [.tok pos.val] (pos.val + 1) hit.«end».val
+          refine lift_opt_some _ _ .annotation _ [.tok pos.val] (pos.val + 1) hit.«end».val
             (.val (.node av)) f (ev_run hsa) ?_
           refine ⟨.seq [.tok pos.val, .opt (some (.val (.node av)))], eventually_const (fun n => rfl),
             .arg (some av) (Spec.extra (specToks toks) pos.val hit.«end».val), ?_, ?_⟩
-          · exact param_action_some st _ _ _ _ _
+          · exact param_action_some _ _ _ _ _
           · rw [extra_range toks pos.val hit.«end».val hp hs1 hs0 hs2, hn]
             exact arg_means_ann (viewOf s1) id hit.value nm _ av hid hmv
   · rename_i hb
@@ -147,23 +147,23 @@ theorem param_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [cx, paramAlt, Spec.exec, Spec.execSeq, hk'])⟩
 
-theorem param_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem param_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (x : Usize) (hr : Room toks)
-    (hA : RuleSpec st toks src .annotation parameter.parse_annotation x) :
-    RawSpec st toks src .param defParamBody x := by
+    (hA : RuleSpec toks src .annotation parameter.parse_annotation x) :
+    RawSpec toks src .param defParamBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .param _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (param_alt st toks src seeds pos x _ (by scalar_tac) hfit he hp hr hA))
-  rw [chain_run st _ _ .param pos.val [] paramAlt (param_not_leftRec st) (param_body st) n]
+  refine raw_of_alt toks src seeds .param _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (param_alt toks src seeds pos x _ (by scalar_tac) hfit he hp hr hA))
+  rw [chain_run _ _ .param pos.val [] paramAlt (param_not_leftRec) (param_body) n]
   rfl
 
-theorem parse_param_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_param_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hA : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .annotation parameter.parse_annotation c) :
-    RuleSpec st toks src .param parameter.parse_param b := by
+    (hA : ∀ c, c.val + 1 = b.val → RuleSpec toks src .annotation parameter.parse_annotation c) :
+    RuleSpec toks src .param parameter.parse_param b := by
   rw [parse_param_eq]
-  exact desc_rule_step st toks src .param defParamBody b
-    (fun c hc => param_raw_step st toks src c hr (hA c hc))
+  exact desc_rule_step toks src .param defParamBody b
+    (fun c hc => param_raw_step toks src c hr (hA c hc))
 
 end seedbed_python.parser

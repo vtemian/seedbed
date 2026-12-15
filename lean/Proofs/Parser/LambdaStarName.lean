@@ -65,19 +65,19 @@ def starNameAlt : Spec.Peg Spec.Rule :=
   .seq [.tok .Star, .ref .lambda_param_no_default, .star (.ref .lambda_param_maybe_default),
     .opt (.ref .lambda_kwds)]
 
-theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem star_name_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2)
     (he : EndsEof toks)
     (hfit : SeedsFit .lambda_star_etc seeds pos.val)
-    (hact : ∀ q e a b k, (Spec.grammar st).action (specSrc src) (specToks toks) .lambda_star_etc pos.val q
+    (hact : ∀ q e a b k, Spec.pythonGrammar.action (specSrc src) (specToks toks) .lambda_star_etc pos.val q
       (.alt 0 (.seq [.tok e, .val (.node a), .list b, k])) =
         .starEtc (some a) (Spec.pairsOf b) (Spec.optNode k))
-    (hN : RuleSpec st toks src .lambda_param_no_default lambda.parse_lambda_param_no_default y)
-    (hM : SpecG st toks src .lambda_param_maybe_default lambda.parse_lambda_param_maybe_default y)
-    (hK : RuleSpec st toks src .lambda_kwds lambda.parse_lambda_kwds y) :
-    AltSpecG st toks src seeds pos starWithName y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n starNameAlt) f
-      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) .lambda_star_etc pos.val nodes
+    (hN : RuleSpec toks src .lambda_param_no_default lambda.parse_lambda_param_no_default y)
+    (hM : SpecG toks src .lambda_param_maybe_default lambda.parse_lambda_param_maybe_default y)
+    (hK : RuleSpec toks src .lambda_kwds lambda.parse_lambda_kwds y) :
+    AltSpecG toks src seeds pos starWithName y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n starNameAlt) f
+      (fun nodes t hit => ActQG (specSrc src) (specToks toks) .lambda_star_etc pos.val nodes
         (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
@@ -91,13 +91,13 @@ theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     have hnext := next_lt_at he ht hlt hkk (by simp)
     step as ⟨i, hi⟩
     have hi' : i.val = pos.val + 1 := hi
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n starNameAlt) = fun n =>
-        (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 1)
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n starNameAlt) = fun n =>
+        (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 1)
           .lambda_param_no_default).bind
-          (kont st (specSrc src) (specToks toks) n
+          (kont (specSrc src) (specToks toks) n
             [.star (.ref .lambda_param_maybe_default), .opt (.ref .lambda_kwds)] [.tok pos.val]) := by
       funext n
-      show SQ st _ _ n _ [] pos.val = _
+      show SQ _ _ n _ [] pos.val = _
       rw [SQ_tok]
       simp only [hk', ↓reduceIte]
       rw [SQ_ref]
@@ -117,7 +117,7 @@ theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         subst hcf
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-        exact ⟨g1, g2, trivial, trivial, trivial, ke_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+        exact ⟨g1, g2, trivial, trivial, trivial, ke_err toks src _ _ _ _ hf _ _ _ _ g6⟩
     | Continue val =>
       simp only [unbranch] at hcf
       subst hcf
@@ -126,22 +126,22 @@ theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         simp only []
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit StarEtc))›
-        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none st toks src _ _ _ _ g6⟩
+        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lc_none toks src _ _ _ _ g6⟩
       | some vararg =>
         simp only []
         obtain ⟨v1, hsa1, hmv1⟩ := g6
         obtain ⟨h31, h32, h33⟩ := g3
         have hvl : vararg.«end».val < toks.val.length := solidEnd_lt he g4
-        have hsec : (fun n => kont st (specSrc src) (specToks toks) n
+        have hsec : (fun n => kont (specSrc src) (specToks toks) n
             [.star (.ref .lambda_param_maybe_default), .opt (.ref .lambda_kwds)] [.tok pos.val]
             (resOf (.matched (.node v1) vararg.«end».val))) = fun n =>
-            SQ st (specSrc src) (specToks toks) n
+            SQ (specSrc src) (specToks toks) n
               [.star (.ref .lambda_param_maybe_default), .opt (.ref .lambda_kwds)]
               ([.tok pos.val] ++ [.val (.node v1)]) vararg.«end».val := by
           funext n
           rfl
         unfold lambda.repeat_param_maybe_default
-        step with repeat_md_loop_step st toks src seeds hr he y f vararg.«end» hf
+        step with repeat_md_loop_step toks src seeds hr he y f vararg.«end» hf
           (fun e he' => fit_ge hfit (by decide) (by scalar_tac)) hM
           (toks.val.length - vararg.«end».val + 1) s1 ⟨alloc.vec.Vec.new NameDefaultPair, vararg.«end»⟩ []
           (by simp only []; scalar_tac) (Nat.le_refl _) hvl
@@ -158,11 +158,11 @@ theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
             step*
             obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
             refine ⟨d1, g2.trans d2, trivial, trivial, trivial, ?_⟩
-            refine agreeG_bind (run_mono_fn st _ _ _ _) (ev_run hsa1) ?_
+            refine agreeG_bind (run_mono_fn _ _ _ _) (ev_run hsa1) ?_
             rw [hsec]
             cases err with
-            | InvalidSyntax o => exact ev_star_err st src toks _ _ _ _ d3
-            | TooDeep o => exact none_star_here st src toks _ _ _ _ _ d3
+            | InvalidSyntax o => exact ev_star_err src toks _ _ _ _ d3
+            | TooDeep o => exact none_star_here src toks _ _ _ _ _ d3
             | TooLarge => exact d3
         | Continue q1 =>
           simp only [unbranch] at hcf1
@@ -176,7 +176,7 @@ theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
             rcases e3 with h | h
             · rw [h]; exact hvl
             · exact solidEnd_lt he h
-          step with optional_kwds_spec st toks src seeds y f hf he q1.«end» hq1lt
+          step with optional_kwds_spec toks src seeds y f hf he q1.«end» hq1lt
             (fit_ge hfit (by decide) (by scalar_tac)) hK s2 d1 (by rw [d2.1, g2.1]; exact hml) e4 e5
             as ⟨r3, s3, k1, k2, k3⟩
           step as ⟨cf2, hcf2⟩
@@ -190,11 +190,11 @@ theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
               step*
               obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
               refine ⟨k1, (g2.trans d2).trans k2, trivial, trivial, trivial, ?_⟩
-              refine agreeG_bind (run_mono_fn st _ _ _ _) (ev_run hsa1) ?_
+              refine agreeG_bind (run_mono_fn _ _ _ _) (ev_run hsa1) ?_
               rw [hsec]
               cases err with
-              | InvalidSyntax o => exact ev_star_ok st src toks _ _ _ _ _ _ _ e10 (k3 _)
-              | TooDeep o => exact none_star_after st src toks _ _ _ _ _ _ _ e10 (k3 _)
+              | InvalidSyntax o => exact ev_star_ok src toks _ _ _ _ _ _ _ e10 (k3 _)
+              | TooDeep o => exact none_star_after src toks _ _ _ _ _ _ _ e10 (k3 _)
               | TooLarge => exact k3
           | Continue val2 =>
             simp only [unbranch] at hcf2
@@ -219,11 +219,11 @@ theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
                 · rw [h']; exact g4
                 · exact h'
               · exact h
-            have hQ : AgreeG (fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n []
+            have hQ : AgreeG (fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n []
                 (pos.val + 1) .lambda_param_no_default).bind
-                (kont st (specSrc src) (specToks toks) n
+                (kont (specSrc src) (specToks toks) n
                   [.star (.ref .lambda_param_maybe_default), .opt (.ref .lambda_kwds)] [.tok pos.val]))
-                f (fun t hit => ActQG st (specSrc src) (specToks toks) .lambda_star_etc pos.val (viewOf s3)
+                f (fun t hit => ActQG (specSrc src) (specToks toks) .lambda_star_etc pos.val (viewOf s3)
                   (.alt 0 t) hit) (viewOf s3).Big
                 (.Ok (some (⟨⟨some vararg.value, q1.items, ko⟩, ee⟩ : Hit StarEtc))) := by
               refine ⟨.seq ([.tok pos.val] ++ [.val (.node v1)] ++ [.list accB] ++ [T]), ?_,
@@ -232,7 +232,7 @@ theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
                 hrel.optNode⟩
               · exact eventually_bind (ev_run hsa1) (by
                   rw [hsec]
-                  exact ev_star_ok st src toks _ _ _ _ _ _ _ e10 (hev _))
+                  exact ev_star_ok src toks _ _ _ _ _ _ _ e10 (hev _))
               · show MeansPairs _ q1.items.val _
                 rw [e6]; exact hmB
             refine ⟨k1, (g2.trans d2).trans k2, ⟨?_, m2, ?_⟩, hsolE, ⟨m4, m5⟩, hQ⟩
@@ -252,7 +252,7 @@ theorem star_name_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit StarEtc))›
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
-      show SQ st _ _ n _ [] pos.val = _
+      show SQ _ _ n _ [] pos.val = _
       rw [SQ_tok]
       simp [hk'])⟩
 

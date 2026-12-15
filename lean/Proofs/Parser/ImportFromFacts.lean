@@ -116,43 +116,43 @@ theorem plus_dots3 (toks : List Spec.Tok) (p : Nat) (hp : p ≤ toks.length) :
     rfl⟩
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem sq_after_first (N2 : Spec.Rule) (k : token.TokenKind) (e : Nat) (hk : Spec.kindAt toks e = some k)
     (n : Nat) (v : Spec.Value) (rest' : List (Spec.Peg Spec.Rule)) (acc0 : List (Spec.PTree Spec.Value)) :
-    kont st src toks n (.tok k :: .ref N2 :: rest') acc0 (.ok (.val v) e) =
-      (Spec.run (Spec.grammar st) src toks n [] (e + 1) N2).bind
-        (kont st src toks n rest' (acc0 ++ [.val v] ++ [.tok e])) := by
+    kont src toks n (.tok k :: .ref N2 :: rest') acc0 (.ok (.val v) e) =
+      (Spec.run Spec.pythonGrammar src toks n [] (e + 1) N2).bind
+        (kont src toks n rest' (acc0 ++ [.val v] ++ [.tok e])) := by
   simp only [kont, SQ_tok, hk, ↓reduceIte, SQ_ref]
 
 theorem second_ev (N N2 : Spec.Rule) (q e : Nat) (v : Spec.Value) (k : token.TokenKind)
     (hk : Spec.kindAt toks e = some k) (rest' : List (Spec.Peg Spec.Rule))
     (acc0 : List (Spec.PTree Spec.Value)) (T : Spec.Res Spec.Value)
-    (hsa : SpecAns st src toks N q (.matched v e))
-    (hT : Eventually (fun n => (Spec.run (Spec.grammar st) src toks n [] (e + 1) N2).bind
-      (kont st src toks n rest' (acc0 ++ [.val v] ++ [.tok e]))) T) :
-    Eventually (fun n => (Spec.run (Spec.grammar st) src toks n [] q N).bind
-      (kont st src toks n (.tok k :: .ref N2 :: rest') acc0)) T := by
+    (hsa : SpecAns src toks N q (.matched v e))
+    (hT : Eventually (fun n => (Spec.run Spec.pythonGrammar src toks n [] (e + 1) N2).bind
+      (kont src toks n rest' (acc0 ++ [.val v] ++ [.tok e]))) T) :
+    Eventually (fun n => (Spec.run Spec.pythonGrammar src toks n [] q N).bind
+      (kont src toks n (.tok k :: .ref N2 :: rest') acc0)) T := by
   refine eventually_bind (ev_run hsa) ?_
-  simp only [resOf, sq_after_first st src toks N2 k e hk]
+  simp only [resOf, sq_after_first src toks N2 k e hk]
   exact hT
 
 theorem second_deep (N N2 : Spec.Rule) (q e : Nat) (v : Spec.Value) (k : token.TokenKind)
     (hk : Spec.kindAt toks e = some k) (rest' : List (Spec.Peg Spec.Rule))
     (acc0 : List (Spec.PTree Spec.Value)) (f : Nat)
-    (hsa : SpecAns st src toks N q (.matched v e))
-    (hr2 : Spec.run (Spec.grammar st) src toks f [] (e + 1) N2 = none) :
-    (Spec.run (Spec.grammar st) src toks f [] q N).bind
-      (kont st src toks f (.tok k :: .ref N2 :: rest') acc0) = none := by
+    (hsa : SpecAns src toks N q (.matched v e))
+    (hr2 : Spec.run Spec.pythonGrammar src toks f [] (e + 1) N2 = none) :
+    (Spec.run Spec.pythonGrammar src toks f [] q N).bind
+      (kont src toks f (.tok k :: .ref N2 :: rest') acc0) = none := by
   obtain ⟨n0, hn⟩ := hsa
   have h1 := run_of_parseRule (hn (max f n0) (Nat.le_max_right _ _))
-  cases h : Spec.run (Spec.grammar st) src toks f [] q N with
+  cases h : Spec.run Spec.pythonGrammar src toks f [] q N with
   | none => rfl
   | some r =>
-    have h2 := Spec.run_le src toks (Spec.grammar st) f (max f n0) (Nat.le_max_left _ _) [] q N r h
+    have h2 := Spec.run_le src toks Spec.pythonGrammar f (max f n0) (Nat.le_max_left _ _) [] q N r h
     rw [h1] at h2
     cases h2
-    simp only [Option.bind_some, resOf, sq_after_first st src toks N2 k e hk, hr2, Option.bind_none]
+    simp only [Option.bind_some, resOf, sq_after_first src toks N2 k e hk, hr2, Option.bind_none]
 
 end
 

@@ -54,9 +54,9 @@ theorem collects_nodesOf {vw : View} {ids : List tree.NodeId} {acc : List (Spec.
   | nil => rfl
   | cons _ _ ih => simp [gUnwrap, Spec.nodesOf, Spec.seconds, ih]
 
-theorem sq_semi_newline (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (n : Nat)
+theorem sq_semi_newline (src : List Nat) (toks : List Spec.Tok) (n : Nat)
     (acc : List (Spec.PTree Spec.Value)) (e : Nat) :
-    SQ st src toks n [.opt (.tok .Semi), .tok .Newline] acc e =
+    SQ src toks n [.opt (.tok .Semi), .tok .Newline] acc e =
       if Spec.kindAt toks e = some .Semi then
         (if Spec.kindAt toks (e + 1) = some .Newline
           then some (.ok (.seq (acc ++ [.opt (some (.tok e)), .tok (e + 1)])) (e + 2)) else some .fail)

@@ -35,15 +35,15 @@ abbrev asgParenSeq : Spec.Peg Spec.Rule := .seq [.tok .Lpar, .ref .single_target
 def AsgPQ (nodes : View) (t : Spec.PTree Spec.Value) (hit : Hit tree.NodeId) : Prop :=
   ∃ a b v, t = .seq [.tok a, .val (.node v), .tok b] ∧ Means nodes hit.value v
 
-theorem asg_paren_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem asg_paren_tail_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos : Usize) (f : Nat) (s1 : Parser) (hit : Hit tree.NodeId) (tv : Spec.Node)
     (hg : Good toks s1)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms : MemoSolid toks s1.memo.val) (hmv : Means (viewOf s1) hit.value tv)
     (hlo : pos.val + 1 ≤ hit.«end».val)
     (hnode : hit.value.val < s1.arena.nodes.val.length) :
-    asgParenTail hit s1 ⦃ r s' => AltPost st toks src seeds pos
-      (fun n => kont st (specSrc src) (specToks toks) n [.tok .Rpar] [.tok pos.val]
+    asgParenTail hit s1 ⦃ r s' => AltPost toks src seeds pos
+      (fun n => kont (specSrc src) (specToks toks) n [.tok .Rpar] [.tok pos.val]
         (.ok (.val (.node tv)) hit.«end».val)) f AsgPQ s1 r s' ⦄ := by
   have ht := hg.1
   unfold asgParenTail
@@ -76,12 +76,12 @@ theorem asg_paren_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩,
       eventually_const (fun n => by simp [kont, SQ_tok, hk'])⟩
 
-theorem asg_paren_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem asg_paren_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (hfit : SeedsFit Spec.Rule.assignment seeds pos.val)
     (he : EndsEof toks)
-    (hS : RuleSpec st toks src Spec.Rule.single_target target.parse_single_target y) :
-    AltSpec st toks src seeds pos statement.parenthesized_single_target y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n asgParenSeq) f AsgPQ := by
+    (hS : RuleSpec toks src Spec.Rule.single_target target.parse_single_target y) :
+    AltSpec toks src seeds pos statement.parenthesized_single_target y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n asgParenSeq) f AsgPQ := by
   rw [asg_paren_eq]
   intro s hg hml hm hms
   have ht := hg.1
@@ -95,19 +95,19 @@ theorem asg_paren_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     have hn := next_lt_at he ht hlt hkk (by simp)
     step as ⟨i, hi⟩
     have hi' : i.val = pos.val + 1 := hi
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n asgParenSeq) = fun n =>
-        (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] i.val .single_target).bind
-          (kont st (specSrc src) (specToks toks) n [.tok .Rpar] [.tok pos.val]) := by
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n asgParenSeq) = fun n =>
+        (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] i.val .single_target).bind
+          (kont (specSrc src) (specToks toks) n [.tok .Rpar] [.tok pos.val]) := by
       funext n
       simp only [cx_seq, SQ_tok, hk0, ↓reduceIte, SQ_ref, hi']
       rfl
     rw [hF]
-    refine refK_spec st toks src seeds .single_target target.parse_single_target pos i y f hf he
+    refine refK_spec toks src seeds .single_target target.parse_single_target pos i y f hf he
       (by scalar_tac) (SeedsFit.later hfit (by scalar_tac)) hS
-      (fun n => kont st (specSrc src) (specToks toks) n [.tok .Rpar] [.tok pos.val])
+      (fun n => kont (specSrc src) (specToks toks) n [.tok .Rpar] [.tok pos.val])
       (fun _ => rfl) (fun _ => rfl) AsgPQ asgParenTail s hg hml hm hms ?_
     intro s1 hit tv _ hg1 hml1 hm1 hms1 hmv hho hsol
-    exact asg_paren_tail_spec st toks src seeds pos f s1 hit tv hg1 hm1 hms1 hmv
+    exact asg_paren_tail_spec toks src seeds pos f s1 hit tv hg1 hm1 hms1 hmv
       (by have := hho.1; scalar_tac) hho.2.2
   · rename_i hb
     have hk0 := kindAt_of_not_at toks s pos.val .Lpar ht (fun h => hb (hb0.mpr h))
@@ -171,37 +171,37 @@ def AsgTQ (nodes : View) (t : Spec.PTree Spec.Value) (hit : Hit tree.NodeId) : P
   ∃ v, ((∃ a b, t = .alt 0 (.seq [.tok a, .val (.node v), .tok b])) ∨ t = .alt 1 (.val (.node v))) ∧
     Means nodes hit.value v
 
-theorem cx_annTarget (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat) :
-    cx st src toks p n annTarget =
-      (cx st src toks p n asgParenSeq).bind (chooseNext 0
-        ((cx st src toks p n (.ref .single_subscript_attribute_target)).bind (chooseNext 1 (some .fail)))) := by
+theorem cx_annTarget (src : List Nat) (toks : List Spec.Tok) (p n : Nat) :
+    cx src toks p n annTarget =
+      (cx src toks p n asgParenSeq).bind (chooseNext 0
+        ((cx src toks p n (.ref .single_subscript_attribute_target)).bind (chooseNext 1 (some .fail)))) := by
   unfold cx annTarget
   simp only [Spec.exec]
   exact execChoice_chain (R := Spec.Rule) (V := Spec.Value) src toks _ []
     (Spec.Peg.ref Spec.Rule.single_subscript_attribute_target) p [asgParenSeq] 0
 
-theorem anntgt_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem anntgt_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (hfit : SeedsFit Spec.Rule.assignment seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length)
-    (hP : RuleSpec st toks src Spec.Rule.single_target target.parse_single_target y)
-    (hS : RuleSpec st toks src Spec.Rule.single_subscript_attribute_target
+    (hP : RuleSpec toks src Spec.Rule.single_target target.parse_single_target y)
+    (hS : RuleSpec toks src Spec.Rule.single_subscript_attribute_target
       target.parse_single_subscript_attribute_target y) :
-    AltSpec st toks src seeds pos annTgtFn y (fun n => cx st (specSrc src) (specToks toks) pos.val n annTarget)
+    AltSpec toks src seeds pos annTgtFn y (fun n => cx (specSrc src) (specToks toks) pos.val n annTarget)
       f AsgTQ := by
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n annTarget) = fun n =>
-      (cx st (specSrc src) (specToks toks) pos.val n asgParenSeq).bind (chooseNext 0
-        ((cx st (specSrc src) (specToks toks) pos.val n (.ref .single_subscript_attribute_target)).bind
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n annTarget) = fun n =>
+      (cx (specSrc src) (specToks toks) pos.val n asgParenSeq).bind (chooseNext 0
+        ((cx (specSrc src) (specToks toks) pos.val n (.ref .single_subscript_attribute_target)).bind
           (chooseNext 1 (some .fail)))) :=
-    funext (fun n => cx_annTarget st _ _ pos.val n)
+    funext (fun n => cx_annTarget _ _ pos.val n)
   rw [hF]
-  exact orElse_spec st toks src seeds pos y _ _ _ _ f 0 AsgTQ
-    (cx_mono st (specSrc src) (specToks toks) pos.val asgParenSeq)
-    (altSpec_mono_q st toks src seeds pos _ y _ f _ _
-      (asg_paren_alt st toks src seeds pos y f hf hfit he hP)
+  exact orElse_spec toks src seeds pos y _ _ _ _ f 0 AsgTQ
+    (cx_mono (specSrc src) (specToks toks) pos.val asgParenSeq)
+    (altSpec_mono_q toks src seeds pos _ y _ f _ _
+      (asg_paren_alt toks src seeds pos y f hf hfit he hP)
       (fun nodes t hit ⟨a, b, v, ht, hm⟩ => ⟨v, Or.inl ⟨a, b, by rw [ht]⟩, hm⟩))
-    (last_spec st toks src seeds pos y _ _ f 1 AsgTQ
-      (altSpec_mono_q st toks src seeds pos _ y _ f _ _
-        (ref_alt_node st toks src seeds .single_subscript_attribute_target _ pos y f hf he
+    (last_spec toks src seeds pos y _ _ f 1 AsgTQ
+      (altSpec_mono_q toks src seeds pos _ y _ f _ _
+        (ref_alt_node toks src seeds .single_subscript_attribute_target _ pos y f hf he
           (SeedsFit.lower hfit (by decide)) hp hS)
         (fun nodes t hit ⟨v, ht, hm⟩ => ⟨v, Or.inr (by rw [ht]), hm⟩)))
 

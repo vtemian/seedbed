@@ -4,12 +4,12 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem sq_star_pre (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+theorem sq_star_pre (src : Slice U8) (toks : alloc.vec.Vec token.Token)
     (k : token.TokenKind) (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule)) (n : Nat)
     (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
-    SQ st (specSrc src) (specToks toks) n (.star (preAlt k N) :: rest) acc q =
-      (Spec.iterate (StepF st src toks k N n) (toks.val.length + 1) q []).bind
-        (plusKR st (specSrc src) (specToks toks) n rest acc) := by
+    SQ (specSrc src) (specToks toks) n (.star (preAlt k N) :: rest) acc q =
+      (Spec.iterate (StepF src toks k N n) (toks.val.length + 1) q []).bind
+        (plusKR (specSrc src) (specToks toks) n rest acc) := by
   have hl : (specToks toks).length = toks.val.length := by simp [specToks]
   simp only [SQ, Spec.execSeq, Spec.exec, hl]
   congr 1
@@ -17,14 +17,14 @@ theorem sq_star_pre (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec tok
   cases res <;> simp [plusKR, SQ, Spec.Peg.isCut]
 
 section
-variable (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+variable (src : Slice U8) (toks : alloc.vec.Vec token.Token)
   (k : token.TokenKind) (N : Spec.Rule) (rest : List (Spec.Peg Spec.Rule))
   (acc : List (Spec.PTree Spec.Value))
 
 theorem starP_ok (q e : Nat) (L : List (Spec.PTree Spec.Value)) {x : Spec.Res Spec.Value}
-    (h : IterAns (StepF st src toks k N) toks.val.length [] q (.ok (.list L) e))
-    (hr : Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (.star (preAlt k N) :: rest) acc q) x := by
+    (h : IterAns (StepF src toks k N) toks.val.length [] q (.ok (.list L) e))
+    (hr : Eventually (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (.star (preAlt k N) :: rest) acc q) x := by
   obtain ⟨n₀, hn⟩ := h
   obtain ⟨m₀, hm⟩ := hr
   refine ⟨max n₀ m₀, fun n hn' => ?_⟩
@@ -33,16 +33,16 @@ theorem starP_ok (q e : Nat) (L : List (Spec.PTree Spec.Value)) {x : Spec.Res Sp
   simp only [Option.bind_some, plusKR]
   exact hm n (by scalar_tac)
 
-theorem starP_error (q : Nat) (h : IterAns (StepF st src toks k N) toks.val.length [] q .error) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (.star (preAlt k N) :: rest) acc q) .error := by
+theorem starP_error (q : Nat) (h : IterAns (StepF src toks k N) toks.val.length [] q .error) :
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (.star (preAlt k N) :: rest) acc q) .error := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n hn' => ?_⟩
   beta_reduce
   rw [sq_star_pre, hn n (toks.val.length + 1) hn' (by scalar_tac)]
   simp [plusKR]
 
-theorem starP_none (q f : Nat) (h : IterNone (StepF st src toks k N) f [] q) :
-    SQ st (specSrc src) (specToks toks) f (.star (preAlt k N) :: rest) acc q = none := by
+theorem starP_none (q f : Nat) (h : IterNone (StepF src toks k N) f [] q) :
+    SQ (specSrc src) (specToks toks) f (.star (preAlt k N) :: rest) acc q = none := by
   rw [sq_star_pre, h (toks.val.length + 1)]
   rfl
 
@@ -53,23 +53,23 @@ def starTargetsTupleAlt : Spec.Peg Spec.Rule :=
 
 def starTargetsTupleFn : RuleFn := fun src s pos x => target.star_targets_tuple src s pos x
 
-theorem star_targets_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem star_targets_tuple_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos y : Usize) (f : Nat)
-    (hact : ∀ q a items o, (Spec.grammar st).action (specSrc src) (specToks toks) .star_targets pos.val q
+    (hact : ∀ q a items o, Spec.pythonGrammar.action (specSrc src) (specToks toks) .star_targets pos.val q
       (.alt 1 (.seq [.val (.node a), .list items, .opt o])) =
         .node (.tuple (a :: Spec.seconds items) .Store (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit .star_target seeds pos.val) (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2)
-    (hT : RuleSpec st toks src .star_target target.parse_star_target y) :
-    AltSpec st toks src seeds pos starTargetsTupleFn y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n starTargetsTupleAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .star_targets pos.val nodes (.alt 1 t) hit) := by
+    (hT : RuleSpec toks src .star_target target.parse_star_target y) :
+    AltSpec toks src seeds pos starTargetsTupleFn y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n starTargetsTupleAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .star_targets pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   unfold starTargetsTupleFn
   unfold target.star_targets_tuple
   step with hT seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAA := agree_of_agrees (agrees_fuel_le st _ _ .star_target _ _ hf _ g6) (Q := fun _ _ => True)
+  have hAA := agree_of_agrees (agrees_fuel_le _ _ .star_target _ _ hf _ g6) (Q := fun _ _ => True)
     (fun _ _ _ => trivial)
   step as ⟨cf, hcf⟩
   cases cf with
@@ -82,7 +82,7 @@ theorem star_targets_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
       step*
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-      cases e <;> exact exit_ref st _ _ _ _ _ _ hAA (by simp [resErr])
+      cases e <;> exact exit_ref _ _ _ _ _ _ hAA (by simp [resErr])
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -91,7 +91,7 @@ theorem star_targets_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, exit_ref st _ _ _ _ _ _ hAA (by simp)⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, exit_ref _ _ _ _ _ _ hAA (by simp)⟩
     | some first =>
       simp only []
       obtain ⟨av, hsa, hmv⟩ := g6
@@ -100,15 +100,15 @@ theorem star_targets_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
         have hpl : pos.val ≤ (specToks toks).length := by
           simp only [specToks, List.length_map]
           exact Nat.le_of_lt hp
-        exact specAns_adv st _ _ .star_target pos.val _ _ rfl hpl hsa
+        exact specAns_adv _ _ .star_target pos.val _ _ rfl hpl hsa
       obtain ⟨g31, g32, g33⟩ := g3
       step with first_item_content as ⟨q0, hq0, hq0i⟩
       obtain ⟨items0, e0⟩ := q0
       simp only [] at hq0 hq0i
       subst hq0
       unfold target.repeat_star_target
-      step with tgt_loop_step st toks src seeds hr y f first.«end»
-        (fun e he' => tok_then_alt st toks src seeds .Comma .star_target
+      step with tgt_loop_step toks src seeds hr y f first.«end»
+        (fun e he' => tok_then_alt toks src seeds .Comma .star_target
           target.parse_star_target e y f
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) he hf
           (SeedsFit.later hfit (by scalar_tac)) hT) (toks.val.length - first.«end».val + 1) s1
@@ -128,9 +128,9 @@ theorem star_targets_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
           refine ⟨b1, g2.trans b2, trivial, trivial, trivial, ?_⟩
           cases e with
           | InvalidSyntax o =>
-            exact lift_ref st _ _ _ _ _ _ _ _ _ hev (starP_error st src toks .Comma .star_target _ _ _ b3)
+            exact lift_ref _ _ _ _ _ _ _ _ _ hev (starP_error src toks .Comma .star_target _ _ _ b3)
           | TooDeep o =>
-            exact lift_ref st _ _ _ _ _ _ _ _ _ hev (starP_none st src toks .Comma .star_target _ _ _ _ b3)
+            exact lift_ref _ _ _ _ _ _ _ _ _ hev (starP_none src toks .Comma .star_target _ _ _ _ b3)
           | TooLarge => exact b3
       | Continue val1 =>
         simp only [unbranch] at hcf1
@@ -169,7 +169,7 @@ theorem star_targets_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
             have hL : (alloc.vec.Vec.deref val1.items).val = first.value :: ids := by
               simp [alloc.vec.Vec.deref, c6, hq0i]
             obtain ⟨K, hK⟩ := Collects.mapM_cons (hmv.grow (b2.2.trans d2.2)) (c7.grow d2.2)
-            obtain ⟨o, hoe⟩ := opt_comma_ev st (specSrc src) (specToks toks)
+            obtain ⟨o, hoe⟩ := opt_comma_ev (specSrc src) (specToks toks)
               [.val (.node av), .list acc'] val1.«end».val e2.val
               (by rcases o4 with h | ⟨h1, h2⟩
                   · exact Or.inl h
@@ -178,7 +178,7 @@ theorem star_targets_tuple_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Tok
               rw [viewOf_nodes hn]; simp [hid]⟩, ⟨hs0, hs1, hs2⟩,
               ⟨by rw [f3, dm]; exact MemoCorrect.grow c4 hsub, by rw [f3, dm]; exact c5⟩,
               .seq [.val (.node av), .list acc', .opt o],
-              lift_ref_ev st _ _ _ _ _ _ _ _ hev (starP_ok st src toks .Comma .star_target _ _ _ _ _
+              lift_ref_ev _ _ _ _ _ _ _ _ hev (starP_ok src toks .Comma .star_target _ _ _ _ _
                 c8 hoe),
               ⟨.tuple (av :: Spec.seconds acc') .Store
                 (Spec.extra (specToks toks) pos.val e2.val), hact _ _ _ _, ?_⟩⟩

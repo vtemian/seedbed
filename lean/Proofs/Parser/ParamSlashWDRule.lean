@@ -56,24 +56,24 @@ theorem slash_def_then_altK (PK : PairSeqKit) (K : FollowKit) (rP rW rS : Spec.R
     (fLoopW : Slice U8 → Parser → Usize → PK.PS → Result (core.result.Result PK.PS error.ParseError × Parser))
     (loopN_eq : ∀ src s y q, fLoopN src s y q = ndLoopBody fPN fLoopN src s y q)
     (loopW_eq : ∀ src s y q, fLoopW src s y q = wdLoopBody PK fPW fLoopW src s y q)
-    (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (i : Nat) (follow : K.F) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hr : Room toks) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hfitA : ∀ e : Nat, pos.val ≤ e → SeedsFit rP seeds e)
     (hfitB : ∀ e : Nat, pos.val ≤ e → SeedsFit rW seeds e)
-    (hact : ∀ q a b e1 e2, (Spec.grammar st).action (specSrc src) (specToks toks)
+    (hact : ∀ q a b e1 e2, Spec.pythonGrammar.action (specSrc src) (specToks toks)
       rS pos.val q
       (.alt i (.seq ([.list a, .list b, .tok e1] ++ K.tails follow e2))) =
         .slashDefaults (Spec.nodesOf a) (Spec.pairsOf b))
-    (hN : RuleSpec st toks src rP fPN x)
-    (hW : SpecG st toks src rW fPW x) :
-    AltSpecG st toks src seeds pos (slashDefThenK PK K fLoopN fLoopW follow) x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (slashDefAltK K rP rW follow)) f
-      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) rS pos.val nodes
+    (hN : RuleSpec toks src rP fPN x)
+    (hW : SpecG toks src rW fPW x) :
+    AltSpecG toks src seeds pos (slashDefThenK PK K fLoopN fLoopW follow) x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (slashDefAltK K rP rW follow)) f
+      (fun nodes t hit => ActQG (specSrc src) (specToks toks) rS pos.val nodes
         (.alt i t) hit) := by
   intro s hg hml hm hms
   unfold slashDefThenK
-  step with repeat_nd_loop_stepK rP fPN fLoopN loopN_eq st toks src seeds hr he x f pos hf hfitA hN
+  step with repeat_nd_loop_stepK rP fPN fLoopN loopN_eq toks src seeds hr he x f pos hf hfitA hN
     (toks.val.length - pos.val + 1) s ⟨alloc.vec.Vec.new tree.NodeId, pos⟩ [] (by simp only []; scalar_tac)
     (Nat.le_refl _) hp (by unfold SeqL; simp [alloc.vec.Vec.new]; scalar_tac) hg hml hm hms
     as ⟨r1, s1, g1, g2, g3⟩
@@ -89,8 +89,8 @@ theorem slash_def_then_altK (PK : PairSeqKit) (K : FollowKit) (rP rW rS : Spec.R
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
       cases e with
-      | InvalidSyntax o => exact sdef_error_AK st src toks K rP rW follow _ g3
-      | TooDeep o => exact sdef_none_AK st src toks K rP rW follow _ _ g3
+      | InvalidSyntax o => exact sdef_error_AK src toks K rP rW follow _ g3
+      | TooDeep o => exact sdef_none_AK src toks K rP rW follow _ _ g3
       | TooLarge => exact g3
   | Continue q =>
     simp only [unbranch] at hcf
@@ -104,7 +104,7 @@ theorem slash_def_then_altK (PK : PairSeqKit) (K : FollowKit) (rP rW rS : Spec.R
       rcases c3 with h | h
       · rw [h]; exact hp
       · exact solidEnd_lt he h
-    step with repeat_wd_loop_stepK PK rW fPW fLoopW loopW_eq st toks src seeds hr he x f q.«end» hf
+    step with repeat_wd_loop_stepK PK rW fPW fLoopW loopW_eq toks src seeds hr he x f q.«end» hf
       (fun e he' => hfitB e (by scalar_tac)) hW
       (toks.val.length - q.«end».val + 1) s1 (PK.build (alloc.vec.Vec.new NameDefaultPair) q.«end») []
       (by simp only [PairSeqKit.fin_build]; scalar_tac) (by simp only [PairSeqKit.fin_build]; exact Nat.le_refl _)
@@ -123,8 +123,8 @@ theorem slash_def_then_altK (PK : PairSeqKit) (K : FollowKit) (rP rW rS : Spec.R
         subst_vars
         refine ⟨d1, g2.trans d2, trivial, trivial, trivial, ?_⟩
         cases e with
-        | InvalidSyntax o => exact sdef_error_BK st src toks K rP rW follow _ _ _ c10 (by simpa only [NdRepPostK, PairSeqKit.fin_build] using d3)
-        | TooDeep o => exact sdef_none_BK st src toks K rP rW follow _ _ _ _ c10 (by simpa only [NdRepPostK, PairSeqKit.fin_build] using d3)
+        | InvalidSyntax o => exact sdef_error_BK src toks K rP rW follow _ _ _ c10 (by simpa only [NdRepPostK, PairSeqKit.fin_build] using d3)
+        | TooDeep o => exact sdef_none_BK src toks K rP rW follow _ _ _ _ c10 (by simpa only [NdRepPostK, PairSeqKit.fin_build] using d3)
         | TooLarge => exact d3
     | Continue q1 =>
       simp only [unbranch] at hcf1
@@ -145,7 +145,7 @@ theorem slash_def_then_altK (PK : PairSeqKit) (K : FollowKit) (rP rW rS : Spec.R
           exact absurd this (Nat.lt_irrefl _)
         subst hacc
         exact ⟨d1, g2.trans d2, trivial, trivial, ⟨e4, e5⟩,
-          sdef_fail_emptyK st src toks K rP rW follow _ _ _ _ c10 (by simpa [hend] using e10)⟩
+          sdef_fail_emptyK src toks K rP rW follow _ _ _ _ c10 (by simpa [hend] using e10)⟩
       · simp only [hend, ↓reduceIte]
         obtain ⟨b', rest, hacc⟩ : ∃ b' rest, accB = b' :: rest := by
           cases accB with
@@ -159,7 +159,7 @@ theorem slash_def_then_altK (PK : PairSeqKit) (K : FollowKit) (rP rW rS : Spec.R
         have hq1lt : (PK.fin q1).val < toks.val.length := solidEnd_lt he hsol
         have hmA : MeansAll (viewOf s2) ids (Spec.nodesOf acc') := c7.meansAll.grow d2.2
         have hmB : MeansPairs (viewOf s2) idsB (Spec.pairsOf (b' :: rest)) := e7.means
-        have e10' : IterAns (StepN st src toks rW) toks.val.length []
+        have e10' : IterAns (StepN src toks rW) toks.val.length []
             q.«end».val (.ok (.list (b' :: rest)) (PK.fin q1).val) := by simpa using e10
         have ht1 : s2.tokens = toks := d1.1
         step with at_kind_spec s2 (PK.fin q1) .Slash
@@ -220,7 +220,7 @@ theorem slash_def_then_altK (PK : PairSeqKit) (K : FollowKit) (rP rW rS : Spec.R
               rw [hi2']
               exact hso
             · rw [hi2']
-              exact sdef_okK st src toks K rP rW follow _ _ _ acc' b' rest c10 e10' hk' hk2
+              exact sdef_okK src toks K rP rW follow _ _ _ acc' b' rest c10 e10' hk' hk2
             · show MeansAll _ q.items.val _
               rw [c6]; exact hmA
             · show MeansPairs _ (PK.items q1).val _
@@ -231,12 +231,12 @@ theorem slash_def_then_altK (PK : PairSeqKit) (K : FollowKit) (rP rW rS : Spec.R
             step*
             obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit SlashWithDefault))›
             exact ⟨d1, g2.trans d2, trivial, trivial, ⟨e4, e5⟩,
-              sdef_fail_followK st src toks K rP rW follow _ _ _ acc' b' rest c10 e10' hk' hk2⟩
+              sdef_fail_followK src toks K rP rW follow _ _ _ acc' b' rest c10 e10' hk' hk2⟩
         · rename_i hb
           have hk' := kindAt_of_not_at _ s2 (PK.fin q1).val .Slash ht1 (fun h => hb (hbb.mpr h))
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit SlashWithDefault))›
           exact ⟨d1, g2.trans d2, trivial, trivial, ⟨e4, e5⟩,
-            sdef_fail_slashK st src toks K rP rW follow _ _ _ acc' b' rest c10 e10' hk'⟩
+            sdef_fail_slashK src toks K rP rW follow _ _ _ acc' b' rest c10 e10' hk'⟩
 
 end seedbed_python.parser

@@ -5,18 +5,18 @@ namespace seedbed_python.parser
 
 def dp_paramsAlt4 : Spec.Peg Spec.Rule := passAlt .star_etc
 
-theorem dp_params_alt4 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem dp_params_alt4 (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks)
     (hp : pos.val < toks.val.length) (hfit : SeedsFit .parameters seeds pos.val)
-    (hS : SpecG st toks src .star_etc parameter.parse_star_etc x) :
-    AltSpec st toks src seeds pos parameter.star_parameters x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n dp_paramsAlt4) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .parameters pos.val nodes
+    (hS : SpecG toks src .star_etc parameter.parse_star_etc x) :
+    AltSpec toks src seeds pos parameter.star_parameters x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n dp_paramsAlt4) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .parameters pos.val nodes
         (.alt 4 t) hit) := by
   intro s hg hml hm hms
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n dp_paramsAlt4) = fun n =>
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .star_etc).bind
-        (tailRes (fun tr => .seq [tr])) := funext (fun n => passX st _ _ pos.val n .star_etc)
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n dp_paramsAlt4) = fun n =>
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val .star_etc).bind
+        (tailRes (fun tr => .seq [tr])) := funext (fun n => passX _ _ pos.val n .star_etc)
   rw [hF]
   unfold parameter.star_parameters
   step with hS seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
@@ -37,7 +37,7 @@ theorem dp_params_alt4 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         exact eventually_bind (ev_run g6) (eventually_const (fun n => by simp [tailRes, resOf]))
       | TooDeep o =>
         show (Spec.run _ _ _ f [] _ _).bind _ = none
-        rw [run_none_of_parseRule (parseRule_none_le st _ _ hf g6)]
+        rw [run_none_of_parseRule (parseRule_none_le _ _ hf g6)]
         rfl
       | TooLarge => exact g6
   | Continue val =>
@@ -55,16 +55,16 @@ theorem dp_params_alt4 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       obtain ⟨v, hsa, vo, kwo, ko, rfl, h1', h2', h3'⟩ := g6
       obtain ⟨h31, h32, h33⟩ := g3
       have hpl : pos.val ≤ (specToks toks).length := by simp [specToks]; scalar_tac
-      have hlt : pos.val < star.«end».val := specAns_adv st _ _ .star_etc pos.val _ _ rfl hpl hsa
+      have hlt : pos.val < star.«end».val := specAns_adv _ _ .star_etc pos.val _ _ rfl hpl hsa
       have hse : action.empty_parts = ok ⟨alloc.vec.Vec.new tree.NodeId, none, alloc.vec.Vec.new tree.NodeId,
           alloc.vec.Vec.new NameDefaultPair, none⟩ := rfl
       simp only [hse, bind_ok]
       have hsz : starSz star.value + pos.val ≤ star.«end».val := h33.2
-      step with dp_params_finish st toks src s1 ⟨alloc.vec.Vec.new tree.NodeId, none, alloc.vec.Vec.new tree.NodeId,
+      step with dp_params_finish toks src s1 ⟨alloc.vec.Vec.new tree.NodeId, none, alloc.vec.Vec.new tree.NodeId,
           alloc.vec.Vec.new NameDefaultPair, some star.value⟩ pos star.«end» g1 hr hp hlt h32 g4
         (by simp [partsSz, slashOptSz, starOptSz, alloc.vec.Vec.new]; exact hsz) 4
         (.seq [.val (.starEtc vo kwo ko)]) [] [] [] [] []
-        (.opt (some (.val (.starEtc vo kwo ko)))) ((dp_params_action st _ _ _ _).2.2.2.2 _)
+        (.opt (some (.val (.starEtc vo kwo ko)))) ((dp_params_action _ _ _ _).2.2.2.2 _)
         (MeansAll.nil _) ⟨MeansAll.nil _, MeansPairs.nil _⟩ (MeansAll.nil _) (MeansPairs.nil _)
         ⟨vo, kwo, ko, rfl, h1', h2', h3'⟩ as ⟨r2, s2, k1, k2, k3, k4⟩
       refine ⟨k1, g2.trans k2, ?_⟩

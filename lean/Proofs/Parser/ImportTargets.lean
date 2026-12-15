@@ -27,41 +27,41 @@ theorem parse_import_from_targets_eq : import.parse_import_from_targets =
   unfold import.parse_import_from_targets viaDescendL orElseV targetsParenFn targetsPlainFn targetsStarFn
   rfl
 
-theorem import_from_targets_body (st : Spec.Stubs) : (Spec.grammar st).body .import_from_targets =
+theorem import_from_targets_body : Spec.pythonGrammar.body .import_from_targets =
     .choice ([targetsParenAlt, targetsPlainAlt] ++ [targetsStarAlt]) := rfl
 
-theorem import_from_targets_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .import_from_targets = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem import_from_targets_not_leftRec :
+    Spec.pythonGrammar.leftRec .import_from_targets = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem targets_act0 (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q a b : Nat)
+theorem targets_act0 (src : List Nat) (toks : List Spec.Tok) (p q a b : Nat)
     (ns : List Spec.Node) (o : Option (Spec.PTree Spec.Value)) :
-    (Spec.grammar st).action src toks .import_from_targets p q
+    Spec.pythonGrammar.action src toks .import_from_targets p q
       (.alt 0 (.seq [.tok a, .val (.nodes ns), .opt o, .tok b])) = .nodes ns := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.importFromTargetsAction]
 
-theorem targets_act1 (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q : Nat)
+theorem targets_act1 (src : List Nat) (toks : List Spec.Tok) (p q : Nat)
     (ns : List Spec.Node) :
-    (Spec.grammar st).action src toks .import_from_targets p q
+    Spec.pythonGrammar.action src toks .import_from_targets p q
       (.alt 1 (.seq [.val (.nodes ns), .empty])) = .nodes ns := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.importFromTargetsAction]
 
-theorem targets_act2 (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q i : Nat) :
-    (Spec.grammar st).action src toks .import_from_targets p q (.alt 2 (.seq [.tok i])) =
+theorem targets_act2 (src : List Nat) (toks : List Spec.Tok) (p q i : Nat) :
+    Spec.pythonGrammar.action src toks .import_from_targets p q (.alt 2 (.seq [.tok i])) =
       .nodes [.importAlias (Spec.tokSpan toks i) none (Spec.extra toks p q)] := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.importFromTargetsAction]
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem sq_paren_ok (acc : List (Spec.PTree Spec.Value)) (q after : Nat)
     (hopt : (Spec.kindAt toks q = some .Comma ∧ after = q + 1) ∨
       (Spec.kindAt toks q ≠ some .Comma ∧ after = q))
     (hr : Spec.kindAt toks after = some .Rpar) :
-    ∃ X, ∀ n, SQ st src toks n [.opt (.tok .Comma), .tok .Rpar] acc q =
+    ∃ X, ∀ n, SQ src toks n [.opt (.tok .Comma), .tok .Rpar] acc q =
       some (.ok (.seq (acc ++ [.opt X, .tok after])) (after + 1)) := by
   rcases hopt with ⟨h1, rfl⟩ | ⟨h1, rfl⟩
   · exact ⟨some (.tok q), fun n => by simp [SQ, Spec.execSeq, Spec.exec, Spec.optRes, Spec.Peg.isCut, h1, hr]⟩
@@ -71,54 +71,54 @@ theorem sq_paren_fail (n : Nat) (acc : List (Spec.PTree Spec.Value)) (q after : 
     (hopt : (Spec.kindAt toks q = some .Comma ∧ after = q + 1) ∨
       (Spec.kindAt toks q ≠ some .Comma ∧ after = q))
     (hr : Spec.kindAt toks after ≠ some .Rpar) :
-    SQ st src toks n [.opt (.tok .Comma), .tok .Rpar] acc q = some .fail := by
+    SQ src toks n [.opt (.tok .Comma), .tok .Rpar] acc q = some .fail := by
   rcases hopt with ⟨h1, rfl⟩ | ⟨h1, rfl⟩
   · simp [SQ, Spec.execSeq, Spec.exec, Spec.optRes, Spec.Peg.isCut, h1, hr]
   · simp [SQ, Spec.execSeq, Spec.exec, Spec.optRes, Spec.Peg.isCut, h1, hr]
 
 end
 
-theorem lcv_err (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
+theorem lcv_err (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
     (q f f' : Nat) (hf : f ≤ f') (nodes : View) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value))
     {Q : Spec.PTree Spec.Value → Hit (alloc.vec.Vec tree.NodeId) → Prop}
     (e : error.ParseError)
-    (a : AgreesL st (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
-    AgreeV (fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] q N).bind
-      (kont st (specSrc src) (specToks toks) n rest acc)) f Q nodes.Big (.Err e) := by
+    (a : AgreesL (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
+    AgreeV (fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] q N).bind
+      (kont (specSrc src) (specToks toks) n rest acc)) f Q nodes.Big (.Err e) := by
   cases e with
   | InvalidSyntax o =>
     exact eventually_bind (ev_run a) (eventually_const (fun n => by simp [kont, resOf]))
   | TooDeep o =>
-    show (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] q N).bind _ = none
-    rw [run_none_of_parseRule (parseRule_none_le st _ _ hf a)]
+    show (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] q N).bind _ = none
+    rw [run_none_of_parseRule (parseRule_none_le _ _ hf a)]
     rfl
   | TooLarge => exact a
 
-theorem lcv_none (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
+theorem lcv_none (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
     (q : Nat) (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
-    (a : SpecAns st (specSrc src) (specToks toks) N q .noMatch) :
-    Eventually (fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] q N).bind
-      (kont st (specSrc src) (specToks toks) n rest acc)) .fail :=
-  lc_none st toks src N q rest acc a
+    (a : SpecAns (specSrc src) (specToks toks) N q .noMatch) :
+    Eventually (fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] q N).bind
+      (kont (specSrc src) (specToks toks) n rest acc)) .fail :=
+  lc_none toks src N q rest acc a
 
-theorem lcv_yes (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
+theorem lcv_yes (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
     (q after : Nat) (vs : List Spec.Node) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (T : Spec.Res Spec.Value)
-    (a : SpecAns st (specSrc src) (specToks toks) N q (.matched (.nodes vs) after))
-    (hT : ∀ n, SQ st (specSrc src) (specToks toks) n rest (acc ++ [.val (.nodes vs)]) after = some T) :
-    Eventually (fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] q N).bind
-      (kont st (specSrc src) (specToks toks) n rest acc)) T :=
-  lc_yes st toks src N q after vs rest acc T a hT
+    (a : SpecAns (specSrc src) (specToks toks) N q (.matched (.nodes vs) after))
+    (hT : ∀ n, SQ (specSrc src) (specToks toks) n rest (acc ++ [.val (.nodes vs)]) after = some T) :
+    Eventually (fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] q N).bind
+      (kont (specSrc src) (specToks toks) n rest acc)) T :=
+  lc_yes toks src N q after vs rest acc T a hT
 
-theorem targets_paren_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem targets_paren_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hfit : SeedsFit .import_from_targets seeds pos.val) (he : EndsEof toks)
     (hp : pos.val < toks.val.length)
-    (hL : ListSpec st toks src .import_from_as_names import.parse_import_from_as_names x) :
-    AltSpecV st toks src seeds pos targetsParenFn x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n targetsParenAlt) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .import_from_targets pos.val nodes (.alt 0 t) hit) := by
+    (hL : ListSpec toks src .import_from_as_names import.parse_import_from_as_names x) :
+    AltSpecV toks src seeds pos targetsParenFn x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n targetsParenAlt) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .import_from_targets pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold targetsParenFn import.targets_parenthesised
@@ -130,12 +130,12 @@ theorem targets_paren_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
     have hk' := kindAt_of_at toks s pos.val .Lpar ht hlt hkk
     have hnext := next_lt_at he ht hlt hkk (by simp)
     step as ⟨i, hi⟩
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n targetsParenAlt) = fun n =>
-        (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 1)
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n targetsParenAlt) = fun n =>
+        (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 1)
           .import_from_as_names).bind
-          (kont st (specSrc src) (specToks toks) n [.opt (.tok .Comma), .tok .Rpar] [.tok pos.val]) := by
+          (kont (specSrc src) (specToks toks) n [.opt (.tok .Comma), .tok .Rpar] [.tok pos.val]) := by
       funext n
-      show SQ st _ _ n _ [] pos.val = _
+      show SQ _ _ n _ [] pos.val = _
       rw [SQ_tok]
       simp only [hk', ↓reduceIte]
       rw [SQ_ref]
@@ -156,7 +156,7 @@ theorem targets_paren_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
         subst hcf1
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-        exact ⟨g1, g2, trivial, trivial, trivial, lcv_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+        exact ⟨g1, g2, trivial, trivial, trivial, lcv_err toks src _ _ _ _ hf _ _ _ _ g6⟩
     | Continue val1 =>
       simp only [unbranch] at hcf1
       subst hcf1
@@ -165,7 +165,7 @@ theorem targets_paren_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
         simp only []
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
-        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lcv_none st toks src _ _ _ _ g6⟩
+        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lcv_none toks src _ _ _ _ g6⟩
       | some names =>
         simp only []
         obtain ⟨vs, hsa, hmv⟩ := g6
@@ -192,12 +192,12 @@ theorem targets_paren_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
           step as ⟨i1, hi1⟩
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (some _)›
-          obtain ⟨X, hX⟩ := sq_paren_ok st (specSrc src) (specToks toks) ([.tok pos.val] ++ [.val (.nodes vs)])
+          obtain ⟨X, hX⟩ := sq_paren_ok (specSrc src) (specToks toks) ([.tok pos.val] ++ [.val (.nodes vs)])
             names.«end».val after.val hopt' hk1'
           refine ⟨g1, g2, ⟨by scalar_tac, by scalar_tac, ?_, h34⟩, ⟨by scalar_tac, by scalar_tac, ?_⟩,
             ⟨g5, g7⟩, .seq [.tok pos.val, .val (.nodes vs), .opt X, .tok after.val],
-            lcv_yes st toks src _ _ _ vs _ _ _ hsa (fun n => by rw [hX n]; simp [hi1]),
-            vs, targets_act0 st _ _ _ _ _ _ _ _, hmv⟩
+            lcv_yes toks src _ _ _ vs _ _ _ hsa (fun n => by rw [hX n]; simp [hi1]),
+            vs, targets_act0 _ _ _ _ _ _ _ _, hmv⟩
           · rcases h33 with h | h
             · exact Or.inl (by scalar_tac)
             · exact Or.inr h
@@ -209,8 +209,8 @@ theorem targets_paren_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
             kindAt_of_not_at toks s1 after.val .Rpar g1.1 (fun h => hbb1 (hb1.mpr h))
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
-          exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lcv_yes st toks src _ _ _ vs _ _ _ hsa
-            (fun n => sq_paren_fail st _ _ n _ _ _ hopt' hk1n)⟩
+          exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lcv_yes toks src _ _ _ vs _ _ _ hsa
+            (fun n => sq_paren_fail _ _ n _ _ _ hopt' hk1n)⟩
   · rename_i hb
     have hk' := kindAt_of_not_at toks s pos.val .Lpar ht (fun h => hb (hbb.mpr h))
     step*
@@ -218,24 +218,24 @@ theorem targets_paren_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [cx, targetsParenAlt, Spec.exec, Spec.execSeq, hk'])⟩
 
-theorem targets_plain_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem targets_plain_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hfit : SeedsFit .import_from_targets seeds pos.val) (he : EndsEof toks)
     (hp : pos.val < toks.val.length)
-    (hL : ListSpec st toks src .import_from_as_names import.parse_import_from_as_names x) :
-    AltSpecV st toks src seeds pos targetsPlainFn x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n targetsPlainAlt) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .import_from_targets pos.val nodes (.alt 1 t) hit) := by
+    (hL : ListSpec toks src .import_from_as_names import.parse_import_from_as_names x) :
+    AltSpecV toks src seeds pos targetsPlainFn x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n targetsPlainAlt) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .import_from_targets pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n targetsPlainAlt) =
-      fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n targetsPlainAlt) =
+      fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val
         .import_from_as_names).bind (nfK (specToks toks) .Comma) :=
-    funext (fun n => nf_eq st _ _ pos.val n .import_from_as_names .Comma)
+    funext (fun n => nf_eq _ _ pos.val n .import_from_as_names .Comma)
   rw [hF]
   unfold targetsPlainFn import.targets_plain
   step with hL seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAA := agreeV_of_agreesL (agreesL_fuel_le st _ _ .import_from_as_names _ _ hf _ g6)
+  have hAA := agreeV_of_agreesL (agreesL_fuel_le _ _ .import_from_as_names _ _ hf _ g6)
     (Q := fun _ _ => True) (fun _ _ _ => trivial)
   step as ⟨cf, hcf⟩
   cases cf with
@@ -251,9 +251,9 @@ theorem targets_plain_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
       cases e with
       | InvalidSyntax _ => exact eventually_bind hAA (eventually_const (fun _ => rfl))
       | TooDeep o =>
-        show ((Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] pos.val
+        show ((Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] pos.val
           .import_from_as_names).bind _) = none
-        rw [show Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] pos.val
+        rw [show Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] pos.val
           .import_from_as_names = none from hAA]
         rfl
       | TooLarge => exact hAA
@@ -284,14 +284,14 @@ theorem targets_plain_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (
         have hk' := kindAt_of_not_at _ s1 hit.«end».val .Comma g1.1 (fun h => hb (hbb.mpr h))
         simp only [WP.spec_ok]
         refine ⟨g1, g2, g3, g4, ⟨g5, g7⟩, .seq [.val (.nodes vs), .empty], ?_,
-          ⟨vs, targets_act1 st _ _ _ _ _, hmv⟩⟩
+          ⟨vs, targets_act1 _ _ _ _ _, hmv⟩⟩
         exact eventually_bind hev (eventually_const (fun n => by simp [resOf, nfK, hk']))
 
-theorem targets_star_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem targets_star_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hr : Room toks) :
-    AltSpecV st toks src seeds pos targetsStarFn x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n targetsStarAlt) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .import_from_targets pos.val nodes (.alt 2 t) hit) := by
+    AltSpecV toks src seeds pos targetsStarFn x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n targetsStarAlt) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .import_from_targets pos.val nodes (.alt 2 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold targetsStarFn import.targets_star
@@ -344,10 +344,10 @@ theorem targets_star_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
           ⟨by scalar_tac, by scalar_tac, ?_⟩,
           ⟨by rw [f3]; exact MemoCorrect.grow hm f2.2, by rw [f3]; exact hms⟩,
           .seq [.tok pos.val], eventually_const (fun n => by
-            show SQ st _ _ n [.tok .Star] [] pos.val = _
+            show SQ _ _ n [.tok .Star] [] pos.val = _
             simp only [SQ_tok, hk', ↓reduceIte, SQ_nil, List.nil_append, hi]),
           [.importAlias (Spec.tokSpan (specToks toks) pos.val) none (Spec.extra (specToks toks) pos.val i.val)],
-          targets_act2 st _ _ _ _ _, ?_⟩
+          targets_act2 _ _ _ _ _, ?_⟩
         · intro id' hid'
           simp only [hv', List.mem_singleton] at hid'
           subst hid'
@@ -369,38 +369,38 @@ theorem targets_star_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [cx, targetsStarAlt, Spec.exec, Spec.execSeq, hk'])⟩
 
-theorem import_from_targets_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem import_from_targets_raw_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (hr : Room toks) (x : Usize)
-    (hL : ListSpec st toks src .import_from_as_names import.parse_import_from_as_names x) :
-    RawSpecL st toks src .import_from_targets
+    (hL : ListSpec toks src .import_from_as_names import.parse_import_from_as_names x) :
+    RawSpecL toks src .import_from_targets
       (orElseV targetsParenFn (orElseV targetsPlainFn targetsStarFn)) x := by
   intro seeds s pos he hfit hg hp hml hm hms
   have hf : (x.val + 1) / 2 - 1 ≤ x.val / 2 := by scalar_tac
   have Q := fun (nodes : View) (t : Spec.PTree Spec.Value) (hit : Hit (alloc.vec.Vec tree.NodeId)) =>
-    ActQL st (specSrc src) (specToks toks) .import_from_targets pos.val nodes t hit
-  have A2 := last_specV st toks src seeds pos x targetsStarFn _ ((x.val + 1) / 2 - 1) 2
-    (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .import_from_targets pos.val nodes t hit)
-    (targets_star_alt st toks src seeds pos x _ hr)
-  have A1 := orElseV_spec st toks src seeds pos x targetsPlainFn targetsStarFn _ _ ((x.val + 1) / 2 - 1) 1
-    (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .import_from_targets pos.val nodes t hit)
-    (cx_mono st _ _ pos.val _)
-    (targets_plain_alt st toks src seeds pos x _ hf hfit he hp hL) A2
-  have A0 := orElseV_spec st toks src seeds pos x targetsParenFn _ _ _ ((x.val + 1) / 2 - 1) 0
-    (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .import_from_targets pos.val nodes t hit)
-    (cx_mono st _ _ pos.val _)
-    (targets_paren_alt st toks src seeds pos x _ hf hfit he hp hL) A1
-  refine raw_of_altV st toks src seeds .import_from_targets _ x pos s _ (fun n => ?_) hg hml hm hms A0
-  rw [chain_run st _ _ .import_from_targets pos.val [targetsParenAlt, targetsPlainAlt] targetsStarAlt
-    (import_from_targets_not_leftRec st) (import_from_targets_body st) n]
+    ActQL (specSrc src) (specToks toks) .import_from_targets pos.val nodes t hit
+  have A2 := last_specV toks src seeds pos x targetsStarFn _ ((x.val + 1) / 2 - 1) 2
+    (fun nodes t hit => ActQL (specSrc src) (specToks toks) .import_from_targets pos.val nodes t hit)
+    (targets_star_alt toks src seeds pos x _ hr)
+  have A1 := orElseV_spec toks src seeds pos x targetsPlainFn targetsStarFn _ _ ((x.val + 1) / 2 - 1) 1
+    (fun nodes t hit => ActQL (specSrc src) (specToks toks) .import_from_targets pos.val nodes t hit)
+    (cx_mono _ _ pos.val _)
+    (targets_plain_alt toks src seeds pos x _ hf hfit he hp hL) A2
+  have A0 := orElseV_spec toks src seeds pos x targetsParenFn _ _ _ ((x.val + 1) / 2 - 1) 0
+    (fun nodes t hit => ActQL (specSrc src) (specToks toks) .import_from_targets pos.val nodes t hit)
+    (cx_mono _ _ pos.val _)
+    (targets_paren_alt toks src seeds pos x _ hf hfit he hp hL) A1
+  refine raw_of_altV toks src seeds .import_from_targets _ x pos s _ (fun n => ?_) hg hml hm hms A0
+  rw [chain_run _ _ .import_from_targets pos.val [targetsParenAlt, targetsPlainAlt] targetsStarAlt
+    (import_from_targets_not_leftRec) (import_from_targets_body) n]
   rfl
 
-theorem parse_import_from_targets_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_import_from_targets_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
     (hL : ∀ c, c.val + 1 = b.val →
-      ListSpec st toks src .import_from_as_names import.parse_import_from_as_names c) :
-    ListSpec st toks src .import_from_targets import.parse_import_from_targets b := by
+      ListSpec toks src .import_from_as_names import.parse_import_from_as_names c) :
+    ListSpec toks src .import_from_targets import.parse_import_from_targets b := by
   rw [parse_import_from_targets_eq]
-  exact desc_list_step st toks src .import_from_targets _ b
-    (fun c hc => import_from_targets_raw_step st toks src hr c (hL c hc))
+  exact desc_list_step toks src .import_from_targets _ b
+    (fun c hc => import_from_targets_raw_step toks src hr c (hL c hc))
 
 end seedbed_python.parser

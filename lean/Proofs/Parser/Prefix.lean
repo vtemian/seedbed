@@ -77,19 +77,19 @@ theorem at_extra_spec (s : Parser) (pos : Usize) (k : token.TokenKind) (hk : Ext
     intro h
     scalar_tac
 
-theorem prefix_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem prefix_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R N : Spec.Rule) (i : Nat) (fN : RuleFn) (k : token.TokenKind) (mk : tree.NodeId → tree.NodeKind)
     (mkS : Spec.Node → Spec.Span → Spec.Node) (pos y : Usize) (f : Nat) (hk : PrefixKind k)
     (hmk : ∀ (l : View) (id operand : tree.NodeId) (range : text.TextRange) (v : Spec.Node),
       id.val = l.nodes.length → Means l operand v →
       Means (l.push ⟨mk operand, range⟩) id (mkS v (specSpan range)))
-    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
+    (hact : ∀ q v, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q
       (.alt i (.seq [.tok pos.val, .val (.node v)])) = .node (mkS v (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit R seeds pos.val) (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
-    (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src N fN y) :
-    AltSpec st toks src seeds pos (prefixFn k mk fN) y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt k N)) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
+    (hf : f ≤ y.val / 2) (hT : RuleSpec toks src N fN y) :
+    AltSpec toks src seeds pos (prefixFn k mk fN) y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt k N)) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold prefixFn
@@ -103,12 +103,12 @@ theorem prefix_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
       (by rw [hi1]; exact next_lt_at he ht hlt hkk hk.ne_eof) hml hm hms as ⟨r1, s1, h1⟩
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
     rw [hi1] at g6
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt k N)) =
-        fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 1) N).bind
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt k N)) =
+        fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 1) N).bind
           (tailRes (fun tr => .seq [.tok pos.val, tr])) :=
-      funext (fun n => preAlt_yes st _ _ pos.val n k N hk')
+      funext (fun n => preAlt_yes _ _ pos.val n k N hk')
     have hA := agree_tail (k := fun tr => .seq [.tok pos.val, tr]) (Q' := fun _ _ => True)
-      (agree_of_agrees (agrees_fuel_le st _ _ N _ _ hf _ g6) (Q := fun _ _ => True) (fun _ _ _ => trivial))
+      (agree_of_agrees (agrees_fuel_le _ _ N _ _ hf _ g6) (Q := fun _ _ => True) (fun _ _ _ => trivial))
       (fun _ _ _ => trivial)
     rw [← hF] at hA
     step as ⟨cf1, hcf1⟩
@@ -152,7 +152,7 @@ theorem prefix_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
   · rename_i hb
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt_no st _ _ _ n k N
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt_no _ _ _ n k N
       (kindAt_of_not_at toks s pos.val k ht (fun h => hb (hbb.mpr h))))⟩
 
 end seedbed_python.parser

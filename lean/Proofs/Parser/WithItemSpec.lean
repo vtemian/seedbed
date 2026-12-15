@@ -13,21 +13,21 @@ def withItemAlt0 : Spec.Peg Spec.Rule := .seq (.ref .expression :: withItemR1)
 
 def withItemAlt1 : Spec.Peg Spec.Rule := .seq [.ref .expression]
 
-theorem with_item_body (st : Spec.Stubs) : (Spec.grammar st).body .with_item =
+theorem with_item_body : Spec.pythonGrammar.body .with_item =
     .choice ([withItemAlt0] ++ [withItemAlt1]) := rfl
 
-theorem with_item_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .with_item = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem with_item_not_leftRec : Spec.pythonGrammar.leftRec .with_item = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem with_item_actions (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q a : Nat)
+theorem with_item_actions (src : List Nat) (toks : List Spec.Tok) (p q a : Nat)
     (e t : Spec.Node) :
-    (Spec.grammar st).action src toks .with_item p q
+    Spec.pythonGrammar.action src toks .with_item p q
       (.alt 0 (.seq [.val (.node e), .tok a, .val (.node t), .empty])) =
         .node (.withItem e (some t) (Spec.extra toks p q)) ∧
-    (Spec.grammar st).action src toks .with_item p q (.alt 1 (.seq [.val (.node e)])) =
+    Spec.pythonGrammar.action src toks .with_item p q (.alt 1 (.seq [.val (.node e)])) =
         .node (.withItem e none (Spec.extra toks p q)) := by
   constructor <;>
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.withItemAction]
+  simp [grammar_action, Spec.spineAction, Spec.withItemAction]
 
 theorem with_item_means (l : View) (id c : tree.NodeId) (o : Option tree.NodeId)
     (cv : Spec.Node) (ov : Option Spec.Node) (range : text.TextRange) (k : Nat)
@@ -46,22 +46,22 @@ theorem with_item_means (l : View) (id c : tree.NodeId) (o : Option tree.NodeId)
   rfl
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 def wiK (n : Nat) : Spec.Res Spec.Value → Option (Spec.Res Spec.Value) := fun res =>
-  (kont st src toks n withItemR1 [] res).bind (chooseNext 0
-    ((kont st src toks n [] [] res).bind (chooseNext 1 (some .fail))))
+  (kont src toks n withItemR1 [] res).bind (chooseNext 0
+    ((kont src toks n [] [] res).bind (chooseNext 1 (some .fail))))
 
 theorem wi_chain (p n : Nat) :
-    chainTo [cx st src toks p n withItemAlt0] 0 (cx st src toks p n withItemAlt1) =
-      (Spec.run (Spec.grammar st) src toks n [] p .expression).bind (wiK st src toks n) := by
+    chainTo [cx src toks p n withItemAlt0] 0 (cx src toks p n withItemAlt1) =
+      (Spec.run Spec.pythonGrammar src toks n [] p .expression).bind (wiK src toks n) := by
   simp only [chainTo, withItemAlt0, withItemAlt1, cx_seq, withItemR1, SQ_ref]
-  cases hE : Spec.run (Spec.grammar st) src toks n [] p .expression with
+  cases hE : Spec.run Spec.pythonGrammar src toks n [] p .expression with
   | none => rfl
   | some res => rfl
 
 theorem SQ_ahead_c (n : Nat) (acc : List (Spec.PTree Spec.Value)) (q : Nat) :
-    SQ st src toks n [.ahead withItemC] acc q =
+    SQ src toks n [.ahead withItemC] acc q =
       if Spec.kindAt toks q = some .Comma ∨ Spec.kindAt toks q = some .Rpar ∨
           Spec.kindAt toks q = some .Colon
       then some (.ok (.seq (acc ++ [.empty])) q) else some .fail := by

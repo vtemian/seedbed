@@ -118,12 +118,9 @@ def check_functions(wanted: list[str], rust: str, waiting: set[str], shown: str)
     rows = []
     for name in wanted:
         written = re.search(rf"\bfn parse_{name}\b", rust) is not None
-        stub = re.search(rf"\bfn parse_{name}\b[^{{;]*\{{\s*not_yet\(", rust) is not None
         if not written and name not in waiting:
             rows.append(f"{shown}: grammar rule `{name}` has no function `parse_{name}` and is not listed as pending")
-        elif stub and name not in waiting:
-            rows.append(f"{shown}: `parse_{name}` is a stub but `{name}` is not listed as pending")
-        elif written and not stub and name in waiting:
+        elif written and name in waiting:
             rows.append(f"{shown}: `parse_{name}` is written: remove `{name}` from this file")
     return rows
 

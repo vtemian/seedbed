@@ -7,28 +7,28 @@ namespace seedbed_python.parser
 
 def classGroup : List (Spec.Peg Spec.Rule) := [.tok .Lpar, .opt (.ref .arguments), .tok .Rpar]
 
-def GroupAns (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p f : Nat) (nodes : View) :
+def GroupAns (src : List Nat) (toks : List Spec.Tok) (p f : Nat) (nodes : View) :
     core.result.Result (Option (Hit definition.ClassArguments)) error.ParseError → Prop
-  | .Ok none => Eventually (fun n => SQ st src toks n classGroup [] p) .fail
+  | .Ok none => Eventually (fun n => SQ src toks n classGroup [] p) .fail
   | .Ok (some hit) => ∃ t bs ks,
-      Eventually (fun n => SQ st src toks n classGroup [] p) (.ok t hit.«end».val) ∧
+      Eventually (fun n => SQ src toks n classGroup [] p) (.ok t hit.«end».val) ∧
       Spec.classArgumentsOf (.opt (some t)) = some (bs, ks) ∧
       MeansAll nodes hit.value.bases.val bs ∧ MeansAll nodes hit.value.keywords.val ks
-  | .Err (.InvalidSyntax _) => Eventually (fun n => SQ st src toks n classGroup [] p) .error
-  | .Err (.TooDeep _) => SQ st src toks f classGroup [] p = none
+  | .Err (.InvalidSyntax _) => Eventually (fun n => SQ src toks n classGroup [] p) .error
+  | .Err (.TooDeep _) => SQ src toks f classGroup [] p = none
   | .Err .TooLarge => nodes.Big
 
-theorem class_arguments_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem class_arguments_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks)
     (hfit : ∀ q, pos.val < q → SeedsFit .arguments seeds q)
-    (hAr : ArgsSpec st toks src .arguments expression.parse_arguments x)
+    (hAr : ArgsSpec toks src .arguments expression.parse_arguments x)
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     definition.class_arguments src s pos x ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ∧
-      IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
         MemoSolid toks s'.memo.val) ∧
-      GroupAns st (specSrc src) (specToks toks) pos.val f (viewOf s') r ⦄ := by
+      GroupAns (specSrc src) (specToks toks) pos.val f (viewOf s') r ⦄ := by
   have ht := hg.1
   unfold definition.class_arguments
   step with at_kind_spec s pos .Lpar
@@ -57,10 +57,10 @@ theorem class_arguments_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
         refine ⟨g1, g2, trivial, trivial, ?_⟩
         cases e with
         | InvalidSyntax o =>
-          exact ev_tok_yes st _ _ .Lpar _ _ pos.val hk' (optref_error_ev st _ _ .arguments _ _ _ (ev_run g6))
+          exact ev_tok_yes _ _ .Lpar _ _ pos.val hk' (optref_error_ev _ _ .arguments _ _ _ (ev_run g6))
         | TooDeep o =>
-          have h0 := run_none_of_parseRule (parseRule_none_le st _ _ hf g6)
-          exact sq_tok_none st _ _ .Lpar _ _ _ _ hk' (optref_none st _ _ .arguments _ _ _ _ h0)
+          have h0 := run_none_of_parseRule (parseRule_none_le _ _ hf g6)
+          exact sq_tok_none _ _ .Lpar _ _ _ _ hk' (optref_none _ _ .arguments _ _ _ _ h0)
         | TooLarge => exact g6
     | Continue val1 =>
       simp only [unbranch] at hcf
@@ -87,9 +87,9 @@ theorem class_arguments_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
           refine ⟨.seq [.tok pos.val, .opt none, .tok (pos.val + 1)], [], [], ?_, rfl, ?_, ?_⟩
           · change Eventually _ (Spec.Res.ok _ i1.val)
             rw [show i1.val = pos.val + 1 + 1 by scalar_tac]
-            refine ev_tok_yes st _ _ .Lpar _ _ pos.val hk' ?_
-            refine opt_ref_none_ev st _ _ .arguments _ _ _ hev ?_
-            exact ev_tok_yes st _ _ .Rpar _ _ (pos.val + 1) hk2'' (eventually_const (fun n => by simp [SQ_nil]))
+            refine ev_tok_yes _ _ .Lpar _ _ pos.val hk' ?_
+            refine opt_ref_none_ev _ _ .arguments _ _ _ hev ?_
+            exact ev_tok_yes _ _ .Rpar _ _ (pos.val + 1) hk2'' (eventually_const (fun n => by simp [SQ_nil]))
           · simpa [alloc.vec.Vec.new] using MeansAll.nil _
           · simpa [alloc.vec.Vec.new] using MeansAll.nil _
         · rename_i hb2
@@ -97,10 +97,10 @@ theorem class_arguments_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit definition.ClassArguments))›
           have hn2 := kindAt_of_not_at toks s2 i.val .Rpar g1.1 (fun h => hb2 (hbb2.mpr h))
           refine ⟨g1, g2, trivial, ⟨g5, g7⟩, ?_⟩
-          refine ev_tok_yes st _ _ .Lpar _ _ pos.val hk' ?_
-          refine opt_ref_none_ev st _ _ .arguments _ _ _ hev ?_
+          refine ev_tok_yes _ _ .Lpar _ _ pos.val hk' ?_
+          refine opt_ref_none_ev _ _ .arguments _ _ _ hev ?_
           have hn2' : Spec.kindAt (specToks toks) (pos.val + 1) ≠ some .Rpar := by rw [← hi]; exact hn2
-          exact ev_tok_no st _ _ .Rpar _ _ (pos.val + 1) hn2'
+          exact ev_tok_no _ _ .Rpar _ _ (pos.val + 1) hn2'
       | some hit =>
         rcases hit with ⟨⟨v, v1⟩, e⟩
         simp only []
@@ -124,9 +124,9 @@ theorem class_arguments_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
           refine ⟨.seq [.tok pos.val, .opt (some (.val (.args xs ks))), .tok e.val], xs, ks, ?_, rfl, ?_, ?_⟩
           · change Eventually _ (Spec.Res.ok _ i1.val)
             rw [show i1.val = e.val + 1 by scalar_tac]
-            refine ev_tok_yes st _ _ .Lpar _ _ pos.val hk' ?_
-            refine opt_ref_some_ev st _ _ .arguments _ _ _ _ _ hev ?_
-            exact ev_tok_yes st _ _ .Rpar _ _ e.val hk2' (eventually_const (fun n => by simp [SQ_nil]))
+            refine ev_tok_yes _ _ .Lpar _ _ pos.val hk' ?_
+            refine opt_ref_some_ev _ _ .arguments _ _ _ _ _ hev ?_
+            exact ev_tok_yes _ _ .Rpar _ _ e.val hk2' (eventually_const (fun n => by simp [SQ_nil]))
           · exact hma
           · exact hmk
         · rename_i hb2
@@ -134,14 +134,14 @@ theorem class_arguments_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit definition.ClassArguments))›
           have hn2 := kindAt_of_not_at toks s2 e.val .Rpar g1.1 (fun h => hb2 (hbb2.mpr h))
           refine ⟨g1, g2, trivial, ⟨g5, g7⟩, ?_⟩
-          refine ev_tok_yes st _ _ .Lpar _ _ pos.val hk' ?_
-          refine opt_ref_some_ev st _ _ .arguments _ _ _ _ _ hev ?_
-          exact ev_tok_no st _ _ .Rpar _ _ e.val hn2
+          refine ev_tok_yes _ _ .Lpar _ _ pos.val hk' ?_
+          refine opt_ref_some_ev _ _ .arguments _ _ _ _ _ hev ?_
+          exact ev_tok_no _ _ .Rpar _ _ e.val hn2
   · rename_i hb
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit definition.ClassArguments))›
     have hn1 : Spec.kindAt (specToks toks) pos.val ≠ some .Lpar :=
       kindAt_of_not_at toks s _ _ ht (fun h => hb (hbb.mpr h))
-    exact ⟨hg, Grow.refl _, trivial, ⟨hm, hms⟩, ev_tok_no st _ _ .Lpar _ _ pos.val hn1⟩
+    exact ⟨hg, Grow.refl _, trivial, ⟨hm, hms⟩, ev_tok_no _ _ .Lpar _ _ pos.val hn1⟩
 
 end seedbed_python.parser

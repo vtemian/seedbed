@@ -29,28 +29,28 @@ theorem parse_for_if_clauses_eq : comprehension.parse_for_if_clauses = viaDescen
   unfold comprehension.parse_for_if_clauses viaDescendL clausesBody
   rfl
 
-theorem clauses_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p : Nat) :
-    ∀ q items, (Spec.grammar st).action src toks .for_if_clauses p q (.alt 0 (.seq [.list items])) =
+theorem clauses_actions (toks : List Spec.Tok) (p : Nat) :
+    ∀ q items, Spec.pythonGrammar.action src toks .for_if_clauses p q (.alt 0 (.seq [.list items])) =
       .nodes (Spec.nodesOf items) := by
   intro q items
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.forIfClausesAction]
+  simp [grammar_action, Spec.spineAction, Spec.forIfClausesAction]
 
-theorem clauses_body (st : Spec.Stubs) : (Spec.grammar st).body .for_if_clauses =
+theorem clauses_body : Spec.pythonGrammar.body .for_if_clauses =
     .choice ([] ++ [clausesAlt]) := rfl
 
-theorem clauses_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .for_if_clauses = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem clauses_not_leftRec : Spec.pythonGrammar.leftRec .for_if_clauses = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem clauses_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem clauses_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hr : Room toks) (he : EndsEof toks)
     (hp : pos.val < toks.val.length) (hfit : SeedsFit .for_if_clauses seeds pos.val)
-    (hP : RuleSpec st toks src .for_if_clause comprehension.parse_for_if_clause x) :
-    AltSpecV st toks src seeds pos clausesBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n clausesAlt) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .for_if_clauses pos.val nodes (.alt 0 t) hit) := by
+    (hP : RuleSpec toks src .for_if_clause comprehension.parse_for_if_clause x) :
+    AltSpecV toks src seeds pos clausesBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n clausesAlt) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .for_if_clauses pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold clausesBody comprehension.repeat_for_if_clause
-  step with repeat_clause_loop_step st toks src seeds hr he x f pos hf
+  step with repeat_clause_loop_step toks src seeds hr he x f pos hf
     (fun e he' => by
       rcases Nat.eq_or_lt_of_le he' with h | h
       · rw [← h]; exact SeedsFit.lower (rule' := .for_if_clause) hfit (by decide)
@@ -69,8 +69,8 @@ theorem clauses_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
       cases e with
-      | InvalidSyntax o => exact plusN_error st src toks _ _ _ g3
-      | TooDeep o => exact plusN_none st src toks _ _ _ _ g3
+      | InvalidSyntax o => exact plusN_error src toks _ _ _ g3
+      | TooDeep o => exact plusN_none src toks _ _ _ _ g3
       | TooLarge => exact g3
   | Continue q =>
     simp only [unbranch] at hcf
@@ -90,7 +90,7 @@ theorem clauses_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
         rw [hend] at this
         exact absurd this (Nat.lt_irrefl _)
       subst hacc
-      exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, plusN_fail st src toks _ _ _ _ (by simpa using c10)⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, plusN_fail src toks _ _ _ _ (by simpa using c10)⟩
     · have hne := hend
       simp only [hend, ↓reduceIte]
       step*
@@ -103,32 +103,32 @@ theorem clauses_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       have hmeans := c7.meansAll
       rw [← c6] at hmeans
       refine ⟨g1, g2, ⟨by scalar_tac, c1.2, Or.inl (by have := c1.1; rw [c6]; scalar_tac), ?_⟩,
-        ?_, ⟨c4, c5⟩, ⟨.seq [.list (a' :: rest)], plusN_ok st src toks _ _ _ _ a' rest (by simpa using c10),
-          Spec.nodesOf (a' :: rest), clauses_actions st _ _ _ _, ?_⟩⟩
+        ?_, ⟨c4, c5⟩, ⟨.seq [.list (a' :: rest)], plusN_ok src toks _ _ _ _ a' rest (by simpa using c10),
+          Spec.nodesOf (a' :: rest), clauses_actions _ _ _ _, ?_⟩⟩
       · exact fun id hid => by simpa [viewOf, treeView] using MeansAll.lt hmeans id hid
       · rcases c3 with h | h
         · exact absurd (by scalar_tac) hne
         · exact notEof_of_solid h
       · exact hmeans
 
-theorem clauses_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem clauses_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hP : RuleSpec st toks src .for_if_clause comprehension.parse_for_if_clause x) :
-    RawSpecL st toks src .for_if_clauses clausesBody x := by
+    (hP : RuleSpec toks src .for_if_clause comprehension.parse_for_if_clause x) :
+    RawSpecL toks src .for_if_clauses clausesBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altV st toks src seeds .for_if_clauses _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_specV st toks src seeds pos x _ _ _ 0 _
-      (clauses_alt st toks src seeds pos x _ (by scalar_tac) hr he hp hfit hP))
-  rw [chain_run st _ _ .for_if_clauses pos.val [] clausesAlt (clauses_not_leftRec st)
-    (clauses_body st) n]
+  refine raw_of_altV toks src seeds .for_if_clauses _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_specV toks src seeds pos x _ _ _ 0 _
+      (clauses_alt toks src seeds pos x _ (by scalar_tac) hr he hp hfit hP))
+  rw [chain_run _ _ .for_if_clauses pos.val [] clausesAlt (clauses_not_leftRec)
+    (clauses_body) n]
   rfl
 
-theorem parse_for_if_clauses_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_for_if_clauses_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hS : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .for_if_clause comprehension.parse_for_if_clause c) :
-    ListSpec st toks src .for_if_clauses comprehension.parse_for_if_clauses b := by
+    (hS : ∀ c, c.val + 1 = b.val → RuleSpec toks src .for_if_clause comprehension.parse_for_if_clause c) :
+    ListSpec toks src .for_if_clauses comprehension.parse_for_if_clauses b := by
   rw [parse_for_if_clauses_eq]
-  exact desc_list_step st toks src .for_if_clauses clausesBody b
-    (fun c hc => clauses_raw_step st toks src hr c (hS c hc))
+  exact desc_list_step toks src .for_if_clauses clausesBody b
+    (fun c hc => clauses_raw_step toks src hr c (hS c hc))
 
 end seedbed_python.parser

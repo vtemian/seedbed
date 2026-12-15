@@ -37,25 +37,25 @@ def pairsBody : PairFnT KvsT := fun source state pos val => do
         (Option (Hit KvsT)) (core.convert.FromSame error.ParseError) residual
     ok (r2, state1)
 
-theorem pairs_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem pairs_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (hfD : SeedsFit E seeds pos.val)
     (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
     (hE : Spec.Rule.advances E = true)
     (hact : ∀ (toks : List Spec.Tok) (p q : Nat) (items : List (Spec.PTree Spec.Value)),
-      (Spec.grammar st).action (specSrc src) toks R p q (.alt 0 (.seq [.list items])) =
+      Spec.pythonGrammar.action (specSrc src) toks R p q (.alt 0 (.seq [.list items])) =
         .pairs (Spec.pairKeys items) (Spec.pairValues items))
-    (hK : SpecG st toks src E (fun src s pos b => pattern.parse_pair_item src s pos b which) y) :
-    AltSpecG st toks src seeds pos (pairsBody which) y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (pairsAlt E)) f
-      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
+    (hK : SpecG toks src E (fun src s pos b => pattern.parse_pair_item src s pos b which) y) :
+    AltSpecG toks src seeds pos (pairsBody which) y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (pairsAlt E)) f
+      (fun nodes t hit => ActQG (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold pairsBody
   step with hK seeds s pos he hfD hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have g6a : AgreeG (fun n => cx st (specSrc src) (specToks toks) pos.val n (elemP E)) f
+  have g6a : AgreeG (fun n => cx (specSrc src) (specToks toks) pos.val n (elemP E)) f
       (fun (_ : Spec.PTree Spec.Value) (_ : Hit KvT) => True) (viewOf s1).Big r1 := by
     simp only [elemP, cx_ref]
-    exact agreeG_of_agreesG (agreesG_fuel_le st _ _ _ _ _ hf _ g6) (fun _ _ _ => trivial)
+    exact agreeG_of_agreesG (agreesG_fuel_le _ _ _ _ _ hf _ g6) (fun _ _ _ => trivial)
   step as ⟨cf, hcf⟩
   cases cf with
   | Break residual =>
@@ -66,7 +66,7 @@ theorem pairs_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
       subst hcf
       step*
       subst_vars
-      exact ⟨g1, g2, trivial, trivial, trivial, gatherP_err E st src toks _ _ _ f g6a⟩
+      exact ⟨g1, g2, trivial, trivial, trivial, gatherP_err E src toks _ _ _ f g6a⟩
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -75,21 +75,21 @@ theorem pairs_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
       simp only []
       step*
       subst_vars
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, gatherP_none E st src toks _ _ _ f g6a⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, gatherP_none E src toks _ _ _ f g6a⟩
     | some first =>
       rcases first with ⟨⟨o, ni⟩, fend⟩
       simp only []
       obtain ⟨v0, hsa0, ko0, n0, rfl, hmk0, hmn0⟩ := g6
       obtain ⟨g31, g32, g33⟩ := g3
       obtain ⟨g41, g42, g43⟩ := g4
-      have hev : Eventually (fun n => cx st (specSrc src) (specToks toks) pos.val n (elemP E))
+      have hev : Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n (elemP E))
           (.ok (.val (.pair ko0 n0)) fend.val) := by
         simp only [elemP, cx_ref]
         exact ev_run hsa0
-      have hadv := elemP_adv E st toks src pos.val fend.val _ hE hp.le hev
+      have hadv := elemP_adv E toks src pos.val fend.val _ hE hp.le hev
       step with singleton_optional_content as ⟨keys0, hk0⟩
       step with singleton_seq_content as ⟨values0, hv0⟩
-      step with pair_gather_step E which st toks src seeds hr y f hf fend he (SeedsFit.later hfD hadv) hK s1
+      step with pair_gather_step E which toks src seeds hr y f hf fend he (SeedsFit.later hfD hadv) hK s1
         ⟨(o, ni), fend⟩ (.val (.pair ko0 n0)) keys0 values0 hk0 hv0 (Nat.le_refl _) g32 ⟨g41, g42, g43⟩ g1
         (by rw [g2.1]; exact hml) g5 g7 as ⟨r2, s2, b1, b2, b3⟩
       step as ⟨cf1, hcf1⟩
@@ -105,9 +105,9 @@ theorem pairs_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
           refine ⟨b1, g2.trans b2, trivial, trivial, trivial, ?_⟩
           cases e with
           | InvalidSyntax o' =>
-            exact gatherRP_error E st src toks pos.val fend.val _ [] [] hev b3
+            exact gatherRP_error E src toks pos.val fend.val _ [] [] hev b3
           | TooDeep o' =>
-            exact gatherRP_none E st src toks pos.val fend.val f _ [] [] hev b3
+            exact gatherRP_none E src toks pos.val fend.val f _ [] [] hev b3
           | TooLarge => exact b3
       | Continue val1 =>
         simp only [unbranch] at hcf1
@@ -125,12 +125,12 @@ theorem pairs_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
           ⟨K2, fun K' hK' => by rw [c6']; exact hK2 K' hK'⟩
         step as ⟨r4, hr4⟩
         subst hr4
-        have hrest : Eventually (fun n => SQ st (specSrc src) (specToks toks) n [] ([] ++ [.list (Spec.PTree.val (.pair ko0 n0) :: acc')])
+        have hrest : Eventually (fun n => SQ (specSrc src) (specToks toks) n [] ([] ++ [.list (Spec.PTree.val (.pair ko0 n0) :: acc')])
             val1.«end».val) (.ok (.seq [.list (Spec.PTree.val (.pair ko0 n0) :: acc')]) val1.«end».val) :=
           eventually_const (fun n => by simp [SQ_nil])
         refine ⟨b1, g2.trans b2, ⟨by scalar_tac, c1.1, hmo.lt, hmv.lt⟩, c3,
           ⟨c4, c5⟩, .seq [.list (Spec.PTree.val (.pair ko0 n0) :: acc')],
-          gatherRP_ok E st src toks pos.val fend.val _ _ _ [] [] hev c8 hrest,
+          gatherRP_ok E src toks pos.val fend.val _ _ _ [] [] hev c8 hrest,
           .pairs (Spec.pairKeys (.val (.pair ko0 n0) :: acc')) (Spec.pairValues (.val (.pair ko0 n0) :: acc')),
           hact _ _ _ _, _, _, rfl, hmo, hmv⟩
 

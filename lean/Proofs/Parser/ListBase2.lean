@@ -3,19 +3,19 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-def ActQL (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule) (p : Nat) (nodes : View)
+def ActQL (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule) (p : Nat) (nodes : View)
     (t : Spec.PTree Spec.Value) (hit : Hit (alloc.vec.Vec tree.NodeId)) : Prop :=
-  ∃ vs, (Spec.grammar st).action src toks R p hit.«end».val t = .nodes vs ∧ MeansAll nodes hit.value.val vs
+  ∃ vs, Spec.pythonGrammar.action src toks R p hit.«end».val t = .nodes vs ∧ MeansAll nodes hit.value.val vs
 
-theorem agreesL_of_chain (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule) (p : Nat)
+theorem agreesL_of_chain (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule) (p : Nat)
     (C : Nat → Option (Spec.Res Spec.Value))
-    (hC : ∀ n, Spec.run (Spec.grammar st) src toks (n + 1) [] p R =
-      (C n).map (Spec.ruleRes (Spec.grammar st) src toks R p))
+    (hC : ∀ n, Spec.run Spec.pythonGrammar src toks (n + 1) [] p R =
+      (C n).map (Spec.ruleRes Spec.pythonGrammar src toks R p))
     (nodes : View) (f φ : Nat) (hφ : φ ≤ f + 1)
     (r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError)
-    (h : AgreeV C f (ActQL st src toks R p nodes) nodes.Big r) : AgreesL st src toks R p φ nodes r := by
+    (h : AgreeV C f (ActQL src toks R p nodes) nodes.Big r) : AgreesL src toks R p φ nodes r := by
   have ev : ∀ {x}, Eventually C x →
-      SpecAns st src toks R p (Spec.Res.outcome (Spec.ruleRes (Spec.grammar st) src toks R p x)) := by
+      SpecAns src toks R p (Spec.Res.outcome (Spec.ruleRes Spec.pythonGrammar src toks R p x)) := by
     intro x hx
     obtain ⟨n₀, hn⟩ := hx
     refine ⟨n₀ + 1, fun n hn' => ?_⟩
@@ -32,44 +32,44 @@ theorem agreesL_of_chain (st : Spec.Stubs) (src : List Nat) (toks : List Spec.To
     exact this
   | .Err (.InvalidSyntax _), h => exact ev h
   | .Err (.TooDeep _), h =>
-    have h0 : Spec.parseRule (Spec.grammar st) src toks (f + 1) R p = none := by
+    have h0 : Spec.parseRule Spec.pythonGrammar src toks (f + 1) R p = none := by
       unfold Spec.parseRule
       rw [hC f, show C f = none from h]
       rfl
-    exact parseRule_none_le st src toks hφ h0
+    exact parseRule_none_le src toks hφ h0
   | .Err .TooLarge, h => exact h
 
-def RawSpecL (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (R : Spec.Rule)
+def RawSpecL (toks : alloc.vec.Vec token.Token) (src : Slice U8) (R : Spec.Rule)
     (g : ListFn) (x : Usize) : Prop :=
   ∀ seeds s pos, EndsEof toks → SeedsFit R seeds pos.val → Good toks s →
     pos.val < toks.val.length → s.memo.val.length = toks.val.length →
-    MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+    MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
     MemoSolid toks s.memo.val →
-    g src s pos x ⦃ r s' => ListPost st toks src seeds R pos ((x.val + 1) / 2) s r s' ⦄
+    g src s pos x ⦃ r s' => ListPost toks src seeds R pos ((x.val + 1) / 2) s r s' ⦄
 
-theorem raw_of_altV (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem raw_of_altV (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R : Spec.Rule) (g : ListFn) (x pos : Usize) (s : Parser) (C : Nat → Option (Spec.Res Spec.Value))
-    (hC : ∀ n, Spec.run (Spec.grammar st) (specSrc src) (specToks toks) (n + 1) [] pos.val R =
-      (C n).map (Spec.ruleRes (Spec.grammar st) (specSrc src) (specToks toks) R pos.val))
+    (hC : ∀ n, Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) (n + 1) [] pos.val R =
+      (C n).map (Spec.ruleRes Spec.pythonGrammar (specSrc src) (specToks toks) R pos.val))
     (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
-    (h : AltSpecV st toks src seeds pos g x C ((x.val + 1) / 2 - 1)
-      (ActQL st (specSrc src) (specToks toks) R pos.val)) :
-    g src s pos x ⦃ r s' => ListPost st toks src seeds R pos ((x.val + 1) / 2) s r s' ⦄ := by
+    (h : AltSpecV toks src seeds pos g x C ((x.val + 1) / 2 - 1)
+      (ActQL (specSrc src) (specToks toks) R pos.val)) :
+    g src s pos x ⦃ r s' => ListPost toks src seeds R pos ((x.val + 1) / 2) s r s' ⦄ := by
   refine WP.spec_mono (h s hg hml hm hms) ?_
   rintro ⟨r, s1⟩ ⟨a1, a2, a3, a4, a5, a6⟩
-  exact ⟨a1, a2, a3, a4, ifOk_fst a5, agreesL_of_chain st _ _ R _ C hC _ _ _ (by scalar_tac) r a6, ifOk_snd a5⟩
+  exact ⟨a1, a2, a3, a4, ifOk_fst a5, agreesL_of_chain _ _ R _ C hC _ _ _ (by scalar_tac) r a6, ifOk_snd a5⟩
 
-theorem raw_zeroV (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem raw_zeroV (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R : Spec.Rule) (g : ListFn) (x pos : Usize) (s : Parser) (hx : x.val = 0) (hg : Good toks s)
     (h : g src s pos x ⦃ r s' => s' = s ∧ ∃ o, r = .Err (.TooDeep o) ⦄) :
-    g src s pos x ⦃ r s' => ListPost st toks src seeds R pos ((x.val + 1) / 2) s r s' ⦄ := by
+    g src s pos x ⦃ r s' => ListPost toks src seeds R pos ((x.val + 1) / 2) s r s' ⦄ := by
   refine WP.spec_mono h ?_
   rintro ⟨r, s1⟩ ⟨rfl, o, rfl⟩
   refine ⟨hg, Grow.refl _, trivial, trivial, trivial, ?_, trivial⟩
   simp only [AgreesL, hx]
-  exact parseRule_zero st _ _ _ _
+  exact parseRule_zero _ _ _ _
 
 def viaDescendL (g : ListFn) : ListFn := fun src s pos b => do
   let r ← descend s pos b
@@ -118,31 +118,31 @@ theorem viaDescendL_pos {P : core.result.Result (Option (Hit (alloc.vec.Vec tree
       exact hg _ hy
   · scalar_tac
 
-theorem desc_list_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (R : Spec.Rule)
-    (g : ListFn) (b : Usize) (hg : ∀ c, c.val + 1 = b.val → RawSpecL st toks src R g c) :
-    ListSpec st toks src R (viaDescendL g) b := by
+theorem desc_list_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (R : Spec.Rule)
+    (g : ListFn) (b : Usize) (hg : ∀ c, c.val + 1 = b.val → RawSpecL toks src R g c) :
+    ListSpec toks src R (viaDescendL g) b := by
   intro seeds s pos he hfit hgd hp hml hm hms
   by_cases hb : b.val = 0
   · refine WP.spec_mono (viaDescendL_zero g src s pos b hb) ?_
     rintro ⟨r, s1⟩ ⟨rfl, o, rfl⟩
     refine ⟨hgd, Grow.refl _, trivial, trivial, trivial, ?_, trivial⟩
     simp only [AgreesL, hb, Nat.zero_div]
-    exact parseRule_zero st _ _ _ _
+    exact parseRule_zero _ _ _ _
   · refine viaDescendL_pos g src s pos b (by scalar_tac) (fun y hy => ?_)
     have hf : (y.val + 1) / 2 = b.val / 2 := by rw [hy]
     have h := hg y hy seeds s pos he hfit hgd hp hml hm hms
     rw [hf] at h
     exact h
 
-theorem agreesL_fuel_le (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule) (p : Nat)
+theorem agreesL_fuel_le (src : List Nat) (toks : List Spec.Tok) (R : Spec.Rule) (p : Nat)
     (nodes : View) {φ f : Nat} (hf : f ≤ φ)
     (r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError)
-    (h : AgreesL st src toks R p φ nodes r) : AgreesL st src toks R p f nodes r := by
+    (h : AgreesL src toks R p φ nodes r) : AgreesL src toks R p f nodes r := by
   match r, h with
   | .Ok none, h => exact h
   | .Ok (some hit), h => exact h
   | .Err (.InvalidSyntax _), h => exact h
-  | .Err (.TooDeep _), h => exact parseRule_none_le st src toks hf h
+  | .Err (.TooDeep _), h => exact parseRule_none_le src toks hf h
   | .Err .TooLarge, h => exact h
 
 end seedbed_python.parser

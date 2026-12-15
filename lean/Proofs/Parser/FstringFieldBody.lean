@@ -97,24 +97,24 @@ theorem parse_fstring_replacement_field_eq :
   unfold string.parse_fstring_replacement_field viaDescend fieldBody fieldAfterRhs fieldAfterEq fieldAfterConv fieldFmt fieldClose fieldClose2
   rfl
 
-theorem field_actions (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q : Nat) :
+theorem field_actions (src : List Nat) (toks : List Spec.Tok) (p q : Nat) :
     ∀ t0 v eq conv fmt close,
-      (Spec.grammar st).action src toks .fstring_replacement_field p q
+      Spec.pythonGrammar.action src toks .fstring_replacement_field p q
         (.alt 0 (.seq [.tok t0, .val (.node v), eq, conv, fmt, .tok close])) =
       .node (Spec.fieldNode src toks (Spec.extra toks p q) v (Spec.isSome' eq)
         (Spec.optNode conv) (Spec.optNode fmt) close) := by
   intro t0 v eq conv fmt close
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.fstringFieldAction]
+  simp [grammar_action, Spec.spineAction, Spec.fstringFieldAction]
 
 def fieldAlt : Spec.Peg Spec.Rule :=
   .seq [.tok .Lbrace, .ref .annotated_rhs, .opt (.tok .Equal), .opt (.ref .fstring_conversion),
     .opt (.ref .fstring_full_format_spec), .tok .Rbrace]
 
-theorem field_body (st : Spec.Stubs) : (Spec.grammar st).body .fstring_replacement_field =
+theorem field_body : Spec.pythonGrammar.body .fstring_replacement_field =
     .choice ([] ++ [fieldAlt]) := rfl
 
-theorem field_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .fstring_replacement_field = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem field_not_leftRec :
+    Spec.pythonGrammar.leftRec .fstring_replacement_field = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
 end seedbed_python.parser

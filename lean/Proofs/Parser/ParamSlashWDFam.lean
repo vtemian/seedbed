@@ -25,13 +25,13 @@ structure SlashWDFam where
   loopN_eq : ∀ src s y q, fLoopN src s y q = ndLoopBody fPN fLoopN src s y q
   loopW_eq : ∀ src s y q, fLoopW src s y q = wdLoopBody PK fPW fLoopW src s y q
   slash_eq : fS = viaDescendG (slashDefBodyK PK K fLoopN fLoopW f0 f1)
-  slash_body : ∀ st : Spec.Stubs, (Spec.grammar st).body rS =
+  slash_body : Spec.pythonGrammar.body rS =
     .choice ([slashDefAltK K rP rW f0] ++ [slashDefAltK K rP rW f1])
-  slash_leftRec : ∀ st : Spec.Stubs, (Spec.grammar st).leftRec rS = false
-  slash_act0 : ∀ (st : Spec.Stubs) src toks p q a b e1 e2, (Spec.grammar st).action src toks rS p q
+  slash_leftRec : Spec.pythonGrammar.leftRec rS = false
+  slash_act0 : ∀ src toks p q a b e1 e2, Spec.pythonGrammar.action src toks rS p q
     (.alt 0 (.seq ([.list a, .list b, .tok e1] ++ K.tails f0 e2))) =
       .slashDefaults (Spec.nodesOf a) (Spec.pairsOf b)
-  slash_act1 : ∀ (st : Spec.Stubs) src toks p q a b e1 e2, (Spec.grammar st).action src toks rS p q
+  slash_act1 : ∀ src toks p q a b e1 e2, Spec.pythonGrammar.action src toks rS p q
     (.alt 1 (.seq ([.list a, .list b, .tok e1] ++ K.tails f1 e2))) =
       .slashDefaults (Spec.nodesOf a) (Spec.pairsOf b)
   rank_p : rank rP < rank rS
@@ -48,37 +48,37 @@ theorem fit (seeds : Seeds) (pos : Nat) (N : Spec.Rule)
   · rw [← h]; exact SeedsFit.lower hfit hN
   · exact SeedsFit.later (SeedsFit.lower hfit hN) h
 
-theorem slash_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem slash_raw_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (hr : Room toks) (x : Usize)
-    (hN : RuleSpec st toks src F.rP F.fPN x)
-    (hW : SpecG st toks src F.rW F.fPW x) :
-    RawSpecG st toks src F.rS (slashDefBodyK F.PK F.K F.fLoopN F.fLoopW F.f0 F.f1) x := by
+    (hN : RuleSpec toks src F.rP F.fPN x)
+    (hW : SpecG toks src F.rW F.fPW x) :
+    RawSpecG toks src F.rS (slashDefBodyK F.PK F.K F.fLoopN F.fLoopW F.f0 F.f1) x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold slashDefBodyK
-  refine raw_of_altG st toks src seeds F.rS _ x pos s _ (fun n => ?_) hg hml hm hms
-    (orElseG_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
-      (cx_mono st (specSrc src) (specToks toks) pos.val (slashDefAltK F.K F.rP F.rW F.f0))
-      (slash_def_then_altK F.PK F.K F.rP F.rW F.rS F.fPN F.fPW F.fLoopN F.fLoopW F.loopN_eq F.loopW_eq st
+  refine raw_of_altG toks src seeds F.rS _ x pos s _ (fun n => ?_) hg hml hm hms
+    (orElseG_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
+      (cx_mono (specSrc src) (specToks toks) pos.val (slashDefAltK F.K F.rP F.rW F.f0))
+      (slash_def_then_altK F.PK F.K F.rP F.rW F.rS F.fPN F.fPW F.fLoopN F.fLoopW F.loopN_eq F.loopW_eq
         toks src seeds 0 F.f0 pos x _ (by scalar_tac) hr he hp
         (F.fit seeds _ _ hfit F.rank_p) (F.fit seeds _ _ hfit F.rank_w)
-        (fun q a b e1 e2 => F.slash_act0 st _ _ pos.val q a b e1 e2) hN hW)
-      (last_specG st toks src seeds pos x _ _ _ 1 _
-        (slash_def_then_altK F.PK F.K F.rP F.rW F.rS F.fPN F.fPW F.fLoopN F.fLoopW F.loopN_eq F.loopW_eq st
+        (fun q a b e1 e2 => F.slash_act0 _ _ pos.val q a b e1 e2) hN hW)
+      (last_specG toks src seeds pos x _ _ _ 1 _
+        (slash_def_then_altK F.PK F.K F.rP F.rW F.rS F.fPN F.fPW F.fLoopN F.fLoopW F.loopN_eq F.loopW_eq
           toks src seeds 1 F.f1 pos x _ (by scalar_tac) hr he hp
           (F.fit seeds _ _ hfit F.rank_p) (F.fit seeds _ _ hfit F.rank_w)
-          (fun q a b e1 e2 => F.slash_act1 st _ _ pos.val q a b e1 e2) hN hW)))
-  rw [chain_run st _ _ F.rS pos.val [slashDefAltK F.K F.rP F.rW F.f0] (slashDefAltK F.K F.rP F.rW F.f1)
-    (F.slash_leftRec st) (F.slash_body st) n]
+          (fun q a b e1 e2 => F.slash_act1 _ _ pos.val q a b e1 e2) hN hW)))
+  rw [chain_run _ _ F.rS pos.val [slashDefAltK F.K F.rP F.rW F.f0] (slashDefAltK F.K F.rP F.rW F.f1)
+    (F.slash_leftRec) (F.slash_body) n]
   rfl
 
-theorem slash_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem slash_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
-    (hN : ∀ c, c.val + 1 = b.val → RuleSpec st toks src F.rP F.fPN c)
-    (hW : ∀ c, c.val + 1 = b.val → SpecG st toks src F.rW F.fPW c) :
-    SpecG st toks src F.rS F.fS b := by
+    (hN : ∀ c, c.val + 1 = b.val → RuleSpec toks src F.rP F.fPN c)
+    (hW : ∀ c, c.val + 1 = b.val → SpecG toks src F.rW F.fPW c) :
+    SpecG toks src F.rS F.fS b := by
   rw [F.slash_eq]
-  exact desc_g_step st toks src F.rS _ b
-    (fun c hc => F.slash_raw_step st toks src hr c (hN c hc) (hW c hc))
+  exact desc_g_step toks src F.rS _ b
+    (fun c hc => F.slash_raw_step toks src hr c (hN c hc) (hW c hc))
 
 end SlashWDFam
 
@@ -157,25 +157,25 @@ def slashWDFam : SlashWDFam where
       cases cf1 with
       | Break residual => rfl
       | Continue val1 => cases val1 <;> rfl
-  slash_body := fun _ => rfl
-  slash_leftRec := fun st => by
-    simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
-  slash_act0 := fun st src toks p q a b e1 e2 => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  slash_body := rfl
+  slash_leftRec := by
+    simp [grammar_leftRec, Spec.Rule.leftRecursive]
+  slash_act0 := fun src toks p q a b e1 e2 => by
+    simp [grammar_action, Spec.spineAction,
       Spec.paramSlashWithDefaultAction, defSlashKit]
-  slash_act1 := fun st src toks p q a b e1 e2 => by
-    simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  slash_act1 := fun src toks p q a b e1 e2 => by
+    simp [grammar_action, Spec.spineAction,
       Spec.paramSlashWithDefaultAction, defSlashKit]
   rank_p := by decide
   rank_w := by decide
 
-theorem parse_slash_with_default_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_slash_with_default_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
     (hN : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .param_no_default parameter.parse_param_no_default c)
+      RuleSpec toks src .param_no_default parameter.parse_param_no_default c)
     (hW : ∀ c, c.val + 1 = b.val →
-      SpecG st toks src .param_with_default parameter.parse_param_with_default c) :
-    SpecG st toks src .slash_with_default parameter.parse_slash_with_default b :=
-  slashWDFam.slash_step st toks src b hr hN hW
+      SpecG toks src .param_with_default parameter.parse_param_with_default c) :
+    SpecG toks src .slash_with_default parameter.parse_slash_with_default b :=
+  slashWDFam.slash_step toks src b hr hN hW
 
 end seedbed_python.parser

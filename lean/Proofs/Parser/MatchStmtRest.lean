@@ -81,45 +81,45 @@ theorem match_stmt_means (l : View) (id subj : tree.NodeId) (cl : tree.NodeList)
     List.getElem?_cons_zero, hsl, Option.bind_some, hs', hc']
   rfl
 
-theorem match_actions (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q a b c d g : Nat)
+theorem match_actions (src : List Nat) (toks : List Spec.Tok) (p q a b c d g : Nat)
     (sv : Spec.Node) (cs : List (Spec.PTree Spec.Value)) :
-    (Spec.grammar st).action src toks .match_stmt p q
+    Spec.pythonGrammar.action src toks .match_stmt p q
       (.alt 0 (.seq [.tok a, .val (.node sv), .tok b, .tok c, .tok d, .list cs, .tok g])) =
         .node (.matchStmt sv (Spec.nodesOf cs) (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.matchStmtAction]
+  simp [grammar_action, Spec.spineAction, Spec.matchStmtAction]
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem agree_three (e f : Nat) (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
     {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop} {L : Prop}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
     (hk0 : Spec.kindAt toks e = some .Colon) (hk1 : Spec.kindAt toks (e + 1) = some .Newline)
     (hk2 : Spec.kindAt toks (e + 1 + 1) = some .Indent)
-    (h : Agree (fun n => SQ st src toks n rest
+    (h : Agree (fun n => SQ src toks n rest
       (acc ++ [.tok e] ++ [.tok (e + 1)] ++ [.tok (e + 1 + 1)]) (e + 1 + 1 + 1)) f Q L r) :
-    Agree (fun n => SQ st src toks n (.tok .Colon :: .tok .Newline :: .tok .Indent :: rest) acc e) f Q L r :=
-  lift_tok st src toks _ _ _ _ _ hk0 (lift_tok st src toks _ _ _ _ _ hk1 (lift_tok st src toks _ _ _ _ _ hk2 h))
+    Agree (fun n => SQ src toks n (.tok .Colon :: .tok .Newline :: .tok .Indent :: rest) acc e) f Q L r :=
+  lift_tok src toks _ _ _ _ _ hk0 (lift_tok src toks _ _ _ _ _ hk1 (lift_tok src toks _ _ _ _ _ hk2 h))
 
 theorem agree_three_ev (e : Nat) (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
     {x : Spec.Res Spec.Value}
     (hk0 : Spec.kindAt toks e = some .Colon) (hk1 : Spec.kindAt toks (e + 1) = some .Newline)
     (hk2 : Spec.kindAt toks (e + 1 + 1) = some .Indent)
-    (h : Eventually (fun n => SQ st src toks n rest
+    (h : Eventually (fun n => SQ src toks n rest
       (acc ++ [.tok e] ++ [.tok (e + 1)] ++ [.tok (e + 1 + 1)]) (e + 1 + 1 + 1)) x) :
-    Eventually (fun n => SQ st src toks n (.tok .Colon :: .tok .Newline :: .tok .Indent :: rest) acc e) x :=
-  ev_tok_yes st src toks _ _ _ _ hk0 (ev_tok_yes st src toks _ _ _ _ hk1 (ev_tok_yes st src toks _ _ _ _ hk2 h))
+    Eventually (fun n => SQ src toks n (.tok .Colon :: .tok .Newline :: .tok .Indent :: rest) acc e) x :=
+  ev_tok_yes src toks _ _ _ _ hk0 (ev_tok_yes src toks _ _ _ _ hk1 (ev_tok_yes src toks _ _ _ _ hk2 h))
 
 theorem ev_three_miss1 (e : Nat) (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
     (hk0 : Spec.kindAt toks e = some .Colon) (hk1 : Spec.kindAt toks (e + 1) ≠ some .Newline) :
-    Eventually (fun n => SQ st src toks n (.tok .Colon :: .tok .Newline :: .tok .Indent :: rest) acc e) .fail :=
-  ev_tok_yes st src toks _ _ _ _ hk0 (ev_tok_no st src toks _ _ _ _ hk1)
+    Eventually (fun n => SQ src toks n (.tok .Colon :: .tok .Newline :: .tok .Indent :: rest) acc e) .fail :=
+  ev_tok_yes src toks _ _ _ _ hk0 (ev_tok_no src toks _ _ _ _ hk1)
 
 theorem ev_three_miss2 (e : Nat) (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
     (hk0 : Spec.kindAt toks e = some .Colon) (hk1 : Spec.kindAt toks (e + 1) = some .Newline)
     (hk2 : Spec.kindAt toks (e + 1 + 1) ≠ some .Indent) :
-    Eventually (fun n => SQ st src toks n (.tok .Colon :: .tok .Newline :: .tok .Indent :: rest) acc e) .fail :=
-  ev_tok_yes st src toks _ _ _ _ hk0 (ev_tok_yes st src toks _ _ _ _ hk1 (ev_tok_no st src toks _ _ _ _ hk2))
+    Eventually (fun n => SQ src toks n (.tok .Colon :: .tok .Newline :: .tok .Indent :: rest) acc e) .fail :=
+  ev_tok_yes src toks _ _ _ _ hk0 (ev_tok_yes src toks _ _ _ _ hk1 (ev_tok_no src toks _ _ _ _ hk2))
 
 end
 

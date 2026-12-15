@@ -17,27 +17,27 @@ def tryTailFinishM (star : Bool) (source : Slice U8) (state3 : Parser) (val pos 
         (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
     ok (r6, state4)
 
-theorem try_tail_finish_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem try_tail_finish_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (he : EndsEof toks) (star : Bool) (x : Usize) (f : Nat)
     (hf : f ≤ x.val / 2) (pos hend : Usize) (hpe : pos.val < hend.val)
     (hfit0 : SeedsFit .try_stmt seeds pos.val) (hlt : hend.val < toks.val.length)
     (hneof : NotEof toks hend.val)
-    (hE : ListSpec st toks src .else_block compound.parse_else_block x)
-    (hF : ListSpec st toks src .finally_block compound.parse_finally_block x)
+    (hE : ListSpec toks src .else_block compound.parse_else_block x)
+    (hF : ListSpec toks src .finally_block compound.parse_finally_block x)
     (a b : Nat) (bs : List Spec.Node) (bodyv items : alloc.vec.Vec tree.NodeId)
     (hsl : List (Spec.PTree Spec.Value))
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val)
     (hmb : MeansAll (viewOf s) bodyv.val bs) (hmh : MeansAll (viewOf s) items.val (Spec.nodesOf hsl)) :
     tryTailFinishM star src s x pos bodyv items hend ⦃ r s' =>
-      AltPostS st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n tryTailItems
+      AltPostS toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n tryTailItems
           [.tok a, .tok b, .val (.nodes bs), .list hsl] hend.val) f
-        (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .try_stmt pos.val nodes
+        (fun nodes t hit => ActQ (specSrc src) (specToks toks) .try_stmt pos.val nodes
           (.alt (tryIdx star) t) hit) s r s' ∧ r ≠ core.result.Result.Ok none ⦄ := by
   unfold tryTailFinishM
-  step with try_tail_spec st toks src seeds he x f hf hend pos.val hpe hfit0 hlt hE hF
+  step with try_tail_spec toks src seeds he x f hf hend pos.val hpe hfit0 hlt hE hF
     [.tok a, .tok b, .val (.nodes bs), .list hsl] s hg hml hm hms as ⟨r5, s4, g1, g2, g3⟩
   step as ⟨cf5, hcf5⟩
   cases cf5 with
@@ -69,7 +69,7 @@ theorem try_tail_finish_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
         rcases c3 with h | h
         · rw [h]; exact hneof
         · exact h
-      · have := try_actionsN st (specSrc src) (specToks toks) star a b bs hsl oo fo pos.val t.«end».val
+      · have := try_actionsN (specSrc src) (specToks toks) star a b bs hsl oo fo pos.val t.«end».val
         simpa using this
 
 end seedbed_python.parser

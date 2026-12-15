@@ -17,9 +17,9 @@ def argK (toks : List Spec.Tok) : Spec.Res Spec.Value → Option (Spec.Res Spec.
   | .cutFail => some .fail
   | .error => some .error
 
-theorem cx_arguments (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat) :
-    cx st src toks p n argumentsAlt =
-      (Spec.run (Spec.grammar st) src toks n [] p .args).bind (argK toks) := by
+theorem cx_arguments (src : List Nat) (toks : List Spec.Tok) (p n : Nat) :
+    cx src toks p n argumentsAlt =
+      (Spec.run Spec.pythonGrammar src toks n [] p .args).bind (argK toks) := by
   simp only [cx, Spec.exec, Spec.execSeq, Spec.seedFor, Spec.Peg.isCut, Bool.or_false]
   simp only [reduceCtorEq, ↓reduceIte]
   congr 1
@@ -68,33 +68,33 @@ theorem parse_arguments_eq : expression.parse_arguments = viaDescendG argumentsB
   unfold expression.parse_arguments viaDescendG argumentsBody
   rfl
 
-theorem arguments_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q : Nat) (v : Spec.Value)
+theorem arguments_action (toks : List Spec.Tok) (p q : Nat) (v : Spec.Value)
     (o : Option (Spec.PTree Spec.Value)) :
-    (Spec.grammar st).action src toks .arguments p q (.alt 0 (.seq [.val v, .opt o, .empty])) = v := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.argumentsAction]
+    Spec.pythonGrammar.action src toks .arguments p q (.alt 0 (.seq [.val v, .opt o, .empty])) = v := by
+  simp [grammar_action, Spec.spineAction, Spec.argumentsAction]
 
-theorem arguments_body (st : Spec.Stubs) : (Spec.grammar st).body .arguments =
+theorem arguments_body : Spec.pythonGrammar.body .arguments =
     .choice ([] ++ [argumentsAlt]) := rfl
 
-theorem arguments_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .arguments = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem arguments_not_leftRec : Spec.pythonGrammar.leftRec .arguments = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem arguments_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem arguments_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (he : EndsEof toks)
     (hp : pos.val < toks.val.length) (hfit : SeedsFit .args seeds pos.val)
-    (hK : SpecG st toks src .args argument.parse_args y) :
-    AltSpecG st toks src seeds pos argumentsBody y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n argumentsAlt) f
-      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) .arguments pos.val nodes (.alt 0 t) hit) := by
+    (hK : SpecG toks src .args argument.parse_args y) :
+    AltSpecG toks src seeds pos argumentsBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n argumentsAlt) f
+      (fun nodes t hit => ActQG (specSrc src) (specToks toks) .arguments pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n argumentsAlt) = fun n =>
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val .args).bind
-        (argK (specToks toks)) := funext (fun n => cx_arguments st _ _ pos.val n)
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n argumentsAlt) = fun n =>
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val .args).bind
+        (argK (specToks toks)) := funext (fun n => cx_arguments _ _ pos.val n)
   rw [hF]
   unfold argumentsBody
   step with hK seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAA := agreeG_of_agreesG (agreesG_fuel_le st _ _ .args _ _ hf _ g6)
+  have hAA := agreeG_of_agreesG (agreesG_fuel_le _ _ .args _ _ hf _ g6)
     (Q := fun t hit => ∃ v, t = .val v ∧ Hitty.mean hit.value v (viewOf s1)) (fun v _ h => ⟨v, rfl, h⟩)
   step as ⟨cf, hcf⟩
   cases cf with
@@ -110,8 +110,8 @@ theorem arguments_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       cases e with
       | InvalidSyntax _ => exact eventually_bind hAA (eventually_const (fun _ => rfl))
       | TooDeep o =>
-        show ((Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] pos.val .args).bind _) = none
-        rw [show Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] pos.val .args = none from hAA]
+        show ((Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] pos.val .args).bind _) = none
+        rw [show Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) f [] pos.val .args = none from hAA]
         rfl
       | TooLarge => exact hAA
   | Continue val =>
@@ -143,13 +143,13 @@ theorem arguments_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
           simp only [] at this ⊢
           scalar_tac
         · rcases o4 with ⟨hc, he3⟩ | ⟨hc, he3⟩
-          · refine ⟨.seq [.val v, .opt (some (.tok hend.val)), .empty], ?_, v, arguments_action st _ _ _ _ _, hmv⟩
+          · refine ⟨.seq [.val v, .opt (some (.tok hend.val)), .empty], ?_, v, arguments_action _ _ _ _ _, hmv⟩
             have hk2 : Spec.kindAt (specToks toks) (hend.val + 1) = some .Rpar := by rw [← he3]; exact hk'
             exact eventually_bind hev (eventually_const (fun n => by
               simp [argK, hc, hk2, he3]))
           · have he4 : e2 = hend := he3
             subst he4
-            refine ⟨.seq [.val v, .opt none, .empty], ?_, v, arguments_action st _ _ _ _ _, hmv⟩
+            refine ⟨.seq [.val v, .opt none, .empty], ?_, v, arguments_action _ _ _ _ _, hmv⟩
             exact eventually_bind hev (eventually_const (fun n => by
               simp [argK, hk']))
       · rename_i hb
@@ -166,26 +166,26 @@ theorem arguments_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
           simp [argK, hc, hk']
 
 
-theorem arguments_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (x : Usize) (hK : SpecG st toks src .args argument.parse_args x) :
-    RawSpecG st toks src .arguments argumentsBody x := by
+theorem arguments_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (x : Usize) (hK : SpecG toks src .args argument.parse_args x) :
+    RawSpecG toks src .arguments argumentsBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altG st toks src seeds .arguments _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_specG st toks src seeds pos x _ _ _ 0 _
-      (arguments_alt st toks src seeds pos x _ (by scalar_tac) he hp
+  refine raw_of_altG toks src seeds .arguments _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_specG toks src seeds pos x _ _ _ 0 _
+      (arguments_alt toks src seeds pos x _ (by scalar_tac) he hp
         (SeedsFit.lower hfit (by decide)) hK))
-  rw [chain_run st _ _ .arguments pos.val [] argumentsAlt (arguments_not_leftRec st) (arguments_body st) n]
+  rw [chain_run _ _ .arguments pos.val [] argumentsAlt (arguments_not_leftRec) (arguments_body) n]
   rfl
 
-theorem parse_arguments_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (b : Usize) (hK : ∀ c, c.val + 1 = b.val → SpecG st toks src .args argument.parse_args c) :
-    SpecG st toks src .arguments expression.parse_arguments b := by
+theorem parse_arguments_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (b : Usize) (hK : ∀ c, c.val + 1 = b.val → SpecG toks src .args argument.parse_args c) :
+    SpecG toks src .arguments expression.parse_arguments b := by
   rw [parse_arguments_eq]
-  exact desc_g_step st toks src .arguments argumentsBody b
-    (fun c hc => arguments_raw_step st toks src c (hK c hc))
+  exact desc_g_step toks src .arguments argumentsBody b
+    (fun c hc => arguments_raw_step toks src c (hK c hc))
 
-theorem argsSpec_of_specG (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (R : Spec.Rule) (f : ArgsFn) (b : Usize) (h : SpecG (T := ArgsT) st toks src R f b) : ArgsSpec st toks src R f b := by
+theorem argsSpec_of_specG (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (R : Spec.Rule) (f : ArgsFn) (b : Usize) (h : SpecG (T := ArgsT) toks src R f b) : ArgsSpec toks src R f b := by
   intro seeds s pos he hfit hg hp hml hm hms
   refine WP.spec_mono (h seeds s pos he hfit hg hp hml hm hms) ?_
   rintro ⟨r, s1⟩ ⟨a1, a2, a3, a4, a5, a6, a7⟩

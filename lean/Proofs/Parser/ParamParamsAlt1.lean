@@ -7,24 +7,24 @@ def dp_paramsAlt1 : Spec.Peg Spec.Rule :=
   .seq [.ref .slash_with_default, .star (.ref .param_with_default),
     .opt (.ref .star_etc)]
 
-theorem dp_params_alt1 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem dp_params_alt1 (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (he : EndsEof toks)
     (hp : pos.val < toks.val.length) (hfit : SeedsFit .parameters seeds pos.val)
-    (hD : SpecG st toks src .slash_with_default parameter.parse_slash_with_default x)
-    (hW : SpecG st toks src .param_with_default parameter.parse_param_with_default x)
-    (hS : SpecG st toks src .star_etc parameter.parse_star_etc x) :
-    AltSpec st toks src seeds pos parameter.slash_with_default_parameters x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n dp_paramsAlt1) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .parameters pos.val nodes
+    (hD : SpecG toks src .slash_with_default parameter.parse_slash_with_default x)
+    (hW : SpecG toks src .param_with_default parameter.parse_param_with_default x)
+    (hS : SpecG toks src .star_etc parameter.parse_star_etc x) :
+    AltSpec toks src seeds pos parameter.slash_with_default_parameters x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n dp_paramsAlt1) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .parameters pos.val nodes
         (.alt 1 t) hit) := by
   intro s hg hml hm hms
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n dp_paramsAlt1) = fun n =>
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val
+  have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n dp_paramsAlt1) = fun n =>
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val
         .slash_with_default).bind
-        (kont st (specSrc src) (specToks toks) n
+        (kont (specSrc src) (specToks toks) n
           [.star (.ref .param_with_default), .opt (.ref .star_etc)] []) := by
     funext n
-    show SQ st _ _ n _ [] pos.val = _
+    show SQ _ _ n _ [] pos.val = _
     rw [SQ_ref]
   rw [hF]
   unfold parameter.slash_with_default_parameters
@@ -46,7 +46,7 @@ theorem dp_params_alt1 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         exact eventually_bind (ev_run g6) (eventually_const (fun n => by simp [kont, resOf]))
       | TooDeep o =>
         show (Spec.run _ _ _ f [] _ _).bind _ = none
-        rw [run_none_of_parseRule (parseRule_none_le st _ _ hf g6)]
+        rw [run_none_of_parseRule (parseRule_none_le _ _ hf g6)]
         rfl
       | TooLarge => exact g6
   | Continue val =>
@@ -66,9 +66,9 @@ theorem dp_params_alt1 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       have hqlt : slash.«end».val < toks.val.length := solidEnd_lt he g4
       have hpl : pos.val ≤ (specToks toks).length := by simp [specToks]; scalar_tac
       have hposq : pos.val < slash.«end».val :=
-        specAns_adv st _ _ .slash_with_default pos.val _ _ rfl hpl hsa
+        specAns_adv _ _ .slash_with_default pos.val _ _ rfl hpl hsa
       have hsz : slashSz slash.value + pos.val ≤ slash.«end».val := h33.2
-      step with dp_parameters_tail_spec st toks src seeds hr he x f hf slash.«end» hqlt
+      step with dp_parameters_tail_spec toks src seeds hr he x f hf slash.«end» hqlt
         (fun e h => fit_ge hfit (by decide) (by scalar_tac))
         (fun e h => fit_ge hfit (by decide) (by scalar_tac)) hW hS s1 g1
         (by rw [g2.1]; exact hml) g5 g7 as ⟨r2, s2, k1, k2, k3⟩
@@ -83,7 +83,7 @@ theorem dp_params_alt1 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
           step*
           obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
           refine ⟨k1, g2.trans k2, trivial, trivial, trivial, ?_⟩
-          refine agree_bind (run_mono_fn st _ _ _ _) (ev_run hsa) ?_
+          refine agree_bind (run_mono_fn _ _ _ _) (ev_run hsa) ?_
           cases e with
           | InvalidSyntax o => exact k3 _
           | TooDeep o => exact k3 _
@@ -98,12 +98,12 @@ theorem dp_params_alt1 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
           · exact h
         have hlt : pos.val < val1.«end».val := by scalar_tac
         simp only []
-        step with dp_params_finish st toks src s2 ⟨alloc.vec.Vec.new tree.NodeId, some slash.value,
+        step with dp_params_finish toks src s2 ⟨alloc.vec.Vec.new tree.NodeId, some slash.value,
             alloc.vec.Vec.new tree.NodeId, val1.names_with_default, val1.star_etc⟩ pos val1.«end» k1 hr hp hlt
           m2 hsolE
           (by simp [partsSz, slashOptSz, alloc.vec.Vec.new]; scalar_tac) 1
           (.seq [.val (.slashDefaults ps prs), .list accB, d]) [] ps [] prs (Spec.pairsOf accB) d
-          ((dp_params_action st _ _ _ _).2.1 _ _ _ _) (MeansAll.nil _) ⟨hm1.grow k2.2, hm2.grow k2.2⟩
+          ((dp_params_action _ _ _ _).2.1 _ _ _ _) (MeansAll.nil _) ⟨hm1.grow k2.2, hm2.grow k2.2⟩
           (MeansAll.nil _) hmp hd as ⟨r3, s3, n1, n2, n3, n4⟩
         refine ⟨n1, (g2.trans k2).trans n2, ?_⟩
         rcases n4 with ⟨rfl, hbig⟩ | ⟨id, rfl, hid, hq⟩
@@ -113,7 +113,7 @@ theorem dp_params_alt1 (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
             .seq [.val (.slashDefaults ps prs), .list accB, d], ?_, hq⟩
           have hT := hev ([] ++ [Spec.PTree.val (.slashDefaults ps prs)])
           refine eventually_bind (ev_run hsa) ?_
-          show Eventually (fun n => SQ st _ _ n _ ([] ++ [.val (.slashDefaults ps prs)]) _) _
+          show Eventually (fun n => SQ _ _ n _ ([] ++ [.val (.slashDefaults ps prs)]) _) _
           simp only [List.nil_append, List.cons_append] at hT ⊢
           exact hT
 

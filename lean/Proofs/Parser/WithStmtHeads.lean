@@ -9,33 +9,33 @@ def HeadHit (toks : alloc.vec.Vec token.Token) (q : Usize) :
   | .Ok none => True
   | .Err _ => True
 
-def ParAgree (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (q f : Nat) (nodes : View) :
+def ParAgree (src : List Nat) (toks : List Spec.Tok) (q f : Nat) (nodes : View) :
     core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError → Prop
-  | .Ok none => ∀ rest acc, Eventually (fun n => SQ st src toks n (parHead rest) acc q) .fail
+  | .Ok none => ∀ rest acc, Eventually (fun n => SQ src toks n (parHead rest) acc q) .fail
   | .Ok (some hit) => ∃ (a1 a2 a3 : Nat) (o : Spec.PTree Spec.Value) (L : List (Spec.PTree Spec.Value)),
       MeansAll nodes hit.value.val (Spec.nodesOf L) ∧
       (∀ rest acc x,
-        Eventually (fun n => SQ st src toks n rest (acc ++ [.tok a1, .list L, o, .tok a2, .tok a3])
+        Eventually (fun n => SQ src toks n rest (acc ++ [.tok a1, .list L, o, .tok a2, .tok a3])
           hit.«end».val) x →
-        Eventually (fun n => SQ st src toks n (parHead rest) acc q) x) ∧
-      (∀ rest acc, SQ st src toks f rest (acc ++ [.tok a1, .list L, o, .tok a2, .tok a3]) hit.«end».val = none →
-        SQ st src toks f (parHead rest) acc q = none)
-  | .Err (.InvalidSyntax _) => ∀ rest acc, Eventually (fun n => SQ st src toks n (parHead rest) acc q) .error
-  | .Err (.TooDeep _) => ∀ rest acc, SQ st src toks f (parHead rest) acc q = none
+        Eventually (fun n => SQ src toks n (parHead rest) acc q) x) ∧
+      (∀ rest acc, SQ src toks f rest (acc ++ [.tok a1, .list L, o, .tok a2, .tok a3]) hit.«end».val = none →
+        SQ src toks f (parHead rest) acc q = none)
+  | .Err (.InvalidSyntax _) => ∀ rest acc, Eventually (fun n => SQ src toks n (parHead rest) acc q) .error
+  | .Err (.TooDeep _) => ∀ rest acc, SQ src toks f (parHead rest) acc q = none
   | .Err .TooLarge => nodes.Big
 
-def PlAgree (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (q f : Nat) (nodes : View) :
+def PlAgree (src : List Nat) (toks : List Spec.Tok) (q f : Nat) (nodes : View) :
     core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError → Prop
-  | .Ok none => ∀ rest acc, Eventually (fun n => SQ st src toks n (plHead rest) acc q) .fail
+  | .Ok none => ∀ rest acc, Eventually (fun n => SQ src toks n (plHead rest) acc q) .fail
   | .Ok (some hit) => ∃ (a3 : Nat) (L : List (Spec.PTree Spec.Value)),
       MeansAll nodes hit.value.val (Spec.nodesOf L) ∧
       (∀ rest acc x,
-        Eventually (fun n => SQ st src toks n rest (acc ++ [.list L, .tok a3]) hit.«end».val) x →
-        Eventually (fun n => SQ st src toks n (plHead rest) acc q) x) ∧
-      (∀ rest acc, SQ st src toks f rest (acc ++ [.list L, .tok a3]) hit.«end».val = none →
-        SQ st src toks f (plHead rest) acc q = none)
-  | .Err (.InvalidSyntax _) => ∀ rest acc, Eventually (fun n => SQ st src toks n (plHead rest) acc q) .error
-  | .Err (.TooDeep _) => ∀ rest acc, SQ st src toks f (plHead rest) acc q = none
+        Eventually (fun n => SQ src toks n rest (acc ++ [.list L, .tok a3]) hit.«end».val) x →
+        Eventually (fun n => SQ src toks n (plHead rest) acc q) x) ∧
+      (∀ rest acc, SQ src toks f rest (acc ++ [.list L, .tok a3]) hit.«end».val = none →
+        SQ src toks f (plHead rest) acc q = none)
+  | .Err (.InvalidSyntax _) => ∀ rest acc, Eventually (fun n => SQ src toks n (plHead rest) acc q) .error
+  | .Err (.TooDeep _) => ∀ rest acc, SQ src toks f (plHead rest) acc q = none
   | .Err .TooLarge => nodes.Big
 
 def parTail (state1 : Parser) (items : Hit (alloc.vec.Vec tree.NodeId)) (close : Usize) :
@@ -55,7 +55,7 @@ def parTail (state1 : Parser) (items : Hit (alloc.vec.Vec tree.NodeId)) (close :
     let r1 ← parser.no_match (alloc.vec.Vec tree.NodeId)
     ok (r1, state1)
 
-theorem par_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem par_tail_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (he : EndsEof toks) (f : Nat) (q : Usize) (s1 : Parser) (hg1 : Good toks s1)
     (items : Hit (alloc.vec.Vec tree.NodeId)) (close : Usize)
     (hk' : Spec.kindAt (specToks toks) q.val = some .Lpar) (hq : q.val + 1 < items.«end».val)
@@ -66,13 +66,13 @@ theorem par_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         (s1.tokens.val[items.«end».val]).kind = .Comma))
     (L : List (Spec.PTree Spec.Value)) (hmL : MeansAll (viewOf s1) items.value.val (Spec.nodesOf L))
     (hI : ∀ rest acc x,
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list L]) items.«end».val) x →
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n (withG :: rest) acc (q.val + 1)) x)
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list L]) items.«end».val) x →
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n (withG :: rest) acc (q.val + 1)) x)
     (hIn : ∀ rest acc,
-      SQ st (specSrc src) (specToks toks) f rest (acc ++ [.list L]) items.«end».val = none →
-      SQ st (specSrc src) (specToks toks) f (withG :: rest) acc (q.val + 1) = none) :
+      SQ (specSrc src) (specToks toks) f rest (acc ++ [.list L]) items.«end».val = none →
+      SQ (specSrc src) (specToks toks) f (withG :: rest) acc (q.val + 1) = none) :
     parTail s1 items close ⦃ r s' => s' = s1 ∧ (∃ x, r = .Ok x) ∧ HeadHit toks q r ∧
-      ParAgree st (specSrc src) (specToks toks) q.val f (viewOf s1) r ⦄ := by
+      ParAgree (specSrc src) (specToks toks) q.val f (viewOf s1) r ⦄ := by
   have ht := hg1.1
   obtain ⟨c1, c2, c3, c4⟩ := optional_comma_post toks s1 he ht items.«end» close hse hel hform
   have c4' : (Spec.kindAt (specToks toks) items.«end».val = some .Comma ∧ close.val = items.«end».val + 1) ∨
@@ -102,7 +102,7 @@ theorem par_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       have hi2' : i2.val = close.val + 1 + 1 := by scalar_tac
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (some _)›
-      obtain ⟨o, hP, hPn⟩ := par_full st src toks f q.val items.«end».val close.val L hk' hI hIn c4' hkR hkC
+      obtain ⟨o, hP, hPn⟩ := par_full src toks f q.val items.«end».val close.val L hk' hI hIn c4' hkR hkC
       refine ⟨⟨_, rfl⟩, ⟨by scalar_tac, ?_⟩, q.val, close.val, close.val + 1, o, L, hmL, ?_, ?_⟩
       · have e1 : i2.val - 1 = i1.val := by scalar_tac
         refine ⟨by scalar_tac, ?_⟩
@@ -117,25 +117,25 @@ theorem par_tail_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
       exact ⟨⟨_, rfl⟩, trivial,
-        fun rest acc => par_fail_C st src toks f q.val items.«end».val close.val L hk' hI hIn c4' hkR hnC rest acc⟩
+        fun rest acc => par_fail_C src toks f q.val items.«end».val close.val L hk' hI hIn c4' hkR hnC rest acc⟩
   · rename_i hb
     have hnR := kindAt_of_not_at toks s1 close.val .Rpar ht (fun h => hb (hb2.mpr h))
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
     exact ⟨⟨_, rfl⟩, trivial,
-      fun rest acc => par_fail_R st src toks f q.val items.«end».val close.val L hk' hI hIn c4' hnR rest acc⟩
+      fun rest acc => par_fail_R src toks f q.val items.«end».val close.val L hk' hI hIn c4' hnR rest acc⟩
 
-theorem par_head_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem par_head_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (he : EndsEof toks) (y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (q : Usize)
     (hfit : SeedsFit .with_item seeds (q.val + 1)) (hp : q.val < toks.val.length)
-    (hW : RuleSpec st toks src .with_item compound.parse_with_item y)
+    (hW : RuleSpec toks src .with_item compound.parse_with_item y)
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) :
     compound.with_parenthesised_head src s q y ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HeadHit toks q r ∧
-      IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
         MemoSolid toks s'.memo.val) ∧
-      ParAgree st (specSrc src) (specToks toks) q.val f (viewOf s') r ⦄ := by
+      ParAgree (specSrc src) (specToks toks) q.val f (viewOf s') r ⦄ := by
   have ht := hg.1
   unfold compound.with_parenthesised_head
   step with at_kind_spec s q .Lpar (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
@@ -147,7 +147,7 @@ theorem par_head_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     have hn := next_lt_at he ht hlt hkk (by simp)
     step as ⟨i, hi⟩
     have hi' : i.val = q.val + 1 := hi
-    step with with_items_spec st toks src seeds hr he y f hf i (by rw [hi']; exact hfit) (by scalar_tac) hW
+    step with with_items_spec toks src seeds hr he y f hf i (by rw [hi']; exact hfit) (by scalar_tac) hW
       s hg hml hm hms as ⟨r1, s1, g1, g2, g3, g4, g5⟩
     rw [hi'] at g5
     step as ⟨cf, hcf⟩
@@ -162,7 +162,7 @@ theorem par_head_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         subst_vars
         refine ⟨g1, g2, trivial, trivial, ?_⟩
         cases e with
-        | InvalidSyntax o => exact fun rest acc => ev_tok_yes st _ _ .Lpar _ acc q.val hk' (g5 _ _)
+        | InvalidSyntax o => exact fun rest acc => ev_tok_yes _ _ .Lpar _ acc q.val hk' (g5 _ _)
         | TooDeep o =>
           exact fun rest acc => by
             unfold parHead
@@ -178,7 +178,7 @@ theorem par_head_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
         simp only []
         step*
         subst_vars
-        exact ⟨g1, g2, trivial, ⟨g4.1, g4.2⟩, fun rest acc => ev_tok_yes st _ _ .Lpar _ acc q.val hk' (g5 _ _)⟩
+        exact ⟨g1, g2, trivial, ⟨g4.1, g4.2⟩, fun rest acc => ev_tok_yes _ _ .Lpar _ acc q.val hk' (g5 _ _)⟩
       | some items =>
         simp only []
         obtain ⟨gh1, gh2, gh3⟩ := g3
@@ -191,11 +191,11 @@ theorem par_head_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
             (close = items.«end» ∧ ¬∃ h : items.«end».val < s1.tokens.val.length,
               (s1.tokens.val[items.«end».val]).kind = .Comma)) →
             parTail s1 items close ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HeadHit toks q r ∧
-              IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+              IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
                 MemoSolid toks s'.memo.val) ∧
-              ParAgree st (specSrc src) (specToks toks) q.val f (viewOf s') r ⦄ := by
+              ParAgree (specSrc src) (specToks toks) q.val f (viewOf s') r ⦄ := by
           intro close hform
-          refine WP.spec_mono (par_tail_spec st toks src he f q s1 g1 items close hk' (by scalar_tac)
+          refine WP.spec_mono (par_tail_spec toks src he f q s1 g1 items close hk' (by scalar_tac)
             gh2 gh3 hform L hmL hI hIn) ?_
           rintro ⟨r, s'⟩ ⟨rfl, ⟨x, rfl⟩, hh, ha⟩
           exact ⟨g1, g2, hh, g4, ha⟩
@@ -210,7 +210,7 @@ theorem par_head_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src 
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
     exact ⟨hg, Grow.refl _, trivial, ⟨hm, hms⟩,
-      fun rest acc => ev_tok_no st _ _ .Lpar _ acc q.val (kindAt_of_not_at toks s q.val .Lpar ht
+      fun rest acc => ev_tok_no _ _ .Lpar _ acc q.val (kindAt_of_not_at toks s q.val .Lpar ht
         (fun h => hb (hbb.mpr h)))⟩
 
 end seedbed_python.parser

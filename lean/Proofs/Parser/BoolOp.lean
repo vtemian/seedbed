@@ -40,28 +40,28 @@ def boolAlt (N : Spec.Rule) (k : token.TokenKind) : Spec.Peg Spec.Rule := .seq [
 
 def boolFn (op : tree.BoolOperator) : RuleFn := fun src s pos x => parser.expression.bool_op src s pos x op
 
-theorem bool_op_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem bool_op_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R N : Spec.Rule) (op : tree.BoolOperator) (which : Separated) (fN : RuleFn) (k : token.TokenKind)
     (pos y : Usize) (f : Nat)
     (hop : ∀ src s pos x, parser.expression.bool_operand src s pos x op = fN src s pos x)
     (hsb : parser.expression.bool_separator op ⦃ w => w = which ⦄)
     (hsep : ∀ src s pos x, parser.separated_item src s pos x which = tokThen k fN src s pos x)
     (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k) (hne : k ≠ .EndOfFile)
-    (hact : ∀ q a items, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
+    (hact : ∀ q a items, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q
       (.alt 0 (.seq [.val (.node a), .list items])) =
         .node (.boolOp op (a :: Spec.seconds items) (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit N seeds pos.val) (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
-    (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src N fN y) :
-    AltSpec st toks src seeds pos (boolFn op) y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (boolAlt N k)) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
+    (hf : f ≤ y.val / 2) (hT : RuleSpec toks src N fN y) :
+    AltSpec toks src seeds pos (boolFn op) y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (boolAlt N k)) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold boolFn
   unfold parser.expression.bool_op
   rw [hop]
   step with hT seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAA := agree_of_agrees (agrees_fuel_le st _ _ N _ _ hf _ g6) (Q := fun _ _ => True)
+  have hAA := agree_of_agrees (agrees_fuel_le _ _ N _ _ hf _ g6) (Q := fun _ _ => True)
     (fun _ _ _ => trivial)
   step as ⟨cf, hcf⟩
   cases cf with
@@ -74,7 +74,7 @@ theorem bool_op_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       step*
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-      cases e <;> exact exit_ref st _ _ _ _ _ _ hAA (by simp [resErr])
+      cases e <;> exact exit_ref _ _ _ _ _ _ hAA (by simp [resErr])
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -83,7 +83,7 @@ theorem bool_op_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, exit_ref st _ _ _ _ _ _ hAA (by simp)⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, exit_ref _ _ _ _ _ _ hAA (by simp)⟩
     | some first =>
       simp only []
       obtain ⟨av, hsa, hmv⟩ := g6
@@ -95,8 +95,8 @@ theorem bool_op_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
       obtain ⟨items0, e0⟩ := q0
       simp only [] at hq0 hq0i
       subst hq0
-      step with repeat_separated_step st toks src seeds hr w (tokThen k fN) k N y f first.«end» hsep
-        (fun e he' => tok_then_alt st toks src seeds k N fN e y f hk hne he hf
+      step with repeat_separated_step toks src seeds hr w (tokThen k fN) k N y f first.«end» hsep
+        (fun e he' => tok_then_alt toks src seeds k N fN e y f hk hne he hf
           (SeedsFit.later hfit (by scalar_tac)) hT) s1 ⟨items0, first.«end»⟩ [] (Nat.le_refl _)
         (by unfold SeqOk; simp only [hq0i]; exact ⟨g32, by simp⟩) g4 g1 (by rw [g2.1]; exact hml) g5 g7 as
         ⟨r2, s2, b1, b2, b3⟩
@@ -112,8 +112,8 @@ theorem bool_op_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
           subst_vars
           refine ⟨b1, g2.trans b2, trivial, trivial, trivial, ?_⟩
           cases e with
-          | InvalidSyntax o => exact lift_ref st _ _ _ _ _ _ _ _ _ hev (plus_error st src toks k N _ _ b3)
-          | TooDeep o => exact lift_ref st _ _ _ _ _ _ _ _ _ hev (plus_none st src toks k N _ _ _ b3)
+          | InvalidSyntax o => exact lift_ref _ _ _ _ _ _ _ _ _ hev (plus_error src toks k N _ _ b3)
+          | TooDeep o => exact lift_ref _ _ _ _ _ _ _ _ _ hev (plus_none src toks k N _ _ _ b3)
           | TooLarge => exact b3
       | Continue val1 =>
         simp only [unbranch] at hcf1
@@ -134,7 +134,7 @@ theorem bool_op_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
           have hacc : acc' = [] := (Collects.nil_iff c7).mp hids
           subst hacc
           refine ⟨b1, g2.trans b2, trivial, trivial, ⟨c4, c5⟩, ?_⟩
-          exact lift_ref_ev st _ _ _ _ _ _ _ _ hev (plus_fail st src toks k N _ _ _ (by simpa using c8))
+          exact lift_ref_ev _ _ _ _ _ _ _ _ hev (plus_fail src toks k N _ _ _ (by simpa using c8))
         · rename_i hge
           have e : val1.items.val.length = 1 + ids.length := by rw [c6, hq0i]; simp [Nat.add_comm]
           have hl : val1.items.len.val = val1.items.val.length := by simp
@@ -181,7 +181,7 @@ theorem bool_op_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
                 rw [viewOf_nodes hn]; simp [hid]⟩, ⟨hs0, hs1, hs2⟩,
                 ⟨by rw [f3, dm]; exact MemoCorrect.grow c4 hsub, by rw [f3, dm]; exact c5⟩,
                 .seq [.val (.node av), .list (a' :: rest)],
-                lift_ref_ev st _ _ _ _ _ _ _ _ hev (plus_ok st src toks k N _ _ _ a' rest c8),
+                lift_ref_ev _ _ _ _ _ _ _ _ hev (plus_ok src toks k N _ _ _ a' rest c8),
                 ⟨.boolOp op (av :: Spec.seconds (a' :: rest)) (Spec.extra (specToks toks) pos.val val1.«end».val),
                   hact _ _ _, ?_⟩⟩
               rw [extra_range toks pos.val val1.«end».val hpl hel hs0 hs2, hn]
@@ -205,25 +205,25 @@ theorem conjunction_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
   unfold memo_dispatch
   rfl
 
-theorem conjunction_body (st : Spec.Stubs) : (Spec.grammar st).body .conjunction =
+theorem conjunction_body : Spec.pythonGrammar.body .conjunction =
     .choice ([boolAlt .inversion .KwAnd] ++ [passAlt .inversion]) := rfl
 
-theorem conjunction_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .conjunction = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem conjunction_not_leftRec : Spec.pythonGrammar.leftRec .conjunction = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem conjunction_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q a items, (Spec.grammar st).action src toks .conjunction p q
+theorem conjunction_actions (toks : List Spec.Tok) :
+    (∀ p q a items, Spec.pythonGrammar.action src toks .conjunction p q
       (.alt 0 (.seq [.val (.node a), .list items])) =
         .node (.boolOp .And (a :: Spec.seconds items) (Spec.extra toks p q))) ∧
-    (∀ p q v, (Spec.grammar st).action src toks .conjunction p q (.alt 1 (.seq [.val (.node v)])) = .node v) := by
+    (∀ p q v, Spec.pythonGrammar.action src toks .conjunction p q (.alt 1 (.seq [.val (.node v)])) = .node v) := by
   refine ⟨fun p q a items => ?_, fun p q v => ?_⟩
-  · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.boolAction]
-  · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.boolAction, Spec.passOn]
+  · simp [grammar_action, Spec.spineAction, Spec.boolAction]
+  · simp [grammar_action, Spec.spineAction, Spec.boolAction, Spec.passOn]
 
-theorem conjunction_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem conjunction_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hI : RuleSpec st toks src .inversion expression.parse_inversion x) :
-    RawSpec st toks src .conjunction expression.conjunction_raw x := by
+    (hI : RuleSpec toks src .inversion expression.parse_inversion x) :
+    RawSpec toks src .conjunction expression.conjunction_raw x := by
   intro seeds s pos he hfit hg hp hml hm hms
   rw [conjunction_raw_eq]
   have hop : ∀ src s pos x, parser.expression.bool_operand src s pos x .And =
@@ -232,34 +232,34 @@ theorem conjunction_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
     unfold parser.expression.bool_operand
     rfl
   by_cases hx : x.val = 0
-  · exact raw_zero st toks src seeds _ _ x pos s hx hg
+  · exact raw_zero toks src seeds _ _ x pos s hx hg
       (orElse_zero _ _ src s pos x (bool_op_zero .And expression.parse_inversion hop src s pos x
         (by rw [parse_inversion_eq]; exact viaDescend_zero _ src s pos x hx)))
-  · refine raw_of_alt st toks src seeds .conjunction _ x pos s _ (fun n => ?_) hg hml hm hms
-      (orElse_spec st toks src seeds pos x (boolFn .And) _ _ _ ((x.val + 1) / 2 - 1) 0 _
-        (cx_mono st (specSrc src) (specToks toks) pos.val (boolAlt .inversion .KwAnd))
-        (bool_op_alt st toks src seeds .conjunction .inversion .And .AndInversion expression.parse_inversion .KwAnd pos x _ hop
+  · refine raw_of_alt toks src seeds .conjunction _ x pos s _ (fun n => ?_) hg hml hm hms
+      (orElse_spec toks src seeds pos x (boolFn .And) _ _ _ ((x.val + 1) / 2 - 1) 0 _
+        (cx_mono (specSrc src) (specToks toks) pos.val (boolAlt .inversion .KwAnd))
+        (bool_op_alt toks src seeds .conjunction .inversion .And .AndInversion expression.parse_inversion .KwAnd pos x _ hop
           (by simp [parser.expression.bool_separator])
           (fun src s pos x => by
             unfold parser.separated_item tokThen
             simp [parser.separator])
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp)
-          (fun q a items => (conjunction_actions st _).1 pos.val q a items)
+          (fun q a items => (conjunction_actions _).1 pos.val q a items)
           (SeedsFit.lower hfit (by decide)) he hr hp (by scalar_tac) hI)
-        (last_spec st toks src seeds pos x _ _ _ 1 _ (pass_alt st toks src seeds .conjunction .inversion 1 _ pos x _
-          (fun q v => (conjunction_actions st _).2 pos.val q v)
+        (last_spec toks src seeds pos x _ _ _ 1 _ (pass_alt toks src seeds .conjunction .inversion 1 _ pos x _
+          (fun q v => (conjunction_actions _).2 pos.val q v)
           (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hI)))
-    rw [chain_run st _ _ .conjunction pos.val [boolAlt .inversion .KwAnd] (passAlt .inversion)
-      (conjunction_not_leftRec st) (conjunction_body st) n]
+    rw [chain_run _ _ .conjunction pos.val [boolAlt .inversion .KwAnd] (passAlt .inversion)
+      (conjunction_not_leftRec) (conjunction_body) n]
     rfl
 
-theorem parse_conjunction_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_conjunction_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hI : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .inversion expression.parse_inversion c) :
-    RuleSpec st toks src .conjunction expression.parse_conjunction b := by
+    (hI : ∀ c, c.val + 1 = b.val → RuleSpec toks src .inversion expression.parse_inversion c) :
+    RuleSpec toks src .conjunction expression.parse_conjunction b := by
   rw [parse_conjunction_eq]
-  exact memo_rule_step st toks src .Conjunction expression.conjunction_raw conjunction_dispatch_eq b
-    (fun c hc => conjunction_raw_step st toks src hr c (hI c hc))
+  exact memo_rule_step toks src .Conjunction expression.conjunction_raw conjunction_dispatch_eq b
+    (fun c hc => conjunction_raw_step toks src hr c (hI c hc))
 
 theorem parse_disjunction_eq : expression.parse_disjunction = viaDescend (memoBody .Disjunction) := by
   funext src s pos x
@@ -276,25 +276,25 @@ theorem disjunction_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
   unfold memo_dispatch
   rfl
 
-theorem disjunction_body (st : Spec.Stubs) : (Spec.grammar st).body .disjunction =
+theorem disjunction_body : Spec.pythonGrammar.body .disjunction =
     .choice ([boolAlt .conjunction .KwOr] ++ [passAlt .conjunction]) := rfl
 
-theorem disjunction_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .disjunction = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem disjunction_not_leftRec : Spec.pythonGrammar.leftRec .disjunction = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem disjunction_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q a items, (Spec.grammar st).action src toks .disjunction p q
+theorem disjunction_actions (toks : List Spec.Tok) :
+    (∀ p q a items, Spec.pythonGrammar.action src toks .disjunction p q
       (.alt 0 (.seq [.val (.node a), .list items])) =
         .node (.boolOp .Or (a :: Spec.seconds items) (Spec.extra toks p q))) ∧
-    (∀ p q v, (Spec.grammar st).action src toks .disjunction p q (.alt 1 (.seq [.val (.node v)])) = .node v) := by
+    (∀ p q v, Spec.pythonGrammar.action src toks .disjunction p q (.alt 1 (.seq [.val (.node v)])) = .node v) := by
   refine ⟨fun p q a items => ?_, fun p q v => ?_⟩
-  · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.boolAction]
-  · simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.boolAction, Spec.passOn]
+  · simp [grammar_action, Spec.spineAction, Spec.boolAction]
+  · simp [grammar_action, Spec.spineAction, Spec.boolAction, Spec.passOn]
 
-theorem disjunction_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem disjunction_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hI : RuleSpec st toks src .conjunction expression.parse_conjunction x) :
-    RawSpec st toks src .disjunction expression.disjunction_raw x := by
+    (hI : RuleSpec toks src .conjunction expression.parse_conjunction x) :
+    RawSpec toks src .disjunction expression.disjunction_raw x := by
   intro seeds s pos he hfit hg hp hml hm hms
   rw [disjunction_raw_eq]
   have hop : ∀ src s pos x, parser.expression.bool_operand src s pos x .Or =
@@ -303,33 +303,33 @@ theorem disjunction_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token
     unfold parser.expression.bool_operand
     rfl
   by_cases hx : x.val = 0
-  · exact raw_zero st toks src seeds _ _ x pos s hx hg
+  · exact raw_zero toks src seeds _ _ x pos s hx hg
       (orElse_zero _ _ src s pos x (bool_op_zero .Or expression.parse_conjunction hop src s pos x
         (by rw [parse_conjunction_eq]; exact viaDescend_zero _ src s pos x hx)))
-  · refine raw_of_alt st toks src seeds .disjunction _ x pos s _ (fun n => ?_) hg hml hm hms
-      (orElse_spec st toks src seeds pos x (boolFn .Or) _ _ _ ((x.val + 1) / 2 - 1) 0 _
-        (cx_mono st (specSrc src) (specToks toks) pos.val (boolAlt .conjunction .KwOr))
-        (bool_op_alt st toks src seeds .disjunction .conjunction .Or .OrConjunction expression.parse_conjunction .KwOr pos x _ hop
+  · refine raw_of_alt toks src seeds .disjunction _ x pos s _ (fun n => ?_) hg hml hm hms
+      (orElse_spec toks src seeds pos x (boolFn .Or) _ _ _ ((x.val + 1) / 2 - 1) 0 _
+        (cx_mono (specSrc src) (specToks toks) pos.val (boolAlt .conjunction .KwOr))
+        (bool_op_alt toks src seeds .disjunction .conjunction .Or .OrConjunction expression.parse_conjunction .KwOr pos x _ hop
           (by simp [parser.expression.bool_separator])
           (fun src s pos x => by
             unfold parser.separated_item tokThen
             simp [parser.separator])
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp)
-          (fun q a items => (disjunction_actions st _).1 pos.val q a items)
+          (fun q a items => (disjunction_actions _).1 pos.val q a items)
           (SeedsFit.lower hfit (by decide)) he hr hp (by scalar_tac) hI)
-        (last_spec st toks src seeds pos x _ _ _ 1 _ (pass_alt st toks src seeds .disjunction .conjunction 1 _ pos x _
-          (fun q v => (disjunction_actions st _).2 pos.val q v)
+        (last_spec toks src seeds pos x _ _ _ 1 _ (pass_alt toks src seeds .disjunction .conjunction 1 _ pos x _
+          (fun q v => (disjunction_actions _).2 pos.val q v)
           (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hI)))
-    rw [chain_run st _ _ .disjunction pos.val [boolAlt .conjunction .KwOr] (passAlt .conjunction)
-      (disjunction_not_leftRec st) (disjunction_body st) n]
+    rw [chain_run _ _ .disjunction pos.val [boolAlt .conjunction .KwOr] (passAlt .conjunction)
+      (disjunction_not_leftRec) (disjunction_body) n]
     rfl
 
-theorem parse_disjunction_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_disjunction_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hI : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .conjunction expression.parse_conjunction c) :
-    RuleSpec st toks src .disjunction expression.parse_disjunction b := by
+    (hI : ∀ c, c.val + 1 = b.val → RuleSpec toks src .conjunction expression.parse_conjunction c) :
+    RuleSpec toks src .disjunction expression.parse_disjunction b := by
   rw [parse_disjunction_eq]
-  exact memo_rule_step st toks src .Disjunction expression.disjunction_raw disjunction_dispatch_eq b
-    (fun c hc => disjunction_raw_step st toks src hr c (hI c hc))
+  exact memo_rule_step toks src .Disjunction expression.disjunction_raw disjunction_dispatch_eq b
+    (fun c hc => disjunction_raw_step toks src hr c (hI c hc))
 
 end seedbed_python.parser

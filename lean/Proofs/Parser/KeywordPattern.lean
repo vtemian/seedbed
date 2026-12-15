@@ -51,27 +51,27 @@ theorem parse_keyword_pattern_eq : pattern.parse_keyword_pattern = viaDescendG k
 
 def kwpAlt : Spec.Peg Spec.Rule := .seq [.tok .Name, .tok .Equal, .ref .pattern]
 
-theorem kwp_body (st : Spec.Stubs) :
-    (Spec.grammar st).body .keyword_pattern = .choice ([] ++ [kwpAlt]) := rfl
+theorem kwp_body :
+    Spec.pythonGrammar.body .keyword_pattern = .choice ([] ++ [kwpAlt]) := rfl
 
-theorem kwp_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .keyword_pattern = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem kwp_not_leftRec :
+    Spec.pythonGrammar.leftRec .keyword_pattern = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem kwpActionHolds (st : Spec.Stubs) (toks : List Spec.Tok) (p q i c : Nat) (b : Spec.Node) :
-    (Spec.grammar st).action src toks .keyword_pattern p q
+theorem kwpActionHolds (toks : List Spec.Tok) (p q i c : Nat) (b : Spec.Node) :
+    Spec.pythonGrammar.action src toks .keyword_pattern p q
       (.alt 0 (.seq [.tok i, .tok c, .val (.node b)])) =
       .pair (some (.name .Load (Spec.tokSpan toks i))) b := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.keywordPatternAction]
 
-theorem kwp_chain (st : Spec.Stubs) (toks : List Spec.Tok) (src : List Nat) (p : Nat)
+theorem kwp_chain (toks : List Spec.Tok) (src : List Nat) (p : Nat)
     (h1 : Spec.kindAt toks p = some .Name) (h2 : Spec.kindAt toks (p + 1) = some .Equal) :
-    (fun n => cx st src toks p n kwpAlt) = fun n =>
-      (Spec.run (Spec.grammar st) src toks n [] (p + 1 + 1) .pattern).bind
-        (kont st src toks n [] ([] ++ [.tok p] ++ [.tok (p + 1)])) := by
+    (fun n => cx src toks p n kwpAlt) = fun n =>
+      (Spec.run Spec.pythonGrammar src toks n [] (p + 1 + 1) .pattern).bind
+        (kont src toks n [] ([] ++ [.tok p] ++ [.tok (p + 1)])) := by
   funext n
-  show SQ st _ _ n _ [] p = _
+  show SQ _ _ n _ [] p = _
   rw [SQ_tok]
   simp only [h1, ↓reduceIte]
   rw [SQ_tok]

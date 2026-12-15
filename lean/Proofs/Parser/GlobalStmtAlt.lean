@@ -4,45 +4,45 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem names_cx_yes (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (k : token.TokenKind)
+theorem names_cx_yes (src : List Nat) (toks : List Spec.Tok) (k : token.TokenKind)
     (p n e : Nat) (ts : List (Spec.PTree Spec.Value)) (hk : Spec.kindAt toks p = some k)
     (hx : ∀ (call : Nat → Spec.Rule → Option (Spec.Res Spec.Value)) (seeds : Spec.Seeds Spec.Rule Spec.Value),
       Spec.exec src toks call seeds (.gather (.tok .Comma) (.tok .Name)) (p + 1) =
       some (.ok (.list (.tok (p + 1) :: ts)) e)) :
-    cx st src toks p n (namesAlt k) = some (.ok (.seq [.tok p, .list (.tok (p + 1) :: ts)]) e) := by
+    cx src toks p n (namesAlt k) = some (.ok (.seq [.tok p, .list (.tok (p + 1) :: ts)]) e) := by
   rw [namesAlt, cx_seq, SQ_tok]
   simp only [hk, ↓reduceIte]
-  rw [SQ_gen st src toks n _ rfl, hx]
+  rw [SQ_gen src toks n _ rfl, hx]
   rfl
 
-theorem names_cx_no (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (k : token.TokenKind)
+theorem names_cx_no (src : List Nat) (toks : List Spec.Tok) (k : token.TokenKind)
     (p n : Nat) (hk : Spec.kindAt toks p ≠ some k) :
-    cx st src toks p n (namesAlt k) = some .fail := by
+    cx src toks p n (namesAlt k) = some .fail := by
   rw [namesAlt, cx_seq, SQ_tok]
   simp only [hk, ↓reduceIte]
 
-theorem names_cx_gather_no (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (k : token.TokenKind)
+theorem names_cx_gather_no (src : List Nat) (toks : List Spec.Tok) (k : token.TokenKind)
     (p n : Nat) (hk : Spec.kindAt toks p = some k) (h : Spec.kindAt toks (p + 1) ≠ some .Name) :
-    cx st src toks p n (namesAlt k) = some .fail := by
+    cx src toks p n (namesAlt k) = some .fail := by
   rw [namesAlt, cx_seq, SQ_tok]
   simp only [hk, ↓reduceIte]
-  rw [SQ_gen st src toks n _ rfl]
+  rw [SQ_gen src toks n _ rfl]
   simp [Spec.exec, h, kont]
 
-theorem names_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem names_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R : Spec.Rule) (k : token.TokenKind) (mk : tree.IdentifierList → tree.NodeKind)
     (ctor : Nat → Spec.Span → Spec.Node)
     (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k)
     (hact : ∀ p q t (items : List (Spec.PTree Spec.Value)),
-      (Spec.grammar st).action (specSrc src) (specToks toks) R p q (.alt 0 (.seq [.tok t, .list items])) =
+      Spec.pythonGrammar.action (specSrc src) (specToks toks) R p q (.alt 0 (.seq [.tok t, .list items])) =
         .node (ctor items.length (Spec.extra (specToks toks) p q)))
     (hmeans : ∀ (l : View) (id : tree.NodeId) (nl : tree.IdentifierList) (range : text.TextRange)
       (L : List text.TextRange), id.val = l.nodes.length → slice l.ids nl.start.val nl.len.val = some L →
       Means (l.push ⟨mk nl, range⟩) id (ctor L.length (specSpan range)))
     (pos y : Usize) (f : Nat) (hr : Room toks) :
-    AltSpec st toks src seeds pos (namesBody k mk) y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (namesAlt k)) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
+    AltSpec toks src seeds pos (namesBody k mk) y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (namesAlt k)) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold namesBody
@@ -76,7 +76,7 @@ theorem names_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
         obtain ⟨rfl, hne⟩ := g5 rfl
         refine ⟨g1, g2, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => ?_)⟩
-        refine names_cx_gather_no st _ _ k pos.val n hk' ?_
+        refine names_cx_gather_no _ _ k pos.val n hk' ?_
         rw [show pos.val + 1 = i1.val by scalar_tac]
         exact hne
       | some names =>
@@ -101,7 +101,7 @@ theorem names_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
             .seq [.tok pos.val, .list (.tok (pos.val + 1) :: ts)], ?_,
             ⟨ctor (ts.length + 1) (Spec.extra (specToks toks) pos.val names.«end».val),
               hact pos.val names.«end».val pos.val (.tok (pos.val + 1) :: ts), ?_⟩⟩
-          · refine eventually_const (fun n => names_cx_yes st _ _ k pos.val n names.«end».val ts hk' ?_)
+          · refine eventually_const (fun n => names_cx_yes _ _ k pos.val n names.«end».val ts hk' ?_)
             intro call seeds
             rw [show pos.val + 1 = i1.val by scalar_tac]
             exact e9 _ call seeds
@@ -115,6 +115,6 @@ theorem names_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n =>
-      names_cx_no st _ _ k pos.val n (kindAt_of_not_at toks s pos.val k ht (fun h => hb (hbb.mpr h))))⟩
+      names_cx_no _ _ k pos.val n (kindAt_of_not_at toks s pos.val k ht (fun h => hb (hbb.mpr h))))⟩
 
 end seedbed_python.parser

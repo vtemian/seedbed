@@ -23,37 +23,37 @@ theorem CollectsPart.meansAll {vw : View} {ids : List tree.NodeId} {acc : List (
     simp only [Spec.altNodes]
     exact (MeansAll.single hm).append ih
 
-theorem mono_stepC (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (e : Nat) :
-    Mono (fun n => StepC st src toks n e) := by
-  have := cx_mono st (specSrc src) (specToks toks) e (.choice [.ref .fstring, .ref .string])
+theorem mono_stepC (src : Slice U8) (toks : alloc.vec.Vec token.Token) (e : Nat) :
+    Mono (fun n => StepC src toks n e) := by
+  have := cx_mono (specSrc src) (specToks toks) e (.choice [.ref .fstring, .ref .string])
   simp only [stepC_exec]
   exact this
 
-def RepPostC (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+def RepPostC (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (f : Nat) (pos0 : Usize) (q : Sequence) (acc : List (Spec.PTree Spec.Value))
     (s' : Parser) : core.result.Result Sequence error.ParseError → Prop
   | .Ok q' => SeqL toks pos0 q' ∧ q.«end».val ≤ q'.«end».val ∧
       (q'.«end».val = q.«end».val ∨ SolidEnd toks q'.«end».val) ∧
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
       MemoSolid toks s'.memo.val ∧
       ∃ ids acc', q'.items.val = q.items.val ++ ids ∧ CollectsPart (viewOf s') ids acc' ∧
         (acc' = [] → q'.«end».val = q.«end».val) ∧ (acc' ≠ [] → q.«end».val < q'.«end».val) ∧
-        IterAns (StepC st src toks) toks.val.length acc q.«end».val (.ok (.list (acc ++ acc')) q'.«end».val)
-  | .Err (.InvalidSyntax _) => IterAns (StepC st src toks) toks.val.length acc q.«end».val .error
-  | .Err (.TooDeep _) => IterNone (StepC st src toks) f acc q.«end».val
+        IterAns (StepC src toks) toks.val.length acc q.«end».val (.ok (.list (acc ++ acc')) q'.«end».val)
+  | .Err (.InvalidSyntax _) => IterAns (StepC src toks) toks.val.length acc q.«end».val .error
+  | .Err (.TooDeep _) => IterNone (StepC src toks) f acc q.«end».val
   | .Err .TooLarge => (viewOf s').Big
 
-theorem repeat_string_part_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem repeat_string_part_loop_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (he : EndsEof toks) (y : Usize) (f : Nat) (pos0 : Usize)
     (hS : ∀ p : Usize, pos0.val ≤ p.val → p.val < toks.val.length →
-      AltSpec st toks src seeds p string.string_part y (fun n => StepC st src toks n p.val) f Qpart) :
+      AltSpec toks src seeds p string.string_part y (fun n => StepC src toks n p.val) f Qpart) :
     ∀ (n : Nat) (s : Parser) (q : Sequence) (acc : List (Spec.PTree Spec.Value)),
       toks.val.length - q.«end».val < n → pos0.val ≤ q.«end».val → q.«end».val < toks.val.length →
       SeqL toks pos0 q → Good toks s → s.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
       MemoSolid toks s.memo.val →
       string.repeat_string_part_loop src s y q ⦃ r s' =>
-        Good toks s' ∧ Grow s s' ∧ RepPostC st toks src seeds f pos0 q acc s' r ⦄ := by
+        Good toks s' ∧ Grow s s' ∧ RepPostC toks src seeds f pos0 q acc s' r ⦄ := by
   intro n
   induction n with
   | zero =>
@@ -91,7 +91,7 @@ theorem repeat_string_part_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec tok
         refine ⟨a1, a2, hq, Nat.le_refl _, Or.inl rfl, a5, a7, [], [], by simp, .nil, fun _ => rfl,
           fun h => absurd rfl h, ?_⟩
         rw [List.append_nil]
-        exact iterAns_fail (StepC st src toks) a6
+        exact iterAns_fail (StepC src toks) a6
       | some hit =>
         simp only []
         obtain ⟨t, hev, i, v, ht, hmv⟩ := a6
@@ -129,13 +129,13 @@ theorem repeat_string_part_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec tok
               exact iterAns_next _ hev hgt' h2' c10
           | .Err (.InvalidSyntax _), c => exact iterAns_next _ hev hgt' h2' c
           | .Err (.TooDeep _), c =>
-            exact iterNone_next _ (mono_stepC st src toks q.«end».val) hev hgt' c
+            exact iterNone_next _ (mono_stepC src toks q.«end».val) hev hgt' c
           | .Err .TooLarge, c => exact c
         · rename_i hle
           step*
           refine ⟨a1, a2, ⟨hq1, hq2⟩, Nat.le_refl _, Or.inl rfl, a5, a7, [], [], by simp, .nil, fun _ => rfl,
             fun h => absurd rfl h, ?_⟩
           rw [List.append_nil]
-          exact iterAns_noprog (StepC st src toks) hev (by scalar_tac)
+          exact iterAns_noprog (StepC src toks) hev (by scalar_tac)
 
 end seedbed_python.parser

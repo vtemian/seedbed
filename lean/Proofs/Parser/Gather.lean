@@ -17,25 +17,25 @@ def gList (pre : List (Spec.PTree Spec.Value)) : Spec.Res Spec.Value → Spec.Re
   | .ok (.list a) q => .ok (.list (pre ++ a.map gUnwrap)) q
   | r => r
 
-def GStep (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (k : token.TokenKind)
+def GStep (src : Slice U8) (toks : alloc.vec.Vec token.Token) (k : token.TokenKind)
     (N : Spec.Rule) : Nat → Nat → Option (Spec.Res Spec.Value) := fun n e =>
   Spec.afterSep (Spec.exec (specSrc src) (specToks toks)
-    (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n []) [] (.tok k) e)
+    (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n []) [] (.tok k) e)
     (fun q' => Spec.exec (specSrc src) (specToks toks)
-      (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n []) [] (.ref N) q')
+      (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n []) [] (.ref N) q')
 
-theorem gstep_eq (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (k : token.TokenKind)
+theorem gstep_eq (src : Slice U8) (toks : alloc.vec.Vec token.Token) (k : token.TokenKind)
     (N : Spec.Rule) (n e : Nat) :
-    GStep st src toks k N n e = (StepF st src toks k N n e).map gRes := by
+    GStep src toks k N n e = (StepF src toks k N n e).map gRes := by
   unfold GStep StepF
   by_cases hk : Spec.kindAt (specToks toks) e = some k
   · simp only [cx, preAlt, Spec.exec, Spec.execSeq, Spec.seedFor, Spec.afterSep, hk, ↓reduceIte,
       Option.bind_some, Spec.Peg.isCut, Bool.or_false]
-    cases hr : Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (e + 1) N with
+    cases hr : Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (e + 1) N with
     | none => rfl
     | some r =>
       cases r with
-      | cutFail => exact absurd (run_shaped (Spec.grammar st) _ _ n [] (e + 1) N _ hr) (by simp [Shaped])
+      | cutFail => exact absurd (run_shaped Spec.pythonGrammar _ _ n [] (e + 1) N _ hr) (by simp [Shaped])
       | ok t q => simp [gRes, gUnwrap]
       | fail => simp [gRes]
       | error => simp [gRes]
@@ -64,36 +64,36 @@ theorem iterate_gmap (stp stpG : Nat → Option (Spec.Res Spec.Value))
       | error => simp [gRes, gList]
 
 section
-variable (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token) (k : token.TokenKind)
+variable (src : Slice U8) (toks : alloc.vec.Vec token.Token) (k : token.TokenKind)
   (N : Spec.Rule)
 
 theorem giterAns_of_iterAns (len e : Nat) (t0 : Spec.PTree Spec.Value) (acc' : List (Spec.PTree Spec.Value))
-    (e' : Nat) (h : IterAns (StepF st src toks k N) len [] e (.ok (.list acc') e')) :
-    IterAns (GStep st src toks k N) len [t0] e (.ok (.list (t0 :: acc'.map gUnwrap)) e') := by
+    (e' : Nat) (h : IterAns (StepF src toks k N) len [] e (.ok (.list acc') e')) :
+    IterAns (GStep src toks k N) len [t0] e (.ok (.list (t0 :: acc'.map gUnwrap)) e') := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n kk hn' hk => ?_⟩
-  have := iterate_gmap (StepF st src toks k N n) (GStep st src toks k N n)
-    (fun e => gstep_eq st src toks k N n e) kk e [] [t0]
+  have := iterate_gmap (StepF src toks k N n) (GStep src toks k N n)
+    (fun e => gstep_eq src toks k N n e) kk e [] [t0]
   simp only [List.map_nil, List.append_nil] at this
   rw [this, hn n kk hn' hk]
   rfl
 
 theorem giterAns_of_error (len e : Nat) (t0 : Spec.PTree Spec.Value)
-    (h : IterAns (StepF st src toks k N) len [] e .error) :
-    IterAns (GStep st src toks k N) len [t0] e .error := by
+    (h : IterAns (StepF src toks k N) len [] e .error) :
+    IterAns (GStep src toks k N) len [t0] e .error := by
   obtain ⟨n₀, hn⟩ := h
   refine ⟨n₀, fun n kk hn' hk => ?_⟩
-  have := iterate_gmap (StepF st src toks k N n) (GStep st src toks k N n)
-    (fun e => gstep_eq st src toks k N n e) kk e [] [t0]
+  have := iterate_gmap (StepF src toks k N n) (GStep src toks k N n)
+    (fun e => gstep_eq src toks k N n e) kk e [] [t0]
   simp only [List.map_nil, List.append_nil] at this
   rw [this, hn n kk hn' hk]
   rfl
 
 theorem giterNone_of_none (f e : Nat) (t0 : Spec.PTree Spec.Value)
-    (h : IterNone (StepF st src toks k N) f [] e) : IterNone (GStep st src toks k N) f [t0] e := by
+    (h : IterNone (StepF src toks k N) f [] e) : IterNone (GStep src toks k N) f [t0] e := by
   intro kk
-  have := iterate_gmap (StepF st src toks k N f) (GStep st src toks k N f)
-    (fun e => gstep_eq st src toks k N f e) kk e [] [t0]
+  have := iterate_gmap (StepF src toks k N f) (GStep src toks k N f)
+    (fun e => gstep_eq src toks k N f e) kk e [] [t0]
   simp only [List.map_nil, List.append_nil] at this
   rw [this, h kk]
   rfl

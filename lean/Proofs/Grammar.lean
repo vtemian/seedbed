@@ -814,19 +814,11 @@ theorem rule_ranks : Rule.all.all (fun r =>
     decide (Rule.rank r false < Rule.count) && decide (Rule.rank r true < Rule.count)) = true := by
   decide +kernel
 
-theorem pythonGrammar_body : pythonGrammar.body = Rule.body := by
-  funext r
-  exact spine_body r
+theorem pythonGrammar_body : pythonGrammar.body = Rule.body := rfl
 
-theorem pythonGrammar_leftRec : pythonGrammar.leftRec = Rule.leftRecursive := by
-  funext r
-  show (if r.isStub then Rule.leftRecursive r else r.leftRecursive) = r.leftRecursive
-  split <;> rfl
+theorem pythonGrammar_leftRec : pythonGrammar.leftRec = Rule.leftRecursive := rfl
 
-theorem pythonGrammar_leader : pythonGrammar.leader = Rule.leader := by
-  funext r
-  show (if r.isStub then Rule.leader r else r.leader) = r.leader
-  split <;> rfl
+theorem pythonGrammar_leader : pythonGrammar.leader = Rule.leader := rfl
 
 theorem rule_rank_step (r : Rule) (b : Bool) :
     RankStep pythonGrammar.body pythonGrammar.leftRec pythonGrammar.leader Rule.rank r b = true := by
@@ -844,24 +836,16 @@ theorem rule_rank_lt (r : Rule) (b : Bool) : Rule.rank r b < Rule.count := by
   · exact h.1.2
   · exact h.2
 
-theorem grammar_body_advancing (st : Stubs) (r : Rule) (h : Rule.advances r = true) :
-    ((grammar st).body r).mayStayW Rule.advances = false := by
-  show (spine st.body r).mayStayW Rule.advances = false
-  unfold spine
-  cases hw : r.written with
-  | some body =>
-    have hb : spine Rule.body r = r.body := spine_body r
-    unfold spine at hb
-    rw [hw] at hb
-    exact hb ▸ Rule.advances_body r h
-  | none => exact st.advancing r (by simp [Rule.isStub, hw]) h
+theorem grammar_body_advancing (r : Rule) (h : Rule.advances r = true) :
+    (pythonGrammar.body r).mayStayW Rule.advances = false :=
+  Rule.advances_body r h
 
-theorem parseRule_adv (st : Stubs) (src : List Nat) (toks : List Tok) (r : Rule) (p n q : Nat)
+theorem parseRule_adv (src : List Nat) (toks : List Tok) (r : Rule) (p n q : Nat)
     (v : Value) (hp : p ≤ toks.length) (hadv : Rule.advances r = true)
-    (h : parseRule (grammar st) src toks n r p = some (.matched v q)) : p < q := by
+    (h : parseRule pythonGrammar src toks n r p = some (.matched v q)) : p < q := by
   unfold parseRule at h
-  have hrun := run_adv src toks (grammar st) (grammar_body_advancing st) n p r hp hadv
-  cases hx : run (grammar st) src toks n [] p r with
+  have hrun := run_adv src toks pythonGrammar (grammar_body_advancing) n p r hp hadv
+  cases hx : run pythonGrammar src toks n [] p r with
   | none => simp [hx] at h
   | some res =>
     rw [hx] at h

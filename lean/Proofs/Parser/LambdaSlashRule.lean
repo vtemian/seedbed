@@ -44,21 +44,21 @@ theorem slash_then_eq (src : Slice U8) (s : Parser) (pos b : Usize) (follow : la
   unfold lambda.slash_no_default_then slashThen
   rfl
 
-theorem slash_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem slash_then_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (i : Nat) (follow : lambda.Follow) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hr : Room toks) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hfit : SeedsFit .lambda_slash_no_default seeds pos.val)
-    (hact : ∀ q items e1 e2, (Spec.grammar st).action (specSrc src) (specToks toks)
+    (hact : ∀ q items e1 e2, Spec.pythonGrammar.action (specSrc src) (specToks toks)
       .lambda_slash_no_default pos.val q (.alt i (.seq [.list items, .tok e1, followTail follow e2])) =
         .nodes (Spec.nodesOf items))
-    (hP : RuleSpec st toks src .lambda_param_no_default lambda.parse_lambda_param_no_default x) :
-    AltSpecV st toks src seeds pos (slashThen follow) x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (slashAlt follow)) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .lambda_slash_no_default pos.val nodes
+    (hP : RuleSpec toks src .lambda_param_no_default lambda.parse_lambda_param_no_default x) :
+    AltSpecV toks src seeds pos (slashThen follow) x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (slashAlt follow)) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .lambda_slash_no_default pos.val nodes
         (.alt i t) hit) := by
   intro s hg hml hm hms
   unfold slashThen lambda.repeat_param_no_default
-  step with repeat_nd_loop_step st toks src seeds hr he x f pos hf
+  step with repeat_nd_loop_step toks src seeds hr he x f pos hf
     (fun e he' => by
       rcases Nat.eq_or_lt_of_le he' with h | h
       · rw [← h]; exact SeedsFit.lower (rule' := .lambda_param_no_default) hfit (by decide)
@@ -77,8 +77,8 @@ theorem slash_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
       cases e with
-      | InvalidSyntax o => exact slash_error st src toks follow _ g3
-      | TooDeep o => exact slash_none st src toks follow _ _ g3
+      | InvalidSyntax o => exact slash_error src toks follow _ g3
+      | TooDeep o => exact slash_none src toks follow _ _ g3
       | TooLarge => exact g3
   | Continue q =>
     simp only [unbranch] at hcf
@@ -98,7 +98,7 @@ theorem slash_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         rw [hend] at this
         exact absurd this (Nat.lt_irrefl _)
       subst hacc
-      exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_empty st src toks follow _ _ (by simpa using c10)⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_empty src toks follow _ _ (by simpa using c10)⟩
     · have hne := hend
       simp only [hend, ↓reduceIte]
       obtain ⟨a', rest, hacc⟩ : ∃ a' rest, acc' = a' :: rest := by
@@ -113,7 +113,7 @@ theorem slash_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         · exact absurd (by scalar_tac) hne
         · exact notEof_of_solid h
       have hqlt : q.«end».val < toks.val.length := notEof_lt he hsol
-      have c10' : IterAns (StepN st src toks .lambda_param_no_default) toks.val.length [] pos.val
+      have c10' : IterAns (StepN src toks .lambda_param_no_default) toks.val.length [] pos.val
           (.ok (.list (a' :: rest)) q.«end».val) := by simpa using c10
       have ht1 : s1.tokens = toks := g1.1
       step with at_kind_spec s1 q.«end» .Slash
@@ -162,19 +162,19 @@ theorem slash_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
                 simpa [ht1] using hkk
               simp [hkk']
           · simp only [hi2']
-            exact slash_ok st src toks follow _ _ a' rest c10' hk' hk2
+            exact slash_ok src toks follow _ _ a' rest c10' hk' hk2
           · exact hmeans
         · rename_i hb2
           have hk2 := kindAt_of_not_at _ s1 i0.val (followKind follow) ht1 (fun h => hb2 (hbb2.mpr h))
           rw [hi0] at hk2
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
-          exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_follow st src toks follow _ _ a' rest c10' hk' hk2⟩
+          exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_follow src toks follow _ _ a' rest c10' hk' hk2⟩
       · rename_i hb
         have hk' := kindAt_of_not_at _ s1 q.«end».val .Slash ht1 (fun h => hb (hbb.mpr h))
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (alloc.vec.Vec tree.NodeId)))›
-        exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_slash st src toks follow _ _ a' rest c10' hk'⟩
+        exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, slash_fail_slash src toks follow _ _ a' rest c10' hk'⟩
 
 def slashBody : ListFn := orElseV (slashThen .Comma) (slashThen .Colon)
 
@@ -185,41 +185,41 @@ theorem parse_lambda_slash_no_default_eq :
   simp only [slash_then_eq]
   rfl
 
-theorem lambda_slash_no_default_body (st : Spec.Stubs) :
-    (Spec.grammar st).body .lambda_slash_no_default =
+theorem lambda_slash_no_default_body :
+    Spec.pythonGrammar.body .lambda_slash_no_default =
       .choice ([slashAlt .Comma] ++ [slashAlt .Colon]) := rfl
 
-theorem lambda_slash_no_default_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .lambda_slash_no_default = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem lambda_slash_no_default_not_leftRec :
+    Spec.pythonGrammar.leftRec .lambda_slash_no_default = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem lambda_slash_no_default_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem lambda_slash_no_default_raw_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (hr : Room toks) (x : Usize)
-    (hP : RuleSpec st toks src .lambda_param_no_default lambda.parse_lambda_param_no_default x) :
-    RawSpecL st toks src .lambda_slash_no_default slashBody x := by
+    (hP : RuleSpec toks src .lambda_param_no_default lambda.parse_lambda_param_no_default x) :
+    RawSpecL toks src .lambda_slash_no_default slashBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold slashBody
-  refine raw_of_altV st toks src seeds .lambda_slash_no_default _ x pos s _ (fun n => ?_) hg hml hm hms
-    (orElseV_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
-      (cx_mono st (specSrc src) (specToks toks) pos.val (slashAlt .Comma))
-      (slash_then_alt st toks src seeds 0 .Comma pos x _ (by scalar_tac) hr he hp hfit
-        (fun q items e1 e2 => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written,
+  refine raw_of_altV toks src seeds .lambda_slash_no_default _ x pos s _ (fun n => ?_) hg hml hm hms
+    (orElseV_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
+      (cx_mono (specSrc src) (specToks toks) pos.val (slashAlt .Comma))
+      (slash_then_alt toks src seeds 0 .Comma pos x _ (by scalar_tac) hr he hp hfit
+        (fun q items e1 e2 => by simp [grammar_action, 
           Spec.spineAction, Spec.lambdaSlashNoDefaultAction, followTail]) hP)
-      (last_specV st toks src seeds pos x _ _ _ 1 _
-        (slash_then_alt st toks src seeds 1 .Colon pos x _ (by scalar_tac) hr he hp hfit
-          (fun q items e1 e2 => by simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written,
+      (last_specV toks src seeds pos x _ _ _ 1 _
+        (slash_then_alt toks src seeds 1 .Colon pos x _ (by scalar_tac) hr he hp hfit
+          (fun q items e1 e2 => by simp [grammar_action, 
             Spec.spineAction, Spec.lambdaSlashNoDefaultAction, followTail]) hP)))
-  rw [chain_run st _ _ .lambda_slash_no_default pos.val [slashAlt .Comma] (slashAlt .Colon)
-    (lambda_slash_no_default_not_leftRec st) (lambda_slash_no_default_body st) n]
+  rw [chain_run _ _ .lambda_slash_no_default pos.val [slashAlt .Comma] (slashAlt .Colon)
+    (lambda_slash_no_default_not_leftRec) (lambda_slash_no_default_body) n]
   rfl
 
-theorem parse_lambda_slash_no_default_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_lambda_slash_no_default_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks)
     (hP : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .lambda_param_no_default lambda.parse_lambda_param_no_default c) :
-    ListSpec st toks src .lambda_slash_no_default lambda.parse_lambda_slash_no_default b := by
+      RuleSpec toks src .lambda_param_no_default lambda.parse_lambda_param_no_default c) :
+    ListSpec toks src .lambda_slash_no_default lambda.parse_lambda_slash_no_default b := by
   rw [parse_lambda_slash_no_default_eq]
-  exact desc_list_step st toks src .lambda_slash_no_default slashBody b
-    (fun c hc => lambda_slash_no_default_raw_step st toks src hr c (hP c hc))
+  exact desc_list_step toks src .lambda_slash_no_default slashBody b
+    (fun c hc => lambda_slash_no_default_raw_step toks src hr c (hP c hc))
 
 end seedbed_python.parser

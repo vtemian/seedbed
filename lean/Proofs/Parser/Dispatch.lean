@@ -5,24 +5,6 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-open Lean Meta Elab Tactic in
-elab "unfold_stubs" : tactic => do
-  let target ← instantiateMVars (← getMainTarget)
-  for const in target.getUsedConstants do
-    match const with
-    | .str _ part =>
-      let info ← getConstInfo const
-      let stub := info.value?.any fun value =>
-        value.getUsedConstants.contains `seedbed_python.parser.not_yet
-      if part.startsWith "parse_" && stub then
-        liftMetaTactic fun goal => do
-          let result ← Meta.unfold (← goal.getType) const
-          let next ← match result.proof? with
-            | some proof => goal.replaceTargetEq result.expr proof
-            | none => goal.replaceTargetDefEq result.expr
-          pure [next]
-    | _ => pure ()
-
 theorem HitPair.hitEnd {toks : alloc.vec.Vec token.Token} {pos : Usize}
     {r : core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId × alloc.vec.Vec tree.NodeId))) error.ParseError}
     (h : HitPair toks pos r) : HitEnd toks pos r := by
@@ -41,7 +23,7 @@ macro "close_arm" : tactic => `(tactic| first
   | (refine ⟨‹Good _ _›, Grow.refl _, ?_⟩; apply_assumption <;>
     first | exact ‹Parser› | simp_all [HitOk, HitEnd]))
 
-macro "dispatch_arm" : tactic => `(tactic| (unfold_stubs; step*; all_goals close_arm))
+macro "dispatch_arm" : tactic => `(tactic| (step*; all_goals close_arm))
 
 attribute [step] parse_file_total parse_star_expressions_total parse_star_expression_total
   parse_expression_total parse_named_expression_total parse_assignment_expression_total

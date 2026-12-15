@@ -6,23 +6,23 @@ namespace seedbed_python.parser
 def preAlt2 (k1 k2 : token.TokenKind) (N : Spec.Rule) : Spec.Peg Spec.Rule := .seq [.tok k1, .tok k2, .ref N]
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem preAlt2_yes (p n : Nat) (k1 k2 : token.TokenKind) (N : Spec.Rule) (h1 : Spec.kindAt toks p = some k1)
     (h2 : Spec.kindAt toks (p + 1) = some k2) :
-    cx st src toks p n (preAlt2 k1 k2 N) =
-      (Spec.run (Spec.grammar st) src toks n [] (p + 2) N).bind
+    cx src toks p n (preAlt2 k1 k2 N) =
+      (Spec.run Spec.pythonGrammar src toks n [] (p + 2) N).bind
         (tailRes (fun tr => .seq [.tok p, .tok (p + 1), tr])) := by
   simp [cx, preAlt2, Spec.exec, Spec.execSeq, Spec.seedFor, h1, h2, Spec.Peg.isCut]
   congr 1
 
 theorem preAlt2_no1 (p n : Nat) (k1 k2 : token.TokenKind) (N : Spec.Rule) (h1 : Spec.kindAt toks p ≠ some k1) :
-    cx st src toks p n (preAlt2 k1 k2 N) = some .fail := by
+    cx src toks p n (preAlt2 k1 k2 N) = some .fail := by
   simp [cx, preAlt2, Spec.exec, Spec.execSeq, Spec.seedFor, h1, Spec.Peg.isCut]
 
 theorem preAlt2_no2 (p n : Nat) (k1 k2 : token.TokenKind) (N : Spec.Rule) (h1 : Spec.kindAt toks p = some k1)
     (h2 : Spec.kindAt toks (p + 1) ≠ some k2) :
-    cx st src toks p n (preAlt2 k1 k2 N) = some .fail := by
+    cx src toks p n (preAlt2 k1 k2 N) = some .fail := by
   simp [cx, preAlt2, Spec.exec, Spec.execSeq, Spec.seedFor, h1, h2, Spec.Peg.isCut]
 
 end
@@ -79,19 +79,19 @@ theorem at_cmp_spec (s : Parser) (pos : Usize) (k : token.TokenKind) (hk : CmpKi
     rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases k' <;>
       simp [token.TokenKind.read_discriminant])
 
-theorem cmp1_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem cmp1_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R : Spec.Rule) (which : expression.Compare) (k1 : token.TokenKind) (op : tree.CmpOperator)
     (pos y : Usize) (f : Nat) (hk : CmpKind k1)
     (h1 : expression.compare_first_token which = ok k1)
     (h2 : expression.compare_second_token which = ok none)
     (ho : expression.compare_operator which = ok op)
-    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
+    (hact : ∀ q v, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q
       (.alt 0 (.seq [.tok pos.val, .val (.node v)])) = .cmp op v)
     (hfit : SeedsFit R seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
-    (hf : f ≤ y.val / 2) (hB : RuleSpec st toks src .bitwise_or expression.parse_bitwise_or y) :
-    AltSpecP st toks src seeds pos (cmpBody which) y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt k1 .bitwise_or)) f
-      (fun nodes t hit => ActQP st (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
+    (hf : f ≤ y.val / 2) (hB : RuleSpec toks src .bitwise_or expression.parse_bitwise_or y) :
+    AltSpecP toks src seeds pos (cmpBody which) y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt k1 .bitwise_or)) f
+      (fun nodes t hit => ActQP (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold cmpBody
@@ -108,12 +108,12 @@ theorem cmp1_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
       (by rw [hi1]; exact next_lt_at he ht hlt hkk hk.ne_eof) hml hm hms as ⟨r1, s1, h1'⟩
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1'
     rw [hi1] at g6
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt k1 .bitwise_or)) =
-        fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 1) .bitwise_or).bind
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt k1 .bitwise_or)) =
+        fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 1) .bitwise_or).bind
           (tailRes (fun tr => .seq [.tok pos.val, tr])) :=
-      funext (fun n => preAlt_yes st _ _ pos.val n k1 .bitwise_or hk')
+      funext (fun n => preAlt_yes _ _ pos.val n k1 .bitwise_or hk')
     have hA := agree_tail (k := fun tr => .seq [.tok pos.val, tr]) (Q' := fun _ _ => True)
-      (agree_of_agrees (agrees_fuel_le st _ _ .bitwise_or _ _ hf _ g6) (Q := fun _ _ => True) (fun _ _ _ => trivial))
+      (agree_of_agrees (agrees_fuel_le _ _ .bitwise_or _ _ hf _ g6) (Q := fun _ _ => True) (fun _ _ _ => trivial))
       (fun _ _ _ => trivial)
     rw [← hF] at hA
     step as ⟨cf1, hcf1⟩
@@ -150,22 +150,22 @@ theorem cmp1_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
   · rename_i hb
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (tree.CmpOperator × tree.NodeId)))›
-    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt_no st _ _ _ n k1 .bitwise_or
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt_no _ _ _ n k1 .bitwise_or
       (kindAt_of_not_at toks s pos.val k1 ht (fun h => hb (hbb.mpr h))))⟩
 
-theorem cmp2_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem cmp2_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (R : Spec.Rule) (which : expression.Compare) (k1 k2 : token.TokenKind) (op : tree.CmpOperator)
     (pos y : Usize) (f : Nat) (hk : CmpKind k1) (hk2 : CmpKind k2)
     (h1 : expression.compare_first_token which = ok k1)
     (h2 : expression.compare_second_token which = ok (some k2))
     (ho : expression.compare_operator which = ok op)
-    (hact : ∀ q v, (Spec.grammar st).action (specSrc src) (specToks toks) R pos.val q
+    (hact : ∀ q v, Spec.pythonGrammar.action (specSrc src) (specToks toks) R pos.val q
       (.alt 0 (.seq [.tok pos.val, .tok (pos.val + 1), .val (.node v)])) = .cmp op v)
     (hfit : SeedsFit R seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
-    (hf : f ≤ y.val / 2) (hB : RuleSpec st toks src .bitwise_or expression.parse_bitwise_or y) :
-    AltSpecP st toks src seeds pos (cmpBody which) y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt2 k1 k2 .bitwise_or)) f
-      (fun nodes t hit => ActQP st (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
+    (hf : f ≤ y.val / 2) (hB : RuleSpec toks src .bitwise_or expression.parse_bitwise_or y) :
+    AltSpecP toks src seeds pos (cmpBody which) y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt2 k1 k2 .bitwise_or)) f
+      (fun nodes t hit => ActQP (specSrc src) (specToks toks) R pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold cmpBody
@@ -194,12 +194,12 @@ theorem cmp2_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
         (by rw [hi2]; scalar_tac) hml hm hms as ⟨r1, s1, h1'⟩
       obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1'
       rw [hi2] at g6
-      have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt2 k1 k2 .bitwise_or)) =
-          fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 2) .bitwise_or).bind
+      have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt2 k1 k2 .bitwise_or)) =
+          fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 2) .bitwise_or).bind
             (tailRes (fun tr => .seq [.tok pos.val, .tok (pos.val + 1), tr])) :=
-        funext (fun n => preAlt2_yes st _ _ pos.val n k1 k2 .bitwise_or hk' hk2')
+        funext (fun n => preAlt2_yes _ _ pos.val n k1 k2 .bitwise_or hk' hk2')
       have hA := agree_tail (k := fun tr => .seq [.tok pos.val, .tok (pos.val + 1), tr]) (Q' := fun _ _ => True)
-        (agree_of_agrees (agrees_fuel_le st _ _ .bitwise_or _ _ hf _ g6) (Q := fun _ _ => True) (fun _ _ _ => trivial))
+        (agree_of_agrees (agrees_fuel_le _ _ .bitwise_or _ _ hf _ g6) (Q := fun _ _ => True) (fun _ _ _ => trivial))
         (fun _ _ _ => trivial)
       rw [← hF] at hA
       step as ⟨cf1, hcf1⟩
@@ -238,7 +238,7 @@ theorem cmp2_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
       simp only [hb2', Bool.false_eq_true, ite_false, bind_ok]
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (tree.CmpOperator × tree.NodeId)))›
-      refine ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no2 st _ _ _ n k1 k2
+      refine ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no2 _ _ _ n k1 k2
         .bitwise_or hk' ?_)⟩
       have hn := kindAt_of_not_at toks s i1.val k2 ht (fun h => hb' (hb2.mpr h))
       rw [hi1] at hn
@@ -246,7 +246,7 @@ theorem cmp2_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
   · rename_i hb
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit (tree.CmpOperator × tree.NodeId)))›
-    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no1 st _ _ _ n k1 k2
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => preAlt2_no1 _ _ _ n k1 k2
       .bitwise_or (kindAt_of_not_at toks s pos.val k1 ht (fun h => hb (hbb.mpr h))))⟩
 
 end seedbed_python.parser

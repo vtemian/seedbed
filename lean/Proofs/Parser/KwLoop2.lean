@@ -3,11 +3,11 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-def RepPostK (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+def RepPostK (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (N : Spec.Rule) (f : Nat) (q : argument.KeywordGather) (acc : List (Spec.PTree Spec.Value))
     (s' : Parser) : core.result.Result argument.KeywordGather error.ParseError → Prop
   | .Ok q' => KwSeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ SolidEnd toks q'.«end».val ∧
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
       MemoSolid toks s'.memo.val ∧
       q'.starred.val.length + q'.keywords.val.length + q.«end».val ≤
         q'.«end».val + (q.starred.val.length + q.keywords.val.length) ∧
@@ -15,30 +15,30 @@ def RepPostK (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U
         (ids ≠ [] → q.«end».val < q'.«end».val) ∧ Collects (viewOf s') ids acc' ∧
         KSplit (viewOf s') ss ks (Spec.seconds acc') ∧
         (∀ id ∈ ss ++ ks, id.val < (viewOf s').nodes.length) ∧
-        IterAns (StepF st src toks .Comma N) toks.val.length acc q.«end».val
+        IterAns (StepF src toks .Comma N) toks.val.length acc q.«end».val
           (.ok (.list (acc ++ acc')) q'.«end».val)
-  | .Err (.InvalidSyntax _) => IterAns (StepF st src toks .Comma N) toks.val.length acc q.«end».val .error
-  | .Err (.TooDeep _) => IterNone (StepF st src toks .Comma N) f acc q.«end».val
+  | .Err (.InvalidSyntax _) => IterAns (StepF src toks .Comma N) toks.val.length acc q.«end».val .error
+  | .Err (.TooDeep _) => IterNone (StepF src toks .Comma N) f acc q.«end».val
   | .Err .TooLarge => (viewOf s').Big
 
-theorem repeat_kw_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem repeat_kw_loop_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (which : argument.KeywordItem) (g : RuleFn) (N : Spec.Rule)
     (y : Usize) (f : Nat) (pos0 : Usize)
     (hg : ∀ src s pos x, argument.comma_keyword_item src s pos x which = g src s pos x)
     (hI : ∀ e : Usize, pos0.val ≤ e.val →
-      AltSpec st toks src seeds e g y (fun n => cx st (specSrc src) (specToks toks) e.val n (preAlt .Comma N))
+      AltSpec toks src seeds e g y (fun n => cx (specSrc src) (specToks toks) e.val n (preAlt .Comma N))
         f (SepQ e.val))
-    (hshape : ∀ m p q v, Spec.run (Spec.grammar st) (specSrc src) (specToks toks) (m + 1) [] p N =
+    (hshape : ∀ m p q v, Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) (m + 1) [] p N =
       some (.ok (.val (.node v)) q) →
       (Spec.kindAt (specToks toks) p = some .Star ∧ Spec.isStarred v = true) ∨
         (Spec.kindAt (specToks toks) p ≠ some .Star ∧ Spec.isKeyword v = true)) :
     ∀ (n : Nat) (s : Parser) (q : argument.KeywordGather) (acc : List (Spec.PTree Spec.Value)),
       toks.val.length - q.«end».val < n → pos0.val ≤ q.«end».val → KwSeqOk toks q →
       SolidEnd toks q.«end».val → Good toks s → s.memo.val.length = toks.val.length →
-      MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
       MemoSolid toks s.memo.val →
       argument.repeat_keywords_loop src s y which q ⦃ r s' =>
-        Good toks s' ∧ Grow s s' ∧ RepPostK st toks src seeds N f q acc s' r ⦄ := by
+        Good toks s' ∧ Grow s s' ∧ RepPostK toks src seeds N f q acc s' r ⦄ := by
   intro n
   induction n with
   | zero =>
@@ -75,20 +75,20 @@ theorem repeat_kw_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
         refine ⟨a1, a2, hq, Nat.le_refl _, hse, a5.1, a5.2, by scalar_tac, [], [], [], [], by simp, by simp,
           fun h => absurd rfl h, .nil, KSplit.nil _, by simp, ?_⟩
         rw [List.append_nil]
-        exact iterAns_fail (StepF st src toks .Comma N) a6
+        exact iterAns_fail (StepF src toks .Comma N) a6
       | some hit =>
         simp only []
         obtain ⟨t, hev, v, htv, hmv⟩ := a6
         obtain ⟨h1, h2, h3⟩ := a3
         subst htv
-        have hev' : Eventually (fun n => StepF st src toks .Comma N n q.«end».val)
+        have hev' : Eventually (fun n => StepF src toks .Comma N n q.«end».val)
             (.ok (.seq [.tok q.«end».val, .val (.node v)]) hit.«end».val) := hev
         obtain ⟨hq1, hq2⟩ := hq
         have hr2 := hr.2
         split
         · rename_i hgt
           have hgt' : q.«end».val < hit.«end».val := by scalar_tac
-          obtain ⟨hkc, m, hrun⟩ := stepF_run st src toks N q.«end».val hit.«end».val v hev'
+          obtain ⟨hkc, m, hrun⟩ := stepF_run src toks N q.«end».val hit.«end».val v hev'
           step as ⟨item_pos, hip⟩
           have hsh := hshape m (q.«end».val + 1) hit.«end».val v hrun
           have hqk : KwSeqOk toks q := ⟨hq1, hq2⟩
@@ -136,7 +136,7 @@ theorem repeat_kw_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
             | .Err (.InvalidSyntax _), c =>
               exact iterAns_next _ hev' hgt' h2 (by have c' := c; simp only [RepPostK, hq1e] at c'; exact c')
             | .Err (.TooDeep _), c =>
-              exact iterNone_next _ (cx_mono st (specSrc src) (specToks toks) q.«end».val (preAlt .Comma N)) hev' hgt'
+              exact iterNone_next _ (cx_mono (specSrc src) (specToks toks) q.«end».val (preAlt .Comma N)) hev' hgt'
                 (by have c' := c; simp only [RepPostK, hq1e] at c'; exact c')
             | .Err .TooLarge, c => exact c
           · obtain ⟨hs1, hs2⟩ := hq1n hS
@@ -178,7 +178,7 @@ theorem repeat_kw_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
             | .Err (.InvalidSyntax _), c =>
               exact iterAns_next _ hev' hgt' h2 (by have c' := c; simp only [RepPostK, hq1e] at c'; exact c')
             | .Err (.TooDeep _), c =>
-              exact iterNone_next _ (cx_mono st (specSrc src) (specToks toks) q.«end».val (preAlt .Comma N)) hev' hgt'
+              exact iterNone_next _ (cx_mono (specSrc src) (specToks toks) q.«end».val (preAlt .Comma N)) hev' hgt'
                 (by have c' := c; simp only [RepPostK, hq1e] at c'; exact c')
             | .Err .TooLarge, c => exact c
         · rename_i hle
@@ -186,6 +186,6 @@ theorem repeat_kw_loop_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
           refine ⟨a1, a2, ⟨hq1, hq2⟩, Nat.le_refl _, hse, a5.1, a5.2, by scalar_tac, [], [], [], [], by simp, by simp,
             fun h => absurd rfl h, .nil, KSplit.nil _, by simp, ?_⟩
           rw [List.append_nil]
-          exact iterAns_noprog (StepF st src toks .Comma N) hev' (by scalar_tac)
+          exact iterAns_noprog (StepF src toks .Comma N) hev' (by scalar_tac)
 
 end seedbed_python.parser

@@ -116,26 +116,26 @@ def seqBody (o c : token.TokenKind) (fN : ListFn) : RuleFn := fun source state p
 
 def seqAlt (o c : token.TokenKind) (N : Spec.Rule) : Spec.Peg Spec.Rule := .seq [.tok o, .opt (.ref N), .tok c]
 
-theorem seqActionSome (st : Spec.Stubs) (ai : Nat) (toks : List Spec.Tok) (p q a b : Nat) (ns : List Spec.Node) :
-    (Spec.grammar st).action src toks .sequence_pattern p q (.alt ai (.seq [.tok a, .opt (some (.val (.nodes ns))), .tok b])) =
+theorem seqActionSome (ai : Nat) (toks : List Spec.Tok) (p q a b : Nat) (ns : List Spec.Node) :
+    Spec.pythonGrammar.action src toks .sequence_pattern p q (.alt ai (.seq [.tok a, .opt (some (.val (.nodes ns))), .tok b])) =
       .node (.matchSequence ns (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.sequencePatternAction]
+  simp [grammar_action, Spec.spineAction, Spec.sequencePatternAction]
 
-theorem seqActionNone (st : Spec.Stubs) (ai : Nat) (toks : List Spec.Tok) (p q a b : Nat) :
-    (Spec.grammar st).action src toks .sequence_pattern p q (.alt ai (.seq [.tok a, .opt none, .tok b])) =
+theorem seqActionNone (ai : Nat) (toks : List Spec.Tok) (p q a b : Nat) :
+    Spec.pythonGrammar.action src toks .sequence_pattern p q (.alt ai (.seq [.tok a, .opt none, .tok b])) =
       .node (.matchSequence [] (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.sequencePatternAction]
+  simp [grammar_action, Spec.spineAction, Spec.sequencePatternAction]
 
-theorem seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem seq_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (o c : token.TokenKind) (ho : ∀ k', k'.read_discriminant = o.read_discriminant ↔ k' = o)
     (hc : ∀ k', k'.read_discriminant = c.read_discriminant ↔ k' = c) (hcl : Spec.isLayoutKind c = false) (hoe : o ≠ token.TokenKind.EndOfFile)
     (N : Spec.Rule) (fN : ListFn) (ai : Nat)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .sequence_pattern seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hL : ListSpec st toks src N fN x) :
-    AltSpec st toks src seeds pos (seqBody o c fN) x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (seqAlt o c N)) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .sequence_pattern pos.val nodes (.alt ai t) hit) := by
+    (hL : ListSpec toks src N fN x) :
+    AltSpec toks src seeds pos (seqBody o c fN) x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (seqAlt o c N)) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .sequence_pattern pos.val nodes (.alt ai t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold seqBody
@@ -148,11 +148,11 @@ theorem seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
     have hnext := next_lt_at he ht hlt hkk hoe
     step as ⟨i, hi⟩
     have hi' : i.val = pos.val + 1 := hi
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (seqAlt o c N)) = fun n =>
-        SQ st (specSrc src) (specToks toks) n [.opt (.ref N), .tok c]
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (seqAlt o c N)) = fun n =>
+        SQ (specSrc src) (specToks toks) n [.opt (.ref N), .tok c]
           [.tok pos.val] (pos.val + 1) := by
       funext n
-      show SQ st _ _ n _ [] pos.val = _
+      show SQ _ _ n _ [] pos.val = _
       rw [SQ_tok]
       simp only [hk', ↓reduceIte, List.nil_append]
     rw [hF]
@@ -170,7 +170,7 @@ theorem seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         subst hcf1
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-        exact ⟨g1, g2, trivial, trivial, trivial, lco_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+        exact ⟨g1, g2, trivial, trivial, trivial, lco_err toks src _ _ _ _ hf _ _ _ _ g6⟩
     | Continue val1 =>
       simp only [unbranch] at hcf1
       subst hcf1
@@ -198,9 +198,9 @@ theorem seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
               ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.tok pos.val, .opt none, .tok i.val], ?_, ?_⟩
             · simp only [e0, hkt, hcl]
-            · exact opt_ref_fail st _ _ N [.tok c] [.tok pos.val] (pos.val + 1)
+            · exact opt_ref_fail _ _ N [.tok c] [.tok pos.val] (pos.val + 1)
                 (ev_run g6) (eventually_const (fun n => by simp [SQ_tok, hk1'', SQ_nil, hi', hi2]))
-            · refine ⟨_, seqActionNone st ai _ _ _ _ _, ?_⟩
+            · refine ⟨_, seqActionNone ai _ _ _ _ _, ?_⟩
               rw [extra_range toks pos.val i2.val hp (by scalar_tac) (by scalar_tac)
                 (by simp only [e0, hkt, hcl])]
               simpa only [e0] using hmean
@@ -210,7 +210,7 @@ theorem seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
           exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, by
-            exact opt_ref_fail st _ _ N [.tok c] [.tok pos.val] (pos.val + 1)
+            exact opt_ref_fail _ _ N [.tok c] [.tok pos.val] (pos.val + 1)
               (ev_run g6) (eventually_const (fun n => by simp [SQ_tok, hk1'']))⟩
       | some inner =>
         simp only []
@@ -236,10 +236,10 @@ theorem seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
               ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.tok pos.val, .opt (some (.val (.nodes vs))), .tok inner.«end».val], ?_, ?_⟩
             · simp only [e0, hkt, hcl]
-            · exact opt_ref_ok st _ _ N [.tok c] [.tok pos.val] (pos.val + 1)
+            · exact opt_ref_ok _ _ N [.tok c] [.tok pos.val] (pos.val + 1)
                 inner.«end».val _ (ev_run hsa)
                 (eventually_const (fun n => by simp [SQ_tok, hk1', SQ_nil, hi2]))
-            · refine ⟨_, seqActionSome st ai _ _ _ _ _ _, ?_⟩
+            · refine ⟨_, seqActionSome ai _ _ _ _ _ _, ?_⟩
               rw [extra_range toks pos.val i2.val hp (by scalar_tac) (by scalar_tac)
                 (by simp only [e0, hkt, hcl])]
               simpa only [e0] using hmean
@@ -248,7 +248,7 @@ theorem seq_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
           exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, by
-            exact opt_ref_ok st _ _ N [.tok c] [.tok pos.val] (pos.val + 1)
+            exact opt_ref_ok _ _ N [.tok c] [.tok pos.val] (pos.val + 1)
               inner.«end».val _ (ev_run hsa) (eventually_const (fun n => by simp [SQ_tok, hk1']))⟩
   · rename_i hb
     have hk' := kindAt_of_not_at toks s pos.val o ht (fun h => hb (hbb.mpr h))
@@ -269,43 +269,43 @@ theorem parse_sequence_pattern_eq :
     pattern.bracket_sequence pattern.parenthesized_sequence
   rfl
 
-theorem sequence_pattern_body (st : Spec.Stubs) : (Spec.grammar st).body .sequence_pattern =
+theorem sequence_pattern_body : Spec.pythonGrammar.body .sequence_pattern =
     .choice ([seqAlt .Lsqb .Rsqb .maybe_sequence_pattern] ++ [seqAlt .Lpar .Rpar .open_sequence_pattern]) := rfl
 
-theorem sequence_pattern_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .sequence_pattern = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem sequence_pattern_not_leftRec :
+    Spec.pythonGrammar.leftRec .sequence_pattern = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem sequence_pattern_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem sequence_pattern_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hM : ListSpec st toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern x)
-    (hO : ListSpec st toks src .open_sequence_pattern pattern.parse_open_sequence_pattern x) :
-    RawSpec st toks src .sequence_pattern seqPatternBody x := by
+    (hM : ListSpec toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern x)
+    (hO : ListSpec toks src .open_sequence_pattern pattern.parse_open_sequence_pattern x) :
+    RawSpec toks src .sequence_pattern seqPatternBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold seqPatternBody
-  refine raw_of_alt st toks src seeds .sequence_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
-    (orElse_spec st toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
-      (cx_mono st (specSrc src) (specToks toks) pos.val (seqAlt .Lsqb .Rsqb .maybe_sequence_pattern))
-      (seq_alt st toks src seeds .Lsqb .Rsqb (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+  refine raw_of_alt toks src seeds .sequence_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
+    (orElse_spec toks src seeds pos x _ _ _ _ ((x.val + 1) / 2 - 1) 0 _
+      (cx_mono (specSrc src) (specToks toks) pos.val (seqAlt .Lsqb .Rsqb .maybe_sequence_pattern))
+      (seq_alt toks src seeds .Lsqb .Rsqb (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
         (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp [Spec.isLayoutKind])
         (by simp) .maybe_sequence_pattern _ 0 pos x _ (by scalar_tac) hfit he hp hr hM)
-      (last_spec st toks src seeds pos x _ _ _ 1 _
-        (seq_alt st toks src seeds .Lpar .Rpar (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+      (last_spec toks src seeds pos x _ _ _ 1 _
+        (seq_alt toks src seeds .Lpar .Rpar (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp [Spec.isLayoutKind])
           (by simp) .open_sequence_pattern _ 1 pos x _ (by scalar_tac) hfit he hp hr hO)))
-  rw [chain_run st _ _ .sequence_pattern pos.val [seqAlt .Lsqb .Rsqb .maybe_sequence_pattern]
-    (seqAlt .Lpar .Rpar .open_sequence_pattern) (sequence_pattern_not_leftRec st) (sequence_pattern_body st) n]
+  rw [chain_run _ _ .sequence_pattern pos.val [seqAlt .Lsqb .Rsqb .maybe_sequence_pattern]
+    (seqAlt .Lpar .Rpar .open_sequence_pattern) (sequence_pattern_not_leftRec) (sequence_pattern_body) n]
   rfl
 
-theorem parse_sequence_pattern_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_sequence_pattern_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hM : ∀ c, c.val + 1 = b.val →
-      ListSpec st toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern c)
+      ListSpec toks src .maybe_sequence_pattern pattern.parse_maybe_sequence_pattern c)
     (hO : ∀ c, c.val + 1 = b.val →
-      ListSpec st toks src .open_sequence_pattern pattern.parse_open_sequence_pattern c) :
-    RuleSpec st toks src .sequence_pattern pattern.parse_sequence_pattern b := by
+      ListSpec toks src .open_sequence_pattern pattern.parse_open_sequence_pattern c) :
+    RuleSpec toks src .sequence_pattern pattern.parse_sequence_pattern b := by
   rw [parse_sequence_pattern_eq]
-  exact desc_rule_step st toks src .sequence_pattern seqPatternBody b
-    (fun c hc => sequence_pattern_raw_step st toks src hr c (hM c hc) (hO c hc))
+  exact desc_rule_step toks src .sequence_pattern seqPatternBody b
+    (fun c hc => sequence_pattern_raw_step toks src hr c (hM c hc) (hO c hc))
 
 end seedbed_python.parser

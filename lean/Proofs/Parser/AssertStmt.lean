@@ -83,29 +83,29 @@ theorem parse_assert_stmt_eq : statement.parse_assert_stmt = viaDescend assertBo
   unfold statement.parse_assert_stmt viaDescend assertBody
   rfl
 
-theorem assert_stmt_body (st : Spec.Stubs) : (Spec.grammar st).body .assert_stmt =
+theorem assert_stmt_body : Spec.pythonGrammar.body .assert_stmt =
     .choice ([] ++ [assertAlt0]) := rfl
 
-theorem assert_stmt_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .assert_stmt = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem assert_stmt_not_leftRec : Spec.pythonGrammar.leftRec .assert_stmt = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem assert_actions (st : Spec.Stubs) (toks : List Spec.Tok) :
-    (∀ p q t a, (Spec.grammar st).action src toks .assert_stmt p q
+theorem assert_actions (toks : List Spec.Tok) :
+    (∀ p q t a, Spec.pythonGrammar.action src toks .assert_stmt p q
       (.alt 0 (.seq [.tok t, .val (.node a), .opt none])) =
         .node (.assertStmt a none (Spec.extra toks p q))) ∧
-    (∀ p q t u a b, (Spec.grammar st).action src toks .assert_stmt p q
+    (∀ p q t u a b, Spec.pythonGrammar.action src toks .assert_stmt p q
       (.alt 0 (.seq [.tok t, .val (.node a), .opt (some (.seq [.tok u, .val (.node b)]))])) =
         .node (.assertStmt a (some b) (Spec.extra toks p q))) := by
   refine ⟨fun p q t a => ?_, fun p q t u a b => ?_⟩
-  all_goals simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.assertStmtAction]
+  all_goals simp [grammar_action, Spec.spineAction, Spec.assertStmtAction]
 
-theorem assert_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem assert_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (hfit : SeedsFit .assert_stmt seeds pos.val)
     (he : EndsEof toks) (hr : Room toks)
-    (hE : RuleSpec st toks src .expression expression.parse_expression y) :
-    AltSpec st toks src seeds pos assertBody y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n assertAlt0) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .assert_stmt pos.val nodes (.alt 0 t) hit) := by
+    (hE : RuleSpec toks src .expression expression.parse_expression y) :
+    AltSpec toks src seeds pos assertBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n assertAlt0) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .assert_stmt pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold assertBody
@@ -121,7 +121,7 @@ theorem assert_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
       (by rw [hi1]; exact next_lt_at he ht hlt hkk (by simp)) hml hm hms as ⟨r1, s1, h1⟩
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
     rw [hi1] at g6
-    have hAA := agree_of_agrees (agrees_fuel_le st _ _ .expression _ _ hf _ g6) (Q := fun _ _ => True)
+    have hAA := agree_of_agrees (agrees_fuel_le _ _ .expression _ _ hf _ g6) (Q := fun _ _ => True)
       (fun _ _ _ => trivial)
     step as ⟨cf, hcf⟩
     cases cf with
@@ -134,7 +134,7 @@ theorem assert_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
         step*
         subst_vars
         refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-        cases e <;> exact lift_tok st _ _ _ _ _ _ _ hk' (exit_ref st _ _ _ _ _ _ hAA (by simp [resErr]))
+        cases e <;> exact lift_tok _ _ _ _ _ _ _ hk' (exit_ref _ _ _ _ _ _ hAA (by simp [resErr]))
     | Continue val =>
       simp only [unbranch] at hcf
       subst hcf
@@ -144,13 +144,13 @@ theorem assert_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
         exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩,
-          lift_tok st _ _ _ _ _ _ _ hk' (exit_ref st _ _ _ _ _ _ hAA (by simp))⟩
+          lift_tok _ _ _ _ _ _ _ hk' (exit_ref _ _ _ _ _ _ hAA (by simp))⟩
       | some exc =>
         simp only []
         obtain ⟨ev, hsa, hmv⟩ := g6
         have hev := ev_run hsa
         obtain ⟨g31, g32, g33⟩ := g3
-        step with tok_then_alt st toks src seeds .Comma .expression expression.parse_expression exc.«end» y f
+        step with tok_then_alt toks src seeds .Comma .expression expression.parse_expression exc.«end» y f
           (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) he hf
           (SeedsFit.later hfit (by scalar_tac)) hE s1 g1 (by rw [g2.1]; exact hml) g5 g7 as ⟨r2, s2, h2⟩
         obtain ⟨k1, k2, k3, k4, k5, k6⟩ := h2
@@ -167,11 +167,11 @@ theorem assert_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
             refine ⟨k1, g2.trans k2, trivial, trivial, trivial, ?_⟩
             cases e with
             | InvalidSyntax o =>
-              exact lift_tok st _ _ _ _ _ _ _ hk' (lift_ref st _ _ _ _ _ _ _ _ _ hev
-                (opt_error st _ _ .Comma .expression _ _ k6))
+              exact lift_tok _ _ _ _ _ _ _ hk' (lift_ref _ _ _ _ _ _ _ _ _ hev
+                (opt_error _ _ .Comma .expression _ _ k6))
             | TooDeep o =>
-              exact lift_tok st _ _ _ _ _ _ _ hk' (lift_ref st _ _ _ _ _ _ _ _ _ hev
-                (opt_none st _ _ .Comma .expression _ _ _ k6))
+              exact lift_tok _ _ _ _ _ _ _ hk' (lift_ref _ _ _ _ _ _ _ _ _ hev
+                (opt_none _ _ .Comma .expression _ _ _ k6))
             | TooLarge => exact k6
         | Continue val1 =>
           simp only [unbranch] at hcf1
@@ -188,10 +188,10 @@ theorem assert_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
                 ⟨hs0, hs1, hs2⟩,
                 ⟨by rw [f3]; exact MemoCorrect.grow k5.1 f2.2, by rw [f3]; exact k5.2⟩,
                 .seq [.tok pos.val, .val (.node ev), .opt none],
-                lift_tok_ev st _ _ _ _ _ _ hk' (lift_ref_ev st _ _ _ _ _ _ _ _ hev
-                  (opt_fail st _ _ .Comma .expression _ _ k6)),
+                lift_tok_ev _ _ _ _ _ _ hk' (lift_ref_ev _ _ _ _ _ _ _ _ hev
+                  (opt_fail _ _ .Comma .expression _ _ k6)),
                 ⟨.assertStmt ev none (Spec.extra (specToks toks) pos.val exc.«end».val),
-                  (assert_actions st _).1 _ _ _ _, ?_⟩⟩
+                  (assert_actions _).1 _ _ _ _, ?_⟩⟩
               rw [extra_range toks pos.val exc.«end».val hpl hel hs0 hs2, hn]
               exact assert_means_none (viewOf s2) id exc.value _ ev hid (hmv.grow k2.2)
           | some cause =>
@@ -208,10 +208,10 @@ theorem assert_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
                 ⟨hs0, hs1, hs2⟩,
                 ⟨by rw [f3]; exact MemoCorrect.grow k5.1 f2.2, by rw [f3]; exact k5.2⟩,
                 .seq [.tok pos.val, .val (.node ev), .opt (some (.seq [.tok exc.«end».val, .val (.node cv)]))],
-                lift_tok_ev st _ _ _ _ _ _ hk' (lift_ref_ev st _ _ _ _ _ _ _ _ hev
-                  (opt_hit st _ _ .Comma .expression _ _ _ _ hev2)),
+                lift_tok_ev _ _ _ _ _ _ hk' (lift_ref_ev _ _ _ _ _ _ _ _ hev
+                  (opt_hit _ _ .Comma .expression _ _ _ _ hev2)),
                 ⟨.assertStmt ev (some cv) (Spec.extra (specToks toks) pos.val cause.«end».val),
-                  (assert_actions st _).2 _ _ _ _ _ _, ?_⟩⟩
+                  (assert_actions _).2 _ _ _ _ _ _, ?_⟩⟩
               rw [extra_range toks pos.val cause.«end».val hpl hel hs0 hs2, hn]
               exact assert_means_some (viewOf s2) id exc.value cause.value _ ev cv hid (hmv.grow k2.2) hmc
   · rename_i hb
@@ -221,24 +221,24 @@ theorem assert_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : S
       simp [cx, assertAlt0, Spec.exec, Spec.execSeq,
         kindAt_of_not_at toks s pos.val .KwAssert ht (fun h => hb (hbb.mpr h))])⟩
 
-theorem assert_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem assert_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hE : RuleSpec st toks src .expression expression.parse_expression x) :
-    RawSpec st toks src .assert_stmt assertBody x := by
+    (hE : RuleSpec toks src .expression expression.parse_expression x) :
+    RawSpec toks src .assert_stmt assertBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .assert_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (assert_alt st toks src seeds pos x _ (by scalar_tac) hfit he hr hE))
-  rw [chain_run st _ _ .assert_stmt pos.val [] assertAlt0
-    (assert_stmt_not_leftRec st) (assert_stmt_body st) n]
+  refine raw_of_alt toks src seeds .assert_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (assert_alt toks src seeds pos x _ (by scalar_tac) hfit he hr hE))
+  rw [chain_run _ _ .assert_stmt pos.val [] assertAlt0
+    (assert_stmt_not_leftRec) (assert_stmt_body) n]
   rfl
 
-theorem parse_assert_stmt_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_assert_stmt_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hE : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .expression expression.parse_expression c) :
-    RuleSpec st toks src .assert_stmt statement.parse_assert_stmt b := by
+    (hE : ∀ c, c.val + 1 = b.val → RuleSpec toks src .expression expression.parse_expression c) :
+    RuleSpec toks src .assert_stmt statement.parse_assert_stmt b := by
   rw [parse_assert_stmt_eq]
-  exact desc_rule_step st toks src .assert_stmt assertBody b
-    (fun c hc => assert_raw_step st toks src hr c (hE c hc))
+  exact desc_rule_step toks src .assert_stmt assertBody b
+    (fun c hc => assert_raw_step toks src hr c (hE c hc))
 
 end seedbed_python.parser

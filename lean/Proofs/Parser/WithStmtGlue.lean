@@ -10,14 +10,14 @@ def plHead (rest : List (Spec.Peg Spec.Rule)) : List (Spec.Peg Spec.Rule) :=
   withG :: .tok .Colon :: rest
 
 section
-variable (st : Spec.Stubs) (src : Slice U8) (toks : alloc.vec.Vec token.Token)
+variable (src : Slice U8) (toks : alloc.vec.Vec token.Token)
 
 theorem sq_optc_cons (n : Nat) (rest : List (Spec.Peg Spec.Rule)) (acc : List (Spec.PTree Spec.Value))
     (e : Nat) :
-    SQ st (specSrc src) (specToks toks) n (.opt (.tok .Comma) :: rest) acc e =
+    SQ (specSrc src) (specToks toks) n (.opt (.tok .Comma) :: rest) acc e =
       if Spec.kindAt (specToks toks) e = some .Comma
-      then SQ st (specSrc src) (specToks toks) n rest (acc ++ [.opt (some (.tok e))]) (e + 1)
-      else SQ st (specSrc src) (specToks toks) n rest (acc ++ [.opt none]) e := by
+      then SQ (specSrc src) (specToks toks) n rest (acc ++ [.opt (some (.tok e))]) (e + 1)
+      else SQ (specSrc src) (specToks toks) n rest (acc ++ [.opt none]) e := by
   by_cases h : Spec.kindAt (specToks toks) e = some .Comma
   · simp [SQ, Spec.execSeq, Spec.exec, Spec.optRes, Spec.Peg.isCut, h]
   · simp [SQ, Spec.execSeq, Spec.exec, Spec.optRes, Spec.Peg.isCut, h]
@@ -25,25 +25,25 @@ theorem sq_optc_cons (n : Nat) (rest : List (Spec.Peg Spec.Rule)) (acc : List (S
 theorem par_to_rpar (f q e close : Nat) (L : List (Spec.PTree Spec.Value))
     (hkL : Spec.kindAt (specToks toks) q = some .Lpar)
     (hI : ∀ rest acc x,
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n (withG :: rest) acc (q + 1)) x)
-    (hIn : ∀ rest acc, SQ st (specSrc src) (specToks toks) f rest (acc ++ [.list L]) e = none →
-      SQ st (specSrc src) (specToks toks) f (withG :: rest) acc (q + 1) = none)
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n (withG :: rest) acc (q + 1)) x)
+    (hIn : ∀ rest acc, SQ (specSrc src) (specToks toks) f rest (acc ++ [.list L]) e = none →
+      SQ (specSrc src) (specToks toks) f (withG :: rest) acc (q + 1) = none)
     (hform : (Spec.kindAt (specToks toks) e = some .Comma ∧ close = e + 1) ∨
       (Spec.kindAt (specToks toks) e ≠ some .Comma ∧ close = e)) :
     ∃ o, (∀ rest acc x,
-        Eventually (fun n => SQ st (specSrc src) (specToks toks) n (.tok .Rpar :: .tok .Colon :: rest)
+        Eventually (fun n => SQ (specSrc src) (specToks toks) n (.tok .Rpar :: .tok .Colon :: rest)
           (acc ++ [.tok q, .list L, o]) close) x →
-        Eventually (fun n => SQ st (specSrc src) (specToks toks) n (parHead rest) acc q) x) ∧
-      (∀ rest acc, SQ st (specSrc src) (specToks toks) f (.tok .Rpar :: .tok .Colon :: rest)
+        Eventually (fun n => SQ (specSrc src) (specToks toks) n (parHead rest) acc q) x) ∧
+      (∀ rest acc, SQ (specSrc src) (specToks toks) f (.tok .Rpar :: .tok .Colon :: rest)
           (acc ++ [.tok q, .list L, o]) close = none →
-        SQ st (specSrc src) (specToks toks) f (parHead rest) acc q = none) := by
+        SQ (specSrc src) (specToks toks) f (parHead rest) acc q = none) := by
   rcases hform with ⟨hk, rfl⟩ | ⟨hk, rfl⟩
   · refine ⟨.opt (some (.tok e)), fun rest acc x hx => ?_, fun rest acc hn => ?_⟩
     · unfold parHead
-      refine ev_tok_yes st _ _ .Lpar _ acc q hkL (hI _ _ x ?_)
-      have : (fun n => SQ st (specSrc src) (specToks toks) n (.opt (.tok .Comma) :: .tok .Rpar :: .tok .Colon :: rest)
-          (acc ++ [.tok q] ++ [.list L]) e) = fun n => SQ st (specSrc src) (specToks toks) n
+      refine ev_tok_yes _ _ .Lpar _ acc q hkL (hI _ _ x ?_)
+      have : (fun n => SQ (specSrc src) (specToks toks) n (.opt (.tok .Comma) :: .tok .Rpar :: .tok .Colon :: rest)
+          (acc ++ [.tok q] ++ [.list L]) e) = fun n => SQ (specSrc src) (specToks toks) n
           (.tok .Rpar :: .tok .Colon :: rest) (acc ++ [.tok q, .list L, .opt (some (.tok e))]) (e + 1) := by
         funext n
         rw [sq_optc_cons]
@@ -59,9 +59,9 @@ theorem par_to_rpar (f q e close : Nat) (L : List (Spec.PTree Spec.Value))
       simpa [List.append_assoc] using hn
   · refine ⟨.opt none, fun rest acc x hx => ?_, fun rest acc hn => ?_⟩
     · unfold parHead
-      refine ev_tok_yes st _ _ .Lpar _ acc q hkL (hI _ _ x ?_)
-      have : (fun n => SQ st (specSrc src) (specToks toks) n (.opt (.tok .Comma) :: .tok .Rpar :: .tok .Colon :: rest)
-          (acc ++ [.tok q] ++ [.list L]) close) = fun n => SQ st (specSrc src) (specToks toks) n
+      refine ev_tok_yes _ _ .Lpar _ acc q hkL (hI _ _ x ?_)
+      have : (fun n => SQ (specSrc src) (specToks toks) n (.opt (.tok .Comma) :: .tok .Rpar :: .tok .Colon :: rest)
+          (acc ++ [.tok q] ++ [.list L]) close) = fun n => SQ (specSrc src) (specToks toks) n
           (.tok .Rpar :: .tok .Colon :: rest) (acc ++ [.tok q, .list L, .opt none]) close := by
         funext n
         rw [sq_optc_cons]
@@ -79,24 +79,24 @@ theorem par_to_rpar (f q e close : Nat) (L : List (Spec.PTree Spec.Value))
 theorem par_full (f q e close : Nat) (L : List (Spec.PTree Spec.Value))
     (hkL : Spec.kindAt (specToks toks) q = some .Lpar)
     (hI : ∀ rest acc x,
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n (withG :: rest) acc (q + 1)) x)
-    (hIn : ∀ rest acc, SQ st (specSrc src) (specToks toks) f rest (acc ++ [.list L]) e = none →
-      SQ st (specSrc src) (specToks toks) f (withG :: rest) acc (q + 1) = none)
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n (withG :: rest) acc (q + 1)) x)
+    (hIn : ∀ rest acc, SQ (specSrc src) (specToks toks) f rest (acc ++ [.list L]) e = none →
+      SQ (specSrc src) (specToks toks) f (withG :: rest) acc (q + 1) = none)
     (hform : (Spec.kindAt (specToks toks) e = some .Comma ∧ close = e + 1) ∨
       (Spec.kindAt (specToks toks) e ≠ some .Comma ∧ close = e))
     (hkR : Spec.kindAt (specToks toks) close = some .Rpar)
     (hkC : Spec.kindAt (specToks toks) (close + 1) = some .Colon) :
     ∃ o, (∀ rest acc x,
-        Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest
+        Eventually (fun n => SQ (specSrc src) (specToks toks) n rest
           (acc ++ [.tok q, .list L, o, .tok close, .tok (close + 1)]) (close + 1 + 1)) x →
-        Eventually (fun n => SQ st (specSrc src) (specToks toks) n (parHead rest) acc q) x) ∧
-      (∀ rest acc, SQ st (specSrc src) (specToks toks) f rest
+        Eventually (fun n => SQ (specSrc src) (specToks toks) n (parHead rest) acc q) x) ∧
+      (∀ rest acc, SQ (specSrc src) (specToks toks) f rest
           (acc ++ [.tok q, .list L, o, .tok close, .tok (close + 1)]) (close + 1 + 1) = none →
-        SQ st (specSrc src) (specToks toks) f (parHead rest) acc q = none) := by
-  obtain ⟨o, h1, h2⟩ := par_to_rpar st src toks f q e close L hkL hI hIn hform
+        SQ (specSrc src) (specToks toks) f (parHead rest) acc q = none) := by
+  obtain ⟨o, h1, h2⟩ := par_to_rpar src toks f q e close L hkL hI hIn hform
   refine ⟨o, fun rest acc x hx => h1 rest acc x ?_, fun rest acc hn => h2 rest acc ?_⟩
-  · refine ev_tok_yes st _ _ .Rpar _ _ close hkR (ev_tok_yes st _ _ .Colon _ _ (close + 1) hkC ?_)
+  · refine ev_tok_yes _ _ .Rpar _ _ close hkR (ev_tok_yes _ _ .Colon _ _ (close + 1) hkC ?_)
     simpa [List.append_assoc] using hx
   · rw [SQ_tok]
     simp only [hkR, ↓reduceIte]
@@ -107,49 +107,49 @@ theorem par_full (f q e close : Nat) (L : List (Spec.PTree Spec.Value))
 theorem par_fail_R (f q e close : Nat) (L : List (Spec.PTree Spec.Value))
     (hkL : Spec.kindAt (specToks toks) q = some .Lpar)
     (hI : ∀ rest acc x,
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n (withG :: rest) acc (q + 1)) x)
-    (hIn : ∀ rest acc, SQ st (specSrc src) (specToks toks) f rest (acc ++ [.list L]) e = none →
-      SQ st (specSrc src) (specToks toks) f (withG :: rest) acc (q + 1) = none)
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n (withG :: rest) acc (q + 1)) x)
+    (hIn : ∀ rest acc, SQ (specSrc src) (specToks toks) f rest (acc ++ [.list L]) e = none →
+      SQ (specSrc src) (specToks toks) f (withG :: rest) acc (q + 1) = none)
     (hform : (Spec.kindAt (specToks toks) e = some .Comma ∧ close = e + 1) ∨
       (Spec.kindAt (specToks toks) e ≠ some .Comma ∧ close = e))
     (hnR : Spec.kindAt (specToks toks) close ≠ some .Rpar) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (parHead rest) acc q) .fail := by
-  obtain ⟨o, h1, -⟩ := par_to_rpar st src toks f q e close L hkL hI hIn hform
-  exact h1 rest acc _ (ev_tok_no st _ _ .Rpar _ _ close hnR)
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (parHead rest) acc q) .fail := by
+  obtain ⟨o, h1, -⟩ := par_to_rpar src toks f q e close L hkL hI hIn hform
+  exact h1 rest acc _ (ev_tok_no _ _ .Rpar _ _ close hnR)
 
 theorem par_fail_C (f q e close : Nat) (L : List (Spec.PTree Spec.Value))
     (hkL : Spec.kindAt (specToks toks) q = some .Lpar)
     (hI : ∀ rest acc x,
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n (withG :: rest) acc (q + 1)) x)
-    (hIn : ∀ rest acc, SQ st (specSrc src) (specToks toks) f rest (acc ++ [.list L]) e = none →
-      SQ st (specSrc src) (specToks toks) f (withG :: rest) acc (q + 1) = none)
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n (withG :: rest) acc (q + 1)) x)
+    (hIn : ∀ rest acc, SQ (specSrc src) (specToks toks) f rest (acc ++ [.list L]) e = none →
+      SQ (specSrc src) (specToks toks) f (withG :: rest) acc (q + 1) = none)
     (hform : (Spec.kindAt (specToks toks) e = some .Comma ∧ close = e + 1) ∨
       (Spec.kindAt (specToks toks) e ≠ some .Comma ∧ close = e))
     (hkR : Spec.kindAt (specToks toks) close = some .Rpar)
     (hnC : Spec.kindAt (specToks toks) (close + 1) ≠ some .Colon) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (parHead rest) acc q) .fail := by
-  obtain ⟨o, h1, -⟩ := par_to_rpar st src toks f q e close L hkL hI hIn hform
-  exact h1 rest acc _ (ev_tok_yes st _ _ .Rpar _ _ close hkR (ev_tok_no st _ _ .Colon _ _ (close + 1) hnC))
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (parHead rest) acc q) .fail := by
+  obtain ⟨o, h1, -⟩ := par_to_rpar src toks f q e close L hkL hI hIn hform
+  exact h1 rest acc _ (ev_tok_yes _ _ .Rpar _ _ close hkR (ev_tok_no _ _ .Colon _ _ (close + 1) hnC))
 
 theorem pl_full (f q e : Nat) (L : List (Spec.PTree Spec.Value))
     (hI : ∀ rest acc x,
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n (withG :: rest) acc q) x)
-    (hIn : ∀ rest acc, SQ st (specSrc src) (specToks toks) f rest (acc ++ [.list L]) e = none →
-      SQ st (specSrc src) (specToks toks) f (withG :: rest) acc q = none)
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n (withG :: rest) acc q) x)
+    (hIn : ∀ rest acc, SQ (specSrc src) (specToks toks) f rest (acc ++ [.list L]) e = none →
+      SQ (specSrc src) (specToks toks) f (withG :: rest) acc q = none)
     (hkC : Spec.kindAt (specToks toks) e = some .Colon) :
     (∀ rest acc x,
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list L, .tok e]) (e + 1)) x →
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n (plHead rest) acc q) x) ∧
-    (∀ rest acc, SQ st (specSrc src) (specToks toks) f rest (acc ++ [.list L, .tok e]) (e + 1) = none →
-      SQ st (specSrc src) (specToks toks) f (plHead rest) acc q = none) := by
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list L, .tok e]) (e + 1)) x →
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n (plHead rest) acc q) x) ∧
+    (∀ rest acc, SQ (specSrc src) (specToks toks) f rest (acc ++ [.list L, .tok e]) (e + 1) = none →
+      SQ (specSrc src) (specToks toks) f (plHead rest) acc q = none) := by
   refine ⟨fun rest acc x hx => ?_, fun rest acc hn => ?_⟩
   · unfold plHead
-    refine hI _ _ x (ev_tok_yes st _ _ .Colon _ _ e hkC ?_)
+    refine hI _ _ x (ev_tok_yes _ _ .Colon _ _ e hkC ?_)
     simpa [List.append_assoc] using hx
   · unfold plHead
     refine hIn _ _ ?_
@@ -159,13 +159,13 @@ theorem pl_full (f q e : Nat) (L : List (Spec.PTree Spec.Value))
 
 theorem pl_fail (q e : Nat) (L : List (Spec.PTree Spec.Value))
     (hI : ∀ rest acc x,
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
-      Eventually (fun n => SQ st (specSrc src) (specToks toks) n (withG :: rest) acc q) x)
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n rest (acc ++ [.list L]) e) x →
+      Eventually (fun n => SQ (specSrc src) (specToks toks) n (withG :: rest) acc q) x)
     (hnC : Spec.kindAt (specToks toks) e ≠ some .Colon) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) :
-    Eventually (fun n => SQ st (specSrc src) (specToks toks) n (plHead rest) acc q) .fail := by
+    Eventually (fun n => SQ (specSrc src) (specToks toks) n (plHead rest) acc q) .fail := by
   unfold plHead
-  exact hI _ _ _ (ev_tok_no st _ _ .Colon _ _ e hnC)
+  exact hI _ _ _ (ev_tok_no _ _ .Colon _ _ e hnC)
 
 end
 

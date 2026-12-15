@@ -3,14 +3,14 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem ta_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem ta_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .type_alias seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hL : ListSpec st toks src .type_params type_param.parse_type_params x)
-    (hE : RuleSpec st toks src .expression expression.parse_expression x) :
-    AltSpec st toks src seeds pos taBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n typeAliasAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .type_alias pos.val nodes (.alt 0 t) hit) := by
+    (hL : ListSpec toks src .type_params type_param.parse_type_params x)
+    (hE : RuleSpec toks src .expression expression.parse_expression x) :
+    AltSpec toks src seeds pos taBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n typeAliasAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .type_alias pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold taBody
@@ -50,35 +50,35 @@ theorem ta_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice
           step*
           obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
           exact ⟨g1, g2, trivial, trivial, trivial,
-            lift_soft st _ _ _ _ _ _ _ hsoft (lift_tok st _ _ _ _ _ _ _ hk1'
-              (olc_err st toks src _ _ _ _ hf _ _ _ _ g6))⟩
+            lift_soft _ _ _ _ _ _ _ hsoft (lift_tok _ _ _ _ _ _ _ hk1'
+              (olc_err toks src _ _ _ _ hf _ _ _ _ g6))⟩
       | Continue val1 =>
         simp only [unbranch] at hcf1
         subst hcf1
         cases val1 with
         | none =>
           simp only [bind_ok]
-          step with ta_tail_alt st toks src seeds hr s s1 pos i i1 x f hf hfit he hi (by scalar_tac)
+          step with ta_tail_alt toks src seeds hr s s1 pos i i1 x f hf hfit he hi (by scalar_tac)
             (by scalar_tac) hp hE (alloc.vec.Vec.new tree.NodeId) [] (.opt none)
-            (fun q e ev => (type_alias_actions st _ pos.val q pos.val i.val e ev).1) g1 g2
+            (fun q e ev => (type_alias_actions _ pos.val q pos.val i.val e ev).1) g1 g2
             (by rw [g2.1]; exact hml) g5 g7 (by simp [alloc.vec.Vec.new]; exact MeansAll.nil _)
             as ⟨r2, s2, tp⟩
           obtain ⟨t1, t2, t3, t4, t5, t6⟩ := tp
           rw [hi, hi1'] at t6
-          exact ⟨t1, t2, t3, t4, t5, lift_soft st _ _ _ _ _ _ _ hsoft (lift_tok st _ _ _ _ _ _ _ hk1'
-            (lift_optref_miss st _ _ _ _ _ _ _ (ev_run g6) t6))⟩
+          exact ⟨t1, t2, t3, t4, t5, lift_soft _ _ _ _ _ _ _ hsoft (lift_tok _ _ _ _ _ _ _ hk1'
+            (lift_optref_miss _ _ _ _ _ _ _ (ev_run g6) t6))⟩
         | some hit =>
           simp only [bind_ok]
           obtain ⟨vs, hsa, hmv⟩ := g6
           obtain ⟨h31, h32, h33, h34⟩ := g3
-          step with ta_tail_alt st toks src seeds hr s s1 pos i hit.«end» x f hf hfit he hi
+          step with ta_tail_alt toks src seeds hr s s1 pos i hit.«end» x f hf hfit he hi
             (by scalar_tac) h32 hp hE hit.value vs (.opt (some (.val (.nodes vs))))
-            (fun q e ev => (type_alias_actions st _ pos.val q pos.val i.val e ev).2 vs) g1 g2
+            (fun q e ev => (type_alias_actions _ pos.val q pos.val i.val e ev).2 vs) g1 g2
             (by rw [g2.1]; exact hml) g5 g7 hmv as ⟨r2, s2, tp⟩
           obtain ⟨t1, t2, t3, t4, t5, t6⟩ := tp
           rw [hi] at t6
-          exact ⟨t1, t2, t3, t4, t5, lift_soft st _ _ _ _ _ _ _ hsoft (lift_tok st _ _ _ _ _ _ _ hk1'
-            (lift_optref_hit st _ _ _ _ _ _ _ _ _ (ev_run hsa) t6))⟩
+          exact ⟨t1, t2, t3, t4, t5, lift_soft _ _ _ _ _ _ _ hsoft (lift_tok _ _ _ _ _ _ _ hk1'
+            (lift_optref_hit _ _ _ _ _ _ _ _ _ (ev_run hsa) t6))⟩
     · rename_i hb1t
       have hk1 := kindAt_of_not_at toks s i.val .Name ht (fun h => hb1t (hb1.mpr h))
       have hk1' : Spec.kindAt (specToks toks) (pos.val + 1) ≠ some .Name := by
@@ -97,26 +97,26 @@ theorem ta_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [typeAliasAlt, cx_seq, SQ_soft, hsoft])⟩
 
-theorem ta_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
-    (x : Usize) (hL : ListSpec st toks src .type_params type_param.parse_type_params x)
-    (hE : RuleSpec st toks src .expression expression.parse_expression x) :
-    RawSpec st toks src .type_alias taBody x := by
+theorem ta_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
+    (x : Usize) (hL : ListSpec toks src .type_params type_param.parse_type_params x)
+    (hE : RuleSpec toks src .expression expression.parse_expression x) :
+    RawSpec toks src .type_alias taBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .type_alias _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (ta_alt st toks src seeds pos x _ (by scalar_tac) hfit he hp hr hL hE))
-  rw [chain_run st _ _ .type_alias pos.val [] typeAliasAlt (type_alias_not_leftRec st)
-    (type_alias_body st) n]
+  refine raw_of_alt toks src seeds .type_alias _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (ta_alt toks src seeds pos x _ (by scalar_tac) hfit he hp hr hL hE))
+  rw [chain_run _ _ .type_alias pos.val [] typeAliasAlt (type_alias_not_leftRec)
+    (type_alias_body) n]
   rfl
 
-theorem parse_type_alias_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_type_alias_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hL : ∀ c, c.val + 1 = b.val →
-      ListSpec st toks src .type_params type_param.parse_type_params c)
-    (hE : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .expression expression.parse_expression c) :
-    RuleSpec st toks src .type_alias statement.parse_type_alias b := by
+      ListSpec toks src .type_params type_param.parse_type_params c)
+    (hE : ∀ c, c.val + 1 = b.val → RuleSpec toks src .expression expression.parse_expression c) :
+    RuleSpec toks src .type_alias statement.parse_type_alias b := by
   rw [parse_type_alias_eq]
-  exact desc_rule_step st toks src .type_alias taBody b
-    (fun c hc => ta_raw_step st toks src hr c (hL c hc) (hE c hc))
+  exact desc_rule_step toks src .type_alias taBody b
+    (fun c hc => ta_raw_step toks src hr c (hL c hc) (hE c hc))
 
 end seedbed_python.parser

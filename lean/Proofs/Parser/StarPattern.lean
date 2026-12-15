@@ -72,36 +72,36 @@ theorem star_pattern_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
   unfold memo_dispatch
   rfl
 
-theorem star_pattern_body (st : Spec.Stubs) : (Spec.grammar st).body .star_pattern =
+theorem star_pattern_body : Spec.pythonGrammar.body .star_pattern =
     .choice ([preAlt .Star .pattern_capture_target] ++ [preAlt .Star .wildcard_pattern]) := rfl
 
-theorem star_pattern_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .star_pattern = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem star_pattern_not_leftRec :
+    Spec.pythonGrammar.leftRec .star_pattern = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem star_capture_action (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q : Nat)
+theorem star_capture_action (src : List Nat) (toks : List Spec.Tok) (p q : Nat)
     (c : Spec.ExprContext) (nm : Spec.Span) (i : Nat) :
-    (Spec.grammar st).action src toks .star_pattern p q
+    Spec.pythonGrammar.action src toks .star_pattern p q
       (.alt 0 (.seq [.tok i, .val (.node (.name c nm))])) =
       .node (.matchStar (some nm) (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.starPatternAction]
 
-theorem star_wildcard_action (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p q i : Nat)
+theorem star_wildcard_action (src : List Nat) (toks : List Spec.Tok) (p q i : Nat)
     (v : Spec.Value) :
-    (Spec.grammar st).action src toks .star_pattern p q (.alt 1 (.seq [.tok i, .val v])) =
+    Spec.pythonGrammar.action src toks .star_pattern p q (.alt 1 (.seq [.tok i, .val v])) =
       .node (.matchStar none (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.starPatternAction]
 
-theorem star_capture_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem star_capture_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2)
     (hfit : SeedsFit .star_pattern seeds pos.val) (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length)
-    (hT : RuleSpec st toks src .pattern_capture_target pattern.parse_pattern_capture_target y) :
-    AltSpec st toks src seeds pos starCaptureBody y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt .Star .pattern_capture_target)) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .star_pattern pos.val nodes
+    (hT : RuleSpec toks src .pattern_capture_target pattern.parse_pattern_capture_target y) :
+    AltSpec toks src seeds pos starCaptureBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt .Star .pattern_capture_target)) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .star_pattern pos.val nodes
         (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
@@ -117,13 +117,13 @@ theorem star_capture_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
       (by rw [hi1]; exact next_lt_at he ht hlt hkk hk.ne_eof) hml hm hms as ⟨r1, s1, h1⟩
     obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
     rw [hi1] at g6
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n
         (preAlt .Star .pattern_capture_target)) =
-        fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] (pos.val + 1)
+        fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] (pos.val + 1)
           .pattern_capture_target).bind (tailRes (fun tr => .seq [.tok pos.val, tr])) :=
-      funext (fun n => preAlt_yes st _ _ pos.val n .Star .pattern_capture_target hk')
+      funext (fun n => preAlt_yes _ _ pos.val n .Star .pattern_capture_target hk')
     have hA := agree_tail (k := fun tr => .seq [.tok pos.val, tr]) (Q' := fun _ _ => True)
-      (agree_of_agrees (agrees_fuel_le st _ _ .pattern_capture_target _ _ hf _ g6)
+      (agree_of_agrees (agrees_fuel_le _ _ .pattern_capture_target _ _ hf _ g6)
         (Q := fun _ _ => True) (fun _ _ _ => trivial))
       (fun _ _ _ => trivial)
     rw [← hF] at hA
@@ -152,7 +152,7 @@ theorem star_capture_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
         simp only []
         obtain ⟨v1, hsa1, hmv1⟩ := g6
         obtain ⟨h31, h32, h33⟩ := g3
-        obtain ⟨hend, hv⟩ := pt_inv st _ _ (pos.val + 1) target.«end».val v1 hsa1
+        obtain ⟨hend, hv⟩ := pt_inv _ _ (pos.val + 1) target.«end».val v1 hsa1
         step as ⟨i2, hi2⟩
         have hi2' : i2.val = pos.val + 1 := by rw [hi2, hend]; simp
         have hpl1 : i2.val < s1.tokens.val.length := by
@@ -177,58 +177,58 @@ theorem star_capture_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
           · rw [hF]
             exact eventually_bind (ev_run hsa1) (eventually_const (fun _ => rfl))
           · rw [hv]
-            exact star_capture_action st _ _ _ _ _ _ _
+            exact star_capture_action _ _ _ _ _ _ _
           · rw [extra_range toks pos.val target.«end».val hpl hel hs0 hs2, hn, ← hnm']
             exact match_star_means (viewOf s1) id nm _ hid
   · rename_i hb
     step*
     obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n =>
-      preAlt_no st _ _ _ n .Star .pattern_capture_target
+      preAlt_no _ _ _ n .Star .pattern_capture_target
         (kindAt_of_not_at toks s pos.val .Star ht (fun h => hb (hbb.mpr h))))⟩
 
-theorem star_wildcard_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem star_wildcard_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2)
     (hfit : SeedsFit .star_pattern seeds pos.val) (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length)
-    (hT : RuleSpec st toks src .wildcard_pattern pattern.parse_wildcard_pattern y) :
-    AltSpec st toks src seeds pos starWildcardBody y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (preAlt .Star .wildcard_pattern)) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .star_pattern pos.val nodes
+    (hT : RuleSpec toks src .wildcard_pattern pattern.parse_wildcard_pattern y) :
+    AltSpec toks src seeds pos starWildcardBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (preAlt .Star .wildcard_pattern)) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .star_pattern pos.val nodes
         (.alt 1 t) hit) :=
-  prefix_alt st toks src seeds .star_pattern .wildcard_pattern 1 pattern.parse_wildcard_pattern .Star
+  prefix_alt toks src seeds .star_pattern .wildcard_pattern 1 pattern.parse_wildcard_pattern .Star
     (fun _ => .Pattern (.MatchStar none)) (fun _ sp => .matchStar none sp) pos y f (Or.inl rfl)
     (fun l id operand range v hid hv => match_star_none_means l id operand range v hid hv)
-    (fun q _ => star_wildcard_action st _ _ pos.val q _ _)
+    (fun q _ => star_wildcard_action _ _ pos.val q _ _)
     hfit he hr hp hf hT
 
-theorem star_pattern_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem star_pattern_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hC : RuleSpec st toks src .pattern_capture_target pattern.parse_pattern_capture_target x)
-    (hW : RuleSpec st toks src .wildcard_pattern pattern.parse_wildcard_pattern x) :
-    RawSpec st toks src .star_pattern pattern.star_pattern_raw x := by
+    (hC : RuleSpec toks src .pattern_capture_target pattern.parse_pattern_capture_target x)
+    (hW : RuleSpec toks src .wildcard_pattern pattern.parse_wildcard_pattern x) :
+    RawSpec toks src .star_pattern pattern.star_pattern_raw x := by
   intro seeds s pos he hfit hg hp hml hm hms
   rw [star_pattern_raw_eq]
   unfold starPatternBody
-  refine raw_of_alt st toks src seeds .star_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
-    (orElse_spec st toks src seeds pos x starCaptureBody _ _ _ ((x.val + 1) / 2 - 1) 0 _
-      (cx_mono st (specSrc src) (specToks toks) pos.val (preAlt .Star .pattern_capture_target))
-      (star_capture_alt st toks src seeds pos x _ (by scalar_tac) hfit he hr hp hC)
-      (last_spec st toks src seeds pos x _ _ _ 1 _
-        (star_wildcard_alt st toks src seeds pos x _ (by scalar_tac) hfit he hr hp hW)))
-  rw [chain_run st _ _ .star_pattern pos.val [preAlt .Star .pattern_capture_target]
-    (preAlt .Star .wildcard_pattern) (star_pattern_not_leftRec st) (star_pattern_body st) n]
+  refine raw_of_alt toks src seeds .star_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
+    (orElse_spec toks src seeds pos x starCaptureBody _ _ _ ((x.val + 1) / 2 - 1) 0 _
+      (cx_mono (specSrc src) (specToks toks) pos.val (preAlt .Star .pattern_capture_target))
+      (star_capture_alt toks src seeds pos x _ (by scalar_tac) hfit he hr hp hC)
+      (last_spec toks src seeds pos x _ _ _ 1 _
+        (star_wildcard_alt toks src seeds pos x _ (by scalar_tac) hfit he hr hp hW)))
+  rw [chain_run _ _ .star_pattern pos.val [preAlt .Star .pattern_capture_target]
+    (preAlt .Star .wildcard_pattern) (star_pattern_not_leftRec) (star_pattern_body) n]
   rfl
 
-theorem parse_star_pattern_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_star_pattern_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hC : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .pattern_capture_target pattern.parse_pattern_capture_target c)
+      RuleSpec toks src .pattern_capture_target pattern.parse_pattern_capture_target c)
     (hW : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .wildcard_pattern pattern.parse_wildcard_pattern c) :
-    RuleSpec st toks src .star_pattern pattern.parse_star_pattern b := by
+      RuleSpec toks src .wildcard_pattern pattern.parse_wildcard_pattern c) :
+    RuleSpec toks src .star_pattern pattern.parse_star_pattern b := by
   rw [parse_star_pattern_eq]
-  exact memo_rule_step st toks src .StarPattern pattern.star_pattern_raw star_pattern_dispatch_eq b
-    (fun c hc => star_pattern_raw_step st toks src hr c (hC c hc) (hW c hc))
+  exact memo_rule_step toks src .StarPattern pattern.star_pattern_raw star_pattern_dispatch_eq b
+    (fun c hc => star_pattern_raw_step toks src hr c (hC c hc) (hW c hc))
 
 end seedbed_python.parser

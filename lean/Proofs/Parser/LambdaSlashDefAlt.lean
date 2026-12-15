@@ -55,24 +55,24 @@ theorem slash_with_default_then_eq (src : Slice U8) (s : Parser) (pos b : Usize)
   unfold lambda.slash_with_default_then slashDefThen
   rfl
 
-theorem slash_def_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem slash_def_then_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (i : Nat) (follow : lambda.Follow) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2)
     (hr : Room toks) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hfitA : ∀ e : Nat, pos.val ≤ e → SeedsFit .lambda_param_no_default seeds e)
     (hfitB : ∀ e : Nat, pos.val ≤ e → SeedsFit .lambda_param_with_default seeds e)
-    (hact : ∀ q a b e1 e2, (Spec.grammar st).action (specSrc src) (specToks toks)
+    (hact : ∀ q a b e1 e2, Spec.pythonGrammar.action (specSrc src) (specToks toks)
       .lambda_slash_with_default pos.val q
       (.alt i (.seq [.list a, .list b, .tok e1, followTail follow e2])) =
         .slashDefaults (Spec.nodesOf a) (Spec.pairsOf b))
-    (hN : RuleSpec st toks src .lambda_param_no_default lambda.parse_lambda_param_no_default x)
-    (hW : SpecG st toks src .lambda_param_with_default lambda.parse_lambda_param_with_default x) :
-    AltSpecG st toks src seeds pos (slashDefThen follow) x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (slashDefAlt follow)) f
-      (fun nodes t hit => ActQG st (specSrc src) (specToks toks) .lambda_slash_with_default pos.val nodes
+    (hN : RuleSpec toks src .lambda_param_no_default lambda.parse_lambda_param_no_default x)
+    (hW : SpecG toks src .lambda_param_with_default lambda.parse_lambda_param_with_default x) :
+    AltSpecG toks src seeds pos (slashDefThen follow) x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (slashDefAlt follow)) f
+      (fun nodes t hit => ActQG (specSrc src) (specToks toks) .lambda_slash_with_default pos.val nodes
         (.alt i t) hit) := by
   intro s hg hml hm hms
   unfold slashDefThen lambda.repeat_param_no_default
-  step with repeat_nd_loop_step st toks src seeds hr he x f pos hf hfitA hN
+  step with repeat_nd_loop_step toks src seeds hr he x f pos hf hfitA hN
     (toks.val.length - pos.val + 1) s ⟨alloc.vec.Vec.new tree.NodeId, pos⟩ [] (by simp only []; scalar_tac)
     (Nat.le_refl _) hp (by unfold SeqL; simp [alloc.vec.Vec.new]; scalar_tac) hg hml hm hms
     as ⟨r1, s1, g1, g2, g3⟩
@@ -88,8 +88,8 @@ theorem slash_def_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
       cases e with
-      | InvalidSyntax o => exact sdef_error_A st src toks follow _ g3
-      | TooDeep o => exact sdef_none_A st src toks follow _ _ g3
+      | InvalidSyntax o => exact sdef_error_A src toks follow _ g3
+      | TooDeep o => exact sdef_none_A src toks follow _ _ g3
       | TooLarge => exact g3
   | Continue q =>
     simp only [unbranch] at hcf
@@ -104,7 +104,7 @@ theorem slash_def_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
       · rw [h]; exact hp
       · exact solidEnd_lt he h
     unfold lambda.repeat_param_with_default
-    step with repeat_wd_loop_step st toks src seeds hr he x f q.«end» hf
+    step with repeat_wd_loop_step toks src seeds hr he x f q.«end» hf
       (fun e he' => hfitB e (by scalar_tac)) hW
       (toks.val.length - q.«end».val + 1) s1 ⟨alloc.vec.Vec.new NameDefaultPair, q.«end»⟩ []
       (by simp only []; scalar_tac) (Nat.le_refl _) hqlt
@@ -122,8 +122,8 @@ theorem slash_def_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
         subst_vars
         refine ⟨d1, g2.trans d2, trivial, trivial, trivial, ?_⟩
         cases e with
-        | InvalidSyntax o => exact sdef_error_B st src toks follow _ _ _ c10 d3
-        | TooDeep o => exact sdef_none_B st src toks follow _ _ _ _ c10 d3
+        | InvalidSyntax o => exact sdef_error_B src toks follow _ _ _ c10 d3
+        | TooDeep o => exact sdef_none_B src toks follow _ _ _ _ c10 d3
         | TooLarge => exact d3
     | Continue q1 =>
       simp only [unbranch] at hcf1
@@ -144,7 +144,7 @@ theorem slash_def_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
           exact absurd this (Nat.lt_irrefl _)
         subst hacc
         exact ⟨d1, g2.trans d2, trivial, trivial, ⟨e4, e5⟩,
-          sdef_fail_empty st src toks follow _ _ _ _ c10 (by simpa [hend] using e10)⟩
+          sdef_fail_empty src toks follow _ _ _ _ c10 (by simpa [hend] using e10)⟩
       · simp only [hend, ↓reduceIte]
         obtain ⟨b', rest, hacc⟩ : ∃ b' rest, accB = b' :: rest := by
           cases accB with
@@ -158,7 +158,7 @@ theorem slash_def_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
         have hq1lt : q1.«end».val < toks.val.length := solidEnd_lt he hsol
         have hmA : MeansAll (viewOf s2) ids (Spec.nodesOf acc') := c7.meansAll.grow d2.2
         have hmB : MeansPairs (viewOf s2) idsB (Spec.pairsOf (b' :: rest)) := e7.means
-        have e10' : IterAns (StepN st src toks .lambda_param_with_default) toks.val.length []
+        have e10' : IterAns (StepN src toks .lambda_param_with_default) toks.val.length []
             q.«end».val (.ok (.list (b' :: rest)) q1.«end».val) := by simpa using e10
         have ht1 : s2.tokens = toks := d1.1
         step with at_kind_spec s2 q1.«end» .Slash
@@ -223,7 +223,7 @@ theorem slash_def_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
                   simpa [ht1] using hkk
                 simp [hkk', Spec.isLayoutKind]
             · simp only [hi2']
-              exact sdef_ok st src toks follow _ _ _ acc' b' rest c10 e10' hk' hk2
+              exact sdef_ok src toks follow _ _ _ acc' b' rest c10 e10' hk' hk2
             · show MeansAll _ q.items.val _
               rw [c6]; exact hmA
             · show MeansPairs _ q1.items.val _
@@ -234,12 +234,12 @@ theorem slash_def_then_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
             step*
             obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit SlashWithDefault))›
             exact ⟨d1, g2.trans d2, trivial, trivial, ⟨e4, e5⟩,
-              sdef_fail_follow st src toks follow _ _ _ acc' b' rest c10 e10' hk' hk2⟩
+              sdef_fail_follow src toks follow _ _ _ acc' b' rest c10 e10' hk' hk2⟩
         · rename_i hb
           have hk' := kindAt_of_not_at _ s2 q1.«end».val .Slash ht1 (fun h => hb (hbb.mpr h))
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit SlashWithDefault))›
           exact ⟨d1, g2.trans d2, trivial, trivial, ⟨e4, e5⟩,
-            sdef_fail_slash st src toks follow _ _ _ acc' b' rest c10 e10' hk'⟩
+            sdef_fail_slash src toks follow _ _ _ acc' b' rest c10 e10' hk'⟩
 
 end seedbed_python.parser

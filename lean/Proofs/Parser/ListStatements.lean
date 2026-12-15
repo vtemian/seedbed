@@ -29,28 +29,28 @@ theorem parse_statements_eq : statement.parse_statements = viaDescendL statement
   unfold statement.parse_statements viaDescendL statementsBody
   rfl
 
-theorem statements_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p : Nat) :
-    ∀ q items, (Spec.grammar st).action src toks .statements p q (.alt 0 (.seq [.list items])) =
+theorem statements_actions (toks : List Spec.Tok) (p : Nat) :
+    ∀ q items, Spec.pythonGrammar.action src toks .statements p q (.alt 0 (.seq [.list items])) =
       .nodes (Spec.flatten items) := by
   intro q items
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.statementsAction]
+  simp [grammar_action, Spec.spineAction, Spec.statementsAction]
 
-theorem statements_body (st : Spec.Stubs) : (Spec.grammar st).body .statements =
+theorem statements_body : Spec.pythonGrammar.body .statements =
     .choice ([] ++ [statementsAlt]) := rfl
 
-theorem statements_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .statements = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem statements_not_leftRec : Spec.pythonGrammar.leftRec .statements = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem statements_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem statements_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hr : Room toks) (he : EndsEof toks)
     (hp : pos.val < toks.val.length) (hfit : SeedsFit .statements seeds pos.val)
-    (hP : ListSpec st toks src .statement statement.parse_statement x) :
-    AltSpecV st toks src seeds pos statementsBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n statementsAlt) f
-      (fun nodes t hit => ActQL st (specSrc src) (specToks toks) .statements pos.val nodes (.alt 0 t) hit) := by
+    (hP : ListSpec toks src .statement statement.parse_statement x) :
+    AltSpecV toks src seeds pos statementsBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n statementsAlt) f
+      (fun nodes t hit => ActQL (specSrc src) (specToks toks) .statements pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   unfold statementsBody statement.repeat_statement
-  step with repeat_statement_loop_step st toks src seeds hr he x f pos hf
+  step with repeat_statement_loop_step toks src seeds hr he x f pos hf
     (fun e he' => by
       rcases Nat.eq_or_lt_of_le he' with h | h
       · rw [← h]; exact SeedsFit.lower (rule' := .statement) hfit (by decide)
@@ -69,8 +69,8 @@ theorem statements_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
       cases e with
-      | InvalidSyntax o => exact plusN_error st src toks _ _ _ g3
-      | TooDeep o => exact plusN_none st src toks _ _ _ _ g3
+      | InvalidSyntax o => exact plusN_error src toks _ _ _ g3
+      | TooDeep o => exact plusN_none src toks _ _ _ _ g3
       | TooLarge => exact g3
   | Continue q =>
     simp only [unbranch] at hcf
@@ -90,7 +90,7 @@ theorem statements_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
         rw [hend] at this
         exact absurd this (Nat.lt_irrefl _)
       subst hacc
-      exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, plusN_fail st src toks _ _ _ _ (by simpa using c10)⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨c4, c5⟩, plusN_fail src toks _ _ _ _ (by simpa using c10)⟩
     · have hne := hend
       simp only [hend, ↓reduceIte]
       step*
@@ -103,32 +103,32 @@ theorem statements_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src
       have hmeans := c7.meansAll
       rw [← c6] at hmeans
       refine ⟨g1, g2, ⟨by scalar_tac, c1.2, Or.inl (by have := c1.1; rw [c6]; scalar_tac), ?_⟩,
-        ?_, ⟨c4, c5⟩, ⟨.seq [.list (a' :: rest)], plusN_ok st src toks _ _ _ _ a' rest (by simpa using c10),
-          Spec.flatten (a' :: rest), statements_actions st _ _ _ _, ?_⟩⟩
+        ?_, ⟨c4, c5⟩, ⟨.seq [.list (a' :: rest)], plusN_ok src toks _ _ _ _ a' rest (by simpa using c10),
+          Spec.flatten (a' :: rest), statements_actions _ _ _ _, ?_⟩⟩
       · exact fun id hid => by simpa [viewOf, treeView] using MeansAll.lt hmeans id hid
       · rcases c3 with h | h
         · exact absurd (by scalar_tac) hne
         · exact h
       · exact hmeans
 
-theorem statements_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem statements_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hP : ListSpec st toks src .statement statement.parse_statement x) :
-    RawSpecL st toks src .statements statementsBody x := by
+    (hP : ListSpec toks src .statement statement.parse_statement x) :
+    RawSpecL toks src .statements statementsBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_altV st toks src seeds .statements _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_specV st toks src seeds pos x _ _ _ 0 _
-      (statements_alt st toks src seeds pos x _ (by scalar_tac) hr he hp hfit hP))
-  rw [chain_run st _ _ .statements pos.val [] statementsAlt (statements_not_leftRec st)
-    (statements_body st) n]
+  refine raw_of_altV toks src seeds .statements _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_specV toks src seeds pos x _ _ _ 0 _
+      (statements_alt toks src seeds pos x _ (by scalar_tac) hr he hp hfit hP))
+  rw [chain_run _ _ .statements pos.val [] statementsAlt (statements_not_leftRec)
+    (statements_body) n]
   rfl
 
-theorem parse_statements_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_statements_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hS : ∀ c, c.val + 1 = b.val → ListSpec st toks src .statement statement.parse_statement c) :
-    ListSpec st toks src .statements statement.parse_statements b := by
+    (hS : ∀ c, c.val + 1 = b.val → ListSpec toks src .statement statement.parse_statement c) :
+    ListSpec toks src .statements statement.parse_statements b := by
   rw [parse_statements_eq]
-  exact desc_list_step st toks src .statements statementsBody b
-    (fun c hc => statements_raw_step st toks src hr c (hS c hc))
+  exact desc_list_step toks src .statements statementsBody b
+    (fun c hc => statements_raw_step toks src hr c (hS c hc))
 
 end seedbed_python.parser

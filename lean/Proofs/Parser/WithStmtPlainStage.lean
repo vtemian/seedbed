@@ -9,13 +9,13 @@ def WcHit (toks : alloc.vec.Vec token.Token) (q : Usize) :
   | .Ok none => True
   | .Err _ => True
 
-def FbF (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (fl : compound.Flavor) (c q : Nat) :
+def FbF (src : List Nat) (toks : List Spec.Tok) (fl : compound.Flavor) (c q : Nat) :
     Nat → Option (Spec.Res Spec.Value) :=
-  fun n => SQ st src toks n (plHead plTailL) (forPre fl c) q
+  fun n => SQ src toks n (plHead plTailL) (forPre fl c) q
 
-def FaF (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (fl : compound.Flavor) (c q : Nat) :
+def FaF (src : List Nat) (toks : List Spec.Tok) (fl : compound.Flavor) (c q : Nat) :
     Nat → Option (Spec.Res Spec.Value) :=
-  fun n => SQ st src toks n (parHead (parTailL fl)) (forPre fl c) q
+  fun n => SQ src toks n (parHead (parTailL fl)) (forPre fl c) q
 
 def plainStageM (tried : Option Usize) (source : Slice U8) (state1 : Parser) (pos budget : Usize) :
     Result (core.result.Result (Option (Hit compound.WithClauses)) error.ParseError × Parser) := do
@@ -64,24 +64,24 @@ theorem block_was_tried_spec (tried : Option Usize) (e : Usize) :
   | none => simp
   | some t => simp
 
-theorem plain_stage_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem plain_stage_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (hr : Room toks) (he : EndsEof toks) (y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (fl : compound.Flavor)
     (c : Nat) (q : Usize) (hcq : c < q.val) (hfit : SeedsFit .with_stmt seeds c)
     (hp : q.val < toks.val.length)
-    (hW : RuleSpec st toks src .with_item compound.parse_with_item y)
-    (hB : ListSpec st toks src .block compound.parse_block y)
+    (hW : RuleSpec toks src .with_item compound.parse_with_item y)
+    (hB : ListSpec toks src .block compound.parse_block y)
     (tried : Option Usize)
-    (htried : ∀ t, tried = some t → SpecAns st (specSrc src) (specToks toks) .block t.val .noMatch)
+    (htried : ∀ t, tried = some t → SpecAns (specSrc src) (specToks toks) .block t.val .noMatch)
     (s1 : Parser) (hg : Good toks s1) (hml : s1.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s1) s1.memo.val)
     (hms : MemoSolid toks s1.memo.val) :
     plainStageM tried src s1 q y ⦃ r s' => Good toks s' ∧ Grow s1 s' ∧ WcHit toks q r ∧
-      IfOk r (MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
         MemoSolid toks s'.memo.val) ∧
-      AgreeG (FbF st (specSrc src) (specToks toks) fl c q.val) f
-        (QW st (specSrc src) (specToks toks) fl (viewOf s') (parIdx fl + 1)) (viewOf s').Big r ⦄ := by
+      AgreeG (FbF (specSrc src) (specToks toks) fl c q.val) f
+        (QW (specSrc src) (specToks toks) fl (viewOf s') (parIdx fl + 1)) (viewOf s').Big r ⦄ := by
   unfold plainStageM
-  step with plain_head_spec st toks src seeds hr he y f hf q (SeedsFit.later hfit hcq) hp hW s1 hg hml hm hms
+  step with plain_head_spec toks src seeds hr he y f hf q (SeedsFit.later hfit hcq) hp hW s1 hg hml hm hms
     as ⟨r1, s2, g1, g2, g3, g4, g5⟩
   step as ⟨cf, hcf⟩
   cases cf with
@@ -115,20 +115,20 @@ theorem plain_stage_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
       split
       · rename_i hbt
         have h' := hb hbt
-        have hns : SpecAns st (specSrc src) (specToks toks) .block head.«end».val .noMatch := by
+        have hns : SpecAns (specSrc src) (specToks toks) .block head.«end».val .noMatch := by
           exact htried _ h'
         step*
         subst_vars
         exact ⟨g1, g2, trivial, ⟨g4.1, g4.2⟩,
-          hI plTailL (forPre fl c) _ (tail_fail st _ _ plTailL plTailA
-            (fun n acc e => sq_tailN st _ _ n acc e) _ _ hns)⟩
+          hI plTailL (forPre fl c) _ (tail_fail _ _ plTailL plTailA
+            (fun n acc e => sq_tailN _ _ n acc e) _ _ hns)⟩
       · rename_i hbt
         have hlt := notEof_lt he gh2
         step with hB seeds s2 head.«end» he (SeedsFit.later hfit (by scalar_tac)) g1 hlt
           (by rw [g2.1]; exact hml) g4.1 g4.2 as ⟨r2, s3, h2⟩
         obtain ⟨b1, b2, b3, b4, b5, b6, b7⟩ := h2
-        have hS := stage_block st (specSrc src) (specToks toks) plHead plTailL plTailA
-          (fun n acc e => sq_tailN st _ _ n acc e) (forPre fl c) [.list L, .tok a3] q.val head.«end».val f
+        have hS := stage_block (specSrc src) (specToks toks) plHead plTailL plTailA
+          (fun n acc e => sq_tailN _ _ n acc e) (forPre fl c) [.list L, .tok a3] q.val head.«end».val f
           (y.val / 2) hf (fun rest acc x h => hI rest acc x h) (fun rest acc h => hIn rest acc h) (viewOf s3) r2 b6
         step as ⟨cf2, hcf2⟩
         cases cf2 with
@@ -141,9 +141,9 @@ theorem plain_stage_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
             step*
             subst_vars
             refine ⟨b1, g2.trans b2, trivial, trivial, ?_⟩
-            exact agreeG_of_stage st (specSrc src) (specToks toks) head _ hS
+            exact agreeG_of_stage (specSrc src) (specToks toks) head _ hS
               (fun bs body hmb => ⟨Spec.nodesOf L, bs, hmL.grow b2.2, hmb,
-                fun p e => with_pl_action st _ _ fl c a3 L bs p e⟩) (by simp)
+                fun p e => with_pl_action _ _ fl c a3 L bs p e⟩) (by simp)
         | Continue val2 =>
           simp only [unbranch] at hcf2
           subst hcf2
@@ -160,8 +160,8 @@ theorem plain_stage_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (s
             refine ⟨b1, g2.trans b2, ⟨?_, b4⟩, ⟨b5, b7⟩, ?_⟩
             · have := b3.1
               scalar_tac
-            · exact agreeG_of_stage st (specSrc src) (specToks toks) head _ hS
+            · exact agreeG_of_stage (specSrc src) (specToks toks) head _ hS
                 (fun bs body hmb => ⟨Spec.nodesOf L, bs, hmL.grow b2.2, hmb,
-                  fun p e => with_pl_action st _ _ fl c a3 L bs p e⟩) (by simp)
+                  fun p e => with_pl_action _ _ fl c a3 L bs p e⟩) (by simp)
 
 end seedbed_python.parser

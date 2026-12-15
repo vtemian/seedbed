@@ -41,24 +41,24 @@ theorem handler_means (l : View) (id : tree.NodeId) (t : Option tree.NodeId)
     List.getElem?_cons_zero, hsb, Option.bind_some, ht', hb']
   rfl
 
-theorem handler_body_agree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem handler_body_agree (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (he : EndsEof toks) (R : Spec.Rule) (pos x : Usize) (f : Nat)
     (hf : f ≤ x.val / 2) (t : Option tree.NodeId) (nm : Option text.TextRange) (q : Usize)
     (hfitB : SeedsFit .block seeds q.val) (hq : q.val < toks.val.length) (hpq : pos.val < q.val)
     (tv : Option Spec.Node) (nv : Option Spec.Span) (hnm : nm.map specSpan = nv)
-    (hB : ListSpec st toks src .block compound.parse_block x)
+    (hB : ListSpec toks src .block compound.parse_block x)
     (acc : List (Spec.PTree Spec.Value)) (i : Nat)
     (hact : ∀ (bs : List Spec.Node) (p e : Nat),
-      (Spec.grammar st).action (specSrc src) (specToks toks) R p e
+      Spec.pythonGrammar.action (specSrc src) (specToks toks) R p e
         (.alt i (.seq (acc ++ [.val (.nodes bs)]))) =
         .node (.exceptHandler tv nv bs (Spec.extra (specToks toks) p e)))
     (s : Parser) (hg : Good toks s) (hml : s.memo.val.length = toks.val.length)
-    (hm : MemoCorrect st (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
     (hms : MemoSolid toks s.memo.val) (hmt : MeansOpt (viewOf s) t tv) :
     compound.handler_body src s pos x (t, nm, q) ⦃ r s' =>
-      AltPostS st toks src seeds pos
-        (fun n => SQ st (specSrc src) (specToks toks) n [.ref .block] acc q.val) f
-        (fun nodes tr hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i tr) hit)
+      AltPostS toks src seeds pos
+        (fun n => SQ (specSrc src) (specToks toks) n [.ref .block] acc q.val) f
+        (fun nodes tr hit => ActQ (specSrc src) (specToks toks) R pos.val nodes (.alt i tr) hit)
         s r s' ⦄ := by
   unfold compound.handler_body
   step with hB seeds s q he hfitB hg hq hml hm hms as ⟨r1, s1, hh⟩
@@ -75,9 +75,9 @@ theorem handler_body_agree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
       refine ⟨c1, c2, trivial, trivial, trivial, ?_⟩
       cases e with
-      | InvalidSyntax o => exact ev_ref_error st _ _ .block _ _ _ (ev_run c6)
+      | InvalidSyntax o => exact ev_ref_error _ _ .block _ _ _ (ev_run c6)
       | TooDeep o =>
-        exact ev_ref_none st _ _ .block _ _ _ _ (run_none_of_parseRule (parseRule_none_le st _ _ hf c6))
+        exact ev_ref_none _ _ .block _ _ _ _ (run_none_of_parseRule (parseRule_none_le _ _ hf c6))
       | TooLarge => exact c6
   | Continue val =>
     simp only [unbranch] at hcf
@@ -87,7 +87,7 @@ theorem handler_body_agree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨c1, c2, trivial, trivial, ⟨c5, c7⟩, ev_ref_fail st _ _ .block _ _ _ (ev_run c6)⟩
+      exact ⟨c1, c2, trivial, trivial, ⟨c5, c7⟩, ev_ref_fail _ _ .block _ _ _ (ev_run c6)⟩
     | some body =>
       simp only []
       obtain ⟨bs, hsa, hmb⟩ := c6
@@ -125,7 +125,7 @@ theorem handler_body_agree (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) 
             show id.val < s4.arena.nodes.val.length
             rw [hid]
             scalar_tac
-          · exact ev_ref_ok st _ _ .block _ _ _ _ _ (ev_run hsa) (eventually_const (fun n => rfl))
+          · exact ev_ref_ok _ _ .block _ _ _ _ _ (ev_run hsa) (eventually_const (fun n => rfl))
           · refine ⟨.exceptHandler tv nv bs (Spec.extra (specToks toks) pos.val body.«end».val),
               hact bs _ _, ?_⟩
             obtain ⟨k1, hk1⟩ := hmt.grow (c2.trans d2).2

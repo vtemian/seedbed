@@ -99,91 +99,91 @@ theorem simple_stmt_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
   unfold memo_dispatch
   rfl
 
-theorem simple_stmt_body (st : Spec.Stubs) : (Spec.grammar st).body .simple_stmt =
+theorem simple_stmt_body : Spec.pythonGrammar.body .simple_stmt =
     .choice (simpleHead.map Prod.snd ++ [simpleLast.2]) := rfl
 
-theorem simple_stmt_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .simple_stmt = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem simple_stmt_not_leftRec : Spec.pythonGrammar.leftRec .simple_stmt = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem simple_stmt_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem simple_stmt_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
-    (hA : RuleSpec st toks src .assignment statement.parse_assignment x)
-    (hT : RuleSpec st toks src .type_alias statement.parse_type_alias x)
-    (hS : RuleSpec st toks src .star_expressions expression.parse_star_expressions x)
-    (hRet : RuleSpec st toks src .return_stmt statement.parse_return_stmt x)
-    (hImp : RuleSpec st toks src .import_stmt statement.parse_import_stmt x)
-    (hRai : RuleSpec st toks src .raise_stmt statement.parse_raise_stmt x)
-    (hPas : RuleSpec st toks src .pass_stmt statement.parse_pass_stmt x)
-    (hDel : RuleSpec st toks src .del_stmt statement.parse_del_stmt x)
-    (hYie : RuleSpec st toks src .yield_stmt statement.parse_yield_stmt x)
-    (hAss : RuleSpec st toks src .assert_stmt statement.parse_assert_stmt x)
-    (hBre : RuleSpec st toks src .break_stmt statement.parse_break_stmt x)
-    (hCon : RuleSpec st toks src .continue_stmt statement.parse_continue_stmt x)
-    (hGlo : RuleSpec st toks src .global_stmt statement.parse_global_stmt x)
-    (hNon : RuleSpec st toks src .nonlocal_stmt statement.parse_nonlocal_stmt x) :
-    RawSpec st toks src .simple_stmt statement.simple_stmt_raw x := by
+    (hA : RuleSpec toks src .assignment statement.parse_assignment x)
+    (hT : RuleSpec toks src .type_alias statement.parse_type_alias x)
+    (hS : RuleSpec toks src .star_expressions expression.parse_star_expressions x)
+    (hRet : RuleSpec toks src .return_stmt statement.parse_return_stmt x)
+    (hImp : RuleSpec toks src .import_stmt statement.parse_import_stmt x)
+    (hRai : RuleSpec toks src .raise_stmt statement.parse_raise_stmt x)
+    (hPas : RuleSpec toks src .pass_stmt statement.parse_pass_stmt x)
+    (hDel : RuleSpec toks src .del_stmt statement.parse_del_stmt x)
+    (hYie : RuleSpec toks src .yield_stmt statement.parse_yield_stmt x)
+    (hAss : RuleSpec toks src .assert_stmt statement.parse_assert_stmt x)
+    (hBre : RuleSpec toks src .break_stmt statement.parse_break_stmt x)
+    (hCon : RuleSpec toks src .continue_stmt statement.parse_continue_stmt x)
+    (hGlo : RuleSpec toks src .global_stmt statement.parse_global_stmt x)
+    (hNon : RuleSpec toks src .nonlocal_stmt statement.parse_nonlocal_stmt x) :
+    RawSpec toks src .simple_stmt statement.simple_stmt_raw x := by
   intro seeds s pos he hfit hg hp hml hm hms
   rw [simple_stmt_raw_eq]
   have hf : ((x.val + 1) / 2 - 1) ≤ x.val / 2 := by scalar_tac
   have hl : ∀ N, rank N < rank .simple_stmt → SeedsFit N seeds pos.val :=
     fun N hN => SeedsFit.lower hfit hN
-  have ha := simple_stmt_actions (src := specSrc src) st (specToks toks) pos.val
-  refine raw_of_alt st toks src seeds .simple_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
-    (altChain_spec st toks src seeds pos x _ (ActQ st (specSrc src) (specToks toks) .simple_stmt pos.val) simpleLast
+  have ha := simple_stmt_actions (src := specSrc src) (specToks toks) pos.val
+  refine raw_of_alt toks src seeds .simple_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
+    (altChain_spec toks src seeds pos x _ (ActQ (specSrc src) (specToks toks) .simple_stmt pos.val) simpleLast
       simpleHead 0 ?_ ?_)
-  · rw [chain_run st _ _ .simple_stmt pos.val (simpleHead.map Prod.snd) simpleLast.2
-      (simple_stmt_not_leftRec st) (simple_stmt_body st) n]
+  · rw [chain_run _ _ .simple_stmt pos.val (simpleHead.map Prod.snd) simpleLast.2
+      (simple_stmt_not_leftRec) (simple_stmt_body) n]
     rfl
-  · refine ⟨pass_alt st toks src seeds .simple_stmt .assignment 0 _ pos x _
+  · refine ⟨pass_alt toks src seeds .simple_stmt .assignment 0 _ pos x _
       (fun q v => (ha q).2.1 0 v (by decide)) (hl .assignment (by decide)) he hp hf hA, ?_⟩
-    refine ⟨guarded_pred_alt st toks src seeds .simple_stmt .type_alias 1 _ typeGuard
-      (.soft (Spec.Body.word "type")) pos x _ (fun s' hg' => type_guard_spec st toks src pos s' hg')
+    refine ⟨guarded_pred_alt toks src seeds .simple_stmt .type_alias 1 _ typeGuard
+      (.soft (Spec.Body.word "type")) pos x _ (fun s' hg' => type_guard_spec toks src pos s' hg')
       (fun q v => (ha q).2.2 1 v (by decide)) (hl .type_alias (by decide)) he hp hf hT, ?_⟩
-    refine ⟨expr_alt st toks src seeds pos x _ hf (hl .star_expressions (by decide)) he hr hp hS, ?_⟩
-    refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .return_stmt 3 _ .KwReturn pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+    refine ⟨expr_alt toks src seeds pos x _ hf (hl .star_expressions (by decide)) he hr hp hS, ?_⟩
+    refine ⟨guarded_tok_alt toks src seeds .simple_stmt .return_stmt 3 _ .KwReturn pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun q v => (ha q).2.2 3 v (by decide)) (hl .return_stmt (by decide)) he hp hf hRet, ?_⟩
-    refine ⟨guarded_pred_alt st toks src seeds .simple_stmt .import_stmt 4 _ importGuard
-      (.choice [.tok .KwImport, .tok .KwFrom]) pos x _ (fun s' hg' => import_guard_spec st toks src pos s' hg')
+    refine ⟨guarded_pred_alt toks src seeds .simple_stmt .import_stmt 4 _ importGuard
+      (.choice [.tok .KwImport, .tok .KwFrom]) pos x _ (fun s' hg' => import_guard_spec toks src pos s' hg')
       (fun q v => (ha q).2.2 4 v (by decide)) (hl .import_stmt (by decide)) he hp hf hImp, ?_⟩
-    refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .raise_stmt 5 _ .KwRaise pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+    refine ⟨guarded_tok_alt toks src seeds .simple_stmt .raise_stmt 5 _ .KwRaise pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun q v => (ha q).2.2 5 v (by decide)) (hl .raise_stmt (by decide)) he hp hf hRai, ?_⟩
-    refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .pass_stmt 6 _ .KwPass pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+    refine ⟨guarded_tok_alt toks src seeds .simple_stmt .pass_stmt 6 _ .KwPass pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun q v => (ha q).2.2 6 v (by decide)) (hl .pass_stmt (by decide)) he hp hf hPas, ?_⟩
-    refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .del_stmt 7 _ .KwDel pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+    refine ⟨guarded_tok_alt toks src seeds .simple_stmt .del_stmt 7 _ .KwDel pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun q v => (ha q).2.2 7 v (by decide)) (hl .del_stmt (by decide)) he hp hf hDel, ?_⟩
-    refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .yield_stmt 8 _ .KwYield pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+    refine ⟨guarded_tok_alt toks src seeds .simple_stmt .yield_stmt 8 _ .KwYield pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun q v => (ha q).2.2 8 v (by decide)) (hl .yield_stmt (by decide)) he hp hf hYie, ?_⟩
-    refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .assert_stmt 9 _ .KwAssert pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+    refine ⟨guarded_tok_alt toks src seeds .simple_stmt .assert_stmt 9 _ .KwAssert pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun q v => (ha q).2.2 9 v (by decide)) (hl .assert_stmt (by decide)) he hp hf hAss, ?_⟩
-    refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .break_stmt 10 _ .KwBreak pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+    refine ⟨guarded_tok_alt toks src seeds .simple_stmt .break_stmt 10 _ .KwBreak pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun q v => (ha q).2.2 10 v (by decide)) (hl .break_stmt (by decide)) he hp hf hBre, ?_⟩
-    refine ⟨guarded_tok_alt st toks src seeds .simple_stmt .continue_stmt 11 _ .KwContinue pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+    refine ⟨guarded_tok_alt toks src seeds .simple_stmt .continue_stmt 11 _ .KwContinue pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun q v => (ha q).2.2 11 v (by decide)) (hl .continue_stmt (by decide)) he hp hf hCon, ?_⟩
-    exact ⟨guarded_tok_alt st toks src seeds .simple_stmt .global_stmt 12 _ .KwGlobal pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+    exact ⟨guarded_tok_alt toks src seeds .simple_stmt .global_stmt 12 _ .KwGlobal pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun q v => (ha q).2.2 12 v (by decide)) (hl .global_stmt (by decide)) he hp hf hGlo, trivial⟩
-  · exact guarded_tok_alt st toks src seeds .simple_stmt .nonlocal_stmt 13 _ .KwNonlocal pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+  · exact guarded_tok_alt toks src seeds .simple_stmt .nonlocal_stmt 13 _ .KwNonlocal pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun q v => (ha q).2.2 13 v (by decide)) (hl .nonlocal_stmt (by decide)) he hp hf hNon
 
-theorem parse_simple_stmt_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_simple_stmt_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
-    (hA : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .assignment statement.parse_assignment c)
-    (hT : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .type_alias statement.parse_type_alias c)
-    (hS : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .star_expressions expression.parse_star_expressions c)
-    (hRet : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .return_stmt statement.parse_return_stmt c)
-    (hImp : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .import_stmt statement.parse_import_stmt c)
-    (hRai : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .raise_stmt statement.parse_raise_stmt c)
-    (hPas : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .pass_stmt statement.parse_pass_stmt c)
-    (hDel : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .del_stmt statement.parse_del_stmt c)
-    (hYie : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .yield_stmt statement.parse_yield_stmt c)
-    (hAss : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .assert_stmt statement.parse_assert_stmt c)
-    (hBre : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .break_stmt statement.parse_break_stmt c)
-    (hCon : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .continue_stmt statement.parse_continue_stmt c)
-    (hGlo : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .global_stmt statement.parse_global_stmt c)
-    (hNon : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .nonlocal_stmt statement.parse_nonlocal_stmt c) :
-    RuleSpec st toks src .simple_stmt statement.parse_simple_stmt b := by
+    (hA : ∀ c, c.val + 1 = b.val → RuleSpec toks src .assignment statement.parse_assignment c)
+    (hT : ∀ c, c.val + 1 = b.val → RuleSpec toks src .type_alias statement.parse_type_alias c)
+    (hS : ∀ c, c.val + 1 = b.val → RuleSpec toks src .star_expressions expression.parse_star_expressions c)
+    (hRet : ∀ c, c.val + 1 = b.val → RuleSpec toks src .return_stmt statement.parse_return_stmt c)
+    (hImp : ∀ c, c.val + 1 = b.val → RuleSpec toks src .import_stmt statement.parse_import_stmt c)
+    (hRai : ∀ c, c.val + 1 = b.val → RuleSpec toks src .raise_stmt statement.parse_raise_stmt c)
+    (hPas : ∀ c, c.val + 1 = b.val → RuleSpec toks src .pass_stmt statement.parse_pass_stmt c)
+    (hDel : ∀ c, c.val + 1 = b.val → RuleSpec toks src .del_stmt statement.parse_del_stmt c)
+    (hYie : ∀ c, c.val + 1 = b.val → RuleSpec toks src .yield_stmt statement.parse_yield_stmt c)
+    (hAss : ∀ c, c.val + 1 = b.val → RuleSpec toks src .assert_stmt statement.parse_assert_stmt c)
+    (hBre : ∀ c, c.val + 1 = b.val → RuleSpec toks src .break_stmt statement.parse_break_stmt c)
+    (hCon : ∀ c, c.val + 1 = b.val → RuleSpec toks src .continue_stmt statement.parse_continue_stmt c)
+    (hGlo : ∀ c, c.val + 1 = b.val → RuleSpec toks src .global_stmt statement.parse_global_stmt c)
+    (hNon : ∀ c, c.val + 1 = b.val → RuleSpec toks src .nonlocal_stmt statement.parse_nonlocal_stmt c) :
+    RuleSpec toks src .simple_stmt statement.parse_simple_stmt b := by
   rw [parse_simple_stmt_eq]
-  exact memo_rule_step st toks src .SimpleStmt statement.simple_stmt_raw simple_stmt_dispatch_eq b
-    (fun c hc => simple_stmt_raw_step st toks src hr c (hA c hc) (hT c hc) (hS c hc) (hRet c hc) (hImp c hc)
+  exact memo_rule_step toks src .SimpleStmt statement.simple_stmt_raw simple_stmt_dispatch_eq b
+    (fun c hc => simple_stmt_raw_step toks src hr c (hA c hc) (hT c hc) (hS c hc) (hRet c hc) (hImp c hc)
       (hRai c hc) (hPas c hc) (hDel c hc) (hYie c hc) (hAss c hc) (hBre c hc) (hCon c hc) (hGlo c hc)
       (hNon c hc))
 

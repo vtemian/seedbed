@@ -43,35 +43,35 @@ theorem parse_lambda_param_eq : lambda.parse_lambda_param = viaDescend paramBody
   unfold lambda.parse_lambda_param viaDescend paramBody tokElse noMatchFn addArgProd
   rfl
 
-theorem lambda_param_body (st : Spec.Stubs) : (Spec.grammar st).body .lambda_param =
+theorem lambda_param_body : Spec.pythonGrammar.body .lambda_param =
     .choice ([] ++ [.seq [.tok .Name]]) := rfl
 
-theorem lambda_param_not_leftRec (st : Spec.Stubs) :
-    (Spec.grammar st).leftRec .lambda_param = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem lambda_param_not_leftRec :
+    Spec.pythonGrammar.leftRec .lambda_param = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem lambda_param_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q k : Nat) :
-    (Spec.grammar st).action src toks .lambda_param p q (.alt 0 (.seq [.tok k])) =
+theorem lambda_param_action (toks : List Spec.Tok) (p q k : Nat) :
+    Spec.pythonGrammar.action src toks .lambda_param p q (.alt 0 (.seq [.tok k])) =
       .node (.arg none (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.lambdaParamAction]
+  simp [grammar_action, Spec.spineAction, Spec.lambdaParamAction]
 
-theorem lambda_param_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (hr : Room toks) (x : Usize) : RawSpec st toks src .lambda_param paramBody x := by
+theorem lambda_param_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (x : Usize) : RawSpec toks src .lambda_param paramBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold paramBody
-  refine raw_of_alt st toks src seeds .lambda_param _ x pos s _ (fun n => ?_) hg hml hm hms
-    (tok_else_spec st toks src seeds pos x .Name (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
+  refine raw_of_alt toks src seeds .lambda_param _ x pos s _ (fun n => ?_) hg hml hm hms
+    (tok_else_spec toks src seeds pos x .Name (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (by simp [Spec.isLayoutKind]) _ _ _ (fun _ => some .fail) _ 0 _ hr hp
-      (fun nodes hit he' hk hm' => ?_) (add_arg_prod toks) (noMatch_alt st toks src seeds pos x _ _))
-  · rw [chain_run st _ _ .lambda_param pos.val [] (.seq [.tok .Name]) (lambda_param_not_leftRec st)
-      (lambda_param_body st) n]
+      (fun nodes hit he' hk hm' => ?_) (add_arg_prod toks) (noMatch_alt toks src seeds pos x _ _))
+  · rw [chain_run _ _ .lambda_param pos.val [] (.seq [.tok .Name]) (lambda_param_not_leftRec)
+      (lambda_param_body) n]
     rfl
   · refine ⟨.arg none (specSpan (toks.val[pos.val]).range), ?_, hm'⟩
     rw [he', lambda_param_action, extra_tok toks pos.val hp (by simp [hk, Spec.isLayoutKind])]
 
-theorem parse_lambda_param_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (b : Usize) (hr : Room toks) : RuleSpec st toks src .lambda_param lambda.parse_lambda_param b := by
+theorem parse_lambda_param_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (b : Usize) (hr : Room toks) : RuleSpec toks src .lambda_param lambda.parse_lambda_param b := by
   rw [parse_lambda_param_eq]
-  exact desc_rule_step st toks src .lambda_param paramBody b (fun c _ => lambda_param_raw_step st toks src hr c)
+  exact desc_rule_step toks src .lambda_param paramBody b (fun c _ => lambda_param_raw_step toks src hr c)
 
 end seedbed_python.parser

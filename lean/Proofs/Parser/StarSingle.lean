@@ -12,23 +12,23 @@ theorem singleton_seq_content (node : tree.NodeId) :
   unfold action.singleton_seq
   step*
 
-theorem star_single_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem star_single_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat)
-    (hact : ∀ q a j, (Spec.grammar st).action (specSrc src) (specToks toks) .star_expressions pos.val q
+    (hact : ∀ q a j, Spec.pythonGrammar.action (specSrc src) (specToks toks) .star_expressions pos.val q
       (.alt 1 (.seq [.val (.node a), .tok j])) =
         .node (.tuple [a] .Load (Spec.extra (specToks toks) pos.val q)))
     (hfit : SeedsFit .star_expression seeds pos.val) (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2)
-    (hT : RuleSpec st toks src .star_expression expression.parse_star_expression y) :
-    AltSpec st toks src seeds pos singleFn y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n starSingleAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .star_expressions pos.val nodes (.alt 1 t) hit) := by
+    (hT : RuleSpec toks src .star_expression expression.parse_star_expression y) :
+    AltSpec toks src seeds pos singleFn y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n starSingleAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .star_expressions pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
   unfold singleFn
   unfold expression.star_expressions_single
   step with hT seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAA := agree_of_agrees (agrees_fuel_le st _ _ .star_expression _ _ hf _ g6) (Q := fun _ _ => True)
+  have hAA := agree_of_agrees (agrees_fuel_le _ _ .star_expression _ _ hf _ g6) (Q := fun _ _ => True)
     (fun _ _ _ => trivial)
   step as ⟨cf, hcf⟩
   cases cf with
@@ -41,7 +41,7 @@ theorem star_single_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       step*
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-      cases e <;> exact exit_ref st _ _ _ _ _ _ hAA (by simp [resErr])
+      cases e <;> exact exit_ref _ _ _ _ _ _ hAA (by simp [resErr])
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -50,7 +50,7 @@ theorem star_single_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, exit_ref st _ _ _ _ _ _ hAA (by simp)⟩
+      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, exit_ref _ _ _ _ _ _ hAA (by simp)⟩
     | some first =>
       simp only []
       obtain ⟨av, hsa, hmv⟩ := g6
@@ -101,7 +101,7 @@ theorem star_single_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
               rw [viewOf_nodes hn]; simp [hid]⟩, ⟨by scalar_tac, by scalar_tac, hs2⟩,
               ⟨by rw [f3, dm]; exact MemoCorrect.grow g5 hsub, by rw [f3, dm]; exact g7⟩,
               .seq [.val (.node av), .tok first.«end».val],
-              lift_ref_tok_ev st _ _ _ _ _ _ _ _ _ hev hk' (eventually_const (fun n => by rw [SQ_nil]; simp [hi])),
+              lift_ref_tok_ev _ _ _ _ _ _ _ _ _ hev hk' (eventually_const (fun n => by rw [SQ_nil]; simp [hi])),
               ⟨.tuple [av] .Load (Spec.extra (specToks toks) pos.val i.val), hact _ _ _, ?_⟩⟩
             rw [extra_range toks pos.val i.val hpl hel (by scalar_tac) hs2, hn]
             refine tuple_means (viewOf s3) id nl [first.value] _ _ K hid ?_ ?_
@@ -113,7 +113,7 @@ theorem star_single_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
       · rename_i hb
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lift_ref_no st _ _ _ _ _ _ _ _ _ hev
+        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lift_ref_no _ _ _ _ _ _ _ _ _ hev
           (kindAt_of_not_at toks s1 first.«end».val .Comma ht1 (fun h => hb (hbb.mpr h)))⟩
 
 end seedbed_python.parser

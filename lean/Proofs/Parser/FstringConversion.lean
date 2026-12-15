@@ -38,27 +38,27 @@ theorem parse_fstring_conversion_eq : string.parse_fstring_conversion = fun src 
 
 def convAlt : Spec.Peg Spec.Rule := .seq [.tok .Exclamation, .tok .Name]
 
-theorem conv_body (st : Spec.Stubs) : (Spec.grammar st).body .fstring_conversion =
+theorem conv_body : Spec.pythonGrammar.body .fstring_conversion =
     .choice ([] ++ [convAlt]) := rfl
 
-theorem conv_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .fstring_conversion = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem conv_not_leftRec : Spec.pythonGrammar.leftRec .fstring_conversion = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem conv_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) :
-    (Spec.grammar st).action src toks .fstring_conversion p q (.alt 0 (.seq [.tok a, .tok b])) =
+theorem conv_action (toks : List Spec.Tok) (p q a b : Nat) :
+    Spec.pythonGrammar.action src toks .fstring_conversion p q (.alt 0 (.seq [.tok a, .tok b])) =
       .node (.name .Load (Spec.tokSpan toks b)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.fstringConversionAction]
 
 theorem kind_excl (k : token.TokenKind) :
     k.read_discriminant = token.TokenKind.Exclamation.read_discriminant ↔ k = .Exclamation := by
   cases k <;> simp [token.TokenKind.read_discriminant]
 
-theorem conv_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem conv_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length) :
-    AltSpec st toks src seeds pos convBody y
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n convAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .fstring_conversion pos.val nodes (.alt 0 t) hit) := by
+    AltSpec toks src seeds pos convBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n convAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .fstring_conversion pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold convBody
@@ -142,19 +142,19 @@ theorem conv_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [cx, convAlt, Spec.exec, Spec.execSeq, Spec.Peg.isCut, hk'])⟩
 
-theorem conv_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (hr : Room toks) (x : Usize) : RawSpec st toks src .fstring_conversion convBody x := by
+theorem conv_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (x : Usize) : RawSpec toks src .fstring_conversion convBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .fstring_conversion _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _ (conv_alt st toks src seeds pos x _ he hr hp))
-  rw [chain_run st _ _ .fstring_conversion pos.val [] convAlt (conv_not_leftRec st) (conv_body st) n]
+  refine raw_of_alt toks src seeds .fstring_conversion _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _ (conv_alt toks src seeds pos x _ he hr hp))
+  rw [chain_run _ _ .fstring_conversion pos.val [] convAlt (conv_not_leftRec) (conv_body) n]
   rfl
 
-theorem parse_fstring_conversion_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_fstring_conversion_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks) :
-    RuleSpec st toks src .fstring_conversion string.parse_fstring_conversion b := by
+    RuleSpec toks src .fstring_conversion string.parse_fstring_conversion b := by
   rw [parse_fstring_conversion_eq]
-  exact desc_rule_step st toks src .fstring_conversion convBody b
-    (fun c hc => conv_raw_step st toks src hr c)
+  exact desc_rule_step toks src .fstring_conversion convBody b
+    (fun c hc => conv_raw_step toks src hr c)
 
 end seedbed_python.parser

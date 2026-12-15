@@ -20,29 +20,29 @@ def stringsGuard (g : RuleFn) : RuleFn := fun src s pos x => do
 def stringsAhead : Spec.Peg Spec.Rule :=
   .ahead (.choice [.tok .String, .tok .FstringStart, .tok .TstringStart])
 
-theorem strings_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem strings_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (g : RuleFn) (X : Spec.Peg Spec.Rule) (f : Nat)
     {Q' : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
-    (hX : AltSpec st toks src seeds pos g x (fun n => cx st (specSrc src) (specToks toks) pos.val n X) f Q') :
-    AltSpec st toks src seeds pos (stringsGuard g) x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [stringsAhead, X])) f
+    (hX : AltSpec toks src seeds pos g x (fun n => cx (specSrc src) (specToks toks) pos.val n X) f Q') :
+    AltSpec toks src seeds pos (stringsGuard g) x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq [stringsAhead, X])) f
       (fun nodes t hit => ∃ t', t = .seq [.empty, t'] ∧ Q' nodes t' hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   have hyes : (Spec.kindAt (specToks toks) pos.val = some .String ∨
       Spec.kindAt (specToks toks) pos.val = some .FstringStart ∨
       Spec.kindAt (specToks toks) pos.val = some .TstringStart) →
-      g src s pos x ⦃ r s' => AltPost st toks src seeds pos
-        (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [stringsAhead, X])) f
+      g src s pos x ⦃ r s' => AltPost toks src seeds pos
+        (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq [stringsAhead, X])) f
         (fun nodes t hit => ∃ t', t = .seq [.empty, t'] ∧ Q' nodes t' hit) s r s' ⦄ := by
     intro hP
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [stringsAhead, X])) =
-        fun n => (cx st (specSrc src) (specToks toks) pos.val n X).bind
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n (.seq [stringsAhead, X])) =
+        fun n => (cx (specSrc src) (specToks toks) pos.val n X).bind
           (tailRes (fun t => .seq [.empty, t])) :=
-      funext (fun n => ahead_true st _ _ _ _ pos.val n (by
+      funext (fun n => ahead_true _ _ _ _ pos.val n (by
         rcases hP with h | h | h <;> simp [cx, Spec.exec, Spec.execChoice, Spec.aheadRes, h]))
     rw [hF]
-    exact (AltSpec.tail st toks src seeds pos g x _ f (fun t => .seq [.empty, t])
+    exact (AltSpec.tail toks src seeds pos g x _ f (fun t => .seq [.empty, t])
       (fun nodes t hit h => ⟨t, rfl, h⟩) hX) s hg hml hm hms
   unfold stringsGuard
   step with at_kind_spec s pos .String (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
@@ -72,54 +72,54 @@ theorem strings_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : 
         step*
         obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
         exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n =>
-          ahead_false st _ _ _ _ pos.val n (by
+          ahead_false _ _ _ _ pos.val n (by
             simp [cx, Spec.exec, Spec.execChoice, Spec.aheadRes, hk0, hk1, hk2]))⟩
 
-theorem choice_cx (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
+theorem choice_cx (src : List Nat) (toks : List Spec.Tok) (p n : Nat)
     (alts : List (Spec.Peg Spec.Rule)) :
-    cx st src toks p n (.choice alts) =
-      Spec.execChoice src toks (Spec.run (Spec.grammar st) src toks n []) [] alts 0 p := by
+    cx src toks p n (.choice alts) =
+      Spec.execChoice src toks (Spec.run Spec.pythonGrammar src toks n []) [] alts 0 p := by
   simp [cx, Spec.exec]
 
-theorem atom_actions (st : Spec.Stubs) (toks : List Spec.Tok) (p q k : Nat) :
-    (Spec.grammar st).action src toks .atom p q (.alt 0 (.seq [.tok k])) = .node (.name .Load (Spec.tokSpan toks k)) ∧
-    (Spec.grammar st).action src toks .atom p q (.alt 1 (.seq [.tok k])) = .node (.constant .True (Spec.extra toks p q)) ∧
-    (Spec.grammar st).action src toks .atom p q (.alt 2 (.seq [.tok k])) = .node (.constant .False (Spec.extra toks p q)) ∧
-    (Spec.grammar st).action src toks .atom p q (.alt 3 (.seq [.tok k])) = .node (.constant .None (Spec.extra toks p q)) ∧
-    (Spec.grammar st).action src toks .atom p q (.alt 5 (.seq [.tok k])) =
+theorem atom_actions (toks : List Spec.Tok) (p q k : Nat) :
+    Spec.pythonGrammar.action src toks .atom p q (.alt 0 (.seq [.tok k])) = .node (.name .Load (Spec.tokSpan toks k)) ∧
+    Spec.pythonGrammar.action src toks .atom p q (.alt 1 (.seq [.tok k])) = .node (.constant .True (Spec.extra toks p q)) ∧
+    Spec.pythonGrammar.action src toks .atom p q (.alt 2 (.seq [.tok k])) = .node (.constant .False (Spec.extra toks p q)) ∧
+    Spec.pythonGrammar.action src toks .atom p q (.alt 3 (.seq [.tok k])) = .node (.constant .None (Spec.extra toks p q)) ∧
+    Spec.pythonGrammar.action src toks .atom p q (.alt 5 (.seq [.tok k])) =
       .node (.constant .Number (Spec.tokSpan toks k)) ∧
-    (Spec.grammar st).action src toks .atom p q (.alt 9 (.seq [.tok k])) =
+    Spec.pythonGrammar.action src toks .atom p q (.alt 9 (.seq [.tok k])) =
       .node (.constant .Ellipsis (Spec.extra toks p q)) ∧
     (∀ i, (i = 4 ∨ i = 6 ∨ i = 7 ∨ i = 8) → ∀ v,
-      (Spec.grammar st).action src toks .atom p q (.alt i (.seq [.empty, .val (.node v)])) = .node v) ∧
+      Spec.pythonGrammar.action src toks .atom p q (.alt i (.seq [.empty, .val (.node v)])) = .node v) ∧
     (∀ i, (i = 4 ∨ i = 6 ∨ i = 7 ∨ i = 8) → ∀ j v,
-      (Spec.grammar st).action src toks .atom p q (.alt i (.seq [.empty, .alt j (.val (.node v))])) = .node v) := by
+      Spec.pythonGrammar.action src toks .atom p q (.alt i (.seq [.empty, .alt j (.val (.node v))])) = .node v) := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     first
-      | (simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.atomAction]; done)
+      | (simp [grammar_action, Spec.spineAction, Spec.atomAction]; done)
       | (intro i hi
          rcases hi with rfl | rfl | rfl | rfl <;>
-           simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.atomAction,
+           simp [grammar_action, Spec.spineAction, Spec.atomAction,
              Spec.passOn])
 
-theorem choice_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem choice_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (k : token.TokenKind) (hk : ∀ k', k'.read_discriminant = k.read_discriminant ↔ k' = k)
     (e : Spec.Rule × RuleFn) (l : List (Spec.Rule × RuleFn)) (f : Nat) (hf : f ≤ x.val / 2)
     (he : EndsEof toks) (hp : pos.val < toks.val.length)
-    (hfit : ∀ y ∈ e :: l, SeedsFit y.1 seeds pos.val) (hT : ∀ y ∈ e :: l, RuleSpec st toks src y.1 y.2 x) :
-    AltSpec st toks src seeds pos (guardFn k (refChain e l)) x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n
+    (hfit : ∀ y ∈ e :: l, SeedsFit y.1 seeds pos.val) (hT : ∀ y ∈ e :: l, RuleSpec toks src y.1 y.2 x) :
+    AltSpec toks src seeds pos (guardFn k (refChain e l)) x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n
         (.seq [.ahead (.tok k), .choice ((e :: l).map (fun y => Spec.Peg.ref y.1))])) f
       (fun nodes t hit => ∃ t', t = .seq [.empty, t'] ∧
         ∃ j v, t' = .alt j (.val (.node v)) ∧ Means nodes hit.value v) := by
-  refine guard_alt st toks src seeds pos x k hk _ _ f ?_
-  have hE : (fun n => cx st (specSrc src) (specToks toks) pos.val n
+  refine guard_alt toks src seeds pos x k hk _ _ f ?_
+  have hE : (fun n => cx (specSrc src) (specToks toks) pos.val n
       (.choice ((e :: l).map (fun y => Spec.Peg.ref y.1)))) = fun n => Spec.execChoice (specSrc src) (specToks toks)
-        (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n []) []
+        (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n []) []
         ((e :: l).map (fun y => Spec.Peg.ref y.1)) 0 pos.val :=
-    funext (fun n => choice_cx st _ _ pos.val n _)
+    funext (fun n => choice_cx _ _ pos.val n _)
   rw [hE]
-  exact refChain_spec st toks src seeds pos x f hf he hp l e 0 hfit hT
+  exact refChain_spec toks src seeds pos x f hf he hp l e 0 hfit hT
 
 def atomBody : RuleFn :=
   tokElse .Name nameProd (tokElse .KwTrue (constProd .True) (tokElse .KwFalse (constProd .False)

@@ -58,26 +58,25 @@ theorem parse_wildcard_pattern_eq : pattern.parse_wildcard_pattern = viaDescend 
   rfl
 
 section
-variable (st : Spec.Stubs)
 
-theorem wild_body : (Spec.grammar st).body .wildcard_pattern = .choice ([] ++ [wildAlt]) := rfl
+theorem wild_body : Spec.pythonGrammar.body .wildcard_pattern = .choice ([] ++ [wildAlt]) := rfl
 
-theorem wild_leftRec : (Spec.grammar st).leftRec .wildcard_pattern = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem wild_leftRec : Spec.pythonGrammar.leftRec .wildcard_pattern = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
 theorem wild_action (src : List Nat) (toks : List Spec.Tok) (p q i : Nat) :
-    (Spec.grammar st).action src toks .wildcard_pattern p q (.alt 0 (.seq [.tok i, .empty])) =
+    Spec.pythonGrammar.action src toks .wildcard_pattern p q (.alt 0 (.seq [.tok i, .empty])) =
       .node (.matchAs none none (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction,
+  simp [grammar_action, Spec.spineAction,
     Spec.wildcardPatternAction]
 
 end
 
-theorem wild_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem wild_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hr : Room toks) (hp : pos.val < toks.val.length) :
-    AltSpec st toks src seeds pos wildBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n wildAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .wildcard_pattern pos.val nodes
+    AltSpec toks src seeds pos wildBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n wildAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .wildcard_pattern pos.val nodes
         (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
@@ -131,20 +130,20 @@ theorem wild_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩,
       eventually_const (fun n => by simp [cx_wild, hsoft])⟩
 
-theorem wild_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem wild_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize) :
-    RawSpec st toks src .wildcard_pattern wildBody x := by
+    RawSpec toks src .wildcard_pattern wildBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .wildcard_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _ (wild_alt st toks src seeds pos x _ hr hp))
-  rw [chain_run st _ _ .wildcard_pattern pos.val [] wildAlt (wild_leftRec st) (wild_body st) n]
+  refine raw_of_alt toks src seeds .wildcard_pattern _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _ (wild_alt toks src seeds pos x _ hr hp))
+  rw [chain_run _ _ .wildcard_pattern pos.val [] wildAlt (wild_leftRec) (wild_body) n]
   rfl
 
-theorem parse_wildcard_pattern_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
+theorem parse_wildcard_pattern_step (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (b : Usize) (hr : Room toks) :
-    RuleSpec st toks src .wildcard_pattern pattern.parse_wildcard_pattern b := by
+    RuleSpec toks src .wildcard_pattern pattern.parse_wildcard_pattern b := by
   rw [parse_wildcard_pattern_eq]
-  exact desc_rule_step st toks src .wildcard_pattern wildBody b
-    (fun c _ => wild_raw_step st toks src hr c)
+  exact desc_rule_step toks src .wildcard_pattern wildBody b
+    (fun c _ => wild_raw_step toks src hr c)
 
 end seedbed_python.parser

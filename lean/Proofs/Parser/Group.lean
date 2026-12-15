@@ -46,23 +46,23 @@ theorem parse_group_eq : expression.parse_group = viaDescend groupBody := by
 def grpAlt : Spec.Peg Spec.Rule :=
   .seq [.tok .Lpar, .choice [.ref .yield_expr, .ref .named_expression], .tok .Rpar]
 
-theorem group_body (st : Spec.Stubs) : (Spec.grammar st).body .group = .choice ([] ++ [grpAlt]) := rfl
+theorem group_body : Spec.pythonGrammar.body .group = .choice ([] ++ [grpAlt]) := rfl
 
-theorem group_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .group = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem group_not_leftRec : Spec.pythonGrammar.leftRec .group = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem group_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b j : Nat) (v : Spec.Node) :
-    (Spec.grammar st).action src toks .group p q (.alt 0 (.seq [.tok a, .alt j (.val (.node v)), .tok b])) =
+theorem group_action (toks : List Spec.Tok) (p q a b j : Nat) (v : Spec.Node) :
+    Spec.pythonGrammar.action src toks .group p q (.alt 0 (.seq [.tok a, .alt j (.val (.node v)), .tok b])) =
       .node v := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.groupAction]
+  simp [grammar_action, Spec.spineAction, Spec.groupAction]
 
 section
-variable (st : Spec.Stubs) (src : List Nat) (toks : List Spec.Tok)
+variable (src : List Nat) (toks : List Spec.Tok)
 
 theorem SQ_gen (n : Nat) (e : Spec.Peg Spec.Rule) (hc : e.isCut = false) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) (p : Nat) :
-    SQ st src toks n (e :: rest) acc p =
-      (Spec.exec src toks (Spec.run (Spec.grammar st) src toks n []) [] e p).bind (kont st src toks n rest acc) := by
+    SQ src toks n (e :: rest) acc p =
+      (Spec.exec src toks (Spec.run Spec.pythonGrammar src toks n []) [] e p).bind (kont src toks n rest acc) := by
   simp only [SQ, Spec.execSeq]
   congr 1
   funext res
@@ -70,14 +70,14 @@ theorem SQ_gen (n : Nat) (e : Spec.Peg Spec.Rule) (hc : e.isCut = false) (rest :
 
 end
 
-theorem group_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem group_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .group seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length)
-    (hY : RuleSpec st toks src .yield_expr expression.parse_yield_expr x)
-    (hN : RuleSpec st toks src .named_expression expression.parse_named_expression x) :
-    AltSpec st toks src seeds pos groupBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n grpAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .group pos.val nodes (.alt 0 t) hit) := by
+    (hY : RuleSpec toks src .yield_expr expression.parse_yield_expr x)
+    (hN : RuleSpec toks src .named_expression expression.parse_named_expression x) :
+    AltSpec toks src seeds pos groupBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n grpAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .group pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold groupBody
@@ -89,20 +89,20 @@ theorem group_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     have hk' := kindAt_of_at toks s pos.val .Lpar ht hlt hkk
     have hnext := next_lt_at he ht hlt hkk (by simp)
     step as ⟨i, hi⟩
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n grpAlt) = fun n =>
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n grpAlt) = fun n =>
         (Spec.execChoice (specSrc src) (specToks toks)
-          (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n []) []
+          (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n []) []
           ([(Spec.Rule.yield_expr, expression.parse_yield_expr),
             (Spec.Rule.named_expression, expression.parse_named_expression)].map
               (fun y => Spec.Peg.ref y.1)) 0 (pos.val + 1)).bind
-          (kont st (specSrc src) (specToks toks) n [.tok .Rpar] [.tok pos.val]) := by
+          (kont (specSrc src) (specToks toks) n [.tok .Rpar] [.tok pos.val]) := by
       funext n
-      show SQ st _ _ n _ [] pos.val = _
+      show SQ _ _ n _ [] pos.val = _
       rw [SQ_tok]
       simp only [hk', ↓reduceIte]
-      rw [SQ_gen st _ _ n _ rfl]
+      rw [SQ_gen _ _ n _ rfl]
       rfl
-    have hinner := refChain_spec st toks src seeds i x f hf he (by rw [hi]; exact hnext)
+    have hinner := refChain_spec toks src seeds i x f hf he (by rw [hi]; exact hnext)
       [(.named_expression, expression.parse_named_expression)] (.yield_expr, expression.parse_yield_expr) 0
       (fun y hy => by
         simp at hy
@@ -160,7 +160,7 @@ theorem group_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
           have e4 : i1.val - 1 < toks.val.length := by scalar_tac
           refine ⟨g1, g2, ⟨e1, e2, g3.2.2⟩, ⟨e3, e4, ?_⟩, g5,
             .seq [.tok pos.val, .alt j (.val (.node v)), .tok inner.«end».val], ?_,
-            ⟨v, group_action st _ _ _ _ _ _ _, hmv⟩⟩
+            ⟨v, group_action _ _ _ _ _ _ _, hmv⟩⟩
           · have hpe : i1.val - 1 = inner.«end».val := by scalar_tac
             simp only [hpe, hkt, Spec.isLayoutKind]
           · exact eventually_bind hev (eventually_const (fun n => by
@@ -178,25 +178,25 @@ theorem group_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [cx, grpAlt, Spec.exec, Spec.execSeq, hk'])⟩
 
-theorem group_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (x : Usize)
-    (hY : RuleSpec st toks src .yield_expr expression.parse_yield_expr x)
-    (hN : RuleSpec st toks src .named_expression expression.parse_named_expression x) :
-    RawSpec st toks src .group groupBody x := by
+theorem group_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (x : Usize)
+    (hY : RuleSpec toks src .yield_expr expression.parse_yield_expr x)
+    (hN : RuleSpec toks src .named_expression expression.parse_named_expression x) :
+    RawSpec toks src .group groupBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .group _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (group_alt st toks src seeds pos x _ (by scalar_tac) hfit he hp hY hN))
-  rw [chain_run st _ _ .group pos.val [] grpAlt (group_not_leftRec st) (group_body st) n]
+  refine raw_of_alt toks src seeds .group _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (group_alt toks src seeds pos x _ (by scalar_tac) hfit he hp hY hN))
+  rw [chain_run _ _ .group pos.val [] grpAlt (group_not_leftRec) (group_body) n]
   rfl
 
-theorem parse_group_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem parse_group_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize)
-    (hY : ∀ c, c.val + 1 = b.val → RuleSpec st toks src .yield_expr expression.parse_yield_expr c)
+    (hY : ∀ c, c.val + 1 = b.val → RuleSpec toks src .yield_expr expression.parse_yield_expr c)
     (hN : ∀ c, c.val + 1 = b.val →
-      RuleSpec st toks src .named_expression expression.parse_named_expression c) :
-    RuleSpec st toks src .group expression.parse_group b := by
+      RuleSpec toks src .named_expression expression.parse_named_expression c) :
+    RuleSpec toks src .group expression.parse_group b := by
   rw [parse_group_eq]
-  exact desc_rule_step st toks src .group groupBody b
-    (fun c hc => group_raw_step st toks src c (hY c hc) (hN c hc))
+  exact desc_rule_step toks src .group groupBody b
+    (fun c hc => group_raw_step toks src c (hY c hc) (hN c hc))
 
 end seedbed_python.parser

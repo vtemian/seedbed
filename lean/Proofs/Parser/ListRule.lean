@@ -84,17 +84,17 @@ theorem list_tail_spec (toks : alloc.vec.Vec token.Token) (hr : Room toks) (s1 :
 
 
 
-theorem lco_err (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
+theorem lco_err (toks : alloc.vec.Vec token.Token) (src : Slice U8) (N : Spec.Rule)
     (q f f' : Nat) (hf : f ≤ f') (nodes : View) (rest : List (Spec.Peg Spec.Rule))
     (acc : List (Spec.PTree Spec.Value)) {Q : Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
     (e : error.ParseError)
-    (a : AgreesL st (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
-    Agree (fun n => SQ st (specSrc src) (specToks toks) n (.opt (.ref N) :: rest) acc q) f Q nodes.Big
+    (a : AgreesL (specSrc src) (specToks toks) N q f' nodes (.Err e)) :
+    Agree (fun n => SQ (specSrc src) (specToks toks) n (.opt (.ref N) :: rest) acc q) f Q nodes.Big
       (.Err e) := by
   cases e with
-  | InvalidSyntax o => exact opt_ref_error st _ _ N rest acc q (ev_run a)
+  | InvalidSyntax o => exact opt_ref_error _ _ N rest acc q (ev_run a)
   | TooDeep o =>
-    exact opt_ref_none st _ _ N rest acc q f (run_none_of_parseRule (parseRule_none_le st _ _ hf a))
+    exact opt_ref_none _ _ N rest acc q f (run_none_of_parseRule (parseRule_none_le _ _ hf a))
   | TooLarge => exact a
 
 def listBody : RuleFn := fun source state pos val => do
@@ -132,28 +132,28 @@ theorem parse_list_eq : expression.parse_list = viaDescend listBody := by
 
 def listAlt : Spec.Peg Spec.Rule := .seq [.tok .Lsqb, .opt (.ref .star_named_expressions), .tok .Rsqb]
 
-theorem list_body (st : Spec.Stubs) : (Spec.grammar st).body .list = .choice ([] ++ [listAlt]) := rfl
+theorem list_body : Spec.pythonGrammar.body .list = .choice ([] ++ [listAlt]) := rfl
 
-theorem list_not_leftRec (st : Spec.Stubs) : (Spec.grammar st).leftRec .list = false := by
-  simp [grammar_leftRec, Spec.Rule.isStub, Spec.Rule.written, Spec.Rule.leftRecursive]
+theorem list_not_leftRec : Spec.pythonGrammar.leftRec .list = false := by
+  simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem listActionSome (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) (ns : List Spec.Node) :
-    (Spec.grammar st).action src toks .list p q (.alt 0 (.seq [.tok a, .opt (some (.val (.nodes ns))), .tok b])) =
+theorem listActionSome (toks : List Spec.Tok) (p q a b : Nat) (ns : List Spec.Node) :
+    Spec.pythonGrammar.action src toks .list p q (.alt 0 (.seq [.tok a, .opt (some (.val (.nodes ns))), .tok b])) =
       .node (.list ns .Load (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.listAction]
+  simp [grammar_action, Spec.spineAction, Spec.listAction]
 
-theorem listActionNone (st : Spec.Stubs) (toks : List Spec.Tok) (p q a b : Nat) :
-    (Spec.grammar st).action src toks .list p q (.alt 0 (.seq [.tok a, .opt none, .tok b])) =
+theorem listActionNone (toks : List Spec.Tok) (p q a b : Nat) :
+    Spec.pythonGrammar.action src toks .list p q (.alt 0 (.seq [.tok a, .opt none, .tok b])) =
       .node (.list [] .Load (Spec.extra toks p q)) := by
-  simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.listAction]
+  simp [grammar_action, Spec.spineAction, Spec.listAction]
 
-theorem list_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+theorem list_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .list seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hL : ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions x) :
-    AltSpec st toks src seeds pos listBody x
-      (fun n => cx st (specSrc src) (specToks toks) pos.val n listAlt) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) .list pos.val nodes (.alt 0 t) hit) := by
+    (hL : ListSpec toks src .star_named_expressions expression.parse_star_named_expressions x) :
+    AltSpec toks src seeds pos listBody x
+      (fun n => cx (specSrc src) (specToks toks) pos.val n listAlt) f
+      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .list pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
   have ht := hg.1
   unfold listBody
@@ -166,11 +166,11 @@ theorem list_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     have hnext := next_lt_at he ht hlt hkk (by simp)
     step as ⟨i, hi⟩
     have hi' : i.val = pos.val + 1 := hi
-    have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n listAlt) = fun n =>
-        SQ st (specSrc src) (specToks toks) n [.opt (.ref .star_named_expressions), .tok .Rsqb]
+    have hF : (fun n => cx (specSrc src) (specToks toks) pos.val n listAlt) = fun n =>
+        SQ (specSrc src) (specToks toks) n [.opt (.ref .star_named_expressions), .tok .Rsqb]
           [.tok pos.val] (pos.val + 1) := by
       funext n
-      show SQ st _ _ n _ [] pos.val = _
+      show SQ _ _ n _ [] pos.val = _
       rw [SQ_tok]
       simp only [hk', ↓reduceIte, List.nil_append]
     rw [hF]
@@ -188,7 +188,7 @@ theorem list_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
         subst hcf1
         step*
         obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-        exact ⟨g1, g2, trivial, trivial, trivial, lco_err st toks src _ _ _ _ hf _ _ _ _ g6⟩
+        exact ⟨g1, g2, trivial, trivial, trivial, lco_err toks src _ _ _ _ hf _ _ _ _ g6⟩
     | Continue val1 =>
       simp only [unbranch] at hcf1
       subst hcf1
@@ -216,9 +216,9 @@ theorem list_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
               ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.tok pos.val, .opt none, .tok i.val], ?_, ?_⟩
             · simp only [e0, hkt, Spec.isLayoutKind]
-            · exact opt_ref_fail st _ _ .star_named_expressions [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
+            · exact opt_ref_fail _ _ .star_named_expressions [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
                 (ev_run g6) (eventually_const (fun n => by simp [SQ_tok, hk1'', SQ_nil, hi', hi2]))
-            · refine ⟨_, listActionNone st _ _ _ _ _, ?_⟩
+            · refine ⟨_, listActionNone _ _ _ _ _, ?_⟩
               rw [extra_range toks pos.val i2.val hp (by scalar_tac) (by scalar_tac)
                 (by simp only [e0, hkt, Spec.isLayoutKind])]
               simpa only [e0] using hmean
@@ -228,7 +228,7 @@ theorem list_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
           exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, by
-            exact opt_ref_fail st _ _ .star_named_expressions [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
+            exact opt_ref_fail _ _ .star_named_expressions [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
               (ev_run g6) (eventually_const (fun n => by simp [SQ_tok, hk1'']))⟩
       | some inner =>
         simp only []
@@ -254,10 +254,10 @@ theorem list_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
               ⟨by rw [f3]; exact MemoCorrect.grow g5 f2.2, by rw [f3]; exact g7⟩,
               .seq [.tok pos.val, .opt (some (.val (.nodes vs))), .tok inner.«end».val], ?_, ?_⟩
             · simp only [e0, hkt, Spec.isLayoutKind]
-            · exact opt_ref_ok st _ _ .star_named_expressions [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
+            · exact opt_ref_ok _ _ .star_named_expressions [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
                 inner.«end».val _ (ev_run hsa)
                 (eventually_const (fun n => by simp [SQ_tok, hk1', SQ_nil, hi2]))
-            · refine ⟨_, listActionSome st _ _ _ _ _ _, ?_⟩
+            · refine ⟨_, listActionSome _ _ _ _ _ _, ?_⟩
               rw [extra_range toks pos.val i2.val hp (by scalar_tac) (by scalar_tac)
                 (by simp only [e0, hkt, Spec.isLayoutKind])]
               simpa only [e0] using hmean
@@ -266,7 +266,7 @@ theorem list_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
           step*
           obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
           exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, by
-            exact opt_ref_ok st _ _ .star_named_expressions [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
+            exact opt_ref_ok _ _ .star_named_expressions [.tok .Rsqb] [.tok pos.val] (pos.val + 1)
               inner.«end».val _ (ev_run hsa) (eventually_const (fun n => by simp [SQ_tok, hk1']))⟩
   · rename_i hb
     have hk' := kindAt_of_not_at toks s pos.val .Lsqb ht (fun h => hb (hbb.mpr h))
@@ -275,22 +275,22 @@ theorem list_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sli
     exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, eventually_const (fun n => by
       simp [cx, listAlt, Spec.exec, Spec.execSeq, hk'])⟩
 
-theorem list_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
-    (x : Usize) (hL : ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions x) :
-    RawSpec st toks src .list listBody x := by
+theorem list_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
+    (x : Usize) (hL : ListSpec toks src .star_named_expressions expression.parse_star_named_expressions x) :
+    RawSpec toks src .list listBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  refine raw_of_alt st toks src seeds .list _ x pos s _ (fun n => ?_) hg hml hm hms
-    (last_spec st toks src seeds pos x _ _ _ 0 _
-      (list_alt st toks src seeds pos x _ (by scalar_tac) hfit he hp hr hL))
-  rw [chain_run st _ _ .list pos.val [] listAlt (list_not_leftRec st) (list_body st) n]
+  refine raw_of_alt toks src seeds .list _ x pos s _ (fun n => ?_) hg hml hm hms
+    (last_spec toks src seeds pos x _ _ _ 0 _
+      (list_alt toks src seeds pos x _ (by scalar_tac) hfit he hp hr hL))
+  rw [chain_run _ _ .list pos.val [] listAlt (list_not_leftRec) (list_body) n]
   rfl
 
-theorem parse_list_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize)
+theorem parse_list_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize)
     (hr : Room toks)
     (hL : ∀ c, c.val + 1 = b.val →
-      ListSpec st toks src .star_named_expressions expression.parse_star_named_expressions c) :
-    RuleSpec st toks src .list expression.parse_list b := by
+      ListSpec toks src .star_named_expressions expression.parse_star_named_expressions c) :
+    RuleSpec toks src .list expression.parse_list b := by
   rw [parse_list_eq]
-  exact desc_rule_step st toks src .list listBody b (fun c hc => list_raw_step st toks src hr c (hL c hc))
+  exact desc_rule_step toks src .list listBody b (fun c hc => list_raw_step toks src hr c (hL c hc))
 
 end seedbed_python.parser
