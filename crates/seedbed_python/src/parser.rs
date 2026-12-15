@@ -92,6 +92,7 @@ enum Memoized {
     DelTarget,
     DottedName,
     ClosedPattern,
+    Attr,
 }
 
 #[derive(Clone, Copy)]
@@ -119,6 +120,7 @@ struct MemoRow {
     del_target: Memo,
     dotted_name: Memo,
     closed_pattern: Memo,
+    attr: Memo,
 }
 
 #[derive(Clone, Copy)]
@@ -349,6 +351,7 @@ fn empty_row() -> MemoRow {
         del_target: Memo::Unknown,
         dotted_name: Memo::Unknown,
         closed_pattern: Memo::Unknown,
+        attr: Memo::Unknown,
     }
 }
 
@@ -491,6 +494,7 @@ fn row_get(row: &MemoRow, rule: Memoized) -> Memo {
         Memoized::DelTarget => row.del_target,
         Memoized::DottedName => row.dotted_name,
         Memoized::ClosedPattern => row.closed_pattern,
+        Memoized::Attr => row.attr,
     }
 }
 
@@ -520,6 +524,7 @@ fn row_put(row: &MemoRow, rule: Memoized, entry: Memo) -> MemoRow {
         Memoized::DelTarget => row.del_target = entry,
         Memoized::DottedName => row.dotted_name = entry,
         Memoized::ClosedPattern => row.closed_pattern = entry,
+        Memoized::Attr => row.attr = entry,
     }
     row
 }
@@ -650,6 +655,7 @@ fn memo_dispatch(
         Memoized::DelTarget => target::del_target_raw(source, state, pos, budget),
         Memoized::DottedName => import::dotted_name_raw(source, state, pos, budget),
         Memoized::ClosedPattern => pattern::closed_pattern_raw(source, state, pos, budget),
+        Memoized::Attr => pattern::attr_raw(source, state, pos, budget),
     }
 }
 
@@ -1545,6 +1551,30 @@ mod tests {
             for (count, expected) in [(accepted, "ok"), (accepted + 1, "too deep")] {
                 let source = nested_matches(levels, &inner(opening, closing, count));
                 assert_eq!(outcome(&source), expected, "{levels} {count}");
+            }
+        }
+    }
+
+    fn case_group_pattern(inner: &str, depth: usize) -> String {
+        format!(
+            "match x:\n case {}{inner}{}:\n  pass\n",
+            "(".repeat(depth),
+            ")".repeat(depth)
+        )
+    }
+
+    #[test]
+    fn deepest_accepted_group_pattern_chains_fit_a_default_thread() {
+        for inner in ["x", "a.b", "1", "_", "x as y"] {
+            for (depth, expected) in [(157, "ok"), (158, "too deep")] {
+                let source = case_group_pattern(inner, depth);
+                assert_eq!(outcome(&source), expected, "{source:?}");
+            }
+        }
+        for inner in ["x =", "x.", "1 |", "x as"] {
+            for depth in [40, 100, 157] {
+                let source = case_group_pattern(inner, depth);
+                assert_eq!(outcome(&source), "invalid syntax", "{source:?}");
             }
         }
     }

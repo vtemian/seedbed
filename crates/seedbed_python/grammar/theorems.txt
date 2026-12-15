@@ -197,3 +197,10 @@ parse_or_pattern_spec
 parse_patterns_spec
 parse_case_block_spec
 parse_match_stmt_spec
+parse_attr_spec
+parse_name_or_attr_spec
+parse_pattern_capture_target_spec
+parse_wildcard_pattern_spec
+parse_capture_pattern_spec
+parse_value_pattern_spec
+parse_group_pattern_spec

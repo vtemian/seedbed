@@ -316,6 +316,7 @@ def specRule : Memoized → Spec.Rule
   | .DelTarget => .del_target
   | .DottedName => .dotted_name
   | .ClosedPattern => .closed_pattern
+  | .Attr => .attr
 
 abbrev Seeds := Memoized → Nat → Option (Spec.Res Spec.Value)
 

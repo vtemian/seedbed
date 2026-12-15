@@ -29,6 +29,7 @@ def memoAt (row : MemoRow) : Memoized → Memo
   | .DelTarget => row.del_target
   | .DottedName => row.dotted_name
   | .ClosedPattern => row.closed_pattern
+  | .Attr => row.attr
 
 def MemoFits (len count i : Nat) : Memo → Prop
   | .Matched node e => node.val < count ∧ i ≤ e.val ∧ e.val ≤ len
@@ -349,7 +350,7 @@ theorem row_put_spec (P : Memo → Prop) (row : MemoRow) (rule : Memoized) (e : 
     | exact hrow .Sum | exact hrow .Term | exact hrow .Primary | exact hrow .Strings
     | exact hrow .Tstring | exact hrow .StarTarget | exact hrow .TargetWithStarAtom
     | exact hrow .TPrimary | exact hrow .DelTarget
-    | exact hrow .DottedName | exact hrow .ClosedPattern
+    | exact hrow .DottedName | exact hrow .ClosedPattern | exact hrow .Attr
 
 @[step]
 theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)

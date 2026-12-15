@@ -132,7 +132,7 @@ mod tests {
     }
 
     #[test]
-    fn patterns_without_the_stubbed_rules_reach_the_or_pattern() {
+    fn patterns_reach_the_or_pattern() {
         for rule in [
             PatternRule1::Patterns,
             PatternRule1::Pattern,
@@ -141,8 +141,9 @@ mod tests {
             let found = run("1 | 2", rule);
             assert!(found.is_some());
         }
-        assert!(run("1 as x", PatternRule1::AsPattern).is_none());
-        assert_eq!(run("1 as x", PatternRule1::Pattern).unwrap().end, 1);
+        assert_eq!(run("1 as x", PatternRule1::AsPattern).unwrap().end, 6);
+        assert_eq!(run("1 as x", PatternRule1::Pattern).unwrap().end, 6);
+        assert_eq!(run("1 as 2", PatternRule1::Pattern).unwrap().end, 1);
         assert_eq!(run("1, 2", PatternRule1::Patterns).unwrap().end, 1);
     }
 
@@ -228,7 +229,7 @@ mod tests {
     #[test]
     fn long_or_chains_are_parsed_once_per_position() {
         let chain = vec!["1"; 20000].join(" | ");
-        refused_quickly(&format!("match x:\n case {chain} as y:\n  pass\n"));
+        refused_quickly(&format!("match x:\n case {chain} as 1:\n  pass\n"));
         refused_quickly(&format!("match x:\n case {chain} if:\n  pass\n"));
         refused_quickly(&format!("match x:\n case {chain}:\n  x = =\n"));
         let cases = "case 1:\n  pass\n ".repeat(5000);

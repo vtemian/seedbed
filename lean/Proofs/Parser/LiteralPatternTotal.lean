@@ -93,38 +93,6 @@ theorem complex_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slic
   auto_total
 
 @[step]
-theorem parse_capture_pattern_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    pattern.parse_capture_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold pattern.parse_capture_pattern
-  auto_total
-
-@[step]
-theorem parse_wildcard_pattern_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    pattern.parse_wildcard_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold pattern.parse_wildcard_pattern
-  auto_total
-
-@[step]
-theorem parse_value_pattern_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    pattern.parse_value_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold pattern.parse_value_pattern
-  auto_total
-
-@[step]
-theorem parse_group_pattern_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    pattern.parse_group_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold pattern.parse_group_pattern
-  auto_total
-
-@[step]
 theorem parse_sequence_pattern_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (s : Parser) (pos b : Usize) (hg : Good toks s) :
     pattern.parse_sequence_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
@@ -149,14 +117,6 @@ theorem parse_class_pattern_stub_total (toks : alloc.vec.Vec token.Token) (src :
   auto_total
 
 @[step]
-theorem parse_pattern_capture_target_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    pattern.parse_pattern_capture_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold pattern.parse_pattern_capture_target
-  auto_total
-
-@[step]
 theorem parse_open_sequence_pattern_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (s : Parser) (pos b : Usize) (hg : Good toks s) :
     pattern.parse_open_sequence_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
@@ -165,6 +125,22 @@ theorem parse_open_sequence_pattern_stub_total (toks : alloc.vec.Vec token.Token
   step as ⟨r, hr⟩
   subst hr
   exact ⟨hg, Grow.refl _, trivial⟩
+
+@[step]
+theorem followed_by_pattern_stop_total (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
+    (hg : Good toks s) :
+    pattern.followed_by_pattern_stop s pos ⦃ _ => True ⦄ := by
+  unfold pattern.followed_by_pattern_stop
+  step*
+
+@[step]
+theorem attr_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    pattern.attr_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold pattern.attr_raw
+  auto_total
 
 @[step]
 theorem closed_pattern_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)

@@ -271,6 +271,9 @@ def rank : Spec.Rule → Nat
   | .or_pattern => 27
   | .closed_pattern => 26
   | .capture_pattern => 25
+  | .pattern_capture_target => 24
+  | .attr => 23
+  | .name_or_attr => 24
   | .value_pattern => 25
   | .class_pattern => 25
   | .wildcard_pattern => 24
