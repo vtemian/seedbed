@@ -72,7 +72,7 @@ three places marked "differs from ruff", where a simpler design makes the proofs
 ### Pipeline
 
 ```text
-source bytes -> tokenize -> token list -> parse -> tree
+source bytes -> tokenize -> token list -> parse -> tree -> check
 ```
 
 - Each stage is one module with one entry function, and a pure function of its input.
@@ -82,6 +82,9 @@ source bytes -> tokenize -> token list -> parse -> tree
   tokenizer alone.
 - `parse(source, tokens) -> Result<Tree, ParseError>` walks the token list by index and never
   calls back into the tokenizer.
+- `check(source, tokens, tree) -> Result<(), ParseError>` runs after `parse` and refuses what CPython
+  refuses inside its actions (Check pass). `parse_checked(source, tokens)` is `parse` then `check`;
+  `parse` is unchanged, so every theorem about it stays as it was.
 - Valid Python only: the first error is returned as a value. Differs from ruff, which recovers
   from errors and re-lexes. There is no recovery context, no re-lexing and no partial tree.
 - Files, threads, caching and the command line live in other crates, outside the verified core.
@@ -121,6 +124,7 @@ src/
   parser/string.rs              strings, f-strings and t-strings
   parser/target.rs              assignment and deletion targets
   parser/type_param.rs          type parameters
+  check.rs                      the check pass after parse: parse_checked, check and its six checks
   error.rs                      LexError, ParseError
 ```
 
@@ -427,11 +431,118 @@ not moved, so some rules sit in another file than the table names (`statement.rs
   parts, and with an f-string part flattens every part and folds each run of adjacent constants,
   empty plain ones included, into one `Constant` from the start of the first to the end of the
   last; a run that is all empty vanishes, a single constant is kept as it is.
-- Not reproduced, because the specification cannot express a failing action (Known differences)
-  and a Rust refusal would make the proofs false: mixing bytes and text literals (the result takes
-  the kind of the first part), an invalid conversion character (`!z`, `!rs`, `!é`) or a space
-  between `!` and it, and the escape errors of string decoding (`'\x'`, `'\N{foo}'`,
-  `b'\x1'`, `'\U00110000'`).
+- What CPython refuses in the actions of the string rules is refused by the check pass, not by the
+  rules (Check pass): mixing bytes and text literals, an invalid conversion character (`!z`,
+  `!rs`) or a space between `!` and it, and the escape errors of string decoding (`'\x'`,
+  `b'\x1'`, `'\U00110000'`). The specification of the rules cannot express a failing action, so
+  the rules accept these and a Rust refusal inside them would make the proofs false.
+
+### Check pass
+
+`crates/seedbed_python/src/check.rs` (1150 lines outside tests, 1579 with them) holds `check(source,
+tokens, tree)` and `parse_checked(source, tokens)`, which is `parse` followed by `check` with the
+tokens passed unfiltered (`check` skips `Comment`, `NonLogicalNewline` and `ByteOrderMark` itself,
+as `significant_tokens` does). Both are exported from `lib.rs`; `examples/tree.rs` calls
+`parse_checked`, so `make ast` and `make corpus-ast` exercise the pass. An error is
+`InvalidSyntax { offset }` at the start of the offending token or node; the offset is best effort
+and not part of any theorem. The pass is part of the verified crate: it follows the extra rules of
+verified crates, one small function per step, one loop per function, no recursion, and every
+function is translated and proved.
+
+The six checks, in the order `check` runs them, and what each reads:
+
+1. `check_mixed_bytes` (`CheckError.mixedBytes`): two adjacent significant tokens X then Y with X
+   in `String`, `FstringEnd`, `TstringEnd` and Y in `String`, `FstringStart`, `TstringStart`
+   whose bytes-ness differs. A `String` token is a bytes literal when its prefix holds `b` or `B`;
+   the f-string and t-string tokens are text. Adjacent such tokens are always one `strings` run,
+   so this is `_PyPegen_concatenate_strings`' refusal (`'a' b'b'`, `b'a' f'{x}'`), inside
+   patterns, mapping keys and nested fields too.
+2. `check_conversions` (`conversion`): every `Exclamation` token (the lexer emits it only inside a
+   field) must be followed with no gap by a `Name` token, and an ASCII name must be exactly `s`,
+   `r` or `a`. `f'{x!z}'`, `f'{x! r}'` and `f'{x!rs}'` are refused. A name with a byte at or above
+   `0x80` is not refused (a limitation, below).
+3. `check_escapes` (`escape`): the source bytes of every non-raw `String`, `FstringMiddle` and
+   `TstringMiddle` token, with no decoding. A backslash hides the next byte (`\\x` is fine). In a
+   str, `\x` needs 2 hex digits, `\u` 4, `\U` 8 with a value at most `0x10FFFF`, and `\N` must be
+   followed by `{`, a non-empty name and `}` (structure only); in bytes only `\x` is checked. The
+   raw-ness of a middle comes from the prefix of the enclosing `FstringStart` or `TstringStart`,
+   kept on a stack of flags with a depth index (`Nest`, no `Vec::pop`).
+4. `check_int_digits` (`intTooLong`): a `Number` token that is a decimal integer (only digits and
+   single underscores) with more than 4300 digits, underscores not counted, unless every digit is
+   `0` (CPython's `int` limit, `MAX_INT_DIGITS`).
+5. `check_future_imports` (`futureFeature`, a tree check): walks from `tree.root` to the `Module`
+   body prefix CPython's future scan reads (an optional leading docstring statement, an `Expr` of
+   a str `Constant`, then consecutive `ImportFrom` statements). An `ImportFrom` whose module text
+   is exactly `__future__` at level 0 with an alias that is not one of the ten features is
+   refused (`*`, `braces` and `nope` included). The module and alias text are read from the source
+   through their spans.
+6. `check_complex_parts` (`complexPart`, a tree check): a `MatchValue`, and each key of a
+   `MatchMapping`, whose value is a `BinOp` with `Add` or `Sub` must have a real left part (a
+   number that is not imaginary, or a `USub` of one) and an imaginary right part. Imaginary-ness is
+   read from the source bytes of the number's span (last byte `j` or `J`, as `number_kind` does),
+   because `Spec.Node` does not carry the kind of a number. These are `_PyPegen_ensure_real` and
+   `_PyPegen_ensure_imaginary`; `case 1 + 2:` and `case 1j + 2j:` are refused.
+
+Reachability. The arena holds nodes of failed alternatives and nodes shared by several parents, and
+the ids of the nodes of a finished tree are not ordered along the tree in `Means`, so a flat loop
+over `tree.nodes` is not a walk of the tree and a single downward scan by id is not sound.
+`check_future_imports` therefore walks from the root to the module body directly, with no loop
+over the arena. `check_complex_parts` is an order-independent marking sweep: it marks the root,
+then repeats a scan of all ids that marks the children of every marked statement, handler, case or
+pattern node (only statements and patterns are entered; a `MatchValue` or a mapping key reads its
+own value node directly) until the number of marks does not change, and checks each marked pattern
+node. The result does not depend on the order of the ids, and the loop stops because the count is
+bounded by the arena length. The specification walks the tree structurally (`complexBad`), so the
+proof shows that the marked nodes are exactly those the walk reaches.
+
+Specification. `lean/Spec/Checks.lean` (293 lines) defines `Spec.CheckError` (the six constructors,
+no offsets), one small function per check under `Spec.Check` (`mixedAt`, `conversionAt`,
+`escapeAt`, `intAt` over the significant token list and the source bytes; `futureBad` and
+`complexBad` over a `Node`), the propositions `Spec.mixedBytes`, `conversion`, `escape`,
+`intTooLong`, `futureFeature` and `complexPart`, and `Spec.check src toks node : Option
+CheckError`, which gives the first refusal in the order above and `none` when the file passes. The
+checks are read from the source bytes, with the zero padding of `byte_at` on both sides. 186
+checks are in `lean/Spec/CheckExamples.lean`,
+`CheckExamplesEscape.lean`, `CheckExamplesFuture.lean` and `CheckExamplesComplex.lean`, checked by
+`decide +kernel`.
+
+Theorems, in `lean/Proofs/Check*.lean` (45 files, 5231 lines) and `theorems.txt`:
+
+- `check_mixed_bytes_correct`, `check_conversions_correct`, `check_escapes_correct`,
+  `check_int_digits_correct`, `check_future_imports_correct` and `check_complex_parts_correct`: the
+  function returns `Ok` exactly when the specification's proposition on the significant tokens (or
+  the tree) is false, and every `Err` is an `InvalidSyntax`.
+- `check_correct`: for a tree that `Means` a `.module ns`, `check` refuses exactly when
+  `Spec.check` on that module is not `none`.
+- `CheckedAgrees` and `parse_checked_correct`: `parse_checked` returns, an `Ok` tree is
+  `FileAgrees`' `Ok` conjunct with `Spec.check .. (.module ns) = none`, an `InvalidSyntax` is
+  either `FileAgrees`' refusal or a match of `file` whose `Spec.check` is not `none`, and
+  `TooDeep` and `TooLarge` read as in `FileAgrees`. Same hypotheses as `parse_file_correct`.
+- `tokenize_then_parse_checked_correct`: `tokenize_correct`'s statement for the first stage and
+  `CheckedAgrees` for the second, with the hypotheses of `tokenize_then_parse_correct`.
+
+`parse_file_correct`, `tokenize_then_parse_correct`, `parse_file_no_too_deep` and every other theorem
+about `parse` are unchanged and add no hypothesis.
+
+Left as documented differences, none of which the pass can refuse:
+
+- `\N{name}` is checked for its structure only: `'\N{foo}'` is accepted here and refused by CPython,
+  because the lookup needs the Unicode name database, which a `no_std` crate with no dependency
+  does not have.
+- Non-ASCII names are not refused in a conversion (`f'{x!ｒ}'`, fullwidth `r`, which CPython accepts)
+  or as a `__future__` module or feature name: CPython normalises names with NFKC first, and the pass
+  does not, so every non-ASCII name is accepted, including ones CPython refuses (`f'{x!é}'`,
+  `from __future__ import é`).
+- `barry_as_FLUFL`: `from __future__ import barry_as_FLUFL` is accepted as a feature, but it does
+  not switch the `<>` check; `<>` stays refused and `!=` stays accepted. seedbed does not support
+  `barry_as_FLUFL` by design.
+- Everything only `compile` refuses, which `ast.parse` accepts: duplicate parameter names, several
+  starred names in a sequence pattern (`case [*a, *b]`), duplicate mapping keys, repeated class
+  pattern keywords, a non-literal mapping key, a star import inside a function or class, a
+  `__future__` import after other statements and the other symbol table errors.
+- A literal source that starts with U+FEFF as a character is read as a byte order mark by seedbed
+  when it is given as bytes, where `ast.parse` of a `str` refuses it: a harness difference, not a
+  difference of the pass.
 
 ### Tree
 
@@ -1133,28 +1244,24 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 - `iterate`, for `star`, `plus` and `gather`, stops when a repetition matches without advancing,
   where pegen would loop forever. No repetition in `python.gram` can match empty, so it never
   shows.
-- Rejections made by actions are not modelled: an alternative matches whenever its items do. For
-  example `_PyPegen_concatenate_strings` refuses `b"a" "a"` and `_PyPegen_check_barry_as_flufl`
-  refuses a `NOTEQUAL` token spelled `<>` (and `!=` under `barry_as_FLUFL`); the spec checks
-  neither.
-- Inputs that CPython refuses inside its actions, such as `b'a' 'b'` (a bytes literal concatenated
-  with a str literal) or an invalid conversion character as in `f'{x!z}'`, are accepted here: the
-  spec matches whenever the items do. The check pass of plan Batch 72, specified in Lean over the
-  spec's tree and proved, built after the grammar run, will refuse them.
-- The import rules (`import_from` above all) leave to that pass what `_PyPegen_checked_future_import`
-  and the other import actions refuse: `from __future__ import <name>` with a name that is not a
-  future feature (`braces` is refused as "not a chance", `*` and `nope` as "future feature ... is
-  not defined"; the features are `nested_scopes`, `generators`, `division`, `absolute_import`,
-  `with_statement`, `print_function`, `unicode_literals`, `barry_as_FLUFL`, `generator_stop` and
-  `annotations`), and `barry_as_FLUFL` switching the `<>` check. They are accepted here. A star
-  import inside a function or class and a `__future__` import after other statements are refused by
-  `compile` only, not by `ast.parse`, so they are no difference. A relative level has no limit
-  here beyond `u32` (`TooLarge`).
-- The literal pattern rules leave to that pass what `_PyPegen_ensure_real` and
-  `_PyPegen_ensure_imaginary` refuse in `complex_number`: the real part must not be an imaginary
-  number and the imaginary part must be one. `case 1 + 2:` and `case 1 - 2:` ("imaginary number
-  required in complex literal"), `case 1j + 2j:` and `case -1j + 2j:` ("real number required in
-  complex literal") are accepted here as a `MatchValue` of a `BinOp`, and `literal_expr` the same.
+- Rejections made by actions are not modelled by the grammar: an alternative matches whenever its
+  items do. The check pass (Check pass) makes the ones that `ast.parse` makes and that need no
+  name database: `_PyPegen_concatenate_strings` (`b"a" "a"`), the conversion character of
+  `_PyPegen_formatted_value`, the escape errors of string decoding, `_PyPegen_checked_future_import`
+  and `_PyPegen_ensure_real` and `_PyPegen_ensure_imaginary`, and the limit of 4300 digits in an
+  integer literal. `_PyPegen_check_barry_as_flufl` refuses a `NOTEQUAL` token spelled `<>` (and
+  `!=` under `barry_as_FLUFL`); `<>` is refused here by the grammar and `barry_as_FLUFL` is not
+  supported.
+- What the check pass leaves accepted is listed at the end of Check pass: the `\N{name}` lookup,
+  non-ASCII names in a conversion or a `__future__` import (NFKC), `barry_as_FLUFL`, and what only
+  `compile` refuses.
+- The import rules (`import_from` above all) leave the refusal of `from __future__ import <name>`
+  to the check pass (`check_future_imports`). A relative level has no limit here beyond `u32`
+  (`TooLarge`).
+- The literal pattern rules leave to the check pass what `_PyPegen_ensure_real` and
+  `_PyPegen_ensure_imaginary` refuse in `complex_number` (`check_complex_parts`): `case 1 + 2:`,
+  `case 1 - 2:`, `case 1j + 2j:` and `case -1j + 2j:` are a `MatchValue` of a `BinOp` in the tree
+  `parse` returns and are refused by `parse_checked`, and `literal_expr` the same.
   The other literal checks (`-None`, `+1`, `1 + -2j`, `1 + 2j + 3j`, `"a" + 1j`) are grammar
   refusals made here too, and `ast.parse` accepts an f-string or t-string literal pattern, so
   that is no difference.
@@ -1480,6 +1587,13 @@ Known gaps:
 - `Means` does not check the text of the identifier of a `FunctionDef`, `AsyncFunctionDef` or `ClassDef` (only the span of its `Name` token) nor their `type_comment`, which is always `None`. The type parameters of these nodes are checked through `meaning` of the `TypeParam` nodes (next item).
 - `Means` does not check `Assign.type_comment` (the Rust leaves it `None`, and the specification's `TYPE_COMMENT` never matches), `AnnAssign.simple` beyond what `meaning` reads, the identifier text ranges of `Global` and `Nonlocal` (only the count and the existence of the slice are checked), `Name.id`, `Constant.kind` and `Module.type_ignores`, so a tree with the
   wrong identifier, kind or type-ignore list can still `Means` the spec's tree.
+- The check theorems rely on `meaning` for three node kinds: `ImportFrom` (the module span and the
+  level), `Alias` (the name and `asname` spans) and `Constant` (the span, and the kind only as
+  string or number). `Means` does not carry `Name.id`, the text of an alias or the int, float or
+  complex kind of a number, so `check_future_imports` and `check_complex_parts` read the text and
+  the imaginary-ness from the source bytes of the spans, and the specification does the same
+  (`textIs`, `isImaginary`). A tree whose spans are right but whose identifiers are wrong is not
+  caught by `Means`, and the check pass does not look at identifiers either.
 - `Spec.atomAction` lumps `Int`, `Float` and `Complex` into `.Number`, and `meaning` maps all
   three to `Number`, so the number's kind is unchecked.
 
@@ -1761,8 +1875,15 @@ may stay in `Spec` namespaces for dot notation.
   matches no fixture. For a file under
   `resources/reject`, `ast.parse` must raise `SyntaxError` (otherwise the fixture is wrong) and the
   example must exit 1. Any difference makes `make ast` exit 1.
+- The example calls `parse_checked`, so the fixtures of the check pass go through `check` as well:
+  `resources/reject/checks/<kind>__<n>.py` (120 files, kinds `strings_mixed`, `conversion`,
+  `escape`, `int_digits`, `future`, `complex_part`) are refused by `ast.parse` and by seedbed, and
+  `resources/ast/checks/<kind>__<n>.py` (143 files, the same kinds) are valid near-misses compared
+  tree for tree. `make ast ONLY=checks` runs both. `check.rs` has unit tests, and the specification
+  has its examples (Check pass).
 - Known gaps that no fixture may cover yet: more than 40 nested parentheses, 37 nested brackets or 39 nested comprehension target parentheses (`MAX_DEPTH`; CPython
-  accepts 200); decoded string values, escape errors and CPython's action refusals (see Strings).
+  accepts 200); decoded string values, `\N{name}` lookups and what only `compile` refuses (see Check
+  pass).
 - A test belongs in an existing file when one covers the behaviour.
 - `make corpus-tokens` (not part of `make check`) runs `tools/corpus_tokens.py`, which compares
   seedbed's tokens with `tokenize`'s on every `.py` file under `sysconfig.get_path("stdlib")` of
@@ -1792,6 +1913,33 @@ may stay in `Spec` namespaces for dot notation.
 
 - `make corpus-ast` (not part of `make check`) runs `tools/corpus_ast.py`, which compares seedbed's tree with `ast.parse` on every `.py` file under the standard library of `python3.14`, `site-packages` excluded, and puts each file in one class: match, refused by both, refused by design (not UTF-8) or different. It prints one line for each file that does not match and a summary. On the 1870 files of python3.14's standard library 1863 give the same tree as `ast.parse`, 4 are refused by CPython too, 3 are refused by design because they are not UTF-8, and 0 differ (9 s)
 ## Status
+
+Batch 72 (the check pass, parts 1 to 9): `check.rs` is new (1150 lines outside tests, 1579 in all) with
+`parse_checked` and `check` exported from `lib.rs`, and `examples/tree.rs` calls `parse_checked`. The
+specification is `lean/Spec/Checks.lean` (293 lines) and four example files (273 lines, 186 checks); the
+proofs are 45 files `lean/Proofs/Check*.lean` (5231 lines, the biggest `CheckComplexSem` and `CheckInt` at
+290 and 269, `CheckedFile`, `CheckedFileChain` and `CheckedFileTokenize` hold `CheckedAgrees`, `check_correct`,
+`parse_checked_correct` and `tokenize_then_parse_checked_correct`). `theorems.txt` gained 45
+names. No statement of an existing theorem changed and `parse` is untouched; `MAX_DEPTH`
+is unchanged because the pass has no recursion. Fixtures: 120 under `resources/reject/checks` and 143
+under `resources/ast/checks`. `make ast`: 1897 fixtures match `ast.parse`, 868 refused by both;
+`make corpus-ast`: 1863 match, 4 refused by both, 3 refused by design (not UTF-8), 0 different.
+Differential runs of `ast.parse` against `parse_checked` (release build): 36075 mutated programs of the
+stdlib and the fixtures (three seeds, 15 percent of the mutations replace a string with one of a list of string
+literals with escape, conversion and mixing errors) and 25000 programs from the targeted generator of
+`__future__` imports and complex literal patterns (`match` nested in every compound statement): no
+difference except the documented ones (`\N{foo}` names, and a leading U+FEFF character, which seedbed
+reads as a byte order mark). Cost, release build, Apple silicon, a machine shared with
+other work (load average 30 to 50 at the time, minimum of 7 runs a file, the whole standard library
+without `site-packages`, 1863 files, 36.5 MB, 6.4 million tokens, tokens computed once): `parse` 1250 to
+1271 ms, `parse_checked` 1332 to 1342 ms, so the pass adds 70 to 82 ms, 5.6 to 6.5 percent; `check` alone
+given the parsed tree 58 ms, split into `check_mixed_bytes` 11.3 ms, `check_conversions` 6.6 ms,
+`check_escapes` 18.2 ms, `check_int_digits` 4.0 ms and `check_future_imports` with
+`check_complex_parts` 14.3 ms. One concatenation of the 100
+largest standard library files without `__future__` imports (13.3 MB, 2.4 million tokens): `parse` 689 ms,
+`parse_checked` 787 ms, `check` 53 ms (7.7 percent of `parse`), of which the marking sweep of
+`check_complex_parts` with `check_future_imports` 22 ms: it scans the arena once a round and repeats
+until the number of marks stops growing, so it costs the arena length times the number of rounds. The timings were taken with a throwaway benchmark that is not committed.
 
 Batch 70 (the whole file over the full grammar): `parse_file_correct`, `parse_file_no_too_deep` and `tokenize_then_parse_correct` are stated with `FileAgrees` over `Spec.pythonGrammar`, with the same hypotheses as before. The stub machinery is gone: `Spec.Stubs`, `noMatchStubs`, `pegenStubs`, `Rule.written`, `Rule.isStub`, `spine`, `lean/Spec/Spine.lean`, `StubsAgree`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`, `unfold_stubs`, the `not_yet` helper and `tools/gen_stubs.py`. No step lemma, `RuleSpec`, `Agrees`, `MemoCorrect`, `AllSpec` or `parse_<rule>_spec` takes a stub parameter any more. All 199 rules are written and proved, and `pending_functions.txt` and `pending_proofs.txt` are empty.
 

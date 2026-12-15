@@ -182,7 +182,7 @@ pub(super) enum Shape {
     Other,
 }
 
-pub(super) fn widen(value: u32) -> usize {
+pub(crate) fn widen(value: u32) -> usize {
     let mut rest = value;
     let mut step: u32 = 2_147_483_648;
     let mut weight: usize = 2_147_483_648;

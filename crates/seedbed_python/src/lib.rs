@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod check;
 mod error;
 mod lexer;
 mod parser;
@@ -9,6 +10,7 @@ mod text;
 mod token;
 mod tree;
 
+pub use check::{check, parse_checked};
 pub use error::{LexError, ParseError};
 pub use lexer::tokenize;
 pub use parser::dispatch::{self, Rule};

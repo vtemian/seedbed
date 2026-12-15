@@ -20,160 +20,57 @@ set_option maxRecDepth 2048
 
 namespace seedbed_python
 
-/-- [seedbed_python::error::LexError]
-    Source: 'crates/seedbed_python/src/error.rs', lines 2:0-15:1
+/-- [seedbed_python::check::Prefix]
+    Source: 'crates/seedbed_python/src/check.rs', lines 16:0-20:1 -/
+structure check.Prefix where
+  quote_at : Std.Usize
+  raw : Bool
+  bytes : Bool
+
+/-- [seedbed_python::check::Run]
+    Source: 'crates/seedbed_python/src/check.rs', lines 23:0-26:1 -/
+structure check.Run where
+  «open» : Bool
+  bytes : Bool
+
+/-- [seedbed_python::check::Bang]
+    Source: 'crates/seedbed_python/src/check.rs', lines 29:0-32:1 -/
+structure check.Bang where
+  waiting : Bool
+  stop : Std.Usize
+
+/-- [seedbed_python::check::Nest]
+    Source: 'crates/seedbed_python/src/check.rs', lines 34:0-37:1 -/
+structure check.Nest where
+  raws : alloc.vec.Vec Bool
+  depth : Std.Usize
+
+/-- [seedbed_python::check::Escape]
+    Source: 'crates/seedbed_python/src/check.rs', lines 40:0-43:1 -/
+@[discriminant isize]
+inductive check.Escape where
+| Next : Std.Usize → check.Escape
+| Invalid : check.Escape
+
+/-- [seedbed_python::check::Scan]
+    Source: 'crates/seedbed_python/src/check.rs', lines 46:0-49:1 -/
+@[discriminant isize]
+inductive check.Scan where
+| Clean : check.Scan
+| Bad : Std.Usize → check.Scan
+
+/-- [seedbed_python::tree::NodeList]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 10:0-13:1
     Visibility: public -/
-@[discriminant isize]
-inductive error.LexError where
-| UnexpectedByte : Std.Usize → error.LexError
-| NullByte : Std.Usize → error.LexError
-| UnsupportedEncoding : Std.Usize → error.LexError
-| InconsistentTabs : Std.Usize → error.LexError
-| TooManyIndentLevels : Std.Usize → error.LexError
-| IndentTooWide : Std.Usize → error.LexError
-| InconsistentDedent : Std.Usize → error.LexError
-| UnmatchedBracket : Std.Usize → error.LexError
-| UnclosedBracket : Std.Usize → error.LexError
-| TooManyNestedBrackets : Std.Usize → error.LexError
-| TooManyNestedStrings : Std.Usize → error.LexError
-| TooManyNestedFields : Std.Usize → error.LexError
+structure tree.NodeList where
+  start : Std.U32
+  len : Std.U32
 
-/-- [seedbed_python::error::ParseError]
-    Source: 'crates/seedbed_python/src/error.rs', lines 18:0-22:1
+/-- [seedbed_python::tree::NodeId]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 7:0-7:27
     Visibility: public -/
-@[discriminant isize]
-inductive error.ParseError where
-| InvalidSyntax : Std.Usize → error.ParseError
-| TooDeep : Std.Usize → error.ParseError
-| TooLarge : error.ParseError
-
-/-- [seedbed_python::lexer::encoding::Run]
-    Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 8:0-13:1 -/
-@[discriminant isize]
-inductive lexer.encoding.Run where
-| LineBlank : lexer.encoding.Run
-| SpaceOrTab : lexer.encoding.Run
-| EncodingName : lexer.encoding.Run
-| LineText : lexer.encoding.Run
-
-/-- [seedbed_python::lexer::indentation::Column]
-    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 11:0-14:1 -/
-structure lexer.indentation.Column where
-  tab_to_eight : Std.Usize
-  tab_as_one : Std.Usize
-
-/-- [seedbed_python::lexer::indentation::Scan]
-    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 17:0-22:1 -/
-structure lexer.indentation.Scan where
-  «end» : Std.Usize
-  line : Std.Usize
-  column : lexer.indentation.Column
-  joined : Std.Usize
-
-/-- [seedbed_python::token::TokenKind]
-    Source: 'crates/seedbed_python/src/token.rs', lines 4:0-104:1
-    Visibility: public -/
-@[discriminant isize]
-inductive token.TokenKind where
-| EndOfFile : token.TokenKind
-| Newline : token.TokenKind
-| NonLogicalNewline : token.TokenKind
-| Indent : token.TokenKind
-| Dedent : token.TokenKind
-| Comment : token.TokenKind
-| ByteOrderMark : token.TokenKind
-| Name : token.TokenKind
-| Number : token.TokenKind
-| String : token.TokenKind
-| FstringStart : token.TokenKind
-| FstringMiddle : token.TokenKind
-| FstringEnd : token.TokenKind
-| TstringStart : token.TokenKind
-| TstringMiddle : token.TokenKind
-| TstringEnd : token.TokenKind
-| Lpar : token.TokenKind
-| Rpar : token.TokenKind
-| Lsqb : token.TokenKind
-| Rsqb : token.TokenKind
-| Lbrace : token.TokenKind
-| Rbrace : token.TokenKind
-| Colon : token.TokenKind
-| Comma : token.TokenKind
-| Semi : token.TokenKind
-| Plus : token.TokenKind
-| Minus : token.TokenKind
-| Star : token.TokenKind
-| Slash : token.TokenKind
-| Vbar : token.TokenKind
-| Amper : token.TokenKind
-| Less : token.TokenKind
-| Greater : token.TokenKind
-| Equal : token.TokenKind
-| Dot : token.TokenKind
-| Percent : token.TokenKind
-| EqEqual : token.TokenKind
-| NotEqual : token.TokenKind
-| LessEqual : token.TokenKind
-| GreaterEqual : token.TokenKind
-| Tilde : token.TokenKind
-| Circumflex : token.TokenKind
-| LeftShift : token.TokenKind
-| RightShift : token.TokenKind
-| DoubleStar : token.TokenKind
-| PlusEqual : token.TokenKind
-| MinEqual : token.TokenKind
-| StarEqual : token.TokenKind
-| SlashEqual : token.TokenKind
-| PercentEqual : token.TokenKind
-| AmperEqual : token.TokenKind
-| VbarEqual : token.TokenKind
-| CircumflexEqual : token.TokenKind
-| LeftShiftEqual : token.TokenKind
-| RightShiftEqual : token.TokenKind
-| DoubleStarEqual : token.TokenKind
-| DoubleSlash : token.TokenKind
-| DoubleSlashEqual : token.TokenKind
-| At : token.TokenKind
-| AtEqual : token.TokenKind
-| Rarrow : token.TokenKind
-| Ellipsis : token.TokenKind
-| ColonEqual : token.TokenKind
-| Exclamation : token.TokenKind
-| KwFalse : token.TokenKind
-| KwNone : token.TokenKind
-| KwTrue : token.TokenKind
-| KwAnd : token.TokenKind
-| KwAs : token.TokenKind
-| KwAssert : token.TokenKind
-| KwAsync : token.TokenKind
-| KwAwait : token.TokenKind
-| KwBreak : token.TokenKind
-| KwClass : token.TokenKind
-| KwContinue : token.TokenKind
-| KwDef : token.TokenKind
-| KwDel : token.TokenKind
-| KwElif : token.TokenKind
-| KwElse : token.TokenKind
-| KwExcept : token.TokenKind
-| KwFinally : token.TokenKind
-| KwFor : token.TokenKind
-| KwFrom : token.TokenKind
-| KwGlobal : token.TokenKind
-| KwIf : token.TokenKind
-| KwImport : token.TokenKind
-| KwIn : token.TokenKind
-| KwIs : token.TokenKind
-| KwLambda : token.TokenKind
-| KwNonlocal : token.TokenKind
-| KwNot : token.TokenKind
-| KwOr : token.TokenKind
-| KwPass : token.TokenKind
-| KwRaise : token.TokenKind
-| KwReturn : token.TokenKind
-| KwTry : token.TokenKind
-| KwWhile : token.TokenKind
-| KwWith : token.TokenKind
-| KwYield : token.TokenKind
+@[reducible]
+def tree.NodeId := Std.U32
 
 /-- [seedbed_python::text::TextRange]
     Source: 'crates/seedbed_python/src/text.rs', lines 2:0-5:1
@@ -182,90 +79,17 @@ structure text.TextRange where
   start : Std.Usize
   «end» : Std.Usize
 
-/-- [seedbed_python::token::Token]
-    Source: 'crates/seedbed_python/src/token.rs', lines 215:0-218:1
-    Visibility: public -/
-structure token.Token where
-  kind : token.TokenKind
-  range : text.TextRange
-
-/-- [seedbed_python::lexer::interpolated_string::Part]
-    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 17:0-22:1 -/
+/-- [seedbed_python::check::StmtView]
+    Source: 'crates/seedbed_python/src/check.rs', lines 52:0-60:1 -/
 @[discriminant isize]
-inductive lexer.interpolated_string.Part where
-| Text : lexer.interpolated_string.Part
-| Field : lexer.interpolated_string.Part
-| Spec : lexer.interpolated_string.Part
-| ResumedSpec : lexer.interpolated_string.Part
-
-/-- [seedbed_python::lexer::interpolated_string::Interpolation]
-    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 11:0-14:1 -/
-@[discriminant isize]
-inductive lexer.interpolated_string.Interpolation where
-| Format : lexer.interpolated_string.Interpolation
-| Template : lexer.interpolated_string.Interpolation
-
-/-- [seedbed_python::lexer::interpolated_string::Context]
-    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 25:0-34:1 -/
-structure lexer.interpolated_string.Context where
-  interpolation : lexer.interpolated_string.Interpolation
-  quote : Std.U8
-  triple : Bool
-  raw : Bool
-  opening : Std.Usize
-  depth : Std.Usize
-  fields : Std.Usize
-  part : lexer.interpolated_string.Part
-
-/-- [seedbed_python::lexer::Lexer]
-    Source: 'crates/seedbed_python/src/lexer.rs', lines 30:0-42:1 -/
-structure lexer.Lexer where
-  pos : Std.Usize
-  depth : Std.Usize
-  at_line_start : Bool
-  line_has_token : Bool
-  indent : lexer.indentation.Column
-  outer_indents : alloc.vec.Vec lexer.indentation.Column
-  levels : Std.Usize
-  brackets : alloc.vec.Vec Std.U8
-  contexts : alloc.vec.Vec lexer.interpolated_string.Context
-  context_levels : Std.Usize
-  tokens : alloc.vec.Vec token.Token
-
-/-- [seedbed_python::lexer::string::Literal]
-    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 16:0-19:1 -/
-@[discriminant isize]
-inductive lexer.string.Literal where
-| Text : lexer.string.Literal
-| Bytes : lexer.string.Literal
-
-/-- [seedbed_python::lexer::number::Radix]
-    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 5:0-10:1 -/
-@[discriminant isize]
-inductive lexer.number.Radix where
-| Binary : lexer.number.Radix
-| Octal : lexer.number.Radix
-| Decimal : lexer.number.Radix
-| Hex : lexer.number.Radix
-
-/-- [seedbed_python::tree::NodeId]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 7:0-7:27
-    Visibility: public -/
-@[reducible]
-def tree.NodeId := Std.U32
-
-/-- [seedbed_python::tree::TypeParam]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 468:0-482:1
-    Visibility: public -/
-@[discriminant isize]
-inductive tree.TypeParam where
-| TypeVar :
-  text.TextRange →
-  Option tree.NodeId →
-  Option tree.NodeId →
-  tree.TypeParam
-| ParamSpec : text.TextRange → Option tree.NodeId → tree.TypeParam
-| TypeVarTuple : text.TextRange → Option tree.NodeId → tree.TypeParam
+inductive check.StmtView where
+| Expression : tree.NodeId → check.StmtView
+| FromImport :
+  Option text.TextRange →
+  tree.NodeList →
+  Option Std.U32 →
+  check.StmtView
+| Other : check.StmtView
 
 /-- [seedbed_python::tree::LiteralKind]
     Source: 'crates/seedbed_python/src/tree.rs', lines 34:0-44:1
@@ -289,6 +113,35 @@ structure tree.Literal where
   range : text.TextRange
   kind : tree.LiteralKind
 
+/-- [seedbed_python::check::ExprView]
+    Source: 'crates/seedbed_python/src/check.rs', lines 63:0-72:1 -/
+@[discriminant isize]
+inductive check.ExprView where
+| Constant : tree.Literal → check.ExprView
+| Negated : tree.NodeId → check.ExprView
+| Sum : tree.NodeId → tree.NodeId → Std.Usize → check.ExprView
+| Other : check.ExprView
+
+/-- [seedbed_python::check::Digits]
+    Source: 'crates/seedbed_python/src/check.rs', lines 75:0-78:1 -/
+@[discriminant isize]
+inductive check.Digits where
+| NotDecimal : check.Digits
+| Decimal : Std.Usize → Bool → check.Digits
+
+/-- [seedbed_python::tree::TypeParam]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 468:0-482:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.TypeParam where
+| TypeVar :
+  text.TextRange →
+  Option tree.NodeId →
+  Option tree.NodeId →
+  tree.TypeParam
+| ParamSpec : text.TextRange → Option tree.NodeId → tree.TypeParam
+| TypeVarTuple : text.TextRange → Option tree.NodeId → tree.TypeParam
+
 /-- [seedbed_python::tree::TypeIgnore]
     Source: 'crates/seedbed_python/src/tree.rs', lines 464:0-466:1
     Visibility: public -/
@@ -300,13 +153,6 @@ inductive tree.TypeIgnore where
     Source: 'crates/seedbed_python/src/tree.rs', lines 16:0-19:1
     Visibility: public -/
 structure tree.IdentifierList where
-  start : Std.U32
-  len : Std.U32
-
-/-- [seedbed_python::tree::NodeList]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 10:0-13:1
-    Visibility: public -/
-structure tree.NodeList where
   start : Std.U32
   len : Std.U32
 
@@ -666,6 +512,118 @@ structure tree.Tree where
   cmp_operators : alloc.vec.Vec tree.CmpOperator
   root : tree.NodeId
 
+/-- [seedbed_python::token::TokenKind]
+    Source: 'crates/seedbed_python/src/token.rs', lines 4:0-104:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.TokenKind where
+| EndOfFile : token.TokenKind
+| Newline : token.TokenKind
+| NonLogicalNewline : token.TokenKind
+| Indent : token.TokenKind
+| Dedent : token.TokenKind
+| Comment : token.TokenKind
+| ByteOrderMark : token.TokenKind
+| Name : token.TokenKind
+| Number : token.TokenKind
+| String : token.TokenKind
+| FstringStart : token.TokenKind
+| FstringMiddle : token.TokenKind
+| FstringEnd : token.TokenKind
+| TstringStart : token.TokenKind
+| TstringMiddle : token.TokenKind
+| TstringEnd : token.TokenKind
+| Lpar : token.TokenKind
+| Rpar : token.TokenKind
+| Lsqb : token.TokenKind
+| Rsqb : token.TokenKind
+| Lbrace : token.TokenKind
+| Rbrace : token.TokenKind
+| Colon : token.TokenKind
+| Comma : token.TokenKind
+| Semi : token.TokenKind
+| Plus : token.TokenKind
+| Minus : token.TokenKind
+| Star : token.TokenKind
+| Slash : token.TokenKind
+| Vbar : token.TokenKind
+| Amper : token.TokenKind
+| Less : token.TokenKind
+| Greater : token.TokenKind
+| Equal : token.TokenKind
+| Dot : token.TokenKind
+| Percent : token.TokenKind
+| EqEqual : token.TokenKind
+| NotEqual : token.TokenKind
+| LessEqual : token.TokenKind
+| GreaterEqual : token.TokenKind
+| Tilde : token.TokenKind
+| Circumflex : token.TokenKind
+| LeftShift : token.TokenKind
+| RightShift : token.TokenKind
+| DoubleStar : token.TokenKind
+| PlusEqual : token.TokenKind
+| MinEqual : token.TokenKind
+| StarEqual : token.TokenKind
+| SlashEqual : token.TokenKind
+| PercentEqual : token.TokenKind
+| AmperEqual : token.TokenKind
+| VbarEqual : token.TokenKind
+| CircumflexEqual : token.TokenKind
+| LeftShiftEqual : token.TokenKind
+| RightShiftEqual : token.TokenKind
+| DoubleStarEqual : token.TokenKind
+| DoubleSlash : token.TokenKind
+| DoubleSlashEqual : token.TokenKind
+| At : token.TokenKind
+| AtEqual : token.TokenKind
+| Rarrow : token.TokenKind
+| Ellipsis : token.TokenKind
+| ColonEqual : token.TokenKind
+| Exclamation : token.TokenKind
+| KwFalse : token.TokenKind
+| KwNone : token.TokenKind
+| KwTrue : token.TokenKind
+| KwAnd : token.TokenKind
+| KwAs : token.TokenKind
+| KwAssert : token.TokenKind
+| KwAsync : token.TokenKind
+| KwAwait : token.TokenKind
+| KwBreak : token.TokenKind
+| KwClass : token.TokenKind
+| KwContinue : token.TokenKind
+| KwDef : token.TokenKind
+| KwDel : token.TokenKind
+| KwElif : token.TokenKind
+| KwElse : token.TokenKind
+| KwExcept : token.TokenKind
+| KwFinally : token.TokenKind
+| KwFor : token.TokenKind
+| KwFrom : token.TokenKind
+| KwGlobal : token.TokenKind
+| KwIf : token.TokenKind
+| KwImport : token.TokenKind
+| KwIn : token.TokenKind
+| KwIs : token.TokenKind
+| KwLambda : token.TokenKind
+| KwNonlocal : token.TokenKind
+| KwNot : token.TokenKind
+| KwOr : token.TokenKind
+| KwPass : token.TokenKind
+| KwRaise : token.TokenKind
+| KwReturn : token.TokenKind
+| KwTry : token.TokenKind
+| KwWhile : token.TokenKind
+| KwWith : token.TokenKind
+| KwYield : token.TokenKind
+
+/-- [seedbed_python::token::Token]
+    Source: 'crates/seedbed_python/src/token.rs', lines 215:0-218:1
+    Visibility: public -/
+structure token.Token where
+  kind : token.TokenKind
+  range : text.TextRange
+
 /-- [seedbed_python::parser::Memo]
     Source: 'crates/seedbed_python/src/parser.rs', lines 64:0-68:1 -/
 @[discriminant isize]
@@ -716,58 +674,14 @@ structure parser.Hit (T : Type _) where
   value : T
   «end» : Std.Usize
 
-/-- [seedbed_python::parser::action::Shape]
-    Source: 'crates/seedbed_python/src/parser/action.rs', lines 179:0-183:1 -/
+/-- [seedbed_python::error::ParseError]
+    Source: 'crates/seedbed_python/src/error.rs', lines 18:0-22:1
+    Visibility: public -/
 @[discriminant isize]
-inductive parser.action.Shape where
-| Constant : tree.Literal → Option tree.Literal → parser.action.Shape
-| Joined : tree.NodeList → parser.action.Shape
-| Other : parser.action.Shape
-
-/-- [seedbed_python::parser::NameDefaultPair]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 42:0-45:1
-    Visibility: public -/
-structure parser.NameDefaultPair where
-  arg : tree.NodeId
-  value : Option tree.NodeId
-
-/-- [seedbed_python::parser::StarEtc]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 52:0-56:1
-    Visibility: public -/
-structure parser.StarEtc where
-  vararg : Option tree.NodeId
-  kwonlyargs : alloc.vec.Vec parser.NameDefaultPair
-  kwarg : Option tree.NodeId
-
-/-- [seedbed_python::parser::SlashWithDefault]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 47:0-50:1
-    Visibility: public -/
-structure parser.SlashWithDefault where
-  plain_names : alloc.vec.Vec tree.NodeId
-  names_with_defaults : alloc.vec.Vec parser.NameDefaultPair
-
-/-- [seedbed_python::parser::action::ArgumentParts]
-    Source: 'crates/seedbed_python/src/parser/action.rs', lines 280:0-286:1 -/
-structure parser.action.ArgumentParts where
-  slash_without_default : alloc.vec.Vec tree.NodeId
-  slash_with_default : Option parser.SlashWithDefault
-  plain_names : alloc.vec.Vec tree.NodeId
-  names_with_default : alloc.vec.Vec parser.NameDefaultPair
-  star_etc : Option parser.StarEtc
-
-/-- [seedbed_python::parser::argument::KeywordItem]
-    Source: 'crates/seedbed_python/src/parser/argument.rs', lines 13:0-16:1 -/
-@[discriminant isize]
-inductive parser.argument.KeywordItem where
-| OrStarred : parser.argument.KeywordItem
-| OrDoubleStarred : parser.argument.KeywordItem
-
-/-- [seedbed_python::parser::argument::KeywordGather]
-    Source: 'crates/seedbed_python/src/parser/argument.rs', lines 18:0-22:1 -/
-structure parser.argument.KeywordGather where
-  starred : alloc.vec.Vec tree.NodeId
-  keywords : alloc.vec.Vec tree.NodeId
-  «end» : Std.Usize
+inductive error.ParseError where
+| InvalidSyntax : Std.Usize → error.ParseError
+| TooDeep : Std.Usize → error.ParseError
+| TooLarge : error.ParseError
 
 /-- [seedbed_python::parser::Sequence]
     Source: 'crates/seedbed_python/src/parser.rs', lines 58:0-61:1 -/
@@ -822,6 +736,28 @@ inductive parser.Memoized where
 | Attr : parser.Memoized
 | StarPattern : parser.Memoized
 
+/-- [seedbed_python::parser::NameDefaultPair]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 42:0-45:1
+    Visibility: public -/
+structure parser.NameDefaultPair where
+  arg : tree.NodeId
+  value : Option tree.NodeId
+
+/-- [seedbed_python::parser::StarEtc]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 52:0-56:1
+    Visibility: public -/
+structure parser.StarEtc where
+  vararg : Option tree.NodeId
+  kwonlyargs : alloc.vec.Vec parser.NameDefaultPair
+  kwarg : Option tree.NodeId
+
+/-- [seedbed_python::parser::SlashWithDefault]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 47:0-50:1
+    Visibility: public -/
+structure parser.SlashWithDefault where
+  plain_names : alloc.vec.Vec tree.NodeId
+  names_with_defaults : alloc.vec.Vec parser.NameDefaultPair
+
 /-- [seedbed_python::parser::string::Field]
     Source: 'crates/seedbed_python/src/parser/string.rs', lines 23:0-28:1 -/
 structure parser.string.Field where
@@ -844,6 +780,14 @@ structure parser.string.PairScan where
   index : Std.Usize
   named : Bool
   last : Std.Usize
+
+/-- [seedbed_python::parser::action::Shape]
+    Source: 'crates/seedbed_python/src/parser/action.rs', lines 179:0-183:1 -/
+@[discriminant isize]
+inductive parser.action.Shape where
+| Constant : tree.Literal → Option tree.Literal → parser.action.Shape
+| Joined : tree.NodeList → parser.action.Shape
+| Other : parser.action.Shape
 
 /-- [seedbed_python::parser::string::Item]
     Source: 'crates/seedbed_python/src/parser/string.rs', lines 16:0-21:1 -/
@@ -916,6 +860,15 @@ inductive parser.pattern.Singleton where
 inductive parser.lambda.Follow where
 | Comma : parser.lambda.Follow
 | Colon : parser.lambda.Follow
+
+/-- [seedbed_python::parser::action::ArgumentParts]
+    Source: 'crates/seedbed_python/src/parser/action.rs', lines 280:0-286:1 -/
+structure parser.action.ArgumentParts where
+  slash_without_default : alloc.vec.Vec tree.NodeId
+  slash_with_default : Option parser.SlashWithDefault
+  plain_names : alloc.vec.Vec tree.NodeId
+  names_with_default : alloc.vec.Vec parser.NameDefaultPair
+  star_etc : Option parser.StarEtc
 
 /-- [seedbed_python::parser::lambda::ParametersTail]
     Source: 'crates/seedbed_python/src/parser/lambda.rs', lines 48:0-52:1 -/
@@ -991,11 +944,19 @@ structure parser.display.PairSequence where
   values : alloc.vec.Vec tree.NodeId
   «end» : Std.Usize
 
-/-- [seedbed_python::parser::compound::Branch]
-    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 18:0-21:1 -/
-structure parser.compound.Branch where
-  test : tree.NodeId
-  body : alloc.vec.Vec tree.NodeId
+/-- [seedbed_python::parser::argument::KeywordGather]
+    Source: 'crates/seedbed_python/src/parser/argument.rs', lines 18:0-22:1 -/
+structure parser.argument.KeywordGather where
+  starred : alloc.vec.Vec tree.NodeId
+  keywords : alloc.vec.Vec tree.NodeId
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::argument::KeywordItem]
+    Source: 'crates/seedbed_python/src/parser/argument.rs', lines 13:0-16:1 -/
+@[discriminant isize]
+inductive parser.argument.KeywordItem where
+| OrStarred : parser.argument.KeywordItem
+| OrDoubleStarred : parser.argument.KeywordItem
 
 /-- [seedbed_python::parser::parameter::Follow]
     Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 17:0-20:1 -/
@@ -1100,6 +1061,112 @@ structure parser.compound.ForParts where
 structure parser.compound.WithClauses where
   items : alloc.vec.Vec tree.NodeId
   body : alloc.vec.Vec tree.NodeId
+
+/-- [seedbed_python::parser::compound::Branch]
+    Source: 'crates/seedbed_python/src/parser/compound.rs', lines 18:0-21:1 -/
+structure parser.compound.Branch where
+  test : tree.NodeId
+  body : alloc.vec.Vec tree.NodeId
+
+/-- [seedbed_python::error::LexError]
+    Source: 'crates/seedbed_python/src/error.rs', lines 2:0-15:1
+    Visibility: public -/
+@[discriminant isize]
+inductive error.LexError where
+| UnexpectedByte : Std.Usize → error.LexError
+| NullByte : Std.Usize → error.LexError
+| UnsupportedEncoding : Std.Usize → error.LexError
+| InconsistentTabs : Std.Usize → error.LexError
+| TooManyIndentLevels : Std.Usize → error.LexError
+| IndentTooWide : Std.Usize → error.LexError
+| InconsistentDedent : Std.Usize → error.LexError
+| UnmatchedBracket : Std.Usize → error.LexError
+| UnclosedBracket : Std.Usize → error.LexError
+| TooManyNestedBrackets : Std.Usize → error.LexError
+| TooManyNestedStrings : Std.Usize → error.LexError
+| TooManyNestedFields : Std.Usize → error.LexError
+
+/-- [seedbed_python::lexer::encoding::Run]
+    Source: 'crates/seedbed_python/src/lexer/encoding.rs', lines 8:0-13:1 -/
+@[discriminant isize]
+inductive lexer.encoding.Run where
+| LineBlank : lexer.encoding.Run
+| SpaceOrTab : lexer.encoding.Run
+| EncodingName : lexer.encoding.Run
+| LineText : lexer.encoding.Run
+
+/-- [seedbed_python::lexer::indentation::Column]
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 11:0-14:1 -/
+structure lexer.indentation.Column where
+  tab_to_eight : Std.Usize
+  tab_as_one : Std.Usize
+
+/-- [seedbed_python::lexer::indentation::Scan]
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 17:0-22:1 -/
+structure lexer.indentation.Scan where
+  «end» : Std.Usize
+  line : Std.Usize
+  column : lexer.indentation.Column
+  joined : Std.Usize
+
+/-- [seedbed_python::lexer::interpolated_string::Part]
+    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 17:0-22:1 -/
+@[discriminant isize]
+inductive lexer.interpolated_string.Part where
+| Text : lexer.interpolated_string.Part
+| Field : lexer.interpolated_string.Part
+| Spec : lexer.interpolated_string.Part
+| ResumedSpec : lexer.interpolated_string.Part
+
+/-- [seedbed_python::lexer::interpolated_string::Interpolation]
+    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 11:0-14:1 -/
+@[discriminant isize]
+inductive lexer.interpolated_string.Interpolation where
+| Format : lexer.interpolated_string.Interpolation
+| Template : lexer.interpolated_string.Interpolation
+
+/-- [seedbed_python::lexer::interpolated_string::Context]
+    Source: 'crates/seedbed_python/src/lexer/interpolated_string.rs', lines 25:0-34:1 -/
+structure lexer.interpolated_string.Context where
+  interpolation : lexer.interpolated_string.Interpolation
+  quote : Std.U8
+  triple : Bool
+  raw : Bool
+  opening : Std.Usize
+  depth : Std.Usize
+  fields : Std.Usize
+  part : lexer.interpolated_string.Part
+
+/-- [seedbed_python::lexer::Lexer]
+    Source: 'crates/seedbed_python/src/lexer.rs', lines 30:0-42:1 -/
+structure lexer.Lexer where
+  pos : Std.Usize
+  depth : Std.Usize
+  at_line_start : Bool
+  line_has_token : Bool
+  indent : lexer.indentation.Column
+  outer_indents : alloc.vec.Vec lexer.indentation.Column
+  levels : Std.Usize
+  brackets : alloc.vec.Vec Std.U8
+  contexts : alloc.vec.Vec lexer.interpolated_string.Context
+  context_levels : Std.Usize
+  tokens : alloc.vec.Vec token.Token
+
+/-- [seedbed_python::lexer::string::Literal]
+    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 16:0-19:1 -/
+@[discriminant isize]
+inductive lexer.string.Literal where
+| Text : lexer.string.Literal
+| Bytes : lexer.string.Literal
+
+/-- [seedbed_python::lexer::number::Radix]
+    Source: 'crates/seedbed_python/src/lexer/number.rs', lines 5:0-10:1 -/
+@[discriminant isize]
+inductive lexer.number.Radix where
+| Binary : lexer.number.Radix
+| Octal : lexer.number.Radix
+| Decimal : lexer.number.Radix
+| Hex : lexer.number.Radix
 
 /-- [seedbed_python::parser::dispatch::TypeParamRule]
     Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 880:0-887:1
