@@ -94,6 +94,9 @@ inductive Node where
   | matchAs (pattern : Option Node) (bound : Option Span) (span : Span)
   | matchOr (patterns : List Node) (span : Span)
   | matchStar (bound : Option Span) (span : Span)
+  | matchMapping (keys patterns : List Node) (rest : Option Span) (span : Span)
+  | matchClass (cls : Node) (patterns : List Node) (kwdAttrs : List Span) (kwdPatterns : List Node)
+      (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -1244,6 +1247,62 @@ def starPatternAction (sp : Span) : PTree Value → Value
   | .alt 1 (.seq [.tok _, .val _]) => .node (.matchStar none sp)
   | _ => .none
 
+def presentNodes : List (Option Node) → List Node
+  | [] => []
+  | some n :: rest => n :: presentNodes rest
+  | none :: rest => presentNodes rest
+
+def keywordNames : List (Option Node) → List Span
+  | [] => []
+  | some (.name _ nm) :: rest => nm :: keywordNames rest
+  | _ :: rest => keywordNames rest
+
+def restIndex : PTree Value → Nat → Nat
+  | .opt (some (.tok c)), _ => c - 1
+  | _, r => r - 1
+
+def mappingPatternAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok _]) => .node (.matchMapping [] [] none sp)
+  | .alt 1 (.seq [.tok _, .val (.node _), o, .tok r]) =>
+    .node (.matchMapping [] [] (some (tokSpan toks (restIndex o r))) sp)
+  | .alt 2 (.seq [.tok _, .val (.pairs ks vs), .tok _, .val (.node _), o, .tok r]) =>
+    .node (.matchMapping (presentNodes ks) vs (some (tokSpan toks (restIndex o r))) sp)
+  | .alt 3 (.seq [.tok _, .val (.pairs ks vs), .opt _, .tok _]) =>
+    .node (.matchMapping (presentNodes ks) vs none sp)
+  | _ => .none
+
+def itemsPatternAction : PTree Value → Value
+  | .alt 0 (.seq [.list items]) => .pairs (pairKeys items) (pairValues items)
+  | _ => .none
+
+def keyValuePatternAction : PTree Value → Value
+  | .alt 0 (.seq [.alt _ (.val (.node k)), .tok _, .val (.node p)]) => .pair (some k) p
+  | _ => .none
+
+def doubleStarPatternAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node n)]) => .node n
+  | _ => .none
+
+def classPatternAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node c), .tok _, .tok _]) => .node (.matchClass c [] [] [] sp)
+  | .alt 1 (.seq [.val (.node c), .tok _, .val (.nodes ps), .opt _, .tok _]) =>
+    .node (.matchClass c ps [] [] sp)
+  | .alt 2 (.seq [.val (.node c), .tok _, .val (.pairs ks vs), .opt _, .tok _]) =>
+    .node (.matchClass c [] (keywordNames ks) vs sp)
+  | .alt 3 (.seq [.val (.node c), .tok _, .val (.nodes ps), .tok _, .val (.pairs ks vs), .opt _,
+      .tok _]) =>
+    .node (.matchClass c ps (keywordNames ks) vs sp)
+  | _ => .none
+
+def positionalPatternsAction : PTree Value → Value
+  | .alt 0 (.seq [.list items]) => .nodes (nodesOf items)
+  | _ => .none
+
+def keywordPatternAction (toks : List Tok) : PTree Value → Value
+  | .alt 0 (.seq [.tok i, .tok _, .val (.node p)]) =>
+    .pair (some (.name .Load (tokSpan toks i))) p
+  | _ => .none
+
 def typeAliasAction (toks : List Tok) (sp : Span) : PTree Value → Value
   | .alt 0 (.seq [.tok _, .tok i, .opt none, .tok _, .val (.node b)]) =>
     .node (.typeAlias (.name .Store (tokSpan toks i)) [] b sp)
@@ -1650,9 +1709,14 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .maybe_sequence_pattern => maybeSequencePatternAction t
   | .maybe_star_pattern => patternAction t
   | .star_pattern => starPatternAction sp t
-  | .mapping_pattern | .items_pattern
-  | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
-  | .keyword_patterns | .keyword_pattern => .none
+  | .mapping_pattern => mappingPatternAction toks sp t
+  | .items_pattern => itemsPatternAction t
+  | .key_value_pattern => keyValuePatternAction t
+  | .double_star_pattern => doubleStarPatternAction t
+  | .class_pattern => classPatternAction sp t
+  | .positional_patterns => positionalPatternsAction t
+  | .keyword_patterns => itemsPatternAction t
+  | .keyword_pattern => keywordPatternAction toks t
   | .func_type_comment => .none
 
 theorem Rule.advances_body (r : Rule) (h : Rule.advances r = true) :

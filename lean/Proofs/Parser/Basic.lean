@@ -283,10 +283,6 @@ theorem no_match_spec (T : Type) : no_match T ⦃ r => r = .Ok none ⦄ := by
   simp [no_match]
 
 @[step]
-theorem not_yet_spec (T : Type) : not_yet T ⦃ r => r = .Ok none ⦄ := by
-  simp [not_yet, no_match]
-
-@[step]
 theorem matched_spec {T : Type} (value : T) (e : Usize) :
     matched value e ⦃ r => r = .Ok (some ⟨value, e⟩) ⦄ := by
   simp [matched]

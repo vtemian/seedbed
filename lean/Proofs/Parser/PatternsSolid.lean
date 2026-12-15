@@ -1,5 +1,7 @@
 import Proofs.Parser.DelTargetsSolid
-import Proofs.Parser.StubsNoMatch
+import Proofs.Parser.PrimaryCallDef
+import Proofs.Parser.CmpPairs
+import Proofs.Parser.ListSpec
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser

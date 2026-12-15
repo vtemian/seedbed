@@ -13,7 +13,7 @@ set_option linter.style.longLine false
 set_option linter.internalConstructors false
 
 /- You can set the `maxHeartbeats` value with the `-max-heartbeats` CLI option -/
-set_option maxHeartbeats 2000000
+set_option maxHeartbeats 3000000
 
 /- You can set the `maxRecDepth` value with the `-max-recdepth` CLI option -/
 set_option maxRecDepth 2048
@@ -881,15 +881,29 @@ inductive parser.statement.KeywordStatement where
 | Global : parser.statement.KeywordStatement
 | Nonlocal : parser.statement.KeywordStatement
 
+/-- [seedbed_python::parser::pattern::ClassArguments]
+    Source: 'crates/seedbed_python/src/parser/pattern.rs', lines 1253:0-1256:1 -/
+structure parser.pattern.ClassArguments where
+  patterns : alloc.vec.Vec tree.NodeId
+  keywords : ((alloc.vec.Vec (Option tree.NodeId)) × (alloc.vec.Vec
+    tree.NodeId))
+
+/-- [seedbed_python::parser::pattern::PairItem]
+    Source: 'crates/seedbed_python/src/parser/pattern.rs', lines 1013:0-1016:1 -/
+@[discriminant isize]
+inductive parser.pattern.PairItem where
+| KeyValue : parser.pattern.PairItem
+| Keyword : parser.pattern.PairItem
+
 /-- [seedbed_python::parser::pattern::Complex]
-    Source: 'crates/seedbed_python/src/parser/pattern.rs', lines 292:0-295:1 -/
+    Source: 'crates/seedbed_python/src/parser/pattern.rs', lines 294:0-297:1 -/
 @[discriminant isize]
 inductive parser.pattern.Complex where
 | Add : parser.pattern.Complex
 | Subtract : parser.pattern.Complex
 
 /-- [seedbed_python::parser::pattern::Singleton]
-    Source: 'crates/seedbed_python/src/parser/pattern.rs', lines 298:0-302:1 -/
+    Source: 'crates/seedbed_python/src/parser/pattern.rs', lines 300:0-304:1 -/
 @[discriminant isize]
 inductive parser.pattern.Singleton where
 | None : parser.pattern.Singleton

@@ -7,10 +7,10 @@ use crate::error::ParseError;
 use crate::token::TokenKind;
 use crate::tree::{Expr, NodeId, NodeKind};
 
-struct PairSequence {
-    keys: Vec<Option<NodeId>>,
-    values: Vec<NodeId>,
-    end: usize,
+pub(super) struct PairSequence {
+    pub(super) keys: Vec<Option<NodeId>>,
+    pub(super) values: Vec<NodeId>,
+    pub(super) end: usize,
 }
 
 pub(super) fn parse_slice(
@@ -88,7 +88,7 @@ pub(super) fn parse_double_starred_kvpairs(
     clippy::vec_init_then_push,
     reason = "vec! has no model in the Aeneas library"
 )]
-fn singleton_optional(key: Option<NodeId>) -> Vec<Option<NodeId>> {
+pub(super) fn singleton_optional(key: Option<NodeId>) -> Vec<Option<NodeId>> {
     let mut keys = Vec::new();
     keys.push(key);
     keys

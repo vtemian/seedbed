@@ -194,9 +194,14 @@ def Rule.written : Rule → Option (Peg Rule)
   | .maybe_sequence_pattern => some Body.maybe_sequence_pattern
   | .maybe_star_pattern => some Body.maybe_star_pattern
   | .star_pattern => some Body.star_pattern
-  | .mapping_pattern | .items_pattern
-  | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
-  | .keyword_patterns | .keyword_pattern => none
+  | .mapping_pattern => some Body.mapping_pattern
+  | .items_pattern => some Body.items_pattern
+  | .key_value_pattern => some Body.key_value_pattern
+  | .double_star_pattern => some Body.double_star_pattern
+  | .class_pattern => some Body.class_pattern
+  | .positional_patterns => some Body.positional_patterns
+  | .keyword_patterns => some Body.keyword_patterns
+  | .keyword_pattern => some Body.keyword_pattern
 
 def Rule.isStub (r : Rule) : Bool := r.written.isNone
 

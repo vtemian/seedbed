@@ -938,4 +938,17 @@ theorem parse_comparison_total (toks : alloc.vec.Vec token.Token) (b : Usize) (h
     auto_total
   | Err e => auto_total
 
+@[step]
+theorem gather_pairs_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (which : pattern.PairItem) (hg : Good toks s) (hD : AllD toks b)
+    (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    pattern.gather_pairs src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitEnd toks pos r ⦄ := by
+  unfold pattern.gather_pairs
+  step*
+  all_goals first
+    | close_post
+    | close_side
+    | (rcases first with ⟨⟨o, ni⟩, e⟩; dsimp only; step*; all_goals first | close_side | (refine ⟨by assumption, Grow.trans r_post1 ‹Grow state1 _›, ?_⟩; simp_all [unbranch, HitEnd, PairSeqOk]; first | done | scalar_tac))
+
 end seedbed_python.parser
