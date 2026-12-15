@@ -138,7 +138,7 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
         let i ← one c.iter
         let fs ← many c.ifs
         pure (.comprehension t i fs c.is_async.val sp)
-      | .Arg _ => some (.arg sp)
+      | .Arg a => (a.annotation.mapM one).map (fun o => .arg o sp)
       | .Arguments a => do
         let po ← many a.posonlyargs
         let ar ← many a.args

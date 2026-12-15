@@ -416,6 +416,21 @@ pub(super) fn empty_arguments(state: &mut Parser, pos: usize) -> Result<NodeId, 
     make_arguments(state, empty_parts(), pos, pos)
 }
 
+pub(super) fn add_annotated_arg(
+    state: &mut Parser,
+    pos: usize,
+    annotation: Option<NodeId>,
+    end: usize,
+) -> Step<NodeId> {
+    let name = node_range(state, pos, pos + 1);
+    let kind = NodeKind::Arg(Arg {
+        arg: name,
+        annotation,
+        type_comment: None,
+    });
+    finish(state, kind, pos, end)
+}
+
 pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId> {
     let name = node_range(state, pos, pos + 1);
     let kind = NodeKind::Arg(Arg {

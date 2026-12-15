@@ -1,5 +1,5 @@
 import Proofs.Parser.LambdaSlashDefSpec
-import Proofs.Parser.LambdaMaybeThen
+import Proofs.Parser.ParamMaybe
 import Proofs.Parser.LambdaDefaultStep
 open Aeneas Aeneas.Std Result
 

@@ -996,7 +996,7 @@ structure parser.compound.WithClauses where
   body : alloc.vec.Vec tree.NodeId
 
 /-- [seedbed_python::parser::dispatch::TypeParamRule]
-    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 878:0-885:1
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 880:0-887:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.TypeParamRule where
@@ -1008,7 +1008,7 @@ inductive parser.dispatch.TypeParamRule where
 | TypeParamStarredDefault : parser.dispatch.TypeParamRule
 
 /-- [seedbed_python::parser::dispatch::TargetRule]
-    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 823:0-837:1
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 825:0-839:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.TargetRule where
@@ -1027,7 +1027,7 @@ inductive parser.dispatch.TargetRule where
 | DelTAtom : parser.dispatch.TargetRule
 
 /-- [seedbed_python::parser::dispatch::StringRule]
-    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 758:0-773:1
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 760:0-775:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.StringRule where
@@ -1047,7 +1047,7 @@ inductive parser.dispatch.StringRule where
 | Strings : parser.dispatch.StringRule
 
 /-- [seedbed_python::parser::dispatch::StatementRule]
-    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 687:0-709:1
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 689:0-711:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.StatementRule where
@@ -1074,7 +1074,7 @@ inductive parser.dispatch.StatementRule where
 | TypeAlias : parser.dispatch.StatementRule
 
 /-- [seedbed_python::parser::dispatch::PatternRule2]
-    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 604:0-623:1
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 606:0-625:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.PatternRule2 where
@@ -1098,7 +1098,7 @@ inductive parser.dispatch.PatternRule2 where
 | KeywordPattern : parser.dispatch.PatternRule2
 
 /-- [seedbed_python::parser::dispatch::PatternRule1]
-    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 535:0-554:1
+    Source: 'crates/seedbed_python/src/parser/dispatch.rs', lines 537:0-556:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.PatternRule1 where
@@ -1334,6 +1334,39 @@ inductive parser.RuleValue where
 | StarParameters : parser.StarEtc → parser.RuleValue
 | Lookahead : parser.RuleValue
 | Operator : tree.Operator → parser.RuleValue
+
+/-- [seedbed_python::parser::parameter::Follow]
+    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 17:0-20:1 -/
+@[discriminant isize]
+inductive parser.parameter.Follow where
+| Comma : parser.parameter.Follow
+| Rpar : parser.parameter.Follow
+
+/-- [seedbed_python::parser::parameter::PairSequence]
+    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 44:0-47:1 -/
+structure parser.parameter.PairSequence where
+  items : alloc.vec.Vec parser.NameDefaultPair
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::parameter::Annotation]
+    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 32:0-35:1 -/
+@[discriminant isize]
+inductive parser.parameter.Annotation where
+| Plain : parser.parameter.Annotation
+| Star : parser.parameter.Annotation
+
+/-- [seedbed_python::parser::parameter::StarTail]
+    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 49:0-52:1 -/
+structure parser.parameter.StarTail where
+  star_etc : Option parser.StarEtc
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::parameter::ParametersTail]
+    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 54:0-58:1 -/
+structure parser.parameter.ParametersTail where
+  names_with_default : alloc.vec.Vec parser.NameDefaultPair
+  star_etc : Option parser.StarEtc
+  «end» : Std.Usize
 
 /-- [seedbed_python::parser::RuleMatch]
     Source: 'crates/seedbed_python/src/parser.rs', lines 150:0-154:1

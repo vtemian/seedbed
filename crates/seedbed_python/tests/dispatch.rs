@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use seedbed_python::dispatch::{ExpressionRule2, ParameterRule, Rule, StatementRule};
+    use seedbed_python::dispatch::{DefinitionRule, ExpressionRule2, Rule, StatementRule};
     use seedbed_python::{Expr, Mod, NodeKind, ParseError, RuleMatch, RuleValue, Stmt, tokenize};
 
     fn run(source: &str, rule: Rule) -> Result<Option<RuleMatch>, ParseError> {
@@ -77,7 +77,10 @@ mod tests {
 
     #[test]
     fn a_stub_matches_nothing() {
-        let result = run("x\n", Rule::Parameter(ParameterRule::Param));
+        let result = run(
+            "def f(): pass\n",
+            Rule::Definition(DefinitionRule::FunctionDef),
+        );
         assert!(matches!(result, Ok(None)));
         let result = run("a, b\n", Rule::Expression2(ExpressionRule2::Tuple));
         assert!(matches!(result, Ok(None)));

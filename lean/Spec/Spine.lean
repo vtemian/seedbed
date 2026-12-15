@@ -104,6 +104,20 @@ def Rule.written : Rule → Option (Peg Rule)
   | .lambda_param_with_default => some Body.lambda_param_with_default
   | .lambda_param_maybe_default => some Body.lambda_param_maybe_default
   | .lambda_param => some Body.lambda_param
+  | .params => some Body.params
+  | .parameters => some Body.parameters
+  | .slash_no_default => some Body.slash_no_default
+  | .slash_with_default => some Body.slash_with_default
+  | .star_etc => some Body.star_etc
+  | .kwds => some Body.kwds
+  | .param_no_default => some Body.param_no_default
+  | .param_no_default_star_annotation => some Body.param_no_default_star_annotation
+  | .param_with_default => some Body.param_with_default
+  | .param_maybe_default => some Body.param_maybe_default
+  | .param => some Body.param
+  | .param_star_annotation => some Body.param_star_annotation
+  | .annotation => some Body.annotation
+  | .star_annotation => some Body.star_annotation
   | .default => some Body.default
   | .star_targets => some Body.star_targets
   | .star_targets_list_seq => some Body.star_targets_list_seq
@@ -141,10 +155,7 @@ def Rule.written : Rule → Option (Peg Rule)
   | .except_block => some Body.except_block
   | .except_star_block => some Body.except_star_block
   | .finally_block => some Body.finally_block
-  | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
-  | .parameters | .slash_no_default | .slash_with_default | .star_etc | .kwds
-  | .param_no_default | .param_no_default_star_annotation | .param_with_default
-  | .param_maybe_default | .param | .param_star_annotation | .annotation | .star_annotation
+  | .class_def | .class_def_raw | .function_def | .function_def_raw
   | .match_stmt
   | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
   | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number

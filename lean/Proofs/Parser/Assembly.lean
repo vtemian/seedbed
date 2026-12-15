@@ -73,6 +73,16 @@ import Proofs.Parser.TstringFmtField
 import Proofs.Parser.TstringFullStep
 import Proofs.Parser.TstringWholeStep
 import Proofs.Parser.TstringSpecs
+import Proofs.Parser.ParamAnnotation
+import Proofs.Parser.ParamKwds
+import Proofs.Parser.ParamParamStar
+import Proofs.Parser.ParamParametersRule
+import Proofs.Parser.ParamStarEtc
+import Proofs.Parser.ParamParam
+import Proofs.Parser.ParamDefRules
+import Proofs.Parser.ParamSlashWDFam
+import Proofs.Parser.ParamParamsStep
+import Proofs.Parser.ParamSlashNDFam
 import Proofs.Parser.LambdaDef
 import Proofs.Parser.LambdaDefaultStep
 import Proofs.Parser.LambdaParamStep
@@ -247,6 +257,20 @@ structure AllSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
   for_stmt : StmtSpec st toks src .for_stmt parser.compound.parse_for_stmt b
   with_stmt : StmtSpec st toks src .with_stmt parser.compound.parse_with_stmt b
   try_stmt : StmtSpec st toks src .try_stmt parser.compound.parse_try_stmt b
+  params : RuleSpec st toks src .params parser.parameter.parse_params b
+  parameters : RuleSpec st toks src .parameters parser.parameter.parse_parameters b
+  slash_no_default : ListSpec st toks src .slash_no_default parser.parameter.parse_slash_no_default b
+  slash_with_default : SpecG st toks src .slash_with_default parser.parameter.parse_slash_with_default b
+  star_etc : SpecG st toks src .star_etc parser.parameter.parse_star_etc b
+  kwds : RuleSpec st toks src .kwds parser.parameter.parse_kwds b
+  param_no_default : RuleSpec st toks src .param_no_default parser.parameter.parse_param_no_default b
+  param_no_default_star_annotation : RuleSpec st toks src .param_no_default_star_annotation parser.parameter.parse_param_no_default_star_annotation b
+  param_with_default : SpecG st toks src .param_with_default parser.parameter.parse_param_with_default b
+  param_maybe_default : SpecG st toks src .param_maybe_default parser.parameter.parse_param_maybe_default b
+  param : RuleSpec st toks src .param parser.parameter.parse_param b
+  param_star_annotation : RuleSpec st toks src .param_star_annotation parser.parameter.parse_param_star_annotation b
+  annotation : RuleSpec st toks src .annotation parser.parameter.parse_annotation b
+  star_annotation : RuleSpec st toks src .star_annotation parser.parameter.parse_star_annotation b
 
 theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (hs : StubsAgree st toks src) : ∀ b : Usize, AllSpec st toks src b := by
@@ -395,7 +419,21 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_except_star_block_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression) (fun c h => (ih c (by scalar_tac)).expressions) (fun c h => (ih c (by scalar_tac)).block),
         parse_for_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_targets) (fun c h => (ih c (by scalar_tac)).star_expressions) (fun c h => (ih c (by scalar_tac)).block) (fun c h => (ih c (by scalar_tac)).else_block),
         parse_with_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).with_item) (fun c h => (ih c (by scalar_tac)).block),
-        parse_try_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).block) (fun c h => (ih c (by scalar_tac)).else_block) (fun c h => (ih c (by scalar_tac)).finally_block) (fun c h => (ih c (by scalar_tac)).except_block) (fun c h => (ih c (by scalar_tac)).except_star_block)⟩
+        parse_try_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).block) (fun c h => (ih c (by scalar_tac)).else_block) (fun c h => (ih c (by scalar_tac)).finally_block) (fun c h => (ih c (by scalar_tac)).except_block) (fun c h => (ih c (by scalar_tac)).except_star_block),
+        parse_params_step st toks src b (fun c h => (ih c (by scalar_tac)).parameters),
+        parse_parameters_step st toks src b hr (fun c h => (ih c (by scalar_tac)).slash_no_default) (fun c h => (ih c (by scalar_tac)).param_no_default) (fun c h => (ih c (by scalar_tac)).param_with_default) (fun c h => (ih c (by scalar_tac)).slash_with_default) (fun c h => (ih c (by scalar_tac)).star_etc),
+        parse_slash_no_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).param_no_default),
+        parse_slash_with_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).param_no_default) (fun c h => (ih c (by scalar_tac)).param_with_default),
+        parse_star_etc_step st toks src b hr (fun c h => (ih c (by scalar_tac)).param_no_default) (fun c h => (ih c (by scalar_tac)).param_no_default_star_annotation) (fun c h => (ih c (by scalar_tac)).param_maybe_default) (fun c h => (ih c (by scalar_tac)).kwds),
+        parse_kwds_step st toks src b hr (fun c h => (ih c (by scalar_tac)).param_no_default),
+        parse_param_no_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).param),
+        parse_param_no_default_star_annotation_step st toks src b hr (fun c h => (ih c (by scalar_tac)).param_star_annotation),
+        parse_param_with_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).param) (fun c h => (ih c (by scalar_tac)).default),
+        parse_param_maybe_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).param) (fun c h => (ih c (by scalar_tac)).default),
+        parse_param_step st toks src b hr (fun c h => (ih c (by scalar_tac)).annotation),
+        parse_param_star_annotation_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_annotation),
+        parse_annotation_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
+        parse_star_annotation_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_expression)⟩
   exact fun b => key b.val b rfl
 
 theorem parse_file_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -1088,5 +1126,75 @@ theorem parse_try_stmt_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token)
     (hr : Room toks) (hs : StubsAgree st toks src) :
     ∀ b, StmtSpec st toks src .try_stmt parser.compound.parse_try_stmt b :=
   fun b => (allSpec st toks src hr hs b).try_stmt
+
+theorem parse_params_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .params parser.parameter.parse_params b :=
+  fun b => (allSpec st toks src hr hs b).params
+
+theorem parse_parameters_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .parameters parser.parameter.parse_parameters b :=
+  fun b => (allSpec st toks src hr hs b).parameters
+
+theorem parse_slash_no_default_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, ListSpec st toks src .slash_no_default parser.parameter.parse_slash_no_default b :=
+  fun b => (allSpec st toks src hr hs b).slash_no_default
+
+theorem parse_slash_with_default_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, SpecG st toks src .slash_with_default parser.parameter.parse_slash_with_default b :=
+  fun b => (allSpec st toks src hr hs b).slash_with_default
+
+theorem parse_star_etc_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, SpecG st toks src .star_etc parser.parameter.parse_star_etc b :=
+  fun b => (allSpec st toks src hr hs b).star_etc
+
+theorem parse_kwds_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .kwds parser.parameter.parse_kwds b :=
+  fun b => (allSpec st toks src hr hs b).kwds
+
+theorem parse_param_no_default_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .param_no_default parser.parameter.parse_param_no_default b :=
+  fun b => (allSpec st toks src hr hs b).param_no_default
+
+theorem parse_param_no_default_star_annotation_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .param_no_default_star_annotation parser.parameter.parse_param_no_default_star_annotation b :=
+  fun b => (allSpec st toks src hr hs b).param_no_default_star_annotation
+
+theorem parse_param_with_default_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, SpecG st toks src .param_with_default parser.parameter.parse_param_with_default b :=
+  fun b => (allSpec st toks src hr hs b).param_with_default
+
+theorem parse_param_maybe_default_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, SpecG st toks src .param_maybe_default parser.parameter.parse_param_maybe_default b :=
+  fun b => (allSpec st toks src hr hs b).param_maybe_default
+
+theorem parse_param_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .param parser.parameter.parse_param b :=
+  fun b => (allSpec st toks src hr hs b).param
+
+theorem parse_param_star_annotation_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .param_star_annotation parser.parameter.parse_param_star_annotation b :=
+  fun b => (allSpec st toks src hr hs b).param_star_annotation
+
+theorem parse_annotation_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .annotation parser.parameter.parse_annotation b :=
+  fun b => (allSpec st toks src hr hs b).annotation
+
+theorem parse_star_annotation_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .star_annotation parser.parameter.parse_star_annotation b :=
+  fun b => (allSpec st toks src hr hs b).star_annotation
 
 end seedbed_python.parser
