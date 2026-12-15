@@ -77,7 +77,7 @@ mod tests {
 
     #[test]
     fn a_stub_matches_nothing() {
-        let result = run("[T]\n", Rule::Pattern1(PatternRule1::Patterns));
+        let result = run("T(x)\n", Rule::Pattern1(PatternRule1::Patterns));
         assert!(matches!(result, Ok(None)));
         let result = run("a, b\n", Rule::Expression2(ExpressionRule2::Tuple));
         assert!(matches!(result, Ok(None)));

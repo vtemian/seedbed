@@ -11,7 +11,7 @@ use super::expression::{
 use super::string::parse_strings;
 use super::{
     Hit, Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item,
-    left_recursive, matched, memoized, no_match, not_yet, repeat_separated,
+    left_recursive, matched, memoized, no_match, not_yet, optional, repeat_separated,
 };
 use crate::error::ParseError;
 use crate::token::TokenKind;
@@ -712,48 +712,178 @@ pub(super) fn parse_group_pattern(
 }
 
 pub(super) fn parse_sequence_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = bracket_sequence(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parenthesized_sequence(source, state, pos, budget)
+}
+
+fn bracket_sequence(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::Lsqb) {
+        return no_match();
+    }
+    let found = parse_maybe_sequence_pattern(source, state, pos + 1, budget)?;
+    let (items, after) = match found {
+        Some(hit) => (hit.value, hit.end),
+        None => (Vec::new(), pos + 1),
+    };
+    if !at(state, after, TokenKind::Rsqb) {
+        return no_match();
+    }
+    let patterns = add_list(state, &items)?;
+    let kind = NodeKind::Pattern(Pattern::MatchSequence { patterns });
+    finish(state, kind, pos, after + 1)
+}
+
+fn parenthesized_sequence(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::Lpar) {
+        return no_match();
+    }
+    let found = parse_open_sequence_pattern(source, state, pos + 1, budget)?;
+    let (items, after) = match found {
+        Some(hit) => (hit.value, hit.end),
+        None => (Vec::new(), pos + 1),
+    };
+    if !at(state, after, TokenKind::Rpar) {
+        return no_match();
+    }
+    let patterns = add_list(state, &items)?;
+    let kind = NodeKind::Pattern(Pattern::MatchSequence { patterns });
+    finish(state, kind, pos, after + 1)
 }
 
 pub(super) fn parse_open_sequence_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<Vec<NodeId>> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_maybe_star_pattern(source, state, pos, budget)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    if !at(state, first.end, TokenKind::Comma) {
+        return no_match();
+    }
+    let found = parse_maybe_sequence_pattern(source, state, first.end + 1, budget)?;
+    match found {
+        Some(rest) => matched(seq_insert_in_front(first.value, &rest.value), rest.end),
+        None => matched(singleton_seq(first.value), first.end + 1),
+    }
 }
 
 pub(super) fn parse_maybe_sequence_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<Vec<NodeId>> {
+    let budget = descend(state, pos, budget)?;
+    let found = parse_maybe_star_pattern(source, state, pos, budget)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    let sequence =
+        repeat_maybe_star_pattern(source, state, budget, first_item(first.value, first.end))?;
+    let end = optional(state, sequence.end, TokenKind::Comma);
+    matched(sequence.items, end)
+}
+
+fn repeat_maybe_star_pattern(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError> {
+    let mut sequence = sequence;
+    loop {
+        if !at(state, sequence.end, TokenKind::Comma) {
+            return Ok(sequence);
+        }
+        let found = parse_maybe_star_pattern(source, state, sequence.end + 1, budget)?;
+        match found {
+            Some(hit) if hit.end > sequence.end => {
+                sequence.items.push(hit.value);
+                sequence.end = hit.end;
+            }
+            Some(_) | None => return Ok(sequence),
+        }
+    }
 }
 
 pub(super) fn parse_maybe_star_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_star_pattern(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_pattern(source, state, pos, budget)
 }
 
 pub(super) fn parse_star_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    memoized(source, state, pos, budget, Memoized::StarPattern)
+}
+
+pub(super) fn star_pattern_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = star_capture(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    star_wildcard(source, state, pos, budget)
+}
+
+fn star_capture(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::Star) {
+        return no_match();
+    }
+    let found = parse_pattern_capture_target(source, state, pos + 1, budget)?;
+    let Some(target) = found else {
+        return no_match();
+    };
+    let name = node_range(state, target.end - 1, target.end);
+    let kind = NodeKind::Pattern(Pattern::MatchStar { name: Some(name) });
+    finish(state, kind, pos, target.end)
+}
+
+fn star_wildcard(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if !at(state, pos, TokenKind::Star) {
+        return no_match();
+    }
+    let found = parse_wildcard_pattern(source, state, pos + 1, budget)?;
+    let Some(wildcard) = found else {
+        return no_match();
+    };
+    let kind = NodeKind::Pattern(Pattern::MatchStar { name: None });
+    finish(state, kind, pos, wildcard.end)
 }
 
 pub(super) fn parse_mapping_pattern(

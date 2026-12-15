@@ -279,6 +279,9 @@ def rank : Spec.Rule → Nat
   | .wildcard_pattern => 24
   | .group_pattern => 24
   | .sequence_pattern => 24
+  | .maybe_sequence_pattern => 31
+  | .maybe_star_pattern => 30
+  | .star_pattern => 22
   | .mapping_pattern => 24
   | _ => 100
 

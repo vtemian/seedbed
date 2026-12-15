@@ -93,6 +93,7 @@ inductive Node where
   | matchSequence (patterns : List Node) (span : Span)
   | matchAs (pattern : Option Node) (bound : Option Span) (span : Span)
   | matchOr (patterns : List Node) (span : Span)
+  | matchStar (bound : Option Span) (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -1224,6 +1225,25 @@ def groupPatternAction : PTree Value → Value
   | .alt 0 (.seq [.tok _, .val v, .tok _]) => v
   | _ => .none
 
+def sequencePatternAction (sp : Span) : PTree Value → Value
+  | .alt _ (.seq [.tok _, .opt none, .tok _]) => .node (.matchSequence [] sp)
+  | .alt _ (.seq [.tok _, .opt (some (.val (.nodes ns))), .tok _]) => .node (.matchSequence ns sp)
+  | _ => .none
+
+def openSequencePatternAction : PTree Value → Value
+  | .alt 0 (.seq [.val (.node p), .tok _, .opt none]) => .nodes [p]
+  | .alt 0 (.seq [.val (.node p), .tok _, .opt (some (.val (.nodes ns)))]) => .nodes (p :: ns)
+  | _ => .none
+
+def maybeSequencePatternAction : PTree Value → Value
+  | .alt 0 (.seq [.list items, .opt _]) => .nodes (nodesOf items)
+  | _ => .none
+
+def starPatternAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node (.name _ nm))]) => .node (.matchStar (some nm) sp)
+  | .alt 1 (.seq [.tok _, .val _]) => .node (.matchStar none sp)
+  | _ => .none
+
 def typeAliasAction (toks : List Tok) (sp : Span) : PTree Value → Value
   | .alt 0 (.seq [.tok _, .tok i, .opt none, .tok _, .val (.node b)]) =>
     .node (.typeAlias (.name .Store (tokSpan toks i)) [] b sp)
@@ -1625,8 +1645,12 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .attr => attrAction toks sp t
   | .name_or_attr => nameOrAttrAction toks t
   | .group_pattern => groupPatternAction t
-  | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
-  | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
+  | .sequence_pattern => sequencePatternAction sp t
+  | .open_sequence_pattern => openSequencePatternAction t
+  | .maybe_sequence_pattern => maybeSequencePatternAction t
+  | .maybe_star_pattern => patternAction t
+  | .star_pattern => starPatternAction sp t
+  | .mapping_pattern | .items_pattern
   | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
   | .keyword_patterns | .keyword_pattern => .none
   | .func_type_comment => .none

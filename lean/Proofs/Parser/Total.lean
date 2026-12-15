@@ -125,6 +125,11 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_attr := parse_attr_total toks b hr ih',
       parse_name_or_attr := parse_name_or_attr_total toks b hr ih',
       parse_group_pattern := parse_group_pattern_total toks b hr ih',
+      parse_sequence_pattern := parse_sequence_pattern_total toks b hr ih',
+      parse_open_sequence_pattern := parse_open_sequence_pattern_total toks b hr ih',
+      parse_maybe_sequence_pattern := parse_maybe_sequence_pattern_total toks b hr ih',
+      parse_maybe_star_pattern := parse_maybe_star_pattern_total toks b hr ih',
+      parse_star_pattern := parse_star_pattern_total toks b hr ih',
       parse_compare_op_bitwise_or_pair := parse_compare_op_bitwise_or_pair_total toks b hr ih',
       compare_pair := fun src s pos which hg hp => compare_pair_total toks b hr ih' src s pos which hg hp,
       parse_strings := parse_strings_total toks b hr ih',
@@ -361,6 +366,16 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → pattern.parse_name_or_attr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_group_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → pattern.parse_group_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_sequence_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_sequence_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_open_sequence_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_open_sequence_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
+  parse_maybe_sequence_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_maybe_sequence_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄
+  parse_maybe_star_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_maybe_star_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_star_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_star_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   attr_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → pattern.attr_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   type_var : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -858,6 +873,11 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     parse_attr := hD.parse_attr,
     parse_name_or_attr := hD.parse_name_or_attr,
     parse_group_pattern := hD.parse_group_pattern,
+    parse_sequence_pattern := hD.parse_sequence_pattern,
+    parse_open_sequence_pattern := hD.parse_open_sequence_pattern,
+    parse_maybe_sequence_pattern := hD.parse_maybe_sequence_pattern,
+    parse_maybe_star_pattern := hD.parse_maybe_star_pattern,
+    parse_star_pattern := hD.parse_star_pattern,
     attr_raw := fun src s pos hg hp => attr_raw_total toks b src s pos hg hD hr hp,
     type_var := fun src s pos hg hp => type_var_total toks b src s pos hg hD hr hp,
     type_var_tuple := fun src s pos hg hp => type_var_tuple_total toks b src s pos hg hD hr hp,

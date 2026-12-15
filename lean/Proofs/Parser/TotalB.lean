@@ -1363,4 +1363,64 @@ theorem parse_group_pattern_total (toks : alloc.vec.Vec token.Token) (b : Usize)
     auto_total
   | Err e => auto_total
 
+theorem parse_sequence_pattern_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    pattern.parse_sequence_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold pattern.parse_sequence_pattern
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_open_sequence_pattern_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    pattern.parse_open_sequence_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
+  unfold pattern.parse_open_sequence_pattern
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_list
+  | Err e => auto_list
+
+theorem parse_maybe_sequence_pattern_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    pattern.parse_maybe_sequence_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitLen toks pos r ⦄ := by
+  unfold pattern.parse_maybe_sequence_pattern
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_list
+  | Err e => auto_list
+
+theorem parse_maybe_star_pattern_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    pattern.parse_maybe_star_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold pattern.parse_maybe_star_pattern
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
+theorem parse_star_pattern_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
+    pattern.parse_star_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold pattern.parse_star_pattern
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
 end seedbed_python.parser

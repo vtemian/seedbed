@@ -93,6 +93,7 @@ enum Memoized {
     DottedName,
     ClosedPattern,
     Attr,
+    StarPattern,
 }
 
 #[derive(Clone, Copy)]
@@ -121,6 +122,7 @@ struct MemoRow {
     dotted_name: Memo,
     closed_pattern: Memo,
     attr: Memo,
+    star_pattern: Memo,
 }
 
 #[derive(Clone, Copy)]
@@ -352,6 +354,7 @@ fn empty_row() -> MemoRow {
         dotted_name: Memo::Unknown,
         closed_pattern: Memo::Unknown,
         attr: Memo::Unknown,
+        star_pattern: Memo::Unknown,
     }
 }
 
@@ -495,6 +498,7 @@ fn row_get(row: &MemoRow, rule: Memoized) -> Memo {
         Memoized::DottedName => row.dotted_name,
         Memoized::ClosedPattern => row.closed_pattern,
         Memoized::Attr => row.attr,
+        Memoized::StarPattern => row.star_pattern,
     }
 }
 
@@ -525,6 +529,7 @@ fn row_put(row: &MemoRow, rule: Memoized, entry: Memo) -> MemoRow {
         Memoized::DottedName => row.dotted_name = entry,
         Memoized::ClosedPattern => row.closed_pattern = entry,
         Memoized::Attr => row.attr = entry,
+        Memoized::StarPattern => row.star_pattern = entry,
     }
     row
 }
@@ -656,6 +661,7 @@ fn memo_dispatch(
         Memoized::DottedName => import::dotted_name_raw(source, state, pos, budget),
         Memoized::ClosedPattern => pattern::closed_pattern_raw(source, state, pos, budget),
         Memoized::Attr => pattern::attr_raw(source, state, pos, budget),
+        Memoized::StarPattern => pattern::star_pattern_raw(source, state, pos, budget),
     }
 }
 
@@ -1565,16 +1571,48 @@ mod tests {
 
     #[test]
     fn deepest_accepted_group_pattern_chains_fit_a_default_thread() {
-        for inner in ["x", "a.b", "1", "_", "x as y"] {
-            for (depth, expected) in [(157, "ok"), (158, "too deep")] {
+        for (inner, deepest) in [
+            ("x", 156),
+            ("a.b", 156),
+            ("1", 157),
+            ("_", 156),
+            ("x as y", 156),
+        ] {
+            for (depth, expected) in [(deepest, "ok"), (deepest + 1, "too deep")] {
                 let source = case_group_pattern(inner, depth);
                 assert_eq!(outcome(&source), expected, "{source:?}");
             }
         }
         for inner in ["x =", "x.", "1 |", "x as"] {
-            for depth in [40, 100, 157] {
+            for depth in [40, 100, 156] {
                 let source = case_group_pattern(inner, depth);
                 assert_eq!(outcome(&source), "invalid syntax", "{source:?}");
+            }
+        }
+    }
+
+    fn case_nested(open: &str, inner: &str, close: &str, depth: usize) -> String {
+        format!(
+            "match x:\n case {}{inner}{}:\n  pass\n",
+            open.repeat(depth),
+            close.repeat(depth)
+        )
+    }
+
+    #[test]
+    fn deepest_accepted_sequence_pattern_chains_fit_a_default_thread() {
+        for (open, inner, close, deepest) in [
+            ("[", "x", "]", 111),
+            ("[", "", "]", 111),
+            ("[", "x as y", "]", 111),
+            ("[*a, ", "x", "]", 111),
+            ("(", "x,", "),", 156),
+            ("[(", "x,", "),]", 65),
+            ("([", "x", "],)", 65),
+        ] {
+            for (depth, expected) in [(deepest, "ok"), (deepest + 1, "too deep")] {
+                let source = case_nested(open, inner, close, depth);
+                assert_eq!(outcome(&source), expected, "{source:?}");
             }
         }
     }

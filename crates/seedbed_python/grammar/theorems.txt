@@ -204,3 +204,8 @@ parse_wildcard_pattern_spec
 parse_capture_pattern_spec
 parse_value_pattern_spec
 parse_group_pattern_spec
+parse_star_pattern_spec
+parse_maybe_star_pattern_spec
+parse_maybe_sequence_pattern_spec
+parse_open_sequence_pattern_spec
+parse_sequence_pattern_spec

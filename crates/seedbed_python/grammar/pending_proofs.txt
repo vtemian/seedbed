@@ -1,8 +1,3 @@
-sequence_pattern
-open_sequence_pattern
-maybe_sequence_pattern
-maybe_star_pattern
-star_pattern
 mapping_pattern
 items_pattern
 key_value_pattern

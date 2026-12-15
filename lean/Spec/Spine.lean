@@ -189,8 +189,12 @@ def Rule.written : Rule → Option (Peg Rule)
   | .attr => some Body.attr
   | .name_or_attr => some Body.name_or_attr
   | .group_pattern => some Body.group_pattern
-  | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
-  | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
+  | .sequence_pattern => some Body.sequence_pattern
+  | .open_sequence_pattern => some Body.open_sequence_pattern
+  | .maybe_sequence_pattern => some Body.maybe_sequence_pattern
+  | .maybe_star_pattern => some Body.maybe_star_pattern
+  | .star_pattern => some Body.star_pattern
+  | .mapping_pattern | .items_pattern
   | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
   | .keyword_patterns | .keyword_pattern => none
 
