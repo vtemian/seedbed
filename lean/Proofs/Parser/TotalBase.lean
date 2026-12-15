@@ -285,6 +285,20 @@ structure AllD (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → pattern.parse_or_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_closed_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → pattern.parse_closed_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_capture_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_capture_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_pattern_capture_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_pattern_capture_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_wildcard_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_wildcard_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_value_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_value_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_attr : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_attr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_name_or_attr : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_name_or_attr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_group_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_group_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_compare_op_bitwise_or_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   compare_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Compare), Good toks s →
@@ -917,6 +931,48 @@ theorem parse_closed_pattern_of (toks : alloc.vec.Vec token.Token) (b : Usize) (
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
     pattern.parse_closed_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD.parse_closed_pattern src s pos hg hp
+
+@[step]
+theorem parse_capture_pattern_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hD : AllD toks b) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    pattern.parse_capture_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_capture_pattern src s pos hg hp
+
+@[step]
+theorem parse_pattern_capture_target_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hD : AllD toks b) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    pattern.parse_pattern_capture_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_pattern_capture_target src s pos hg hp
+
+@[step]
+theorem parse_wildcard_pattern_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hD : AllD toks b) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    pattern.parse_wildcard_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_wildcard_pattern src s pos hg hp
+
+@[step]
+theorem parse_value_pattern_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hD : AllD toks b) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    pattern.parse_value_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_value_pattern src s pos hg hp
+
+@[step]
+theorem parse_attr_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hD : AllD toks b) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    pattern.parse_attr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_attr src s pos hg hp
+
+@[step]
+theorem parse_name_or_attr_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hD : AllD toks b) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    pattern.parse_name_or_attr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_name_or_attr src s pos hg hp
+
+@[step]
+theorem parse_group_pattern_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hD : AllD toks b) (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    pattern.parse_group_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD.parse_group_pattern src s pos hg hp
 
 @[step]
 theorem parse_compare_op_bitwise_or_pair_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)

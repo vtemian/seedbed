@@ -182,9 +182,14 @@ def Rule.written : Rule → Option (Peg Rule)
   | .as_pattern => some Body.as_pattern
   | .or_pattern => some Body.or_pattern
   | .closed_pattern => some Body.closed_pattern
-  | .capture_pattern
-  | .pattern_capture_target | .wildcard_pattern | .value_pattern | .attr | .name_or_attr
-  | .group_pattern | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
+  | .capture_pattern => some Body.capture_pattern
+  | .pattern_capture_target => some Body.pattern_capture_target
+  | .wildcard_pattern => some Body.wildcard_pattern
+  | .value_pattern => some Body.value_pattern
+  | .attr => some Body.attr
+  | .name_or_attr => some Body.name_or_attr
+  | .group_pattern => some Body.group_pattern
+  | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
   | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
   | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
   | .keyword_patterns | .keyword_pattern => none

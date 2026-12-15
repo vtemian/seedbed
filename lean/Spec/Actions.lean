@@ -1195,6 +1195,35 @@ def orPatternAction (sp : Span) : PTree Value → Value
     | ns => .node (.matchOr ns sp)
   | _ => .none
 
+def capturePatternAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node (.name _ nm))]) => .node (.matchAs none (some nm) sp)
+  | _ => .none
+
+def patternCaptureTargetAction (toks : List Tok) : PTree Value → Value
+  | .alt 0 (.seq [.empty, .tok i, .empty]) => .node (.name .Store (tokSpan toks i))
+  | _ => .none
+
+def wildcardPatternAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .empty]) => .node (.matchAs none none sp)
+  | _ => .none
+
+def valuePatternAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .empty]) => .node (.matchValue a sp)
+  | _ => .none
+
+def attrAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .tok _, .tok i]) => .node (.attribute a (tokSpan toks i) .Load sp)
+  | _ => .none
+
+def nameOrAttrAction (toks : List Tok) : PTree Value → Value
+  | .alt 0 t => passOn t
+  | .alt 1 (.seq [.tok i]) => .node (.name .Load (tokSpan toks i))
+  | _ => .none
+
+def groupPatternAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val v, .tok _]) => v
+  | _ => .none
+
 def typeAliasAction (toks : List Tok) (sp : Span) : PTree Value → Value
   | .alt 0 (.seq [.tok _, .tok i, .opt none, .tok _, .val (.node b)]) =>
     .node (.typeAlias (.name .Store (tokSpan toks i)) [] b sp)
@@ -1589,9 +1618,14 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .as_pattern => asPatternAction toks q sp t
   | .or_pattern => orPatternAction sp t
   | .closed_pattern => patternAction t
-  | .capture_pattern
-  | .pattern_capture_target | .wildcard_pattern | .value_pattern | .attr | .name_or_attr
-  | .group_pattern | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
+  | .capture_pattern => capturePatternAction sp t
+  | .pattern_capture_target => patternCaptureTargetAction toks t
+  | .wildcard_pattern => wildcardPatternAction sp t
+  | .value_pattern => valuePatternAction sp t
+  | .attr => attrAction toks sp t
+  | .name_or_attr => nameOrAttrAction toks t
+  | .group_pattern => groupPatternAction t
+  | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
   | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
   | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
   | .keyword_patterns | .keyword_pattern => .none

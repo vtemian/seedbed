@@ -118,6 +118,13 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_as_pattern := parse_as_pattern_total toks b hr ih',
       parse_or_pattern := parse_or_pattern_total toks b hr ih',
       parse_closed_pattern := parse_closed_pattern_total toks b hr ih',
+      parse_capture_pattern := parse_capture_pattern_total toks b hr ih',
+      parse_pattern_capture_target := parse_pattern_capture_target_total toks b hr ih',
+      parse_wildcard_pattern := parse_wildcard_pattern_total toks b hr ih',
+      parse_value_pattern := parse_value_pattern_total toks b hr ih',
+      parse_attr := parse_attr_total toks b hr ih',
+      parse_name_or_attr := parse_name_or_attr_total toks b hr ih',
+      parse_group_pattern := parse_group_pattern_total toks b hr ih',
       parse_compare_op_bitwise_or_pair := parse_compare_op_bitwise_or_pair_total toks b hr ih',
       compare_pair := fun src s pos which hg hp => compare_pair_total toks b hr ih' src s pos which hg hp,
       parse_strings := parse_strings_total toks b hr ih',
@@ -340,6 +347,22 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → pattern.parse_or_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_closed_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → pattern.parse_closed_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_capture_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_capture_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_pattern_capture_target : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_pattern_capture_target src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_wildcard_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_wildcard_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_value_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_value_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_attr : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_attr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_name_or_attr : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_name_or_attr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_group_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_group_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  attr_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.attr_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   type_var : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → type_param.type_var src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   type_var_tuple : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -828,6 +851,14 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     parse_as_pattern := hD.parse_as_pattern,
     parse_or_pattern := hD.parse_or_pattern,
     parse_closed_pattern := hD.parse_closed_pattern,
+    parse_capture_pattern := hD.parse_capture_pattern,
+    parse_pattern_capture_target := hD.parse_pattern_capture_target,
+    parse_wildcard_pattern := hD.parse_wildcard_pattern,
+    parse_value_pattern := hD.parse_value_pattern,
+    parse_attr := hD.parse_attr,
+    parse_name_or_attr := hD.parse_name_or_attr,
+    parse_group_pattern := hD.parse_group_pattern,
+    attr_raw := fun src s pos hg hp => attr_raw_total toks b src s pos hg hD hr hp,
     type_var := fun src s pos hg hp => type_var_total toks b src s pos hg hD hr hp,
     type_var_tuple := fun src s pos hg hp => type_var_tuple_total toks b src s pos hg hD hr hp,
     param_spec := fun src s pos hg hp => param_spec_total toks b src s pos hg hD hr hp,

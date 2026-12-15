@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 
 use super::action::{
-    add_constant, add_list, add_number, finish, finish_solid, node_range, seq_extend,
-    seq_insert_in_front, singleton_seq,
+    add_constant, add_list, add_name, add_number, finish, finish_solid, node_range, seq_extend,
+    seq_insert_in_front, singleton_seq, store_name,
 };
 use super::compound::parse_block;
 use super::expression::{
@@ -11,7 +11,7 @@ use super::expression::{
 use super::string::parse_strings;
 use super::{
     Hit, Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item,
-    memoized, no_match, not_yet, repeat_separated,
+    left_recursive, matched, memoized, no_match, not_yet, repeat_separated,
 };
 use crate::error::ParseError;
 use crate::token::TokenKind;
@@ -565,66 +565,150 @@ pub(super) fn parse_imaginary_number(
 }
 
 pub(super) fn parse_capture_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_pattern_capture_target(source, state, pos, budget)?;
+    let Some(target) = found else {
+        return no_match();
+    };
+    let name = node_range(state, pos, target.end);
+    let kind = NodeKind::Pattern(Pattern::MatchAs {
+        pattern: None,
+        name: Some(name),
+    });
+    finish(state, kind, pos, target.end)
 }
 
 pub(super) fn parse_pattern_capture_target(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    descend(state, pos, budget)?;
+    if at_soft_keyword(source, state, pos, b"_") || !at(state, pos, TokenKind::Name) {
+        return no_match();
+    }
+    if followed_by_pattern_stop(state, pos + 1) {
+        return no_match();
+    }
+    let name = store_name(state, pos)?;
+    matched(name, pos + 1)
+}
+
+fn followed_by_pattern_stop(state: &Parser, pos: usize) -> bool {
+    at(state, pos, TokenKind::Dot)
+        || at(state, pos, TokenKind::Lpar)
+        || at(state, pos, TokenKind::Equal)
 }
 
 pub(super) fn parse_wildcard_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    descend(state, pos, budget)?;
+    if !at_soft_keyword(source, state, pos, b"_") || at(state, pos + 1, TokenKind::Equal) {
+        return no_match();
+    }
+    let kind = NodeKind::Pattern(Pattern::MatchAs {
+        pattern: None,
+        name: None,
+    });
+    finish(state, kind, pos, pos + 1)
 }
 
 pub(super) fn parse_value_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_attr(source, state, pos, budget)?;
+    let Some(attr) = found else {
+        return no_match();
+    };
+    if followed_by_pattern_stop(state, attr.end) {
+        return no_match();
+    }
+    let kind = NodeKind::Pattern(Pattern::MatchValue { value: attr.value });
+    finish(state, kind, pos, attr.end)
 }
 
 pub(super) fn parse_attr(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    left_recursive(source, state, pos, budget, Memoized::Attr)
+}
+
+pub(super) fn attr_raw(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = parse_name_or_attr(source, state, pos, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    if !at(state, value.end, TokenKind::Dot) || !at(state, value.end + 1, TokenKind::Name) {
+        return no_match();
+    }
+    let attr = state.tokens[value.end + 1].range;
+    let kind = NodeKind::Expr(Expr::Attribute {
+        value: value.value,
+        attr,
+        ctx: ExprContext::Load,
+    });
+    finish(state, kind, pos, value.end + 2)
 }
 
 pub(super) fn parse_name_or_attr(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = parse_attr(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    if !at(state, pos, TokenKind::Name) {
+        return no_match();
+    }
+    let name = add_name(state, ExprContext::Load, pos)?;
+    matched(name, pos + 1)
 }
 
 pub(super) fn parse_group_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lpar) {
+        return no_match();
+    }
+    let found = parse_pattern(source, state, pos + 1, budget)?;
+    let Some(inner) = found else {
+        return no_match();
+    };
+    if !at(state, inner.end, TokenKind::Rpar) {
+        return no_match();
+    }
+    matched(inner.value, inner.end + 1)
 }
 
 pub(super) fn parse_sequence_pattern(

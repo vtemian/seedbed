@@ -1,10 +1,3 @@
-capture_pattern
-pattern_capture_target
-wildcard_pattern
-value_pattern
-attr
-name_or_attr
-group_pattern
 sequence_pattern
 open_sequence_pattern
 maybe_sequence_pattern
