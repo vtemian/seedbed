@@ -21,50 +21,50 @@ set_option maxRecDepth 2048
 namespace seedbed_python
 
 /-- [seedbed_python::check::Prefix]
-    Source: 'crates/seedbed_python/src/check.rs', lines 11:0-15:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 16:0-20:1 -/
 structure check.Prefix where
   quote_at : Std.Usize
   raw : Bool
   bytes : Bool
 
 /-- [seedbed_python::check::Run]
-    Source: 'crates/seedbed_python/src/check.rs', lines 18:0-21:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 23:0-26:1 -/
 structure check.Run where
   «open» : Bool
   bytes : Bool
 
 /-- [seedbed_python::check::Bang]
-    Source: 'crates/seedbed_python/src/check.rs', lines 24:0-27:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 29:0-32:1 -/
 structure check.Bang where
   waiting : Bool
   stop : Std.Usize
 
 /-- [seedbed_python::check::Nest]
-    Source: 'crates/seedbed_python/src/check.rs', lines 29:0-32:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 34:0-37:1 -/
 structure check.Nest where
   raws : alloc.vec.Vec Bool
   depth : Std.Usize
 
 /-- [seedbed_python::check::Escape]
-    Source: 'crates/seedbed_python/src/check.rs', lines 35:0-38:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 40:0-43:1 -/
 @[discriminant isize]
 inductive check.Escape where
 | Next : Std.Usize → check.Escape
 | Invalid : check.Escape
 
 /-- [seedbed_python::check::Scan]
-    Source: 'crates/seedbed_python/src/check.rs', lines 41:0-44:1 -/
+    Source: 'crates/seedbed_python/src/check.rs', lines 46:0-49:1 -/
 @[discriminant isize]
 inductive check.Scan where
 | Clean : check.Scan
 | Bad : Std.Usize → check.Scan
 
-/-- [seedbed_python::check::Digits]
-    Source: 'crates/seedbed_python/src/check.rs', lines 47:0-50:1 -/
-@[discriminant isize]
-inductive check.Digits where
-| NotDecimal : check.Digits
-| Decimal : Std.Usize → Bool → check.Digits
+/-- [seedbed_python::tree::NodeList]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 10:0-13:1
+    Visibility: public -/
+structure tree.NodeList where
+  start : Std.U32
+  len : Std.U32
 
 /-- [seedbed_python::tree::NodeId]
     Source: 'crates/seedbed_python/src/tree.rs', lines 7:0-7:27
@@ -79,18 +79,17 @@ structure text.TextRange where
   start : Std.Usize
   «end» : Std.Usize
 
-/-- [seedbed_python::tree::TypeParam]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 468:0-482:1
-    Visibility: public -/
+/-- [seedbed_python::check::StmtView]
+    Source: 'crates/seedbed_python/src/check.rs', lines 52:0-60:1 -/
 @[discriminant isize]
-inductive tree.TypeParam where
-| TypeVar :
-  text.TextRange →
-  Option tree.NodeId →
-  Option tree.NodeId →
-  tree.TypeParam
-| ParamSpec : text.TextRange → Option tree.NodeId → tree.TypeParam
-| TypeVarTuple : text.TextRange → Option tree.NodeId → tree.TypeParam
+inductive check.StmtView where
+| Expression : tree.NodeId → check.StmtView
+| FromImport :
+  Option text.TextRange →
+  tree.NodeList →
+  Option Std.U32 →
+  check.StmtView
+| Other : check.StmtView
 
 /-- [seedbed_python::tree::LiteralKind]
     Source: 'crates/seedbed_python/src/tree.rs', lines 34:0-44:1
@@ -114,6 +113,35 @@ structure tree.Literal where
   range : text.TextRange
   kind : tree.LiteralKind
 
+/-- [seedbed_python::check::ExprView]
+    Source: 'crates/seedbed_python/src/check.rs', lines 63:0-72:1 -/
+@[discriminant isize]
+inductive check.ExprView where
+| Constant : tree.Literal → check.ExprView
+| Negated : tree.NodeId → check.ExprView
+| Sum : tree.NodeId → tree.NodeId → Std.Usize → check.ExprView
+| Other : check.ExprView
+
+/-- [seedbed_python::check::Digits]
+    Source: 'crates/seedbed_python/src/check.rs', lines 75:0-78:1 -/
+@[discriminant isize]
+inductive check.Digits where
+| NotDecimal : check.Digits
+| Decimal : Std.Usize → Bool → check.Digits
+
+/-- [seedbed_python::tree::TypeParam]
+    Source: 'crates/seedbed_python/src/tree.rs', lines 468:0-482:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.TypeParam where
+| TypeVar :
+  text.TextRange →
+  Option tree.NodeId →
+  Option tree.NodeId →
+  tree.TypeParam
+| ParamSpec : text.TextRange → Option tree.NodeId → tree.TypeParam
+| TypeVarTuple : text.TextRange → Option tree.NodeId → tree.TypeParam
+
 /-- [seedbed_python::tree::TypeIgnore]
     Source: 'crates/seedbed_python/src/tree.rs', lines 464:0-466:1
     Visibility: public -/
@@ -125,13 +153,6 @@ inductive tree.TypeIgnore where
     Source: 'crates/seedbed_python/src/tree.rs', lines 16:0-19:1
     Visibility: public -/
 structure tree.IdentifierList where
-  start : Std.U32
-  len : Std.U32
-
-/-- [seedbed_python::tree::NodeList]
-    Source: 'crates/seedbed_python/src/tree.rs', lines 10:0-13:1
-    Visibility: public -/
-structure tree.NodeList where
   start : Std.U32
   len : Std.U32
 

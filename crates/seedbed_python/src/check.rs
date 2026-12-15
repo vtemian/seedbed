@@ -1,9 +1,14 @@
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
+use crate::parser::action::widen;
 use crate::parser::parse;
+use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
-use crate::tree::Tree;
+use crate::tree::{
+    ExceptHandler, Expr, Literal, LiteralKind, MatchCase, Mod, NodeId, NodeKind, NodeList,
+    Operator, Pattern, Stmt, Tree, UnaryOperator,
+};
 
 const MAX_INT_DIGITS: usize = 4300;
 
@@ -44,22 +49,47 @@ enum Scan {
 }
 
 #[derive(Clone, Copy)]
+enum StmtView {
+    Expression(NodeId),
+    FromImport {
+        module: Option<TextRange>,
+        names: NodeList,
+        level: Option<u32>,
+    },
+    Other,
+}
+
+#[derive(Clone, Copy)]
+enum ExprView {
+    Constant(Literal),
+    Negated(NodeId),
+    Sum {
+        left: NodeId,
+        right: NodeId,
+        start: usize,
+    },
+    Other,
+}
+
+#[derive(Clone, Copy)]
 enum Digits {
     NotDecimal,
     Decimal { count: usize, nonzero: bool },
 }
 
 pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
-    let tree = parse(source, tokens)?;
-    check(source, tokens)?;
-    Ok(tree)
+    let arena = parse(source, tokens)?;
+    check(source, tokens, &arena)?;
+    Ok(arena)
 }
 
-pub fn check(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError> {
     check_mixed_bytes(source, tokens)?;
     check_conversions(source, tokens)?;
     check_escapes(source, tokens)?;
-    check_int_digits(source, tokens)
+    check_int_digits(source, tokens)?;
+    check_future_imports(source, arena)?;
+    check_complex_parts(source, arena)
 }
 
 fn refuse(offset: usize) -> ParseError {
@@ -437,6 +467,639 @@ fn check_int_digits(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     Ok(())
 }
 
+fn kind_at_index(arena: &Tree, index: usize) -> Option<&NodeKind> {
+    if index < arena.nodes.len() {
+        Some(&arena.nodes[index].kind)
+    } else {
+        None
+    }
+}
+
+fn kind_at(arena: &Tree, id: NodeId) -> Option<&NodeKind> {
+    kind_at_index(arena, widen(id.0))
+}
+
+fn start_at(arena: &Tree, id: NodeId) -> usize {
+    let index = widen(id.0);
+    if index < arena.nodes.len() {
+        arena.nodes[index].range.start
+    } else {
+        0
+    }
+}
+
+fn list_item(arena: &Tree, list: NodeList, offset: usize) -> Option<NodeId> {
+    let at = widen(list.start) + offset;
+    if offset < widen(list.len) && at < arena.lists.len() {
+        Some(arena.lists[at])
+    } else {
+        None
+    }
+}
+
+fn text_is(source: &[u8], range: TextRange, word: &[u8]) -> bool {
+    if range.end < range.start || range.end > source.len() || range.end - range.start != word.len()
+    {
+        return false;
+    }
+    let mut offset = 0;
+    while offset < word.len() {
+        if source[range.start + offset] != word[offset] {
+            return false;
+        }
+        offset += 1;
+    }
+    true
+}
+
+fn is_future_feature(source: &[u8], name: TextRange) -> bool {
+    text_is(source, name, b"nested_scopes")
+        || text_is(source, name, b"generators")
+        || text_is(source, name, b"division")
+        || text_is(source, name, b"absolute_import")
+        || text_is(source, name, b"with_statement")
+        || text_is(source, name, b"print_function")
+        || text_is(source, name, b"unicode_literals")
+        || text_is(source, name, b"barry_as_FLUFL")
+        || text_is(source, name, b"generator_stop")
+        || text_is(source, name, b"annotations")
+}
+
+fn feature_name_ok(source: &[u8], name: TextRange) -> bool {
+    !all_ascii(source, name.start, name.end) || is_future_feature(source, name)
+}
+
+fn module_body(arena: &Tree) -> Option<NodeList> {
+    match kind_at(arena, arena.root) {
+        Some(NodeKind::Mod(Mod::Module { body, .. })) => Some(*body),
+        Some(NodeKind::Mod(
+            Mod::Interactive { .. } | Mod::Expression { .. } | Mod::FunctionType { .. },
+        )) => None,
+        Some(
+            NodeKind::Stmt(..)
+            | NodeKind::Expr(..)
+            | NodeKind::Comprehension(..)
+            | NodeKind::ExceptHandler(..)
+            | NodeKind::Arguments(..)
+            | NodeKind::Arg(..)
+            | NodeKind::Keyword(..)
+            | NodeKind::Alias(..)
+            | NodeKind::WithItem(..)
+            | NodeKind::MatchCase(..)
+            | NodeKind::Pattern(..)
+            | NodeKind::TypeIgnore(..)
+            | NodeKind::TypeParam(..),
+        ) => None,
+        None => None,
+    }
+}
+
+fn stmt_view_of(stmt: &Stmt) -> StmtView {
+    match stmt {
+        Stmt::Expr { value } => StmtView::Expression(*value),
+        Stmt::ImportFrom {
+            module,
+            names,
+            level,
+        } => StmtView::FromImport {
+            module: *module,
+            names: *names,
+            level: *level,
+        },
+        Stmt::FunctionDef { .. }
+        | Stmt::AsyncFunctionDef { .. }
+        | Stmt::ClassDef { .. }
+        | Stmt::Return { .. }
+        | Stmt::Delete { .. }
+        | Stmt::Assign { .. }
+        | Stmt::TypeAlias { .. }
+        | Stmt::AugAssign { .. }
+        | Stmt::AnnAssign { .. }
+        | Stmt::For { .. }
+        | Stmt::AsyncFor { .. }
+        | Stmt::While { .. }
+        | Stmt::If { .. }
+        | Stmt::With { .. }
+        | Stmt::AsyncWith { .. }
+        | Stmt::Match { .. }
+        | Stmt::Raise { .. }
+        | Stmt::Try { .. }
+        | Stmt::TryStar { .. }
+        | Stmt::Assert { .. }
+        | Stmt::Import { .. }
+        | Stmt::Global { .. }
+        | Stmt::Nonlocal { .. }
+        | Stmt::Pass
+        | Stmt::Break
+        | Stmt::Continue => StmtView::Other,
+    }
+}
+
+fn stmt_view(arena: &Tree, id: NodeId) -> StmtView {
+    match kind_at(arena, id) {
+        Some(NodeKind::Stmt(stmt)) => stmt_view_of(stmt),
+        Some(
+            NodeKind::Mod(..)
+            | NodeKind::Expr(..)
+            | NodeKind::Comprehension(..)
+            | NodeKind::ExceptHandler(..)
+            | NodeKind::Arguments(..)
+            | NodeKind::Arg(..)
+            | NodeKind::Keyword(..)
+            | NodeKind::Alias(..)
+            | NodeKind::WithItem(..)
+            | NodeKind::MatchCase(..)
+            | NodeKind::Pattern(..)
+            | NodeKind::TypeIgnore(..)
+            | NodeKind::TypeParam(..),
+        ) => StmtView::Other,
+        None => StmtView::Other,
+    }
+}
+
+fn is_add_or_subtract(op: Operator) -> bool {
+    match op {
+        Operator::Add | Operator::Sub => true,
+        Operator::Mult
+        | Operator::MatMult
+        | Operator::Div
+        | Operator::Mod
+        | Operator::Pow
+        | Operator::LShift
+        | Operator::RShift
+        | Operator::BitOr
+        | Operator::BitXor
+        | Operator::BitAnd
+        | Operator::FloorDiv => false,
+    }
+}
+
+fn is_negation(op: UnaryOperator) -> bool {
+    match op {
+        UnaryOperator::USub => true,
+        UnaryOperator::Invert | UnaryOperator::Not | UnaryOperator::UAdd => false,
+    }
+}
+
+fn is_string_kind(kind: LiteralKind) -> bool {
+    match kind {
+        LiteralKind::Str => true,
+        LiteralKind::Int
+        | LiteralKind::Float
+        | LiteralKind::Complex
+        | LiteralKind::Bytes
+        | LiteralKind::True
+        | LiteralKind::False
+        | LiteralKind::None
+        | LiteralKind::Ellipsis => false,
+    }
+}
+
+fn is_number_kind(kind: LiteralKind) -> bool {
+    match kind {
+        LiteralKind::Int | LiteralKind::Float | LiteralKind::Complex => true,
+        LiteralKind::Str
+        | LiteralKind::Bytes
+        | LiteralKind::True
+        | LiteralKind::False
+        | LiteralKind::None
+        | LiteralKind::Ellipsis => false,
+    }
+}
+
+fn expr_view_of(expr: &Expr, start: usize) -> ExprView {
+    match expr {
+        Expr::Constant { value, .. } => ExprView::Constant(*value),
+        Expr::UnaryOp { op, operand } => {
+            if is_negation(*op) {
+                ExprView::Negated(*operand)
+            } else {
+                ExprView::Other
+            }
+        }
+        Expr::BinOp { left, op, right } => {
+            if is_add_or_subtract(*op) {
+                ExprView::Sum {
+                    left: *left,
+                    right: *right,
+                    start,
+                }
+            } else {
+                ExprView::Other
+            }
+        }
+        Expr::BoolOp { .. }
+        | Expr::NamedExpr { .. }
+        | Expr::Lambda { .. }
+        | Expr::IfExp { .. }
+        | Expr::Dict { .. }
+        | Expr::Set { .. }
+        | Expr::ListComp { .. }
+        | Expr::SetComp { .. }
+        | Expr::DictComp { .. }
+        | Expr::GeneratorExp { .. }
+        | Expr::Await { .. }
+        | Expr::Yield { .. }
+        | Expr::YieldFrom { .. }
+        | Expr::Compare { .. }
+        | Expr::Call { .. }
+        | Expr::FormattedValue { .. }
+        | Expr::Interpolation { .. }
+        | Expr::JoinedStr { .. }
+        | Expr::TemplateStr { .. }
+        | Expr::Attribute { .. }
+        | Expr::Subscript { .. }
+        | Expr::Starred { .. }
+        | Expr::Name { .. }
+        | Expr::List { .. }
+        | Expr::Tuple { .. }
+        | Expr::Slice { .. } => ExprView::Other,
+    }
+}
+
+fn expr_view(arena: &Tree, id: NodeId) -> ExprView {
+    match kind_at(arena, id) {
+        Some(NodeKind::Expr(expr)) => expr_view_of(expr, start_at(arena, id)),
+        Some(
+            NodeKind::Mod(..)
+            | NodeKind::Stmt(..)
+            | NodeKind::Comprehension(..)
+            | NodeKind::ExceptHandler(..)
+            | NodeKind::Arguments(..)
+            | NodeKind::Arg(..)
+            | NodeKind::Keyword(..)
+            | NodeKind::Alias(..)
+            | NodeKind::WithItem(..)
+            | NodeKind::MatchCase(..)
+            | NodeKind::Pattern(..)
+            | NodeKind::TypeIgnore(..)
+            | NodeKind::TypeParam(..),
+        ) => ExprView::Other,
+        None => ExprView::Other,
+    }
+}
+
+fn is_docstring(arena: &Tree, id: NodeId) -> bool {
+    match stmt_view(arena, id) {
+        StmtView::Expression(value) => match expr_view(arena, value) {
+            ExprView::Constant(literal) => is_string_kind(literal.kind),
+            ExprView::Negated(..) | ExprView::Sum { .. } | ExprView::Other => false,
+        },
+        StmtView::FromImport { .. } | StmtView::Other => false,
+    }
+}
+
+fn is_future_module(source: &[u8], module: Option<TextRange>, level: Option<u32>) -> bool {
+    match (module, level) {
+        (Some(name), Some(0)) => text_is(source, name, b"__future__"),
+        (Some(..) | None, Some(..) | None) => false,
+    }
+}
+
+fn alias_name(arena: &Tree, id: NodeId) -> Option<TextRange> {
+    match kind_at(arena, id) {
+        Some(NodeKind::Alias(alias)) => Some(alias.name),
+        Some(
+            NodeKind::Mod(..)
+            | NodeKind::Stmt(..)
+            | NodeKind::Expr(..)
+            | NodeKind::Comprehension(..)
+            | NodeKind::ExceptHandler(..)
+            | NodeKind::Arguments(..)
+            | NodeKind::Arg(..)
+            | NodeKind::Keyword(..)
+            | NodeKind::WithItem(..)
+            | NodeKind::MatchCase(..)
+            | NodeKind::Pattern(..)
+            | NodeKind::TypeIgnore(..)
+            | NodeKind::TypeParam(..),
+        ) => None,
+        None => None,
+    }
+}
+
+fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError> {
+    match alias_name(arena, id) {
+        Some(name) => {
+            if feature_name_ok(source, name) {
+                Ok(())
+            } else {
+                Err(refuse(name.start))
+            }
+        }
+        None => Ok(()),
+    }
+}
+
+fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), ParseError> {
+    let mut offset = 0;
+    while offset < widen(names.len) {
+        if let Some(id) = list_item(arena, names, offset) {
+            check_alias(source, arena, id)?;
+        }
+        offset += 1;
+    }
+    Ok(())
+}
+
+fn future_import_step(source: &[u8], arena: &Tree, id: NodeId) -> Result<bool, ParseError> {
+    match stmt_view(arena, id) {
+        StmtView::FromImport {
+            module,
+            names,
+            level,
+        } => {
+            if !is_future_module(source, module, level) {
+                return Ok(false);
+            }
+            check_aliases(source, arena, names)?;
+            Ok(true)
+        }
+        StmtView::Expression(..) | StmtView::Other => Ok(false),
+    }
+}
+
+fn future_prefix_start(arena: &Tree, body: NodeList) -> usize {
+    match list_item(arena, body, 0) {
+        Some(id) if is_docstring(arena, id) => 1,
+        Some(..) | None => 0,
+    }
+}
+
+fn scan_future_imports(
+    source: &[u8],
+    arena: &Tree,
+    body: NodeList,
+    from: usize,
+) -> Result<(), ParseError> {
+    let mut index = from;
+    let mut more = true;
+    while more {
+        match list_item(arena, body, index) {
+            Some(id) => {
+                more = future_import_step(source, arena, id)?;
+                index += 1;
+            }
+            None => more = false,
+        }
+    }
+    Ok(())
+}
+
+fn check_future_imports(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
+    match module_body(arena) {
+        Some(body) => scan_future_imports(source, arena, body, future_prefix_start(arena, body)),
+        None => Ok(()),
+    }
+}
+
+fn is_imaginary(source: &[u8], range: TextRange) -> bool {
+    range.end > range.start
+        && range.end <= source.len()
+        && (source[range.end - 1] == b'j' || source[range.end - 1] == b'J')
+}
+
+fn is_number_with(source: &[u8], arena: &Tree, id: NodeId, imaginary: bool) -> bool {
+    match expr_view(arena, id) {
+        ExprView::Constant(literal) => {
+            is_number_kind(literal.kind) && is_imaginary(source, literal.range) == imaginary
+        }
+        ExprView::Negated(..) | ExprView::Sum { .. } | ExprView::Other => false,
+    }
+}
+
+fn is_real_part(source: &[u8], arena: &Tree, id: NodeId) -> bool {
+    match expr_view(arena, id) {
+        ExprView::Negated(operand) => is_number_with(source, arena, operand, false),
+        ExprView::Constant(..) => is_number_with(source, arena, id, false),
+        ExprView::Sum { .. } | ExprView::Other => false,
+    }
+}
+
+fn check_complex_value(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError> {
+    match expr_view(arena, id) {
+        ExprView::Sum { left, right, start } => {
+            if is_real_part(source, arena, left) && is_number_with(source, arena, right, true) {
+                Ok(())
+            } else {
+                Err(refuse(start))
+            }
+        }
+        ExprView::Constant(..) | ExprView::Negated(..) | ExprView::Other => Ok(()),
+    }
+}
+
+fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(), ParseError> {
+    let mut offset = 0;
+    while offset < widen(keys.len) {
+        if let Some(id) = list_item(arena, keys, offset) {
+            check_complex_value(source, arena, id)?;
+        }
+        offset += 1;
+    }
+    Ok(())
+}
+
+fn mark(marks: &mut [bool], id: NodeId) {
+    let index = widen(id.0);
+    if index < marks.len() {
+        marks[index] = true;
+    }
+}
+
+fn mark_optional(marks: &mut [bool], id: Option<NodeId>) {
+    if let Some(node) = id {
+        mark(marks, node);
+    }
+}
+
+fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList) {
+    let mut offset = 0;
+    while offset < widen(list.len) {
+        if let Some(id) = list_item(arena, list, offset) {
+            mark(marks, id);
+        }
+        offset += 1;
+    }
+}
+
+fn mark_module(arena: &Tree, marks: &mut [bool], module: &Mod) {
+    match module {
+        Mod::Module { body, .. } | Mod::Interactive { body } => mark_list(arena, marks, *body),
+        Mod::Expression { .. } | Mod::FunctionType { .. } => {}
+    }
+}
+
+fn mark_branches(arena: &Tree, marks: &mut [bool], body: NodeList, orelse: NodeList) {
+    mark_list(arena, marks, body);
+    mark_list(arena, marks, orelse);
+}
+
+fn mark_statement(arena: &Tree, marks: &mut [bool], stmt: &Stmt) {
+    match stmt {
+        Stmt::FunctionDef { body, .. }
+        | Stmt::AsyncFunctionDef { body, .. }
+        | Stmt::ClassDef { body, .. }
+        | Stmt::With { body, .. }
+        | Stmt::AsyncWith { body, .. } => mark_list(arena, marks, *body),
+        Stmt::For { body, orelse, .. }
+        | Stmt::AsyncFor { body, orelse, .. }
+        | Stmt::While { body, orelse, .. }
+        | Stmt::If { body, orelse, .. } => mark_branches(arena, marks, *body, *orelse),
+        Stmt::Match { cases, .. } => mark_list(arena, marks, *cases),
+        Stmt::Try {
+            body,
+            handlers,
+            orelse,
+            finalbody,
+        }
+        | Stmt::TryStar {
+            body,
+            handlers,
+            orelse,
+            finalbody,
+        } => {
+            mark_list(arena, marks, *body);
+            mark_list(arena, marks, *handlers);
+            mark_list(arena, marks, *orelse);
+            mark_list(arena, marks, *finalbody);
+        }
+        Stmt::Return { .. }
+        | Stmt::Delete { .. }
+        | Stmt::Assign { .. }
+        | Stmt::TypeAlias { .. }
+        | Stmt::AugAssign { .. }
+        | Stmt::AnnAssign { .. }
+        | Stmt::Raise { .. }
+        | Stmt::Assert { .. }
+        | Stmt::Import { .. }
+        | Stmt::ImportFrom { .. }
+        | Stmt::Global { .. }
+        | Stmt::Nonlocal { .. }
+        | Stmt::Expr { .. }
+        | Stmt::Pass
+        | Stmt::Break
+        | Stmt::Continue => {}
+    }
+}
+
+fn mark_case(arena: &Tree, marks: &mut [bool], case: &MatchCase) {
+    mark(marks, case.pattern);
+    mark_list(arena, marks, case.body);
+}
+
+fn mark_handler(arena: &Tree, marks: &mut [bool], handler: &ExceptHandler) {
+    match handler {
+        ExceptHandler::ExceptHandler { body, .. } => mark_list(arena, marks, *body),
+    }
+}
+
+fn visit_pattern(
+    source: &[u8],
+    arena: &Tree,
+    marks: &mut [bool],
+    pattern: &Pattern,
+) -> Result<(), ParseError> {
+    match pattern {
+        Pattern::MatchValue { value } => check_complex_value(source, arena, *value),
+        Pattern::MatchMapping { keys, patterns, .. } => {
+            mark_list(arena, marks, *patterns);
+            check_complex_keys(source, arena, *keys)
+        }
+        Pattern::MatchClass {
+            patterns,
+            kwd_patterns,
+            ..
+        } => {
+            mark_list(arena, marks, *patterns);
+            mark_list(arena, marks, *kwd_patterns);
+            Ok(())
+        }
+        Pattern::MatchSequence { patterns } | Pattern::MatchOr { patterns } => {
+            mark_list(arena, marks, *patterns);
+            Ok(())
+        }
+        Pattern::MatchAs { pattern, .. } => {
+            mark_optional(marks, *pattern);
+            Ok(())
+        }
+        Pattern::MatchSingleton { .. } | Pattern::MatchStar { .. } => Ok(()),
+    }
+}
+
+fn visit_kind(
+    source: &[u8],
+    arena: &Tree,
+    marks: &mut [bool],
+    kind: &NodeKind,
+) -> Result<(), ParseError> {
+    match kind {
+        NodeKind::Mod(module) => mark_module(arena, marks, module),
+        NodeKind::Stmt(stmt) => mark_statement(arena, marks, stmt),
+        NodeKind::MatchCase(case) => mark_case(arena, marks, case),
+        NodeKind::ExceptHandler(handler) => mark_handler(arena, marks, handler),
+        NodeKind::Pattern(pattern) => return visit_pattern(source, arena, marks, pattern),
+        NodeKind::Expr(..)
+        | NodeKind::Comprehension(..)
+        | NodeKind::Arguments(..)
+        | NodeKind::Arg(..)
+        | NodeKind::Keyword(..)
+        | NodeKind::Alias(..)
+        | NodeKind::WithItem(..)
+        | NodeKind::TypeIgnore(..)
+        | NodeKind::TypeParam(..) => {}
+    }
+    Ok(())
+}
+
+fn visit_marked(
+    source: &[u8],
+    arena: &Tree,
+    marks: &mut [bool],
+    index: usize,
+) -> Result<(), ParseError> {
+    match kind_at_index(arena, index) {
+        Some(kind) => visit_kind(source, arena, marks, kind),
+        None => Ok(()),
+    }
+}
+
+fn fresh_marks(count: usize) -> Vec<bool> {
+    let mut marks = Vec::new();
+    let mut index = 0;
+    while index < count {
+        marks.push(false);
+        index += 1;
+    }
+    marks
+}
+
+fn scan_marked(
+    source: &[u8],
+    arena: &Tree,
+    marks: &mut [bool],
+    from: usize,
+) -> Result<(), ParseError> {
+    let mut index = from;
+    while index > 0 {
+        index -= 1;
+        if index < marks.len() && marks[index] {
+            visit_marked(source, arena, marks, index)?;
+        }
+    }
+    Ok(())
+}
+
+fn check_complex_parts(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
+    let mut marks = fresh_marks(arena.nodes.len());
+    let root = widen(arena.root.0);
+    if root >= marks.len() {
+        return Ok(());
+    }
+    marks[root] = true;
+    scan_marked(source, arena, &mut marks, root + 1)
+}
+
 #[cfg(test)]
 mod tests {
     use alloc::string::String;
@@ -444,12 +1107,19 @@ mod tests {
 
     use super::{check, parse_checked};
     use crate::lexer::tokenize;
+    use crate::parser::parse;
+    use crate::text::TextRange;
+    use crate::tree::{
+        Expr, Literal, LiteralKind, MatchCase, Mod, Node, NodeId, NodeKind, NodeList, Operator,
+        Pattern, Stmt, Tree,
+    };
 
     fn refused(source: &str) -> bool {
         let Ok(tokens) = tokenize(source.as_bytes()) else {
             return false;
         };
-        check(source.as_bytes(), &tokens).is_err()
+        let tree = parse(source.as_bytes(), &tokens).unwrap_or_else(|_| bare_tree());
+        check(source.as_bytes(), &tokens, &tree).is_err()
     }
 
     fn accepted(source: &str) -> bool {
@@ -554,6 +1224,168 @@ mod tests {
             text.push_str("j\n");
             text
         }));
+    }
+
+    #[test]
+    fn unknown_future_features_are_refused_in_the_prefix() {
+        assert!(refused("from __future__ import nope\n"));
+        assert!(refused("from __future__ import braces\n"));
+        assert!(refused("from __future__ import *\n"));
+        assert!(refused("from __future__ import annotations, nope\n"));
+        assert!(refused("from __future__ import (annotations,\n nope)\n"));
+        assert!(refused("from __future__ import nope as annotations\n"));
+        assert!(refused("'doc'\nfrom __future__ import nope\n"));
+        assert!(refused("'a' 'b'\nfrom __future__ import nope\n"));
+        assert!(refused("'a'; from __future__ import nope\n"));
+        assert!(refused("# c\n'a'\nfrom __future__ import nope\n"));
+        assert!(refused(
+            "from __future__ import annotations\nfrom __future__ import nope\n"
+        ));
+        assert!(!refused("from __future__ import annotations as nope\n"));
+        assert!(!refused(
+            "from __future__ import generator_stop, barry_as_FLUFL\n"
+        ));
+        assert!(!refused("from .__future__ import braces\n"));
+        assert!(!refused("from __future__.x import braces\n"));
+        assert!(!refused("from __future__ import \u{ff4e}ope\n"));
+    }
+
+    #[test]
+    fn the_future_prefix_ends_at_the_first_other_statement() {
+        assert!(!refused("x = 1\nfrom __future__ import nope\n"));
+        assert!(!refused("import os\nfrom __future__ import nope\n"));
+        assert!(!refused("'a'\n'b'\nfrom __future__ import nope\n"));
+        assert!(!refused("b'a'\nfrom __future__ import nope\n"));
+        assert!(!refused("f'a'\nfrom __future__ import nope\n"));
+        assert!(!refused("1\nfrom __future__ import nope\n"));
+        assert!(!refused("'a'; x = 1\nfrom __future__ import nope\n"));
+        assert!(!refused(
+            "from os import path\nfrom __future__ import nope\n"
+        ));
+        assert!(!refused("if 1:\n    from __future__ import nope\n"));
+        assert!(!refused(
+            "from __future__ import annotations\n'b'\nfrom __future__ import nope\n"
+        ));
+    }
+
+    #[test]
+    fn complex_literal_patterns_need_a_real_and_an_imaginary_part() {
+        assert!(refused("match x:\n    case 1 + 2:\n        pass\n"));
+        assert!(refused("match x:\n    case -1 - 2:\n        pass\n"));
+        assert!(refused("match x:\n    case 1j + 2j:\n        pass\n"));
+        assert!(refused("match x:\n    case 1j + 1:\n        pass\n"));
+        assert!(refused("match x:\n    case [1 + 2]:\n        pass\n"));
+        assert!(refused("match x:\n    case C(a=1 + 2):\n        pass\n"));
+        assert!(refused("match x:\n    case 1 + 2 | 3:\n        pass\n"));
+        assert!(refused("match x:\n    case {1 + 2: y}:\n        pass\n"));
+        assert!(refused("match x:\n    case {1j + 1j: y}:\n        pass\n"));
+        assert!(refused(
+            "def f():\n    match x:\n        case 1 + 2:\n            pass\n"
+        ));
+        assert!(refused(
+            "match x:\n    case 1:\n        match y:\n            case 1 + 2:\n                pass\n"
+        ));
+        assert!(!refused("match x:\n    case 1 + 2j:\n        pass\n"));
+        assert!(!refused(
+            "match x:\n    case -1.5e3 - 2_0J:\n        pass\n"
+        ));
+        assert!(!refused(
+            "match x:\n    case {1 + 2j: y, 3: z}:\n        pass\n"
+        ));
+        assert!(!refused(
+            "match x:\n    case -1j | 1j | 1 | 2:\n        pass\n"
+        ));
+        assert!(!refused("x = 1 + 2\n"));
+    }
+
+    fn pushed(tree: &mut Tree, kind: NodeKind, start: usize, end: usize) -> NodeId {
+        let range = TextRange { start, end };
+        let Ok(id) = tree.push(Node { kind, range }) else {
+            return NodeId(0);
+        };
+        id
+    }
+
+    fn bare_tree() -> Tree {
+        Tree {
+            nodes: Vec::new(),
+            lists: Vec::new(),
+            identifiers: Vec::new(),
+            optional_lists: Vec::new(),
+            cmp_operators: Vec::new(),
+            root: NodeId(0),
+        }
+    }
+
+    fn number(tree: &mut Tree, start: usize, end: usize) -> NodeId {
+        let literal = Literal {
+            range: TextRange { start, end },
+            kind: LiteralKind::Int,
+        };
+        let kind = NodeKind::Expr(Expr::Constant {
+            value: literal,
+            kind: None,
+        });
+        pushed(tree, kind, start, end)
+    }
+
+    fn bad_sum_pattern(tree: &mut Tree) -> NodeId {
+        let left = number(tree, 0, 1);
+        let right = number(tree, 4, 5);
+        let sum = Expr::BinOp {
+            left,
+            op: Operator::Add,
+            right,
+        };
+        let value = pushed(tree, NodeKind::Expr(sum), 0, 5);
+        pushed(tree, NodeKind::Pattern(Pattern::MatchValue { value }), 0, 5)
+    }
+
+    fn module_over(tree: &mut Tree, body: &[NodeId]) {
+        let list = tree.push_list(body).ok();
+        let Some(body) = list else {
+            return;
+        };
+        let type_ignores = NodeList { start: 0, len: 0 };
+        let module = NodeKind::Mod(Mod::Module { body, type_ignores });
+        tree.root = pushed(tree, module, 0, 5);
+    }
+
+    #[test]
+    fn unreachable_patterns_are_never_checked() {
+        let mut tree = bare_tree();
+        bad_sum_pattern(&mut tree);
+        module_over(&mut tree, &[]);
+        assert!(check(b"1 + 2", &[], &tree).is_ok());
+    }
+
+    #[test]
+    fn reachable_patterns_are_checked_through_cases_and_statements() {
+        let mut tree = bare_tree();
+        let pattern = bad_sum_pattern(&mut tree);
+        let empty = NodeList { start: 0, len: 0 };
+        let body = tree.push_list(&[]).unwrap_or(empty);
+        let case = MatchCase {
+            pattern,
+            guard: None,
+            body,
+        };
+        let case = pushed(&mut tree, NodeKind::MatchCase(case), 0, 5);
+        let cases = tree.push_list(&[case]).unwrap_or(empty);
+        let subject = number(&mut tree, 0, 1);
+        let stmt = Stmt::Match { subject, cases };
+        let stmt = pushed(&mut tree, NodeKind::Stmt(stmt), 0, 5);
+        module_over(&mut tree, &[stmt]);
+        assert!(check(b"1 + 2", &[], &tree).is_err());
+    }
+
+    #[test]
+    fn an_empty_or_out_of_range_tree_is_not_refused() {
+        let tree = bare_tree();
+        assert!(check(b"", &[], &tree).is_ok());
+        let mut tree = bare_tree();
+        tree.root = NodeId(7);
+        assert!(check(b"", &[], &tree).is_ok());
     }
 
     #[test]
