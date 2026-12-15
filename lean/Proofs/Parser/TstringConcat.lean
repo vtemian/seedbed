@@ -79,6 +79,7 @@ theorem means_not_template {v : View} {id : tree.NodeId} {n : Spec.Node}
       | Mod m => cases m; all_goals simp_all [Option.bind_eq_some_iff, Option.map_eq_some_iff]
       | Stmt m => cases m; all_goals simp_all [Option.bind_eq_some_iff, Option.map_eq_some_iff]
       | TypeParam m => cases m; all_goals simp_all [Option.bind_eq_some_iff]
+      | Pattern m => cases m; all_goals simp_all [Option.bind_eq_some_iff, Option.map_eq_some_iff]
       | _ => simp_all [Option.bind_eq_some_iff, Option.map_eq_some_iff]
 
 theorem template_part_items_other (sis : List Spec.Item) (n : Spec.Node)

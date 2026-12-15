@@ -423,6 +423,16 @@ example : (match check "for x in y pass" [(.KwFor, 0, 3), (.Name, 4, 5), (.KwIn,
     | _ => false) = true := by
   decide +kernel
 
+example : (match check "match x:\n case 1: pass\n" [(.Name, 0, 5), (.Name, 6, 7), (.Colon, 7, 8), (.Newline, 8, 9), (.Indent, 9, 10), (.Name, 10, 14), (.Number, 15, 16), (.Colon, 16, 17), (.KwPass, 18, 22), (.Newline, 22, 23), (.Dedent, 23, 23), (.EndOfFile, 23, 23)] with
+    | some (.matched (.node (.module [.matchStmt (.name .Load ⟨6, 7⟩) [.matchCase (.matchValue (.constant .Number ⟨15, 16⟩) ⟨15, 16⟩) none [.pass ⟨18, 22⟩] ⟨10, 22⟩] ⟨0, 22⟩])) 12) => true
+    | _ => false) = true := by
+  decide +kernel
+
+example : (match check "match x:\n case 1: pass\n" [(.Name, 0, 5), (.Name, 6, 7), (.Colon, 7, 8), (.Newline, 8, 9), (.Indent, 9, 10), (.Dedent, 23, 23), (.EndOfFile, 23, 23)] with
+    | some .noMatch => true
+    | _ => false) = true := by
+  decide +kernel
+
 def dotted : List Tok := lex [(.Name, 0, 1), (.Dot, 1, 2), (.Name, 2, 3), (.Dot, 3, 4), (.Name, 4, 5),
   (.Lpar, 5, 6), (.EndOfFile, 6, 6)]
 

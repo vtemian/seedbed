@@ -166,10 +166,23 @@ def Rule.written : Rule → Option (Peg Rule)
   | .type_param_bound => some Body.type_param_bound
   | .type_param_default => some Body.type_param_default
   | .type_param_starred_default => some Body.type_param_starred_default
-  | .match_stmt
-  | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
-  | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number
-  | .signed_real_number | .real_number | .imaginary_number | .capture_pattern
+  | .literal_pattern => some Body.literal_pattern
+  | .literal_expr => some Body.literal_expr
+  | .complex_number => some Body.complex_number
+  | .signed_number => some Body.signed_number
+  | .signed_real_number => some Body.signed_real_number
+  | .real_number => some Body.real_number
+  | .imaginary_number => some Body.imaginary_number
+  | .match_stmt => some Body.match_stmt
+  | .subject_expr => some Body.subject_expr
+  | .case_block => some Body.case_block
+  | .guard => some Body.guard
+  | .patterns => some Body.patterns
+  | .pattern => some Body.pattern
+  | .as_pattern => some Body.as_pattern
+  | .or_pattern => some Body.or_pattern
+  | .closed_pattern => some Body.closed_pattern
+  | .capture_pattern
   | .pattern_capture_target | .wildcard_pattern | .value_pattern | .attr | .name_or_attr
   | .group_pattern | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
   | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern

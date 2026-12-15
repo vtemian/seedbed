@@ -647,7 +647,7 @@ impl PatternRule2 {
             Self::SequencePattern => {
                 from_node(pattern::parse_sequence_pattern(source, state, pos, budget))
             }
-            Self::OpenSequencePattern => from_node(pattern::parse_open_sequence_pattern(
+            Self::OpenSequencePattern => from_nodes(pattern::parse_open_sequence_pattern(
                 source, state, pos, budget,
             )),
             Self::MaybeSequencePattern => from_node(pattern::parse_maybe_sequence_pattern(

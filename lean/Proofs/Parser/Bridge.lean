@@ -97,6 +97,13 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
         pure (.typeVar (specSpan nm) (← b.mapM one) (← d.mapM one) sp)
       | .TypeParam (.TypeVarTuple nm d) => do pure (.typeVarTuple (specSpan nm) (← d.mapM one) sp)
       | .TypeParam (.ParamSpec nm d) => do pure (.paramSpec (specSpan nm) (← d.mapM one) sp)
+      | .Pattern (.MatchValue v) => (one v).map (fun v => .matchValue v sp)
+      | .Pattern (.MatchSingleton lit) => (constantOf lit.kind).map (fun c => .matchSingleton c sp)
+      | .Stmt (.Match subj cases) => do pure (.matchStmt (← one subj) (← many cases) sp)
+      | .MatchCase c => do pure (.matchCase (← one c.pattern) (← c.guard.mapM one) (← many c.body) sp)
+      | .Pattern (.MatchSequence ps) => (many ps).map (fun ps => .matchSequence ps sp)
+      | .Pattern (.MatchAs p nm) => do pure (.matchAs (← p.mapM one) (nm.map specSpan) sp)
+      | .Pattern (.MatchOr ps) => (many ps).map (fun ps => .matchOr ps sp)
       | .WithItem w => do pure (.withItem (← one w.context_expr) (← w.optional_vars.mapM one) sp)
       | .Stmt (.Try b h o f) => do
         pure (.tryStmt (← many b) (← many h) (← many o) (← many f) sp)
@@ -308,6 +315,7 @@ def specRule : Memoized → Spec.Rule
   | .TPrimary => .t_primary
   | .DelTarget => .del_target
   | .DottedName => .dotted_name
+  | .ClosedPattern => .closed_pattern
 
 abbrev Seeds := Memoized → Nat → Option (Spec.Res Spec.Value)
 

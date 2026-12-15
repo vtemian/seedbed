@@ -119,6 +119,20 @@ import Proofs.Parser.YieldStmt
 import Proofs.Parser.AssertStmt
 import Proofs.Parser.GlobalStmtRule
 import Proofs.Parser.TypeAliasAlt
+import Proofs.Parser.MatchStmt
+import Proofs.Parser.LiteralNumber
+import Proofs.Parser.LiteralSigned
+import Proofs.Parser.LiteralSignedReal
+import Proofs.Parser.LiteralComplex
+import Proofs.Parser.LiteralPatternStep
+import Proofs.Parser.LiteralExprStep
+import Proofs.Parser.SubjectExprStep
+import Proofs.Parser.PatternClosed
+import Proofs.Parser.PatternAlt
+import Proofs.Parser.PatternAs
+import Proofs.Parser.PatternOrAlt
+import Proofs.Parser.PatternsStep
+import Proofs.Parser.StarNamedSolid
 open Aeneas Aeneas.Std Result
 open seedbed_python seedbed_python.parser
 
@@ -288,6 +302,22 @@ structure AllSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Sl
   type_param_bound : RuleSpec st toks src .type_param_bound parser.type_param.parse_type_param_bound b
   type_param_default : RuleSpec st toks src .type_param_default parser.type_param.parse_type_param_default b
   type_param_starred_default : RuleSpec st toks src .type_param_starred_default parser.type_param.parse_type_param_starred_default b
+  real_number : RuleSpec st toks src .real_number parser.pattern.parse_real_number b
+  imaginary_number : RuleSpec st toks src .imaginary_number parser.pattern.parse_imaginary_number b
+  signed_number : RuleSpec st toks src .signed_number parser.pattern.parse_signed_number b
+  signed_real_number : RuleSpec st toks src .signed_real_number parser.pattern.parse_signed_real_number b
+  complex_number : RuleSpec st toks src .complex_number parser.pattern.parse_complex_number b
+  literal_pattern : RuleSpec st toks src .literal_pattern parser.pattern.parse_literal_pattern b
+  literal_expr : RuleSpec st toks src .literal_expr parser.pattern.parse_literal_expr b
+  guard : RuleSpec st toks src .guard parser.pattern.parse_guard b
+  subject_expr : RuleSpec st toks src .subject_expr parser.pattern.parse_subject_expr b
+  closed_pattern : RuleSpec st toks src .closed_pattern parser.pattern.parse_closed_pattern b
+  pattern : RuleSpec st toks src .pattern parser.pattern.parse_pattern b
+  as_pattern : RuleSpec st toks src .as_pattern parser.pattern.parse_as_pattern b
+  or_pattern : RuleSpec st toks src .or_pattern parser.pattern.parse_or_pattern b
+  patterns : RuleSpec st toks src .patterns parser.pattern.parse_patterns b
+  case_block : StmtSpec st toks src .case_block parser.pattern.parse_case_block b
+  match_stmt : StmtSpec st toks src .match_stmt parser.pattern.parse_match_stmt b
 
 theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room toks)
     (hs : StubsAgree st toks src) : ∀ b : Usize, AllSpec st toks src b := by
@@ -429,7 +459,7 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_elif_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).named_expression) (fun c h => (ih c (by scalar_tac)).block) (fun c h => (ih c (by scalar_tac)).else_block) (fun c h => (ih c (by scalar_tac)).elif_stmt),
         parse_else_block_step st toks src b (fun c h => (ih c (by scalar_tac)).block),
         parse_while_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).named_expression) (fun c h => (ih c (by scalar_tac)).block) (fun c h => (ih c (by scalar_tac)).else_block),
-        parse_compound_stmt_step st toks src b (fun c h => (ih c (by scalar_tac)).function_def) (fun c h => (ih c (by scalar_tac)).if_stmt) (fun c h => (ih c (by scalar_tac)).class_def) (fun c h => (ih c (by scalar_tac)).with_stmt) (fun c h => (ih c (by scalar_tac)).for_stmt) (fun c h => (ih c (by scalar_tac)).try_stmt) (fun c h => (ih c (by scalar_tac)).while_stmt) (fun c _ => hs.match_stmt c),
+        parse_compound_stmt_step st toks src b (fun c h => (ih c (by scalar_tac)).function_def) (fun c h => (ih c (by scalar_tac)).if_stmt) (fun c h => (ih c (by scalar_tac)).class_def) (fun c h => (ih c (by scalar_tac)).with_stmt) (fun c h => (ih c (by scalar_tac)).for_stmt) (fun c h => (ih c (by scalar_tac)).try_stmt) (fun c h => (ih c (by scalar_tac)).while_stmt) (fun c h => (ih c (by scalar_tac)).match_stmt),
         parse_with_item_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression) (fun c h => (ih c (by scalar_tac)).star_target),
         parse_finally_block_step st toks src b (fun c h => (ih c (by scalar_tac)).block),
         parse_except_block_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression) (fun c h => (ih c (by scalar_tac)).expressions) (fun c h => (ih c (by scalar_tac)).block),
@@ -461,7 +491,23 @@ theorem allSpec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slic
         parse_type_param_step st toks src b hr (fun c h => (ih c (by scalar_tac)).type_param_bound) (fun c h => (ih c (by scalar_tac)).type_param_default) (fun c h => (ih c (by scalar_tac)).type_param_starred_default),
         parse_type_param_bound_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
         parse_type_param_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).expression),
-        parse_type_param_starred_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_expression)⟩
+        parse_type_param_starred_default_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_expression),
+        parse_real_number_step st toks src b hr,
+        parse_imaginary_number_step st toks src b hr,
+        parse_signed_number_step st toks src b hr,
+        parse_signed_real_number_step st toks src b hr (fun c h => (ih c (by scalar_tac)).real_number),
+        parse_complex_number_step st toks src b hr (fun c h => (ih c (by scalar_tac)).signed_real_number) (fun c h => (ih c (by scalar_tac)).imaginary_number),
+        parse_literal_pattern_step st toks src b hr (fun c h => (ih c (by scalar_tac)).signed_number) (fun c h => (ih c (by scalar_tac)).complex_number) (fun c h => (ih c (by scalar_tac)).strings),
+        parse_literal_expr_step st toks src b hr (fun c h => (ih c (by scalar_tac)).signed_number) (fun c h => (ih c (by scalar_tac)).complex_number) (fun c h => (ih c (by scalar_tac)).strings),
+        parse_guard_step st toks src b (fun c h => (ih c (by scalar_tac)).named_expression),
+        parse_subject_expr_step st toks src b hr (fun c h => (ih c (by scalar_tac)).star_named_expression) (fun c h => (ih c (by scalar_tac)).star_named_expressions) (fun c h => star_named_solid_step st toks src c hr (fun c' h' => (ih c' (by scalar_tac)).star_named_expression)) (fun c h => (ih c (by scalar_tac)).named_expression),
+        parse_closed_pattern_step st toks src b (fun c h => (ih c (by scalar_tac)).literal_pattern) (fun c _ => hs.capture_pattern c) (fun c _ => hs.wildcard_pattern c) (fun c _ => hs.value_pattern c) (fun c _ => hs.group_pattern c) (fun c _ => hs.sequence_pattern c) (fun c _ => hs.mapping_pattern c) (fun c _ => hs.class_pattern c),
+        parse_pattern_step st toks src b (fun c h => (ih c (by scalar_tac)).as_pattern) (fun c h => (ih c (by scalar_tac)).or_pattern),
+        parse_as_pattern_step st toks src b hr (fun c h => (ih c (by scalar_tac)).or_pattern) (fun c _ => hs.pattern_capture_target c),
+        parse_or_pattern_step st toks src b hr (fun c h => (ih c (by scalar_tac)).closed_pattern),
+        parse_patterns_step st toks src b hr (fun c _ => (hs.open_sequence_pattern c).1) (fun c _ => (hs.open_sequence_pattern c).2) (fun c h => (ih c (by scalar_tac)).pattern),
+        parse_case_block_step st toks src b hr (fun c h => (ih c (by scalar_tac)).patterns) (fun c h => (ih c (by scalar_tac)).guard) (fun c h => (ih c (by scalar_tac)).block),
+        parse_match_stmt_step st toks src b hr (fun c h => (ih c (by scalar_tac)).subject_expr) (fun c h => (ih c (by scalar_tac)).case_block)⟩
   exact fun b => key b.val b rfl
 
 theorem parse_file_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -1279,5 +1325,85 @@ theorem parse_type_param_starred_default_spec (st : Spec.Stubs) (toks : alloc.ve
     (hr : Room toks) (hs : StubsAgree st toks src) :
     ∀ b, RuleSpec st toks src .type_param_starred_default parser.type_param.parse_type_param_starred_default b :=
   fun b => (allSpec st toks src hr hs b).type_param_starred_default
+
+theorem parse_real_number_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .real_number parser.pattern.parse_real_number b :=
+  fun b => (allSpec st toks src hr hs b).real_number
+
+theorem parse_imaginary_number_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .imaginary_number parser.pattern.parse_imaginary_number b :=
+  fun b => (allSpec st toks src hr hs b).imaginary_number
+
+theorem parse_signed_number_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .signed_number parser.pattern.parse_signed_number b :=
+  fun b => (allSpec st toks src hr hs b).signed_number
+
+theorem parse_signed_real_number_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .signed_real_number parser.pattern.parse_signed_real_number b :=
+  fun b => (allSpec st toks src hr hs b).signed_real_number
+
+theorem parse_complex_number_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .complex_number parser.pattern.parse_complex_number b :=
+  fun b => (allSpec st toks src hr hs b).complex_number
+
+theorem parse_literal_pattern_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .literal_pattern parser.pattern.parse_literal_pattern b :=
+  fun b => (allSpec st toks src hr hs b).literal_pattern
+
+theorem parse_literal_expr_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .literal_expr parser.pattern.parse_literal_expr b :=
+  fun b => (allSpec st toks src hr hs b).literal_expr
+
+theorem parse_guard_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .guard parser.pattern.parse_guard b :=
+  fun b => (allSpec st toks src hr hs b).guard
+
+theorem parse_subject_expr_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .subject_expr parser.pattern.parse_subject_expr b :=
+  fun b => (allSpec st toks src hr hs b).subject_expr
+
+theorem parse_closed_pattern_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .closed_pattern parser.pattern.parse_closed_pattern b :=
+  fun b => (allSpec st toks src hr hs b).closed_pattern
+
+theorem parse_pattern_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .pattern parser.pattern.parse_pattern b :=
+  fun b => (allSpec st toks src hr hs b).pattern
+
+theorem parse_as_pattern_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .as_pattern parser.pattern.parse_as_pattern b :=
+  fun b => (allSpec st toks src hr hs b).as_pattern
+
+theorem parse_or_pattern_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .or_pattern parser.pattern.parse_or_pattern b :=
+  fun b => (allSpec st toks src hr hs b).or_pattern
+
+theorem parse_patterns_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, RuleSpec st toks src .patterns parser.pattern.parse_patterns b :=
+  fun b => (allSpec st toks src hr hs b).patterns
+
+theorem parse_case_block_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, StmtSpec st toks src .case_block parser.pattern.parse_case_block b :=
+  fun b => (allSpec st toks src hr hs b).case_block
+
+theorem parse_match_stmt_spec (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (hs : StubsAgree st toks src) :
+    ∀ b, StmtSpec st toks src .match_stmt parser.pattern.parse_match_stmt b :=
+  fun b => (allSpec st toks src hr hs b).match_stmt
 
 end seedbed_python.parser

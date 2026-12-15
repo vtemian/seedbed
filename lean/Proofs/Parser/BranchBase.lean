@@ -124,14 +124,6 @@ theorem finish_while_total (toks : alloc.vec.Vec token.Token) (s : Parser) (pos 
   auto_total
 
 @[step]
-theorem parse_match_stmt_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    pattern.parse_match_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold pattern.parse_match_stmt
-  auto_total
-
-@[step]
 theorem decorator_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
     (s : Parser) (pos : Usize) (hg : Good toks s) (hD : AllD toks b)
     (_hp : pos.val ≤ toks.val.length) :

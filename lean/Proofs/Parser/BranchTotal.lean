@@ -41,6 +41,10 @@ structure AllD2 (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → definition.parse_class_def src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_class_def_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → definition.parse_class_def_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_match_stmt : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_match_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_case_block : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_case_block src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
 
 @[step]
 theorem parse_block_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -149,6 +153,18 @@ theorem parse_class_def_raw_of (toks : alloc.vec.Vec token.Token) (b : Usize) (s
     (hg : Good toks s) (hD2 : AllD2 toks b) (hp : pos.val ≤ toks.val.length) :
     definition.parse_class_def_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
   hD2.parse_class_def_raw src s pos hg hp
+
+@[step]
+theorem parse_match_stmt_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD2 : AllD2 toks b) (hp : pos.val ≤ toks.val.length) :
+    pattern.parse_match_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD2.parse_match_stmt src s pos hg hp
+
+@[step]
+theorem parse_case_block_of (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hD2 : AllD2 toks b) (hp : pos.val ≤ toks.val.length) :
+    pattern.parse_case_block src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  hD2.parse_case_block src s pos hg hp
 
 @[step]
 theorem block_indented_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
