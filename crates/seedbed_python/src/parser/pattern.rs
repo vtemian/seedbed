@@ -1,19 +1,21 @@
 use alloc::vec::Vec;
 
 use super::action::{
-    add_constant, add_list, add_name, add_number, finish, finish_solid, node_range, seq_extend,
-    seq_insert_in_front, singleton_seq, store_name,
+    add_constant, add_list, add_name, add_number, finish, finish_solid, node_range,
+    node_text_range, seq_extend, seq_insert_in_front, singleton_seq, store_name,
 };
 use super::compound::parse_block;
+use super::display::{PairSequence, singleton_optional};
 use super::expression::{
     parse_named_expression, parse_star_named_expression, parse_star_named_expressions,
 };
 use super::string::parse_strings;
 use super::{
     Hit, Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item,
-    left_recursive, matched, memoized, no_match, not_yet, optional, repeat_separated,
+    left_recursive, matched, memoized, no_match, optional, repeat_separated,
 };
 use crate::error::ParseError;
+use crate::text::TextRange;
 use crate::token::TokenKind;
 use crate::tree::{
     Expr, ExprContext, Literal, LiteralKind, MatchCase, NodeId, NodeKind, Operator, Pattern, Stmt,
@@ -887,73 +889,467 @@ fn star_wildcard(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -
 }
 
 pub(super) fn parse_mapping_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Lbrace) {
+        return no_match();
+    }
+    if at(state, pos + 1, TokenKind::Rbrace) {
+        return mapping_node(state, pos, pos + 2, &empty_pairs(), None);
+    }
+    let found = mapping_rest_only(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = mapping_items_rest(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    mapping_items_only(source, state, pos, budget)
+}
+
+fn no_arguments() -> ClassArguments {
+    ClassArguments {
+        patterns: Vec::new(),
+        keywords: empty_pairs(),
+    }
+}
+
+fn empty_pairs() -> (Vec<Option<NodeId>>, Vec<NodeId>) {
+    (Vec::new(), Vec::new())
+}
+
+fn mapping_rest_only(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parse_double_star_pattern(source, state, pos + 1, budget)?;
+    let Some(rest) = found else {
+        return no_match();
+    };
+    let end = optional(state, rest.end, TokenKind::Comma);
+    if !at(state, end, TokenKind::Rbrace) {
+        return no_match();
+    }
+    let name = node_range(state, rest.end - 1, rest.end);
+    mapping_node(state, pos, end + 1, &empty_pairs(), Some(name))
+}
+
+fn mapping_items_rest(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = parse_items_pattern(source, state, pos + 1, budget)?;
+    let Some(items) = found else {
+        return no_match();
+    };
+    if !at(state, items.end, TokenKind::Comma) {
+        return no_match();
+    }
+    let found = parse_double_star_pattern(source, state, items.end + 1, budget)?;
+    let Some(rest) = found else {
+        return no_match();
+    };
+    let end = optional(state, rest.end, TokenKind::Comma);
+    if !at(state, end, TokenKind::Rbrace) {
+        return no_match();
+    }
+    let name = node_range(state, rest.end - 1, rest.end);
+    mapping_node(state, pos, end + 1, &items.value, Some(name))
+}
+
+fn mapping_items_only(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = parse_items_pattern(source, state, pos + 1, budget)?;
+    let Some(items) = found else {
+        return no_match();
+    };
+    let end = optional(state, items.end, TokenKind::Comma);
+    if !at(state, end, TokenKind::Rbrace) {
+        return no_match();
+    }
+    mapping_node(state, pos, end + 1, &items.value, None)
+}
+
+fn mapping_node(
+    state: &mut Parser,
+    pos: usize,
+    end: usize,
+    items: &(Vec<Option<NodeId>>, Vec<NodeId>),
+    rest: Option<TextRange>,
+) -> Step<NodeId> {
+    let keys = present_nodes(&items.0);
+    let keys = add_list(state, &keys)?;
+    let patterns = add_list(state, &items.1)?;
+    let kind = NodeKind::Pattern(Pattern::MatchMapping {
+        keys,
+        patterns,
+        rest,
+    });
+    finish(state, kind, pos, end)
+}
+
+fn present_nodes(items: &[Option<NodeId>]) -> Vec<NodeId> {
+    let mut found = Vec::new();
+    let mut index = 0;
+    while index < items.len() {
+        let item = items[index];
+        if let Some(node) = item {
+            found.push(node);
+        }
+        index += 1;
+    }
+    found
+}
+
+#[derive(Clone, Copy)]
+enum PairItem {
+    KeyValue,
+    Keyword,
+}
+
+fn parse_pair_item(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    which: PairItem,
+) -> Step<(Option<NodeId>, NodeId)> {
+    match which {
+        PairItem::KeyValue => parse_key_value_pattern(source, state, pos, budget),
+        PairItem::Keyword => parse_keyword_pattern(source, state, pos, budget),
+    }
+}
+
+fn gather_pairs(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    which: PairItem,
+) -> Step<(Vec<Option<NodeId>>, Vec<NodeId>)> {
+    let found = parse_pair_item(source, state, pos, budget, which)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    let start = PairSequence {
+        keys: singleton_optional(first.value.0),
+        values: singleton_seq(first.value.1),
+        end: first.end,
+    };
+    let sequence = repeat_pair_item(source, state, budget, which, start)?;
+    matched((sequence.keys, sequence.values), sequence.end)
+}
+
+fn repeat_pair_item(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    which: PairItem,
+    sequence: PairSequence,
+) -> Result<PairSequence, ParseError> {
+    let mut sequence = sequence;
+    loop {
+        if !at(state, sequence.end, TokenKind::Comma) {
+            return Ok(sequence);
+        }
+        let found = parse_pair_item(source, state, sequence.end + 1, budget, which)?;
+        match found {
+            Some(hit) if hit.end > sequence.end => {
+                sequence.keys.push(hit.value.0);
+                sequence.values.push(hit.value.1);
+                sequence.end = hit.end;
+            }
+            Some(_) | None => return Ok(sequence),
+        }
+    }
 }
 
 pub(super) fn parse_items_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(Vec<Option<NodeId>>, Vec<NodeId>)> {
+    let budget = descend(state, pos, budget)?;
+    gather_pairs(source, state, pos, budget, PairItem::KeyValue)
 }
 
 pub(super) fn parse_key_value_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(Option<NodeId>, NodeId)> {
+    let budget = descend(state, pos, budget)?;
+    let found = key_literal_or_attr(source, state, pos, budget)?;
+    let Some(key) = found else {
+        return no_match();
+    };
+    if !at(state, key.end, TokenKind::Colon) {
+        return no_match();
+    }
+    let found = parse_pattern(source, state, key.end + 1, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    matched((Some(key.value), value.value), value.end)
+}
+
+fn key_literal_or_attr(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let found = parse_literal_expr(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    parse_attr(source, state, pos, budget)
 }
 
 pub(super) fn parse_double_star_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::DoubleStar) {
+        return no_match();
+    }
+    parse_pattern_capture_target(source, state, pos + 1, budget)
 }
 
 pub(super) fn parse_class_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
 ) -> Step<NodeId> {
-    not_yet()
+    let budget = descend(state, pos, budget)?;
+    let found = class_without_arguments(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = class_positional(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    let found = class_keywords(source, state, pos, budget)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+    class_positional_keywords(source, state, pos, budget)
+}
+
+fn class_head(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = parse_name_or_attr(source, state, pos, budget)?;
+    let Some(cls) = found else {
+        return no_match();
+    };
+    if !at(state, cls.end, TokenKind::Lpar) {
+        return no_match();
+    }
+    matched(cls.value, cls.end + 1)
+}
+
+fn class_without_arguments(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = class_head(source, state, pos, budget)?;
+    let Some(cls) = found else {
+        return no_match();
+    };
+    if !at(state, cls.end, TokenKind::Rpar) {
+        return no_match();
+    }
+    class_node(state, pos, cls.end + 1, cls.value, &no_arguments())
+}
+
+fn class_positional(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = class_head(source, state, pos, budget)?;
+    let Some(cls) = found else {
+        return no_match();
+    };
+    let found = parse_positional_patterns(source, state, cls.end, budget)?;
+    let Some(patterns) = found else {
+        return no_match();
+    };
+    let end = optional(state, patterns.end, TokenKind::Comma);
+    if !at(state, end, TokenKind::Rpar) {
+        return no_match();
+    }
+    let arguments = ClassArguments {
+        patterns: patterns.value,
+        keywords: empty_pairs(),
+    };
+    class_node(state, pos, end + 1, cls.value, &arguments)
+}
+
+fn class_keywords(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let found = class_head(source, state, pos, budget)?;
+    let Some(cls) = found else {
+        return no_match();
+    };
+    let found = parse_keyword_patterns(source, state, cls.end, budget)?;
+    let Some(keywords) = found else {
+        return no_match();
+    };
+    let end = optional(state, keywords.end, TokenKind::Comma);
+    if !at(state, end, TokenKind::Rpar) {
+        return no_match();
+    }
+    let arguments = ClassArguments {
+        patterns: Vec::new(),
+        keywords: keywords.value,
+    };
+    class_node(state, pos, end + 1, cls.value, &arguments)
+}
+
+fn class_positional_keywords(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
+    let found = class_head(source, state, pos, budget)?;
+    let Some(cls) = found else {
+        return no_match();
+    };
+    let found = parse_positional_patterns(source, state, cls.end, budget)?;
+    let Some(patterns) = found else {
+        return no_match();
+    };
+    if !at(state, patterns.end, TokenKind::Comma) {
+        return no_match();
+    }
+    let found = parse_keyword_patterns(source, state, patterns.end + 1, budget)?;
+    let Some(keywords) = found else {
+        return no_match();
+    };
+    let end = optional(state, keywords.end, TokenKind::Comma);
+    if !at(state, end, TokenKind::Rpar) {
+        return no_match();
+    }
+    let arguments = ClassArguments {
+        patterns: patterns.value,
+        keywords: keywords.value,
+    };
+    class_node(state, pos, end + 1, cls.value, &arguments)
+}
+
+struct ClassArguments {
+    patterns: Vec<NodeId>,
+    keywords: (Vec<Option<NodeId>>, Vec<NodeId>),
+}
+
+fn class_node(
+    state: &mut Parser,
+    pos: usize,
+    end: usize,
+    cls: NodeId,
+    arguments: &ClassArguments,
+) -> Step<NodeId> {
+    let patterns = add_list(state, &arguments.patterns)?;
+    let names = keyword_ranges(state, &arguments.keywords.0);
+    let kwd_attrs = state.arena.push_identifiers(&names)?;
+    let kwd_patterns = add_list(state, &arguments.keywords.1)?;
+    let kind = NodeKind::Pattern(Pattern::MatchClass {
+        cls,
+        patterns,
+        kwd_attrs,
+        kwd_patterns,
+    });
+    finish(state, kind, pos, end)
+}
+
+fn keyword_ranges(state: &Parser, keys: &[Option<NodeId>]) -> Vec<TextRange> {
+    let mut ranges = Vec::new();
+    let mut index = 0;
+    while index < keys.len() {
+        let item = keys[index];
+        if let Some(key) = item {
+            ranges.push(node_text_range(state, key));
+        }
+        index += 1;
+    }
+    ranges
 }
 
 pub(super) fn parse_positional_patterns(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<Vec<NodeId>> {
+    let budget = descend(state, pos, budget)?;
+    let found = parse_pattern(source, state, pos, budget)?;
+    let Some(first) = found else {
+        return no_match();
+    };
+    let sequence =
+        repeat_positional_pattern(source, state, budget, first_item(first.value, first.end))?;
+    matched(sequence.items, sequence.end)
+}
+
+fn repeat_positional_pattern(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError> {
+    let mut sequence = sequence;
+    loop {
+        if !at(state, sequence.end, TokenKind::Comma) {
+            return Ok(sequence);
+        }
+        let found = parse_pattern(source, state, sequence.end + 1, budget)?;
+        match found {
+            Some(hit) if hit.end > sequence.end => {
+                sequence.items.push(hit.value);
+                sequence.end = hit.end;
+            }
+            Some(_) | None => return Ok(sequence),
+        }
+    }
 }
 
 pub(super) fn parse_keyword_patterns(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(Vec<Option<NodeId>>, Vec<NodeId>)> {
+    let budget = descend(state, pos, budget)?;
+    gather_pairs(source, state, pos, budget, PairItem::Keyword)
 }
 
 pub(super) fn parse_keyword_pattern(
-    _source: &[u8],
-    _state: &mut Parser,
-    _pos: usize,
-    _budget: usize,
-) -> Step<NodeId> {
-    not_yet()
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<(Option<NodeId>, NodeId)> {
+    let budget = descend(state, pos, budget)?;
+    if !at(state, pos, TokenKind::Name) || !at(state, pos + 1, TokenKind::Equal) {
+        return no_match();
+    }
+    let found = parse_pattern(source, state, pos + 2, budget)?;
+    let Some(value) = found else {
+        return no_match();
+    };
+    let name = add_name(state, ExprContext::Load, pos)?;
+    matched((Some(name), value.value), value.end)
 }

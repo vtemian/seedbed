@@ -283,6 +283,12 @@ def rank : Spec.Rule → Nat
   | .maybe_star_pattern => 30
   | .star_pattern => 22
   | .mapping_pattern => 24
+  | .double_star_pattern => 25
+  | .key_value_pattern => 25
+  | .items_pattern => 26
+  | .positional_patterns => 30
+  | .keyword_pattern => 24
+  | .keyword_patterns => 25
   | _ => 100
 
 def SeedsFit (rule : Spec.Rule) (seeds : Seeds) (pos : Nat) : Prop :=

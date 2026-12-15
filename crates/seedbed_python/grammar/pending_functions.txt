@@ -1,8 +1,0 @@
-mapping_pattern
-items_pattern
-key_value_pattern
-double_star_pattern
-class_pattern
-positional_patterns
-keyword_patterns
-keyword_pattern

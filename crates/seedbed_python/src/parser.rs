@@ -460,10 +460,6 @@ fn no_match<T>() -> Step<T> {
     Ok(None)
 }
 
-fn not_yet<T>() -> Step<T> {
-    no_match()
-}
-
 #[expect(
     clippy::unnecessary_wraps,
     reason = "every rule returns a Step, and so do the helpers that build one"
@@ -1609,6 +1605,31 @@ mod tests {
             ("(", "x,", "),", 156),
             ("[(", "x,", "),]", 65),
             ("([", "x", "],)", 65),
+        ] {
+            for (depth, expected) in [(deepest, "ok"), (deepest + 1, "too deep")] {
+                let source = case_nested(open, inner, close, depth);
+                assert_eq!(outcome(&source), expected, "{source:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn deepest_accepted_mapping_and_class_pattern_chains_fit_a_default_thread() {
+        for (open, inner, close, deepest) in [
+            ("{1: ", "x", "}", 111),
+            ("{1: ", "{**x}", "}", 111),
+            ("{1: ", "{1: x, **r}", "}", 110),
+            ("C(", "x", ")", 130),
+            ("C(a=", "x", ")", 111),
+            ("C(y, a=", "x", ")", 111),
+            ("C(y, ", "x", ")", 130),
+            ("a.b.C(", "x", ")", 130),
+            ("{1: C(a=", "x", ")}", 55),
+            ("C({1: ", "x", "})", 60),
+            ("{1: [", "x", "]}", 55),
+            ("C((", "x", "))", 71),
+            ("C([", "x", "])", 60),
+            ("{1: [C(a=(", "x", "))]}", 30),
         ] {
             for (depth, expected) in [(deepest, "ok"), (deepest + 1, "too deep")] {
                 let source = case_nested(open, inner, close, depth);

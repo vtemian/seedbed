@@ -105,6 +105,11 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
       | .Pattern (.MatchAs p nm) => do pure (.matchAs (← p.mapM one) (nm.map specSpan) sp)
       | .Pattern (.MatchOr ps) => (many ps).map (fun ps => .matchOr ps sp)
       | .Pattern (.MatchStar nm) => some (.matchStar (nm.map specSpan) sp)
+      | .Pattern (.MatchMapping ks ps rest) => do
+        pure (.matchMapping (← many ks) (← many ps) (rest.map specSpan) sp)
+      | .Pattern (.MatchClass cls ps attrs kps) => do
+        pure (.matchClass (← one cls) (← many ps)
+          ((← slice v.ids attrs.start.val attrs.len.val).map specSpan) (← many kps) sp)
       | .WithItem w => do pure (.withItem (← one w.context_expr) (← w.optional_vars.mapM one) sp)
       | .Stmt (.Try b h o f) => do
         pure (.tryStmt (← many b) (← many h) (← many o) (← many f) sp)

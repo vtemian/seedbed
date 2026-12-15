@@ -661,10 +661,10 @@ impl PatternRule2 {
                 from_node(pattern::parse_mapping_pattern(source, state, pos, budget))
             }
             Self::ItemsPattern => {
-                from_node(pattern::parse_items_pattern(source, state, pos, budget))
+                from_pairs(pattern::parse_items_pattern(source, state, pos, budget))
             }
             Self::KeyValuePattern => {
-                from_node(pattern::parse_key_value_pattern(source, state, pos, budget))
+                from_pair(pattern::parse_key_value_pattern(source, state, pos, budget))
             }
             Self::DoubleStarPattern => from_node(pattern::parse_double_star_pattern(
                 source, state, pos, budget,
@@ -672,14 +672,14 @@ impl PatternRule2 {
             Self::ClassPattern => {
                 from_node(pattern::parse_class_pattern(source, state, pos, budget))
             }
-            Self::PositionalPatterns => from_node(pattern::parse_positional_patterns(
+            Self::PositionalPatterns => from_nodes(pattern::parse_positional_patterns(
                 source, state, pos, budget,
             )),
             Self::KeywordPatterns => {
-                from_node(pattern::parse_keyword_patterns(source, state, pos, budget))
+                from_pairs(pattern::parse_keyword_patterns(source, state, pos, budget))
             }
             Self::KeywordPattern => {
-                from_node(pattern::parse_keyword_pattern(source, state, pos, budget))
+                from_pair(pattern::parse_keyword_pattern(source, state, pos, budget))
             }
         }
     }
