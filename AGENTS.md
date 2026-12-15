@@ -40,6 +40,10 @@ make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs and examples/
                 # lean/Spec/Grammar.lean (tools/gen_lean_grammar.py)
 make ast        # compare seedbed's trees with python3.14's ast.parse on the fixtures
 make ast ONLY=<group>/<rule>  # only that group, that rule's <rule>__<n>.py files, or the one file <rule>__<n>
+make corpus-tokens  # compare tokens with tokenize on the python3.14 standard library (not part of make check)
+make corpus-ast     # compare trees with ast.parse on the python3.14 standard library (not part of make check)
+make bench      # release build of examples/bench.rs, then tools/bench.py: times tokenize, parse and check over the
+                # python3.14 standard library files seedbed accepts, and ast.parse on the same files (not part of make check)
 ```
 
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
@@ -128,9 +132,9 @@ src/
   error.rs                      LexError, ParseError
 ```
 
-Every rule has a function, all 199 written, so `pending_functions.txt` and `pending_proofs.txt` are empty. Existing functions were
-not moved, so some rules sit in another file than the table names (`statement.rs` and
-`expression.rs` hold the Phase 1 rules).
+Every rule has a function, all 199 written, so `pending_functions.txt` and `pending_proofs.txt` are empty. Some rules sit in
+another file than the table names (`statement.rs` and `expression.rs` hold the rules written first, some of which
+belong to a later file of the table).
 
 ### Tokens
 
@@ -294,15 +298,14 @@ not moved, so some rules sit in another file than the table names (`statement.rs
 - `InvalidSyntax { offset }` carries the byte offset of the first token that `file` could not
   consume: the start of the first statement the `statements` loop failed to parse, or 0 for a token
   list that is unusable. `parse` finds it by running `statements` once more after `file`
-  returns no match. CPython reports the furthest token it read, which is later; no rule raises
-  `InvalidSyntax` itself yet, so there is no state to track a furthest token in.
+  returns no match. CPython reports the furthest token it read, which is later; the only rule-level
+  source of `InvalidSyntax` is `forced` (a forced `':'`), so there is no state to track a furthest
+  token in.
 - `parse` refuses a token list that is empty or does not end with `EndOfFile`. Then every rule
   is entered at a position below `memo.len()`: a rule only steps past a token it has checked,
   and no rule but `file` steps past `EndOfFile`. `start_parser` also refuses a token list with
   more than `MAX_TOKENS` (1431655765) significant tokens with `TooLarge`, the third conjunct of
-  `Room` (`3 * tokens.length <= U32.max`). That is a design decision of the run that wrote the
-  import rules, whose approval was relayed by the dispatcher and is not verified; it keeps the dot
-  count of `import_from` inside `u32`.
+  `Room` (`3 * tokens.length <= U32.max`). It keeps the dot count of `import_from` inside `u32`.
 - `MAX_DEPTH` is 800, measured so that `parse` fits in the smallest default stack, a 2 MiB
   spawned or `cargo test` thread, in a debug build, with more than half of it to spare. In
   debug, a level of plain parentheses costs 20 budget units and 21.6 KiB of stack (1106 bytes a
@@ -581,14 +584,12 @@ Left as documented differences, none of which the pass can refuse:
   `Tree::push` and `push_list`, `push_optional_list`, `push_identifiers`, `push_cmp_operators`
   append and return the id or the list, or `TooLarge` when a vector outgrows `u32`. The parser
   builds into `state.arena`, a `Tree`, and `parse` returns it with `root` set.
-- The push functions stay `pub`: `push_identifiers` and `push_optional_list` have no caller in
-  the parser yet, and as `pub(crate)` they are dead code, which the lints refuse.
+- The push functions stay `pub`, as the rest of the tree API.
 - `NodeKind::has_position` is generated from the ASDL: true for the types with position
   attributes (`stmt`, `expr`, `excepthandler`, `arg`, `keyword`, `alias`, `pattern`,
   `type_param`). `make ast` prints a range only for those.
 - The tree types are `pub` and re-exported from `lib.rs`: the tree is the crate's output and the
-  rules built on top match on every kind, so none of the generated items is dead code even while
-  the parser builds only a few kinds, and no lint is suppressed. List them in `lib.rs` when the
+  rules built on top match on every kind, so no lint is suppressed. List them in `lib.rs` when the
   ASDL gains a type (`unreachable_pub` fails otherwise).
 - Refer to nodes by `NodeId(u32)`, never a bare `usize` or `u32`. Node kinds are matched
   exhaustively; there are no visitor traits, a traversal is a plain function over the tree.
@@ -631,8 +632,7 @@ Enforced by `Cargo.toml` `[workspace.lints]`, `clippy.toml` and `tools/check_cor
 - Suppress a lint only with `#[expect(lint, reason = "...")]`, never `#[allow]`. If the lint is about
   dead code, delete the code. `make grammar` fails on an `expect(...)` naming `dead_code` or any
   `unused*` lint anywhere under `crates/`, inner `#![expect(...)]` and `cfg_attr(..., expect(...))`
-  included. A stub is not dead code: the entry
-  point `parse_rule` reaches every `parse_<rule>`.
+  included. The entry point `parse_rule` reaches every `parse_<rule>`, so a rule function is never dead code.
 - No comments of any kind: no `//`, no `/* */`, no `///` or `//!` doc comments. Names, types and
   small functions carry the meaning. This applies to config files, scripts and the Makefile too.
 - Narrow visibility by default: `pub(crate)` or `pub(super)` unless another crate needs the item.
@@ -679,8 +679,8 @@ Enforced by `tools/check_core.py` on non-test code.
 
 ## Parser template
 
-Every rule is one function, in the file under `parser/` that the plan's batch names
-(`statement.rs` and `expression.rs` today), with this signature:
+Every rule is one function, in the file under `parser/` that the module table names (or
+`statement.rs` and `expression.rs`, where the first rules were written), with this signature:
 
 ```rust
 pub(super) fn parse_<rule>(
@@ -720,7 +720,7 @@ actions return a list; their correctness statement is `ListSpec` (see Proof temp
 significant token with one `Memo` field per memoised or left-recursive rule.
 
 The per-rule entry point is the target for per-rule tests and keeps every `parse_<rule>` alive,
-stubs included, so no `expect(dead_code)` is needed:
+so no `expect(dead_code)` is needed:
 
 ```rust
 pub fn parse_rule(
@@ -943,8 +943,9 @@ fn expression_without_walrus(
 
 A cut (`assignment_expression: NAME ':=' ~ expression`). After the cut a failure returns
 `no_match()` from the whole rule instead of trying a later alternative. This rule has one
-alternative, so the cut has no code of its own; no rule with a cut before a later alternative is
-written yet. A forced token (`&&':'`) is the helper `forced(state, pos, kind)` in `parser.rs`: it
+alternative, so the cut has no code of its own; a rule whose cut precedes a later alternative
+(`for_stmt`, `for_if_clause`) has none either, because the later alternative cannot start where the first
+reached the cut. A forced token (`&&':'`) is the helper `forced(state, pos, kind)` in `parser.rs`: it
 returns `Ok(pos + 1)` when the token is there and `Err(ParseError::InvalidSyntax { offset })`, the
 start of the token at `pos`, otherwise; `else_block` uses it, and `Agrees` maps that error to the
 specification's `.error`, offsets unchecked.
@@ -1099,7 +1100,7 @@ above every other rule it can call at its own position without consuming a token
 left-recursive rule's call to itself is exempt: it reads its own seed. `attr` and `name_or_attr`
 call each other at one position; `rank` gives `attr` 23 and `name_or_attr` 24, so the unseeded
 `RuleSpec` of `name_or_attr` excludes an `attr` seed, and `attr`'s round uses `SeededSpec` for it
-(see Batches 64 and 65 in Proof cost). `SeedsFit` is unchanged. The memo proofs use it: a rule never finds another rule's seed by mistake, because seeds on the stack
+(`AttrBase.lean`). `SeedsFit` is unchanged. The memo proofs use it: a rule never finds another rule's seed by mistake, because seeds on the stack
 at the same position belong to rules of higher rank. Give each new rule its rank when it
 is added.
 
@@ -1172,7 +1173,6 @@ of other cycles also keeps the kernel's evaluation of `Examples.lean` fast: a ca
 cycle runs with the literal `[]`, so the kernel shares its result across the rounds of a growth.
 
 The fuel is enough (`lean/Proofs/Grammar.lean`). `Spec.pythonGrammar` (in `lean/Spec/Actions.lean`) is a plain definition: every rule with its `python.gram` body, and `Spec.fuelBound n` is `(n + 1) * Rule.count`:
-`lean/Spec/Actions.lean`), and `Spec.fuelBound n` is `(n + 1) * Rule.count`:
 
 ```lean
 theorem grammar_fuel_enough (src : List Nat) (toks : List Tok) (r : Rule) (p fuel : Nat)
@@ -1276,12 +1276,12 @@ Known differences from pegen, none of which `phase1_agrees` or the fuel theorems
 ## Proof template
 
 Every written rule has its `parse_<rule>_spec`: `lean/Proofs/Parser/Assembly.lean` proves, by
-strong induction on the budget, `AllSpec` (one field per proved rule) from the step lemmas, and
+strong induction on the budget, `AllSpec` (199 fields, one per rule) from the step lemmas, and
 each `parse_<rule>_spec` is a field of `allSpec`, under `Room toks` where the rule needs it. The specification is the single grammar `Spec.pythonGrammar`; no theorem is parameterised over the bodies of rules. The whole-file statements are `parse_file_correct`,
 `tokenize_then_parse_correct` and `parse_file_no_too_deep` (`File*.lean`). Known gaps are listed at
 the end of this section.
 
-Convention C of the plan asks of every rule that it returns, that the arena only grows, that the
+Convention C asks of every rule that it returns, that the arena only grows, that the
 memo stays correct and that the result equals the specification's. A finished `parse_<rule>_spec`
 states the rule's
 `RuleSpec toks src .<rule> parse_<rule> b` for every budget `b`, or its variant `ListSpec`,
@@ -1333,10 +1333,10 @@ def Agrees (src : List Nat) (toks : List Spec.Tok)
   | .Err .TooLarge => nodes.Big
 ```
 
-`View` (`Basic.lean`) is what the meaning of a node depends on: the arena's `nodes`, `lists` and
-`cmp_operators` as plain lists, `viewOf s` for a parser state. `Grow` says the memo keeps its
-length and each of the three lists of the view only grows at its end (`View.Sub`), so `Means`
-survives every later push (`Means.grow`). `View.Big` is that one of the three is longer than
+`View` (`Basic.lean`) is what the meaning of a node depends on: the arena's `nodes`, `lists`,
+`cmp_operators`, `optional_lists` and `identifiers` as plain lists, `viewOf s` for a parser state. `Grow` says the memo keeps its
+length and each of the five lists of the view only grows at its end (`View.Sub`), so `Means`
+survives every later push (`Means.grow`). `View.Big` is that one of the five is longer than
 `U32.max`, which is when `TooLarge` comes back. `meaning` (`Bridge.lean`) reads a `NodeList`
 with `slice`, which fails unless all `len` entries are there, so a meaning found stays the same
 when the lists grow. A step lemma that adds a node gets `viewOf s' = (viewOf s).push node` from
@@ -1364,7 +1364,7 @@ def RuleSpec (toks : alloc.vec.Vec token.Token)
     f src s pos b ⦃ r s' => RulePost toks src seeds rule pos (b.val / 2) s r s' ⦄
 ```
 
-The left-recursive shape (`parse_sum_step`, `Sum.lean`, 653 lines; `Shift.lean` is the 40-line
+The left-recursive shape (`parse_sum_step`, `Sum.lean`, 659 lines; `Shift.lean` is the 40-line
 template, see below). The seed-growing loop itself is `left_recursive_step` in `Grow.lean`, shared
 by every left-recursive rule, which matches Rust's `grow_loop` with `Spec.growLoop`:
 
@@ -1496,21 +1496,21 @@ The method for the mutual group:
   smaller budget; the proofs are a strong induction on `b.val`. Loops are measured by
   `termination_by Usize.max - end`, because they continue only when the end moves right.
 - Totality. `AllD toks b` bundles, at one budget, the totality statement (`Good`, `Grow`,
-  `HitOk`) of the 27 descending functions on the recursion cycle, `conditional` and `unary`
-  among them. 32 functions call `descend`; `file`, `simple_stmts` and `pass_stmt` are not on a
-  cycle and are proved after it. The cycle through `statements`, `statement`, `compound_stmt`,
-  `block`, `if_stmt`, `elif_stmt`, `else_block` and `while_stmt` is a second `mutual` block of 15
-  functions with its own bundle `AllD2` (`BranchTotal.lean`), whose proofs call `AllD` of the first. A function joins `AllD` when it is
+  `HitOk`) of the descending functions on the recursion cycle of the first `mutual` block of
+  `Funs.lean` (322 `partial_fixpoint` definitions), `conditional` and `unary` among them. `file`,
+  `simple_stmts` and `pass_stmt` are not on a cycle and are proved after it. The cycle through
+  `statements`, `statement`, `compound_stmt`, `block` and the compound statement rules is a second
+  `mutual` block (55 definitions) with its own bundle `AllD2` (`BranchTotal.lean`), whose proofs call `AllD` of the first. A function joins `AllD` when it is
   on the cycle. Each `<f>_total` takes `ih : ∀ b' < b, AllD toks b'`, steps over `descend`, obtains
   `AllD` at the smaller budget from `ih`, and closes the body with `auto_total` (`step*`); the
   calls reach the induction hypothesis through the `@[step]` lemmas `<f>_of`, which read a field
   of `AllD`. Functions that do not descend (the `_raw` bodies, helpers, loops, `memoized`,
   `grow`) get one lemma each under `hD : AllD toks b`, proved in call-graph order before their
-  callers. `allD` is the induction, and `parse_total` gives `Returns toks b`, all 85 functions.
+  callers. `allD` is the induction, and `parse_total` gives `Returns toks b`, the totality of every function of the two blocks.
   Most of these lemmas are mechanical and alike: write a new one by copying its neighbour.
 - Correctness. A step lemma assumes `RuleSpec` of each callee at the budget it is called with
   (`c.val + 1 = b.val`, or `+ 2` when a helper descends in between) and proves `RuleSpec` of the
-  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the 97 step lemmas into
+  rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the step lemmas into
   the `parse_<rule>_spec` theorems (Assembly, above).
 - The memo invariant is carried in `RuleSpec`'s hypotheses and `RulePost`. `MemoCorrect src
   toks seeds nodes memo`: every memo entry is `Unknown` or the specification's answer
@@ -1539,8 +1539,8 @@ Known gaps:
   does. `block` ends on `Dedent`, and so do the compound statements that contain one: they are
   built with `finish_solid` (`parser/action.rs`), which gives the node the range from the start of
   token `start` to `last_solid_end(state, end, start)` and returns `matched(node, end)`, where `end`
-  is the index after the block's `Dedent`. `finish` itself was not changed (about 70 proof callers
-  in 58 files): it is safe for every rule that uses it because none of them ends on layout. A
+  is the index after the block's `Dedent`. `finish` itself was not changed (it has many proof
+  callers): it is safe for every rule that uses it because none of them ends on layout. A
   compound-statement rule must use `finish_solid`, and the proofs of `if_stmt`, `elif_stmt` and
   `while_stmt` need a lemma that the node's range is `Spec.extra` (`last_solid_end_exact`,
   `solidStop`) where the `finish` lemmas give `end_offset`. `Solid`/`MemoSolid` stay as they are,
@@ -1601,7 +1601,7 @@ Known gaps:
 
 `lean/Spec/Lexical/` states Python's lexical rules as Lean functions over the source bytes
 (`List Nat`), following CPython 3.14's `Doc/reference/lexical_analysis.rst`, so that `tokenize` can
-be proved equal to them (Batches 11 to 13 of the plan). A definition that transcribes a section is
+be proved equal to them (`tokenize_correct`). A definition that transcribes a section is
 named after the section's label (`.. _identifiers:` gives `identifiers`), one that transcribes a
 grammar rule after its nonterminal (`decinteger`, `NAME`); a CPython behaviour the reference does
 not state is named after what it is (`end_of_number`, `leading_zeros`). The Tokens section above
@@ -1848,7 +1848,9 @@ may stay in `Spec` namespaces for dot notation.
   alternative of the rule: `crates/seedbed_python/resources/ast/<group>/<rule>__<n>.py`, at least
   one per alternative, and `crates/seedbed_python/resources/reject/<group>/<rule>__<n>.py` for
   input the rule must refuse. There are no expected files: CPython is the oracle at every run.
-  Write the fixtures first, see `make ast ONLY=<group>/<rule>` fail, then write the rule.
+  Write the fixtures first, see `make ast ONLY=<group>/<rule>` fail, then write the rule. There
+  are 1897 files under `resources/ast` (26 groups) and 868 under `resources/reject` (25 groups);
+  `resources/tokens` holds 67 files and `resources/tokens_reject` 74.
 - `make ast` builds `examples/tree.rs` and runs `tools/diff_ast.py`. The example prints the tree
   one node per line, indented two spaces a level, each line `label: value`: the root is labelled
   `root`, a field by its ASDL name, a list item by its index. A node is its ASDL kind, followed by
@@ -1911,119 +1913,113 @@ may stay in `Spec` namespaces for dot notation.
   - Anything else is a difference, including a file seedbed accepts that `tokenize` refuses or
     that is not UTF-8.
 
-- `make corpus-ast` (not part of `make check`) runs `tools/corpus_ast.py`, which compares seedbed's tree with `ast.parse` on every `.py` file under the standard library of `python3.14`, `site-packages` excluded, and puts each file in one class: match, refused by both, refused by design (not UTF-8) or different. It prints one line for each file that does not match and a summary. On the 1870 files of python3.14's standard library 1863 give the same tree as `ast.parse`, 4 are refused by CPython too, 3 are refused by design because they are not UTF-8, and 0 differ (9 s)
+- `make corpus-ast` (not part of `make check`) runs `tools/corpus_ast.py`, which compares seedbed's
+  tree (through `parse_checked`) with `ast.parse` on every `.py` file under the standard library of
+  `python3.14`, `site-packages` excluded, and puts each file in one class: match, refused by both,
+  refused by design (not UTF-8) or different. It prints one line for each file that does not match
+  and a summary. On the 1870 files of python3.14's standard library 1863 give the same tree as
+  `ast.parse`, 4 are refused by CPython too, 3 are refused by design because they are not UTF-8,
+  and 0 differ (about 9 s).
+- `make bench` (not part of `make check`) builds `examples/bench.rs` in release and runs
+  `tools/bench.py`, which times `tokenize`, `parse` and `check` over the standard library files of
+  `python3.14` that seedbed accepts and times `ast.parse` on the same files for comparison.
+
+## Speed
+
+`make bench` (not part of `make check`) builds `crates/seedbed_python/examples/bench.rs` in release and
+runs `tools/bench.py`. The example reads every file of the `python3.14` standard library (without
+`site-packages`, the list `make corpus-ast` uses) that seedbed accepts, and times each stage over all
+files in one thread, best of 7 runs: `tokenize`, `parse` (given the tokens, tree dropped inside the
+timer), `check` (given the tree) and `tokenize` plus `parse_checked` end to end. File reading is outside
+the timers. The script then times `ast.parse` on the same bytes, best of 7 runs, in one process. The
+example prints integer nanoseconds only, since float arithmetic is forbidden in the workspace lints.
+
+Measured on 2026-12-16, Apple M1 Max (10 cores), macOS 27.0.1, release profile (`lto = "fat"`,
+`codegen-units = 1`), rustc 1.96.0, python 3.14.7, on a machine shared with other work (load average 7 to 9
+on 10 cores during the runs, from other work). 1863 files of 1870 (the 7 others are refused by
+both or by design), 36.54 MB, 6.41 million tokens (every token kind counted, comments and newlines included).
+Two runs in a row gave the figures below within 1 percent for the seedbed stages and 5 percent for Python:
+
+| stage | ms | MB/s | million tokens/s |
+| --- | --- | --- | --- |
+| `tokenize` | 215 | 170 | 29.9 |
+| `parse` | 1201 | 30.4 | 5.3 |
+| `check` | 76 | 480 | 84 |
+| `tokenize` + `parse_checked` | 1494 | 24.5 | 4.3 |
+| `ast.parse` (CPython 3.14.7) | 3825 to 4029 | 9.1 to 9.6 | not measured |
+
+So the whole of seedbed (tokens, tree and check pass) is about 2.6 to 2.7 times faster than `ast.parse`
+on the same files, the check pass costs about 6 percent of `parse`, and `parse` is 80 percent of the
+time. The comparison is not like for like: `ast.parse` also builds Python `ast` objects for the whole
+tree, and seedbed builds its arena `Tree` only. The parser is the slow stage, not the lexer: it is a
+rule-by-rule port of a PEG with memo tables and left-recursive seed growing, written to be proved, not
+tuned. Release only; the debug build is much slower and is not measured. Nothing here was tuned for
+speed, and any change to the verified crate forces a Lean rebuild (see Proof cost).
+
 ## Status
 
-Batch 72 (the check pass, parts 1 to 9): `check.rs` is new (1150 lines outside tests, 1579 in all) with
-`parse_checked` and `check` exported from `lib.rs`, and `examples/tree.rs` calls `parse_checked`. The
-specification is `lean/Spec/Checks.lean` (293 lines) and four example files (273 lines, 186 checks); the
-proofs are 45 files `lean/Proofs/Check*.lean` (5231 lines, the biggest `CheckComplexSem` and `CheckInt` at
-290 and 269, `CheckedFile`, `CheckedFileChain` and `CheckedFileTokenize` hold `CheckedAgrees`, `check_correct`,
-`parse_checked_correct` and `tokenize_then_parse_checked_correct`). `theorems.txt` gained 45
-names. No statement of an existing theorem changed and `parse` is untouched; `MAX_DEPTH`
-is unchanged because the pass has no recursion. Fixtures: 120 under `resources/reject/checks` and 143
-under `resources/ast/checks`. `make ast`: 1897 fixtures match `ast.parse`, 868 refused by both;
-`make corpus-ast`: 1863 match, 4 refused by both, 3 refused by design (not UTF-8), 0 different.
-Differential runs of `ast.parse` against `parse_checked` (release build): 36075 mutated programs of the
-stdlib and the fixtures (three seeds, 15 percent of the mutations replace a string with one of a list of string
-literals with escape, conversion and mixing errors) and 25000 programs from the targeted generator of
-`__future__` imports and complex literal patterns (`match` nested in every compound statement): no
-difference except the documented ones (`\N{foo}` names, and a leading U+FEFF character, which seedbed
-reads as a byte order mark). Cost, release build, Apple silicon, a machine shared with
-other work (load average 30 to 50 at the time, minimum of 7 runs a file, the whole standard library
-without `site-packages`, 1863 files, 36.5 MB, 6.4 million tokens, tokens computed once): `parse` 1250 to
-1271 ms, `parse_checked` 1332 to 1342 ms, so the pass adds 70 to 82 ms, 5.6 to 6.5 percent; `check` alone
-given the parsed tree 58 ms, split into `check_mixed_bytes` 11.3 ms, `check_conversions` 6.6 ms,
-`check_escapes` 18.2 ms, `check_int_digits` 4.0 ms and `check_future_imports` with
-`check_complex_parts` 14.3 ms. One concatenation of the 100
-largest standard library files without `__future__` imports (13.3 MB, 2.4 million tokens): `parse` 689 ms,
-`parse_checked` 787 ms, `check` 53 ms (7.7 percent of `parse`), of which the marking sweep of
-`check_complex_parts` with `check_future_imports` 22 ms: it scans the arena once a round and repeats
-until the number of marks stops growing, so it costs the arena length times the number of rounds. The timings were taken with a throwaway benchmark that is not committed.
+The plan `plans/2026-12-11-full-python-grammar.md` is complete. The state:
 
-Batch 70 (the whole file over the full grammar): `parse_file_correct`, `parse_file_no_too_deep` and `tokenize_then_parse_correct` are stated with `FileAgrees` over `Spec.pythonGrammar`, with the same hypotheses as before. The stub machinery is gone: `Spec.Stubs`, `noMatchStubs`, `pegenStubs`, `Rule.written`, `Rule.isStub`, `spine`, `lean/Spec/Spine.lean`, `StubsAgree`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`, `unfold_stubs`, the `not_yet` helper and `tools/gen_stubs.py`. No step lemma, `RuleSpec`, `Agrees`, `MemoCorrect`, `AllSpec` or `parse_<rule>_spec` takes a stub parameter any more. All 199 rules are written and proved, and `pending_functions.txt` and `pending_proofs.txt` are empty.
+- All 199 rules of CPython 3.14's `python.gram` (the ones reachable from `file`, without the `invalid_*`
+  rules) have a Rust function and a proved `parse_<rule>_spec` (199 names in `theorems.txt`, which has 262
+  names in all). `pending_functions.txt` and `pending_proofs.txt` are empty. The specification is the single
+  grammar `Spec.pythonGrammar`.
+- Whole-file theorems: `tokenize_correct`, `parse_file_correct`, `tokenize_then_parse_correct`,
+  `parse_file_no_too_deep`, and for the check pass `check_correct`, `parse_checked_correct` and
+  `tokenize_then_parse_checked_correct`. `grammar_fuel_enough` says the specification's fuel is never what
+  decides a result. No theorem was weakened to finish the plan; the hypotheses are listed under Proof template.
+- Tested against CPython: `make tokens` and `make ast` on the fixtures, `make corpus-tokens` and
+  `make corpus-ast` on the 1870 files of python3.14's standard library. `make corpus-ast` through
+  `parse_checked`: 1863 files give the same tree as `ast.parse`, 4 are refused by both, 3 are refused by
+  design (not UTF-8), 0 differ. `make ast`: 1897 fixtures match `ast.parse` and 868 reject fixtures are
+  refused by both.
+- Speed, build cost and sizes: see Speed and Proof cost.
 
-Batch 51 (proofs of the loop and try rules): `parse_with_item_spec` is `RuleSpec`, `parse_finally_block_spec`
-is `ListSpec`, `parse_except_block_spec`, `parse_except_star_block_spec`, `parse_for_stmt_spec`,
-`parse_with_stmt_spec` and `parse_try_stmt_spec` are `StmtSpec`; all seven are fields of `AllSpec`, in
-`theorems.txt`, and left `pending_proofs.txt`. `StubsAgree` lost `with_stmt`, `for_stmt` and `try_stmt` and has
-4 fields left: `type_params`, `function_def`, `class_def` and `match_stmt`. `compound_stmt` now reads
-`with_stmt`, `for_stmt` and `try_stmt` from the induction instead of `StubsAgree`. 138 rules are written and
-61 are stubs. No statement of an existing top-level theorem changed. The proofs follow the Rust of Batch 50, so
-`except_block` and `except_star_block` are proved with their head helpers and `handler_body` (`HandlerBody`,
-`ExceptAlts`, `ExceptClauses`, `ExceptNamed`). The skip of the third alternative is proved in `ExceptClauses`
-(`expression_ends_at_spec` reads the memo entry through `MemoCorrect`, `types_clause_agree` takes as hypothesis
-that the first alternative's sequence fails, `sq_types_skip` turns that into the failure of the third), and
-`ExceptAlts` has `AltsOkSC` and `altChain_specS_ctx`, an alternative chain whose later alternatives may assume that
-the earlier ones failed; the statements of both step lemmas did not change. `Spec.Examples` gained seven checks (`for`, `async for`, `with ... as`,
-`try ... except E as e`, `except*`, `try/except/else/finally`, and the refusal of a `for` header without its
-colon), each compared by hand with `ast.parse` positions of python3.14.
+What is proved, in plain words:
 
-Batch 49 (proofs of the branch rules): `parse_block_spec`, `parse_decorators_spec`,
-`parse_else_block_spec` are `ListSpec`, `parse_if_stmt_spec`, `parse_elif_stmt_spec`,
-`parse_while_stmt_spec` and `parse_compound_stmt_spec` are `StmtSpec`; all seven are fields of
-`AllSpec`, in `theorems.txt`, and left `pending_proofs.txt`. `StubsAgree` lost `compound_stmt` and
-gained `function_def`, `class_def`, `with_stmt`, `for_stmt`, `try_stmt` and `match_stmt` (7 fields
-with `type_params`). Those six are `StmtSpec`, not `RuleSpec`, because the real rules end after a
-`Dedent`; `compound_stmt` calls them through `StmtSpec`, which also lets a stub be replaced without
-changing `compound_stmt`'s proof. No statement of an existing top-level theorem changed.
+- The tokenizer never panics, its tokens cover the source with only blank gaps between them (so the
+  source can be rebuilt), and its result, errors and offsets included, is exactly what the Lean
+  specification of the lexical rules computes (`tokenize_correct`).
+- The parser never panics, and for every rule and every input its answer (match and where it ends, no
+  match, hard error, or too deep) agrees with the specification, a PEG semantics of `python.gram` with
+  CPython's tree actions. For a whole file (`parse_file_correct`) the tree it returns means the tree the
+  specification builds, or the specification refuses.
+- The check pass refuses exactly what the specification's six checks refuse, and `parse_checked` agrees
+  with the grammar specification followed by those checks.
 
-Batch 50 (the loop and try rules, Rust): `for_stmt`, `with_stmt`, `with_item`, `try_stmt`, `except_block`,
-`except_star_block` and `finally_block` (in `compound.rs`; `finally_block` returns `Step<Vec<NodeId>>` like
-`else_block`) are written, 138 rules in all, 61 stubs. `for_stmt` and `with_stmt` read the optional `async` in
-one function (`flavor_at`, the enum `Flavor`): the plain and `async` alternatives start with different tokens,
-so the factoring accepts the same inputs. `for_stmt` has no code for the cut: after `in` a failure is a no
-match, as the `async` alternative cannot start. `try_stmt` parses `'try' &&':' block` once and then tries
-`finally_block`, `except_block+`, `except_star_block+` in grammar order, each followed by the optional `else`
-and `finally` (`try_tail`); the three alternatives of the grammar differ only after the block, and the block is
-a function of its position. `except_block` and `except_star_block` try `expression ':' block`, `expression 'as'
-NAME ':' block`, `expressions ':' block` and, for `except_block`, the bare `':' block` in grammar order. The third
-alternative skips its `block` when `expression` at the same start (read from the memo, `expression_ends_at`, with
-no new call) ended where `expressions` ends, at the same colon: the first alternative ran `block` there already and
-it matched nothing, so `except A:` nested with an error inside costs one parse of the inner block a level, not two;
-a `block` that fails with an error propagates as before. `tests/loop_try_rules.rs` refuses 40 nested levels of each handler, loop, `with` and `try` header with an error innermost, in under 2 s. `with_stmt` tries the parenthesised head, then the plain head, and skips the second block
-when its head ends at the colon the first already ran `block` after (`block_was_tried`), so `with (a):` nested
-with an error inside costs one parse of the inner block a level, not two; `with_item` parses `expression`
-once and then looks for `'as' star_target &(',' | ')' | ':')`. `Separated` gained `CommaWithItem`. Nodes ending on a block use
-`finish_solid`. Not refused by the rules, as in CPython's actions: `try` with `except` and `except*` mixed
-(the `except*` after a plain handler stays unparsed, so the file is refused at it anyway), and
-`CHECK_VERSION`. Depth (debug, spawned thread, each at 99 levels of the block shape accepted by the lexer):
-`for`, `async for`, `with`, `with (x as y, z)`, `try/finally`, `try/except`, `try/except*`, `try/except/else/finally`,
-a `try` nested in a handler and a mix of the five block keywords all accept 99 levels, needing 423 to 758 KiB;
-with an expression of parentheses in a header the accepted depth is 38 (`for x in`, `with (x as y)`, `except`,
-`except*`), 39 (`for` target, `with`, `with ... as`), 37 (`except (A, ...`), 36 (`for x in (a, ...`), at most 870
-KiB; 90 nested blocks with `y = ((x))` in the body accept 16 parentheses, a `try` nested in a handler at 99
-levels 9 (950 KiB, the largest figure, under the 1024 KiB half of a 2 MiB thread). `make translate` gives no
-external function and no `axiom`; `Funs.lean` is 25829 lines, `Types.lean` 1346, the first `mutual`
-block 270 functions, the second 41 (1656 lines, from 15 and 605).
+What is only tested, not proved:
 
-Batch 48 (the branch rules): `compound_stmt` (in `statement.rs`, where its stub was), `block`,
-`decorators`, `if_stmt`, `elif_stmt`, `else_block` and `while_stmt` (in `compound.rs`) are written,
-131 rules in all, 68 stubs. The new cycle `statement -> compound_stmt -> if_stmt -> block ->
-statements -> statement` costs 5 budget units a level (each rule calls `descend` once; the helpers
-`branch`, `block_indented`, `if_chain`, `compound_*` do not). Aeneas puts it in a second `mutual`
-block of 15 functions (605 lines), after the 268 of the expression cycle; `Funs.lean` is 24452
-lines, `Types.lean` 1310. See the Batch 48 entry in Proof cost for the measurements.
+- That the lexical specification agrees with CPython's tokenizer, and that the grammar specification
+  (the generated grammar and the hand-written actions) agrees with CPython's parser. The oracle is
+  python3.14: the fixtures, the standard library corpus and differential runs of generated programs.
+- The offsets in errors (they are the start of the first unparsed statement or token, not CPython's), and
+  error messages (there are none).
 
-The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alternatives in
-`python.gram`; a differential run of 24000 random programs against `ast.parse` found no
-difference. Alternatives that reach only stubs have no fixture: the alternatives of `compound_stmt` other than `if` and `while`, the optional `type_params` of `type_alias`, `function_def_raw` and `class_def_raw` (`def f[T]()`, `class C[T]:`, reached only through `type_params`, which Batch 59 proved; they now have fixtures under `resources/ast/type_param`), and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
+Where seedbed differs from CPython (details in the Tokens, Check pass and Known differences sections):
 
-Every grammar rule has a `parse_<rule>` function (Batch 17): 191 written in full (the 28 of the spine, the
-11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs` the six `tstring` rules, `default` and the eleven lambda rules `lambdef`, `lambda_params`, `lambda_parameters`, `lambda_slash_no_default`, `lambda_slash_with_default`, `lambda_star_etc`, `lambda_kwds`, `lambda_param_no_default`, `lambda_param_with_default`, `lambda_param_maybe_default` and `lambda_param`, and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom`, `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target`, `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt`, `continue_stmt`, `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt`, `type_alias`, and the nine import rules, the seven branch rules and the seven loop and try rules `for_stmt`, `with_stmt`, `with_item`, `try_stmt`, `except_block`, `except_star_block`, `finally_block`, and the fourteen parameter rules `params`, `parameters`, `slash_no_default`, `slash_with_default`, `star_etc`, `kwds`, `param_no_default`, `param_no_default_star_annotation`, `param_with_default`, `param_maybe_default`, `param`, `param_star_annotation`, `annotation`, `star_annotation`, and the five definition rules `function_def`, `function_def_raw`, `func_type_comment`, `class_def`, `class_def_raw`, and the six type parameter rules `type_params`, `type_param_seq`, `type_param`, `type_param_bound`, `type_param_default`, `type_param_starred_default`, and the seven literal pattern rules, and the nine match rules, and the seven capture pattern rules, and the five sequence pattern rules), 8 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
-took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
-the proofs needed no change.
+- Nesting. `MAX_DEPTH` is 800, which accepts 38 nested parentheses (CPython 3.14: 200), 35 nested
+  comparisons, 36 nested `yield` expressions, 45 nested calls, and an `elif` chain of at most 771 links. The limit comes from the
+  stack, measured on a 2 MiB thread in a debug build, not from the proofs. GitHub issue 4 on the
+  repository tracks raising it; the preferred option there is a depth budget that the caller passes to
+  `parse`.
+- Refused here by design: source that is not UTF-8 and every encoding declaration but UTF-8, a lone `!`
+  outside a replacement field, `<>` (so `barry_as_FLUFL` is not supported), U+FEFF anywhere but as a
+  leading byte order mark.
+- Accepted here, refused by CPython's `ast.parse`: `\N{name}` with an unknown name and non-ASCII names in
+  a conversion or a `__future__` import (the check pass does not do NFKC or the Unicode name database).
+- Accepted by both, refused only by `compile`: duplicate parameter names, `case [*a, *b]`, duplicate
+  mapping keys and the other symbol-table errors.
+- A few inputs that `tokenize` lets through and only `compile` refuses are refused by the tokenizer here
+  (an unmatched closing bracket, a closing bracket that ends an f-string field, the closing quote inside a
+  format specification).
 
-The per-rule entry point (`parse_rule`, `Rule`, generated `parser/dispatch.rs`) replaced the
-`expect(dead_code)` exception on stubs. It added 71 lines of hand-written Rust to `parser.rs`, 938
-generated lines and 84 lines of tests, and removed 145 attribute lines. The mutual group stays at
-71 functions (2815 lines): the dispatcher calls the rules and nothing calls it back. `Funs.lean`
-grew from 11464 to 13152 lines and `Types.lean` from 793 to 1131. Hand-written Lean: 302 lines in
-`Proofs/Parser/Dispatch.lean` and 18 more in `Entry.lean` (`parse` now calls `start_parser`, shared
-with `parse_rule`). `make verify` on a machine under load 55 to 500: baseline warm 358 s wall, 186 s
-user and cold 1277 s wall, 783 s user plus 215 s system; after warm 91 s wall and cold 270 s wall,
-962 s user plus 148 s system. The runs are not comparable in wall time; cold user plus system CPU
-grew about 11 percent. `Proofs.Parser.Dispatch` builds in about 10 s.
+Gaps in what `Means` and the statements check are listed under Known gaps in Proof template: no identifier
+or `Constant.kind` text, no `type_comment`, the offset of `InvalidSyntax`, an excused `TooDeep` at fuel
+`MAX_DEPTH / 2`, `TooLarge` left unconstrained in `FileAgrees`, and the size hypotheses (`Room`).
+
+`attic/` holds an earlier throwaway spike built on ruff and oxc. Do not build on it.
+
+Per-batch notes of how the work landed are under History of the batches at the end of this file.
 
 Pinned toolchain for verification:
 
@@ -2428,8 +2424,8 @@ the step lemmas, the 199 `parse_<rule>_spec`,
   not proved. That the specification agrees with CPython is tested, not proved: the examples in `lean/Spec/Lexical/`, `make tokens` and
   `make corpus-tokens`.
 - `parse_total` (`lean/Proofs/Parser/Total.lean`): for every token list with `Room` (a `usize`
-  wider than `u32`, and room for two more tokens) and every budget, each of the 85 functions of
-  the parser's mutual group returns; the arena only grows by appending, the memo keeps its
+  wider than `u32`, and room for two more tokens) and every budget, each of the 291 functions that
+  `Returns` lists (the rules on the two recursion cycles and their helpers) returns; the arena only grows by appending, the memo keeps its
   length, and every match ends inside the token list and names a node in the arena.
   `parse_file_total` is the same for `parse_file`.
 - `parse_returns` (`lean/Proofs/Parser/Entry.lean`): `parse` never panics, and a tree it returns
@@ -2447,18 +2443,18 @@ the step lemmas, the 199 `parse_<rule>_spec`,
   `raw_of_altP`, `viaDescendP`, `desc_pair_step`), `PairLeaf.lean` the two token shapes of a leaf
   (`cmp1_alt`, `cmp2_alt` over `cmpBody`, the body of `compare_pair`), `PairStep.lean` the ten
   `parse_<leaf>_step` and `pass_altP`, `PairCompare.lean` `parse_compare_op_bitwise_or_pair_step`,
-  a ten-way `orElseP` chain. `allSpec` has 11 more fields, each `PairSpec` and generic in `st`, and
-  `parse_compare_op_bitwise_or_pair_spec` and the ten `parse_<leaf>_spec` follow. A leaf descends
+  a ten-way `orElseP` chain. `parse_compare_op_bitwise_or_pair_spec` and the ten `parse_<leaf>_spec` are fields of `AllSpec`, each `PairSpec`. A leaf descends
   once in `compare_pair` and calls `bitwise_or` at that budget; `compare_op_bitwise_or_pair`
   descends once and calls each leaf at its own budget.
-- Batch 23, part a, the named rules (`lean/Proofs/Parser`, 3 files): `YieldExpr.lean` (`yield_from_alt`, `yield_value_alt` over `preAlt2` and an optional `star_expressions`, `yield_means`, `parse_yield_expr_step`), `Expressions.lean` (`parse_expressions_step`, the tuple, single and pass alternatives over `expression`, copied from the `star_expressions` files) and `StarNamedExpression.lean` (`parse_star_named_expression_step`, a `prefix_alt` over `bitwise_or` then `named_expression`). `allSpec` has 3 more fields and `group` now reads `yield_expr` from the induction; `StubsAgree` lost `yield_expr`. `star_named_expressions` was written in Rust in that batch and proved in the next.
-- Batch 23, part b, `star_named_expressions` (`StarNamedLoop.lean`, `StarNamedExpressions.lean`): the dedicated loop `repeat_star_named_expression` and `parse_star_named_expressions_step`, a gather `','.star_named_expression+ [',']`, stated with `ListSpec`. The first item consumes a token by `specAns_adv`: `Spec.Rule.advances` (generated by `tools/gen_lean_grammar.py` as the greatest set of rules whose every alternative has a non-staying item once the rules of the set count as advancing, 199 of 199 today) is sound against `exec` (`exec_advW`, `run_adv`, `parseRule_adv` in `lean/Proofs/Grammar.lean`, with `Peg.mayStayW` in `Spec/Peg.lean`), so every match of every rule ends to the right of its start. `Spec.Stubs` carries the field `advancing` (a stub body of an advancing rule has `mayStayW Rule.advances = false`), proved for `noMatchStubs` by `rfl`, for `pegenStubs` by `Rule.advances_body` and for `testStubs` by `decide +kernel`; `ListSpecW`, `HitOkLW`, `ListPostW`, `AltSpecVW`, `AltPostVW` and `RawSpecLW` are gone, their `k` parameter with them. `HitOkL` keeps its clause `len + pos <= end or len = 1`, which the statement rules use.
-- Batch 19, the spine (`lean/Proofs/Parser`, 92 files): a step lemma `parse_<rule>_step` for each rule (`RuleSpec`, or `ListSpec`, `StmtSpec`, `FileSpec` for the list rules and `file`, Proof template); `allSpec` (`Assembly.lean`), the induction on the budget that gives `parse_<rule>_spec` for every rule, each `∀ b, RuleSpec toks src .<rule> parse_<rule> b` (or its variant) under `Room toks`: the rule returns, the arena only grows, the memo stays correct and the result is the specification's, "no match" exactly when the spec does not match and a hard failure exactly when the spec fails. `parse_file_correct` and `tokenize_then_parse_correct` are stated with `FileAgrees` over the full grammar (Known gaps says what it leaves out), `tokenize_then_parse_correct` (`tokenize` then `parse`, with `tokenize_correct`'s statement for the first), and `parse_file_no_too_deep`.
+- Batch 23, part a, the named rules (`lean/Proofs/Parser`, 3 files): `YieldExpr.lean` (`yield_from_alt`, `yield_value_alt` over `preAlt2` and an optional `star_expressions`, `yield_means`, `parse_yield_expr_step`), `Expressions.lean` (`parse_expressions_step`, the tuple, single and pass alternatives over `expression`, copied from the `star_expressions` files) and `StarNamedExpression.lean` (`parse_star_named_expression_step`, a `prefix_alt` over `bitwise_or` then `named_expression`).
+- Batch 23, part b, `star_named_expressions` (`StarNamedLoop.lean`, `StarNamedExpressions.lean`): the dedicated loop `repeat_star_named_expression` and `parse_star_named_expressions_step`, a gather `','.star_named_expression+ [',']`, stated with `ListSpec`. The first item consumes a token by `specAns_adv`: `Spec.Rule.advances` (generated by `tools/gen_lean_grammar.py` as the greatest set of rules whose every alternative has a non-staying item once the rules of the set count as advancing, 199 of 199 today) is sound against `exec` (`exec_advW`, `run_adv`, `parseRule_adv` in `lean/Proofs/Grammar.lean`, with `Peg.mayStayW` in `Spec/Peg.lean`), so every match of every rule ends to the right of its start. `HitOkL` keeps its clause `len + pos <= end or len = 1`, which the statement rules use.
+- The step lemmas and the assembly (`lean/Proofs/Parser`): a step lemma `parse_<rule>_step` for each rule (`RuleSpec`, or `ListSpec`, `StmtSpec`, `FileSpec` for the list rules and `file`, Proof template); `allSpec` (`Assembly.lean`), the induction on the budget that gives `parse_<rule>_spec` for every rule, each `∀ b, RuleSpec toks src .<rule> parse_<rule> b` (or its variant) under `Room toks`: the rule returns, the arena only grows, the memo stays correct and the result is the specification's, "no match" exactly when the spec does not match and a hard failure exactly when the spec fails. `parse_file_correct` and `tokenize_then_parse_correct` are stated with `FileAgrees` over the full grammar (Known gaps says what it leaves out), `tokenize_then_parse_correct` (`tokenize` then `parse`, with `tokenize_correct`'s statement for the first), and `parse_file_no_too_deep`.
+- The check pass (`lean/Proofs/Check*.lean` and `lean/Spec/Checks.lean`, see Check pass): `check_mixed_bytes_correct`, `check_conversions_correct`, `check_escapes_correct`, `check_int_digits_correct`, `check_future_imports_correct` and `check_complex_parts_correct` prove each Rust check equal to the specification's proposition; `check_correct` proves `check` refuses exactly when `Spec.check` does on a tree that `Means` a module; `parse_checked_correct` and `tokenize_then_parse_checked_correct` give `parse_checked` and the tokenizer followed by it their `CheckedAgrees` statements, with the hypotheses of `parse_file_correct` and `tokenize_then_parse_correct`. No statement about `parse` changed.
 - `grammar_fuel_enough`, `grammar_fuel_stable`, `parseRule_fuel_stable`
   (`lean/Proofs/Grammar.lean`, statements under The grammar in Lean): on the full grammar,
   every rule at every position up to `toks.length` returns a result at fuel
   `(toks.length + 1) * Rule.count`, and any larger fuel gives the same result.
-- `lean/Spec/Examples.lean`: 45 checks by `decide +kernel`, where the specification parses a small program into the tree `ast.parse` gives, or refuses it, on the full grammar `Spec.pythonGrammar`.
+- `lean/Spec/Examples.lean`: 72 `example` checks by `decide +kernel`, where the specification parses a small program into the tree `ast.parse` gives, or refuses it, on the full grammar `Spec.pythonGrammar`.
 
 Not proved: that the specification of `lean/Spec/Lexical/` agrees with CPython's tokenizer. That
 is only tested, by its examples run through python3.14, and for the Rust by the unit tests,
@@ -2476,6 +2472,171 @@ the specification agrees with CPython's grammar (only tested, by the unit tests 
 the examples in `lean/Spec/Examples.lean`, `make ast` and the differential runs), the gaps listed at the end of Proof template.
 
 ## Proof cost
+
+Final figures, counted on 2026-12-16 on the tree after Batch 72 (`wc -l` per tracked file; "outside
+tests" stops each Rust file at its first `#[cfg(test)]` line).
+
+- Rust in the verified crate `crates/seedbed_python/src`: 33 files, 17415 lines outside tests (20698 in
+  all). 3147 lines are generated (`tree.rs`, `lexer/xid.rs`, `parser/dispatch.rs`). `check.rs` is 1150
+  lines outside tests (1579 in all). Tests and examples outside `src`: 23 files and 6248 lines under
+  `tests/`, 3 examples (`tokens`, `tree` and `bench`). The crate has 456
+  `#[test]` functions in all. Tools: 12 files in `tools/`, 2344 lines of Python and shell.
+- Fixtures: 1897 files in `resources/ast` (26 groups), 868 in `resources/reject` (25 groups), 67 in
+  `resources/tokens` and 74 in `resources/tokens_reject`.
+- Generated Lean, `lean/SeedbedPython`: 34616 lines (`Funs.lean` 33097, `Types.lean` 1519). The
+  recursive functions are two `mutual` blocks of 322 and 55 `partial_fixpoint` definitions
+  (`Funs.lean` lines 5129 to 18472 and 21148 to 23474); 456 `partial_fixpoint` lines in the file.
+- Hand-written Lean: 707 files and 125739 lines, of which `lean/Spec/Grammar.lean` (2431 lines) is
+  generated. Specification `lean/Spec`: 25 files, 7792 lines (`lean/Spec/Lexical`: 14 files, 1569
+  lines). Proofs `lean/Proofs`: 682 files, 117947 lines: the parser `Proofs/Parser` 563 files and
+  92483 lines, the lexical proofs `Proofs/Lexical` 62 files and 15733 lines, the check pass `Proofs/Check*`
+  45 files and 5231 lines, and 12 other files (the tokenizer's proofs and `Grammar.lean`) with 4500
+  lines. About 5750 `theorem` and `lemma` declarations start a line in `lean/Proofs` and `lean/Spec`. No
+  `sorry`, `axiom`, `admit`, `native_decide`, `omega` or `set_option` in the hand-written Lean (`make
+  verify` greps for them), and `#print axioms` on the headline theorems lists only `propext`,
+  `Classical.choice` and `Quot.sound`.
+- Build, Apple M1 Max, 10 cores, a machine shared with other work (load average 7 to 150 during the
+  runs: the translation itself loads the machine, the rest was other work). One command, `make verify`,
+  does not fit the 10 minute limit of a foreground command here, so the parts were measured:
+  - `make translate` (Charon, then Aeneas): 182 s wall, 1255 s user, 9 s system.
+  - Cold `lake build --wfail` of the three libraries (`rm -rf lean/.lake/build`, with Mathlib in
+    `lean/.lake/packages` and the Aeneas library build kept), 5031 jobs, run in two foreground steps
+    because of the limit: 560 s (interrupted at job 4189) then 419 s to finish, 979 s wall, about 3660 s
+    user and 1020 s system (the CPU of the interrupted jobs is partly lost and they ran again, so the
+    figures are within a few percent).
+  - So a cold `make verify` is about 1160 s wall (19 minutes), about 4900 s user and 1030 s system. A
+    change to any Rust file of the verified crate regenerates `Funs.lean` and rebuilds everything that
+    imports it, which is most of the proofs; a change that touches only Lean files rebuilds only what
+    depends on them. Warm, with nothing changed, `make verify` is the translation (182 s) plus a few
+    seconds of `lake build`.
+  - The slowest modules cold (Built times): `SeedbedPython.Funs` 195 s, `Spec.CheckExamples` 158 s,
+    `Spec.CheckExamplesComplex` 127 s, `Spec.CheckExamplesFuture` 97 s, `Spec.Examples` 83 s,
+    `Spec.CheckExamplesEscape` 69 s, `Proofs.Parser.TotalB` 48 s, `Proofs.Parser.TotalA` 46 s,
+    `Proofs.Lexical.Xid` 43 s, `Proofs.Lexical.Names` 24 s.
+- Check pass cost at run time: about 6 percent of `parse` (Speed).
+- The pre-commit hook runs `make check`, which includes `make verify`, so a commit costs at least the
+  warm figure above.
+
+## History of the batches
+
+The notes below were written as each batch landed, newest first. They are history: counts, stub and `StubsAgree` language, "not yet written" remarks and "the proofs are the next batch" refer to the state at that batch. Where they disagree with the sections above, the sections above are right.
+
+### Notes on the work of each batch
+
+Batch 71 (speed and the final write-up): `examples/bench.rs`, `tools/bench.py` and `make bench`; the Speed, Status and Proof cost sections were rewritten for the final state and the per-batch notes moved here. No Rust in `src`, no Lean and no theorem changed.
+
+Batch 72 (the check pass, parts 1 to 9): `check.rs` is new (1150 lines outside tests, 1579 in all) with
+`parse_checked` and `check` exported from `lib.rs`, and `examples/tree.rs` calls `parse_checked`. The
+specification is `lean/Spec/Checks.lean` (293 lines) and four example files (273 lines, 186 checks); the
+proofs are 45 files `lean/Proofs/Check*.lean` (5231 lines, the biggest `CheckComplexSem` and `CheckInt` at
+290 and 269, `CheckedFile`, `CheckedFileChain` and `CheckedFileTokenize` hold `CheckedAgrees`, `check_correct`,
+`parse_checked_correct` and `tokenize_then_parse_checked_correct`). `theorems.txt` gained 45
+names. No statement of an existing theorem changed and `parse` is untouched; `MAX_DEPTH`
+is unchanged because the pass has no recursion. Fixtures: 120 under `resources/reject/checks` and 143
+under `resources/ast/checks`. `make ast`: 1897 fixtures match `ast.parse`, 868 refused by both;
+`make corpus-ast`: 1863 match, 4 refused by both, 3 refused by design (not UTF-8), 0 different.
+Differential runs of `ast.parse` against `parse_checked` (release build): 36075 mutated programs of the
+stdlib and the fixtures (three seeds, 15 percent of the mutations replace a string with one of a list of string
+literals with escape, conversion and mixing errors) and 25000 programs from the targeted generator of
+`__future__` imports and complex literal patterns (`match` nested in every compound statement): no
+difference except the documented ones (`\N{foo}` names, and a leading U+FEFF character, which seedbed
+reads as a byte order mark). Cost, release build, Apple silicon, a machine shared with
+other work (load average 30 to 50 at the time, minimum of 7 runs a file, the whole standard library
+without `site-packages`, 1863 files, 36.5 MB, 6.4 million tokens, tokens computed once): `parse` 1250 to
+1271 ms, `parse_checked` 1332 to 1342 ms, so the pass adds 70 to 82 ms, 5.6 to 6.5 percent; `check` alone
+given the parsed tree 58 ms, split into `check_mixed_bytes` 11.3 ms, `check_conversions` 6.6 ms,
+`check_escapes` 18.2 ms, `check_int_digits` 4.0 ms and `check_future_imports` with
+`check_complex_parts` 14.3 ms. One concatenation of the 100
+largest standard library files without `__future__` imports (13.3 MB, 2.4 million tokens): `parse` 689 ms,
+`parse_checked` 787 ms, `check` 53 ms (7.7 percent of `parse`), of which the marking sweep of
+`check_complex_parts` with `check_future_imports` 22 ms: it scans the arena once a round and repeats
+until the number of marks stops growing, so it costs the arena length times the number of rounds. The timings were taken with a throwaway benchmark that is not committed.
+
+Batch 70 (the whole file over the full grammar): `parse_file_correct`, `parse_file_no_too_deep` and `tokenize_then_parse_correct` are stated with `FileAgrees` over `Spec.pythonGrammar`, with the same hypotheses as before. The stub machinery is gone: `Spec.Stubs`, `noMatchStubs`, `pegenStubs`, `Rule.written`, `Rule.isStub`, `spine`, `lean/Spec/Spine.lean`, `StubsAgree`, `stubsAgree_noMatch`, `parse_file_correct_of_stubs`, `unfold_stubs`, the `not_yet` helper and `tools/gen_stubs.py`. No step lemma, `RuleSpec`, `Agrees`, `MemoCorrect`, `AllSpec` or `parse_<rule>_spec` takes a stub parameter any more. All 199 rules are written and proved, and `pending_functions.txt` and `pending_proofs.txt` are empty.
+
+Batch 51 (proofs of the loop and try rules): `parse_with_item_spec` is `RuleSpec`, `parse_finally_block_spec`
+is `ListSpec`, `parse_except_block_spec`, `parse_except_star_block_spec`, `parse_for_stmt_spec`,
+`parse_with_stmt_spec` and `parse_try_stmt_spec` are `StmtSpec`; all seven are fields of `AllSpec`, in
+`theorems.txt`, and left `pending_proofs.txt`. `StubsAgree` lost `with_stmt`, `for_stmt` and `try_stmt` and has
+4 fields left: `type_params`, `function_def`, `class_def` and `match_stmt`. `compound_stmt` now reads
+`with_stmt`, `for_stmt` and `try_stmt` from the induction instead of `StubsAgree`. 138 rules are written and
+61 are stubs. No statement of an existing top-level theorem changed. The proofs follow the Rust of Batch 50, so
+`except_block` and `except_star_block` are proved with their head helpers and `handler_body` (`HandlerBody`,
+`ExceptAlts`, `ExceptClauses`, `ExceptNamed`). The skip of the third alternative is proved in `ExceptClauses`
+(`expression_ends_at_spec` reads the memo entry through `MemoCorrect`, `types_clause_agree` takes as hypothesis
+that the first alternative's sequence fails, `sq_types_skip` turns that into the failure of the third), and
+`ExceptAlts` has `AltsOkSC` and `altChain_specS_ctx`, an alternative chain whose later alternatives may assume that
+the earlier ones failed; the statements of both step lemmas did not change. `Spec.Examples` gained seven checks (`for`, `async for`, `with ... as`,
+`try ... except E as e`, `except*`, `try/except/else/finally`, and the refusal of a `for` header without its
+colon), each compared by hand with `ast.parse` positions of python3.14.
+
+Batch 49 (proofs of the branch rules): `parse_block_spec`, `parse_decorators_spec`,
+`parse_else_block_spec` are `ListSpec`, `parse_if_stmt_spec`, `parse_elif_stmt_spec`,
+`parse_while_stmt_spec` and `parse_compound_stmt_spec` are `StmtSpec`; all seven are fields of
+`AllSpec`, in `theorems.txt`, and left `pending_proofs.txt`. `StubsAgree` lost `compound_stmt` and
+gained `function_def`, `class_def`, `with_stmt`, `for_stmt`, `try_stmt` and `match_stmt` (7 fields
+with `type_params`). Those six are `StmtSpec`, not `RuleSpec`, because the real rules end after a
+`Dedent`; `compound_stmt` calls them through `StmtSpec`, which also lets a stub be replaced without
+changing `compound_stmt`'s proof. No statement of an existing top-level theorem changed.
+
+Batch 50 (the loop and try rules, Rust): `for_stmt`, `with_stmt`, `with_item`, `try_stmt`, `except_block`,
+`except_star_block` and `finally_block` (in `compound.rs`; `finally_block` returns `Step<Vec<NodeId>>` like
+`else_block`) are written, 138 rules in all, 61 stubs. `for_stmt` and `with_stmt` read the optional `async` in
+one function (`flavor_at`, the enum `Flavor`): the plain and `async` alternatives start with different tokens,
+so the factoring accepts the same inputs. `for_stmt` has no code for the cut: after `in` a failure is a no
+match, as the `async` alternative cannot start. `try_stmt` parses `'try' &&':' block` once and then tries
+`finally_block`, `except_block+`, `except_star_block+` in grammar order, each followed by the optional `else`
+and `finally` (`try_tail`); the three alternatives of the grammar differ only after the block, and the block is
+a function of its position. `except_block` and `except_star_block` try `expression ':' block`, `expression 'as'
+NAME ':' block`, `expressions ':' block` and, for `except_block`, the bare `':' block` in grammar order. The third
+alternative skips its `block` when `expression` at the same start (read from the memo, `expression_ends_at`, with
+no new call) ended where `expressions` ends, at the same colon: the first alternative ran `block` there already and
+it matched nothing, so `except A:` nested with an error inside costs one parse of the inner block a level, not two;
+a `block` that fails with an error propagates as before. `tests/loop_try_rules.rs` refuses 40 nested levels of each handler, loop, `with` and `try` header with an error innermost, in under 2 s. `with_stmt` tries the parenthesised head, then the plain head, and skips the second block
+when its head ends at the colon the first already ran `block` after (`block_was_tried`), so `with (a):` nested
+with an error inside costs one parse of the inner block a level, not two; `with_item` parses `expression`
+once and then looks for `'as' star_target &(',' | ')' | ':')`. `Separated` gained `CommaWithItem`. Nodes ending on a block use
+`finish_solid`. Not refused by the rules, as in CPython's actions: `try` with `except` and `except*` mixed
+(the `except*` after a plain handler stays unparsed, so the file is refused at it anyway), and
+`CHECK_VERSION`. Depth (debug, spawned thread, each at 99 levels of the block shape accepted by the lexer):
+`for`, `async for`, `with`, `with (x as y, z)`, `try/finally`, `try/except`, `try/except*`, `try/except/else/finally`,
+a `try` nested in a handler and a mix of the five block keywords all accept 99 levels, needing 423 to 758 KiB;
+with an expression of parentheses in a header the accepted depth is 38 (`for x in`, `with (x as y)`, `except`,
+`except*`), 39 (`for` target, `with`, `with ... as`), 37 (`except (A, ...`), 36 (`for x in (a, ...`), at most 870
+KiB; 90 nested blocks with `y = ((x))` in the body accept 16 parentheses, a `try` nested in a handler at 99
+levels 9 (950 KiB, the largest figure, under the 1024 KiB half of a 2 MiB thread). `make translate` gives no
+external function and no `axiom`; `Funs.lean` is 25829 lines, `Types.lean` 1346, the first `mutual`
+block 270 functions, the second 41 (1656 lines, from 15 and 605).
+
+Batch 48 (the branch rules): `compound_stmt` (in `statement.rs`, where its stub was), `block`,
+`decorators`, `if_stmt`, `elif_stmt`, `else_block` and `while_stmt` (in `compound.rs`) are written,
+131 rules in all, 68 stubs. The new cycle `statement -> compound_stmt -> if_stmt -> block ->
+statements -> statement` costs 5 budget units a level (each rule calls `descend` once; the helpers
+`branch`, `block_indented`, `if_chain`, `compound_*` do not). Aeneas puts it in a second `mutual`
+block of 15 functions (605 lines), after the 268 of the expression cycle; `Funs.lean` is 24452
+lines, `Types.lean` 1310. See the Batch 48 entry in Proof cost for the measurements.
+
+The spine audit (batch 18): the 28 written rules match their non-`invalid_*` alternatives in
+`python.gram`; a differential run of 24000 random programs against `ast.parse` found no
+difference. Alternatives that reach only stubs have no fixture: the alternatives of `compound_stmt` other than `if` and `while`, the optional `type_params` of `type_alias`, `function_def_raw` and `class_def_raw` (`def f[T]()`, `class C[T]:`, reached only through `type_params`, which Batch 59 proved; they now have fixtures under `resources/ast/type_param`), and the alternatives of `expressions`, `star_named_expressions` and `star_named_expression` that reach them (tested with `parse_rule` in `tests/named_rules.rs`).
+
+Every grammar rule has a `parse_<rule>` function (Batch 17): 191 written in full (the 28 of the spine, the
+11 comparison operator rules, `expressions`, `yield_expr`, `star_named_expressions`, `star_named_expression`, the display rules `tuple`, `list`, `set`, `slices`, `slice`, the dict rules `dict`, `double_starred_kvpairs`, `double_starred_kvpair`, `kvpair` and the comprehension rules `for_if_clauses`, `for_if_clause`, `listcomp`, `setcomp`, `genexp`, `dictcomp`, `arguments`, `args`, `kwargs`, `starred_expression`, `kwarg_or_starred`, `kwarg_or_double_starred` and the nine string rules `string`, `strings`, `fstring`, `fstring_middle`, `fstring_replacement_field`, `fstring_conversion`, `fstring_full_format_spec`, `fstring_format_spec`, `annotated_rhs` the six `tstring` rules, `default` and the eleven lambda rules `lambdef`, `lambda_params`, `lambda_parameters`, `lambda_slash_no_default`, `lambda_slash_with_default`, `lambda_star_etc`, `lambda_kwds`, `lambda_param_no_default`, `lambda_param_with_default`, `lambda_param_maybe_default` and `lambda_param`, and the six target rules `star_targets`, `star_targets_list_seq`, `star_targets_tuple_seq`, `star_target`, `target_with_star_atom`, `star_atom`, and the seven rules `single_target`, `single_subscript_attribute_target`, `t_primary`, `t_lookahead`, `del_targets`, `del_target`, `del_t_atom`, and the five rules `assignment`, `augassign`, `return_stmt`, `break_stmt`, `continue_stmt`, `global_stmt`, `nonlocal_stmt`, `del_stmt`, `yield_stmt`, `assert_stmt`, `type_alias`, and the nine import rules, the seven branch rules and the seven loop and try rules `for_stmt`, `with_stmt`, `with_item`, `try_stmt`, `except_block`, `except_star_block`, `finally_block`, and the fourteen parameter rules `params`, `parameters`, `slash_no_default`, `slash_with_default`, `star_etc`, `kwds`, `param_no_default`, `param_no_default_star_annotation`, `param_with_default`, `param_maybe_default`, `param`, `param_star_annotation`, `annotation`, `star_annotation`, and the five definition rules `function_def`, `function_def_raw`, `func_type_comment`, `class_def`, `class_def_raw`, and the six type parameter rules `type_params`, `type_param_seq`, `type_param`, `type_param_bound`, `type_param_default`, `type_param_starred_default`, and the seven literal pattern rules, and the nine match rules, and the seven capture pattern rules, and the five sequence pattern rules), 8 `not_yet()` stubs, listed in `pending_functions.txt`. The stubs stay inside the translation: `make translate`
+took 34 s and Aeneas's own time 34 s after (49 s and 48 s before, both on a loaded machine), and
+the proofs needed no change.
+
+The per-rule entry point (`parse_rule`, `Rule`, generated `parser/dispatch.rs`) replaced the
+`expect(dead_code)` exception on stubs. It added 71 lines of hand-written Rust to `parser.rs`, 938
+generated lines and 84 lines of tests, and removed 145 attribute lines. The mutual group stays at
+71 functions (2815 lines): the dispatcher calls the rules and nothing calls it back. `Funs.lean`
+grew from 11464 to 13152 lines and `Types.lean` from 793 to 1131. Hand-written Lean: 302 lines in
+`Proofs/Parser/Dispatch.lean` and 18 more in `Entry.lean` (`parse` now calls `start_parser`, shared
+with `parse_rule`). `make verify` on a machine under load 55 to 500: baseline warm 358 s wall, 186 s
+user and cold 1277 s wall, 783 s user plus 215 s system; after warm 91 s wall and cold 270 s wall,
+962 s user plus 148 s system. The runs are not comparable in wall time; cold user plus system CPU
+grew about 11 percent. `Proofs.Parser.Dispatch` builds in about 10 s.
+
+### Cost notes of each batch
 
 Totals recounted at Batch 19 (the spine proved); the items below keep the figures of their own
 batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(test)]` line.
@@ -2858,5 +3019,3 @@ batch. Lines are `wc -l`; "outside tests" stops each file at its first `#[cfg(te
   `make verify` with everything built, 17 s wall.
 
 - Batch 52 (the parameter rules `params`, `parameters`, `slash_no_default`, `slash_with_default`, `star_etc`, `kwds`, `param_no_default`, `param_no_default_star_annotation`, `param_with_default`, `param_maybe_default`, `param`, `param_star_annotation`, `annotation`, `star_annotation`, Rust, groundwork and proofs): Rust `parser/parameter.rs` (628 lines added, 76 removed, 695 in all) with `tests/parameter_rules.rs` (305 lines: positional-only, defaults, `*args` with an annotation, `*Ts`, keyword-only, `**kwargs`, refusals); `default` was already written and proved in Batch 36 and 37. `function_def` is still a stub, so no fixture holds a `def`, and the rules are checked through `parse_rule`. These functions are not on a recursion cycle yet (nothing in the mutual blocks calls them), so the two `mutual` blocks stay at 270 and 41 `partial_fixpoint` definitions (11065 and 1661 lines) and `partial_fixpoint` in `Funs.lean` goes from 366 to 369; `make translate` gives no external function and no `axiom`, `Funs.lean` 25829 to 27146 lines, `Types.lean` 1346 to 1379. `function_def_raw` will join a cycle with `block`, and then `MAX_DEPTH` needs a new measurement. Lean groundwork: `Rule.written` arms for the fourteen rules, `Node.arg` takes the annotation (`Option Node`) and `Means` checks it, the actions `paramSlashNoDefaultAction`, `paramSlashWithDefaultAction`, `starEtcAction`, `paramNoDefaultAction` (also for `param_no_default_star_annotation`), `paramWithDefaultAction`, `paramMaybeDefaultAction`, `paramAction`, `paramStarAnnotationAction` and `annotationAction` (also for `star_annotation`), the lambda actions reused for `params`, `parameters` and `kwds`, ranks 36 to 32 and 21 in `Step.lean`. Proofs: `parse_params_spec` and the thirteen others are fields of `AllSpec` and left `pending_proofs.txt` (47 names, as many as `pending_functions.txt`); `StubsAgree` is unchanged (none of the fourteen was a field, and the rules call only written rules); `ListSpec` for `slash_no_default`, `SpecG` for `slash_with_default`, `star_etc`, `param_with_default` and `param_maybe_default`, `RuleSpec` for the rest. 37 new files in `lean/Proofs/Parser`, 5215 lines: 35 `Param*.lean`, `ParameterTotal.lean` (440) and `LambdaFam.lean` (98), none of the others over 275 lines. Design: the def and lambda families share one generic proof. `FollowKit` (`ParamFollow.lean`) abstracts the follow of a parameter (`','` then the rest, or `&')'` for def, `&':'` for lambda) and `ParamFam` (`ParamFam.lean`, extending `NoDefaultFam`: the kit, the Rust and spec bodies of the three rules, the parameter rule and the two follows) gives `noDefault_step`, `with_step` and `maybe_step` once; `paramFam` (`ParamDefRules.lean`, the three def rules, with `paramStarNoDefaultFam` for the star-annotation variant) and `lambdaFam` (`LambdaFam.lean`) are its two instances, so the lambda proofs of Batch 37 were moved onto it rather than re-derived: eight lambda files shrank and `LambdaMaybeAlt` and `LambdaMaybeThen` went, 640 lines net. `slash_no_default` and `slash_with_default` have the same two-instance structure (`ParamSlashNDFam`, `ParamSlashWDFam`). Duplication left: `params` and `parameters` (`ParamParams*.lean`, `dp_` names, 1083 lines in ten files) re-prove the five alternatives of `lambda_parameters` for the def names, about 1100 near-duplicate lines, because the alternatives mention the rule names and `RuleFn`s directly instead of going through a family; `star_etc` (`ParamStar*.lean`) likewise. Known differences: duplicate parameter names (see Known differences from pegen). Builds: `SeedbedPython.Funs` 93 s alone (machine under load), `Spec.Examples` 62 s, `lake build --wfail` of the three libraries with the rest built 64 s.
-
-`attic/` holds an earlier throwaway spike built on ruff and oxc. Do not build on it.
