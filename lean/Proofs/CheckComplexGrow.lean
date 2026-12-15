@@ -42,7 +42,7 @@ theorem grow_loop_eq (h32 : U32.max < Usize.max) (source : Slice U8) (arena : tr
     unfold check.scan_marked
     dsimp only
     have hl : (Slice.len marks).val = marks.val.length := Slice.len_val marks
-    step with scan_loop_eq h32 source arena hH _ marks (Slice.len marks) rfl (by scalar_tac) hlen
+    step with complex_scan_loop_eq h32 source arena hH _ marks (Slice.len marks) rfl (by scalar_tac) hlen
       hRS as ⟨r0, m1, hpost⟩
     obtain ⟨hm, hrs, h3, h4⟩ := hpost
     rcases r0 with u | e

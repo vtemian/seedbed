@@ -257,3 +257,6 @@ check_complex_keys_loop_eq
 visit_marked_eq
 grow_loop_eq
 check_complex_parts_correct
+check_correct
+parse_checked_correct
+tokenize_then_parse_checked_correct

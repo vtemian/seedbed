@@ -13,7 +13,7 @@ theorem escapeStep_progress (src : List Nat) (at_ stop n : Nat) (bytes : Bool)
   dsimp only at he
   split_ifs at he <;> (injection he with he; scalar_tac)
 
-theorem scan_loop_eq (source : Slice U8) (e : Usize) (bytes : Bool) (n : Nat) :
+theorem escape_scan_loop_eq (source : Slice U8) (e : Usize) (bytes : Bool) (n : Nat) :
     ∀ pos : Usize, e.val - pos.val = n →
     check.scan_escapes_loop source e bytes pos ⦃ r =>
       ∀ f, e.val - pos.val ≤ f →
@@ -84,7 +84,7 @@ theorem scan_escapes_eq (source : Slice U8) (start e : Usize) (bytes : Bool) :
     check.scan_escapes source start e bytes ⦃ r =>
       ScanEq r (Spec.Check.escapesBad (parser.specSrc source) start.val e.val bytes) ⦄ := by
   unfold check.scan_escapes
-  step with scan_loop_eq source e bytes _ start rfl as ⟨r, hr⟩
+  step with escape_scan_loop_eq source e bytes _ start rfl as ⟨r, hr⟩
   exact hr _ (Nat.le_refl _)
 
 theorem scan_result_eq (s : check.Scan) (b : Bool) (h : ScanEq s b) :

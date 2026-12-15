@@ -31,7 +31,7 @@ theorem scan_cont {v : View} {root id : tree.NodeId} {src : List Nat} {m0 m1 m' 
   · have hj' : j < i := by scalar_tac
     exact h3 hr j hj' (hk.mono j hj0)
 
-theorem scan_loop_eq (h32 : U32.max < Usize.max) (source : Slice U8) (arena : tree.Tree)
+theorem complex_scan_loop_eq (h32 : U32.max < Usize.max) (source : Slice U8) (arena : tree.Tree)
     (hH : ∃ k n, meaning (treeView arena) k arena.root = some n) :
     ∀ (n : Nat) (marks : Slice Bool) (index : Usize), index.val = n →
     index.val ≤ marks.val.length → marks.val.length = arena.nodes.val.length →
