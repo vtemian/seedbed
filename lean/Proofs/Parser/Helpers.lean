@@ -395,9 +395,12 @@ theorem same_text_spec (source : Slice U8) (range : text.TextRange) (word : Slic
 
 @[step]
 theorem at_soft_keyword_spec (toks : alloc.vec.Vec token.Token) (source : Slice U8) (s : Parser) (pos : Usize) (word : Slice U8) (hg : Good toks s) :
-    at_soft_keyword source s pos word ⦃ _ => True ⦄ := by
+    at_soft_keyword source s pos word ⦃ b => b = true → pos.val < toks.val.length ⦄ := by
   unfold at_soft_keyword
-  step*
+  step as ⟨b, hb⟩
+  split
+  · step*
+  · simp
 
 @[step]
 theorem parse_pass_stmt_total (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Parser)

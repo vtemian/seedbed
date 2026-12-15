@@ -77,6 +77,7 @@ theorem means_other {v : View} {id : tree.NodeId} {n : Spec.Node}
       | Mod m => cases m; all_goals fin_other
       | Stmt m => cases m; all_goals fin_other
       | TypeParam m => cases m; all_goals fin_other
+      | Pattern m => cases m; all_goals fin_other
       | _ => fin_other
 
 

@@ -86,6 +86,13 @@ inductive Node where
   | typeVar (ident : Span) (bound default : Option Node) (span : Span)
   | typeVarTuple (ident : Span) (default : Option Node) (span : Span)
   | paramSpec (ident : Span) (default : Option Node) (span : Span)
+  | matchValue (value : Node) (span : Span)
+  | matchSingleton (value : Constant) (span : Span)
+  | matchStmt (subject : Node) (cases : List Node) (span : Span)
+  | matchCase (pattern : Node) (guard : Option Node) (body : List Node) (span : Span)
+  | matchSequence (patterns : List Node) (span : Span)
+  | matchAs (pattern : Option Node) (bound : Option Span) (span : Span)
+  | matchOr (patterns : List Node) (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -1111,6 +1118,83 @@ def typeParamDefaultAction : PTree Value → Value
   | .alt 0 (.seq [.tok _, .val (.node e)]) => .node e
   | _ => .none
 
+def numberAction (toks : List Tok) : PTree Value → Value
+  | .alt 0 (.seq [.tok i]) => .node (.constant .Number (tokSpan toks i))
+  | _ => .none
+
+def signedNumberAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok i]) => .node (.constant .Number (tokSpan toks i))
+  | .alt 1 (.seq [.tok _, .tok i]) =>
+    .node (.unaryOp .USub (.constant .Number (tokSpan toks i)) sp)
+  | _ => .none
+
+def signedRealNumberAction (sp : Span) : PTree Value → Value
+  | .alt 0 t => passOn t
+  | .alt 1 t => unary sp .USub t
+  | _ => .none
+
+def literalExprAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val v, .empty]) => v
+  | .alt 1 t => passOn t
+  | .alt 2 t => passOn t
+  | .alt 3 (.seq [.tok _]) => .node (.constant .None sp)
+  | .alt 4 (.seq [.tok _]) => .node (.constant .True sp)
+  | .alt 5 (.seq [.tok _]) => .node (.constant .False sp)
+  | _ => .none
+
+def literalPatternAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node n), .empty]) => .node (.matchValue n sp)
+  | .alt 1 (.seq [.val (.node n)]) => .node (.matchValue n sp)
+  | .alt 2 (.seq [.val (.node n)]) => .node (.matchValue n sp)
+  | .alt 3 (.seq [.tok _]) => .node (.matchSingleton .None sp)
+  | .alt 4 (.seq [.tok _]) => .node (.matchSingleton .True sp)
+  | .alt 5 (.seq [.tok _]) => .node (.matchSingleton .False sp)
+  | _ => .none
+
+def matchStmtAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node s), .tok _, .tok _, .tok _, .list cs, .tok _]) =>
+    .node (.matchStmt s (nodesOf cs) sp)
+  | _ => .none
+
+def subjectExprAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .tok _, .opt none]) => .node (.tuple [a] .Load sp)
+  | .alt 0 (.seq [.val (.node a), .tok _, .opt (some (.val (.nodes ns)))]) =>
+    .node (.tuple (a :: ns) .Load sp)
+  | .alt 1 t => passOn t
+  | _ => .none
+
+def caseBlockAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node p), .opt none, .tok _, .val (.nodes b)]) =>
+    .node (.matchCase p none b sp)
+  | .alt 0 (.seq [.tok _, .val (.node p), .opt (some (.val (.node g))), .tok _, .val (.nodes b)]) =>
+    .node (.matchCase p (some g) b sp)
+  | _ => .none
+
+def guardAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node e)]) => .node e
+  | _ => .none
+
+def patternsAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.nodes ns)]) => .node (.matchSequence ns sp)
+  | .alt 1 t => passOn t
+  | _ => .none
+
+def patternAction : PTree Value → Value
+  | .alt _ t => passOn t
+  | _ => .none
+
+def asPatternAction (toks : List Tok) (q : Nat) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.val (.node p), .tok _, .val (.node _)]) =>
+    .node (.matchAs (some p) (some (tokSpan toks (q - 1))) sp)
+  | _ => .none
+
+def orPatternAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.list items]) =>
+    match nodesOf items with
+    | [n] => .node n
+    | ns => .node (.matchOr ns sp)
+  | _ => .none
+
 def typeAliasAction (toks : List Tok) (sp : Span) : PTree Value → Value
   | .alt 0 (.seq [.tok _, .tok i, .opt none, .tok _, .val (.node b)]) =>
     .node (.typeAlias (.name .Store (tokSpan toks i)) [] b sp)
@@ -1490,10 +1574,22 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .class_def => decoratedDefinitionAction t
   | .function_def_raw => functionDefRawAction toks sp t
   | .class_def_raw => classDefRawAction toks sp t
-  | .match_stmt
-  | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
-  | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number
-  | .signed_real_number | .real_number | .imaginary_number | .capture_pattern
+  | .literal_pattern => literalPatternAction sp t
+  | .literal_expr => literalExprAction sp t
+  | .complex_number => binaryRule sp [.Add, .Sub] t
+  | .signed_number => signedNumberAction toks sp t
+  | .signed_real_number => signedRealNumberAction sp t
+  | .real_number | .imaginary_number => numberAction toks t
+  | .match_stmt => matchStmtAction sp t
+  | .subject_expr => subjectExprAction sp t
+  | .case_block => caseBlockAction sp t
+  | .guard => guardAction t
+  | .patterns => patternsAction sp t
+  | .pattern => patternAction t
+  | .as_pattern => asPatternAction toks q sp t
+  | .or_pattern => orPatternAction sp t
+  | .closed_pattern => patternAction t
+  | .capture_pattern
   | .pattern_capture_target | .wildcard_pattern | .value_pattern | .attr | .name_or_attr
   | .group_pattern | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
   | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern

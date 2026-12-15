@@ -675,7 +675,7 @@ inductive parser.Memo where
 | Matched : tree.NodeId → Std.Usize → parser.Memo
 
 /-- [seedbed_python::parser::MemoRow]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 97:0-120:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 98:0-122:1 -/
 structure parser.MemoRow where
   simple_stmt : parser.Memo
   star_expression : parser.Memo
@@ -699,6 +699,7 @@ structure parser.MemoRow where
   t_primary : parser.Memo
   del_target : parser.Memo
   dotted_name : parser.Memo
+  closed_pattern : parser.Memo
 
 /-- [seedbed_python::parser::Parser]
     Source: 'crates/seedbed_python/src/parser.rs', lines 29:0-33:1 -/
@@ -773,7 +774,7 @@ structure parser.Sequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 123:0-135:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 125:0-138:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -787,9 +788,10 @@ inductive parser.Separated where
 | CommaImportFromAsName : parser.Separated
 | CommaWithItem : parser.Separated
 | CommaTypeParam : parser.Separated
+| VbarClosedPattern : parser.Separated
 
 /-- [seedbed_python::parser::Memoized]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 71:0-94:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 71:0-95:1 -/
 @[discriminant isize]
 inductive parser.Memoized where
 | SimpleStmt : parser.Memoized
@@ -814,6 +816,7 @@ inductive parser.Memoized where
 | TPrimary : parser.Memoized
 | DelTarget : parser.Memoized
 | DottedName : parser.Memoized
+| ClosedPattern : parser.Memoized
 
 /-- [seedbed_python::parser::string::Field]
     Source: 'crates/seedbed_python/src/parser/string.rs', lines 23:0-28:1 -/
@@ -873,6 +876,21 @@ inductive parser.statement.KeywordStatement where
 | Continue : parser.statement.KeywordStatement
 | Global : parser.statement.KeywordStatement
 | Nonlocal : parser.statement.KeywordStatement
+
+/-- [seedbed_python::parser::pattern::Complex]
+    Source: 'crates/seedbed_python/src/parser/pattern.rs', lines 292:0-295:1 -/
+@[discriminant isize]
+inductive parser.pattern.Complex where
+| Add : parser.pattern.Complex
+| Subtract : parser.pattern.Complex
+
+/-- [seedbed_python::parser::pattern::Singleton]
+    Source: 'crates/seedbed_python/src/parser/pattern.rs', lines 298:0-302:1 -/
+@[discriminant isize]
+inductive parser.pattern.Singleton where
+| None : parser.pattern.Singleton
+| True : parser.pattern.Singleton
+| False : parser.pattern.Singleton
 
 /-- [seedbed_python::parser::lambda::Follow]
     Source: 'crates/seedbed_python/src/parser/lambda.rs', lines 17:0-20:1 -/
@@ -1383,7 +1401,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 137:0-149:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 140:0-152:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1406,7 +1424,7 @@ inductive parser.RuleValue where
 | Operator : tree.Operator → parser.RuleValue
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 151:0-155:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 154:0-158:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree

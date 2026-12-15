@@ -104,6 +104,20 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_type_param_bound := parse_type_param_bound_total toks b hr ih',
       parse_type_param_default := parse_type_param_default_total toks b hr ih',
       parse_type_param_starred_default := parse_type_param_starred_default_total toks b hr ih',
+      parse_literal_pattern := parse_literal_pattern_total toks b hr ih',
+      parse_literal_expr := parse_literal_expr_total toks b hr ih',
+      parse_complex_number := parse_complex_number_total toks b hr ih',
+      parse_signed_number := parse_signed_number_total toks b hr ih',
+      parse_signed_real_number := parse_signed_real_number_total toks b hr ih',
+      parse_real_number := parse_real_number_total toks b hr ih',
+      parse_imaginary_number := parse_imaginary_number_total toks b hr ih',
+      parse_subject_expr := parse_subject_expr_total toks b hr ih',
+      parse_guard := parse_guard_total toks b hr ih',
+      parse_patterns := parse_patterns_total toks b hr ih',
+      parse_pattern := parse_pattern_total toks b hr ih',
+      parse_as_pattern := parse_as_pattern_total toks b hr ih',
+      parse_or_pattern := parse_or_pattern_total toks b hr ih',
+      parse_closed_pattern := parse_closed_pattern_total toks b hr ih',
       parse_compare_op_bitwise_or_pair := parse_compare_op_bitwise_or_pair_total toks b hr ih',
       compare_pair := fun src s pos which hg hp => compare_pair_total toks b hr ih' src s pos which hg hp,
       parse_strings := parse_strings_total toks b hr ih',
@@ -298,12 +312,46 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → type_param.parse_type_param_default src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_type_param_starred_default : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → type_param.parse_type_param_starred_default src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_literal_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_literal_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_literal_expr : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_literal_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_complex_number : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_complex_number src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_signed_number : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_signed_number src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_signed_real_number : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_signed_real_number src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_real_number : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_real_number src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_imaginary_number : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_imaginary_number src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_subject_expr : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_subject_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_guard : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_guard src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_patterns : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_patterns src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_as_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_as_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_or_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_or_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  parse_closed_pattern : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.parse_closed_pattern src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   type_var : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → type_param.type_var src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   type_var_tuple : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → type_param.type_var_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   param_spec : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → type_param.param_spec src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  signed_number_alone : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.signed_number_alone src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  literal_strings : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → pattern.literal_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  complex : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : pattern.Complex), Good toks s →
+    pos.val ≤ toks.val.length → pattern.complex src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   parse_compare_op_bitwise_or_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   compare_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Compare), Good toks s →
@@ -766,9 +814,26 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     parse_type_param_bound := hD.parse_type_param_bound,
     parse_type_param_default := hD.parse_type_param_default,
     parse_type_param_starred_default := hD.parse_type_param_starred_default,
+    parse_literal_pattern := hD.parse_literal_pattern,
+    parse_literal_expr := hD.parse_literal_expr,
+    parse_complex_number := hD.parse_complex_number,
+    parse_signed_number := hD.parse_signed_number,
+    parse_signed_real_number := hD.parse_signed_real_number,
+    parse_real_number := hD.parse_real_number,
+    parse_imaginary_number := hD.parse_imaginary_number,
+    parse_subject_expr := hD.parse_subject_expr,
+    parse_guard := hD.parse_guard,
+    parse_patterns := hD.parse_patterns,
+    parse_pattern := hD.parse_pattern,
+    parse_as_pattern := hD.parse_as_pattern,
+    parse_or_pattern := hD.parse_or_pattern,
+    parse_closed_pattern := hD.parse_closed_pattern,
     type_var := fun src s pos hg hp => type_var_total toks b src s pos hg hD hr hp,
     type_var_tuple := fun src s pos hg hp => type_var_tuple_total toks b src s pos hg hD hr hp,
     param_spec := fun src s pos hg hp => param_spec_total toks b src s pos hg hD hr hp,
+    signed_number_alone := fun src s pos hg hp => signed_number_alone_total toks b src s pos hg hD hr hp,
+    literal_strings := fun src s pos hg hp => literal_strings_total toks b src s pos hg hD hr hp,
+    complex := fun src s pos which hg hp => complex_total toks b src s pos which hg hD hr hp,
     parse_compare_op_bitwise_or_pair := hD.parse_compare_op_bitwise_or_pair,
     compare_pair := hD.compare_pair,
     star_expressions_single := fun src s pos hg hp => star_expressions_single_total toks b src s pos hg hD hr hp,

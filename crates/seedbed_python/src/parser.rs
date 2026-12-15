@@ -91,6 +91,7 @@ enum Memoized {
     TPrimary,
     DelTarget,
     DottedName,
+    ClosedPattern,
 }
 
 #[derive(Clone, Copy)]
@@ -117,6 +118,7 @@ struct MemoRow {
     t_primary: Memo,
     del_target: Memo,
     dotted_name: Memo,
+    closed_pattern: Memo,
 }
 
 #[derive(Clone, Copy)]
@@ -132,6 +134,7 @@ enum Separated {
     CommaImportFromAsName,
     CommaWithItem,
     CommaTypeParam,
+    VbarClosedPattern,
 }
 
 pub enum RuleValue {
@@ -345,6 +348,7 @@ fn empty_row() -> MemoRow {
         t_primary: Memo::Unknown,
         del_target: Memo::Unknown,
         dotted_name: Memo::Unknown,
+        closed_pattern: Memo::Unknown,
     }
 }
 
@@ -486,6 +490,7 @@ fn row_get(row: &MemoRow, rule: Memoized) -> Memo {
         Memoized::TPrimary => row.t_primary,
         Memoized::DelTarget => row.del_target,
         Memoized::DottedName => row.dotted_name,
+        Memoized::ClosedPattern => row.closed_pattern,
     }
 }
 
@@ -514,6 +519,7 @@ fn row_put(row: &MemoRow, rule: Memoized, entry: Memo) -> MemoRow {
         Memoized::TPrimary => row.t_primary = entry,
         Memoized::DelTarget => row.del_target = entry,
         Memoized::DottedName => row.dotted_name = entry,
+        Memoized::ClosedPattern => row.closed_pattern = entry,
     }
     row
 }
@@ -643,6 +649,7 @@ fn memo_dispatch(
         Memoized::TPrimary => target::t_primary_raw(source, state, pos, budget),
         Memoized::DelTarget => target::del_target_raw(source, state, pos, budget),
         Memoized::DottedName => import::dotted_name_raw(source, state, pos, budget),
+        Memoized::ClosedPattern => pattern::closed_pattern_raw(source, state, pos, budget),
     }
 }
 
@@ -658,6 +665,7 @@ fn separator(which: Separated) -> TokenKind {
         | Separated::CommaImportFromAsName
         | Separated::CommaWithItem
         | Separated::CommaTypeParam => TokenKind::Comma,
+        Separated::VbarClosedPattern => TokenKind::Vbar,
     }
 }
 
@@ -688,6 +696,7 @@ fn separated_item(
         }
         Separated::CommaWithItem => compound::parse_with_item(source, state, next, budget),
         Separated::CommaTypeParam => type_param::parse_type_param(source, state, next, budget),
+        Separated::VbarClosedPattern => pattern::parse_closed_pattern(source, state, next, budget),
     }
 }
 
@@ -1484,6 +1493,60 @@ mod tests {
         let inner = |count: usize| format!("y = {}x{}", "(".repeat(count), ")".repeat(count));
         assert_eq!(outcome(&nested_blocks("if", 90, &inner(16))), "ok");
         assert_eq!(outcome(&nested_blocks("if", 90, &inner(17))), "too deep");
+    }
+
+    fn nested_matches(depth: usize, body: &str) -> String {
+        let mut source = String::new();
+        for level in 0..depth {
+            let pad = " ".repeat(2 * level);
+            source = format!("{source}{pad}match x:\n{pad} case 1:\n");
+        }
+        format!("{source}{}{body}\n", " ".repeat(2 * depth))
+    }
+
+    fn match_subject(
+        prefix: &str,
+        opening: &str,
+        closing: &str,
+        suffix: &str,
+        depth: usize,
+    ) -> String {
+        format!(
+            "match {prefix}{}x{}{suffix}:\n case 1:\n  pass\n",
+            opening.repeat(depth),
+            closing.repeat(depth)
+        )
+    }
+
+    #[test]
+    fn deepest_accepted_match_chains_fit_a_default_thread() {
+        assert_eq!(outcome(&nested_matches(49, "pass")), "ok");
+        assert_eq!(outcome(&nested_matches(50, "pass")), "lex error");
+        let subjects = [
+            ("", "(", ")", "", 38),
+            ("", "f(", ")", "", 45),
+            ("*", "f(", ")", ",", 46),
+            ("", "[", "]", "", 36),
+            ("", "x | (", ")", "", 38),
+            ("", "x < (", ")", "", 35),
+            ("", "f(a=", ")", "", 38),
+        ];
+        for (prefix, opening, closing, suffix, accepted) in subjects {
+            for (depth, expected) in [(accepted, "ok"), (accepted + 1, "too deep")] {
+                let source = match_subject(prefix, opening, closing, suffix, depth);
+                assert_eq!(outcome(&source), expected, "{source:?}");
+            }
+        }
+        let inner = |opening: &str, closing: &str, count: usize| {
+            format!("y = {}x{}", opening.repeat(count), closing.repeat(count))
+        };
+        let cases = [(49, "(", ")", 24), (25, "f(", ")", 37), (10, "(", ")", 36)];
+        for (levels, opening, closing, accepted) in cases {
+            for (count, expected) in [(accepted, "ok"), (accepted + 1, "too deep")] {
+                let source = nested_matches(levels, &inner(opening, closing, count));
+                assert_eq!(outcome(&source), expected, "{levels} {count}");
+            }
+        }
     }
 
     fn headers_chain(header: &str, depth: usize, body: &str) -> String {
