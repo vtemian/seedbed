@@ -960,6 +960,75 @@ structure parser.compound.Branch where
   test : tree.NodeId
   body : alloc.vec.Vec tree.NodeId
 
+/-- [seedbed_python::parser::parameter::Follow]
+    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 17:0-20:1 -/
+@[discriminant isize]
+inductive parser.parameter.Follow where
+| Comma : parser.parameter.Follow
+| Rpar : parser.parameter.Follow
+
+/-- [seedbed_python::parser::parameter::PairSequence]
+    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 44:0-47:1 -/
+structure parser.parameter.PairSequence where
+  items : alloc.vec.Vec parser.NameDefaultPair
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::parameter::Annotation]
+    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 32:0-35:1 -/
+@[discriminant isize]
+inductive parser.parameter.Annotation where
+| Plain : parser.parameter.Annotation
+| Star : parser.parameter.Annotation
+
+/-- [seedbed_python::parser::parameter::StarTail]
+    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 49:0-52:1 -/
+structure parser.parameter.StarTail where
+  star_etc : Option parser.StarEtc
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::parameter::ParametersTail]
+    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 54:0-58:1 -/
+structure parser.parameter.ParametersTail where
+  names_with_default : alloc.vec.Vec parser.NameDefaultPair
+  star_etc : Option parser.StarEtc
+  «end» : Std.Usize
+
+/-- [seedbed_python::parser::definition::ClassParts]
+    Source: 'crates/seedbed_python/src/parser/definition.rs', lines 37:0-43:1 -/
+structure parser.definition.ClassParts where
+  «name» : text.TextRange
+  bases : alloc.vec.Vec tree.NodeId
+  keywords : alloc.vec.Vec tree.NodeId
+  type_params : alloc.vec.Vec tree.NodeId
+  body : alloc.vec.Vec tree.NodeId
+
+/-- [seedbed_python::parser::definition::ClassArguments]
+    Source: 'crates/seedbed_python/src/parser/definition.rs', lines 32:0-35:1 -/
+structure parser.definition.ClassArguments where
+  bases : alloc.vec.Vec tree.NodeId
+  keywords : alloc.vec.Vec tree.NodeId
+
+/-- [seedbed_python::parser::definition::FunctionParts]
+    Source: 'crates/seedbed_python/src/parser/definition.rs', lines 13:0-20:1 -/
+structure parser.definition.FunctionParts where
+  is_async : Bool
+  «name» : text.TextRange
+  params : Option tree.NodeId
+  returns : Option tree.NodeId
+  type_params : alloc.vec.Vec tree.NodeId
+  body : alloc.vec.Vec tree.NodeId
+
+/-- [seedbed_python::parser::definition::FunctionHead]
+    Source: 'crates/seedbed_python/src/parser/definition.rs', lines 22:0-30:1 -/
+structure parser.definition.FunctionHead where
+  start : Std.Usize
+  next : Std.Usize
+  is_async : Bool
+  «name» : text.TextRange
+  type_params : alloc.vec.Vec tree.NodeId
+  params : Option tree.NodeId
+  empty_at : Std.Usize
+
 /-- [seedbed_python::parser::compound::TryTail]
     Source: 'crates/seedbed_python/src/parser/compound.rs', lines 270:0-274:1 -/
 structure parser.compound.TryTail where
@@ -1334,39 +1403,6 @@ inductive parser.RuleValue where
 | StarParameters : parser.StarEtc → parser.RuleValue
 | Lookahead : parser.RuleValue
 | Operator : tree.Operator → parser.RuleValue
-
-/-- [seedbed_python::parser::parameter::Follow]
-    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 17:0-20:1 -/
-@[discriminant isize]
-inductive parser.parameter.Follow where
-| Comma : parser.parameter.Follow
-| Rpar : parser.parameter.Follow
-
-/-- [seedbed_python::parser::parameter::PairSequence]
-    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 44:0-47:1 -/
-structure parser.parameter.PairSequence where
-  items : alloc.vec.Vec parser.NameDefaultPair
-  «end» : Std.Usize
-
-/-- [seedbed_python::parser::parameter::Annotation]
-    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 32:0-35:1 -/
-@[discriminant isize]
-inductive parser.parameter.Annotation where
-| Plain : parser.parameter.Annotation
-| Star : parser.parameter.Annotation
-
-/-- [seedbed_python::parser::parameter::StarTail]
-    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 49:0-52:1 -/
-structure parser.parameter.StarTail where
-  star_etc : Option parser.StarEtc
-  «end» : Std.Usize
-
-/-- [seedbed_python::parser::parameter::ParametersTail]
-    Source: 'crates/seedbed_python/src/parser/parameter.rs', lines 54:0-58:1 -/
-structure parser.parameter.ParametersTail where
-  names_with_default : alloc.vec.Vec parser.NameDefaultPair
-  star_etc : Option parser.StarEtc
-  «end» : Std.Usize
 
 /-- [seedbed_python::parser::RuleMatch]
     Source: 'crates/seedbed_python/src/parser.rs', lines 150:0-154:1

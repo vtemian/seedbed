@@ -170,3 +170,8 @@ parse_param_spec
 parse_param_star_annotation_spec
 parse_annotation_spec
 parse_star_annotation_spec
+parse_function_def_spec
+parse_function_def_raw_spec
+parse_class_def_spec
+parse_class_def_raw_spec
+parse_func_type_comment_spec

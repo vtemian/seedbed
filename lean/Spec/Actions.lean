@@ -78,6 +78,11 @@ inductive Node where
   | tryStmt (body handlers orelse finalbody : List Node) (span : Span)
   | tryStarStmt (body handlers orelse finalbody : List Node) (span : Span)
   | exceptHandler (exc : Option Node) (bound : Option Span) (body : List Node) (span : Span)
+  | functionDef (ident : Span) (args : Node) (body decorators : List Node) (returns : Option Node)
+      (typeParams : List Node) (span : Span)
+  | asyncFunctionDef (ident : Span) (args : Node) (body decorators : List Node) (returns : Option Node)
+      (typeParams : List Node) (span : Span)
+  | classDef (ident : Span) (bases keywords body decorators typeParams : List Node) (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -1257,6 +1262,51 @@ def exceptStarBlockAction (toks : List Tok) (sp : Span) : PTree Value → Value
     .node (.exceptHandler (some e) none b sp)
   | _ => .none
 
+def returnsOf : PTree Value → Option (Option Node)
+  | .opt none => some none
+  | .opt (some (.seq [.tok _, .val (.node e)])) => some (some e)
+  | _ => none
+
+def paramsOf (toks : List Tok) (i : Nat) : PTree Value → Option Node
+  | .opt none => some (.arguments [] [] none [] [] none [] (extra toks (i + 1) (i + 1)))
+  | .opt (some (.val (.node a))) => some a
+  | _ => none
+
+def functionDefRawAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok n, tp, .tok l, ps, .tok _, rt, .tok _, _, .val (.nodes b)]) =>
+    match orelseOf tp, paramsOf toks l ps, returnsOf rt with
+    | some t, some a, some r => .node (.functionDef (tokSpan toks n) a b [] r t sp)
+    | _, _, _ => .none
+  | .alt 1 (.seq [.tok _, .tok _, .tok n, tp, .tok l, ps, .tok _, rt, .tok _, _, .val (.nodes b)]) =>
+    match orelseOf tp, paramsOf toks l ps, returnsOf rt with
+    | some t, some a, some r => .node (.asyncFunctionDef (tokSpan toks n) a b [] r t sp)
+    | _, _, _ => .none
+  | _ => .none
+
+def classArgumentsOf : PTree Value → Option (List Node × List Node)
+  | .opt none => some ([], [])
+  | .opt (some (.seq [.tok _, .opt none, .tok _])) => some ([], [])
+  | .opt (some (.seq [.tok _, .opt (some (.val (.args ss ks))), .tok _])) => some (ss, ks)
+  | _ => none
+
+def classDefRawAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .tok n, tp, g, .tok _, .val (.nodes b)]) =>
+    match orelseOf tp, classArgumentsOf g with
+    | some t, some (bs, ks) => .node (.classDef (tokSpan toks n) bs ks b [] t sp)
+    | _, _ => .none
+  | _ => .none
+
+def withDecorators (ds : List Node) : Node → Value
+  | .functionDef n a b _ r t sp => .node (.functionDef n a b ds r t sp)
+  | .asyncFunctionDef n a b _ r t sp => .node (.asyncFunctionDef n a b ds r t sp)
+  | .classDef n bs ks b _ t sp => .node (.classDef n bs ks b ds t sp)
+  | _ => .none
+
+def decoratedDefinitionAction : PTree Value → Value
+  | .alt 0 (.seq [.val (.nodes ds), .val (.node r)]) => withDecorators ds r
+  | .alt 1 t => passOn t
+  | _ => .none
+
 def finallyBlockAction : PTree Value → Value
   | .alt 0 (.seq [.tok _, .tok _, .val (.nodes b)]) => .nodes b
   | _ => .none
@@ -1414,7 +1464,10 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .except_block => exceptBlockAction toks sp t
   | .except_star_block => exceptStarBlockAction toks sp t
   | .finally_block => finallyBlockAction t
-  | .class_def | .class_def_raw | .function_def | .function_def_raw
+  | .function_def => decoratedDefinitionAction t
+  | .class_def => decoratedDefinitionAction t
+  | .function_def_raw => functionDefRawAction toks sp t
+  | .class_def_raw => classDefRawAction toks sp t
   | .match_stmt
   | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
   | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number
@@ -1424,7 +1477,7 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
   | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
   | .keyword_patterns | .keyword_pattern | .type_params | .type_param_seq
-  | .type_param | .type_param_bound | .type_param_default | .type_param_starred_default
+  | .type_param | .type_param_bound | .type_param_default | .type_param_starred_default => .none
   | .func_type_comment => .none
 
 theorem Rule.advances_body (r : Rule) (h : Rule.advances r = true) :

@@ -1,7 +1,3 @@
-class_def
-class_def_raw
-function_def
-function_def_raw
 match_stmt
 subject_expr
 case_block
@@ -44,4 +40,3 @@ type_param
 type_param_bound
 type_param_default
 type_param_starred_default
-func_type_comment

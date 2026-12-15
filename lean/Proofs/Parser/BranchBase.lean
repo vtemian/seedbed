@@ -124,43 +124,11 @@ theorem finish_while_total (toks : alloc.vec.Vec token.Token) (s : Parser) (pos 
   auto_total
 
 @[step]
-theorem parse_function_def_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    definition.parse_function_def src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold definition.parse_function_def
-  auto_total
-
-@[step]
-theorem parse_class_def_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    definition.parse_class_def src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold definition.parse_class_def
-  auto_total
-
-@[step]
 theorem parse_match_stmt_stub_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (s : Parser) (pos b : Usize) (hg : Good toks s) :
     pattern.parse_match_stmt src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
       HitOk toks pos s' r ⦄ := by
   unfold pattern.parse_match_stmt
-  auto_total
-
-@[step]
-theorem compound_function_def_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    statement.compound_function_def src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold statement.compound_function_def
-  auto_total
-
-@[step]
-theorem compound_class_def_total (toks : alloc.vec.Vec token.Token) (src : Slice U8)
-    (s : Parser) (pos b : Usize) (hg : Good toks s) :
-    statement.compound_class_def src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      HitOk toks pos s' r ⦄ := by
-  unfold statement.compound_class_def
   auto_total
 
 @[step]
