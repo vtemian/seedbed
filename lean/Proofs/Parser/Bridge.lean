@@ -84,6 +84,15 @@ def meaning (v : View) : Nat → tree.NodeId → Option Spec.Node
         pure (.asyncForStmt (← one t) (← one i) (← many b) (← many o) sp)
       | .Stmt (.With items b _) => do pure (.withStmt (← many items) (← many b) sp)
       | .Stmt (.AsyncWith items b _) => do pure (.asyncWithStmt (← many items) (← many b) sp)
+      | .Stmt (.FunctionDef nm args body decs returns _ tps) => do
+        pure (.functionDef (specSpan nm) (← one args) (← many body) (← many decs)
+          (← returns.mapM one) (← many tps) sp)
+      | .Stmt (.AsyncFunctionDef nm args body decs returns _ tps) => do
+        pure (.asyncFunctionDef (specSpan nm) (← one args) (← many body) (← many decs)
+          (← returns.mapM one) (← many tps) sp)
+      | .Stmt (.ClassDef nm bases kws body decs tps) => do
+        pure (.classDef (specSpan nm) (← many bases) (← many kws) (← many body)
+          (← many decs) (← many tps) sp)
       | .WithItem w => do pure (.withItem (← one w.context_expr) (← w.optional_vars.mapM one) sp)
       | .Stmt (.Try b h o f) => do
         pure (.tryStmt (← many b) (← many h) (← many o) (← many f) sp)

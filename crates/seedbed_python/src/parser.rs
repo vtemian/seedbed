@@ -1593,6 +1593,65 @@ mod tests {
         }
     }
 
+    fn decorated_chain(depth: usize, body: &str) -> String {
+        let mut source = String::new();
+        for level in 0..depth {
+            let pad = " ".repeat(level);
+            source = format!("{source}{pad}@d\n{pad}def f():\n");
+        }
+        format!("{source}{}{body}\n", " ".repeat(depth))
+    }
+
+    #[test]
+    fn deepest_accepted_definition_chains_fit_a_default_thread() {
+        for header in [
+            "def f():",
+            "async def f(a, b=1, *c, **d) -> int:",
+            "class C:",
+            "class C(A, k=1):",
+        ] {
+            assert_eq!(outcome(&headers_chain(header, 99, "pass")), "ok");
+            assert_eq!(outcome(&headers_chain(header, 100, "pass")), "lex error");
+        }
+        assert_eq!(outcome(&decorated_chain(99, "pass")), "ok");
+        assert_eq!(outcome(&decorated_chain(100, "pass")), "lex error");
+        let mut mixed = String::new();
+        for level in 0..99 {
+            let header = if level % 2 == 0 {
+                "def f():"
+            } else {
+                "class C:"
+            };
+            mixed = format!("{mixed}{}{header}\n", " ".repeat(level));
+        }
+        assert_eq!(outcome(&format!("{mixed}{}pass\n", " ".repeat(99))), "ok");
+        let inner = |count: usize| format!("y = {}x{}", "(".repeat(count), ")".repeat(count));
+        for header in ["def f():", "class C:"] {
+            assert_eq!(outcome(&headers_chain(header, 90, &inner(12))), "ok");
+            assert_eq!(outcome(&headers_chain(header, 90, &inner(13))), "too deep");
+        }
+        let shapes = [
+            ("def f(a=", "(", "x", ")", "): pass", 38),
+            ("def f(a: ", "(", "x", ")", "): pass", 38),
+            ("def f() -> ", "(", "x", ")", ": pass", 38),
+            ("def f(*, a=", "(", "x", ")", "): pass", 38),
+            ("async def f(a=", "(", "x", ")", "): pass", 38),
+            ("def f(a=", "lambda: ", "x", "", "): pass", 386),
+            ("def f(a=", "lambda x=", "y", ": x", "): pass", 110),
+            ("@", "(", "x", ")", "\ndef f(): pass", 38),
+            ("@", "f(", "x", ")", "\ndef f(): pass", 45),
+            ("@", "(", "x", ")", "\nclass C: pass", 38),
+            ("class C(", "(", "x", ")", "): pass", 38),
+            ("class C(", "f(", "x", ")", "): pass", 45),
+            ("class C(k=", "(", "x", ")", "): pass", 38),
+        ];
+        for (pre, open, mid, close, post, accepted) in shapes {
+            let parts = [pre, open, mid, close, post];
+            assert_eq!(outcome(&wrapped(parts, accepted)), "ok");
+            assert_eq!(outcome(&wrapped(parts, accepted + 1)), "too deep");
+        }
+    }
+
     #[test]
     fn deepest_accepted_target_and_comprehension_chains_fit_a_default_thread() {
         let shapes = [

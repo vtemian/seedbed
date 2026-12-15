@@ -155,7 +155,11 @@ def Rule.written : Rule → Option (Peg Rule)
   | .except_block => some Body.except_block
   | .except_star_block => some Body.except_star_block
   | .finally_block => some Body.finally_block
-  | .class_def | .class_def_raw | .function_def | .function_def_raw
+  | .class_def => some Body.class_def
+  | .class_def_raw => some Body.class_def_raw
+  | .function_def => some Body.function_def
+  | .function_def_raw => some Body.function_def_raw
+  | .func_type_comment => some Body.func_type_comment
   | .match_stmt
   | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
   | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number
@@ -165,8 +169,7 @@ def Rule.written : Rule → Option (Peg Rule)
   | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
   | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
   | .keyword_patterns | .keyword_pattern | .type_params | .type_param_seq
-  | .type_param | .type_param_bound | .type_param_default | .type_param_starred_default
-  | .func_type_comment => none
+  | .type_param | .type_param_bound | .type_param_default | .type_param_starred_default => none
 
 def Rule.isStub (r : Rule) : Bool := r.written.isNone
 

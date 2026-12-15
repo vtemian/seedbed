@@ -250,7 +250,7 @@ mod tests {
         assert!(matches!(run("if x: pass\n", rule), Ok(Some(_))));
         assert!(matches!(run("while x: pass\n", rule), Ok(Some(_))));
         assert!(matches!(run("x = 1\n", rule), Ok(None)));
-        assert!(matches!(run("def f(): pass\n", rule), Ok(None)));
+        assert!(matches!(run("def f(): pass\n", rule), Ok(Some(_))));
         assert!(matches!(run("else: pass\n", rule), Ok(None)));
     }
 }

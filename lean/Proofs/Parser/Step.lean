@@ -106,6 +106,9 @@ def rank : Spec.Rule → Nat
   | .decorators => 45
   | .function_def => 46
   | .class_def => 46
+  | .function_def_raw => 45
+  | .class_def_raw => 45
+  | .func_type_comment => 30
   | .with_stmt => 46
   | .for_stmt => 46
   | .try_stmt => 46

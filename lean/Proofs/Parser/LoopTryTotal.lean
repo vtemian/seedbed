@@ -1,4 +1,4 @@
-import Proofs.Parser.LoopTryHelpers
+import Proofs.Parser.DefinitionTotal
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -206,7 +206,11 @@ theorem allD2 (toks : alloc.vec.Vec token.Token) (hr : Room toks) :
       parse_try_stmt := parse_try_stmt_d2 toks b hr ih',
       parse_except_block := parse_except_block_d2 toks b hr ih',
       parse_except_star_block := parse_except_star_block_d2 toks b hr ih',
-      parse_finally_block := parse_finally_block_d2 toks b hr ih' }
+      parse_finally_block := parse_finally_block_d2 toks b hr ih',
+      parse_function_def := parse_function_def_d2 toks b hr ih',
+      parse_function_def_raw := parse_function_def_raw_d2 toks b hr ih',
+      parse_class_def := parse_class_def_d2 toks b hr ih',
+      parse_class_def_raw := parse_class_def_raw_d2 toks b hr ih' }
 
 @[step]
 theorem parse_block_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
@@ -284,6 +288,34 @@ theorem parse_finally_block_total (toks : alloc.vec.Vec token.Token) (b : Usize)
     (hp : pos.val ≤ toks.val.length) :
     compound.parse_finally_block src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ :=
   (allD2 toks hr b.val b rfl).parse_finally_block src s pos hg hp
+
+@[step]
+theorem parse_function_def_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    definition.parse_function_def src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  (allD2 toks hr b.val b rfl).parse_function_def src s pos hg hp
+
+@[step]
+theorem parse_function_def_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    definition.parse_function_def_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  (allD2 toks hr b.val b rfl).parse_function_def_raw src s pos hg hp
+
+@[step]
+theorem parse_class_def_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    definition.parse_class_def src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  (allD2 toks hr b.val b rfl).parse_class_def src s pos hg hp
+
+@[step]
+theorem parse_class_def_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
+    (s : Parser) (pos : Usize) (hg : Good toks s) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    definition.parse_class_def_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ :=
+  (allD2 toks hr b.val b rfl).parse_class_def_raw src s pos hg hp
 
 @[step]
 theorem parse_compound_stmt_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
