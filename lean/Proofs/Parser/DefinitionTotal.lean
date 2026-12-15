@@ -88,6 +88,7 @@ theorem function_with_decorators_total (toks : alloc.vec.Vec token.Token) (b : U
     definition.function_with_decorators src s pos b decorators ⦃ r s' =>
       Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold definition.function_with_decorators
+  have hD : AllD toks b := allD toks hr b.val b rfl
   auto_total
 
 @[step]

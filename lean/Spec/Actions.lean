@@ -83,6 +83,9 @@ inductive Node where
   | asyncFunctionDef (ident : Span) (args : Node) (body decorators : List Node) (returns : Option Node)
       (typeParams : List Node) (span : Span)
   | classDef (ident : Span) (bases keywords body decorators typeParams : List Node) (span : Span)
+  | typeVar (ident : Span) (bound default : Option Node) (span : Span)
+  | typeVarTuple (ident : Span) (default : Option Node) (span : Span)
+  | paramSpec (ident : Span) (default : Option Node) (span : Span)
 
 inductive Value where
   | node (n : Node)
@@ -1094,6 +1097,20 @@ def assertStmtAction (sp : Span) : PTree Value → Value
     .node (.assertStmt a (some b) sp)
   | _ => .none
 
+def typeParamsAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.nodes ns), .tok _]) => .nodes ns
+  | _ => .none
+
+def typeParamAction (toks : List Tok) (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok i, b, d]) => .node (.typeVar (tokSpan toks i) (optNode b) (optNode d) sp)
+  | .alt 1 (.seq [.tok _, .tok i, d]) => .node (.typeVarTuple (tokSpan toks i) (optNode d) sp)
+  | .alt 2 (.seq [.tok _, .tok i, d]) => .node (.paramSpec (tokSpan toks i) (optNode d) sp)
+  | _ => .none
+
+def typeParamDefaultAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node e)]) => .node e
+  | _ => .none
+
 def typeAliasAction (toks : List Tok) (sp : Span) : PTree Value → Value
   | .alt 0 (.seq [.tok _, .tok i, .opt none, .tok _, .val (.node b)]) =>
     .node (.typeAlias (.name .Store (tokSpan toks i)) [] b sp)
@@ -1450,6 +1467,11 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .dotted_as_names => importFromAsNamesAction t
   | .dotted_as_name => dottedAsNameAction toks sp t
   | .dotted_name => dottedNameAction sp t
+  | .type_params => typeParamsAction t
+  | .type_param_seq => starNamedExpressionsAction t
+  | .type_param => typeParamAction toks sp t
+  | .type_param_bound | .type_param_default | .type_param_starred_default =>
+    typeParamDefaultAction t
   | .compound_stmt => compoundStmtAction t
   | .block => blockAction t
   | .decorators => decoratorsAction t
@@ -1476,8 +1498,7 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .group_pattern | .sequence_pattern | .open_sequence_pattern | .maybe_sequence_pattern
   | .maybe_star_pattern | .star_pattern | .mapping_pattern | .items_pattern
   | .key_value_pattern | .double_star_pattern | .class_pattern | .positional_patterns
-  | .keyword_patterns | .keyword_pattern | .type_params | .type_param_seq
-  | .type_param | .type_param_bound | .type_param_default | .type_param_starred_default => .none
+  | .keyword_patterns | .keyword_pattern => .none
   | .func_type_comment => .none
 
 theorem Rule.advances_body (r : Rule) (h : Rule.advances r = true) :

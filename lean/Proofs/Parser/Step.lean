@@ -247,6 +247,12 @@ def rank : Spec.Rule → Nat
   | .del_t_atom => 22
   | .star_atom => 22
   | .t_lookahead => 20
+  | .type_params => 23
+  | .type_param_seq => 22
+  | .type_param => 21
+  | .type_param_bound => 21
+  | .type_param_default => 21
+  | .type_param_starred_default => 21
   | .augassign => 20
   | _ => 100
 

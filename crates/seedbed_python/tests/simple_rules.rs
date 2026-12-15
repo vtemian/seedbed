@@ -266,7 +266,11 @@ mod tests {
         assert_eq!(shape("type X\n", StatementRule::TypeAlias), None);
         assert_eq!(shape("type X =\n", StatementRule::TypeAlias), None);
         assert_eq!(shape("typed X = 1\n", StatementRule::TypeAlias), None);
-        assert_eq!(shape("type X[T] = int\n", StatementRule::TypeAlias), None);
+        assert_eq!(
+            shape("type X[T] = int\n", StatementRule::TypeAlias),
+            Some("TypeAlias Store params=1 0..15 end 15".into())
+        );
+        assert_eq!(shape("type X[] = int\n", StatementRule::TypeAlias), None);
     }
 
     #[test]

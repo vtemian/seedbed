@@ -131,6 +131,7 @@ enum Separated {
     CommaDottedAsName,
     CommaImportFromAsName,
     CommaWithItem,
+    CommaTypeParam,
 }
 
 pub enum RuleValue {
@@ -655,7 +656,8 @@ fn separator(which: Separated) -> TokenKind {
         | Separated::CommaArgument
         | Separated::CommaDottedAsName
         | Separated::CommaImportFromAsName
-        | Separated::CommaWithItem => TokenKind::Comma,
+        | Separated::CommaWithItem
+        | Separated::CommaTypeParam => TokenKind::Comma,
     }
 }
 
@@ -685,6 +687,7 @@ fn separated_item(
             import::parse_import_from_as_name(source, state, next, budget)
         }
         Separated::CommaWithItem => compound::parse_with_item(source, state, next, budget),
+        Separated::CommaTypeParam => type_param::parse_type_param(source, state, next, budget),
     }
 }
 
@@ -1644,6 +1647,27 @@ mod tests {
             ("class C(", "(", "x", ")", "): pass", 38),
             ("class C(", "f(", "x", ")", "): pass", 45),
             ("class C(k=", "(", "x", ")", "): pass", 38),
+        ];
+        for (pre, open, mid, close, post, accepted) in shapes {
+            let parts = [pre, open, mid, close, post];
+            assert_eq!(outcome(&wrapped(parts, accepted)), "ok");
+            assert_eq!(outcome(&wrapped(parts, accepted + 1)), "too deep");
+        }
+    }
+
+    #[test]
+    fn deepest_accepted_type_parameter_chains_fit_a_default_thread() {
+        let shapes = [
+            ("def f[T: ", "(", "x", ")", "](): pass", 38),
+            ("def f[T = ", "(", "x", ")", "](): pass", 38),
+            ("def f[*Ts = *", "(", "x", ")", "](): pass", 38),
+            ("def f[**P = ", "(", "x", ")", "](): pass", 38),
+            ("class C[T: ", "(", "x", ")", "]: pass", 38),
+            ("type X[T: ", "(", "x", ")", "] = int", 38),
+            ("type X[T] = ", "(", "x", ")", "", 38),
+            ("def f[T: ", "f(", "x", ")", "](): pass", 45),
+            ("def f[T: ", "lambda: ", "x", "", "](): pass", 386),
+            ("def f[T: ", "[", "x", "]", "](): pass", 36),
         ];
         for (pre, open, mid, close, post, accepted) in shapes {
             let parts = [pre, open, mid, close, post];
