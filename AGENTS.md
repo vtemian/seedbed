@@ -529,8 +529,10 @@ Left as documented differences, none of which the pass can refuse:
 - `\N{name}` is checked for its structure only: `'\N{foo}'` is accepted here and refused by CPython,
   because the lookup needs the Unicode name database, which a `no_std` crate with no dependency
   does not have.
-- Non-ASCII names are not refused in a conversion (`f'{x!ｒ}'`, fullwidth `r`) or as a `__future__`
-  module or feature name: CPython normalises names with NFKC first, and the pass does not.
+- Non-ASCII names are not refused in a conversion (`f'{x!ｒ}'`, fullwidth `r`, which CPython accepts)
+  or as a `__future__` module or feature name: CPython normalises names with NFKC first, and the pass
+  does not, so every non-ASCII name is accepted, including ones CPython refuses (`f'{x!é}'`,
+  `from __future__ import é`).
 - `barry_as_FLUFL`: `from __future__ import barry_as_FLUFL` is accepted as a feature, but it does
   not switch the `<>` check; `<>` stays refused and `!=` stays accepted. seedbed does not support
   `barry_as_FLUFL` by design.
@@ -1917,10 +1919,10 @@ Batch 72 (the check pass, parts 1 to 9): `check.rs` is new (1150 lines outside t
 specification is `lean/Spec/Checks.lean` (293 lines) and four example files (273 lines, 186 checks); the
 proofs are 45 files `lean/Proofs/Check*.lean` (5231 lines, the biggest `CheckComplexSem` and `CheckInt` at
 290 and 269, `CheckedFile`, `CheckedFileChain` and `CheckedFileTokenize` hold `CheckedAgrees`, `check_correct`,
-`parse_checked_correct` and `tokenize_then_parse_checked_correct`). `theorems.txt` gained the twelve
-names of Check pass. No statement of an existing theorem changed and `parse` is untouched; `MAX_DEPTH`
+`parse_checked_correct` and `tokenize_then_parse_checked_correct`). `theorems.txt` gained 45
+names. No statement of an existing theorem changed and `parse` is untouched; `MAX_DEPTH`
 is unchanged because the pass has no recursion. Fixtures: 120 under `resources/reject/checks` and 143
-under `resources/ast/checks`. `make ast`: 1921 fixtures match `ast.parse`, 879 refused by both;
+under `resources/ast/checks`. `make ast`: 1897 fixtures match `ast.parse`, 868 refused by both;
 `make corpus-ast`: 1863 match, 4 refused by both, 3 refused by design (not UTF-8), 0 different.
 Differential runs of `ast.parse` against `parse_checked` (release build): 36075 mutated programs of the
 stdlib and the fixtures (three seeds, 15 percent of the mutations replace a string with one of a list of string
