@@ -8,13 +8,13 @@ namespace seedbed_python.parser
 
 theorem arg_means (l : View) (id : tree.NodeId) (arg : text.TextRange) (range : text.TextRange)
     (hid : id.val = l.nodes.length) :
-    Means (l.push ⟨.Arg ⟨arg, none, none⟩, range⟩) id (.arg (specSpan range)) := by
+    Means (l.push ⟨.Arg ⟨arg, none, none⟩, range⟩) id (.arg none (specSpan range)) := by
   refine ⟨1, ?_⟩
   simp [meaning, View.push, hid]
 
 def addArgProd : ProdFn := fun _ s pos => action.add_arg s pos
 
-theorem add_arg_prod : ∀ toks, ProdSpec toks (fun sp => .arg sp) addArgProd := by
+theorem add_arg_prod : ∀ toks, ProdSpec toks (fun sp => .arg none sp) addArgProd := by
   intro toks hr src s pos hp hg
   unfold addArgProd action.add_arg
   have ht := hg.1
@@ -52,7 +52,7 @@ theorem lambda_param_not_leftRec (st : Spec.Stubs) :
 
 theorem lambda_param_action (st : Spec.Stubs) (toks : List Spec.Tok) (p q k : Nat) :
     (Spec.grammar st).action src toks .lambda_param p q (.alt 0 (.seq [.tok k])) =
-      .node (.arg (Spec.extra toks p q)) := by
+      .node (.arg none (Spec.extra toks p q)) := by
   simp [grammar_action, Spec.Rule.isStub, Spec.Rule.written, Spec.spineAction, Spec.lambdaParamAction]
 
 theorem lambda_param_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -66,7 +66,7 @@ theorem lambda_param_raw_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Toke
   · rw [chain_run st _ _ .lambda_param pos.val [] (.seq [.tok .Name]) (lambda_param_not_leftRec st)
       (lambda_param_body st) n]
     rfl
-  · refine ⟨.arg (specSpan (toks.val[pos.val]).range), ?_, hm'⟩
+  · refine ⟨.arg none (specSpan (toks.val[pos.val]).range), ?_, hm'⟩
     rw [he', lambda_param_action, extra_tok toks pos.val hp (by simp [hk, Spec.isLayoutKind])]
 
 theorem parse_lambda_param_step (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)

@@ -1,5 +1,6 @@
 import Proofs.Parser.Ahead
 import Proofs.Parser.Lookahead
+import Proofs.Parser.ParamFollow
 import Proofs.Parser.LambdaBase
 open Aeneas Aeneas.Std Result
 
@@ -60,35 +61,35 @@ theorem follow_width_exact (follow : lambda.Follow) :
     lambda.Follow.width follow ⦃ w => w.val = followEnd follow 0 ⦄ := by
   cases follow <;> simp [lambda.Follow.width, followEnd]
 
-def thenFn (fN : RuleFn) (follow : lambda.Follow) : RuleFn := fun src s pos x => do
-  let (r, s1) ← fN src s pos x
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    match val with
-    | none =>
-      let r1 ← no_match tree.NodeId
-      ok (r1, s1)
-    | some param =>
-      let b ← lambda.follows s1 param.«end» follow
-      if b
-      then
-        let i ← lambda.Follow.width follow
-        let i1 ← param.«end» + i
-        let r1 ← matched param.value i1
-        ok (r1, s1)
-      else
-        let r1 ← no_match tree.NodeId
-        ok (r1, s1)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
-    ok (r1, s1)
+def followWidth : lambda.Follow → Nat
+  | .Comma => 1
+  | .Colon => 0
+
+def lambdaKit : FollowKit where
+  F := lambda.Follow
+  follows := lambda.follows
+  width := lambda.Follow.width
+  kind := followKind
+  pegs := fun f => [followPeg f]
+  tails := fun f e => [followTail f e]
+  w := followWidth
+  w_le := fun f => by cases f <;> simp [followWidth]
+  w_layout := fun f h => by cases f <;> simp_all [followWidth, followKind, Spec.isLayoutKind]
+  follows_exact := follows_exact
+  width_exact := fun f => by cases f <;> simp [lambda.Follow.width, followWidth]
+  pegs_exec := fun st src toks n acc p f => by
+    cases f
+    · by_cases h : Spec.kindAt toks p = some .Comma <;>
+        simp [SQ, Spec.execSeq, Spec.exec, followPeg, followKind, followTail, followWidth, h]
+    · by_cases h : Spec.kindAt toks p = some .Colon <;>
+        simp [SQ, Spec.execSeq, Spec.exec, followPeg, followKind, followTail, followWidth, h,
+          Spec.aheadRes]
+
+def thenFn (fN : RuleFn) (follow : lambda.Follow) : RuleFn := thenK lambdaKit fN follow
 
 theorem param_then_eq (src : Slice U8) (s : Parser) (pos b : Usize) (follow : lambda.Follow) :
     lambda.param_then src s pos b follow = thenFn lambda.parse_lambda_param follow src s pos b := by
-  unfold lambda.param_then thenFn
+  unfold lambda.param_then thenFn thenK
   rfl
 
 theorem then_follow_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -99,81 +100,7 @@ theorem then_follow_alt (st : Spec.Stubs) (toks : alloc.vec.Vec token.Token) (sr
     (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2) (hT : RuleSpec st toks src N fN y) :
     AltSpec st toks src seeds pos (thenFn fN follow) y
       (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.ref N, followPeg follow])) f
-      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) := by
-  intro s hg hml hm hms
-  have hF : (fun n => cx st (specSrc src) (specToks toks) pos.val n (.seq [.ref N, followPeg follow])) =
-      fun n => (Spec.run (Spec.grammar st) (specSrc src) (specToks toks) n [] pos.val N).bind
-        (followK (specToks toks) follow) := funext (fun n => follow_eq st _ _ pos.val n N follow)
-  rw [hF]
-  unfold thenFn
-  step with hT seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
-  obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-  have hAg := agrees_fuel_le st _ _ N _ _ hf _ g6
-  have hAA := agree_of_agrees hAg (Q := fun _ _ => True) (fun _ _ _ => trivial)
-  step as ⟨cf, hcf⟩
-  cases cf with
-  | Break residual =>
-    cases residual with
-    | Ok y => exact nomatch y
-    | Err e =>
-      simp only [unbranch] at hcf
-      subst hcf
-      step*
-      subst_vars
-      refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
-      cases e with
-      | InvalidSyntax _ => exact eventually_bind hAA (eventually_const (fun _ => rfl))
-      | TooDeep o =>
-        show ((Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] pos.val N).bind _) = none
-        rw [show Spec.run (Spec.grammar st) (specSrc src) (specToks toks) f [] pos.val N = none from hAA]
-        rfl
-      | TooLarge => exact hAA
-  | Continue val =>
-    simp only [unbranch] at hcf
-    subst hcf
-    cases val with
-    | none =>
-      simp only []
-      step*
-      obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, eventually_bind hAA (eventually_const (fun _ => rfl))⟩
-    | some hit =>
-      simp only []
-      obtain ⟨v, hsa, hmv⟩ := g6
-      have hev := ev_run hsa
-      step with follows_exact s1 hit.«end» follow as ⟨bb, hbb⟩
-      split
-      · rename_i hb
-        obtain ⟨hlt, hkk⟩ := hbb.mp hb
-        have hk' := kindAt_of_at _ s1 hit.«end».val (followKind follow) g1.1 hlt hkk
-        have hlt' : hit.«end».val < toks.val.length := by rw [← g1.1]; exact hlt
-        step with follow_width_exact follow as ⟨w, hw⟩
-        have hw1 : w.val ≤ 1 := by rw [hw]; cases follow <;> simp [followEnd]
-        step as ⟨i1, hi1⟩
-        step as ⟨r1, hr1⟩
-        subst hr1
-        have hpe : pos.val ≤ hit.«end».val := g3.1
-        have hi1' : i1.val = followEnd follow hit.«end».val := by
-          rw [hi1, hw]; cases follow <;> simp [followEnd]
-        refine ⟨g1, g2, ⟨by rw [hi1']; cases follow <;> simp [followEnd] <;> scalar_tac,
-          by rw [hi1']; cases follow <;> simp [followEnd] <;> scalar_tac, g3.2.2⟩, ?_, ⟨g5, g7⟩,
-          .seq [.val (.node v), followTail follow hit.«end».val], ?_, ⟨v, hact _ _ v, hmv⟩⟩
-        · unfold Solid
-          simp only [hi1']
-          cases follow
-          · refine ⟨by simp [followEnd], by simp [followEnd]; scalar_tac, ?_⟩
-            simp only [followEnd, Nat.add_sub_cancel]
-            have ht1 : s1.tokens = toks := g1.1
-            have hkk' : (toks.val[hit.«end».val]'hlt').kind = .Comma := by simpa [ht1, followKind] using hkk
-            simp [hkk', Spec.isLayoutKind]
-          · exact g4
-        · rw [hi1']
-          exact eventually_bind hev (eventually_const (fun n => by simp [resOf, followK, hk']))
-      · rename_i hb
-        have hk' := kindAt_of_not_at _ s1 hit.«end».val (followKind follow) g1.1 (fun h => hb (hbb.mpr h))
-        step*
-        obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, eventually_bind hev (eventually_const (fun n => by
-          simp [resOf, followK, hk']))⟩
+      (fun nodes t hit => ActQ st (specSrc src) (specToks toks) R pos.val nodes (.alt i t) hit) :=
+  then_follow_alt_k lambdaKit st toks src seeds R N i fN follow pos y hact f hfit he hp hf hT
 
 end seedbed_python.parser

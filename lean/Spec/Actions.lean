@@ -61,7 +61,7 @@ inductive Node where
   | ext (kind : String) (children : List Node) (span : Span)
   | formatted (value : Node) (conversion : Nat) (format : Option Node) (span : Span)
   | interpolation (value : Node) (conversion : Nat) (format : Option Node) (span : Span)
-  | arg (span : Span)
+  | arg (annotation : Option Node) (span : Span)
   | arguments (posonly args : List Node) (vararg : Option Node) (kwonly : List Node)
       (kwDefaults : List (Option Node)) (kwarg : Option Node) (defaults : List Node) (span : Span)
   | lambda (args body : Node) (span : Span)
@@ -873,11 +873,56 @@ def lambdaParamMaybeDefaultAction : PTree Value → Value
   | _ => .none
 
 def lambdaParamAction (sp : Span) : PTree Value → Value
-  | .alt 0 (.seq [.tok _]) => .node (.arg sp)
+  | .alt 0 (.seq [.tok _]) => .node (.arg none sp)
   | _ => .none
 
 def lambdaParamsAction : PTree Value → Value
   | .alt 0 (.seq [.val v]) => v
+  | _ => .none
+
+def paramSlashNoDefaultAction : PTree Value → Value
+  | .alt 0 (.seq [.list a, .tok _, .tok _]) => .nodes (nodesOf a)
+  | .alt 1 (.seq [.list a, .tok _, .empty]) => .nodes (nodesOf a)
+  | _ => .none
+
+def paramSlashWithDefaultAction : PTree Value → Value
+  | .alt 0 (.seq [.list a, .list b, .tok _, .tok _]) => .slashDefaults (nodesOf a) (pairsOf b)
+  | .alt 1 (.seq [.list a, .list b, .tok _, .empty]) => .slashDefaults (nodesOf a) (pairsOf b)
+  | _ => .none
+
+def starEtcAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node a), .list b, k]) => .starEtc (some a) (pairsOf b) (optNode k)
+  | .alt 1 (.seq [.tok _, .val (.node a), .list b, k]) => .starEtc (some a) (pairsOf b) (optNode k)
+  | .alt 2 (.seq [.tok _, .tok _, .list b, k]) => .starEtc none (pairsOf b) (optNode k)
+  | .alt 3 (.seq [.val (.node k)]) => .starEtc none [] (some k)
+  | _ => .none
+
+def paramNoDefaultAction : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .tok _, .opt none]) => .node a
+  | .alt 1 (.seq [.val (.node a), .opt none, .empty]) => .node a
+  | _ => .none
+
+def paramWithDefaultAction : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), .val (.node d), .tok _, .opt none]) => .param a (some d)
+  | .alt 1 (.seq [.val (.node a), .val (.node d), .opt none, .empty]) => .param a (some d)
+  | _ => .none
+
+def paramMaybeDefaultAction : PTree Value → Value
+  | .alt 0 (.seq [.val (.node a), d, .tok _, .opt none]) => .param a (optNode d)
+  | .alt 1 (.seq [.val (.node a), d, .opt none, .empty]) => .param a (optNode d)
+  | _ => .none
+
+def paramAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .opt none]) => .node (.arg none sp)
+  | .alt 0 (.seq [.tok _, .opt (some (.val (.node a)))]) => .node (.arg (some a) sp)
+  | _ => .none
+
+def paramStarAnnotationAction (sp : Span) : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node a)]) => .node (.arg (some a) sp)
+  | _ => .none
+
+def annotationAction : PTree Value → Value
+  | .alt 0 (.seq [.tok _, .val (.node e)]) => .node e
   | _ => .none
 
 def defaultAction : PTree Value → Value
@@ -1309,6 +1354,18 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .lambda_param_with_default => lambdaParamWithDefaultAction t
   | .lambda_param_maybe_default => lambdaParamMaybeDefaultAction t
   | .lambda_param => lambdaParamAction sp t
+  | .params => lambdaParamsAction t
+  | .parameters => lambdaParametersAction sp t
+  | .slash_no_default => paramSlashNoDefaultAction t
+  | .slash_with_default => paramSlashWithDefaultAction t
+  | .star_etc => starEtcAction t
+  | .kwds => lambdaKwdsAction t
+  | .param_no_default | .param_no_default_star_annotation => paramNoDefaultAction t
+  | .param_with_default => paramWithDefaultAction t
+  | .param_maybe_default => paramMaybeDefaultAction t
+  | .param => paramAction sp t
+  | .param_star_annotation => paramStarAnnotationAction sp t
+  | .annotation | .star_annotation => annotationAction t
   | .default => defaultAction t
   | .star_targets => starTargetsAction sp t
   | .star_targets_list_seq => starTargetsListSeqAction t
@@ -1357,10 +1414,7 @@ def spineAction (src : List Nat) (toks : List Tok) (r : Rule) (p q : Nat) (t : P
   | .except_block => exceptBlockAction toks sp t
   | .except_star_block => exceptStarBlockAction toks sp t
   | .finally_block => finallyBlockAction t
-  | .class_def | .class_def_raw | .function_def | .function_def_raw | .params
-  | .parameters | .slash_no_default | .slash_with_default | .star_etc | .kwds
-  | .param_no_default | .param_no_default_star_annotation | .param_with_default
-  | .param_maybe_default | .param | .param_star_annotation | .annotation | .star_annotation
+  | .class_def | .class_def_raw | .function_def | .function_def_raw
   | .match_stmt
   | .subject_expr | .case_block | .guard | .patterns | .pattern | .as_pattern | .or_pattern
   | .closed_pattern | .literal_pattern | .literal_expr | .complex_number | .signed_number

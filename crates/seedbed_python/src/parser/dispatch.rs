@@ -498,13 +498,15 @@ impl ParameterRule {
         match self {
             Self::Params => from_node(parameter::parse_params(source, state, pos, budget)),
             Self::Parameters => from_node(parameter::parse_parameters(source, state, pos, budget)),
-            Self::SlashNoDefault => from_node(parameter::parse_slash_no_default(
+            Self::SlashNoDefault => from_nodes(parameter::parse_slash_no_default(
                 source, state, pos, budget,
             )),
-            Self::SlashWithDefault => from_node(parameter::parse_slash_with_default(
+            Self::SlashWithDefault => from_slash_defaults(parameter::parse_slash_with_default(
                 source, state, pos, budget,
             )),
-            Self::StarEtc => from_node(parameter::parse_star_etc(source, state, pos, budget)),
+            Self::StarEtc => {
+                from_star_parameters(parameter::parse_star_etc(source, state, pos, budget))
+            }
             Self::Kwds => from_node(parameter::parse_kwds(source, state, pos, budget)),
             Self::ParamNoDefault => from_node(parameter::parse_param_no_default(
                 source, state, pos, budget,
@@ -512,10 +514,10 @@ impl ParameterRule {
             Self::ParamNoDefaultStarAnnotation => from_node(
                 parameter::parse_param_no_default_star_annotation(source, state, pos, budget),
             ),
-            Self::ParamWithDefault => from_node(parameter::parse_param_with_default(
+            Self::ParamWithDefault => from_parameter(parameter::parse_param_with_default(
                 source, state, pos, budget,
             )),
-            Self::ParamMaybeDefault => from_node(parameter::parse_param_maybe_default(
+            Self::ParamMaybeDefault => from_parameter(parameter::parse_param_maybe_default(
                 source, state, pos, budget,
             )),
             Self::Param => from_node(parameter::parse_param(source, state, pos, budget)),

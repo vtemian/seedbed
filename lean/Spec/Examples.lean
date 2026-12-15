@@ -141,7 +141,7 @@ example : (match check "lambda: x" [(.KwLambda, 0, 6), (.Colon, 6, 7), (.Name, 8
   decide +kernel
 
 example : (match check "lambda x: x" [(.KwLambda, 0, 6), (.Name, 7, 8), (.Colon, 8, 9), (.Name, 10, 11), (.Newline, 11, 11), (.EndOfFile, 11, 11)] with
-    | some (.matched (.node (.module [.expr (.lambda (.arguments [] [.arg ⟨7, 8⟩] none [] [] none [] ⟨7, 8⟩)
+    | some (.matched (.node (.module [.expr (.lambda (.arguments [] [.arg none ⟨7, 8⟩] none [] [] none [] ⟨7, 8⟩)
         (.name .Load ⟨10, 11⟩) ⟨0, 11⟩) ⟨0, 11⟩])) 6) => true
     | _ => false) = true := by
   decide +kernel

@@ -1,5 +1,6 @@
 import Proofs.Parser.Entry
 import Proofs.Parser.LambdaBase
+import Proofs.Parser.ParameterTotal
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
