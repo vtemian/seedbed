@@ -625,15 +625,15 @@ structure token.Token where
   range : text.TextRange
 
 /-- [seedbed_python::parser::MemoSlot]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 91:0-94:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 89:0-92:1 -/
 structure parser.MemoSlot where
   node : tree.NodeId
   «end» : Std.U32
 
 /-- [seedbed_python::parser::MemoRow]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 103:0-105:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 101:0-103:1 -/
 structure parser.MemoRow where
-  slots : Array parser.MemoSlot 16#usize
+  slots : Array parser.MemoSlot 14#usize
 
 /-- [seedbed_python::parser::Parser]
     Source: 'crates/seedbed_python/src/parser.rs', lines 29:0-33:1 -/
@@ -664,7 +664,7 @@ structure parser.Sequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::Separated]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 108:0-121:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 106:0-119:1 -/
 @[discriminant isize]
 inductive parser.Separated where
 | CommaStarExpression : parser.Separated
@@ -681,7 +681,7 @@ inductive parser.Separated where
 | VbarClosedPattern : parser.Separated
 
 /-- [seedbed_python::parser::Memoized]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 71:0-88:1 -/
+    Source: 'crates/seedbed_python/src/parser.rs', lines 71:0-86:1 -/
 @[discriminant isize]
 inductive parser.Memoized where
 | Disjunction : parser.Memoized
@@ -694,12 +694,10 @@ inductive parser.Memoized where
 | StarTarget : parser.Memoized
 | TargetWithStarAtom : parser.Memoized
 | TPrimary : parser.Memoized
-| Tstring : parser.Memoized
 | DelTarget : parser.Memoized
 | DottedName : parser.Memoized
 | ClosedPattern : parser.Memoized
 | Attr : parser.Memoized
-| StarPattern : parser.Memoized
 
 /-- [seedbed_python::parser::Memo]
     Source: 'crates/seedbed_python/src/parser.rs', lines 64:0-68:1 -/
@@ -863,7 +861,7 @@ structure parser.lambda.PairSequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::expression::BinaryLevel]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 602:0-609:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 605:0-612:1 -/
 @[discriminant isize]
 inductive parser.expression.BinaryLevel where
 | BitwiseOr : parser.expression.BinaryLevel
@@ -874,7 +872,7 @@ inductive parser.expression.BinaryLevel where
 | Term : parser.expression.BinaryLevel
 
 /-- [seedbed_python::parser::expression::Compare]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 515:0-526:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 518:0-529:1 -/
 @[discriminant isize]
 inductive parser.expression.Compare where
 | Eq : parser.expression.Compare
@@ -1453,7 +1451,7 @@ inductive parser.dispatch.Rule where
 | TypeParam : parser.dispatch.TypeParamRule → parser.dispatch.Rule
 
 /-- [seedbed_python::parser::RuleValue]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 123:0-135:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 121:0-133:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.RuleValue where
@@ -1476,7 +1474,7 @@ inductive parser.RuleValue where
 | Operator : tree.Operator → parser.RuleValue
 
 /-- [seedbed_python::parser::RuleMatch]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 137:0-141:1
+    Source: 'crates/seedbed_python/src/parser.rs', lines 135:0-139:1
     Visibility: public -/
 structure parser.RuleMatch where
   tree : tree.Tree

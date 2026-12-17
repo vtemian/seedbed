@@ -385,8 +385,8 @@ belong to a later file of the table).
   written in full, and so are the six `tstring` rules (`tstring`, `tstring_middle`,
   `tstring_replacement_field`, `tstring_full_format_spec`, `tstring_format_spec`,
   `tstring_format_spec_replacement_field`); `strings`' third alternative repeats `tstring` and
-  calls `_PyPegen_concatenate_tstrings` (`template_strings`, `concatenate_tstrings`). `strings` and
-  `tstring` are memoised (`Memoized::Strings`, `Memoized::Tstring`). A replacement field of a
+  calls `_PyPegen_concatenate_tstrings` (`template_strings`, `concatenate_tstrings`). `strings`
+  memoises the complete run, including any repeated `tstring` calls. A replacement field of a
   t-string is an `Interpolation` node (`value`, `str` the range of the expression text, from after the `{` to the end of the last token of the
   expression, or to just after the last backslash continuation (outside a comment) between that token and the
   token that ends the expression (`=`'s successor, `!`, `:` or `}`), `=` included then, as CPython does,
@@ -731,11 +731,13 @@ type Step<T> = Result<Option<Hit<T>>, ParseError>;
 `T` is `NodeId`, or `Vec<NodeId>` for `statements`, `statement` and `simple_stmts`, whose CPython
 actions return a list; their correctness statement is `ListSpec` (see Proof template). `state.tokens` holds the significant tokens only (no `Comment`, no
 `NonLogicalNewline`), `state.arena` is the `Tree` being built, and `state.memo` has one `MemoRow` per
-significant token. `empty_memo` clones one empty row to fill the vector. Each row has 16 eight-byte
+significant token. `empty_memo` clones one empty row to fill the vector. Each row has 14 eight-byte
 `MemoSlot`s, indexed by `memo_index`. Each slot holds a `NodeId` and a `u32` end position.
 `u32::MAX` means `Unknown`, and `u32::MAX - 1` means `NoMatch`. The existing `MAX_TOKENS`
 limit keeps both values above every valid end position. `row_get` decodes the slot into a
-`Memo`, and `row_put` updates one slot in place. Keep the 128-byte `MemoRow` non-`Copy`.
+`Memo`, and `row_put` updates one slot in place. Keep the 112-byte `MemoRow` non-`Copy`.
+The node arena reserves one slot per significant token plus one per eight tokens.
+This extra capacity reduces reallocations on files with more nodes than tokens.
 
 The per-rule entry point is the target for per-rule tests and keeps every `parse_<rule>` alive,
 so no `expect(dead_code)` is needed:
@@ -1065,12 +1067,20 @@ starters include `Name` for soft keywords and `Star` for unpacking. With at most
 room for the original depth checks. For example, `pass` needs 19 units here
 because the parser first tries to read an expression.
 
-`expression_raw` calls `parse_atom` directly for a name, number, boolean or `None`
-followed by a comma, logical newline, colon or closing bracket. The full path
-through the precedence rules to `atom` takes 16 units of budget, so a smaller
-budget still goes through `expression_full`. The enclosing `expression` remains
-memoised. Keep the `bitwise_or` cache for starred expressions, where reusing a
-match can determine whether a deeply nested input fits the budget.
+`parse_assignment` and `repeat_assigned_target` first look for a logical newline
+within 16 tokens. If there is no colon, `=` or augmented assignment operator before
+that newline, the parser skips trying a target. Otherwise it follows the grammar.
+The scan stops after 16 tokens of lookahead to bound the work on long chains.
+With at most 600 units of budget left, the parser still tries the targets so that
+deeply nested inputs retain the original depth checks and memo entries.
+
+`expression_raw` tries `parse_primary` directly unless the next token is `await`,
+`not`, `+`, `-` or `~`, or fewer than 16 units of budget remain. It deducts the
+14 units that the full precedence rules would spend before calling `parse_primary`.
+A comma, logical newline, colon or closing bracket ends the expression. For other
+tokens, `expression_full` reuses the memoised primary and handles operators and
+conditional expressions. Keep the `bitwise_or` cache for starred expressions,
+where reusing a match can determine whether a deeply nested input fits the budget.
 
 The compiler inlines `memoized` and `memo_dispatch` so a caller with a fixed
 `Memoized` variant can read a fixed slot and call the rule directly on a miss.
@@ -1080,10 +1090,10 @@ A new rule that stores a result or grows a seed in the memo table adds a `Memoiz
 Keep indices in declaration order. `lean/Proofs/Parser/MemoRow.lean` proves that they agree with
 the constructor indices, are distinct and fit in the row. Add the `specRule` arm in
 `lean/Proofs/Parser/Bridge.lean` and update `rank`. `Spec.Rule.memoised` and `Spec.Rule.leftRecursive` are generated from `python.gram`
-(see The grammar in Lean). The Rust parser skips caching for seven reachable rules marked
+(see The grammar in Lean). The Rust parser skips caching for nine reachable rules marked
 `(memo)` in the grammar. They are `arguments`, `block`, `type_param`, `factor`, `await_primary`,
-`conjunction` and `inversion`.
-The last four take the ordinary `descend` path and call their rule bodies directly.
+`conjunction`, `inversion`, `tstring` and `star_pattern`.
+The last six take the ordinary `descend` path and call their rule bodies directly.
 
 Every rule is written and proved, so `pending_functions.txt` and `pending_proofs.txt` are empty. They stay as files and `make grammar` still reads them: a required rule with no `parse_<rule>` function must be listed in `crates/seedbed_python/grammar/pending_functions.txt`, and a required rule with no `theorem parse_<rule>_spec` in `pending_proofs.txt`. Names are only ever removed.
 
@@ -1434,9 +1444,13 @@ action are), then the raw step, then the wrapper. Statements are in the files na
   b (fun c hc => <rule>_raw_step ...)` (`Memoised.lean`), whose `hraw` says `memo_dispatch ... M =
   raw`. See `StarExpression.lean` for `parse_star_expression_step`.
 - `ExprStart.lean` proves that the alternatives skipped in `SimpleStmt.lean` fail
-  for the given starting token. `SingleAtom.lean` proves that the atom and the full
-  expression agree for the token pairs recognised by `single_atom`. The proof in
-  `Expression.lean` combines this case with the full conditional and lambda alternatives.
+  for the given starting token. `AssignmentScan.lean` relates the bounded scan to
+  the absence of assignment operators and colons before a logical newline.
+  `AssignmentBoundary.lean` proves that the grammar then fails to match an
+  assignment or another target followed by `=`.
+- `PrimaryExpression.lean` proves when a primary is already a complete expression and
+  relates errors to the full grammar. `Expression.lean` handles the direct result
+  and the fallback to the full conditional and lambda alternatives.
 - Binary rules use `FastBinary.level_step` for direct loops and a memoised outer
   `bitwise_or`. `BinaryRound.lean` relates an operator choice to one round of the grammar.
   `BinaryLoop.lean` proves agreement and totality for the fold. `FastBinary.lean`
@@ -2103,6 +2117,33 @@ pipeline and exclude file I/O, linting and type checking.
 | Seedbed at `de672455` | 497.8 ms | 490.5 ms |
 | With faster parser dispatch | 451.3 ms | 442.0 ms |
 | Ruff and ty shared parser | 288.5 ms | 282.0 ms |
+
+A second comparison on 2026-12-17 measured the primary expression shortcut,
+the bounded assignment scan, smaller memo rows and the new arena reservation.
+The parser built 4,715,813 nodes instead of 5,733,214, a reduction of
+17.7% from avoiding temporary targets. The two versions printed identical
+trees from the root and gave the same errors across 2011 files. Memo rows
+shrank from 128 to 112 bytes. Across 5,995,805 significant tokens this saves
+95.9 MB of initialization per pass. The median peak RSS for the full corpus
+went from 118.19 to 98.49 MiB in six pairs of fresh processes.
+
+On Rust 1.96.0 median process CPU time for `parse` with preloaded tokens went
+from 297.1 to 230.3 ms (22.5% less), with lower CPU time in 12 of 12
+alternating rounds. The machine was under load and elapsed times varied
+considerably. A separate set of 12 rounds gave median elapsed times of 562.7
+and 430.2 ms for `parse` alone.
+
+The single-threaded `nightly-2026-11-25` comparison used the same 1863 accepted
+files and all 24 orders. Seedbed used less CPU than `def2108f` in 24 of 24 rounds.
+Median CPU time fell by 13.5%, from 1.56 to 1.35 times the shared parser's
+CPU time. These measurements exclude file I/O, linting and type checking.
+
+| Version | Median elapsed | Median CPU |
+| --- | ---: | ---: |
+| Seedbed at `65b6bf6f` | 2170.9 ms | 1698.5 ms |
+| Seedbed at `def2108f` | 517.3 ms | 443.3 ms |
+| With faster expressions and smaller memo rows | 452.7 ms | 383.3 ms |
+| Ruff and ty shared parser | 333.9 ms | 283.4 ms |
 
 ## Status
 

@@ -32,6 +32,7 @@ theorem allD (toks : alloc.vec.Vec token.Token) (hr : Room toks) : ∀ n (b : Us
       parse_power := parse_power_total toks b hr ih',
       parse_await_primary := parse_await_primary_total toks b hr ih',
       parse_primary := parse_primary_total toks b hr ih',
+      parse_primary_lower := fun c hc => (ih' c hc).parse_primary,
       parse_atom := parse_atom_total toks b hr ih',
       parse_group := parse_group_total toks b hr ih',
       parse_yield_expr := parse_yield_expr_total toks b hr ih',

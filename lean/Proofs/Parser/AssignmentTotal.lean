@@ -1,3 +1,4 @@
+import Proofs.Parser.AssignmentScan
 import Proofs.Parser.TargetTotal
 open Aeneas Aeneas.Std Result
 
@@ -102,6 +103,10 @@ theorem parse_assignment_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_
     (hg : Good toks s) (_hp : pos.val ≤ toks.val.length) :
     statement.parse_assignment src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold statement.parse_assignment
+  step with no_assignment_marker_spec s pos b as ⟨skip, hskip⟩
+  split
+  · auto_total
+  unfold statement.assignment_full
   step as ⟨r, hr0⟩
   cases r with
   | Ok v =>

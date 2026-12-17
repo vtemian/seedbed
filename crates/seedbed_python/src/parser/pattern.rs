@@ -847,7 +847,7 @@ pub(super) fn parse_star_pattern(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    memoized(source, state, pos, budget, Memoized::StarPattern)
+    star_pattern_raw(source, state, pos, budget)
 }
 
 pub(super) fn star_pattern_raw(

@@ -1014,7 +1014,7 @@ pub(super) fn parse_tstring(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    memoized(source, state, pos, budget, Memoized::Tstring)
+    tstring_raw(source, state, pos, budget)
 }
 
 pub(super) fn tstring_raw(

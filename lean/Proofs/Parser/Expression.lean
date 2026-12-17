@@ -1,5 +1,5 @@
 import Proofs.Parser.Cond
-import Proofs.Parser.SingleAtom
+import Proofs.Parser.PrimaryExpression
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -291,17 +291,49 @@ theorem expression_full_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
 
 theorem expression_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (x : Usize)
     (hF : RawSpec toks src .expression expression.expression_full x)
-    (hA : RuleSpec toks src .atom expression.parse_atom x) :
+    (hP : ∀ c, c.val + 14 = x.val → RuleSpec toks src .primary expression.parse_primary c) :
     RawSpec toks src .expression expression.expression_raw x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold expression.expression_raw
   step as ⟨b, hb⟩
   split
-  · obtain ⟨hx, hk, hd⟩ := hb (by assumption)
-    rw [hg.1] at hk hd
-    refine WP.spec_mono (hA seeds s pos he (hfit.lower (by decide)) hg hp hml hm hms) ?_
-    rintro ⟨r, s1⟩ ⟨h1, h2, h3, h4, h5, h6, h7⟩
-    exact ⟨h1, h2, h3, h4, h5, SingleAtom.agrees (by scalar_tac) hk hd h6, h7⟩
+  · obtain ⟨hx, hk⟩ := hb (by assumption)
+    rw [hg.1] at hk
+    step as ⟨i, hi⟩
+    step with hP i (by scalar_tac) seeds s pos he (hfit.lower (by decide)) hg hp hml hm hms
+      as ⟨r1, s1, h1⟩
+    obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
+    step as ⟨cf, hcf⟩
+    cases cf with
+    | Break residual =>
+      cases residual with
+      | Ok y => exact nomatch y
+      | Err e =>
+        simp only [unbranch] at hcf
+        subst hcf
+        step*
+        subst_vars
+        exact ⟨g1, g2, trivial, trivial, trivial, PrimaryExpression.error (by scalar_tac) hk g6, trivial⟩
+    | Continue val =>
+      simp only [unbranch] at hcf
+      subst hcf
+      have fallback : expression.expression_full src s1 pos x ⦃ r s' =>
+          RulePost toks src seeds .expression pos ((x.val + 1) / 2) s r s' ⦄ := by
+        refine WP.spec_mono (hF seeds s1 pos he hfit g1 hp (by rw [g2.1]; exact hml) g5 g7) ?_
+        rintro ⟨r, s2⟩ ⟨a1, a2, a3, a4, a5, a6, a7⟩
+        exact ⟨a1, g2.trans a2, a3, a4, a5, a6, a7⟩
+      cases val with
+      | none => exact fallback
+      | some hit =>
+        simp only []
+        step as ⟨d, hd⟩
+        split
+        · have hs := hd (by assumption)
+          rw [g1.1] at hs
+          obtain ⟨v, hv, hm⟩ := g6
+          simp only [WP.spec_ok]
+          exact ⟨g1, g2, g3, g4, g5, ⟨v, PrimaryExpression.pass hk hs hv, hm⟩, g7⟩
+        · exact fallback
   · exact hF seeds s pos he hfit hg hp hml hm hms
 
 theorem parse_expression_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -310,13 +342,13 @@ theorem parse_expression_step (toks : alloc.vec.Vec token.Token) (src : Slice U8
     (hD2 : ∀ c, c.val + 2 = b.val → RuleSpec toks src .disjunction expression.parse_disjunction c)
     (hB : ∀ c, c.val + 2 = b.val → RuleSpec toks src .disjunction expression.conditional_body c)
     (hL : ∀ c, c.val + 1 = b.val → RuleSpec toks src .lambdef expression.parse_lambdef c)
-    (hA : ∀ c, c.val + 1 = b.val → RuleSpec toks src .atom expression.parse_atom c) :
+    (hP : ∀ c, c.val + 15 = b.val → RuleSpec toks src .primary expression.parse_primary c) :
     RuleSpec toks src .expression expression.parse_expression b := by
   rw [parse_expression_eq]
   exact memo_rule_step toks src .Expression expression.expression_raw expression_dispatch_eq b
     (fun c hc => expression_raw_step toks src c
       (expression_full_step toks src hr c (fun d hd => hE d (by scalar_tac))
         (fun d hd => hD2 d (by scalar_tac)) (fun d hd => hB d (by scalar_tac)) (hL c hc))
-      (hA c hc))
+      (fun d hd => hP d (by scalar_tac)))
 
 end seedbed_python.parser

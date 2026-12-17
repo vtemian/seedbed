@@ -386,7 +386,7 @@ theorem allSpec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room t
             exact desc_rule_step toks src .disjunction expression.disjunction_raw c
               (fun d hd => disjunction_raw_step toks src hr d (ih d (by scalar_tac)).conjunction))
           (fun c h => (ih c (by scalar_tac)).lambdef)
-          (fun c h => (ih c (by scalar_tac)).atom),
+          (fun c h => (ih c (by scalar_tac)).primary),
         parse_disjunction_step toks src b hr (fun c h => (ih c (by scalar_tac)).conjunction),
         parse_conjunction_step toks src b hr (fun c h => (ih c (by scalar_tac)).inversion),
         parse_inversion_step toks src b hr (fun c h => (ih c (by scalar_tac)).inversion) (fun c h => (ih c (by scalar_tac)).comparison),

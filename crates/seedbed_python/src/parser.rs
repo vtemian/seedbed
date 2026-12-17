@@ -79,12 +79,10 @@ enum Memoized {
     StarTarget,
     TargetWithStarAtom,
     TPrimary,
-    Tstring,
     DelTarget,
     DottedName,
     ClosedPattern,
     Attr,
-    StarPattern,
 }
 
 #[derive(Clone, Copy)]
@@ -101,7 +99,7 @@ const EMPTY_SLOT: MemoSlot = MemoSlot {
 
 #[derive(Clone)]
 struct MemoRow {
-    slots: [MemoSlot; 16],
+    slots: [MemoSlot; 14],
 }
 
 #[derive(Clone, Copy)]
@@ -153,7 +151,7 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
     Ok(Parser {
         tokens: significant,
         arena: Tree {
-            nodes: Vec::with_capacity(count),
+            nodes: Vec::with_capacity(count + count / 8),
             lists: Vec::new(),
             identifiers: Vec::new(),
             optional_lists: Vec::new(),
@@ -310,7 +308,7 @@ fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
 
 fn empty_row() -> MemoRow {
     MemoRow {
-        slots: [EMPTY_SLOT; 16],
+        slots: [EMPTY_SLOT; 14],
     }
 }
 
@@ -461,12 +459,10 @@ fn memo_index(rule: Memoized) -> usize {
         Memoized::StarTarget => 7,
         Memoized::TargetWithStarAtom => 8,
         Memoized::TPrimary => 9,
-        Memoized::Tstring => 10,
-        Memoized::DelTarget => 11,
-        Memoized::DottedName => 12,
-        Memoized::ClosedPattern => 13,
-        Memoized::Attr => 14,
-        Memoized::StarPattern => 15,
+        Memoized::DelTarget => 10,
+        Memoized::DottedName => 11,
+        Memoized::ClosedPattern => 12,
+        Memoized::Attr => 13,
     }
 }
 
@@ -633,14 +629,12 @@ fn first_round(
         | Memoized::Expression
         | Memoized::Disjunction
         | Memoized::Strings
-        | Memoized::Tstring
         | Memoized::StarTarget
         | Memoized::TargetWithStarAtom
         | Memoized::DelTarget
         | Memoized::DottedName
         | Memoized::ClosedPattern
-        | Memoized::Attr
-        | Memoized::StarPattern => memo_dispatch(source, state, pos, budget, rule),
+        | Memoized::Attr => memo_dispatch(source, state, pos, budget, rule),
     }
 }
 
@@ -660,15 +654,13 @@ fn stop_growth(state: &Parser, rule: Memoized, pos: usize, end: usize) -> bool {
         | Memoized::Expression
         | Memoized::Disjunction
         | Memoized::Strings
-        | Memoized::Tstring
         | Memoized::StarTarget
         | Memoized::TargetWithStarAtom
         | Memoized::TPrimary
         | Memoized::DelTarget
         | Memoized::DottedName
         | Memoized::ClosedPattern
-        | Memoized::Attr
-        | Memoized::StarPattern => false,
+        | Memoized::Attr => false,
     }
 }
 
@@ -692,7 +684,6 @@ fn memo_dispatch(
         Memoized::BitwiseOr => expression::bitwise_or_raw(source, state, pos, budget),
         Memoized::Primary => expression::primary_raw(source, state, pos, budget),
         Memoized::Strings => string::strings_raw(source, state, pos, budget),
-        Memoized::Tstring => string::tstring_raw(source, state, pos, budget),
         Memoized::StarTarget => target::star_target_raw(source, state, pos, budget),
         Memoized::TargetWithStarAtom => {
             target::target_with_star_atom_raw(source, state, pos, budget)
@@ -702,7 +693,6 @@ fn memo_dispatch(
         Memoized::DottedName => import::dotted_name_raw(source, state, pos, budget),
         Memoized::ClosedPattern => pattern::closed_pattern_raw(source, state, pos, budget),
         Memoized::Attr => pattern::attr_raw(source, state, pos, budget),
-        Memoized::StarPattern => pattern::star_pattern_raw(source, state, pos, budget),
     }
 }
 
@@ -801,20 +791,20 @@ mod tests {
     #[test]
     fn memo_rows_keep_independent_eight_byte_slots() {
         assert_eq!(size_of::<MemoSlot>(), 8);
-        assert_eq!(size_of::<MemoRow>(), 16 * size_of::<MemoSlot>());
+        assert_eq!(size_of::<MemoRow>(), 14 * size_of::<MemoSlot>());
         let mut row = empty_row();
         assert!(matches!(row_get(&row, Memoized::SimpleStmt), Memo::Unknown));
         row_put(&mut row, Memoized::SimpleStmt, Memo::NoMatch);
         for end in [0, 1, 255, 256, 65_536, 16_777_216, MAX_TOKENS] {
             row_put(
                 &mut row,
-                Memoized::StarPattern,
+                Memoized::Attr,
                 Memo::Matched {
                     node: NodeId(u32::MAX),
                     end,
                 },
             );
-            let entry = row_get(&row, Memoized::StarPattern);
+            let entry = row_get(&row, Memoized::Attr);
             assert!(matches!(entry, Memo::Matched { node: NodeId(u32::MAX), end: n } if n == end));
             assert!(matches!(row_get(&row, Memoized::SimpleStmt), Memo::NoMatch));
             assert!(matches!(row_get(&row, Memoized::Primary), Memo::Unknown));
@@ -1195,6 +1185,59 @@ mod tests {
                 matches!(run(16), Ok(Some(hit)) if hit.end == pos + 1),
                 "{text}"
             );
+        }
+    }
+
+    #[test]
+    fn primary_expressions_continue_past_operators() {
+        for text in [
+            "f(x).items[0]",
+            "f(x).items[0] ** 2 + 1",
+            "a.b() == c and not d",
+            "a[0] if ready else g()",
+            "await f(x)",
+            "-a.b() ** 2",
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let found = super::expression::parse_expression(source, &mut state, 0, MAX_DEPTH);
+            assert!(
+                matches!(found, Ok(Some(hit)) if hit.end + 2 == state.tokens.len()),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn short_expression_statement_skips_temporary_targets() {
+        let source = b"f(x).items[0]\nvalue = 1";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        let Ok(mut state) = start_parser(&tokens) else {
+            panic!("invalid tokens");
+        };
+        let found = super::statement::parse_assignment(source, &mut state, 0, MAX_DEPTH);
+        assert!(matches!(found, Ok(None)));
+        assert!(state.arena.nodes.is_empty());
+    }
+
+    #[test]
+    fn assignment_scan_preserves_targets_and_chains() {
+        for text in [
+            "a = b = f(x).items[0]",
+            "a.b: int = 0",
+            "a.b **= 2",
+            "a[\n    i\n] += x",
+            "a.b.c.d.e.f.g.h.i = 1",
+            "x = a.b.c.d.e.f.g.h.i = 1",
+        ] {
+            assert_eq!(outcome(text), "ok", "{text}");
         }
     }
 

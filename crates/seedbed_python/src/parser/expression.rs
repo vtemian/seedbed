@@ -159,25 +159,23 @@ pub(super) fn parse_expression(
 }
 
 #[inline]
-fn single_atom(state: &Parser, pos: usize, budget: usize) -> bool {
-    if budget < 16 {
-        return false;
-    }
-    if !(at(state, pos, TokenKind::Name)
-        || at(state, pos, TokenKind::Number)
-        || at(state, pos, TokenKind::KwTrue)
-        || at(state, pos, TokenKind::KwFalse)
-        || at(state, pos, TokenKind::KwNone))
-    {
-        return false;
-    }
-    let next = pos + 1;
-    at(state, next, TokenKind::Comma)
-        || at(state, next, TokenKind::Rpar)
-        || at(state, next, TokenKind::Newline)
-        || at(state, next, TokenKind::Rbrace)
-        || at(state, next, TokenKind::Rsqb)
-        || at(state, next, TokenKind::Colon)
+fn can_try_primary(state: &Parser, pos: usize, budget: usize) -> bool {
+    budget >= 16
+        && !at(state, pos, TokenKind::KwAwait)
+        && !at(state, pos, TokenKind::KwNot)
+        && !at(state, pos, TokenKind::Plus)
+        && !at(state, pos, TokenKind::Minus)
+        && !at(state, pos, TokenKind::Tilde)
+}
+
+#[inline]
+fn ends_expression(state: &Parser, pos: usize) -> bool {
+    at(state, pos, TokenKind::Comma)
+        || at(state, pos, TokenKind::Rpar)
+        || at(state, pos, TokenKind::Newline)
+        || at(state, pos, TokenKind::Rbrace)
+        || at(state, pos, TokenKind::Rsqb)
+        || at(state, pos, TokenKind::Colon)
 }
 
 pub(super) fn expression_raw(
@@ -186,8 +184,13 @@ pub(super) fn expression_raw(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
-    if single_atom(state, pos, budget) {
-        return parse_atom(source, state, pos, budget);
+    if can_try_primary(state, pos, budget) {
+        let found = parse_primary(source, state, pos, budget - 14)?;
+        if let Some(hit) = found
+            && ends_expression(state, hit.end)
+        {
+            return Ok(Some(hit));
+        }
     }
     expression_full(source, state, pos, budget)
 }

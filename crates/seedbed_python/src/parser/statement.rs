@@ -750,12 +750,61 @@ pub(super) fn parse_augassign(
     no_match()
 }
 
+fn assignment_marker(kind: TokenKind) -> bool {
+    matches!(
+        kind,
+        TokenKind::Equal
+            | TokenKind::Colon
+            | TokenKind::PlusEqual
+            | TokenKind::MinEqual
+            | TokenKind::StarEqual
+            | TokenKind::SlashEqual
+            | TokenKind::PercentEqual
+            | TokenKind::AmperEqual
+            | TokenKind::VbarEqual
+            | TokenKind::CircumflexEqual
+            | TokenKind::LeftShiftEqual
+            | TokenKind::RightShiftEqual
+            | TokenKind::DoubleStarEqual
+            | TokenKind::DoubleSlashEqual
+            | TokenKind::AtEqual
+    )
+}
+
+fn no_assignment_marker(state: &Parser, pos: usize, budget: usize) -> bool {
+    if budget <= 600 {
+        return false;
+    }
+    let mut i = pos;
+    while i < state.tokens.len() {
+        if i - pos > 16 {
+            return false;
+        }
+        let kind = state.tokens[i].kind;
+        if kind == TokenKind::Newline {
+            return true;
+        }
+        if assignment_marker(kind) {
+            return false;
+        }
+        i += 1;
+    }
+    false
+}
+
 pub(super) fn parse_assignment(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
+    if no_assignment_marker(state, pos, budget) {
+        return no_match();
+    }
+    assignment_full(source, state, pos, budget)
+}
+
+fn assignment_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
     let found = annotated_name(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -890,6 +939,9 @@ fn repeat_assigned_target(
 ) -> Result<Sequence, ParseError> {
     let mut sequence = sequence;
     loop {
+        if no_assignment_marker(state, sequence.end, budget) {
+            return Ok(sequence);
+        }
         let found = parse_star_targets(source, state, sequence.end, budget)?;
         let Some(hit) = found else {
             return Ok(sequence);

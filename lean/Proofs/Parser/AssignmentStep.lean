@@ -9,9 +9,9 @@ def assignBody : RuleFn :=
   orElse statement.annotated_name
     (orElse statement.annotated_target (orElse statement.chained_assignment statement.augmented_assignment))
 
-theorem parse_assignment_eq : statement.parse_assignment = viaDescend assignBody := by
+theorem assignment_full_eq : statement.assignment_full = viaDescend assignBody := by
   funext src s pos x
-  unfold statement.parse_assignment viaDescend assignBody orElse
+  unfold statement.assignment_full viaDescend assignBody orElse
   rfl
 
 theorem assignment_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
@@ -56,8 +56,19 @@ theorem parse_assignment_step (toks : alloc.vec.Vec token.Token) (src : Slice U8
         target.parse_single_subscript_attribute_target c)
     (hO : ∀ c, c.val + 1 = b.val → AugassignSpec toks src c) :
     RuleSpec toks src Spec.Rule.assignment statement.parse_assignment b := by
-  rw [parse_assignment_eq]
+  intro seeds s pos he hfit hg hp hml hm hms
+  unfold statement.parse_assignment
+  step with no_assignment_marker_spec s pos b as ⟨skip, hskip⟩
+  rw [hg.1] at hskip
+  split
+  · rename_i h
+    simp only [no_match, Std.bind_ok, WP.spec_ok]
+    exact ⟨hg, Grow.refl _, trivial, trivial, hm,
+      ⟨_, AssignmentBoundary.assignment_fails (specSrc src) (specToks toks) pos.val
+        (by simp [specToks]; scalar_tac) (hskip h)⟩, hms⟩
+  rw [assignment_full_eq]
   exact desc_rule_step toks src .assignment assignBody b (fun c hc =>
     assignment_raw_step toks src hr c (hE c hc) (hA c hc) (hS c hc) (hP c hc) (hT c hc) (hO c hc))
+    seeds s pos he hfit hg hp hml hm hms
 
 end seedbed_python.parser

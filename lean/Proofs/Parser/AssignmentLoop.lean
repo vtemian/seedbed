@@ -1,3 +1,4 @@
+import Proofs.Parser.AssignmentScan
 import Proofs.Parser.AssignmentName
 import Proofs.Parser.AssignmentOp
 import Proofs.Parser.CmpLoop
@@ -132,6 +133,16 @@ theorem repeat_target_loop_step (toks : alloc.vec.Vec token.Token) (src : Slice 
   | succ n ih =>
     intro s q acc hn hpe hlt hq hgd hml hm hms
     unfold statement.repeat_assigned_target_loop
+    step with no_assignment_marker_spec s q.«end» y as ⟨skip, hskip⟩
+    rw [hgd.1] at hskip
+    split
+    · rename_i h
+      simp only [WP.spec_ok]
+      refine ⟨hgd, Grow.refl _, hq, Nat.le_refl _, hm, hms, [], [], by simp, fun _ => rfl,
+        fun h => absurd rfl h, .nil, ?_⟩
+      rw [List.append_nil]
+      exact iterAns_fail (StepT src toks) ⟨_, AssignmentBoundary.item_fails (specSrc src)
+        (specToks toks) q.«end».val (by simp [specToks]; scalar_tac) (hskip h)⟩
     step with hS seeds s q.«end» he (hfitE q.«end».val hpe) hgd hlt hml hm hms as ⟨r1, s1, h1⟩
     obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := h1
     step as ⟨cf, hcf⟩

@@ -62,14 +62,9 @@ theorem star_pattern_raw_eq : pattern.star_pattern_raw = starPatternBody := by
   rw [star_capture_eq, star_wildcard_eq]
   rfl
 
-theorem parse_star_pattern_eq : pattern.parse_star_pattern = viaDescend (memoBody .StarPattern) := by
+theorem parse_star_pattern_eq : pattern.parse_star_pattern = viaDescend pattern.star_pattern_raw := by
   funext src s pos x
-  unfold pattern.parse_star_pattern viaDescend memoBody
-  rfl
-
-theorem star_pattern_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
-    memo_dispatch src s pos x .StarPattern = pattern.star_pattern_raw src s pos x := by
-  unfold memo_dispatch
+  unfold pattern.parse_star_pattern viaDescend
   rfl
 
 theorem star_pattern_body : Spec.pythonGrammar.body .star_pattern =
@@ -228,7 +223,7 @@ theorem parse_star_pattern_step (toks : alloc.vec.Vec token.Token) (src : Slice 
       RuleSpec toks src .wildcard_pattern pattern.parse_wildcard_pattern c) :
     RuleSpec toks src .star_pattern pattern.parse_star_pattern b := by
   rw [parse_star_pattern_eq]
-  exact memo_rule_step toks src .StarPattern pattern.star_pattern_raw star_pattern_dispatch_eq b
+  exact desc_rule_step toks src .star_pattern pattern.star_pattern_raw b
     (fun c hc => star_pattern_raw_step toks src hr c (hC c hc) (hW c hc))
 
 end seedbed_python.parser

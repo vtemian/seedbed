@@ -309,12 +309,10 @@ def specRule : Memoized → Spec.Rule
   | .StarTarget => .star_target
   | .TargetWithStarAtom => .target_with_star_atom
   | .TPrimary => .t_primary
-  | .Tstring => .tstring
   | .DelTarget => .del_target
   | .DottedName => .dotted_name
   | .ClosedPattern => .closed_pattern
   | .Attr => .attr
-  | .StarPattern => .star_pattern
 
 abbrev Seeds := Memoized → Nat → Option (Spec.Res Spec.Value)
 

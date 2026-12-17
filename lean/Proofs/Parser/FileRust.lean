@@ -103,6 +103,7 @@ theorem start_parser_correct (tokens : Slice token.Token) (h32 : U32.max < Usize
   split
   · rename_i hbt
     step as ⟨memo, hml, hmu⟩
+    step*
     have hc : Spec.endsWithEndOfFile (specToks sig) = true := by rw [← hbt]; exact hb.symm
     have hlen2 : sig.val.length ≤ tokens.val.length := by
       rw [hsig]; exact List.length_filter_le _ _

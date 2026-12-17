@@ -42,14 +42,9 @@ theorem tstring_raw_eq : string.tstring_raw = tstringBody := by
   unfold string.tstring_raw tstringBody tstringTail
   rfl
 
-theorem parse_tstring_eq : string.parse_tstring = viaDescend (memoBody .Tstring) := by
+theorem parse_tstring_eq : string.parse_tstring = viaDescend string.tstring_raw := by
   funext src s pos x
-  unfold string.parse_tstring viaDescend memoBody
-  rfl
-
-theorem tstring_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
-    memo_dispatch src s pos x .Tstring = string.tstring_raw src s pos x := by
-  unfold memo_dispatch
+  unfold string.parse_tstring viaDescend
   rfl
 
 theorem tstring_body : Spec.pythonGrammar.body .tstring =
@@ -169,7 +164,7 @@ theorem parse_tstring_step (h32 : U32.max < Usize.max)
       RuleSpec toks src .tstring_middle string.parse_tstring_middle c) :
     RuleSpec toks src .tstring string.parse_tstring b := by
   rw [parse_tstring_eq]
-  exact memo_rule_step toks src .Tstring string.tstring_raw tstring_dispatch_eq b
+  exact desc_rule_step toks src .tstring string.tstring_raw b
     (fun c hc => tstring_raw_step h32 toks src hr c (hP c hc))
 
 end seedbed_python.parser
