@@ -71,17 +71,6 @@ theorem raw_zeroV (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : S
   simp only [AgreesL, hx]
   exact parseRule_zero _ _ _ _
 
-def viaDescendL (g : ListFn) : ListFn := fun src s pos b => do
-  let r ← descend s pos b
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val => g src s pos val
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option (Hit (alloc.vec.Vec tree.NodeId))) (core.convert.FromSame error.ParseError) residual
-    ok (r1, s)
-
 theorem viaDescendL_zero (g : ListFn) (src : Slice U8) (s : Parser) (pos x : Usize) (hx : x.val = 0) :
     viaDescendL g src s pos x ⦃ r s' => s' = s ∧ ∃ o, r = .Err (.TooDeep o) ⦄ := by
   unfold viaDescendL

@@ -1,4 +1,5 @@
 import Proofs.Parser.Total
+import Proofs.Parser.StatementBatch
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -17,9 +18,9 @@ macro "close_loop" : tactic => `(tactic| first
 theorem simple_stmts_single_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
     (s : Parser) (pos : Usize) (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks)
     (hp : pos.val ≤ toks.val.length) :
-    statement.simple_stmts_single src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+    simpleStmtsSingle src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
       HitList toks pos r ⦄ := by
-  unfold statement.simple_stmts_single
+  rw [simpleStmtsSingle_eq]
   auto_list
 
 @[step]
@@ -37,7 +38,8 @@ theorem parse_simple_stmts_total (toks : alloc.vec.Vec token.Token) (b : Usize) 
     (hp : pos.val ≤ toks.val.length) :
     statement.parse_simple_stmts src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
       HitList toks pos r ⦄ := by
-  unfold statement.parse_simple_stmts
+  rw [parse_simple_stmts_eq]
+  unfold viaDescendL simpleStmtsBody
   step as ⟨r, hr0⟩
   cases r with
   | Ok v =>

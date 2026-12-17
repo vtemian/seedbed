@@ -1242,6 +1242,86 @@ mod tests {
     }
 
     #[test]
+    fn closing_delimiters_preserve_depth_errors() {
+        for text in ["()", "[]", "{}"] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            if text == "()" {
+                assert!(matches!(
+                    super::expression::parse_arguments(source, &mut state, 1, 1),
+                    Err(ParseError::TooDeep { offset: 1 })
+                ));
+                assert!(matches!(
+                    super::expression::parse_arguments(source, &mut state, 1, 33),
+                    Ok(None)
+                ));
+            }
+            assert!(matches!(
+                super::expression::expression_raw(source, &mut state, 1, 1),
+                Err(ParseError::TooDeep { offset: 1 })
+            ));
+            assert!(matches!(
+                super::expression::expression_raw(source, &mut state, 1, 33),
+                Ok(None)
+            ));
+        }
+    }
+
+    #[test]
+    fn call_arguments_keep_generators_and_trailing_commas() {
+        for text in [
+            "f()",
+            "f(*args)",
+            "f(x,)",
+            "f(g(), h(k()))",
+            "f(x for x in items)",
+            "f(x=1, *a, **b,)",
+        ] {
+            assert_eq!(outcome(text), "ok", "{text}");
+        }
+        for text in ["f(,)", "f(x,,)", "f(x for x in items,)", "f(x=1, y)"] {
+            assert_eq!(outcome(text), "invalid syntax", "{text}");
+        }
+    }
+
+    #[test]
+    fn single_string_keeps_adjacent_parts_and_depth_checks() {
+        for (text, end) in [
+            ("'a'", 1),
+            ("b'a' b'b'", 2),
+            ("'a' f'b'", 4),
+            ("'a' t'b'", 1),
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let run = |budget| {
+                let mut state = start_parser(&tokens)?;
+                super::string::parse_strings(source, &mut state, 0, budget)
+            };
+            assert!(matches!(run(1), Err(ParseError::TooDeep { offset: 0 })));
+            assert!(
+                matches!(run(MAX_DEPTH), Ok(Some(hit)) if hit.end == end),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn single_and_grouped_statements_keep_source_order() {
+        assert_eq!(
+            dump("pass\npass; pass;\npass"),
+            "Module([Pass@0..4, Pass@5..9, Pass@11..15, Pass@17..21])"
+        );
+    }
+
+    #[test]
     fn keyword_statement_keeps_the_depth_check_on_earlier_alternatives() {
         let source = b"pass";
         let Ok(tokens) = tokenize(source) else {

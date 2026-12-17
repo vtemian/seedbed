@@ -38,14 +38,41 @@ theorem keyword_item_double (src : Slice U8) (s : Parser) (pos x : Usize) :
   unfold argument.keyword_item
   rfl
 
-theorem kwargs_alt0 (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+abbrev kwargsChoice (src : Slice U8) (toks : alloc.vec.Vec token.Token) (p n : Nat) :=
+  (cx (specSrc src) (specToks toks) p n kwargsAlt0).bind (chooseNext 0
+    ((cx (specSrc src) (specToks toks) p n kwargsAlt1).bind (chooseNext 1
+      ((cx (specSrc src) (specToks toks) p n kwargsAlt2).bind (chooseNext 2 (some .fail))))))
+
+theorem kwargs_first_only {toks : alloc.vec.Vec token.Token} {src : Slice U8}
+    {seeds : Seeds} {f : Nat} {pos : Usize} {s s1 s2 : Parser} {first : Hit argument.KeywordGather}
+    (h : KGPost toks src seeds .kwarg_or_starred f pos s1 (.Ok (some first)))
+    (hg : Good toks s2) (hg1 : Grow s s1) (hg2 : Grow s1 s2)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s2) s2.memo.val)
+    (hms : MemoSolid toks s2.memo.val)
+    (hfail : Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n kwargsAlt0) .fail) :
+    AltPostG toks src seeds pos (kwargsChoice src toks pos.val) f
+      (ActQG (specSrc src) (specToks toks) .kwargs pos.val) s
+      (.Ok (some ⟨(first.value.starred, first.value.keywords), first.«end»⟩)) s2 := by
+  obtain ⟨p1, p2, _, p4, _, _, pl, L, hA, _, hK, hbd⟩ := h
+  have hl := hg2.2.1.length_le
+  refine ⟨hg, hg1.trans hg2, ⟨Nat.le_of_lt p1, p2, ⟨?_, ?_⟩, pl⟩, p4, ⟨hm, hms⟩, ?_⟩
+  · intro id hid
+    exact Nat.lt_of_lt_of_le (hbd id (List.mem_append_left _ hid)) hl
+  · intro id hid
+    exact Nat.lt_of_lt_of_le (hbd id (List.mem_append_right _ hid)) hl
+  · refine agreeG_next (cx_mono _ _ _ kwargsAlt0) hfail (agreeG_first ?_ (by simp))
+    refine ⟨.seq [.list L], hA [] [] _ (eventually_const (fun n => rfl)), _,
+      (kwargs_action (specToks toks) pos.val first.«end».val).2.1 L, ?_⟩
+    have hks := hK.grow hg2.2
+    exact ⟨_, _, rfl, hks.1, hks.2⟩
+
+theorem kwargs_alts (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (pos : Usize)
     (he : EndsEof toks) (hfit : SeedsFit .kwargs seeds pos.val) (hp : pos.val < toks.val.length)
     (hS1 : RuleSpec toks src .kwarg_or_starred argument.parse_kwarg_or_starred y)
     (hS2 : RuleSpec toks src .kwarg_or_double_starred argument.parse_kwarg_or_double_starred y) :
     AltSpecG toks src seeds pos argument.starred_then_double_starred y
-      (fun n => cx (specSrc src) (specToks toks) pos.val n kwargsAlt0) f
-      (fun nodes t hit => ActQG (specSrc src) (specToks toks) .kwargs pos.val nodes (.alt 0 t) hit) := by
+      (kwargsChoice src toks pos.val) f (ActQG (specSrc src) (specToks toks) .kwargs pos.val) := by
   intro s hgd hml hm hms
   unfold argument.starred_then_double_starred
   step with kw_gather_step toks src seeds hr .OrStarred argument.parse_kwarg_or_starred .kwarg_or_starred y f
@@ -62,6 +89,7 @@ theorem kwargs_alt0 (toks : alloc.vec.Vec token.Token) (src : Slice U8)
       step*
       subst_vars
       refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
+      refine agreeG_first ?_ (by simp [resErr])
       cases e with
       | InvalidSyntax o => exact g3 [.tok .Comma, kwG2] []
       | TooDeep o => exact g3 [.tok .Comma, kwG2] []
@@ -72,12 +100,22 @@ theorem kwargs_alt0 (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     cases val with
     | none =>
       simp only []
-      step*
-      subst_vars
       obtain ⟨m1, m2, m3⟩ := g3
-      exact ⟨g1, g2, trivial, trivial, ⟨m1, m2⟩, m3 [.tok .Comma, kwG2] []⟩
+      step with kw_only_alt toks src seeds hr .OrDoubleStarred argument.parse_kwarg_or_double_starred
+        .kwarg_or_double_starred y f hf pos he (SeedsFit.lower hfit (by decide)) hp rfl
+        keyword_item_double hS2
+        (fun m p q v h => by
+          obtain ⟨h1, h2⟩ := kwarg_or_double_starred_shape _ _ m p q v h
+          exact Or.inr ⟨h1, h2⟩) 2
+        (fun q a => (kwargs_action (specToks toks) pos.val q).2.2 a)
+        s1 g1 (by rw [g2.1]; exact hml) m1 m2 as ⟨r2, s2, h1⟩
+      obtain ⟨a1, a2, a3, a4, a5, a6⟩ := h1
+      exact ⟨a1, g2.trans a2, a3, a4, a5,
+        agreeG_next (cx_mono _ _ _ kwargsAlt0) (m3 [.tok .Comma, kwG2] [])
+          (agreeG_next (cx_mono _ _ _ kwargsAlt1) (m3 [] []) (agreeG_last a6))⟩
     | some first =>
       simp only []
+      have hfirst := g3
       obtain ⟨p1, p2, p3, p4, p5, p6, pl, L, hA, hB, hK, hbd⟩ := g3
       unfold argument.double_starred_after
       step with at_kind_spec s1 first.«end» .Comma (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
@@ -109,6 +147,7 @@ theorem kwargs_alt0 (toks : alloc.vec.Vec token.Token) (src : Slice U8)
             step*
             subst_vars
             refine ⟨b1, g2.trans b2, trivial, trivial, trivial, ?_⟩
+            refine agreeG_first ?_ (by simp [resErr])
             cases e with
             | InvalidSyntax o =>
               refine hA [.tok .Comma, kwG2] [] .error (sq_after_comma_ev src toks _ _ _ _ hk' ?_)
@@ -128,9 +167,9 @@ theorem kwargs_alt0 (toks : alloc.vec.Vec token.Token) (src : Slice U8)
           | none =>
             simp only []
             step*
-            subst_vars
+            obtain rfl := ‹_ = core.result.Result.Ok (some _)›
             obtain ⟨m1, m2, m3⟩ := b3
-            refine ⟨b1, g2.trans b2, trivial, trivial, ⟨m1, m2⟩, ?_⟩
+            refine kwargs_first_only hfirst b1 g2 b2 m1 m2 ?_
             refine hA [.tok .Comma, kwG2] [] .fail (sq_after_comma_ev src toks _ _ _ _ hk' ?_)
             have e := m3 [] ([] ++ [.list L] ++ [.tok first.«end».val])
             rw [hi1v] at e
@@ -175,6 +214,7 @@ theorem kwargs_alt0 (toks : alloc.vec.Vec token.Token) (src : Slice U8)
                 (.ok (.seq ([] ++ [.list L] ++ [.tok first.«end».val] ++ [.list L2])) second.«end».val)
                 (eventually_const (fun n => rfl))
               rw [hi1v] at e2
+              refine agreeG_first ?_ (by simp)
               refine ⟨.seq [.list L, .tok first.«end».val, .list L2],
                 hA [.tok .Comma, kwG2] [] _ (sq_after_comma_ev src toks _ _ _ _ hk' e2), ?_⟩
               refine ⟨_, (kwargs_action (specToks toks) pos.val second.«end».val).1 L _ L2, ?_⟩
@@ -182,8 +222,8 @@ theorem kwargs_alt0 (toks : alloc.vec.Vec token.Token) (src : Slice U8)
               exact ⟨_, _, rfl, by rw [hv1']; exact hks.1, by rw [hv2']; exact hks.2⟩
       · rename_i hb
         step*
-        subst_vars
-        refine ⟨g1, g2, trivial, trivial, ⟨p5, p6⟩, ?_⟩
+        obtain rfl := ‹_ = core.result.Result.Ok (some _)›
+        refine kwargs_first_only hfirst g1 g2 (Grow.refl _) p5 p6 ?_
         refine hA [.tok .Comma, kwG2] [] .fail ?_
         have hk2 : Spec.kindAt (specToks toks) first.«end».val ≠ some .Comma :=
           kindAt_of_not_at toks s1 first.«end».val .Comma g1.1 (fun h => hb (hbb.mpr h))

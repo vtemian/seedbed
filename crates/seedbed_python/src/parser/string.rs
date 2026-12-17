@@ -434,6 +434,20 @@ pub(super) fn strings_raw(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
+    if single_string(state, pos) {
+        return parse_string(source, state, pos, budget);
+    }
+    strings_full(source, state, pos, budget)
+}
+
+#[inline]
+fn single_string(state: &Parser, pos: usize) -> bool {
+    at(state, pos, TokenKind::String)
+        && !at(state, pos + 1, TokenKind::String)
+        && !at(state, pos + 1, TokenKind::FstringStart)
+}
+
+fn strings_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
     let empty = Sequence {
         items: Vec::new(),
         end: pos,

@@ -295,6 +295,17 @@ theorem expression_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) 
     RawSpec toks src .expression expression.expression_raw x := by
   intro seeds s pos he hfit hg hp hml hm hms
   unfold expression.expression_raw
+  step as ⟨c, hc⟩
+  split
+  · have hk := hc (by assumption)
+    rw [hg.1] at hk
+    step*
+    obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
+    refine ⟨hg, Grow.refl _, trivial, trivial, hm, ?_, hms⟩
+    refine ⟨rank .expression + 1, fun n hn => ?_⟩
+    rw [Spec.parseRule, ExprStart.run_fail _ _ _ hk n [] (by intro a ha; contradiction)
+      .expression rfl hn]
+    rfl
   step as ⟨b, hb⟩
   split
   · obtain ⟨hx, hk⟩ := hb (by assumption)

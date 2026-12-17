@@ -4,9 +4,6 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-abbrev ListFn := Slice U8 → Parser → Usize → Usize →
-  Result (core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError × Parser)
-
 def HitOkL (toks : alloc.vec.Vec token.Token) (pos : Usize) (s : Parser) :
     core.result.Result (Option (Hit (alloc.vec.Vec tree.NodeId))) error.ParseError → Prop
   | .Ok (some hit) => pos.val ≤ hit.«end».val ∧ hit.«end».val ≤ toks.val.length ∧

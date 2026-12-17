@@ -3,29 +3,8 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-def simpleStmtsBody : ListFn := fun source state pos val => do
-  let (r1, state1) ← statement.simple_stmts_single source state pos val
-  let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-  match cf1 with
-  | core.ops.control_flow.ControlFlow.Continue val1 =>
-    match val1 with
-    | none => statement.simple_stmts_gathered source state1 pos val
-    | some hit =>
-      let r2 ← parser.matched hit.value hit.«end»
-      ok (r2, state1)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r2 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option (Hit (alloc.vec.Vec tree.NodeId))) (core.convert.FromSame error.ParseError) residual
-    ok (r2, state1)
-
-theorem parse_simple_stmts_eq : statement.parse_simple_stmts = viaDescendL simpleStmtsBody := by
-  funext src s pos x
-  unfold statement.parse_simple_stmts viaDescendL simpleStmtsBody
-  rfl
-
 theorem simple_stmts_body_eq :
-    simpleStmtsBody = orElseV statement.simple_stmts_single statement.simple_stmts_gathered := by
+    simpleStmtsBody = orElseV simpleStmtsSingle statement.simple_stmts_gathered := by
   funext src s pos x
   unfold simpleStmtsBody orElseV
   congr 1

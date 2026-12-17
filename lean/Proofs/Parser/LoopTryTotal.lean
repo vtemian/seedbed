@@ -83,7 +83,8 @@ theorem parse_statement_d2 (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : 
     (ih : ∀ b' : Usize, b'.val < b.val → AllD2 toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
     statement.parse_statement src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitList toks pos r ⦄ := by
-  unfold statement.parse_statement
+  rw [parse_statement_eq]
+  unfold viaDescendL statementBody
   step as ⟨r, hr0⟩
   cases r with
   | Ok v =>

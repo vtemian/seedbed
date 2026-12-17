@@ -22,30 +22,6 @@ theorem agreeV_of_agreesL {src : List Nat} {toks : List Spec.Tok} {r : Spec.Rule
   | .Err (.TooDeep _), h => exact run_none_of_parseRule h
   | .Err .TooLarge, h => exact h
 
-def statementBody : ListFn := fun source state pos val => do
-  let (r1, state1) ← statement.parse_compound_stmt source state pos val
-  let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-  match cf1 with
-  | core.ops.control_flow.ControlFlow.Continue val1 =>
-    match val1 with
-    | none => statement.parse_simple_stmts source state1 pos val
-    | some hit =>
-      let v ← action.singleton_seq hit.value
-      let r2 ← parser.matched v hit.«end»
-      ok (r2, state1)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r2 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option (Hit (alloc.vec.Vec tree.NodeId)))
-        (core.convert.FromSame error.ParseError) residual
-    ok (r2, state1)
-
-theorem parse_statement_eq : statement.parse_statement = viaDescendL statementBody := by
-  funext src s pos x
-  unfold statement.parse_statement viaDescendL statementBody
-  rfl
-
-
 theorem statement_actions (toks : List Spec.Tok) (p : Nat) :
     (∀ q a, Spec.pythonGrammar.action src toks .statement p q (.alt 0 (.seq [.val (.node a)])) = .nodes [a]) ∧
     (∀ q vs, Spec.pythonGrammar.action src toks .statement p q (.alt 1 (.seq [.val (.nodes vs)])) = .nodes vs) := by

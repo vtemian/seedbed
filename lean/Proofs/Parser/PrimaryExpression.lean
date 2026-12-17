@@ -1,4 +1,5 @@
 import Proofs.Parser.FastBinary
+import Proofs.Parser.ExprStart
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser.PrimaryExpression
@@ -287,5 +288,22 @@ theorem ends_expression_spec (s : Parser) (pos : Usize) :
   refine at_or s pos .Rbrace _ _ (by simp [Delimiter]) ?_
   refine at_or s pos .Rsqb _ _ (by simp [Delimiter]) ?_
   exact at_single s pos .Colon (by simp [Delimiter])
+
+@[step]
+theorem closing_delimiter_spec (s : Parser) (pos x : Usize) :
+    expression.closing_delimiter s pos x ⦃ b => b = true →
+      ExprStart.Blocked (specToks s.tokens) pos.val ⦄ := by
+  unfold expression.closing_delimiter
+  split
+  · refine WP.spec_mono (P₀ := fun b => b = true →
+      Spec.kindAt (specToks s.tokens) pos.val = some .Rpar ∨
+      Spec.kindAt (specToks s.tokens) pos.val = some .Rsqb ∨
+      Spec.kindAt (specToks s.tokens) pos.val = some .Rbrace) ?_ ?_
+    · refine at_or s pos .Rpar _ _ (by simp [Delimiter]) ?_
+      refine at_or s pos .Rsqb _ _ (by simp [Delimiter]) ?_
+      exact at_single s pos .Rbrace (by simp [Delimiter])
+    · intro b h hb
+      rcases h hb with hk | hk | hk <;> exact ⟨_, hk, rfl⟩
+  · simp
 
 end seedbed_python.parser

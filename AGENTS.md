@@ -896,7 +896,10 @@ fn raise_cause(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> 
 }
 ```
 
-A repetition (`statements: statement+`), with its loop in its own function:
+For `statements: statement+`, the loop pushes each single statement directly into
+the block. Only the gathered alternative in `simple_stmts` needs a separate list.
+The `parse_statement` and `parse_simple_stmts` rule entry points use `statement_list`
+to return their usual `Vec<NodeId>`.
 
 ```rust
 pub(super) fn parse_statements(
@@ -917,6 +920,22 @@ pub(super) fn parse_statements(
     matched(sequence.items, sequence.end)
 }
 
+enum Statements {
+    One(NodeId),
+    Many(Vec<NodeId>),
+}
+
+fn statement_list(found: Step<Statements>) -> Step<Vec<NodeId>> {
+    let Some(hit) = found? else {
+        return no_match();
+    };
+    let nodes = match hit.value {
+        Statements::One(node) => singleton_seq(node),
+        Statements::Many(nodes) => nodes,
+    };
+    matched(nodes, hit.end)
+}
+
 fn repeat_statement(
     source: &[u8],
     state: &mut Parser,
@@ -925,10 +944,15 @@ fn repeat_statement(
 ) -> Result<Sequence, ParseError> {
     let mut sequence = sequence;
     loop {
-        let found = parse_statement(source, state, sequence.end, budget)?;
+        let found = statement_batch(source, state, sequence.end, budget)?;
         match found {
             Some(hit) if hit.end > sequence.end => {
-                sequence.items = seq_extend(sequence.items, &hit.value);
+                match hit.value {
+                    Statements::One(node) => sequence.items.push(node),
+                    Statements::Many(nodes) => {
+                        sequence.items = seq_extend(sequence.items, &nodes);
+                    }
+                }
                 sequence.end = hit.end;
             }
             Some(_) | None => return Ok(sequence),
@@ -1073,6 +1097,18 @@ that newline, the parser skips trying a target. Otherwise it follows the grammar
 The scan stops after 16 tokens of lookahead to bound the work on long chains.
 With at most 600 units of budget left, the parser still tries the targets so that
 deeply nested inputs retain the original depth checks and memo entries.
+
+`parse_arguments` returns no match at a closing parenthesis and `expression_raw`
+does the same at a closing parenthesis, bracket or brace when more than 32
+units of depth remain. Both retain the full path at lower budgets. A call
+still consumes the closing parenthesis itself. In `parse_kwargs`, the first two
+alternatives share a gather of keywords and starred arguments. If no second
+group follows, return the first group with its original end position so the
+caller can still consume a trailing comma.
+
+`strings_raw` calls `parse_string` directly for a plain `String` token unless
+another `String` or `FstringStart` follows. A lone constant needs no temporary
+list of parts. Joined strings and templates still use `strings_full`.
 
 `expression_raw` tries `parse_primary` directly unless the next token is `await`,
 `not`, `+`, `-` or `~`, or fewer than 16 units of budget remain. It deducts the
@@ -1451,6 +1487,10 @@ action are), then the raw step, then the wrapper. Statements are in the files na
 - `PrimaryExpression.lean` proves when a primary is already a complete expression and
   relates errors to the full grammar. `Expression.lean` handles the direct result
   and the fallback to the full conditional and lambda alternatives.
+- `ArgumentsRule.lean` and `Expression.lean` prove the closing delimiters rule out a
+  match. `KwargsAlt0.lean` proves that one keyword gather serves both alternatives.
+  `SingleString.lean` proves that the single literal and the full `strings` rule
+  agree on the tree, end position and errors when the guard succeeds.
 - Binary rules use `FastBinary.level_step` for direct loops and a memoised outer
   `bitwise_or`. `BinaryRound.lean` relates an operator choice to one round of the grammar.
   `BinaryLoop.lean` proves agreement and totality for the fold. `FastBinary.lean`
@@ -1488,9 +1528,11 @@ action are), then the raw step, then the wrapper. Statements are in the files na
   `at_soft_keyword source s pos word` is `true` exactly when `Spec.softAt` holds), the `G` of a
   `guard_pred_alt` (`SimpleStmtGuards.lean`, `SimpleStmtAlts.lean`).
 - LIST rules (`Vec<NodeId>`: `statements`, `statement`, `simple_stmts`) and `file`: `ListSpec`,
-  `FileSpec`, `StmtSpec` (`ListSpec.lean`; `ListFn`, `HitOkL`, `AgreesL`). The combinators are the
+  `FileSpec`, `StmtSpec` (`ListSpec.lean`, `HitOkL`, `AgreesL`). `StatementBatch.lean` defines
+  `ListFn` and `viaDescendL`. It proves that pushing a single node has the same result
+  as extending the block with a singleton list. The combinators are the
   list versions of the plain ones: `orElseV`, `AltSpecV`, `last_specV` (`ListBase.lean`),
-  `raw_of_altV`, `viaDescendL`, `desc_list_step` (`ListBase2.lean`), `CollectsL`, `plusN_*`
+  `raw_of_altV`, `desc_list_step` (`ListBase2.lean`), `CollectsL`, `plusN_*`
   (`ListRepeat.lean`). Shortest: `ListStatements.lean`, 134 lines: `parse_statements_step := ...
   desc_list_step toks src .statements statementsBody b (fun c hc => statements_raw_step ...)`.
   `file` is `ListFile.lean`, `statement` is `ListStatement.lean`.
@@ -2144,6 +2186,29 @@ CPU time. These measurements exclude file I/O, linting and type checking.
 | Seedbed at `def2108f` | 517.3 ms | 443.3 ms |
 | With faster expressions and smaller memo rows | 452.7 ms | 383.3 ms |
 | Ruff and ty shared parser | 333.9 ms | 283.4 ms |
+
+On 2026-12-17 two comparisons on the same 1,863 files measured the statement,
+call and string shortcuts against `ef5fc24c`. Both runs used the same single-threaded
+release binary on `nightly-2026-11-25` and all 24 execution orders after warm-up.
+The table reports medians. Machine load varied substantially, especially during the
+repeat run. Compare CPU times within each run. Seedbed used less CPU in 23 of 24
+rounds in the first run and 23 of 24 in the repeat. These measurements exclude
+file I/O, linting and type checking.
+
+| Version | First CPU | First elapsed | Repeat CPU | Repeat elapsed |
+| --- | ---: | ---: | ---: | ---: |
+| Seedbed at `ef5fc24c` | 405.8 ms | 514.3 ms | 415.6 ms | 2137.6 ms |
+| With fewer temporary vectors and faster calls | 374.5 ms | 513.5 ms | 390.6 ms | 1994.8 ms |
+| Ruff and ty shared parser | 300.2 ms | 417.8 ms | 308.3 ms | 1436.8 ms |
+
+With tokens preloaded, median CPU time for `parse` alone on Rust 1.96.0 went
+from 229.2 to 203.0 ms and from 305.7 to 280.4 ms over 12 alternating rounds per run.
+An independent count of temporary vectors at three sites fell from 1,467,354
+to 624,372. Calls to `singleton_seq` fell from 1,106,009 to 568,564, string-part
+lists from 266,594 to 7,484 and keyword or starred lists from 94,751 to 48,324.
+These counts exclude growth of existing buffers and all other allocation sites.
+The arena held 4,642,458 nodes across the corpus, down from 4,715,813. The
+reachable trees and errors agreed on all 2,011 comparison inputs.
 
 ## Status
 

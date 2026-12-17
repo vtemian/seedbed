@@ -892,12 +892,17 @@ theorem parse_arguments_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_h
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
     expression.parse_arguments src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄ := by
   unfold expression.parse_arguments
-  step as ⟨r, hr0⟩
-  cases r with
-  | Ok v =>
-    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
-    auto_hp
-  | Err e => auto_hp
+  split
+  step
+  split
+  · auto_hp
+  all_goals
+    step as ⟨r, hr0⟩
+    cases r with
+    | Ok v =>
+      have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+      auto_hp
+    | Err e => auto_hp
 
 theorem parse_import_stmt_total (toks : alloc.vec.Vec token.Token) (b : Usize) (_hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)

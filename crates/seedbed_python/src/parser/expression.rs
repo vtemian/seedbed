@@ -178,12 +178,23 @@ fn ends_expression(state: &Parser, pos: usize) -> bool {
         || at(state, pos, TokenKind::Colon)
 }
 
+#[inline]
+fn closing_delimiter(state: &Parser, pos: usize, budget: usize) -> bool {
+    budget > 32
+        && (at(state, pos, TokenKind::Rpar)
+            || at(state, pos, TokenKind::Rsqb)
+            || at(state, pos, TokenKind::Rbrace))
+}
+
 pub(super) fn expression_raw(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
+    if closing_delimiter(state, pos, budget) {
+        return no_match();
+    }
     if can_try_primary(state, pos, budget) {
         let found = parse_primary(source, state, pos, budget - 14)?;
         if let Some(hit) = found
@@ -1555,6 +1566,9 @@ pub(super) fn parse_arguments(
     pos: usize,
     budget: usize,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)> {
+    if budget > 32 && at(state, pos, TokenKind::Rpar) {
+        return no_match();
+    }
     let budget = descend(state, pos, budget)?;
     let found = parse_args(source, state, pos, budget)?;
     let Some(hit) = found else {

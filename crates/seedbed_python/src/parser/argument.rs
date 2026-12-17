@@ -121,15 +121,7 @@ pub(super) fn parse_kwargs(
     budget: usize,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)> {
     let budget = descend(state, pos, budget)?;
-    let found = starred_then_double_starred(source, state, pos, budget)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    let found = keywords_only(source, state, pos, budget, KeywordItem::OrStarred)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    keywords_only(source, state, pos, budget, KeywordItem::OrDoubleStarred)
+    starred_then_double_starred(source, state, pos, budget)
 }
 
 fn keywords_only(
@@ -154,7 +146,7 @@ fn starred_then_double_starred(
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)> {
     let found = keyword_gather(source, state, pos, budget, KeywordItem::OrStarred)?;
     let Some(first) = found else {
-        return no_match();
+        return keywords_only(source, state, pos, budget, KeywordItem::OrDoubleStarred);
     };
     double_starred_after(source, state, budget, first)
 }
@@ -166,7 +158,7 @@ fn double_starred_after(
     first: Hit<KeywordGather>,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)> {
     if !at(state, first.end, TokenKind::Comma) {
-        return no_match();
+        return matched((first.value.starred, first.value.keywords), first.end);
     }
     let found = keyword_gather(
         source,
@@ -176,7 +168,7 @@ fn double_starred_after(
         KeywordItem::OrDoubleStarred,
     )?;
     let Some(second) = found else {
-        return no_match();
+        return matched((first.value.starred, first.value.keywords), first.end);
     };
     let starred = seq_extend(first.value.starred, &second.value.starred);
     let keywords = seq_extend(first.value.keywords, &second.value.keywords);

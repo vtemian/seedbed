@@ -72,7 +72,7 @@ theorem repeat_statement_loop_step (toks : alloc.vec.Vec token.Token) (src : Sli
     exact absurd hn (Nat.not_lt_zero _)
   | succ n ih =>
     intro s q acc hn hpe hlt hq hgd hml hm hms
-    unfold statement.repeat_statement_loop
+    rw [repeat_statement_eq]
     step with hP seeds s q.«end» he (hfitE q.«end».val hpe) hgd hlt hml hm hms as ⟨r1, s1, h1⟩
     obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := h1
     step as ⟨cf, hcf⟩

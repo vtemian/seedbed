@@ -82,6 +82,22 @@ pub(super) fn parse_statements(
     matched(sequence.items, sequence.end)
 }
 
+enum Statements {
+    One(NodeId),
+    Many(Vec<NodeId>),
+}
+
+fn statement_list(found: Step<Statements>) -> Step<Vec<NodeId>> {
+    let Some(hit) = found? else {
+        return no_match();
+    };
+    let nodes = match hit.value {
+        Statements::One(node) => singleton_seq(node),
+        Statements::Many(nodes) => nodes,
+    };
+    matched(nodes, hit.end)
+}
+
 fn repeat_statement(
     source: &[u8],
     state: &mut Parser,
@@ -90,10 +106,15 @@ fn repeat_statement(
 ) -> Result<Sequence, ParseError> {
     let mut sequence = sequence;
     loop {
-        let found = parse_statement(source, state, sequence.end, budget)?;
+        let found = statement_batch(source, state, sequence.end, budget)?;
         match found {
             Some(hit) if hit.end > sequence.end => {
-                sequence.items = seq_extend(sequence.items, &hit.value);
+                match hit.value {
+                    Statements::One(node) => sequence.items.push(node),
+                    Statements::Many(nodes) => {
+                        sequence.items = seq_extend(sequence.items, &nodes);
+                    }
+                }
                 sequence.end = hit.end;
             }
             Some(_) | None => return Ok(sequence),
@@ -107,12 +128,21 @@ pub(super) fn parse_statement(
     pos: usize,
     budget: usize,
 ) -> Step<Vec<NodeId>> {
+    statement_list(statement_batch(source, state, pos, budget))
+}
+
+fn statement_batch(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<Statements> {
     let budget = descend(state, pos, budget)?;
     let found = parse_compound_stmt(source, state, pos, budget)?;
     if let Some(hit) = found {
-        return matched(singleton_seq(hit.value), hit.end);
+        return matched(Statements::One(hit.value), hit.end);
     }
-    parse_simple_stmts(source, state, pos, budget)
+    simple_batch(source, state, pos, budget)
 }
 
 pub(super) fn parse_simple_stmts(
@@ -121,12 +151,20 @@ pub(super) fn parse_simple_stmts(
     pos: usize,
     budget: usize,
 ) -> Step<Vec<NodeId>> {
+    statement_list(simple_batch(source, state, pos, budget))
+}
+
+fn simple_batch(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Statements> {
     let budget = descend(state, pos, budget)?;
     let found = simple_stmts_single(source, state, pos, budget)?;
     if let Some(hit) = found {
-        return matched(hit.value, hit.end);
+        return matched(Statements::One(hit.value), hit.end);
     }
-    simple_stmts_gathered(source, state, pos, budget)
+    let found = simple_stmts_gathered(source, state, pos, budget)?;
+    let Some(hit) = found else {
+        return no_match();
+    };
+    matched(Statements::Many(hit.value), hit.end)
 }
 
 fn simple_stmts_single(
@@ -134,7 +172,7 @@ fn simple_stmts_single(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<Vec<NodeId>> {
+) -> Step<NodeId> {
     let found = parse_simple_stmt(source, state, pos, budget)?;
     let Some(first) = found else {
         return no_match();
@@ -142,7 +180,7 @@ fn simple_stmts_single(
     if at(state, first.end, TokenKind::Semi) || !at(state, first.end, TokenKind::Newline) {
         return no_match();
     }
-    matched(singleton_seq(first.value), first.end + 1)
+    matched(first.value, first.end + 1)
 }
 
 fn simple_stmts_gathered(

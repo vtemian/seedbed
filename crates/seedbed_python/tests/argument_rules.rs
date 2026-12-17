@@ -145,6 +145,22 @@ mod tests {
     }
 
     #[test]
+    fn kwargs_keep_one_node_per_keyword_after_a_missing_unpacking_suffix() {
+        for text in ["a=1, b=2\n", "a=1, b=2,\n"] {
+            let Some(found) = run(text, Rule::Argument(ArgumentRule::Kwargs)) else {
+                panic!("expected keyword arguments");
+            };
+            let count = found
+                .tree
+                .nodes
+                .iter()
+                .filter(|node| matches!(node.kind, NodeKind::Keyword(_)))
+                .count();
+            assert_eq!(count, 2, "{text}");
+        }
+    }
+
+    #[test]
     fn kwargs_keep_starred_apart_from_keywords() {
         let rule = Rule::Argument(ArgumentRule::Kwargs);
         pair_shape(

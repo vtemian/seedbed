@@ -362,6 +362,9 @@ theorem expression_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     expression.expression_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.expression_raw expression.expression_full
+  step as ⟨close, hc⟩
+  split
+  · auto_total
   step as ⟨attempt, ha⟩
   split
   · have hb := (ha (by assumption)).1
@@ -660,6 +663,13 @@ theorem strings_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : 
     string.strings_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   have h32 := hr.1
   unfold string.strings_raw
+  have guard : string.single_string s pos ⦃ _ => True ⦄ := by
+    unfold string.single_string
+    auto_total
+  step with guard as ⟨single⟩
+  split
+  · exact parse_string_total toks src s pos b hg hr
+  unfold string.strings_full
   step with repeat_string_part_total toks b src s ⟨alloc.vec.Vec.new tree.NodeId, pos⟩ hg hD hr
     (by unfold SeqOk; exact ⟨hp, Nat.zero_le _⟩) (by intro n hn; simp [alloc.vec.Vec.new] at hn)
     as ⟨r, s1, g1, g2, g3⟩

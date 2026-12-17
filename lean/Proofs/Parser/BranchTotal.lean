@@ -216,7 +216,7 @@ theorem repeat_statement_loop_d2 (toks : alloc.vec.Vec token.Token) (b : Usize)
     statement.repeat_statement_loop src s b q ⦃ r s' => Good toks s' ∧ Grow s s' ∧
       ∀ q', r = .Ok q' → q'.items.val.length ≤ q'.«end».val ∧
         q'.«end».val ≤ toks.val.length ∧ q.«end».val ≤ q'.«end».val ⦄ := by
-  unfold statement.repeat_statement_loop
+  rw [repeat_statement_eq]
   step*
   all_goals close_loop
 termination_by Usize.max - q.«end».val

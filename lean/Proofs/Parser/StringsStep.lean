@@ -1,4 +1,4 @@
-import Proofs.Parser.StringsTemplate
+import Proofs.Parser.SingleString
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -20,17 +20,17 @@ theorem strings_chain (src : Slice U8) (toks : alloc.vec.Vec token.Token) (p n :
   rw [chain_run _ _ .strings p [stringsAlt0] stringsAlt1 (strings_not_leftRec) (strings_body) n]
   rfl
 
-theorem strings_raw_alt (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Token)
+theorem strings_full_alt (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (hr : Room toks) (x pos : Usize) (he : EndsEof toks)
     (hfit : SeedsFit .strings seeds pos.val) (hp : pos.val < toks.val.length)
     (hF : RuleSpec toks src .fstring string.parse_fstring x)
     (hS : RuleSpec toks src .string string.parse_string x)
     (hT : RuleSpec toks src .tstring string.parse_tstring x) :
-    AltSpec toks src seeds pos string.strings_raw x (StringsF src toks pos.val) ((x.val + 1) / 2 - 1)
+    AltSpec toks src seeds pos string.strings_full x (StringsF src toks pos.val) ((x.val + 1) / 2 - 1)
       (ActQ (specSrc src) (specToks toks) .strings pos.val) := by
   intro s hg hml hm hms
   have hf : (x.val + 1) / 2 - 1 ≤ x.val / 2 := by scalar_tac
-  unfold string.strings_raw string.repeat_string_part
+  unfold string.strings_full string.repeat_string_part
   step with repeat_string_part_loop_step toks src seeds hr he x ((x.val + 1) / 2 - 1) pos
     (fun p hpp hpl => string_part_alt toks src seeds p x _
       (strings_fit .fstring hfit (by decide) p hpp) (strings_fit .string hfit (by decide) p hpp)
@@ -152,9 +152,16 @@ theorem strings_raw_step (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token
     (hT : RuleSpec toks src .tstring string.parse_tstring x) :
     RawSpec toks src (specRule .Strings) string.strings_raw x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  exact raw_of_alt toks src seeds .strings _ x pos s (StringsF src toks pos.val)
-    (strings_chain src toks pos.val) hg hml hm hms
-    (strings_raw_alt h32 toks src seeds hr x pos he hfit hp hF hS hT)
+  unfold string.strings_raw
+  step with SingleLiteral.guard toks s pos hg hr as ⟨single, hs⟩
+  split
+  · obtain ⟨hk, hnext, hf⟩ := hs (by assumption)
+    refine WP.spec_mono (hS seeds s pos he (hfit.lower (by decide)) hg hp hml hm hms) ?_
+    rintro ⟨r, s'⟩ ⟨h1, h2, h3, h4, h5, h6, h7⟩
+    exact ⟨h1, h2, h3, h4, h5, SingleLiteral.agrees (x := x) hk hnext hf h6, h7⟩
+  · exact raw_of_alt toks src seeds .strings _ x pos s (StringsF src toks pos.val)
+      (strings_chain src toks pos.val) hg hml hm hms
+      (strings_full_alt h32 toks src seeds hr x pos he hfit hp hF hS hT)
 
 theorem parse_strings_eq : string.parse_strings = viaDescend (memoBody .Strings) := by
   funext src s pos x

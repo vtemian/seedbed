@@ -1,4 +1,5 @@
 import Proofs.Parser.ArgsRule
+import Proofs.Parser.ExprStart
 import Proofs.Parser.PrimaryCallDef
 open Aeneas Aeneas.Std Result
 
@@ -63,8 +64,15 @@ def argumentsBody : PairFnT ArgsT := fun src state pos val => do
         (Option (Hit ArgsT)) (core.convert.FromSame error.ParseError) residual
     ok (r2, state1)
 
-theorem parse_arguments_eq : expression.parse_arguments = viaDescendG argumentsBody := by
-  funext src s pos x
+theorem parse_arguments_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
+    expression.parse_arguments src s pos x =
+      (if x > 32#usize then do
+        let close ← parser.«at» s pos .Rpar
+        if close then
+          let r ← parser.no_match ArgsT
+          ok (r, s)
+        else viaDescendG argumentsBody src s pos x
+      else viaDescendG argumentsBody src s pos x) := by
   unfold expression.parse_arguments viaDescendG argumentsBody
   rfl
 
@@ -177,12 +185,41 @@ theorem arguments_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
   rw [chain_run _ _ .arguments pos.val [] argumentsAlt (arguments_not_leftRec) (arguments_body) n]
   rfl
 
+private theorem empty_arguments_fail (src : List Nat) (toks : List Spec.Tok) (p : Nat)
+    (hk : Spec.kindAt toks p = some .Rpar) :
+    SpecAns src toks .arguments p .noMatch := by
+  refine ⟨rank .expression + 5, fun n hn => ?_⟩
+  obtain ⟨n, rfl⟩ := Nat.exists_eq_add_of_le hn
+  rw [Nat.add_right_comm]
+  have he := ExprStart.run_fail src toks p ⟨.Rpar, hk, rfl⟩
+    (rank .expression + n + 3) [] (by intro a ha; contradiction) .expression rfl (by scalar_tac)
+  rw [Spec.run_succ] at he
+  simp only [grammar_leftRec, Spec.Rule.leftRecursive, grammar_body, Spec.Rule.body,
+    Bool.false_eq_true, ↓reduceIte, Spec.keep_nil] at he
+  simp [Spec.parseRule, Spec.run_succ, grammar_leftRec, Spec.Rule.leftRecursive, grammar_body,
+    Spec.Rule.body, Spec.Body.arguments, Spec.Body.args, Spec.Body.kwargs,
+    Spec.Body.kwarg_or_starred, Spec.Body.kwarg_or_double_starred, Spec.Body.starred_expression,
+    Spec.Body.assignment_expression, Spec.Body.rule, Spec.exec, Spec.execSeq, Spec.execChoice,
+    Spec.ruleRes, Spec.seedFor, hk, he, Spec.Res.outcome]
+
 theorem parse_arguments_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hK : ∀ c, c.val + 1 = b.val → SpecG toks src .args argument.parse_args c) :
     SpecG toks src .arguments expression.parse_arguments b := by
+  intro seeds s pos he hfit hg hp hml hm hms
+  have full := desc_g_step toks src .arguments argumentsBody b
+    (fun c hc => arguments_raw_step toks src c (hK c hc)) seeds s pos he hfit hg hp hml hm hms
   rw [parse_arguments_eq]
-  exact desc_g_step toks src .arguments argumentsBody b
-    (fun c hc => arguments_raw_step toks src c (hK c hc))
+  split
+  · step with at_kind_spec s pos .Rpar
+      (fun k => by cases k <;> simp [token.TokenKind.read_discriminant]) as ⟨close, hc⟩
+    split
+    · obtain ⟨hl, hk⟩ := hc.mp (by assumption)
+      step*
+      obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit ArgsT))›
+      exact ⟨hg, Grow.refl _, trivial, trivial, hm,
+        empty_arguments_fail _ _ _ (kindAt_of_at _ s _ _ hg.1 hl hk), hms⟩
+    · exact full
+  · exact full
 
 theorem argsSpec_of_specG (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (R : Spec.Rule) (f : ArgsFn) (b : Usize) (h : SpecG (T := ArgsT) toks src R f b) : ArgsSpec toks src R f b := by

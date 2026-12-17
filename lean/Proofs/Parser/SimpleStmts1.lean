@@ -56,11 +56,11 @@ theorem simple_stmts_single_alt (toks : alloc.vec.Vec token.Token) (src : Slice 
     (seeds : Seeds) (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2)
     (hfit : SeedsFit .simple_stmt seeds pos.val) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hS : RuleSpec toks src .simple_stmt statement.parse_simple_stmt y) :
-    AltSpecV toks src seeds pos statement.simple_stmts_single y
+    AltSpecV toks src seeds pos simpleStmtsSingle y
       (fun n => cx (specSrc src) (specToks toks) pos.val n singlePeg) f
       (fun nodes t hit => ActQL (specSrc src) (specToks toks) .simple_stmts pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
-  unfold statement.simple_stmts_single
+  rw [simpleStmtsSingle_eq]
   step with hS seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   have hAA := agree_of_agrees (agrees_fuel_le _ _ .simple_stmt _ _ hf _ g6) (Q := fun _ _ => True)
