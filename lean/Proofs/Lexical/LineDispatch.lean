@@ -11,7 +11,7 @@ theorem lex_token_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
     (hi : IndentInv state) (hcode : text_mode (stack state) = none)
     (hlt : state.pos.val < source.length) (hroom : state.tokens.val.length < Usize.max)
     (hsize : source.length + 3 ≤ Usize.max) :
-    lex_token source state ⦃ r => Steps r (next_token (specSrc source) (abs state)) ⦄ := by
+    lex_token source state ⦃ r => Steps (afterLex r) (next_token (specSrc source) (abs state)) ⦄ := by
   have hd := drop_cons_getD (specSrc source) state.pos.val (by rw [specSrc_length]; exact hlt)
   obtain ⟨⟨qa, pfx⟩, hpre, hqa, -⟩ := ok_of_spec (string.scan_prefix_eq source state.pos)
   unfold next_token
@@ -63,7 +63,7 @@ theorem lex_token_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
           · simp only [Bool.false_eq_true, ↓reduceIte]
             apply WP.spec_mono (lex_operator_stack source state hs hcode hroom hlt hsize)
             intro r hr
-            exact moves_steps state r _ hr hi
+            exact moves_steps state (afterLex r) _ hr hi
           · simp only [↓reduceIte]
             have hl : line_end ((specSrc source).getD state.pos.val 0) = true := by
               rw [← hbyte, ← hb3]
@@ -72,12 +72,12 @@ theorem lex_token_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
       · simp only [↓reduceIte]
         apply WP.spec_mono (number_moves source state hs hroom hlt hn)
         intro r hr
-        have h := moves_steps state r _ hr hi
+        have h := moves_steps state (afterLex r) _ hr hi
         rwa [map_pair] at h
     · simp only [↓reduceIte]
       apply WP.spec_mono (name_moves source state hs hroom hlt)
       intro r hr
-      have h := moves_steps state r _ hr hi
+      have h := moves_steps state (afterLex r) _ hr hi
       rwa [map_pair] at h
   · simp only [↓reduceIte]
     have hqq : (specSrc source).getD qa.val 0 = 39 ∨ (specSrc source).getD qa.val 0 = 34 := by
@@ -85,6 +85,6 @@ theorem lex_token_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
       simpa using hb.symm
     apply WP.spec_mono (lex_quoted_stack source state qa pfx hs hcode hroom hsize hpre hqq)
     intro r hr
-    exact moves_steps state r _ hr hi
+    exact moves_steps state (afterLex r) _ hr hi
 
 end Proofs.Lexical.Lines

@@ -295,8 +295,6 @@ def SeedsFit (rule : Spec.Rule) (seeds : Seeds) (pos : Nat) : Prop :=
   ∀ m i best, seeds m i = some best →
     i < pos ∨ (i = pos ∧ rank rule < rank (specRule m))
 
-deriving instance DecidableEq for Memoized
-
 def addSeed (seeds : Seeds) (m : Memoized) (pos : Nat) (best : Spec.Res Spec.Value) : Seeds :=
   fun m' i => if m' = m ∧ i = pos then some best else seeds m' i
 

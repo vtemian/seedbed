@@ -17,8 +17,8 @@ theorem end_tail (state : Lexer) (c : Context) (cs : List Context) (hs : StackIn
       let tk ← interpolated_string.end_kind c.interpolation
       let state1 ← emit state tk e
       let l ← drop_context state1
-      ok (core.result.Result.Ok l)) : Result (core.result.Result Lexer error.LexError)) ⦃ r =>
-      Moves state r (.ok (⟨Spec.Lexical.end_kind (interpolatedOf c), state.pos.val,
+      ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer)) ⦃ r =>
+      Moves state (afterLex r) (.ok (⟨Spec.Lexical.end_kind (interpolatedOf c), state.pos.val,
         state.pos.val + (f_quote (interpolatedOf c)).length⟩, (stack state).drop 1)) ⦄ := by
   obtain ⟨hct, hle, hcsF, hbr, hch, htop⟩ := top_ctx state hs c cs hL
   have hdc : c.depth = state.depth := htop (by rw [hp]; simp)
@@ -82,7 +82,7 @@ theorem end_tail (state : Lexer) (c : Context) (cs : List Context) (hs : StackIn
 theorem lex_string_end_eq (state : Lexer) (c : Context) (m : Middle) (hs : StackInv state)
     (ht : (live state).head? = some c) (hm : middleOf c = some m)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val + 3 ≤ Usize.max) :
-    lex_string_end state c ⦃ r => Moves state r
+    lex_string_end state c ⦃ r => Moves state (afterLex r)
       (if m.in_field then .error (.UnexpectedByte state.pos.val)
        else .ok (⟨Spec.Lexical.end_kind m.string, state.pos.val,
          state.pos.val + (f_quote m.string).length⟩, (stack state).drop 1)) ⦄ := by

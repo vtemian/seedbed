@@ -70,8 +70,13 @@ theorem ifexp_means (l : View) (id test body orelse : tree.NodeId) (range : text
     List.getElem?_cons_zero, m1, m2, m3]
   rfl
 
+theorem conditional_body_eq : expression.conditional_body = viaDescend expression.disjunction_raw := by
+  funext src s pos x
+  unfold expression.conditional_body viaDescend
+  rfl
+
 def condBody : RuleFn := fun src s pos val => do
-  let (r1, state1) ← expression.parse_disjunction src s pos val
+  let (r1, state1) ← expression.conditional_body src s pos val
   let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
   match cf1 with
   | core.ops.control_flow.ControlFlow.Continue val1 =>
@@ -90,8 +95,7 @@ def condBody : RuleFn := fun src s pos val => do
         | core.ops.control_flow.ControlFlow.Continue val2 =>
           match val2 with
           | none =>
-            let r3 ← no_match tree.NodeId
-            ok (r3, state2)
+            ok (core.result.Result.Ok val1, state2)
           | some test =>
             let b1 ← parser.«at» state2 test.«end» token.TokenKind.KwElse
             if b1
@@ -103,8 +107,7 @@ def condBody : RuleFn := fun src s pos val => do
               | core.ops.control_flow.ControlFlow.Continue val3 =>
                 match val3 with
                 | none =>
-                  let r4 ← no_match tree.NodeId
-                  ok (r4, state3)
+                  ok (core.result.Result.Ok val1, state3)
                 | some orelse =>
                   action.finish state3 (tree.NodeKind.Expr
                     (tree.Expr.IfExp test.value body.value orelse.value)) pos orelse.«end»
@@ -114,16 +117,14 @@ def condBody : RuleFn := fun src s pos val => do
                     (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
                 ok (r4, state3)
             else
-              let r3 ← no_match tree.NodeId
-              ok (r3, state2)
+              ok (core.result.Result.Ok val1, state2)
         | core.ops.control_flow.ControlFlow.Break residual =>
           let r3 ←
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
               (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
           ok (r3, state2)
       else
-        let r2 ← no_match tree.NodeId
-        ok (r2, state1)
+        ok (core.result.Result.Ok val1, state1)
   | core.ops.control_flow.ControlFlow.Break residual =>
     let r2 ←
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual

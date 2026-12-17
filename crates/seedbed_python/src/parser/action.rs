@@ -183,19 +183,11 @@ pub(super) enum Shape {
 }
 
 pub(crate) fn widen(value: u32) -> usize {
-    let mut rest = value;
-    let mut step: u32 = 2_147_483_648;
-    let mut weight: usize = 2_147_483_648;
-    let mut total: usize = 0;
-    while step > 0 {
-        if rest >= step {
-            rest -= step;
-            total += weight;
-        }
-        step /= 2;
-        weight /= 2;
-    }
-    total
+    let b = value.to_le_bytes();
+    usize::from(b[0])
+        + 256 * usize::from(b[1])
+        + 65_536 * usize::from(b[2])
+        + 16_777_216 * usize::from(b[3])
 }
 
 pub(super) fn shape_of(state: &Parser, id: NodeId) -> Shape {

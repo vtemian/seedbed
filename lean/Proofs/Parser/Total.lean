@@ -428,9 +428,7 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → expression.bool_operand src s pos b op ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   compare : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.compare src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
-  binary_left : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary), Good toks s →
-    pos.val ≤ toks.val.length → expression.binary_left src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
-  binary_right : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary), Good toks s →
+  binary_right : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.BinaryLevel), Good toks s →
     pos.val ≤ toks.val.length → expression.binary_right src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   power_operator : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.power_operator src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
@@ -466,8 +464,6 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → expression.inversion_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   factor_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.factor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
-  binary : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary), Good toks s →
-    pos.val ≤ toks.val.length → expression.binary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   genexp_element : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.genexp_element src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   clause_after_for : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (is_async : U32), Good toks s →
@@ -554,16 +550,6 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     repeat_separated src s b which q ⦃ r s' => Good toks s' ∧ Grow s s' ∧ ∀ q', r = .Ok q' → SeqOk toks q' ∧ q.«end».val ≤ q'.«end».val ∧ q'.items.val.length + q.«end».val ≤ q'.«end».val + q.items.val.length ⦄
   bitwise_or_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.bitwise_or_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
-  bitwise_xor_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.bitwise_xor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
-  bitwise_and_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.bitwise_and_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
-  shift_expr_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.shift_expr_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
-  sum_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.sum_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
-  term_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.term_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   simple_stmt_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → statement.simple_stmt_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   bool_op : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (op : tree.BoolOperator), Good toks s →
@@ -924,7 +910,6 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     expression_without_walrus := fun src s pos hg hp => expression_without_walrus_total toks b src s pos hg hD hr hp,
     bool_operand := fun src s pos op hg hp => bool_operand_total toks b src s pos op hg hD hr hp,
     compare := fun src s pos hg hp => compare_total toks b src s pos hg hD hr hp,
-    binary_left := fun src s pos which hg hp => binary_left_total toks b src s pos which hg hD hr hp,
     binary_right := fun src s pos which hg hp => binary_right_total toks b src s pos which hg hD hr hp,
     power_operator := fun src s pos hg hp => power_operator_total toks b src s pos hg hD hr hp,
     awaited := fun src s pos hg hp => awaited_total toks b src s pos hg hD hr hp,
@@ -943,7 +928,6 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     expression_raw := fun src s pos hg hp => expression_raw_total toks b src s pos hg hD hr hp,
     inversion_raw := fun src s pos hg hp => inversion_raw_total toks b src s pos hg hD hr hp,
     factor_raw := fun src s pos hg hp => factor_raw_total toks b src s pos hg hD hr hp,
-    binary := fun src s pos which hg hp => binary_total toks b src s pos which hg hD hr hp,
     repeat_separated_loop := fun src s which q hg hq => repeat_separated_loop_total toks b src s which q hg hD hr hq,
     keyword_statements := fun src s pos hg hp => keyword_statements_total toks b src s pos hg hD hr hp,
     raise_with_exception := fun src s pos hg hp => raise_with_exception_total toks b src s pos hg hD hr hp,
@@ -952,11 +936,6 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     primary_raw := fun src s pos hg hp => primary_raw_total toks b src s pos hg hD hr hp,
     repeat_separated := fun src s which q hg hq => repeat_separated_total toks b src s which q hg hD hr hq,
     bitwise_or_raw := fun src s pos hg hp => bitwise_or_raw_total toks b src s pos hg hD hr hp,
-    bitwise_xor_raw := fun src s pos hg hp => bitwise_xor_raw_total toks b src s pos hg hD hr hp,
-    bitwise_and_raw := fun src s pos hg hp => bitwise_and_raw_total toks b src s pos hg hD hr hp,
-    shift_expr_raw := fun src s pos hg hp => shift_expr_raw_total toks b src s pos hg hD hr hp,
-    sum_raw := fun src s pos hg hp => sum_raw_total toks b src s pos hg hD hr hp,
-    term_raw := fun src s pos hg hp => term_raw_total toks b src s pos hg hD hr hp,
     simple_stmt_raw := fun src s pos hg hp => simple_stmt_raw_total toks b src s pos hg hD hr hp,
     bool_op := fun src s pos op hg hp => bool_op_total toks b src s pos op hg hD hr hp,
     star_expressions_tuple := fun src s pos hg hp => star_expressions_tuple_total toks b src s pos hg hD hr hp,

@@ -84,12 +84,69 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
 }
 
 pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError> {
+    check_tokens(source, tokens)?;
+    check_future_imports(source, arena)?;
+    check_complex_parts(source, arena)
+}
+
+fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+    if let Ok(()) = check_stream(source, tokens) {
+        return Ok(());
+    }
     check_mixed_bytes(source, tokens)?;
     check_conversions(source, tokens)?;
     check_escapes(source, tokens)?;
-    check_int_digits(source, tokens)?;
-    check_future_imports(source, arena)?;
-    check_complex_parts(source, arena)
+    check_int_digits(source, tokens)
+}
+
+fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool {
+    run.open
+        || run.bytes
+        || bang.waiting
+        || matches!(
+            kind,
+            TokenKind::String
+                | TokenKind::FstringStart
+                | TokenKind::FstringMiddle
+                | TokenKind::FstringEnd
+                | TokenKind::TstringStart
+                | TokenKind::TstringMiddle
+                | TokenKind::TstringEnd
+                | TokenKind::Number
+                | TokenKind::Exclamation
+        )
+}
+
+fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+    let mut run = Run {
+        open: false,
+        bytes: false,
+    };
+    let mut bang = Bang {
+        waiting: false,
+        stop: 0,
+    };
+    let mut nest = Nest {
+        raws: Vec::new(),
+        depth: 0,
+    };
+    let mut index = 0;
+    while index < tokens.len() {
+        let tok = tokens[index];
+        if !needs_check(tok.kind, run, bang) {
+            index += 1;
+            continue;
+        }
+        run = mixed_step(source, tok, run)?;
+        bang = conversion_step(source, tok, bang)?;
+        escape_token(source, tok, &mut nest)?;
+        int_digits_step(source, tok)?;
+        index += 1;
+    }
+    if bang.waiting {
+        return Err(refuse(source.len()));
+    }
+    Ok(())
 }
 
 fn refuse(offset: usize) -> ParseError {
@@ -1138,7 +1195,21 @@ fn grow_marks(source: &[u8], arena: &Tree, marks: &mut [bool]) -> Result<(), Par
     Ok(())
 }
 
+fn has_pattern(arena: &Tree) -> bool {
+    let mut index = 0;
+    while index < arena.nodes.len() {
+        if let Some(NodeKind::Pattern(..)) = kind_at_index(arena, index) {
+            return true;
+        }
+        index += 1;
+    }
+    false
+}
+
 fn check_complex_parts(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
+    if !has_pattern(arena) {
+        return Ok(());
+    }
     let mut marks = fresh_marks(arena.nodes.len());
     let root = widen(arena.root.0);
     if root >= marks.len() {
@@ -1186,6 +1257,35 @@ mod tests {
             index += 1;
         }
         text
+    }
+
+    fn refused_at(source: &str, expected: usize) -> bool {
+        let Ok(tokens) = tokenize(source.as_bytes()) else {
+            return false;
+        };
+        matches!(
+            check(source.as_bytes(), &tokens, &bare_tree()),
+            Err(crate::ParseError::InvalidSyntax { offset }) if offset == expected
+        )
+    }
+
+    #[test]
+    fn token_errors_follow_check_priority() {
+        assert!(refused_at("f'{x!z}'\n'a' b'b'\n", 13));
+        assert!(refused_at("'\\x'\nf'{x!z}'\n", 10));
+        let mut text = digits(4301, '1');
+        let offset = text.len() + 2;
+        text.push_str("\n'\\x'\n");
+        assert!(refused_at(&text, offset));
+    }
+
+    #[test]
+    fn missing_conversion_points_to_end_of_source() {
+        let bang = token(TokenKind::Exclamation, 0, 1);
+        assert!(matches!(
+            check(b"!", &[bang], &bare_tree()),
+            Err(crate::ParseError::InvalidSyntax { offset: 1 })
+        ));
     }
 
     #[test]

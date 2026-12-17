@@ -3,11 +3,11 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-def comparisonBody : RuleFn := orElse compareFn expression.parse_bitwise_or
+def comparisonBody : RuleFn := compareFn
 
 theorem parse_comparison_eq : expression.parse_comparison = viaDescend comparisonBody := by
   funext src s pos x
-  unfold expression.parse_comparison viaDescend comparisonBody orElse compareFn
+  unfold expression.parse_comparison viaDescend comparisonBody compareFn
   rfl
 
 theorem comparison_body : Spec.pythonGrammar.body .comparison =
@@ -34,14 +34,10 @@ theorem comparison_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
   intro seeds s pos he hfit hg hp hml hm hms
   unfold comparisonBody
   refine raw_of_alt toks src seeds .comparison _ x pos s _ (fun n => ?_) hg hml hm hms
-    (orElse_spec toks src seeds pos x compareFn _ _ _ ((x.val + 1) / 2 - 1) 0 _
-      (cx_mono (specSrc src) (specToks toks) pos.val cmpAlt)
-      (compare_alt toks src seeds pos x _ (fun q a pairs => (comparison_actions _ pos.val).1 q a pairs)
-        (SeedsFit.lower hfit (by decide)) (SeedsFit.lower hfit (by decide)) he hr hp
-        (by scalar_tac) hB hP)
-      (last_spec toks src seeds pos x _ _ _ 1 _ (pass_alt toks src seeds .comparison .bitwise_or 1 _
-        pos x _ (fun q v => (comparison_actions _ pos.val).2 q v)
-        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hB)))
+    (compare_alt toks src seeds pos x _ (fun q a pairs => (comparison_actions _ pos.val).1 q a pairs)
+      (fun q v => (comparison_actions _ pos.val).2 q v)
+      (SeedsFit.lower hfit (by decide)) (SeedsFit.lower hfit (by decide)) he hr hp
+      (by scalar_tac) hB hP)
   rw [chain_run _ _ .comparison pos.val [cmpAlt] (passAlt .bitwise_or)
     (comparison_not_leftRec) (comparison_body) n]
   rfl

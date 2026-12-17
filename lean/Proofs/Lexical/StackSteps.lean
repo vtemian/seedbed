@@ -262,13 +262,14 @@ theorem open_eq (state : Lexer) (kind : Spec.TokenKind) (closing : U8) (hs : Sta
     (hk : (kind = .Lpar ∧ closing.val = 41) ∨ (kind = .Lsqb ∧ closing.val = 93) ∨
       (kind = .Lbrace ∧ closing.val = 125))
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
-    «open» state kind closing ⦃ r => Moves state r
+    «open» state kind closing ⦃ r => Moves state (afterLex r)
       (if MAXLEVEL ≤ depth (stack state) then .error (.TooManyNestedBrackets state.pos.val)
        else .ok (⟨kind, state.pos.val, state.pos.val + 1⟩,
          .bracket (closing_kind kind) :: stack state)) ⦄ := by
   have hF := code_top state hs hcode
   apply WP.spec_mono (open_raw state kind closing hs.1 hroom hpos)
-  intro r hr
+  intro out hr
+  generalize afterLex out = r at hr ⊢
   rw [depth_stack state hs]
   cases r with
   | Err e =>

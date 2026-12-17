@@ -28,8 +28,8 @@ theorem start_tail (state : Lexer) (c : Context) (e : Usize) (hs : StackInv stat
       let state1 ← save_context state c
       let tk ← interpolated_string.start_kind c.interpolation
       let l ← emit state1 tk e
-      ok (core.result.Result.Ok l)) : Result (core.result.Result Lexer error.LexError)) ⦃ r =>
-      Moves state r (.ok (⟨Spec.Lexical.start_kind (interpolatedOf c), state.pos.val, e.val⟩,
+      ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer)) ⦃ r =>
+      Moves state (afterLex r) (.ok (⟨Spec.Lexical.start_kind (interpolatedOf c), state.pos.val, e.val⟩,
         .string (interpolatedOf c) :: stack state)) ⦄ := by
   have hlen := bs_len state hs.1
   step with save_context_eq state c hs.2.2.1 hl as ⟨st1, v, l, hst1, hv1, hl1, hv2⟩
@@ -81,8 +81,8 @@ theorem start_moves (state : Lexer) (c : Context) (e : Usize) (I : Interpolated)
       let state1 ← save_context state c
       let tk ← interpolated_string.start_kind c.interpolation
       let l ← emit state1 tk e
-      ok (core.result.Result.Ok l)) : Result (core.result.Result Lexer error.LexError)) ⦃ r =>
-      Moves state r (.ok (⟨Spec.Lexical.start_kind I, state.pos.val, state.pos.val + n⟩,
+      ok (core.result.Result.Ok (), l)) : Result (core.result.Result Unit error.LexError × Lexer)) ⦃ r =>
+      Moves state (afterLex r) (.ok (⟨Spec.Lexical.start_kind I, state.pos.val, state.pos.val + n⟩,
         .string I :: stack state)) ⦄ := by
   have key := start_tail state c e hs hcode hroom hl hc hf hp hq
   rw [hI, hn] at key
@@ -98,7 +98,7 @@ theorem lex_string_start_stack (source : Slice U8) (state : Lexer) (quote_at : U
     (hraw : raw = raw_prefix (string_prefix ((specSrc source).drop state.pos.val)))
     (hp : (if templateOf kind then tstringprefix else fstringprefix).accepts
       (string_prefix ((specSrc source).drop state.pos.val)) = true) :
-    lex_string_start source state quote_at kind raw ⦃ r => Moves state r
+    lex_string_start source state quote_at kind raw ⦃ r => Moves state (afterLex r)
       (fstring_start (stack state) (templateOf kind) (specSrc source) state.pos.val) ⦄ := by
   have hlt : quote_at.val < source.length :=
     seedbed_python.lexer.name.lt_of_getD source quote_at.val

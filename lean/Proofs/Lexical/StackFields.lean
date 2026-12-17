@@ -11,11 +11,12 @@ theorem close_eq (state : Lexer) (kind : Spec.TokenKind) (closing : U8) (hs : St
     (hk : (kind = .Rpar ∧ closing.val = 41) ∨ (kind = .Rsqb ∧ closing.val = 93) ∨
       (kind = .Rbrace ∧ closing.val = 125))
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
-    close state kind closing ⦃ r => Moves state r (match close_bracket (stack state) kind with
+    close state kind closing ⦃ r => Moves state (afterLex r) (match close_bracket (stack state) kind with
       | some rest => .ok (⟨kind, state.pos.val, state.pos.val + 1⟩, rest)
       | none => .error (.UnmatchedBracket state.pos.val)) ⦄ := by
   apply WP.spec_mono (close_raw state kind closing hs.1 hroom hpos)
-  intro r hr
+  intro out hr
+  generalize afterLex out = r at hr ⊢
   have hs' := hs
   obtain ⟨hd, h200, hl, hl149, hcl, hch, htop⟩ := hs'
   rcases bracket_top state hs hb with ⟨hL, hbs⟩ | ⟨pre, x, hbs, hle⟩

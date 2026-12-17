@@ -299,26 +299,17 @@ def Agrees (src : List Nat) (toks : List Spec.Tok)
   | .Err .TooLarge => nodes.Big
 
 def specRule : Memoized → Spec.Rule
+  | .Disjunction => .disjunction
+  | .BitwiseOr => .bitwise_or
+  | .Primary => .primary
+  | .Expression => .expression
+  | .Strings => .strings
   | .SimpleStmt => .simple_stmt
   | .StarExpression => .star_expression
-  | .Expression => .expression
-  | .Disjunction => .disjunction
-  | .Conjunction => .conjunction
-  | .Inversion => .inversion
-  | .Factor => .factor
-  | .AwaitPrimary => .await_primary
-  | .BitwiseOr => .bitwise_or
-  | .BitwiseXor => .bitwise_xor
-  | .BitwiseAnd => .bitwise_and
-  | .ShiftExpr => .shift_expr
-  | .Sum => .sum
-  | .Term => .term
-  | .Primary => .primary
-  | .Strings => .strings
-  | .Tstring => .tstring
   | .StarTarget => .star_target
   | .TargetWithStarAtom => .target_with_star_atom
   | .TPrimary => .t_primary
+  | .Tstring => .tstring
   | .DelTarget => .del_target
   | .DottedName => .dotted_name
   | .ClosedPattern => .closed_pattern
@@ -343,7 +334,8 @@ def SeedOk (nodes : View) : Spec.Res Spec.Value → Memo → Prop
 
 def MemoCorrect (src : List Nat)
     (toks : List Spec.Tok) (seeds : Seeds) (nodes : View) (memo : List MemoRow) : Prop :=
-  (∀ rule i best, seeds rule i = some best → (specRule rule).leftRecursive = true) ∧
+  (3 * toks.length ≤ U32.max ∧
+    ∀ rule i best, seeds rule i = some best → (specRule rule).leftRecursive = true) ∧
   ∀ i (h : i < memo.length) rule,
     match seeds rule i with
     | some best => SeedOk nodes best (memoAt memo[i] rule)
@@ -378,9 +370,10 @@ theorem MemoCorrect.grow {src : List Nat}
 
 theorem MemoCorrect.unknown (src : List Nat)
     (toks : List Spec.Tok) (nodes : View) (memo : List MemoRow)
-    (hu : ∀ i (h : i < memo.length) rule, memoAt memo[i] rule = .Unknown) :
+    (hu : ∀ i (h : i < memo.length) rule, memoAt memo[i] rule = .Unknown)
+    (h3 : 3 * toks.length ≤ U32.max) :
     MemoCorrect src toks noSeeds nodes memo := by
-  refine ⟨fun _ _ _ h => by simp [noSeeds] at h, fun i hi rule => ?_⟩
+  refine ⟨⟨h3, fun _ _ _ h => by simp [noSeeds] at h⟩, fun i hi rule => ?_⟩
   simp only [noSeeds]
   rw [hu i hi rule]
   trivial

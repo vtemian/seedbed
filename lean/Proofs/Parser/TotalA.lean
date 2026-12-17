@@ -1,4 +1,8 @@
+import Proofs.Parser.CompareAlt
+import Proofs.Parser.FastBinary
+import Proofs.Parser.FirstRound
 import Proofs.Parser.LiteralPatternTotal
+import Proofs.Parser.StopGrowth
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -58,17 +62,14 @@ theorem compare_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slic
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     expression.compare src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.compare
-  auto_total
+  step as ⟨r, s', hg', hgrow, hhit⟩
+  simp only [core.result.Result.Insts.CoreOpsTry.branch]
+  cases r with
+  | Ok val => cases val <;> auto_total
+  | Err e => auto_total
 
 @[step]
-theorem binary_left_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary)
-    (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.binary_left src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.binary_left
-  cases which <;> auto_total
-
-@[step]
-theorem binary_right_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary)
+theorem binary_right_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.BinaryLevel)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     expression.binary_right src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.binary_right
@@ -79,7 +80,8 @@ theorem power_operator_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     expression.power_operator src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.power_operator
-  auto_total
+  step*
+  all_goals first | close_post | close_side | (subst_vars; close_post)
 
 @[step]
 theorem awaited_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -375,13 +377,6 @@ theorem factor_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : S
   auto_total
 
 @[step]
-theorem binary_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Binary)
-    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.binary src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.binary
-  cases which <;> auto_total
-
-@[step]
 theorem repeat_separated_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)
     (which : Separated) (q : Sequence) (hg : Good toks s) (hD : AllD toks b) (hr : Room toks)
     (hq : SeqOk toks q) :
@@ -445,43 +440,7 @@ theorem slices_tuple_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src :
 theorem bitwise_or_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     expression.bitwise_or_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.bitwise_or_raw
-  auto_total
-
-@[step]
-theorem bitwise_xor_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
-    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.bitwise_xor_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.bitwise_xor_raw
-  auto_total
-
-@[step]
-theorem bitwise_and_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
-    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.bitwise_and_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.bitwise_and_raw
-  auto_total
-
-@[step]
-theorem shift_expr_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
-    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.shift_expr_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.shift_expr_raw
-  auto_total
-
-@[step]
-theorem sum_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
-    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.sum_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.sum_raw
-  auto_total
-
-@[step]
-theorem term_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
-    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.term_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.term_raw
-  auto_total
+  exact FastBinary.bitwise_or_raw_total toks src b hr (hD.parse_bitwise_xor src) s pos hg hp
 
 @[step]
 theorem simple_stmt_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -495,7 +454,8 @@ theorem bool_op_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slic
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     expression.bool_op src s pos b op ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.bool_op
-  cases op <;> auto_total
+  cases op <;> step*
+  all_goals first | close_post | close_side | (subst_vars; close_post)
 
 @[step]
 theorem star_expressions_tuple_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
@@ -721,6 +681,13 @@ theorem memo_dispatch_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src 
   cases rule <;> auto_total
 
 @[step]
+theorem first_round_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized)
+    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
+    first_round src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold first_round
+  cases rule <;> auto_total
+
+@[step]
 theorem memoized_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize) (rule : Memoized)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     memoized src s pos b rule ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
@@ -758,6 +725,15 @@ theorem grow_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Sl
     (hbest : MemoFits toks.val.length s.arena.nodes.val.length pos.val best) :
     grow_loop src s pos b rule best best_end ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold grow_loop
+  step as ⟨s1, hg1, hw1, ha1⟩
+  step as ⟨stop, hstop⟩
+  split
+  · step as ⟨r, hr1⟩
+    subst hr1
+    exact ⟨hg1, hw1, HitOk.mono (hitOk_memoRes hbest) hw1⟩
+  step with next_round_spec src s1 pos b rule best_end _
+    (memo_dispatch_total toks b src s1 pos rule hg1 hD hr hp)
+    (fun _ _ => first_round_total toks b src s1 pos rule hg1 hD hr hp) as ⟨s2, r, hg2, hw2, hok⟩
   step*
   all_goals first
     | close_post
@@ -842,6 +818,18 @@ theorem parse_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize) (h
     auto_total
   | Err e => auto_total
 
+theorem conditional_body_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
+    (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
+    (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
+    expression.conditional_body src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.conditional_body
+  step as ⟨r, hr0⟩
+  cases r with
+  | Ok v =>
+    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
+    auto_total
+  | Err e => auto_total
+
 theorem conditional_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
@@ -850,8 +838,14 @@ theorem conditional_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : R
   step as ⟨r, hr0⟩
   cases r with
   | Ok v =>
-    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
-    auto_total
+    have hv := hr0 v rfl
+    have hD : AllD toks v := ih v (by scalar_tac)
+    have body := conditional_body_total toks v hr (fun c h => ih c (by scalar_tac)) src s pos hg hp
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok]
+    step with body as ⟨r', s', hg', hgrow, hhit⟩
+    cases r' with
+    | Ok val => cases val <;> auto_total
+    | Err e => auto_total
   | Err e => auto_total
 
 theorem parse_named_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)

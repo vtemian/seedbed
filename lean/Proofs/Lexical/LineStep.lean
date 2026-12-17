@@ -49,8 +49,8 @@ theorem room_of_inv (source : Slice U8) (state : Lexer) (hinv : Inv source state
 theorem token_tail (source : Slice U8) (st : Lexer) (sp : State) (habs : abs st = sp)
     (hs : StackInv st) (hi : IndentInv st) (hcode : text_mode (stack st) = none)
     (hroom : st.tokens.val.length < Usize.max) (hsize : source.length + 3 ≤ Usize.max) :
-    (if st.pos < Slice.len source then lex_token source st else ok (core.result.Result.Ok st))
-      ⦃ r => Steps r (if sp.pos < (specSrc source).length then next_token (specSrc source) sp
+    (if st.pos < Slice.len source then lex_token source st else ok (core.result.Result.Ok (), st))
+      ⦃ r => Steps (afterLex r) (if sp.pos < (specSrc source).length then next_token (specSrc source) sp
         else .ok sp) ⦄ := by
   have hpos : sp.pos = st.pos.val := by rw [← habs]; rfl
   rw [hpos, specSrc_length]
@@ -73,7 +73,7 @@ theorem abs_pos (st : Lexer) (i : Usize) (h : st.at_line_start = false) :
 theorem lex_code_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
     (hs : StackInv state) (hi : IndentInv state) (hcode : text_mode (stack state) = none)
     (hsize : 2 * source.length + 2 ≤ Usize.max) :
-    lex_code source state ⦃ r => Steps r (code_step (specSrc source) (abs state)) ⦄ := by
+    lex_code source state ⦃ r => Steps (afterLex r) (code_step (specSrc source) (abs state)) ⦄ := by
   have hroom := room_of_inv source state hinv hsize
   have h3 : source.length + 3 ≤ Usize.max := by scalar_tac
   have hj : implicit_joining (abs state).stack = decide (0 < state.depth.val) := by
@@ -88,10 +88,10 @@ theorem lex_code_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state
       have hd' : state.depth.val = 0 := by rw [hd]; rfl
       rw [code_step_line _ _ (by rw [hals]; exact ha) (by rw [hj, hd']; rfl)]
       step with WP.spec_and (lex_line_start_spec source state hsize hinv)
-        (lex_line_start_eq source state hs hi hroom) as ⟨r, hr1, hr2⟩
+        (lex_line_start_eq source state hs hi hroom) as ⟨r, val, hr1, hr2⟩
       step as ⟨cf, hcf⟩
       generalize hx : line_start (specSrc source) (abs state) = x at hr2 ⊢
-      rcases r with val | e
+      rcases r with _ | e
       · rw [cf_of_ok _ cf hcf]
         rcases x with e' | sp
         · exact hr2.elim
@@ -124,11 +124,11 @@ theorem lex_code_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state
           simp only [specEnd] at hr3
           rw [← hr3]
           simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-            core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, Steps, Except.bind]
+            core.convert.FromSame.from, Std.bind_tc_ok, Std.bind_ok, WP.spec_ok, afterLex, Steps, Except.bind]
       · rw [cf_of_err _ cf hcf]
         rcases x with e' | sp
         · simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-            core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, Steps, Except.bind]
+            core.convert.FromSame.from, Std.bind_tc_ok, Std.bind_ok, WP.spec_ok, afterLex, Steps, Except.bind]
           exact hr2
         · exact hr2.elim
     next hd =>
@@ -151,7 +151,7 @@ theorem lex_code_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state
         simp only [specEnd] at hr3
         rw [← hr3]
         simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-          core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, Steps, Except.bind]
+          core.convert.FromSame.from, Std.bind_tc_ok, Std.bind_ok, WP.spec_ok, afterLex, Steps, Except.bind]
   next ha =>
     have ha' : state.at_line_start = false := by simpa using ha
     rw [code_step_plain _ _ (by rw [hals, ha']; rfl)]
@@ -172,7 +172,7 @@ theorem lex_code_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state
       simp only [specEnd] at hr3
       rw [← hr3]
       simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, Steps, Except.bind]
+        core.convert.FromSame.from, Std.bind_tc_ok, Std.bind_ok, WP.spec_ok, afterLex, Steps, Except.bind]
 
 theorem middle_some (c : interpolated_string.Context) (h : c.part ≠ .Field) :
     ∃ m, middleOf c = some m := by
@@ -186,7 +186,7 @@ theorem middle_some (c : interpolated_string.Context) (h : c.part ≠ .Field) :
 theorem lex_step_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
     (hs : StackInv state) (hi : IndentInv state)
     (hsize : 2 * source.length + 2 ≤ Usize.max) (hp : state.pos.val < source.length) :
-    lex_step source state ⦃ r => Steps r (step (specSrc source) (abs state)) ⦄ := by
+    lex_step source state ⦃ r => Steps (afterLex r) (step (specSrc source) (abs state)) ⦄ := by
   have hroom := room_of_inv source state hinv hsize
   unfold lex_step step
   rw [show (abs state).stack = stack state from rfl, show (abs state).pos = state.pos.val from rfl]
@@ -203,6 +203,6 @@ theorem lex_step_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state
     apply WP.spec_mono (lex_text_stack source state c m hs ht hm' (by scalar_tac) hp
       (by scalar_tac))
     intro r hr
-    exact moves_steps state r _ hr hi
+    exact moves_steps state (afterLex r) _ hr hi
 
 end Proofs.Lexical.Lines

@@ -52,6 +52,18 @@ theorem star_tuple_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seed
       obtain ⟨av, hsa, hmv⟩ := g6
       have hev := ev_run hsa
       obtain ⟨g31, g32, g33⟩ := g3
+      step with at_kind_spec s1 first.«end» .Comma
+        (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) as ⟨bb, hbb⟩
+      split
+      swap
+      · rename_i hb
+        step*
+        obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
+        have hk := kindAt_of_not_at toks s1 first.«end».val .Comma g1.1 (fun h => hb (hbb.mpr h))
+        refine ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, ?_⟩
+        exact lift_ref_ev _ _ _ _ _ _ _ _ hev (plusR_fail src toks .Comma .star_expression _ _ _ first.«end».val
+          (iterAns_fail (StepF src toks .Comma .star_expression)
+            (eventually_const (fun n => preAlt_no (specSrc src) (specToks toks) _ n .Comma .star_expression hk))))
       step with first_item_content as ⟨q0, hq0, hq0i⟩
       obtain ⟨items0, e0⟩ := q0
       simp only [] at hq0 hq0i

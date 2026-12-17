@@ -11,7 +11,7 @@ use super::lambda::parse_lambda_params;
 use super::string::parse_strings;
 use super::{
     Memoized, Parser, Separated, Sequence, Step, at, descend, first_item, left_recursive, matched,
-    memoized, no_match, optional, repeat_separated,
+    memoized, no_match, optional, repeat_separated, separator,
 };
 use crate::error::ParseError;
 use crate::token::TokenKind;
@@ -19,22 +19,6 @@ use crate::tree::{
     BoolOperator, CmpOperator, Expr, ExprContext, LiteralKind, NodeId, NodeKind, Operator,
     UnaryOperator,
 };
-
-#[derive(Clone, Copy)]
-enum Binary {
-    BitwiseOr,
-    BitwiseXor,
-    BitwiseAnd,
-    LeftShift,
-    RightShift,
-    Add,
-    Subtract,
-    Multiply,
-    Divide,
-    FloorDivide,
-    Modulo,
-    MatrixMultiply,
-}
 
 #[derive(Clone, Copy)]
 enum Unary {
@@ -79,6 +63,9 @@ fn star_expressions_tuple(
         return no_match();
     };
     let after_first = first.end;
+    if !at(state, after_first, TokenKind::Comma) {
+        return no_match();
+    }
     let sequence = repeat_separated(
         source,
         state,
@@ -181,32 +168,33 @@ pub(super) fn expression_raw(
     if let Some(hit) = found {
         return Ok(Some(hit));
     }
-    let found = parse_disjunction(source, state, pos, budget)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
     parse_lambdef(source, state, pos, budget)
+}
+
+fn conditional_body(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    let budget = descend(state, pos, budget)?;
+    disjunction_raw(source, state, pos, budget)
 }
 
 fn conditional(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    let found = parse_disjunction(source, state, pos, budget)?;
+    let found = conditional_body(source, state, pos, budget)?;
     let Some(body) = found else {
         return no_match();
     };
     if !at(state, body.end, TokenKind::KwIf) {
-        return no_match();
+        return Ok(Some(body));
     }
     let found = parse_disjunction(source, state, body.end + 1, budget)?;
     let Some(test) = found else {
-        return no_match();
+        return Ok(Some(body));
     };
     if !at(state, test.end, TokenKind::KwElse) {
-        return no_match();
+        return Ok(Some(body));
     }
     let found = parse_expression(source, state, test.end + 1, budget)?;
     let Some(orelse) = found else {
-        return no_match();
+        return Ok(Some(body));
     };
     let kind = NodeKind::Expr(Expr::IfExp {
         test: test.value,
@@ -284,11 +272,7 @@ pub(super) fn disjunction_raw(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
-    let found = bool_op(source, state, pos, budget, BoolOperator::Or)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_conjunction(source, state, pos, budget)
+    bool_op(source, state, pos, budget, BoolOperator::Or)
 }
 
 pub(super) fn parse_conjunction(
@@ -298,7 +282,7 @@ pub(super) fn parse_conjunction(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    memoized(source, state, pos, budget, Memoized::Conjunction)
+    conjunction_raw(source, state, pos, budget)
 }
 
 pub(super) fn conjunction_raw(
@@ -307,11 +291,7 @@ pub(super) fn conjunction_raw(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
-    let found = bool_op(source, state, pos, budget, BoolOperator::And)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_inversion(source, state, pos, budget)
+    bool_op(source, state, pos, budget, BoolOperator::And)
 }
 
 fn bool_operand(
@@ -345,15 +325,19 @@ fn bool_op(
     let Some(first) = found else {
         return no_match();
     };
+    let which = bool_separator(op);
+    if !at(state, first.end, separator(which)) {
+        return Ok(Some(first));
+    }
     let sequence = repeat_separated(
         source,
         state,
         budget,
-        bool_separator(op),
+        which,
         first_item(first.value, first.end),
     )?;
     if sequence.items.len() < 2 {
-        return no_match();
+        return Ok(Some(first));
     }
     let end = sequence.end;
     let values = add_list(state, &sequence.items)?;
@@ -367,7 +351,7 @@ pub(super) fn parse_inversion(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    memoized(source, state, pos, budget, Memoized::Inversion)
+    inversion_raw(source, state, pos, budget)
 }
 
 pub(super) fn inversion_raw(
@@ -433,11 +417,21 @@ pub(super) fn parse_comparison(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    let found = compare(source, state, pos, budget)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_bitwise_or(source, state, pos, budget)
+    compare(source, state, pos, budget)
+}
+
+#[inline]
+fn can_skip_comparison(state: &Parser, pos: usize, budget: usize) -> bool {
+    budget > 1
+        && !at(state, pos, TokenKind::EqEqual)
+        && !at(state, pos, TokenKind::NotEqual)
+        && !at(state, pos, TokenKind::LessEqual)
+        && !at(state, pos, TokenKind::Less)
+        && !at(state, pos, TokenKind::GreaterEqual)
+        && !at(state, pos, TokenKind::Greater)
+        && !at(state, pos, TokenKind::KwNot)
+        && !at(state, pos, TokenKind::KwIn)
+        && !at(state, pos, TokenKind::KwIs)
 }
 
 fn compare(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
@@ -445,6 +439,9 @@ fn compare(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step
     let Some(left) = found else {
         return no_match();
     };
+    if can_skip_comparison(state, left.end, budget) {
+        return Ok(Some(left));
+    }
     let empty = Comparisons {
         ops: Vec::new(),
         comparators: Vec::new(),
@@ -452,7 +449,7 @@ fn compare(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step
     };
     let pairs = repeat_compare_pair(source, state, budget, empty)?;
     if pairs.end == left.end {
-        return no_match();
+        return Ok(Some(left));
     }
     let ops = add_cmp_operators(state, &pairs.ops)?;
     let comparators = add_list(state, &pairs.comparators)?;
@@ -571,106 +568,126 @@ fn compare_pair(
     matched((compare_operator(which), operand.value), operand.end)
 }
 
-fn binary_token(which: Binary) -> TokenKind {
-    match which {
-        Binary::BitwiseOr => TokenKind::Vbar,
-        Binary::BitwiseXor => TokenKind::Circumflex,
-        Binary::BitwiseAnd => TokenKind::Amper,
-        Binary::LeftShift => TokenKind::LeftShift,
-        Binary::RightShift => TokenKind::RightShift,
-        Binary::Add => TokenKind::Plus,
-        Binary::Subtract => TokenKind::Minus,
-        Binary::Multiply => TokenKind::Star,
-        Binary::Divide => TokenKind::Slash,
-        Binary::FloorDivide => TokenKind::DoubleSlash,
-        Binary::Modulo => TokenKind::Percent,
-        Binary::MatrixMultiply => TokenKind::At,
+#[derive(Clone, Copy)]
+enum BinaryLevel {
+    BitwiseOr,
+    BitwiseXor,
+    BitwiseAnd,
+    ShiftExpr,
+    Sum,
+    Term,
+}
+
+#[inline]
+fn next_operator(state: &Parser, pos: usize, level: BinaryLevel) -> Option<Operator> {
+    match level {
+        BinaryLevel::BitwiseOr => {
+            if at(state, pos, TokenKind::Vbar) {
+                Some(Operator::BitOr)
+            } else {
+                None
+            }
+        }
+        BinaryLevel::BitwiseXor => {
+            if at(state, pos, TokenKind::Circumflex) {
+                Some(Operator::BitXor)
+            } else {
+                None
+            }
+        }
+        BinaryLevel::BitwiseAnd => {
+            if at(state, pos, TokenKind::Amper) {
+                Some(Operator::BitAnd)
+            } else {
+                None
+            }
+        }
+        BinaryLevel::ShiftExpr => {
+            if at(state, pos, TokenKind::LeftShift) {
+                Some(Operator::LShift)
+            } else if at(state, pos, TokenKind::RightShift) {
+                Some(Operator::RShift)
+            } else {
+                None
+            }
+        }
+        BinaryLevel::Sum => {
+            if at(state, pos, TokenKind::Plus) {
+                Some(Operator::Add)
+            } else if at(state, pos, TokenKind::Minus) {
+                Some(Operator::Sub)
+            } else {
+                None
+            }
+        }
+        BinaryLevel::Term => {
+            if at(state, pos, TokenKind::Star) {
+                Some(Operator::Mult)
+            } else if at(state, pos, TokenKind::Slash) {
+                Some(Operator::Div)
+            } else if at(state, pos, TokenKind::DoubleSlash) {
+                Some(Operator::FloorDiv)
+            } else if at(state, pos, TokenKind::Percent) {
+                Some(Operator::Mod)
+            } else if at(state, pos, TokenKind::At) {
+                Some(Operator::MatMult)
+            } else {
+                None
+            }
+        }
     }
 }
 
-fn binary_operator(which: Binary) -> Operator {
-    match which {
-        Binary::BitwiseOr => Operator::BitOr,
-        Binary::BitwiseXor => Operator::BitXor,
-        Binary::BitwiseAnd => Operator::BitAnd,
-        Binary::LeftShift => Operator::LShift,
-        Binary::RightShift => Operator::RShift,
-        Binary::Add => Operator::Add,
-        Binary::Subtract => Operator::Sub,
-        Binary::Multiply => Operator::Mult,
-        Binary::Divide => Operator::Div,
-        Binary::FloorDivide => Operator::FloorDiv,
-        Binary::Modulo => Operator::Mod,
-        Binary::MatrixMultiply => Operator::MatMult,
-    }
-}
-
-fn binary_left(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-    which: Binary,
-) -> Step<NodeId> {
-    match which {
-        Binary::BitwiseOr => parse_bitwise_or(source, state, pos, budget),
-        Binary::BitwiseXor => parse_bitwise_xor(source, state, pos, budget),
-        Binary::BitwiseAnd => parse_bitwise_and(source, state, pos, budget),
-        Binary::LeftShift | Binary::RightShift => parse_shift_expr(source, state, pos, budget),
-        Binary::Add | Binary::Subtract => parse_sum(source, state, pos, budget),
-        Binary::Multiply
-        | Binary::Divide
-        | Binary::FloorDivide
-        | Binary::Modulo
-        | Binary::MatrixMultiply => parse_term(source, state, pos, budget),
-    }
-}
-
+#[inline]
 fn binary_right(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
-    which: Binary,
+    level: BinaryLevel,
 ) -> Step<NodeId> {
-    match which {
-        Binary::BitwiseOr => parse_bitwise_xor(source, state, pos, budget),
-        Binary::BitwiseXor => parse_bitwise_and(source, state, pos, budget),
-        Binary::BitwiseAnd => parse_shift_expr(source, state, pos, budget),
-        Binary::LeftShift | Binary::RightShift => parse_sum(source, state, pos, budget),
-        Binary::Add | Binary::Subtract => parse_term(source, state, pos, budget),
-        Binary::Multiply
-        | Binary::Divide
-        | Binary::FloorDivide
-        | Binary::Modulo
-        | Binary::MatrixMultiply => parse_factor(source, state, pos, budget),
+    match level {
+        BinaryLevel::BitwiseOr => parse_bitwise_xor(source, state, pos, budget),
+        BinaryLevel::BitwiseXor => parse_bitwise_and(source, state, pos, budget),
+        BinaryLevel::BitwiseAnd => parse_shift_expr(source, state, pos, budget),
+        BinaryLevel::ShiftExpr => parse_sum(source, state, pos, budget),
+        BinaryLevel::Sum => parse_term(source, state, pos, budget),
+        BinaryLevel::Term => parse_factor(source, state, pos, budget),
     }
 }
 
-fn binary(
+#[inline]
+fn binary_more(
     source: &[u8],
     state: &mut Parser,
-    pos: usize,
+    start: (usize, Option<super::Hit<NodeId>>),
     budget: usize,
-    which: Binary,
+    level: BinaryLevel,
 ) -> Step<NodeId> {
-    let found = binary_left(source, state, pos, budget, which)?;
-    let Some(left) = found else {
+    let (pos, first) = start;
+    let Some(mut left) = first else {
         return no_match();
     };
-    if !at(state, left.end, binary_token(which)) {
+    if left.end <= pos {
         return no_match();
     }
-    let found = binary_right(source, state, left.end + 1, budget, which)?;
-    let Some(right) = found else {
-        return no_match();
-    };
-    let kind = NodeKind::Expr(Expr::BinOp {
-        left: left.value,
-        op: binary_operator(which),
-        right: right.value,
-    });
-    finish(state, kind, pos, right.end)
+    loop {
+        let Some(op) = next_operator(state, left.end, level) else {
+            return Ok(Some(left));
+        };
+        let Some(right) = binary_right(source, state, left.end + 1, budget, level)? else {
+            return Ok(Some(left));
+        };
+        let kind = NodeKind::Expr(Expr::BinOp {
+            left: left.value,
+            op,
+            right: right.value,
+        });
+        let Some(next) = finish(state, kind, pos, right.end)? else {
+            return no_match();
+        };
+        left = next;
+    }
 }
 
 pub(super) fn parse_bitwise_or(
@@ -680,7 +697,7 @@ pub(super) fn parse_bitwise_or(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    left_recursive(source, state, pos, budget, Memoized::BitwiseOr)
+    memoized(source, state, pos, budget, Memoized::BitwiseOr)
 }
 
 pub(super) fn bitwise_or_raw(
@@ -689,13 +706,11 @@ pub(super) fn bitwise_or_raw(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
-    let found = binary(source, state, pos, budget, Binary::BitwiseOr)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_bitwise_xor(source, state, pos, budget)
+    let first = parse_bitwise_xor(source, state, pos, budget)?;
+    binary_more(source, state, (pos, first), budget, BinaryLevel::BitwiseOr)
 }
 
+#[inline]
 pub(super) fn parse_bitwise_xor(
     source: &[u8],
     state: &mut Parser,
@@ -703,22 +718,11 @@ pub(super) fn parse_bitwise_xor(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    left_recursive(source, state, pos, budget, Memoized::BitwiseXor)
+    let first = parse_bitwise_and(source, state, pos, budget)?;
+    binary_more(source, state, (pos, first), budget, BinaryLevel::BitwiseXor)
 }
 
-pub(super) fn bitwise_xor_raw(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-) -> Step<NodeId> {
-    let found = binary(source, state, pos, budget, Binary::BitwiseXor)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_bitwise_and(source, state, pos, budget)
-}
-
+#[inline]
 pub(super) fn parse_bitwise_and(
     source: &[u8],
     state: &mut Parser,
@@ -726,22 +730,11 @@ pub(super) fn parse_bitwise_and(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    left_recursive(source, state, pos, budget, Memoized::BitwiseAnd)
+    let first = parse_shift_expr(source, state, pos, budget)?;
+    binary_more(source, state, (pos, first), budget, BinaryLevel::BitwiseAnd)
 }
 
-pub(super) fn bitwise_and_raw(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-) -> Step<NodeId> {
-    let found = binary(source, state, pos, budget, Binary::BitwiseAnd)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_shift_expr(source, state, pos, budget)
-}
-
+#[inline]
 pub(super) fn parse_shift_expr(
     source: &[u8],
     state: &mut Parser,
@@ -749,26 +742,11 @@ pub(super) fn parse_shift_expr(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    left_recursive(source, state, pos, budget, Memoized::ShiftExpr)
+    let first = parse_sum(source, state, pos, budget)?;
+    binary_more(source, state, (pos, first), budget, BinaryLevel::ShiftExpr)
 }
 
-pub(super) fn shift_expr_raw(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-) -> Step<NodeId> {
-    let found = binary(source, state, pos, budget, Binary::LeftShift)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    let found = binary(source, state, pos, budget, Binary::RightShift)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_sum(source, state, pos, budget)
-}
-
+#[inline]
 pub(super) fn parse_sum(
     source: &[u8],
     state: &mut Parser,
@@ -776,26 +754,11 @@ pub(super) fn parse_sum(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    left_recursive(source, state, pos, budget, Memoized::Sum)
+    let first = parse_term(source, state, pos, budget)?;
+    binary_more(source, state, (pos, first), budget, BinaryLevel::Sum)
 }
 
-pub(super) fn sum_raw(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-) -> Step<NodeId> {
-    let found = binary(source, state, pos, budget, Binary::Add)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    let found = binary(source, state, pos, budget, Binary::Subtract)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_term(source, state, pos, budget)
-}
-
+#[inline]
 pub(super) fn parse_term(
     source: &[u8],
     state: &mut Parser,
@@ -803,36 +766,8 @@ pub(super) fn parse_term(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    left_recursive(source, state, pos, budget, Memoized::Term)
-}
-
-pub(super) fn term_raw(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-) -> Step<NodeId> {
-    let found = binary(source, state, pos, budget, Binary::Multiply)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    let found = binary(source, state, pos, budget, Binary::Divide)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    let found = binary(source, state, pos, budget, Binary::FloorDivide)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    let found = binary(source, state, pos, budget, Binary::Modulo)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    let found = binary(source, state, pos, budget, Binary::MatrixMultiply)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_factor(source, state, pos, budget)
+    let first = parse_factor(source, state, pos, budget)?;
+    binary_more(source, state, (pos, first), budget, BinaryLevel::Term)
 }
 
 pub(super) fn parse_factor(
@@ -842,7 +777,7 @@ pub(super) fn parse_factor(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    memoized(source, state, pos, budget, Memoized::Factor)
+    factor_raw(source, state, pos, budget)
 }
 
 pub(super) fn factor_raw(
@@ -873,11 +808,7 @@ pub(super) fn parse_power(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    let found = power_operator(source, state, pos, budget)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_await_primary(source, state, pos, budget)
+    power_operator(source, state, pos, budget)
 }
 
 fn power_operator(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
@@ -886,11 +817,11 @@ fn power_operator(source: &[u8], state: &mut Parser, pos: usize, budget: usize) 
         return no_match();
     };
     if !at(state, left.end, TokenKind::DoubleStar) {
-        return no_match();
+        return Ok(Some(left));
     }
     let found = parse_factor(source, state, left.end + 1, budget)?;
     let Some(right) = found else {
-        return no_match();
+        return Ok(Some(left));
     };
     let kind = NodeKind::Expr(Expr::BinOp {
         left: left.value,
@@ -907,7 +838,7 @@ pub(super) fn parse_await_primary(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    memoized(source, state, pos, budget, Memoized::AwaitPrimary)
+    await_primary_raw(source, state, pos, budget)
 }
 
 pub(super) fn await_primary_raw(

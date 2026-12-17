@@ -559,7 +559,12 @@ fn t_primary_call(source: &[u8], state: &mut Parser, pos: usize, budget: usize) 
     finish(state, kind, pos, after + 1)
 }
 
-fn t_primary_atom(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+pub(super) fn t_primary_atom(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<NodeId> {
     let found = parse_atom(source, state, pos, budget)?;
     let Some(hit) = found else {
         return no_match();

@@ -19,61 +19,36 @@ theorem parse_bitwise_xor_total (toks : alloc.vec.Vec token.Token) (b : Usize) (
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
     expression.parse_bitwise_xor src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_bitwise_xor
-  step as ⟨r, hr0⟩
-  cases r with
-  | Ok v =>
-    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
-    auto_total
-  | Err e => auto_total
+  exact FastBinary.parse_bitwise_xor_total toks src b hr
+    (fun c hc => (ih c hc).parse_bitwise_and src) s pos hg hp
 
 theorem parse_bitwise_and_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
     expression.parse_bitwise_and src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_bitwise_and
-  step as ⟨r, hr0⟩
-  cases r with
-  | Ok v =>
-    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
-    auto_total
-  | Err e => auto_total
+  exact FastBinary.parse_bitwise_and_total toks src b hr
+    (fun c hc => (ih c hc).parse_shift_expr src) s pos hg hp
 
 theorem parse_shift_expr_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
     expression.parse_shift_expr src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_shift_expr
-  step as ⟨r, hr0⟩
-  cases r with
-  | Ok v =>
-    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
-    auto_total
-  | Err e => auto_total
+  exact FastBinary.parse_shift_expr_total toks src b hr
+    (fun c hc => (ih c hc).parse_sum src) s pos hg hp
 
 theorem parse_sum_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
     expression.parse_sum src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_sum
-  step as ⟨r, hr0⟩
-  cases r with
-  | Ok v =>
-    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
-    auto_total
-  | Err e => auto_total
+  exact FastBinary.parse_sum_total toks src b hr
+    (fun c hc => (ih c hc).parse_term src) s pos hg hp
 
 theorem parse_term_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
     expression.parse_term src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_term
-  step as ⟨r, hr0⟩
-  cases r with
-  | Ok v =>
-    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
-    auto_total
-  | Err e => auto_total
+  exact FastBinary.parse_term_total toks src b hr
+    (fun c hc => (ih c hc).parse_factor src) s pos hg hp
 
 theorem parse_factor_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : Room toks)
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)

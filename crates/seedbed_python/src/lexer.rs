@@ -45,13 +45,13 @@ pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError> {
     check_text(source)?;
     let mut state = start_state(source)?;
     while state.pos < source.len() {
-        state = lex_step(source, state)?;
+        lex_step(source, &mut state)?;
     }
     finish(source, state)
 }
 
 fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
-    let state = Lexer {
+    let mut state = Lexer {
         pos: 0,
         depth: 0,
         at_line_start: true,
@@ -69,50 +69,56 @@ fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
         return Ok(state);
     }
     check_declaration(source, BYTE_ORDER_MARK_WIDTH, true)?;
-    let mut state = push(state, TokenKind::ByteOrderMark, 0, BYTE_ORDER_MARK_WIDTH);
+    push(
+        &mut state,
+        TokenKind::ByteOrderMark,
+        0,
+        BYTE_ORDER_MARK_WIDTH,
+    );
     state.pos = BYTE_ORDER_MARK_WIDTH;
     Ok(state)
 }
 
-fn push(mut state: Lexer, kind: TokenKind, start: usize, end: usize) -> Lexer {
+#[inline]
+fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize) {
     state.tokens.push(Token {
         kind,
         range: TextRange { start, end },
     });
-    state
 }
 
-fn emit(state: Lexer, kind: TokenKind, end: usize) -> Lexer {
+#[inline]
+fn emit(state: &mut Lexer, kind: TokenKind, end: usize) {
     let start = state.pos;
-    let mut state = push(state, kind, start, end);
+    push(state, kind, start, end);
     state.pos = end;
     state.line_has_token = true;
-    state
 }
 
-fn lex_step(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
-    match text_context(&state) {
+#[inline]
+fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+    match text_context(state) {
         Some(context) => lex_text(source, state, context),
         None => lex_code(source, state),
     }
 }
 
-fn lex_code(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
-    let mut state = if state.at_line_start && state.depth == 0 {
-        lex_line_start(source, state)?
-    } else {
-        state
-    };
+#[inline]
+fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+    if state.at_line_start && state.depth == 0 {
+        lex_line_start(source, state)?;
+    }
     state.at_line_start = false;
     state.pos = scan_blanks(source, state.pos)?;
     if state.pos < source.len() {
         lex_token(source, state)
     } else {
-        Ok(state)
+        Ok(())
     }
 }
 
-fn lex_token(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
+#[inline]
+fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
     let start = state.pos;
     let byte = source[start];
     let (quote_at, prefix) = scan_prefix(source, start);
@@ -121,38 +127,48 @@ fn lex_token(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
     }
     if starts_name(byte) {
         let end = lex_name(source, start)?;
-        return Ok(emit(state, keyword(source, start, end), end));
+        emit(state, keyword(source, start, end), end);
+        return Ok(());
     }
     if starts_number(source, start) {
         let end = lex_number(source, start)?;
-        return Ok(emit(state, TokenKind::Number, end));
+        emit(state, TokenKind::Number, end);
+        return Ok(());
     }
     if byte == b'#' {
-        return Ok(lex_comment(source, state));
+        lex_comment(source, state);
+        return Ok(());
     }
     if is_line_end(byte) {
-        return Ok(lex_newline(source, state));
+        lex_newline(source, state);
+        return Ok(());
     }
     lex_operator(source, state)
 }
 
-fn lex_quoted(source: &[u8], state: Lexer, quote_at: usize, prefix: u8) -> Result<Lexer, LexError> {
+fn lex_quoted(
+    source: &[u8],
+    state: &mut Lexer,
+    quote_at: usize,
+    prefix: u8,
+) -> Result<(), LexError> {
     let Some((kind, raw)) = interpolation(prefix) else {
         let end = lex_string(source, state.pos, quote_at, prefix)?;
-        return Ok(emit(state, TokenKind::String, end));
+        emit(state, TokenKind::String, end);
+        return Ok(());
     };
     lex_string_start(source, state, quote_at, kind, raw)
 }
 
-fn lex_comment(source: &[u8], state: Lexer) -> Lexer {
+fn lex_comment(source: &[u8], state: &mut Lexer) {
     let start = state.pos;
     let end = scan_comment(source, start + 1);
-    let mut state = push(state, TokenKind::Comment, start, end);
+    push(state, TokenKind::Comment, start, end);
     state.pos = end;
-    state
 }
 
-fn lex_newline(source: &[u8], state: Lexer) -> Lexer {
+#[inline]
+fn lex_newline(source: &[u8], state: &mut Lexer) {
     let start = state.pos;
     let end = start + line_end_width(source, start);
     let kind = if state.depth == 0 && state.line_has_token {
@@ -160,14 +176,14 @@ fn lex_newline(source: &[u8], state: Lexer) -> Lexer {
     } else {
         TokenKind::NonLogicalNewline
     };
-    let mut state = push(state, kind, start, end);
+    push(state, kind, start, end);
     state.pos = end;
     state.at_line_start = true;
     state.line_has_token = false;
-    state
 }
 
-fn lex_operator(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
+#[inline]
+fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
     let start = state.pos;
     match source[start] {
         b'(' => open(state, TokenKind::Lpar, b')'),
@@ -176,13 +192,19 @@ fn lex_operator(source: &[u8], state: Lexer) -> Result<Lexer, LexError> {
         b')' => lex_closing_bracket(state, TokenKind::Rpar, b')'),
         b']' => lex_closing_bracket(state, TokenKind::Rsqb, b']'),
         b'}' => lex_closing_brace(state),
-        b':' => Ok(lex_colon(source, state)),
+        b':' => {
+            lex_colon(source, state);
+            Ok(())
+        }
         b'!' => lex_exclamation(source, state),
         first => {
             let second = byte_at(source, start + 1);
             let third = byte_at(source, start + 2);
             match operator(first, second, third) {
-                Some((kind, width)) => Ok(emit(state, kind, start + width)),
+                Some((kind, width)) => {
+                    emit(state, kind, start + width);
+                    Ok(())
+                }
                 None => Err(LexError::UnexpectedByte { offset: start }),
             }
         }
@@ -287,7 +309,8 @@ fn greater(second: u8, third: u8) -> (TokenKind, usize) {
     }
 }
 
-fn open(mut state: Lexer, kind: TokenKind, closing: u8) -> Result<Lexer, LexError> {
+#[inline]
+fn open(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError> {
     if state.depth >= MAX_BRACKETS {
         return Err(LexError::TooManyNestedBrackets { offset: state.pos });
     }
@@ -298,7 +321,8 @@ fn open(mut state: Lexer, kind: TokenKind, closing: u8) -> Result<Lexer, LexErro
     }
     state.depth += 1;
     let end = state.pos + 1;
-    Ok(emit(state, kind, end))
+    emit(state, kind, end);
+    Ok(())
 }
 
 fn closes_last_open(state: &Lexer, closing: u8) -> bool {
@@ -309,13 +333,15 @@ fn closes_last_open(state: &Lexer, closing: u8) -> bool {
     state.brackets[depth - 1] == closing
 }
 
-fn close(mut state: Lexer, kind: TokenKind, closing: u8) -> Result<Lexer, LexError> {
-    if !closes_last_open(&state, closing) {
+#[inline]
+fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError> {
+    if !closes_last_open(state, closing) {
         return Err(LexError::UnmatchedBracket { offset: state.pos });
     }
     state.depth -= 1;
     let end = state.pos + 1;
-    Ok(emit(state, kind, end))
+    emit(state, kind, end);
+    Ok(())
 }
 
 fn ends_inside_a_line(source: &[u8]) -> bool {
@@ -328,21 +354,20 @@ fn ends_inside_a_line(source: &[u8]) -> bool {
     len > text_start && !is_line_end(source[len - 1])
 }
 
-fn finish(source: &[u8], state: Lexer) -> Result<Vec<Token>, LexError> {
+fn finish(source: &[u8], mut state: Lexer) -> Result<Vec<Token>, LexError> {
     let end = source.len();
     strings_closed(&state)?;
     if state.depth > 0 {
         return Err(LexError::UnclosedBracket { offset: end });
     }
-    let state = if state.line_has_token {
-        push(state, TokenKind::Newline, end, end)
+    if state.line_has_token {
+        push(&mut state, TokenKind::Newline, end, end);
     } else if ends_inside_a_line(source) {
-        push(state, TokenKind::NonLogicalNewline, end, end)
-    } else {
-        state
-    };
-    let state = lex_dedents(state, zero_column(), end)?;
-    Ok(push(state, TokenKind::EndOfFile, end, end).tokens)
+        push(&mut state, TokenKind::NonLogicalNewline, end, end);
+    }
+    lex_dedents(&mut state, zero_column(), end)?;
+    push(&mut state, TokenKind::EndOfFile, end, end);
+    Ok(state.tokens)
 }
 
 #[cfg(test)]

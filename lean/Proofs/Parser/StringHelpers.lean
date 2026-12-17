@@ -59,63 +59,10 @@ theorem continuation_width_spec (source : Slice U8) (index e : Usize) (h : index
   unfold string.continuation_width
   step*
 
-theorem half_pow (k : Nat) : 2 ^ k / 2 = 0 ∨ ∃ j, j ≤ k ∧ 2 ^ k / 2 = 2 ^ j := by
-  cases k with
-  | zero => left; decide
-  | succ j => right; exact ⟨j, Nat.le_succ j, by rw [Nat.pow_succ, Nat.mul_div_cancel _ (by decide)]⟩
-
-theorem half_exact (k : Nat) : 2 ^ k = 1 ∨ 2 ^ k = 2 * (2 ^ k / 2) := by
-  cases k with
-  | zero => left; rfl
-  | succ j => right; rw [Nat.pow_succ, Nat.mul_div_cancel _ (by decide), Nat.mul_comm]
-
-theorem halve_inv (rest step q rest1 : Nat) (hr : rest < 2 * step ∨ (step = 0 ∧ rest = 0))
-    (hs : 1 ≤ step) (hq : step = 2 * q ∨ (step = 1 ∧ q = 0))
-    (hrest : (step ≤ rest ∧ rest1 = rest - step) ∨ (rest < step ∧ rest1 = rest)) :
-    rest1 < 2 * q ∨ (q = 0 ∧ rest1 = 0) := by
-  rcases hq with h1 | h1 <;> rcases hr with h2 | h2 <;> rcases hrest with h3 | h3 <;> scalar_tac
-
-theorem widen_loop_spec (h32 : U32.max < Usize.max) (rest step : U32) (weight total : Usize) (V : Nat)
-    (hw : weight.val = step.val) (hk : step.val = 0 ∨ ∃ k, k ≤ 31 ∧ step.val = 2 ^ k)
-    (hr : rest.val < 2 * step.val ∨ (step.val = 0 ∧ rest.val = 0))
-    (hv : total.val + rest.val = V) (hV : V ≤ U32.max) :
-    action.widen_loop rest step weight total ⦃ r => r.val = V ⦄ := by
-  unfold action.widen_loop
-  split
-  · rename_i hpos
-    obtain ⟨k, hk31, hk2⟩ : ∃ k, k ≤ 31 ∧ step.val = 2 ^ k := by
-      rcases hk with h | h
-      · scalar_tac
-      · exact h
-    have hs : 1 ≤ step.val := by scalar_tac
-    have hq : step.val = 2 * (step.val / 2) ∨ (step.val = 1 ∧ step.val / 2 = 0) := by
-      rcases (by rw [hk2]; exact half_exact k : step.val = 1 ∨ step.val = 2 * (step.val / 2)) with h | h
-      · exact Or.inr ⟨h, by rw [h]⟩
-      · exact Or.inl h
-    have hh2 : step.val / 2 = 0 ∨ ∃ j, j ≤ 31 ∧ step.val / 2 = 2 ^ j := by
-      rw [hk2]
-      rcases half_pow k with h | ⟨j, hj, h⟩
-      · exact Or.inl h
-      · exact Or.inr ⟨j, Nat.le_trans hj hk31, h⟩
-    split
-    · step*
-      · rw [step1_post]; apply halve_inv _ _ _ _ hr hs hq
-        exact Or.inl ⟨by assumption, by assumption⟩
-    · step*
-      · rw [step1_post]; apply halve_inv _ _ _ _ hr hs hq
-        exact Or.inr ⟨by scalar_tac, rfl⟩
-  · rename_i hz
-    simp only [WP.spec_ok]
-    scalar_tac
-termination_by step.val
-decreasing_by all_goals scalar_decr_tac
-
 @[step]
-theorem widen_spec (h32 : U32.max < Usize.max) (value : U32) :
-    action.widen value ⦃ r => r.val = value.val ⦄ := by
-  unfold action.widen
-  exact widen_loop_spec h32 value 2147483648#u32 2147483648#usize 0#usize value.val rfl
-    (Or.inr ⟨31, by decide, by decide⟩) (Or.inl (by scalar_tac)) (by simp) (by scalar_tac)
+theorem widen_spec (_h32 : U32.max < Usize.max) (value : U32) :
+    action.widen value ⦃ r => r.val = value.val ⦄ :=
+  widen_exact value
 
 theorem usize_wide (h32 : U32.max < Usize.max) : 2 * U32.max + 2 ≤ Usize.max := by
   rcases Usize.bounds_eq with h | h

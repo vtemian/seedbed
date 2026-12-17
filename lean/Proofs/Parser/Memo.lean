@@ -7,10 +7,25 @@ def entryOf : Option (Hit tree.NodeId) → Memo
   | none => .NoMatch
   | some hit => .Matched hit.value hit.«end»
 
-theorem row_put_exact (row : MemoRow) (rule : Memoized) (e : Memo) :
-    row_put row rule e ⦃ row' => ∀ r, memoAt row' r = if r = rule then e else memoAt row r ⦄ := by
-  unfold row_put
-  cases rule <;> simp only [WP.spec_ok] <;> intro r <;> cases r <;> simp [memoAt]
+theorem storable_of_fits {toks : alloc.vec.Vec token.Token} {n i : Nat} {e : Memo}
+    (h : 3 * (specToks toks).length ≤ U32.max) (hf : MemoFits toks.val.length n i e) :
+    Storable e := by
+  cases e with
+  | Unknown | NoMatch => trivial
+  | Matched node e =>
+    simp only [specToks, List.length_map] at h
+    have := hf.2.2
+    unfold Storable
+    scalar_tac
+
+theorem storable_of_hit {toks : alloc.vec.Vec token.Token} {s : Parser} {pos : Usize}
+    {found : Option (Hit tree.NodeId)} (h : 3 * (specToks toks).length ≤ U32.max)
+    (hf : HitOk toks pos s (.Ok found)) : Storable (entryOf found) := by
+  cases found with
+  | none => trivial
+  | some hit =>
+    exact storable_of_fits (toks := toks) (n := s.arena.nodes.val.length) (i := pos.val)
+      h ⟨hf.2.2, hf.1, hf.2.1⟩
 
 theorem memo_get_exact (s : Parser) (pos : Usize) (rule : Memoized) :
     memo_get s pos rule ⦃ m => (∀ h : pos.val < s.memo.val.length, m = memoAt s.memo.val[pos.val] rule) ∧
@@ -19,14 +34,16 @@ theorem memo_get_exact (s : Parser) (pos : Usize) (rule : Memoized) :
   dsimp only
   split
   · step as ⟨mr, hmr⟩
-    cases rule <;> simp only [row_get, memoAt, hmr, WP.spec_ok] <;> exact ⟨fun _ => trivial, fun h => by scalar_tac⟩
+    step with row_get_exact as ⟨e, he⟩
+    exact ⟨fun _ => by rw [he, hmr], fun h => by scalar_tac⟩
   · simp only [WP.spec_ok]
     constructor
     · intro h
       scalar_tac
     · simp
 
-theorem memo_put_exact (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo) :
+theorem memo_put_exact (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo)
+    (hs : Storable e) :
     memo_put s pos rule e ⦃ s' => s'.tokens = s.tokens ∧ s'.arena = s.arena ∧
       ∃ hl : s'.memo.val.length = s.memo.val.length, ∀ i (h : i < s'.memo.val.length) r,
         memoAt s'.memo.val[i] r =
@@ -35,9 +52,8 @@ theorem memo_put_exact (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo) :
   dsimp only
   split
   · rename_i hlt
-    step as ⟨mr, hmr⟩
-    step with row_put_exact mr rule e as ⟨mr1, hmr1⟩
-    step as ⟨x, back, hx, hback⟩
+    step as ⟨mr, back, hmr, hback⟩
+    step with row_put_stored mr rule e as ⟨mr1, hmr1⟩
     subst hback
     refine ⟨by simp, ?_⟩
     intro i hi r
@@ -45,7 +61,7 @@ theorem memo_put_exact (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo) :
     split
     · rename_i heq
       subst heq
-      rw [hmr1 r, hmr]
+      rw [hmr1 r, stored_eq hs, hmr]
       by_cases hr : r = rule <;> simp [hr]
     · rename_i hne
       have : ¬ (i = pos.val ∧ r = rule) := fun h => hne (by rw [h.1])
@@ -56,7 +72,8 @@ theorem memo_put_exact (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo) :
     have : ¬ (i = pos.val ∧ r = rule) := fun h => by scalar_tac
     simp only [this, ↓reduceIte]
 
-theorem remember_exact (s : Parser) (pos : Usize) (rule : Memoized) (found : Option (Hit tree.NodeId)) :
+theorem remember_exact (s : Parser) (pos : Usize) (rule : Memoized) (found : Option (Hit tree.NodeId))
+    (hs : Storable (entryOf found)) :
     remember s pos rule found ⦃ r s' => r = .Ok found ∧ s'.tokens = s.tokens ∧ s'.arena = s.arena ∧
       ∃ hl : s'.memo.val.length = s.memo.val.length, ∀ i (h : i < s'.memo.val.length) r,
         memoAt s'.memo.val[i] r =
@@ -64,11 +81,11 @@ theorem remember_exact (s : Parser) (pos : Usize) (rule : Memoized) (found : Opt
   unfold remember
   cases found with
   | none =>
-    step with memo_put_exact as ⟨s1, h1, h2, h3, h4⟩
+    step with memo_put_exact s pos rule .NoMatch hs as ⟨s1, h1, h2, h3, h4⟩
     step*
     exact ⟨by simp_all, h1, h2, h3, h4⟩
   | some hit =>
-    step with memo_put_exact as ⟨s1, h1, h2, h3, h4⟩
+    step with memo_put_exact s pos rule (.Matched hit.value hit.«end») hs as ⟨s1, h1, h2, h3, h4⟩
     step*
     exact ⟨by simp_all, h1, h2, h3, h4⟩
 
@@ -128,8 +145,8 @@ theorem seeds_fit_while_growing (m : Memoized) (pos : Nat) (best : Spec.Res Spec
   SeedsFit.add best (SeedsFit.empty _ _) hr
 
 theorem seeds_fit_excludes_earlier_call (best : Spec.Res Spec.Value) :
-    ¬ SeedsFit .power (addSeed noSeeds .Term 1 best) 0 := by
+    ¬ SeedsFit .power (addSeed noSeeds .Primary 1 best) 0 := by
   intro h
-  rcases h .Term 1 best (by simp [addSeed]) with h1 | ⟨h1, -⟩ <;> simp at h1
+  rcases h .Primary 1 best (by simp [addSeed]) with h1 | ⟨h1, -⟩ <;> simp at h1
 
 end seedbed_python.parser

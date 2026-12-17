@@ -92,12 +92,14 @@ theorem DispatchSpecG.weak {toks : alloc.vec.Vec token.Token}
 
 theorem grow_loop_stepW (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (m : Memoized) (pos x : Usize)
-    (hlr : (specRule m).leftRecursive = true) (hD : DispatchSpecW toks src seeds m pos x) :
+    (hp : pos.val < toks.val.length) (hlr : (specRule m).leftRecursive = true)
+    (hD : DispatchSpecW toks src seeds m pos x) :
     ∀ k (s : Parser) (seeds1 : Seeds) (best : Memo) (bestEnd : Usize) (b : Spec.Res Spec.Value),
       (x.val = 0 → b = .fail) → toks.val.length - bestEnd.val < k → Good toks s → s.memo.val.length = toks.val.length →
       MemoCorrect (specSrc src) (specToks toks) seeds1 (viewOf s) s.memo.val →
       (∀ r i, ¬ (r = m ∧ i = pos.val) → seeds1 r i = seeds r i) →
       MemoSolid toks s.memo.val → BestOk toks pos (viewOf s) best bestEnd b →
+      FirstHit (roundOf (specSrc src) (specToks toks) (specRule m) pos.val) b bestEnd.val →
       grow_loop src s pos x m best bestEnd ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧
         Solid toks r ∧ LoopPostW (x.val = 0) toks src seeds m pos
           (roundOf (specSrc src) (specToks toks) (specRule m) pos.val) b bestEnd.val (x.val / 2) s' r ⦄ := by
@@ -105,12 +107,32 @@ theorem grow_loop_stepW (toks : alloc.vec.Vec token.Token)
   induction k with
   | zero => intro s seeds1 best bestEnd b hz hk; exact absurd hk (Nat.not_lt_zero _)
   | succ k ih =>
-    intro s seeds1 best bestEnd b hz hk hg hml hm hag hms hb
+    intro s seeds1 best bestEnd b hz hk hg hml hm hag hms hb hhit
     obtain ⟨bf, bs, bh, bso, bfin, ble⟩ := hb.facts
     unfold grow_loop
-    step with memo_put_exact s pos m best as ⟨s1, e1, e2, hl, e3⟩
+    step with memo_put_exact s pos m best (storable_of_fits (toks := toks) hm.1.1 bf)
+      as ⟨s1, e1, e2, hl, e3⟩
     obtain ⟨hg1, hw1, hm1, hms1⟩ := put_best hg hm hag hlr hms bf bs bso e1 e2 hl e3
-    step with hD s1 b hz (hb.lt) hg1 (by rw [hl]; exact hml) hm1 hms1 as ⟨r, s2, d1, d2, d3, d4, d5, d6, d7⟩
+    step with stop_growth_spec s1 m pos bestEnd as ⟨stop, hstop⟩
+    split
+    · rename_i hs
+      obtain ⟨hne, hn⟩ := hstop hs
+      rw [hg1.1] at hn
+      have hb1 : BestOk toks pos (viewOf s1) best bestEnd b := hb.grow hw1.2
+      obtain ⟨-, -, bh1, -, bfin1, -⟩ := hb1.facts
+      step with memo_found_spec best as ⟨r, hr⟩
+      subst hr
+      exact ⟨hg1, hw1, bh1, bso, LoopPostW.of_post (loopPost_memoRes (hhit.stop hb hne hn) bfin1 hm1 hms1)⟩
+    have hfirst : bestEnd = pos → memo_get s1 pos m = ok .NoMatch := by
+      intro he
+      have hlt : pos.val < s1.memo.val.length := by rw [hl, hml]; exact hp
+      apply memo_get_seed s1 pos m hlt
+      rw [e3 pos.val hlt m, ite_eq_left ⟨rfl, rfl⟩]
+      exact hb.initial he
+    have hd := hD s1 b hz (hb.lt) hg1 (by rw [hl]; exact hml) hm1 hms1
+    step with next_round_spec src s1 pos x m bestEnd _ hd (fun he hx => by
+      rw [first_round_eq src s1 pos x m hx (hfirst he)]
+      exact hd) as ⟨s2, r, d1, d2, d3, d4, d5, d6, d7⟩
     have hb2 : BestOk toks pos (viewOf s2) best bestEnd b := hb.grow (by rw [show viewOf s = viewOf s1 by simp only [viewOf, e2]]; exact d2.2)
     obtain ⟨-, -, bh2, -, bfin2, -⟩ := hb2.facts
     step as ⟨cf, hcf⟩
@@ -151,7 +173,7 @@ theorem grow_loop_stepW (toks : alloc.vec.Vec token.Token)
             ⟨rfl, rfl, hmv, by scalar_tac, d3.2.1, d3.2.2, d4⟩
           have hk' : toks.val.length - hit.«end».val < k := by have := d3.2.1; scalar_tac
           step with ih s2 (addSeed seeds m pos.val b) _ _ _ (fun h0 => absurd (d7 h0) (by rintro ⟨o, ho⟩; cases ho)) hk' d1 (by rw [d2.1, hl]; exact hml) d5.1
-            (fun r i hc => by simp only [addSeed]; rw [ite_eq_right_iff.mpr (fun h => absurd ⟨h.1, h.2⟩ hc)]) d5.2 hb' as
+            (fun r i hc => by simp only [addSeed]; rw [ite_eq_right_iff.mpr (fun h => absurd ⟨h.1, h.2⟩ hc)]) d5.2 hb' (hhit.next hev (by scalar_tac)) as
             ⟨r3, s3, f1, f2, f3, f4, f5⟩
           refine ⟨f1, hw1.trans (d2.trans f2), f3, f4, ?_⟩
           have hq : bestEnd.val < hit.«end».val := by scalar_tac
@@ -189,8 +211,8 @@ theorem left_recursive_stepW
   split
   · rename_i hu
     unfold grow
-    step with grow_loop_stepW toks src seeds m pos x hlr hD (toks.val.length - pos.val + 1) s seeds
-      .NoMatch pos .fail (fun _ => rfl) (by scalar_tac) hg hml hm (fun _ _ _ => rfl) hms rfl as
+    step with grow_loop_stepW toks src seeds m pos x hp hlr hD (toks.val.length - pos.val + 1) s seeds
+      .NoMatch pos .fail (fun _ => rfl) (by scalar_tac) hg hml hm (fun _ _ _ => rfl) hms rfl (Or.inl rfl) as
       ⟨r, s', g1, g2, g3, g4, g5⟩
     refine ⟨g1, g2, g3, g4, ?_⟩
     match r, g5 with

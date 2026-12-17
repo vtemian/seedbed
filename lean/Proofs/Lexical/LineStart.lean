@@ -141,7 +141,7 @@ theorem lex_dedents_eq (state : Lexer) (column : indentation.Column) (here : Usi
     (hs : StackInv state) (hi : IndentInv state)
     (hroom : state.tokens.val.length + state.levels.val < Usize.max) :
     indentation.lex_dedents state column here ⦃ r =>
-      Steps r ((dedent (indentsOf state) (colOf column) here.val).map (dedentState (abs state))) ⦄ := by
+      Steps (afterLex r) ((dedent (indentsOf state) (colOf column) here.val).map (dedentState (abs state))) ⦄ := by
   unfold indentation.lex_dedents
   step with lex_dedents_loop_eq state column here hi hroom as
     ⟨i, i1, b, b1, i2, i3, v, i4, v1, v2, i5, v3, i6, i7, c, o, l, t, e1, e2, e3, e4, e5, e6, e7, e8,
@@ -154,14 +154,14 @@ theorem lex_dedents_eq (state : Lexer) (column : indentation.Column) (here : Usi
   simp only [usize_bne, colOf]
   split
   next hne =>
-    simp only [hne, ↓reduceIte, Except.map, WP.spec_ok, Steps, specErr]
+    simp only [hne, ↓reduceIte, Except.map, WP.spec_ok, afterLex, Steps, specErr]
   next hne =>
     simp only [hne, Bool.false_eq_true, ↓reduceIte]
     split
     next hne2 =>
-      simp only [hne2, ↓reduceIte, Except.map, WP.spec_ok, Steps, specErr]
+      simp only [hne2, ↓reduceIte, Except.map, WP.spec_ok, afterLex, Steps, specErr]
     next hne2 =>
-      simp only [hne2, Bool.false_eq_true, ↓reduceIte, Except.map, WP.spec_ok, Steps]
+      simp only [hne2, Bool.false_eq_true, ↓reduceIte, Except.map, WP.spec_ok, afterLex, Steps]
       refine ⟨?_, hs, h1⟩
       simp only [abs, dedentState, h3]
       rfl
@@ -198,7 +198,7 @@ theorem dedent_zero (st : Lexer) (hi : IndentInv st) (n : Nat) :
 theorem lex_dedents_zero (state : Lexer) (column : indentation.Column) (here : Usize)
     (hz : colOf column = Column.zero) (hs : StackInv state) (hi : IndentInv state)
     (hroom : state.tokens.val.length + state.levels.val < Usize.max) :
-    indentation.lex_dedents state column here ⦃ r => Steps r
+    indentation.lex_dedents state column here ⦃ r => Steps (afterLex r)
       (.ok { abs state with indents := [Column.zero],
                             toks := (abs state).toks ++ dedents_at_end (indentsOf state) here.val }) ⦄ := by
   apply WP.spec_mono (lex_dedents_eq state column here hs hi hroom)
@@ -241,7 +241,7 @@ theorem save_indent_eq (state : Lexer) (h : state.levels.val ≤ state.outer_ind
 theorem lex_indent_eq (state : Lexer) (column : indentation.Column) (start e : Usize)
     (hs : StackInv state) (hi : IndentInv state) (hroom : state.tokens.val.length < Usize.max)
     (hc : 0 < column.tab_to_eight.val) :
-    indentation.lex_indent state column start e ⦃ r => Steps r
+    indentation.lex_indent state column start e ⦃ r => Steps (afterLex r)
       (if MAXINDENT ≤ (indentsOf state).length then .error (.TooManyIndentLevels e.val)
        else if (colOf column).tab_as_one ≤ (colOf state.indent).tab_as_one then
          .error (.InconsistentTabs e.val)
@@ -256,7 +256,7 @@ theorem lex_indent_eq (state : Lexer) (column : indentation.Column) (start e : U
       rw [hlen]
       simp only [MAXINDENT]
       scalar_tac
-    simp only [g, ↓reduceIte, WP.spec_ok, Steps, specErr]
+    simp only [g, ↓reduceIte, WP.spec_ok, afterLex, Steps, specErr]
   next hmax =>
     have g : ¬ MAXINDENT ≤ (indentsOf state).length := by
       rw [hlen]
@@ -268,7 +268,7 @@ theorem lex_indent_eq (state : Lexer) (column : indentation.Column) (start e : U
       have g2 : (colOf column).tab_as_one ≤ (colOf state.indent).tab_as_one := by
         simp only [colOf]
         scalar_tac
-      simp only [g2, ↓reduceIte, WP.spec_ok, Steps, specErr]
+      simp only [g2, ↓reduceIte, WP.spec_ok, afterLex, Steps, specErr]
     next htab =>
       have g2 : ¬ (colOf column).tab_as_one ≤ (colOf state.indent).tab_as_one := by
         simp only [colOf]
@@ -279,7 +279,7 @@ theorem lex_indent_eq (state : Lexer) (column : indentation.Column) (start e : U
       subst hst1
       step as ⟨st2, tv, htv, hst2⟩
       subst hst2
-      simp only [Steps]
+      simp only [afterLex, Steps]
       have hind : indentsOf { state with outer_indents := v, levels := l, pos := e,
                                          indent := column, tokens := tv } =
           colOf column :: indentsOf state := by
@@ -333,7 +333,7 @@ theorem indentation_of (state : Lexer) (l : Leading) :
 theorem lex_line_start_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
     (hi : IndentInv state) (hroom : state.tokens.val.length + state.levels.val < Usize.max) :
     indentation.lex_line_start source state ⦃ r =>
-      Steps r (line_start (specSrc source) (abs state)) ⦄ := by
+      Steps (afterLex r) (line_start (specSrc source) (abs state)) ⦄ := by
   unfold indentation.lex_line_start
   step with scan_indentation_eq source state.pos as ⟨r, hr⟩
   step as ⟨cf, hcf⟩
@@ -350,7 +350,7 @@ theorem lex_line_start_eq (source : Slice U8) (state : Lexer) (hs : StackInv sta
     split
     next hge =>
       rw [blank_past _ _ (by rw [specSrc_length]; scalar_tac)]
-      simp only [↓reduceIte, WP.spec_ok, Steps]
+      simp only [↓reduceIte, WP.spec_ok, afterLex, Steps]
       exact ⟨rfl, hs, hi⟩
     next hge =>
       have hlt : sc.«end».val < (specSrc source).length := by rw [specSrc_length]; scalar_tac
@@ -360,14 +360,14 @@ theorem lex_line_start_eq (source : Slice U8) (state : Lexer) (hs : StackInv sta
       subst hb'
       split
       next hle =>
-        simp only [hle, Bool.true_or, ↓reduceIte, WP.spec_ok, Steps]
+        simp only [hle, Bool.true_or, ↓reduceIte, WP.spec_ok, afterLex, Steps]
         exact ⟨rfl, hs, hi⟩
       next hle =>
         simp only [hle, Bool.false_or]
         split
         next h35 =>
           have g : (next.val == 35) = true := by rw [h35]; rfl
-          simp only [g, ↓reduceIte, WP.spec_ok, Steps]
+          simp only [g, ↓reduceIte, WP.spec_ok, afterLex, Steps]
           exact ⟨rfl, hs, hi⟩
         next h35 =>
           have g : (next.val == 35) = false := by
@@ -407,6 +407,6 @@ theorem lex_line_start_eq (source : Slice U8) (state : Lexer) (hs : StackInv sta
         ⟨(abs state).pos, (abs state).pos, Column.zero, 0⟩ = .error (specErr x) := hr.symm
     rw [line_start_err _ _ _ hr']
     simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok, Steps]
+      core.convert.FromSame.from, Std.bind_tc_ok, Std.bind_ok, WP.spec_ok, afterLex, Steps]
 
 end Proofs.Lexical.Lines

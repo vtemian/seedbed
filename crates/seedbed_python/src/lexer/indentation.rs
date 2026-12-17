@@ -95,12 +95,12 @@ fn final_column(scan: Scan) -> Column {
     }
 }
 
-pub(crate) fn lex_line_start(source: &[u8], mut state: Lexer) -> Result<Lexer, LexError> {
+pub(crate) fn lex_line_start(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
     let scan = scan_indentation(source, state.pos)?;
     let next = byte_at(source, scan.end);
     if scan.end >= source.len() || is_line_end(next) || next == b'#' {
         state.pos = scan.end;
-        return Ok(state);
+        return Ok(());
     }
     let column = final_column(scan);
     if column.tab_to_eight > state.indent.tab_to_eight {
@@ -110,23 +110,24 @@ pub(crate) fn lex_line_start(source: &[u8], mut state: Lexer) -> Result<Lexer, L
     lex_dedents(state, column, scan.end)
 }
 
-fn lex_indent(state: Lexer, column: Column, start: usize, end: usize) -> Result<Lexer, LexError> {
+fn lex_indent(state: &mut Lexer, column: Column, start: usize, end: usize) -> Result<(), LexError> {
     if state.levels >= MAX_LEVELS {
         return Err(LexError::TooManyIndentLevels { offset: end });
     }
     if column.tab_as_one <= state.indent.tab_as_one {
         return Err(LexError::InconsistentTabs { offset: end });
     }
-    let mut state = save_indent(state);
+    save_indent(state);
     state.indent = column;
     state.pos = end;
-    Ok(push(state, TokenKind::Indent, start, end))
+    push(state, TokenKind::Indent, start, end);
+    Ok(())
 }
 
-pub(crate) fn lex_dedents(mut state: Lexer, column: Column, at: usize) -> Result<Lexer, LexError> {
+pub(crate) fn lex_dedents(state: &mut Lexer, column: Column, at: usize) -> Result<(), LexError> {
     while state.indent.tab_to_eight > column.tab_to_eight {
-        state = restore_indent(state);
-        state = push(state, TokenKind::Dedent, at, at);
+        restore_indent(state);
+        push(state, TokenKind::Dedent, at, at);
     }
     if state.indent.tab_to_eight != column.tab_to_eight {
         return Err(LexError::InconsistentDedent { offset: at });
@@ -134,25 +135,23 @@ pub(crate) fn lex_dedents(mut state: Lexer, column: Column, at: usize) -> Result
     if state.indent.tab_as_one != column.tab_as_one {
         return Err(LexError::InconsistentTabs { offset: at });
     }
-    Ok(state)
+    Ok(())
 }
 
-fn save_indent(mut state: Lexer) -> Lexer {
+fn save_indent(state: &mut Lexer) {
     if state.levels < state.outer_indents.len() {
         state.outer_indents[state.levels] = state.indent;
     } else {
         state.outer_indents.push(state.indent);
     }
     state.levels += 1;
-    state
 }
 
-fn restore_indent(mut state: Lexer) -> Lexer {
+fn restore_indent(state: &mut Lexer) {
     if state.levels == 0 {
         state.indent = zero_column();
-        return state;
+        return;
     }
     state.levels -= 1;
     state.indent = state.outer_indents[state.levels];
-    state
 }

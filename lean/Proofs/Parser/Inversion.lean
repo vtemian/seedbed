@@ -6,9 +6,9 @@ namespace seedbed_python.parser
 def notAlt : RuleFn :=
   viaDescend (prefixFn .KwNot (fun v => .Expr (.UnaryOp .Not v)) expression.parse_inversion)
 
-theorem parse_inversion_eq : expression.parse_inversion = viaDescend (memoBody .Inversion) := by
+theorem parse_inversion_eq : expression.parse_inversion = viaDescend expression.inversion_raw := by
   funext src s pos x
-  unfold expression.parse_inversion viaDescend memoBody
+  unfold expression.parse_inversion viaDescend
   rfl
 
 theorem unary_not_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
@@ -21,11 +21,6 @@ theorem inversion_raw_eq : expression.inversion_raw = orElse notAlt expression.p
   funext src s pos x
   unfold expression.inversion_raw orElse
   rw [unary_not_eq]
-  rfl
-
-theorem inversion_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
-    memo_dispatch src s pos x .Inversion = expression.inversion_raw src s pos x := by
-  unfold memo_dispatch
   rfl
 
 theorem inversion_body :
@@ -68,7 +63,7 @@ theorem parse_inversion_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hC : ∀ c, c.val + 1 = b.val → RuleSpec toks src .comparison expression.parse_comparison c) :
     RuleSpec toks src .inversion expression.parse_inversion b := by
   rw [parse_inversion_eq]
-  exact memo_rule_step toks src .Inversion expression.inversion_raw inversion_dispatch_eq b
+  exact desc_rule_step toks src .inversion expression.inversion_raw b
     (fun c hc => inversion_raw_step toks src hr c (fun d hd => hI d (by scalar_tac))
       (hC c hc))
 

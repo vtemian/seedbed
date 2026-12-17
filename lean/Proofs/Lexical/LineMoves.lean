@@ -172,11 +172,12 @@ theorem name_moves (source : Slice U8) (state : Lexer) (hs : StackInv state)
       | core.ops.control_flow.ControlFlow.Continue val =>
         let tk ← keywords.keyword source state.pos val
         let l ← emit state tk val
-        ok (core.result.Result.Ok l)
+        ok (core.result.Result.Ok (), l)
       | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          Lexer (core.convert.FromSame error.LexError) residual)
-      ⦃ r => Moves state r ((identifiers (specSrc source) state.pos.val).map
+        let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Unit (core.convert.FromSame error.LexError) residual
+        ok (r1, state))
+      ⦃ r => Moves state (afterLex r) ((identifiers (specSrc source) state.pos.val).map
         fun t => (t, stack state)) ⦄ := by
   step with WP.spec_and (name.lex_name_eq source state.pos hlt) (name.lex_name_spec source state.pos hlt)
     as ⟨r, hr, hb⟩
@@ -197,7 +198,7 @@ theorem name_moves (source : Slice U8) (state : Lexer) (hs : StackInv state)
       exact hst
   · rw [cf_of_err _ cf hcf]
     simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok]
+      core.convert.FromSame.from, Std.bind_tc_ok, Std.bind_ok, WP.spec_ok]
     cases hid : identifiers (specSrc source) state.pos.val with
     | ok t => simp [hid, specEnd, Except.map] at hr
     | error y =>
@@ -213,11 +214,12 @@ theorem number_moves (source : Slice U8) (state : Lexer) (hs : StackInv state)
       match cf with
       | core.ops.control_flow.ControlFlow.Continue val =>
         let l ← emit state token.TokenKind.Number val
-        ok (core.result.Result.Ok l)
+        ok (core.result.Result.Ok (), l)
       | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          Lexer (core.convert.FromSame error.LexError) residual)
-      ⦃ r => Moves state r ((numbers (specSrc source) state.pos.val).map
+        let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          Unit (core.convert.FromSame error.LexError) residual
+        ok (r1, state))
+      ⦃ r => Moves state (afterLex r) ((numbers (specSrc source) state.pos.val).map
         fun t => (t, stack state)) ⦄ := by
   step with number.lex_number_eq source state.pos hlt hn as ⟨r, hr⟩
   step as ⟨cf, hcf⟩
@@ -235,7 +237,7 @@ theorem number_moves (source : Slice U8) (state : Lexer) (hs : StackInv state)
       exact hst
   · rw [cf_of_err _ cf hcf]
     simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-      core.convert.FromSame.from, Std.bind_tc_ok, WP.spec_ok]
+      core.convert.FromSame.from, Std.bind_tc_ok, Std.bind_ok, WP.spec_ok]
     cases hid : numbers (specSrc source) state.pos.val with
     | ok t => simp [hid, specEnd, Except.map] at hr
     | error y =>

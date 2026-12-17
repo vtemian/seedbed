@@ -10,7 +10,7 @@ theorem open_field_eq (state : Lexer) (c : Context) (hs : StackInv state)
     (ht : (live state).head? = some c) (hp : c.part ≠ .Field)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
     interpolated_string.open_field state c ⦃ r =>
-      Moves state r (Spec.Lexical.open_field (stack state) state.pos.val) ⦄ := by
+      Moves state (afterLex r) (Spec.Lexical.open_field (stack state) state.pos.val) ⦄ := by
   obtain ⟨cs, hL⟩ := live_cons state c ht
   obtain ⟨hct, hle, hcsF, hbr, hch, htop⟩ := top_ctx state hs c cs hL
   have hdc : c.depth = state.depth := htop hp
@@ -38,16 +38,14 @@ theorem open_field_eq (state : Lexer) (c : Context) (hs : StackInv state)
       simp only [MAX_EXPR_NESTING]
       scalar_tac
     step as ⟨f, hf⟩
-    step with open_raw state .Lbrace 125#u8 hs.1 hroom hpos as ⟨r, hr⟩
+    step with open_raw state .Lbrace 125#u8 hs.1 hroom hpos as ⟨r, st1, hr⟩
     step as ⟨cf, hcf⟩
-    rcases r with st1 | err
+    rcases r with u | err <;> simp only [afterLex] at hr
     · cases cf with
       | Break e => cases e with
         | Ok x => exact nomatch x
         | Err e => simp [parser.unbranch] at hcf
-      | Continue x =>
-      simp only [parser.unbranch, core.result.Result.Ok.injEq] at hcf
-      subst hcf
+      | Continue _ =>
       obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := hr
       simp only []
       have hl1 : st1.context_levels.val ≤ st1.contexts.val.length := by
@@ -103,13 +101,13 @@ theorem open_field_eq (state : Lexer) (c : Context) (hs : StackInv state)
         exact g1
       simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
         core.convert.FromSame.from, Spec.Lexical.open_field, hn3, h200, ↓reduceIte]
-      simp only [Std.bind_tc_ok, WP.spec_ok]
+      simp only [Std.bind_tc_ok, Std.bind_ok, WP.spec_ok]
       rfl
 
 theorem close_field_eq (state : Lexer) (c : Context) (hs : StackInv state)
     (ht : (live state).head? = some c) (hp : c.part ≠ .Text) (hd : c.depth = state.depth)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
-    interpolated_string.close_field state c ⦃ r => Moves state r
+    interpolated_string.close_field state c ⦃ r => Moves state (afterLex r)
       (.ok (⟨.Rbrace, state.pos.val, state.pos.val + 1⟩, (stack state).drop 1)) ⦄ := by
   obtain ⟨cs, hL⟩ := live_cons state c ht
   obtain ⟨hct, hle, hcsF, hbr, hch, htop⟩ := top_ctx state hs c cs hL
@@ -141,16 +139,14 @@ theorem close_field_eq (state : Lexer) (c : Context) (hs : StackInv state)
     simp
   have hst : stack state = build (pre ++ [x]) (c :: cs) := by rw [stack, hL, hbs]
   unfold interpolated_string.close_field interpolated_string.with_part
-  step with close_raw state .Rbrace 125#u8 hs.1 hroom hpos as ⟨r, hr⟩
+  step with close_raw state .Rbrace 125#u8 hs.1 hroom hpos as ⟨r, st1, hr⟩
   step as ⟨cf, hcf⟩
-  rcases r with st1 | err
+  rcases r with u | err <;> simp only [afterLex] at hr
   · cases cf with
     | Break e => cases e with
       | Ok x => exact nomatch x
       | Err e => simp [parser.unbranch] at hcf
-    | Continue x =>
-    simp only [parser.unbranch, core.result.Result.Ok.injEq] at hcf
-    subst hcf
+    | Continue _ =>
     obtain ⟨pre', hp', h1, h2, h3, h4, h5, h6⟩ := hr
     rw [hbs] at hp'
     obtain ⟨hpre, _⟩ := List.append_inj' hp' rfl

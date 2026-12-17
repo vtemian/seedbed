@@ -378,7 +378,14 @@ theorem allSpec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (hr : Room t
         parse_pass_stmt_rule_step toks src b hr,
         parse_star_expressions_step toks src b hr (fun c h => (ih c (by scalar_tac)).star_expression),
         parse_star_expression_step toks src b hr (fun c h => (ih c (by scalar_tac)).bitwise_or) (fun c h => (ih c (by scalar_tac)).expression),
-        parse_expression_step toks src b hr (fun c h => (ih c (by scalar_tac)).expression) (fun c h => (ih c (by scalar_tac)).disjunction) (fun c h => (ih c (by scalar_tac)).disjunction) (fun c h => (ih c (by scalar_tac)).lambdef),
+        parse_expression_step toks src b hr
+          (fun c h => (ih c (by scalar_tac)).expression)
+          (fun c h => (ih c (by scalar_tac)).disjunction)
+          (fun c h => by
+            rw [conditional_body_eq]
+            exact desc_rule_step toks src .disjunction expression.disjunction_raw c
+              (fun d hd => disjunction_raw_step toks src hr d (ih d (by scalar_tac)).conjunction))
+          (fun c h => (ih c (by scalar_tac)).lambdef),
         parse_disjunction_step toks src b hr (fun c h => (ih c (by scalar_tac)).conjunction),
         parse_conjunction_step toks src b hr (fun c h => (ih c (by scalar_tac)).inversion),
         parse_inversion_step toks src b hr (fun c h => (ih c (by scalar_tac)).inversion) (fun c h => (ih c (by scalar_tac)).comparison),

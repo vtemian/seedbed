@@ -50,7 +50,7 @@ theorem lex_quoted_stack (source : Slice U8) (state : Lexer) (quote_at : Usize) 
     (hpre : string.scan_prefix source state.pos = ok (quote_at, pfx))
     (hq : (specSrc source).getD quote_at.val 0 = 39 ∨ (specSrc source).getD quote_at.val 0 = 34) :
     lex_quoted source state quote_at pfx ⦃ r =>
-      Moves state r (quoted (stack state) (specSrc source) state.pos.val) ⦄ := by
+      Moves state (afterLex r) (quoted (stack state) (specSrc source) state.pos.val) ⦄ := by
   have hsp := string.scan_prefix_eq source state.pos
   rw [hpre, WP.spec_ok] at hsp
   obtain ⟨hqa, hpf⟩ := hsp
@@ -98,7 +98,7 @@ theorem lex_quoted_stack (source : Slice U8) (state : Lexer) (quote_at : Usize) 
           cases hst : strings (specSrc source) state.pos.val with
           | error e2 =>
             simp only [hst, specEnd, Except.map, Except.error.injEq] at hr
-            simp only [Std.bind_tc_ok, WP.spec_ok]
+            simp only [Std.bind_tc_ok, Std.bind_ok, WP.spec_ok]
             exact hr
           | ok t => simp [hst, specEnd, Except.map] at hr
   | some kr =>

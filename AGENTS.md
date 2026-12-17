@@ -138,6 +138,9 @@ belong to a later file of the table).
 
 ### Tokens
 
+- `tokenize` owns the lexer state for the whole file. `lex_step` and its helpers take
+  `&mut Lexer` and update it in place. If a step returns an error, the caller discards the state
+  and reports the first error.
 - A token is `kind` and `range`, never text. Names, numbers and string contents are read
   from the source through the range when needed.
 - Token kinds follow CPython's `Grammar/Tokens` names: `Lpar`, `Rpar`, `Lsqb`, `Rsqb`, `Lbrace`.
@@ -215,6 +218,10 @@ belong to a later file of the table).
   at that byte. Every byte belongs to valid UTF-8, comments included (`name::decode`); the first
   byte of a bad sequence is `UnexpectedByte`. So a byte at or above `0x80` outside a name, a
   string or a comment is still `UnexpectedByte` from the dispatch, as before.
+  `check_text` skips a block of 32 bytes only when all bytes are in `1..=127`. Otherwise
+  `check_window` validates individual characters for up to 1024 bytes, finishing any character
+  that spans the boundary. This avoids checking overlapping blocks on text with many non-ASCII
+  characters. The last partial block uses the same character decoder.
 - A UTF-8 byte order mark as the first three bytes is a `ByteOrderMark` token (`0..3`), not
   significant, so the parser skips it like a comment; line 1 and its indentation start after it.
   U+FEFF anywhere else is `UnexpectedByte`: `compile` refuses it, though `tokenize` lets it
@@ -399,8 +406,9 @@ belong to a later file of the table).
   ports need from the text is whether a decoded piece is empty: a piece is empty when it holds
   only backslashes each followed by a line end (`\n`, `\r\n` or `\r`) in a non-raw string.
 - `action.rs` reads the arena back: `shape_of` (a `Constant`, a `JoinedStr` with its `NodeList`,
-  or other), `list_items`, and `widen`, a `u32` to `usize` conversion by bit weights because
-  `usize::try_from(u32)` has no model in the Aeneas library.
+  or other), `list_items`, and `widen`. The latter reconstructs a `usize` from the four little-endian
+  bytes of a `u32` because `usize::try_from(u32)` has no model in the Aeneas library. The memo
+  table uses the same conversion. `widen_exact` proves that the value is preserved.
 - `_PyPegen_formatted_value`: a field is a `FormattedValue` from `{` to `}`. `conversion` is the
   first byte of the conversion name, `114` for a debug field without conversion or specification,
   and `u32::MAX` for none (CPython's -1; `examples/tree.rs` prints it as `-1`). A debug field
@@ -442,7 +450,7 @@ belong to a later file of the table).
 
 ### Check pass
 
-`crates/seedbed_python/src/check.rs` (1150 lines outside tests, 1579 with them) holds `check(source,
+`crates/seedbed_python/src/check.rs` holds `check(source,
 tokens, tree)` and `parse_checked(source, tokens)`, which is `parse` followed by `check` with the
 tokens passed unfiltered (`check` skips `Comment`, `NonLogicalNewline` and `ByteOrderMark` itself,
 as `significant_tokens` does). Both are exported from `lib.rs`; `examples/tree.rs` calls
@@ -452,7 +460,13 @@ and not part of any theorem. The pass is part of the verified crate: it follows 
 verified crates, one small function per step, one loop per function, no recursion, and every
 function is translated and proved.
 
-The six checks, in the order `check` runs them, and what each reads:
+The first four checks share a single walk over the tokens in `check_stream`. If it fails,
+`check_tokens` runs the four individual checks in priority order to return the same error
+and byte offset as before. `CheckStream.lean` proves that success implies all four
+individual checks succeed. The last check skips the reachability walk when the arena
+contains no pattern nodes. `CheckComplexMain.lean` proves that this case is safe.
+
+The six checks in error priority order are as follows.
 
 1. `check_mixed_bytes` (`CheckError.mixedBytes`): two adjacent significant tokens X then Y with X
    in `String`, `FstringEnd`, `TstringEnd` and Y in `String`, `FstringStart`, `TstringStart`
@@ -509,7 +523,7 @@ checks are in `lean/Spec/CheckExamples.lean`,
 `CheckExamplesEscape.lean`, `CheckExamplesFuture.lean` and `CheckExamplesComplex.lean`, checked by
 `decide +kernel`.
 
-Theorems, in `lean/Proofs/Check*.lean` (45 files, 5231 lines) and `theorems.txt`:
+Theorems, in `lean/Proofs/Check*.lean` and `theorems.txt`:
 
 - `check_mixed_bytes_correct`, `check_conversions_correct`, `check_escapes_correct`,
   `check_int_digits_correct`, `check_future_imports_correct` and `check_complex_parts_correct`: the
@@ -717,7 +731,11 @@ type Step<T> = Result<Option<Hit<T>>, ParseError>;
 `T` is `NodeId`, or `Vec<NodeId>` for `statements`, `statement` and `simple_stmts`, whose CPython
 actions return a list; their correctness statement is `ListSpec` (see Proof template). `state.tokens` holds the significant tokens only (no `Comment`, no
 `NonLogicalNewline`), `state.arena` is the `Tree` being built, and `state.memo` has one `MemoRow` per
-significant token with one `Memo` field per memoised or left-recursive rule.
+significant token. `empty_memo` clones one empty row to fill the vector. Each row has 16 eight-byte
+`MemoSlot`s, indexed by `memo_index`. Each slot holds a `NodeId` and a `u32` end position.
+`u32::MAX` means `Unknown`, and `u32::MAX - 1` means `NoMatch`. The existing `MAX_TOKENS`
+limit keeps both values above every valid end position. `row_get` decodes the slot into a
+`Memo`, and `row_put` updates one slot in place. Keep the 128-byte `MemoRow` non-`Copy`.
 
 The per-rule entry point is the target for per-rule tests and keeps every `parse_<rule>` alive,
 so no `expect(dead_code)` is needed:
@@ -754,11 +772,22 @@ Helpers, in `parser.rs` unless named otherwise:
 - `memoized(source, state, pos, budget, Memoized::X)`: returns the memo entry, or on `Unknown`
   runs `memo_dispatch`, which calls `x_raw`, and stores the result with `remember`.
 - `left_recursive(source, state, pos, budget, Memoized::X)`: returns the memo entry, or on
-  `Unknown` runs `grow`: store the seed (first `NoMatch`), run `x_raw`, and repeat while the match
-  ends further right than the seed; the last seed is the answer.
+  `Unknown` runs `grow`. Each round stores its seed (initially `NoMatch`) and tries to extend it.
+  The last seed is the answer. When budget remains, `first_round` goes directly to the base
+  alternative of `primary` and `t_primary`. Their other alternatives start by reading the failed
+  seed. At zero budget the ordinary dispatch retains the depth error. A matched `primary` can
+  only grow before `.`, `(` or `[`. Otherwise `stop_growth` lets the parser return the
+  seed without building another copy of the atom. This can change arena lengths and node IDs.
+  The tree reachable from the root stays the same. A `(` still tries a generator expression
+  before an ordinary call.
 - `repeat_separated(source, state, budget, Separated::X, first_item(value, end))`: the rest of a
   gather `sep.e+` after its first element. `Separated` names the separator and the element rule
-  (`separator`, `separated_item`); add a variant for a new gather.
+  (`separator`, `separated_item`). Add a variant for a new gather. The alternatives in `bool_op`
+  and `star_expressions_tuple` need at least two elements. Check for the separator before allocating
+  the vector, then check that the next element actually matched. If there is no separator or
+  the second operand fails to match, `bool_op` returns the first operand. Similarly, `power_operator`
+  returns its left operand if there is no `**` or the right operand fails to match. Both propagate
+  errors. This implements the grammar's fallback without a second call at the original position.
 - In `parser/action.rs`: `finish(state, kind, start, end)` pushes a node whose range runs from the
   start of token `start` to the end of token `end - 1` and returns `matched(node, end)`. An empty
   match (`start == end`) ends at the end of the last non-layout token before `start`
@@ -974,47 +1003,42 @@ pub(super) fn parse_assignment_expression(
 }
 ```
 
-A memoised rule (`factor (memo)`): `parse_factor` descends and calls `memoized`, and the
-alternatives are in `factor_raw`.
+For a memoised rule such as `star_expression (memo)`, `parse_star_expression` descends and calls
+`memoized`. Its alternatives are in `star_expression_raw`.
 
 ```rust
-pub(super) fn parse_factor(
+pub(super) fn parse_star_expression(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    memoized(source, state, pos, budget, Memoized::Factor)
+    memoized(source, state, pos, budget, Memoized::StarExpression)
 }
 
-pub(super) fn factor_raw(
+pub(super) fn star_expression_raw(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
-    let found = unary(source, state, pos, budget, Unary::Plus)?;
+    let found = starred(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
     }
-    let found = unary(source, state, pos, budget, Unary::Minus)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    let found = unary(source, state, pos, budget, Unary::Invert)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_power(source, state, pos, budget)
+    parse_expression(source, state, pos, budget)
 }
 ```
 
-A left-recursive rule (`sum: sum '+' term | sum '-' term | term`): the same with
-`left_recursive`. The left operand calls `parse_sum` again at the same position, which reads the
-seed from the memo.
+The grammar gives `sum` as `sum '+' term | sum '-' term | term`. The implementation
+parses the first term and folds complete operator and operand pairs from the left.
+A missing right operand leaves the longest complete prefix in place. Errors propagate.
+The same loop serves all six binary levels from `bitwise_or` through `term`.
+Only `bitwise_or` caches its final result. The inner five levels need no memo slots.
 
 ```rust
+#[inline]
 pub(super) fn parse_sum(
     source: &[u8],
     state: &mut Parser,
@@ -1022,60 +1046,27 @@ pub(super) fn parse_sum(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    left_recursive(source, state, pos, budget, Memoized::Sum)
-}
-
-pub(super) fn sum_raw(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-) -> Step<NodeId> {
-    let found = binary(source, state, pos, budget, Binary::Add)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    let found = binary(source, state, pos, budget, Binary::Subtract)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_term(source, state, pos, budget)
+    let first = parse_term(source, state, pos, budget)?;
+    binary_more(source, state, (pos, first), budget, BinaryLevel::Sum)
 }
 ```
 
-```rust
-fn binary(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-    which: Binary,
-) -> Step<NodeId> {
-    let found = binary_left(source, state, pos, budget, which)?;
-    let Some(left) = found else {
-        return no_match();
-    };
-    if !at(state, left.end, binary_token(which)) {
-        return no_match();
-    }
-    let found = binary_right(source, state, left.end + 1, budget, which)?;
-    let Some(right) = found else {
-        return no_match();
-    };
-    let kind = NodeKind::Expr(Expr::BinOp {
-        left: left.value,
-        op: binary_operator(which),
-        right: right.value,
-    });
-    finish(state, kind, pos, right.end)
-}
-```
+A comparison reuses its first operand if no comparison pair follows. With at most
+one unit of budget, it still attempts the pair to preserve the depth error. A conditional
+expression reuses the body if its tail fails to match. The body calls `disjunction_raw`
+after descending. Other uses of `parse_disjunction`, including the condition after `if`,
+still use the memo table. All 15 deepest accepted input tests pass with a 1 MiB debug
+thread stack and the same `MAX_DEPTH` of 800.
 
-A new memoised or left-recursive rule adds a `Memoized` variant and a `MemoRow` field, with arms
-in `empty_row`, `row_get`, `row_put` and `memo_dispatch`; in Lean, arms in `memoAt`
-(`lean/Proofs/Parser/Basic.lean`) and `specRule` (`lean/Proofs/Parser/Bridge.lean`), and in
-its `rank`. `Spec.Rule.memoised` and `Spec.Rule.leftRecursive` are generated from `python.gram`
-(see The grammar in Lean), so they already say which rules are memoised or left-recursive.
+A new rule that stores a result or grows a seed in the memo table adds a `Memoized` variant and arms in `memo_index`,
+`memo_dispatch`, `first_round` and `stop_growth`. Increase the slot count in `MemoRow`, `empty_row` and the row size test.
+Keep indices in declaration order. `lean/Proofs/Parser/MemoRow.lean` proves that they agree with
+the constructor indices, are distinct and fit in the row. Add the `specRule` arm in
+`lean/Proofs/Parser/Bridge.lean` and update `rank`. `Spec.Rule.memoised` and `Spec.Rule.leftRecursive` are generated from `python.gram`
+(see The grammar in Lean). The Rust parser skips caching for seven reachable rules marked
+`(memo)` in the grammar. They are `arguments`, `block`, `type_param`, `factor`, `await_primary`,
+`conjunction` and `inversion`.
+The last four take the ordinary `descend` path and call their rule bodies directly.
 
 Every rule is written and proved, so `pending_functions.txt` and `pending_proofs.txt` are empty. They stay as files and `make grammar` still reads them: a required rule with no `parse_<rule>` function must be listed in `crates/seedbed_python/grammar/pending_functions.txt`, and a required rule with no `theorem parse_<rule>_spec` in `pending_proofs.txt`. Names are only ever removed.
 
@@ -1375,16 +1366,27 @@ theorem parse_sum_step
     RuleSpec toks src .sum expression.parse_sum b := by
 ```
 
-The memoised shape (proof: `lean/Proofs/Parser/Factor.lean`, `parse_factor_step`, about 85 lines:
-look the entry up, on `Unknown` run `factor_raw_step` and store with `memo_update`, otherwise read
-the entry back through `MemoCorrect`):
+`FirstRound.lean` proves that dispatch on the initial failed seed reduces to the base alternative
+for `primary` and `t_primary` when the budget is positive. `StopGrowth.lean` proves that without
+a matching primary suffix the grammar would retry the base alternative.
+The primary proof also handles the `genexp` alternative, which begins with a rule reference
+after the seed and requires an opening parenthesis. `FirstHit` in `Grow.lean` records
+that alternative's original result and shows its end cannot exceed the current seed's end.
+This justifies stopping without another dispatch in both versions of the loop proof.
+
+For a memoised rule, `memo_rule_step` handles lookup and storage. The step lemma supplies the
+dispatch equality and the proof for the rule body. Here is `parse_star_expression_step` from
+`lean/Proofs/Parser/StarExpression.lean`.
 
 ```lean
-theorem parse_factor_step 
-    (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
-    (hF : ∀ c, c.val + 2 = b.val → RuleSpec toks src .factor expression.parse_factor c)
-    (hP : ∀ c, c.val + 1 = b.val → RuleSpec toks src .power expression.parse_power c) :
-    RuleSpec toks src .factor expression.parse_factor b := by
+theorem parse_star_expression_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (b : Usize) (hr : Room toks)
+    (hB : ∀ c, c.val + 1 = b.val → RuleSpec toks src .bitwise_or expression.parse_bitwise_or c)
+    (hE : ∀ c, c.val + 1 = b.val → RuleSpec toks src .expression expression.parse_expression c) :
+    RuleSpec toks src .star_expression expression.parse_star_expression b := by
+  rw [parse_star_expression_eq]
+  exact memo_rule_step toks src .StarExpression expression.star_expression_raw star_expression_dispatch_eq b
+    (fun c hc => star_expression_raw_step toks src hr c (hB c hc) (hE c hc))
 ```
 
 The cut shape (proof: `lean/Proofs/Parser/Assign.lean`, `parse_assignment_expression_step`; the
@@ -1408,19 +1410,16 @@ action are), then the raw step, then the wrapper. Statements are in the files na
   (fun c hc => <rule>_raw_step ...)` (`Memoised.lean`, `RawSpec` in `Chain.lean`). The raw step
   turns the spec's choice into `AltSpec` pieces with `raw_of_alt` and `orElse_spec`
   (`Chain.lean`: `orElse f0 fr` is Rust's try-then-fall-through, `AltSpec` is one alternative's
-  specification, `Mono F0` (`Sum.lean`) that the spec's answer only improves with fuel). Shortest: `Power.lean`
-  (208 lines, `parse_power_step`, two alternatives); the wrapper alone is
-  `StarExpressionsStep.lean`. A cut is `Assign.lean`.
+  specification, `Mono F0` (`Binary.lean`) that the spec's answer only improves with fuel).
+  See `AwaitPrimary.lean` for two alternatives and `StarExpressionsStep.lean` for the wrapper.
+  `Inversion.lean` and `Factor.lean` call themselves at `+ 2`. A cut is `Assign.lean`.
 - Memoised (`memoized`, the entry is read or computed once): `memo_rule_step toks src M raw hraw
   b (fun c hc => <rule>_raw_step ...)` (`Memoised.lean`), whose `hraw` says `memo_dispatch ... M =
-  raw`. Shortest: `AwaitPrimary.lean` (82 lines, `parse_await_primary_step`); `Inversion.lean`
-  and `Factor.lean` call themselves at `+ 2`.
-- Left recursion, binary (`a op b` over one lower rule): `bin_rule_step` (`Binary.lean`; `alts :
-  List BinAlt`, `ops`, `hraw : memo_dispatch ... = rawChain fN alts`, `hbody`, `hs`, the ranks and
-  the two `leftRecursive` facts). Shortest: `Shift.lean`, 40 lines: `shift_exprAlts`,
-  `parse_shift_expr_eq : parse_shift_expr = parseLR .ShiftExpr`, `shift_expr_raw_eq`,
-  `shift_expr_alts_ok`, then `parse_shift_expr_step := bin_rule_step ...`. The other binary rules
-  (`Bitwise.lean`, `Term.lean`) copy it.
+  raw`. See `StarExpression.lean` for `parse_star_expression_step`.
+- Binary rules use `FastBinary.level_step` for direct loops and a memoised outer
+  `bitwise_or`. `BinaryRound.lean` relates an operator choice to one round of the grammar.
+  `BinaryLoop.lean` proves agreement and totality for the fold. `FastBinary.lean`
+  instantiates these proofs for the six operator levels and the generated Rust functions.
 - Left recursion, other alternatives (`primary`: `.attr`, call, subscript): `lr_stepG M toks src
   b hlr hgl hD` (`GrowG.lean`), where `hD` is `DispatchSpecG` (one round of the raw body against
   the seed `b`), built from one `seed_then_spec` per alternative that starts with the rule itself
@@ -1513,7 +1512,9 @@ The method for the mutual group:
   rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the step lemmas into
   the `parse_<rule>_spec` theorems (Assembly, above).
 - The memo invariant is carried in `RuleSpec`'s hypotheses and `RulePost`. `MemoCorrect src
-  toks seeds nodes memo`: every memo entry is `Unknown` or the specification's answer
+  toks seeds nodes memo` carries the token bound from `Room`. Together with `MemoFits` or
+  `HitOk`, it proves every stored end fits below both reserved values. Every memo entry
+  is `Unknown` or the specification's answer
   (`EntryOk`), except entries in `seeds`, which hold the current seed of a left-recursive rule
   being grown there (`SeedOk`). `Seeds` is the set of those seeds, the growing calls on the stack;
   `addSeed` adds one around a dispatch. `SeedsFit rule seeds pos`: every seed is at an earlier
@@ -1522,9 +1523,9 @@ The method for the mutual group:
   `IfOk r P`: `MemoCorrect` and `MemoSolid` are promised only when the result is `Ok`; an `Err`
   ends the parse and the memo is never read again. The Rust `Seeds` live in the proofs only; the
   specification's `Agrees` and `SpecAns` read `parseRule`, which starts with no seed. One round
-  of a leader's growth is `roundOf` (`Grow.lean`), its body run with the seed list
+  of a leader's growth is `roundOf` (`StopGrowth.lean`), its body run with the seed list
   `[(rule, pos, best)]`; a callee outside the leader's cycle gets back to `parseRule`'s empty list
-  through `Spec.run_drop` (`term_drop` in `Sum.lean`), so its `RuleSpec` applies unchanged. A
+  through `Spec.run_drop`, so its `RuleSpec` applies unchanged. A
   callee inside the cycle (`name_or_attr` for `attr`) sees the seed and uses `SeededSpec`
   (`AttrBase.lean`), a variant that states it.
 - The specification is the single grammar `Spec.pythonGrammar`, with the bodies, left recursion, leaders and actions of every rule. No theorem is parameterised over the bodies of rules; every callee of a step lemma is a written rule, and `allSpec` supplies each callee's `RuleSpec` from the induction.
@@ -1552,8 +1553,6 @@ Known gaps:
   `If` with `orelse = [elif]` if it matches; otherwise it tries `[else_block]`. That is the two
   alternatives of the specification, because the block parse is deterministic and a forced-token
   error of `elif_stmt` or `else_block` propagates in both. The step lemma has to show that equality.
-  `finish_solid` and the factored form are the only places where the Rust differs from the shape of
-  the grammar.
 - An `elif` chain is recursive (`elif_stmt` calls itself), one budget unit a link, so a chain of
   more than 771 `elif` (770 with a final `else`) is `TooDeep`, where CPython accepts 1000 and more.
 - `Agrees` excuses `TooDeep` when the specification runs out of fuel at `b / 2`. The
@@ -1833,6 +1832,9 @@ may stay in `Spec` namespaces for dot notation.
   with the offset's value. It is injective (`specResult_injective`), so this is equality. The
   proof goes through a map from `Lexer` to `State` (`abs`, `lean/Proofs/Lexical/LineMap.lean`)
   that extends Batch 12's `stack`, with one step lemma for each function of the mirror list above.
+  For a fallible step on `&mut Lexer`, Aeneas returns both the Rust result and the updated
+  lexer. `afterLex` in `lean/Proofs/LexerResult.lean` presents the lexer on success and the
+  original error on failure. The step lemmas compare that outcome to the specification.
 - Evaluating the specification is quadratic per file: `Re.longest` derives through dead states
   to the end of the input, `characters` decodes the whole rest of the source, and `committed`
   runs `longest` twice more. One call of `identifiers` and `numbers` took about 52 ms with 1 KB
@@ -1934,7 +1936,7 @@ timer), `check` (given the tree) and `tokenize` plus `parse_checked` end to end.
 the timers. The script then times `ast.parse` on the same bytes, best of 7 runs, in one process. The
 example prints integer nanoseconds only, since float arithmetic is forbidden in the workspace lints.
 
-Measured on 2026-12-16, Apple M1 Max (10 cores), macOS 27.0.1, release profile (`lto = "fat"`,
+Baseline at `65b6bf6f`, measured on 2026-12-16, Apple M1 Max (10 cores), macOS 27.0.1, release profile (`lto = "fat"`,
 `codegen-units = 1`), rustc 1.96.0, python 3.14.7, on a machine shared with other work (load average at the start of the runs 7 to 9 on 10 cores, from other
 work; the 5 and 15 minute averages, 22 and 44, were inflated by my own translation and Lean build just before). 1863 files of 1870 (the 7 others are refused by
 both or by design), 36.54 MB, 6.41 million tokens (every token kind counted, comments and newlines included).
@@ -1948,13 +1950,119 @@ Two runs in a row gave the figures below within 1 percent for the seedbed stages
 | `tokenize` + `parse_checked` | 1494 | 24.5 | 4.3 |
 | `ast.parse` (CPython 3.14.7) | 3800 to 4100 | 9.0 to 9.6 | not measured |
 
-So the whole of seedbed (tokens, tree and check pass) is about 2.6 to 2.7 times faster than `ast.parse`
-on the same files, the check pass costs about 6 percent of `parse`, and `parse` is 80 percent of the
-time. The comparison is not like for like: `ast.parse` also builds Python `ast` objects for the whole
-tree, and seedbed builds its arena `Tree` only. The parser is the slow stage, not the lexer: it is a
-rule-by-rule port of a PEG with memo tables and left-recursive seed growing, written to be proved, not
-tuned. Release only; the debug build is much slower and is not measured. Nothing here was tuned for
-speed, and any change to the verified crate forces a Lean rebuild (see Proof cost).
+In this baseline, the full pipeline was 2.6 to 2.7 times faster than `ast.parse` on the same files.
+The check pass cost about 6 percent of `parse`, and `parse` took 80 percent of the time.
+`ast.parse` builds Python `ast` objects for the whole tree, while seedbed builds its arena `Tree`.
+
+On 2026-12-16 a separate comparison timed `tokenize` plus `parse_checked` before and after reserving
+the memo table, updating its entries in place and skipping the temporary vectors for missing
+separators. The same 1863 files were held in memory. Both versions ran in one single-threaded release
+binary with Ruff 0.17.7's parser, targeting Python 3.14. The comparison used rustc
+`nightly-2026-11-25` for all three, fat LTO, one codegen unit and the system allocator. Each
+parser built and dropped its own tokens and tree. The 12 timed rounds followed one warm-up and
+used each of the six orders twice. The median elapsed times were 1807 ms at `65b6bf6f`, 1163 ms
+after the changes and 285 ms for Ruff. The corresponding median CPU times were 1721, 1149 and
+283 ms. Compare these medians within this run. The `make bench` table above uses best times and a
+different compiler.
+
+The compact memo table halved the row size from 400 to 200 bytes. A second comparison on the same
+machine and corpus used the same compiler and settings, with all 24 orders of four parsers after
+one warm-up. Median elapsed times were 1676 ms at `65b6bf6f`, 1144 ms after the first optimization,
+1078 ms with compact slots and 280 ms for Ruff. Corresponding median CPU times were 1651, 1126,
+1068 and 278 ms. The compact parser beat the previous version in 20 of 24 rounds by elapsed time.
+On `test/test_typing.py`, the file with the most significant tokens (86,872), median peak process
+RSS across six fresh processes per build fell from 51.73 MiB to 35.84 MiB.
+
+In the same four-way benchmark after the left recursion change, elapsed medians were 1776 ms
+at `65b6bf6f`, 1155 ms with compact slots, 937 ms with the growth shortcuts and 304 ms for the
+parser shared by Ruff and ty. CPU medians were 1697, 1115, 901 and 291 ms. The shortcuts reduced
+median CPU time by 19.2 percent and used less CPU in 24 of 24 rounds. A separate count on
+the compact build found that 8,343,108 of 8,377,992 follow-up rounds across the six binary
+rules had no matching operator. These measurements exclude lint and type checking.
+
+The primary expression shortcut removed 1,152,841 unused nodes across the same 1863 files,
+reducing the total from 6,886,055 to 5,733,214. The tree output was byte-for-byte identical.
+On Rust 1.96.0 with tokens preloaded, median time for `parse` went from 585.3 to 540.3 ms.
+For `tokenize` plus `parse_checked` the medians went from 847.4 to 829.2 ms. Each
+comparison alternated the two versions for 12 timed rounds after warm-up.
+
+A fresh four-way run on `nightly-2026-11-25` used the same settings and 24 orders as before.
+
+| Version | Median elapsed | Median CPU |
+| --- | ---: | ---: |
+| Seedbed at `65b6bf6f` | 1671.8 ms | 1648.3 ms |
+| Before the primary shortcut | 871.9 ms | 859.7 ms |
+| With the primary shortcut | 817.4 ms | 809.5 ms |
+| Ruff and ty shared parser | 281.3 ms | 277.8 ms |
+
+Keeping the first operand in `bool_op` and `power_operator` removed the need to memoise
+`conjunction`, `inversion` and `await_primary`. The previous parser also wrote 1,752,503
+`factor` entries without reading any of them back on these files. Dropping all four slots
+reduced each memo row from 200 to 168 bytes. A separate instrumented pass counted 43,181,919
+lookups and 37,066,282 writes before the change, 31,249,246 lookups and 30,213,850 writes after it.
+Each retained rule had the same counts in both versions.
+
+The four-way comparison used the same 1863 files, one thread and all 24 orders on
+`nightly-2026-11-25` again. Seedbed ran `tokenize` plus `parse_checked`. The comparison
+excludes file I/O, linting and type checking.
+
+| Version | Median elapsed | Median CPU |
+| --- | ---: | ---: |
+| Seedbed at `65b6bf6f` | 1604.5 ms | 1594.5 ms |
+| With the primary shortcut | 802.4 ms | 798.9 ms |
+| With the smaller memo table | 734.4 ms | 732.0 ms |
+| Ruff and ty shared parser | 273.6 ms | 272.7 ms |
+
+The new parser used less CPU in 24 of 24 paired rounds. On Rust 1.96.0 with tokens
+preloaded, median elapsed time for `parse` went from 473.8 to 416.7 ms over 12 timed
+rounds. Both versions allocated 5,733,214 arena nodes and printed identical trees. On
+`test/test_typing.py`, median peak process RSS went from 32.39 to 29.71 MiB across
+six fresh processes per version.
+
+The tokenizer now updates the lexer in place and checks ASCII in blocks of 32 bytes.
+On Rust 1.96.0, median elapsed time for `tokenize` went from 243.3 to 123.8 ms,
+with the new version faster in 12 of 12 alternating rounds. The same compiler
+gave medians of 831.3 and 681.5 ms for `tokenize` plus `parse_checked`. A separate
+comparison of the standard library and token fixtures found identical token kinds and
+byte ranges for 6,416,553 tokens and identical error kinds and offsets for 81
+rejections across 2,011 inputs.
+
+The four-way comparison used the same 1863 accepted files on `nightly-2026-11-25` and
+the same single-threaded release settings. Seedbed ran `tokenize` plus `parse_checked`.
+The new tokenizer reduced elapsed time for the whole pipeline in 23 of 24 paired
+rounds. The measurements exclude file I/O, linting and type checking.
+
+| Version | Median elapsed | Median CPU |
+| --- | ---: | ---: |
+| Seedbed at `65b6bf6f` | 1696.4 ms | 1657.3 ms |
+| With the smaller memo table | 774.9 ms | 759.1 ms |
+| With the tokenizer changes | 657.0 ms | 645.9 ms |
+| Ruff and ty shared parser | 286.7 ms | 278.2 ms |
+
+The parser now folds binary chains directly, caches 16 rules per token, and reuses the
+first operand of comparisons and conditional expressions. The checker scans tokens
+once on the common path. On Rust 1.96.0, median elapsed time for `parse` with preloaded
+tokens went from 448.4 to 341.1 ms across 1863 accepted files, with the
+new version faster in 12 of 12 alternating rounds. The same compiler gave
+medians of 678.7 and 512.2 ms for `tokenize` plus `parse_checked`. The two versions
+agreed on all 5,733,214 arena entries by count, with equal counts on each file.
+
+The single-threaded release comparison on `nightly-2026-11-25` used the same files,
+build options and 24 orders. The new parser and checker reduced elapsed time for
+the whole pipeline in 24 of 24 rounds.
+
+| Version | Median elapsed | Median CPU |
+| --- | ---: | ---: |
+| Seedbed at `65b6bf6f` | 1909.3 ms | 1792.0 ms |
+| With the faster tokenizer | 741.7 ms | 703.2 ms |
+| With the parser and checker changes | 552.8 ms | 514.1 ms |
+| Ruff and ty shared parser | 310.6 ms | 297.7 ms |
+
+The machine was shared during these measurements. Compare versions within each
+table because load varied between runs. In the last run, Seedbed used 1.73 times the
+CPU time of the shared parser, down from 2.36 times with the tokenizer changes alone.
+Median peak resident memory for the full corpus fell from 195.16 to 117.99 MiB.
+This includes the preloaded source files and uses six fresh processes per version.
 
 ## Status
 

@@ -51,7 +51,7 @@ decreasing_by scalar_decr_tac
 
 theorem significant_tokens_eq (tokens : Slice token.Token) :
     significant_tokens tokens ⦃ v => v.val = tokens.val.filter Significant ⦄ := by
-  unfold significant_tokens
+  unfold significant_tokens alloc.vec.Vec.with_capacity
   step with significant_loop_eq tokens (alloc.vec.Vec.new token.Token) 0#usize (by simp)
     (by simp) as ⟨v, hv⟩
   simpa using hv
@@ -88,7 +88,7 @@ theorem start_parser_correct (tokens : Slice token.Token) (h32 : U32.max < Usize
           p.memo.val.length = p.tokens.val.length
       | .Err e => e = .TooLarge ∨ ((∃ o, e = .InvalidSyntax o) ∧
           Spec.endsWithEndOfFile ((tokens.val.map specTok).filter Spec.isSignificant) = false) ⦄ := by
-  unfold start_parser
+  unfold start_parser alloc.vec.Vec.with_capacity
   step with significant_tokens_eq as ⟨sig, hsig⟩
   split
   · simp

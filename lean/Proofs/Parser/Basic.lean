@@ -1,36 +1,9 @@
 import Aeneas
-import SeedbedPython.Funs
+import Proofs.Parser.MemoRow
 import Spec.Actions
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
-
-def memoAt (row : MemoRow) : Memoized → Memo
-  | .SimpleStmt => row.simple_stmt
-  | .StarExpression => row.star_expression
-  | .Expression => row.expression
-  | .Disjunction => row.disjunction
-  | .Conjunction => row.conjunction
-  | .Inversion => row.inversion
-  | .Factor => row.factor
-  | .AwaitPrimary => row.await_primary
-  | .BitwiseOr => row.bitwise_or
-  | .BitwiseXor => row.bitwise_xor
-  | .BitwiseAnd => row.bitwise_and
-  | .ShiftExpr => row.shift_expr
-  | .Sum => row.sum
-  | .Term => row.term
-  | .Primary => row.primary
-  | .Strings => row.strings
-  | .Tstring => row.tstring
-  | .StarTarget => row.star_target
-  | .TargetWithStarAtom => row.target_with_star_atom
-  | .TPrimary => row.t_primary
-  | .DelTarget => row.del_target
-  | .DottedName => row.dotted_name
-  | .ClosedPattern => row.closed_pattern
-  | .Attr => row.attr
-  | .StarPattern => row.star_pattern
 
 def MemoFits (len count i : Nat) : Memo → Prop
   | .Matched node e => node.val < count ∧ i ≤ e.val ∧ e.val ≤ len
@@ -294,10 +267,10 @@ theorem memo_get_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usi
   unfold memo_get
   dsimp only
   split
-  · step*
-    rename_i h
-    have := hg.2 pos.val (by scalar_tac) rule
-    cases rule <;> simp_all [row_get, memoAt]
+  · step as ⟨mr, hmr⟩
+    step with row_get_exact as ⟨e, he⟩
+    rw [he, hmr]
+    exact hg.2 pos.val _ rule
   · simp [MemoFits]
 
 def memoRes : Memo → core.result.Result (Option (Hit tree.NodeId)) error.ParseError
@@ -334,20 +307,15 @@ theorem Good.more {toks : alloc.vec.Vec token.Token} {s s' : Parser} (h : Good t
   rw [e]
   exact (h.2 i hi' rule).mono hn
 
-@[step]
-theorem row_put_spec (P : Memo → Prop) (row : MemoRow) (rule : Memoized) (e : Memo)
-    (hrow : ∀ r, P (memoAt row r)) (he : P e) :
-    row_put row rule e ⦃ row' => ∀ r, P (memoAt row' r) ⦄ := by
-  unfold row_put
-  cases rule <;> simp only [WP.spec_ok] <;> intro r <;> cases r <;> first
-    | exact he | exact hrow .SimpleStmt | exact hrow .StarExpression | exact hrow .Expression
-    | exact hrow .Disjunction | exact hrow .Conjunction | exact hrow .Inversion
-    | exact hrow .Factor | exact hrow .AwaitPrimary | exact hrow .BitwiseOr
-    | exact hrow .BitwiseXor | exact hrow .BitwiseAnd | exact hrow .ShiftExpr
-    | exact hrow .Sum | exact hrow .Term | exact hrow .Primary | exact hrow .Strings
-    | exact hrow .Tstring | exact hrow .StarTarget | exact hrow .TargetWithStarAtom
-    | exact hrow .TPrimary | exact hrow .DelTarget
-    | exact hrow .DottedName | exact hrow .ClosedPattern | exact hrow .Attr | exact hrow .StarPattern
+theorem MemoFits.stored {len count i : Nat} {e : Memo} (h : MemoFits len count i e) :
+    MemoFits len count i (seedbed_python.parser.stored e) := by
+  cases e with
+  | Unknown | NoMatch => trivial
+  | Matched n e =>
+    simp only [seedbed_python.parser.stored]
+    split
+    · exact h
+    · trivial
 
 @[step]
 theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
@@ -358,10 +326,8 @@ theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usi
   dsimp only
   split
   · rename_i hlt
-    step as ⟨mr, hmr⟩
-    step with row_put_spec (MemoFits toks.val.length s.arena.nodes.val.length pos.val) mr rule e
-      (by rw [hmr]; exact fun r => hg.2 pos.val (by scalar_tac) r) he as ⟨mr1, hmr1⟩
-    step as ⟨x, back, hx, hback⟩
+    step as ⟨mr, back, hmr, hback⟩
+    step with row_put_stored mr rule e as ⟨mr1, hmr1⟩
     subst hback
     refine ⟨⟨hg.1, ?_⟩, ⟨by simp, View.Sub.refl _⟩⟩
     intro i hi rule'
@@ -370,7 +336,11 @@ theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usi
     split
     · rename_i heq
       subst heq
-      exact hmr1 rule'
+      rw [hmr1 rule']
+      split
+      · exact he.stored
+      · rw [hmr]
+        exact hg.2 pos.val _ rule'
     · exact hg.2 i hi rule'
   · simp only [WP.spec_ok]
     exact ⟨hg, Grow.refl s, by trivial⟩

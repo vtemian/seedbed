@@ -1,3 +1,4 @@
+import Proofs.Parser.PairCompare
 import Proofs.Parser.CmpLoop
 open Aeneas Aeneas.Std Result
 
@@ -31,20 +32,110 @@ theorem compare_means (l : View) (id left : tree.NodeId) (opsl : tree.CmpOperato
     List.getElem?_cons_zero, hl', hops, hcl, Option.bind_some, hm']
   rfl
 
+def NoCmp (s : Parser) (pos : Usize) : Prop :=
+  ∀ k, CmpKind k → ¬ ∃ h : pos.val < s.tokens.val.length, (s.tokens.val[pos.val]).kind = k
+
+private theorem cmp_guard_step (s : Parser) (pos : Usize) (k : token.TokenKind)
+    {next : Result Bool} {P : Prop} (hk : CmpKind k)
+    (hn : (¬ ∃ h : pos.val < s.tokens.val.length, (s.tokens.val[pos.val]).kind = k) →
+      next ⦃ b => b = true → P ⦄) :
+    (do let b ← parser.«at» s pos k
+        if b then ok false else next) ⦃ b => b = true → P ⦄ := by
+  step with at_cmp_spec s pos k hk as ⟨b, hb⟩
+  split
+  · simp
+  · rename_i h
+    exact hn (fun h' => h (hb.mpr h'))
+
+@[step]
+theorem can_skip_comparison_spec (s : Parser) (pos y : Usize) :
+    expression.can_skip_comparison s pos y ⦃ b => b = true → 1 < y.val ∧ NoCmp s pos ⦄ := by
+  unfold expression.can_skip_comparison
+  split
+  · rename_i hy
+    refine cmp_guard_step s pos .EqEqual (by simp [CmpKind]) (fun h0 => ?_)
+    refine cmp_guard_step s pos .NotEqual (by simp [CmpKind]) (fun h1 => ?_)
+    refine cmp_guard_step s pos .LessEqual (by simp [CmpKind]) (fun h2 => ?_)
+    refine cmp_guard_step s pos .Less (by simp [CmpKind]) (fun h3 => ?_)
+    refine cmp_guard_step s pos .GreaterEqual (by simp [CmpKind]) (fun h4 => ?_)
+    refine cmp_guard_step s pos .Greater (by simp [CmpKind]) (fun h5 => ?_)
+    refine cmp_guard_step s pos .KwNot (by simp [CmpKind]) (fun h6 => ?_)
+    refine cmp_guard_step s pos .KwIn (by simp [CmpKind]) (fun h7 => ?_)
+    step with at_cmp_spec s pos .KwIs (by simp [CmpKind]) as ⟨b, hb⟩
+    intro ht
+    have h8 : ¬ ∃ h : pos.val < s.tokens.val.length, (s.tokens.val[pos.val]).kind = .KwIs :=
+      fun h => of_decide_eq_true ht (hb.mpr h)
+    refine ⟨by scalar_tac, fun k hk => ?_⟩
+    rcases hk with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> assumption
+  · simp
+
+private def NoPair (src : Slice U8) (s : Parser) (pos x : Usize) (g : PairFn) : Prop :=
+  g src s pos x ⦃ r s' => r = .Ok none ∧ s' = s ⦄
+
+private theorem no_pair_or {src : Slice U8} {s : Parser} {pos x : Usize} {f g : PairFn}
+    (hf : NoPair src s pos x f) (hg : NoPair src s pos x g) : NoPair src s pos x (orElseP f g) := by
+  unfold NoPair at hf hg ⊢
+  unfold orElseP
+  step with hf as ⟨r, s1, hr, hs⟩
+  subst hr hs
+  step as ⟨cf, hcf⟩
+  cases cf with
+  | Break e =>
+    cases e with
+    | Ok y => exact nomatch y
+    | Err e => simp [unbranch] at hcf
+  | Continue y =>
+    simp only [unbranch, core.result.Result.Ok.injEq] at hcf
+    subst hcf
+    exact hg
+
+private theorem no_pair_leaf (src : Slice U8) (s : Parser) (pos x : Usize)
+    (hx : 0 < x.val) (hn : NoCmp s pos) (which : expression.Compare) :
+    NoPair src s pos x (viaDescendP (cmpBody which)) := by
+  unfold NoPair
+  refine viaDescendP_pos _ src s pos x hx (fun y _ => ?_)
+  unfold cmpBody
+  have ht : expression.compare_first_token which ⦃ k => CmpKind k ⦄ := by
+    cases which <;> simp [expression.compare_first_token, CmpKind]
+  step with ht as ⟨k, hk⟩
+  step with at_cmp_spec s pos k hk as ⟨b, hb⟩
+  split
+  · exact absurd (hb.mp ‹b = true›) (hn k hk)
+  · step*
+
+private theorem no_pair (src : Slice U8) (s : Parser) (pos y : Usize)
+    (hy : 1 < y.val) (hn : NoCmp s pos) :
+    expression.parse_compare_op_bitwise_or_pair src s pos y ⦃ r s' => r = .Ok none ∧ s' = s ⦄ := by
+  rw [parse_compare_op_bitwise_or_pair_eq]
+  refine viaDescendP_pos compareOpBody src s pos y (by scalar_tac) (fun x hx => ?_)
+  change NoPair src s pos x compareOpBody
+  unfold compareOpBody
+  rw [parse_eq_bitwise_or_eq, parse_noteq_bitwise_or_eq, parse_lte_bitwise_or_eq,
+    parse_lt_bitwise_or_eq, parse_gte_bitwise_or_eq, parse_gt_bitwise_or_eq,
+    parse_notin_bitwise_or_eq, parse_in_bitwise_or_eq, parse_isnot_bitwise_or_eq,
+    parse_is_bitwise_or_eq]
+  have h := no_pair_leaf src s pos x (by scalar_tac) hn
+  exact no_pair_or (h .Eq) (no_pair_or (h .NotEq) (no_pair_or (h .LtE)
+    (no_pair_or (h .Lt) (no_pair_or (h .GtE) (no_pair_or (h .Gt)
+      (no_pair_or (h .NotIn) (no_pair_or (h .In) (no_pair_or (h .IsNot) (h .Is)))))))))
 
 theorem compare_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat)
     (hact : ∀ q a pairs, Spec.pythonGrammar.action (specSrc src) (specToks toks) .comparison pos.val q
       (.alt 0 (.seq [.val (.node a), .list pairs])) =
         .node (.compare a (Spec.cmpOps pairs) (Spec.cmpExprs pairs) (Spec.extra (specToks toks) pos.val q)))
+    (hpass : ∀ q v, Spec.pythonGrammar.action (specSrc src) (specToks toks) .comparison pos.val q
+      (.alt 1 (.seq [.val (.node v)])) = .node v)
     (hfit : SeedsFit .bitwise_or seeds pos.val) (hfitP : SeedsFit .compare_op_bitwise_or_pair seeds pos.val)
     (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length) (hf : f ≤ y.val / 2)
     (hB : RuleSpec toks src .bitwise_or expression.parse_bitwise_or y)
     (hP : PairSpec toks src .compare_op_bitwise_or_pair expression.parse_compare_op_bitwise_or_pair y) :
     AltSpec toks src seeds pos compareFn y
-      (fun n => cx (specSrc src) (specToks toks) pos.val n cmpAlt) f
-      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .comparison pos.val nodes (.alt 0 t) hit) := by
+      (fun n => (cx (specSrc src) (specToks toks) pos.val n cmpAlt).bind (chooseNext 0
+        ((cx (specSrc src) (specToks toks) pos.val n (passAlt .bitwise_or)).bind
+          (chooseNext 1 (some .fail))))) f
+      (ActQ (specSrc src) (specToks toks) .comparison pos.val) := by
   intro s hg hml hm hms
   unfold compareFn
   unfold expression.compare
@@ -52,6 +143,7 @@ theorem compare_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds :
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   have hAA := agree_of_agrees (agrees_fuel_le _ _ .bitwise_or _ _ hf _ g6) (Q := fun _ _ => True)
     (fun _ _ _ => trivial)
+  have hmono := cx_mono (specSrc src) (specToks toks) pos.val cmpAlt
   step as ⟨cf, hcf⟩
   cases cf with
   | Break residual =>
@@ -62,7 +154,7 @@ theorem compare_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds :
       subst hcf
       step*
       subst_vars
-      refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
+      refine ⟨g1, g2, trivial, trivial, trivial, agree_first ?_ (by simp)⟩
       cases e <;> exact exit_ref _ _ _ _ _ _ hAA (by simp [resErr])
   | Continue val =>
     simp only [unbranch] at hcf
@@ -72,18 +164,36 @@ theorem compare_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds :
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, exit_ref _ _ _ _ _ _ hAA (by simp)⟩
+      refine ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, agree_next hmono ?_ (agree_last ?_)⟩
+      · exact exit_ref _ _ _ _ _ _ (Q := fun _ _ => True) hAA (by simp)
+      · exact exit_ref _ _ _ _ _ _ hAA (by simp)
     | some left =>
       simp only []
       obtain ⟨av, hsa, hmv⟩ := g6
       have hev := ev_run hsa
-      obtain ⟨g31, g32, g33⟩ := g3
+      have ⟨g31, g32, g33⟩ := g3
+      have hfitE : ∀ e : Nat, left.«end».val ≤ e → SeedsFit .compare_op_bitwise_or_pair seeds e := by
+        intro e he'
+        rcases Nat.eq_or_lt_of_le (Nat.le_trans g31 he') with h | h
+        · rw [← h]; exact hfitP
+        · exact SeedsFit.later hfitP h
+      step with can_skip_comparison_spec s1 left.«end» y as ⟨skip, hskip⟩
+      split
+      · rename_i h
+        obtain ⟨hy, hn⟩ := hskip h
+        simp only [WP.spec_ok]
+        have hpair := hP seeds s1 left.«end» he (hfitE _ (Nat.le_refl _)) g1
+          (solidEnd_lt he g4) (by rw [g2.1]; exact hml) g5 g7
+        obtain ⟨⟨r2, s2⟩, hno, hpost⟩ := WP.spec_exists (WP.spec_and (no_pair src s1 left.«end» y hy hn) hpair)
+        obtain ⟨rfl, rfl⟩ := hno
+        obtain ⟨_, _, _, _, _, hfail, _⟩ := hpost
+        refine ⟨g1, g2, g3, g4, ⟨g5, g7⟩, agree_next hmono ?_ (agree_last ?_)⟩
+        · exact lift_ref_ev _ _ _ _ _ _ _ _ hev (plusP_fail src toks _ _ _ _
+            (iterAns_fail (StepP src toks) (ev_run hfail)))
+        · exact ⟨.seq [.val (.node av)], lift_ref_ev _ _ .bitwise_or [] [] _ _ _ hev
+            (eventually_const (fun _ => rfl)), ⟨av, hpass _ _, hmv⟩⟩
       step with repeat_pairs_step toks src seeds hr he y f left.«end» hf
-        (fun e he' => by
-          rcases Nat.eq_or_lt_of_le (Nat.le_trans g31 he') with h | h
-          · rw [← h]; exact hfitP
-          · exact SeedsFit.later hfitP h)
-        hP s1 ⟨alloc.vec.Vec.new tree.CmpOperator, alloc.vec.Vec.new tree.NodeId, left.«end»⟩ []
+        hfitE hP s1 ⟨alloc.vec.Vec.new tree.CmpOperator, alloc.vec.Vec.new tree.NodeId, left.«end»⟩ []
         (Nat.le_refl _) (by unfold PairsOk; simp [alloc.vec.Vec.new]; exact g32) g4 g1
         (by rw [g2.1]; exact hml) g5 g7 as ⟨r2, s2, b1, b2, b3⟩
       step as ⟨cf1, hcf1⟩
@@ -96,7 +206,7 @@ theorem compare_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds :
           subst hcf1
           step*
           subst_vars
-          refine ⟨b1, g2.trans b2, trivial, trivial, trivial, ?_⟩
+          refine ⟨b1, g2.trans b2, trivial, trivial, trivial, agree_first ?_ (by simp)⟩
           cases e with
           | InvalidSyntax o => exact lift_ref _ _ _ _ _ _ _ _ _ hev (plusP_error src toks _ _ _ b3)
           | TooDeep o => exact lift_ref _ _ _ _ _ _ _ _ _ hev (plusP_none src toks _ _ _ _ b3)
@@ -109,16 +219,17 @@ theorem compare_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds :
         simp only []
         split
         · rename_i heq
-          step*
-          obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
+          simp only [WP.spec_ok]
           have hids : ids = [] := by
             by_contra hne'
             have := c9 hne'
             scalar_tac
           have hacc : acc' = [] := (CollectsP.nil_iff c7).mp hids
           subst hacc
-          refine ⟨b1, g2.trans b2, trivial, trivial, ⟨c4, c5⟩, ?_⟩
-          exact lift_ref_ev _ _ _ _ _ _ _ _ hev (plusP_fail src toks _ _ _ _ (by simpa using c8))
+          refine ⟨b1, g2.trans b2, g3.mono b2, g4, ⟨c4, c5⟩, agree_next hmono ?_ (agree_last ?_)⟩
+          · exact lift_ref_ev _ _ _ _ _ _ _ _ hev (plusP_fail src toks _ _ _ _ (by simpa using c8))
+          · exact ⟨.seq [.val (.node av)], lift_ref_ev _ _ .bitwise_or [] [] _ _ _ hev
+              (eventually_const (fun _ => rfl)), ⟨av, hpass _ _, hmv.grow b2.2⟩⟩
         · rename_i hne
           have hids : ids ≠ [] := by
             intro h
@@ -193,7 +304,8 @@ theorem compare_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds :
                 refine ⟨f1, g2.trans (b2.trans (d2.trans (e2.trans f2))), ⟨by scalar_tac, c1.1, by
                   rw [viewOf_nodes hn]; simp [hid]⟩, ⟨hs0, hs1, hs2⟩,
                   ⟨by rw [f3, em, dm]; exact MemoCorrect.grow c4 hsub, by rw [f3, em, dm]; exact c5⟩,
-                  .seq [.val (.node av), .list (a' :: rest)],
+                  agree_first ?_ (by simp)⟩
+                refine ⟨.seq [.val (.node av), .list (a' :: rest)],
                   lift_ref_ev _ _ _ _ _ _ _ _ hev (plusP_ok src toks _ _ _ _ _ _ c8
                     (eventually_const (fun n => rfl))),
                   ⟨.compare av (Spec.cmpOps (a' :: rest)) (Spec.cmpExprs (a' :: rest))

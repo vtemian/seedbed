@@ -18,9 +18,9 @@ theorem await_means (l : View) (id operand : tree.NodeId) (range : text.TextRang
 def awaitAlt : RuleFn := prefixFn .KwAwait (fun v => .Expr (.Await v)) expression.parse_primary
 
 theorem parse_await_primary_eq :
-    expression.parse_await_primary = viaDescend (memoBody .AwaitPrimary) := by
+    expression.parse_await_primary = viaDescend expression.await_primary_raw := by
   funext src s pos x
-  unfold expression.parse_await_primary viaDescend memoBody
+  unfold expression.parse_await_primary viaDescend
   rfl
 
 theorem awaited_eq : expression.awaited = awaitAlt := by
@@ -33,11 +33,6 @@ theorem await_primary_raw_eq :
   funext src s pos x
   unfold expression.await_primary_raw orElse
   rw [awaited_eq]
-  rfl
-
-theorem await_primary_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
-    memo_dispatch src s pos x .AwaitPrimary = expression.await_primary_raw src s pos x := by
-  unfold memo_dispatch
   rfl
 
 theorem await_primary_body :
@@ -76,7 +71,7 @@ theorem parse_await_primary_step (toks : alloc.vec.Vec token.Token) (src : Slice
     (hP : ∀ c, c.val + 1 = b.val → RuleSpec toks src .primary expression.parse_primary c) :
     RuleSpec toks src .await_primary expression.parse_await_primary b := by
   rw [parse_await_primary_eq]
-  exact memo_rule_step toks src .AwaitPrimary expression.await_primary_raw await_primary_dispatch_eq b
+  exact desc_rule_step toks src .await_primary expression.await_primary_raw b
     (fun c hc => await_primary_raw_step toks src hr c (hP c hc))
 
 end seedbed_python.parser

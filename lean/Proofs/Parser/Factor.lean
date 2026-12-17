@@ -592,60 +592,10 @@ theorem parse_factor_step
       simp only [unbranch, core.result.Result.Ok.injEq] at hcf
       subst hcf
       simp only []
-      have hseed : seeds .Factor pos.val = none := SeedsFit.none_at hfit (by decide)
-      have hfuel : (x.val + 1) / 2 = b.val / 2 := by rw [hx]
-      unfold memoized
-      step with memo_get_exact as ⟨m, hm1, hm2⟩
-      split
-      · unfold memo_dispatch
-        step with factor_raw_step toks src seeds s pos x hg hr hp hml he hfit hm hms
-          (fun c hc => hF c (by scalar_tac)) (hP x hx) as ⟨r1, s1, h1⟩
-        obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
-        rw [hfuel] at g6
-        step as ⟨cf1, hcf1⟩
-        cases cf1 with
-        | Continue val =>
-          simp only [unbranch] at hcf1
-          subst hcf1
-          simp only []
-          step with remember_exact as ⟨r2, s2, k1, k2, k3, k4, k5⟩
-          obtain ⟨u1, u2, u3, u4⟩ := memo_update toks src seeds s1 s2 pos .Factor val _ g1 g5 g7
-            g3 g4 hseed g6 k2 k3 k4 k5
-          subst k1
-          refine ⟨u1, g2.trans u2, ?_, g4, u3, ?_, u4⟩
-          · exact g3.mono u2
-          · rw [show viewOf s2 = viewOf s1 by simp only [viewOf, k3]]; exact g6
-        | Break residual =>
-          cases residual with
-          | Ok y => exact nomatch y
-          | Err e =>
-            simp only [unbranch] at hcf1
-            subst hcf1
-            step*
-            subst_vars
-            exact ⟨g1, g2, trivial, trivial, g5, by simpa [resErr] using g6, g7⟩
-      · have hl : pos.val < s.memo.val.length := by
-          by_contra hc
-          have := hm2 (by scalar_tac)
-          cases this
-        have he := hm.2 pos.val hl .Factor
-        rw [hseed, ← hm1 hl] at he
-        step*
-        subst_vars
-        exact ⟨hg, Grow.refl s, trivial, trivial, hm, he, hms⟩
-      · rename_i node e
-        have hl : pos.val < s.memo.val.length := by
-          by_contra hc
-          have := hm2 (by scalar_tac)
-          cases this
-        have he := hm.2 pos.val hl .Factor
-        rw [hseed, ← hm1 hl] at he
-        have hfit := hg.2 pos.val hl .Factor
-        rw [← hm1 hl] at hfit
-        have hsol := hms pos.val hl .Factor node e (by rw [← hm1 hl])
-        step*
-        subst_vars
-        exact ⟨hg, Grow.refl s, hitOk_memoRes hfit, hsol, hm, he, hms⟩
+      have h := factor_raw_step toks src seeds s pos x hg hr hp hml he hfit hm hms
+        (fun c hc => hF c (by scalar_tac)) (hP x hx)
+      rw [hx] at h
+      exact h
   · cases cf with
     | Continue y => simp [unbranch] at hcf
     | Break e =>

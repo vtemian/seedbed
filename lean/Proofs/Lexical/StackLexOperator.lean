@@ -81,7 +81,7 @@ theorem lex_exclamation_stack (source : Slice U8) (state : Lexer) (hs : StackInv
     (hroom : state.tokens.val.length < Usize.max) (hlt : state.pos.val < source.length)
     (hsize : source.length + 3 ≤ Usize.max) (h33 : (specSrc source).getD state.pos.val 0 = 33) :
     lex_exclamation source state ⦃ r =>
-      Moves state r (operators_in (stack state) (specSrc source) state.pos.val) ⦄ := by
+      Moves state (afterLex r) (operators_in (stack state) (specSrc source) state.pos.val) ⦄ := by
   have hdrop : (specSrc source).drop state.pos.val =
       33 :: (specSrc source).drop (state.pos.val + 1) := by
     rw [Proofs.Lexical.Strings.drop_getD_cons _ _ (by simp only [specSrc, List.length_map]; scalar_tac),
@@ -141,7 +141,7 @@ theorem lex_operator_stack (source : Slice U8) (state : Lexer) (hs : StackInv st
     (hroom : state.tokens.val.length < Usize.max) (hlt : state.pos.val < source.length)
     (hsize : source.length + 3 ≤ Usize.max) :
     lex_operator source state ⦃ r =>
-      Moves state r (operators_in (stack state) (specSrc source) state.pos.val) ⦄ := by
+      Moves state (afterLex r) (operators_in (stack state) (specSrc source) state.pos.val) ⦄ := by
   have hpos : state.pos.val < Usize.max := by scalar_tac
   unfold lex_operator
   step as ⟨x, hx⟩

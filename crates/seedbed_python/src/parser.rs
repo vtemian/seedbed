@@ -69,26 +69,17 @@ enum Memo {
 
 #[derive(Clone, Copy)]
 enum Memoized {
+    Disjunction,
+    BitwiseOr,
+    Primary,
+    Expression,
+    Strings,
     SimpleStmt,
     StarExpression,
-    Expression,
-    Disjunction,
-    Conjunction,
-    Inversion,
-    Factor,
-    AwaitPrimary,
-    BitwiseOr,
-    BitwiseXor,
-    BitwiseAnd,
-    ShiftExpr,
-    Sum,
-    Term,
-    Primary,
-    Strings,
-    Tstring,
     StarTarget,
     TargetWithStarAtom,
     TPrimary,
+    Tstring,
     DelTarget,
     DottedName,
     ClosedPattern,
@@ -97,32 +88,20 @@ enum Memoized {
 }
 
 #[derive(Clone, Copy)]
+struct MemoSlot {
+    node: NodeId,
+    end: u32,
+}
+
+const NO_MATCH: u32 = u32::MAX - 1;
+const EMPTY_SLOT: MemoSlot = MemoSlot {
+    node: NodeId(u32::MAX),
+    end: u32::MAX,
+};
+
+#[derive(Clone)]
 struct MemoRow {
-    simple_stmt: Memo,
-    star_expression: Memo,
-    expression: Memo,
-    disjunction: Memo,
-    conjunction: Memo,
-    inversion: Memo,
-    factor: Memo,
-    await_primary: Memo,
-    bitwise_or: Memo,
-    bitwise_xor: Memo,
-    bitwise_and: Memo,
-    shift_expr: Memo,
-    sum: Memo,
-    term: Memo,
-    primary: Memo,
-    strings: Memo,
-    tstring: Memo,
-    star_target: Memo,
-    target_with_star_atom: Memo,
-    t_primary: Memo,
-    del_target: Memo,
-    dotted_name: Memo,
-    closed_pattern: Memo,
-    attr: Memo,
-    star_pattern: Memo,
+    slots: [MemoSlot; 16],
 }
 
 #[derive(Clone, Copy)]
@@ -169,11 +148,12 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
     if !ends_with_end_of_file(&significant) {
         return Err(ParseError::InvalidSyntax { offset: 0 });
     }
-    let memo = empty_memo(significant.len());
+    let count = significant.len();
+    let memo = empty_memo(count);
     Ok(Parser {
         tokens: significant,
         arena: Tree {
-            nodes: Vec::new(),
+            nodes: Vec::with_capacity(count),
             lists: Vec::new(),
             identifiers: Vec::new(),
             optional_lists: Vec::new(),
@@ -317,7 +297,7 @@ fn ends_with_end_of_file(tokens: &[Token]) -> bool {
 }
 
 fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
-    let mut kept = Vec::new();
+    let mut kept = Vec::with_capacity(tokens.len());
     let mut index = 0;
     while index < tokens.len() {
         if is_significant(tokens[index].kind) {
@@ -330,40 +310,12 @@ fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
 
 fn empty_row() -> MemoRow {
     MemoRow {
-        simple_stmt: Memo::Unknown,
-        star_expression: Memo::Unknown,
-        expression: Memo::Unknown,
-        disjunction: Memo::Unknown,
-        conjunction: Memo::Unknown,
-        inversion: Memo::Unknown,
-        factor: Memo::Unknown,
-        await_primary: Memo::Unknown,
-        bitwise_or: Memo::Unknown,
-        bitwise_xor: Memo::Unknown,
-        bitwise_and: Memo::Unknown,
-        shift_expr: Memo::Unknown,
-        sum: Memo::Unknown,
-        term: Memo::Unknown,
-        primary: Memo::Unknown,
-        strings: Memo::Unknown,
-        tstring: Memo::Unknown,
-        star_target: Memo::Unknown,
-        target_with_star_atom: Memo::Unknown,
-        t_primary: Memo::Unknown,
-        del_target: Memo::Unknown,
-        dotted_name: Memo::Unknown,
-        closed_pattern: Memo::Unknown,
-        attr: Memo::Unknown,
-        star_pattern: Memo::Unknown,
+        slots: [EMPTY_SLOT; 16],
     }
 }
 
 fn empty_memo(count: usize) -> Vec<MemoRow> {
-    let mut rows = Vec::new();
-    while rows.len() < count {
-        rows.push(empty_row());
-    }
-    rows
+    alloc::vec![empty_row(); count]
 }
 
 fn at(state: &Parser, pos: usize, kind: TokenKind) -> bool {
@@ -468,68 +420,66 @@ fn matched<T>(value: T, end: usize) -> Step<T> {
     Ok(Some(Hit { value, end }))
 }
 
+#[inline]
+fn memo_index(rule: Memoized) -> usize {
+    match rule {
+        Memoized::Disjunction => 0,
+        Memoized::BitwiseOr => 1,
+        Memoized::Primary => 2,
+        Memoized::Expression => 3,
+        Memoized::Strings => 4,
+        Memoized::SimpleStmt => 5,
+        Memoized::StarExpression => 6,
+        Memoized::StarTarget => 7,
+        Memoized::TargetWithStarAtom => 8,
+        Memoized::TPrimary => 9,
+        Memoized::Tstring => 10,
+        Memoized::DelTarget => 11,
+        Memoized::DottedName => 12,
+        Memoized::ClosedPattern => 13,
+        Memoized::Attr => 14,
+        Memoized::StarPattern => 15,
+    }
+}
+
+#[inline]
+fn encode_memo(entry: Memo) -> MemoSlot {
+    match entry {
+        Memo::Unknown => EMPTY_SLOT,
+        Memo::NoMatch => MemoSlot {
+            node: NodeId(0),
+            end: NO_MATCH,
+        },
+        Memo::Matched { node, end } => match u32::try_from(end) {
+            Ok(end) if end < NO_MATCH => MemoSlot { node, end },
+            Ok(_) | Err(_) => EMPTY_SLOT,
+        },
+    }
+}
+
+#[inline]
+fn decode_memo(slot: MemoSlot) -> Memo {
+    match slot.end {
+        u32::MAX => Memo::Unknown,
+        NO_MATCH => Memo::NoMatch,
+        end => Memo::Matched {
+            node: slot.node,
+            end: action::widen(end),
+        },
+    }
+}
+
+#[inline]
 fn row_get(row: &MemoRow, rule: Memoized) -> Memo {
-    match rule {
-        Memoized::SimpleStmt => row.simple_stmt,
-        Memoized::StarExpression => row.star_expression,
-        Memoized::Expression => row.expression,
-        Memoized::Disjunction => row.disjunction,
-        Memoized::Conjunction => row.conjunction,
-        Memoized::Inversion => row.inversion,
-        Memoized::Factor => row.factor,
-        Memoized::AwaitPrimary => row.await_primary,
-        Memoized::BitwiseOr => row.bitwise_or,
-        Memoized::BitwiseXor => row.bitwise_xor,
-        Memoized::BitwiseAnd => row.bitwise_and,
-        Memoized::ShiftExpr => row.shift_expr,
-        Memoized::Sum => row.sum,
-        Memoized::Term => row.term,
-        Memoized::Primary => row.primary,
-        Memoized::Strings => row.strings,
-        Memoized::Tstring => row.tstring,
-        Memoized::StarTarget => row.star_target,
-        Memoized::TargetWithStarAtom => row.target_with_star_atom,
-        Memoized::TPrimary => row.t_primary,
-        Memoized::DelTarget => row.del_target,
-        Memoized::DottedName => row.dotted_name,
-        Memoized::ClosedPattern => row.closed_pattern,
-        Memoized::Attr => row.attr,
-        Memoized::StarPattern => row.star_pattern,
-    }
+    decode_memo(row.slots[memo_index(rule)])
 }
 
-fn row_put(row: &MemoRow, rule: Memoized, entry: Memo) -> MemoRow {
-    let mut row = *row;
-    match rule {
-        Memoized::SimpleStmt => row.simple_stmt = entry,
-        Memoized::StarExpression => row.star_expression = entry,
-        Memoized::Expression => row.expression = entry,
-        Memoized::Disjunction => row.disjunction = entry,
-        Memoized::Conjunction => row.conjunction = entry,
-        Memoized::Inversion => row.inversion = entry,
-        Memoized::Factor => row.factor = entry,
-        Memoized::AwaitPrimary => row.await_primary = entry,
-        Memoized::BitwiseOr => row.bitwise_or = entry,
-        Memoized::BitwiseXor => row.bitwise_xor = entry,
-        Memoized::BitwiseAnd => row.bitwise_and = entry,
-        Memoized::ShiftExpr => row.shift_expr = entry,
-        Memoized::Sum => row.sum = entry,
-        Memoized::Term => row.term = entry,
-        Memoized::Primary => row.primary = entry,
-        Memoized::Strings => row.strings = entry,
-        Memoized::Tstring => row.tstring = entry,
-        Memoized::StarTarget => row.star_target = entry,
-        Memoized::TargetWithStarAtom => row.target_with_star_atom = entry,
-        Memoized::TPrimary => row.t_primary = entry,
-        Memoized::DelTarget => row.del_target = entry,
-        Memoized::DottedName => row.dotted_name = entry,
-        Memoized::ClosedPattern => row.closed_pattern = entry,
-        Memoized::Attr => row.attr = entry,
-        Memoized::StarPattern => row.star_pattern = entry,
-    }
-    row
+#[inline]
+fn row_put(row: &mut MemoRow, rule: Memoized, entry: Memo) {
+    row.slots[memo_index(rule)] = encode_memo(entry);
 }
 
+#[inline]
 fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
     if pos < state.memo.len() {
         row_get(&state.memo[pos], rule)
@@ -538,12 +488,14 @@ fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
     }
 }
 
+#[inline]
 fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo) {
     if pos < state.memo.len() {
-        state.memo[pos] = row_put(&state.memo[pos], rule, entry);
+        row_put(&mut state.memo[pos], rule, entry);
     }
 }
 
+#[inline]
 fn remember(
     state: &mut Parser,
     pos: usize,
@@ -562,6 +514,7 @@ fn remember(
     matched(hit.value, hit.end)
 }
 
+#[inline]
 fn memo_found(entry: Memo) -> Step<NodeId> {
     match entry {
         Memo::Matched { node, end } => matched(node, end),
@@ -569,6 +522,7 @@ fn memo_found(entry: Memo) -> Step<NodeId> {
     }
 }
 
+#[inline]
 fn memoized(
     source: &[u8],
     state: &mut Parser,
@@ -585,6 +539,7 @@ fn memoized(
     }
 }
 
+#[inline]
 fn left_recursive(
     source: &[u8],
     state: &mut Parser,
@@ -609,7 +564,14 @@ fn grow(
     let mut best_end = pos;
     loop {
         memo_put(state, pos, rule, best);
-        let found = memo_dispatch(source, state, pos, budget, rule)?;
+        if stop_growth(state, rule, pos, best_end) {
+            return memo_found(best);
+        }
+        let found = if best_end == pos && budget > 0 {
+            first_round(source, state, pos, budget, rule)
+        } else {
+            memo_dispatch(source, state, pos, budget, rule)
+        }?;
         match found {
             Some(hit) if hit.end > best_end => {
                 best = Memo::Matched {
@@ -620,6 +582,61 @@ fn grow(
             }
             Some(_) | None => return memo_found(best),
         }
+    }
+}
+
+fn first_round(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    rule: Memoized,
+) -> Step<NodeId> {
+    match rule {
+        Memoized::Primary => expression::parse_atom(source, state, pos, budget),
+        Memoized::TPrimary => target::t_primary_atom(source, state, pos, budget),
+        Memoized::BitwiseOr
+        | Memoized::SimpleStmt
+        | Memoized::StarExpression
+        | Memoized::Expression
+        | Memoized::Disjunction
+        | Memoized::Strings
+        | Memoized::Tstring
+        | Memoized::StarTarget
+        | Memoized::TargetWithStarAtom
+        | Memoized::DelTarget
+        | Memoized::DottedName
+        | Memoized::ClosedPattern
+        | Memoized::Attr
+        | Memoized::StarPattern => memo_dispatch(source, state, pos, budget, rule),
+    }
+}
+
+fn stop_growth(state: &Parser, rule: Memoized, pos: usize, end: usize) -> bool {
+    if end == pos {
+        return false;
+    }
+    match rule {
+        Memoized::Primary => {
+            !at(state, end, TokenKind::Dot)
+                && !at(state, end, TokenKind::Lpar)
+                && !at(state, end, TokenKind::Lsqb)
+        }
+        Memoized::BitwiseOr
+        | Memoized::SimpleStmt
+        | Memoized::StarExpression
+        | Memoized::Expression
+        | Memoized::Disjunction
+        | Memoized::Strings
+        | Memoized::Tstring
+        | Memoized::StarTarget
+        | Memoized::TargetWithStarAtom
+        | Memoized::TPrimary
+        | Memoized::DelTarget
+        | Memoized::DottedName
+        | Memoized::ClosedPattern
+        | Memoized::Attr
+        | Memoized::StarPattern => false,
     }
 }
 
@@ -635,16 +652,7 @@ fn memo_dispatch(
         Memoized::StarExpression => expression::star_expression_raw(source, state, pos, budget),
         Memoized::Expression => expression::expression_raw(source, state, pos, budget),
         Memoized::Disjunction => expression::disjunction_raw(source, state, pos, budget),
-        Memoized::Conjunction => expression::conjunction_raw(source, state, pos, budget),
-        Memoized::Inversion => expression::inversion_raw(source, state, pos, budget),
-        Memoized::Factor => expression::factor_raw(source, state, pos, budget),
-        Memoized::AwaitPrimary => expression::await_primary_raw(source, state, pos, budget),
         Memoized::BitwiseOr => expression::bitwise_or_raw(source, state, pos, budget),
-        Memoized::BitwiseXor => expression::bitwise_xor_raw(source, state, pos, budget),
-        Memoized::BitwiseAnd => expression::bitwise_and_raw(source, state, pos, budget),
-        Memoized::ShiftExpr => expression::shift_expr_raw(source, state, pos, budget),
-        Memoized::Sum => expression::sum_raw(source, state, pos, budget),
-        Memoized::Term => expression::term_raw(source, state, pos, budget),
         Memoized::Primary => expression::primary_raw(source, state, pos, budget),
         Memoized::Strings => string::strings_raw(source, state, pos, budget),
         Memoized::Tstring => string::tstring_raw(source, state, pos, budget),
@@ -741,14 +749,40 @@ mod tests {
     use alloc::string::String;
     use alloc::vec::Vec;
 
-    use super::dispatch::{Rule, TargetRule};
-    use super::{end_offset, parse, parse_rule, start_parser};
+    use super::dispatch::{ExpressionRule1, ExpressionRule2, Rule, TargetRule};
+    use super::{
+        MAX_DEPTH, MAX_TOKENS, Memo, MemoRow, MemoSlot, Memoized, empty_row, end_offset, grow,
+        memo_get, parse, parse_rule, row_get, row_put, start_parser,
+    };
     use crate::error::ParseError;
     use crate::lexer::tokenize;
     use crate::tree::{
         BoolOperator, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Mod,
         NodeId, NodeKind, NodeList, Operator, Stmt, Tree, UnaryOperator,
     };
+
+    #[test]
+    fn memo_rows_keep_independent_eight_byte_slots() {
+        assert_eq!(size_of::<MemoSlot>(), 8);
+        assert_eq!(size_of::<MemoRow>(), 16 * size_of::<MemoSlot>());
+        let mut row = empty_row();
+        assert!(matches!(row_get(&row, Memoized::SimpleStmt), Memo::Unknown));
+        row_put(&mut row, Memoized::SimpleStmt, Memo::NoMatch);
+        for end in [0, 1, 255, 256, 65_536, 16_777_216, MAX_TOKENS] {
+            row_put(
+                &mut row,
+                Memoized::StarPattern,
+                Memo::Matched {
+                    node: NodeId(u32::MAX),
+                    end,
+                },
+            );
+            let entry = row_get(&row, Memoized::StarPattern);
+            assert!(matches!(entry, Memo::Matched { node: NodeId(u32::MAX), end: n } if n == end));
+            assert!(matches!(row_get(&row, Memoized::SimpleStmt), Memo::NoMatch));
+            assert!(matches!(row_get(&row, Memoized::Primary), Memo::Unknown));
+        }
+    }
 
     fn dump(source: &str) -> String {
         let Ok(tokens) = tokenize(source.as_bytes()) else {
@@ -1100,6 +1134,48 @@ mod tests {
         assert_eq!(dump("x"), "Module([Expr(Name(x, Load)@0..1)@0..1])");
     }
 
+    fn check_binary_prefix(rule: ExpressionRule2, text: &str) {
+        let source = text.as_bytes();
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        let Ok(mut state) = start_parser(&tokens) else {
+            panic!("invalid tokens");
+        };
+        let Ok(Some(hit)) = rule.parse(source, &mut state, 0, MAX_DEPTH) else {
+            panic!("failed to parse {text}");
+        };
+        assert_eq!(hit.end, 5, "{text}");
+        if let ExpressionRule2::BitwiseOr = rule {
+            let super::RuleValue::Node(id) = hit.value else {
+                panic!("expected expression node");
+            };
+            let cached = memo_get(&state, 0, Memoized::BitwiseOr);
+            assert!(matches!(cached, Memo::Matched { node, end: 5 } if node.0 == id.0));
+        }
+    }
+
+    #[test]
+    fn binary_rules_keep_the_longest_complete_prefix() {
+        for (rule, operator) in [
+            (ExpressionRule2::BitwiseOr, "|"),
+            (ExpressionRule2::BitwiseXor, "^"),
+            (ExpressionRule2::BitwiseAnd, "&"),
+            (ExpressionRule2::ShiftExpr, "<<"),
+            (ExpressionRule2::ShiftExpr, ">>"),
+            (ExpressionRule2::Sum, "+"),
+            (ExpressionRule2::Sum, "-"),
+            (ExpressionRule2::Term, "*"),
+            (ExpressionRule2::Term, "/"),
+            (ExpressionRule2::Term, "//"),
+            (ExpressionRule2::Term, "%"),
+            (ExpressionRule2::Term, "@"),
+        ] {
+            check_binary_prefix(rule, &format!("a {operator} b {operator} c ,"));
+            check_binary_prefix(rule, &format!("a {operator} b {operator} c {operator}"));
+        }
+    }
+
     #[test]
     fn product_binds_tighter_than_sum() {
         assert_eq!(
@@ -1122,6 +1198,64 @@ mod tests {
             dump("-x"),
             "Module([Expr(UnaryOp(USub, Name(x, Load)@1..2)@0..2)@0..2])"
         );
+    }
+
+    #[test]
+    fn incomplete_operators_keep_the_first_operand() {
+        let cases = [
+            (Rule::Expression1(ExpressionRule1::Expression), "x if", 1),
+            (
+                Rule::Expression1(ExpressionRule1::Expression),
+                "x or y if z",
+                6,
+            ),
+            (
+                Rule::Expression1(ExpressionRule1::Expression),
+                "x if y else",
+                1,
+            ),
+            (Rule::Expression1(ExpressionRule1::Comparison), "x | y <", 5),
+            (
+                Rule::Expression1(ExpressionRule1::Comparison),
+                "x is not",
+                1,
+            ),
+            (
+                Rule::Expression1(ExpressionRule1::Comparison),
+                "x not in",
+                1,
+            ),
+            (
+                Rule::Expression1(ExpressionRule1::Comparison),
+                "x < y <=",
+                5,
+            ),
+            (Rule::Expression2(ExpressionRule2::Power), "x **", 1),
+            (Rule::Expression2(ExpressionRule2::Power), "await f() **", 9),
+            (Rule::Expression2(ExpressionRule2::Factor), "-x **", 2),
+            (
+                Rule::Expression1(ExpressionRule1::Conjunction),
+                "not x and",
+                5,
+            ),
+            (Rule::Expression1(ExpressionRule1::Disjunction), "x or", 1),
+            (
+                Rule::Expression1(ExpressionRule1::Disjunction),
+                "x and y or",
+                7,
+            ),
+        ];
+        for (rule, text, end) in cases {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(Some(hit)) = parse_rule(source, &tokens, rule) else {
+                panic!("missing operand in {text}");
+            };
+            assert_eq!(hit.end, end, "{text}");
+            assert!(parse(source, &tokens).is_err(), "{text}");
+        }
     }
 
     #[test]
@@ -1190,6 +1324,28 @@ mod tests {
             dump("(y := 1)"),
             "Module([Expr(NamedExpr(Name(y, Store)@1..2, Constant(1)@6..7)@1..7)@0..8])"
         );
+    }
+
+    #[test]
+    fn primary_growth_stops_without_rebuilding_the_atom() {
+        for (text, end, nodes) in [("x,", 1, 1), ("x.y + z", 3, 2), ("x.y().z", 7, 4)] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let Ok(Some(hit)) = grow(source, &mut state, 0, MAX_DEPTH, Memoized::Primary) else {
+                panic!("failed to grow {text}");
+            };
+            assert_eq!(hit.end, end, "{text}");
+            assert_eq!(state.arena.nodes.len(), nodes, "{text}");
+            let cached = memo_get(&state, 0, Memoized::Primary);
+            assert!(
+                matches!(cached, Memo::Matched { node, end: q } if node.0 == hit.value.0 && q == end)
+            );
+        }
     }
 
     #[test]

@@ -40,41 +40,37 @@ termination_by tokens.length - index.val
 decreasing_by scalar_decr_tac
 
 @[step]
-theorem empty_row_spec : empty_row ⦃ row => ∀ rule, memoAt row rule = .Unknown ⦄ := by
-  unfold empty_row
-  simp only [WP.spec_ok]
-  intro rule
-  cases rule <;> rfl
-
-@[step]
-theorem empty_memo_loop_spec (count : Usize) (rows : alloc.vec.Vec MemoRow)
-    (hr : rows.val.length ≤ count.val) (hu : AllUnknown rows.val) :
-    empty_memo_loop count rows ⦃ v => v.val.length = count.val ∧ AllUnknown v.val ⦄ := by
-  unfold empty_memo_loop
-  step*
-  · simp only [rows1_post, List.length_append, List.length_singleton]
-    scalar_tac
-  · intro i hi rule
-    simp only [rows1_post, List.length_append, List.length_singleton] at hi
-    simp only [rows1_post, List.getElem_append]
-    split
-    · exact hu i (by assumption) rule
-    · simp_all
-termination_by count.val - rows.val.length
-decreasing_by scalar_decr_tac
-
-@[step]
 theorem significant_tokens_spec (tokens : Slice token.Token) :
     significant_tokens tokens ⦃ v => v.val.length ≤ tokens.length ⦄ := by
-  unfold significant_tokens
+  unfold significant_tokens alloc.vec.Vec.with_capacity
   step*
+
+private theorem memo_row_clone (row : MemoRow) :
+    MemoRow.Insts.CoreCloneClone.clone row = ok row := by
+  unfold MemoRow.Insts.CoreCloneClone.clone
+  have h := core.array.CloneArray.clone_spec MemoSlot.Insts.CoreCloneClone row.slots
+    (by intro x _; rfl)
+  cases he : core.array.CloneArray.clone MemoSlot.Insts.CoreCloneClone row.slots with
+  | ret a =>
+    rw [he] at h
+    have ha := (WP.spec_ok a).mp h
+    subst ha
+    simp only [bind_ok]
+  | vis i k => rw [he] at h; exact ((WP.spec_vis i k).mp h).elim
+  | div => rw [he] at h; exact (WP.spec_div.mp h).elim
 
 @[step]
 theorem empty_memo_spec (count : Usize) :
     empty_memo count ⦃ v => v.val.length = count.val ∧ AllUnknown v.val ⦄ := by
   unfold empty_memo
-  step*
-  intro i hi; simp at hi
+  step with empty_row_spec as ⟨row, hrow⟩
+  step with alloc.vec.from_elem_global_spec MemoRow.Insts.CoreCloneClone row count
+    (memo_row_clone row) as ⟨v, hv, hl⟩
+  rw [hv]
+  refine ⟨List.length_replicate, ?_⟩
+  intro i hi r
+  simp only [List.getElem_replicate]
+  exact hrow r
 
 @[step]
 theorem ends_with_end_of_file_spec (tokens : Slice token.Token) :
@@ -95,7 +91,8 @@ theorem start_state (src : Slice U8)
     Good tokens s ∧ Room tokens ∧
       MemoCorrect (specSrc src) (specToks tokens) noSeeds (viewOf s) s.memo.val ∧
       MemoSolid tokens s.memo.val := by
-  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, hlen, h3⟩, MemoCorrect.unknown _ _ _ _ hu,
+  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, hlen, h3⟩,
+    MemoCorrect.unknown _ _ _ _ hu (by rw [specToks_length]; exact h3),
     fun i hi rule node e he => ?_⟩
   · simp only [] at hi ⊢
     rw [hu i hi rule]
@@ -106,7 +103,7 @@ theorem start_state (src : Slice U8)
 theorem start_parser_spec (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
     (hlen : tokens.length + 2 ≤ Usize.max) :
     start_parser tokens ⦃ r => ∀ p, r = .Ok p → Good p.tokens p ∧ Room p.tokens ⦄ := by
-  unfold start_parser
+  unfold start_parser alloc.vec.Vec.with_capacity
   step as ⟨k, hk⟩
   split
   · simp

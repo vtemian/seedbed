@@ -1,4 +1,5 @@
 import Proofs.Lexical.StackMap
+import Proofs.LexerResult
 open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
@@ -138,11 +139,11 @@ def Opened (state : Lexer) (kind : Spec.TokenKind) (closing : U8) :
 theorem open_raw (state : Lexer) (kind : Spec.TokenKind) (closing : U8)
     (hd : state.depth.val ≤ state.brackets.val.length)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
-    «open» state kind closing ⦃ r => Opened state kind closing r ⦄ := by
+    «open» state kind closing ⦃ r => Opened state kind closing (afterLex r) ⦄ := by
   unfold «open»
   split
   · next h =>
-    simp only [WP.spec_ok, Opened]
+    simp only [WP.spec_ok, afterLex, Opened]
     simp [MAX_BRACKETS] at h
     scalar_tac
   · next hmax =>
@@ -242,7 +243,7 @@ theorem closes_last_open_eq (state : Lexer) (closing : U8)
 theorem close_raw (state : Lexer) (kind : Spec.TokenKind) (closing : U8)
     (hd : state.depth.val ≤ state.brackets.val.length)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
-    close state kind closing ⦃ r => Closed state kind closing r ⦄ := by
+    close state kind closing ⦃ r => Closed state kind closing (afterLex r) ⦄ := by
   unfold close
   step with closes_last_open_eq state closing hd as ⟨b, hb⟩
   split
@@ -264,7 +265,7 @@ theorem close_raw (state : Lexer) (kind : Spec.TokenKind) (closing : U8)
       exact (List.append_inj' hpre rfl).1
     · rw [← h2, he]
   · next hf =>
-    simp only [WP.spec_ok, Closed, and_true]
+    simp only [WP.spec_ok, afterLex, Closed, and_true]
     intro pre x hp hx
     subst hx
     exact hf (hb.2 ⟨pre, hp⟩)

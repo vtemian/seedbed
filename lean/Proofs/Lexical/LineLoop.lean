@@ -149,8 +149,8 @@ theorem finish_eq (source : Slice U8) (state : Lexer) (hinv : Inv source state)
         have hz : colOf c = Column.zero := by
           simp only [colOf, Column.zero, hc1, hc2]
         step with lex_dedents_zero { state with tokens := v } c (Slice.len source) hz hs hi
-          (by show v.val.length + state.levels.val < Usize.max; scalar_tac) as ⟨r1, hr1⟩
-        rcases r1 with val | e
+          (by show v.val.length + state.levels.val < Usize.max; scalar_tac) as ⟨r1, val, hr1⟩
+        rcases r1 with _ | e
         · obtain ⟨hab, -, -⟩ := hr1
           step as ⟨cf1, hcf1⟩
           rw [cf_of_ok _ cf1 hcf1]
@@ -201,10 +201,10 @@ theorem tokenize_loop_eq (source : Slice U8) (state : Lexer) (fuel : Nat)
     rw [Spec.Lexical.run]
     simp only [g, ↓reduceIte]
     step with WP.spec_and (lex_step_spec source state hsize hinv (by scalar_tac))
-      (lex_step_eq source state hinv hs hi hsize (by scalar_tac)) as ⟨r, hr1, hr2⟩
+      (lex_step_eq source state hinv hs hi hsize (by scalar_tac)) as ⟨r, val, hr1, hr2⟩
     step as ⟨cf, hcf⟩
     generalize hx : Spec.Lexical.step (specSrc source) (abs state) = x at hr2 ⊢
-    rcases r with val | e
+    rcases r with _ | e
     · rw [cf_of_ok _ cf hcf]
       rcases x with e' | sp
       · exact hr2.elim

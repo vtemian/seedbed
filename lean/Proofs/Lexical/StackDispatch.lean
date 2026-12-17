@@ -20,7 +20,7 @@ theorem closing_bracket_stack (state : Lexer) (kind : Spec.TokenKind) (closing :
     (hs : StackInv state) (hcode : text_mode (stack state) = none)
     (hk : (kind = .Rpar ∧ closing.val = 41) ∨ (kind = .Rsqb ∧ closing.val = 93))
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
-    lex_closing_bracket state kind closing ⦃ r => Moves state r
+    lex_closing_bracket state kind closing ⦃ r => Moves state (afterLex r)
       (match close_bracket (stack state) kind with
        | some rest => .ok (⟨kind, state.pos.val, state.pos.val + 1⟩, rest)
        | none => .error (.UnmatchedBracket state.pos.val)) ⦄ := by
@@ -42,7 +42,7 @@ theorem closing_bracket_stack (state : Lexer) (kind : Spec.TokenKind) (closing :
 theorem closing_brace_stack (state : Lexer) (hs : StackInv state)
     (hcode : text_mode (stack state) = none)
     (hroom : state.tokens.val.length < Usize.max) (hpos : state.pos.val < Usize.max) :
-    lex_closing_brace state ⦃ r => Moves state r
+    lex_closing_brace state ⦃ r => Moves state (afterLex r)
       (match close_bracket (stack state) .Rbrace with
        | some rest => .ok (⟨.Rbrace, state.pos.val, state.pos.val + 1⟩, rest)
        | none => .error (.UnmatchedBracket state.pos.val)) ⦄ := by

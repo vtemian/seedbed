@@ -38,7 +38,7 @@ theorem lex_text_stack (source : Slice U8) (state : Lexer) (c : Context) (m : Mi
     (hroom : state.tokens.val.length < Usize.max) (hlt : state.pos.val < source.length)
     (hsize : source.length + 3 ≤ Usize.max) :
     lex_text source state c ⦃ r =>
-      Moves state r (interpolated_text (stack state) m (specSrc source) state.pos.val) ⦄ := by
+      Moves state (afterLex r) (interpolated_text (stack state) m (specSrc source) state.pos.val) ⦄ := by
   have hmc : middleOf c = some m := by rw [← text_mode_top state hs c ht]; exact hm
   obtain ⟨cs, hL⟩ := live_cons state c ht
   obtain ⟨hct, _, _, _, _, htop⟩ := top_ctx state hs c cs hL
@@ -113,7 +113,7 @@ theorem lex_text_stack (source : Slice U8) (state : Lexer) (c : Context) (m : Mi
               cases hst : Spec.Lexical.middle_token m (specSrc source) state.pos.val with
               | error e2 =>
                 simp only [hst, specEnd, Except.map, Except.error.injEq] at hr
-                simp only [Std.bind_tc_ok, WP.spec_ok, Except.map]
+                simp only [Std.bind_tc_ok, Std.bind_ok, WP.spec_ok, Except.map]
                 exact hr
               | ok t => simp [hst, specEnd, Except.map] at hr
       · simp only [↓reduceIte]

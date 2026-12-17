@@ -16,17 +16,37 @@ theorem expression_actions (toks : List Spec.Tok) :
       simp [grammar_action, Spec.spineAction, Spec.expressionAction,
         Spec.passOn]
 
-theorem cond_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+private abbrev exprChain (src : List Nat) (toks : List Spec.Tok) (p n : Nat) :=
+  (cx src toks p n condAlt).bind (chooseNext 0
+    ((cx src toks p n (passAlt .disjunction)).bind (chooseNext 1
+      ((cx src toks p n (passAlt .lambdef)).bind (chooseNext 2 (some .fail))))))
+
+private def CondPost (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+    (pos : Usize) (f : Nat) (s : Parser)
+    (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) (s' : Parser) : Prop :=
+  Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ∧ Solid toks r ∧
+    IfOk r (MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
+      MemoSolid toks s'.memo.val) ∧
+    match r with
+    | .Ok none =>
+      Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n condAlt) .fail ∧
+      Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n (passAlt .disjunction)) .fail
+    | _ => Agree (exprChain (specSrc src) (specToks toks) pos.val) f
+        (ActQ (specSrc src) (specToks toks) .expression pos.val (viewOf s')) (viewOf s').Big r
+
+private theorem cond_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (hfit : SeedsFit .expression seeds pos.val)
     (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
+    (hB : RuleSpec toks src .disjunction expression.conditional_body y)
     (hD : RuleSpec toks src .disjunction expression.parse_disjunction y)
     (hE : RuleSpec toks src .expression expression.parse_expression y) :
-    AltSpec toks src seeds pos condBody y
-      (fun n => cx (specSrc src) (specToks toks) pos.val n condAlt) f
-      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .expression pos.val nodes (.alt 0 t) hit) := by
+    ∀ s, Good toks s → s.memo.val.length = toks.val.length →
+      MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val →
+      MemoSolid toks s.memo.val →
+      condBody src s pos y ⦃ r s' => CondPost toks src seeds pos f s r s' ⦄ := by
   intro s hg hml hm hms
   unfold condBody
-  step with hD seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
+  step with hB seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   have hAA := agree_of_agrees (agrees_fuel_le _ _ .disjunction _ _ hf _ g6) (Q := fun _ _ => True)
     (fun _ _ _ => trivial)
@@ -40,7 +60,7 @@ theorem cond_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Se
       subst hcf
       step*
       subst_vars
-      refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
+      refine ⟨g1, g2, trivial, trivial, trivial, agree_first ?_ (by simp)⟩
       cases e <;> exact exit_ref _ _ _ _ _ _ hAA (by simp [resErr])
   | Continue val =>
     simp only [unbranch] at hcf
@@ -50,11 +70,28 @@ theorem cond_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Se
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, exit_ref _ _ _ _ _ _ hAA (by simp)⟩
+      obtain ⟨i, hi⟩ := hAA
+      refine ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, ⟨i, fun n hn => ?_⟩, ⟨i, fun n hn => ?_⟩⟩
+      · simp only [condAlt, cx_seq, SQ_ref, hi n hn]
+        rfl
+      · simp only [passX, hi n hn]
+        rfl
     | some body =>
       simp only []
       obtain ⟨bv, hsa, hmv⟩ := g6
       have hev := ev_run hsa
+      have hpass : ∀ {s' : Parser}, Grow s1 s' →
+          Agree (fun n => cx (specSrc src) (specToks toks) pos.val n condAlt) f
+            (fun _ _ => True) (viewOf s').Big (.Ok none) →
+          Agree (exprChain (specSrc src) (specToks toks) pos.val) f
+            (ActQ (specSrc src) (specToks toks) .expression pos.val (viewOf s')) (viewOf s').Big
+            (.Ok (some body)) := by
+        intro s' hs hfail
+        refine agree_next (cx_mono _ _ _ _) hfail (agree_first ?_ (by simp))
+        refine ⟨.seq [.val (.node bv)], ?_, ⟨bv, (expression_actions _).2 _ _ 1 _ (by decide)
+          (by decide), hmv.grow hs.2⟩⟩
+        simp only [passX]
+        exact eventually_bind hev (eventually_const (fun _ => rfl))
       step with at_extra_spec s1 body.«end» .KwIf (Or.inr (Or.inl rfl)) as ⟨b1, hb1⟩
       split
       · rename_i hb
@@ -78,7 +115,7 @@ theorem cond_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Se
             subst hcf2
             step*
             subst_vars
-            refine ⟨k1, g2.trans k2, trivial, trivial, trivial, ?_⟩
+            refine ⟨k1, g2.trans k2, trivial, trivial, trivial, agree_first ?_ (by simp)⟩
             cases e <;> exact lift_ref_tok _ _ _ _ _ _ _ _ _ _ hev hk'
               (exit_ref _ _ _ _ _ _ hBB (by simp [resErr]))
         | Continue val2 =>
@@ -87,10 +124,9 @@ theorem cond_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Se
           cases val2 with
           | none =>
             simp only []
-            step*
-            obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-            exact ⟨k1, g2.trans k2, trivial, trivial, ⟨k5, k7⟩,
-              lift_ref_tok _ _ _ _ _ _ _ _ _ _ hev hk' (exit_ref _ _ _ _ _ _ hBB (by simp))⟩
+            simp only [WP.spec_ok]
+            exact ⟨k1, g2.trans k2, g3.mono k2, g4, ⟨k5, k7⟩,
+              hpass k2 (lift_ref_tok _ _ _ _ _ _ _ _ _ _ hev hk' (exit_ref _ _ _ _ _ _ hBB (by simp)))⟩
           | some test =>
             simp only []
             obtain ⟨tv, hsb, hmt⟩ := k6
@@ -125,7 +161,7 @@ theorem cond_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Se
                   subst hcf3
                   step*
                   subst_vars
-                  refine ⟨m1, g2.trans (k2.trans m2), trivial, trivial, trivial, ?_⟩
+                  refine ⟨m1, g2.trans (k2.trans m2), trivial, trivial, trivial, agree_first ?_ (by simp)⟩
                   cases e <;> exact hlift (exit_ref _ _ _ _ _ _ hCC (by simp [resErr]))
               | Continue val3 =>
                 simp only [unbranch] at hcf3
@@ -133,10 +169,9 @@ theorem cond_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Se
                 cases val3 with
                 | none =>
                   simp only []
-                  step*
-                  obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-                  exact ⟨m1, g2.trans (k2.trans m2), trivial, trivial, ⟨m5, m7⟩,
-                    hlift (exit_ref _ _ _ _ _ _ hCC (by simp))⟩
+                  simp only [WP.spec_ok]
+                  exact ⟨m1, g2.trans (k2.trans m2), g3.mono (k2.trans m2), g4, ⟨m5, m7⟩,
+                    hpass (k2.trans m2) (hlift (exit_ref _ _ _ _ _ _ hCC (by simp)))⟩
                 | some orelse =>
                   simp only []
                   have hlt2 : pos.val < orelse.«end».val := by
@@ -150,7 +185,8 @@ theorem cond_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Se
                     refine ⟨f1, g2.trans (k2.trans (m2.trans f2)),
                       ⟨by scalar_tac, m3.2.1, by rw [viewOf_nodes hn]; simp [hid]⟩,
                       ⟨hs0, hs1, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow m5 f2.2, by rw [f3]; exact m7⟩,
-                      .seq [.val (.node bv), .tok body.«end».val, .val (.node tv), .tok test.«end».val,
+                      agree_first ?_ (by simp)⟩
+                    refine ⟨.seq [.val (.node bv), .tok body.«end».val, .val (.node tv), .tok test.«end».val,
                         .val (.node ov)], ?_,
                       ⟨.ifExp tv bv ov (Spec.extra (specToks toks) pos.val orelse.«end».val),
                         (expression_actions _).1 _ _ _ _ _ _ _, ?_⟩⟩
@@ -162,19 +198,16 @@ theorem cond_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Se
                       exact ifexp_means (viewOf s3) _ _ _ _ _ _ _ _ hid ((hmt.grow m2.2))
                         (((hmv.grow k2.2).grow m2.2)) hmo
             · rename_i hb'
-              step*
-              obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-              exact ⟨k1, g2.trans k2, trivial, trivial, ⟨k5, k7⟩,
-                lift_ref_tok_ev _ _ _ _ _ _ _ _ _ hev hk'
+              simp only [WP.spec_ok]
+              exact ⟨k1, g2.trans k2, g3.mono k2, g4, ⟨k5, k7⟩,
+                hpass k2 (lift_ref_tok_ev _ _ _ _ _ _ _ _ _ hev hk'
                   (lift_ref_no _ _ _ _ _ _ _ _ _ hev2
-                    (kindAt_of_not_at _ s2 test.«end».val .KwElse k1.1 (fun h => hb' (hb2.mpr h))))⟩
+                    (kindAt_of_not_at _ s2 test.«end».val .KwElse k1.1 (fun h => hb' (hb2.mpr h)))))⟩
       · rename_i hb
-        step*
-        obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lift_ref_no _ _ _ _ _ _ _ _ _ hev
-          (kindAt_of_not_at _ s1 body.«end».val .KwIf g1.1 (fun h => hb (hb1.mpr h)))⟩
-
-def exprRest : RuleFn := orElse expression.parse_disjunction expression.parse_lambdef
+        simp only [WP.spec_ok]
+        exact ⟨g1, g2, g3, g4, ⟨g5, g7⟩, hpass (Grow.refl _)
+          (lift_ref_no _ _ _ _ _ _ _ _ _ hev
+            (kindAt_of_not_at _ s1 body.«end».val .KwIf g1.1 (fun h => hb (hb1.mpr h))))⟩
 
 theorem parse_expression_eq : expression.parse_expression = viaDescend (memoBody .Expression) := by
   funext src s pos x
@@ -182,9 +215,9 @@ theorem parse_expression_eq : expression.parse_expression = viaDescend (memoBody
   rfl
 
 theorem expression_raw_eq :
-    expression.expression_raw = orElse (viaDescend condBody) exprRest := by
+    expression.expression_raw = orElse (viaDescend condBody) expression.parse_lambdef := by
   funext src s pos x
-  unfold expression.expression_raw orElse exprRest
+  unfold expression.expression_raw orElse
   rw [conditional_eq]
   rfl
 
@@ -203,7 +236,7 @@ theorem expression_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
     (hE : ∀ c, c.val + 1 = x.val → RuleSpec toks src .expression expression.parse_expression c)
     (hD2 : ∀ c, c.val + 1 = x.val → RuleSpec toks src .disjunction expression.parse_disjunction c)
-    (hD1 : RuleSpec toks src .disjunction expression.parse_disjunction x)
+    (hB : ∀ c, c.val + 1 = x.val → RuleSpec toks src .disjunction expression.conditional_body c)
     (hL : RuleSpec toks src .lambdef expression.parse_lambdef x) :
     RawSpec toks src .expression expression.expression_raw x := by
   intro seeds s pos he hfit hg hp hml hm hms
@@ -211,35 +244,60 @@ theorem expression_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
   by_cases hx : x.val = 0
   · exact raw_zero toks src seeds _ _ x pos s hx hg
       (orElse_zero _ _ src s pos x (viaDescend_zero _ src s pos x hx))
-  · refine raw_of_alt toks src seeds .expression _ x pos s _ (fun n => ?_) hg hml hm hms
-      (orElse_spec toks src seeds pos x (viaDescend condBody) _ _ _ ((x.val + 1) / 2 - 1) 0 _
-        (cx_mono (specSrc src) (specToks toks) pos.val condAlt)
-        (fun s' hg' hml' hm' hms' => viaDescend_pos _ src s' pos x (by scalar_tac) (fun y hy =>
-          cond_alt toks src seeds pos y _ (by scalar_tac) hfit he hr hp (hD2 y hy) (hE y hy)
-            s' hg' hml' hm' hms'))
-        (orElse_spec toks src seeds pos x expression.parse_disjunction _ _ _ ((x.val + 1) / 2 - 1) 1 _
-          (cx_mono (specSrc src) (specToks toks) pos.val (passAlt .disjunction))
-          (pass_alt toks src seeds .expression .disjunction 1 _ pos x _
-            (fun q v => (expression_actions _).2 pos.val q 1 v (by scalar_tac) (by scalar_tac))
-            (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hD1)
-          (last_spec toks src seeds pos x _ _ _ 2 _ (pass_alt toks src seeds
-            .expression .lambdef 2 _ pos x _
-            (fun q v => (expression_actions _).2 pos.val q 2 v (by scalar_tac) (by scalar_tac))
-            (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hL))))
-    rw [chain_run _ _ .expression pos.val [condAlt, passAlt .disjunction] (passAlt .lambdef)
-      (expression_not_leftRec) (expression_body) n]
-    rfl
+  · let f := (x.val + 1) / 2 - 1
+    refine raw_of_alt toks src seeds .expression _ x pos s
+      (exprChain (specSrc src) (specToks toks) pos.val) (fun n => ?_) hg hml hm hms ?_
+    · rw [chain_run _ _ .expression pos.val [condAlt, passAlt .disjunction] (passAlt .lambdef)
+        (expression_not_leftRec) (expression_body) n]
+      rfl
+    intro st hg' hml' hm' hms'
+    have hcond : viaDescend condBody src st pos x ⦃ r st' => CondPost toks src seeds pos f st r st' ⦄ :=
+      viaDescend_pos _ src st pos x (by scalar_tac) (fun y hy =>
+        cond_alt toks src seeds pos y f (by unfold f; scalar_tac) hfit he hr hp
+          (hB y hy)
+          (hD2 y hy) (hE y hy) st hg' hml' hm' hms')
+    unfold orElse
+    step with hcond as ⟨r1, s1, ha⟩
+    obtain ⟨a1, a2, a3, a4, a5, a6⟩ := ha
+    step as ⟨cf, hcf⟩
+    cases cf with
+    | Break residual =>
+      cases residual with
+      | Ok y => exact nomatch y
+      | Err e =>
+        simp only [unbranch] at hcf
+        subst hcf
+        step*
+        obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
+        exact ⟨a1, a2, trivial, trivial, trivial, a6⟩
+    | Continue val =>
+      simp only [unbranch] at hcf
+      subst hcf
+      cases val with
+      | some hit =>
+        simp only [WP.spec_ok]
+        exact ⟨a1, a2, a3, a4, a5, a6⟩
+      | none =>
+        simp only []
+        have hlam := last_spec toks src seeds pos x expression.parse_lambdef _ f 2 _
+          (pass_alt toks src seeds .expression .lambdef 2 _ pos x f
+            (fun q v => (expression_actions _).2 pos.val q 2 v (by decide) (by decide))
+            (SeedsFit.lower hfit (by decide)) he hp (by unfold f; scalar_tac) hL)
+        step with hlam s1 a1 (by rw [a2.1]; exact hml') a5.1 a5.2 as ⟨r2, s2, h2⟩
+        obtain ⟨b1, b2, b3, b4, b5, b6⟩ := h2
+        exact ⟨b1, a2.trans b2, b3, b4, b5, agree_next (cx_mono _ _ _ _) a6.1
+          (agree_next (cx_mono _ _ _ _) a6.2 b6)⟩
 
 theorem parse_expression_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hE : ∀ c, c.val + 2 = b.val → RuleSpec toks src .expression expression.parse_expression c)
     (hD2 : ∀ c, c.val + 2 = b.val → RuleSpec toks src .disjunction expression.parse_disjunction c)
-    (hD1 : ∀ c, c.val + 1 = b.val → RuleSpec toks src .disjunction expression.parse_disjunction c)
+    (hB : ∀ c, c.val + 2 = b.val → RuleSpec toks src .disjunction expression.conditional_body c)
     (hL : ∀ c, c.val + 1 = b.val → RuleSpec toks src .lambdef expression.parse_lambdef c) :
     RuleSpec toks src .expression expression.parse_expression b := by
   rw [parse_expression_eq]
   exact memo_rule_step toks src .Expression expression.expression_raw expression_dispatch_eq b
     (fun c hc => expression_raw_step toks src hr c (fun d hd => hE d (by scalar_tac))
-      (fun d hd => hD2 d (by scalar_tac)) (hD1 c hc) (hL c hc))
+      (fun d hd => hD2 d (by scalar_tac)) (fun d hd => hB d (by scalar_tac)) (hL c hc))
 
 end seedbed_python.parser

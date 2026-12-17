@@ -55,6 +55,58 @@ theorem reach_marked {v : View} {src : List Nat} {root : tree.NodeId} {m : List 
   | @tail b c _ hstep ih =>
     exact (hc b.val ih b rfl).1 c hstep
 
+theorem has_pattern_loop_eq (arena : tree.Tree) (index : Usize) :
+    check.has_pattern_loop arena index ⦃ r => r = false →
+      ∀ (i : Nat) (nd : tree.Node), index.val ≤ i → arena.nodes.val[i]? = some nd →
+        ∀ p, nd.kind ≠ .Pattern p ⦄ := by
+  unfold check.has_pattern_loop
+  dsimp only
+  split
+  next hlt =>
+    step with kind_at_index_eq arena index as ⟨o, ho⟩
+    have next_index (hn : ∀ p, o ≠ some (.Pattern p)) :
+        (do
+          let i1 ← index + 1#usize
+          check.has_pattern_loop arena i1) ⦃ r => r = false →
+            ∀ (i : Nat) (nd : tree.Node), index.val ≤ i → arena.nodes.val[i]? = some nd →
+              ∀ p, nd.kind ≠ .Pattern p ⦄ := by
+      step as ⟨i1, hi1⟩
+      refine WP.spec_mono (has_pattern_loop_eq arena i1) ?_
+      intro r hr hf i nd hi hnd p
+      by_cases h : index.val = i
+      · subst i
+        rw [hnd, Option.map_some] at ho
+        intro he
+        exact hn p (by rw [ho, he])
+      · exact hr hf i nd (by scalar_tac) hnd p
+    cases o with
+    | none => exact next_index (by simp)
+    | some k => cases k <;> first | exact next_index (by simp) | simp
+  next hge =>
+    simp only [WP.spec_ok]
+    intro _ i nd hi hnd
+    have hg : arena.nodes.val.length ≤ index.val := by simpa using hge
+    rw [List.getElem?_eq_none (by scalar_tac)] at hnd
+    cases hnd
+termination_by arena.nodes.val.length - index.val
+decreasing_by scalar_decr_tac
+
+theorem no_complex_part (source : Slice U8) (arena : tree.Tree) (ns : List Spec.Node)
+    (hm : Means (treeView arena) arena.root (.module ns))
+    (h : ∀ (i : Nat) (nd : tree.Node), (0#usize).val ≤ i → arena.nodes.val[i]? = some nd →
+      ∀ p, nd.kind ≠ .Pattern p) :
+    ¬ Spec.complexPart (specSrc source) (.module ns) := by
+  obtain ⟨k, hk⟩ := hm
+  intro hb
+  obtain ⟨id, _, j, n, hmean, hbad⟩ := (bad_iff (treeView arena) (specSrc source) k arena.root _ hk).1 hb
+  cases j with
+  | zero => simp [meaning] at hmean
+  | succ j =>
+    obtain ⟨nd, hn, _⟩ := lists_ok _ j id n hmean
+    have hp := h id.val nd (by simp) hn
+    rw [selfBad_false hmean hn (fun _ => hp _) (fun _ _ _ => hp _)] at hbad
+    cases hbad
+
 theorem check_complex_parts_correct (h32 : U32.max < Usize.max) (source : Slice U8)
     (arena : tree.Tree) (ns : List Spec.Node)
     (hm : Means (treeView arena) arena.root (.module ns)) :
@@ -63,7 +115,12 @@ theorem check_complex_parts_correct (h32 : U32.max < Usize.max) (source : Slice 
   obtain ⟨k, hk⟩ := hm
   have hH : ∃ k n, meaning (treeView arena) k arena.root = some n := ⟨k, _, hk⟩
   have hrl : arena.root.val < arena.nodes.val.length := meaning_lt hk
-  unfold check.check_complex_parts
+  unfold check.check_complex_parts check.has_pattern
+  step with has_pattern_loop_eq arena 0#usize as ⟨b, hb⟩
+  cases b
+  · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    exact CheckResult.ok (no_complex_part source arena ns ⟨k, hk⟩ (hb rfl))
+  simp only [↓reduceIte]
   step with fresh_marks_eq as ⟨marks, hmarks⟩
   step with widen_spec h32 as ⟨root, hroot⟩
   have hl : marks.val.length = arena.nodes.val.length := by simp [hmarks]

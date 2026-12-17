@@ -6,6 +6,7 @@ import Proofs.CheckEscape
 import Proofs.CheckFuture
 import Proofs.CheckFutureMain
 import Proofs.CheckComplexMain
+import Proofs.CheckStream
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.checkpass
@@ -60,25 +61,44 @@ theorem spec_check_ne (src : List Nat) (toks : List Spec.Tok) (n : Spec.Node) :
     by_cases h5 : Spec.futureFeature src n <;> by_cases h6 : Spec.complexPart src n <;>
     simp [h1, h2, h3, h4, h5, h6]
 
+def TokenBad (src : List Nat) (toks : List Spec.Tok) : Prop :=
+  Spec.mixedBytes src toks ∨ Spec.conversion src toks ∨ Spec.escape src toks ∨ Spec.intTooLong src toks
+
+theorem check_tokens_correct (source : Slice U8) (tokens : Slice token.Token) :
+    check.check_tokens source tokens ⦃ r => CheckResult (TokenBad (specSrc source) (sigToks tokens)) r ⦄ := by
+  obtain ⟨r1, hm, h1⟩ := stream_inputs (check_mixed_bytes_correct source tokens)
+  obtain ⟨r2, hc, h2⟩ := stream_inputs (check_conversions_correct source tokens)
+  obtain ⟨r3, he, h3⟩ := stream_inputs (check_escapes_correct source tokens)
+  obtain ⟨r4, hd, h4⟩ := stream_inputs (check_int_digits_correct source tokens)
+  unfold check.check_tokens check.check_stream
+  step with check_stream_loop_eq source tokens r1 r2 r3 r4 _ _ _ _ hm hc he hd as ⟨r, hr⟩
+  unfold TokenBad
+  cases r
+  · obtain ⟨p, q, u, v⟩ := hr rfl
+    simp only [WP.spec_ok]
+    exact CheckResult.ok (not_or.mpr ⟨h1.1.mp p,
+      not_or.mpr ⟨h2.1.mp q, not_or.mpr ⟨h3.1.mp u, h4.1.mp v⟩⟩⟩)
+  · simp only [hm, hc, he, hd, bind_ok]
+    refine chain_step _ r1 h1 _ _ ?_ (fun e h hp => CheckResult.err (by tauto) e h)
+    intro n1
+    refine chain_step _ r2 h2 _ _ ?_ (fun e h hp => CheckResult.err (by tauto) e h)
+    intro n2
+    refine chain_step _ r3 h3 _ _ ?_ (fun e h hp => CheckResult.err (by tauto) e h)
+    intro n3
+    simp only [WP.spec_ok]
+    exact h4.congr (by tauto)
+
 theorem check_correct (h32 : U32.max < Usize.max) (source : Slice U8)
     (tokens : Slice token.Token) (arena : tree.Tree) (ns : List Spec.Node)
     (hm : Means (treeView arena) arena.root (.module ns)) :
     check.check source tokens arena ⦃ r =>
       CheckResult (Spec.check (specSrc source) (sigToks tokens) (.module ns) ≠ none) r ⦄ := by
   unfold check.check
-  step with check_mixed_bytes_correct source tokens as ⟨r1, h1⟩
+  step with check_tokens_correct source tokens as ⟨r1, h1⟩
+  unfold TokenBad at h1
   have hB := spec_check_ne (specSrc source) (sigToks tokens) (.module ns)
   refine chain_step _ r1 h1 _ (fun r => CheckResult (Spec.check (specSrc source) (sigToks tokens) (.module ns) ≠ none) r) ?_ (fun e he hp => CheckResult.err (hB.2 (by tauto)) e he)
   intro n1
-  step with check_conversions_correct source tokens as ⟨r2, h2⟩
-  refine chain_step _ r2 h2 _ _ ?_ (fun e he hp => CheckResult.err (hB.2 (by tauto)) e he)
-  intro n2
-  step with check_escapes_correct source tokens as ⟨r3, h3⟩
-  refine chain_step _ r3 h3 _ _ ?_ (fun e he hp => CheckResult.err (hB.2 (by tauto)) e he)
-  intro n3
-  step with check_int_digits_correct source tokens as ⟨r4, h4⟩
-  refine chain_step _ r4 h4 _ _ ?_ (fun e he hp => CheckResult.err (hB.2 (by tauto)) e he)
-  intro n4
   step with check_future_imports_correct h32 source arena ns hm as ⟨r5, h5⟩
   refine chain_step _ r5 h5 _ _ ?_ (fun e he hp => CheckResult.err (hB.2 (by tauto)) e he)
   intro n5

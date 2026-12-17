@@ -31,13 +31,11 @@ theorem binX_eq (src : List Nat) (toks : List Spec.Tok) (p n : Nat) (R N : Spec.
   | cutFail => simp [seqK]
   | error => simp [seqK]
 
-def powerOp : RuleFn := expression.power_operator
-
-def powerBody : RuleFn := orElse powerOp expression.parse_await_primary
+def powerBody : RuleFn := expression.power_operator
 
 theorem parse_power_eq : expression.parse_power = viaDescend powerBody := by
   funext src s pos x
-  unfold expression.parse_power viaDescend powerBody orElse powerOp
+  unfold expression.parse_power viaDescend powerBody
   rfl
 
 theorem power_body : Spec.pythonGrammar.body .power =
@@ -53,21 +51,33 @@ theorem power_actions (toks : List Spec.Tok) :
   ⟨fun p q k l r => action_bin toks .power [.Pow] (fun _ _ _ _ _ => rfl) p q k 0 .Pow l r rfl,
     fun p q v => action_pass toks .power [.Pow] (fun _ _ _ _ _ => rfl) p q 1 v rfl⟩
 
+private theorem power_pass {src : List Nat} {toks : List Spec.Tok} {p f : Nat}
+    {F : Nat → Option (Spec.Res Spec.Value)} {v : Spec.Node} {hit : Hit tree.NodeId} {nodes : View}
+    (hfail : Eventually F .fail)
+    (hev : Eventually (fun n => Spec.run Spec.pythonGrammar src toks n [] p .await_primary)
+      (resOf (.matched (.node v) hit.«end».val))) (hmv : Means nodes hit.value v) :
+    Agree (fun n => (F n).bind (chooseNext 0
+      ((cx src toks p n (passAlt .await_primary)).bind (chooseNext 1 (some .fail)))))
+      f (ActQ src toks .power p nodes) nodes.Big (.Ok (some hit)) := by
+  refine ⟨.alt 1 (.seq [.val (.node v)]), ?_, v, (power_actions _).2 _ _ _, hmv⟩
+  obtain ⟨i, hi⟩ := hfail
+  obtain ⟨j, hj⟩ := hev
+  refine ⟨max i j, fun n hn => ?_⟩
+  simp only [hi n (by scalar_tac), passX, hj n (by scalar_tac)]
+  rfl
+
 theorem power_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .power seeds pos.val)
     (he : EndsEof toks) (hr : Room toks) (hp : pos.val < toks.val.length)
     (hA : RuleSpec toks src .await_primary expression.parse_await_primary x)
     (hF : RuleSpec toks src .factor expression.parse_factor x) :
-    AltSpec toks src seeds pos powerOp x
-      (fun n => cx (specSrc src) (specToks toks) pos.val n (binAlt .await_primary .factor .DoubleStar)) f
-      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .power pos.val nodes (.alt 0 t) hit) := by
-  have hFe : (fun n => cx (specSrc src) (specToks toks) pos.val n (binAlt .await_primary .factor .DoubleStar)) =
-      fun n => (Spec.run Spec.pythonGrammar (specSrc src) (specToks toks) n [] pos.val .await_primary).bind
-        (seqK (specSrc src) (specToks toks) .DoubleStar .factor n) :=
-    funext (fun n => binX_eq _ _ pos.val n _ _ _)
-  rw [hFe]
+    AltSpec toks src seeds pos powerBody x
+      (fun n => (cx (specSrc src) (specToks toks) pos.val n (binAlt .await_primary .factor .DoubleStar)).bind
+        (chooseNext 0 ((cx (specSrc src) (specToks toks) pos.val n (passAlt .await_primary)).bind
+          (chooseNext 1 (some .fail))))) f (ActQ (specSrc src) (specToks toks) .power pos.val) := by
+  simp only [binX_eq]
   intro s hg hml hm hms
-  unfold powerOp expression.power_operator
+  unfold powerBody expression.power_operator
   step with hA seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   have hAg := agrees_fuel_le _ _ .await_primary _ _ hf _ g6
@@ -82,7 +92,7 @@ theorem power_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : S
       subst hcf
       step*
       subst_vars
-      refine ⟨g1, g2, trivial, trivial, trivial, ?_⟩
+      refine ⟨g1, g2, trivial, trivial, trivial, agree_first ?_ (by simp [resErr])⟩
       cases e with
       | InvalidSyntax _ =>
         exact eventually_bind hAA (eventually_const (fun _ => rfl))
@@ -99,7 +109,10 @@ theorem power_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : S
       simp only []
       step*
       obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, eventually_bind hAA (eventually_const (fun _ => rfl))⟩
+      obtain ⟨i, hi⟩ := hAA
+      refine ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, i, fun n hn => ?_⟩
+      simp only [passX, hi n hn]
+      rfl
     | some left =>
       simp only []
       obtain ⟨lv, hsa, hmv⟩ := g6
@@ -138,17 +151,15 @@ theorem power_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : S
             subst hcf1
             step*
             subst_vars
-            refine ⟨k1, g2.trans k2, trivial, trivial, trivial, ?_⟩
+            refine ⟨k1, g2.trans k2, trivial, trivial, trivial, agree_first ?_ (by simp [resErr])⟩
             cases err <;> exact hAll
         | Continue val1 =>
           simp only [unbranch] at hcf1
           subst hcf1
           cases val1 with
           | none =>
-            simp only []
-            step*
-            obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-            exact ⟨k1, g2.trans k2, trivial, trivial, ⟨k5, k7⟩, hAll⟩
+            simp only [WP.spec_ok]
+            exact ⟨k1, g2.trans k2, g3.mono k2, g4, ⟨k5, k7⟩, power_pass hAll hev (hmv.grow k2.2)⟩
           | some right =>
             simp only []
             have hlt2 : pos.val < right.«end».val := by have := g3.1; have := k3.1; scalar_tac
@@ -160,7 +171,7 @@ theorem power_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : S
               obtain ⟨hs0, hs1, hs2⟩ := k4
               refine ⟨f1, g2.trans (k2.trans f2), ⟨by scalar_tac, k3.2.1, by rw [viewOf_nodes hn]; simp [hid]⟩,
                 ⟨hs0, hs1, hs2⟩, ⟨by rw [f3]; exact MemoCorrect.grow k5 f2.2, by rw [f3]; exact k7⟩,
-                .seq [.val (.node lv), .tok left.«end».val, .val (.node rv)], ?_,
+                .alt 0 (.seq [.val (.node lv), .tok left.«end».val, .val (.node rv)]), ?_,
                 ⟨.binOp lv .Pow rv (Spec.extra (specToks toks) pos.val right.«end».val),
                   (power_actions _).1 _ _ _ _ _, ?_⟩⟩
               · have e1 : Eventually (fun n => seqK (specSrc src) (specToks toks) .DoubleStar .factor n
@@ -168,15 +179,15 @@ theorem power_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : S
                     (.ok (.seq [.val (.node lv), .tok left.«end».val, .val (.node rv)]) right.«end».val) := by
                   rw [hK]
                   exact eventually_bind (ev_run hsr) (eventually_const (fun _ => rfl))
-                exact eventually_bind hev e1
+                exact eventually_bind (eventually_bind hev e1) (eventually_const (fun _ => rfl))
               · rw [extra_range toks pos.val right.«end».val hpl hel hs0 hs2, hn]
                 exact binop_means (viewOf s2) _ _ _ _ _ _ _ hid (hmv.grow k2.2) hmr
       · rename_i hb
-        step*
-        obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, eventually_bind hev (eventually_const (fun n => by
+        simp only [WP.spec_ok]
+        refine ⟨g1, g2, g3, g4, ⟨g5, g7⟩, power_pass ?_ hev hmv⟩
+        exact eventually_bind hev (eventually_const (fun n => by
           simp [resOf, seqK, kindAt_of_not_at toks s1 left.«end».val .DoubleStar g1.1
-            (fun h => hb (hbb.mpr h))]))⟩
+            (fun h => hb (hbb.mpr h))]))
 
 theorem power_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
@@ -184,14 +195,8 @@ theorem power_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hF : RuleSpec toks src .factor expression.parse_factor x) :
     RawSpec toks src .power powerBody x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  unfold powerBody
   refine raw_of_alt toks src seeds .power _ x pos s _ (fun n => ?_) hg hml hm hms
-    (orElse_spec toks src seeds pos x powerOp _ _ _ ((x.val + 1) / 2 - 1) 0 _
-      (cx_mono (specSrc src) (specToks toks) pos.val (binAlt .await_primary .factor .DoubleStar))
-      (power_alt toks src seeds pos x _ (by scalar_tac) hfit he hr hp hA hF)
-      (last_spec toks src seeds pos x _ _ _ 1 _ (pass_alt toks src seeds
-        .power .await_primary 1 _ pos x _ (fun q v => (power_actions _).2 _ q v)
-        (SeedsFit.lower hfit (by decide)) he hp (by scalar_tac) hA)))
+    (power_alt toks src seeds pos x _ (by scalar_tac) hfit he hr hp hA hF)
   rw [chain_run _ _ .power pos.val [binAlt .await_primary .factor .DoubleStar] (passAlt .await_primary)
     (power_not_leftRec) (power_body) n]
   rfl

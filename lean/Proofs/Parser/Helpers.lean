@@ -325,14 +325,6 @@ theorem separator_spec (w : Separated) : separator w ⦃ _ => True ⦄ := by
   cases w <;> simp [separator]
 
 @[step]
-theorem binary_operator_spec (w : expression.Binary) : expression.binary_operator w ⦃ _ => True ⦄ := by
-  cases w <;> simp [expression.binary_operator]
-
-@[step]
-theorem binary_token_spec (w : expression.Binary) : expression.binary_token w ⦃ _ => True ⦄ := by
-  cases w <;> simp [expression.binary_token]
-
-@[step]
 theorem unary_operator_spec (w : expression.Unary) : expression.unary_operator w ⦃ _ => True ⦄ := by
   cases w <;> simp [expression.unary_operator]
 
