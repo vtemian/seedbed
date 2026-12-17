@@ -1,3 +1,4 @@
+import Proofs.Parser.ExprStart
 import Proofs.Parser.SimpleStmtGuards
 open Aeneas Aeneas.Std Result
 
@@ -62,11 +63,56 @@ theorem kw_nonlocal (src : Slice U8) (s : Parser) (pos x : Usize) :
 
 def guardedPeg (k : token.TokenKind) (N : Spec.Rule) : Spec.Peg Spec.Rule := .seq [.ahead (.tok k), .ref N]
 
-def simpleHead : List (RuleFn × Spec.Peg Spec.Rule) :=
-  [ (statement.parse_assignment, passAlt .assignment)
-  , (guardPFn typeGuard statement.parse_type_alias,
+def skipIf (skip : Bool) (g : RuleFn) : RuleFn :=
+  if skip then fun _ s _ _ => ok (.Ok none, s) else g
+
+theorem orElse_skip (f g : RuleFn) : orElse (skipIf true f) g = g := by
+  funext src s pos x
+  simp [orElse, skipIf, core.result.Result.Insts.CoreOpsTry.branch]
+
+theorem skipIf_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
+    (pos x : Usize) (skip : Bool) (hskip : skip = true → ExprStart.Blocked (specToks toks) pos.val)
+    {g : RuleFn} {e : Spec.Peg Spec.Rule} {f : Nat} {Q : View → Spec.PTree Spec.Value → Hit tree.NodeId → Prop}
+    (hm : ExprStart.Blocked (specToks toks) pos.val →
+      Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n e) .fail)
+    (h : AltSpec toks src seeds pos g x (fun n => cx (specSrc src) (specToks toks) pos.val n e) f Q) :
+    AltSpec toks src seeds pos (skipIf skip g) x (fun n => cx (specSrc src) (specToks toks) pos.val n e) f Q := by
+  cases skip with
+  | false => exact h
+  | true =>
+    intro s hg hml hmemo hms
+    simp only [skipIf, ↓reduceIte, WP.spec_ok]
+    exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hmemo, hms⟩, hm (hskip rfl)⟩
+
+theorem skip_pass (src : List Nat) (toks : List Spec.Tok) (p : Nat) (r : Spec.Rule)
+    (hr : ExprStart.IsExpression r = true) (hk : ExprStart.Blocked toks p) :
+    Eventually (fun n => cx src toks p n (passAlt r)) .fail := by
+  refine ⟨rank r + 1, fun n hn => ?_⟩
+  dsimp only
+  rw [passX, ExprStart.run_fail src toks p hk n [] (by intro a ha; contradiction) r hr hn]
+  rfl
+
+theorem skip_type (src : List Nat) (toks : List Spec.Tok) (p : Nat) (hk : ExprStart.Blocked toks p) :
+    Eventually (fun n => cx src toks p n (.seq [.ahead (.soft (Spec.Body.word "type")), .ref .type_alias])) .fail := by
+  obtain ⟨k, hk, hb⟩ := hk
+  have hn : k ≠ .Name := fun h => by subst h; contradiction
+  have hsoft : Spec.softAt src toks p (Spec.Body.word "type") = false := by
+    unfold Spec.kindAt at hk
+    unfold Spec.softAt
+    cases he : toks[p]? with
+    | none => simp [he] at hk
+    | some t =>
+      simp [he] at hk
+      simp [hk, hn]
+  refine ⟨0, fun n _ => ?_⟩
+  apply ahead_false
+  simp [cx, Spec.exec, hsoft, Spec.aheadRes]
+
+def simpleHead (skip : Bool) : List (RuleFn × Spec.Peg Spec.Rule) :=
+  [ (skipIf skip statement.parse_assignment, passAlt .assignment)
+  , (skipIf skip (guardPFn typeGuard statement.parse_type_alias),
       .seq [.ahead (.soft (Spec.Body.word "type")), .ref .type_alias])
-  , (statement.expression_statement, passAlt .star_expressions)
+  , (skipIf skip statement.expression_statement, passAlt .star_expressions)
   , (guardFn .KwReturn statement.parse_return_stmt, guardedPeg .KwReturn .return_stmt)
   , (guardPFn importGuard statement.parse_import_stmt,
       .seq [.ahead (.choice [.tok .KwImport, .tok .KwFrom]), .ref .import_stmt])
@@ -82,12 +128,19 @@ def simpleHead : List (RuleFn × Spec.Peg Spec.Rule) :=
 def simpleLast : RuleFn × Spec.Peg Spec.Rule :=
   (guardFn .KwNonlocal statement.parse_nonlocal_stmt, guardedPeg .KwNonlocal .nonlocal_stmt)
 
-theorem simple_stmt_raw_eq : statement.simple_stmt_raw = altChain simpleHead simpleLast := by
-  funext src s pos x
+theorem simple_stmt_raw_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
+    statement.simple_stmt_raw src s pos x = (do
+      let skip ← cannot_start_expression s pos x
+      altChain (simpleHead skip) simpleLast src s pos x) := by
   unfold statement.simple_stmt_raw statement.keyword_statements
   simp only [kw_return, kw_import, kw_raise, kw_pass, kw_del, kw_yield, kw_assert, kw_break, kw_continue,
     kw_global, kw_nonlocal, type_alias_eq]
-  rfl
+  congr 1
+  funext skip
+  cases skip
+  · rfl
+  · simp only [↓reduceIte, simpleHead, altChain, orElse_skip]
+    rfl
 
 theorem parse_simple_stmt_eq : statement.parse_simple_stmt = viaDescend (memoBody .SimpleStmt) := by
   funext src s pos x
@@ -99,8 +152,8 @@ theorem simple_stmt_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
   unfold memo_dispatch
   rfl
 
-theorem simple_stmt_body : Spec.pythonGrammar.body .simple_stmt =
-    .choice (simpleHead.map Prod.snd ++ [simpleLast.2]) := rfl
+theorem simple_stmt_body (skip : Bool) : Spec.pythonGrammar.body .simple_stmt =
+    .choice ((simpleHead skip).map Prod.snd ++ [simpleLast.2]) := rfl
 
 theorem simple_stmt_not_leftRec : Spec.pythonGrammar.leftRec .simple_stmt = false := by
   simp [grammar_leftRec, Spec.Rule.leftRecursive]
@@ -124,22 +177,27 @@ theorem simple_stmt_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     RawSpec toks src .simple_stmt statement.simple_stmt_raw x := by
   intro seeds s pos he hfit hg hp hml hm hms
   rw [simple_stmt_raw_eq]
+  step with cannot_start_expression_spec s pos x as ⟨skip, hskip⟩
+  rw [hg.1] at hskip
   have hf : ((x.val + 1) / 2 - 1) ≤ x.val / 2 := by scalar_tac
   have hl : ∀ N, rank N < rank .simple_stmt → SeedsFit N seeds pos.val :=
     fun N hN => SeedsFit.lower hfit hN
   have ha := simple_stmt_actions (src := specSrc src) (specToks toks) pos.val
   refine raw_of_alt toks src seeds .simple_stmt _ x pos s _ (fun n => ?_) hg hml hm hms
     (altChain_spec toks src seeds pos x _ (ActQ (specSrc src) (specToks toks) .simple_stmt pos.val) simpleLast
-      simpleHead 0 ?_ ?_)
-  · rw [chain_run _ _ .simple_stmt pos.val (simpleHead.map Prod.snd) simpleLast.2
-      (simple_stmt_not_leftRec) (simple_stmt_body) n]
+      (simpleHead skip) 0 ?_ ?_)
+  · rw [chain_run _ _ .simple_stmt pos.val ((simpleHead skip).map Prod.snd) simpleLast.2
+      (simple_stmt_not_leftRec) (simple_stmt_body skip) n]
     rfl
-  · refine ⟨pass_alt toks src seeds .simple_stmt .assignment 0 _ pos x _
-      (fun q v => (ha q).2.1 0 v (by decide)) (hl .assignment (by decide)) he hp hf hA, ?_⟩
-    refine ⟨guarded_pred_alt toks src seeds .simple_stmt .type_alias 1 _ typeGuard
+  · refine ⟨skipIf_alt toks src seeds pos x skip hskip (skip_pass _ _ _ .assignment rfl)
+      (pass_alt toks src seeds .simple_stmt .assignment 0 _ pos x _
+      (fun q v => (ha q).2.1 0 v (by decide)) (hl .assignment (by decide)) he hp hf hA), ?_⟩
+    refine ⟨skipIf_alt toks src seeds pos x skip hskip (skip_type _ _ _)
+      (guarded_pred_alt toks src seeds .simple_stmt .type_alias 1 _ typeGuard
       (.soft (Spec.Body.word "type")) pos x _ (fun s' hg' => type_guard_spec toks src pos s' hg')
-      (fun q v => (ha q).2.2 1 v (by decide)) (hl .type_alias (by decide)) he hp hf hT, ?_⟩
-    refine ⟨expr_alt toks src seeds pos x _ hf (hl .star_expressions (by decide)) he hr hp hS, ?_⟩
+      (fun q v => (ha q).2.2 1 v (by decide)) (hl .type_alias (by decide)) he hp hf hT), ?_⟩
+    refine ⟨skipIf_alt toks src seeds pos x skip hskip (skip_pass _ _ _ .star_expressions rfl)
+      (expr_alt toks src seeds pos x _ hf (hl .star_expressions (by decide)) he hr hp hS), ?_⟩
     refine ⟨guarded_tok_alt toks src seeds .simple_stmt .return_stmt 3 _ .KwReturn pos x _ (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun q v => (ha q).2.2 3 v (by decide)) (hl .return_stmt (by decide)) he hp hf hRet, ?_⟩
     refine ⟨guarded_pred_alt toks src seeds .simple_stmt .import_stmt 4 _ importGuard

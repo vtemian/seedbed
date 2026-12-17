@@ -158,12 +158,41 @@ pub(super) fn parse_expression(
     memoized(source, state, pos, budget, Memoized::Expression)
 }
 
+#[inline]
+fn single_atom(state: &Parser, pos: usize, budget: usize) -> bool {
+    if budget < 16 {
+        return false;
+    }
+    if !(at(state, pos, TokenKind::Name)
+        || at(state, pos, TokenKind::Number)
+        || at(state, pos, TokenKind::KwTrue)
+        || at(state, pos, TokenKind::KwFalse)
+        || at(state, pos, TokenKind::KwNone))
+    {
+        return false;
+    }
+    let next = pos + 1;
+    at(state, next, TokenKind::Comma)
+        || at(state, next, TokenKind::Rpar)
+        || at(state, next, TokenKind::Newline)
+        || at(state, next, TokenKind::Rbrace)
+        || at(state, next, TokenKind::Rsqb)
+        || at(state, next, TokenKind::Colon)
+}
+
 pub(super) fn expression_raw(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
+    if single_atom(state, pos, budget) {
+        return parse_atom(source, state, pos, budget);
+    }
+    expression_full(source, state, pos, budget)
+}
+
+fn expression_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
     let found = conditional(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -385,6 +414,7 @@ fn unary_operator(which: Unary) -> UnaryOperator {
     }
 }
 
+#[inline]
 fn unary(
     source: &[u8],
     state: &mut Parser,

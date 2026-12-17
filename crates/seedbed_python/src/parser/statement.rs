@@ -185,6 +185,9 @@ pub(super) fn simple_stmt_raw(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
+    if super::cannot_start_expression(state, pos, budget) {
+        return keyword_statements(source, state, pos, budget);
+    }
     let found = parse_assignment(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));

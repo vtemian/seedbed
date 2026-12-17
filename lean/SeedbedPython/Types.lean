@@ -771,13 +771,13 @@ structure parser.string.Item where
   empty : Bool
 
 /-- [seedbed_python::parser::statement::NameSequence]
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 647:0-650:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 650:0-653:1 -/
 structure parser.statement.NameSequence where
   items : alloc.vec.Vec text.TextRange
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::statement::GatheredNames]
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 652:0-655:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 655:0-658:1 -/
 structure parser.statement.GatheredNames where
   list : tree.IdentifierList
   «end» : Std.Usize
@@ -863,7 +863,7 @@ structure parser.lambda.PairSequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::expression::BinaryLevel]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 572:0-579:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 602:0-609:1 -/
 @[discriminant isize]
 inductive parser.expression.BinaryLevel where
 | BitwiseOr : parser.expression.BinaryLevel
@@ -874,7 +874,7 @@ inductive parser.expression.BinaryLevel where
 | Term : parser.expression.BinaryLevel
 
 /-- [seedbed_python::parser::expression::Compare]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 485:0-496:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 515:0-526:1 -/
 @[discriminant isize]
 inductive parser.expression.Compare where
 | Eq : parser.expression.Compare

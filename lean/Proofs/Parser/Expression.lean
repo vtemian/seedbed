@@ -1,4 +1,5 @@
 import Proofs.Parser.Cond
+import Proofs.Parser.SingleAtom
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -214,10 +215,10 @@ theorem parse_expression_eq : expression.parse_expression = viaDescend (memoBody
   unfold expression.parse_expression viaDescend memoBody
   rfl
 
-theorem expression_raw_eq :
-    expression.expression_raw = orElse (viaDescend condBody) expression.parse_lambdef := by
+theorem expression_full_eq :
+    expression.expression_full = orElse (viaDescend condBody) expression.parse_lambdef := by
   funext src s pos x
-  unfold expression.expression_raw orElse
+  unfold expression.expression_full orElse
   rw [conditional_eq]
   rfl
 
@@ -232,15 +233,15 @@ theorem expression_body : Spec.pythonGrammar.body .expression =
 theorem expression_not_leftRec : Spec.pythonGrammar.leftRec .expression = false := by
   simp [grammar_leftRec, Spec.Rule.leftRecursive]
 
-theorem expression_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+theorem expression_full_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) (x : Usize)
     (hE : ∀ c, c.val + 1 = x.val → RuleSpec toks src .expression expression.parse_expression c)
     (hD2 : ∀ c, c.val + 1 = x.val → RuleSpec toks src .disjunction expression.parse_disjunction c)
     (hB : ∀ c, c.val + 1 = x.val → RuleSpec toks src .disjunction expression.conditional_body c)
     (hL : RuleSpec toks src .lambdef expression.parse_lambdef x) :
-    RawSpec toks src .expression expression.expression_raw x := by
+    RawSpec toks src .expression expression.expression_full x := by
   intro seeds s pos he hfit hg hp hml hm hms
-  rw [expression_raw_eq]
+  rw [expression_full_eq]
   by_cases hx : x.val = 0
   · exact raw_zero toks src seeds _ _ x pos s hx hg
       (orElse_zero _ _ src s pos x (viaDescend_zero _ src s pos x hx))
@@ -288,16 +289,34 @@ theorem expression_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
         exact ⟨b1, a2.trans b2, b3, b4, b5, agree_next (cx_mono _ _ _ _) a6.1
           (agree_next (cx_mono _ _ _ _) a6.2 b6)⟩
 
+theorem expression_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (x : Usize)
+    (hF : RawSpec toks src .expression expression.expression_full x)
+    (hA : RuleSpec toks src .atom expression.parse_atom x) :
+    RawSpec toks src .expression expression.expression_raw x := by
+  intro seeds s pos he hfit hg hp hml hm hms
+  unfold expression.expression_raw
+  step as ⟨b, hb⟩
+  split
+  · obtain ⟨hx, hk, hd⟩ := hb (by assumption)
+    rw [hg.1] at hk hd
+    refine WP.spec_mono (hA seeds s pos he (hfit.lower (by decide)) hg hp hml hm hms) ?_
+    rintro ⟨r, s1⟩ ⟨h1, h2, h3, h4, h5, h6, h7⟩
+    exact ⟨h1, h2, h3, h4, h5, SingleAtom.agrees (by scalar_tac) hk hd h6, h7⟩
+  · exact hF seeds s pos he hfit hg hp hml hm hms
+
 theorem parse_expression_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (b : Usize) (hr : Room toks)
     (hE : ∀ c, c.val + 2 = b.val → RuleSpec toks src .expression expression.parse_expression c)
     (hD2 : ∀ c, c.val + 2 = b.val → RuleSpec toks src .disjunction expression.parse_disjunction c)
     (hB : ∀ c, c.val + 2 = b.val → RuleSpec toks src .disjunction expression.conditional_body c)
-    (hL : ∀ c, c.val + 1 = b.val → RuleSpec toks src .lambdef expression.parse_lambdef c) :
+    (hL : ∀ c, c.val + 1 = b.val → RuleSpec toks src .lambdef expression.parse_lambdef c)
+    (hA : ∀ c, c.val + 1 = b.val → RuleSpec toks src .atom expression.parse_atom c) :
     RuleSpec toks src .expression expression.parse_expression b := by
   rw [parse_expression_eq]
   exact memo_rule_step toks src .Expression expression.expression_raw expression_dispatch_eq b
-    (fun c hc => expression_raw_step toks src hr c (fun d hd => hE d (by scalar_tac))
-      (fun d hd => hD2 d (by scalar_tac)) (fun d hd => hB d (by scalar_tac)) (hL c hc))
+    (fun c hc => expression_raw_step toks src c
+      (expression_full_step toks src hr c (fun d hd => hE d (by scalar_tac))
+        (fun d hd => hD2 d (by scalar_tac)) (fun d hd => hB d (by scalar_tac)) (hL c hc))
+      (hA c hc))
 
 end seedbed_python.parser

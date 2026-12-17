@@ -1058,6 +1058,23 @@ after descending. Other uses of `parse_disjunction`, including the condition aft
 still use the memo table. All 15 deepest accepted input tests pass with a 1 MiB debug
 thread stack and the same `MAX_DEPTH` of 800.
 
+`simple_stmt_raw` skips directly to the keyword statements when the current token
+cannot start an assignment, a type alias or a starred expression. The 19 possible
+starters include `Name` for soft keywords and `Star` for unpacking. With at most
+32 units of budget left, it tries all alternatives in grammar order. This leaves
+room for the original depth checks. For example, `pass` needs 19 units here
+because the parser first tries to read an expression.
+
+`expression_raw` calls `parse_atom` directly for a name, number, boolean or `None`
+followed by a comma, logical newline, colon or closing bracket. The full path
+through the precedence rules to `atom` takes 16 units of budget, so a smaller
+budget still goes through `expression_full`. The enclosing `expression` remains
+memoised. Keep the `bitwise_or` cache for starred expressions, where reusing a
+match can determine whether a deeply nested input fits the budget.
+
+The compiler inlines `memoized` and `memo_dispatch` so a caller with a fixed
+`Memoized` variant can read a fixed slot and call the rule directly on a miss.
+
 A new rule that stores a result or grows a seed in the memo table adds a `Memoized` variant and arms in `memo_index`,
 `memo_dispatch`, `first_round` and `stop_growth`. Increase the slot count in `MemoRow`, `empty_row` and the row size test.
 Keep indices in declaration order. `lean/Proofs/Parser/MemoRow.lean` proves that they agree with
@@ -1416,6 +1433,10 @@ action are), then the raw step, then the wrapper. Statements are in the files na
 - Memoised (`memoized`, the entry is read or computed once): `memo_rule_step toks src M raw hraw
   b (fun c hc => <rule>_raw_step ...)` (`Memoised.lean`), whose `hraw` says `memo_dispatch ... M =
   raw`. See `StarExpression.lean` for `parse_star_expression_step`.
+- `ExprStart.lean` proves that the alternatives skipped in `SimpleStmt.lean` fail
+  for the given starting token. `SingleAtom.lean` proves that the atom and the full
+  expression agree for the token pairs recognised by `single_atom`. The proof in
+  `Expression.lean` combines this case with the full conditional and lambda alternatives.
 - Binary rules use `FastBinary.level_step` for direct loops and a memoised outer
   `bitwise_or`. `BinaryRound.lean` relates an operator choice to one round of the grammar.
   `BinaryLoop.lean` proves agreement and totality for the fold. `FastBinary.lean`
@@ -1496,7 +1517,7 @@ The method for the mutual group:
   `termination_by Usize.max - end`, because they continue only when the end moves right.
 - Totality. `AllD toks b` bundles, at one budget, the totality statement (`Good`, `Grow`,
   `HitOk`) of the descending functions on the recursion cycle of the first `mutual` block of
-  `Funs.lean` (322 `partial_fixpoint` definitions), `conditional` and `unary` among them. `file`,
+  `Funs.lean` (320 `partial_fixpoint` definitions), `conditional` and `unary` among them. `file`,
   `simple_stmts` and `pass_stmt` are not on a cycle and are proved after it. The cycle through
   `statements`, `statement`, `compound_stmt`, `block` and the compound statement rules is a second
   `mutual` block (55 definitions) with its own bundle `AllD2` (`BranchTotal.lean`), whose proofs call `AllD` of the first. A function joins `AllD` when it is
@@ -2059,10 +2080,29 @@ the whole pipeline in 24 of 24 rounds.
 | Ruff and ty shared parser | 310.6 ms | 297.7 ms |
 
 The machine was shared during these measurements. Compare versions within each
-table because load varied between runs. In the last run, Seedbed used 1.73 times the
+table because load varied between runs. In the table above, Seedbed used 1.73 times the
 CPU time of the shared parser, down from 2.36 times with the tokenizer changes alone.
 Median peak resident memory for the full corpus fell from 195.16 to 117.99 MiB.
 This includes the preloaded source files and uses six fresh processes per version.
+
+On 2026-12-17 the statement and single-atom shortcuts and inlined dispatch
+reduced median elapsed time for `parse` with preloaded tokens from 358.3 to
+298.0 ms on Rust 1.96.0. The new parser was faster in 12 of 12 alternating
+rounds. The same compiler gave medians of 519.3 and 444.8 ms for `tokenize` plus
+`parse_checked`. Both parsers built 5,733,214 arena nodes, with equal counts per file.
+
+The single-threaded release comparison on `nightly-2026-11-25` again used all
+24 orders on the same 1863 files. Seedbed used less CPU than `de672455` in
+24 of 24 rounds. The median fell by 9.9%, from 1.74 to 1.57 times
+the CPU time of the shared parser. These measurements cover the in-memory
+pipeline and exclude file I/O, linting and type checking.
+
+| Version | Median elapsed | Median CPU |
+| --- | ---: | ---: |
+| Seedbed at `65b6bf6f` | 1687.0 ms | 1667.3 ms |
+| Seedbed at `de672455` | 497.8 ms | 490.5 ms |
+| With faster parser dispatch | 451.3 ms | 442.0 ms |
+| Ruff and ty shared parser | 288.5 ms | 282.0 ms |
 
 ## Status
 

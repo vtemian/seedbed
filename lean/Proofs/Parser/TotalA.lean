@@ -1,7 +1,9 @@
 import Proofs.Parser.CompareAlt
+import Proofs.Parser.ExprStart
 import Proofs.Parser.FastBinary
 import Proofs.Parser.FirstRound
 import Proofs.Parser.LiteralPatternTotal
+import Proofs.Parser.SingleAtom
 import Proofs.Parser.StopGrowth
 open Aeneas Aeneas.Std Result
 
@@ -359,7 +361,7 @@ theorem separated_item_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src
 theorem expression_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (_hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     expression.expression_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.expression_raw
+  unfold expression.expression_raw expression.expression_full
   auto_total
 
 @[step]

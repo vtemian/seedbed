@@ -318,6 +318,34 @@ fn empty_memo(count: usize) -> Vec<MemoRow> {
     alloc::vec![empty_row(); count]
 }
 
+fn cannot_start_expression(state: &Parser, pos: usize, budget: usize) -> bool {
+    if budget <= 32 || pos >= state.tokens.len() {
+        return false;
+    }
+    !matches!(
+        state.tokens[pos].kind,
+        TokenKind::Name
+            | TokenKind::KwTrue
+            | TokenKind::KwFalse
+            | TokenKind::KwNone
+            | TokenKind::String
+            | TokenKind::FstringStart
+            | TokenKind::TstringStart
+            | TokenKind::Number
+            | TokenKind::Lpar
+            | TokenKind::Lsqb
+            | TokenKind::Lbrace
+            | TokenKind::Ellipsis
+            | TokenKind::KwLambda
+            | TokenKind::KwNot
+            | TokenKind::KwAwait
+            | TokenKind::Plus
+            | TokenKind::Minus
+            | TokenKind::Tilde
+            | TokenKind::Star
+    )
+}
+
 fn at(state: &Parser, pos: usize, kind: TokenKind) -> bool {
     pos < state.tokens.len() && state.tokens[pos].kind == kind
 }
@@ -522,7 +550,11 @@ fn memo_found(entry: Memo) -> Step<NodeId> {
     }
 }
 
-#[inline]
+#[expect(
+    clippy::inline_always,
+    reason = "specialize memo access for each caller's fixed rule"
+)]
+#[inline(always)]
 fn memoized(
     source: &[u8],
     state: &mut Parser,
@@ -640,6 +672,11 @@ fn stop_growth(state: &Parser, rule: Memoized, pos: usize, end: usize) -> bool {
     }
 }
 
+#[expect(
+    clippy::inline_always,
+    reason = "fold the rule match into a direct call on each memo miss"
+)]
+#[inline(always)]
 fn memo_dispatch(
     source: &[u8],
     state: &mut Parser,
@@ -1132,6 +1169,55 @@ mod tests {
     #[test]
     fn name_expression() {
         assert_eq!(dump("x"), "Module([Expr(Name(x, Load)@0..1)@0..1])");
+    }
+
+    #[test]
+    fn single_atoms_keep_the_expression_depth_limit() {
+        for (text, pos) in [
+            ("name,", 0),
+            ("42", 0),
+            ("True:", 0),
+            ("(False)", 1),
+            ("[None]", 1),
+            ("{x}", 1),
+            ("x;", 0),
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let run = |budget| {
+                let mut state = start_parser(&tokens)?;
+                super::expression::expression_raw(source, &mut state, pos, budget)
+            };
+            assert!(matches!(run(15), Err(ParseError::TooDeep { .. })), "{text}");
+            assert!(
+                matches!(run(16), Ok(Some(hit)) if hit.end == pos + 1),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn keyword_statement_keeps_the_depth_check_on_earlier_alternatives() {
+        let source = b"pass";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        let run = |budget| {
+            let mut state = start_parser(&tokens)?;
+            super::statement::simple_stmt_raw(source, &mut state, 0, budget)
+        };
+        assert!(matches!(run(18), Err(ParseError::TooDeep { offset: 0 })));
+        assert!(matches!(run(19), Ok(Some(hit)) if hit.end == 1));
+        assert!(matches!(run(33), Ok(Some(hit)) if hit.end == 1));
+    }
+
+    #[test]
+    fn starred_tuple_reuses_the_bitwise_expression_at_the_depth_limit() {
+        let tuple = |count| format!("(*{}z,)", "-".repeat(count));
+        assert_eq!(outcome(&tuple(389)), "ok");
+        assert_eq!(outcome(&tuple(390)), "too deep");
     }
 
     fn check_binary_prefix(rule: ExpressionRule2, text: &str) {
