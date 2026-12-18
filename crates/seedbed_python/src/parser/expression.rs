@@ -990,6 +990,20 @@ fn call_with_generator(
     finish(state, kind, pos, generator.end)
 }
 
+fn cached_argument(state: &Parser, pos: usize, budget: usize) -> Option<super::Hit<NodeId>> {
+    if budget <= 32 || at(state, pos, TokenKind::Rpar) || at(state, pos, TokenKind::Star) {
+        return None;
+    }
+    let super::Memo::Matched { node, end } = super::memo_get(state, pos, Memoized::Expression)
+    else {
+        return None;
+    };
+    if !at(state, end, TokenKind::Rpar) || at(state, pos + 1, TokenKind::ColonEqual) {
+        return None;
+    }
+    Some(super::Hit { value: node, end })
+}
+
 fn call(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
     let found = parse_primary(source, state, pos, budget)?;
     let Some(func) = found else {
@@ -998,10 +1012,21 @@ fn call(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<No
     if !at(state, func.end, TokenKind::Lpar) {
         return no_match();
     }
-    let found = parse_arguments(source, state, func.end + 1, budget)?;
+    let start = func.end + 1;
+    if let Some(hit) = cached_argument(state, start, budget) {
+        let args = add_list(state, &[hit.value])?;
+        let keywords = add_list(state, &Vec::new())?;
+        let kind = NodeKind::Expr(Expr::Call {
+            func: func.value,
+            args,
+            keywords,
+        });
+        return finish(state, kind, pos, hit.end + 1);
+    }
+    let found = parse_arguments(source, state, start, budget)?;
     let (args, keywords, after) = match found {
         Some(hit) => (hit.value.0, hit.value.1, hit.end),
-        None => (Vec::new(), Vec::new(), func.end + 1),
+        None => (Vec::new(), Vec::new(), start),
     };
     if !at(state, after, TokenKind::Rpar) {
         return no_match();

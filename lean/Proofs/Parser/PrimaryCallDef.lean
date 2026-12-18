@@ -1,4 +1,5 @@
 import Proofs.Parser.PrimarySub
+import Proofs.Parser.CachedArgument
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -94,9 +95,31 @@ def callTail : Hit tree.NodeId → RuleFn := fun func src s1 pos x => do
 
 theorem call_eq : expression.call = seedThen .Primary callTail := by
   funext src s pos x
-  unfold expression.call seedThen callTail callRest addTwo
+  unfold expression.call seedThen
   rw [parse_primary_eq]
-  rfl
+  congr 1
+  funext ⟨r, s1⟩
+  rcases r with (_ | func) | err
+  · simp [core.result.Result.Insts.CoreOpsTry.branch]
+  · simp [core.result.Result.Insts.CoreOpsTry.branch, callTail]
+    congr 1
+    funext b
+    cases b
+    · rfl
+    simp only [↓reduceIte]
+    congr 1
+    funext i
+    obtain ⟨v, hv, h⟩ := cached_probe s1 i x
+    cases v with
+    | none =>
+      simp only [hv, bind_ok]
+      rfl
+    | some hit =>
+      obtain ⟨hb, hop, hc⟩ := h hit rfl
+      have ha := cached_args src s1 i x hit hb hop hc.rpar (fun y => cached_item src s1 i y hit hc)
+      simp [hv, ha, lift, callRest, hc.rpar]
+      rfl
+  simp [core.result.Result.Insts.CoreOpsTry.branch]
 
 theorem primary_raw_eq : expression.primary_raw = orElse (seedThen .Primary attrTail)
     (orElse (seedThen .Primary genTail) (orElse (seedThen .Primary callTail)

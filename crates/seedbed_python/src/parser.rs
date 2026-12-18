@@ -1397,6 +1397,10 @@ mod tests {
     fn call_arguments_keep_generators_and_trailing_commas() {
         for text in [
             "f()",
+            "f(g(x + 1))",
+            "f(x := g())",
+            "f((x := g()))",
+            "f(x=1)",
             "f(*args)",
             "f(x,)",
             "f(g(), h(k()))",
@@ -1405,7 +1409,14 @@ mod tests {
         ] {
             assert_eq!(outcome(text), "ok", "{text}");
         }
-        for text in ["f(,)", "f(x,,)", "f(x for x in items,)", "f(x=1, y)"] {
+        for text in [
+            "f(,)",
+            "f(x,,)",
+            "f(x for x in items,)",
+            "f(x=1, y)",
+            "f(x :=)",
+            "f(x y)",
+        ] {
             assert_eq!(outcome(text), "invalid syntax", "{text}");
         }
     }
@@ -1709,6 +1720,14 @@ mod tests {
         assert_eq!(
             dump("a.b.c"),
             "Module([Expr(Attribute(Attribute(Name(a, Load)@0..1, b, Load)@0..3, c, Load)@0..5)@0..5])"
+        );
+    }
+
+    #[test]
+    fn nested_single_arguments_keep_their_nodes_and_spans() {
+        assert_eq!(
+            dump("f(g(x))"),
+            "Module([Expr(Call(Name(f, Load)@0..1, [Call(Name(g, Load)@2..3, [Name(x, Load)@4..5], [])@2..6], [])@0..7)@0..7])"
         );
     }
 

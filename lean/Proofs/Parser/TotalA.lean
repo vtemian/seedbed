@@ -4,6 +4,7 @@ import Proofs.Parser.FastBinary
 import Proofs.Parser.FirstRound
 import Proofs.Parser.LiteralPatternTotal
 import Proofs.Parser.PrimaryExpression
+import Proofs.Parser.PrimaryCallDef
 import Proofs.Parser.StopGrowth
 open Aeneas Aeneas.Std Result
 
@@ -110,7 +111,9 @@ theorem call_with_generator_total (toks : alloc.vec.Vec token.Token) (b : Usize)
 theorem call_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     expression.call src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.call
+  rw [call_eq]
+  unfold seedThen callTail callRest addTwo
+  rw [← parse_primary_eq]
   step*
   all_goals first
     | close_post
