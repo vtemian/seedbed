@@ -1107,9 +1107,9 @@ room for the original depth checks. For example, `pass` needs 19 units here
 because the parser first tries to read an expression.
 
 `parse_assignment` and `repeat_assigned_target` first look for a logical newline
-within 16 tokens. If there is no colon, `=` or augmented assignment operator before
+within 32 tokens. If there is no colon, `=` or augmented assignment operator before
 that newline, the parser skips trying a target. Otherwise it follows the grammar.
-The scan stops after 16 tokens of lookahead to bound the work on long chains.
+The scan stops after 32 tokens of lookahead to bound the work on long chains.
 With at most 600 units of budget left, the parser still tries the targets so that
 deeply nested inputs retain the original depth checks and memo entries.
 

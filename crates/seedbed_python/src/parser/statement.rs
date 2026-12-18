@@ -822,7 +822,7 @@ fn no_assignment_marker(state: &Parser, pos: usize, budget: usize) -> bool {
     }
     let mut i = pos;
     while i < state.tokens.len() {
-        if i - pos > 16 {
+        if i - pos > 32 {
             return false;
         }
         let kind = state.tokens[i].kind;

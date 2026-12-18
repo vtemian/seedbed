@@ -1336,16 +1336,21 @@ mod tests {
 
     #[test]
     fn short_expression_statement_skips_temporary_targets() {
-        let source = b"f(x).items[0]\nvalue = 1";
-        let Ok(tokens) = tokenize(source) else {
-            panic!("lex error");
-        };
-        let Ok(mut state) = start_parser(&tokens) else {
-            panic!("invalid tokens");
-        };
-        let found = super::statement::parse_assignment(source, &mut state, 0, MAX_DEPTH);
-        assert!(matches!(found, Ok(None)));
-        assert!(state.arena.nodes.is_empty());
+        for text in [
+            "f(x).items[0]\nvalue = 1",
+            "f(x).a.b.c.d.e.f.g.h.i.j.k.l.m.n",
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let found = super::statement::parse_assignment(source, &mut state, 0, MAX_DEPTH);
+            assert!(matches!(found, Ok(None)));
+            assert!(state.arena.nodes.is_empty(), "{text}");
+        }
     }
 
     #[test]
@@ -1357,6 +1362,9 @@ mod tests {
             "a[\n    i\n] += x",
             "a.b.c.d.e.f.g.h.i = 1",
             "x = a.b.c.d.e.f.g.h.i = 1",
+            "f(x).a.b.c.d.e.f.g.h.i.j.k.l.m.n += 1",
+            "a.b.c.d.e.f.g.h.i.j.k.l.m.n.o.p.q = 1",
+            "x = f(x).a.b.c.d.e.f.g.h.i.j.k.l.m.n = 1",
         ] {
             assert_eq!(outcome(text), "ok", "{text}");
         }

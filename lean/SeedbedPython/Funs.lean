@@ -3125,7 +3125,7 @@ def parser.statement.no_assignment_marker_loop
   if i < i1
   then
     let i2 ← i - pos
-    if i2 > 16#usize
+    if i2 > 32#usize
     then ok false
     else
       let t ←
