@@ -42,8 +42,12 @@ The library uses Rattle's Rust dialect for indexed loops and plain Rattle for
 the ASCII helpers. The contracts in `src/lexer/ascii.rt` specify the character
 classes, zero past the end of a slice, and the exact predicate for a 32-byte
 block. The tests vary every byte in every position and check short tails.
-The Unicode ranges in `src/lexer/xid.rt` come from `tools/gen_xid.py` via
-`crates/seedbed_python/src/lexer/xid.rs`.
+
+Run `python3.14 tools/gen_rattle.py --check` from the repository root to
+check the generated files without writing them. Omit `--check` to refresh
+them. The generators read Python 3.14's identifier classes, `Python.asdl`
+and `python.gram`. Rule dispatch uses the signatures in `rattle/src/parser/`.
+The repository's `make generate` also refreshes these four files.
 
 The existing Lean theorems apply to the Rust reference. A successful Rattle
 build checks the contracts written here. It does not transfer the reference's

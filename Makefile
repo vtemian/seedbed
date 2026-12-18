@@ -5,6 +5,10 @@ PYTHON := python3.14
 PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
+GENERATED := crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs \
+	crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs \
+	lean/Spec/Grammar.lean rattle/src/lexer/xid.rt rattle/src/tree.rt \
+	rattle/src/parser/dispatch.rt rattle/examples/tree/fields.rt
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
 
@@ -35,10 +39,11 @@ generate:
 	$(PYTHON) tools/gen_tree.py
 	$(PYTHON) tools/gen_dispatch.py
 	$(PYTHON) tools/gen_lean_grammar.py
+	$(PYTHON) tools/gen_rattle.py
 
 generated: generate
-	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs lean/Spec/Grammar.lean
-	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs lean/Spec/Grammar.lean
+	git diff --exit-code -- $(GENERATED)
+	git ls-files --error-unmatch -- $(GENERATED)
 
 tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens
