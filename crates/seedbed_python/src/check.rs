@@ -520,6 +520,9 @@ fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError> {
     if tok.kind != TokenKind::Number {
         return Ok(());
     }
+    if tok.range.start <= tok.range.end && tok.range.end - tok.range.start <= MAX_INT_DIGITS {
+        return Ok(());
+    }
     match scan_digits(source, tok.range.start, tok.range.end) {
         Digits::NotDecimal => Ok(()),
         Digits::Decimal { count, nonzero } => {
@@ -1349,6 +1352,21 @@ mod tests {
         assert!(refused("rf'{x}' f'\\x'\n"));
         assert!(!refused("f'{rf\"\\x\"}'\n"));
         assert!(!refused("f'{f\"{x}\"}\\x41'\n"));
+    }
+
+    #[test]
+    fn decimal_limit_counts_digits_even_when_the_token_is_longer() {
+        let mut text = digits(4299, '1');
+        text.push_str("_2");
+        assert!(accepted(&text));
+        text.push('3');
+        assert!(refused(&text));
+
+        let reversed = Token {
+            kind: TokenKind::Number,
+            range: TextRange { start: 1, end: 0 },
+        };
+        assert!(super::int_digits_step(b"1", reversed).is_ok());
     }
 
     #[test]

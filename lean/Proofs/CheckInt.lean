@@ -168,41 +168,58 @@ theorem int_digits_step_eq (source : Slice U8) (tok : token.Token) :
     have hk' : tok.kind = token.TokenKind.Number := by
       rw [hb] at hk; simpa using hk
     have hl : 0 + (tok.range.«end».val - tok.range.start.val) ≤ Usize.max := by scalar_tac
-    unfold check.scan_digits
-    step with scan_digits_aux source tok.range.«end» _ tok.range.start 0#usize false rfl
-      (by scalar_tac) as ⟨d, h1, h2⟩
-    cases hall : (Spec.Check.bytesIn (parser.specSrc source) tok.range.start.val tok.range.«end».val).all
-      digitOrUnderscore
-    · rw [h2 hall]
-      simp only [WP.spec_ok]
+    split
+    step as ⟨len, hlen⟩
+    split
+    · simp only [WP.spec_ok]
       apply CheckResult.ok
-      simp [intTok, parser.specTok, hall]
-    · obtain ⟨c, hd, hc⟩ := h1 hall
-      subst hd
-      dsimp only
-      split
-      next hcount =>
-        split
-        next hnz =>
-          step with refuse_eq as ⟨pe, hpe⟩
-          apply CheckResult.err
-          · have hm := max_int_digits
-            have hc' : 4300 < c.val := by scalar_tac
-            rw [hc, Nat.zero_add] at hc'
-            have hnz' : (Spec.Check.bytesIn (parser.specSrc source) tok.range.start.val
-                tok.range.«end».val).any nonzeroDigit = true := by simpa using hnz
-            simp [intTok, parser.specTok, hk', hall, hc', hnz']
-          · exact ⟨_, by rw [hpe]⟩
-        next hnz =>
-          simp only [WP.spec_ok]
-          apply CheckResult.ok
-          simp_all [intTok, parser.specTok]
-      next hcount =>
+      have hlen' : tok.range.«end».val - tok.range.start.val ≤ 4300 := by
+        have := max_int_digits
+        scalar_tac
+      have bound : ¬ 4300 <
+          ((Spec.Check.bytesIn (parser.specSrc source) tok.range.start.val tok.range.«end».val).filter
+            Spec.Check.isDigit).length := by
+        apply Nat.not_lt_of_ge
+        refine Nat.le_trans (List.length_filter_le _ _) ?_
+        rw [Spec.Check.bytesIn, List.length_take]
+        exact Nat.le_trans (Nat.min_le_left _ _) hlen'
+      simp [intTok, parser.specTok, bound]
+    all_goals
+      unfold check.scan_digits
+      step with scan_digits_aux source tok.range.«end» _ tok.range.start 0#usize false rfl
+        (by scalar_tac) as ⟨d, h1, h2⟩
+      cases hall : (Spec.Check.bytesIn (parser.specSrc source) tok.range.start.val tok.range.«end».val).all
+        digitOrUnderscore
+      · rw [h2 hall]
         simp only [WP.spec_ok]
         apply CheckResult.ok
-        have hc' : ¬ 4300 < c.val := by
-          rw [max_int_digits.symm]; scalar_tac
-        simp_all [intTok, parser.specTok]
+        simp [intTok, parser.specTok, hall]
+      · obtain ⟨c, hd, hc⟩ := h1 hall
+        subst hd
+        dsimp only
+        split
+        next hcount =>
+          split
+          next hnz =>
+            step with refuse_eq as ⟨pe, hpe⟩
+            apply CheckResult.err
+            · have hm := max_int_digits
+              have hc' : 4300 < c.val := by scalar_tac
+              rw [hc, Nat.zero_add] at hc'
+              have hnz' : (Spec.Check.bytesIn (parser.specSrc source) tok.range.start.val
+                  tok.range.«end».val).any nonzeroDigit = true := by simpa using hnz
+              simp [intTok, parser.specTok, hk', hall, hc', hnz']
+            · exact ⟨_, by rw [hpe]⟩
+          next hnz =>
+            simp only [WP.spec_ok]
+            apply CheckResult.ok
+            simp_all [intTok, parser.specTok]
+        next hcount =>
+          simp only [WP.spec_ok]
+          apply CheckResult.ok
+          have hc' : ¬ 4300 < c.val := by
+            rw [max_int_digits.symm]; scalar_tac
+          simp_all [intTok, parser.specTok]
 
 
 theorem int_loop_aux (source : Slice U8) (tokens : Slice token.Token) (n : Nat) :
