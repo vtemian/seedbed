@@ -2307,6 +2307,23 @@ for the full pipeline and 7.89% and 9.34% for tokenization alone. Instrumentatio
 Initialized memo storage averaged 38.93 and 40.47 bytes per position, down from 112.
 These counts exclude unused capacity and allocator overhead.
 
+On 2026-12-18, `2a8e5653` shared parameter prefixes, stopped statement lists at dedent
+and EOF, reused cached single arguments, wrote single comparisons directly into the
+tree and parsed the first starred expression once. The same PGO harness timed it
+alongside `f7ebfa92` and the shared Ruff/ty parser at `68ee7e86ace3` on an M1 Max.
+Each of the six orders ran 12 times per corpus after warmup. The table shows median
+process CPU times over 72 rounds. Savings use the Ruff/ty median as the denominator.
+
+| Corpus | Seedbed before | Seedbed after | Ruff/ty | CPU saved vs Ruff/ty | Rounds ahead of Ruff/ty |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard library, 1,863 files | 259.415 ms | 239.335 ms | 261.620 ms | 8.52% | 71/72 |
+| Local projects, 1,518 files | 93.898 ms | 86.350 ms | 92.983 ms | 7.13% | 68/72 |
+
+Both runs favored Seedbed on both corpora. Compared with `f7ebfa92`, median CPU time
+fell by 7.74% and 8.04%. A separate Rust 1.96.0 build showed median paired savings
+of 7.51% and 7.55% over 40 rounds. Timings include tokenization, parsing, syntax
+checks and dropping the results. They exclude I/O, linting and type inference.
+
 ## Status
 
 The plan `plans/2026-12-11-full-python-grammar.md` is complete. The state:
