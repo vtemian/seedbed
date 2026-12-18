@@ -293,7 +293,7 @@ fn from_star_parameters(step: Step<StarEtc>) -> Step<RuleValue> {
     }
 }
 
-fn is_significant(kind: TokenKind) -> bool {
+pub(crate) fn is_significant(kind: TokenKind) -> bool {
     kind != TokenKind::Comment
         && kind != TokenKind::NonLogicalNewline
         && kind != TokenKind::ByteOrderMark
@@ -366,7 +366,7 @@ fn optional(state: &Parser, pos: usize, kind: TokenKind) -> usize {
     if at(state, pos, kind) { pos + 1 } else { pos }
 }
 
-fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool {
+pub(crate) fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool {
     source.get(range.start..range.end) == Some(word)
 }
 

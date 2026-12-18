@@ -26,13 +26,16 @@ rattle_test(
     crate = ":grammar",
 )
 
-rattle_binary(
-    name = "tokens",
-    root = "examples/tokens/main.rt",
-    srcs = ["examples/tokens/main.rt"],
-    proofs = [],
-    deps = [
-        ":seedbed_python",
-        "@rattle//library/std",
-    ],
-)
+[
+    rattle_binary(
+        name = example,
+        root = "examples/%s/main.rt" % example,
+        srcs = glob(["examples/%s/*.rt" % example]),
+        proofs = [],
+        deps = [
+            ":seedbed_python",
+            "@rattle//library/std",
+        ],
+    )
+    for example in ["tokens", "tree", "bench"]
+]

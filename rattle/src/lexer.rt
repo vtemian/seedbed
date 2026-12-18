@@ -14,7 +14,8 @@ mod xid;
 use crate::error::LexError;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
-use cursor::{byte_at, is_line_end, line_end_width, scan_blanks, scan_comment};
+pub(crate) use ascii::{byte_at, is_digit};
+use cursor::{is_line_end, line_end_width, scan_blanks, scan_comment};
 use encoding::{BYTE_ORDER_MARK_WIDTH, check_declaration, check_text, has_byte_order_mark};
 use indentation::{Column, lex_dedents, lex_line_start, zero_column};
 use interpolated_string::{
@@ -24,7 +25,8 @@ use interpolated_string::{
 use keywords::keyword;
 use name::{lex_name, scan_name, starts_name};
 use number::{lex_number, starts_number};
-use string::{interpolation, is_quote, lex_string, prefix_letter, scan_prefix};
+pub(crate) use string::is_quote;
+use string::{interpolation, lex_string, prefix_letter, scan_prefix};
 
 const MAX_BRACKETS: usize = 200;
 
