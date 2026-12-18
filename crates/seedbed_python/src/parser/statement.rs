@@ -98,6 +98,10 @@ fn statement_list(found: Step<Statements>) -> Step<Vec<NodeId>> {
     matched(nodes, hit.end)
 }
 
+fn ends_statements(state: &Parser, pos: usize, budget: usize) -> bool {
+    budget > 64 && (at(state, pos, TokenKind::Dedent) || at(state, pos, TokenKind::EndOfFile))
+}
+
 fn repeat_statement(
     source: &[u8],
     state: &mut Parser,
@@ -106,6 +110,9 @@ fn repeat_statement(
 ) -> Result<Sequence, ParseError> {
     let mut sequence = sequence;
     loop {
+        if ends_statements(state, sequence.end, budget) {
+            return Ok(sequence);
+        }
         let found = statement_batch(source, state, sequence.end, budget)?;
         match found {
             Some(hit) if hit.end > sequence.end => {

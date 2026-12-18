@@ -1443,6 +1443,32 @@ mod tests {
     }
 
     #[test]
+    fn statements_stop_before_dedent_and_eof() {
+        let source = b"if x:\n    pass\n";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        let Ok(mut state) = start_parser(&tokens) else {
+            panic!("invalid tokens");
+        };
+        let Ok(Some(hit)) = super::statement::parse_statements(source, &mut state, 0, MAX_DEPTH)
+        else {
+            panic!("expected a block");
+        };
+        assert_eq!(hit.end, state.tokens.len() - 1);
+        for pos in [hit.end - 1, hit.end] {
+            assert!(matches!(
+                memo_get(&state, pos, Memoized::SimpleStmt),
+                Memo::Unknown
+            ));
+            assert!(matches!(
+                super::statement::parse_statements(source, &mut state, pos, 1),
+                Err(ParseError::TooDeep { .. })
+            ));
+        }
+    }
+
+    #[test]
     fn keyword_statement_keeps_the_depth_check_on_earlier_alternatives() {
         let source = b"pass";
         let Ok(tokens) = tokenize(source) else {

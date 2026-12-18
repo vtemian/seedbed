@@ -1,4 +1,5 @@
 import Proofs.Parser.ListRepeat
+import Proofs.Parser.StatementStop
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -53,6 +54,26 @@ def RepPostS (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
   | .Err .TooLarge => (viewOf s').Big
 
 
+theorem ends_statements_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (s : Parser) (pos b : Usize) (hg : Good toks s) :
+    statement.ends_statements s pos b ⦃ stop => stop = true →
+      Eventually (fun n => StepN src toks .statement n pos.val) .fail ⦄ := by
+  unfold statement.ends_statements
+  split
+  · step with at_kind_spec s pos .Dedent
+      (fun k => by cases k <;> simp [token.TokenKind.read_discriminant]) as ⟨d, hd⟩
+    split
+    · rename_i h
+      obtain ⟨hlt, hk⟩ := hd.mp h
+      simp only [WP.spec_ok, true_implies]
+      exact statement_stop (specSrc src) _ _ .Dedent (kindAt_of_at toks s _ _ hg.1 hlt hk) (.inl rfl)
+    · step with at_kind_spec s pos .EndOfFile
+        (fun k => by cases k <;> simp [token.TokenKind.read_discriminant]) as ⟨e, he⟩
+      rename_i h
+      obtain ⟨hlt, hk⟩ := he.mp h
+      exact statement_stop (specSrc src) _ _ .EndOfFile (kindAt_of_at toks s _ _ hg.1 hlt hk) (.inr rfl)
+  · simp
+
 theorem repeat_statement_loop_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (hr : Room toks) (he : EndsEof toks) (y : Usize) (f : Nat) (pos0 : Usize)
     (hf : f ≤ y.val / 2)
@@ -73,6 +94,14 @@ theorem repeat_statement_loop_step (toks : alloc.vec.Vec token.Token) (src : Sli
   | succ n ih =>
     intro s q acc hn hpe hlt hq hgd hml hm hms
     rw [repeat_statement_eq]
+    step with ends_statements_spec toks src s q.«end» y hgd as ⟨stop, hstop⟩
+    split
+    · rename_i h
+      step*
+      refine ⟨hgd, Grow.refl _, hq, Nat.le_refl _, Or.inl rfl, hm, hms, [], [], by simp, .nil,
+        fun _ => rfl, fun hn => absurd rfl hn, ?_⟩
+      rw [List.append_nil]
+      exact iterAns_fail (StepN src toks .statement) (hstop h)
     step with hP seeds s q.«end» he (hfitE q.«end».val hpe) hgd hlt hml hm hms as ⟨r1, s1, h1⟩
     obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := h1
     step as ⟨cf, hcf⟩

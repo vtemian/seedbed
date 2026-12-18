@@ -186,22 +186,30 @@ theorem parse_simple_stmts_eq : statement.parse_simple_stmts = viaDescendL simpl
 theorem repeat_statement_eq (source : Slice U8) (state : Parser) (budget : Usize)
     (sequence : Sequence) :
     statement.repeat_statement_loop source state budget sequence = (do
-      let (r, state1) ← statement.parse_statement source state sequence.«end» budget
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        match val with
-        | none => ok (core.result.Result.Ok sequence, state1)
-        | some hit =>
-          if hit.«end» > sequence.«end» then
-            let v ← action.seq_extend sequence.items (alloc.vec.Vec.deref hit.value)
-            statement.repeat_statement_loop source state1 budget { items := v, «end» := hit.«end» }
-          else ok (core.result.Result.Ok sequence, state1)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          Sequence (core.convert.FromSame error.ParseError) residual
-        ok (r1, state1)) := by
+      let stop ← statement.ends_statements state sequence.«end» budget
+      if stop then ok (core.result.Result.Ok sequence, state)
+      else
+        let (r, state1) ← statement.parse_statement source state sequence.«end» budget
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          match val with
+          | none => ok (core.result.Result.Ok sequence, state1)
+          | some hit =>
+            if hit.«end» > sequence.«end» then
+              let v ← action.seq_extend sequence.items (alloc.vec.Vec.deref hit.value)
+              statement.repeat_statement_loop source state1 budget { items := v, «end» := hit.«end» }
+            else ok (core.result.Result.Ok sequence, state1)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            Sequence (core.convert.FromSame error.ParseError) residual
+          ok (r1, state1)) := by
   conv => lhs; unfold statement.repeat_statement_loop
+  congr 1
+  funext stop
+  cases stop
+  case true => rfl
+  simp only [Bool.false_eq_true, ↓reduceIte]
   unfold statement.parse_statement
   simp only [Std.bind_assoc]
   congr 1

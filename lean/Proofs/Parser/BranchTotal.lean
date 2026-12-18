@@ -209,6 +209,12 @@ theorem compound_while_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src
   auto_total
 
 @[step]
+theorem ends_statements_total (toks : alloc.vec.Vec token.Token) (s : Parser)
+    (pos b : Usize) (hg : Good toks s) : statement.ends_statements s pos b ⦃ _ => True ⦄ := by
+  unfold statement.ends_statements
+  step*
+
+@[step]
 theorem repeat_statement_loop_d2 (toks : alloc.vec.Vec token.Token) (b : Usize)
     (src : Slice U8) (s : Parser) (q : Sequence) (hg : Good toks s) (hD2 : AllD2 toks b)
     (hr : Room toks) (hq1 : q.items.val.length ≤ q.«end».val)
