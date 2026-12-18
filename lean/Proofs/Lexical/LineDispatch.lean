@@ -1,4 +1,5 @@
 import Proofs.Lexical.LineMoves
+import Proofs.Dispatch
 open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Lines
@@ -48,7 +49,8 @@ theorem lex_token_eq (source : Slice U8) (state : Lexer) (hs : StackInv state)
   unfold next_token
   dsimp only
   rw [show (abs state).pos = state.pos.val from rfl, show (abs state).stack = stack state from rfl]
-  unfold lex_token
+  rw [lex_token_step source state hlt]
+  unfold dispatchToken emitName emitNumber
   step with index_getD source state.pos hlt as ⟨byte, hbyte⟩
   step with starts_name_eq byte as ⟨b1, hb1⟩
   have hsn : starts_name ((specSrc source).drop state.pos.val) = b1 := by

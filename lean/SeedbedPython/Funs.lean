@@ -31040,51 +31040,28 @@ def lexer.lex_token
   Result ((core.result.Result Unit error.LexError) × lexer.Lexer)
   := do
   let byte ← Slice.index_usize source state.pos
-  let b ← lexer.name.starts_name byte
-  if b
+  if 48#u8 <= byte
   then
-    let i ← lexer.string.prefix_letter byte
-    if i != 0#u8
+    if byte <= 57#u8
     then
-      let (quote_at, «prefix») ← lexer.string.scan_prefix source state.pos
-      let i1 ← lexer.cursor.byte_at source quote_at
-      let b1 ← lexer.string.is_quote i1
-      if b1
-      then lexer.lex_quoted source state quote_at «prefix»
-      else
-        let r ← lexer.name.lex_name source state.pos
-        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-        match cf with
-        | core.ops.control_flow.ControlFlow.Continue val =>
-          let tk ← lexer.keywords.keyword source state.pos val
-          let state1 ← lexer.emit state tk val
-          ok (core.result.Result.Ok (), state1)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let r1 ←
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-              Unit (core.convert.FromSame error.LexError) residual
-          ok (r1, state)
-    else
-      let r ← lexer.name.lex_name source state.pos
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        let tk ← lexer.keywords.keyword source state.pos val
-        let state1 ← lexer.emit state tk val
-        ok (core.result.Result.Ok (), state1)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r1 ←
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            Unit (core.convert.FromSame error.LexError) residual
-        ok (r1, state)
-  else
-    let b1 ← lexer.string.is_quote byte
-    if b1
-    then lexer.lex_quoted source state state.pos 0#u8
-    else
-      let b2 ← lexer.number.starts_number source state.pos
-      if b2
+      if byte = 46#u8
       then
+        let b ← lexer.number.starts_number source state.pos
+        if b
+        then
+          let r ← lexer.number.lex_number source state.pos
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let state1 ← lexer.emit state token.TokenKind.Number val
+            ok (core.result.Result.Ok (), state1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r1 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame error.LexError) residual
+            ok (r1, state)
+        else lexer.lex_operator source state
+      else
         let r ← lexer.number.lex_number source state.pos
         let cf ← core.result.Result.Insts.CoreOpsTry.branch r
         match cf with
@@ -31096,17 +31073,427 @@ def lexer.lex_token
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
               Unit (core.convert.FromSame error.LexError) residual
           ok (r1, state)
-      else
-        if byte = 35#u8
+    else
+      match byte with
+      | 46#uscalar =>
+        if byte = 46#u8
         then
-          let state1 ← lexer.lex_comment source state
-          ok (core.result.Result.Ok (), state1)
-        else
-          let b3 ← lexer.cursor.is_line_end byte
-          if b3
+          let b ← lexer.number.starts_number source state.pos
+          if b
           then
-            let state1 ← lexer.lex_newline source state
+            let r ← lexer.number.lex_number source state.pos
+            let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              let state1 ← lexer.emit state token.TokenKind.Number val
+              ok (core.result.Result.Ok (), state1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r1 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame error.LexError) residual
+              ok (r1, state)
+          else lexer.lex_operator source state
+        else
+          let r ← lexer.number.lex_number source state.pos
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let state1 ← lexer.emit state token.TokenKind.Number val
             ok (core.result.Result.Ok (), state1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r1 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame error.LexError) residual
+            ok (r1, state)
+      | 35#uscalar =>
+        let state1 ← lexer.lex_comment source state
+        ok (core.result.Result.Ok (), state1)
+      | 10#uscalar =>
+        let state1 ← lexer.lex_newline source state
+        ok (core.result.Result.Ok (), state1)
+      | 13#uscalar =>
+        let state1 ← lexer.lex_newline source state
+        ok (core.result.Result.Ok (), state1)
+      | 34#uscalar => lexer.lex_quoted source state state.pos 0#u8
+      | 39#uscalar => lexer.lex_quoted source state state.pos 0#u8
+      | 95#uscalar =>
+        let i ← lexer.string.prefix_letter byte
+        if i != 0#u8
+        then
+          let (quote_at, «prefix») ←
+            lexer.string.scan_prefix source state.pos
+          let i1 ← lexer.cursor.byte_at source quote_at
+          let b ← lexer.string.is_quote i1
+          if b
+          then lexer.lex_quoted source state quote_at «prefix»
+          else
+            let i2 ← state.pos + 1#usize
+            let «end» ← lexer.name.scan_name source i2
+            let tk ← lexer.keywords.keyword source state.pos «end»
+            let state1 ← lexer.emit state tk «end»
+            ok (core.result.Result.Ok (), state1)
+        else
+          let i1 ← state.pos + 1#usize
+          let «end» ← lexer.name.scan_name source i1
+          let tk ← lexer.keywords.keyword source state.pos «end»
+          let state1 ← lexer.emit state tk «end»
+          ok (core.result.Result.Ok (), state1)
+      | _ =>
+        if 97#u8 <= byte
+        then
+          if byte <= 122#u8
+          then
+            let i ← lexer.string.prefix_letter byte
+            if i != 0#u8
+            then
+              let (quote_at, «prefix») ←
+                lexer.string.scan_prefix source state.pos
+              let i1 ← lexer.cursor.byte_at source quote_at
+              let b ← lexer.string.is_quote i1
+              if b
+              then lexer.lex_quoted source state quote_at «prefix»
+              else
+                let i2 ← state.pos + 1#usize
+                let «end» ← lexer.name.scan_name source i2
+                let tk ← lexer.keywords.keyword source state.pos «end»
+                let state1 ← lexer.emit state tk «end»
+                ok (core.result.Result.Ok (), state1)
+            else
+              let i1 ← state.pos + 1#usize
+              let «end» ← lexer.name.scan_name source i1
+              let tk ← lexer.keywords.keyword source state.pos «end»
+              let state1 ← lexer.emit state tk «end»
+              ok (core.result.Result.Ok (), state1)
+          else
+            if 65#u8 <= byte
+            then
+              if byte <= 90#u8
+              then
+                let i ← lexer.string.prefix_letter byte
+                if i != 0#u8
+                then
+                  let (quote_at, «prefix») ←
+                    lexer.string.scan_prefix source state.pos
+                  let i1 ← lexer.cursor.byte_at source quote_at
+                  let b ← lexer.string.is_quote i1
+                  if b
+                  then lexer.lex_quoted source state quote_at «prefix»
+                  else
+                    let i2 ← state.pos + 1#usize
+                    let «end» ← lexer.name.scan_name source i2
+                    let tk ← lexer.keywords.keyword source state.pos «end»
+                    let state1 ← lexer.emit state tk «end»
+                    ok (core.result.Result.Ok (), state1)
+                else
+                  let i1 ← state.pos + 1#usize
+                  let «end» ← lexer.name.scan_name source i1
+                  let tk ← lexer.keywords.keyword source state.pos «end»
+                  let state1 ← lexer.emit state tk «end»
+                  ok (core.result.Result.Ok (), state1)
+              else
+                let b ← lexer.name.starts_name byte
+                if b
+                then
+                  let r ← lexer.name.lex_name source state.pos
+                  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+                  match cf with
+                  | core.ops.control_flow.ControlFlow.Continue val =>
+                    let tk ← lexer.keywords.keyword source state.pos val
+                    let state1 ← lexer.emit state tk val
+                    ok (core.result.Result.Ok (), state1)
+                  | core.ops.control_flow.ControlFlow.Break residual =>
+                    let r1 ←
+                      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                        Unit (core.convert.FromSame error.LexError) residual
+                    ok (r1, state)
+                else lexer.lex_operator source state
+            else
+              let b ← lexer.name.starts_name byte
+              if b
+              then
+                let r ← lexer.name.lex_name source state.pos
+                let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+                match cf with
+                | core.ops.control_flow.ControlFlow.Continue val =>
+                  let tk ← lexer.keywords.keyword source state.pos val
+                  let state1 ← lexer.emit state tk val
+                  ok (core.result.Result.Ok (), state1)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r1 ←
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      Unit (core.convert.FromSame error.LexError) residual
+                  ok (r1, state)
+              else lexer.lex_operator source state
+        else
+          if 65#u8 <= byte
+          then
+            if byte <= 90#u8
+            then
+              let i ← lexer.string.prefix_letter byte
+              if i != 0#u8
+              then
+                let (quote_at, «prefix») ←
+                  lexer.string.scan_prefix source state.pos
+                let i1 ← lexer.cursor.byte_at source quote_at
+                let b ← lexer.string.is_quote i1
+                if b
+                then lexer.lex_quoted source state quote_at «prefix»
+                else
+                  let i2 ← state.pos + 1#usize
+                  let «end» ← lexer.name.scan_name source i2
+                  let tk ← lexer.keywords.keyword source state.pos «end»
+                  let state1 ← lexer.emit state tk «end»
+                  ok (core.result.Result.Ok (), state1)
+              else
+                let i1 ← state.pos + 1#usize
+                let «end» ← lexer.name.scan_name source i1
+                let tk ← lexer.keywords.keyword source state.pos «end»
+                let state1 ← lexer.emit state tk «end»
+                ok (core.result.Result.Ok (), state1)
+            else
+              let b ← lexer.name.starts_name byte
+              if b
+              then
+                let r ← lexer.name.lex_name source state.pos
+                let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+                match cf with
+                | core.ops.control_flow.ControlFlow.Continue val =>
+                  let tk ← lexer.keywords.keyword source state.pos val
+                  let state1 ← lexer.emit state tk val
+                  ok (core.result.Result.Ok (), state1)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r1 ←
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      Unit (core.convert.FromSame error.LexError) residual
+                  ok (r1, state)
+              else lexer.lex_operator source state
+          else
+            let b ← lexer.name.starts_name byte
+            if b
+            then
+              let r ← lexer.name.lex_name source state.pos
+              let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                let tk ← lexer.keywords.keyword source state.pos val
+                let state1 ← lexer.emit state tk val
+                ok (core.result.Result.Ok (), state1)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r1 ←
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    Unit (core.convert.FromSame error.LexError) residual
+                ok (r1, state)
+            else lexer.lex_operator source state
+  else
+    match byte with
+    | 46#uscalar =>
+      if byte = 46#u8
+      then
+        let b ← lexer.number.starts_number source state.pos
+        if b
+        then
+          let r ← lexer.number.lex_number source state.pos
+          let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+          match cf with
+          | core.ops.control_flow.ControlFlow.Continue val =>
+            let state1 ← lexer.emit state token.TokenKind.Number val
+            ok (core.result.Result.Ok (), state1)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r1 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Unit (core.convert.FromSame error.LexError) residual
+            ok (r1, state)
+        else lexer.lex_operator source state
+      else
+        let r ← lexer.number.lex_number source state.pos
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let state1 ← lexer.emit state token.TokenKind.Number val
+          ok (core.result.Result.Ok (), state1)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r1 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              Unit (core.convert.FromSame error.LexError) residual
+          ok (r1, state)
+    | 35#uscalar =>
+      let state1 ← lexer.lex_comment source state
+      ok (core.result.Result.Ok (), state1)
+    | 10#uscalar =>
+      let state1 ← lexer.lex_newline source state
+      ok (core.result.Result.Ok (), state1)
+    | 13#uscalar =>
+      let state1 ← lexer.lex_newline source state
+      ok (core.result.Result.Ok (), state1)
+    | 34#uscalar => lexer.lex_quoted source state state.pos 0#u8
+    | 39#uscalar => lexer.lex_quoted source state state.pos 0#u8
+    | 95#uscalar =>
+      let i ← lexer.string.prefix_letter byte
+      if i != 0#u8
+      then
+        let (quote_at, «prefix») ←
+          lexer.string.scan_prefix source state.pos
+        let i1 ← lexer.cursor.byte_at source quote_at
+        let b ← lexer.string.is_quote i1
+        if b
+        then lexer.lex_quoted source state quote_at «prefix»
+        else
+          let i2 ← state.pos + 1#usize
+          let «end» ← lexer.name.scan_name source i2
+          let tk ← lexer.keywords.keyword source state.pos «end»
+          let state1 ← lexer.emit state tk «end»
+          ok (core.result.Result.Ok (), state1)
+      else
+        let i1 ← state.pos + 1#usize
+        let «end» ← lexer.name.scan_name source i1
+        let tk ← lexer.keywords.keyword source state.pos «end»
+        let state1 ← lexer.emit state tk «end»
+        ok (core.result.Result.Ok (), state1)
+    | _ =>
+      if 97#u8 <= byte
+      then
+        if byte <= 122#u8
+        then
+          let i ← lexer.string.prefix_letter byte
+          if i != 0#u8
+          then
+            let (quote_at, «prefix») ←
+              lexer.string.scan_prefix source state.pos
+            let i1 ← lexer.cursor.byte_at source quote_at
+            let b ← lexer.string.is_quote i1
+            if b
+            then lexer.lex_quoted source state quote_at «prefix»
+            else
+              let i2 ← state.pos + 1#usize
+              let «end» ← lexer.name.scan_name source i2
+              let tk ← lexer.keywords.keyword source state.pos «end»
+              let state1 ← lexer.emit state tk «end»
+              ok (core.result.Result.Ok (), state1)
+          else
+            let i1 ← state.pos + 1#usize
+            let «end» ← lexer.name.scan_name source i1
+            let tk ← lexer.keywords.keyword source state.pos «end»
+            let state1 ← lexer.emit state tk «end»
+            ok (core.result.Result.Ok (), state1)
+        else
+          if 65#u8 <= byte
+          then
+            if byte <= 90#u8
+            then
+              let i ← lexer.string.prefix_letter byte
+              if i != 0#u8
+              then
+                let (quote_at, «prefix») ←
+                  lexer.string.scan_prefix source state.pos
+                let i1 ← lexer.cursor.byte_at source quote_at
+                let b ← lexer.string.is_quote i1
+                if b
+                then lexer.lex_quoted source state quote_at «prefix»
+                else
+                  let i2 ← state.pos + 1#usize
+                  let «end» ← lexer.name.scan_name source i2
+                  let tk ← lexer.keywords.keyword source state.pos «end»
+                  let state1 ← lexer.emit state tk «end»
+                  ok (core.result.Result.Ok (), state1)
+              else
+                let i1 ← state.pos + 1#usize
+                let «end» ← lexer.name.scan_name source i1
+                let tk ← lexer.keywords.keyword source state.pos «end»
+                let state1 ← lexer.emit state tk «end»
+                ok (core.result.Result.Ok (), state1)
+            else
+              let b ← lexer.name.starts_name byte
+              if b
+              then
+                let r ← lexer.name.lex_name source state.pos
+                let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+                match cf with
+                | core.ops.control_flow.ControlFlow.Continue val =>
+                  let tk ← lexer.keywords.keyword source state.pos val
+                  let state1 ← lexer.emit state tk val
+                  ok (core.result.Result.Ok (), state1)
+                | core.ops.control_flow.ControlFlow.Break residual =>
+                  let r1 ←
+                    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                      Unit (core.convert.FromSame error.LexError) residual
+                  ok (r1, state)
+              else lexer.lex_operator source state
+          else
+            let b ← lexer.name.starts_name byte
+            if b
+            then
+              let r ← lexer.name.lex_name source state.pos
+              let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                let tk ← lexer.keywords.keyword source state.pos val
+                let state1 ← lexer.emit state tk val
+                ok (core.result.Result.Ok (), state1)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r1 ←
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    Unit (core.convert.FromSame error.LexError) residual
+                ok (r1, state)
+            else lexer.lex_operator source state
+      else
+        if 65#u8 <= byte
+        then
+          if byte <= 90#u8
+          then
+            let i ← lexer.string.prefix_letter byte
+            if i != 0#u8
+            then
+              let (quote_at, «prefix») ←
+                lexer.string.scan_prefix source state.pos
+              let i1 ← lexer.cursor.byte_at source quote_at
+              let b ← lexer.string.is_quote i1
+              if b
+              then lexer.lex_quoted source state quote_at «prefix»
+              else
+                let i2 ← state.pos + 1#usize
+                let «end» ← lexer.name.scan_name source i2
+                let tk ← lexer.keywords.keyword source state.pos «end»
+                let state1 ← lexer.emit state tk «end»
+                ok (core.result.Result.Ok (), state1)
+            else
+              let i1 ← state.pos + 1#usize
+              let «end» ← lexer.name.scan_name source i1
+              let tk ← lexer.keywords.keyword source state.pos «end»
+              let state1 ← lexer.emit state tk «end»
+              ok (core.result.Result.Ok (), state1)
+          else
+            let b ← lexer.name.starts_name byte
+            if b
+            then
+              let r ← lexer.name.lex_name source state.pos
+              let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+              match cf with
+              | core.ops.control_flow.ControlFlow.Continue val =>
+                let tk ← lexer.keywords.keyword source state.pos val
+                let state1 ← lexer.emit state tk val
+                ok (core.result.Result.Ok (), state1)
+              | core.ops.control_flow.ControlFlow.Break residual =>
+                let r1 ←
+                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                    Unit (core.convert.FromSame error.LexError) residual
+                ok (r1, state)
+            else lexer.lex_operator source state
+        else
+          let b ← lexer.name.starts_name byte
+          if b
+          then
+            let r ← lexer.name.lex_name source state.pos
+            let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              let tk ← lexer.keywords.keyword source state.pos val
+              let state1 ← lexer.emit state tk val
+              ok (core.result.Result.Ok (), state1)
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              let r1 ←
+                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                  Unit (core.convert.FromSame error.LexError) residual
+              ok (r1, state)
           else lexer.lex_operator source state
 
 /-- [seedbed_python::lexer::lex_code]:

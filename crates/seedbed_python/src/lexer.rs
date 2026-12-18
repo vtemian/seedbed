@@ -21,7 +21,7 @@ use interpolated_string::{
     lex_text, strings_closed, text_context,
 };
 use keywords::keyword;
-use name::{lex_name, starts_name};
+use name::{lex_name, scan_name, starts_name};
 use number::{lex_number, starts_number};
 use string::{interpolation, is_quote, lex_string, prefix_letter, scan_prefix};
 
@@ -126,34 +126,34 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
 fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
     let start = state.pos;
     let byte = source[start];
-    if starts_name(byte) {
-        if prefix_letter(byte) != 0 {
-            let (quote_at, prefix) = scan_prefix(source, start);
-            if is_quote(byte_at(source, quote_at)) {
-                return lex_quoted(source, state, quote_at, prefix);
+    match byte {
+        b'0'..=b'9' | b'.' => {
+            if byte == b'.' && !starts_number(source, start) {
+                return lex_operator(source, state);
             }
+            let end = lex_number(source, start)?;
+            emit(state, TokenKind::Number, end);
         }
-        let end = lex_name(source, start)?;
-        emit(state, keyword(source, start, end), end);
-        return Ok(());
+        b'#' => lex_comment(source, state),
+        b'\n' | b'\r' => lex_newline(source, state),
+        b'"' | b'\'' => return lex_quoted(source, state, start, 0),
+        b'a'..=b'z' | b'A'..=b'Z' | b'_' => {
+            if prefix_letter(byte) != 0 {
+                let (quote_at, prefix) = scan_prefix(source, start);
+                if is_quote(byte_at(source, quote_at)) {
+                    return lex_quoted(source, state, quote_at, prefix);
+                }
+            }
+            let end = scan_name(source, start + 1);
+            emit(state, keyword(source, start, end), end);
+        }
+        _ if starts_name(byte) => {
+            let end = lex_name(source, start)?;
+            emit(state, keyword(source, start, end), end);
+        }
+        _ => return lex_operator(source, state),
     }
-    if is_quote(byte) {
-        return lex_quoted(source, state, start, 0);
-    }
-    if starts_number(source, start) {
-        let end = lex_number(source, start)?;
-        emit(state, TokenKind::Number, end);
-        return Ok(());
-    }
-    if byte == b'#' {
-        lex_comment(source, state);
-        return Ok(());
-    }
-    if is_line_end(byte) {
-        lex_newline(source, state);
-        return Ok(());
-    }
-    lex_operator(source, state)
+    Ok(())
 }
 
 fn lex_quoted(
@@ -773,6 +773,18 @@ mod tests {
     fn one_name(source: &str) -> String {
         let end = source.len();
         format!("Name 0..{end}\nNewline {end}..{end}\nEndOfFile {end}..{end}\n")
+    }
+
+    #[test]
+    fn every_ascii_name_start_can_continue_across_unicode() {
+        for first in ('a'..='z').chain('A'..='Z').chain(['_']) {
+            let source = format!("{first}·9_''");
+            assert_eq!(
+                lex(&source),
+                "Name 0..5\nString 5..7\nNewline 7..7\nEndOfFile 7..7\n",
+                "{source}"
+            );
+        }
     }
 
     #[test]

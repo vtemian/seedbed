@@ -163,7 +163,9 @@ belong to a later file of the table).
   `is` (`1if x else 2`, `[1for y in z]`). Every number error is `UnexpectedByte`, at the
   offending byte, or at the start of the number for a leading zero (`012`).
 - A `Name` starts with an `XID_Start` character or `_` and continues with `XID_Continue`
-  characters. `CONTINUATION_CLASS` maps each byte to 0 (stop), 1 (consume one ASCII byte), or 2 (decode
+  characters. `lex_token` dispatches on the first byte. For ASCII letters and `_`, it checks
+  for a string prefix when applicable, then starts scanning the name after the first byte.
+  `CONTINUATION_CLASS` maps each byte to 0 (stop), 1 (consume one ASCII byte), or 2 (decode
   and check Unicode). `Proofs/Lexical/NameClass.lean` checks all 256 entries against the
   lexical specification. Outside ASCII the bytes are decoded as UTF-8 by hand in `lexer/name.rs`. A byte that
   does not start a valid sequence (a stray continuation byte, an overlong form, a surrogate, a code
@@ -2691,7 +2693,8 @@ the step lemmas, the 199 `parse_<rule>_spec`,
   `Steps r (next_token s (abs state))` for every byte at `pos`: the quote through
   `lex_quoted_stack`, names and numbers through `name_moves` and `number_moves`, `#` through
   `lex_comment_eq`, a line end through `lex_newline_eq`, anything else through
-  `lex_operator_stack`. The implementation checks for a name first. `prefix_starts_name`
+  `lex_operator_stack`. `lex_token_step` in `Proofs/Dispatch.lean` proves the first-byte
+  dispatch equivalent to checking for a name first. `prefix_starts_name`
   proves every prefix letter starts a name, `quote_not_name` excludes plain quotes from
   that branch, and `empty_prefix` justifies skipping the scan on all other bytes. These
   facts recover the priority of quoted strings in `next_token`.

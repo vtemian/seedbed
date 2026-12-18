@@ -10,6 +10,7 @@ import Proofs.InterpolatedString
 import Proofs.Indentation
 import Proofs.Encoding
 import Proofs.TokenCapacity
+import Proofs.Dispatch
 open Aeneas Aeneas.Std Result
 open seedbed_python.lexer.interpolated_string (Quoted)
 open seedbed_python.lexer.cursor (Blank blank_trans blank_empty)
@@ -642,7 +643,8 @@ theorem lex_token_spec (source : Slice U8) (state : Lexer)
       | .Err _ => True ⦄ := by
   have hi' := hi
   obtain ⟨_, _, _, _, _⟩ := hi'
-  unfold lex_token
+  rw [lex_token_step source state hp]
+  unfold dispatchToken emitName emitNumber
   step as ⟨byte, hbyte⟩
   step with name.starts_name_spec byte
   split
