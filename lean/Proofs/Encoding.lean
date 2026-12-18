@@ -48,18 +48,20 @@ def AsciiSpan (source : Slice U8) (start stop : Nat) : Prop :=
 
 private theorem ascii_valid_spec (byte : U8) (valid : Bool) :
     (if byte = 0#u8 then ok false else if byte ≥ 128#u8 then ok false else ok valid)
-      ⦃ next => next = true → valid = true ∧ byte.val ≠ 0 ∧ byte.val < 128 ⦄ := by
+      ⦃ next => next = true ↔ valid = true ∧ byte.val ≠ 0 ∧ byte.val < 128 ⦄ := by
   split
-  · simp
+  · subst byte
+    simp
   split
-  · simp
-  simp only [WP.spec_ok]
-  intro hv
-  exact ⟨hv, by scalar_tac, by scalar_tac⟩
+  · simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+    rintro ⟨_, _, hlt⟩
+    scalar_tac
+  simp only [WP.spec_ok, and_iff_left (show byte.val < 128 by scalar_tac),
+    and_iff_left (show byte.val ≠ 0 by scalar_tac)]
 
 private theorem ascii_block_loop_spec (source : Slice U8) (pos index : Usize) (valid : Bool)
     (h : pos.val + 32 ≤ source.length) :
-    ascii_block_loop source pos index valid ⦃ b => b = true → valid = true ∧
+    ascii_block_loop source pos index valid ⦃ b => b = true ↔ valid = true ∧
       AsciiSpan source (pos.val + index.val) (pos.val + 32) ⦄ := by
   unfold ascii_block_loop
   split
@@ -70,35 +72,44 @@ private theorem ascii_block_loop_spec (source : Slice U8) (pos index : Usize) (v
     step with ascii_valid_spec byte valid as ⟨v, hv⟩
     step as ⟨j, hj⟩
     step with ascii_block_loop_spec source pos j v h as ⟨b, hr⟩
-    obtain ⟨hv', tail⟩ := hr ‹b = true›
-    obtain ⟨head, lo, high⟩ := hv hv'
-    refine ⟨head, fun p hp hle hlt' => ?_⟩
-    by_cases heq : p = i.val
-    · subst p
-      rw [← hb]
-      exact ⟨lo, high⟩
-    · exact tail p hp (by scalar_tac) hlt'
+    rw [hr, hv]
+    constructor
+    · rintro ⟨⟨head, lo, high⟩, tail⟩
+      refine ⟨head, fun p hp hle hlt' => ?_⟩
+      by_cases heq : p = i.val
+      · subst p
+        rw [← hb]
+        exact ⟨lo, high⟩
+      · exact tail p hp (by scalar_tac) hlt'
+    · rintro ⟨head, span⟩
+      refine ⟨⟨head, ?_⟩, fun p hp hle hlt' => span p hp (by scalar_tac) hlt'⟩
+      rw [hb]
+      exact span i.val (by scalar_tac) (by scalar_tac) (by scalar_tac)
   next hge =>
     simp only [ASCII_BLOCK_WIDTH] at hge
     simp only [WP.spec_ok]
-    intro hv
-    refine ⟨hv, fun i hi hle hlt => ?_⟩
+    refine and_iff_left ?_ |>.symm
+    intro i hi hle hlt
     scalar_tac
 termination_by ASCII_BLOCK_WIDTH.val - index.val
 decreasing_by scalar_decr_tac
 
 theorem ascii_block_spec (source : Slice U8) (pos : Usize) (h : pos.val ≤ source.length) :
-    ascii_block source pos ⦃ b => b = true → pos.val + 32 ≤ source.length ∧
+    ascii_block source pos ⦃ b => b = true ↔ pos.val + 32 ≤ source.length ∧
       AsciiSpan source pos.val (pos.val + 32) ⦄ := by
   unfold ascii_block
   step as ⟨remaining, hr⟩
   split
-  · simp
+  · rename_i hlt
+    simp only [ASCII_BLOCK_WIDTH] at hlt
+    simp only [WP.spec_ok, Bool.false_eq_true, false_iff]
+    rintro ⟨hw, _⟩
+    scalar_tac
   rename_i hge
   simp only [ASCII_BLOCK_WIDTH] at hge
   have hw : pos.val + 32 ≤ source.length := by scalar_tac
   step with ascii_block_loop_spec source pos 0#usize true hw as ⟨b, hb⟩
-  exact ⟨hw, hb ‹b = true›⟩
+  simpa [hw] using hb
 
 theorem window_stop_spec (source : Slice U8) (start remaining : Usize)
     (h : start.val < source.length) (hr : remaining.val = source.length - start.val) :
@@ -155,7 +166,7 @@ theorem check_text_loop_spec (source : Slice U8) (pos : Usize) :
     step with ascii_block_spec source pos (Nat.le_of_lt hlt) as ⟨b, hb⟩
     split
     · rename_i ht
-      have hw := (hb ht).1
+      have hw := (hb.mp ht).1
       simp only [ASCII_BLOCK_WIDTH]
       step as ⟨e, he⟩
       exact check_text_loop_spec source e
