@@ -10,6 +10,22 @@ rattle_test(
     crate = ":seedbed_python",
 )
 
+rattle_library(
+    name = "grammar",
+    root = "tests/lib.rt",
+    srcs = glob(["tests/*.rt"]),
+    proofs = [],
+    deps = [
+        ":seedbed_python",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "rules",
+    crate = ":grammar",
+)
+
 rattle_binary(
     name = "tokens",
     root = "examples/tokens/main.rt",

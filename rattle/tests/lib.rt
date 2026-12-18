@@ -1,0 +1,25 @@
+#![dialect(Rust)]
+
+mod argument_rules;
+mod assignment_rules;
+mod branch_rules;
+mod capture_pattern_rules;
+mod comparison_operators;
+mod comprehension_rules;
+mod definition_rules;
+mod dict_rules;
+mod dispatch;
+mod display_rules;
+mod import_rules;
+mod lambda_rules;
+mod literal_pattern_rules;
+mod loop_try_rules;
+mod mapping_pattern_rules;
+mod match_rules;
+mod named_rules;
+mod parameter_rules;
+mod sequence_pattern_rules;
+mod simple_rules;
+mod string_rules;
+mod target_rules;
+mod type_param_rules;

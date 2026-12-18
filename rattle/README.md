@@ -18,11 +18,11 @@ git -C .tools/rattle checkout --detach 3237c1496bb7566637d2bacf51c67d8c984d4e56
 (cd .tools/rattle/rattle && ./bootstrap.sh)
 ```
 
-From `rattle/`, build the token dumper and run the unit tests.
+From `rattle/`, build the token dumper and run the unit and grammar tests.
 
 ```sh
 bazel build :tokens
-bazel test :unit
+bazel test :unit :rules
 bazel-bin/tokens ../tools/diff_tokens.py
 ```
 
@@ -30,6 +30,10 @@ For a toolchain elsewhere, add `--override_module=rattle=/absolute/path/to/check
 to each Bazel command. It points to the directory containing `bootstrap.sh`.
 
 ## Verification
+
+The library exports `tokenize`, `parse` and `parse_rule`. All 199 grammar rules
+share a memo table and a depth budget. The node arena, token offsets and
+error values have the same public interface as in the Rust reference.
 
 The library uses Rattle's Rust dialect for indexed loops and plain Rattle for
 the ASCII helpers. The contracts in `src/lexer/ascii.rt` specify the character

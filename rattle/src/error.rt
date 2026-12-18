@@ -13,3 +13,10 @@ pub enum LexError {
     TooManyNestedStrings { offset: usize },
     TooManyNestedFields { offset: usize },
 }
+
+#[derive(Clone, Copy)]
+pub enum ParseError {
+    InvalidSyntax { offset: usize },
+    TooDeep { offset: usize },
+    TooLarge,
+}
