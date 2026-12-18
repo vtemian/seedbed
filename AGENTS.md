@@ -1045,8 +1045,9 @@ pub(super) fn parse_assignment_expression(
 }
 ```
 
-For a memoised rule such as `star_expression (memo)`, `parse_star_expression` descends and calls
-`memoized`. Its alternatives are in `star_expression_raw`.
+`parse_star_expression` descends and calls `memoized` for a leading `*` or when at most
+32 units of budget remain. Its alternatives are in `star_expression_raw`. Otherwise the
+only possible alternative is `expression`, which has its own memo slot.
 
 ```rust
 pub(super) fn parse_star_expression(
@@ -1056,6 +1057,9 @@ pub(super) fn parse_star_expression(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
+    if budget > 32 && !at(state, pos, TokenKind::Star) {
+        return parse_expression(source, state, pos, budget);
+    }
     memoized(source, state, pos, budget, Memoized::StarExpression)
 }
 

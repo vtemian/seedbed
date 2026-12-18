@@ -1,3 +1,4 @@
+import Proofs.Parser.CachedArgument
 import Proofs.Parser.Prefix
 open Aeneas Aeneas.Std Result
 
@@ -18,10 +19,17 @@ theorem starred_means (l : View) (id operand : tree.NodeId) (range : text.TextRa
 def starAlt : RuleFn :=
   prefixFn .Star (fun v => .Expr (.Starred v .Load)) expression.parse_bitwise_or
 
+def starExpressionBody : RuleFn := fun src s pos x => do
+  if x > 32#usize then
+    let star ← parser.«at» s pos .Star
+    if star then memoBody .StarExpression src s pos x
+    else expression.parse_expression src s pos x
+  else memoBody .StarExpression src s pos x
+
 theorem parse_star_expression_eq :
-    expression.parse_star_expression = viaDescend (memoBody .StarExpression) := by
+    expression.parse_star_expression = viaDescend starExpressionBody := by
   funext src s pos x
-  unfold expression.parse_star_expression viaDescend memoBody
+  unfold expression.parse_star_expression viaDescend starExpressionBody memoBody
   rfl
 
 theorem starred_eq : expression.starred = starAlt := by
@@ -80,7 +88,24 @@ theorem parse_star_expression_step (toks : alloc.vec.Vec token.Token) (src : Sli
     (hE : ∀ c, c.val + 1 = b.val → RuleSpec toks src .expression expression.parse_expression c) :
     RuleSpec toks src .star_expression expression.parse_star_expression b := by
   rw [parse_star_expression_eq]
-  exact memo_rule_step toks src .StarExpression expression.star_expression_raw star_expression_dispatch_eq b
-    (fun c hc => star_expression_raw_step toks src hr c (hB c hc) (hE c hc))
+  refine desc_rule_step toks src .star_expression starExpressionBody b ?_
+  intro c hc
+  have raw := star_expression_raw_step toks src hr c (hB c hc) (hE c hc)
+  have memo := memoized_spec toks src .StarExpression expression.star_expression_raw
+    star_expression_dispatch_eq c raw
+  intro seeds s pos he hfit hg hp hml hm hms
+  have cached := memo seeds s pos he hfit hg hp hml hm hms
+  unfold starExpressionBody
+  split
+  · obtain ⟨star, hs, _⟩ := result_witness (at_spec toks s pos .Star hg)
+    rw [hs, bind_ok]
+    cases star
+    · have eq : expression.star_expression_raw src s pos c = expression.parse_expression src s pos c := by
+        unfold expression.star_expression_raw expression.starred
+        simp [hs, no_match, core.result.Result.Insts.CoreOpsTry.branch]
+      rw [← eq]
+      exact raw seeds s pos he hfit hg hp hml hm hms
+    · exact cached
+  · exact cached
 
 end seedbed_python.parser

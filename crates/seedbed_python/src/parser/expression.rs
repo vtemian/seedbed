@@ -76,6 +76,9 @@ pub(super) fn parse_star_expression(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
+    if budget > 32 && !at(state, pos, TokenKind::Star) {
+        return parse_expression(source, state, pos, budget);
+    }
     memoized(source, state, pos, budget, Memoized::StarExpression)
 }
 

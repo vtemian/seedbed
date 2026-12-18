@@ -1503,6 +1503,30 @@ mod tests {
     }
 
     #[test]
+    fn star_expression_caches_stars_and_preserves_low_budget_entries() {
+        for (text, budget, cached) in [("x", 34, false), ("x", 33, true), ("*x", 34, true)] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let found = super::expression::parse_star_expression(source, &mut state, 0, budget);
+            assert!(matches!(found, Ok(Some(_))));
+            let entry = memo_get(&state, 0, Memoized::StarExpression);
+            assert_eq!(matches!(entry, Memo::Matched { .. }), cached);
+            if !cached {
+                assert!(matches!(entry, Memo::Unknown));
+                assert!(matches!(
+                    memo_get(&state, 0, Memoized::Expression),
+                    Memo::Matched { .. }
+                ));
+            }
+        }
+    }
+
+    #[test]
     fn starred_tuple_reuses_the_bitwise_expression_at_the_depth_limit() {
         let tuple = |count| format!("(*{}z,)", "-".repeat(count));
         assert_eq!(outcome(&tuple(389)), "ok");
