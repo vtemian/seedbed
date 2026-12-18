@@ -28,8 +28,17 @@ bazel-bin/tree ../tools/diff_ast.py
 python3.14 ../tools/bench.py --binary bazel-bin/bench
 ```
 
+For the full comparison, run `make -C rattle check` from the repository root
+with Python 3.14 and the pinned Rust toolchain installed. This checks generated
+files and runs the Rattle tests. It checks the Rust reference against CPython,
+then compares both implementations' output and exit codes on the same fixtures,
+including rejection offsets. It also checks that the benchmarks accept the
+same paths and count the same bytes and tokens. Use `make -C rattle corpus` for
+the same Rust comparison over Python's standard library.
+
 For a toolchain elsewhere, add `--override_module=rattle=/absolute/path/to/checkout/rattle`
-to each Bazel command. It points to the directory containing `bootstrap.sh`.
+to each Bazel command or pass it to Make as `BAZEL_FLAGS`. It points to the
+directory containing `bootstrap.sh`.
 
 ## Verification
 
