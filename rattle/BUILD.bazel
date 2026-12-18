@@ -1,0 +1,22 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "seedbed_python",
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "unit",
+    crate = ":seedbed_python",
+)
+
+rattle_binary(
+    name = "tokens",
+    root = "examples/tokens/main.rt",
+    srcs = ["examples/tokens/main.rt"],
+    proofs = [],
+    deps = [
+        ":seedbed_python",
+        "@rattle//library/std",
+    ],
+)

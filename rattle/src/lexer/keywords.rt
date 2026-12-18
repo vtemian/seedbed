@@ -1,0 +1,69 @@
+use crate::token::TokenKind;
+
+pub(crate) fn keyword(source: &[u8], start: usize, end: usize) -> TokenKind {
+    let Some(word) = source.get(start..end) else {
+        return TokenKind::Name;
+    };
+    if !matches!(word.len(), 2..=8) {
+        return TokenKind::Name;
+    }
+    match word {
+        b"False" => TokenKind::KwFalse,
+        b"None" => TokenKind::KwNone,
+        b"True" => TokenKind::KwTrue,
+        b"and" => TokenKind::KwAnd,
+        b"as" => TokenKind::KwAs,
+        b"assert" => TokenKind::KwAssert,
+        b"async" => TokenKind::KwAsync,
+        b"await" => TokenKind::KwAwait,
+        b"break" => TokenKind::KwBreak,
+        b"class" => TokenKind::KwClass,
+        b"continue" => TokenKind::KwContinue,
+        b"def" => TokenKind::KwDef,
+        b"del" => TokenKind::KwDel,
+        b"elif" => TokenKind::KwElif,
+        b"else" => TokenKind::KwElse,
+        b"except" => TokenKind::KwExcept,
+        b"finally" => TokenKind::KwFinally,
+        b"for" => TokenKind::KwFor,
+        b"from" => TokenKind::KwFrom,
+        b"global" => TokenKind::KwGlobal,
+        b"if" => TokenKind::KwIf,
+        b"import" => TokenKind::KwImport,
+        b"in" => TokenKind::KwIn,
+        b"is" => TokenKind::KwIs,
+        b"lambda" => TokenKind::KwLambda,
+        b"nonlocal" => TokenKind::KwNonlocal,
+        b"not" => TokenKind::KwNot,
+        b"or" => TokenKind::KwOr,
+        b"pass" => TokenKind::KwPass,
+        b"raise" => TokenKind::KwRaise,
+        b"return" => TokenKind::KwReturn,
+        b"try" => TokenKind::KwTry,
+        b"while" => TokenKind::KwWhile,
+        b"with" => TokenKind::KwWith,
+        b"yield" => TokenKind::KwYield,
+        _ => TokenKind::Name,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{TokenKind, keyword};
+
+    #[test]
+    fn keyword_uses_exact_byte_range() {
+        let source = b"xifcontinue_";
+        assert!(keyword(source, 1, 3) == TokenKind::KwIf);
+        assert!(keyword(source, 3, 11) == TokenKind::KwContinue);
+        assert!(keyword(source, 0, 3) == TokenKind::Name);
+        assert!(keyword(source, 3, 12) == TokenKind::Name);
+    }
+
+    #[test]
+    fn invalid_ranges_cannot_match_keywords() {
+        assert!(keyword(b"if", 2, 0) == TokenKind::Name);
+        assert!(keyword(b"if", 0, 3) == TokenKind::Name);
+        assert!(keyword(b"if", 2, 4) == TokenKind::Name);
+    }
+}

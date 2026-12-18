@@ -1,0 +1,44 @@
+# Seedbed in Rattle
+
+This experiment targets x86-64 Linux with AVX2. Use only trusted inputs.
+[Rattle](https://github.com/anthropics/rattle) is an unmaintained research preview.
+The [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md)
+lists the compiler, checker and machine assumptions.
+
+## Build
+
+From the repository root, with rustup, GCC and Bazelisk installed as `bazel`,
+[bootstrap Rattle](https://github.com/anthropics/rattle/blob/main/rattle/README.md#building-from-source)
+once. This takes several hours and needs about 32 GiB of RAM.
+
+```sh
+git clone https://github.com/anthropics/rattle.git .tools/rattle
+git -C .tools/rattle checkout --detach 3237c1496bb7566637d2bacf51c67d8c984d4e56
+(cd .tools/rattle/antt && rustup target add x86_64-unknown-linux-musl)
+(cd .tools/rattle/rattle && ./bootstrap.sh)
+```
+
+From `rattle/`, build the token dumper and run the unit tests.
+
+```sh
+bazel build :tokens
+bazel test :unit
+bazel-bin/tokens ../tools/diff_tokens.py
+```
+
+For a toolchain elsewhere, add `--override_module=rattle=/absolute/path/to/checkout/rattle`
+to each Bazel command. It points to the directory containing `bootstrap.sh`.
+
+## Verification
+
+The library uses Rattle's Rust dialect for indexed loops and plain Rattle for
+the ASCII helpers. The contracts in `src/lexer/ascii.rt` specify the character
+classes, zero past the end of a slice, and the exact predicate for a 32-byte
+block. The tests vary every byte in every position and check short tails.
+The Unicode ranges in `src/lexer/xid.rt` come from `tools/gen_xid.py` via
+`crates/seedbed_python/src/lexer/xid.rs`.
+
+The existing Lean theorems apply to the Rust reference. A successful Rattle
+build checks the contracts written here. It does not transfer the reference's
+whole-file correctness proofs. Keep running `make check` at the repository root
+for the reference.
