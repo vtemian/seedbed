@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import ast
 import os
 import subprocess
@@ -14,9 +15,9 @@ BENCH = ROOT / "target" / "release" / "examples" / "bench"
 REPETITIONS = 7
 
 
-def run_seedbed(paths: list[Path]) -> tuple[list[Path], int, int, list[list[int]]]:
+def run_seedbed(binary: Path, paths: list[Path]) -> tuple[list[Path], int, int, list[list[int]]]:
     done = subprocess.run(
-        [str(BENCH), str(REPETITIONS)],
+        [str(binary), str(REPETITIONS)],
         input="\n".join(str(path) for path in paths),
         capture_output=True,
         text=True,
@@ -51,13 +52,17 @@ def rate(amount: int, seconds: float) -> str:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--binary", type=Path, default=BENCH)
+    binary = parser.parse_args().binary
     paths = corpus()
-    accepted, size, tokens, reps = run_seedbed(paths)
+    accepted, size, tokens, reps = run_seedbed(binary, paths)
     stages = [min(rep[index] for rep in reps) / 1e9 for index in range(4)]
     python_seconds = run_python([path.read_bytes() for path in accepted])
-    load = os.getloadavg()
+    load = " ".join(f"{value:.1f}" for value in os.getloadavg()) if hasattr(os, "getloadavg") else "unavailable"
+    print(f"benchmark binary {binary}")
     print(f"python {sys.version.split()[0]}, {len(paths)} files listed, {len(accepted)} accepted by seedbed")
-    print(f"{size / 1e6:.2f} MB, {tokens / 1e6:.2f} M tokens, best of {REPETITIONS}, load {load[0]:.1f} {load[1]:.1f} {load[2]:.1f}")
+    print(f"{size / 1e6:.2f} MB, {tokens / 1e6:.2f} M tokens, best of {REPETITIONS}, load {load}")
     print(f"{'stage':<26}{'ms':>10}{'MB/s':>10}{'Mtokens/s':>12}")
     names = ["tokenize", "parse", "check", "tokenize + parse_checked"]
     for name, seconds in zip(names, stages, strict=True):

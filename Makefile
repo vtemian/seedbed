@@ -6,7 +6,7 @@ PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 
-.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast bench fmt generate tools translate verify
+.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
 
 check: toolchain format clippy test core grammar generated tokens ast verify
 	@echo "all checks passed"
@@ -22,6 +22,7 @@ clippy:
 
 test:
 	cargo test --workspace --all-features --locked --quiet
+	$(PYTHON) -m unittest discover -s tools/pgo
 
 core:
 	$(PYTHON) tools/check_core.py
@@ -55,7 +56,13 @@ corpus-ast:
 	cargo build --quiet --locked --package seedbed_python --example tree
 	$(PYTHON) tools/corpus_ast.py
 
-bench:
+release: toolchain
+	$(PYTHON) tools/pgo/build.py
+
+bench: release
+	$(PYTHON) tools/bench.py --binary target/pgo/$$(rustc --print host-tuple)/release/examples/bench
+
+bench-baseline:
 	cargo build --quiet --release --locked --package seedbed_python --example bench
 	$(PYTHON) tools/bench.py
 

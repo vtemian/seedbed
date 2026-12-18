@@ -42,12 +42,13 @@ make ast        # compare seedbed's trees with python3.14's ast.parse on the fix
 make ast ONLY=<group>/<rule>  # only that group, that rule's <rule>__<n>.py files, or the one file <rule>__<n>
 make corpus-tokens  # compare tokens with tokenize on the python3.14 standard library (not part of make check)
 make corpus-ast     # compare trees with ast.parse on the python3.14 standard library (not part of make check)
-make bench      # release build of examples/bench.rs, then tools/bench.py: times tokenize, parse and check over the
-                # python3.14 standard library files seedbed accepts, and ast.parse on the same files (not part of make check)
+make release    # native profile-guided release of the library and executables
+make bench      # time that release and ast.parse over the same accepted python3.14 standard library files
+make bench-baseline  # same benchmark with Cargo's ordinary release profile
 ```
 
 `make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
-denied, tests, `tools/check_core.py`, `make grammar`, `make generated`, which runs
+denied, Rust tests and the release driver unit tests, `tools/check_core.py`, `make grammar`, `make generated`, which runs
 `make generate` and fails if `lexer/xid.rs`, `tree.rs`, `examples/tree/fields.rs` or
 `lean/Spec/Grammar.lean` then differs
 from the file in the index or is not tracked, `make tokens`, which compares our tokens with CPython's `tokenize` on the files in
@@ -2003,10 +2004,36 @@ may stay in `Spec` namespaces for dot notation.
   `tools/bench.py`, which times `tokenize`, `parse` and `check` over the standard library files of
   `python3.14` that seedbed accepts and times `ast.parse` on the same files for comparison.
 
+## Release builds
+
+`make release` runs `tools/pgo/build.py` with the pinned Rust toolchain. It builds for the
+host triple at the default CPU baseline. The library and three example binaries (`bench`,
+`tokens`, `tree`) go under `target/pgo/<host>/release/`, with executables in `examples/`.
+Plain `cargo build --release` retains its ordinary profile. No global compiler flags change.
+
+The driver installs the matching `llvm-tools-preview` component through rustup if needed.
+It builds an instrumented `bench` in a fresh temporary directory and runs it with zero
+timed repetitions. The input is the sorted list of top-level `tools/*.py` files.
+The benchmark runs `tokenize` and `parse_checked` to select inputs, then counts tokens.
+Every file must be accepted. The standard library and local application corpus are held
+out for evaluation. Training reads Python source as bytes and never executes it.
+
+The toolchain's `llvm-profdata` merges just that run's counters. A unique absolute profile
+path makes Cargo rebuild with the new profile. The driver checks that the optimized build
+accepts the same files and reports identical totals. `python3.14 tools/pgo/build.py --test`
+also runs the Rust test suite with that profile. Temporary profiles are removed on exit.
+The compiler flags apply only to the release subprocesses. Translation and Lean verification
+continue to use the same Rust sources and proof obligations.
+
+The release workflow runs on a manual dispatch or a `v*` tag. It gates native builds on
+`make check`, then trains, builds and tests separately on macOS ARM64, Linux x86-64,
+Linux ARM64 and Windows x86-64. The workflow retains a tar archive per host in Actions.
+
 ## Speed
 
-`make bench` (not part of `make check`) builds `crates/seedbed_python/examples/bench.rs` in release and
-runs `tools/bench.py`. The example reads every file of the `python3.14` standard library (without
+`make bench` runs `make release` and passes its `bench` executable to `tools/bench.py`.
+`make bench-baseline` runs the same script on a plain release build. Both are separate
+from `make check`. The example reads every file of the `python3.14` standard library (without
 `site-packages`, the list `make corpus-ast` uses) that seedbed accepts, and times each stage over all
 files in one thread, best of 7 runs: `tokenize`, `parse` (given the tokens, tree dropped inside the
 timer), `check` (given the tree) and `tokenize` plus `parse_checked` end to end. File reading is outside
@@ -2209,6 +2236,24 @@ lists from 266,594 to 7,484 and keyword or starred lists from 94,751 to 48,324.
 These counts exclude growth of existing buffers and all other allocation sites.
 The arena held 4,642,458 nodes across the corpus, down from 4,715,813. The
 reachable trees and errors agreed on all 2,011 comparison inputs.
+
+On 2026-12-18, the pinned Rust 1.96.0 release benchmark on Apple Silicon took 330.2 ms
+for `tokenize` plus `parse_checked` with `make bench-baseline` and 271.3 ms with
+`make bench` (17.8% less elapsed time, best of seven). Both accepted 1,863 files.
+
+A separate paired comparison built Seedbed and the parser shared by Ruff and ty
+(`ruff_python_parser` at `68ee7e86ace3`) together with `nightly-2026-11-25`, fat LTO and
+one codegen unit. Both parsers trained on the same 11 Python tools, 83,955 bytes, in
+both orders. No file contents overlapped between training and either evaluation set.
+In each of ten blocks, build order alternated. Each process warmed up both parsers
+and timed two passes per parser in opposite orders. The table gives median process CPU
+time over 20 samples per build. Timings include dropping output and exclude I/O,
+linting and type inference. Seedbed used less CPU with PGO in every pair on both sets.
+
+| Corpus | Seedbed ordinary | Seedbed PGO | Ruff/ty ordinary | Ruff/ty PGO | Gap with PGO |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard library, 1,863 files | 348.07 ms | 276.75 ms | 280.85 ms | 255.74 ms | 8.2% |
+| Local projects, 1,518 files | 122.55 ms | 99.54 ms | 99.92 ms | 90.08 ms | 10.5% |
 
 ## Status
 
