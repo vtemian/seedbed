@@ -14,15 +14,31 @@ pub(crate) fn lex_name(source: &[u8], start: usize) -> Result<usize, LexError> {
     Ok(scan_name(source, start + width))
 }
 
+const CONTINUATION_CLASS: [u8; 256] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1,
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
+];
+
+#[inline]
+fn continuation_class(byte: u8) -> u8 {
+    CONTINUATION_CLASS[usize::from(byte)]
+}
+
 pub(crate) fn scan_name(source: &[u8], start: usize) -> usize {
     let mut pos = start;
     while pos < source.len() {
-        let byte = source[pos];
-        if byte < 0x80 {
-            if is_name_continue(byte) {
-                pos += 1;
-                continue;
-            }
+        let class = continuation_class(source[pos]);
+        if class == 1 {
+            pos += 1;
+            continue;
+        }
+        if class == 0 {
             return pos;
         }
         let width = continue_width(source, pos);
@@ -153,7 +169,20 @@ fn decode_four(source: &[u8], pos: usize, first: u8) -> Option<(u32, usize)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{decode, in_ranges, scan_name};
+    use super::{continuation_class, decode, in_ranges, scan_name};
+    use crate::lexer::cursor::is_name_continue;
+
+    #[test]
+    fn continuation_class_covers_every_byte() {
+        for byte in 0..=u8::MAX {
+            let expected = if byte < 128 {
+                u8::from(is_name_continue(byte))
+            } else {
+                2
+            };
+            assert_eq!(continuation_class(byte), expected, "{byte}");
+        }
+    }
 
     #[test]
     fn scan_name_stops_at_the_first_other_character() {

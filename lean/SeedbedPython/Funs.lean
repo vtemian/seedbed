@@ -26817,13 +26817,13 @@ def lexer.encoding.ascii_block
   else lexer.encoding.ascii_block_loop source pos 0#usize true
 
 /-- [seedbed_python::lexer::name::payload]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 108:0-110:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 124:0-126:1 -/
 def lexer.name.payload (byte : Std.U8) : Result Std.U32 := do
   let i ← lift (core.convert.num.FromU32U8.from byte)
   i - 128#u32
 
 /-- [seedbed_python::lexer::name::is_continuation]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 94:0-96:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 110:0-112:1 -/
 def lexer.name.is_continuation (byte : Std.U8) : Result Bool := do
   if 128#u8 <= byte
   then if byte <= 191#u8
@@ -26832,7 +26832,7 @@ def lexer.name.is_continuation (byte : Std.U8) : Result Bool := do
   else ok false
 
 /-- [seedbed_python::lexer::name::second_in_range]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 98:0-106:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 114:0-122:1 -/
 def lexer.name.second_in_range
   (first : Std.U8) (second : Std.U8) : Result Bool := do
   match first with
@@ -26863,7 +26863,7 @@ def lexer.name.second_in_range
   | _ => lexer.name.is_continuation second
 
 /-- [seedbed_python::lexer::name::decode_four]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 134:0-152:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 150:0-168:1 -/
 def lexer.name.decode_four
   (source : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
   Result (Option (Std.U32 × Std.Usize))
@@ -26900,7 +26900,7 @@ def lexer.name.decode_four
   else ok none
 
 /-- [seedbed_python::lexer::name::decode_three]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 121:0-132:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 137:0-148:1 -/
 def lexer.name.decode_three
   (source : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
   Result (Option (Std.U32 × Std.Usize))
@@ -26928,7 +26928,7 @@ def lexer.name.decode_three
   else ok none
 
 /-- [seedbed_python::lexer::name::decode_two]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 112:0-119:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 128:0-135:1 -/
 def lexer.name.decode_two
   (source : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
   Result (Option (Std.U32 × Std.Usize))
@@ -26947,7 +26947,7 @@ def lexer.name.decode_two
   else ok none
 
 /-- [seedbed_python::lexer::name::decode]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 84:0-92:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 100:0-108:1 -/
 def lexer.name.decode
   (source : Slice Std.U8) (pos : Std.Usize) :
   Result (Option (Std.U32 × Std.Usize))
@@ -29398,7 +29398,7 @@ def lexer.xid.xid_start
             else ok (Array.to_slice lexer.xid.XID_START_6)
 
 /-- [seedbed_python::lexer::name::in_ranges]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 70:4-82:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 86:4-98:1 -/
 @[rust_loop]
 def lexer.name.in_ranges_loop
   (ranges : Slice (Std.U32 × Std.U32)) (code : Std.U32) (low : Std.Usize)
@@ -29423,14 +29423,14 @@ def lexer.name.in_ranges_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::name::in_ranges]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 67:0-82:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 83:0-98:1 -/
 def lexer.name.in_ranges
   (ranges : Slice (Std.U32 × Std.U32)) (code : Std.U32) : Result Bool := do
   let high := Slice.len ranges
   lexer.name.in_ranges_loop ranges code 0#usize high
 
 /-- [seedbed_python::lexer::name::start_width]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 37:0-50:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 53:0-66:1 -/
 def lexer.name.start_width
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   let byte ← Slice.index_usize source pos
@@ -29811,7 +29811,7 @@ def lexer.xid.xid_continue
               else ok (Array.to_slice lexer.xid.XID_CONTINUE_7)
 
 /-- [seedbed_python::lexer::name::continue_width]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 52:0-65:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 68:0-81:1 -/
 def lexer.name.continue_width
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   let byte ← Slice.index_usize source pos
@@ -29831,33 +29831,68 @@ def lexer.name.continue_width
       then ok width
       else ok 0#usize
 
+/-- [seedbed_python::lexer::name::CONTINUATION_CLASS]
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 17:0-26:2 -/
+@[global_simps, irreducible]
+def lexer.name.CONTINUATION_CLASS : Array Std.U8 256#usize :=
+  Array.make 256#usize [
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8,
+    1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 0#u8, 0#u8,
+    0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8,
+    1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8,
+    1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 0#u8, 0#u8, 0#u8, 0#u8, 1#u8,
+    0#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8,
+    1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8, 1#u8,
+    1#u8, 1#u8, 1#u8, 0#u8, 0#u8, 0#u8, 0#u8, 0#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8, 2#u8,
+    2#u8, 2#u8, 2#u8, 2#u8
+    ]
+
+/-- [seedbed_python::lexer::name::continuation_class]:
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 29:0-31:1 -/
+def lexer.name.continuation_class (byte : Std.U8) : Result Std.U8 := do
+  let i ← lift (core.convert.num.FromUsizeU8.from byte)
+  Array.index_usize lexer.name.CONTINUATION_CLASS i
+
 /-- [seedbed_python::lexer::name::scan_name]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 19:4-35:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 35:4-51:1 -/
 @[rust_loop]
 def lexer.name.scan_name_loop
   (source : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   let i := Slice.len source
   if pos < i
   then
-    let byte ← Slice.index_usize source pos
-    if byte < 128#u8
-    then
-      let b ← lexer.cursor.is_name_continue byte
-      if b
-      then let pos1 ← pos + 1#usize
-           lexer.name.scan_name_loop source pos1
-      else ok pos
+    let i1 ← Slice.index_usize source pos
+    let «class» ← lexer.name.continuation_class i1
+    if «class» = 1#u8
+    then let pos1 ← pos + 1#usize
+         lexer.name.scan_name_loop source pos1
     else
-      let width ← lexer.name.continue_width source pos
-      if width = 0#usize
+      if «class» = 0#u8
       then ok pos
-      else let pos1 ← pos + width
-           lexer.name.scan_name_loop source pos1
+      else
+        let width ← lexer.name.continue_width source pos
+        if width = 0#usize
+        then ok pos
+        else let pos1 ← pos + width
+             lexer.name.scan_name_loop source pos1
   else ok pos
 partial_fixpoint
 
 /-- [seedbed_python::lexer::name::scan_name]:
-    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 17:0-35:1 -/
+    Source: 'crates/seedbed_python/src/lexer/name.rs', lines 33:0-51:1 -/
 @[reducible]
 def lexer.name.scan_name
   (source : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do

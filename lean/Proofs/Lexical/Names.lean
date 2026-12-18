@@ -9,17 +9,9 @@ open Aeneas Aeneas.Std Result
 
 namespace Spec.Lexical
 
-theorem name_start_low (c : Nat) (h : c < 128) :
-    name_start c = (between 'a' 'z' c || between 'A' 'Z' c || is '_' c) := by
-  simp [name_start, Nat.not_le.2 h]
-
 theorem name_start_high (c : Nat) (h : 128 ≤ c) : name_start c = xid_start c := by
   simp [name_start, between, is, h, show ¬ c ≤ 122 by scalar_tac, show ¬ c ≤ 90 by scalar_tac,
     show c ≠ 95 by scalar_tac]
-
-theorem name_continue_low (c : Nat) (h : c < 128) :
-    name_continue c = (name_start c || between '0' '9' c) := by
-  simp [name_continue, Nat.not_le.2 h]
 
 theorem name_continue_high (c : Nat) (h : 128 ≤ c) : name_continue c = xid_continue c := by
   have hd : between '0' '9' c = false := by
@@ -29,9 +21,6 @@ theorem name_continue_high (c : Nat) (h : 128 ≤ c) : name_continue c = xid_con
   · rfl
   · rw [xid_continue_of_start c hs]
     rfl
-
-theorem digit_eq (x : Nat) : between '0' '9' x = decide (48 ≤ x ∧ x ≤ 57) := by
-  simp [between]
 
 theorem decode_high (w : List Nat) (c n : Nat) (h : decode w = some (c, n))
     (hw : 0x80 ≤ w.getD 0 0) : 0x80 ≤ c := by
@@ -65,52 +54,6 @@ theorem specSrc_drop_end (source : Slice U8) (pos : Nat) (h : source.length ≤ 
   apply List.drop_eq_nil_of_le
   simp only [specSrc, List.length_map]
   scalar_tac
-
-theorem is_name_start_eq (byte : U8) :
-    cursor.is_name_start byte ⦃ b => b = (Spec.Lexical.between 'a' 'z' byte.val ||
-      Spec.Lexical.between 'A' 'Z' byte.val || Spec.Lexical.is '_' byte.val) ⦄ := by
-  unfold cursor.is_name_start
-  generalize hx : byte.val = x
-  repeat' split
-  all_goals simp only [WP.spec_ok]
-  all_goals first
-    | (have h95 : x = 95 := by
-         subst hx
-         rfl
-       subst h95
-       decide)
-    | (rename_i hne
-       have : x ≠ 95 := fun h => hne (UScalar.eq_of_val_eq (hx.trans h))
-       simp [Spec.Lexical.between, Spec.Lexical.is]
-       scalar_tac)
-    | (simp [Spec.Lexical.between, Spec.Lexical.is]
-       scalar_tac)
-
-theorem is_name_continue_eq (byte : U8) :
-    cursor.is_name_continue byte ⦃ b => b = (Spec.Lexical.between 'a' 'z' byte.val ||
-      Spec.Lexical.between 'A' 'Z' byte.val || Spec.Lexical.is '_' byte.val ||
-      Spec.Lexical.between '0' '9' byte.val) ⦄ := by
-  unfold cursor.is_name_continue
-  step with is_name_start_eq as ⟨b, hb⟩
-  split
-  · simp only [WP.spec_ok]
-    rw [← hb, ‹b = true›]
-    rfl
-  · have hb' : b = false := by simpa using ‹¬ b = true›
-    rw [← hb, hb', Bool.false_or, Spec.Lexical.digit_eq]
-    clear hb
-    unfold cursor.is_digit
-    split
-    · split
-      · rw [WP.spec_ok]
-        rw [eq_comm, decide_eq_true_iff]
-        constructor <;> scalar_tac
-      · rw [WP.spec_ok]
-        rw [eq_comm, decide_eq_false_iff_not]
-        scalar_tac
-    · rw [WP.spec_ok]
-      rw [eq_comm, decide_eq_false_iff_not]
-      scalar_tac
 
 theorem from_bool_val (b : Bool) :
     (core.convert.num.FromUsizeBool.from b).val = if b then 1 else 0 := by

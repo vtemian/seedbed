@@ -146,9 +146,8 @@ belong to a later file of the table).
   tokens. This caps the initial allocation for large strings and comments. The vector grows
   as needed. `token_capacity_spec` proves the bound on the requested initial capacity.
 - `lex_token` scans for a string prefix only when the first byte can start one. A plain quote
-  starts a string immediately. Inside a name, ASCII bytes use `is_name_continue` directly and
-  other bytes use the UTF-8 decoder and XID tables. Only names of 2 through 8 bytes can be hard
-  keywords. `name_kind_outside` checks that bound against the keyword list.
+  starts a string immediately. Only names of 2 through 8 bytes can be hard keywords.
+  `name_kind_outside` checks that bound against the keyword list.
 - A token is `kind` and `range`, never text. Names, numbers and string contents are read
   from the source through the range when needed.
 - Token kinds follow CPython's `Grammar/Tokens` names: `Lpar`, `Rpar`, `Lsqb`, `Rsqb`, `Lbrace`.
@@ -164,15 +163,17 @@ belong to a later file of the table).
   `is` (`1if x else 2`, `[1for y in z]`). Every number error is `UnexpectedByte`, at the
   offending byte, or at the start of the number for a leading zero (`012`).
 - A `Name` starts with an `XID_Start` character or `_` and continues with `XID_Continue`
-  characters. Outside ASCII the bytes are decoded as UTF-8 by hand in `lexer/name.rs`; a byte that
+  characters. `CONTINUATION_CLASS` maps each byte to 0 (stop), 1 (consume one ASCII byte), or 2 (decode
+  and check Unicode). `Proofs/Lexical/NameClass.lean` checks all 256 entries against the
+  lexical specification. Outside ASCII the bytes are decoded as UTF-8 by hand in `lexer/name.rs`. A byte that
   does not start a valid sequence (a stray continuation byte, an overlong form, a surrogate, a code
   point above U+10FFFF, a cut-off sequence) or a character that cannot start a name (`€`, U+00A0,
   `·`, a combining mark) is `UnexpectedByte` at its first byte. The character classes are sorted,
   merged code point ranges in `lexer/xid.rs`, which `tools/gen_xid.py` writes from Python 3.14's
   own `str.isidentifier` on `ch` and on `"a" + ch`, so `Other_ID_Start` (`℘`, `℮`) and
-  `Other_ID_Continue` (`·`) are included. Lean cannot elaborate an array literal of more than
-  about 120 elements (`Array.make` proves its length with `simp`, which hits the recursion limit),
-  so each table is split into constants of 100 ranges, and a generated `if` chain picks the one
+  `Other_ID_Continue` (`·`) are included. To keep the `Array.make` length proofs for the XID
+  tables within Lean's recursion limit, each table is split into constants of 100 ranges.
+  A generated `if` chain picks the one
   constant whose ranges can hold the code point before the binary search. Keywords are looked up
   on the whole name, so `ifé` is a `Name`. After a number, only an ASCII name character is an
   error, as in `verify_end_of_number`: a byte at or above `0x80` ends the number and starts the

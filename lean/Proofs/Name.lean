@@ -1,6 +1,7 @@
 import Aeneas
 import SeedbedPython.Funs
 import Proofs.Cursor
+import Proofs.Lexical.NameClass
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.lexer.name
@@ -261,13 +262,15 @@ theorem scan_name_loop_step (source : Slice U8) (pos : Usize) :
   · have hi : Slice.index_usize source pos = ok (source.val[pos.val]'(by scalar_tac)) := by
       unfold Slice.index_usize
       simp [show pos.val < source.val.length by scalar_tac]
-    simp only [continue_width, hi, bind_ok]
-    split
-    · simp only [Aeneas.Std.bind_assoc, bind_ok]
-      congr 1
-      funext b
-      cases b <;> rfl
-    · rfl
+    simp only [continue_width, hi, bind_ok, continuation_class_eq, continuationClass]
+    generalize source.val[pos.val]'(by scalar_tac) = byte
+    by_cases hb : byte < 128#u8
+    · have hlt : byte.val < 128 := by scalar_tac
+      simp only [hb, hlt, ↓reduceIte, ascii_continue_eq byte hlt, bind_ok]
+      cases Spec.Lexical.name_continue byte.val <;> rfl
+    · have hge : ¬ byte.val < 128 := by scalar_tac
+      simp only [hb, hge, ↓reduceIte]
+      rfl
   · rfl
 
 @[step]
