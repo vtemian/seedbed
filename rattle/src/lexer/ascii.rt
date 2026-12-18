@@ -2,8 +2,8 @@
 
 ghost { from native.List use get_or };
 ghost { from Rattle.core.specs.Text.Char use is_ascii_alphabetic, is_ascii_alphanumeric, is_ascii_digit };
-ghost { from Rattle.core.specs.Text.Str use IsAscii };
-ghost { from Rattle.core.specs.Sequences.Search use HasAny };
+
+pub(super) const ASCII_BLOCK_WIDTH: usize = 32;
 
 #[total]
 pub(crate) fn byte_at(source: &[u8], pos: usize) -> u8
@@ -41,8 +41,18 @@ pub(crate) fn is_line_end(byte: u8) -> bool
 }
 
 #[total]
-pub(super) fn valid_block(block: &[u8]) -> bool
-    ensures { (result ≡ true) ↔ (length block.now ≡ 32) × IsAscii block.now × ¬ (HasAny (λ b. eqb b 0) block.now) }
+fn valid_block(block: &[u8]) -> bool
+    ensures { (result ≡ true) ↔ specs.ValidBlock block.now }
 {
-    block.len() == 32 && block.is_ascii() && !block.contains(&0)
+    block.len() == ASCII_BLOCK_WIDTH && block.is_ascii() && !block.contains(&0)
+}
+
+#[total]
+pub(super) fn ascii_block(source: &[u8], pos: usize) -> bool
+    ensures { (result ≡ true) ↔ specs.BlockAt source.now pos }
+{
+    if pos > source.len() || source.len() - pos < ASCII_BLOCK_WIDTH {
+        return false;
+    }
+    valid_block(&source[pos..pos + ASCII_BLOCK_WIDTH])
 }

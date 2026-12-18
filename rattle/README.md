@@ -50,7 +50,10 @@ offsets and error values have the same public interface as in the Rust reference
 The library uses Rattle's Rust dialect for indexed loops and plain Rattle for
 the ASCII helpers. The contracts in `src/lexer/ascii.rt` specify the character
 classes, zero past the end of a slice, and the exact predicate for a 32-byte
-block. The tests vary every byte in every position and check short tails.
+block. In `specs/Lib.antt`, `ascii_block_iff` proves that this predicate holds
+exactly when at least 32 bytes remain at the given position and each
+of the next 32 bytes lies in `1..=127`. The tests vary every byte in every
+position and check short tails.
 
 Run `python3.14 tools/gen_rattle.py --check` from the repository root to
 check the generated files without writing them. Omit `--check` to refresh
