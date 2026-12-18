@@ -137,6 +137,27 @@ mod tests {
     }
 
     #[test]
+    fn ordinary_parameters_share_their_prefix() {
+        let rule = parameter(ParameterRule::Parameters);
+        let Some(found) = run("a, b: T, c,", rule) else {
+            panic!("expected parameters");
+        };
+        let args = found
+            .tree
+            .nodes
+            .iter()
+            .filter(|node| matches!(node.kind, NodeKind::Arg(_)))
+            .count();
+        assert_eq!(args, 3);
+        shape(
+            rule,
+            "a, b=1/2, *, c",
+            14,
+            "0..14 posonly=[] args=[0..1,3..4] vararg=- kwonly=[13..14] kw_defaults=[-] kwarg=- defaults=[5..8]",
+        );
+    }
+
+    #[test]
     fn parameters_alternatives() {
         let rule = parameter(ParameterRule::Parameters);
         shape(

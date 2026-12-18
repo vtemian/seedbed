@@ -74,6 +74,53 @@ pub(super) fn parse_parameters(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
+    parameters_body(source, state, pos, budget)
+}
+
+fn parameters_body(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+    if budget <= 64 {
+        return parameters_full(source, state, pos, budget);
+    }
+    let inner = budget - 1;
+    let empty = Sequence {
+        items: Vec::new(),
+        end: pos,
+    };
+    let plain = repeat_param_no_default(source, state, inner, empty)?;
+    if at(state, plain.end, TokenKind::Slash) {
+        return parameters_full(source, state, pos, budget);
+    }
+    let empty = PairSequence {
+        items: Vec::new(),
+        end: plain.end,
+    };
+    let defaulted = repeat_param_with_default(source, state, inner, empty)?;
+    if defaulted.end == pos || at(state, defaulted.end, TokenKind::Slash) {
+        return parameters_full(source, state, pos, budget);
+    }
+    shared_end(source, state, pos, budget, (plain, defaulted))
+}
+
+fn shared_end(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    prefix: (Sequence, PairSequence),
+) -> Step<NodeId> {
+    let (plain, defaulted) = prefix;
+    let star = optional_star_etc(source, state, defaulted.end, budget)?;
+    let parts = ArgumentParts {
+        slash_without_default: Vec::new(),
+        slash_with_default: None,
+        plain_names: plain.items,
+        names_with_default: defaulted.items,
+        star_etc: star.star_etc,
+    };
+    finish_parameters(state, parts, pos, star.end)
+}
+
+fn parameters_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
     let found = slash_no_default_parameters(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));

@@ -411,6 +411,34 @@ theorem star_def_parameters_total (toks : alloc.vec.Vec token.Token) (b : Usize)
   unfold parameter.star_parameters
   auto_szp
 
+@[step]
+theorem shared_end_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (src : Slice U8) (s : Parser) (pos : Usize) (plain : Sequence) (defaulted : parameter.PairSequence)
+    (hg : Good toks s) (hr : Room toks) (he : defaulted.«end».val ≤ toks.val.length)
+    (hs : plain.items.val.length + defaulted.items.val.length + pos.val ≤ defaulted.«end».val) :
+    parameter.shared_end src s pos b (plain, defaulted) ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold parameter.shared_end
+  auto_szp
+
+@[step]
+theorem parameters_full_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (src : Slice U8) (s : Parser) (pos : Usize) (hg : Good toks s) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    parameter.parameters_full src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold parameter.parameters_full
+  auto_szp
+
+@[step]
+theorem parameters_body_total (toks : alloc.vec.Vec token.Token) (b : Usize)
+    (src : Slice U8) (s : Parser) (pos : Usize) (hg : Good toks s) (hr : Room toks)
+    (hp : pos.val ≤ toks.val.length) :
+    parameter.parameters_body src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+      HitOk toks pos s' r ⦄ := by
+  unfold parameter.parameters_body
+  auto_szp
+
 theorem parse_parameters_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8)
     (s : Parser) (pos : Usize) (hg : Good toks s) (hr : Room toks)
     (hp : pos.val ≤ toks.val.length) :
