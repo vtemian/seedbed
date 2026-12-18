@@ -1431,11 +1431,13 @@ mod tests {
 
     #[test]
     fn single_string_keeps_adjacent_parts_and_depth_checks() {
-        for (text, end) in [
-            ("'a'", 1),
-            ("b'a' b'b'", 2),
-            ("'a' f'b'", 4),
-            ("'a' t'b'", 1),
+        for (text, end, single) in [
+            ("'a'", 1, true),
+            ("b'a' b'b'", 2, false),
+            ("'a' f'b'", 4, false),
+            ("'a' t'b'", 1, true),
+            ("f'a'", 3, false),
+            ("t'a'", 3, false),
         ] {
             let source = text.as_bytes();
             let Ok(tokens) = tokenize(source) else {
@@ -1443,13 +1445,22 @@ mod tests {
             };
             let run = |budget| {
                 let mut state = start_parser(&tokens)?;
-                super::string::parse_strings(source, &mut state, 0, budget)
+                let hit = super::string::parse_strings(source, &mut state, 0, budget)?;
+                let entry = memo_get(&state, 0, Memoized::Strings);
+                assert_eq!(
+                    matches!(entry, Memo::Unknown),
+                    single && budget > 33,
+                    "{text} with budget {budget}"
+                );
+                Ok(hit)
             };
             assert!(matches!(run(1), Err(ParseError::TooDeep { offset: 0 })));
-            assert!(
-                matches!(run(MAX_DEPTH), Ok(Some(hit)) if hit.end == end),
-                "{text}"
-            );
+            for budget in [33, 34, MAX_DEPTH] {
+                assert!(
+                    matches!(run(budget), Ok(Some(hit)) if hit.end == end),
+                    "{text}"
+                );
+            }
         }
     }
 

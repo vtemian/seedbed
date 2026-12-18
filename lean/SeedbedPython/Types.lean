@@ -750,7 +750,7 @@ structure parser.string.Field where
   format : Option tree.NodeId
 
 /-- [seedbed_python::parser::string::Template]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1094:0-1099:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 1097:0-1102:1 -/
 structure parser.string.Template where
   field : parser.string.Field
   text : text.TextRange
@@ -758,7 +758,7 @@ structure parser.string.Template where
   close : Std.Usize
 
 /-- [seedbed_python::parser::string::PairScan]
-    Source: 'crates/seedbed_python/src/parser/string.rs', lines 580:0-584:1 -/
+    Source: 'crates/seedbed_python/src/parser/string.rs', lines 583:0-587:1 -/
 structure parser.string.PairScan where
   index : Std.Usize
   named : Bool

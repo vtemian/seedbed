@@ -425,6 +425,9 @@ pub(super) fn parse_strings(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
+    if budget > 32 && single_string(state, pos) {
+        return parse_string(source, state, pos, budget);
+    }
     memoized(source, state, pos, budget, Memoized::Strings)
 }
 

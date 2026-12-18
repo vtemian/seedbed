@@ -397,7 +397,9 @@ belong to a later file of the table).
   `tstring_replacement_field`, `tstring_full_format_spec`, `tstring_format_spec`,
   `tstring_format_spec_replacement_field`); `strings`' third alternative repeats `tstring` and
   calls `_PyPegen_concatenate_tstrings` (`template_strings`, `concatenate_tstrings`). `strings`
-  memoises the complete run, including any repeated `tstring` calls. A replacement field of a
+  memoises the complete run, including any repeated `tstring` calls. With more than 32 units
+  left after descending, a single plain string goes directly to `parse_string`. An adjacent
+  plain string or f-string still requires the full run. A replacement field of a
   t-string is an `Interpolation` node (`value`, `str` the range of the expression text, from after the `{` to the end of the last token of the
   expression, or to just after the last backslash continuation (outside a comment) between that token and the
   token that ends the expression (`=`'s successor, `!`, `:` or `}`), `=` included then, as CPython does,

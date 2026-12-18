@@ -670,7 +670,7 @@ theorem parse_strings_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr :
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
     string.parse_strings src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold string.parse_strings
+  unfold string.parse_strings string.single_string
   step as ⟨r, hr0⟩
   cases r with
   | Ok v =>

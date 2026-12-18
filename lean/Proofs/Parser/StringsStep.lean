@@ -1,3 +1,4 @@
+import Proofs.Parser.CachedArgument
 import Proofs.Parser.SingleString
 open Aeneas Aeneas.Std Result
 
@@ -163,9 +164,16 @@ theorem strings_raw_step (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec token
       (strings_chain src toks pos.val) hg hml hm hms
       (strings_full_alt h32 toks src seeds hr x pos he hfit hp hF hS hT)
 
-theorem parse_strings_eq : string.parse_strings = viaDescend (memoBody .Strings) := by
+def stringsBody : RuleFn := fun src s pos x => do
+  if x > 32#usize then
+    let single ← string.single_string s pos
+    if single then string.parse_string src s pos x
+    else memoBody .Strings src s pos x
+  else memoBody .Strings src s pos x
+
+theorem parse_strings_eq : string.parse_strings = viaDescend stringsBody := by
   funext src s pos x
-  unfold string.parse_strings viaDescend memoBody
+  unfold string.parse_strings viaDescend stringsBody memoBody
   rfl
 
 theorem strings_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
@@ -180,7 +188,22 @@ theorem parse_strings_step (h32 : U32.max < Usize.max) (toks : alloc.vec.Vec tok
     (hT : ∀ c, c.val + 1 = b.val → RuleSpec toks src .tstring string.parse_tstring c) :
     RuleSpec toks src .strings string.parse_strings b := by
   rw [parse_strings_eq]
-  exact memo_rule_step toks src .Strings string.strings_raw strings_dispatch_eq b
-    (fun c hc => strings_raw_step h32 toks src hr c (hF c hc) (hS c hc) (hT c hc))
+  refine desc_rule_step toks src .strings stringsBody b ?_
+  intro c hc
+  have raw := strings_raw_step h32 toks src hr c (hF c hc) (hS c hc) (hT c hc)
+  have memo := memoized_spec toks src .Strings string.strings_raw strings_dispatch_eq c raw
+  intro seeds s pos he hfit hg hp hml hm hms
+  have cached := memo seeds s pos he hfit hg hp hml hm hms
+  unfold stringsBody
+  split
+  · obtain ⟨single, hs, _⟩ := result_witness (SingleLiteral.guard toks s pos hg hr)
+    rw [hs, bind_ok]
+    cases single
+    · exact cached
+    · have h := raw seeds s pos he hfit hg hp hml hm hms
+      unfold string.strings_raw at h
+      rw [hs, bind_ok] at h
+      exact h
+  · exact cached
 
 end seedbed_python.parser
