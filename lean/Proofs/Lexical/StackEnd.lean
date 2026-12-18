@@ -1,6 +1,7 @@
 import Proofs.Lexical.StackText
 import Proofs.Encoding
 import Proofs.Indentation
+import Proofs.TokenCapacity
 open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Stacks
@@ -132,8 +133,9 @@ theorem stack_inv_empty (st : Lexer) (h0 : st.depth.val = 0) (hl : st.context_le
 
 theorem start_state_stack (source : Slice U8) :
     start_state source ⦃ r => ∀ st, r = .Ok st → StackInv st ∧ stack st = [] ⦄ := by
-  unfold start_state
+  unfold start_state alloc.vec.Vec.with_capacity
   step
+  step with token_capacity_spec
   step with encoding.has_byte_order_mark_spec as ⟨b, hb⟩
   have hw : encoding.BYTE_ORDER_MARK_WIDTH.val = 3 := by simp [encoding.BYTE_ORDER_MARK_WIDTH]
   split

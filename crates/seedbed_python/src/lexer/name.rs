@@ -17,6 +17,14 @@ pub(crate) fn lex_name(source: &[u8], start: usize) -> Result<usize, LexError> {
 pub(crate) fn scan_name(source: &[u8], start: usize) -> usize {
     let mut pos = start;
     while pos < source.len() {
+        let byte = source[pos];
+        if byte < 0x80 {
+            if is_name_continue(byte) {
+                pos += 1;
+                continue;
+            }
+            return pos;
+        }
         let width = continue_width(source, pos);
         if width == 0 {
             return pos;
@@ -150,6 +158,7 @@ mod tests {
     #[test]
     fn scan_name_stops_at_the_first_other_character() {
         assert_eq!(scan_name(b"ab_1 = 2", 0), 4);
+        assert_eq!(scan_name("aé_1𝑥Z!".as_bytes(), 0), 10);
         assert_eq!(scan_name("aé€".as_bytes(), 0), 3);
         assert_eq!(scan_name("a\u{a0}".as_bytes(), 0), 1);
         assert_eq!(scan_name(b"a\xc3", 0), 1);

@@ -246,11 +246,34 @@ theorem continue_width_spec (source : Slice U8) (pos : Usize) (hp : pos.val < so
       step as ⟨b⟩
       exact table_width source pos code w ho b
 
+theorem scan_name_loop_step (source : Slice U8) (pos : Usize) :
+    scan_name_loop source pos = (do
+      if pos < source.len then
+        let width ← continue_width source pos
+        if width = 0#usize then ok pos
+        else
+          let pos1 ← pos + width
+          scan_name_loop source pos1
+      else ok pos) := by
+  conv_lhs => unfold scan_name_loop
+  dsimp only
+  split
+  · have hi : Slice.index_usize source pos = ok (source.val[pos.val]'(by scalar_tac)) := by
+      unfold Slice.index_usize
+      simp [show pos.val < source.val.length by scalar_tac]
+    simp only [continue_width, hi, bind_ok]
+    split
+    · simp only [Aeneas.Std.bind_assoc, bind_ok]
+      congr 1
+      funext b
+      cases b <;> rfl
+    · rfl
+  · rfl
+
 @[step]
 theorem scan_name_loop_spec (source : Slice U8) (pos : Usize) (h : pos.val ≤ source.length) :
     scan_name_loop source pos ⦃ r => pos.val ≤ r.val ∧ r.val ≤ source.length ⦄ := by
-  unfold scan_name_loop
-  dsimp only
+  rw [scan_name_loop_step]
   split
   · step as ⟨w, hw⟩
     split

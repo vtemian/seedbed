@@ -111,6 +111,12 @@ theorem keyword_spec (source : Slice U8) (start e : Usize)
     (h1 : start.val < e.val) (h2 : e.val ≤ source.length) :
     keyword source start e ⦃ _ => True ⦄ := by
   unfold keyword
+  step as ⟨len, hlen⟩
+  split
+  case isFalse => simp
+  split
+  case isFalse => simp
+  simp only [bind_ok, ↓reduceIte]
   step as ⟨b, hb⟩
   split
   all_goals step*

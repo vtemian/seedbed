@@ -1,6 +1,9 @@
 use crate::token::TokenKind;
 
 pub(crate) fn keyword(source: &[u8], start: usize, end: usize) -> TokenKind {
+    if !matches!(end - start, 2..=8) {
+        return TokenKind::Name;
+    }
     match source[start] {
         b'F' => one(source, start, end, b"False", TokenKind::KwFalse),
         b'N' => one(source, start, end, b"None", TokenKind::KwNone),

@@ -23,7 +23,7 @@ use interpolated_string::{
 use keywords::keyword;
 use name::{lex_name, starts_name};
 use number::{lex_number, starts_number};
-use string::{interpolation, is_quote, lex_string, scan_prefix};
+use string::{interpolation, is_quote, lex_string, prefix_letter, scan_prefix};
 
 const MAX_BRACKETS: usize = 200;
 
@@ -50,6 +50,11 @@ pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError> {
     finish(source, state)
 }
 
+fn token_capacity(len: usize) -> usize {
+    let estimate = len / 4;
+    if estimate > 65_536 { 65_536 } else { estimate }
+}
+
 fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
     let mut state = Lexer {
         pos: 0,
@@ -62,7 +67,7 @@ fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
         brackets: Vec::new(),
         contexts: Vec::new(),
         context_levels: 0,
-        tokens: Vec::new(),
+        tokens: Vec::with_capacity(token_capacity(source.len())),
     };
     if !has_byte_order_mark(source) {
         check_declaration(source, 0, false)?;
@@ -121,14 +126,19 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
 fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
     let start = state.pos;
     let byte = source[start];
-    let (quote_at, prefix) = scan_prefix(source, start);
-    if is_quote(byte_at(source, quote_at)) {
-        return lex_quoted(source, state, quote_at, prefix);
-    }
     if starts_name(byte) {
+        if prefix_letter(byte) != 0 {
+            let (quote_at, prefix) = scan_prefix(source, start);
+            if is_quote(byte_at(source, quote_at)) {
+                return lex_quoted(source, state, quote_at, prefix);
+            }
+        }
         let end = lex_name(source, start)?;
         emit(state, keyword(source, start, end), end);
         return Ok(());
+    }
+    if is_quote(byte) {
+        return lex_quoted(source, state, start, 0);
     }
     if starts_number(source, start) {
         let end = lex_number(source, start)?;
@@ -1143,6 +1153,13 @@ mod tests {
     fn prefix_letters_without_a_quote_are_a_name() {
         for source in ["rb", "ub", "bru", "f", "rf", "b_", "bé"] {
             assert_eq!(lex(source), one_name(source), "{source}");
+        }
+    }
+
+    #[test]
+    fn a_prefix_inside_a_name_does_not_start_a_string() {
+        for source in ["xf''", "éR''", "_t''", "rβf''", "True_b''"] {
+            assert_eq!(kinds(source), "Name String Newline EndOfFile", "{source}");
         }
     }
 

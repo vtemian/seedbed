@@ -205,8 +205,7 @@ theorem scan_name_loop_eq (source : Slice U8) (pos : Usize) :
     scan_name_loop source pos ⦃ r => r.val = pos.val +
       (((Spec.Lexical.characters ((specSrc source).drop pos.val)).takeWhile
         (fun q => Spec.Lexical.name_continue q.1)).map Prod.snd).sum ⦄ := by
-  unfold scan_name_loop
-  dsimp only
+  rw [scan_name_loop_step]
   split
   · rename_i hlt
     step with continue_width_eq source pos hlt as ⟨w, hw⟩

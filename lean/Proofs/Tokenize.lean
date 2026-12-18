@@ -9,6 +9,7 @@ import Proofs.String
 import Proofs.InterpolatedString
 import Proofs.Indentation
 import Proofs.Encoding
+import Proofs.TokenCapacity
 open Aeneas Aeneas.Std Result
 open seedbed_python.lexer.interpolated_string (Quoted)
 open seedbed_python.lexer.cursor (Blank blank_trans blank_empty)
@@ -643,33 +644,41 @@ theorem lex_token_spec (source : Slice U8) (state : Lexer)
   obtain ⟨_, _, _, _, _⟩ := hi'
   unfold lex_token
   step as ⟨byte, hbyte⟩
-  step with string.scan_prefix_spec source state.pos (by scalar_tac) as ⟨quote_at, pf, hpr1, hpr2⟩
-  step with cursor.byte_at_val_spec as ⟨qb, hqb1, hqb2⟩
-  step with string.is_quote_spec as ⟨isq, hisq⟩
+  step with name.starts_name_spec byte
   split
-  · next hq =>
-    have hq0 := hisq hq
-    have hqa : quote_at.val < source.length := by
-      rcases Nat.lt_or_ge quote_at.val source.length with g | g
-      · exact g
-      · exact absurd (hqb2 g) hq0
-    exact lex_quoted_spec source state quote_at pf hsize hi hpr1 hqa
-      (by rw [← hqb1 hqa]; exact hq0)
-  step
-  split
-  · step with name.lex_name_spec source state.pos hp as ⟨r, hr⟩
-    rcases r with e | err
-    · obtain ⟨h1, h2⟩ := hr e rfl
-      step as ⟨cf, hcf⟩
-      subst hcf
-      step with keywords.keyword_spec source state.pos e (by scalar_tac) h2 as ⟨tk⟩
-      step with emit_inv source state state _ e hsize hi rfl rfl rfl rfl rfl (Nat.le_succ _)
-        h1 h2 as ⟨st, s1, s2⟩
-      exact ⟨s1, s2⟩
-    · step as ⟨cf, hcf⟩
-      subst hcf
-      simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-  · step with number.starts_number_spec source state.pos hp
+  · step with string.prefix_letter_spec byte
+    split
+    step with string.scan_prefix_spec source state.pos (by scalar_tac) as ⟨quote_at, pf, hpr1, hpr2⟩
+    step with cursor.byte_at_val_spec as ⟨qb, hqb1, hqb2⟩
+    step with string.is_quote_spec as ⟨isq, hisq⟩
+    split
+    · next hq =>
+      have hq0 := hisq hq
+      have hqa : quote_at.val < source.length := by
+        rcases Nat.lt_or_ge quote_at.val source.length with g | g
+        · exact g
+        · exact absurd (hqb2 g) hq0
+      exact lex_quoted_spec source state quote_at pf hsize hi hpr1 hqa
+        (by rw [← hqb1 hqa]; exact hq0)
+    all_goals
+      step with name.lex_name_spec source state.pos hp as ⟨r, hr⟩
+      rcases r with e | err
+      · obtain ⟨h1, h2⟩ := hr e rfl
+        step as ⟨cf, hcf⟩
+        subst hcf
+        step with keywords.keyword_spec source state.pos e (by scalar_tac) h2 as ⟨tk⟩
+        step with emit_inv source state state _ e hsize hi rfl rfl rfl rfl rfl (Nat.le_succ _)
+          h1 h2 as ⟨st, s1, s2⟩
+        exact ⟨s1, s2⟩
+      · step as ⟨cf, hcf⟩
+        subst hcf
+        simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+  · step with string.is_quote_spec as ⟨isq, hisq⟩
+    split
+    · next hq =>
+      exact lex_quoted_spec source state state.pos 0#u8 hsize hi (Nat.le_refl _) hp
+        (by rw [cursor.getElem!_of_lt _ _ (by scalar_tac), ← hbyte]; exact hisq hq)
+    step with number.starts_number_spec source state.pos hp
     split
     · step with number.lex_number_spec source state.pos hp as ⟨r, hr⟩
       rcases r with e | err
@@ -1137,8 +1146,9 @@ theorem start_state_spec (source : Slice U8) :
     start_state source ⦃ r => match r with
       | .Ok st => Inv source st
       | .Err _ => True ⦄ := by
-  unfold start_state
+  unfold start_state alloc.vec.Vec.with_capacity
   step as ⟨c, hc1, hc2⟩
+  step with token_capacity_spec
   step with encoding.has_byte_order_mark_spec as ⟨ b, hb ⟩
   have hw : encoding.BYTE_ORDER_MARK_WIDTH.val = 3 := by simp [encoding.BYTE_ORDER_MARK_WIDTH]
   split

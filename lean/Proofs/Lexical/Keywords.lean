@@ -135,6 +135,21 @@ theorem name_kind_bytes (T : List Nat) :
   simp only [Function.comp_def]
   cases keywords.find? (fun k => ascii k.1 == T) <;> rfl
 
+theorem name_kind_outside (T : List Nat) (h : ¬ (2 ≤ T.length ∧ T.length ≤ 8)) :
+    name_kind T = .Name := by
+  have hall : keyword_bytes.all (fun p => 2 ≤ p.1.length && p.1.length ≤ 8) = true := by
+    decide
+  rw [name_kind_bytes, List.find?_eq_none.mpr ?_]
+  intro p hp heq
+  have hl := List.all_eq_true.mp hall p hp
+  rw [beq_iff_eq.mp heq] at hl
+  exact h (by simpa using hl)
+
+theorem text_length (source : Slice U8) (start e : Usize) (h2 : e.val ≤ source.length) :
+    (text source start e).length = e.val - start.val := by
+  rw [text, List.length_take, List.length_drop, specSrc, List.length_map]
+  exact Nat.min_eq_left (Nat.sub_le_sub_right h2 _)
+
 def chain : List (List Nat × token.TokenKind) → List Nat → token.TokenKind
   | [], _ => .Name
   | (w, k) :: rest, T => if w == T then k else chain rest T
@@ -325,6 +340,22 @@ theorem keyword_eq (source : Slice U8) (start e : Usize) (h1 : start.val < e.val
     (h2 : e.val ≤ source.length) :
     keyword source start e ⦃ k => k = name_kind (text source start e) ⦄ := by
   unfold keyword
+  step as ⟨len, hlen⟩
+  have skip : ¬ (2 ≤ len.val ∧ len.val ≤ 8) →
+      token.TokenKind.Name = name_kind (text source start e) := by
+    intro ho
+    apply Eq.symm
+    apply name_kind_outside
+    rwa [text_length _ _ _ h2, ← hlen]
+  split
+  case isFalse =>
+    simp only [bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    exact skip (by scalar_tac)
+  split
+  case isFalse =>
+    simp only [bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    exact skip (by scalar_tac)
+  simp only [bind_ok, ↓reduceIte]
   step as ⟨b, hb⟩
   split
   case h_1 =>

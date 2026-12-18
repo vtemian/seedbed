@@ -36,7 +36,7 @@ pub(crate) fn scan_prefix(source: &[u8], start: usize) -> (usize, u8) {
     (pos, seen)
 }
 
-fn prefix_letter(byte: u8) -> u8 {
+pub(super) fn prefix_letter(byte: u8) -> u8 {
     match byte {
         b'b' | b'B' => BYTES,
         b'r' | b'R' => RAW,

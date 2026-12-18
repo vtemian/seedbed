@@ -142,6 +142,13 @@ belong to a later file of the table).
 - `tokenize` owns the lexer state for the whole file. `lex_step` and its helpers take
   `&mut Lexer` and update it in place. If a step returns an error, the caller discards the state
   and reports the first error.
+- The token vector starts empty, with room for one token per four source bytes up to 65,536
+  tokens. This caps the initial allocation for large strings and comments. The vector grows
+  as needed. `token_capacity_spec` proves the bound on the requested initial capacity.
+- `lex_token` scans for a string prefix only when the first byte can start one. A plain quote
+  starts a string immediately. Inside a name, ASCII bytes use `is_name_continue` directly and
+  other bytes use the UTF-8 decoder and XID tables. Only names of 2 through 8 bytes can be hard
+  keywords. `name_kind_outside` checks that bound against the keyword list.
 - A token is `kind` and `range`, never text. Names, numbers and string contents are read
   from the source through the range when needed.
 - Token kinds follow CPython's `Grammar/Tokens` names: `Lpar`, `Rpar`, `Lsqb`, `Rsqb`, `Lbrace`.
@@ -2255,6 +2262,20 @@ linting and type inference. Seedbed used less CPU with PGO in every pair on both
 | Standard library, 1,863 files | 348.07 ms | 276.75 ms | 280.85 ms | 255.74 ms | 8.2% |
 | Local projects, 1,518 files | 122.55 ms | 99.54 ms | 99.92 ms | 90.08 ms | 10.5% |
 
+The 2026-12-18 lexer comparison put `3292ddbb`, the optimized lexer and the same Ruff/ty
+parser in one binary with the same PGO training set. Each of the six parser orders ran six
+times per corpus after warmup. These are median CPU times from the lower-load repeat on the
+shared M1 Max. Each gap uses the median time of the shared Ruff/ty parser as its denominator.
+
+| Corpus | Before | Optimized | Ruff/ty | Gap before | Gap after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard library, 1,863 files | 274.33 ms | 271.26 ms | 254.31 ms | 7.9% | 6.7% |
+| Local projects, 1,518 files | 99.25 ms | 96.97 ms | 89.41 ms | 11.0% | 8.5% |
+
+Across both runs, the median reduction within each pair was 0.8% and 2.0% respectively
+over 72 rounds per corpus. On pinned Rust 1.96.0, tokenization alone used 3.9% and 5.5%
+less CPU by the same paired measure over 40 rounds per corpus.
+
 ## Status
 
 The plan `plans/2026-12-11-full-python-grammar.md` is complete. The state:
@@ -2669,7 +2690,10 @@ the step lemmas, the 199 `parse_<rule>_spec`,
   `Steps r (next_token s (abs state))` for every byte at `pos`: the quote through
   `lex_quoted_stack`, names and numbers through `name_moves` and `number_moves`, `#` through
   `lex_comment_eq`, a line end through `lex_newline_eq`, anything else through
-  `lex_operator_stack`, each in the order of `next_token`'s tests.
+  `lex_operator_stack`. The implementation checks for a name first. `prefix_starts_name`
+  proves every prefix letter starts a name, `quote_not_name` excludes plain quotes from
+  that branch, and `empty_prefix` justifies skipping the scan on all other bytes. These
+  facts recover the priority of quoted strings in `next_token`.
 - `lean/Proofs/Lexical/` (Batch 13, part (e), the main loop), against
   `lean/Spec/Lexical/Tokens.lean`, namespace `Proofs.Lexical.Lines`; `#print axioms` on each
   theorem below lists only `propext`, `Classical.choice` and `Quot.sound`. Each takes what

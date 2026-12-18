@@ -1,4 +1,5 @@
 import Proofs.Lexical.DeclarationCheck
+import Proofs.TokenCapacity
 open Aeneas Aeneas.Std Result
 
 namespace Proofs.Lexical.Lines
@@ -56,8 +57,9 @@ theorem start_state_eq (source : Slice U8) :
       | none => .ok (start (specSrc source))) ⦄ := by
   have hw : encoding.BYTE_ORDER_MARK_WIDTH.val = 3 := by simp [encoding.BYTE_ORDER_MARK_WIDTH]
   have hc : colOf { tab_to_eight := 0#usize, tab_as_one := 0#usize } = Column.zero := rfl
-  unfold start_state indentation.zero_column
+  unfold start_state indentation.zero_column alloc.vec.Vec.with_capacity
   simp only [Std.bind_ok]
+  step with token_capacity_spec
   step with has_bom_eq as ⟨b, hb⟩
   split
   next hbt =>
