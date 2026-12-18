@@ -33,7 +33,7 @@ theorem seeded_name_or_attr_step (toks : alloc.vec.Vec token.Token) (src : Slice
     have hl : pos.val < s.memo.val.length := by rw [hml]; exact hp
     have hseed := hm.2 pos.val hl .Attr
     simp only [addSeed, and_self, ↓reduceIte] at hseed
-    have hfits := hg.2 pos.val hl .Attr
+    have hfits := hg.2.1 pos.val hl .Attr
     have hsolid := hms pos.val hl .Attr
     rw [parse_attr_eq]
     rcases seedOk_cases hseed with ⟨hE, rfl⟩ | ⟨lv, node, q, hE, rfl, hmv⟩

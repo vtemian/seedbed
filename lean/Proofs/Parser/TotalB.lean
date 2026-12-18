@@ -359,11 +359,14 @@ theorem parse_compare_op_bitwise_or_pair_total (toks : alloc.vec.Vec token.Token
   step as ⟨r, hr0⟩
   cases r with
   | Ok v =>
-    have hD : AllD toks v := ih v (by have := hr0 v rfl; scalar_tac)
     have ih' : ∀ b' : Usize, b'.val < v.val → AllD toks b' :=
       fun b' h => ih b' (by have := hr0 v rfl; scalar_tac)
+    clear ih hr0
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok]
     auto_total
-  | Err e => auto_total
+  | Err e =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, bind_ok]
+    auto_total
 
 @[step]
 theorem repeat_for_if_clause_loop_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser)

@@ -153,7 +153,7 @@ theorem BestOk.facts {toks : alloc.vec.Vec token.Token} {pos : Usize} {s : Parse
       Nat.le_of_lt h4⟩
 
 theorem MemoCorrect.reseed {src : List Nat}
-    {toks : List Spec.Tok} {seeds seeds1 : Seeds} {nodes : View} {memo memo' : List MemoRow}
+    {toks : List Spec.Tok} {seeds seeds1 : Seeds} {nodes : View} {memo memo' : List LogicalRow}
     {m : Memoized} {pos : Nat} {best : Spec.Res Spec.Value} {e : Memo}
     (hm : MemoCorrect src toks seeds1 nodes memo)
     (hagree : ∀ r i, ¬ (r = m ∧ i = pos) → seeds1 r i = seeds r i)
@@ -213,21 +213,22 @@ theorem put_best {toks : alloc.vec.Vec token.Token}
     (hlr : (specRule m).leftRecursive = true) (hms : MemoSolid toks s.memo.val)
     (bf : MemoFits toks.val.length s.arena.nodes.val.length pos.val best) (bs : SeedOk (viewOf s) b best)
     (bso : Solid toks (memoRes best))
-    (e1 : s1.tokens = s.tokens) (e2 : s1.arena = s.arena) (hl : s1.memo.val.length = s.memo.val.length)
+    (e1 : s1.tokens = s.tokens) (e2 : s1.arena = s.arena)
+    (hv : s1.memo.Valid) (hl : s1.memo.val.length = s.memo.val.length)
     (e3 : ∀ i (h : i < s1.memo.val.length) r, memoAt s1.memo.val[i] r =
       if i = pos.val ∧ r = m then best else memoAt (s.memo.val[i]'(hl ▸ h)) r) :
     Good toks s1 ∧ Grow s s1 ∧
       MemoCorrect (specSrc src) (specToks toks) (addSeed seeds m pos.val b) (viewOf s1) s1.memo.val ∧
       MemoSolid toks s1.memo.val := by
   have ev : viewOf s1 = viewOf s := by simp only [viewOf, e2]
-  refine ⟨⟨e1.trans hg.1, fun i hi r => ?_⟩, ⟨hl, by rw [ev]; exact View.Sub.refl _⟩, ?_,
+  refine ⟨⟨e1.trans hg.1, fun i hi r => ?_, hv⟩, ⟨hl, by rw [ev]; exact View.Sub.refl _⟩, ?_,
     fun i hi r node q hq => ?_⟩
   · rw [e3 i hi r, e2]
     split
     · rename_i hc
       obtain ⟨rfl, -⟩ := hc
       exact bf
-    · exact hg.2 i _ r
+    · exact hg.2.1 i _ r
   · rw [ev]
     exact MemoCorrect.reseed hm hag hlr bs hl e3
   · rw [e3 i hi r] at hq
@@ -314,9 +315,9 @@ theorem grow_loop_step (toks : alloc.vec.Vec token.Token)
     intro s seeds1 best bestEnd b hk hg hml hm hag hms hb hhit
     obtain ⟨bf, bs, bh, bso, bfin, ble⟩ := hb.facts
     unfold grow_loop
-    step with memo_put_exact s pos m best (storable_of_fits (toks := toks) hm.1.1 bf)
-      as ⟨s1, e1, e2, hl, e3⟩
-    obtain ⟨hg1, hw1, hm1, hms1⟩ := put_best hg hm hag hlr hms bf bs bso e1 e2 hl e3
+    step with memo_put_exact s pos m best hg.2.2 (storable_of_fits (toks := toks) hm.1.1 bf)
+      as ⟨s1, e1, e2, hv, hl, e3⟩
+    obtain ⟨hg1, hw1, hm1, hms1⟩ := put_best hg hm hag hlr hms bf bs bso e1 e2 hv hl e3
     step with stop_growth_spec s1 m pos bestEnd as ⟨stop, hstop⟩
     split
     · rename_i hs
@@ -391,7 +392,7 @@ theorem grow_loop_step (toks : alloc.vec.Vec token.Token)
           scalar_tac
 
 theorem MemoCorrect.unseed {src : List Nat}
-    {toks : List Spec.Tok} {seeds : Seeds} {nodes : View} {memo : List MemoRow}
+    {toks : List Spec.Tok} {seeds : Seeds} {nodes : View} {memo : List LogicalRow}
     {m : Memoized} {pos : Nat} {final : Spec.Res Spec.Value}
     (hm : MemoCorrect src toks (addSeed seeds m pos final) nodes memo) (hnone : seeds m pos = none)
     (ha : ∀ e, SeedOk nodes final e → EntryOk src toks nodes m pos e) :
@@ -502,7 +503,7 @@ theorem left_recursive_step
   · rename_i node e hn
     have he := hm.2 pos.val hl m
     rw [hseed, hn] at he
-    have hfit' := hg.2 pos.val hl m
+    have hfit' := hg.2.1 pos.val hl m
     rw [hn] at hfit'
     have hsol := hms pos.val hl m node e hn
     step*

@@ -320,7 +320,7 @@ belong to a later file of the table).
   source of `InvalidSyntax` is `forced` (a forced `':'`), so there is no state to track a furthest
   token in.
 - `parse` refuses a token list that is empty or does not end with `EndOfFile`. Then every rule
-  is entered at a position below `memo.len()`: a rule only steps past a token it has checked,
+  is entered at a position below `memo.rows.len()`. A rule only steps past a token it has checked,
   and no rule but `file` steps past `EndOfFile`. `start_parser` also refuses a token list with
   more than `MAX_TOKENS` (1431655765) significant tokens with `TooLarge`, the third conjunct of
   `Room` (`3 * tokens.length <= U32.max`). It keeps the dot count of `import_from` inside `u32`.
@@ -721,8 +721,8 @@ pub(super) fn parse_<rule>(
 ```rust
 struct Parser {
     tokens: Vec<Token>,
-    nodes: Vec<Node>,
-    memo: Vec<MemoRow>,
+    arena: Tree,
+    memo: MemoTable,
 }
 
 struct Hit<T> {
@@ -741,12 +741,16 @@ type Step<T> = Result<Option<Hit<T>>, ParseError>;
 
 `T` is `NodeId`, or `Vec<NodeId>` for `statements`, `statement` and `simple_stmts`, whose CPython
 actions return a list; their correctness statement is `ListSpec` (see Proof template). `state.tokens` holds the significant tokens only (no `Comment`, no
-`NonLogicalNewline`), `state.arena` is the `Tree` being built, and `state.memo` has one `MemoRow` per
-significant token. `empty_memo` clones one empty row to fill the vector. Each row has 14 eight-byte
-`MemoSlot`s, indexed by `memo_index`. Each slot holds a `NodeId` and a `u32` end position.
+`NonLogicalNewline`), `state.arena` is the `Tree` being built, and `state.memo.rows` has one
+20-byte `MemoRow` per significant token. Each row holds the slots for `Primary` and `Expression`
+and a one-based `u32` index into `state.memo.extra`. Zero means all 12 remaining slots are
+`Unknown`. The first write to any of those slots appends a 96-byte `ExtraRow` and saves
+its index. `empty_memo` reserves capacity for one extra row per four positions. The vector
+can grow, and reallocation preserves the indices.
+Each eight-byte `MemoSlot` holds a `NodeId` and a `u32` end position.
 `u32::MAX` means `Unknown`, and `u32::MAX - 1` means `NoMatch`. The existing `MAX_TOKENS`
-limit keeps both values above every valid end position. `row_get` decodes the slot into a
-`Memo`, and `row_put` updates one slot in place. Keep the 112-byte `MemoRow` non-`Copy`.
+limit keeps both values above every valid end position. `memo_get` decodes the selected slot
+into a `Memo`, and `memo_put` updates one slot in place.
 The node arena reserves one slot per significant token plus one per eight tokens.
 This extra capacity reduces reallocations on files with more nodes than tokens.
 
@@ -1133,7 +1137,8 @@ The compiler inlines `memoized` and `memo_dispatch` so a caller with a fixed
 `Memoized` variant can read a fixed slot and call the rule directly on a miss.
 
 A new rule that stores a result or grows a seed in the memo table adds a `Memoized` variant and arms in `memo_index`,
-`memo_dispatch`, `first_round` and `stop_growth`. Increase the slot count in `MemoRow`, `empty_row` and the row size test.
+`memo_dispatch`, `first_round` and `stop_growth`. For a new slot in `ExtraRow`, update
+`extra_index`, the row size test, `emptyExtra` and `memo_index_lt`.
 Keep indices in declaration order. `lean/Proofs/Parser/MemoRow.lean` proves that they agree with
 the constructor indices, are distinct and fit in the row. Add the `specRule` arm in
 `lean/Proofs/Parser/Bridge.lean` and update `rank`. `Spec.Rule.memoised` and `Spec.Rule.leftRecursive` are generated from `python.gram`
@@ -1599,6 +1604,11 @@ The method for the mutual group:
   (`c.val + 1 = b.val`, or `+ 2` when a helper descends in between) and proves `RuleSpec` of the
   rule at `b`. `allSpec` (`Assembly.lean`) is the induction that assembles the step lemmas into
   the `parse_<rule>_spec` theorems (Assembly, above).
+- `Good` includes `MemoTable.Valid`. `MemoLayout.lean` proves that every nonzero index
+  is in bounds, belongs to one position and fits in `u32`. `MemoTable.val` gives the
+  logical rows with all 14 slots. `MemoExtra.lean` proves that allocating an extra row
+  preserves every logical slot. `MemoRead.lean` and `MemoWrite.lean` prove that a read
+  returns the selected entry and that a write preserves every other rule and position.
 - The memo invariant is carried in `RuleSpec`'s hypotheses and `RulePost`. `MemoCorrect src
   toks seeds nodes memo` carries the token bound from `Room`. Together with `MemoFits` or
   `HitOk`, it proves every stored end fits below both reserved values. Every memo entry
@@ -2278,6 +2288,24 @@ shared M1 Max. Each gap uses the median time of the shared Ruff/ty parser as its
 Across both runs, the median reduction within each pair was 0.8% and 2.0% respectively
 over 72 rounds per corpus. On pinned Rust 1.96.0, tokenization alone used 3.9% and 5.5%
 less CPU by the same paired measure over 40 rounds per corpus.
+
+The 2026-12-18 comparison of first-byte dispatch, ASCII lookup and compact memoization
+used `43fdc88c` as the baseline and the same Ruff/ty revision, corpora and PGO setup.
+The table gives median process CPU times across two runs, 72 rounds per corpus.
+Each of the six parser orders ran 12 times after warmup. A negative gap means Seedbed
+used less CPU than the shared parser. Differences below 1% are too small to call a lead.
+
+| Corpus | Before | Optimized | Ruff/ty | Gap before | Gap after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard library, 1,863 files | 269.316 ms | 252.108 ms | 253.075 ms | 6.42% | −0.38% |
+| Local projects, 1,518 files | 97.151 ms | 91.265 ms | 89.609 ms | 8.42% | 1.85% |
+
+Median paired CPU savings were 6.36% and 6.26% respectively. In a separate comparison
+on pinned Rust 1.96.0, the median paired savings over 40 rounds were 4.66% and 5.04%
+for the full pipeline and 7.89% and 9.34% for tokenization alone. Instrumentation counted
+1,182,594 extra rows for 5,995,805 significant tokens and 440,606 for 2,066,780.
+Initialized memo storage averaged 38.93 and 40.47 bytes per position, down from 112.
+These counts exclude unused capacity and allocator overhead.
 
 ## Status
 

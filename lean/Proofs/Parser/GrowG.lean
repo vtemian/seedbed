@@ -110,9 +110,9 @@ theorem grow_loop_stepW (toks : alloc.vec.Vec token.Token)
     intro s seeds1 best bestEnd b hz hk hg hml hm hag hms hb hhit
     obtain ⟨bf, bs, bh, bso, bfin, ble⟩ := hb.facts
     unfold grow_loop
-    step with memo_put_exact s pos m best (storable_of_fits (toks := toks) hm.1.1 bf)
-      as ⟨s1, e1, e2, hl, e3⟩
-    obtain ⟨hg1, hw1, hm1, hms1⟩ := put_best hg hm hag hlr hms bf bs bso e1 e2 hl e3
+    step with memo_put_exact s pos m best hg.2.2 (storable_of_fits (toks := toks) hm.1.1 bf)
+      as ⟨s1, e1, e2, hv, hl, e3⟩
+    obtain ⟨hg1, hw1, hm1, hms1⟩ := put_best hg hm hag hlr hms bf bs bso e1 e2 hv hl e3
     step with stop_growth_spec s1 m pos bestEnd as ⟨stop, hstop⟩
     split
     · rename_i hs
@@ -249,7 +249,7 @@ theorem left_recursive_stepW
   · rename_i node e hn
     have he := hm.2 pos.val hl m
     rw [hseed, hn] at he
-    have hfit' := hg.2 pos.val hl m
+    have hfit' := hg.2.1 pos.val hl m
     rw [hn] at hfit'
     have hsol := hms pos.val hl m node e hn
     step*

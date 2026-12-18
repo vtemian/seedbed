@@ -1,5 +1,6 @@
 import Aeneas
-import Proofs.Parser.MemoRow
+import Proofs.Parser.MemoRead
+import Proofs.Parser.MemoWrite
 import Spec.Actions
 open Aeneas Aeneas.Std Result
 
@@ -14,8 +15,8 @@ def Room (toks : alloc.vec.Vec token.Token) : Prop :=
   U32.max < Usize.max ∧ toks.val.length + 2 ≤ Usize.max ∧ 3 * toks.val.length ≤ U32.max
 
 def Good (toks : alloc.vec.Vec token.Token) (s : Parser) : Prop :=
-  s.tokens = toks ∧ ∀ i (h : i < s.memo.val.length) rule,
-    MemoFits toks.val.length s.arena.nodes.val.length i (memoAt s.memo.val[i] rule)
+  s.tokens = toks ∧ (∀ i (h : i < s.memo.val.length) rule,
+    MemoFits toks.val.length s.arena.nodes.val.length i (memoAt s.memo.val[i] rule)) ∧ s.memo.Valid
 
 structure View where
   nodes : List tree.Node
@@ -264,14 +265,12 @@ theorem matched_spec {T : Type} (value : T) (e : Usize) :
 theorem memo_get_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)
     (rule : Memoized) (hg : Good toks s) :
     memo_get s pos rule ⦃ m => MemoFits toks.val.length s.arena.nodes.val.length pos.val m ⦄ := by
-  unfold memo_get
-  dsimp only
-  split
-  · step as ⟨mr, hmr⟩
-    step with row_get_exact as ⟨e, he⟩
-    rw [he, hmr]
-    exact hg.2 pos.val _ rule
-  · simp [MemoFits]
+  step with memo_get_exact as ⟨entry, h, hbad⟩
+  by_cases hp : pos.val < s.memo.val.length
+  · rw [h hp]
+    exact hg.2.1 pos.val hp rule
+  · rw [hbad (Nat.le_of_not_lt hp)]
+    trivial
 
 def memoRes : Memo → core.result.Result (Option (Hit tree.NodeId)) error.ParseError
   | .Matched node e => .Ok (some ⟨node, e⟩)
@@ -300,12 +299,12 @@ theorem MemoFits.mono {len count count' i : Nat} {e : Memo} (h : MemoFits len co
 theorem Good.more {toks : alloc.vec.Vec token.Token} {s s' : Parser} (h : Good toks s)
     (ht : s'.tokens = s.tokens) (hm : s'.memo = s.memo)
     (hn : s.arena.nodes.val.length ≤ s'.arena.nodes.val.length) : Good toks s' := by
-  refine ⟨ht.trans h.1, ?_⟩
+  refine ⟨ht.trans h.1, ?_, by rw [hm]; exact h.2.2⟩
   intro i hi rule
   have hi' : i < s.memo.val.length := by rw [← hm]; exact hi
   have e : (s'.memo.val)[i]'hi = (s.memo.val)[i]'hi' := by simp only [hm]
   rw [e]
-  exact (h.2 i hi' rule).mono hn
+  exact (h.2.1 i hi' rule).mono hn
 
 theorem MemoFits.stored {len count i : Nat} {e : Memo} (h : MemoFits len count i e) :
     MemoFits len count i (seedbed_python.parser.stored e) := by
@@ -322,28 +321,17 @@ theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usi
     (rule : Memoized) (e : Memo) (hg : Good toks s)
     (he : MemoFits toks.val.length s.arena.nodes.val.length pos.val e) :
     memo_put s pos rule e ⦃ s' => Good toks s' ∧ Grow s s' ∧ s'.arena = s.arena ⦄ := by
-  unfold memo_put
-  dsimp only
-  split
-  · rename_i hlt
-    step as ⟨mr, back, hmr, hback⟩
-    step with row_put_stored mr rule e as ⟨mr1, hmr1⟩
-    subst hback
-    refine ⟨⟨hg.1, ?_⟩, ⟨by simp, View.Sub.refl _⟩⟩
-    intro i hi rule'
-    simp only [alloc.vec.Vec.set_val_eq, List.length_set] at hi ⊢
-    rw [List.getElem_set]
+  step with memo_put_stored s pos rule e hg.2.2 as ⟨s', ht, ha, hv, hl, hu⟩
+  refine ⟨⟨ht.trans hg.1, ?_, hv⟩, ⟨hl, ?_⟩, ha⟩
+  · intro i hi r
+    rw [hu i hi r, ha]
     split
-    · rename_i heq
-      subst heq
-      rw [hmr1 rule']
-      split
-      · exact he.stored
-      · rw [hmr]
-        exact hg.2 pos.val _ rule'
-    · exact hg.2 i hi rule'
-  · simp only [WP.spec_ok]
-    exact ⟨hg, Grow.refl s, by trivial⟩
+    · rename_i h
+      rw [h.1]
+      exact he.stored
+    · exact hg.2.1 i _ r
+  · rw [show viewOf s' = viewOf s by simp only [viewOf, ha]]
+    exact View.Sub.refl _
 
 @[step]
 theorem remember_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usize)

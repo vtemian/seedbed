@@ -81,7 +81,7 @@ def Solid (toks : alloc.vec.Vec token.Token) :
   | .Ok none => True
   | .Err _ => True
 
-def MemoSolid (toks : alloc.vec.Vec token.Token) (memo : List MemoRow) : Prop :=
+def MemoSolid (toks : alloc.vec.Vec token.Token) (memo : List LogicalRow) : Prop :=
   ∀ i (h : i < memo.length) rule node e, memoAt memo[i] rule = .Matched node e →
     Solid toks (.Ok (some ⟨node, e⟩))
 

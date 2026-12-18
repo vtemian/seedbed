@@ -29,7 +29,7 @@ const MAX_TOKENS: usize = 1_431_655_765;
 struct Parser {
     tokens: Vec<Token>,
     arena: Tree,
-    memo: Vec<MemoRow>,
+    memo: MemoTable,
 }
 
 struct Hit<T> {
@@ -69,10 +69,10 @@ enum Memo {
 
 #[derive(Clone, Copy)]
 enum Memoized {
-    Disjunction,
-    BitwiseOr,
     Primary,
     Expression,
+    Disjunction,
+    BitwiseOr,
     Strings,
     SimpleStmt,
     StarExpression,
@@ -99,7 +99,17 @@ const EMPTY_SLOT: MemoSlot = MemoSlot {
 
 #[derive(Clone)]
 struct MemoRow {
-    slots: [MemoSlot; 14],
+    slots: [MemoSlot; 2],
+    extra: u32,
+}
+
+struct ExtraRow {
+    slots: [MemoSlot; 12],
+}
+
+struct MemoTable {
+    rows: Vec<MemoRow>,
+    extra: Vec<ExtraRow>,
 }
 
 #[derive(Clone, Copy)]
@@ -308,12 +318,16 @@ fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
 
 fn empty_row() -> MemoRow {
     MemoRow {
-        slots: [EMPTY_SLOT; 14],
+        slots: [EMPTY_SLOT; 2],
+        extra: 0,
     }
 }
 
-fn empty_memo(count: usize) -> Vec<MemoRow> {
-    alloc::vec![empty_row(); count]
+fn empty_memo(count: usize) -> MemoTable {
+    MemoTable {
+        rows: alloc::vec![empty_row(); count],
+        extra: Vec::with_capacity(count / 4),
+    }
 }
 
 fn cannot_start_expression(state: &Parser, pos: usize, budget: usize) -> bool {
@@ -449,10 +463,10 @@ fn matched<T>(value: T, end: usize) -> Step<T> {
 #[inline]
 fn memo_index(rule: Memoized) -> usize {
     match rule {
-        Memoized::Disjunction => 0,
-        Memoized::BitwiseOr => 1,
-        Memoized::Primary => 2,
-        Memoized::Expression => 3,
+        Memoized::Primary => 0,
+        Memoized::Expression => 1,
+        Memoized::Disjunction => 2,
+        Memoized::BitwiseOr => 3,
         Memoized::Strings => 4,
         Memoized::SimpleStmt => 5,
         Memoized::StarExpression => 6,
@@ -494,28 +508,52 @@ fn decode_memo(slot: MemoSlot) -> Memo {
 }
 
 #[inline]
-fn row_get(row: &MemoRow, rule: Memoized) -> Memo {
-    decode_memo(row.slots[memo_index(rule)])
-}
-
-#[inline]
-fn row_put(row: &mut MemoRow, rule: Memoized, entry: Memo) {
-    row.slots[memo_index(rule)] = encode_memo(entry);
-}
-
-#[inline]
 fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
-    if pos < state.memo.len() {
-        row_get(&state.memo[pos], rule)
-    } else {
-        Memo::Unknown
+    let memo = &state.memo;
+    if pos >= memo.rows.len() {
+        return Memo::Unknown;
     }
+    let row = &memo.rows[pos];
+    let index = memo_index(rule);
+    if index < 2 {
+        return decode_memo(row.slots[index]);
+    }
+    let extra = action::widen(row.extra);
+    if extra == 0 || extra > memo.extra.len() {
+        return Memo::Unknown;
+    }
+    decode_memo(memo.extra[extra - 1].slots[index - 2])
+}
+
+#[inline]
+fn extra_index(memo: &mut MemoTable, pos: usize) -> Option<usize> {
+    let extra = memo.rows[pos].extra;
+    if extra != 0 {
+        return Some(action::widen(extra) - 1);
+    }
+    let index = memo.extra.len();
+    let Ok(next) = u32::try_from(index + 1) else {
+        return None;
+    };
+    memo.extra.push(ExtraRow {
+        slots: [EMPTY_SLOT; 12],
+    });
+    memo.rows[pos].extra = next;
+    Some(index)
 }
 
 #[inline]
 fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo) {
-    if pos < state.memo.len() {
-        row_put(&mut state.memo[pos], rule, entry);
+    let memo = &mut state.memo;
+    if pos >= memo.rows.len() {
+        return;
+    }
+    let index = memo_index(rule);
+    let slot = encode_memo(entry);
+    if index < 2 {
+        memo.rows[pos].slots[index] = slot;
+    } else if let Some(extra) = extra_index(memo, pos) {
+        memo.extra[extra].slots[index - 2] = slot;
     }
 }
 
@@ -778,8 +816,8 @@ mod tests {
 
     use super::dispatch::{ExpressionRule1, ExpressionRule2, Rule, TargetRule};
     use super::{
-        MAX_DEPTH, MAX_TOKENS, Memo, MemoRow, MemoSlot, Memoized, empty_row, end_offset, grow,
-        memo_get, parse, parse_rule, row_get, row_put, start_parser,
+        ExtraRow, MAX_DEPTH, MAX_TOKENS, Memo, MemoRow, MemoSlot, Memoized, end_offset, grow,
+        memo_get, memo_put, parse, parse_rule, start_parser,
     };
     use crate::error::ParseError;
     use crate::lexer::tokenize;
@@ -791,23 +829,106 @@ mod tests {
     #[test]
     fn memo_rows_keep_independent_eight_byte_slots() {
         assert_eq!(size_of::<MemoSlot>(), 8);
-        assert_eq!(size_of::<MemoRow>(), 14 * size_of::<MemoSlot>());
-        let mut row = empty_row();
-        assert!(matches!(row_get(&row, Memoized::SimpleStmt), Memo::Unknown));
-        row_put(&mut row, Memoized::SimpleStmt, Memo::NoMatch);
+        assert_eq!(size_of::<MemoRow>(), 20);
+        assert_eq!(size_of::<ExtraRow>(), 12 * size_of::<MemoSlot>());
+        let Ok(tokens) = tokenize(b"a + b") else {
+            panic!("lex error");
+        };
+        let Ok(mut state) = start_parser(&tokens) else {
+            panic!("invalid tokens");
+        };
+        assert!(matches!(
+            memo_get(&state, 0, Memoized::SimpleStmt),
+            Memo::Unknown
+        ));
+        memo_put(&mut state, 0, Memoized::SimpleStmt, Memo::NoMatch);
         for end in [0, 1, 255, 256, 65_536, 16_777_216, MAX_TOKENS] {
-            row_put(
-                &mut row,
+            memo_put(
+                &mut state,
+                0,
                 Memoized::Attr,
                 Memo::Matched {
                     node: NodeId(u32::MAX),
                     end,
                 },
             );
-            let entry = row_get(&row, Memoized::Attr);
+            let entry = memo_get(&state, 0, Memoized::Attr);
             assert!(matches!(entry, Memo::Matched { node: NodeId(u32::MAX), end: n } if n == end));
-            assert!(matches!(row_get(&row, Memoized::SimpleStmt), Memo::NoMatch));
-            assert!(matches!(row_get(&row, Memoized::Primary), Memo::Unknown));
+            assert!(matches!(
+                memo_get(&state, 0, Memoized::SimpleStmt),
+                Memo::NoMatch
+            ));
+            assert!(matches!(
+                memo_get(&state, 0, Memoized::Primary),
+                Memo::Unknown
+            ));
+        }
+        assert_eq!(state.memo.extra.len(), 1);
+    }
+
+    #[test]
+    fn extra_rows_are_allocated_once_per_position_on_first_write() {
+        let Ok(tokens) = tokenize(b"a + b") else {
+            panic!("lex error");
+        };
+        let Ok(mut state) = start_parser(&tokens) else {
+            panic!("invalid tokens");
+        };
+        let len = state.memo.rows.len();
+        memo_put(&mut state, len, Memoized::Strings, Memo::NoMatch);
+        assert!(matches!(
+            memo_get(&state, len, Memoized::Strings),
+            Memo::Unknown
+        ));
+        for i in 0..len {
+            memo_put(&mut state, i, Memoized::Primary, Memo::NoMatch);
+            memo_put(
+                &mut state,
+                i,
+                Memoized::Expression,
+                Memo::Matched {
+                    node: NodeId(1),
+                    end: i,
+                },
+            );
+            assert!(matches!(
+                memo_get(&state, i, Memoized::BitwiseOr),
+                Memo::Unknown
+            ));
+        }
+        assert!(state.memo.extra.is_empty());
+        for i in (0..len).rev() {
+            memo_put(&mut state, i, Memoized::Disjunction, Memo::NoMatch);
+            memo_put(
+                &mut state,
+                i,
+                Memoized::Attr,
+                Memo::Matched {
+                    node: NodeId(2),
+                    end: i,
+                },
+            );
+            assert_eq!(state.memo.extra.len(), len - i);
+        }
+        for i in 0..len {
+            assert!(matches!(
+                memo_get(&state, i, Memoized::Primary),
+                Memo::NoMatch
+            ));
+            assert!(
+                matches!(memo_get(&state, i, Memoized::Expression), Memo::Matched {node:NodeId(1),end} if end==i)
+            );
+            assert!(matches!(
+                memo_get(&state, i, Memoized::Disjunction),
+                Memo::NoMatch
+            ));
+            assert!(matches!(
+                memo_get(&state, i, Memoized::BitwiseOr),
+                Memo::Unknown
+            ));
+            assert!(
+                matches!(memo_get(&state, i, Memoized::Attr), Memo::Matched {node:NodeId(2),end} if end==i)
+            );
         }
     }
 

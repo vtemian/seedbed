@@ -331,7 +331,7 @@ def SeedOk (nodes : View) : Spec.Res Spec.Value → Memo → Prop
   | _, _ => False
 
 def MemoCorrect (src : List Nat)
-    (toks : List Spec.Tok) (seeds : Seeds) (nodes : View) (memo : List MemoRow) : Prop :=
+    (toks : List Spec.Tok) (seeds : Seeds) (nodes : View) (memo : List LogicalRow) : Prop :=
   (3 * toks.length ≤ U32.max ∧
     ∀ rule i best, seeds rule i = some best → (specRule rule).leftRecursive = true) ∧
   ∀ i (h : i < memo.length) rule,
@@ -356,7 +356,7 @@ theorem SeedOk.grow {l l' : View} {best : Spec.Res Spec.Value} {e : Memo}
   | .ok (.val (.node v)) q, .Matched node e, ⟨h1, h2⟩ => exact ⟨h1, h2.grow hp⟩
 
 theorem MemoCorrect.grow {src : List Nat}
-    {toks : List Spec.Tok} {seeds : Seeds} {l l' : View} {memo : List MemoRow}
+    {toks : List Spec.Tok} {seeds : Seeds} {l l' : View} {memo : List LogicalRow}
     (h : MemoCorrect src toks seeds l memo) (hp : l.Sub l') :
     MemoCorrect src toks seeds l' memo := by
   refine ⟨h.1, fun i hi rule => ?_⟩
@@ -367,7 +367,7 @@ theorem MemoCorrect.grow {src : List Nat}
   | none => exact fun h2 => h2.grow hp
 
 theorem MemoCorrect.unknown (src : List Nat)
-    (toks : List Spec.Tok) (nodes : View) (memo : List MemoRow)
+    (toks : List Spec.Tok) (nodes : View) (memo : List LogicalRow)
     (hu : ∀ i (h : i < memo.length) rule, memoAt memo[i] rule = .Unknown)
     (h3 : 3 * toks.length ≤ U32.max) :
     MemoCorrect src toks noSeeds nodes memo := by

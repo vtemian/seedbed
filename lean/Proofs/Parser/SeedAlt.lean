@@ -115,7 +115,7 @@ theorem seed_then_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
   have hl : pos.val < s.memo.val.length := by rw [hml]; exact hp
   have hseed := hm.2 pos.val hl M
   simp only [addSeed, and_self, ↓reduceIte] at hseed
-  have hfits := hg.2 pos.val hl M
+  have hfits := hg.2.1 pos.val hl M
   have hsolid := hms pos.val hl M
   unfold seedThen
   rcases seedOk_cases hseed with ⟨hE, rfl⟩ | ⟨lv, node, q, hE, rfl, hmv⟩

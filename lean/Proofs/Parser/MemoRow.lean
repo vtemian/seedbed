@@ -91,47 +91,47 @@ theorem memo_index_spec (rule : Memoized) :
     memo_index rule ⦃ i => i.val = rule.ctorIdx ⦄ := by
   cases rule <;> simp [memo_index] <;> rfl
 
-theorem memo_index_lt (row : MemoRow) (rule : Memoized) :
-    rule.ctorIdx < row.slots.val.length := by
-  rw [Array.length_eq]
+theorem memo_index_lt (rule : Memoized) : rule.ctorIdx < 14 := by
   cases rule <;> decide
 
 theorem memo_index_inj (r rule : Memoized) : r.ctorIdx = rule.ctorIdx ↔ r = rule := by
   cases r <;> cases rule <;> decide
 
-def slotAt (row : MemoRow) (rule : Memoized) : MemoSlot :=
-  row.slots.val[rule.ctorIdx]'(memo_index_lt row rule)
+def emptyExtra : ExtraRow := ⟨Array.repeat 12#usize EMPTY_SLOT⟩
 
-def memoAt (row : MemoRow) (rule : Memoized) : Memo := decodeSlot (slotAt row rule)
+def extraAt (extra : List ExtraRow) (n : Nat) : ExtraRow :=
+  if n = 0 then emptyExtra else extra[n - 1]?.getD emptyExtra
 
-theorem row_get_exact (row : MemoRow) (rule : Memoized) :
-    row_get row rule ⦃ e => e = memoAt row rule ⦄ := by
-  unfold row_get
-  step with memo_index_spec rule as ⟨i, hi⟩
-  step with Array.index_usize_spec row.slots i (by rw [hi]; exact memo_index_lt row rule) as ⟨slot, hs⟩
-  simp only [hs, hi]
-  exact decode_memo_spec _
+structure LogicalRow where
+  slots : Array MemoSlot 2#usize
+  extra : ExtraRow
 
-theorem row_put_stored (row : MemoRow) (rule : Memoized) (e : Memo) :
-    row_put row rule e ⦃ row' => ∀ r, memoAt row' r =
-      if r = rule then stored e else memoAt row r ⦄ := by
-  unfold row_put
-  step with encode_memo_spec e as ⟨slot, hs⟩
-  step with memo_index_spec rule as ⟨i, hi⟩
-  step with Array.update_spec row.slots i slot (by rw [hi]; exact memo_index_lt row rule) as ⟨a, ha⟩
-  subst ha
-  intro r
-  simp only [memoAt, slotAt, Array.set_val_eq, hi, List.getElem_set, memo_index_inj]
-  by_cases h : r = rule
-  · subst h
-    simp [hs]
-  · simp [h, Ne.symm h]
+def logicalRow (extra : List ExtraRow) (row : MemoRow) : LogicalRow :=
+  ⟨row.slots, extraAt extra row.extra.val⟩
+
+def MemoTable.val (m : MemoTable) : List LogicalRow :=
+  m.rows.val.map (logicalRow m.extra.val)
+
+theorem memo_length (m : MemoTable) : m.val.length = m.rows.val.length := by
+  simp only [MemoTable.val, List.length_map]
+
+def memoAt (row : LogicalRow) (rule : Memoized) : Memo :=
+  if h : rule.ctorIdx < 2 then
+    decodeSlot (row.slots.val[rule.ctorIdx]'(by rw [Array.length_eq]; exact h))
+  else
+    decodeSlot (row.extra.slots.val[rule.ctorIdx - 2]'(by
+      have := memo_index_lt rule
+      rw [Array.length_eq]
+      scalar_tac))
 
 @[step]
-theorem empty_row_spec : empty_row ⦃ row => ∀ rule, memoAt row rule = .Unknown ⦄ := by
+theorem empty_row_spec : empty_row ⦃ row => row.extra.val = 0 ∧
+    ∀ rule, memoAt (logicalRow [] row) rule = .Unknown ⦄ := by
   unfold empty_row
   simp only [WP.spec_ok]
+  refine ⟨rfl, ?_⟩
   intro rule
-  simp only [memoAt, slotAt, Array.repeat_val, List.getElem_replicate, decode_empty]
+  simp only [memoAt, logicalRow, extraAt, show (0#u32).val = 0 from rfl, ↓reduceIte, emptyExtra]
+  split <;> simp only [Array.repeat_val, List.getElem_replicate, decode_empty]
 
 end seedbed_python.parser

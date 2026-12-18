@@ -5,7 +5,7 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-def AllUnknown (rows : List MemoRow) : Prop :=
+def AllUnknown (rows : List LogicalRow) : Prop :=
   ∀ i (h : i < rows.length) rule, memoAt rows[i] rule = .Unknown
 
 @[step]
@@ -55,22 +55,28 @@ private theorem memo_row_clone (row : MemoRow) :
     rw [he] at h
     have ha := (WP.spec_ok a).mp h
     subst ha
-    simp only [bind_ok]
+    simp only [bind_ok, lift, core.clone.impls.CloneU32.clone]
   | vis i k => rw [he] at h; exact ((WP.spec_vis i k).mp h).elim
   | div => rw [he] at h; exact (WP.spec_div.mp h).elim
 
 @[step]
 theorem empty_memo_spec (count : Usize) :
-    empty_memo count ⦃ v => v.val.length = count.val ∧ AllUnknown v.val ⦄ := by
-  unfold empty_memo
-  step with empty_row_spec as ⟨row, hrow⟩
+    empty_memo count ⦃ v => v.val.length = count.val ∧ AllUnknown v.val ∧
+      (count.val ≤ U32.max → v.Valid) ⦄ := by
+  unfold empty_memo alloc.vec.Vec.with_capacity
+  step with empty_row_spec as ⟨row, hz, hrow⟩
   step with alloc.vec.from_elem_global_spec MemoRow.Insts.CoreCloneClone row count
     (memo_row_clone row) as ⟨v, hv, hl⟩
-  rw [hv]
-  refine ⟨List.length_replicate, ?_⟩
-  intro i hi r
-  simp only [List.getElem_replicate]
-  exact hrow r
+  step as ⟨capacity, hc⟩
+  refine ⟨(memo_length _).trans hl, ?_, ?_⟩
+  · intro i hi r
+    simp only [MemoTable.val, hv, List.getElem_map, List.getElem_replicate]
+    exact hrow r
+  · intro h
+    refine MemoTable.Valid.init _ (hl.trans_le h) ?_ rfl
+    intro i hi
+    simp only [hv, List.getElem_replicate]
+    exact hz
 
 @[step]
 theorem ends_with_end_of_file_spec (tokens : Slice token.Token) :
@@ -83,15 +89,15 @@ abbrev emptyTree : tree.Tree :=
     alloc.vec.Vec.new (Option tree.NodeId), alloc.vec.Vec.new tree.CmpOperator, 0#u32⟩
 
 theorem start_state (src : Slice U8)
-    (tokens : alloc.vec.Vec token.Token) (memo : alloc.vec.Vec MemoRow)
-    (hu : AllUnknown memo.val)
+    (tokens : alloc.vec.Vec token.Token) (memo : MemoTable)
+    (hu : AllUnknown memo.val) (hv : memo.Valid)
     (h32 : U32.max < Usize.max) (hlen : tokens.val.length + 2 ≤ Usize.max)
     (h3 : 3 * tokens.val.length ≤ U32.max) :
     let s : Parser := ⟨tokens, emptyTree, memo⟩
     Good tokens s ∧ Room tokens ∧
       MemoCorrect (specSrc src) (specToks tokens) noSeeds (viewOf s) s.memo.val ∧
       MemoSolid tokens s.memo.val := by
-  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, hlen, h3⟩,
+  refine ⟨⟨rfl, fun i hi rule => ?_, hv⟩, ⟨h32, hlen, h3⟩,
     MemoCorrect.unknown _ _ _ _ hu (by rw [specToks_length]; exact h3),
     fun i hi rule node e he => ?_⟩
   · simp only [] at hi ⊢
@@ -112,7 +118,7 @@ theorem start_parser_spec (tokens : Slice token.Token) (h32 : U32.max < Usize.ma
   step*
   intro p hp
   cases hp
-  refine ⟨⟨rfl, fun i hi rule => ?_⟩, ⟨h32, by scalar_tac, by scalar_tac⟩⟩
+  refine ⟨⟨rfl, fun i hi rule => ?_, memo_post2 (by scalar_tac)⟩, ⟨h32, by scalar_tac, by scalar_tac⟩⟩
   simp only [] at hi ⊢
   rw [memo_post1 i hi rule]
   trivial
