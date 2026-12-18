@@ -1,5 +1,6 @@
 import Proofs.Parser.PairCompare
 import Proofs.Parser.CmpLoop
+import Proofs.Parser.CachedArgument
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
@@ -119,6 +120,52 @@ private theorem no_pair (src : Slice U8) (s : Parser) (pos y : Usize)
     (no_pair_or (h .Lt) (no_pair_or (h .GtE) (no_pair_or (h .Gt)
       (no_pair_or (h .NotIn) (no_pair_or (h .In) (no_pair_or (h .IsNot) (h .Is)))))))))
 
+private theorem compare_pair_stop (src : Slice U8) (s : Parser) (pos y : Usize)
+    (hy : 1 < y.val) (hn : NoCmp s pos) (ops : alloc.vec.Vec tree.CmpOperator)
+    (ids : alloc.vec.Vec tree.NodeId) :
+    expression.repeat_compare_pair_loop src s y ⟨ops, ids, pos⟩ =
+      ok (.Ok ⟨ops, ids, pos⟩, s) := by
+  obtain ⟨⟨r, s'⟩, he, rfl, rfl⟩ := result_witness (no_pair src s pos y hy hn)
+  unfold expression.repeat_compare_pair_loop
+  simp [he, core.result.Result.Insts.CoreOpsTry.branch]
+
+theorem compare_tail_eq (src : Slice U8) (s : Parser) (pos y : Usize) (left : Hit tree.NodeId) :
+    expression.compare_tail src s pos y left = (do
+      let (r, s1) ← expression.repeat_compare_pair src s y
+        ⟨alloc.vec.Vec.new tree.CmpOperator, alloc.vec.Vec.new tree.NodeId, left.«end»⟩
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue pairs =>
+        if pairs.«end» = left.«end» then ok (core.result.Result.Ok (some left), s1)
+        else
+          expression.finish_compare s1 left.value (alloc.vec.Vec.deref pairs.ops)
+            (alloc.vec.Vec.deref pairs.comparators) (pos, pairs.«end»)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let err ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (Hit tree.NodeId)) (core.convert.FromSame error.ParseError) residual
+        ok (err, s1)) := by
+  unfold expression.compare_tail expression.repeat_compare_pair
+  conv => rhs; unfold expression.repeat_compare_pair_loop
+  simp only [Std.bind_assoc]
+  congr 1
+  funext ⟨r, s1⟩
+  rcases r with (_ | ⟨⟨co, ni⟩, e⟩) | err
+  · simp [core.result.Result.Insts.CoreOpsTry.branch]
+  · by_cases h : e.val ≤ left.«end».val
+    · simp [core.result.Result.Insts.CoreOpsTry.branch, h, not_lt_of_ge h]
+    have hlt := lt_of_not_ge h
+    obtain ⟨skip, hs, hp⟩ := result_witness (can_skip_comparison_spec s1 e y)
+    cases skip
+    · simp [core.result.Result.Insts.CoreOpsTry.branch, h, hlt, hs, Std.bind_assoc]
+      rfl
+    · obtain ⟨hy, hn⟩ := hp rfl
+      have hstop := compare_pair_stop src s1 e y hy hn
+      simp [core.result.Result.Insts.CoreOpsTry.branch, h, hlt, hs, hstop,
+        alloc.vec.Vec.push, alloc.vec.Vec.new, show 1 ≤ U32.max by scalar_tac, lift, show e ≠ left.«end» by scalar_tac]
+      rfl
+  · simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+
 theorem compare_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat)
     (hact : ∀ q a pairs, Spec.pythonGrammar.action (specSrc src) (specToks toks) .comparison pos.val q
@@ -192,6 +239,7 @@ theorem compare_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds :
             (iterAns_fail (StepP src toks) (ev_run hfail)))
         · exact ⟨.seq [.val (.node av)], lift_ref_ev _ _ .bitwise_or [] [] _ _ _ hev
             (eventually_const (fun _ => rfl)), ⟨av, hpass _ _, hmv⟩⟩
+      rw [compare_tail_eq]
       step with repeat_pairs_step toks src seeds hr he y f left.«end» hf
         hfitE hP s1 ⟨alloc.vec.Vec.new tree.CmpOperator, alloc.vec.Vec.new tree.NodeId, left.«end»⟩ []
         (Nat.le_refl _) (by unfold PairsOk; simp [alloc.vec.Vec.new]; exact g32) g4 g1
@@ -243,6 +291,7 @@ theorem compare_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds :
             | cons a rest => exact ⟨a, rest, rfl⟩
           subst hacc
           have hlt2 := c9 hids
+          unfold expression.finish_compare
           step with add_cmp_operators_content toks s2 (alloc.vec.Vec.deref val1.ops) b1 hr as
             ⟨r3, s3, d1, d2, dm, de, dc⟩
           step as ⟨cf2, hcf2⟩

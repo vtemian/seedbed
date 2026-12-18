@@ -1568,6 +1568,32 @@ mod tests {
     }
 
     #[test]
+    fn comparisons_keep_complete_pairs_and_spans() {
+        let single = "Compare(Name(x, Load)@0..1, [IsNot], [Name(y, Load)@9..10])@0..10";
+        let chain = "Compare(Name(x, Load)@0..1, [IsNot, NotIn], [Name(y, Load)@9..10, Name(z, Load)@18..19])@0..19";
+        for (text, end, expected) in [
+            ("x is not y", 10, single),
+            ("x is not y not in z", 19, chain),
+            ("x is not y not in", 10, single),
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let rule = Rule::Expression1(ExpressionRule1::Comparison);
+            let Ok(Some(hit)) = parse_rule(source, &tokens, rule) else {
+                panic!("failed to parse {text}");
+            };
+            let super::RuleValue::Node(id) = hit.value else {
+                panic!("expected comparison node");
+            };
+            assert_eq!(hit.end, end, "{text}");
+            assert_eq!(render(text, &hit.tree, id), expected, "{text}");
+        }
+        assert_eq!(refused_at("pass\nx is not y not in\nz +\n"), Some(5));
+    }
+
+    #[test]
     fn incomplete_operators_keep_the_first_operand() {
         let cases = [
             (Rule::Expression1(ExpressionRule1::Expression), "x if", 1),

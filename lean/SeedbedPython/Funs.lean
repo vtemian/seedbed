@@ -5257,7 +5257,7 @@ def parser.import.skip_dots
   parser.import.skip_dots_loop state pos count
 
 /-- [seedbed_python::parser::expression::cached_argument]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 993:0-1005:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1036:0-1048:1 -/
 def parser.expression.cached_argument
   (state : parser.Parser) (pos : Std.Usize) (budget : Std.Usize) :
   Result (Option (parser.Hit tree.NodeId))
@@ -5289,7 +5289,7 @@ def parser.expression.cached_argument
           else ok none
 
 /-- [seedbed_python::parser::expression::next_operator]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 626:0-683:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 669:0-726:1 -/
 def parser.expression.next_operator
   (state : parser.Parser) (pos : Std.Usize)
   (level : parser.expression.BinaryLevel) :
@@ -5352,7 +5352,7 @@ def parser.expression.next_operator
             else ok none
 
 /-- [seedbed_python::parser::expression::compare_second_token]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 556:0-569:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 599:0-612:1 -/
 def parser.expression.compare_second_token
   (which : parser.expression.Compare) : Result (Option token.TokenKind) := do
   match which with
@@ -5368,7 +5368,7 @@ def parser.expression.compare_second_token
   | parser.expression.Compare.Is => ok none
 
 /-- [seedbed_python::parser::expression::compare_operand_start]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 586:0-592:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 629:0-635:1 -/
 def parser.expression.compare_operand_start
   (state : parser.Parser) (pos : Std.Usize) (which : parser.expression.Compare)
   :
@@ -5387,7 +5387,7 @@ def parser.expression.compare_operand_start
     else ok none
 
 /-- [seedbed_python::parser::expression::compare_operator]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 571:0-584:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 614:0-627:1 -/
 def parser.expression.compare_operator
   (which : parser.expression.Compare) : Result tree.CmpOperator := do
   match which with
@@ -5403,7 +5403,7 @@ def parser.expression.compare_operator
   | parser.expression.Compare.Is => ok tree.CmpOperator.Is
 
 /-- [seedbed_python::parser::expression::compare_first_token]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 542:0-554:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 585:0-597:1 -/
 def parser.expression.compare_first_token
   (which : parser.expression.Compare) : Result token.TokenKind := do
   match which with
@@ -5417,6 +5417,100 @@ def parser.expression.compare_first_token
   | parser.expression.Compare.In => ok token.TokenKind.KwIn
   | parser.expression.Compare.IsNot => ok token.TokenKind.KwIs
   | parser.expression.Compare.Is => ok token.TokenKind.KwIs
+
+/-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_cmp_operators]: loop 0:
+    Source: 'crates/seedbed_python/src/tree.rs', lines 620:8-634:5
+    Visibility: public -/
+@[rust_loop]
+def tree.Tree.push_cmp_operators_loop
+  (v : alloc.vec.Vec tree.CmpOperator) (items : Slice tree.CmpOperator)
+  (start : Std.U32) (index : Std.Usize) :
+  Result ((core.result.Result tree.CmpOperatorList error.ParseError) ×
+    (alloc.vec.Vec tree.CmpOperator))
+  := do
+  let i := Slice.len items
+  if index < i
+  then
+    let i1 := alloc.vec.Vec.len v
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i1
+    match r with
+    | core.result.Result.Ok _ =>
+      let co ← Slice.index_usize items index
+      let v1 ← alloc.vec.Vec.push v co
+      let index1 ← index + 1#usize
+      tree.Tree.push_cmp_operators_loop v1 items start index1
+    | core.result.Result.Err _ =>
+      ok (core.result.Result.Err error.ParseError.TooLarge, v)
+  else
+    let i1 := alloc.vec.Vec.len v
+    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i1
+    match r with
+    | core.result.Result.Ok «end» =>
+      let i2 ← «end» - start
+      ok (core.result.Result.Ok { start, len := i2 }, v)
+    | core.result.Result.Err _ =>
+      ok (core.result.Result.Err error.ParseError.TooLarge, v)
+partial_fixpoint
+
+/-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_cmp_operators]:
+    Source: 'crates/seedbed_python/src/tree.rs', lines 612:4-634:5
+    Visibility: public -/
+def tree.Tree.push_cmp_operators
+  (self : tree.Tree) (items : Slice tree.CmpOperator) :
+  Result ((core.result.Result tree.CmpOperatorList error.ParseError) ×
+    tree.Tree)
+  := do
+  let i := alloc.vec.Vec.len self.cmp_operators
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i
+  match r with
+  | core.result.Result.Ok start =>
+    let (r1, v) ←
+      tree.Tree.push_cmp_operators_loop self.cmp_operators items start 0#usize
+    ok (r1, { self with cmp_operators := v })
+  | core.result.Result.Err _ =>
+    ok (core.result.Result.Err error.ParseError.TooLarge, self)
+
+/-- [seedbed_python::parser::action::add_cmp_operators]:
+    Source: 'crates/seedbed_python/src/parser/action.rs', lines 77:0-82:1 -/
+def parser.action.add_cmp_operators
+  (state : parser.Parser) (items : Slice tree.CmpOperator) :
+  Result ((core.result.Result tree.CmpOperatorList error.ParseError) ×
+    parser.Parser)
+  := do
+  let (r, t) ← tree.Tree.push_cmp_operators state.arena items
+  ok (r, { state with arena := t })
+
+/-- [seedbed_python::parser::expression::finish_compare]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 534:0-549:1 -/
+def parser.expression.finish_compare
+  (state : parser.Parser) (left : tree.NodeId) (ops : Slice tree.CmpOperator)
+  (comparators : Slice tree.NodeId) (span : (Std.Usize × Std.Usize)) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ← parser.action.add_cmp_operators state ops
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (r1, state2) ← parser.action.add_list state1 comparators
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let (i, i1) := span
+      parser.action.finish state2 (tree.NodeKind.Expr (tree.Expr.Compare left
+        val val1)) i i1
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+          error.ParseError) residual
+      ok (r2, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state1)
 
 /-- [seedbed_python::parser::expression::can_skip_comparison]:
     Source: 'crates/seedbed_python/src/parser/expression.rs', lines 468:0-479:1 -/
@@ -5631,68 +5725,6 @@ def parser.action.name_default_pair
   Result parser.NameDefaultPair
   := do
   ok { arg, value }
-
-/-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_cmp_operators]: loop 0:
-    Source: 'crates/seedbed_python/src/tree.rs', lines 620:8-634:5
-    Visibility: public -/
-@[rust_loop]
-def tree.Tree.push_cmp_operators_loop
-  (v : alloc.vec.Vec tree.CmpOperator) (items : Slice tree.CmpOperator)
-  (start : Std.U32) (index : Std.Usize) :
-  Result ((core.result.Result tree.CmpOperatorList error.ParseError) ×
-    (alloc.vec.Vec tree.CmpOperator))
-  := do
-  let i := Slice.len items
-  if index < i
-  then
-    let i1 := alloc.vec.Vec.len v
-    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i1
-    match r with
-    | core.result.Result.Ok _ =>
-      let co ← Slice.index_usize items index
-      let v1 ← alloc.vec.Vec.push v co
-      let index1 ← index + 1#usize
-      tree.Tree.push_cmp_operators_loop v1 items start index1
-    | core.result.Result.Err _ =>
-      ok (core.result.Result.Err error.ParseError.TooLarge, v)
-  else
-    let i1 := alloc.vec.Vec.len v
-    let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i1
-    match r with
-    | core.result.Result.Ok «end» =>
-      let i2 ← «end» - start
-      ok (core.result.Result.Ok { start, len := i2 }, v)
-    | core.result.Result.Err _ =>
-      ok (core.result.Result.Err error.ParseError.TooLarge, v)
-partial_fixpoint
-
-/-- [seedbed_python::tree::{seedbed_python::tree::Tree}::push_cmp_operators]:
-    Source: 'crates/seedbed_python/src/tree.rs', lines 612:4-634:5
-    Visibility: public -/
-def tree.Tree.push_cmp_operators
-  (self : tree.Tree) (items : Slice tree.CmpOperator) :
-  Result ((core.result.Result tree.CmpOperatorList error.ParseError) ×
-    tree.Tree)
-  := do
-  let i := alloc.vec.Vec.len self.cmp_operators
-  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from i
-  match r with
-  | core.result.Result.Ok start =>
-    let (r1, v) ←
-      tree.Tree.push_cmp_operators_loop self.cmp_operators items start 0#usize
-    ok (r1, { self with cmp_operators := v })
-  | core.result.Result.Err _ =>
-    ok (core.result.Result.Err error.ParseError.TooLarge, self)
-
-/-- [seedbed_python::parser::action::add_cmp_operators]:
-    Source: 'crates/seedbed_python/src/parser/action.rs', lines 77:0-82:1 -/
-def parser.action.add_cmp_operators
-  (state : parser.Parser) (items : Slice tree.CmpOperator) :
-  Result ((core.result.Result tree.CmpOperatorList error.ParseError) ×
-    parser.Parser)
-  := do
-  let (r, t) ← tree.Tree.push_cmp_operators state.arena items
-  ok (r, { state with arena := t })
 
 mutual
 
@@ -7893,7 +7925,7 @@ def parser.expression.parse_comparison
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::compare]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 481:0-506:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 481:0-490:1 -/
 def parser.expression.compare
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -7912,50 +7944,66 @@ def parser.expression.compare
       let b ← parser.expression.can_skip_comparison state1 left.end budget
       if b
       then ok (core.result.Result.Ok val, state1)
+      else parser.expression.compare_tail source state1 pos budget left
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+        error.ParseError) residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_python::parser::expression::compare_tail]:
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 492:0-532:1 -/
+def parser.expression.compare_tail
+  (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (budget : Std.Usize) (left : parser.Hit tree.NodeId) :
+  Result ((core.result.Result (Option (parser.Hit tree.NodeId))
+    error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.expression.parse_compare_op_bitwise_or_pair source state left.end
+      budget
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok (some left), state1)
+    | some first =>
+      if first.end <= left.end
+      then ok (core.result.Result.Ok (some left), state1)
       else
-        let (r1, state2) ←
-          parser.expression.repeat_compare_pair source state1 budget
-            {
-              ops := (alloc.vec.Vec.new tree.CmpOperator),
-              comparators := (alloc.vec.Vec.new tree.NodeId),
-              «end» := left.end
-            }
-        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-        match cf1 with
-        | core.ops.control_flow.ControlFlow.Continue val1 =>
-          if val1.end = left.end
-          then ok (core.result.Result.Ok val, state2)
-          else
-            let s := alloc.vec.Vec.deref val1.ops
-            let (r2, state3) ← parser.action.add_cmp_operators state2 s
-            let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-            match cf2 with
-            | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let b ← parser.expression.can_skip_comparison state1 first.end budget
+        if b
+        then
+          let (co, ni) := first.value
+          let s ← lift (Array.to_slice (Array.make 1#usize [ co ]))
+          let s1 ← lift (Array.to_slice (Array.make 1#usize [ ni ]))
+          parser.expression.finish_compare state1 left.value s s1 (pos,
+            first.end)
+        else
+          let (co, ni) := first.value
+          let v ← alloc.vec.Vec.push (alloc.vec.Vec.new tree.CmpOperator) co
+          let v1 ← alloc.vec.Vec.push (alloc.vec.Vec.new tree.NodeId) ni
+          let (r1, state2) ←
+            parser.expression.repeat_compare_pair source state1 budget
+              { ops := v, comparators := v1, «end» := first.end }
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            if val1.end = left.end
+            then ok (core.result.Result.Ok (some left), state2)
+            else
+              let s := alloc.vec.Vec.deref val1.ops
               let s1 := alloc.vec.Vec.deref val1.comparators
-              let (r3, state4) ← parser.action.add_list state3 s1
-              let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
-              match cf3 with
-              | core.ops.control_flow.ControlFlow.Continue val3 =>
-                parser.action.finish state4 (tree.NodeKind.Expr
-                  (tree.Expr.Compare left.value val2 val3)) pos val1.end
-              | core.ops.control_flow.ControlFlow.Break residual =>
-                let r4 ←
-                  core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                    (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-                    error.ParseError) residual
-                ok (r4, state4)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              let r3 ←
-                core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-                  (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-                  error.ParseError) residual
-              ok (r3, state3)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let r2 ←
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-              (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-              error.ParseError) residual
-          ok (r2, state2)
+              parser.expression.finish_compare state2 left.value s s1 (pos,
+                val1.end)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r2 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+                error.ParseError) residual
+            ok (r2, state2)
   | core.ops.control_flow.ControlFlow.Break residual =>
     let r1 ←
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -7965,7 +8013,7 @@ def parser.expression.compare
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::repeat_compare_pair]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 515:4-525:5 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 558:4-568:5 -/
 @[rust_loop]
 def parser.expression.repeat_compare_pair_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -7999,7 +8047,7 @@ def parser.expression.repeat_compare_pair_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::repeat_compare_pair]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 508:0-526:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 551:0-569:1 -/
 @[reducible]
 def parser.expression.repeat_compare_pair
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -8011,7 +8059,7 @@ def parser.expression.repeat_compare_pair
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::compare_pair]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 594:0-613:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 637:0-656:1 -/
 def parser.expression.compare_pair
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (which : parser.expression.Compare) :
@@ -8063,7 +8111,7 @@ def parser.expression.compare_pair
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::binary_right]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 686:0-701:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 729:0-744:1 -/
 def parser.expression.binary_right
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (level : parser.expression.BinaryLevel) :
@@ -8086,7 +8134,7 @@ def parser.expression.binary_right
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::binary_more]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 718:4-734:5 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 761:4-777:5 -/
 @[rust_loop]
 def parser.expression.binary_more_loop
   (level : parser.expression.BinaryLevel) (source : Slice Std.U8)
@@ -8135,7 +8183,7 @@ def parser.expression.binary_more_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::binary_more]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 704:0-735:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 747:0-778:1 -/
 def parser.expression.binary_more
   (source : Slice Std.U8) (state : parser.Parser)
   (start : (Std.Usize × (Option (parser.Hit tree.NodeId))))
@@ -8155,7 +8203,7 @@ def parser.expression.binary_more
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 737:0-745:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 780:0-788:1 -/
 def parser.expression.parse_bitwise_or
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8176,7 +8224,7 @@ def parser.expression.parse_bitwise_or
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::bitwise_or_raw]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 747:0-755:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 790:0-798:1 -/
 def parser.expression.bitwise_or_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8199,7 +8247,7 @@ def parser.expression.bitwise_or_raw
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_bitwise_xor]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 758:0-767:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 801:0-810:1 -/
 def parser.expression.parse_bitwise_xor
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8232,7 +8280,7 @@ def parser.expression.parse_bitwise_xor
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_bitwise_and]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 770:0-779:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 813:0-822:1 -/
 def parser.expression.parse_bitwise_and
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8265,7 +8313,7 @@ def parser.expression.parse_bitwise_and
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_shift_expr]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 782:0-791:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 825:0-834:1 -/
 def parser.expression.parse_shift_expr
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8297,7 +8345,7 @@ def parser.expression.parse_shift_expr
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_sum]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 794:0-803:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 837:0-846:1 -/
 def parser.expression.parse_sum
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8329,7 +8377,7 @@ def parser.expression.parse_sum
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_term]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 806:0-815:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 849:0-858:1 -/
 def parser.expression.parse_term
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8361,7 +8409,7 @@ def parser.expression.parse_term
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_factor]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 817:0-825:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 860:0-868:1 -/
 def parser.expression.parse_factor
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8382,7 +8430,7 @@ def parser.expression.parse_factor
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::factor_raw]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 827:0-846:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 870:0-889:1 -/
 def parser.expression.factor_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8437,7 +8485,7 @@ def parser.expression.factor_raw
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_power]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 848:0-856:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 891:0-899:1 -/
 def parser.expression.parse_power
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8458,7 +8506,7 @@ def parser.expression.parse_power
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::power_operator]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 858:0-876:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 901:0-919:1 -/
 def parser.expression.power_operator
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8504,7 +8552,7 @@ def parser.expression.power_operator
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_await_primary]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 878:0-886:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 921:0-929:1 -/
 def parser.expression.parse_await_primary
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8525,7 +8573,7 @@ def parser.expression.parse_await_primary
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::await_primary_raw]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 888:0-899:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 931:0-942:1 -/
 def parser.expression.await_primary_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8548,7 +8596,7 @@ def parser.expression.await_primary_raw
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::awaited]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 901:0-915:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 944:0-958:1 -/
 def parser.expression.awaited
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8580,7 +8628,7 @@ def parser.expression.awaited
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_primary]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 917:0-925:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 960:0-968:1 -/
 def parser.expression.parse_primary
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8601,7 +8649,7 @@ def parser.expression.parse_primary
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::primary_raw]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 927:0-950:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 970:0-993:1 -/
 def parser.expression.primary_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8665,7 +8713,7 @@ def parser.expression.primary_raw
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::attribute]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 952:0-967:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 995:0-1010:1 -/
 def parser.expression.attribute
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8706,7 +8754,7 @@ def parser.expression.attribute
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::call_with_generator]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 969:0-991:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1012:0-1034:1 -/
 def parser.expression.call_with_generator
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8770,7 +8818,7 @@ def parser.expression.call_with_generator
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::call]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1007:0-1042:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1050:0-1085:1 -/
 def parser.expression.call
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8877,7 +8925,7 @@ def parser.expression.call
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::subscript]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1044:0-1065:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1087:0-1108:1 -/
 def parser.expression.subscript
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -8931,7 +8979,7 @@ def parser.expression.subscript
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_atom]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1067:0-1110:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1110:0-1153:1 -/
 def parser.expression.parse_atom
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9052,7 +9100,7 @@ def parser.expression.parse_atom
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::atom_strings]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1112:0-1120:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1155:0-1163:1 -/
 def parser.expression.atom_strings
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9075,7 +9123,7 @@ def parser.expression.atom_strings
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::atom_parenthesized]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1122:0-1140:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1165:0-1183:1 -/
 def parser.expression.atom_parenthesized
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9117,7 +9165,7 @@ def parser.expression.atom_parenthesized
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::atom_bracketed]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1142:0-1151:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1185:0-1194:1 -/
 def parser.expression.atom_bracketed
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9145,7 +9193,7 @@ def parser.expression.atom_bracketed
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::atom_braced]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1153:0-1170:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1196:0-1213:1 -/
 def parser.expression.atom_braced
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9202,7 +9250,7 @@ def parser.expression.atom_braced
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_group]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1172:0-1190:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1215:0-1233:1 -/
 def parser.expression.parse_group
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9250,7 +9298,7 @@ def parser.expression.parse_group
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::group_inner]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1192:0-1198:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1235:0-1241:1 -/
 def parser.expression.group_inner
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9274,7 +9322,7 @@ def parser.expression.group_inner
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_lambdef]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1200:0-1231:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1243:0-1274:1 -/
 def parser.expression.parse_lambdef
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9352,7 +9400,7 @@ def parser.expression.parse_lambdef
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_compare_op_bitwise_or_pair]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1233:0-1277:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1276:0-1320:1 -/
 def parser.expression.parse_compare_op_bitwise_or_pair
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9526,7 +9574,7 @@ def parser.expression.parse_compare_op_bitwise_or_pair
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_tuple]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1279:0-1305:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1322:0-1348:1 -/
 def parser.expression.parse_tuple
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9585,7 +9633,7 @@ def parser.expression.parse_tuple
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::tuple_items]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1307:0-1320:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1350:0-1363:1 -/
 def parser.expression.tuple_items
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9639,7 +9687,7 @@ def parser.expression.tuple_items
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_list]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1322:0-1348:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1365:0-1391:1 -/
 def parser.expression.parse_list
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9699,7 +9747,7 @@ def parser.expression.parse_list
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_set]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1350:0-1374:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1393:0-1417:1 -/
 def parser.expression.parse_set
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9759,7 +9807,7 @@ def parser.expression.parse_set
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_slices]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1376:0-1388:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1419:0-1431:1 -/
 def parser.expression.parse_slices
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9792,7 +9840,7 @@ def parser.expression.parse_slices
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::single_slice]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1390:0-1399:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1433:0-1442:1 -/
 def parser.expression.single_slice
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9821,7 +9869,7 @@ def parser.expression.single_slice
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::slices_tuple]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1401:0-1417:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1444:0-1460:1 -/
 def parser.expression.slices_tuple
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9873,7 +9921,7 @@ def parser.expression.slices_tuple
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::slice_or_starred]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1419:0-1430:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1462:0-1473:1 -/
 def parser.expression.slice_or_starred
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9896,7 +9944,7 @@ def parser.expression.slice_or_starred
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_genexp]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1432:0-1459:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1475:0-1502:1 -/
 def parser.expression.parse_genexp
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9970,7 +10018,7 @@ def parser.expression.parse_genexp
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::genexp_element]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1461:0-1467:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1504:0-1510:1 -/
 def parser.expression.genexp_element
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -9995,7 +10043,7 @@ def parser.expression.genexp_element
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_listcomp]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1469:0-1496:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1512:0-1539:1 -/
 def parser.expression.parse_listcomp
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10070,7 +10118,7 @@ def parser.expression.parse_listcomp
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_dict]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1498:0-1524:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1541:0-1567:1 -/
 def parser.expression.parse_dict
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10144,7 +10192,7 @@ def parser.expression.parse_dict
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_dictcomp]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1526:0-1557:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1569:0-1600:1 -/
 def parser.expression.parse_dictcomp
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10224,7 +10272,7 @@ def parser.expression.parse_dictcomp
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_setcomp]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1559:0-1586:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1602:0-1629:1 -/
 def parser.expression.parse_setcomp
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10299,7 +10347,7 @@ def parser.expression.parse_setcomp
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_arguments]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1588:0-1607:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1631:0-1650:1 -/
 def parser.expression.parse_arguments
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10396,7 +10444,7 @@ def parser.expression.parse_arguments
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_yield_expr]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1609:0-1621:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1652:0-1664:1 -/
 def parser.expression.parse_yield_expr
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10429,7 +10477,7 @@ def parser.expression.parse_yield_expr
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::yield_from]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1623:0-1633:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1666:0-1676:1 -/
 def parser.expression.yield_from
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10468,7 +10516,7 @@ def parser.expression.yield_from
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::yield_value]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1635:0-1645:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1678:0-1688:1 -/
 def parser.expression.yield_value
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10501,7 +10549,7 @@ def parser.expression.yield_value
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_eq_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1647:0-1654:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1690:0-1697:1 -/
 def parser.expression.parse_eq_bitwise_or
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10513,7 +10561,7 @@ def parser.expression.parse_eq_bitwise_or
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_noteq_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1656:0-1663:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1699:0-1706:1 -/
 def parser.expression.parse_noteq_bitwise_or
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10525,7 +10573,7 @@ def parser.expression.parse_noteq_bitwise_or
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_lte_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1665:0-1672:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1708:0-1715:1 -/
 def parser.expression.parse_lte_bitwise_or
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10537,7 +10585,7 @@ def parser.expression.parse_lte_bitwise_or
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_lt_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1674:0-1681:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1717:0-1724:1 -/
 def parser.expression.parse_lt_bitwise_or
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10549,7 +10597,7 @@ def parser.expression.parse_lt_bitwise_or
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_gte_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1683:0-1690:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1726:0-1733:1 -/
 def parser.expression.parse_gte_bitwise_or
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10561,7 +10609,7 @@ def parser.expression.parse_gte_bitwise_or
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_gt_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1692:0-1699:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1735:0-1742:1 -/
 def parser.expression.parse_gt_bitwise_or
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10573,7 +10621,7 @@ def parser.expression.parse_gt_bitwise_or
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_notin_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1701:0-1708:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1744:0-1751:1 -/
 def parser.expression.parse_notin_bitwise_or
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10585,7 +10633,7 @@ def parser.expression.parse_notin_bitwise_or
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_in_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1710:0-1717:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1753:0-1760:1 -/
 def parser.expression.parse_in_bitwise_or
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10597,7 +10645,7 @@ def parser.expression.parse_in_bitwise_or
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_isnot_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1719:0-1726:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1762:0-1769:1 -/
 def parser.expression.parse_isnot_bitwise_or
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10609,7 +10657,7 @@ def parser.expression.parse_isnot_bitwise_or
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_is_bitwise_or]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1728:0-1735:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1771:0-1778:1 -/
 def parser.expression.parse_is_bitwise_or
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10621,7 +10669,7 @@ def parser.expression.parse_is_bitwise_or
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_star_named_expressions]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1800:0-1815:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1843:0-1858:1 -/
 def parser.expression.parse_star_named_expressions
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -10672,7 +10720,7 @@ def parser.expression.parse_star_named_expressions
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::repeat_star_named_expression]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1824:4-1836:5 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1867:4-1879:5 -/
 @[rust_loop]
 def parser.expression.repeat_star_named_expression_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -10707,7 +10755,7 @@ def parser.expression.repeat_star_named_expression_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::repeat_star_named_expression]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1817:0-1837:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1860:0-1880:1 -/
 @[reducible]
 def parser.expression.repeat_star_named_expression
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -10720,7 +10768,7 @@ def parser.expression.repeat_star_named_expression
 partial_fixpoint
 
 /-- [seedbed_python::parser::expression::parse_star_named_expression]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1839:0-1851:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1882:0-1894:1 -/
 def parser.expression.parse_star_named_expression
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -20853,7 +20901,7 @@ def parser.parameter.parse_params
     ok (r1, state)
 
 /-- [seedbed_python::parser::expression::expressions_single]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1777:0-1798:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1820:0-1841:1 -/
 def parser.expression.expressions_single
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -20897,7 +20945,7 @@ def parser.expression.expressions_single
     ok (r1, state1)
 
 /-- [seedbed_python::parser::expression::expressions_tuple]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1755:0-1775:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1798:0-1818:1 -/
 def parser.expression.expressions_tuple
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -20952,7 +21000,7 @@ def parser.expression.expressions_tuple
     ok (r1, state1)
 
 /-- [seedbed_python::parser::expression::parse_expressions]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1737:0-1753:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 1780:0-1796:1 -/
 def parser.expression.parse_expressions
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -33779,14 +33827,14 @@ def parser.expression.Unary.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::expression::{impl core::clone::Clone for seedbed_python::parser::expression::Compare}::clone]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 528:9-528:14
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 571:9-571:14
     Visibility: public -/
 def parser.expression.Compare.Insts.CoreCloneClone.clone
   (self : parser.expression.Compare) : Result parser.expression.Compare := do
   ok self
 
 /-- Trait implementation: [seedbed_python::parser::expression::{impl core::clone::Clone for seedbed_python::parser::expression::Compare}]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 528:9-528:14 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 571:9-571:14 -/
 @[reducible]
 def parser.expression.Compare.Insts.CoreCloneClone : core.clone.Clone
   parser.expression.Compare := {
@@ -33794,7 +33842,7 @@ def parser.expression.Compare.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_python::parser::expression::{impl core::marker::Copy for seedbed_python::parser::expression::Compare}]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 528:16-528:20 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 571:16-571:20 -/
 @[reducible]
 def parser.expression.Compare.Insts.CoreMarkerCopy : core.marker.Copy
   parser.expression.Compare := {
@@ -33802,7 +33850,7 @@ def parser.expression.Compare.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_python::parser::expression::{impl core::clone::Clone for seedbed_python::parser::expression::BinaryLevel}::clone]:
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 615:9-615:14
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 658:9-658:14
     Visibility: public -/
 def parser.expression.BinaryLevel.Insts.CoreCloneClone.clone
   (self : parser.expression.BinaryLevel) :
@@ -33811,7 +33859,7 @@ def parser.expression.BinaryLevel.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_python::parser::expression::{impl core::clone::Clone for seedbed_python::parser::expression::BinaryLevel}]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 615:9-615:14 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 658:9-658:14 -/
 @[reducible]
 def parser.expression.BinaryLevel.Insts.CoreCloneClone : core.clone.Clone
   parser.expression.BinaryLevel := {
@@ -33819,7 +33867,7 @@ def parser.expression.BinaryLevel.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_python::parser::expression::{impl core::marker::Copy for seedbed_python::parser::expression::BinaryLevel}]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 615:16-615:20 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 658:16-658:20 -/
 @[reducible]
 def parser.expression.BinaryLevel.Insts.CoreMarkerCopy : core.marker.Copy
   parser.expression.BinaryLevel := {

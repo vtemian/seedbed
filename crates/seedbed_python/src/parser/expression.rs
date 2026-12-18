@@ -486,23 +486,66 @@ fn compare(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step
     if can_skip_comparison(state, left.end, budget) {
         return Ok(Some(left));
     }
-    let empty = Comparisons {
+    compare_tail(source, state, pos, budget, left)
+}
+
+fn compare_tail(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    left: super::Hit<NodeId>,
+) -> Step<NodeId> {
+    let Some(first) = parse_compare_op_bitwise_or_pair(source, state, left.end, budget)? else {
+        return Ok(Some(left));
+    };
+    if first.end <= left.end {
+        return Ok(Some(left));
+    }
+    if can_skip_comparison(state, first.end, budget) {
+        return finish_compare(
+            state,
+            left.value,
+            &[first.value.0],
+            &[first.value.1],
+            (pos, first.end),
+        );
+    }
+    let mut pairs = Comparisons {
         ops: Vec::new(),
         comparators: Vec::new(),
-        end: left.end,
+        end: first.end,
     };
-    let pairs = repeat_compare_pair(source, state, budget, empty)?;
+    pairs.ops.push(first.value.0);
+    pairs.comparators.push(first.value.1);
+    let pairs = repeat_compare_pair(source, state, budget, pairs)?;
     if pairs.end == left.end {
         return Ok(Some(left));
     }
-    let ops = add_cmp_operators(state, &pairs.ops)?;
-    let comparators = add_list(state, &pairs.comparators)?;
+    finish_compare(
+        state,
+        left.value,
+        &pairs.ops,
+        &pairs.comparators,
+        (pos, pairs.end),
+    )
+}
+
+fn finish_compare(
+    state: &mut Parser,
+    left: NodeId,
+    ops: &[CmpOperator],
+    comparators: &[NodeId],
+    span: (usize, usize),
+) -> Step<NodeId> {
+    let ops = add_cmp_operators(state, ops)?;
+    let comparators = add_list(state, comparators)?;
     let kind = NodeKind::Expr(Expr::Compare {
-        left: left.value,
+        left,
         ops,
         comparators,
     });
-    finish(state, kind, pos, pairs.end)
+    finish(state, kind, span.0, span.1)
 }
 
 fn repeat_compare_pair(

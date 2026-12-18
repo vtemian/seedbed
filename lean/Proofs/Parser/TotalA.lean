@@ -65,6 +65,7 @@ theorem compare_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slic
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
     expression.compare src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
   unfold expression.compare
+  simp only [compare_tail_eq, expression.finish_compare]
   step as ⟨r, s', hg', hgrow, hhit⟩
   simp only [core.result.Result.Insts.CoreOpsTry.branch]
   cases r with
