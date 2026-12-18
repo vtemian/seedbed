@@ -1782,6 +1782,41 @@ mod tests {
     }
 
     #[test]
+    fn star_expressions_build_the_first_starred_node_once() {
+        for (text, end, nodes, expected) in [
+            ("*xs", 2, 2, "Starred(Name(xs, Load)@1..3, Load)@0..3"),
+            (
+                "*xs,",
+                3,
+                3,
+                "Tuple([Starred(Name(xs, Load)@1..3, Load)@0..3], Load)@0..4",
+            ),
+            (
+                "*xs, y,",
+                5,
+                4,
+                "Tuple([Starred(Name(xs, Load)@1..3, Load)@0..3, Name(y, Load)@5..6], Load)@0..7",
+            ),
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let Ok(Some(hit)) =
+                super::expression::parse_star_expressions(source, &mut state, 0, MAX_DEPTH)
+            else {
+                panic!("failed to parse {text}");
+            };
+            assert_eq!(hit.end, end, "{text}");
+            assert_eq!(state.arena.nodes.len(), nodes, "{text}");
+            assert_eq!(render(text, &state.arena, hit.value), expected, "{text}");
+        }
+    }
+
+    #[test]
     fn trailing_comma_makes_a_tuple() {
         assert_eq!(
             dump("x,"),

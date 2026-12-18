@@ -419,8 +419,6 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → expression.parse_compare_op_bitwise_or_pair src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
   compare_pair : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (which : expression.Compare), Good toks s →
     pos.val ≤ toks.val.length → expression.compare_pair src s pos b which ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitEnd toks pos r ⦄
-  star_expressions_single : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.star_expressions_single src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   starred : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   expression_without_walrus : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -555,8 +553,8 @@ structure Returns (toks : alloc.vec.Vec token.Token) (b : Usize) : Prop where
     pos.val ≤ toks.val.length → statement.simple_stmt_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   bool_op : ∀ (src : Slice U8) (s : Parser) (pos : Usize) (op : tree.BoolOperator), Good toks s →
     pos.val ≤ toks.val.length → expression.bool_op src s pos b op ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
-  star_expressions_tuple : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
-    pos.val ≤ toks.val.length → expression.star_expressions_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
+  star_expressions_body : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
+    pos.val ≤ toks.val.length → expression.star_expressions_body src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   disjunction_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
     pos.val ≤ toks.val.length → expression.disjunction_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄
   conjunction_raw : ∀ (src : Slice U8) (s : Parser) (pos : Usize), Good toks s →
@@ -906,7 +904,6 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     complex := fun src s pos which hg hp => complex_total toks b src s pos which hg hD hr hp,
     parse_compare_op_bitwise_or_pair := hD.parse_compare_op_bitwise_or_pair,
     compare_pair := hD.compare_pair,
-    star_expressions_single := fun src s pos hg hp => star_expressions_single_total toks b src s pos hg hD hr hp,
     starred := fun src s pos hg hp => starred_total toks b src s pos hg hD hr hp,
     expression_without_walrus := fun src s pos hg hp => expression_without_walrus_total toks b src s pos hg hD hr hp,
     bool_operand := fun src s pos op hg hp => bool_operand_total toks b src s pos op hg hD hr hp,
@@ -939,7 +936,7 @@ theorem parse_total (toks : alloc.vec.Vec token.Token) (hr : Room toks) (b : Usi
     bitwise_or_raw := fun src s pos hg hp => bitwise_or_raw_total toks b src s pos hg hD hr hp,
     simple_stmt_raw := fun src s pos hg hp => simple_stmt_raw_total toks b src s pos hg hD hr hp,
     bool_op := fun src s pos op hg hp => bool_op_total toks b src s pos op hg hD hr hp,
-    star_expressions_tuple := fun src s pos hg hp => star_expressions_tuple_total toks b src s pos hg hD hr hp,
+    star_expressions_body := fun src s pos hg hp => star_expressions_body_total toks b src s pos hg hD hr hp,
     disjunction_raw := fun src s pos hg hp => disjunction_raw_total toks b src s pos hg hD hr hp,
     conjunction_raw := fun src s pos hg hp => conjunction_raw_total toks b src s pos hg hD hr hp,
     memo_dispatch := fun src s pos rule hg hp => memo_dispatch_total toks b src s pos rule hg hD hr hp,

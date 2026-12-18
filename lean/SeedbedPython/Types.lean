@@ -873,7 +873,7 @@ structure parser.lambda.PairSequence where
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::expression::BinaryLevel]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 659:0-666:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 623:0-630:1 -/
 @[discriminant isize]
 inductive parser.expression.BinaryLevel where
 | BitwiseOr : parser.expression.BinaryLevel
@@ -884,7 +884,7 @@ inductive parser.expression.BinaryLevel where
 | Term : parser.expression.BinaryLevel
 
 /-- [seedbed_python::parser::expression::Compare]
-    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 572:0-583:1 -/
+    Source: 'crates/seedbed_python/src/parser/expression.rs', lines 536:0-547:1 -/
 @[discriminant isize]
 inductive parser.expression.Compare where
 | Eq : parser.expression.Compare

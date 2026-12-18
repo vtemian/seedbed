@@ -41,30 +41,20 @@ pub(super) fn parse_star_expressions(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    let found = star_expressions_tuple(source, state, pos, budget)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    let found = star_expressions_single(source, state, pos, budget)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_star_expression(source, state, pos, budget)
+    star_expressions_body(source, state, pos, budget)
 }
 
-fn star_expressions_tuple(
+fn star_expressions_body(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
-    let found = parse_star_expression(source, state, pos, budget)?;
-    let Some(first) = found else {
+    let Some(first) = parse_star_expression(source, state, pos, budget)? else {
         return no_match();
     };
-    let after_first = first.end;
-    if !at(state, after_first, TokenKind::Comma) {
-        return no_match();
+    if !at(state, first.end, TokenKind::Comma) {
+        return Ok(Some(first));
     }
     let sequence = repeat_separated(
         source,
@@ -73,36 +63,10 @@ fn star_expressions_tuple(
         Separated::CommaStarExpression,
         first_item(first.value, first.end),
     )?;
-    if sequence.end == after_first {
-        return no_match();
-    }
     let end = optional(state, sequence.end, TokenKind::Comma);
     let elts = add_list(state, &sequence.items)?;
     let ctx = ExprContext::Load;
     finish(state, NodeKind::Expr(Expr::Tuple { elts, ctx }), pos, end)
-}
-
-fn star_expressions_single(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-) -> Step<NodeId> {
-    let found = parse_star_expression(source, state, pos, budget)?;
-    let Some(first) = found else {
-        return no_match();
-    };
-    if !at(state, first.end, TokenKind::Comma) {
-        return no_match();
-    }
-    let elts = add_list(state, &singleton_seq(first.value))?;
-    let ctx = ExprContext::Load;
-    finish(
-        state,
-        NodeKind::Expr(Expr::Tuple { elts, ctx }),
-        pos,
-        first.end + 1,
-    )
 }
 
 pub(super) fn parse_star_expression(

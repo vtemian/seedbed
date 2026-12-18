@@ -33,13 +33,6 @@ theorem repeat_compare_pair_total (toks : alloc.vec.Vec token.Token) (src : Slic
   exact repeat_compare_pair_loop_total toks src s b pairs hg hD hr hq
 
 @[step]
-theorem star_expressions_single_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
-    (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.star_expressions_single src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.star_expressions_single
-  auto_total
-
-@[step]
 theorem starred_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (_hp : pos.val ≤ toks.val.length) :
     expression.starred src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
@@ -473,10 +466,10 @@ theorem bool_op_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slic
   all_goals first | close_post | close_side | (subst_vars; close_post)
 
 @[step]
-theorem star_expressions_tuple_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+theorem star_expressions_body_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    expression.star_expressions_tuple src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.star_expressions_tuple
+    expression.star_expressions_body src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold expression.star_expressions_body
   auto_total
 
 @[step]
