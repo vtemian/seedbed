@@ -33,6 +33,8 @@ rattle_test(
         name = example,
         root = "examples/%s/main.rt" % example,
         srcs = glob(["examples/%s/*.rt" % example]),
+        o3 = True,
+        fallback = False,
         specs = [],
         proofs = [],
         deps = [

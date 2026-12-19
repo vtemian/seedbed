@@ -40,6 +40,29 @@ For a toolchain elsewhere, add `--override_module=rattle=/absolute/path/to/check
 to each Bazel command or pass it to Make as `BAZEL_FLAGS`. It points to the
 directory containing `bootstrap.sh`.
 
+## Performance
+
+Run `make -C rattle bench` to compare Rattle at O3 with Cargo's ordinary
+release profile. All three Rattle programs use O3 with fallback disabled.
+The benchmark runs the two implementations in alternating order and checks
+that they accepted the same files and counted the same bytes and tokens.
+Each measurement is the median of six rounds, using the best of seven
+repetitions per stage in each round.
+
+On an AMD Ryzen 5 3600 running Linux, pinned to one logical CPU, both
+accepted all 655 files in the Python 3.14.7 standard library installed
+there (11,774,511 bytes and 1,615,991 tokens). These two runs used the
+Rust code at `b188f39e` with rustc 1.96.0. Neither build used a training
+profile. Times include tokenization, parsing and the check pass.
+
+| Run | Rust release | Rattle O3 |
+| --- | ---: | ---: |
+| 1 | 107.15 ms | 110.26 ms |
+| 2 | 112.61 ms | 110.79 ms |
+
+The order reversed between runs. This workload shows no clear overall
+speed advantage for either compiler. Rattle tokenized faster in both runs.
+
 ## Verification
 
 The library exports `tokenize`, `parse`, `parse_rule`, `check` and `parse_checked`.

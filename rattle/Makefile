@@ -27,4 +27,5 @@ corpus: build
 	$(PYTHON) ../tools/diff_rattle.py --corpus
 
 bench: build
-	$(PYTHON) ../tools/bench.py --binary bazel-bin/bench
+	cargo build --quiet --release --locked --package seedbed_python --example bench
+	$(PYTHON) ../tools/bench_rattle.py
