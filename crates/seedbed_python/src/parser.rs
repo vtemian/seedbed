@@ -1394,9 +1394,39 @@ mod tests {
     }
 
     #[test]
+    fn colons_on_the_right_do_not_start_a_chained_target() {
+        for text in [
+            "x = a[1:]",
+            "x = {k: v}",
+            "x = lambda y: y",
+            "x = f'{y:02}'",
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let found = super::statement::parse_assignment(source, &mut state, 0, MAX_DEPTH);
+            assert!(
+                matches!(found, Ok(Some(hit)) if hit.end + 2 == state.tokens.len()),
+                "{text}"
+            );
+            assert!(
+                matches!(memo_get(&state, 2, Memoized::StarTarget), Memo::Unknown),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
     fn assignment_scan_preserves_targets_and_chains() {
         for text in [
             "a = b = f(x).items[0]",
+            "a = b[1:] = c = {k: v}",
+            "a = f(key=x)",
+            "a = b[:] = lambda x: x",
             "a.b: int = 0",
             "a.b **= 2",
             "a[\n    i\n] += x",

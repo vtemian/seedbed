@@ -1127,8 +1127,10 @@ room for the original depth checks. For example, `pass` needs 19 units here
 because the parser first tries to read an expression.
 
 `parse_assignment` and `repeat_assigned_target` first look for a logical newline
-within 32 tokens. If there is no colon, `=` or augmented assignment operator before
-that newline, the parser skips trying a target. Otherwise it follows the grammar.
+within 32 tokens. At the start of an assignment the parser skips trying a target
+when no colon, `=` or augmented assignment operator precedes that newline.
+Inside the chain of assigned targets, only `=` can extend the chain. For example,
+the colon in `a = b[1:]` no longer causes a speculative target parse of `b[1:]`.
 The scan stops after 32 tokens of lookahead to bound the work on long chains.
 With at most 600 units of budget left, the parser still tries the targets so that
 deeply nested inputs retain the original depth checks and memo entries.

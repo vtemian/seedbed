@@ -3,15 +3,16 @@ import Proofs.Grammar
 namespace seedbed_python.parser.AssignmentBoundary
 open Spec
 
-def marker : token.TokenKind → Bool
-  | .Equal | .Colon | .PlusEqual | .MinEqual | .StarEqual | .SlashEqual | .PercentEqual
+def marker (chain : Bool) : token.TokenKind → Bool
+  | .Equal => true
+  | .Colon | .PlusEqual | .MinEqual | .StarEqual | .SlashEqual | .PercentEqual
   | .AmperEqual | .VbarEqual | .CircumflexEqual | .LeftShiftEqual | .RightShiftEqual
-  | .DoubleStarEqual | .DoubleSlashEqual | .AtEqual => true
+  | .DoubleStarEqual | .DoubleSlashEqual | .AtEqual => !chain
   | _ => false
 
-def Clear (toks : List Tok) (p : Nat) : Prop :=
+def Clear (chain : Bool) (toks : List Tok) (p : Nat) : Prop :=
   ∃ stop, kindAt toks stop = some .Newline ∧ p ≤ stop ∧
-    ∀ q, p ≤ q → q ≤ stop → ∀ k, kindAt toks q = some k → marker k = false
+    ∀ q, p ≤ q → q ≤ stop → ∀ k, kindAt toks q = some k → marker chain k = false
 
 def localRule : Rule → Bool
   | .annotated_rhs | .args | .arguments | .assignment | .assignment_expression
@@ -35,8 +36,8 @@ def localRule : Rule → Bool
   | .tstring_full_format_spec | .tstring_middle | .tstring_replacement_field | .tuple | .yield_expr => true
   | _ => false
 
-def needs : Rule → Bool
-  | .assignment | .augassign => true
+def needs (chain : Bool) : Rule → Bool
+  | .assignment | .augassign => !chain
   | _ => false
 
 abbrev E := Peg Rule
@@ -62,30 +63,30 @@ end
 
 mutual
 
-def needsMarker : E → Bool
-  | .tok k => marker k
-  | .ref r => needs r
-  | .seq es => anyNeed es
-  | .choice es => allNeed es
-  | .plus a => needsMarker a
+def needsMarker (chain : Bool) : E → Bool
+  | .tok k => marker chain k
+  | .ref r => needs chain r
+  | .seq es => anyNeed chain es
+  | .choice es => allNeed chain es
+  | .plus a => needsMarker chain a
   | _ => false
 
-def anyNeed : List E → Bool
+def anyNeed (chain : Bool) : List E → Bool
   | [] => false
-  | e :: tail => needsMarker e || anyNeed tail
+  | e :: tail => needsMarker chain e || anyNeed chain tail
 
-def allNeed : List E → Bool
+def allNeed (chain : Bool) : List E → Bool
   | [] => true
-  | e :: tail => needsMarker e && allNeed tail
+  | e :: tail => needsMarker chain e && allNeed chain tail
 
 end
 
 theorem checked (r : Rule) (hr : localRule r = true) : safe (pythonGrammar.body r) = true := by
   cases r <;> first | contradiction | rfl
 
-theorem requires_marker (r : Rule) (hr : needs r = true) :
-    needsMarker (pythonGrammar.body r) = true := by
-  cases r <;> first | contradiction | rfl
+theorem requires_marker (chain : Bool) (r : Rule) (hr : needs chain r = true) :
+    needsMarker chain (pythonGrammar.body r) = true := by
+  cases r <;> first | contradiction | (cases chain <;> first | contradiction | rfl)
 
 section
 variable {lo hi : Nat}
@@ -131,13 +132,13 @@ theorem iter {f : Nat → Option R} (hf : ∀ p, Inside lo hi p → Good lo hi f
 end
 
 section
-variable (lo hi : Nat) (src : List Nat) (toks : List Tok)
+variable {chain : Bool} (lo hi : Nat) (src : List Nat) (toks : List Tok)
 
-def Valid (lo hi : Nat) (seeds : S) : Prop :=
-  ∀ s ∈ seeds, Good lo hi (needs s.1) (some s.2.2)
+def Valid (chain : Bool) (lo hi : Nat) (seeds : S) : Prop :=
+  ∀ s ∈ seeds, Good lo hi (needs chain s.1) (some s.2.2)
 
-theorem ref_safe (seeds : S) (hs : Valid lo hi seeds) (p : Nat) (r : Rule) :
-    Good lo hi (needs r) (seedFor seeds r p) := by
+theorem ref_safe (seeds : S) (hs : Valid chain lo hi seeds) (p : Nat) (r : Rule) :
+    Good lo hi (needs chain r) (seedFor seeds r p) := by
   induction seeds with
   | nil => trivial
   | cons s t ih =>
@@ -155,11 +156,11 @@ mutual
 
 theorem exec_safe
     (hx : kindAt toks hi = some .Newline)
-    (hm : ∀ q, lo ≤ q → q ≤ hi → ∀ k, kindAt toks q = some k → marker k = false)
-    (hc : ∀ p, Inside lo hi p → ∀ r, localRule r = true → Good lo hi (needs r) (call p r))
-    (hs : Valid lo hi seeds)
+    (hm : ∀ q, lo ≤ q → q ≤ hi → ∀ k, kindAt toks q = some k → marker chain k = false)
+    (hc : ∀ p, Inside lo hi p → ∀ r, localRule r = true → Good lo hi (needs chain r) (call p r))
+    (hs : Valid chain lo hi seeds)
     (e : E) (he : safe e = true) (p : Nat) (hp : Inside lo hi p) :
-    Good lo hi (needsMarker e) (exec src toks call seeds e p) := by
+    Good lo hi (needsMarker chain e) (exec src toks call seeds e p) := by
   cases e with
   | tok k =>
     rw [exec]
@@ -198,7 +199,7 @@ theorem exec_safe
   | plus a =>
     rw [exec]
     have h := exec_safe hx hm hc hs a he p hp
-    cases heq : needsMarker a with
+    cases heq : needsMarker chain a with
     | true =>
       rw [iterate]
       cases ha : exec src toks call seeds a p with
@@ -253,12 +254,12 @@ termination_by structural e
 
 theorem seq_safe
     (hx : kindAt toks hi = some .Newline)
-    (hm : ∀ q, lo ≤ q → q ≤ hi → ∀ k, kindAt toks q = some k → marker k = false)
-    (hc : ∀ p, Inside lo hi p → ∀ r, localRule r = true → Good lo hi (needs r) (call p r))
-    (hs : Valid lo hi seeds)
+    (hm : ∀ q, lo ≤ q → q ≤ hi → ∀ k, kindAt toks q = some k → marker chain k = false)
+    (hc : ∀ p, Inside lo hi p → ∀ r, localRule r = true → Good lo hi (needs chain r) (call p r))
+    (hs : Valid chain lo hi seeds)
     (es : List E) (he : allSafe es = true) (cut : Bool) (acc : List (PTree Value))
     (p : Nat) (hp : Inside lo hi p) :
-    Good lo hi (anyNeed es) (execSeq src toks call seeds es cut acc p) := by
+    Good lo hi (anyNeed chain es) (execSeq src toks call seeds es cut acc p) := by
   cases es with
   | nil => exact ⟨hp, rfl⟩
   | cons e rest =>
@@ -279,11 +280,11 @@ termination_by structural es
 
 theorem choice_safe
     (hx : kindAt toks hi = some .Newline)
-    (hm : ∀ q, lo ≤ q → q ≤ hi → ∀ k, kindAt toks q = some k → marker k = false)
-    (hc : ∀ p, Inside lo hi p → ∀ r, localRule r = true → Good lo hi (needs r) (call p r))
-    (hs : Valid lo hi seeds)
+    (hm : ∀ q, lo ≤ q → q ≤ hi → ∀ k, kindAt toks q = some k → marker chain k = false)
+    (hc : ∀ p, Inside lo hi p → ∀ r, localRule r = true → Good lo hi (needs chain r) (call p r))
+    (hs : Valid chain lo hi seeds)
     (es : List E) (he : allSafe es = true) (i p : Nat) (hp : Inside lo hi p) :
-    Good lo hi (allNeed es) (execChoice src toks call seeds es i p) := by
+    Good lo hi (allNeed chain es) (execChoice src toks call seeds es i p) := by
   cases es with
   | nil => trivial
   | cons e rest =>
@@ -328,27 +329,27 @@ theorem grows {lo hi : Nat} {b : Bool} (f : R → Option R)
         · exact hr
       | _ => exact hr
 
-theorem run_safe (src : List Nat) (toks : List Tok) (lo hi : Nat)
+theorem run_safe (chain : Bool) (src : List Nat) (toks : List Tok) (lo hi : Nat)
     (hx : kindAt toks hi = some .Newline)
-    (hm : ∀ q, lo ≤ q → q ≤ hi → ∀ k, kindAt toks q = some k → marker k = false)
-    (n : Nat) (seeds : S) (hs : Valid lo hi seeds)
+    (hm : ∀ q, lo ≤ q → q ≤ hi → ∀ k, kindAt toks q = some k → marker chain k = false)
+    (n : Nat) (seeds : S) (hs : Valid chain lo hi seeds)
     (p : Nat) (hp : Inside lo hi p) (r : Rule) (hr : localRule r = true) :
-    Good lo hi (needs r) (run pythonGrammar src toks n seeds p r) := by
+    Good lo hi (needs chain r) (run pythonGrammar src toks n seeds p r) := by
   induction n generalizing seeds p r with
   | zero => trivial
   | succ n ih =>
-    have kept : Valid lo hi (pythonGrammar.keep r seeds) := by
+    have kept : Valid chain lo hi (pythonGrammar.keep r seeds) := by
       unfold Grammar.keep
       split
       · intro x he
         contradiction
       · intro x he
         exact hs x (List.mem_filter.mp he).1
-    have round (s : S) (h : Valid lo hi s) :
-        Good lo hi (needs r) ((exec src toks (run pythonGrammar src toks n s) s
+    have round (s : S) (h : Valid chain lo hi s) :
+        Good lo hi (needs chain r) ((exec src toks (run pythonGrammar src toks n s) s
           (pythonGrammar.body r) p).map (ruleRes pythonGrammar src toks r p)) := by
       have hh := weaker (exec_safe lo hi src toks _ s hx hm (ih s h) h _ (checked r hr) p hp)
-        (requires_marker r)
+        (requires_marker chain r)
       cases he : exec src toks (run pythonGrammar src toks n s) s (pythonGrammar.body r) p with
       | none => trivial
       | some v =>
@@ -366,10 +367,10 @@ theorem run_safe (src : List Nat) (toks : List Tok) (lo hi : Nat)
     · exact round _ kept
 
 theorem assignment_fails (src : List Nat) (toks : List Tok) (p : Nat)
-    (hp : p ≤ toks.length) (h : Clear toks p) (n : Nat) (hn : fuelBound toks.length ≤ n) :
+    (hp : p ≤ toks.length) (h : Clear false toks p) (n : Nat) (hn : fuelBound toks.length ≤ n) :
     parseRule pythonGrammar src toks n .assignment p = some .noMatch := by
   obtain ⟨hi, hx, hle, hm⟩ := h
-  have hh := run_safe src toks p hi hx hm n [] (by intro s hs; contradiction)
+  have hh := run_safe false src toks p hi hx hm n [] (by intro s hs; contradiction)
     p ⟨Nat.le_refl _, hle⟩ .assignment rfl
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (grammar_fuel_enough src toks .assignment p n hp hn)
   unfold parseRule
@@ -381,11 +382,11 @@ theorem assignment_fails (src : List Nat) (toks : List Tok) (p : Nat)
   | _ => rfl
 
 theorem item_fails (src : List Nat) (toks : List Tok) (p : Nat)
-    (hp : p ≤ toks.length) (h : Clear toks p) (n : Nat) (hn : fuelBound toks.length ≤ n) :
+    (hp : p ≤ toks.length) (h : Clear true toks p) (n : Nat) (hn : fuelBound toks.length ≤ n) :
     exec src toks (run pythonGrammar src toks n []) [] (.seq [.ref .star_targets, .tok .Equal]) p =
       some .fail := by
   obtain ⟨hi, hx, hle, hm⟩ := h
-  have hh := run_safe src toks p hi hx hm n [] (by intro s hs; contradiction)
+  have hh := run_safe true src toks p hi hx hm n [] (by intro s hs; contradiction)
     p ⟨Nat.le_refl _, hle⟩ .star_targets rfl
   obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (grammar_fuel_enough src toks .star_targets p n hp hn)
   rw [hv] at hh
