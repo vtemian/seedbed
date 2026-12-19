@@ -5,7 +5,7 @@ PYTHON := python3.14
 PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
-TS_MANIFEST := crates/seedbed_typescript/grammar/manifest.tsv
+TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv sources.tsv pending_spec.txt pending_functions.txt pending_proofs.txt)
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate translate-python translate-ts verify-ts verify-ts-translation
@@ -41,8 +41,8 @@ generate: ts-generate
 	$(PYTHON) tools/gen_lean_grammar.py
 
 generated: generate
-	git diff --exit-code -- $(TS_MANIFEST)
-	git ls-files --error-unmatch -- $(TS_MANIFEST)
+	git diff --exit-code -- $(TS_GRAMMAR)
+	git ls-files --error-unmatch -- $(TS_GRAMMAR)
 	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs lean/Spec/Grammar.lean
 	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs lean/Spec/Grammar.lean
 
@@ -94,6 +94,7 @@ ts-generate: ts-inventory
 
 ts-grammar: ts-inventory
 	node tools/typescript/audit.mjs
+	$(PYTHON) tools/typescript/coverage.py
 	test -s lean/Proofs/TypeScript/Coverage.lean
 
 translate: translate-python translate-ts

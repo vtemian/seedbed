@@ -38,7 +38,8 @@ make fmt      # fix formatting
 make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library) into .tools/aeneas
 make ts-tools   # install the TypeScript compiler used by the comparison tools
 make ts-oracle  # exercise the compiler's parser and later diagnostic stages
-make ts-grammar # check specification imports and require the typed coverage module
+make ts-grammar # check specification imports, compiler sources, inventory and pending alternatives
+make ts-generate # regenerate the TypeScript manifest from Lean
 make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
 make translate-ts  # regenerate lean/SeedbedTypeScript only
 make verify-ts     # check the translation, specification and proofs for TypeScript
@@ -97,6 +98,15 @@ Keep them within the specification and the Lean toolchain. The Python theorem ch
 TypeScript proofs. Record the required statement of each completed TypeScript operation in
 `lean/Proofs/TypeScript/Coverage.lean`. Lake checks the witness against the translated function,
 the defining module and the allowed assumptions.
+
+The first parser milestone tracks 35 alternatives across 21 rules. All are pending.
+Keep rule and alternative IDs, dialects and batch owners in `Spec.TypeScript.Inventory`.
+The `ts` dialect includes declaration files, `.mts` and `.cts`. The `tsx` dialect enables JSX.
+In `crates/seedbed_typescript/grammar/`, `sources.tsv` independently maps compiler functions
+to these IDs. Run `make ts-generate` to update `manifest.tsv`. Keep each alternative in
+`pending_spec.txt`, `pending_functions.txt` and `pending_proofs.txt` until the corresponding
+body, implementation and typed proof are present. The comparison with HEAD detects dropped
+alternatives, removed modes, lost source mappings and previously completed work reopened as pending.
 
 ## Python architecture
 
