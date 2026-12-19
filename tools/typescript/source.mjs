@@ -17,16 +17,31 @@ export function sourceView(file) {
   for (let i = 0; i < bytes.length; i++) {
     const byte = bytes[i]
     if ((byte & 0xc0) === 0x80) continue
-    offsets[pos] = i
-    pos += byte >= 0xf0 ? 2 : 1
+    offsets[pos++] = i
+    if (byte >= 0xf0) offsets[pos++] = i
   }
   offsets[pos] = bytes.length
 
   function offset(index) {
-    if (!Number.isInteger(index) || (index !== 0 && !offsets[index])) {
+    if (!Number.isInteger(index) || index < 0 || index > text.length ||
+        (index > 0 && offsets[index] === offsets[index - 1])) {
       throw new RangeError(`Invalid UTF-16 boundary ${index}`)
     }
     return offsets[index]
+  }
+
+  function utf16(byte) {
+    let low = 0
+    let high = offsets.length
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2)
+      if (offsets[mid] < byte) low = mid + 1
+      else high = mid
+    }
+    if (!Number.isInteger(byte) || offsets[low] !== byte) {
+      throw new RangeError(`Invalid UTF-8 boundary ${byte}`)
+    }
+    return low
   }
 
   function range(start, end) {
@@ -52,5 +67,5 @@ export function sourceView(file) {
     return range(start, start + length)
   }
 
-  return { offset, span, raw, diagnostic }
+  return { offset, utf16, span, raw, diagnostic }
 }

@@ -18,12 +18,20 @@ for (let pos = 0; pos <= text.length; pos++) {
   const prefix = text.slice(0, pos)
   if (prefix.isWellFormed()) {
     assert.equal(view.offset(pos), Buffer.byteLength(prefix))
+    assert.equal(view.utf16(view.offset(pos)), pos)
   } else {
     assert.throws(() => view.offset(pos), RangeError)
   }
 }
 for (const pos of [-1, text.length + 1, NaN, 1.5, '1', undefined]) {
   assert.throws(() => view.offset(pos), RangeError)
+}
+for (const byte of [-1, 50, NaN, 1.5, '1', undefined]) {
+  assert.throws(() => view.utf16(byte), RangeError)
+}
+for (const [i, byte] of Buffer.from(text).entries()) {
+  if ((byte & 0xc0) === 0x80) assert.throws(() => view.utf16(i), RangeError)
+  else assert.equal(view.offset(view.utf16(i)), i)
 }
 
 const jsx = parse('a.tsx', '<a> \r\n  <b/> 🍃 &amp; </a>')

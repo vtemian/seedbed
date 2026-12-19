@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { scannerOracle } from './scanner.mjs'
+import { parseBytes, sourceView } from './source.mjs'
+
+export function compareScan(files) {
+  const rows = []
+  for (const { path, bytes, requests } of files) {
+    const file = parseBytes(path, bytes)
+    const scan = scannerOracle(file, sourceView(file))
+    for (const [pos, goal] of requests) {
+      const expected = scan(pos, goal)
+      const input = [goal, pos, ...bytes].join(' ')
+      const label = `${path} at byte ${pos} with goal ${goal}`
+      rows.push({ label, expected, input })
+    }
+  }
+  assert.ok(rows.length, 'Empty scanner selection')
+  const env = { ...process.env }
+  for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE']) delete env[key]
+  const output = execFileSync('lake', ['env', 'lean', '--run', '../tools/typescript/ScanProbe.lean', 'scan'], {
+    cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', env, timeout: 60000,
+    input: rows.map(row => row.input).join('\n') + '\n',
+  })
+  const lines = output.split(/\r?\n/)
+  assert.equal(lines.pop(), '', 'Lean scanner missing final newline')
+  assert.equal(lines.length, rows.length, 'Lean scanner result count')
+  for (const [i, row] of rows.entries()) {
+    assert.equal(lines[i], row.expected, `${row.label}\nLean ${lines[i]}\nTypeScript ${row.expected}`)
+  }
+  console.log(`${rows.length} scanner requests agree between Lean and TypeScript`)
+}
+
+if (import.meta.main) {
+  const files = []
+  function probe(text, ...requests) {
+    files.push({ path: `probe${files.length}.tsx`, bytes: Buffer.from(text), requests })
+  }
+  for (const token of ['_a1', '123', 'const', 'if', 'number', '(', ')', '{', '}', '<', '>',
+    ',', ':', ';', '.', '=', '=>', '/', '>>', '']) {
+    probe(token, [0, 'normal'])
+  }
+  probe('if (ok) /x/g.test(s);', [7, 'normal'], [7, 'regex'])
+  probe('Box<number>>', [4, 'normal'], [10, 'typeDelimiter'], [10, 'normal'])
+  probe('<a-b/>', [1, 'normal'], [1, 'jsxTag'], [4, 'jsxTag'], [5, 'jsxTag'])
+  probe('/*α*/ /x\r\n', [0, 'regex'])
+  probe('x; /*missing', [2, 'normal'])
+  for (const line of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
+    probe(`//🦊${line}/*a*/ x`, [0, 'normal'])
+    probe(`/*${line}*/ /x/g`, [0, 'regex'])
+    probe(` //x${line}`, [0, 'normal'])
+  }
+  compareScan(files)
+}

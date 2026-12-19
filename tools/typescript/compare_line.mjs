@@ -20,7 +20,7 @@ function compare(name, command, args, cwd) {
   }
 }
 
-const leanArgs = ['env', 'lean', '--run', '../tools/typescript/LineProbe.lean']
+const leanArgs = ['env', 'lean', '--run', '../tools/typescript/ScanProbe.lean', 'line']
 compare('Lean', `lake${suffix}`, leanArgs, resolve(root, 'lean'))
 compare('Rust', resolve(root, `target/debug/examples/ts_scan${suffix}`), ['line'], root)
 console.log(`${lineCases.length} line terminator probes agree between Lean, Rust and TypeScript`)
