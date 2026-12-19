@@ -9,6 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import link_rattle
 import port_grammar
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -206,6 +207,8 @@ def check(args, tools):
     if not (folder / "roots.txt").stat().st_size:
         raise SystemExit("no declarations from Proofs or Spec")
     names = manifest["theorems"]
+    if args.link and (names or manifest["modules"] != ["NativeAscii"] or manifest["grammar"]):
+        raise SystemExit("--link requires a dump made with --module NativeAscii")
     scope = names or manifest["modules"] or list(PREFIXES)
     model = "specialized grammar" if manifest.get("grammar") else "Rust reference"
     print(f"Checking the {model} in AnTT for", *scope, flush=True)
@@ -236,6 +239,8 @@ def check(args, tools):
     subprocess.run(
         [sys.executable, tools / "check.py", work, antt, *(names or ["--all"])], env=env, check=True
     )
+    if args.link:
+        link_rattle.verify(work, args.rattle.resolve(), jobs)
 
 
 def main():
@@ -258,6 +263,7 @@ def main():
     verify.set_defaults(run=check)
     verify.add_argument("folder", type=Path)
     verify.add_argument("output", type=Path)
+    verify.add_argument("--link", action="store_true", help="prove Rattle's byte operations match Rust")
     args = parser.parse_args()
     if sys.platform == "linux":
         hard = resource.getrlimit(resource.RLIMIT_STACK)[1]

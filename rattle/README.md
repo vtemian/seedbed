@@ -188,6 +188,31 @@ to keep the generated names stable. It relates the four ASCII predicates
 to their Rust results for every byte. For byte lookup it uses the byte
 values of the Rust slice and index and proves the result is zero past the end.
 
+## Checking the Rattle implementation against Rust
+
+After making the `NativeAscii` dump, use a fresh output directory on Linux.
+
+```sh
+python3.14 tools/port_proofs.py check .tools/ascii-proofs .tools/ascii-linked --link
+```
+
+This checks both AnTT kernels, then builds a temporary Bazel package
+from the Rattle sources. It adds a second postcondition to `byte_at`,
+`is_line_end`, `is_digit`, `is_name_start` and `is_name_continue`.
+Each total function must prove that its return value agrees with the
+corresponding operation in the exported Rust model. For lookup this holds
+for every Rust slice and index whose values match the Rattle arguments.
+The Rattle proofs in `reference/NativeAscii.antt` relate the two
+representations of booleans, byte lists and indices.
+
+The linked verdict allows excluded middle, choice and `ml.Base.Choice.eps`.
+The driver checks this list in `bench.verdict.axioms` and saves the file in
+the result directory. It also compares the linked O3 benchmark executable
+byte for byte with the ordinary build. The ordinary build keeps its original
+assumptions. The additional postconditions cover these five functions only.
+
+## Checking the specialized grammar
+
 The separate `--grammar` run exports `Spec.Peg`, `Spec.PegLemmas`,
 `Spec.Grammar`, `Spec.Phase1`, `Spec.Actions`, `Spec.Checks`,
 `Proofs.Grammar` and selected modules from `Proofs.Parser`.
@@ -214,4 +239,4 @@ The translator inserts explicit casts for Aeneas's signed integer bounds.
 the 32-bit memo sentinels. Both proofs use the original statements.
 This translation uses upstream's classical assumptions, including excluded
 middle and choice. It proves properties of the Aeneas model of the Rust
-code. The Rattle library does not import it or enable those assumptions.
+code. Only the temporary linked package imports the translated library.

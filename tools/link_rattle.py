@@ -1,0 +1,137 @@
+import filecmp
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+RATTLE = Path(__file__).resolve().parents[1] / "rattle"
+AXIOMS = ["Prim.Axiom.ac", "Prim.Axiom.lem", "ml.Base.Choice.eps"]
+ASCII = [
+    ("byte_at", "ByteAt", "byte_model", "pos"),
+    ("is_line_end", "LineEnd", "line_model", "byte"),
+    ("is_digit", "Digit", "digit_model", "byte"),
+    ("is_name_start", "NameStart", "start_model", "byte"),
+    ("is_name_continue", "NameContinue", "continue_model", "byte"),
+]
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise SystemExit(f"expected exactly one occurrence of {old!r}")
+    return text.replace(old, new)
+
+
+def library(tree, target):
+    lib = shutil.copytree(tree, target / "reference_model")
+    project = lib / "antt-project.json"
+    config = json.loads(project.read_text())
+    if config["axioms"] != AXIOMS:
+        raise SystemExit("unexpected axioms in the AnTT reference")
+    config["mounts"] = {"std": "../../antt/lib", "native": "../../antt/lib/native"}
+    project.write_text(json.dumps(config, indent=2) + "\n")
+    (lib / "BUILD.bazel").write_text('''load("@rattle//bazel:antt.bzl", "antt_library")
+
+antt_library(
+    name = "ml",
+    axioms = ["ml.Base.Choice.eps"],
+    visibility = ["//visibility:public"],
+)
+''')
+
+
+def build_file(target):
+    source = (RATTLE / "BUILD.bazel").read_text()
+    logic = f'''load("@rattle//bazel:proofs.bzl", "rattle_logic")
+
+MODEL_AXIOMS = {json.dumps(AXIOMS)}
+
+rattle_logic(
+    name = "logic",
+    libraries = {{"//{target.name}/reference_model:ml": "ml"}},
+    axioms = MODEL_AXIOMS,
+)
+
+'''
+    source = re.sub(
+        r"(rattle_(?:library|test|binary)\(\n)( +)name = ",
+        r'\1\2logic = ":logic",\n\2axioms = MODEL_AXIOMS,\n\2name = ',
+        source,
+    )
+    (target / "BUILD.bazel").write_text(logic + source)
+
+
+def contract(source, function, model, argument):
+    header = rf"(?m)^(#\[total\]\n[^\n]*\bfn {function}\([^\n]*\n)    ensures (\{{ [^\n]* \}})$"
+    args = "byte" if argument == "byte" else f"source.now {argument}"
+    clause = rf"\1    ensures value \2\n    ensures model {{ reference.{model} {args} result }}"
+    source, count = re.subn(header, clause, source)
+    if count != 1:
+        raise SystemExit(f"expected one total function with a result contract for {function}")
+    return source
+
+
+def goal(proofs, name, lemma, argument):
+    if argument == "byte":
+        inputs = "known.args.byte _ (grind) (grind)"
+    else:
+        inputs = f"known.args.source.now known.args.{argument} _ (grind with_elements)"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    proofs = replace_once(proofs, needs, needs + f"    {name}-goal,\n")
+    return proofs + f"""
+pub {name} {{𝓁}} : {name}-goal {{𝓁}}
+{name} known = {lemma} {inputs}
+"""
+
+
+def connect(target, module, file, rows):
+    shutil.copyfile(RATTLE / f"reference/{module}.antt", target / f"specs/{module}.antt")
+    spec = target / "specs/Lib.antt"
+    spec.write_text(f"pub mod {module}\n" + spec.read_text())
+    proof = target / "proofs/Lib.antt"
+    src = target / f"src/lexer/{file}.rt"
+    name = f"Rattle.seedbed_python.specs.{module}"
+    imports = ", ".join(lemma for _, _, lemma, _ in rows)
+    anchor = "from Rattle.core.specs.Lemmas.Auto use with_elements"
+    proofs = replace_once(proof.read_text(), anchor, f"from {name} use {imports}\n{anchor}")
+    source = src.read_text()
+    start = source.index("ghost {")
+    source = source[:start] + f"ghost {{ use {name} as reference }};\n" + source[start:]
+    for function, model, lemma, argument in rows:
+        source = contract(source, function, model, argument)
+        claim = f"lexer-{file}-{function}-returns-clause-model"
+        proofs = goal(proofs, claim, lemma, argument)
+    src.write_text(source)
+    proof.write_text(proofs)
+
+
+def prepare(tree, target):
+    for directory in ("src", "tests", "examples", "specs", "proofs"):
+        shutil.copytree(RATTLE / directory, target / directory)
+    library(tree, target)
+    build_file(target)
+    connect(target, "NativeAscii", "ascii", ASCII)
+
+
+def verify(work, rattle, jobs):
+    with tempfile.TemporaryDirectory(prefix="linked_", dir=RATTLE) as tmp:
+        target = Path(tmp)
+        prepare(work / "tree", target)
+        subprocess.run(
+            [
+                "bazel", "build", f"--override_module=rattle={rattle}/rattle", f"--jobs={jobs}",
+                ":bench", f"//{target.name}:bench",
+            ],
+            cwd=RATTLE,
+            check=True,
+        )
+        binaries = RATTLE / "bazel-bin"
+        linked = binaries / target.name
+        verdict = linked / "bench.verdict.axioms"
+        if re.findall(r"^axiom (\S+),", verdict.read_text(), re.M) != AXIOMS:
+            raise SystemExit("unexpected axioms in the linked verdict")
+        if not filecmp.cmp(binaries / "bench", linked / "bench", shallow=False):
+            raise SystemExit("the linked benchmark differs from the ordinary O3 build")
+        shutil.copyfile(verdict, work / verdict.name)
+        print("Linked Rattle proof passed. Both O3 benchmark binaries are identical.")
