@@ -2,6 +2,12 @@ import re
 
 SPECS = ("Peg", "PegLemmas", "Grammar", "Phase1", "Actions", "Checks")
 MODULES = [f"Spec.{name}" for name in SPECS] + ["Proofs.Grammar"]
+PARSER = (
+    "SeedPos MemoRow MemoRead MemoLayout MemoExtra MemoWrite Basic Helpers Bridge Pass Step "
+    "Memo FirstRound Factor Assign StopGrowth Grow Binary BinaryRound Chain Memoised "
+    "BinaryLoop FastBinary Sum Term Shift Bitwise"
+).split()
+MODULES.extend(f"Proofs.Parser.{name}" for name in PARSER)
 
 
 def list_code(name, param, item, pack="x", unpack="x"):
@@ -200,6 +206,24 @@ def checks(source, raw):
     return before + "def isFutureFrom" + mid + "end Check" + after
 
 
+def parser_proof(lean, name):
+    source = (lean / "Proofs" / "Parser" / f"{name}.lean").read_text()
+    if name == "SeedPos":
+        return peg_cases(source)
+    if name in ("Pass", "Factor", "Assign"):
+        action = "Spec.passAction," if name == "Pass" else "Spec.ruleRes,"
+        return source.replace(action, action + " Spec.PTree.seq, Spec.PTreeList.ofList,")
+    if name == "Binary":
+        call = "Spec.execChoice src toks call seeds"
+        for arg in ("(a :: rest)", "rest", "(alts ++ [last])"):
+            source = source.replace(f"{call} {arg} ", f"{call} (Spec.PegList.ofList {arg}) ")
+        return source.replace(
+            "hbody, Spec.exec, execChoice_chain",
+            "hbody, Spec.Peg.choice, Spec.exec, execChoice_chain",
+        )
+    return source
+
+
 def grammar(lean):
     modules = {m: (lean / "Spec" / f"{m}.lean").read_text() for m in SPECS}
     iso = ["import Spec.Actions", "", "namespace Iso", ""]
@@ -234,4 +258,6 @@ def grammar(lean):
     modules["Peg"] = decls + "def Peg.never" + peg_cases(bodies)
     result = {f"Spec.{name}": text for name, text in modules.items()}
     result["Proofs.Grammar"] = peg_cases((lean / "Proofs/Grammar.lean").read_text())
+    for name in PARSER:
+        result[f"Proofs.Parser.{name}"] = parser_proof(lean, name)
     return result, "\n".join(iso + ["", "end Iso", ""])

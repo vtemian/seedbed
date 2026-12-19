@@ -167,17 +167,24 @@ upper bound and proves by induction that every pair is ordered. It also
 proves that each identifier start range lies inside a continuation range.
 
 The separate `--grammar` run exports `Spec.Peg`, `Spec.PegLemmas`,
-`Spec.Grammar`, `Spec.Phase1`, `Spec.Actions`, `Spec.Checks` and
-`Proofs.Grammar`, including progress and fuel sufficiency. For example,
-run `dump .tools/grammar-proofs --grammar` and then
+`Spec.Grammar`, `Spec.Phase1`, `Spec.Actions`, `Spec.Checks`,
+`Proofs.Grammar` and selected modules from `Proofs.Parser`.
+Run `dump .tools/grammar-proofs --grammar` and then
 `check .tools/grammar-proofs .tools/grammar-result` with the same driver.
 It replaces recursive uses of `List` and `Option` in the three data types
 with mutually recursive types in the dump directory. Lean checks
 `grammar/Iso.lean` against the originals and proves both round trips for
 the grammar expressions, parse trees, ASTs and their containers. AnTT
-checks the specialized definitions and lemmas. The round trips establish
-data preservation. Agreement of the two evaluators and the implementation
-proofs that depend on the original types remain open.
+checks the specialized definitions and lemmas.
+
+The parser proofs cover grammar progress, fuel sufficiency, memoization,
+the interpretation of arena nodes and agreement of the Rust model's
+`parse_pass_stmt` with the specialized grammar. The step theorems for
+`factor`, `assignment_expression`, `term`, `sum`, `shift_expr` and the three
+bitwise rules assume specifications for the subrules they call. The module
+list is in `tools/port_grammar.py`. The round trips establish data
+preservation. Agreement of the two evaluators, the remaining parser rules
+and whole-file correctness for the specialized grammar remain open.
 
 The translator inserts explicit casts for Aeneas's signed integer bounds.
 `reference/Memo.lean` supplies case proofs for two generated equations at
