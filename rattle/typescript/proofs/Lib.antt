@@ -4,7 +4,10 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use get_elem?-eq-none, get_or-append, get_or-take, get_or-set-ne, get_or-set_same, take-length
 
-from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-preserved-goal
+use Rattle.seedbed_typescript.specs.Lexeme as scan
+from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-init-goal, lexer-tokenize-loop-i-preserved-goal
+from Rattle.seedbed_typescript.crate.needs use parser-significant-returns-then-code-ne0-clause-trace-goal
+from Rattle.seedbed_typescript.crate.needs use parser-significant-loop-t-init-goal, parser-significant-loop-t-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-file-loop-p-init-goal, parser-file-loop-p-preserved-goal
 from Rattle.seedbed_typescript.specs.File use empty, snoc
 from Rattle.seedbed_typescript.types use lexer-Token as Token
@@ -20,6 +23,9 @@ from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-return
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_operand-returns-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_tuple_type-returns-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-semi-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-parse_base-returns-2-clause-form-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-parse_members-clause-frame-goal
 
 from Rattle.seedbed_typescript.crate.needs use
@@ -55,12 +61,29 @@ mod _ (xs : List Token) (i : ℕ) (run : Run xs i) (t : Token) (progress : i < t
           | inr last ↦ grind with_elements
         ])
 
+pub lexer-tokenize-loop-i-init {𝓁} : lexer-tokenize-loop-i-init-goal {𝓁}
+lexer-tokenize-loop-i-init known = (grind, grind with_elements, rw known.new-tokens.ensures.value scan.begin)
+
 pub lexer-tokenize-loop-i-preserved {𝓁} : lexer-tokenize-loop-i-preserved-goal {𝓁}
 lexer-tokenize-loop-i-preserved known =
     let step = known.scan-token.ensures.value.1 (grind with_elements) in
     let run = known.loop-i.invariant.1 in
     (step.1, rw known.push.ensures.value
-      (push _ _ run known.scan-token.result step.0 known.scan-token.ensures.value.0 step.2))
+      (push _ _ run known.scan-token.result step.0 known.scan-token.ensures.value.0 step.2),
+      rw known.push.ensures.value
+        (scan.next known.loop-i.invariant.2 known.scan-token.ensures.spelling (grind with_elements)))
+
+pub parser-significant-loop-t-init {𝓁} : parser-significant-loop-t-init-goal {𝓁}
+parser-significant-loop-t-init known = (grind, grind, scan.empty)
+
+pub parser-significant-loop-t-preserved {𝓁} : parser-significant-loop-t-preserved-goal {𝓁}
+parser-significant-loop-t-preserved known =
+    (grind, grind with_elements, scan.skip known.loop-t.invariant.2 known.scan-t.ensures.spelling
+        (grind) (grind) (grind) (grind))
+
+pub parser-significant-returns-then-code-ne0-clause-trace {𝓁} : parser-significant-returns-then-code-ne0-clause-trace-goal {𝓁}
+parser-significant-returns-then-code-ne0-clause-trace known =
+    scan.found known.loop-t.invariant.2 known.scan-t.ensures.spelling (grind with_elements)
 
 pub parser-file-loop-p-init {𝓁} : parser-file-loop-p-init-goal {𝓁}
 parser-file-loop-p-init known = (grind, empty, grind with_elements)
@@ -99,7 +122,7 @@ parser-types-parse_tuple_type-returns-clause-frame known =
 
 pub parser-types-parse_mapped-returns-clause-frame {𝓁} : parser-types-parse_mapped-returns-clause-frame-goal {𝓁}
 parser-types-parse_mapped-returns-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena)
+    (grind, grind, grind with_elements, λ i d lt. grind arena steps 6000000)
 
 pub parser-types-parse_mapped-returns-in_err-parse_members-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-parse_members-clause-frame-goal {𝓁}
 parser-types-parse_mapped-returns-in_err-parse_members-clause-frame known =
@@ -127,3 +150,15 @@ pub parser-expression-parse_binary-returns-clause-derivation {𝓁} :
 parser-expression-parse_binary-returns-clause-derivation known = λ _.
     binary.done known.loop-op.invariant.4
       (known.borrow-rescan_greater.new, known.rescan_greater.ensures.scan, grind, known.leave.ensures.transition)
+
+pub parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame-goal {𝓁}
+parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame known =
+    (grind, grind, grind with_elements, λ i d lt. grind arena steps 6000000)
+
+pub parser-types-parse_mapped-returns-in_err-semi-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-semi-clause-frame-goal {𝓁}
+parser-types-parse_mapped-returns-in_err-semi-clause-frame known =
+    (grind, grind, grind with_elements, λ i d lt. grind arena steps 6000000)
+
+pub parser-types-parse_base-returns-2-clause-form {𝓁} : parser-types-parse_base-returns-2-clause-form-goal {𝓁}
+parser-types-parse_base-returns-2-clause-form known =
+    λ mark ok. (grind with_elements steps 8000000, grind with_elements steps 8000000)

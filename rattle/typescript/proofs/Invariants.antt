@@ -16,6 +16,9 @@ from Rattle.seedbed_typescript.specs.Grammar use Frame
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Identifier use Search
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
+from native.List use get_or
+from RattleGenerated.Prelude use true, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Lexeme use Body, Trail, Leading
 from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix
 from Rattle.seedbed_typescript.crate.given use lexer-marker-given, lexer-conflict-given
 from Rattle.seedbed_typescript.crate.given use parser-context-suffix-given, parser-context-attribute_end-given
@@ -60,19 +63,23 @@ ascii-scan_space = record {
 
 abbrev pub lexer-space {𝓁} : lexer-space-given {𝓁, _}
 lexer-space = record {
-  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now ×
+      (now.args.start < now.i → (space (get_or now.s.now now.args.start 0) ≡ true) ⊎
+          (128 ≤ get_or now.s.now now.args.start 0)) ×
+      (now.args.start < length now.s.now → space (get_or now.s.now now.args.start 0) ≡ true →
+          now.args.start < now.i);
   loop-i-measure = λ now. length now.s - now.i;
 }
 
 abbrev pub lexer-comment {𝓁} : lexer-comment-given {𝓁, _}
 lexer-comment = record {
-  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
+  loop-i = λ now. Body now.s.now now.args.start now.kind now.i;
   loop-i-measure = λ now. length now.s - now.i;
 }
 
 abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
 lexer-tokenize = record {
-  loop-i = λ now. now.i ≤ length now.source.now × Run now.tokens now.i;
+  loop-i = λ now. now.i ≤ length now.source.now × Run now.tokens now.i × Trail now.source.now now.tokens now.i;
   loop-i-measure = λ now. length now.source - now.i;
 }
 
@@ -138,7 +145,8 @@ parser-single_line = record {
 
 abbrev pub parser-significant {𝓁} : parser-significant-given {𝓁, _}
 parser-significant = record {
-  loop-t = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ length now.s.now);
+  loop-t = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ length now.s.now) ×
+      Leading now.s.now now.args.start now.i now.newline;
   loop-t-measure = λ now. length now.s - now.i;
 }
 

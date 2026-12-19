@@ -60,6 +60,7 @@ fn digits(s: &[u8], start: usize, base: u8, after_digit: bool, t: &mut Issue) ->
 #[total]
 fn prefixed(s: &[u8], start: usize, base: u8, missing: usize) -> Token
     requires { start + 2 ≤ length s.now }
+    ensures category { (result.kind ≡ 9) ⊎ (result.kind ≡ 10) }
     ensures { result.start ≡ start × start < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1) }
 {
     let mut t = Issue { code: 0, offset: 0 };
@@ -76,6 +77,7 @@ fn prefixed(s: &[u8], start: usize, base: u8, missing: usize) -> Token
 #[total]
 pub(crate) fn number(s: &[u8], start: usize) -> Token
     requires { start < length s.now }
+    ensures category { (result.kind ≡ 9) ⊎ (result.kind ≡ 10) }
     ensures { result.start ≡ start × start < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1) }
 {
     let mut t = Issue { code: 0, offset: 0 };
@@ -182,6 +184,7 @@ fn escape(s: &[u8], slash: usize, t: &mut Issue)
 
 #[total]
 pub(crate) fn quoted(s: &[u8], start: usize) -> Token
+    ensures category { start < length s.now → (result.kind ≡ 11) ⊎ (15 ≤ result.kind × result.kind ≤ 18) }
     ensures {
         start < length s.now →
         result.start ≡ start × start < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1)

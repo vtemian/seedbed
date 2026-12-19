@@ -19,6 +19,7 @@ pub(crate) use operators::precedence;
 use statement::*;
 use types::*;
 
+ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
@@ -98,6 +99,7 @@ fn single_line(s: &[u8], start: usize, end: usize) -> bool
 
 #[total]
 fn significant(s: &[u8], start: usize) -> (Token, bool)
+    ensures trace { lexeme.Look s.now start result.0 result.1 }
     ensures { stream.Significant (length s.now) start result.0 }
 {
     let mut i = start;
@@ -231,6 +233,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn reset(&mut self, i: usize)
+        ensures trace { lexeme.Look self.old.source.now i self.new.token self.new.line }
         ensures frame { grammar.Frame self.old self.new }
         ensures transition { self.new ≡ record self.old { token = self.new.token; line = self.new.line; end = i } }
         ensures depth { self.new.depth ≡ self.old.depth }

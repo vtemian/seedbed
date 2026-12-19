@@ -35,8 +35,13 @@ for (let i = ts.SyntaxKind.FirstPunctuation; i <= ts.SyntaxKind.LastPunctuation;
   operators.get(text[0]).push([text, names[i]])
 }
 const dispatch = ['use crate::ascii::byte_at;', 'use crate::kind::*;', '',
+  'ghost { from native.List use get_or };',
+  'ghost { use Rattle.seedbed_typescript.specs.Lexeme as lexeme };', '',
   '#[total]', 'pub(crate) fn punctuation(s: &[u8], i: usize) -> (usize, usize)',
   '    requires { i < length s.now }',
+  '    ensures choice {',
+  '        result ≡ lexeme.symbol (get_or s.now i 0) (get_or s.now (i + 1) 0) (get_or s.now (i + 2) 0)',
+  '    }',
   '    ensures { ¬ (result.0 ≡ 1) × 0 < result.1 × i + result.1 ≤ length s.now }',
   '{', '    match s[i] {']
 for (const [first, choices] of operators) {

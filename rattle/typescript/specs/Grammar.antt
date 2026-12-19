@@ -4,6 +4,7 @@ from native.List use get_or
 from Prim.Native.Nat use ◌<◌, ◌≤◌
 from RattleGenerated.Prelude use
     ℕ, Bool, true, ⊤, Option, Some, None, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Tokens use Significant
 from Rattle.seedbed_typescript.specs.Names use Identifier, ModuleName, LiteralProperty
 
@@ -37,7 +38,8 @@ advance p next newline =
     record p { token = next; line = newline; end = t.end; error = error }
 
 abbrev pub Next : Parser → Parser → Type 0
-Next a b = Significant (length a.source.now) a.token.end b.token
+Next a b =
+    Significant (length a.source.now) a.token.end b.token × Look a.source.now a.token.end b.token b.line
 
 abbrev pub Skip : Parser → Parser → Type 0
 Skip a b = Next a b × b ≡ advance a b.token b.line
