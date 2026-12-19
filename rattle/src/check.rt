@@ -241,9 +241,19 @@ fn check_mixed_bytes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> 
     Ok(())
 }
 
+fn is_hex_digit(byte: u8) -> bool {
+    matches!(byte, b'0'..=b'9' | b'a'..=b'f' | b'A'..=b'F')
+}
+
 fn all_ascii(source: &[u8], start: usize, end: usize) -> bool {
-    let stop = end.min(source.len());
-    start >= stop || source[start..stop].is_ascii()
+    let mut pos = start;
+    while pos < end && pos < source.len() {
+        if byte_at(source, pos) >= 0x80 {
+            return false;
+        }
+        pos += 1;
+    }
+    true
 }
 
 fn conversion_name_ok(source: &[u8], tok: Token) -> bool {
@@ -303,7 +313,7 @@ fn hex_run(source: &[u8], from: usize, end: usize, count: usize) -> bool {
     let mut pos = from;
     let mut offset = 0;
     while offset < count {
-        if pos >= end || !byte_at(source, pos).is_ascii_hexdigit() {
+        if pos >= end || !is_hex_digit(byte_at(source, pos)) {
             return false;
         }
         pos += 1;

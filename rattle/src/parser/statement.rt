@@ -394,13 +394,13 @@ pub(super) fn parse_pass_stmt(
     if pos >= state.tokens.len() {
         return Ok(None);
     }
-    let token = state.tokens[pos];
-    if !matches!(token.kind, TokenKind::KwPass) {
+    let current = state.tokens[pos];
+    if !matches!(current.kind, TokenKind::KwPass) {
         return Ok(None);
     }
     let node = Node {
         kind: NodeKind::Stmt(Stmt::Pass),
-        range: token.range,
+        range: current.range,
     };
     finish_keyword(state, node, pos + 1)
 }
@@ -1081,13 +1081,13 @@ pub(super) fn parse_break_stmt(
     if pos >= state.tokens.len() {
         return Ok(None);
     }
-    let token = state.tokens[pos];
-    if !matches!(token.kind, TokenKind::KwBreak) {
+    let current = state.tokens[pos];
+    if !matches!(current.kind, TokenKind::KwBreak) {
         return Ok(None);
     }
     let node = Node {
         kind: NodeKind::Stmt(Stmt::Break),
-        range: token.range,
+        range: current.range,
     };
     finish_keyword(state, node, pos + 1)
 }
@@ -1108,13 +1108,13 @@ pub(super) fn parse_continue_stmt(
     if pos >= state.tokens.len() {
         return Ok(None);
     }
-    let token = state.tokens[pos];
-    if !matches!(token.kind, TokenKind::KwContinue) {
+    let current = state.tokens[pos];
+    if !matches!(current.kind, TokenKind::KwContinue) {
         return Ok(None);
     }
     let node = Node {
         kind: NodeKind::Stmt(Stmt::Continue),
-        range: token.range,
+        range: current.range,
     };
     finish_keyword(state, node, pos + 1)
 }

@@ -176,7 +176,7 @@ pub(super) enum Shape {
 pub(crate) fn widen(value: u32) -> usize
     ensures { result ≡ value }
 {
-    usize::try_from(value).unwrap_or(usize::MAX)
+    value as usize
 }
 
 pub(super) fn shape_of(state: &Parser, id: NodeId) -> Shape {

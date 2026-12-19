@@ -369,7 +369,18 @@ fn optional(state: &Parser, pos: usize, kind: TokenKind) -> usize {
 }
 
 pub(crate) fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool {
-    source.get(range.start..range.end) == Some(word)
+    if range.end < range.start || range.end > source.len() || range.end - range.start != word.len()
+    {
+        return false;
+    }
+    let mut index = 0;
+    while index < word.len() {
+        if source[range.start + index] != word[index] {
+            return false;
+        }
+        index += 1;
+    }
+    true
 }
 
 fn at_soft_keyword(source: &[u8], state: &Parser, pos: usize, word: &[u8]) -> bool {
