@@ -143,6 +143,12 @@ fn star_targets_one_comma(
     matched(singleton_seq(first.value), first.end + 1)
 }
 
+fn bare_name(state: &Parser, pos: usize, budget: usize) -> bool {
+    budget > 32
+        && at(state, pos, TokenKind::Name)
+        && super::stop_growth(state, Memoized::Primary, pos, pos + 1)
+}
+
 pub(super) fn parse_star_target(
     source: &[u8],
     state: &mut Parser,
@@ -150,6 +156,9 @@ pub(super) fn parse_star_target(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
+    if bare_name(state, pos, budget) {
+        return parse_star_atom(source, state, pos, budget);
+    }
     memoized(source, state, pos, budget, Memoized::StarTarget)
 }
 
@@ -405,6 +414,9 @@ pub(super) fn parse_single_subscript_attribute_target(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
+    if bare_name(state, pos, budget) {
+        return no_match();
+    }
     let found = attribute_target(source, state, pos, budget, ExprContext::Store)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
