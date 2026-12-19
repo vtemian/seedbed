@@ -3,6 +3,7 @@
 extern crate alloc;
 
 mod error;
+mod parser;
 mod scanner;
 mod source;
 mod text;
@@ -11,6 +12,7 @@ mod trace;
 mod tree;
 
 pub use crate::error::{LexError, ParseError};
+pub use crate::parser::{Terminal, terminal};
 pub use crate::scanner::trivia::{scan_leading, scan_trivia};
 pub use crate::scanner::{scan, scan_line_terminator_sequence};
 pub use crate::source::{ByteStep, read_byte};

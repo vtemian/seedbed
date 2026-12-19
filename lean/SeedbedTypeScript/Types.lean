@@ -32,54 +32,13 @@ inductive error.LexError where
 | LeadingZero : Std.Usize → error.LexError
 
 /-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 11:0-13:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 11:0-15:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where
+| Miss : error.ParseError
+| Lexical : error.LexError → error.ParseError
 | TooLarge : error.ParseError
-
-/-- [seedbed_typescript::scanner::run::Run]
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-13:1 -/
-@[discriminant isize]
-inductive scanner.run.Run where
-| Space : scanner.run.Run
-| LineText : scanner.run.Run
-| BeforeBreak : scanner.run.Run
-| BeforeClose : scanner.run.Run
-| Digits : scanner.run.Run
-| Name : Bool → scanner.run.Run
-| RegexBody : scanner.run.Run
-
-/-- [seedbed_typescript::source::ByteStep]
-    Source: 'crates/seedbed_typescript/src/source.rs', lines 1:0-4:1
-    Visibility: public -/
-structure source.ByteStep where
-  value : Std.U8
-  next : Std.Usize
-
-/-- [seedbed_typescript::token::TriviaKind]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 6:0-11:1
-    Visibility: public -/
-@[discriminant isize]
-inductive token.TriviaKind where
-| Space : token.TriviaKind
-| LineTerminator : token.TriviaKind
-| LineComment : token.TriviaKind
-| BlockComment : Bool → token.TriviaKind
-
-/-- [seedbed_typescript::text::Span]
-    Source: 'crates/seedbed_typescript/src/text.rs', lines 2:0-5:1
-    Visibility: public -/
-structure text.Span where
-  start : Std.Usize
-  stop : Std.Usize
-
-/-- [seedbed_typescript::token::Trivia]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 14:0-17:1
-    Visibility: public -/
-structure token.Trivia where
-  kind : token.TriviaKind
-  span : text.Span
 
 /-- [seedbed_typescript::token::TokenKind]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 34:0-57:1
@@ -119,13 +78,36 @@ inductive token.Goal where
 | TypeDelimiter : token.Goal
 | JsxTag : token.Goal
 
-/-- [seedbed_typescript::token::Mode]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 20:0-23:1
+/-- [seedbed_typescript::parser::Terminal]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 8:0-11:1
+    Visibility: public -/
+structure parser.Terminal where
+  goal : token.Goal
+  kind : token.TokenKind
+
+/-- [seedbed_typescript::token::TriviaKind]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 6:0-11:1
     Visibility: public -/
 @[discriminant isize]
-inductive token.Mode where
-| Ts : token.Mode
-| Tsx : token.Mode
+inductive token.TriviaKind where
+| Space : token.TriviaKind
+| LineTerminator : token.TriviaKind
+| LineComment : token.TriviaKind
+| BlockComment : Bool → token.TriviaKind
+
+/-- [seedbed_typescript::text::Span]
+    Source: 'crates/seedbed_typescript/src/text.rs', lines 2:0-5:1
+    Visibility: public -/
+structure text.Span where
+  start : Std.Usize
+  stop : Std.Usize
+
+/-- [seedbed_typescript::token::Trivia]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 14:0-17:1
+    Visibility: public -/
+structure token.Trivia where
+  kind : token.TriviaKind
+  span : text.Span
 
 /-- [seedbed_typescript::token::Token]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 59:0-64:1
@@ -142,6 +124,33 @@ structure token.Token where
 structure trace.Trace where
   slots : alloc.vec.Vec token.Token
   live : Std.Usize
+
+/-- [seedbed_typescript::token::Mode]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 20:0-23:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.Mode where
+| Ts : token.Mode
+| Tsx : token.Mode
+
+/-- [seedbed_typescript::source::ByteStep]
+    Source: 'crates/seedbed_typescript/src/source.rs', lines 1:0-4:1
+    Visibility: public -/
+structure source.ByteStep where
+  value : Std.U8
+  next : Std.Usize
+
+/-- [seedbed_typescript::scanner::run::Run]
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-13:1 -/
+@[discriminant isize]
+inductive scanner.run.Run where
+| Space : scanner.run.Run
+| LineText : scanner.run.Run
+| BeforeBreak : scanner.run.Run
+| BeforeClose : scanner.run.Run
+| Digits : scanner.run.Run
+| Name : Bool → scanner.run.Run
+| RegexBody : scanner.run.Run
 
 /-- [seedbed_typescript::tree::NodeId]
     Source: 'crates/seedbed_typescript/src/tree.rs', lines 8:0-8:25

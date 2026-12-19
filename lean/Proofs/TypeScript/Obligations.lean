@@ -34,7 +34,9 @@ def obligations : List Obligation :=
    ⟨none, `seedbed_typescript.trace.Trace.trace_rewind_spec, `Proofs.TypeScript.Parser.Trace,
     `seedbed_typescript.coverage.trace_rewind⟩,
    ⟨none, `seedbed_typescript.trace.Trace.trace_push_spec, `Proofs.TypeScript.Parser.Trace,
-    `seedbed_typescript.coverage.trace_push⟩]
+    `seedbed_typescript.coverage.trace_push⟩,
+   ⟨none, `seedbed_typescript.parser.terminal_spec, `Proofs.TypeScript.Parser.Terminal,
+    `seedbed_typescript.coverage.terminal⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧

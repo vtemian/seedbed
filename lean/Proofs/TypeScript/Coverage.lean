@@ -1,7 +1,6 @@
-import Proofs.TypeScript.Lexical.Scan
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Arena
-import Proofs.TypeScript.Parser.Trace
+import Proofs.TypeScript.Parser.Terminal
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -69,6 +68,14 @@ theorem coverage.trace_push : ∀ (t : trace.Trace) (x : token.Token) (_ : Valid
       (r = .Err .TooLarge ∧ t' = t ∧ t.live.val = Usize.max) ∨
       (r = .Ok () ∧ Valid t' ∧ t'.live.val = t.live.val + 1 ∧ tokens t' = tokens t ++ [x]) ⦄ :=
   @trace_push_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.terminal : ∀ (src : Slice U8) (log : trace.Trace) (pos : Usize) (mode : token.Mode)
+    (want : parser.Terminal) (_ : log.Valid) (owner : Rule) (call : Call Value),
+    parser.terminal src log pos mode want ⦃ r out =>
+      parser.TerminalPost log r out (eval (specSource src) call ⟨specMode mode⟩ pos.val
+        (.tok (owner := owner) (specGoal want.goal) (specTokenKind want.kind))) ⦄ :=
+  @parser.terminal_spec
 
 open Lean in
 run_cmd do

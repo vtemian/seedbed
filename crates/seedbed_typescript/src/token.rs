@@ -30,7 +30,7 @@ pub enum Goal {
     JsxTag,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum TokenKind {
     Identifier,
     Integer,

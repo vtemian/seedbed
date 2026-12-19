@@ -9,5 +9,7 @@ pub enum LexError {
 
 #[derive(Clone, Copy)]
 pub enum ParseError {
+    Miss,
+    Lexical(LexError),
     TooLarge,
 }

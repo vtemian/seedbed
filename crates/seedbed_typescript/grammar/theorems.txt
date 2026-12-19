@@ -12,3 +12,4 @@ line_terminator_sequence	seedbed_typescript.scanner.scan_line_terminator_sequenc
 -	seedbed_typescript.trace.Trace.trace_token_spec	Proofs.TypeScript.Parser.Trace	seedbed_typescript.coverage.trace_token
 -	seedbed_typescript.trace.Trace.trace_rewind_spec	Proofs.TypeScript.Parser.Trace	seedbed_typescript.coverage.trace_rewind
 -	seedbed_typescript.trace.Trace.trace_push_spec	Proofs.TypeScript.Parser.Trace	seedbed_typescript.coverage.trace_push
+-	seedbed_typescript.parser.terminal_spec	Proofs.TypeScript.Parser.Terminal	seedbed_typescript.coverage.terminal
