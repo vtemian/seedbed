@@ -11,5 +11,6 @@ pub mod Prediction
 pub mod Statements
 pub mod File
 pub mod Expressions
+pub mod Unary
 pub mod Types
 pub mod Binary

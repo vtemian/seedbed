@@ -31,8 +31,8 @@ parse_expr	pending	-	Yield, arrow, conditional and assignment alternatives
 arrow_start	pending	-	Speculative signatures, commitment, rollback and diagnostics
 arrow_signature	pending	-	TSX disambiguation, generics, parameters and return annotation
 parse_arrow	pending	-	Arrow body grammar and async context
-parse_binary	success	derivation=Binary.Chain	Failure paths, unary and type operands
-parse_unary	pending	-	Prefix and postfix forms, await, assertions and precedence
+parse_binary	success	derivation=Binary.Chain	Failure paths, left-hand-side and type operands
+parse_unary	composition	derivation=Unary.Derive	Left-hand-side operands and the type in angle assertions
 parse_left	pending	-	Left-hand-side chain entry
 parse_heritage	pending	-	Heritage expression chain entry
 type_args	pending	-	Type argument speculation and instantiation follow set

@@ -1,0 +1,60 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Unary {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Unary as rule
+from RattleGenerated.Prelude use inl, inr
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub parser-expression-parse_unary-returns-in_err-parse_left-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-parse_left-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-parse_left-clause-derivation known =
+    rule.left-error (grind) (grind with_elements)
+
+pub parser-expression-parse_unary-returns-clause-derivation :
+    needs.parser-expression-parse_unary-returns-clause-derivation-goal
+parser-expression-parse_unary-returns-clause-derivation known =
+    elim known.after-if-not-line.branch [
+      | inl suffix ↦ rule.postfix {x = known.borrow-parse_left.new} {y = suffix.borrow-bump.new}
+          (grind with_elements) (grind) (grind) (grind)
+      | inr plain ↦ rule.bare (grind with_elements) (grind)
+    ]
+
+pub parser-expression-parse_unary-returns-in_err-enter-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-enter-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-enter-clause-derivation known =
+    rule.depth known.prove.0 known.prove.1 (grind) (grind) (grind)
+
+pub parser-expression-parse_unary-returns-in_err-parse_type-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-parse_type-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-parse_type-clause-derivation known =
+    rule.type-error {q = known.borrow-expect.new} (grind) (grind) (grind with_elements)
+
+pub parser-expression-parse_unary-returns-in_err-expect-2-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-expect-2-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-expect-2-clause-derivation known =
+    rule.greater-error {q = known.borrow-expect.new} {x = known.borrow-parse_type.new}
+        (grind) (grind) (grind with_elements) (grind)
+
+pub parser-expression-parse_unary-prove-2 : needs.parser-expression-parse_unary-prove-2-goal
+parser-expression-parse_unary-prove-2 known =
+    elim known.if-kind-eq217.branch [
+      | inl angled ↦ rw angled.if-kind-eq217.is
+          (rule.assertion {q = angled.borrow-expect.new} {x = angled.borrow-parse_type.new}
+              (grind) (grind) (grind with_elements) (grind))
+      | inr op ↦ rule.operator (grind) (grind) (grind)
+    ]
+
+pub parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation :
+    needs.parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation-goal
+parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation known =
+    rule.operand-error known.prove-2 (grind)
+
+pub parser-expression-parse_unary-returns-then-not-matches-clause-derivation :
+    needs.parser-expression-parse_unary-returns-then-not-matches-clause-derivation-goal
+parser-expression-parse_unary-returns-then-not-matches-clause-derivation known =
+    rule.exponent known.prove-2 (grind) (grind) (grind)
+
+pub parser-expression-parse_unary-returns-2-clause-derivation :
+    needs.parser-expression-parse_unary-returns-2-clause-derivation-goal
+parser-expression-parse_unary-returns-2-clause-derivation known =
+    rule.prefix {x = known.borrow-parse_unary.new} known.prove-2 (grind) (grind) (grind)

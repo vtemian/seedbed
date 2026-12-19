@@ -1,9 +1,10 @@
 from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use
-    ℕ, Bool, true, false, cond, eqb, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
+    ℕ, Bool, true, false, Ok, cond, eqb, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Frame, Emit, Skip, mark, close
 from Rattle.seedbed_typescript.specs.Expressions use Builds, Unary
+from Rattle.seedbed_typescript.specs.Unary use Derive
 from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
 from Rattle.seedbed_typescript.specs.Greater use longest
 from Rattle.seedbed_typescript.specs.Types use Syntax
@@ -24,7 +25,7 @@ Eligible limit p =
 abbrev pub Begin : Parser → Parser → Type 0
 Begin a b =
     let start = record a { depth = a.depth + 1 } in
-    a.depth < 256 × b.depth ≡ start.depth × Frame start b × Builds Unary start b
+    a.depth < 256 × b.depth ≡ start.depth × Frame start b × Builds Unary start b × Derive start b (Ok tt)
 
 abbrev pub Cast : ℕ → Parser → Parser → Parser → Type 0
 Cast limit start left result =

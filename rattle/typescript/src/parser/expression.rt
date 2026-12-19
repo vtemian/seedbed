@@ -4,6 +4,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.Unary as unary };
 ghost { use Rattle.seedbed_typescript.specs.Binary as binary };
 ghost { use Rattle.seedbed_typescript.specs.Greater as greater_spec };
 
@@ -239,6 +240,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
 
 #[total]
 fn parse_unary(p: &mut Parser) -> Step
+    ensures derivation { unary.Derive p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds expr.Unary p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -261,6 +263,7 @@ fn parse_unary(p: &mut Parser) -> Step
             return Ok(());
         }
     };
+    prove! { unary.Choose args.p.old kind × ¬ (kind ≡ 0) × p.old ≡ args.p.old };
     p.enter()?;
     if kind == TYPE_ASSERTION_EXPRESSION {
         p.expect(LESS_THAN)?;
@@ -269,6 +272,7 @@ fn parse_unary(p: &mut Parser) -> Step
     } else {
         p.bump();
     }
+    prove! { unary.Head args.p.old kind p.old };
     parse_unary(p)?;
     if p.at(ASTERISK_ASTERISK) && !matches!(op, PLUS_PLUS | MINUS_MINUS) {
         let code = if kind == TYPE_ASSERTION_EXPRESSION {
