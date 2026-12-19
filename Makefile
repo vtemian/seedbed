@@ -7,7 +7,7 @@ AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
-.PHONY: ts-tools ts-oracle
+.PHONY: ts-tools ts-oracle translate-python translate-ts verify-ts verify-ts-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated tokens ast verify
 	@echo "all checks passed"
@@ -80,12 +80,36 @@ ts-oracle:
 	@test -f tools/typescript/node_modules/typescript/lib/typescript.js || { echo "run make ts-tools first"; exit 1; }
 	node tools/typescript/probes.mjs
 
-translate: tools
+translate: translate-python translate-ts
+
+translate-python: tools
+	mkdir -p lean/llbc
 	cd crates/seedbed_python && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_python.llbc
 	rm -rf lean/SeedbedPython
 	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_python.llbc -dest lean/SeedbedPython -split-files -loops-to-rec -max-heartbeats 3000000
 
-verify: translate
+translate-ts: tools
+	mkdir -p lean/llbc
+	cd crates/seedbed_typescript && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_typescript.llbc
+	rm -rf lean/SeedbedTypeScript
+	$(AENEAS)/aeneas -backend lean lean/llbc/seedbed_typescript.llbc -dest lean -subdir SeedbedTypeScript -split-files -loops-to-rec -max-heartbeats 3000000
+
+define check_ts_translation
+	git diff --exit-code -- lean/SeedbedTypeScript
+	test -z "$$(git ls-files --others --exclude-standard -- lean/SeedbedTypeScript)"
+endef
+
+verify-ts-translation:
+	$(check_ts_translation)
+	$(MAKE) translate-ts
+	$(check_ts_translation)
+	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/SeedbedTypeScript
+
+verify-ts: verify-ts-translation
+	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/TypeScript lean/Spec/TypeScript
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail SeedbedTypeScript $$(find Spec/TypeScript Proofs/TypeScript -name '*.lean')
+
+verify: translate-python verify-ts-translation
 	git diff --exit-code -- lean/SeedbedPython
 	test -z "$$(git ls-files --others --exclude-standard -- lean/SeedbedPython)"
 	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/Proofs lean/Spec lean/SeedbedPython

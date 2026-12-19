@@ -1,6 +1,7 @@
 # seedbed
 
-A single Rust binary that checks code rules and guardrails as fast as possible. Python only for now.
+A single Rust binary that checks code rules and guardrails as fast as possible. Python is supported.
+TypeScript and TSX are in development.
 
 The foundation is our own Python tokenizer and parser, written in Rust and formally verified in
 Lean. Everything else is built on top of it. We do not depend on ruff, tree-sitter or any other
@@ -12,7 +13,7 @@ parser.
 turns it into pure Lean functions, and we prove theorems about those functions. The proofs are about
 the translated code, so the Rust in a verified crate must stay inside what Charon and Aeneas accept.
 
-The generated Lean under `lean/SeedbedPython/` (`Types.lean`, `Funs.lean`) is committed. Never edit
+The generated Lean under `lean/SeedbedPython/` and `lean/SeedbedTypeScript/` is committed. Never edit
 it by hand: change the Rust and run `make translate`. `make verify` fails when a fresh translation
 changes a committed file, adds a file git does not track, or no longer produces a committed
 file. Hand-written Lean lives in two places: the specification of the grammar in `lean/Spec/` (a
@@ -27,7 +28,7 @@ A crate is verified when its `Cargo.toml` has:
 verified = true
 ```
 
-`crates/seedbed_python` (tokenizer and parser) is the only verified crate today.
+`crates/seedbed_python` and `crates/seedbed_typescript` use this workflow.
 
 ## Commands
 
@@ -37,7 +38,9 @@ make fmt      # fix formatting
 make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library) into .tools/aeneas
 make ts-tools   # install the TypeScript compiler used by the comparison tools
 make ts-oracle  # exercise the compiler's parser and later diagnostic stages
-make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aeneas
+make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
+make translate-ts  # regenerate lean/SeedbedTypeScript only
+make verify-ts     # check the translation, specification and proofs for TypeScript
 make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs and examples/tree/fields.rs (tools/gen_tree.py),
                 # lean/Spec/Grammar.lean (tools/gen_lean_grammar.py)
 make ast        # compare seedbed's trees with python3.14's ast.parse on the fixtures
@@ -58,10 +61,10 @@ from the file in the index or is not tracked, `make tokens`, which compares our 
 `crates/seedbed_python/resources/tokens/` and checks
 that both seedbed and CPython (`tokenize` or `compile`) refuse every file in
 `crates/seedbed_python/resources/tokens_reject/`, `make ast` (see Testing), and `make verify`, which retranslates the
-crate, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit` or
-`native_decide` appears in `lean/Proofs`, `lean/Spec` or `lean/SeedbedPython`, or if `omega`,
-`set_option` or a comment appears in `lean/Proofs` or `lean/Spec`, and builds the three Lean
-libraries `SeedbedPython`, `Spec` and `Proofs` with `lake build --wfail`, warnings as errors. The
+two crates, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit` or
+`native_decide` appears in `lean/Proofs`, `lean/Spec` or either translation, or if `omega`,
+`set_option` or a comment appears in `lean/Proofs` or `lean/Spec`, and builds the four Lean
+libraries `SeedbedPython`, `SeedbedTypeScript`, `Spec` and `Proofs` with warnings as errors. The
 pre-commit hook runs the same target (`git config core.hooksPath .githooks`).
 
 `make grammar` checks that every rule of `crates/seedbed_python/grammar/python.gram` reachable from
@@ -84,7 +87,11 @@ Use the real file suffix for each fixture. Read parse diagnostics even if the co
 returns a tree. Test later syntax restrictions separately on isolated inputs. Unresolved
 names and type mismatches alone do not make a file syntactically invalid.
 
-## Architecture
+Write the independent specification in `lean/Spec/TypeScript/` first. Bridge the generated
+Rust definitions to it in `lean/Proofs/TypeScript/`. The first operation, `read_byte`, returns
+the byte and next offset or `None` at and beyond EOF. A zero byte is data.
+
+## Python architecture
 
 The shape follows ruff's hand-written lexer and parser and ty's data conventions, except in the
 three places marked "differs from ruff", where a simpler design makes the proofs tractable.
