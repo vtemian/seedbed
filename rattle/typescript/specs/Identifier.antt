@@ -1,0 +1,19 @@
+from RattleGenerated.Prelude use List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌
+from native.List use get_elem?
+from std.Option use some
+
+abbrev pub Sorted : List (ℕ × ℕ) → Type 0
+Sorted ranges =
+    (i j : ℕ) (u v : ℕ × ℕ) →
+    get_elem? ranges i ≡ some u → get_elem? ranges j ≡ some v → i ≤ j →
+    u.0 ≤ v.0 × u.1 ≤ v.1
+
+abbrev pub InTable : List (ℕ × ℕ) → ℕ → Type 0
+InTable ranges c =
+    (i : ℕ) × (u : ℕ × ℕ) × get_elem? ranges i ≡ some u × u.0 ≤ c × c ≤ u.1
+
+abbrev pub Search : List (ℕ × ℕ) → ℕ → ℕ → ℕ → Type 0
+Search ranges c lo hi =
+    lo ≤ hi × hi ≤ length ranges ×
+    (Sorted ranges → (i : ℕ) (u : ℕ × ℕ) → get_elem? ranges i ≡ some u →
+        u.0 ≤ c → c ≤ u.1 → lo ≤ i × i < hi)

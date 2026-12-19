@@ -9,6 +9,15 @@ from native.List use length
 from Rattle.seedbed_typescript.crate.given use check-spans-given
 from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix
 
+from Rattle.seedbed_typescript.crate.given use name-contains-given
+from Rattle.seedbed_typescript.specs.Identifier use Search
+
+abbrev pub name-contains {𝓁} : name-contains-given {𝓁, _}
+name-contains = record {
+  loop-lo = λ now. Search now.ranges.now now.c now.lo now.hi;
+  loop-lo-measure = λ now. now.hi - now.lo;
+}
+
 abbrev pub check-spans {𝓁} : check-spans-given {𝓁, _}
 check-spans = record {
   loop-i = λ now. TreePrefix now.nodes.now now.size now.i;

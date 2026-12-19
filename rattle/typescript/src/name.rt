@@ -30,7 +30,12 @@ pub(crate) fn decode(s: &[u8], i: usize) -> (u32, usize) {
     (value, width)
 }
 
-fn contains(ranges: &[(u32, u32)], c: u32) -> bool {
+ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
+
+#[total]
+fn contains(ranges: &[(u32, u32)], c: u32) -> bool
+    ensures { identifier.Sorted ranges.now → ((result ≡ true) ↔ identifier.InTable ranges.now c) }
+{
     let mut lo = 0;
     let mut hi = ranges.len();
     while lo < hi {

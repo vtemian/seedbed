@@ -1,5 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
+import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
+import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
 if (ts.version !== '5.9.3') throw Error('Expected TypeScript 5.9.3')
 
@@ -44,11 +46,15 @@ for (const [first, choices] of operators) {
 dispatch.push('        _ => (UNKNOWN, 1),', '    }', '}')
 save('punctuation', dispatch)
 
-function table(name, pattern) {
+function table(name, points, oracle) {
+  const members = new Set(points)
   const ranges = []
   let start
   for (let i = 128; i <= 0x10ffff; i++) {
-    if (pattern.test(String.fromCodePoint(i))) start ??= i
+    if (members.has(i) !== oracle(i, ts.ScriptTarget.Latest)) {
+      throw Error(`${name} differs from TypeScript at U+${i.toString(16)}`)
+    }
+    if (members.has(i)) start ??= i
     else if (start !== undefined) {
       ranges.push(`    (${start}, ${i - 1}),`)
       start = undefined
@@ -56,5 +62,7 @@ function table(name, pattern) {
   }
   return [`pub(crate) const ${name}: [(u32, u32); ${ranges.length}] = [`, ...ranges, '];']
 }
-if (process.versions.unicode !== '18.0') throw Error('Regeneration requires Node with Unicode 18.0')
-save('unicode', [...table('START', /\p{ID_Start}/u), '', ...table('PART', /[\p{ID_Continue}\u200C\u200D]/u)])
+save('unicode', [
+  ...table('START', idStart, ts.isIdentifierStart), '',
+  ...table('PART', idContinue, ts.isIdentifierPart)
+])
