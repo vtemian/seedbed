@@ -49,6 +49,21 @@ that they accepted the same files and counted the same bytes and tokens.
 Each measurement is the median of six rounds, using the best of seven
 repetitions per stage in each round.
 
+To compare against Rust's profile-guided release, run `make release` in
+the repository root and use its executable explicitly. Pin the process
+to an available logical CPU on an idle native x86-64 Linux host.
+
+```sh
+taskset -c "$CPU" python3.14 tools/bench_rattle.py \
+    --rust "target/pgo/$(rustc --print host-tuple)/release/examples/bench" \
+    --rattle rattle/bazel-bin/bench
+```
+
+The final line reports median process CPU time per round. It includes
+startup, file reads, input selection and every stage in all seven
+repetitions. Use the `tokenize + parse_checked` row for end-to-end
+elapsed time. Check the fixture and corpus comparisons before timing.
+
 On an AMD Ryzen 5 3600 running Linux, pinned to one logical CPU, both
 accepted all 655 files in the Python 3.14.7 standard library installed
 there (11,774,511 bytes and 1,615,991 tokens). These two runs used the
