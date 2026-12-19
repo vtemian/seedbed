@@ -83,6 +83,21 @@ export function checkTree(fixture, result, alternatives) {
   assert.ok(matched, `Missing committed ${alternative} at ${expected}`)
 }
 
+export function checkCoverage(files, results, alternatives) {
+  const missing = new Set()
+  for (const [id, modes] of alternatives) {
+    for (const mode of modes) missing.add(`${mode} ${id}`)
+  }
+  const required = missing.size
+  assert.ok(required, 'No active grammar alternatives')
+  for (const [i, { mode, code }] of files.entries()) {
+    if (code !== null) continue
+    for (const [id] of results[i].marks) missing.delete(`${mode} ${id}`)
+  }
+  assert.equal(missing.size, 0, `Uncovered grammar alternatives include ${[...missing].join(', ')}`)
+  return required
+}
+
 if (import.meta.main) {
   const { files, alternatives } = treeFixtures(process.env.ONLY)
   const results = leanTrees(files)
@@ -95,5 +110,9 @@ if (import.meta.main) {
       throw new Error(`${fixture.path} (${fixture.mode}) ${excerpt}\nRun make ts-ast ONLY=${only}`, { cause })
     }
   }
-  console.log(`${files.length} tree fixtures agree between Lean and TypeScript`)
+  if (!process.env.ONLY) {
+    const count = checkCoverage(files, results, alternatives)
+    console.log(`Accepted files exercise ${count} combinations of grammar alternative and dialect`)
+  }
+  console.log(`Compared ${files.length} tree fixtures between Lean and TypeScript`)
 }

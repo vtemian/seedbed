@@ -41,6 +41,10 @@ make ts-oracle  # exercise the compiler's parser and later diagnostic stages
 make ts-grammar # check specification imports, compiler sources, inventory and pending alternatives
 make ts-generate # regenerate the TypeScript manifest and theorem list from Lean
 make ts-line     # compare line endings across Lean, Rust and TypeScript
+make ts-scan-probes # compare scanner goals, trivia and errors in Lean and TypeScript
+make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
+make ts-tree-probes # exercise tree projection and committed token traces
+make ts-ast       # compare accepted trees and rejected files in Lean and TypeScript
 make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
 make translate-ts  # regenerate lean/SeedbedTypeScript only
 make verify-ts     # check the translation, specification and proofs for TypeScript
@@ -86,9 +90,20 @@ is a test oracle. Use Node 26.13.1 and run `make ts-tools` before the first `mak
 after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
-Use the real file suffix for each fixture. Read parse diagnostics even if the compiler
-returns a tree. Test later syntax restrictions separately on isolated inputs. Unresolved
-names and type mismatches alone do not make a file syntactically invalid.
+`make check` includes `ts-line`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes` and `ts-ast`.
+Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
+`make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
+The last command runs both the accepting and rejecting TSX files.
+
+Use the real file suffix under `crates/seedbed_typescript/resources/`. Track scanner requests
+in `scan/cases.tsv` and every `ast/` and `reject/` fixture in `trees.tsv`. An accepted file must
+match the compiler's tree and token boundaries through EOF. Its named alternative and byte
+range must occur in Lean's committed derivation. That range starts before leading trivia.
+Unfiltered `make ts-ast` requires all 61 initial pairs of alternative and dialect across the
+accepting files. A rejection must match the recorded Lean error and byte offset and
+include the specified compiler parse diagnostic, even if the compiler returns a tree.
+Test later syntax restrictions separately on isolated inputs. Unresolved names and
+type mismatches alone do not make a file syntactically invalid.
 
 Write the independent specification in `lean/Spec/TypeScript/` first. Bridge the generated
 Rust definitions to it in `lean/Proofs/TypeScript/`. The first operation, `read_byte`, returns
@@ -100,8 +115,11 @@ TypeScript proofs. Record the required statement of each completed TypeScript op
 `lean/Proofs/TypeScript/Coverage.lean`. Lake checks the witness against the translated function,
 the defining module and the allowed assumptions.
 
-The first parser milestone tracks 35 alternatives across 21 rules. All are pending.
-The scanner also has five verified line endings. `Spec.TypeScript.lineTerminators` supplies
+The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 32 in
+`Spec.TypeScript.Initial.grammar`. `Initial.parseFile` evaluates them with a proven depth bound.
+Angle assertions, constrained type parameters and block arrow bodies remain pending in Lean.
+All 35 alternatives still need Rust implementations and proofs about the translated code.
+The Rust scanner has five verified line endings. `Spec.TypeScript.lineTerminators` supplies
 their names and byte sequences. The longest match determines the exclusive end.
 Keep rule and alternative IDs, dialects and batch owners in `Spec.TypeScript.Inventory`.
 The `ts` dialect includes declaration files, `.mts` and `.cts`. The `tsx` dialect enables JSX.

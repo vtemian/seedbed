@@ -1,8 +1,26 @@
 import assert from 'node:assert/strict'
-import { checkTree, leanTrees } from './compare_tree.mjs'
+import { checkCoverage, checkTree, leanTrees } from './compare_tree.mjs'
 import { parse } from './oracle.mjs'
 import { compareTrace } from './scanner.mjs'
 import { projectTree } from './tree.mjs'
+
+const shared = 'primary_expression.name'
+const jsx = 'primary_expression.jsx'
+const required = new Map([[shared, ['ts', 'tsx']], [jsx, ['tsx']]])
+const fixtures = [
+  { mode: 'ts', path: 'ast/expr/primary_expression__1.ts', code: null },
+  { mode: 'tsx', path: 'ast/expr/primary_expression__2.tsx', code: null },
+  { mode: 'tsx', path: 'reject/expr/primary_expression__3.tsx', code: 1109, alternative: jsx },
+]
+const names = { marks: [[shared, 0, 1], [shared, 2, 3]] }
+const tag = [jsx, 0, 4]
+const refusal = { error: 'syntaxError', offset: 0 }
+const coverage = marks => checkCoverage(fixtures, [names, { marks }, refusal], required)
+assert.equal(coverage([tag, [shared, 5, 6]]), 3)
+assert.throws(() => coverage([tag]), /tsx primary_expression\.name/)
+assert.throws(() => coverage([[shared, 0, 1]]), /tsx primary_expression\.jsx/)
+assert.throws(() => coverage([]), /Uncovered grammar alternatives/)
+assert.throws(() => checkCoverage([], [], new Map()), /No active grammar alternatives/)
 
 const arrow = 'const id = <T,>(x: T) => x;'
 const bare = 'const id = <T>(x: T) => x;'

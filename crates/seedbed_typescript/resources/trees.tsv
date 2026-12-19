@@ -2,10 +2,12 @@ path	mode	alternative	expected	diagnostic
 ast/arrow/arrow_function__1.tsx	tsx	arrow_function.generic	10:26	-
 ast/arrow/arrow_function__2.ts	ts	arrow_function.generic	10:25	-
 ast/arrow/arrow_function__3.ts	ts	arrow_function.generic	10:26	-
+ast/basic/primary_expression__1.ts	ts	primary_expression.group	0:3	-
 ast/binary/multiplicative__1.ts	ts	multiplicative.divide	9:13	-
 ast/binary/shift__1.ts	ts	shift.right	11:16	-
 ast/file/file__1.ts	ts	file.elements	0:0	-
 ast/file/file__2.tsx	tsx	file.elements	0:0	-
+ast/file/file__4.tsx	tsx	file.elements	0:162	-
 ast/jsx/jsx_attribute__1.tsx	tsx	jsx_attribute.expression	15:21	-
 ast/jsx/jsx_self_closing_element__1.tsx	tsx	jsx_self_closing_element.tag	12:36	-
 ast/regex/primary_expression__1.ts	ts	primary_expression.regex	7:12	-
