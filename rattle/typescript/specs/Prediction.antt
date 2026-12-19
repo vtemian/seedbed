@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use
-    Bool, true, false, List, ℕ, ◌<◌, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+    Bool, true, false, List, ℕ, cond, eqb, Ok, Err, length, ◌<◌, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Lexeme use Look
-from Rattle.seedbed_typescript.specs.Grammar use Skip
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Span, mark, last, Step, Frame
 from Rattle.seedbed_typescript.specs.Operators use precedence
 
 pub data Steps (s : List ℕ) (first : Token) : ℕ → Token → Type 0 where
@@ -135,3 +135,55 @@ Modifier a answer =
         (k ≡ 87 → ((answer ≡ true) ↔ (t.kind ≡ 94))) ×
         (k ≡ 95 → Export s t answer) ×
         (¬ (k ≡ 87) → ¬ (k ≡ 95) → ((answer ≡ true) ↔ (Target t.kind × ((k ≡ 126) ⊎ (line ≡ false))))))
+
+pub data ModifiersTo (a : Parser) : Parser → Bool → Type 0 where
+    first : ModifiersTo a a false
+    more : {p q : Parser} {seen next : Bool} →
+        ModifiersTo a p seen → Modifier p true → ¬ (seen ≡ true × p.token.kind ≡ 126) →
+        Skip p q → ((next ≡ true) ↔ ((seen ≡ true) ⊎ (p.token.kind ≡ 126))) → ModifiersTo a q next
+
+abbrev pub Modifiers : Parser → Parser → Type 0
+Modifiers a p = (seen : Bool) × ModifiersTo a p seen ×
+    (Modifier p false ⊎ (seen ≡ true × p.token.kind ≡ 126))
+
+abbrev pub Tail : ℕ → ℕ → Type 0
+Tail k t = (k ≡ 28) ⊎ (k ≡ 58) ⊎ (k ≡ 59) ⊎ (k ≡ 64) ⊎ (k ≡ 22 × t ≡ 39)
+
+abbrev pub Pattern : Parser → Type 0
+Pattern p = (p.token.kind ≡ 19) ⊎ (p.token.kind ≡ 23)
+
+abbrev pub Bound : Parser → Parser → Step → Type 0
+Bound a b r =
+    Frame a b × (r ≡ Ok tt → b.depth ≡ a.depth × length a.nodes < length b.nodes ×
+        Span (mark a) b × (last b).kind ≡ cond (eqb a.token.kind 19) 207 208)
+
+abbrev pub Ready : Parser → Parser → Type 0
+Ready a q = a.token.kind ≡ 21 × Skip a q
+
+abbrev pub Definite : Parser → Type 0
+Definite q = (q.token.kind ≡ 26) ⊎ (q.token.kind ≡ 22)
+
+abbrev pub Head : Parser → Parser → Type 0
+Head a p = (q : Parser) × Ready a q × ¬ (Definite q) × Modifiers q p
+
+abbrev pub AfterBinding : Parser → Step → Bool → Type 0
+AfterBinding x r answer = elim r [
+    | Err _ ↦ answer ≡ false
+    | Ok _ ↦ (t : ℕ) × Nth x 1 t × ((answer ≡ true) ↔ Tail x.token.kind t)
+  ]
+
+abbrev pub AfterName : Parser → Bool → Type 0
+AfterName p answer =
+    let k = p.token.kind in
+    let name = (k ≡ 80) ⊎ (k ≡ 110) ⊎ (119 ≤ k × k ≤ 166) in
+    (¬ name → answer ≡ false) ×
+    (name → (u v : ℕ) × Nth p 1 u × Nth p 2 v × ((answer ≡ true) ↔ Tail u v))
+
+pub data Function (a : Parser) : Bool → Type 0 where
+    angle : {answer : Bool} → ¬ (a.token.kind ≡ 21) →
+        ((answer ≡ true) ↔ (a.token.kind ≡ 30)) → Function a answer
+    direct : {q : Parser} → Ready a q → Definite q → Function a true
+    binding : {p x : Parser} {r : Step} {answer : Bool} →
+        Head a p → Pattern p → Bound p x r → AfterBinding x r answer → Function a answer
+    named : {p : Parser} {answer : Bool} →
+        Head a p → ¬ (Pattern p) → AfterName p answer → Function a answer

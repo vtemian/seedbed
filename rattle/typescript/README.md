@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 565 | 350 | 915/915 | 915/915 |
+| Fixtures and generated cases | 600 | 359 | 959/959 | 959/959 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 992 | 959 | 1,951/1,951 | 1,951/1,951 |
+| Total | 1,027 | 968 | 1,995/1,995 | 1,995/1,995 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -117,6 +117,9 @@ Another 123 cases check `await` and `yield` in type references, calls, JSX,
 heritage clauses and expressions in ordinary, async and generator functions.
 Modifier cases exercise names, binding patterns, line breaks, bigint member
 names and combinations with export, default and decorators.
+The 44 function-type cases cover those modifier choices, decorators, binding
+patterns and distinctions between signatures and parenthesized types.
+The binary at `557e4e9a` disagreed with the compiler on 27 of them.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -154,7 +157,8 @@ Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
 the bytes or nodes remaining. When predicting a type argument, each opening
 parenthesis advances the token end or leads to a token other than an opening
-parenthesis, which has measure zero. A guard failure returns an error. Termination
+parenthesis, which has measure zero. The signature modifier scan uses the
+token end with measure zero at EOF. A guard failure returns an error. Termination
 alone gives no guarantee that a valid file avoids those errors.
 
 Every recursive production satisfies `Grammar.Frame` on both success and
@@ -172,7 +176,12 @@ attempt a list. A failed list rolls back. A successful one commits the entire
 result in heritage mode. In expression mode it commits exactly when the
 instantiation follow rule succeeds. The caller still has to select the
 correct mode. Function-type lookahead preserves the complete parser on
-both Boolean results. Its decision is a separate obligation.
+both Boolean results. The [prediction rules](specs/Prediction.antt) cover
+the opening token, immediate decision for an empty list or a rest parameter,
+a finite sequence of advancing modifier scans that stops at a second static,
+and the name or binding pattern and its following tokens. A failed binding
+does not select a signature. A successful one has an array or object root
+with the correct span. Its contents and reasons for failure still need proofs.
 
 [Lib.antt](proofs/Lib.antt) includes the induction step for appending a token.
 
@@ -184,7 +193,7 @@ both Boolean results. Its decision is a separate obligation.
 | [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
 | [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Each result follows the corresponding token and line tests, including the `using of` ambiguity in for loops. The instantiation follow rule specifies the decision after a closing angle, including adjacent equals signs, binary operators, newlines and import lookahead. The type argument prediction follows a finite sequence of opening parentheses and tests the resulting token, including lookahead for a numeric literal after a minus and contextual restrictions on bare `await` and `yield` |
-| [Modifier prediction](specs/Prediction.antt) | A single modifier requires the appropriate following token and line flag. Separate conditions cover static, const enum, export type, export default, abstract class and async function. The surrounding loop still needs ordering and duplicate checks |
+| [Modifier prediction](specs/Prediction.antt) | A single modifier requires the appropriate following token and line flag. Separate conditions cover static, const enum, export type, export default, abstract class and async function. The emitting loops still need ordering and duplicate checks |
 | [Grammar](specs/Grammar.antt) | Whole-state transitions for skipping, emitting, finishing, expectations, semicolon insertion, identifiers, literal property and module names, and type member separators. The initial token and each ordinary advance have a Lexeme.Look derivation for the next token and newline flag |
 | [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and eleven invalid starts have full transitions given lookahead. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
@@ -215,7 +224,8 @@ from the adjacent equals test failed the instantiation prediction proof at
 the return that accepts a binary operator. Changing the type argument
 separator to a semicolon broke the proofs for loop preservation, progress
 failure and the final argument. Extending speculative type argument parsing
-to `<=` broke the opening token premise on both outcomes.
+to `<=` broke the opening token premise on both outcomes. Removing `?`
+from the decisive tokens after a parameter broke the tail prediction proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -271,8 +281,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 9.238 | 17.089 | 0.631 | 17.448 | 40.047 | 308.097 |
-| 2 | 8.963 | 16.666 | 0.596 | 16.936 | 39.147 | 296.080 |
+| 1 | 9.060 | 16.409 | 0.621 | 16.715 | 39.329 | 329.896 |
+| 2 | 9.001 | 16.237 | 0.626 | 16.563 | 39.101 | 287.245 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

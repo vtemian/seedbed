@@ -192,6 +192,25 @@ function generatedFixtures(test) {
     example('export-static', 'function f(export static x:T){}', 0)
     example('export-type', 'function f(export type x:T){}', 1)
     example('export-type-pattern', 'function f(export type [x]:T){}', 1)
+    for (const word of modifiers) {
+      example('function-type-' + word, 'type F = (' + word + ' x:A) => R;', 0)
+    }
+    const signatures = [
+      '(readonly [X])', '(readonly [X]) => R', '(public {x}: A) => R',
+      '(public readonly x:A) => R', '(x?:A) => R', '(this:A) => R', '(this is X)',
+      '(yield:A) => R', '(await:A) => R', '(x:A, @d y:B) => R', '<T>(@d x:T) => T',
+      'new (@d x:A) => R', 'X | ((public x:A) => R)', 'X | ([x:A])',
+      '({[k]: x}:A) => R', '([,x,,]) => R', '([x=42]) => R', '([{x}, {default:a}]) => R',
+      '(public:A) => R', '(readonly:A) => R', '(static\nx:A) => R', '(export\nx:A) => R'
+    ]
+    const refused = [
+      '(@d x:A) => R', '(true:A) => R', '(x? | B) => R', '(public\nx:A) => R',
+      'X | (public x:A) => R', 'X & (public x:A) => R', 'X | (x? | Y)',
+      'X | (@d x:A) => R', 'X | (true:A) => R'
+    ]
+    for (const [status, cases] of [signatures, refused].entries()) {
+      cases.forEach((type, i) => example('function-head-' + status + '-' + i, 'type F = ' + type + ';', status))
+    }
     for (const jump of ['break', 'continue']) {
       for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
         const statement = jump + ' ' + ts.tokenToString(k) + ';'

@@ -146,12 +146,33 @@ fn starts_argument(p: &Parser) -> bool
 }
 
 #[total]
-fn starts_signature(k: usize) -> bool {
+fn starts_signature(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ ((k ≡ 21) ⊎ (k ≡ 30)) }
+{
     k == OPEN_PAREN || k == LESS_THAN
 }
 
 #[total]
+fn signature_modifiers(p: &mut Parser)
+    ensures prediction { predict.Modifiers p.old p.new }
+    ensures cursor {
+        p.new.nodes ≡ p.old.nodes × p.new.source ≡ p.old.source ×
+          p.new.tsx ≡ p.old.tsx × p.new.depth ≡ p.old.depth
+    }
+{
+    let mut seen = false;
+    while modifier(p) {
+        if seen && p.at(STATIC_KW) {
+            return;
+        }
+        seen = seen || p.at(STATIC_KW);
+        p.bump();
+    }
+}
+
+#[total]
 fn function_type(p: &mut Parser) -> bool
+    ensures derivation { predict.Function p.old result }
     ensures rollback { p.new ≡ p.old }
     ensures form { grammar.mark p.new ≡ grammar.mark p.old }
     ensures frame { grammar.Frame p.old p.new }
@@ -160,24 +181,29 @@ fn function_type(p: &mut Parser) -> bool
     if !p.at(OPEN_PAREN) {
         return p.at(LESS_THAN);
     }
-    let k = p.nth(1);
-    if matches!(k, DOT_DOT_DOT | CLOSE_PAREN | AT) {
+    let save = p.save();
+    p.bump();
+    if matches!(p.kind(), DOT_DOT_DOT | CLOSE_PAREN) {
+        p.restore(save);
         return true;
     }
-    if matches!(k, OPEN_BRACE | OPEN_BRACKET) {
-        let save = p.save();
-        p.bump();
+    signature_modifiers(p);
+    if matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET) {
         let binding = parse_binding(p).is_ok() && parameter_tail(p.kind(), p.nth(1));
         p.restore(save);
         return binding;
     }
-    is_name(k) && parameter_tail(p.nth(2), p.nth(3))
+    let name = matches!(p.kind(), IDENTIFIER | THIS_KW | IMPLEMENTS_KW..=DEFER_KW);
+    let answer = name && parameter_tail(p.nth(1), p.nth(2));
+    p.restore(save);
+    answer
 }
 
 #[total]
-fn parameter_tail(k: usize, next: usize) -> bool {
-    matches!(k, COLON | COMMA | EQUALS)
-        || k == QUESTION && matches!(next, COLON | COMMA | EQUALS | CLOSE_PAREN)
+fn parameter_tail(k: usize, next: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.Tail k next }
+{
+    matches!(k, COLON | COMMA | QUESTION | EQUALS)
         || k == CLOSE_PAREN && next == EQUALS_GREATER_THAN
 }
 

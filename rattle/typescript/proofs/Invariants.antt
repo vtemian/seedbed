@@ -13,8 +13,8 @@ from Rattle.seedbed_typescript.crate.given use check-spans-given
 from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix
 from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix
 from Rattle.seedbed_typescript.specs.Grammar use Frame
-from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses
-from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given
+from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, ModifiersTo
+from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Identifier use Search
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
@@ -216,4 +216,12 @@ parser-types-starts_argument = record {
   loop-token = λ now. Parentheses now.args.p.now now.token ×
       (¬ (now.args.p.now.token.kind ≡ 21) → now.token ≡ now.args.p.now.token);
   loop-token-measure = λ now. cond (eqb now.token.kind 21) (18446744073709551616 - now.token.end) 0;
+}
+
+abbrev pub parser-types-signature_modifiers {𝓁} : parser-types-signature_modifiers-given {𝓁, _}
+parser-types-signature_modifiers = record {
+  loop-p = λ now. now.p.old.nodes ≡ now.args.p.old.nodes × now.p.old.source ≡ now.args.p.old.source ×
+      now.p.old.tsx ≡ now.args.p.old.tsx × now.p.old.depth ≡ now.args.p.old.depth ×
+      ModifiersTo now.args.p.old now.p.old now.seen;
+  loop-p-measure = λ now. cond (eqb now.p.token.kind 1) 0 (18446744073709551616 - now.p.token.end);
 }

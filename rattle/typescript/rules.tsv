@@ -63,7 +63,7 @@ parse_return_annotation	pending	-	Optional return annotation
 parse_return_type	pending	-	Predicates, assertions and ordinary types
 parse_type_parameters	pending	-	Constraints, defaults, variance, const and delimiters
 parse_type_arguments	composition	derivation=Types.Arguments	Child type parses, including the reasons for their failure
-function_type	pending	-	Function type recognition and binding speculation
+function_type	composition	derivation=Prediction.Function	Binding pattern internals and reasons for rejection
 parse_type	pending	-	Conditional type entry
 type_expression	pending	-	Union, intersection and conditional construction
 parse_operand	pending	-	Type operators, infer, array and indexed access chains
