@@ -66,7 +66,7 @@ def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : Lexeme :=
     else if digit first.value then .ok (.integer, runEnd (fun b _ => digit b) src first.next)
     else symbol src pos first goal mode
 
-def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode := .ts) : ScanResult :=
+def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : ScanResult :=
   if src.length < pos then .error ⟨.invalidPosition, pos⟩
   else match leading src pos with
     | .error d => .error d
@@ -75,20 +75,20 @@ def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode := .ts) : ScanRes
       | .error d => .error d
       | .ok (kind, stop) => .ok ⟨kind, ⟨start, stop⟩, items, goal⟩
 
-example : scan (ascii "/x/g") 0 .normal = .ok ⟨.slash, ⟨0, 1⟩, [], .normal⟩ := by with_unfolding_all rfl
-example : scan (ascii "/x/g") 0 .regex = .ok ⟨.regex, ⟨0, 4⟩, [], .regex⟩ := by with_unfolding_all rfl
-example : scan (ascii "/x\n/") 0 .regex = .error ⟨.unterminatedRegex, 0⟩ := by with_unfolding_all rfl
-example : scan (ascii "T>>") 1 .normal = .ok ⟨.rightShift, ⟨1, 3⟩, [], .normal⟩ := by with_unfolding_all rfl
-example : scan (ascii "T>>") 1 .typeDelimiter =
+example : scan (ascii "/x/g") 0 .normal .ts = .ok ⟨.slash, ⟨0, 1⟩, [], .normal⟩ := by with_unfolding_all rfl
+example : scan (ascii "/x/g") 0 .regex .ts = .ok ⟨.regex, ⟨0, 4⟩, [], .regex⟩ := by with_unfolding_all rfl
+example : scan (ascii "/x\n/") 0 .regex .ts = .error ⟨.unterminatedRegex, 0⟩ := by with_unfolding_all rfl
+example : scan (ascii "T>>") 1 .normal .ts = .ok ⟨.rightShift, ⟨1, 3⟩, [], .normal⟩ := by with_unfolding_all rfl
+example : scan (ascii "T>>") 1 .typeDelimiter .ts =
     .ok ⟨.greater, ⟨1, 2⟩, [], .typeDelimiter⟩ := by with_unfolding_all rfl
-example : scan (ascii "<a-b/>") 1 .jsxTag = .ok ⟨.identifier, ⟨1, 4⟩, [], .jsxTag⟩ := by with_unfolding_all rfl
-example : scan (ascii "=>") 0 .normal = .ok ⟨.arrow, ⟨0, 2⟩, [], .normal⟩ := by with_unfolding_all rfl
-example : scan (ascii "if2") 0 .normal = .ok ⟨.identifier, ⟨0, 3⟩, [], .normal⟩ := by with_unfolding_all rfl
-example : scan (ascii "/*a*/12") 0 .normal =
+example : scan (ascii "<a-b/>") 1 .jsxTag .tsx = .ok ⟨.identifier, ⟨1, 4⟩, [], .jsxTag⟩ := by with_unfolding_all rfl
+example : scan (ascii "=>") 0 .normal .ts = .ok ⟨.arrow, ⟨0, 2⟩, [], .normal⟩ := by with_unfolding_all rfl
+example : scan (ascii "if2") 0 .normal .ts = .ok ⟨.identifier, ⟨0, 3⟩, [], .normal⟩ := by with_unfolding_all rfl
+example : scan (ascii "/*a*/12") 0 .normal .ts =
     .ok ⟨.integer, ⟨5, 7⟩, [⟨.blockComment false, ⟨0, 5⟩⟩], .normal⟩ := by with_unfolding_all rfl
-example : scan (ascii "//x\n") 0 .normal =
+example : scan (ascii "//x\n") 0 .normal .ts =
     .ok ⟨.eof, ⟨4, 4⟩, [⟨.lineComment, ⟨0, 3⟩⟩, ⟨.lineTerminator, ⟨3, 4⟩⟩], .normal⟩ := by with_unfolding_all rfl
-example : scan [] 1 .normal = .error ⟨.invalidPosition, 1⟩ := by with_unfolding_all rfl
+example : scan [] 1 .normal .ts = .error ⟨.invalidPosition, 1⟩ := by with_unfolding_all rfl
 
 example : scan (ascii "<//x\nT>") 0 .typeDelimiter .ts =
     .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter⟩ := by decide +kernel

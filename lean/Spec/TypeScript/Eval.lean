@@ -23,7 +23,7 @@ def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (
     {α : Type} → Form Out owner α → Reply α
   | _, .here => .hit pos pos {}
   | _, .tok goal kind =>
-    match scan src pos goal with
+    match scan src pos goal ctx.mode with
     | .error d => .fail (.lexical d)
     | .ok t =>
       if t.kind = kind ∧ t.kind ≠ .eof then .hit t t.span.stop { tokens := [t] }
@@ -83,7 +83,7 @@ def runFile {Out} (grammar : Grammar Out) (src : Source) (ctx : Context) (depth 
   | .fail .miss => .fail (.syntaxError 0)
   | .fail reason => .fail reason
   | .hit value next trace =>
-    match scan src next .normal with
+    match scan src next .normal ctx.mode with
     | .error d => .fail (.lexical d)
     | .ok t =>
       if t.kind = .eof then

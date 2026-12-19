@@ -57,4 +57,27 @@ example : failure (file "const v = <A x={a />;" .tsx) = some (.syntaxError 19) :
 example : failure (file "if (ok) /x;") = some (.lexical ⟨.unterminatedRegex, 8⟩) := by decide +kernel
 example : failure (file "f<T" .ts 9) = some .exhausted := by decide +kernel
 
+private def commits (text : String) (mode : Mode) (rule : Rule) : Bool :=
+  match file text mode with
+  | .hit _ pos trace => pos == text.length && trace.marks.any (fun m => decide (m.rule = rule))
+  | .fail _ => false
+
+example : commits "const a: Box<//x\nT> = x;" .ts .type_arguments = true := by decide +kernel
+example : commits "const a = <//x\nT,>(v:T)=>v;" .ts .arrow_function = true := by decide +kernel
+example : commits "f<//x\nT>(x);" .ts .type_arguments = true := by decide +kernel
+
+example : failure (file "const a: Box<//x\nT> = x;" .tsx) =
+    some (.syntaxError 12) := by decide +kernel
+example : failure (file "const a = <//x\nT,>(v:T)=>v;" .tsx) =
+    some (.syntaxError 9) := by decide +kernel
+example : failure (file "f<//x\nT>(x);" .tsx) = some (.syntaxError 1) := by decide +kernel
+example : failure (file "<A<//x\nT>/>;" .tsx) = some (.syntaxError 0) := by decide +kernel
+example : failure (file "<//x\nA/>;" .tsx) = some (.syntaxError 0) := by decide +kernel
+
+example : commits "const a: Box< //x\nT> = x;" .tsx .type_arguments = true := by decide +kernel
+example : commits "const a = </*x*/T,>(v:T)=>v;" .tsx .arrow_function = true := by decide +kernel
+example : commits "f< /*x*/T>(x);" .tsx .type_arguments = true := by decide +kernel
+example : commits "<A</*x*/T>/>;" .tsx .type_arguments = true := by decide +kernel
+example : commits "< //x\nA/>;" .tsx .jsx_self_closing_element = true := by decide +kernel
+
 end Spec.TypeScript.Initial.Examples

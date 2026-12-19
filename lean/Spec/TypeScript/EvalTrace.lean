@@ -3,12 +3,12 @@ import Spec.TypeScript.Eval
 
 namespace Spec.TypeScript.Initial
 
-def Safe {α : Type} (src : Source) (p : Nat) (r : Reply α) : Prop :=
-  ∀ a q trace, r = .hit a q trace → Segment src p q trace.tokens
+def Safe {α : Type} (src : Source) (mode : Mode) (p : Nat) (r : Reply α) : Prop :=
+  ∀ a q trace, r = .hit a q trace → Segment src mode p q trace.tokens
 
-theorem gather_safe {α : Type} {src : Source} {f : Nat → Reply α}
-    (hv : ∀ p, p ≤ src.length → Safe src p (f p)) (n p : Nat)
-    (hp : p ≤ src.length) : Safe src p (gather f p n) := by
+theorem gather_safe {α : Type} {src : Source} {mode : Mode} {f : Nat → Reply α}
+    (hv : ∀ p, p ≤ src.length → Safe src mode p (f p)) (n p : Nat)
+    (hp : p ≤ src.length) : Safe src mode p (gather f p n) := by
   induction n generalizing p with
   | zero => intro a q trace h; cases h
   | succ n ih =>
@@ -28,9 +28,9 @@ theorem gather_safe {α : Type} {src : Source} {f : Nat → Reply α}
         exact hs.append (ih r hs.bounds.2 vs _ ys hr)
 
 theorem eval_safe {Out} {src : Source} {call : Call Out}
-    (hv : ∀ r c p, p ≤ src.length → Safe src p (call r c p))
+    (hv : ∀ r (c : Context) p, p ≤ src.length → Safe src c.mode p (call r c p))
     {owner : Rule} {α : Type} (e : Form Out owner α) (c : Context) (p : Nat) (hp : p ≤ src.length) :
-    Safe src p (eval src call c p e) := by
+    Safe src c.mode p (eval src call c p e) := by
   induction e generalizing p <;> intro a q trace h <;> rw [eval] at h
   case here => cases h; exact .empty hp
   case tok g k =>
@@ -87,7 +87,7 @@ theorem eval_safe {Out} {src : Source} {call : Call Out}
   case many _ ih => exact gather_safe ih _ _ hp a q trace h
 
 theorem run_safe {Out} (grammar : Grammar Out) (src : Source) (n : Nat) (r : Rule)
-    (c : Context) (p : Nat) (hp : p ≤ src.length) : Safe src p (run grammar src n r c p) := by
+    (c : Context) (p : Nat) (hp : p ≤ src.length) : Safe src c.mode p (run grammar src n r c p) := by
   induction n generalizing r c p with
   | zero => intro a q trace h; cases h
   | succ n ih =>
@@ -100,7 +100,7 @@ theorem runFile_replay {Out} {grammar : Grammar Out} {src : Source} {ctx : Conte
     {value : Out .file × Token} {next : Nat} {trace : Derivation}
     (h : runFile grammar src ctx depth = .hit value next trace) :
     next = src.length ∧ value.2.kind = .eof ∧
-      replay src 0 (trace.tokens.map Token.goal) = some trace.tokens := by
+      replay src 0 (trace.tokens.map Token.goal) ctx.mode = some trace.tokens := by
   rw [runFile] at h
   split at h
   · contradiction

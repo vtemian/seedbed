@@ -43,7 +43,7 @@ theorem scan_eof_iff {src : Source} {pos : Nat} {goal : Goal} {t : Token} {mode 
     have hl : t.span.start < t.span.stop := by simpa [he] using hv.2.2
     exact False.elim (Nat.not_lt_of_ge hv.1.bounds.2 (hs ▸ hl))
 
-theorem scan_at_end (src : Source) (goal : Goal) (mode : Mode := .ts) :
+theorem scan_at_end (src : Source) (goal : Goal) (mode : Mode) :
     scan src src.length goal mode = .ok ⟨.eof, ⟨src.length, src.length⟩, [], goal⟩ := by
   have hr : readByte src src.length = none := by simp [readByte]
   have hn : lineTerminatorSequence src src.length = none := by
@@ -56,7 +56,7 @@ theorem scan_at_end (src : Source) (goal : Goal) (mode : Mode := .ts) :
     split <;> simp_all
   simp [scan, hl, lexeme, hr]
 
-def replay (src : Source) (pos : Nat) (goals : List Goal) (mode : Mode := .ts) :
+def replay (src : Source) (pos : Nat) (goals : List Goal) (mode : Mode) :
     Option (List Token) :=
   match goals with
   | [] => none

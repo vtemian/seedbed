@@ -50,7 +50,7 @@ variable {src : Source} {mode : Mode} {depth : Nat} {tree : Node} {next : Nat} {
 
 theorem parse_trace (h : parse src mode depth = .hit tree next trace) :
     next = src.length ∧ tree.span = ⟨0, src.length⟩ ∧
-    replay src 0 (trace.tokens.map Token.goal) = some trace.tokens := by
+    replay src 0 (trace.tokens.map Token.goal) mode = some trace.tokens := by
   rw [parse] at h
   split at h
   · contradiction
