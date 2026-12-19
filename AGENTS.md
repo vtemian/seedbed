@@ -38,6 +38,7 @@ make fmt      # fix formatting
 make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library) into .tools/aeneas
 make ts-tools   # install the TypeScript compiler used by the comparison tools
 make ts-oracle  # exercise the compiler's parser and later diagnostic stages
+make ts-grammar # check specification imports and require the typed coverage module
 make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
 make translate-ts  # regenerate lean/SeedbedTypeScript only
 make verify-ts     # check the translation, specification and proofs for TypeScript
@@ -90,6 +91,12 @@ names and type mismatches alone do not make a file syntactically invalid.
 Write the independent specification in `lean/Spec/TypeScript/` first. Bridge the generated
 Rust definitions to it in `lean/Proofs/TypeScript/`. The first operation, `read_byte`, returns
 the byte and next offset or `None` at and beyond EOF. A zero byte is data.
+
+`make grammar` checks the imports of every TypeScript specification module with Lean.
+Keep them within the specification and the Lean toolchain. The Python theorem check excludes
+TypeScript proofs. Record the required statement of each completed TypeScript operation in
+`lean/Proofs/TypeScript/Coverage.lean`. Lake checks the witness against the translated function,
+the defining module and the allowed assumptions.
 
 ## Python architecture
 

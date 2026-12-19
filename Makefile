@@ -7,7 +7,7 @@ AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
-.PHONY: ts-tools ts-oracle translate-python translate-ts verify-ts verify-ts-translation
+.PHONY: ts-tools ts-oracle ts-grammar translate-python translate-ts verify-ts verify-ts-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated tokens ast verify
 	@echo "all checks passed"
@@ -24,11 +24,12 @@ clippy:
 test:
 	cargo test --workspace --all-features --locked --quiet
 	$(PYTHON) -m unittest discover -s tools/pgo
+	$(PYTHON) -m unittest discover -s tools/typescript
 
 core:
 	$(PYTHON) tools/check_core.py
 
-grammar:
+grammar: ts-grammar
 	$(PYTHON) tools/check_grammar.py
 
 generate:
@@ -80,6 +81,10 @@ ts-oracle:
 	@test -f tools/typescript/node_modules/typescript/lib/typescript.js || { echo "run make ts-tools first"; exit 1; }
 	node tools/typescript/probes.mjs
 
+ts-grammar:
+	$(PYTHON) tools/typescript/check_imports.py
+	test -s lean/Proofs/TypeScript/Coverage.lean
+
 translate: translate-python translate-ts
 
 translate-python: tools
@@ -105,11 +110,11 @@ verify-ts-translation:
 	$(check_ts_translation)
 	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/SeedbedTypeScript
 
-verify-ts: verify-ts-translation
+verify-ts: ts-grammar verify-ts-translation
 	! grep -rnE '\b(sorry|axiom|admit|native_decide|omega)\b|set_option|--|/-' lean/Proofs/TypeScript lean/Spec/TypeScript
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail SeedbedTypeScript $$(find Spec/TypeScript Proofs/TypeScript -name '*.lean')
 
-verify: translate-python verify-ts-translation
+verify: ts-grammar translate-python verify-ts-translation
 	git diff --exit-code -- lean/SeedbedPython
 	test -z "$$(git ls-files --others --exclude-standard -- lean/SeedbedPython)"
 	! grep -rnE '\b(sorry|axiom|admit|native_decide)\b' lean/Proofs lean/Spec lean/SeedbedPython
