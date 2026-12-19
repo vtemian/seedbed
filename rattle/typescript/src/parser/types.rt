@@ -206,8 +206,15 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step {
         p.finish(mark, INFER_TYPE);
     } else {
         parse_base(p, mark)?;
-        while !p.line && p.eat(OPEN_BRACKET) {
-            if p.eat(CLOSE_BRACKET) {
+        while !p.line {
+            if p.eat(EXCLAMATION) {
+                p.finish(mark, JSDOC_NON_NULLABLE_TYPE);
+            } else if p.at(QUESTION) && !starts_type(p.nth(1)) {
+                p.bump();
+                p.finish(mark, JSDOC_NULLABLE_TYPE);
+            } else if !p.eat(OPEN_BRACKET) {
+                break;
+            } else if p.eat(CLOSE_BRACKET) {
                 p.finish(mark, ARRAY_TYPE);
             } else {
                 parse_type(p)?;
@@ -219,8 +226,38 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step {
     Ok(())
 }
 
+fn starts_type(k: usize) -> bool {
+    matches!(
+        k,
+        IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW | NUMERIC_LITERAL..=STRING_LITERAL
+        | NO_SUBSTITUTION_TEMPLATE_LITERAL | TEMPLATE_HEAD | OPEN_BRACE | OPEN_BRACKET
+        | OPEN_PAREN | DOT_DOT_DOT | LESS_THAN | MINUS | ASTERISK | AMPERSAND | BAR
+        | EXCLAMATION | QUESTION | QUESTION_QUESTION | CONST_KW | FALSE_KW | FUNCTION_KW
+        | IMPORT_KW | NEW_KW | NULL_KW | THIS_KW | TRUE_KW | TYPE_OF_KW | VOID_KW
+    )
+}
+
 fn parse_base(p: &mut Parser, mark: Mark) -> Step {
     match p.kind() {
+        ASTERISK => p.emit(JSDOC_ALL_TYPE),
+        QUESTION | QUESTION_QUESTION => {
+            p.reset(p.token.start + 1);
+            if matches!(p.kind(), COMMA | CLOSE_BRACE | CLOSE_PAREN | GREATER_THAN | BAR | EQUALS) {
+                p.finish(mark, JSDOC_UNKNOWN_TYPE);
+            } else {
+                parse_type(p)?;
+                p.finish(mark, JSDOC_NULLABLE_TYPE);
+            }
+        }
+        EXCLAMATION => {
+            p.bump();
+            p.enter()?;
+            let inner = p.mark();
+            parse_base(p, inner)?;
+            p.leave();
+            p.finish(mark, JSDOC_NON_NULLABLE_TYPE);
+        }
+        FUNCTION_KW if p.nth(1) == OPEN_PAREN => parse_jsdoc_function(p, mark)?,
         OPEN_PAREN => {
             p.bump();
             parse_type(p)?;
@@ -267,10 +304,46 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step {
         {
             p.leaf()
         }
-        IMPORT_KW | TYPE_OF_KW | CONST_KW | IDENTIFIER => parse_reference(p, mark)?,
+        IMPORT_KW | TYPE_OF_KW | CONST_KW | FUNCTION_KW | IDENTIFIER => parse_reference(p, mark)?,
         k if k >= IMPLEMENTS_KW && k <= DEFER_KW => parse_reference(p, mark)?,
         _ => return Err(p.fail(1110)),
     }
+    Ok(())
+}
+
+fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step {
+    p.bump();
+    p.expect(OPEN_PAREN)?;
+    while !matches!(p.kind(), CLOSE_PAREN | END_OF_FILE) {
+        let param = p.mark();
+        if p.at(THIS_KW) || p.at(NEW_KW) {
+            p.ident()?;
+            p.expect(COLON)?;
+        }
+        let ty = p.mark();
+        if p.at(MODULE_KW) {
+            while !matches!(p.kind(), COMMA | CLOSE_BRACE | END_OF_FILE) {
+                p.bump();
+            }
+            p.finish(ty, JSDOC_NAMEPATH_TYPE);
+        } else {
+            let variadic = p.eat(DOT_DOT_DOT);
+            parse_type(p)?;
+            if variadic {
+                p.finish(ty, JSDOC_VARIADIC_TYPE);
+            }
+        }
+        if p.eat(EQUALS) {
+            p.finish(ty, JSDOC_OPTIONAL_TYPE);
+        }
+        p.finish(param, PARAMETER);
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.expect(CLOSE_PAREN)?;
+    parse_annotation(p)?;
+    p.finish(mark, JSDOC_FUNCTION_TYPE);
     Ok(())
 }
 
@@ -366,16 +439,13 @@ fn parse_tuple(p: &mut Parser, mark: Mark) -> Step {
             p.ident()?;
             p.take(QUESTION);
             p.bump();
-            parse_type(p)?;
+            parse_tuple_type(p)?;
             p.finish(item, NAMED_TUPLE_MEMBER);
-        } else {
-            p.eat(DOT_DOT_DOT);
+        } else if p.eat(DOT_DOT_DOT) {
             parse_type(p)?;
-            if rest {
-                p.finish(item, REST_TYPE);
-            } else if p.eat(QUESTION) {
-                p.finish(item, OPTIONAL_TYPE);
-            }
+            p.finish(item, REST_TYPE);
+        } else {
+            parse_tuple_type(p)?;
         }
         if !p.eat(COMMA) {
             break;
@@ -383,6 +453,17 @@ fn parse_tuple(p: &mut Parser, mark: Mark) -> Step {
     }
     p.expect(CLOSE_BRACKET)?;
     p.finish(mark, TUPLE_TYPE);
+    Ok(())
+}
+
+fn parse_tuple_type(p: &mut Parser) -> Step {
+    let prefix = p.at(QUESTION) || p.at(QUESTION_QUESTION);
+    let first = p.nodes.len();
+    parse_type(p)?;
+    let end = p.nodes.len();
+    if !prefix && end > first && p.nodes[end - 1].kind == JSDOC_NULLABLE_TYPE {
+        p.nodes[end - 1].kind = OPTIONAL_TYPE;
+    }
     Ok(())
 }
 

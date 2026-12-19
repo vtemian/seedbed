@@ -12,7 +12,7 @@ function save(name, lines) {
 
 const names = []
 for (const [label, value] of Object.entries(ts.SyntaxKind)) {
-  if (typeof value !== 'number' || names[value] || value > ts.SyntaxKind.SourceFile) continue
+  if (typeof value !== 'number' || names[value] || value > ts.SyntaxKind.JSDocNamepathType) continue
   names[value] = label.replace(/Token$/, '').replace(/Keyword$/, 'Kw')
     .replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase()
 }

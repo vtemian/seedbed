@@ -309,6 +309,18 @@ pub const SHORTHAND_PROPERTY_ASSIGNMENT: usize = 305;
 pub const SPREAD_ASSIGNMENT: usize = 306;
 pub const ENUM_MEMBER: usize = 307;
 pub const SOURCE_FILE: usize = 308;
+pub const BUNDLE: usize = 309;
+pub const JSDOC_TYPE_EXPRESSION: usize = 310;
+pub const JSDOC_NAME_REFERENCE: usize = 311;
+pub const JSDOC_MEMBER_NAME: usize = 312;
+pub const JSDOC_ALL_TYPE: usize = 313;
+pub const JSDOC_UNKNOWN_TYPE: usize = 314;
+pub const JSDOC_NULLABLE_TYPE: usize = 315;
+pub const JSDOC_NON_NULLABLE_TYPE: usize = 316;
+pub const JSDOC_OPTIONAL_TYPE: usize = 317;
+pub const JSDOC_FUNCTION_TYPE: usize = 318;
+pub const JSDOC_VARIADIC_TYPE: usize = 319;
+pub const JSDOC_NAMEPATH_TYPE: usize = 320;
 
 pub(crate) fn keyword(word: &[u8]) -> usize {
     match word {

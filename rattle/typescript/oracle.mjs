@@ -44,9 +44,32 @@ export function parse(path, source) {
   return ts.createSourceFile(path, source, ts.ScriptTarget.Latest, false)
 }
 
+function syntacticDiagnostics(root) {
+  const options = { noLib: true, noResolve: true, target: ts.ScriptTarget.Latest, jsx: ts.JsxEmit.Preserve }
+  const host = ts.createCompilerHost(options)
+  host.getSourceFile = name => name === root.fileName ? root : undefined
+  const program = ts.createProgram([root.fileName], options, host)
+  return program.getSyntacticDiagnostics(root)
+}
+
+const seen = new Set()
+
+function coverage() {
+  const absent = new Set([ts.SyntaxKind.SyntheticExpression, ts.SyntaxKind.MissingDeclaration,
+    ts.SyntaxKind.ImportTypeAssertionContainer])
+  const missing = []
+  for (let k = ts.SyntaxKind.FirstNode; k <= ts.SyntaxKind.SourceFile; k++) {
+    if (!seen.has(k) && !absent.has(k)) missing.push(ts.SyntaxKind[k])
+  }
+  if (missing.length) throw Error('Untested syntax kinds ' + missing.join(', '))
+  const regular = [...seen].filter(k => ts.SyntaxKind.FirstNode <= k && k <= ts.SyntaxKind.SourceFile)
+  console.log(regular.length, 'node kinds in FirstNode..SourceFile')
+}
+
 function tree(root, byte) {
   const rows = []
   function visit(node) {
+    seen.add(node.kind)
     const first = rows.length
     ts.forEachChild(node, visit)
     rows.push([node.kind, byte[node.getStart(root)], byte[node.end], first].join(' '))
@@ -60,7 +83,7 @@ function reference(path, mode) {
   const byte = offsets(source)
   if (mode === 'tokens') return { status: 0, rows: scan(source, byte) }
   const root = parse(path, source)
-  const [error] = root.parseDiagnostics
+  const [error] = syntacticDiagnostics(root)
   if (error) return { status: 1, rows: [`error ${error.code} ${byte[error.start]}`] }
   return { status: 0, rows: tree(root, byte) }
 }
@@ -82,6 +105,19 @@ function compare(path, mode, binary, status) {
   return false
 }
 
+function operatorPairs(test) {
+  const ops = '|| ?? && | ^ & == != === !== < > <= >= in instanceof << >> >>> + - * / % **'.split(' ')
+  const rows = ops.flatMap(a => ops.map(b => `v ${a} w ${b} x;`))
+  const dir = mkdtempSync(join(tmpdir(), 'seedbed-ts-'))
+  try {
+    const path = join(dir, 'operators.ts')
+    writeFileSync(path, rows.join('\n'))
+    test(path, 0)
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+}
+
 function main([mode, group, binary]) {
   if (!['tokens', 'tree'].includes(mode)) throw Error('Specify tokens or tree')
   if (group === 'dump') {
@@ -97,10 +133,14 @@ function main([mode, group, binary]) {
   if (group === 'corpus') {
     const dir = mkdtempSync(join(tmpdir(), 'seedbed-ts-'))
     try {
+      const failures = files('fixtures/fail').filter(path => path.endsWith('.ts'))
+      if (!failures.length) throw Error('No negative fixtures')
+      let index = 0
       for (const path of corpus()) {
         test(path, 0)
         const broken = join(dir, path.replaceAll('/', '_'))
-        writeFileSync(broken, readFileSync(path, 'utf8') + '\nconst = 0;\n')
+        const suffix = failures[index++ % failures.length]
+        writeFileSync(broken, readFileSync(path, 'utf8') + '\n;\n' + readFileSync(suffix, 'utf8'))
         test(broken, 1)
       }
     } finally {
@@ -109,6 +149,8 @@ function main([mode, group, binary]) {
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
     for (const path of files('fixtures/fail')) test(path, 1)
+    if (mode === 'tree') coverage()
+    operatorPairs(test)
   } else {
     for (const path of files(group)) test(path)
   }

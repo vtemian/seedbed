@@ -15,3 +15,8 @@ export abstract class Container<T> extends Base<T> implements API.V2.Read<T> {
     async *values() { yield this.value }
 }
 const { x: [a, , b = 1], ...rest } = item
+const dynamic = class extends makeBase<string>() {
+    ;
+    override accessor current: bigint = 0n
+}
+type Instance = typeof dynamic
