@@ -2,7 +2,7 @@ import Proofs.TypeScript.Lexical.Line
 import Spec.TypeScript.Lexical.Trivia
 open Aeneas Aeneas.Std Result
 
-namespace seedbed_typescript.scanner.trivia
+namespace seedbed_typescript.scanner.run
 
 open Spec.TypeScript
 
@@ -58,4 +58,31 @@ theorem keep_spec (src : Slice U8) (pos : Usize) (s : source.ByteStep) (run : Ru
   · step as ⟨x, hx⟩
     simp [← hx]
 
-end seedbed_typescript.scanner.trivia
+theorem scan_run_loop_spec (pos : Usize) (src : Slice U8) (run : Run) :
+    scan_run_loop pos src run ⦃ r =>
+      r.val = runEnd (runP run) (specSource src) pos.val ⦄ := by
+  unfold scan_run_loop
+  step as ⟨x, hx⟩
+  cases x with
+  | none =>
+    rw [runEnd_eof hx.symm]
+    simp
+  | some s =>
+    have hs : readByte (specSource src) pos.val = some (specByteStep s) := hx.symm
+    obtain ⟨hl, hh⟩ := readByte_progress hs
+    step with keep_spec src pos s run hs as ⟨b, hb⟩
+    rw [runEnd_step hs]
+    simp only [specByteStep, ← hb]
+    split
+    · exact scan_run_loop_spec s.next src run
+    · simp
+termination_by (specSource src).length - pos.val
+decreasing_by exact Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le hl hh) hl
+
+@[step]
+theorem scan_run_spec (src : Slice U8) (pos : Usize) (run : Run) :
+    scan_run src pos run ⦃ r =>
+      r.val = runEnd (runP run) (specSource src) pos.val ⦄ :=
+  scan_run_loop_spec pos src run
+
+end seedbed_typescript.scanner.run

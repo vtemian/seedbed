@@ -1,3 +1,4 @@
+mod run;
 pub(crate) mod trivia;
 
 use crate::source::read_byte;

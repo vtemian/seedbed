@@ -27,14 +27,14 @@ namespace seedbed_typescript
 inductive error.LexError where
 | UnterminatedComment : Std.Usize → error.LexError
 
-/-- [seedbed_typescript::scanner::trivia::Run]
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 10:0-15:1 -/
+/-- [seedbed_typescript::scanner::run::Run]
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-10:1 -/
 @[discriminant isize]
-inductive scanner.trivia.Run where
-| Space : scanner.trivia.Run
-| LineText : scanner.trivia.Run
-| BeforeBreak : scanner.trivia.Run
-| BeforeClose : scanner.trivia.Run
+inductive scanner.run.Run where
+| Space : scanner.run.Run
+| LineText : scanner.run.Run
+| BeforeBreak : scanner.run.Run
+| BeforeClose : scanner.run.Run
 
 /-- [seedbed_typescript::source::ByteStep]
     Source: 'crates/seedbed_typescript/src/source.rs', lines 1:0-4:1
