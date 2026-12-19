@@ -1,0 +1,90 @@
+import Spec.TypeScript.Lexical.Leading
+
+namespace Spec.TypeScript.Initial
+
+def ascii (text : String) : Source := text.toList.map Char.toNat
+
+def nameStart (b : Nat) : Bool :=
+  b == 36 || b == 95 || (65 ≤ b && b ≤ 90) || (97 ≤ b && b ≤ 122)
+
+def digit (b : Nat) : Bool := 48 ≤ b && b ≤ 57
+
+def namePart (b : Nat) : Bool := nameStart b || digit b
+
+def wordKind (word : Source) : TokenKind :=
+  if word = ascii "const" then .kwConst
+  else if word = ascii "if" then .kwIf
+  else if word = ascii "number" then .kwNumber
+  else .identifier
+
+def punctuation : Nat → Option TokenKind
+  | 40 => some .leftParen
+  | 41 => some .rightParen
+  | 123 => some .leftBrace
+  | 125 => some .rightBrace
+  | 60 => some .less
+  | 62 => some .greater
+  | 44 => some .comma
+  | 58 => some .colon
+  | 59 => some .semicolon
+  | 46 => some .dot
+  | 61 => some .equal
+  | 47 => some .slash
+  | _ => none
+
+abbrev Lexeme := Except Diagnostic (TokenKind × Nat)
+
+def simpleRegex (src : Source) (pos body : Nat) : Lexeme :=
+  let stop := runEnd (fun b bs => b != 47 && b != 92 && b != 91 && beforeLine b bs) src body
+  match readByte src stop with
+  | some last =>
+    if last.value = 47 then .ok (.regex, runEnd (fun b _ => namePart b) src last.next)
+    else if last.value = 92 ∨ last.value = 91 then .error ⟨.unexpectedByte, stop⟩
+    else .error ⟨.unterminatedRegex, pos⟩
+  | none => .error ⟨.unterminatedRegex, pos⟩
+
+def symbol (src : Source) (pos : Nat) (first : ByteStep) (goal : Goal) : Lexeme :=
+  if first.value = 47 ∧ goal = .regex then simpleRegex src pos first.next
+  else if first.value = 61 ∧ (matchBytes src first.next [62]).isSome then
+    .ok (.arrow, first.next + 1)
+  else if first.value = 62 ∧ goal = .normal ∧ (matchBytes src first.next [62]).isSome then
+    .ok (.rightShift, first.next + 1)
+  else match punctuation first.value with
+    | some kind => .ok (kind, first.next)
+    | none => .error ⟨.unexpectedByte, pos⟩
+
+def lexeme (src : Source) (pos : Nat) (goal : Goal) : Lexeme :=
+  match readByte src pos with
+  | none => .ok (.eof, pos)
+  | some first =>
+    if nameStart first.value then
+      let stop := runEnd (fun b _ => namePart b || (goal == .jsxTag && b == 45)) src first.next
+      .ok (wordKind (Span.bytes ⟨pos, stop⟩ src), stop)
+    else if digit first.value then .ok (.integer, runEnd (fun b _ => digit b) src first.next)
+    else symbol src pos first goal
+
+def scan (src : Source) (pos : Nat) (goal : Goal) : ScanResult :=
+  if src.length < pos then .error ⟨.invalidPosition, pos⟩
+  else match leading src pos with
+    | .error d => .error d
+    | .ok (items, start) =>
+      match lexeme src start goal with
+      | .error d => .error d
+      | .ok (kind, stop) => .ok ⟨kind, ⟨start, stop⟩, items, goal⟩
+
+example : scan (ascii "/x/g") 0 .normal = .ok ⟨.slash, ⟨0, 1⟩, [], .normal⟩ := by with_unfolding_all rfl
+example : scan (ascii "/x/g") 0 .regex = .ok ⟨.regex, ⟨0, 4⟩, [], .regex⟩ := by with_unfolding_all rfl
+example : scan (ascii "/x\n/") 0 .regex = .error ⟨.unterminatedRegex, 0⟩ := by with_unfolding_all rfl
+example : scan (ascii "T>>") 1 .normal = .ok ⟨.rightShift, ⟨1, 3⟩, [], .normal⟩ := by with_unfolding_all rfl
+example : scan (ascii "T>>") 1 .typeDelimiter =
+    .ok ⟨.greater, ⟨1, 2⟩, [], .typeDelimiter⟩ := by with_unfolding_all rfl
+example : scan (ascii "<a-b/>") 1 .jsxTag = .ok ⟨.identifier, ⟨1, 4⟩, [], .jsxTag⟩ := by with_unfolding_all rfl
+example : scan (ascii "=>") 0 .normal = .ok ⟨.arrow, ⟨0, 2⟩, [], .normal⟩ := by with_unfolding_all rfl
+example : scan (ascii "if2") 0 .normal = .ok ⟨.identifier, ⟨0, 3⟩, [], .normal⟩ := by with_unfolding_all rfl
+example : scan (ascii "/*a*/12") 0 .normal =
+    .ok ⟨.integer, ⟨5, 7⟩, [⟨.blockComment false, ⟨0, 5⟩⟩], .normal⟩ := by with_unfolding_all rfl
+example : scan (ascii "//x\n") 0 .normal =
+    .ok ⟨.eof, ⟨4, 4⟩, [⟨.lineComment, ⟨0, 3⟩⟩, ⟨.lineTerminator, ⟨3, 4⟩⟩], .normal⟩ := by with_unfolding_all rfl
+example : scan [] 1 .normal = .error ⟨.invalidPosition, 1⟩ := by with_unfolding_all rfl
+
+end Spec.TypeScript.Initial
