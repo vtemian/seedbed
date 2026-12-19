@@ -1,0 +1,67 @@
+from Prim.Native.Nat use suc, zero
+from Rattle.seedbed_python.types use error-LexError as LexError, UnexpectedByte
+from RattleGenerated.Prelude use
+    Bool, Err, List, Ok, Result, cond, eqb, false, length, ltb, true, ℕ, ◌&&◌, ◌+◌, ◌<◌, ◌||◌,
+    ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or
+
+abbrev pub whitespace : ℕ → Bool
+whitespace b = eqb b 32 || eqb b 9 || eqb b 12
+
+abbrev pub starts_gap : ℕ → Bool
+starts_gap b = whitespace b || eqb b 92
+
+abbrev pub line_end : ℕ → Bool
+line_end b = eqb b 10 || eqb b 13
+
+abbrev pub newline : List ℕ → ℕ → ℕ
+newline s i = cond (eqb (get_or s i 0) 13 && eqb (get_or s (i + 1) 0) 10) 2
+    (cond (line_end (get_or s i 0)) 1 0)
+
+abbrev pub joined_end : List ℕ → ℕ → Result ℕ LexError
+joined_end s i =
+    let width = newline s (i + 1) in
+    let stop = i + 1 + width in
+    cond (ltb 0 width && ltb stop (length s)) (Ok stop) (Err (UnexpectedByte i))
+
+abbrev pub line_joining : List ℕ → ℕ → Result ℕ LexError
+line_joining s i = cond (eqb (get_or s i 0) 92) (joined_end s i) (Err (UnexpectedByte i))
+
+abbrev pub skip_blank : List ℕ → ℕ → Result ℕ LexError
+skip_blank s i = cond (eqb (get_or s i 0) 92) (joined_end s i) (Ok (i + 1))
+
+unfoldable pub between_tokens : List ℕ → ℕ → ℕ → Result ℕ LexError
+between_tokens s zero i = Ok i
+between_tokens s (suc fuel) i =
+    let b = get_or s i 0 in
+    cond (whitespace b) (between_tokens s fuel (i + 1))
+      (cond (eqb b 92)
+        (elim (line_joining s i) [
+          | Ok stop ↦ between_tokens s fuel stop
+          | Err e ↦ Err e
+        ]) (Ok i))
+
+abbrev pub ReadsBlanks : List ℕ → ℕ → Result ℕ LexError → Type 0
+ReadsBlanks s i r = (fuel : ℕ) → length s ≤ i + fuel → between_tokens s fuel i ≡ r
+
+abbrev pub GapByte : List ℕ → ℕ → ℕ → ℕ → Type 0
+GapByte s start stop j =
+    (whitespace (get_or s j 0) ≡ true) ⊎
+    ((k end : ℕ) × (start ≤ k) × (k ≤ j) × (j < end) × (end ≤ stop) × (line_joining s k ≡ Ok end))
+
+abbrev pub Blank : List ℕ → ℕ → ℕ → Type 0
+Blank s start stop = (j : ℕ) → start ≤ j → j < stop → GapByte s start stop j
+
+abbrev pub BlankPrefix : List ℕ → ℕ → ℕ → Type 0
+BlankPrefix s start i =
+    start ≤ i × (start < i → i ≤ length s) ×
+    ((r : Result ℕ LexError) → ReadsBlanks s i r → ReadsBlanks s start r) × Blank s start i
+
+abbrev pub CommentPrefix : List ℕ → ℕ → ℕ → Type 0
+CommentPrefix s start stop =
+    start ≤ stop × (start < stop → stop ≤ length s) ×
+    ((j : ℕ) → start ≤ j → j < stop → line_end (get_or s j 0) ≡ false)
+
+abbrev pub CommentEnd : List ℕ → ℕ → ℕ → Type 0
+CommentEnd s start stop =
+    CommentPrefix s start stop × (stop < length s → line_end (get_or s stop 0) ≡ true)

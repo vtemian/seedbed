@@ -78,6 +78,16 @@ exactly when at least 32 bytes remain at the given position and each
 of the next 32 bytes lies in `1..=127`. The tests vary every byte in every
 position and check short tails.
 
+The cursor contracts cover the line rules from `lean/Proofs/Cursor.lean`
+and `lean/Proofs/Lexical/LineBlanks.lean`. In `specs/Lines.antt`, a newline
+is CRLF, a single CR or a single LF. A backslash joins lines only if a byte
+follows the newline. For any starting offset, `scan_blanks` returns the same
+stop or error as `between_tokens` for every recursion budget at least as
+large as the remaining input. On success each skipped byte is horizontal
+whitespace or part of a complete join in the skipped span. `scan_comment`
+stops at the first CR or LF, or exhausts the input. The loop invariants and
+decreasing measures are in `proofs/Invariants.antt`.
+
 The other contracts cover the initial token capacity, widening a 32-bit
 node index, and the parser's recursion budget and memo table. Each call to
 `descend` consumes one unit or returns `TooDeep` at the current token's

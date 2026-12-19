@@ -1,3 +1,5 @@
+pub mod Lines
+
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
 from Rattle.core.specs.Sequences.Search use HasAny
 from Rattle.core.specs.Sequences.Slice use between
