@@ -44,10 +44,7 @@ fn peek_same_line(p: &Parser) -> usize
 fn predicate_prefix(p: &Parser) -> bool
     ensures prediction { ty.Predicate p.now result }
 {
-    matches!(p.kind(), IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
-        && !(p.generator && p.at(YIELD_KW))
-        && !(p.in_async && p.at(AWAIT_KW))
-        && peek_same_line(p) == IS_KW
+    context_name(p, p.kind()) && peek_same_line(p) == IS_KW
 }
 
 #[total]
@@ -783,8 +780,35 @@ fn parse_members(p: &mut Parser) -> Step
 }
 
 #[total]
-pub(super) fn is_index_signature(p: &Parser) -> bool {
-    p.at(OPEN_BRACKET) && is_name(p.nth(1)) && p.nth(2) == COLON
+fn context_name(p: &Parser, k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.ContextName p.now k }
+{
+    matches!(k, IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
+        && !(p.generator && k == YIELD_KW)
+        && !(p.in_async && k == AWAIT_KW)
+}
+
+#[total]
+pub(super) fn is_index_signature(p: &Parser) -> bool
+    ensures prediction { predict.Index p.now result }
+{
+    if !p.at(OPEN_BRACKET) {
+        return false;
+    }
+    let first = significant(p.source, p.token.end).0;
+    let k = first.kind;
+    if matches!(k, DOT_DOT_DOT | CLOSE_BRACKET) {
+        return true;
+    }
+    let modifier = modifier_kind(k);
+    if !modifier && !context_name(p, k) {
+        return false;
+    }
+    let second = significant(p.source, first.end).0;
+    if second.kind == QUESTION {
+        return matches!(significant(p.source, second.end).0.kind, COLON | COMMA | CLOSE_BRACKET);
+    }
+    matches!(second.kind, COLON | COMMA) || (modifier && context_name(p, second.kind))
 }
 
 #[total]

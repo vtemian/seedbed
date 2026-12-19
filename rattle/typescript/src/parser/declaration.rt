@@ -214,20 +214,17 @@ fn export_target(k: usize) -> bool
 }
 
 #[total]
-pub(super) fn modifier(p: &Parser) -> bool
-    ensures prediction { predict.Modifier p.now result }
+pub(super) fn modifier_kind(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.ModifierKind k }
 {
-    let k = p.kind();
-    if k == DEFAULT_KW {
-        return default_modifier(p.source, p.token.end);
-    }
-    if !matches!(
+    matches!(
         k,
         ABSTRACT_KW
             | ACCESSOR_KW
             | ASYNC_KW
             | CONST_KW
             | DECLARE_KW
+            | DEFAULT_KW
             | EXPORT_KW
             | IN_KW
             | OUT_KW
@@ -237,7 +234,18 @@ pub(super) fn modifier(p: &Parser) -> bool
             | PUBLIC_KW
             | READONLY_KW
             | STATIC_KW
-    ) {
+    )
+}
+
+#[total]
+pub(super) fn modifier(p: &Parser) -> bool
+    ensures prediction { predict.Modifier p.now result }
+{
+    let k = p.kind();
+    if k == DEFAULT_KW {
+        return default_modifier(p.source, p.token.end);
+    }
+    if !modifier_kind(k) {
         return false;
     }
     let (next, line) = significant(p.source, p.token.end);

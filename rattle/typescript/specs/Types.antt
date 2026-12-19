@@ -1,6 +1,6 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Frame, Span, mark, last, Step, Split, Skip, Expect, issue, Emit, close, Reject
-from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation, Function, Nth
+from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation, Function, Nth, ContextName
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from RattleGenerated.Prelude use ℕ, cond, eqb, Bool, true, false, Ok, Err, length, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
@@ -118,8 +118,7 @@ SameLine a k = (t : Token) × (line : Bool) × Look a.source.now a.token.end t l
 abbrev pub Predicate : Parser → Bool → Type 0
 Predicate a answer =
     let k = a.token.kind in
-    let name = ((k ≡ 80) ⊎ (119 ≤ k × k ≤ 166)) ×
-        ¬ (k ≡ 127 × a.generator ≡ true) × ¬ (k ≡ 135 × a.in_async ≡ true) in
+    let name = ContextName a k in
     (¬ name → answer ≡ false) ×
     (name → (n : ℕ) × SameLine a n × ((answer ≡ true) ↔ (n ≡ 142)))
 

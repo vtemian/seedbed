@@ -123,12 +123,15 @@ Export s t answer =
         ((answer ≡ true) ↔ ExportTarget u.kind)) ×
     (¬ (t.kind ≡ 90) → ¬ (t.kind ≡ 156) → ((answer ≡ true) ↔ ExportTarget t.kind))
 
+abbrev pub ModifierKind : ℕ → Type 0
+ModifierKind k = (k ≡ 90) ⊎ (k ≡ 87) ⊎ (k ≡ 95) ⊎ (k ≡ 103) ⊎ (123 ≤ k × k ≤ 126) ⊎
+        (128 ≤ k × k ≤ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (147 ≤ k × k ≤ 148) ⊎ (k ≡ 164)
+
 abbrev pub Modifier : Parser → Bool → Type 0
 Modifier a answer =
     let k = a.token.kind in
     let s = a.source.now in
-    let candidate = (k ≡ 87) ⊎ (k ≡ 95) ⊎ (k ≡ 103) ⊎ (123 ≤ k × k ≤ 126) ⊎
-        (128 ≤ k × k ≤ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (147 ≤ k × k ≤ 148) ⊎ (k ≡ 164) in
+    let candidate = ModifierKind k × ¬ (k ≡ 90) in
     (k ≡ 90 → Default s a.token.end answer) ×
     (¬ (k ≡ 90) → ¬ candidate → answer ≡ false) ×
     (candidate → (t : Token) × (line : Bool) × Look s a.token.end t line ×
@@ -187,3 +190,26 @@ pub data Function (a : Parser) : Bool → Type 0 where
         Head a p → Pattern p → Bound p x r → AfterBinding x r answer → Function a answer
     named : {p : Parser} {answer : Bool} →
         Head a p → ¬ (Pattern p) → AfterName p answer → Function a answer
+
+abbrev pub ContextName : Parser → ℕ → Type 0
+ContextName p k =
+    ((k ≡ 80) ⊎ (119 ≤ k × k ≤ 166)) ×
+    ¬ (k ≡ 127 × p.generator ≡ true) × ¬ (k ≡ 135 × p.in_async ≡ true)
+
+abbrev pub IndexTail : Parser → ℕ → Token → Bool → Type 0
+IndexTail p k t answer =
+    let l = t.kind in
+    let pair = ModifierKind k × ContextName p l in
+    (¬ (l ≡ 58) → ((answer ≡ true) ↔ (pair ⊎ (l ≡ 59) ⊎ (l ≡ 28)))) ×
+    (l ≡ 58 → (u : Token) × (line : Bool) × Look p.source.now t.end u line ×
+        ((answer ≡ true) ↔ ((u.kind ≡ 24) ⊎ (u.kind ≡ 28) ⊎ (u.kind ≡ 59))))
+
+abbrev pub Index : Parser → Bool → Type 0
+Index p answer =
+    (¬ (p.token.kind ≡ 23) → answer ≡ false) ×
+    (p.token.kind ≡ 23 → (t : Token) × (line : Bool) × Look p.source.now p.token.end t line ×
+        let k = t.kind in
+        let candidate = ModifierKind k ⊎ ContextName p k in
+        (¬ candidate → ((answer ≡ true) ↔ ((k ≡ 24) ⊎ (k ≡ 26)))) ×
+        (candidate → (u : Token) × (newline : Bool) × Look p.source.now t.end u newline ×
+            IndexTail p k u answer))

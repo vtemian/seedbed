@@ -169,6 +169,20 @@ function generatedFixtures(test) {
         })
       }
     }
+    const indexed = [
+      '', 'k,', 'k, v', 'k?, v', 'k?', 'k?: K', 'readonly k: K', '...k: K[],',
+      'k /* a */ ? /* b */ , v', 'k: string, v: number', 'public k: K'
+    ]
+    const computed = [
+      'k', 'readonly', 'Symbol.iterator', '(a,b)', 'k ? m : n', 'true, false', 'this, k'
+    ]
+    const badIndex = ['a, b.c', 'this: K', '...', 'x, 0']
+    for (const [j, start] of ['interface A', 'class A', 'type A ='].entries()) {
+      for (const [status, names] of [[...indexed, ...computed], badIndex].entries()) {
+        names.forEach((name, i) => example('bracket-' + j + '-' + status + '-' + i,
+          start + ' { [' + name + ']: T }', status))
+      }
+    }
     const methods = [
       ['function g()', '{}'], ['async function g()', '{}'], ['function* g()', '{}'],
       ['const g = async function()', '{};'], ['const g = function*()', '{};'],
