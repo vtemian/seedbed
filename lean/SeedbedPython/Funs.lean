@@ -2985,7 +2985,7 @@ def parser.string.enclosing_raw
   parser.string.enclosing_raw_loop source state pos 0#usize
 
 /-- [seedbed_python::parser::statement::parse_continue_stmt]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 1043:0-1054:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 1047:0-1058:1 -/
 def parser.statement.parse_continue_stmt
   (_source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -3011,7 +3011,7 @@ def parser.statement.parse_continue_stmt
     ok (r1, state)
 
 /-- [seedbed_python::parser::statement::parse_break_stmt]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 1030:0-1041:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 1034:0-1045:1 -/
 def parser.statement.parse_break_stmt
   (_source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -3037,115 +3037,220 @@ def parser.statement.parse_break_stmt
     ok (r1, state)
 
 /-- [seedbed_python::parser::statement::assignment_marker]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 782:0-801:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 782:0-804:1 -/
 def parser.statement.assignment_marker
-  (kind : token.TokenKind) : Result Bool := do
-  match kind with
-  | token.TokenKind.EndOfFile => ok false
-  | token.TokenKind.Newline => ok false
-  | token.TokenKind.NonLogicalNewline => ok false
-  | token.TokenKind.Indent => ok false
-  | token.TokenKind.Dedent => ok false
-  | token.TokenKind.Comment => ok false
-  | token.TokenKind.ByteOrderMark => ok false
-  | token.TokenKind.Name => ok false
-  | token.TokenKind.Number => ok false
-  | token.TokenKind.String => ok false
-  | token.TokenKind.FstringStart => ok false
-  | token.TokenKind.FstringMiddle => ok false
-  | token.TokenKind.FstringEnd => ok false
-  | token.TokenKind.TstringStart => ok false
-  | token.TokenKind.TstringMiddle => ok false
-  | token.TokenKind.TstringEnd => ok false
-  | token.TokenKind.Lpar => ok false
-  | token.TokenKind.Rpar => ok false
-  | token.TokenKind.Lsqb => ok false
-  | token.TokenKind.Rsqb => ok false
-  | token.TokenKind.Lbrace => ok false
-  | token.TokenKind.Rbrace => ok false
-  | token.TokenKind.Colon => ok true
-  | token.TokenKind.Comma => ok false
-  | token.TokenKind.Semi => ok false
-  | token.TokenKind.Plus => ok false
-  | token.TokenKind.Minus => ok false
-  | token.TokenKind.Star => ok false
-  | token.TokenKind.Slash => ok false
-  | token.TokenKind.Vbar => ok false
-  | token.TokenKind.Amper => ok false
-  | token.TokenKind.Less => ok false
-  | token.TokenKind.Greater => ok false
-  | token.TokenKind.Equal => ok true
-  | token.TokenKind.Dot => ok false
-  | token.TokenKind.Percent => ok false
-  | token.TokenKind.EqEqual => ok false
-  | token.TokenKind.NotEqual => ok false
-  | token.TokenKind.LessEqual => ok false
-  | token.TokenKind.GreaterEqual => ok false
-  | token.TokenKind.Tilde => ok false
-  | token.TokenKind.Circumflex => ok false
-  | token.TokenKind.LeftShift => ok false
-  | token.TokenKind.RightShift => ok false
-  | token.TokenKind.DoubleStar => ok false
-  | token.TokenKind.PlusEqual => ok true
-  | token.TokenKind.MinEqual => ok true
-  | token.TokenKind.StarEqual => ok true
-  | token.TokenKind.SlashEqual => ok true
-  | token.TokenKind.PercentEqual => ok true
-  | token.TokenKind.AmperEqual => ok true
-  | token.TokenKind.VbarEqual => ok true
-  | token.TokenKind.CircumflexEqual => ok true
-  | token.TokenKind.LeftShiftEqual => ok true
-  | token.TokenKind.RightShiftEqual => ok true
-  | token.TokenKind.DoubleStarEqual => ok true
-  | token.TokenKind.DoubleSlash => ok false
-  | token.TokenKind.DoubleSlashEqual => ok true
-  | token.TokenKind.At => ok false
-  | token.TokenKind.AtEqual => ok true
-  | token.TokenKind.Rarrow => ok false
-  | token.TokenKind.Ellipsis => ok false
-  | token.TokenKind.ColonEqual => ok false
-  | token.TokenKind.Exclamation => ok false
-  | token.TokenKind.KwFalse => ok false
-  | token.TokenKind.KwNone => ok false
-  | token.TokenKind.KwTrue => ok false
-  | token.TokenKind.KwAnd => ok false
-  | token.TokenKind.KwAs => ok false
-  | token.TokenKind.KwAssert => ok false
-  | token.TokenKind.KwAsync => ok false
-  | token.TokenKind.KwAwait => ok false
-  | token.TokenKind.KwBreak => ok false
-  | token.TokenKind.KwClass => ok false
-  | token.TokenKind.KwContinue => ok false
-  | token.TokenKind.KwDef => ok false
-  | token.TokenKind.KwDel => ok false
-  | token.TokenKind.KwElif => ok false
-  | token.TokenKind.KwElse => ok false
-  | token.TokenKind.KwExcept => ok false
-  | token.TokenKind.KwFinally => ok false
-  | token.TokenKind.KwFor => ok false
-  | token.TokenKind.KwFrom => ok false
-  | token.TokenKind.KwGlobal => ok false
-  | token.TokenKind.KwIf => ok false
-  | token.TokenKind.KwImport => ok false
-  | token.TokenKind.KwIn => ok false
-  | token.TokenKind.KwIs => ok false
-  | token.TokenKind.KwLambda => ok false
-  | token.TokenKind.KwNonlocal => ok false
-  | token.TokenKind.KwNot => ok false
-  | token.TokenKind.KwOr => ok false
-  | token.TokenKind.KwPass => ok false
-  | token.TokenKind.KwRaise => ok false
-  | token.TokenKind.KwReturn => ok false
-  | token.TokenKind.KwTry => ok false
-  | token.TokenKind.KwWhile => ok false
-  | token.TokenKind.KwWith => ok false
-  | token.TokenKind.KwYield => ok false
+  (kind : token.TokenKind) (chain : Bool) : Result Bool := do
+  if chain
+  then
+    match kind with
+    | token.TokenKind.EndOfFile => ok false
+    | token.TokenKind.Newline => ok false
+    | token.TokenKind.NonLogicalNewline => ok false
+    | token.TokenKind.Indent => ok false
+    | token.TokenKind.Dedent => ok false
+    | token.TokenKind.Comment => ok false
+    | token.TokenKind.ByteOrderMark => ok false
+    | token.TokenKind.Name => ok false
+    | token.TokenKind.Number => ok false
+    | token.TokenKind.String => ok false
+    | token.TokenKind.FstringStart => ok false
+    | token.TokenKind.FstringMiddle => ok false
+    | token.TokenKind.FstringEnd => ok false
+    | token.TokenKind.TstringStart => ok false
+    | token.TokenKind.TstringMiddle => ok false
+    | token.TokenKind.TstringEnd => ok false
+    | token.TokenKind.Lpar => ok false
+    | token.TokenKind.Rpar => ok false
+    | token.TokenKind.Lsqb => ok false
+    | token.TokenKind.Rsqb => ok false
+    | token.TokenKind.Lbrace => ok false
+    | token.TokenKind.Rbrace => ok false
+    | token.TokenKind.Colon => ok false
+    | token.TokenKind.Comma => ok false
+    | token.TokenKind.Semi => ok false
+    | token.TokenKind.Plus => ok false
+    | token.TokenKind.Minus => ok false
+    | token.TokenKind.Star => ok false
+    | token.TokenKind.Slash => ok false
+    | token.TokenKind.Vbar => ok false
+    | token.TokenKind.Amper => ok false
+    | token.TokenKind.Less => ok false
+    | token.TokenKind.Greater => ok false
+    | token.TokenKind.Equal => ok true
+    | token.TokenKind.Dot => ok false
+    | token.TokenKind.Percent => ok false
+    | token.TokenKind.EqEqual => ok false
+    | token.TokenKind.NotEqual => ok false
+    | token.TokenKind.LessEqual => ok false
+    | token.TokenKind.GreaterEqual => ok false
+    | token.TokenKind.Tilde => ok false
+    | token.TokenKind.Circumflex => ok false
+    | token.TokenKind.LeftShift => ok false
+    | token.TokenKind.RightShift => ok false
+    | token.TokenKind.DoubleStar => ok false
+    | token.TokenKind.PlusEqual => ok false
+    | token.TokenKind.MinEqual => ok false
+    | token.TokenKind.StarEqual => ok false
+    | token.TokenKind.SlashEqual => ok false
+    | token.TokenKind.PercentEqual => ok false
+    | token.TokenKind.AmperEqual => ok false
+    | token.TokenKind.VbarEqual => ok false
+    | token.TokenKind.CircumflexEqual => ok false
+    | token.TokenKind.LeftShiftEqual => ok false
+    | token.TokenKind.RightShiftEqual => ok false
+    | token.TokenKind.DoubleStarEqual => ok false
+    | token.TokenKind.DoubleSlash => ok false
+    | token.TokenKind.DoubleSlashEqual => ok false
+    | token.TokenKind.At => ok false
+    | token.TokenKind.AtEqual => ok false
+    | token.TokenKind.Rarrow => ok false
+    | token.TokenKind.Ellipsis => ok false
+    | token.TokenKind.ColonEqual => ok false
+    | token.TokenKind.Exclamation => ok false
+    | token.TokenKind.KwFalse => ok false
+    | token.TokenKind.KwNone => ok false
+    | token.TokenKind.KwTrue => ok false
+    | token.TokenKind.KwAnd => ok false
+    | token.TokenKind.KwAs => ok false
+    | token.TokenKind.KwAssert => ok false
+    | token.TokenKind.KwAsync => ok false
+    | token.TokenKind.KwAwait => ok false
+    | token.TokenKind.KwBreak => ok false
+    | token.TokenKind.KwClass => ok false
+    | token.TokenKind.KwContinue => ok false
+    | token.TokenKind.KwDef => ok false
+    | token.TokenKind.KwDel => ok false
+    | token.TokenKind.KwElif => ok false
+    | token.TokenKind.KwElse => ok false
+    | token.TokenKind.KwExcept => ok false
+    | token.TokenKind.KwFinally => ok false
+    | token.TokenKind.KwFor => ok false
+    | token.TokenKind.KwFrom => ok false
+    | token.TokenKind.KwGlobal => ok false
+    | token.TokenKind.KwIf => ok false
+    | token.TokenKind.KwImport => ok false
+    | token.TokenKind.KwIn => ok false
+    | token.TokenKind.KwIs => ok false
+    | token.TokenKind.KwLambda => ok false
+    | token.TokenKind.KwNonlocal => ok false
+    | token.TokenKind.KwNot => ok false
+    | token.TokenKind.KwOr => ok false
+    | token.TokenKind.KwPass => ok false
+    | token.TokenKind.KwRaise => ok false
+    | token.TokenKind.KwReturn => ok false
+    | token.TokenKind.KwTry => ok false
+    | token.TokenKind.KwWhile => ok false
+    | token.TokenKind.KwWith => ok false
+    | token.TokenKind.KwYield => ok false
+  else
+    match kind with
+    | token.TokenKind.EndOfFile => ok false
+    | token.TokenKind.Newline => ok false
+    | token.TokenKind.NonLogicalNewline => ok false
+    | token.TokenKind.Indent => ok false
+    | token.TokenKind.Dedent => ok false
+    | token.TokenKind.Comment => ok false
+    | token.TokenKind.ByteOrderMark => ok false
+    | token.TokenKind.Name => ok false
+    | token.TokenKind.Number => ok false
+    | token.TokenKind.String => ok false
+    | token.TokenKind.FstringStart => ok false
+    | token.TokenKind.FstringMiddle => ok false
+    | token.TokenKind.FstringEnd => ok false
+    | token.TokenKind.TstringStart => ok false
+    | token.TokenKind.TstringMiddle => ok false
+    | token.TokenKind.TstringEnd => ok false
+    | token.TokenKind.Lpar => ok false
+    | token.TokenKind.Rpar => ok false
+    | token.TokenKind.Lsqb => ok false
+    | token.TokenKind.Rsqb => ok false
+    | token.TokenKind.Lbrace => ok false
+    | token.TokenKind.Rbrace => ok false
+    | token.TokenKind.Colon => ok true
+    | token.TokenKind.Comma => ok false
+    | token.TokenKind.Semi => ok false
+    | token.TokenKind.Plus => ok false
+    | token.TokenKind.Minus => ok false
+    | token.TokenKind.Star => ok false
+    | token.TokenKind.Slash => ok false
+    | token.TokenKind.Vbar => ok false
+    | token.TokenKind.Amper => ok false
+    | token.TokenKind.Less => ok false
+    | token.TokenKind.Greater => ok false
+    | token.TokenKind.Equal => ok true
+    | token.TokenKind.Dot => ok false
+    | token.TokenKind.Percent => ok false
+    | token.TokenKind.EqEqual => ok false
+    | token.TokenKind.NotEqual => ok false
+    | token.TokenKind.LessEqual => ok false
+    | token.TokenKind.GreaterEqual => ok false
+    | token.TokenKind.Tilde => ok false
+    | token.TokenKind.Circumflex => ok false
+    | token.TokenKind.LeftShift => ok false
+    | token.TokenKind.RightShift => ok false
+    | token.TokenKind.DoubleStar => ok false
+    | token.TokenKind.PlusEqual => ok true
+    | token.TokenKind.MinEqual => ok true
+    | token.TokenKind.StarEqual => ok true
+    | token.TokenKind.SlashEqual => ok true
+    | token.TokenKind.PercentEqual => ok true
+    | token.TokenKind.AmperEqual => ok true
+    | token.TokenKind.VbarEqual => ok true
+    | token.TokenKind.CircumflexEqual => ok true
+    | token.TokenKind.LeftShiftEqual => ok true
+    | token.TokenKind.RightShiftEqual => ok true
+    | token.TokenKind.DoubleStarEqual => ok true
+    | token.TokenKind.DoubleSlash => ok false
+    | token.TokenKind.DoubleSlashEqual => ok true
+    | token.TokenKind.At => ok false
+    | token.TokenKind.AtEqual => ok true
+    | token.TokenKind.Rarrow => ok false
+    | token.TokenKind.Ellipsis => ok false
+    | token.TokenKind.ColonEqual => ok false
+    | token.TokenKind.Exclamation => ok false
+    | token.TokenKind.KwFalse => ok false
+    | token.TokenKind.KwNone => ok false
+    | token.TokenKind.KwTrue => ok false
+    | token.TokenKind.KwAnd => ok false
+    | token.TokenKind.KwAs => ok false
+    | token.TokenKind.KwAssert => ok false
+    | token.TokenKind.KwAsync => ok false
+    | token.TokenKind.KwAwait => ok false
+    | token.TokenKind.KwBreak => ok false
+    | token.TokenKind.KwClass => ok false
+    | token.TokenKind.KwContinue => ok false
+    | token.TokenKind.KwDef => ok false
+    | token.TokenKind.KwDel => ok false
+    | token.TokenKind.KwElif => ok false
+    | token.TokenKind.KwElse => ok false
+    | token.TokenKind.KwExcept => ok false
+    | token.TokenKind.KwFinally => ok false
+    | token.TokenKind.KwFor => ok false
+    | token.TokenKind.KwFrom => ok false
+    | token.TokenKind.KwGlobal => ok false
+    | token.TokenKind.KwIf => ok false
+    | token.TokenKind.KwImport => ok false
+    | token.TokenKind.KwIn => ok false
+    | token.TokenKind.KwIs => ok false
+    | token.TokenKind.KwLambda => ok false
+    | token.TokenKind.KwNonlocal => ok false
+    | token.TokenKind.KwNot => ok false
+    | token.TokenKind.KwOr => ok false
+    | token.TokenKind.KwPass => ok false
+    | token.TokenKind.KwRaise => ok false
+    | token.TokenKind.KwReturn => ok false
+    | token.TokenKind.KwTry => ok false
+    | token.TokenKind.KwWhile => ok false
+    | token.TokenKind.KwWith => ok false
+    | token.TokenKind.KwYield => ok false
 
 /-- [seedbed_python::parser::statement::no_assignment_marker]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 808:4-822:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 812:4-826:1 -/
 @[rust_loop]
 def parser.statement.no_assignment_marker_loop
-  (state : parser.Parser) (pos : Std.Usize) (i : Std.Usize) : Result Bool := do
+  (state : parser.Parser) (pos : Std.Usize) (chain : Bool) (i : Std.Usize) :
+  Result Bool
+  := do
   let i1 := alloc.vec.Vec.len state.tokens
   if i < i1
   then
@@ -3162,24 +3267,25 @@ def parser.statement.no_assignment_marker_loop
       if b
       then ok true
       else
-        let b1 ← parser.statement.assignment_marker t.kind
+        let b1 ← parser.statement.assignment_marker t.kind chain
         if b1
         then ok false
         else
           let i3 ← i + 1#usize
-          parser.statement.no_assignment_marker_loop state pos i3
+          parser.statement.no_assignment_marker_loop state pos chain i3
   else ok false
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::no_assignment_marker]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 803:0-822:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 807:0-826:1 -/
 def parser.statement.no_assignment_marker
-  (state : parser.Parser) (pos : Std.Usize) (budget : Std.Usize) :
+  (state : parser.Parser) (pos : Std.Usize) (budget : Std.Usize) (chain : Bool)
+  :
   Result Bool
   := do
   if budget <= 600#usize
   then ok false
-  else parser.statement.no_assignment_marker_loop state pos pos
+  else parser.statement.no_assignment_marker_loop state pos chain pos
 
 /-- [seedbed_python::parser::statement::parse_augassign]:
     Source: 'crates/seedbed_python/src/parser/statement.rs', lines 734:0-780:1 -/
@@ -14987,14 +15093,14 @@ def parser.statement.parse_annotated_rhs
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::parse_assignment]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 824:0-834:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 828:0-838:1 -/
 def parser.statement.parse_assignment
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
   Result ((core.result.Result (Option (parser.Hit tree.NodeId))
     error.ParseError) × parser.Parser)
   := do
-  let b ← parser.statement.no_assignment_marker state pos budget
+  let b ← parser.statement.no_assignment_marker state pos budget false
   if b
   then let r ← parser.no_match tree.NodeId
        ok (r, state)
@@ -15002,7 +15108,7 @@ def parser.statement.parse_assignment
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::assignment_full]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 836:0-851:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 840:0-855:1 -/
 def parser.statement.assignment_full
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -15064,7 +15170,7 @@ def parser.statement.assignment_full
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::annotated_name]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 853:0-870:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 857:0-874:1 -/
 def parser.statement.annotated_name
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -15127,7 +15233,7 @@ def parser.statement.annotated_name
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::annotated_target]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 872:0-896:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 876:0-900:1 -/
 def parser.statement.annotated_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -15241,7 +15347,7 @@ def parser.statement.annotated_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::parenthesized_single_target]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 898:0-915:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 902:0-919:1 -/
 def parser.statement.parenthesized_single_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -15279,7 +15385,7 @@ def parser.statement.parenthesized_single_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::annotation_value]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 917:0-931:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 921:0-935:1 -/
 def parser.statement.annotation_value
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -15309,7 +15415,7 @@ def parser.statement.annotation_value
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::chained_assignment]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 933:0-961:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 937:0-965:1 -/
 def parser.statement.chained_assignment
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -15368,7 +15474,7 @@ def parser.statement.chained_assignment
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::repeat_assigned_target]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 970:4-983:5 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 974:4-987:5 -/
 @[rust_loop]
 def parser.statement.repeat_assigned_target_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -15376,7 +15482,8 @@ def parser.statement.repeat_assigned_target_loop
   Result ((core.result.Result parser.Sequence error.ParseError) ×
     parser.Parser)
   := do
-  let b ← parser.statement.no_assignment_marker state sequence.end budget
+  let b ←
+    parser.statement.no_assignment_marker state sequence.end budget true
   if b
   then ok (core.result.Result.Ok sequence, state)
   else
@@ -15404,7 +15511,7 @@ def parser.statement.repeat_assigned_target_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::repeat_assigned_target]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 963:0-984:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 967:0-988:1 -/
 @[reducible]
 def parser.statement.repeat_assigned_target
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -15416,7 +15523,7 @@ def parser.statement.repeat_assigned_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::augmented_assignment]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 986:0-1010:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 990:0-1014:1 -/
 def parser.statement.augmented_assignment
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -15473,7 +15580,7 @@ def parser.statement.augmented_assignment
 partial_fixpoint
 
 /-- [seedbed_python::parser::statement::parse_return_stmt]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 1012:0-1028:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 1016:0-1032:1 -/
 def parser.statement.parse_return_stmt
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :

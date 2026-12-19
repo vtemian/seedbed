@@ -779,7 +779,10 @@ pub(super) fn parse_augassign(
     no_match()
 }
 
-fn assignment_marker(kind: TokenKind) -> bool {
+fn assignment_marker(kind: TokenKind, chain: bool) -> bool {
+    if chain {
+        return matches!(kind, TokenKind::Equal);
+    }
     matches!(
         kind,
         TokenKind::Equal
@@ -800,7 +803,8 @@ fn assignment_marker(kind: TokenKind) -> bool {
     )
 }
 
-fn no_assignment_marker(state: &Parser, pos: usize, budget: usize) -> bool {
+#[inline]
+fn no_assignment_marker(state: &Parser, pos: usize, budget: usize, chain: bool) -> bool {
     if budget <= 600 {
         return false;
     }
@@ -813,7 +817,7 @@ fn no_assignment_marker(state: &Parser, pos: usize, budget: usize) -> bool {
         if kind == TokenKind::Newline {
             return true;
         }
-        if assignment_marker(kind) {
+        if assignment_marker(kind, chain) {
             return false;
         }
         i += 1;
@@ -827,7 +831,7 @@ pub(super) fn parse_assignment(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
-    if no_assignment_marker(state, pos, budget) {
+    if no_assignment_marker(state, pos, budget, false) {
         return no_match();
     }
     assignment_full(source, state, pos, budget)
@@ -968,7 +972,7 @@ fn repeat_assigned_target(
 ) -> Result<Sequence, ParseError> {
     let mut sequence = sequence;
     loop {
-        if no_assignment_marker(state, sequence.end, budget) {
+        if no_assignment_marker(state, sequence.end, budget, true) {
             return Ok(sequence);
         }
         let found = parse_star_targets(source, state, sequence.end, budget)?;

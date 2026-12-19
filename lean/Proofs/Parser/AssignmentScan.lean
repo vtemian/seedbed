@@ -4,18 +4,19 @@ open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem assignment_marker_spec (k : token.TokenKind) :
-    statement.assignment_marker k ⦃ b => b = AssignmentBoundary.marker k ⦄ := by
+theorem assignment_marker_spec (k : token.TokenKind) (chain : Bool) :
+    statement.assignment_marker k chain ⦃ b => b = AssignmentBoundary.marker chain k ⦄ := by
   unfold statement.assignment_marker
-  cases k <;> simp [AssignmentBoundary.marker]
+  cases chain <;> cases k <;> simp [AssignmentBoundary.marker]
 
 theorem newline_iff (k : token.TokenKind) :
     token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq k .Newline ⦃ b => b = true ↔ k = .Newline ⦄ := by
   cases k <;> simp [token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq, token.TokenKind.read_discriminant]
 
-theorem no_assignment_marker_loop_spec (s : Parser) (pos i : Usize) (hp : pos.val ≤ i.val) :
-    statement.no_assignment_marker_loop s pos i ⦃ b =>
-      b = true → AssignmentBoundary.Clear (specToks s.tokens) i.val ⦄ := by
+theorem no_assignment_marker_loop_spec (s : Parser) (pos : Usize) (chain : Bool) (i : Usize)
+    (hp : pos.val ≤ i.val) :
+    statement.no_assignment_marker_loop s pos chain i ⦃ b =>
+      b = true → AssignmentBoundary.Clear chain (specToks s.tokens) i.val ⦄ := by
   unfold statement.no_assignment_marker_loop
   dsimp only
   split
@@ -38,13 +39,13 @@ theorem no_assignment_marker_loop_spec (s : Parser) (pos i : Usize) (hp : pos.va
         rw [Nat.le_antisymm hhi hlo, hk] at he
         rw [← Option.some.inj he]
         rfl
-      · step with assignment_marker_spec t.kind as ⟨m, hm⟩
+      · step with assignment_marker_spec t.kind chain as ⟨m, hm⟩
         split
         · simp
         · rename_i h
-          have hd : AssignmentBoundary.marker t.kind = false := by simpa [hm] using h
+          have hd : AssignmentBoundary.marker chain t.kind = false := by simpa [hm] using h
           step as ⟨j, hj⟩
-          step with no_assignment_marker_loop_spec s pos j (by scalar_tac) as ⟨v, hv⟩
+          step with no_assignment_marker_loop_spec s pos chain j (by scalar_tac) as ⟨v, hv⟩
           rename_i hv'
           obtain ⟨stop, he, hj', hmk⟩ := hv hv'
           refine ⟨stop, he, by scalar_tac, ?_⟩
@@ -59,12 +60,12 @@ termination_by Usize.max - i.val
 decreasing_by scalar_decr_tac
 
 @[step]
-theorem no_assignment_marker_spec (s : Parser) (pos x : Usize) :
-    statement.no_assignment_marker s pos x ⦃ b =>
-      b = true → AssignmentBoundary.Clear (specToks s.tokens) pos.val ⦄ := by
+theorem no_assignment_marker_spec {chain : Bool} (s : Parser) (pos x : Usize) :
+    statement.no_assignment_marker s pos x chain ⦃ b =>
+      b = true → AssignmentBoundary.Clear chain (specToks s.tokens) pos.val ⦄ := by
   unfold statement.no_assignment_marker
   split
   · simp
-  · exact no_assignment_marker_loop_spec s pos pos (Nat.le_refl _)
+  · exact no_assignment_marker_loop_spec s pos chain pos (Nat.le_refl _)
 
 end seedbed_python.parser
