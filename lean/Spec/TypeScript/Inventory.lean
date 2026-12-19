@@ -1,0 +1,75 @@
+import Lean.Elab.Tactic.Basic
+
+namespace Spec.TypeScript
+
+inductive Rule where
+  | file | statement | variable_statement | annotation | type | type_arguments
+  | expression | assignment_expression | arrow_function | conditional_expression
+  | shift | multiplicative | left_hand_side | primary_expression
+  | jsx_self_closing_element | jsx_attribute | type_assertion
+  | type_parameter | type_parameters | parameter_list | concise_body
+  deriving DecidableEq
+
+inductive Modes where
+  | both | ts | tsx
+  deriving DecidableEq
+
+structure Entry where
+  label : String
+  modes : Modes
+  owner : Nat
+
+def group (owner : Nat) (modes : Modes) (labels : List String) : List Entry :=
+  labels.map fun label => ⟨label, modes, owner⟩
+
+def Rule.alts : Rule → List Entry
+  | .file => group 18 .both ["elements"]
+  | .statement =>
+      group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]
+  | .variable_statement => group 35 .both ["const"]
+  | .annotation => group 43 .both ["colon"]
+  | .type => group 43 .both ["number", "reference"]
+  | .type_arguments => group 44 .both ["list"]
+  | .expression => group 31 .both ["assignment"]
+  | .assignment_expression => group 31 .both ["arrow", "conditional"]
+  | .arrow_function => group 33 .both ["generic"]
+  | .conditional_expression => group 31 .both ["binary"]
+  | .shift => group 30 .both ["operand", "right"]
+  | .multiplicative => group 30 .both ["operand", "divide"]
+  | .left_hand_side => group 27 .both ["primary"] ++ group 26 .both ["property", "call"]
+  | .primary_expression =>
+      group 22 .both ["name", "integer", "regex", "group"] ++ group 61 .tsx ["jsx"]
+  | .jsx_self_closing_element => group 61 .tsx ["tag"]
+  | .jsx_attribute => group 62 .tsx ["expression"]
+  | .type_assertion => group 29 .ts ["angle"]
+  | .type_parameter => group 44 .both ["plain", "constrained"]
+  | .type_parameters => group 44 .both ["list"]
+  | .parameter_list => group 39 .both ["parameters"]
+  | .concise_body => group 33 .both ["expression", "block"]
+
+theorem Rule.valid (r : Rule) :
+    r.alts.isEmpty = false ∧ (r.alts.map Entry.label).Nodup := by
+  cases r <;> decide
+
+abbrev Alternative (r : Rule) := {s : String // s ∈ r.alts.map Entry.label}
+
+def Rule.choices (r : Rule) : List (Alternative r) :=
+  (r.alts.map Entry.label).attach
+
+theorem Rule.complete (r : Rule) (a : Alternative r) : a ∈ r.choices :=
+  List.mem_attach _ _
+
+open Lean in
+def catalogue : Nat × List String := by
+  run_tac
+    let info ← getConstInfoInduct ``Rule
+    Elab.Tactic.closeMainGoal `catalogue (toExpr (info.ctors.length, info.ctors.map (·.getString!)))
+
+def allRules : List Rule := (List.range catalogue.1).map Rule.ofNat
+
+theorem rules_complete (r : Rule) : r ∈ allRules :=
+  List.mem_map.mpr ⟨r.ctorIdx, List.mem_range.mpr (by cases r <;> decide), Rule.ofNat_ctorIdx r⟩
+
+def inventory : List (String × Rule) := catalogue.2.zip allRules
+
+end Spec.TypeScript

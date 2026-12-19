@@ -5,9 +5,10 @@ PYTHON := python3.14
 PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
+TS_MANIFEST := crates/seedbed_typescript/grammar/manifest.tsv
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
-.PHONY: ts-tools ts-oracle ts-grammar translate-python translate-ts verify-ts verify-ts-translation
+.PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate translate-python translate-ts verify-ts verify-ts-translation
 
 check: toolchain ts-oracle format clippy test core grammar generated tokens ast verify
 	@echo "all checks passed"
@@ -25,6 +26,7 @@ test:
 	cargo test --workspace --all-features --locked --quiet
 	$(PYTHON) -m unittest discover -s tools/pgo
 	$(PYTHON) -m unittest discover -s tools/typescript
+	node tools/typescript/probe_audit.mjs
 
 core:
 	$(PYTHON) tools/check_core.py
@@ -32,13 +34,15 @@ core:
 grammar: ts-grammar
 	$(PYTHON) tools/check_grammar.py
 
-generate:
+generate: ts-generate
 	$(PYTHON) tools/gen_xid.py
 	$(PYTHON) tools/gen_tree.py
 	$(PYTHON) tools/gen_dispatch.py
 	$(PYTHON) tools/gen_lean_grammar.py
 
 generated: generate
+	git diff --exit-code -- $(TS_MANIFEST)
+	git ls-files --error-unmatch -- $(TS_MANIFEST)
 	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs lean/Spec/Grammar.lean
 	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs lean/Spec/Grammar.lean
 
@@ -81,8 +85,15 @@ ts-oracle:
 	@test -f tools/typescript/node_modules/typescript/lib/typescript.js || { echo "run make ts-tools first"; exit 1; }
 	node tools/typescript/probes.mjs
 
-ts-grammar:
+ts-inventory: tools
 	$(PYTHON) tools/typescript/check_imports.py
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Inventory
+
+ts-generate: ts-inventory
+	node tools/typescript/audit.mjs --write
+
+ts-grammar: ts-inventory
+	node tools/typescript/audit.mjs
 	test -s lean/Proofs/TypeScript/Coverage.lean
 
 translate: translate-python translate-ts
