@@ -14,6 +14,11 @@ def tokenName (kind : TokenKind) : String := tokenNames[kind.ctorIdx]'(by cases 
 def diagnosticName (kind : DiagnosticKind) : String :=
   diagnosticNames[kind.ctorIdx]'(by cases kind <;> decide)
 
+def parseMode : String → Option Mode
+  | "ts" => some .ts
+  | "tsx" => some .tsx
+  | _ => none
+
 def parseGoal : String → Option Goal
   | "normal" => some .normal
   | "typeDelimiter" => some .typeDelimiter
@@ -53,10 +58,11 @@ def lineQuery (fields : List String) : IO String := do
   | none => return "none"
 
 def scanQuery (fields : List String) : IO String := do
-  let tag :: rest := fields | throw (IO.userError "Missing lexical goal")
+  let dialect :: tag :: rest := fields | throw (IO.userError "Missing mode or lexical goal")
+  let some mode := parseMode dialect | throw (IO.userError s!"Unknown mode {dialect}")
   let some goal := parseGoal tag | throw (IO.userError s!"Unknown lexical goal {tag}")
   let (pos, src) ← positionAndBytes rest
-  return resultText (Initial.scan src pos goal)
+  return resultText (Initial.scan src pos goal mode)
 
 def main (args : List String) : IO Unit := do
   let query ← match args with

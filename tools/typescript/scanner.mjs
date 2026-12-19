@@ -7,7 +7,7 @@ const tokens = {
   [k.ConstKeyword]: 'kwConst', [k.IfKeyword]: 'kwIf', [k.NumberKeyword]: 'kwNumber',
   [k.OpenParenToken]: 'leftParen', [k.CloseParenToken]: 'rightParen',
   [k.OpenBraceToken]: 'leftBrace', [k.CloseBraceToken]: 'rightBrace',
-  [k.LessThanToken]: 'less', [k.GreaterThanToken]: 'greater',
+  [k.LessThanToken]: 'less', [k.LessThanSlashToken]: 'lessSlash', [k.GreaterThanToken]: 'greater',
   [k.CommaToken]: 'comma', [k.ColonToken]: 'colon', [k.SemicolonToken]: 'semicolon',
   [k.DotToken]: 'dot', [k.EqualsToken]: 'equal', [k.EqualsGreaterThanToken]: 'arrow',
   [k.SlashToken]: 'slash', [k.GreaterThanGreaterThanToken]: 'rightShift', [k.EndOfFileToken]: 'eof',

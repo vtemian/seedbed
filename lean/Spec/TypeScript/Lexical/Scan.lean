@@ -43,17 +43,20 @@ def simpleRegex (src : Source) (pos body : Nat) : Lexeme :=
     else .error ⟨.unterminatedRegex, pos⟩
   | none => .error ⟨.unterminatedRegex, pos⟩
 
-def symbol (src : Source) (pos : Nat) (first : ByteStep) (goal : Goal) : Lexeme :=
+def symbol (src : Source) (pos : Nat) (first : ByteStep) (goal : Goal) (mode : Mode) : Lexeme :=
   if first.value = 47 ∧ goal = .regex then simpleRegex src pos first.next
   else if first.value = 61 ∧ (matchBytes src first.next [62]).isSome then
     .ok (.arrow, first.next + 1)
   else if first.value = 62 ∧ goal = .normal ∧ (matchBytes src first.next [62]).isSome then
     .ok (.rightShift, first.next + 1)
+  else if first.value = 60 ∧ mode = .tsx ∧ (matchBytes src first.next [47]).isSome ∧
+      !(matchBytes src (first.next + 1) [42]).isSome then
+    .ok (.lessSlash, first.next + 1)
   else match punctuation first.value with
     | some kind => .ok (kind, first.next)
     | none => .error ⟨.unexpectedByte, pos⟩
 
-def lexeme (src : Source) (pos : Nat) (goal : Goal) : Lexeme :=
+def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : Lexeme :=
   match readByte src pos with
   | none => .ok (.eof, pos)
   | some first =>
@@ -61,14 +64,14 @@ def lexeme (src : Source) (pos : Nat) (goal : Goal) : Lexeme :=
       let stop := runEnd (fun b _ => namePart b || (goal == .jsxTag && b == 45)) src first.next
       .ok (wordKind (Span.bytes ⟨pos, stop⟩ src), stop)
     else if digit first.value then .ok (.integer, runEnd (fun b _ => digit b) src first.next)
-    else symbol src pos first goal
+    else symbol src pos first goal mode
 
-def scan (src : Source) (pos : Nat) (goal : Goal) : ScanResult :=
+def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode := .ts) : ScanResult :=
   if src.length < pos then .error ⟨.invalidPosition, pos⟩
   else match leading src pos with
     | .error d => .error d
     | .ok (items, start) =>
-      match lexeme src start goal with
+      match lexeme src start goal mode with
       | .error d => .error d
       | .ok (kind, stop) => .ok ⟨kind, ⟨start, stop⟩, items, goal⟩
 
@@ -86,5 +89,14 @@ example : scan (ascii "/*a*/12") 0 .normal =
 example : scan (ascii "//x\n") 0 .normal =
     .ok ⟨.eof, ⟨4, 4⟩, [⟨.lineComment, ⟨0, 3⟩⟩, ⟨.lineTerminator, ⟨3, 4⟩⟩], .normal⟩ := by with_unfolding_all rfl
 example : scan [] 1 .normal = .error ⟨.invalidPosition, 1⟩ := by with_unfolding_all rfl
+
+example : scan (ascii "<//x\nT>") 0 .typeDelimiter .ts =
+    .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter⟩ := by decide +kernel
+example : scan (ascii "<//x\nT>") 0 .typeDelimiter .tsx =
+    .ok ⟨.lessSlash, ⟨0, 2⟩, [], .typeDelimiter⟩ := by decide +kernel
+example : scan (ascii "</*x*/T>") 0 .typeDelimiter .tsx =
+    .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter⟩ := by decide +kernel
+example : scan (ascii "x</") 1 .jsxTag .tsx =
+    .ok ⟨.lessSlash, ⟨1, 3⟩, [], .jsxTag⟩ := by decide +kernel
 
 end Spec.TypeScript.Initial

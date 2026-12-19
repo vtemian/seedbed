@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { scannerFixtures } from './fixtures.mjs'
+import { ts } from './oracle.mjs'
 import { scannerOracle } from './scanner.mjs'
 import { parseBytes, sourceView } from './source.mjs'
 
@@ -8,6 +9,7 @@ export function compareScan(files) {
   const rows = []
   for (const { path, bytes, requests } of files) {
     const file = parseBytes(path, bytes)
+    const mode = file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
     const scan = scannerOracle(file, sourceView(file))
     for (const [pos, goal, target] of requests) {
       const label = `${path} at byte ${pos} with goal ${goal}`
@@ -17,7 +19,7 @@ export function compareScan(files) {
         const actual = kind === 'error' ? `error:${start}@${end}` : `${kind}@${start}:${end}`
         assert.equal(actual, target, label)
       }
-      const input = [goal, pos, ...bytes].join(' ')
+      const input = [mode, goal, pos, ...bytes].join(' ')
       rows.push({ label, expected, input })
     }
   }
@@ -51,6 +53,20 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
   probe('if (ok) /x/g.test(s);', [7, 'normal'], [7, 'regex'])
   probe('Box<number>>', [4, 'normal'], [10, 'typeDelimiter'], [10, 'normal'])
   probe('<a-b/>', [1, 'normal'], [1, 'jsxTag'], [4, 'jsxTag'], [5, 'jsxTag'])
+  for (const [text, pos, tsTarget, tsxTarget] of [
+    ['</', 0, 'less@0:1', 'lessSlash@0:2'],
+    ['</ ', 0, 'less@0:1', 'lessSlash@0:2'],
+    ['<//', 0, 'less@0:1', 'lessSlash@0:2'],
+    ['</*', 0, 'less@0:1', 'less@0:1'],
+    ['< /', 0, 'less@0:1', 'less@0:1'],
+    ['a /*α*/ </a>', 1, 'less@9:10', 'lessSlash@9:11'],
+  ]) {
+    for (const suffix of ['ts', 'mts', 'cts', 'd.ts', 'd.mts', 'd.cts', 'd.css.ts', 'tsx']) {
+      const target = suffix === 'tsx' ? tsxTarget : tsTarget
+      const requests = ['normal', 'regex', 'typeDelimiter', 'jsxTag'].map(goal => [pos, goal, target])
+      files.push({ path: `probe${files.length}.${suffix}`, bytes: Buffer.from(text), requests })
+    }
+  }
   probe('/*α*/ /x\r\n', [0, 'regex'])
   probe('x; /*missing', [2, 'normal'])
   for (const line of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {

@@ -25,6 +25,10 @@ def Trivia.hasLineBreak (t : Trivia) : Bool :=
   | .blockComment b => b
   | .space | .lineComment => false
 
+inductive Mode where
+  | ts | tsx
+  deriving DecidableEq, Repr
+
 inductive Goal where
   | normal | regex | typeDelimiter | jsxTag
   deriving DecidableEq, Repr
@@ -32,7 +36,7 @@ inductive Goal where
 inductive TokenKind where
   | identifier | integer | regex | kwConst | kwIf | kwNumber
   | leftParen | rightParen | leftBrace | rightBrace | less | greater
-  | comma | colon | semicolon | dot | equal | arrow | slash | rightShift | eof
+  | comma | colon | semicolon | dot | equal | arrow | slash | rightShift | lessSlash | eof
   deriving DecidableEq, Repr
 
 structure Token where

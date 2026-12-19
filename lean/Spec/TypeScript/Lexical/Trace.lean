@@ -2,8 +2,8 @@ import Spec.TypeScript.Lexical.Lexeme
 
 namespace Spec.TypeScript.Initial
 
-theorem scan_valid {src : Source} {pos : Nat} {goal : Goal} {t : Token}
-    (h : scan src pos goal = .ok t) :
+theorem scan_valid {src : Source} {pos : Nat} {goal : Goal} {t : Token} {mode : Mode}
+    (h : scan src pos goal mode = .ok t) :
     Token.ValidAt src.length pos t ∧ t.goal = goal ∧ (t.kind ≠ .eof → pos < t.span.stop) := by
   unfold scan at h
   split at h
@@ -25,13 +25,13 @@ theorem scan_valid {src : Source} {pos : Nat} {goal : Goal} {t : Token}
         · intro hn
           exact Nat.lt_of_le_of_lt hc.bounds.1 (by simpa [hn] using hv)
 
-theorem scan_progress {src : Source} {pos : Nat} {goal : Goal} {t : Token}
-    (h : scan src pos goal = .ok t) (hn : t.kind ≠ .eof) :
+theorem scan_progress {src : Source} {pos : Nat} {goal : Goal} {t : Token} {mode : Mode}
+    (h : scan src pos goal mode = .ok t) (hn : t.kind ≠ .eof) :
     pos < t.span.stop ∧ t.span.stop ≤ src.length :=
   ⟨(scan_valid h).2.2 hn, (scan_valid h).1.1.bounds.2⟩
 
-theorem scan_eof_iff {src : Source} {pos : Nat} {goal : Goal} {t : Token}
-    (h : scan src pos goal = .ok t) : t.kind = .eof ↔ t.span.start = src.length := by
+theorem scan_eof_iff {src : Source} {pos : Nat} {goal : Goal} {t : Token} {mode : Mode}
+    (h : scan src pos goal mode = .ok t) : t.kind = .eof ↔ t.span.start = src.length := by
   have hv := (scan_valid h).1
   constructor
   · intro he
@@ -43,8 +43,8 @@ theorem scan_eof_iff {src : Source} {pos : Nat} {goal : Goal} {t : Token}
     have hl : t.span.start < t.span.stop := by simpa [he] using hv.2.2
     exact False.elim (Nat.not_lt_of_ge hv.1.bounds.2 (hs ▸ hl))
 
-theorem scan_at_end (src : Source) (goal : Goal) :
-    scan src src.length goal = .ok ⟨.eof, ⟨src.length, src.length⟩, [], goal⟩ := by
+theorem scan_at_end (src : Source) (goal : Goal) (mode : Mode := .ts) :
+    scan src src.length goal mode = .ok ⟨.eof, ⟨src.length, src.length⟩, [], goal⟩ := by
   have hr : readByte src src.length = none := by simp [readByte]
   have hn : lineTerminatorSequence src src.length = none := by
     rw [← line_drop_none, List.drop_length]
@@ -56,17 +56,19 @@ theorem scan_at_end (src : Source) (goal : Goal) :
     split <;> simp_all
   simp [scan, hl, lexeme, hr]
 
-def replay (src : Source) (pos : Nat) : List Goal → Option (List Token)
+def replay (src : Source) (pos : Nat) (goals : List Goal) (mode : Mode := .ts) :
+    Option (List Token) :=
+  match goals with
   | [] => none
   | goal :: goals =>
-    match scan src pos goal with
+    match scan src pos goal mode with
     | .error _ => none
     | .ok t =>
       if t.kind = .eof then if goals = [] then some [t] else none
-      else (replay src t.span.stop goals).map (t :: ·)
+      else (replay src t.span.stop goals mode).map (t :: ·)
 
-theorem replay_valid {src : Source} {pos : Nat} {goals : List Goal} {ts : List Token}
-    (h : replay src pos goals = some ts) :
+theorem replay_valid {src : Source} {pos : Nat} {goals : List Goal} {ts : List Token} {mode : Mode}
+    (h : replay src pos goals mode = some ts) :
     FileTrace src.length pos ts ∧ ts.map Token.goal = goals := by
   induction goals generalizing pos ts with
   | nil => cases h
@@ -88,8 +90,8 @@ theorem replay_valid {src : Source} {pos : Nat} {goals : List Goal} {ts : List T
         obtain ⟨hf, hm⟩ := ih hr
         exact ⟨.cons hv he hf, by simp [hg, hm]⟩
 
-theorem replay_rebuild {src : Source} {goals : List Goal} {ts : List Token}
-    (h : replay src 0 goals = some ts) : Spec.TypeScript.rebuild src ts = src :=
+theorem replay_rebuild {src : Source} {goals : List Goal} {ts : List Token} {mode : Mode}
+    (h : replay src 0 goals mode = some ts) : Spec.TypeScript.rebuild src ts = src :=
   (replay_valid h).1.rebuild
 
 end Spec.TypeScript.Initial

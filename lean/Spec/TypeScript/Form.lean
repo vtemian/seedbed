@@ -3,10 +3,6 @@ import Spec.TypeScript.Token
 
 namespace Spec.TypeScript.Initial
 
-inductive Mode where
-  | ts | tsx
-  deriving DecidableEq, Repr
-
 structure Context where
   mode : Mode
 

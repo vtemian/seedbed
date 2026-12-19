@@ -34,9 +34,9 @@ theorem oneByte_bound {src : Source} {pos b : Nat}
   obtain ⟨rfl, hb⟩ := matchBytes_bounds hs
   exact hb (by simp)
 
-theorem symbol_valid {src : Source} {pos stop : Nat} {first : ByteStep} {goal : Goal}
+theorem symbol_valid {src : Source} {pos stop : Nat} {first : ByteStep} {goal : Goal} {mode : Mode}
     {kind : TokenKind} (hp : pos < first.next) (hb : first.next ≤ src.length)
-    (h : symbol src pos first goal = .ok (kind, stop)) :
+    (h : symbol src pos first goal mode = .ok (kind, stop)) :
     kind ≠ .eof ∧ pos < stop ∧ stop ≤ src.length := by
   unfold symbol at h
   split at h
@@ -52,11 +52,15 @@ theorem symbol_valid {src : Source} {pos stop : Nat} {first : ByteStep} {goal : 
   split at h
   · rename_i he
     cases h
+    exact ⟨by decide, Nat.lt_succ_of_lt hp, oneByte_bound he.2.2.1⟩
+  split at h
+  · rename_i he
+    cases h
     exact ⟨punctuation_ne_eof he, hp, hb⟩
   · contradiction
 
-theorem lexeme_valid {src : Source} {start stop : Nat} {goal : Goal} {kind : TokenKind}
-    (hs : start ≤ src.length) (h : lexeme src start goal = .ok (kind, stop)) :
+theorem lexeme_valid {src : Source} {start stop : Nat} {goal : Goal} {kind : TokenKind} {mode : Mode}
+    (hs : start ≤ src.length) (h : lexeme src start goal mode = .ok (kind, stop)) :
     start ≤ stop ∧ stop ≤ src.length ∧
     (if kind = .eof then start = src.length ∧ stop = start else start < stop) := by
   unfold lexeme at h
