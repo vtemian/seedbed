@@ -120,6 +120,11 @@ start, with offset zero past the end. The memo contracts bound the slot
 index and separate a match's end from the two reserved values. Rattle also
 checks that reading the memo table terminates without a bounds failure.
 
+`Tree::push` is total under Rattle's allocation model. When the old
+node count fits in 32 bits it returns that count as the node ID and
+appends exactly the supplied node, preserving every other field. A count
+of at least 2³² gives `TooLarge` and leaves the entire tree unchanged.
+
 Run `python3.14 tools/gen_rattle.py --check` from the repository root to
 check the generated files without writing them. Omit `--check` to refresh
 them. The generators read Python 3.14's identifier classes, `Python.asdl`

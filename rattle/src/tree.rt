@@ -535,7 +535,18 @@ pub struct Tree {
 }
 
 impl Tree {
-    pub fn push(&mut self, node: Node) -> Result<NodeId, ParseError> {
+    #[total]
+    pub fn push(&mut self, node: Node) -> Result<NodeId, ParseError>
+        ensures {
+            elim result [
+              | Ok id ↦ (id.field-0 ≡ length self.old.nodes) ×
+                  (length self.old.nodes < 4294967296) ×
+                  (self.new ≡ record self.old { nodes = self.old.nodes ++ [ node ] })
+              | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ length self.old.nodes) ×
+                  (self.new ≡ self.old)
+            ]
+        }
+    {
         let Ok(index) = u32::try_from(self.nodes.len()) else {
             return Err(ParseError::TooLarge);
         };

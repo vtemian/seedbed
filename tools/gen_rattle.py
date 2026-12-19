@@ -11,6 +11,23 @@ import gen_xid
 ROOT = Path(__file__).resolve().parent.parent / "rattle"
 
 
+def tree_contracts(tree: str) -> str:
+    push = "    pub fn push(&mut self, node: Node) -> Result<NodeId, ParseError>"
+    before, after = tree.split(push + " {")
+    return f"""{before}    #[total]
+{push}
+        ensures {{
+            elim result [
+              | Ok id ↦ (id.field-0 ≡ length self.old.nodes) ×
+                  (length self.old.nodes < 4294967296) ×
+                  (self.new ≡ record self.old {{ nodes = self.old.nodes ++ [ node ] }})
+              | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ length self.old.nodes) ×
+                  (self.new ≡ self.old)
+            ]
+        }}
+    {{{after}"""
+
+
 def outputs() -> dict[Path, str]:
     definitions = gen_tree.read_module(gen_tree.SOURCE.read_text())
     tree = gen_tree.Renderer(definitions).render("#![dialect(Rust)]")
@@ -18,7 +35,7 @@ def outputs() -> dict[Path, str]:
     dispatch = ROOT / "src/parser/dispatch.rt"
     return {
         ROOT / "src/lexer/xid.rt": gen_xid.render(),
-        ROOT / "src/tree.rt": gen_tree.format_rust(tree),
+        ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
         dispatch: gen_dispatch.generate(dispatch),
     }
