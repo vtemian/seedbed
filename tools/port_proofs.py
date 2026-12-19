@@ -13,8 +13,10 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from graphlib import TopologicalSorter
 from pathlib import Path
 
+import check_grammar
 import link_rattle
 import port_grammar
+import port_specialize
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = ROOT / "lean"
@@ -140,14 +142,26 @@ def compile_modules(modules, source, compiler, env):
     build_modules(modules, compile_one, int(os.environ.get("JOBS", "2")))
 
 
-def compile_grammar(folder, lean, env):
-    modules, iso = port_grammar.grammar(LEAN)
+def all_sources(specialized):
+    sources = {}
+    for module in modules():
+        text = specialized.get(module)
+        if text is None:
+            text = LEAN.joinpath(*module.split(".")).with_suffix(".lean").read_text()
+        sources[module] = port_specialize.rewrite(module, text)
+    return sources
+
+
+def compile_grammar(folder, lean, env, complete):
+    sources, iso = port_grammar.grammar(LEAN)
+    if complete:
+        sources = all_sources(sources)
     source = folder / "grammar"
     source.mkdir()
     (source / "Iso.lean").write_text(iso)
     compiler = [lean, "-j1", "-DwarningAsError=true"]
     subprocess.run([*compiler, "-DmaxRecDepth=1024", "Iso.lean"], cwd=source, env=env, check=True)
-    compile_modules(modules, source, compiler, env)
+    compile_modules(sources, source, compiler, env)
 
 
 def export_terms(tools, folder, options, args):
@@ -179,8 +193,8 @@ def export_terms(tools, folder, options, args):
                     env=model,
                     check=True,
                 )
-        if args.grammar:
-            compile_grammar(folder, lean, model)
+        if args.grammar or args.specialize:
+            compile_grammar(folder, lean, model, complete=args.specialize)
         for prefix in PREFIXES:
             options.extend(["-k", prefix])
         subprocess.run(
@@ -201,13 +215,36 @@ def export_terms(tools, folder, options, args):
             subprocess.run([program, folder / name, "-a", module], env=env, check=True)
 
 
+def check_coverage(roots):
+    prefixes = {
+        "seedbed_python.lexer", "seedbed_python.parser", "seedbed_python.checkpass",
+        "Proofs.Lexical.Lines", "Spec",
+    }
+    found = set()
+    for root in roots:
+        prefix, _, name = root.rpartition(".")
+        if prefix in prefixes:
+            found.add(name)
+    grammar = check_grammar.GRAMMAR
+    expected = set(check_grammar.listed(grammar / "theorems.txt"))
+    missing = expected - found
+    rules = check_grammar.required(check_grammar.read_rules(grammar / "python.gram"))
+    required = {f"seedbed_python.parser.parse_{rule.name}_spec" for rule in rules}
+    required.add("seedbed_python.checkpass.tokenize_then_parse_checked_correct")
+    missing.update(required - roots)
+    if missing:
+        raise SystemExit("missing required proofs: " + ", ".join(sorted(missing)))
+
+
 def export_proofs(args, tools, options):
     folder = args.folder.resolve()
     export_terms(tools, folder, options, args)
     if not (folder / "roots.txt").stat().st_size:
         raise SystemExit("no declarations from Proofs or Spec")
+    if not args.module and not args.theorem:
+        check_coverage(set((folder / "roots.txt").read_text().splitlines()))
     manifest = {
-        "grammar": args.grammar,
+        "grammar": args.grammar or args.specialize,
         "modules": args.module,
         "theorems": args.theorem,
         "lean": (LEAN / "lean-toolchain").read_text().strip(),
@@ -216,14 +253,24 @@ def export_proofs(args, tools, options):
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
-def dump(args, tools):
+def select_scope(args):
+    if args.specialize and not (args.module or args.theorem):
+        raise SystemExit("--specialize is for --module and --theorem selections")
     if args.native:
         args.module = NATIVE
     if args.grammar:
         args.module = port_grammar.MODULES
     if args.lexical:
         args.module = lexical_modules()
-    options = selection(args)
+    if not (args.module or args.theorem):
+        args.specialize = True
+    if args.specialize and args.module in LINKABLE:
+        raise SystemExit("the native adapters use the original grammar")
+    return selection(args)
+
+
+def dump(args, tools):
+    options = select_scope(args)
     args.folder.mkdir(parents=True)
     subprocess.run(["make", "verify"], cwd=ROOT, check=True)
     export_proofs(args, tools, options)
@@ -299,11 +346,14 @@ def main():
     export = commands.add_parser("dump", help="verify Lean and export the selected proof terms")
     export.set_defaults(run=dump)
     export.add_argument("folder", type=Path)
+    export.add_argument(
+        "--specialize", action="store_true", help="use specialized types with --module or --theorem"
+    )
     scope = export.add_mutually_exclusive_group()
     scope.add_argument(
         "--lexical", action="store_true", help="check the tokenizer and lexical rules"
     )
-    scope.add_argument("--grammar", action="store_true", help="specialize nested grammar types")
+    scope.add_argument("--grammar", action="store_true", help="check the smaller grammar subset")
     scope.add_argument("--native", action="store_true", help="export the models for --link")
     scope.add_argument("--module", action="append", default=[])
     scope.add_argument("--theorem", action="append", default=[])

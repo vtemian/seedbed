@@ -1,4 +1,5 @@
 import unittest
+from argparse import Namespace
 from graphlib import CycleError
 
 import port_grammar
@@ -43,6 +44,44 @@ class ProofImports(unittest.TestCase):
         done = []
         port.build_modules(modules, done.append, 2)
         self.assertCountEqual(done, port_grammar.MODULES)
+
+
+class SpecializedProofs(unittest.TestCase):
+    def scope(self, **changes):
+        args = Namespace(
+            module=[], theorem=[], lexical=False, grammar=False, native=False, specialize=False
+        )
+        vars(args).update(changes)
+        options = port.select_scope(args)
+        return args, options
+
+    def test_default_includes_all_proofs(self):
+        args, options = self.scope()
+        self.assertTrue(args.specialize)
+        self.assertIn("Proofs.CheckedFileTokenize", options)
+        self.assertIn("Spec.Examples", options)
+        selected, _ = port_grammar.grammar(port.LEAN)
+        sources = port.all_sources(selected)
+        self.assertCountEqual(sources, port.modules())
+        port.build_modules(sources, lambda name: None, 2)
+
+    def test_subset_and_named_exports(self):
+        args, _ = self.scope(grammar=True)
+        self.assertEqual(args.module, port_grammar.MODULES)
+        self.assertFalse(args.specialize)
+        args, options = self.scope(module=["Proofs.Parser.Assembly"], specialize=True)
+        self.assertTrue(args.specialize)
+        self.assertEqual(options, ["-m", "Proofs.Parser.Assembly"])
+        self.assertFalse(self.scope(native=True)[0].specialize)
+
+    def test_missing_rule_and_dispatch_shadow(self):
+        roots = {"seedbed_python.parser.dispatch.Rule.parse_total"}
+        with self.assertRaises(SystemExit) as error:
+            port.check_coverage(roots)
+        message = str(error.exception)
+        self.assertIn("seedbed_python.parser.parse_pass_stmt_spec", message)
+        self.assertIn("seedbed_python.checkpass.tokenize_then_parse_checked_correct", message)
+        self.assertIn("parse_total", message)
 
 
 if __name__ == "__main__":

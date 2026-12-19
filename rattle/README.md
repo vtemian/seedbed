@@ -161,11 +161,22 @@ python3.14 tools/port_proofs.py dump .tools/token-proofs \
 python3.14 tools/port_proofs.py check .tools/token-proofs .tools/token-result
 ```
 
+Omit the selectors to export all of `Proofs` and `Spec`. The driver rebuilds
+both libraries with the specialized grammar in the dump directory. Set
+`JOBS` to limit parallel Lean processes. The default is two. The export
+requires every theorem in `theorems.txt`, the specification of every
+reachable parser rule and `tokenize_then_parse_checked_correct`.
+
+```sh
+python3.14 tools/port_proofs.py dump .tools/all-proofs
+python3.14 tools/port_proofs.py check .tools/all-proofs .tools/all-result
+```
+
 Repeat `--theorem` for several statements, or use repeated `--module` options
-such as `--module Proofs.Cursor --module Proofs.Lexical.LineBlanks`. Omit both
-to request all of `Proofs` and `Spec`. Supply `--rattle PATH` before the command
-for another checkout. The full translation currently fails on recursive
-fields such as `List (Peg R)`. A missing requested proof fails the check.
+such as `--module Proofs.Cursor --module Proofs.Lexical.LineBlanks`. Add
+`--specialize` when the selected terms use the nested types of the parser.
+Supply `--rattle PATH` before the command for another checkout.
+A missing requested proof fails the check.
 See `out/fail.tsv` for translation failures and `left-out.tsv` for exclusions
 during checking. The generated library is in `tree/src`. A successful named
 run writes the checked statements and their assumptions to `statements`.
@@ -254,8 +265,8 @@ on any tree in either representation, including the exact error.
 its significant tokens.
 
 The comparison uses the original nested types in Lean. AnTT checks the
-specialized side. Verifying the parser implementation against that
-specification is a separate step.
+specialized side. The full export also includes the proofs that relate
+the Rust implementation to the specialized specification.
 
 The translator inserts explicit casts for Aeneas's signed integer bounds.
 `reference/Memo.lean` supplies case proofs for two generated equations at
