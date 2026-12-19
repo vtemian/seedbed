@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { checkCoverage, checkTree, leanTrees } from './compare_tree.mjs'
 import { parse } from './oracle.mjs'
+import { checkRule, ruleRows } from './rules.mjs'
 import { compareTrace } from './scanner.mjs'
 import { projectTree } from './tree.mjs'
 
@@ -74,6 +75,19 @@ function checkMarks(result) {
   const fixture = { path: 'ast/arrow/arrow_function__1.tsx', mode: 'tsx', bytes: Buffer.from(arrow),
     alternative, expected: '10:26', code: null }
   const alternatives = new Map(result.marks.map(([id]) => [id, ['tsx']]))
+  const rows = ruleRows(fixture, result)
+  const row = rows.find(r => r.id === 'type_parameter.plain')
+  assert.equal(row.input, ['tsx', 'type_parameter', 12, ...fixture.bytes].join(' '))
+  const line = JSON.stringify(row.tree) + '\x1fnormal\tidentifier\t12\t13\t0\t'
+  checkRule(row, line)
+  for (const bad of [line.replace('normal', 'typeDelimiter'), line.replace('"T"', '"U"'),
+    line.replace('[12,13]', '[11,13]'), line.split('\x1f')[0], line + '\x1fextra']) {
+    assert.throws(() => checkRule(row, bad), /Rust rule mismatch/)
+  }
+  for (const [start, stop] of [[11, 13], [12, 14], [12, 12]]) {
+    const marks = [['type_parameter.plain', start, stop]]
+    assert.throws(() => ruleRows(fixture, { ...result, marks }), assert.AssertionError)
+  }
   alternatives.set('type_assertion.angle', ['ts'])
   checkTree(fixture, result, alternatives)
   const wrong = structuredClone(result)
