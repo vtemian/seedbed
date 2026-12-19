@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { chainTree } from './chains.mjs'
+import { chainHeads, ruleInvocations } from './invocations.mjs'
 
 function nodeInRange(kind, nodes, tokens, label) {
   const start = tokens[0].start
@@ -108,16 +110,19 @@ export function ruleRows({ path, mode, bytes }, { tree, trace, marks }) {
     return token
   })
   const rows = []
-  for (const [id, pos, end] of marks) {
+  for (const { id, pos, end, parts } of ruleInvocations(marks)) {
     const project = rules.get(id)
-    if (!project) continue
+    const chain = chainHeads.has(id)
+    if (!project && !chain) continue
     const label = `${path} (${mode}) ${id} at ${pos}..${end}`
     const first = boundaries.get(pos)
     const after = boundaries.get(end)
     assert.ok(first < after, `${label} invalid trace boundaries`)
-    const value = project(nodes, tokens.slice(first, after), bytes, label)
+    const segment = tokens.slice(first, after)
+    const value = chain ? chainTree(nodes, segment, parts, label) : project(nodes, segment, bytes, label)
+    if (!project) continue
     const input = [mode, id.split('.')[0], pos, ...bytes].join(' ')
-    rows.push({ label, mode, id, input, tree: value, trace: trace.slice(first, after) })
+    rows.push({ label, mode, id, parts, input, tree: value, trace: trace.slice(first, after) })
   }
   return rows
 }
@@ -139,7 +144,7 @@ export function compareRules(rows, alternatives) {
   assert.deepEqual(new Set(rules.keys()), new Set(ids), 'Rust rule probes must match implemented alternatives')
   if (!process.env.ONLY) {
     for (const id of ids) {
-      const modes = new Set(rows.filter(row => row.id === id).map(row => row.mode))
+      const modes = new Set(rows.filter(row => row.parts.some(([part]) => part === id)).map(row => row.mode))
       assert.deepEqual(modes, new Set(alternatives.get(id)), `Missing Rust comparison for ${id}`)
     }
   }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { checkCoverage, checkTree, leanTrees } from './compare_tree.mjs'
+import { ruleInvocations } from './invocations.mjs'
 import { parse } from './oracle.mjs'
 import { checkRule, ruleRows } from './rules.mjs'
 import { compareTrace } from './scanner.mjs'
@@ -26,8 +27,10 @@ assert.throws(() => checkCoverage([], [], new Map()), /No active grammar alterna
 const arrow = 'const id = <T,>(x: T) => x;'
 const bare = 'const id = <T>(x: T) => x;'
 const regex = 'if (ok) /x/g.test(s);'
+const nested = 'f /*a*/ .x(g(h).k) / n >> b / c >> d;'
 const cases = [
   ['ts', ''],
+  ['ts', nested],
   ['tsx', ' //x\r\n/*🍐*/ '],
   ['ts', regex],
   ['ts', 'if (ok) /*α\u2029β*/ /x/g.test(s); //🌱\r\n'],
@@ -69,6 +72,42 @@ function checkMutations(file, trace) {
   reject(trace.with(index, [goal, token.replace('12', '11')]))
   reject(trace.slice(0, -1))
   reject([...trace, trace.at(-1)])
+}
+function checkInvocations(result) {
+  const shift = 'shift.operand'
+  const right = 'shift.right'
+  const mul = 'multiplicative.operand'
+  const divide = 'multiplicative.divide'
+  const lhs = 'left_hand_side.primary'
+  const prop = 'left_hand_side.property'
+  const call = 'left_hand_side.call'
+  const { marks } = result
+  const invocations = ruleInvocations(marks)
+  assert.deepEqual(invocations.map(({ parts }) => parts[0]),
+    marks.filter(([id]) => ![right, divide, prop, call].includes(id)))
+  assert.deepEqual(invocations.filter(({ parts }) => parts.length > 1), [
+    { id: shift, pos: 0, end: 36, parts: [[shift, 0, 22], [right, 22, 31], [right, 31, 36]] },
+    { id: mul, pos: 0, end: 22, parts: [[mul, 0, 18], [divide, 18, 22]] },
+    { id: lhs, pos: 0, end: 18, parts: [[lhs, 0, 1], [prop, 1, 10], [call, 10, 18]] },
+    { id: lhs, pos: 11, end: 17, parts: [[lhs, 11, 12], [call, 12, 15], [prop, 15, 17]] },
+    { id: mul, pos: 25, end: 31, parts: [[mul, 25, 27], [divide, 27, 31]] },
+  ])
+  const i = marks.findIndex(([id, pos]) => id === prop && pos === 1)
+  assert.throws(() => ruleInvocations(marks.toSpliced(i, 1)), /Orphan chain part/)
+  assert.throws(() => ruleInvocations([...marks, marks[i]]), /Duplicate chain part/)
+  assert.throws(() => ruleInvocations(marks.with(i, [prop, 1, 1])), /Nonadvancing chain part/)
+  assert.throws(() => ruleInvocations([[call, 1, 3]]), /Orphan chain part/)
+  const fixture = { path: 'ast/expr/shift__1.ts', mode: 'ts', bytes: Buffer.from(nested) }
+  ruleRows(fixture, result)
+  const truncated = marks.filter(([id, pos]) => id !== right || pos !== 31)
+  assert.throws(() => ruleRows(fixture, { ...result, marks: truncated }), /missing final suffix/)
+  const mislabeled = marks.with(i, [call, 1, 10])
+  assert.throws(() => ruleRows(fixture, { ...result, marks: mislabeled }), /left_hand_side\.primary/)
+  const wrong = structuredClone(result)
+  const stmt = Object.fromEntries(wrong.tree.fields).statements.values[0]
+  const expr = Object.fromEntries(stmt.fields).expression
+  Object.fromEntries(expr.fields).operatorToken.kind = 'SlashToken'
+  assert.throws(() => ruleRows(fixture, wrong), /shift\.operand/)
 }
 function checkMarks(result) {
   const alternative = 'arrow_function.generic'
@@ -140,6 +179,9 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
   assert.deepEqual(file.parseDiagnostics, [], text)
   assert.deepEqual(result.tree, projectTree(file), `${mode} ${text}`)
   compareTrace(file, result.trace)
+  if (text === '') assert.deepEqual(ruleInvocations(result.marks),
+    [{ id: 'file.elements', pos: 0, end: 0, parts: [['file.elements', 0, 0]] }])
+  if (text === nested) checkInvocations(result)
   if (text === regex) checkMutations(file, result.trace)
   if (text === arrow && mode === 'tsx') checkMarks(result)
   visit(result.tree)
