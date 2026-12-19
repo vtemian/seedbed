@@ -28,6 +28,8 @@ use number::{lex_number, starts_number};
 pub(crate) use string::is_quote;
 use string::{interpolation, lex_string, prefix_letter, scan_prefix};
 
+ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
+
 const MAX_BRACKETS: usize = 200;
 
 struct Lexer {
@@ -44,7 +46,17 @@ struct Lexer {
     tokens: Vec<Token>,
 }
 
-pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError> {
+pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError>
+    total_if { ¬ (source_text.Valid source.now 0 (length source.now)) }
+    panics_only_if { source_text.Valid source.now 0 (length source.now) }
+    ensures text {
+        elim result [
+          | Ok _ ↦ source_text.Valid source.now 0 (length source.now)
+          | Err e ↦ ¬ (source_text.Valid source.now 0 (length source.now)) →
+              source_text.FirstError source.now 0 e
+        ]
+    }
+{
     check_text(source)?;
     let mut state = start_state(source)?;
     while state.pos < source.len() {

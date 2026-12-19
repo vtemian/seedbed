@@ -117,6 +117,12 @@ character. The proof in `proofs/SourceText.antt` covers both the 32-byte
 ASCII path and the 1,024-byte windows, including multibyte characters that
 cross a window boundary. Encoding declarations are a separate check.
 
+The public `tokenize` contract carries this result through the lexer.
+Every successful tokenization implies that the entire source is valid
+NUL-free UTF-8. On any source that fails this condition, `tokenize` is
+total, cannot panic and returns the first text error. The native contract
+leaves termination on valid text open.
+
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
 ASCII digits and requires a nonzero digit. A number made of digits and

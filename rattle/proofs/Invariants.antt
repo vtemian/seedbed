@@ -3,7 +3,7 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌
 from Rattle.seedbed_python.crate.given use
-    lexer-ascii-ascii_block-given,
+    lexer-tokenize-given, lexer-ascii-ascii_block-given,
     check-scan_digits-given, check-check_int_digits-given, check-check_stream-given,
     lexer-cursor-scan_blanks-given, lexer-cursor-scan_comment-given,
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
@@ -63,4 +63,10 @@ abbrev pub lexer-ascii-ascii_block {𝓁} : lexer-ascii-ascii_block-given {𝓁,
 lexer-ascii-ascii_block = record {
   loop-index = λ now. BlockPrefix now.source.now now.args.pos now.index now.valid;
   loop-index-measure = λ now. 32 - now.index;
+}
+
+abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
+lexer-tokenize = record {
+  loop-state = λ now. Valid now.source.now 0 (length now.source.now);
+  loop-state-measure = λ now. length now.source - now.state.pos;
 }
