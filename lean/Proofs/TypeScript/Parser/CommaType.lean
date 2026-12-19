@@ -31,7 +31,7 @@ theorem comma_type_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     cases e with
     | Miss => exact ⟨fun _ => hr.1 rfl, by rw [hr.2]; rfl⟩
     | TooLarge => exact hr
-    | Lexical _ | Exhausted => rw [hr]; rfl
+    | Lexical _ | SyntaxError _ | Exhausted => rw [hr]; rfl
   | Ok p =>
     obtain ⟨v, tr, he, ⟨_, hn⟩, ht⟩ := hr
     have hb := (run_safe grammar (specSource src) depth.val .type ⟨specMode t.mode⟩

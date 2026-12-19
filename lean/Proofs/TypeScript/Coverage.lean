@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
+import Proofs.TypeScript.Parser.Cut
 import Proofs.TypeScript.Parser.Look
 import Proofs.TypeScript.Parser.ParameterList
 import Proofs.TypeScript.Parser.TypeParameters
@@ -172,6 +173,13 @@ theorem coverage.parse_parameter_list : ∀ (src : Slice U8) (s : parser.Parser)
       parser.DelimitedPost (specSource src) true s r out
         (run grammar (specSource src) depth.val .parameter_list ⟨specMode s.mode⟩ pos.val) ⦄ :=
   @parser.types.parse_parameter_list_spec
+
+open Spec.TypeScript.Initial parser in
+theorem coverage.cut : ∀ {A B : Type} {c : Bool} {last : A → Nat} {rel : Parser → A → B → Prop}
+    {s t : Parser} {r : Outcome A} {ans : Reply B} (pos : Usize)
+    (_ : Post c last rel s r t ans),
+    error.cut r pos ⦃ r' => Post true last rel s r' t (cutReply pos.val ans) ⦄ :=
+  @parser.cut_spec
 
 open Lean in
 run_cmd do

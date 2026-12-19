@@ -35,7 +35,7 @@ theorem Parser.IdentPost.toNode {src : Source} {s t : Parser} {r : Outcome Parse
     | Lexical e =>
       obtain ⟨rfl, rfl⟩ := hr
       simp [NodePost, Post, hv]
-    | Exhausted => exact False.elim hr
+    | SyntaxError _ | Exhausted => exact False.elim hr
     | TooLarge =>
       rcases hr with ⟨rfl, hl, _⟩ | ⟨ha, hl, x, ht, _⟩
       · exact ⟨rfl, hv, by simp, by simp, Or.inr hl⟩

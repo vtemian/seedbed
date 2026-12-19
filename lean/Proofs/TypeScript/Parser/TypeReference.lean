@@ -59,7 +59,7 @@ theorem type_step (src : Slice U8) (depth : Usize) (h32 : U32.max < Usize.max)
       exact number_hit h32 hv ht he
     | Err e =>
       cases e with
-      | Exhausted => exact False.elim hr
+      | SyntaxError _ | Exhausted => exact False.elim hr
       | Lexical e =>
         obtain ⟨rfl, he⟩ := hr
         simp [he, NodePost, Post, h]
@@ -80,7 +80,7 @@ theorem type_step (src : Slice U8) (depth : Usize) (h32 : U32.max < Usize.max)
           cases e with
           | Miss => exact ⟨hr.1, by rw [hr.2]; rfl⟩
           | TooLarge => exact hr
-          | Lexical _ | Exhausted => rw [hr]; rfl
+          | Lexical _ | SyntaxError _ | Exhausted => rw [hr]; rfl
         | Ok parsed =>
           obtain ⟨v, tr, he, ⟨hs, hname⟩, ht⟩ := hr
           obtain ⟨_, _, hd⟩ := hname.lookup
@@ -101,7 +101,7 @@ theorem type_step (src : Slice U8) (depth : Usize) (h32 : U32.max < Usize.max)
             cases e with
             | Miss => exact False.elim (attachedReply_ne_miss _ _ _ _ hr.2)
             | TooLarge => exact hr
-            | Lexical _ | Exhausted => simp [bindReply, hr, markReply]
+            | Lexical _ | SyntaxError _ | Exhausted => simp [bindReply, hr, markReply]
           | Ok pair =>
             rcases pair with ⟨stop, args⟩
             obtain ⟨vs, rest, he, ⟨lo, hi, hargs⟩, ht'⟩ := hr

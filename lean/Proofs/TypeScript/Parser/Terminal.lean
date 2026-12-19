@@ -14,6 +14,7 @@ def TerminalPost (log : trace.Trace) (r : core.result.Result text.Span error.Par
   out.Valid ∧
   match r with
   | .Err .Miss => out = log ∧ answer = .fail .miss
+  | .Err (.SyntaxError _) => False
   | .Err .Exhausted => False
   | .Err (.Lexical e) => out = log ∧ answer = .fail (.lexical (specLexError e))
   | .Err .TooLarge => out = log ∧ log.live.val = Usize.max ∧

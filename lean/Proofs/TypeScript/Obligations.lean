@@ -94,7 +94,9 @@ def obligations : List Obligation :=
    ⟨some (.whole .annotation), `seedbed_typescript.parser.types.parse_annotation_spec,
     `Proofs.TypeScript.Parser.Annotation, `seedbed_typescript.coverage.parse_annotation⟩,
    ⟨some (.whole .parameter_list), `seedbed_typescript.parser.types.parse_parameter_list_spec,
-    `Proofs.TypeScript.Parser.ParameterList, `seedbed_typescript.coverage.parse_parameter_list⟩]
+    `Proofs.TypeScript.Parser.ParameterList, `seedbed_typescript.coverage.parse_parameter_list⟩,
+   ⟨none, `seedbed_typescript.parser.cut_spec, `Proofs.TypeScript.Parser.Cut,
+    `seedbed_typescript.coverage.cut⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧

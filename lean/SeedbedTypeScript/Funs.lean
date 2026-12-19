@@ -65,6 +65,31 @@ def error.ParseError.Insts.CoreMarkerCopy : core.marker.Copy error.ParseError
   cloneInst := error.ParseError.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::error::cut]:
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 19:0-25:1
+    Visibility: public -/
+def error.cut
+  {T : Type _} (result : core.result.Result T error.ParseError)
+  (offset : Std.Usize) :
+  Result (core.result.Result T error.ParseError)
+  := do
+  let (result1, b) ←
+    match result with
+    | core.result.Result.Ok _ => ok (result, false)
+    | core.result.Result.Err pe =>
+      do
+      let b1 ←
+        match pe with
+        | error.ParseError.Miss => ok true
+        | error.ParseError.Lexical _ => ok false
+        | error.ParseError.SyntaxError _ => ok false
+        | error.ParseError.Exhausted => ok false
+        | error.ParseError.TooLarge => ok false
+      ok (result, b1)
+  if b
+  then ok (core.result.Result.Err (error.ParseError.SyntaxError offset))
+  else ok result1
+
 /-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::rewind]:
     Source: 'crates/seedbed_typescript/src/trace.rs', lines 25:4-29:5
     Visibility: public -/
@@ -765,6 +790,7 @@ def parser.Parser.ident
         match pe with
         | error.ParseError.Miss => ok true
         | error.ParseError.Lexical _ => ok false
+        | error.ParseError.SyntaxError _ => ok false
         | error.ParseError.Exhausted => ok false
         | error.ParseError.TooLarge => ok false
       ok (t, result, b1)
@@ -877,6 +903,8 @@ def parser.types.attached_arguments
       match pe with
       | error.ParseError.Miss => ok (core.result.Result.Ok (pos, none), state1)
       | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state1)
+      | error.ParseError.SyntaxError _ =>
+        ok (core.result.Result.Err pe, state1)
       | error.ParseError.Exhausted =>
         ok (core.result.Result.Err error.ParseError.Exhausted, state1)
       | error.ParseError.TooLarge =>
@@ -928,6 +956,8 @@ def parser.types.parse_type
               parser.Parsed (core.convert.FromSame error.ParseError) residual
           ok (r2, state2)
       | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state1)
+      | error.ParseError.SyntaxError _ =>
+        ok (core.result.Result.Err pe, state1)
       | error.ParseError.Exhausted =>
         ok (core.result.Result.Err error.ParseError.Exhausted, state1)
       | error.ParseError.TooLarge =>
@@ -994,6 +1024,7 @@ def parser.types.type_items
         { span := { start := pos, stop }, values, trailing_comma := false },
         { state2 with log := t })
     | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state2)
+    | error.ParseError.SyntaxError _ => ok (core.result.Result.Err pe, state2)
     | error.ParseError.Exhausted =>
       ok (core.result.Result.Err error.ParseError.Exhausted, state2)
     | error.ParseError.TooLarge =>
@@ -1072,6 +1103,7 @@ def parser.types.parse_type_arguments
           match pe with
           | error.ParseError.Miss => ok true
           | error.ParseError.Lexical _ => ok false
+          | error.ParseError.SyntaxError _ => ok false
           | error.ParseError.Exhausted => ok false
           | error.ParseError.TooLarge => ok false
         ok (state1, result, b1)
@@ -1126,6 +1158,7 @@ def parser.types.parse_annotation
           match pe with
           | error.ParseError.Miss => ok true
           | error.ParseError.Lexical _ => ok false
+          | error.ParseError.SyntaxError _ => ok false
           | error.ParseError.Exhausted => ok false
           | error.ParseError.TooLarge => ok false
         ok (state1, result, b1)
@@ -1151,6 +1184,7 @@ def parser.types.optional_annotation
     match pe with
     | error.ParseError.Miss => ok (core.result.Result.Ok (pos, none), state1)
     | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state1)
+    | error.ParseError.SyntaxError _ => ok (core.result.Result.Err pe, state1)
     | error.ParseError.Exhausted =>
       ok (core.result.Result.Err error.ParseError.Exhausted, state1)
     | error.ParseError.TooLarge =>
@@ -1260,6 +1294,7 @@ def parser.types.parse_parameter_list
           match pe with
           | error.ParseError.Miss => ok true
           | error.ParseError.Lexical _ => ok false
+          | error.ParseError.SyntaxError _ => ok false
           | error.ParseError.Exhausted => ok false
           | error.ParseError.TooLarge => ok false
         ok (state1, result, b1)
@@ -1307,6 +1342,7 @@ def parser.types.trailing_comma
     match pe with
     | error.ParseError.Miss => ok (core.result.Result.Ok (pos, false), state1)
     | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state1)
+    | error.ParseError.SyntaxError _ => ok (core.result.Result.Err pe, state1)
     | error.ParseError.Exhausted =>
       ok (core.result.Result.Err error.ParseError.Exhausted, state1)
     | error.ParseError.TooLarge =>
@@ -1392,6 +1428,7 @@ def parser.types.parse_type_parameters
           match pe with
           | error.ParseError.Miss => ok true
           | error.ParseError.Lexical _ => ok false
+          | error.ParseError.SyntaxError _ => ok false
           | error.ParseError.Exhausted => ok false
           | error.ParseError.TooLarge => ok false
         ok (state1, result, b1)

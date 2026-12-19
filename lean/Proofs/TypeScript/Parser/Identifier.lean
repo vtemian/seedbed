@@ -13,6 +13,7 @@ def IdentPost (src : Source) (s : Parser) (r : core.result.Result Parsed error.P
   out.mode = s.mode ∧ out.log.Valid ∧
   match r with
   | .Err .Miss => out = s ∧ answer = .fail .miss
+  | .Err (.SyntaxError _) => False
   | .Err .Exhausted => False
   | .Err (.Lexical e) => out = s ∧ answer = .fail (.lexical (specLexError e))
   | .Err .TooLarge =>
@@ -67,7 +68,7 @@ theorem parser_ident_spec (s : Parser) (src : Slice U8) (pos : Usize) (h : s.log
     exact ident_hit h32 hv ht ha
   | Err e =>
     cases e with
-    | Exhausted => exact False.elim hr
+    | SyntaxError _ | Exhausted => exact False.elim hr
     | Lexical e =>
       obtain ⟨rfl, he⟩ := hr
       simp [he, core.result.Result.Insts.CoreOpsTry.branch,
@@ -91,7 +92,7 @@ theorem parser_ident_spec (s : Parser) (src : Slice U8) (pos : Usize) (h : s.log
         exact ident_hit h32 hu ht ha
       | Err e =>
         cases e with
-        | Exhausted => exact False.elim hr
+        | SyntaxError _ | Exhausted => exact False.elim hr
         | Miss =>
           obtain ⟨rfl, he⟩ := hr
           simp [he, core.result.Result.Insts.CoreOpsTry.branch,

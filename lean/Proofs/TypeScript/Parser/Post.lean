@@ -16,6 +16,7 @@ def Post {A B : Type} (closed : Bool) (last : A → Nat) (rel : Parser → A →
   match r with
   | .Err .Miss => (closed = true → out.log.tokens = s.log.tokens) ∧ answer = .fail .miss
   | .Err (.Lexical e) => answer = .fail (.lexical (specLexError e))
+  | .Err (.SyntaxError offset) => answer = .fail (.syntaxError offset.val)
   | .Err .Exhausted => answer = .fail .exhausted
   | .Err .TooLarge => U32.max < out.arena.nodes.val.length ∨ out.log.live.val = Usize.max
   | .Ok p => ∃ v tr, answer = .hit v (last p) tr ∧ rel out p v ∧

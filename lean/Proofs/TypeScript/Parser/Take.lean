@@ -21,7 +21,7 @@ theorem Parser.parser_take_spec (s : Parser) (src : Slice U8) (pos : Usize)
     cases e with
     | Miss => exact ⟨fun _ => congrArg trace.Trace.tokens hr.1, hr.2⟩
     | Lexical e => exact hr.2
-    | Exhausted => exact False.elim hr
+    | SyntaxError _ | Exhausted => exact False.elim hr
     | TooLarge =>
       obtain ⟨rfl, hl, _⟩ := hr
       exact Or.inr hl

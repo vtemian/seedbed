@@ -92,7 +92,7 @@ theorem parse_parameter_list_spec (src : Slice U8) (s : Parser) (pos depth : Usi
         simp
         step with hm.rollback h as ⟨log, hl⟩
         exact hl
-      | Lexical _ | Exhausted | TooLarge =>
+      | Lexical _ | SyntaxError _ | Exhausted | TooLarge =>
         simp
         exact hm.close (by simp)
 

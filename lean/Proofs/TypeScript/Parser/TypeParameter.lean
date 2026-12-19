@@ -46,7 +46,7 @@ private theorem name_failure {src : Source} {s t : Parser} {e : error.ParseError
   | Lexical e =>
     obtain ⟨rfl, rfl⟩ := hr
     simp [NodePost, Post, hv, parameterReply]
-  | Exhausted => exact False.elim hr
+  | SyntaxError _ | Exhausted => exact False.elim hr
   | TooLarge =>
     rcases hr with ⟨rfl, hl, _⟩ | ⟨ha, hl, x, ht, _⟩
     · exact ⟨rfl, hv, by simp, by simp, Or.inr hl⟩

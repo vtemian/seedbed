@@ -15,6 +15,7 @@ private def finishItems (start : Usize)
     let log ← s.log.rewind saved
     ok (.Ok ⟨⟨start, stop⟩, ids, false⟩, { s with log })
   | .Lexical _ => ok (.Err e, s)
+  | .SyntaxError _ => ok (.Err e, s)
   | .Exhausted => ok (.Err .Exhausted, s)
   | .TooLarge => ok (.Err .TooLarge, s)
 
@@ -66,7 +67,7 @@ private theorem type_items_loop_spec (src : Slice U8) (depth start : Usize)
       | TooLarge =>
         simp [finishItems]
         exact ⟨hm, vt, ha, hl, hr⟩
-      | Lexical _ | Exhausted =>
+      | Lexical _ | SyntaxError _ | Exhausted =>
         simp [finishItems]
         exact ⟨hm, vt, ha, hl, by rw [gather, hr]; rfl⟩
     | Ok next =>
@@ -86,7 +87,7 @@ private theorem type_items_loop_spec (src : Slice U8) (depth start : Usize)
         cases e with
         | Miss => exact ⟨by simp, by simp only [bindReply, hr.2]⟩
         | TooLarge => exact hr
-        | Lexical _ | Exhausted => simp only [bindReply, hr]
+        | Lexical _ | SyntaxError _ | Exhausted => simp only [bindReply, hr]
       | Ok xs =>
         obtain ⟨nodes, rest, hw, hrel, ht'⟩ := hr
         refine ⟨nodes, tr.append rest, by simp only [bindReply, hw], hrel, ?_⟩

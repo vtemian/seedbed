@@ -11,7 +11,7 @@ mod token;
 mod trace;
 mod tree;
 
-pub use crate::error::{LexError, ParseError};
+pub use crate::error::{LexError, ParseError, cut};
 pub use crate::parser::types::{
     parse_annotation, parse_parameter_list, parse_type, parse_type_arguments, parse_type_parameter,
     parse_type_parameters,

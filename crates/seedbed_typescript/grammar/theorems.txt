@@ -25,3 +25,4 @@ type	seedbed_typescript.parser.types.parse_type_spec	Proofs.TypeScript.Parser.Ty
 type_arguments	seedbed_typescript.parser.types.parse_type_arguments_spec	Proofs.TypeScript.Parser.Types	seedbed_typescript.coverage.parse_type_arguments
 annotation	seedbed_typescript.parser.types.parse_annotation_spec	Proofs.TypeScript.Parser.Annotation	seedbed_typescript.coverage.parse_annotation
 parameter_list	seedbed_typescript.parser.types.parse_parameter_list_spec	Proofs.TypeScript.Parser.ParameterList	seedbed_typescript.coverage.parse_parameter_list
+-	seedbed_typescript.parser.cut_spec	Proofs.TypeScript.Parser.Cut	seedbed_typescript.coverage.cut

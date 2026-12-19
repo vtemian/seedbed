@@ -21,7 +21,7 @@ theorem Post.mark {c : Bool} (h : Post c last rel s r t ans)
     cases e with
     | Miss => exact ⟨hr.1, by rw [hr.2]; rfl⟩
     | TooLarge => exact hr
-    | Lexical _ | Exhausted => rw [hr]; rfl
+    | Lexical _ | SyntaxError _ | Exhausted => rw [hr]; rfl
   | Ok p =>
     obtain ⟨v, tr, rfl, hv, ht⟩ := hr
     exact ⟨v, { tr with marks := ⟨owner, label, pos, last p⟩ :: tr.marks }, rfl, hv, ht⟩
@@ -59,10 +59,9 @@ theorem Post.bind {A B C D : Type} {m : Computation A} {k : Outcome A × Parser 
     rw [hprop, WP.spec_ok]
     refine ⟨hmode, hv, ha, hl, ?_⟩
     cases e <;> simp only [] at hr ⊢
-    · simp [bindReply, hr.2]
-    · simp [bindReply, hr]
-    · simp [bindReply, hr]
-    · exact hr
+    case Miss => simp [bindReply, hr.2]
+    case TooLarge => exact hr
+    all_goals simp [bindReply, hr]
   | Ok a =>
     obtain ⟨v, tr, he, hv', ht⟩ := hr
     apply WP.spec_mono (hok a t v tr hmode hv ha he hv')
@@ -72,10 +71,9 @@ theorem Post.bind {A B C D : Type} {m : Computation A} {k : Outcome A × Parser 
     cases r with
     | Err e =>
       cases e <;> simp only [] at hr' ⊢
-      · simp [bindReply, hr'.2]
-      · simp [bindReply, hr']
-      · simp [bindReply, hr']
-      · exact hr'
+      case Miss => simp [bindReply, hr'.2]
+      case TooLarge => exact hr'
+      all_goals simp [bindReply, hr']
     | Ok p =>
       obtain ⟨w, rest, hw, hp, ht'⟩ := hr'
       refine ⟨w, tr.append rest, by simp [bindReply, hw], hp, ?_⟩

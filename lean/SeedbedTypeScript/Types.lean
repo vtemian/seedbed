@@ -32,12 +32,13 @@ inductive error.LexError where
 | LeadingZero : Std.Usize → error.LexError
 
 /-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 11:0-16:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 11:0-17:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where
 | Miss : error.ParseError
 | Lexical : error.LexError → error.ParseError
+| SyntaxError : Std.Usize → error.ParseError
 | Exhausted : error.ParseError
 | TooLarge : error.ParseError
 

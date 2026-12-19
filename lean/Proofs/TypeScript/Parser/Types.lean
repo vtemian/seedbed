@@ -32,7 +32,7 @@ theorem arguments_step (src : Slice U8) (depth : Usize)
         simp
         step with hm.rollback h as ⟨log, hl⟩
         exact hl
-      | Lexical _ | Exhausted | TooLarge =>
+      | Lexical _ | SyntaxError _ | Exhausted | TooLarge =>
         simp
         exact hm.close (by simp)
 
