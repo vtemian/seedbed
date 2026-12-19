@@ -146,6 +146,18 @@ build checks the contracts written here. It does not transfer the reference's
 whole-file correctness proofs. Keep running `make check` at the repository root
 for the reference.
 
+## Extracting the Rattle library
+
+From the repository root, run `make tools`, then
+`rustup target add x86_64-unknown-linux-gnu --toolchain nightly-2026-11-25` and
+`python3.14 tools/port_runtime.py .tools/rattle-model` with a fresh directory.
+The driver copies the executable source from `rattle/src`, removing dialect and
+target directives, ghost imports, totality annotations and function contracts.
+It checks each file against the source embedded in Charon's Linux extraction
+before generating the Lean model with Aeneas. It records the original file
+hashes in `sources.json`. This trusts the two front ends to give the shared
+source the same meaning. The comparison checks source identity only.
+
 ## Checking the Lean reference in AnTT
 
 `tools/port_proofs.py` exports elaborated Lean terms after `make verify`.
