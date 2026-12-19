@@ -1,10 +1,10 @@
 from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use
-    ℕ, Bool, true, false, Ok, cond, eqb, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Frame, Emit, Skip, mark, close
+    ℕ, Bool, true, false, Ok, Err, ◌≤◌, cond, eqb, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Frame, Emit, Skip, mark, close, issue
 from Rattle.seedbed_typescript.specs.Expressions use Builds, Unary
-from Rattle.seedbed_typescript.specs.Unary use Derive
+from Rattle.seedbed_typescript.specs.Unary use Derive, Enter
 from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
 from Rattle.seedbed_typescript.specs.Greater use longest
 from Rattle.seedbed_typescript.specs.Types use Syntax
@@ -33,8 +33,7 @@ Cast limit start left result =
     let k = op.token.kind in
     Scan left op × Eligible limit op × ((k ≡ 130) ⊎ (k ≡ 152)) × Skip op rhs ×
     Frame rhs stop × Builds Syntax rhs stop × rhs.depth ≡ stop.depth ×
-    result ≡ close (mark start) (cond (eqb k 130) 235 239) stop ×
-    left.token.start < result.token.start
+    result ≡ close (mark start) (cond (eqb k 130) 235 239) stop
 
 abbrev pub Infix : ℕ → Parser → ℕ → Parser → Type 0
 Infix limit left next rhs =
@@ -52,9 +51,29 @@ Stop limit left result =
 pub data Chain : Bool → ℕ → Parser → Parser → Type 0 where
     first : {limit : ℕ} {a b : Parser} → Begin a b → Chain false limit a b
     cast : {limit : ℕ} {a b c : Parser} →
-        Chain false limit a b → Cast limit a b c → Chain false limit a c
+        Chain false limit a b → Cast limit a b c → b.token.start < c.token.start → Chain false limit a c
     pair : {limit next : ℕ} {a b rhs stop c : Parser} →
         Chain false limit a b → Infix limit b next rhs → Chain true next rhs stop →
         c ≡ close (mark a) 227 stop → b.token.start < c.token.start → Chain false limit a c
     done : {limit : ℕ} {a b c : Parser} →
         Chain false limit a b → Stop limit b c → Chain true limit a c
+
+abbrev pub Stalled : Parser → Parser → Diagnostic → Type 0
+Stalled left result e = result.token.start ≤ left.token.start × e ≡ issue result.token 1128
+
+pub data Failure : ℕ → Parser → Parser → Diagnostic → Type 0 where
+    depth : {limit : ℕ} {a b : Parser} {e : Diagnostic} →
+        256 ≤ a.depth → b ≡ a → e ≡ issue a.token 2321 → Failure limit a b e
+    unary : {limit : ℕ} {a b : Parser} {e : Diagnostic} →
+        a.depth < 256 → Derive (Enter a) b (Err e) → Failure limit a b e
+    type-error : {limit : ℕ} {a b op rhs c : Parser} {e : Diagnostic} →
+        Chain false limit a b → Scan b op → Eligible limit op →
+        ((op.token.kind ≡ 130) ⊎ (op.token.kind ≡ 152)) → Skip op rhs →
+        Frame rhs c → Failure limit a c e
+    operand : {limit next : ℕ} {a b rhs c : Parser} {e : Diagnostic} →
+        Chain false limit a b → Infix limit b next rhs → Failure next rhs c e → Failure limit a c e
+    cast-stalled : {limit : ℕ} {a b c : Parser} {e : Diagnostic} →
+        Chain false limit a b → Cast limit a b c → Stalled b c e → Failure limit a c e
+    pair-stalled : {limit next : ℕ} {a b rhs stop c : Parser} {e : Diagnostic} →
+        Chain false limit a b → Infix limit b next rhs → Chain true next rhs stop →
+        c ≡ close (mark a) 227 stop → Stalled b c e → Failure limit a c e

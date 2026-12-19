@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Blocks
+pub mod Binary
 pub mod Control
 pub mod Jumps
 pub mod Sequences
@@ -156,7 +157,7 @@ parser-expression-parse_binary-loop-op-preserved known =
     (grind, grind, grind arena, grind with_elements,
       elim known.after-if-op-eq130.branch [
         | inl cast ↦ binary.cast prefix
-            (op, cast.borrow-bump.new, cast.borrow-parse_type.new, grind arena)
+            (op, cast.borrow-bump.new, cast.borrow-parse_type.new, grind arena) (grind)
         | inr pair ↦
             let right = pair.parse_binary.ensures.derivation pair.in_ok-parse_binary.is in
             binary.pair prefix (op, grind arena) right (grind) (grind)
