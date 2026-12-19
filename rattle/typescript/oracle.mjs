@@ -112,14 +112,24 @@ function compare(path, mode, binary, status) {
   return false
 }
 
-function operatorPairs(test) {
+function generatedFixtures(test) {
   const ops = '|| ?? && | ^ & == != === !== < > <= >= in instanceof << >> >>> + - * / % **'.split(' ')
   const rows = ops.flatMap(a => ops.map(b => `v ${a} w ${b} x;`))
   const dir = mkdtempSync(join(tmpdir(), 'seedbed-ts-'))
   try {
-    const path = join(dir, 'operators.ts')
-    writeFileSync(path, rows.join('\n'))
-    test(path, 0)
+    function example(name, source, status) {
+      const path = join(dir, name + '.ts')
+      writeFileSync(path, source)
+      test(path, status)
+    }
+    example('operators', rows.join('\n'), 0)
+    const conflict = ['<<<<<<< HEAD', 'let a = 1', '=======', 'let a = 2', '>>>>>>> theirs']
+    example('merge', conflict.join('\n') + '\n', 1)
+    conflict.splice(2, 0, '||||||| base', 'let a = 0')
+    example('three-way', 'const x = 1\u2028' + conflict.join('\r\n') + '\n', 1)
+    example('shift', 'const x = 1 <<<<<<<<< 2;\n', 1)
+    example('indented', '   <<<<<<< branch\n', 1)
+    example('assertion', 'const f = < <T>(x:T)=>T>fn;\n', 0)
   } finally {
     rmSync(dir, { recursive: true })
   }
@@ -157,7 +167,7 @@ function main([mode, group, binary]) {
     for (const path of files('fixtures/pass')) test(path, 0)
     for (const path of files('fixtures/fail')) test(path, 1)
     if (mode === 'tree') coverage()
-    operatorPairs(test)
+    generatedFixtures(test)
   } else {
     for (const path of files(group)) test(path)
   }

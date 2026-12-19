@@ -12,7 +12,8 @@ from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Identifier use Search
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
-from Rattle.seedbed_typescript.specs.Tokens use Run, SingleLine, AttributePrefix
+from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix
+from Rattle.seedbed_typescript.crate.given use lexer-marker-given, lexer-conflict-given
 from Rattle.seedbed_typescript.crate.given use parser-context-suffix-given, parser-context-attribute_end-given
 from Rattle.seedbed_typescript.crate.given use parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
 from Rattle.seedbed_typescript.crate.given use
@@ -151,5 +152,18 @@ parser-context-suffix = record {
 abbrev pub parser-context-attribute_end {𝓁} : parser-context-attribute_end-given {𝓁, _}
 parser-context-attribute_end = record {
   loop-i = λ now. AttributePrefix now.s.now now.args.start now.quote now.i;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-marker {𝓁} : lexer-marker-given {𝓁, _}
+lexer-marker = record {
+  loop-i = λ now. now.args.start < now.i × now.i ≤ now.args.start + 7 ×
+      Same now.s.now now.args.start now.i;
+  loop-i-measure = λ now. now.args.start + 7 - now.i;
+}
+
+abbrev pub lexer-conflict {𝓁} : lexer-conflict-given {𝓁, _}
+lexer-conflict = record {
+  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
   loop-i-measure = λ now. length now.s - now.i;
 }

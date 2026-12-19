@@ -185,7 +185,7 @@ fn parse_unary(p: &mut Parser) -> Step {
         TYPE_OF_KW => TYPE_OF_EXPRESSION,
         VOID_KW => VOID_EXPRESSION,
         AWAIT_KW if p.in_async || contextual_operand(p) => AWAIT_EXPRESSION,
-        LESS_THAN | LESS_THAN_LESS_THAN if !p.tsx => TYPE_ASSERTION_EXPRESSION,
+        LESS_THAN if !p.tsx => TYPE_ASSERTION_EXPRESSION,
         PLUS | MINUS | EXCLAMATION | TILDE | PLUS_PLUS | MINUS_MINUS => PREFIX_UNARY_EXPRESSION,
         _ => {
             parse_left(p)?;
@@ -198,7 +198,6 @@ fn parse_unary(p: &mut Parser) -> Step {
     };
     p.enter()?;
     if kind == TYPE_ASSERTION_EXPRESSION {
-        p.split_less();
         p.expect(LESS_THAN)?;
         parse_type(p)?;
         p.expect(GREATER_THAN)?;
