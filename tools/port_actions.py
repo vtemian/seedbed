@@ -73,9 +73,11 @@ def automatic(name, source, known):
 def helpers(source, reference):
     manual = {}
     text = (reference / "ActionCases.lean.in").read_text()
+    text += "\n" + (reference / "ActionStrings.lean.in").read_text()
     for block in re.split(r"(?m)(?=^theorem )", text):
         if block.strip():
             manual[block.split()[1].removesuffix("_eq")] = block.strip()
+    manual["textPieces"] += "\n\n" + manual.pop("mapped_items")
     proofs = {}
     for block in re.split(r"\n(?=def |structure )", source):
         if not block.startswith("def "):
@@ -85,6 +87,23 @@ def helpers(source, reference):
             continue
         proofs[name] = manual.get(name) or automatic(name, block, proofs)
     return "\n\n".join(proofs.values())
+
+
+def dispatch(source):
+    spine = source[source.index("def spineAction"):source.index("theorem Rule.advances_body")]
+    lines = ["""theorem spine_eq (src toks r p q t) :
+    spineAction src toks r p q (tree value t) = value (Spec.spineAction src toks r p q t) := by
+  unfold spineAction Spec.spineAction
+  rw [extra_iso]
+  let sp := Spec.extra toks p q
+  cases r with"""]
+    for row in re.sub(r"=>\n +", "=> ", spine).split("\n  | ")[1:]:
+        patterns, rhs = row.strip().split(" => ")
+        name, _, args = rhs.partition(" ")
+        proof = "rfl" if name == ".none" else f"exact {name}_eq {args}"
+        for pattern in patterns.split(" | "):
+            lines.append(f"  | {pattern.removeprefix('.')} => {proof}")
+    return "\n".join(lines)
 
 
 def agreement(original, specialized, reference):
@@ -98,9 +117,9 @@ def agreement(original, specialized, reference):
         declarations, grammar, parse, "end Iso", "",
     ))
     values = (reference / "ActionValue.lean.in").read_text()
-    source = source[source.index("def nodesOf"):source.index("def spineAction")]
-    source = source[:source.index("def nodeValues")] + source[source.index("def pairOf"):]
-    cases = helpers(source, reference)
+    cases = helpers(source[source.index("def nodesOf"):source.index("def spineAction")], reference)
+    final = (reference / "ParseFile.lean.in").read_text()
     return "\n".join((
-        model, values, "namespace Iso", "open Spec (Tok Rule)", "open NodeIso", cases, "end Iso", "",
+        model, values, "namespace Iso", "open Spec (Tok Rule)", "open NodeIso", cases,
+        "", dispatch(source), "", final, "end Iso", "",
     ))

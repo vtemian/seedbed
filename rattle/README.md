@@ -239,9 +239,17 @@ cannot start expressions and agreement of the Rust model's `parse_pass_stmt`
 with the specialized grammar. The expression proofs include conditional
 expressions, atoms, lookahead and comma-separated lists. Step theorems
 assume specifications for the subrules they call. The module list is in
-`tools/port_grammar.py`. The round trips establish data
-preservation. Agreement of the two evaluators, the remaining parser rules
-and whole-file correctness for the specialized grammar remain open.
+`tools/port_grammar.py`.
+
+Lean also checks that changing the recursive types preserves parsing.
+`Iso.exec_eq` covers expressions and `Iso.parseRule_eq` covers calls,
+including left recursion. `Iso.spine_eq` checks the tree actions for all
+199 rules. `Iso.parse_file_eq` relates the two specifications for every
+source, token stream and recursion budget. It preserves successful trees
+and stop positions, failed matches, errors and exhausted budgets.
+The comparison uses the original nested types in Lean. AnTT checks the
+specialized side. Verifying the parser implementation against that
+specification is a separate step.
 
 The translator inserts explicit casts for Aeneas's signed integer bounds.
 `reference/Memo.lean` supplies case proofs for two generated equations at
