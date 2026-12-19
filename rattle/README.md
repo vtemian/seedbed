@@ -1,5 +1,7 @@
 # Seedbed in Rattle
 
+The [TypeScript experiment](typescript/README.md) has its own build, comparisons and proof inventory.
+
 This experiment targets x86-64 Linux with AVX2. Use only trusted inputs.
 [Rattle](https://github.com/anthropics/rattle) is an unmaintained research preview.
 The [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md)

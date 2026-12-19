@@ -1,0 +1,182 @@
+# TypeScript in Rattle
+
+This is a self-contained TypeScript and TSX frontend for UTF-8 files. The library
+and three Linux executables are written in Rattle. TypeScript 5.9.3 supplies the
+test oracle and the spelling and numbering data for generated tables. The
+executables do not invoke TypeScript, Node, Rust, Python or an external parser.
+
+**Verdict.** Rattle can build a fast native frontend and check useful functional
+contracts on its implementation. The experiment has **partial functional
+verification**. It has neither a complete specification of TypeScript nor the
+rule-by-rule proofs of Seedbed's Rust/Lean Python frontend. Passing the comparisons
+below does not establish language equivalence. Use trusted inputs only.
+
+## Reproduce
+
+Use Linux x86-64 with AVX2. Follow the [parent build instructions](../README.md#build)
+to bootstrap Rattle at `3237c1496bb7566637d2bacf51c67d8c984d4e56`. This run
+reused the pinned bootstrap in a private build directory and used Ubuntu 24.04,
+Bazel 9.3.1 and Node 18.19.1. From the repository root run
+
+```sh
+make -C rattle/typescript setup
+make -C rattle/typescript check
+make -C rattle/typescript corpus
+taskset -c 9 make -C rattle/typescript bench
+(cd rattle && bazel test :unit :rules)
+make check
+```
+
+Choose an available CPU for `taskset`. If the bootstrap is elsewhere, export
+`BAZEL_FLAGS="--override_module=rattle=/absolute/path/to/checkout/rattle"`
+for Make and pass the same flag after `bazel test`. The last two commands
+exercise the separate Python Rattle package and repository Rust/Lean checks.
+The root pre-commit hook runs the latter. Use the TypeScript targets explicitly.
+
+`setup` installs the locked npm dependencies without lifecycle scripts.
+`check` checks the generated tables and contract inventory, builds all three
+programs with O3 and fallback disabled, runs the Rattle unit tests and compares
+the fixtures. `corpus` includes `check`. The executable targets depend on the
+library proofs. To check the library alone or inspect one comparison, run
+
+```sh
+cd rattle
+bazel build //typescript:seedbed_typescript
+cd typescript
+node generate.mjs --check
+node coverage.mjs
+../bazel-bin/typescript/tokens fixtures/pass/lexical.ts
+node oracle.mjs tokens dump fixtures/pass/lexical.ts
+../bazel-bin/typescript/tree fixtures/pass/element.tsx
+node oracle.mjs tree dump fixtures/pass/element.tsx
+node oracle.mjs tree fixtures/fail ../bazel-bin/typescript/tree
+```
+
+Run `node generate.mjs` there to regenerate `kind.rt`, `punctuation.rt` and
+`unicode.rt`. The generator checks Unicode 15.1 identifier start and continuation
+sets against TypeScript's predicates at every non-ASCII code point. This is a
+finite comparison. The table construction itself is outside AnTT.
+
+## Interfaces and syntax
+
+- `tokenize(source)` returns a vector of raw tokens including trivia and EOF.
+  Each stores a kind, a half-open byte range and a possible diagnostic code and
+  offset. The token dumper prints `kind start end` even for malformed syntax.
+- `parse(source, tsx)` scans on demand. A saved cursor records the lookahead
+  token, trivia line breaks, preceding end, pending lexical error, arena length,
+  recursion depth and expression context. Speculative parses can roll back.
+  Rescans distinguish division and regex literals, templates and substitutions,
+  generic angle brackets and shifts, and JSX tags, text and attribute strings.
+- The recursive descent parser handles statements, modules, declarations,
+  decorators, classes, binding patterns, expressions, generic and async arrows,
+  and type syntax including mapped, conditional, inferred, import, indexed,
+  tuple, predicate and template literal types. The implementations are in
+  [src/parser](src/parser). This list describes implemented features. It makes
+  no completeness claim about combinations, ambiguities or error recovery.
+- `parse_checked(source, tsx)` runs `parse` and then `check(nodes, source.len())`.
+  Syntax errors are detected while scanning and parsing. The final pass checks
+  structural invariants. A failed structural check produces internal code 0.
+- The tree dumper selects TSX by the `.tsx` suffix. Each postorder row is
+  `kind start end first`. The subtree ending at row `i` occupies rows
+  `first..=i`. Kinds are TypeScript SyntaxKind numbers. Failure prints
+  `error code byte_offset` and exits 1. Both dumpers exit 2 for missing or
+  unreadable input.
+
+## Differential results
+
+[oracle.mjs](oracle.mjs) uses the official compiler independently at run time.
+The raw scanner uses Latest, Standard and trivia enabled, including for TSX.
+It leaves contextual rescanning to the parser. The comparison converts UTF-16
+positions to UTF-8 byte offsets. It fills only scanner gaps at U+0085, U+2028
+and U+2029 with explicit trivia so the token stream partitions the source.
+Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
+`getStart` and `end`. The negative oracle takes the first diagnostic of
+`Program.getSyntacticDiagnostics` with no library or module resolution and
+JSX preserved. The comparison requires matching rows, counts and exit status.
+
+| Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
+| --- | ---: | ---: | ---: | ---: |
+| Fixtures and generated cases | 13 | 39 | 52/52 | 52/52 |
+| Original files | 353 | 0 | 353/353 | 353/353 |
+| Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
+| Middle token deletions | 74 | 256 | 330/330 | 330/330 |
+| Total | 440 | 648 | 1,088/1,088 | 1,088/1,088 |
+
+The fixtures include TSX, 625 ordered binary-operator pairs in one file and
+generated merge markers and lookalikes. Valid files in `fixtures/pass` exercise
+139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
+excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
+Counting visited kinds cannot measure grammar alternatives.
+
+The corpus contains every `.ts` or `.tsx` under the installed TypeScript
+`lib` (102 files) and RxJS 7.8.2 `src` (251 files). The latter two test groups
+reuse those files. One appends a separator and rotates through the failing TS
+fixtures. The other removes the middle nontrivia scanner token, choosing the
+later one for an even count. There was no such token in 23 files. The first
+deletion run matched 278/330 tree comparisons. The 52 differences were all
+diagnostic codes or offsets and informed the fixes. These are regression
+results on known examples. TSX coverage comes from fixtures.
+
+## Proof scope
+
+The [per-function inventory](CONTRACTS.md) separates explicit totality from
+postconditions. Of 165 production functions, 68 have both annotations, two have
+only totality, five have only postconditions and 90 have neither. These counts
+are syntactic. The build checks the contracts against the actual Rattle bodies.
+[Invariants.antt](proofs/Invariants.antt) gives loop invariants and measures.
+[Lib.antt](proofs/Lib.antt) includes the induction step for appending a token.
+
+| Specification | What is checked |
+| --- | --- |
+| [Ascii](specs/Ascii.antt) | ASCII predicates, maximal digit, identifier continuation and space runs, CR, LF and CRLF widths |
+| [Tokens](specs/Tokens.antt) | Total raw tokenization, positive progress, contiguous nonempty spans covering the entire input exactly once, at most one body token per byte and one final empty EOF. Also Unicode line widths, merge marker recognition, comment line testing, significant-token bounds and the first matching JSX attribute quote |
+| [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
+| [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
+| [Greater](specs/Greater.antt) and [Operators](specs/Operators.antt) | Longest right-angle operator and bounds, precedence, right operand threshold and restrictions on continuing with `in`, `as` or `satisfies` |
+| [Parser contracts](src/parser.rt) | Checkpoint state and truncation, leaf and parent construction, EOF lookahead, retaining a pending lexical error on consumption, expectations, semicolon insertion and the depth-entry guard |
+| [Tree](specs/Tree.antt) | Raw parser success gives the final EOF and source-file construction. The total checker decides File, which constrains all node ranges, subtree indices, the final root and EOF positions, and local binary operand and operator layout. Every successful checked parse satisfies both properties |
+
+Four deliberately broken builds in isolated copies failed proof checking.
+Advancing two bytes in the ASCII name loop broke its invariant. Giving addition
+multiplicative precedence broke the rank contract. Accepting any nonempty tree
+in place of `check` broke `parse_checked`. Emitting a block at the root broke
+`file`'s return contract.
+
+**Open obligations.** Span coverage does not specify every token kind, decoding
+result or lexical error. The parser lacks a complete grammar relation, proofs
+of the mutually recursive productions, a parser termination proof, equivalence
+of acceptance and rejection, and general correctness of contextual rescans,
+diagnostics and tree construction. Structural checks alone permit trees that
+could never arise from the source. Rattle's compiler verdicts apply within its
+[trust and resource assumptions](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md),
+including possible stack exhaustion. The annotation inventory and the compiler
+verdicts cannot substitute for these missing specifications.
+
+## Optimized runs
+
+[bench.mjs](bench.mjs) checks the ordered manifest of path, bytes, raw token
+count and node count on every run. The same 353 original files total 4,545,128
+bytes, 341,524 tokens and 268,070 nodes. Both sides load the files before
+timing. Each of six rounds alternates which implementation goes first. Discard
+the first of eight repetitions per stage, take the best of seven, then the
+median of the six round results. Times below are milliseconds for the whole
+corpus on one logical CPU of a shared AMD Ryzen 5 3600.
+
+| Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 9.468 | 17.326 | 0.661 | 17.450 | 45.323 | 351.796 |
+| 2 | 13.796 | 23.064 | 0.794 | 23.201 | 58.842 | 478.724 |
+
+Parse and checked parse each include scanning. Check reuses built trees.
+The stage measurements are independent. Timing excludes dumps and the
+diagnostic comparison. Rattle materializes the raw token vector while the
+TypeScript scanner is consumed for a count. The native parser stores four
+integers per node and stops at the first error. The compiler constructs richer
+objects and supports recovery. The timing advantage applies to this workload
+and representation. Both implementations slowed as host load rose.
+
+The node projection omits field roles, decoded values, flags and attached
+JSDoc. Type checking, binding, subsequent diagnostics and recovery trees are
+outside the comparison. The recursion budget is 256 guarded entries. A concrete
+difference is 500 unary `!` operators followed by `x` and a newline. TypeScript
+accepts that file and this parser reports 2321 at byte 253.
