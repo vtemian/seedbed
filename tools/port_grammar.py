@@ -1,5 +1,7 @@
 import re
 
+import port_actions
+
 SPECS = ("Peg", "PegLemmas", "Grammar", "Phase1", "Actions", "Checks")
 MODULES = [f"Spec.{name}" for name in SPECS] + ["Proofs.Grammar"]
 PARSER = (
@@ -309,4 +311,6 @@ def grammar(lean):
     model = "\n".join(iso + proofs + ["", "end Iso", ""])
     reference = lean.parent / "rattle/reference"
     evaluator = (reference / "Evaluator.lean.in").read_text()
-    return result, "\n".join((model, evaluator))
+    original = (lean / "Spec/Actions.lean").read_text()
+    actions = port_actions.agreement(original, modules["Actions"], reference)
+    return result, "\n".join((model, evaluator, actions))

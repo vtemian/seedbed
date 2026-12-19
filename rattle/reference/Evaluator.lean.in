@@ -243,3 +243,73 @@ theorem filter_eq [DecidableEq R] (s : Spec.Seeds R V) (l : R) :
 end
 
 end Iso
+
+namespace Iso
+
+variable {V W R : Type} (f : V → W)
+
+structure Related (g : Spec.Grammar R V) (m : Grammar R W) : Prop where
+  body (r : R) : m.body r = PegIso.encode (g.body r)
+  leftRec (r : R) : m.leftRec r = g.leftRec r
+  leader (r : R) : m.leader r = g.leader r
+  action (src toks r p q t) : m.action src toks r p q (tree f t) = f (g.action src toks r p q t)
+
+variable {g : Spec.Grammar R V} {m : Grammar R W} (h : Related f g m)
+  (src : List Nat) (toks : List Spec.Tok)
+
+include h
+
+theorem rule_eq (x : Option (Spec.Res V)) (r : R) (p : Nat) :
+    (x.map (res f)).map (ruleRes m src toks r p) =
+      (x.map (Spec.ruleRes g src toks r p)).map (res f) := by
+  cases x with
+  | none => rfl
+  | some a =>
+    cases a with
+    | ok t q => simp only [Option.map_some, res, Spec.ruleRes, ruleRes, h.action, tree]
+    | _ => rfl
+
+variable [DecidableEq R]
+
+theorem run_eq (n : Nat) (s : Spec.Seeds R V) (p : Nat) (r : R) :
+    run m src toks n (seeds f s) p r = (Spec.run g src toks n s p r).map (res f) := by
+  induction n generalizing s p r with
+  | zero => rfl
+  | succ n ih =>
+    have step (kept : Spec.Seeds R V) :
+        (exec src toks (run m src toks n (seeds f kept)) (seeds f kept) (m.body r) p).map
+          (ruleRes m src toks r p) =
+          ((Spec.exec src toks (Spec.run g src toks n kept) kept (g.body r) p).map
+            (Spec.ruleRes g src toks r p)).map (res f) := by
+      have call := funext fun a => funext (ih kept a)
+      rw [call, h.body, exec_eq, rule_eq f h]
+    rw [run, Spec.run]
+    simp only [h.leader, h.leftRec]
+    cases g.leader r with
+    | none =>
+      cases g.leftRec r with
+      | false => exact step []
+      | true =>
+        simp only [↓reduceIte]
+        refine grow_eq f _ _ ?_ _ Spec.Res.fail p
+        exact fun x => step [(r, p, x)]
+    | some l =>
+      simp only [filter_eq]
+      cases g.leftRec r with
+      | false => exact step _
+      | true =>
+        simp only [↓reduceIte]
+        refine grow_eq f _ _ ?_ _ Spec.Res.fail p
+        exact fun x => step ((r, p, x) :: s.filter fun a => decide (a.1 = l))
+
+theorem parseRule_eq (n : Nat) (r : R) (p : Nat) :
+    parseRule m src toks n r p = (Spec.parseRule g src toks n r p).map (outcome f) := by
+  unfold parseRule Spec.parseRule
+  have heq := run_eq f h src toks n [] p r
+  change run m src toks n [] p r = _ at heq
+  rw [heq]
+  cases Spec.run g src toks n [] p r with
+  | none => rfl
+  | some a => exact congrArg some (outcome_eq f a)
+
+end Iso
