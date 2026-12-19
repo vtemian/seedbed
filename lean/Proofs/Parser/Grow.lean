@@ -213,7 +213,7 @@ theorem put_best {toks : alloc.vec.Vec token.Token}
     (hlr : (specRule m).leftRecursive = true) (hms : MemoSolid toks s.memo.val)
     (bf : MemoFits toks.val.length s.arena.nodes.val.length pos.val best) (bs : SeedOk (viewOf s) b best)
     (bso : Solid toks (memoRes best))
-    (e1 : s1.tokens = s.tokens) (e2 : s1.arena = s.arena)
+    (e1 : s1.tokens = s.tokens) (e2 : s1.arena = s.arena) (ep : s1.patterns = s.patterns)
     (hv : s1.memo.Valid) (hl : s1.memo.val.length = s.memo.val.length)
     (e3 : ∀ i (h : i < s1.memo.val.length) r, memoAt s1.memo.val[i] r =
       if i = pos.val ∧ r = m then best else memoAt (s.memo.val[i]'(hl ▸ h)) r) :
@@ -221,7 +221,8 @@ theorem put_best {toks : alloc.vec.Vec token.Token}
       MemoCorrect (specSrc src) (specToks toks) (addSeed seeds m pos.val b) (viewOf s1) s1.memo.val ∧
       MemoSolid toks s1.memo.val := by
   have ev : viewOf s1 = viewOf s := by simp only [viewOf, e2]
-  refine ⟨⟨e1.trans hg.1, fun i hi r => ?_, hv⟩, ⟨hl, by rw [ev]; exact View.Sub.refl _⟩, ?_,
+  refine ⟨⟨e1.trans hg.1, fun i hi r => ?_, hv⟩,
+    ⟨hl, by rw [ev]; exact View.Sub.refl _, PatternSafe.transfer e2 ep⟩, ?_,
     fun i hi r node q hq => ?_⟩
   · rw [e3 i hi r, e2]
     split
@@ -316,8 +317,8 @@ theorem grow_loop_step (toks : alloc.vec.Vec token.Token)
     obtain ⟨bf, bs, bh, bso, bfin, ble⟩ := hb.facts
     unfold grow_loop
     step with memo_put_exact s pos m best hg.2.2 (storable_of_fits (toks := toks) hm.1.1 bf)
-      as ⟨s1, e1, e2, hv, hl, e3⟩
-    obtain ⟨hg1, hw1, hm1, hms1⟩ := put_best hg hm hag hlr hms bf bs bso e1 e2 hv hl e3
+      as ⟨s1, e1, e2, ep, hv, hl, e3⟩
+    obtain ⟨hg1, hw1, hm1, hms1⟩ := put_best hg hm hag hlr hms bf bs bso e1 e2 ep hv hl e3
     step with stop_growth_spec s1 m pos bestEnd as ⟨stop, hstop⟩
     split
     · rename_i hs

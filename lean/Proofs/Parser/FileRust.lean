@@ -84,7 +84,7 @@ theorem start_parser_correct (tokens : Slice token.Token) (h32 : U32.max < Usize
     start_parser tokens ⦃ r => match r with
       | .Ok p => p.tokens.val = tokens.val.filter Significant ∧
           Spec.endsWithEndOfFile (specToks p.tokens) = true ∧ Good p.tokens p ∧ Room p.tokens ∧
-          p = ⟨p.tokens, emptyTree, p.memo⟩ ∧ AllUnknown p.memo.val ∧
+          p = ⟨p.tokens, emptyTree, p.memo, false⟩ ∧ AllUnknown p.memo.val ∧
           p.memo.val.length = p.tokens.val.length
       | .Err e => e = .TooLarge ∨ ((∃ o, e = .InvalidSyntax o) ∧
           Spec.endsWithEndOfFile ((tokens.val.map specTok).filter Spec.isSignificant) = false) ⦄ := by

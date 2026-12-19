@@ -88,12 +88,12 @@ theorem check_tokens_correct (source : Slice U8) (tokens : Slice token.Token) :
     simp only [WP.spec_ok]
     exact h4.congr (by tauto)
 
-theorem check_correct (h32 : U32.max < Usize.max) (source : Slice U8)
-    (tokens : Slice token.Token) (arena : tree.Tree) (ns : List Spec.Node)
-    (hm : Means (treeView arena) arena.root (.module ns)) :
-    check.check source tokens arena ⦃ r =>
+theorem check_parsed_correct (h32 : U32.max < Usize.max) (source : Slice U8)
+    (tokens : Slice token.Token) (arena : tree.Tree) (scan : Bool) (ns : List Spec.Node)
+    (hm : Means (treeView arena) arena.root (.module ns)) (hsafe : NoPatternsIfFalse arena scan) :
+    check.check_parsed source tokens arena scan ⦃ r =>
       CheckResult (Spec.check (specSrc source) (sigToks tokens) (.module ns) ≠ none) r ⦄ := by
-  unfold check.check
+  unfold check.check_parsed
   step with check_tokens_correct source tokens as ⟨r1, h1⟩
   unfold TokenBad at h1
   have hB := spec_check_ne (specSrc source) (sigToks tokens) (.module ns)
@@ -102,9 +102,24 @@ theorem check_correct (h32 : U32.max < Usize.max) (source : Slice U8)
   step with check_future_imports_correct h32 source arena ns hm as ⟨r5, h5⟩
   refine chain_step _ r5 h5 _ _ ?_ (fun e he hp => CheckResult.err (hB.2 (by tauto)) e he)
   intro n5
-  step with check_complex_parts_correct h32 source arena ns hm as ⟨r6, h6⟩
-  refine h6.congr ?_
-  rw [hB]
-  tauto
+  cases scan
+  · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    have n6 := no_complex_part source arena ns hm
+      (fun _ nd _ hi => hsafe rfl nd (List.mem_of_getElem? hi))
+    apply CheckResult.ok
+    rw [hB]
+    tauto
+  · simp only [↓reduceIte]
+    step with check_complex_parts_correct h32 source arena ns hm as ⟨r6, h6⟩
+    refine h6.congr ?_
+    rw [hB]
+    tauto
+
+theorem check_correct (h32 : U32.max < Usize.max) (source : Slice U8)
+    (tokens : Slice token.Token) (arena : tree.Tree) (ns : List Spec.Node)
+    (hm : Means (treeView arena) arena.root (.module ns)) :
+    check.check source tokens arena ⦃ r =>
+      CheckResult (Spec.check (specSrc source) (sigToks tokens) (.module ns) ≠ none) r ⦄ :=
+  check_parsed_correct h32 source tokens arena true ns hm (by simp [NoPatternsIfFalse])
 
 end seedbed_python.checkpass

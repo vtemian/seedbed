@@ -72,14 +72,15 @@ private theorem update_extra (m : MemoTable) (pos j k : Usize) (rule : Memoized)
 theorem memo_put_stored (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo)
     (hv : s.memo.Valid) :
     memo_put s pos rule e ⦃ s' => s'.tokens = s.tokens ∧ s'.arena = s.arena ∧
-      s'.memo.Valid ∧ ∃ hl : s'.memo.val.length = s.memo.val.length, ∀ i (h : i < s'.memo.val.length) r,
+      s'.patterns = s.patterns ∧ s'.memo.Valid ∧ ∃ hl : s'.memo.val.length = s.memo.val.length,
+      ∀ i (h : i < s'.memo.val.length) r,
         memoAt s'.memo.val[i] r =
           if i = pos.val ∧ r = rule then stored e else memoAt (s.memo.val[i]'(hl ▸ h)) r ⦄ := by
   unfold memo_put
   dsimp only
   split
   · apply (WP.spec_ok _).mpr
-    refine ⟨rfl, rfl, hv, rfl, fun i h r => ?_⟩
+    refine ⟨rfl, rfl, rfl, hv, rfl, fun i h r => ?_⟩
     rw [memo_length] at h
     have hne : ¬ (i = pos.val ∧ r = rule) := fun hc => by rw [hc.1] at h; scalar_tac
     rw [ite_eq_right hne]

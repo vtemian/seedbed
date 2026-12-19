@@ -93,7 +93,7 @@ theorem start_state (src : Slice U8)
     (hu : AllUnknown memo.val) (hv : memo.Valid)
     (h32 : U32.max < Usize.max) (hlen : tokens.val.length + 2 ≤ Usize.max)
     (h3 : 3 * tokens.val.length ≤ U32.max) :
-    let s : Parser := ⟨tokens, emptyTree, memo⟩
+    let s : Parser := ⟨tokens, emptyTree, memo, false⟩
     Good tokens s ∧ Room tokens ∧
       MemoCorrect (specSrc src) (specToks tokens) noSeeds (viewOf s) s.memo.val ∧
       MemoSolid tokens s.memo.val := by
@@ -141,10 +141,34 @@ theorem refusal_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (s : Pa
       step*
   | Break e => step*
 
+theorem parse_of_tracked (source : Slice U8) (tokens : Slice token.Token)
+    (P : core.result.Result tree.Tree error.ParseError → Prop)
+    (h : parse_tracked source tokens ⦃ r => match r with
+      | .Ok pair => P (.Ok pair.1)
+      | .Err e => P (.Err e) ⦄) :
+    parse source tokens ⦃ r => P r ⦄ := by
+  unfold parse
+  step with h as ⟨r, hr⟩
+  cases r with
+  | Ok pair =>
+    obtain ⟨t, scan⟩ := pair
+    step with core.result.Result.Insts.CoreOpsTry.branch_Ok.spec as ⟨cf, hcf⟩
+    subst hcf
+    change ok (core.result.Result.Ok t) ⦃ r => P r ⦄
+    simp only [WP.spec_ok]
+    exact hr
+  | Err e =>
+    step with core.result.Result.Insts.CoreOpsTry.branch_Err.spec as ⟨cf, hcf⟩
+    subst hcf
+    step with from_residual_spec as ⟨r', hr'⟩
+    subst hr'
+    exact hr
+
 theorem parse_returns (source : Slice U8) (tokens : Slice token.Token)
     (h32 : U32.max < Usize.max) (hlen : tokens.length + 2 ≤ Usize.max) :
     parse source tokens ⦃ r => ∀ t, r = .Ok t → t.root.val < t.nodes.val.length ⦄ := by
-  unfold parse
+  refine parse_of_tracked source tokens (fun r => ∀ t, r = .Ok t → t.root.val < t.nodes.val.length) ?_
+  unfold parse_tracked
   step with start_parser_spec tokens h32 hlen as ⟨r0, h0⟩
   step as ⟨cf, hcf⟩
   cases cf with

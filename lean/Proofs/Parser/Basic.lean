@@ -47,8 +47,19 @@ theorem View.Sub.trans {a b c : View} (h1 : a.Sub b) (h2 : b.Sub c) : a.Sub c :=
 theorem View.Sub.push (v : View) (n : tree.Node) : v.Sub (v.push n) :=
   ⟨List.prefix_append _ _, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _, List.prefix_refl _⟩
 
-def Grow (s s' : Parser) : Prop :=
-  s'.memo.val.length = s.memo.val.length ∧ (viewOf s).Sub (viewOf s')
+def NoPatternsIfFalse (t : tree.Tree) (patterns : Bool) : Prop :=
+  patterns = false → ∀ nd ∈ t.nodes.val, ∀ p, nd.kind ≠ .Pattern p
+
+def PatternSafe (s : Parser) : Prop := NoPatternsIfFalse s.arena s.patterns
+
+theorem PatternSafe.transfer {s s' : Parser} (ha : s'.arena = s.arena)
+    (hb : s'.patterns = s.patterns) : PatternSafe s → PatternSafe s' := by
+  simp only [PatternSafe, ha, hb, imp_self]
+
+structure Grow (s s' : Parser) : Prop where
+  length : s'.memo.val.length = s.memo.val.length
+  view : (viewOf s).Sub (viewOf s')
+  preserve : PatternSafe s → PatternSafe s'
 
 def HitOk (toks : alloc.vec.Vec token.Token) (pos : Usize) (s : Parser) :
     core.result.Result (Option (Hit tree.NodeId)) error.ParseError → Prop
@@ -67,10 +78,10 @@ def Post (toks : alloc.vec.Vec token.Token) (pos : Usize) (s : Parser)
     (out : core.result.Result (Option (Hit tree.NodeId)) error.ParseError × Parser) : Prop :=
   Good toks out.2 ∧ Grow s out.2 ∧ HitOk toks pos out.2 out.1
 
-theorem Grow.refl (s : Parser) : Grow s s := ⟨rfl, View.Sub.refl _⟩
+theorem Grow.refl (s : Parser) : Grow s s := ⟨rfl, View.Sub.refl _, id⟩
 
 theorem Grow.trans {s1 s2 s3 : Parser} (h1 : Grow s1 s2) (h2 : Grow s2 s3) : Grow s1 s3 :=
-  ⟨h2.1.trans h1.1, h1.2.trans h2.2⟩
+  ⟨h2.1.trans h1.1, h1.2.trans h2.2, fun h => h2.preserve (h1.preserve h)⟩
 
 theorem HitOk.mono {toks : alloc.vec.Vec token.Token} {pos : Usize} {s s' : Parser}
     {r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError}
@@ -321,8 +332,8 @@ theorem memo_put_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (pos : Usi
     (rule : Memoized) (e : Memo) (hg : Good toks s)
     (he : MemoFits toks.val.length s.arena.nodes.val.length pos.val e) :
     memo_put s pos rule e ⦃ s' => Good toks s' ∧ Grow s s' ∧ s'.arena = s.arena ⦄ := by
-  step with memo_put_stored s pos rule e hg.2.2 as ⟨s', ht, ha, hv, hl, hu⟩
-  refine ⟨⟨ht.trans hg.1, ?_, hv⟩, ⟨hl, ?_⟩, ha⟩
+  step with memo_put_stored s pos rule e hg.2.2 as ⟨s', ht, ha, hb, hv, hl, hu⟩
+  refine ⟨⟨ht.trans hg.1, ?_, hv⟩, ⟨hl, ?_, PatternSafe.transfer ha hb⟩, ha⟩
   · intro i hi r
     rw [hu i hi r, ha]
     split
@@ -393,19 +404,42 @@ theorem node_range_spec (s : Parser) (start e : Usize) : action.node_range s sta
   unfold action.node_range
   step*
 
+def patternMark (old : Bool) (k : tree.NodeKind) : Bool :=
+  match k with
+  | .Pattern _ => true
+  | _ => old
+
+theorem track_pattern_eq (old : Bool) (k : tree.NodeKind) :
+    action.track_pattern old k = ok (patternMark old k) := by
+  cases k <;> simp [action.track_pattern, patternMark]
+
+theorem patternMark_false {old : Bool} {k : tree.NodeKind} (h : patternMark old k = false) :
+    old = false ∧ ∀ p, k ≠ .Pattern p := by
+  cases k <;> simp_all [patternMark]
+
 theorem push_post (toks : alloc.vec.Vec token.Token) (s : Parser) (n : tree.Node) (hg : Good toks s)
     (r : core.result.Result tree.NodeId error.ParseError) (t' : tree.Tree)
     (h : (r = .Err .TooLarge ∧ t' = s.arena ∧ U32.max < s.arena.nodes.val.length) ∨
       ∃ id, r = .Ok id ∧ id.val = s.arena.nodes.val.length ∧ treeView t' = (treeView s.arena).push n) :
-    Good toks { s with arena := t' } ∧ Grow s { s with arena := t' } ∧
+    Good toks { s with arena := t', patterns := patternMark s.patterns n.kind } ∧
+      Grow s { s with arena := t', patterns := patternMark s.patterns n.kind } ∧
       ∀ id, r = .Ok id → id.val < t'.nodes.val.length := by
   rcases h with ⟨rfl, rfl, _⟩ | ⟨id, rfl, hid, hv⟩
-  · exact ⟨hg, Grow.refl s, fun id h => by cases h⟩
+  · refine ⟨hg, ⟨rfl, View.Sub.refl _, ?_⟩, fun id h => by cases h⟩
+    intro safe hfalse
+    exact safe (patternMark_false hfalse).1
   · have hn := treeView_nodes hv
-    refine ⟨Good.more hg rfl rfl (by simp [hn]), ⟨rfl, ?_⟩, ?_⟩
+    refine ⟨Good.more hg rfl rfl (by simp [hn]), ⟨rfl, ?_, ?_⟩, ?_⟩
     · show View.Sub (treeView s.arena) (treeView t')
       rw [hv]
       exact View.Sub.push _ _
+    · intro safe hfalse nd hnd
+      obtain ⟨hold, hnew⟩ := patternMark_false hfalse
+      change nd ∈ t'.nodes.val at hnd
+      rw [hn, List.mem_append, List.mem_singleton] at hnd
+      rcases hnd with hnd | rfl
+      · exact safe hold nd hnd
+      · exact hnew
     · intro id' h
       injection h with h
       subst h
@@ -418,6 +452,7 @@ theorem add_node_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (kind : tr
       ∀ id, r = .Ok id → id.val < s'.arena.nodes.val.length ⦄ := by
   unfold action.add_node
   step as ⟨range⟩
+  rw [track_pattern_eq, bind_ok]
   step with tree_push_spec s.arena _ hroom.1 as ⟨r, t', h⟩
   exact push_post toks s _ hg r t' h
 

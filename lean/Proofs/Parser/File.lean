@@ -47,11 +47,13 @@ theorem endsEof_of_spec (toks : alloc.vec.Vec token.Token)
       rw [← hl] at h
       simpa [specTok] using h
 
-theorem parse_file_correct (source : Slice U8)
+theorem parse_tracked_correct (source : Slice U8)
     (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
     (hlen : tokens.length + 2 ≤ Usize.max) :
-    parse source tokens ⦃ r => FileAgrees source tokens r ⦄ := by
-  unfold parse
+    parse_tracked source tokens ⦃ r => match r with
+      | .Ok pair => FileAgrees source tokens (.Ok pair.1) ∧ NoPatternsIfFalse pair.1 pair.2
+      | .Err e => FileAgrees source tokens (.Err e) ⦄ := by
+  unfold parse_tracked
   step with start_parser_correct tokens h32 hlen as ⟨r0, h0⟩
   step as ⟨cf, hcf⟩
   cases cf with
@@ -76,7 +78,7 @@ theorem parse_file_correct (source : Slice U8)
     have he := endsEof_of_spec v.tokens hc
     have hst := start_state source v.tokens v.memo hu hgood.2.2 h32 hroom.2.1 hroom.2.2
     obtain ⟨_, _, hmc, hms⟩ := hst
-    have hview : viewOf v = viewOf ⟨v.tokens, emptyTree, v.memo⟩ := congrArg viewOf hveq
+    have hview : viewOf v = viewOf ⟨v.tokens, emptyTree, v.memo, false⟩ := congrArg viewOf hveq
     rw [← hview] at hmc
     have hv : v.memo.val.length = v.tokens.val.length := hml
     have hpos : 0 < v.tokens.val.length := he.1
@@ -128,6 +130,10 @@ theorem parse_file_correct (source : Slice U8)
         subst hvn
         obtain ⟨ge1, ge2, ge3⟩ := g3
         obtain ⟨gf1, gf2, gf3⟩ := g4
+        have hsafe : PatternSafe v := by
+          rw [hveq]
+          simp [PatternSafe, NoPatternsIfFalse]
+        refine ⟨?_, g2.preserve hsafe⟩
         refine ⟨ns, hit.«end».val, ⟨n₀, fun n hn' => ?_⟩, hm, ge3, gf1, ?_, ?_⟩
         · rw [hfile]; exact hn n hn'
         · rw [← hsigspec]
@@ -170,6 +176,17 @@ theorem parse_file_correct (source : Slice U8)
       rw [h1]
       refine ⟨0, fun n _ => Or.inl ?_⟩
       simp [Spec.parseFile, hend]
+
+theorem parse_file_correct (source : Slice U8)
+    (tokens : Slice token.Token) (h32 : U32.max < Usize.max)
+    (hlen : tokens.length + 2 ≤ Usize.max) :
+    parse source tokens ⦃ r => FileAgrees source tokens r ⦄ := by
+  refine parse_of_tracked source tokens (FileAgrees source tokens) ?_
+  refine WP.spec_mono (parse_tracked_correct source tokens h32 hlen) ?_
+  intro r h
+  cases r with
+  | Ok _ => exact h.1
+  | Err _ => exact h
 
 theorem parse_file_no_too_deep (source : Slice U8)
     (tokens : Slice token.Token) (h32 : U32.max < Usize.max)

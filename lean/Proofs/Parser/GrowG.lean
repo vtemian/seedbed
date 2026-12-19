@@ -111,8 +111,8 @@ theorem grow_loop_stepW (toks : alloc.vec.Vec token.Token)
     obtain ⟨bf, bs, bh, bso, bfin, ble⟩ := hb.facts
     unfold grow_loop
     step with memo_put_exact s pos m best hg.2.2 (storable_of_fits (toks := toks) hm.1.1 bf)
-      as ⟨s1, e1, e2, hv, hl, e3⟩
-    obtain ⟨hg1, hw1, hm1, hms1⟩ := put_best hg hm hag hlr hms bf bs bso e1 e2 hv hl e3
+      as ⟨s1, e1, e2, ep, hv, hl, e3⟩
+    obtain ⟨hg1, hw1, hm1, hms1⟩ := put_best hg hm hag hlr hms bf bs bso e1 e2 ep hv hl e3
     step with stop_growth_spec s1 m pos bestEnd as ⟨stop, hstop⟩
     split
     · rename_i hs

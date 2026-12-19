@@ -214,6 +214,7 @@ theorem finish_range (toks : alloc.vec.Vec token.Token) (s : Parser) (kind : tre
   unfold action.finish action.add_node action.node_range
   step with start_offset_exact s pos hpl as ⟨a, ha⟩
   step with end_offset_range s pos e hlt (by rw [ht]; exact he) as ⟨c, hc1, hc⟩
+  rw [track_pattern_eq, bind_ok]
   step with tree_push_spec s.arena _ hr.1 as ⟨x, hp⟩
   obtain ⟨r, t'⟩ := x
   simp only [] at hp

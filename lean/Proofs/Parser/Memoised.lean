@@ -88,9 +88,9 @@ theorem memoized_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8) (M : M
       simp only []
       step with remember_exact s1 pos M val g1.2.2
         (storable_of_hit (toks := toks) (s := s1) (pos := pos) (found := val) hm.1.1 g3)
-        as ⟨r2, s2, k1, k2, k3, kv, k4, k5⟩
+        as ⟨r2, s2, k1, k2, k3, kpats, kv, k4, k5⟩
       obtain ⟨u1, u2, u3, u4⟩ := memo_update toks src seeds s1 s2 pos M val _ g1 g5 g7
-        g3 g4 hseed g6 k2 k3 kv k4 k5
+        g3 g4 hseed g6 k2 k3 kpats kv k4 k5
       subst k1
       refine ⟨u1, g2.trans u2, ?_, g4, u3, ?_, u4⟩
       · exact g3.mono u2

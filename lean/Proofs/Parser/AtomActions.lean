@@ -41,6 +41,7 @@ theorem push_constant_exact (toks : alloc.vec.Vec token.Token) (s : Parser) (lit
   unfold action.push_constant
   step with tree_push_spec s.arena _ hr.1 as ⟨r, t', hp⟩
   have hq := push_post toks s _ hg r t' hp
+  dsimp only [patternMark] at hq
   rcases hp with ⟨rfl, rfl, hgt⟩ | ⟨id, rfl, hid, hv⟩
   · step*
     all_goals first

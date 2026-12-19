@@ -30,7 +30,8 @@ theorem storable_of_hit {toks : alloc.vec.Vec token.Token} {s : Parser} {pos : U
 theorem memo_put_exact (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo)
     (hv : s.memo.Valid) (hs : Storable e) :
     memo_put s pos rule e ⦃ s' => s'.tokens = s.tokens ∧ s'.arena = s.arena ∧
-      s'.memo.Valid ∧ ∃ hl : s'.memo.val.length = s.memo.val.length, ∀ i (h : i < s'.memo.val.length) r,
+      s'.patterns = s.patterns ∧ s'.memo.Valid ∧ ∃ hl : s'.memo.val.length = s.memo.val.length,
+      ∀ i (h : i < s'.memo.val.length) r,
         memoAt s'.memo.val[i] r =
           if i = pos.val ∧ r = rule then e else memoAt (s.memo.val[i]'(hl ▸ h)) r ⦄ := by
   simpa only [stored_eq hs] using memo_put_stored s pos rule e hv
@@ -38,19 +39,20 @@ theorem memo_put_exact (s : Parser) (pos : Usize) (rule : Memoized) (e : Memo)
 theorem remember_exact (s : Parser) (pos : Usize) (rule : Memoized) (found : Option (Hit tree.NodeId))
     (hv : s.memo.Valid) (hs : Storable (entryOf found)) :
     remember s pos rule found ⦃ r s' => r = .Ok found ∧ s'.tokens = s.tokens ∧ s'.arena = s.arena ∧
-      s'.memo.Valid ∧ ∃ hl : s'.memo.val.length = s.memo.val.length, ∀ i (h : i < s'.memo.val.length) r,
+      s'.patterns = s.patterns ∧ s'.memo.Valid ∧ ∃ hl : s'.memo.val.length = s.memo.val.length,
+      ∀ i (h : i < s'.memo.val.length) r,
         memoAt s'.memo.val[i] r =
           if i = pos.val ∧ r = rule then entryOf found else memoAt (s.memo.val[i]'(hl ▸ h)) r ⦄ := by
   unfold remember
   cases found with
   | none =>
-    step with memo_put_exact s pos rule .NoMatch hv hs as ⟨s1, h1, h2, hv1, h3, h4⟩
+    step with memo_put_exact s pos rule .NoMatch hv hs as ⟨s1, h1, h2, hpats, hv1, h3, h4⟩
     step*
-    exact ⟨by simp_all, h1, h2, hv1, h3, h4⟩
+    exact ⟨by simp_all, h1, h2, hpats, hv1, h3, h4⟩
   | some hit =>
-    step with memo_put_exact s pos rule (.Matched hit.value hit.«end») hv hs as ⟨s1, h1, h2, hv1, h3, h4⟩
+    step with memo_put_exact s pos rule (.Matched hit.value hit.«end») hv hs as ⟨s1, h1, h2, hpats, hv1, h3, h4⟩
     step*
-    exact ⟨by simp_all, h1, h2, hv1, h3, h4⟩
+    exact ⟨by simp_all, h1, h2, hpats, hv1, h3, h4⟩
 
 theorem memo_update (toks : alloc.vec.Vec token.Token)
     (src : Slice U8) (seeds : Seeds) (s s' : Parser) (pos : Usize) (rule : Memoized)
@@ -59,15 +61,17 @@ theorem memo_update (toks : alloc.vec.Vec token.Token)
     (hms : MemoSolid toks s.memo.val) (hf : HitOk toks pos s (.Ok found)) (hsol : Solid toks (.Ok found))
     (hseed : seeds rule pos.val = none)
     (ha : Agrees (specSrc src) (specToks toks) (specRule rule) pos.val fuel (viewOf s) (.Ok found))
-    (e1 : s'.tokens = s.tokens) (e2 : s'.arena = s.arena)
+    (e1 : s'.tokens = s.tokens) (e2 : s'.arena = s.arena) (ep : s'.patterns = s.patterns)
     (hv : s'.memo.Valid) (hl : s'.memo.val.length = s.memo.val.length)
     (e3 : ∀ i (h : i < s'.memo.val.length) r, memoAt s'.memo.val[i] r =
       if i = pos.val ∧ r = rule then entryOf found else memoAt (s.memo.val[i]'(hl ▸ h)) r) :
     Good toks s' ∧ Grow s s' ∧
       MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s') s'.memo.val ∧
       MemoSolid toks s'.memo.val := by
-  refine ⟨⟨e1.trans hg.1, fun i hi r => ?_, hv⟩, ⟨hl, by rw [show viewOf s' = viewOf s by simp only [viewOf, e2]]; exact View.Sub.refl _⟩, ⟨hm.1, fun i hi r => ?_⟩,
-    fun i hi r node e he => ?_⟩
+  have ev : viewOf s' = viewOf s := by simp only [viewOf, e2]
+  refine ⟨⟨e1.trans hg.1, fun i hi r => ?_, hv⟩,
+    ⟨hl, by rw [ev]; exact View.Sub.refl _, PatternSafe.transfer e2 ep⟩,
+    ⟨hm.1, fun i hi r => ?_⟩, fun i hi r node e he => ?_⟩
   · rw [e3 i hi r, e2]
     split
     · rename_i hc
@@ -77,7 +81,7 @@ theorem memo_update (toks : alloc.vec.Vec token.Token)
       | some hit => exact ⟨hf.2.2, hf.1, hf.2.1⟩
     · exact hg.2.1 i _ r
   · have e := e3 i hi r
-    rw [show viewOf s' = viewOf s by simp only [viewOf, e2]]
+    rw [ev]
     by_cases hc : i = pos.val ∧ r = rule
     · obtain ⟨h1, h2⟩ := hc
       subst h1 h2

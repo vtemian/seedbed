@@ -88,8 +88,8 @@ source bytes -> tokenize -> token list -> parse -> tree -> check
 - `parse(source, tokens) -> Result<Tree, ParseError>` walks the token list by index and never
   calls back into the tokenizer.
 - `check(source, tokens, tree) -> Result<(), ParseError>` runs after `parse` and refuses what CPython
-  refuses inside its actions (Check pass). `parse_checked(source, tokens)` is `parse` then `check`;
-  `parse` is unchanged, so every theorem about it stays as it was.
+  refuses inside its actions (Check pass). `parse_checked(source, tokens)` combines both stages
+  so that the parser can tell the checker when the tree has no patterns.
 - Valid Python only: the first error is returned as a value. Differs from ruff, which recovers
   from errors and re-lexes. There is no recovery context, no re-lexing and no partial tree.
 - Files, threads, caching and the command line live in other crates, outside the verified core.
@@ -464,7 +464,7 @@ belong to a later file of the table).
 ### Check pass
 
 `crates/seedbed_python/src/check.rs` holds `check(source,
-tokens, tree)` and `parse_checked(source, tokens)`, which is `parse` followed by `check` with the
+tokens, tree)` and `parse_checked(source, tokens)`, which parses and checks with the
 tokens passed unfiltered (`check` skips `Comment`, `NonLogicalNewline` and `ByteOrderMark` itself,
 as `significant_tokens` does). Both are exported from `lib.rs`; `examples/tree.rs` calls
 `parse_checked`, so `make ast` and `make corpus-ast` exercise the pass. An error is
@@ -478,6 +478,10 @@ The first four checks share a single walk over the tokens in `check_stream`. If 
 and byte offset as before. `CheckStream.lean` proves that success implies all four
 individual checks succeed. The last check skips the reachability walk when the arena
 contains no pattern nodes. `CheckComplexMain.lean` proves that this case is safe.
+The public `check` inspects the supplied tree for patterns. In `parse_checked` the parser
+records a flag as it appends nodes, so the common case needs no scan. The flag stays
+private to this parse. `Grow.preserve` maintains the invariant that a false flag implies
+the absence of pattern nodes, including in speculative parts of the arena.
 
 The six checks in error priority order are as follows.
 

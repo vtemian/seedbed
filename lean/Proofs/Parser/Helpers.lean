@@ -213,8 +213,10 @@ theorem push_cmp_operators_spec (t : tree.Tree) (items : Slice tree.CmpOperator)
 
 theorem list_post (toks : alloc.vec.Vec token.Token) (s : Parser) (hg : Good toks s) (t' : tree.Tree)
     (hs : (treeView s.arena).Sub (treeView t')) (hn : t'.nodes = s.arena.nodes) :
-    Good toks { s with arena := t' } ∧ Grow s { s with arena := t' } ∧ ({ s with arena := t' } : Parser).memo = s.memo :=
-  ⟨Good.more hg rfl rfl (by rw [hn]), ⟨rfl, hs⟩, rfl⟩
+    Good toks { s with arena := t' } ∧ Grow s { s with arena := t' } ∧ ({ s with arena := t' } : Parser).memo = s.memo := by
+  refine ⟨Good.more hg rfl rfl (by rw [hn]), ⟨rfl, hs, ?_⟩, rfl⟩
+  intro safe
+  simpa only [PatternSafe, NoPatternsIfFalse, hn] using safe
 
 @[step]
 theorem add_list_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (items : Slice tree.NodeId)
@@ -284,6 +286,7 @@ theorem push_constant_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (valu
   unfold action.push_constant
   step with tree_push_spec s.arena _ hr.1 as ⟨r, t', h⟩
   have hq := push_post toks s _ hg r t' h
+  dsimp only [patternMark] at hq
   step*
   all_goals close_side
 

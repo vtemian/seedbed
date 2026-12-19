@@ -2,7 +2,7 @@ use alloc::vec::Vec;
 
 use crate::error::ParseError;
 use crate::parser::action::widen;
-use crate::parser::parse;
+use crate::parser::parse_tracked;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
 use crate::tree::{
@@ -78,15 +78,28 @@ enum Digits {
 }
 
 pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
-    let arena = parse(source, tokens)?;
-    check(source, tokens, &arena)?;
+    let (arena, scan) = parse_tracked(source, tokens)?;
+    check_parsed(source, tokens, &arena, scan)?;
     Ok(arena)
 }
 
 pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError> {
+    check_parsed(source, tokens, arena, true)
+}
+
+fn check_parsed(
+    source: &[u8],
+    tokens: &[Token],
+    arena: &Tree,
+    scan: bool,
+) -> Result<(), ParseError> {
     check_tokens(source, tokens)?;
     check_future_imports(source, arena)?;
-    check_complex_parts(source, arena)
+    if scan {
+        check_complex_parts(source, arena)
+    } else {
+        Ok(())
+    }
 }
 
 fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
@@ -1433,6 +1446,29 @@ mod tests {
         assert!(!refused(
             "from __future__ import annotations\n'b'\nfrom __future__ import nope\n"
         ));
+    }
+
+    #[test]
+    fn checked_parse_tracks_patterns_without_trusting_caller_trees() {
+        for (text, patterns, valid) in [
+            ("match = case + 1", false, true),
+            ("match x:\n    case [a, b]: pass", true, true),
+            ("match x:\n    case 1 + 2j: pass", true, true),
+            ("match x:\n    case 1 + 2: pass", true, false),
+            ("match x:\n    case {1j + 1j: v}: pass", true, false),
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok((tree, scan)) = super::parse_tracked(source, &tokens) else {
+                panic!("parse error for {text}");
+            };
+            assert_eq!(scan, patterns, "{text}");
+            assert_eq!(super::has_pattern(&tree), scan, "{text}");
+            assert_eq!(check(source, &tokens, &tree).is_ok(), valid, "{text}");
+            assert_eq!(accepted(text), valid, "{text}");
+        }
     }
 
     #[test]

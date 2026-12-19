@@ -34,13 +34,14 @@ theorem parse_checked_correct (source : Slice U8)
     (hlen : tokens.length + 2 ≤ Usize.max) :
     check.parse_checked source tokens ⦃ r => CheckedAgrees source tokens r ⦄ := by
   unfold check.parse_checked
-  step with parse_file_correct source tokens h32 hlen as ⟨r0, h0⟩
+  step with parse_tracked_correct source tokens h32 hlen as ⟨r0, h0⟩
   cases r0 with
-  | Ok t =>
-    obtain ⟨ns, e, hp, hm, hr, he0, he1, he2⟩ := h0
+  | Ok pair =>
+    obtain ⟨t, scan⟩ := pair
+    obtain ⟨⟨ns, e, hp, hm, hr, he0, he1, he2⟩, hsafe⟩ := h0
     step with core.result.Result.Insts.CoreOpsTry.branch_Ok.spec as ⟨cf, hcf⟩
     subst hcf
-    step with check_correct h32 source tokens t ns hm as ⟨r1, h1⟩
+    step with check_parsed_correct h32 source tokens t scan ns hm hsafe as ⟨r1, h1⟩
     cases r1 with
     | Ok u =>
       cases u

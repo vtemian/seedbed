@@ -74,6 +74,7 @@ theorem add_node_next (toks : alloc.vec.Vec token.Token) (s : Parser) (kind : tr
   unfold action.add_node action.node_range
   step with start_offset_exact s pos h as ⟨a, ha⟩
   step with end_offset_next s pos e h he as ⟨c, hc⟩
+  rw [track_pattern_eq, bind_ok]
   step with tree_push_spec s.arena _ hr.1 as ⟨r, t', hp⟩
   have hq := push_post toks s _ hg r t' hp
   rcases hp with ⟨rfl, rfl, hgt⟩ | ⟨id, rfl, hid, hv⟩

@@ -30,6 +30,7 @@ struct Parser {
     tokens: Vec<Token>,
     arena: Tree,
     memo: MemoTable,
+    patterns: bool,
 }
 
 struct Hit<T> {
@@ -169,17 +170,23 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
             root: NodeId(0),
         },
         memo,
+        patterns: false,
     })
 }
 
 pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
+    let (tree, _) = parse_tracked(source, tokens)?;
+    Ok(tree)
+}
+
+pub(crate) fn parse_tracked(source: &[u8], tokens: &[Token]) -> Result<(Tree, bool), ParseError> {
     let mut state = start_parser(tokens)?;
     let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
     match found {
         Some(hit) => {
             let mut arena = state.arena;
             arena.root = hit.value;
-            Ok(arena)
+            Ok((arena, state.patterns))
         }
         None => Err(refusal(source, &mut state)?),
     }

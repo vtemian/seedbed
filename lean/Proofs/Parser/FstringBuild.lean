@@ -24,6 +24,7 @@ theorem add_node_range_exact (toks : alloc.vec.Vec token.Token) (s : Parser) (ki
   unfold action.add_node action.node_range
   step with start_offset_exact s pos hpl as ⟨a, ha⟩
   step with end_offset_range s pos e hlt (by rw [ht]; exact he) as ⟨c, hc1, hc⟩
+  rw [track_pattern_eq, bind_ok]
   step with tree_push_spec s.arena _ hr.1 as ⟨r, t', hp⟩
   have hq := push_post toks s _ hg r t' hp
   rcases hp with ⟨rfl, rfl, hgt⟩ | ⟨id, rfl, hid, hv⟩
@@ -41,6 +42,7 @@ theorem add_with_range_exact (toks : alloc.vec.Vec token.Token) (s : Parser) (ki
       ((r = .Err .TooLarge ∧ (viewOf s').Big) ∨ ∃ id, r = .Ok id ∧
         id.val = s.arena.nodes.val.length ∧ viewOf s' = (viewOf s).push ⟨kind, range⟩) ⦄ := by
   unfold action.add_with_range
+  rw [track_pattern_eq, bind_ok]
   step with tree_push_spec s.arena _ hr.1 as ⟨r, t', hp⟩
   have hq := push_post toks s _ hg r t' hp
   rcases hp with ⟨rfl, rfl, hgt⟩ | ⟨id, rfl, hid, hv⟩

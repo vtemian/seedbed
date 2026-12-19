@@ -18,6 +18,10 @@ pub(super) fn node_range(state: &Parser, start: usize, end: usize) -> TextRange 
     }
 }
 
+fn track_pattern(old: bool, kind: &NodeKind) -> bool {
+    matches!(kind, NodeKind::Pattern(_)) || old
+}
+
 pub(super) fn add_node(
     state: &mut Parser,
     kind: NodeKind,
@@ -25,6 +29,7 @@ pub(super) fn add_node(
     end: usize,
 ) -> Result<NodeId, ParseError> {
     let range = node_range(state, start, end);
+    state.patterns = track_pattern(state.patterns, &kind);
     state.arena.push(Node { kind, range })
 }
 
@@ -134,6 +139,7 @@ pub(super) fn finish_solid(
         start: start_offset(state, start),
         end: last_solid_end(state, end, start),
     };
+    state.patterns = track_pattern(state.patterns, &kind);
     let node = state.arena.push(Node { kind, range })?;
     matched(node, end)
 }
@@ -238,6 +244,7 @@ pub(super) fn add_with_range(
     kind: NodeKind,
     range: TextRange,
 ) -> Result<NodeId, ParseError> {
+    state.patterns = track_pattern(state.patterns, &kind);
     state.arena.push(Node { kind, range })
 }
 

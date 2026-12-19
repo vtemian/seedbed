@@ -72,6 +72,7 @@ theorem finish_solid_range (toks : alloc.vec.Vec token.Token) (s : Parser) (kind
   unfold action.finish_solid
   step with start_offset_val s pos as ⟨a, ha⟩
   step with last_solid_end_exact s e pos as ⟨c, hc⟩
+  rw [track_pattern_eq, bind_ok]
   step with tree_push_spec s.arena _ hr.1 as ⟨r, t', hp⟩
   have hq := push_post toks s _ hg r t' hp
   rcases hp with ⟨rfl, rfl, hgt⟩ | ⟨id, rfl, hid, hv⟩

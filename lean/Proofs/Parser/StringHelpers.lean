@@ -592,6 +592,7 @@ theorem add_with_range_spec (toks : alloc.vec.Vec token.Token) (s : Parser) (kin
     action.add_with_range s kind range ⦃ r s' => Good toks s' ∧ Grow s s' ∧
       ∀ id, r = .Ok id → id.val < s'.arena.nodes.val.length ⦄ := by
   unfold action.add_with_range
+  rw [track_pattern_eq, bind_ok]
   step with tree_push_spec s.arena _ hr.1 as ⟨r, t', h⟩
   exact push_post toks s _ hg r t' h
 
