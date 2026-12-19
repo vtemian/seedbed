@@ -15,6 +15,78 @@ def shared(original, specialized):
     return specialized
 
 
+INPUTS = {
+    "PTree Value": ("Spec.PTree Spec.Value", "tree value"),
+    "List (PTree Value)": ("List (Spec.PTree Spec.Value)", "List.map (tree value)"),
+    "Node": ("Spec.Node", "encode"),
+    "List (Option Node)": ("List (Option Spec.Node)", "List.map (Option.map encode)"),
+}
+PAIR = "Prod.map encode (Option.map encode)"
+OUTPUTS = {
+    "Value": "value",
+    "Option Node": "Option.map encode",
+    "List Node": "List.map encode",
+    "List (Option Node)": "List.map (Option.map encode)",
+    "Option (Option Node)": "Option.map (Option.map encode)",
+    "Option (List Node)": "Option.map (List.map encode)",
+    "Option (Node × Option Node)": f"Option.map ({PAIR})",
+    "List (Node × Option Node)": f"List.map ({PAIR})",
+    "Option Node × List (Node × Option Node) × Option Node":
+        f"Prod.map (Option.map encode) (Prod.map (List.map ({PAIR})) (Option.map encode))",
+    "Option (List Node × List Node)": "Option.map (Prod.map (List.map encode) (List.map encode))",
+}
+
+
+def automatic(name, source, known):
+    header, *cases = source.split("\n  | ")
+    signature = re.fullmatch(r"def \S+((?: \([^()]+\))*) : (.+?) → (.*)", " ".join(header.split()))
+    if not signature or not cases:
+        raise ValueError(f"unrecognized action {name}")
+    params, arg, result = signature.groups()
+    args = "".join(" " + a for a in re.findall(r"\((\w+) :", params))
+    old, convert = INPUTS[arg]
+    rhs = f"Spec.{name}{args} x"
+    if result in OUTPUTS:
+        rhs = f"{OUTPUTS[result]} ({rhs})"
+    recursive = re.search(rf"\b{name}\b", source[len(header):])
+    tactic = "fun_induction" if recursive else "fun_cases"
+    lines = [
+        f"theorem {name}_eq{params} (x : {old}) :",
+        f"    {name}{args} ({convert} x) = {rhs} := by",
+        f"  {tactic} Spec.{name}{args} x",
+    ]
+    used = set(re.findall(r"[\w.']+", source))
+    rules = [("← " if n in ("argumentsNode", "keywordArgs") else "") + n + "_eq"
+             for n in known if n in used]
+    if name in ("lambdefAction", "paramsOf"):
+        rules.extend(("extra_iso", "encodeList", "encodeOpts", "encodeOpt"))
+    if name in ("globalStmtAction", "nonlocalStmtAction"):
+        rules.append("List.length_map")
+    if name == "augassignAction":
+        rules.append("augassignOperators_eq")
+    for number, case in enumerate(cases, 1):
+        count = max(1, len(re.findall(r"^    \| ", case, re.M)))
+        lines.extend([f"  · isoBranch {name}.eq_{number} [{', '.join(rules)}]"] * count)
+    return "\n".join(lines)
+
+
+def helpers(source, reference):
+    manual = {}
+    text = (reference / "ActionCases.lean.in").read_text()
+    for block in re.split(r"(?m)(?=^theorem )", text):
+        if block.strip():
+            manual[block.split()[1].removesuffix("_eq")] = block.strip()
+    proofs = {}
+    for block in re.split(r"\n(?=def |structure )", source):
+        if not block.startswith("def "):
+            continue
+        name = block.split()[1]
+        if name in ("after", "augassignOperators"):
+            continue
+        proofs[name] = manual.get(name) or automatic(name, block, proofs)
+    return "\n\n".join(proofs.values())
+
+
 def agreement(original, specialized, reference):
     source = shared(original, specialized)
     declarations = source[source.index("@[match_pattern] abbrev NodeList.ofList"):
@@ -26,4 +98,9 @@ def agreement(original, specialized, reference):
         declarations, grammar, parse, "end Iso", "",
     ))
     values = (reference / "ActionValue.lean.in").read_text()
-    return "\n".join((model, values))
+    source = source[source.index("def nodesOf"):source.index("def spineAction")]
+    source = source[:source.index("def nodeValues")] + source[source.index("def pairOf"):]
+    cases = helpers(source, reference)
+    return "\n".join((
+        model, values, "namespace Iso", "open Spec (Tok Rule)", "open NodeIso", cases, "end Iso", "",
+    ))

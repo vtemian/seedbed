@@ -1,0 +1,132 @@
+theorem expressionsAction_eq (sp : Span) (x : Spec.PTree Spec.Value) :
+    expressionsAction sp (tree value x) = value (Spec.expressionsAction sp x) :=
+  starExpressionsAction_eq sp x
+
+theorem comparePairAction_eq (op : CmpOperator) (n : Nat) (x : Spec.PTree Spec.Value) :
+    comparePairAction op n (tree value x) = value (Spec.comparePairAction op n x) := by
+  fun_cases Spec.comparePairAction op n x
+  · isoBranch comparePairAction.eq_1 []
+  · isoBranch comparePairAction.eq_2 []
+  · isoBranch comparePairAction.eq_3 []
+
+theorem keywordArgs_eq (ns : List Spec.Node) :
+    keywordArgs (ns.map encode) = value (Spec.keywordArgs ns) := by
+  have a : isStarred ∘ encode = Spec.isStarred := funext isStarred_eq
+  have b : isKeyword ∘ encode = Spec.isKeyword := funext isKeyword_eq
+  simp only [keywordArgs, Spec.keywordArgs, value, List.filter_map, a, b]
+
+theorem namesOf_eq (ps : List (Spec.Node × Option Spec.Node)) :
+    namesOf (ps.map (Prod.map encode (Option.map encode))) = (Spec.namesOf ps).map encode := by
+  simp only [namesOf, Spec.namesOf, List.map_map]
+  rfl
+
+theorem defaultsOf_eq (ps : List (Spec.Node × Option Spec.Node)) :
+    defaultsOf (ps.map (Prod.map encode (Option.map encode))) = (Spec.defaultsOf ps).map encode := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih =>
+    rcases p with ⟨a, b⟩
+    cases b <;> simp [defaultsOf, Spec.defaultsOf] at ih ⊢ <;> exact ih
+
+theorem argumentsNode_eq (sp a b c d e t) :
+    argumentsNode sp (a.map encode) (b.map encode) (c.map (Prod.map encode (Option.map encode)))
+      (d.map encode) (e.map (Prod.map encode (Option.map encode))) (tree value t) =
+      encode (Spec.argumentsNode sp a b c d e t) := by
+  simp only [argumentsNode, Spec.argumentsNode, starParts_eq, Prod.map, namesOf_eq, defaultsOf_eq,
+    encode, nodeList_eq, nodeOpts_eq, nodeOpt_eq, List.map_append, List.map_map]
+  rfl
+
+theorem singleSubscriptAttributeTargetAction_eq (toks sp x) :
+    singleSubscriptAttributeTargetAction toks sp (tree value x) =
+      value (Spec.singleSubscriptAttributeTargetAction toks sp x) :=
+  attributeSubscriptAction_eq toks sp .Store x
+
+theorem orPatternAction_eq (sp : Span) (x : Spec.PTree Spec.Value) :
+    orPatternAction sp (tree value x) = value (Spec.orPatternAction sp x) := by
+  fun_cases Spec.orPatternAction sp x
+  · isoBranch orPatternAction.eq_1 [nodesOf_eq]
+  · isoBranch orPatternAction.eq_1 [nodesOf_eq]
+    rename_i xs h
+    cases e : Spec.nodesOf xs with
+    | nil => rfl
+    | cons a rest =>
+      cases rest with
+      | nil => exact False.elim (h a e)
+      | cons => rfl
+  · isoBranch orPatternAction.eq_2 []
+
+theorem keywordNames_eq (x : List (Option Spec.Node)) :
+    keywordNames (x.map (Option.map encode)) = Spec.keywordNames x := by
+  fun_induction Spec.keywordNames x
+  · isoBranch keywordNames.eq_1 []
+  · isoBranch keywordNames.eq_2 []
+  · rename_i x xs h ih
+    rw [List.map_cons, keywordNames.eq_3]
+    · exact ih
+    · intro c s h'
+      cases x with
+      | none => contradiction
+      | some x =>
+        have e := Option.some.inj h'
+        apply h c s
+        rw [(eq_node x _).mp e]
+        rfl
+
+theorem restIndex_eq (x : Spec.PTree Spec.Value) (r : Nat) :
+    restIndex (tree value x) r = Spec.restIndex x r := by
+  fun_cases Spec.restIndex x r
+  · isoBranch restIndex.eq_1 []
+  · isoBranch restIndex.eq_2 []
+
+theorem tryStmtAction_eq (sp : Span) (x : Spec.PTree Spec.Value) :
+    tryStmtAction sp (tree value x) = value (Spec.tryStmtAction sp x) := by
+  fun_cases Spec.tryStmtAction sp x
+  · isoBranch tryStmtAction.eq_1 []
+  · isoBranch tryStmtAction.eq_2 [orelseOf_eq, nodesOf_eq]
+  · isoBranch tryStmtAction.eq_2 [orelseOf_eq, nodesOf_eq]
+    rename_i o f h
+    cases e : Spec.orelseOf o <;> cases g : Spec.orelseOf f <;> try rfl
+    exact False.elim (h _ _ e g)
+  · isoBranch tryStmtAction.eq_3 [orelseOf_eq, nodesOf_eq]
+  · isoBranch tryStmtAction.eq_3 [orelseOf_eq, nodesOf_eq]
+    rename_i o f h
+    cases e : Spec.orelseOf o <;> cases g : Spec.orelseOf f <;> try rfl
+    exact False.elim (h _ _ e g)
+  · isoBranch tryStmtAction.eq_4 []
+
+theorem functionDefRawAction_eq (toks sp x) :
+    functionDefRawAction toks sp (tree value x) = value (Spec.functionDefRawAction toks sp x) := by
+  fun_cases Spec.functionDefRawAction toks sp x
+  · isoBranch functionDefRawAction.eq_1 [orelseOf_eq, paramsOf_eq, returnsOf_eq]
+  · isoBranch functionDefRawAction.eq_1 [orelseOf_eq, paramsOf_eq, returnsOf_eq]
+    rename_i tp l ps _i rt _j _u _b h
+    cases e : Spec.orelseOf tp <;> cases g : Spec.paramsOf toks l ps <;>
+      cases k : Spec.returnsOf rt <;> try rfl
+    exact False.elim (h _ _ _ e g k)
+  · isoBranch functionDefRawAction.eq_2 [orelseOf_eq, paramsOf_eq, returnsOf_eq]
+  · isoBranch functionDefRawAction.eq_2 [orelseOf_eq, paramsOf_eq, returnsOf_eq]
+    rename_i tp l ps _i rt _j _u _b h
+    cases e : Spec.orelseOf tp <;> cases g : Spec.paramsOf toks l ps <;>
+      cases k : Spec.returnsOf rt <;> try rfl
+    exact False.elim (h _ _ _ e g k)
+  · isoBranch functionDefRawAction.eq_3 []
+
+theorem classDefRawAction_eq (toks sp x) :
+    classDefRawAction toks sp (tree value x) = value (Spec.classDefRawAction toks sp x) := by
+  fun_cases Spec.classDefRawAction toks sp x
+  · isoBranch classDefRawAction.eq_1 [orelseOf_eq, classArgumentsOf_eq]
+  · isoBranch classDefRawAction.eq_1 [orelseOf_eq, classArgumentsOf_eq]
+    rename_i tp g _i _b h
+    cases e : Spec.orelseOf tp <;> cases u : Spec.classArgumentsOf g <;> try rfl
+    rename_i t pair
+    rcases pair with ⟨bs, ks⟩
+    exact False.elim (h t bs ks e u)
+  · isoBranch classDefRawAction.eq_2 []
+
+theorem withDecorators_eq (ds : List Spec.Node) (x : Spec.Node) :
+    withDecorators (ds.map encode) (encode x) = value (Spec.withDecorators ds x) := by
+  fun_cases Spec.withDecorators ds x
+  · isoBranch withDecorators.eq_1 [NodeList.decode_encode, NodeOpt.decode_encode]
+  · isoBranch withDecorators.eq_2 [NodeList.decode_encode, NodeOpt.decode_encode]
+  · isoBranch withDecorators.eq_3 [NodeList.decode_encode, NodeOpt.decode_encode]
+  · isoBranch withDecorators.eq_4 []

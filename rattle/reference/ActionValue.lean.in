@@ -181,4 +181,16 @@ theorem extra_iso (toks p q) : extra toks p q = Spec.extra toks p q := by
 
 theorem augassignOperators_eq : augassignOperators = Spec.augassignOperators := rfl
 
+macro "pullIso" : tactic => `(tactic|
+  (intros
+   try simp only [eq_tree, eq_trees, eq_opt, eq_value, eq_node, untree, untrees, unopt, back, decode] at *
+   solve_by_elim))
+
+macro "isoBranch" rule:ident "[" refs:Lean.Parser.Tactic.simpLemma,* "]" : tactic => `(tactic|
+  (try simp only [tree, trees, optTree, value.eq_1, value.eq_2, value.eq_3, value.eq_4,
+     value.eq_5, value.eq_6, value.eq_7, value.eq_8, value.eq_9, value.eq_10, value.eq_11,
+     encode, Option.map_some, Option.map_none, List.map_nil, List.map_cons, nodeList_eq,
+     nodeOpt_eq, nodeOpts_eq, trees_list, List.map_append]
+   rw [$rule:ident] <;> first | rfl | pullIso | (simp only [*, List.map_append, trees_list, $refs,*]; try rfl)))
+
 end Iso
