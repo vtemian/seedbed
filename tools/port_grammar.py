@@ -278,6 +278,7 @@ def grammar(lean):
         "ExprContext",
     ):
         iso.append(f"abbrev {sym} := Spec.{sym}")
+    proofs = []
     for name, param in (("Peg", "R"), ("PTree", "V"), ("Node", "")):
         module = "Actions" if name == "Node" else "Peg"
         source, data, families = specialize(modules[module], name, param)
@@ -288,11 +289,12 @@ def grammar(lean):
             cases = ("list", "ext", "functionDef", "asyncFunctionDef", "classDef")
             modules["Actions"] = patterns(actions, {c: raw[c] for c in cases})
             modules["Checks"] = checks(modules["Checks"], raw)
-        iso.extend(["", data, "", f"namespace {name}Iso", ""])
+            proofs.extend(["", data])
+        proofs.extend(["", f"namespace {name}Iso", ""])
         for theorem in (False, True):
             for reverse in (False, True):
-                iso.append(conversion(name, param, families, reverse, theorem))
-        iso.append(f"end {name}Iso")
+                proofs.append(conversion(name, param, families, reverse, theorem))
+        proofs.append(f"end {name}Iso")
     modules["PegLemmas"] = peg_cases(modules["PegLemmas"])
     decls, bodies = modules["Peg"].split("def Peg.never")
     modules["Peg"] = decls + "def Peg.never" + peg_cases(bodies)
@@ -300,4 +302,11 @@ def grammar(lean):
     result["Proofs.Grammar"] = peg_cases((lean / "Proofs/Grammar.lean").read_text())
     for name in PARSER:
         result[f"Proofs.Parser.{name}"] = parser_proof(lean, name)
-    return result, "\n".join(iso + ["", "end Iso", ""])
+    peg, rules = modules["Peg"], modules["Grammar"]
+    semantics = peg[peg.index("mutual\n\ninductive Peg"):peg.index("end Spec")]
+    grammar_rules = rules[rules.index("namespace Body"):rules.index("def Rule.memoised")]
+    iso.extend(["", "open Spec (Tok Rule)", "", semantics, grammar_rules])
+    model = "\n".join(iso + proofs + ["", "end Iso", ""])
+    reference = lean.parent / "rattle/reference"
+    evaluator = (reference / "Evaluator.lean.in").read_text()
+    return result, "\n".join((model, evaluator))

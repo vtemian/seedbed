@@ -93,7 +93,7 @@ def compile_grammar(folder, lean, env):
     source.mkdir()
     (source / "Iso.lean").write_text(iso)
     compiler = [lean, "-j1", "-DwarningAsError=true"]
-    subprocess.run([*compiler, "Iso.lean"], cwd=source, env=env, check=True)
+    subprocess.run([*compiler, "-DmaxRecDepth=1024", "Iso.lean"], cwd=source, env=env, check=True)
     env["LEAN_PATH"] = f"{source}:{env['LEAN_PATH']}"
     for module, text in modules.items():
         file = Path(*module.split(".")).with_suffix(".lean")
