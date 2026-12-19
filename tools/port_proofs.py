@@ -81,6 +81,30 @@ def hashes(folder):
     return {name: digest(folder / name) for name in inputs}
 
 
+def proof_sources(root):
+    patterns = (
+        "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates/seedbed_python/Cargo.toml",
+        "crates/seedbed_python/src/**/*.rs", "crates/seedbed_python/grammar/*",
+        "lean/lean-toolchain", "lean/lakefile.lean", "lean/lake-manifest.json",
+        "lean/SeedbedPython/*.lean", "lean/Spec/**/*.lean", "lean/Proofs/**/*.lean",
+        "rattle/reference/*.lean", "rattle/reference/*.lean.in", "rattle/reference/*.antt",
+        "tools/port_*.py", "tools/link_rattle.py", "tools/check_grammar.py", "tools/aeneas.sha256",
+    )
+    return {
+        path.relative_to(root).as_posix(): digest(path)
+        for pattern in patterns for path in sorted(root.glob(pattern)) if path.is_file()
+    }
+
+
+def check_sources(expected):
+    if not expected:
+        raise SystemExit("missing proof source inventory, rerun dump")
+    current = proof_sources(ROOT)
+    changed = sorted(k for k in current.keys() | expected.keys() if current.get(k) != expected.get(k))
+    if changed:
+        raise SystemExit("proof inputs changed, rerun dump: " + ", ".join(changed))
+
+
 def modules():
     for prefix in PREFIXES:
         for path in sorted((LEAN / prefix).rglob("*.lean")):
@@ -311,7 +335,9 @@ def check_draft(draft, names, modules):
 
 def export_proofs(args, tools, options):
     folder = args.folder.resolve()
+    sources = proof_sources(ROOT)
     export_terms(tools, folder, options, args)
+    check_sources(sources)
     if not (folder / "roots.txt").stat().st_size:
         raise SystemExit("no declarations from Proofs or Spec")
     if not args.module and not args.theorem:
@@ -321,6 +347,7 @@ def export_proofs(args, tools, options):
         "modules": args.module,
         "theorems": args.theorem,
         "lean": (LEAN / "lean-toolchain").read_text().strip(),
+        "sources": sources,
         "sha256": hashes(folder),
     }
     if args.implementation:
@@ -386,6 +413,7 @@ def check(args, tools):
         if implementation_hashes(folder) != manifest["implementation"]:
             raise SystemExit("Rattle sources or generated model changed since extraction")
         model = "extracted Rattle library"
+    check_sources(manifest.get("sources"))
     print(f"Checking the {model} in AnTT for", *scope, flush=True)
     work = args.output.resolve()
     work.mkdir(parents=True)

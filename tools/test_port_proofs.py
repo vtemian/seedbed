@@ -54,6 +54,35 @@ class ProofImports(unittest.TestCase):
 
 
 class SpecializedProofs(unittest.TestCase):
+    def test_require_the_exported_proof_sources(self):
+        names = [
+            "lean/Spec/Lexical/Names.lean", "lean/Proofs/Parser/Pass.lean",
+            "lean/SeedbedPython/Funs.lean", "lean/lean-toolchain", "crates/seedbed_python/src/lib.rs",
+            "rattle/reference/NativeText.lean", "rattle/reference/CheckedFile.lean.in",
+        ]
+        with tempfile.TemporaryDirectory() as work, patch.object(port, "ROOT", Path(work)):
+            for name in names:
+                path = Path(work) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("before")
+            sources = port.proof_sources(Path(work))
+            self.assertCountEqual(sources, names)
+            port.check_sources(sources)
+            with self.assertRaisesRegex(SystemExit, "missing proof source"):
+                port.check_sources(None)
+            for name in names:
+                path = Path(work) / name
+                path.write_text("after")
+                with self.assertRaisesRegex(SystemExit, name):
+                    port.check_sources(sources)
+                path.unlink()
+                with self.assertRaisesRegex(SystemExit, name):
+                    port.check_sources(sources)
+                path.write_text("before")
+            (Path(work) / "lean/Spec/New.lean").touch()
+            with self.assertRaisesRegex(SystemExit, "New.lean"):
+                port.check_sources(sources)
+
     def test_changed_implementation_rejected_before_translation(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)

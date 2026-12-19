@@ -281,8 +281,12 @@ full kernel checks separately.
 
 `tools/port_proofs.py` exports elaborated Lean terms after `make verify`.
 The second step generates AnTT source and checks it with both standalone
-kernels. It can run on a different host with a copy of the dump directory,
-the same Rattle revision as above, Python 3.14 and Cargo. Use fresh directories
+kernels. It can run on a different host with the same Seedbed checkout,
+a copy of the dump directory, the same Rattle revision as above, Python
+3.14 and Cargo. The dump records the hashes of the Rust library, grammar,
+Lean sources, proof adapters and export tools. Checking rejects missing,
+changed or added inputs. Regenerate older dumps without this inventory.
+Use fresh directories
 for each dump and result. Run these commands from the repository root.
 
 ```sh
