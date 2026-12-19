@@ -247,6 +247,12 @@ including left recursion. `Iso.spine_eq` checks the tree actions for all
 199 rules. `Iso.parse_file_eq` relates the two specifications for every
 source, token stream and recursion budget. It preserves successful trees
 and stop positions, failed matches, errors and exhausted budgets.
+`Iso.parse_file_iff` proves agreement in both directions. `Iso.check_eq`
+and `Iso.check_decode` preserve the result of the six post-parse checks
+on any tree in either representation, including the exact error.
+`Iso.checked_file_eq` combines these results for a parsed file and
+its significant tokens.
+
 The comparison uses the original nested types in Lean. AnTT checks the
 specialized side. Verifying the parser implementation against that
 specification is a separate step.

@@ -1,0 +1,190 @@
+namespace Iso
+open NodeIso
+
+namespace Check
+
+theorem isDocstring_eq (n : Spec.Node) : isDocstring (encode n) = Spec.Check.isDocstring n := by
+  fun_cases Spec.Check.isDocstring n
+  · isoBranch isDocstring.eq_1 []
+  · isoBranch isDocstring.eq_2 []
+
+theorem isFutureFrom_eq (src n) :
+    isFutureFrom src (encode n) = Spec.Check.isFutureFrom src n := by
+  fun_cases Spec.Check.isFutureFrom src n
+  · isoBranch isFutureFrom.eq_1 []
+  · isoBranch isFutureFrom.eq_2 []
+
+theorem aliasBad_eq (src n) : aliasBad src (encode n) = Spec.Check.aliasBad src n := by
+  fun_cases Spec.Check.aliasBad src n
+  · isoBranch aliasBad.eq_1 []
+  · isoBranch aliasBad.eq_2 []
+
+theorem futureNamesBad_eq (src n) :
+    futureNamesBad src (encode n) = Spec.Check.futureNamesBad src n := by
+  have h : aliasBad src ∘ encode = Spec.Check.aliasBad src := funext (aliasBad_eq src)
+  fun_cases Spec.Check.futureNamesBad src n
+  · isoBranch futureNamesBad.eq_1 [NodeList.decode_encode, List.any_map, h]
+  · isoBranch futureNamesBad.eq_2 []
+
+theorem futurePrefixStart_eq (ns : List Spec.Node) :
+    futurePrefixStart (ns.map encode) = Spec.Check.futurePrefixStart ns := by
+  cases ns <;> simp only [List.map_nil, List.map_cons, futurePrefixStart,
+    Spec.Check.futurePrefixStart, isDocstring_eq]
+
+theorem futureBad_eq (src n) : futureBad src (encode n) = Spec.Check.futureBad src n := by
+  have h : isFutureFrom src ∘ encode = Spec.Check.isFutureFrom src := funext (isFutureFrom_eq src)
+  have f : futureNamesBad src ∘ encode = Spec.Check.futureNamesBad src := funext (futureNamesBad_eq src)
+  fun_cases Spec.Check.futureBad src n
+  · isoBranch futureBad.eq_1 [NodeList.decode_encode, futurePrefixStart_eq, ← List.map_drop,
+      List.takeWhile_map, List.any_map, h, f]
+  · isoBranch futureBad.eq_2 []
+
+theorem isNumberWith_eq (src im n) :
+    isNumberWith src im (encode n) = Spec.Check.isNumberWith src im n := by
+  fun_cases Spec.Check.isNumberWith src im n
+  · isoBranch isNumberWith.eq_1 []
+  · isoBranch isNumberWith.eq_2 []
+
+theorem isRealPart_eq (src n) : isRealPart src (encode n) = Spec.Check.isRealPart src n := by
+  fun_cases Spec.Check.isRealPart src n
+  · isoBranch isRealPart.eq_1 [isNumberWith_eq]
+  · isoBranch isRealPart.eq_2 [isNumberWith_eq]
+
+theorem sumBad_eq (src n) : sumBad src (encode n) = Spec.Check.sumBad src n := by
+  fun_cases Spec.Check.sumBad src n
+  · isoBranch sumBad.eq_1 [isRealPart_eq, isNumberWith_eq]
+  · isoBranch sumBad.eq_2 []
+
+theorem sumBadKeys_eq (src ns) :
+    (encodeList ns).toList.any (sumBad src) = ns.any (Spec.Check.sumBad src) := by
+  have h : sumBad src ∘ encode = Spec.Check.sumBad src := funext (sumBad_eq src)
+  rw [nodeList_eq, NodeList.decode_encode, List.any_map, h]
+
+mutual
+
+theorem complexBad_eq (src : List Nat) (n : Spec.Node) :
+    complexBad src (encode n) = Spec.Check.complexBad src n :=
+  match n with
+  | .module body => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body]
+  | .functionDef _ _ body _ _ _ _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body]
+  | .asyncFunctionDef _ _ body _ _ _ _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body]
+  | .classDef _ _ _ body _ _ _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body]
+  | .withStmt _ body _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body]
+  | .asyncWithStmt _ body _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body]
+  | .forStmt _ _ body orelse _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body,
+      complexBadList_eq src orelse]
+  | .asyncForStmt _ _ body orelse _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body,
+      complexBadList_eq src orelse]
+  | .whileStmt _ body orelse _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body,
+      complexBadList_eq src orelse]
+  | .ifStmt _ body orelse _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body,
+      complexBadList_eq src orelse]
+  | .matchStmt _ cases _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src cases]
+  | .tryStmt body handlers orelse finalbody _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body,
+      complexBadList_eq src handlers, complexBadList_eq src orelse, complexBadList_eq src finalbody]
+  | .tryStarStmt body handlers orelse finalbody _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body,
+      complexBadList_eq src handlers, complexBadList_eq src orelse, complexBadList_eq src finalbody]
+  | .matchCase pattern _ body _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBad_eq src pattern,
+      complexBadList_eq src body]
+  | .exceptHandler _ _ body _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src body]
+  | .matchValue value _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, sumBad_eq]
+  | .matchMapping keys patterns _ _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, sumBadKeys_eq,
+      complexBadList_eq src patterns]
+  | .matchClass _ patterns _ kwdPatterns _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src patterns,
+      complexBadList_eq src kwdPatterns]
+  | .matchSequence patterns _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src patterns]
+  | .matchOr patterns _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, complexBadList_eq src patterns]
+  | .matchAs (some pattern) _ _ => by
+    simp only [encode, complexBad, Spec.Check.complexBad, encodeOpt, complexBad_eq src pattern]
+  | .matchAs none _ _ => rfl
+  | .expr .. | .pass .. | .raise .. | .returnStmt .. => rfl
+  | .breakStmt .. | .continueStmt .. | .assign .. | .augAssign .. => rfl
+  | .annAssign .. | .globalStmt .. | .nonlocalStmt .. | .deleteStmt .. => rfl
+  | .assertStmt .. | .typeAlias .. | .boolOp .. | .namedExpr .. => rfl
+  | .binOp .. | .unaryOp .. | .ifExp .. | .await .. => rfl
+  | .compare .. | .call .. | .constant .. | .attribute .. => rfl
+  | .subscript .. | .starred .. | .name .. | .tuple .. => rfl
+  | .list .. | .set .. | .slice .. | .dict .. => rfl
+  | .comprehension .. | .keyword .. | .ext .. | .formatted .. => rfl
+  | .interpolation .. | .arg .. | .arguments .. | .lambda .. => rfl
+  | .importAlias .. | .importStmt .. | .importFrom .. | .withItem .. => rfl
+  | .typeVar .. | .typeVarTuple .. | .paramSpec .. | .matchSingleton .. => rfl
+  | .matchStar .. => rfl
+termination_by structural n
+
+theorem complexBadList_eq (src : List Nat) (ns : List Spec.Node) :
+    complexBadList src (encodeList ns) = Spec.Check.complexBadList src ns :=
+  match ns with
+  | [] => rfl
+  | x :: xs => by
+    simp only [encodeList, complexBadList, Spec.Check.complexBadList,
+      complexBad_eq src x, complexBadList_eq src xs]
+termination_by structural ns
+
+end
+
+end Check
+
+theorem check_eq (src toks n) : check src toks (encode n) = Spec.check src toks n := by
+  have hf : futureFeature src (encode n) ↔ Spec.futureFeature src n := by
+    unfold futureFeature Spec.futureFeature
+    rw [Check.futureBad_eq]
+  have hc : complexPart src (encode n) ↔ Spec.complexPart src n := by
+    unfold complexPart Spec.complexPart
+    rw [Check.complexBad_eq]
+  simp only [check, Spec.check, hf, hc]
+
+theorem check_decode (src toks n) : check src toks n = Spec.check src toks (decode n) := by
+  simpa only [encode_decode] using check_eq src toks (decode n)
+
+def original : Outcome Value → Spec.Outcome Spec.Value
+  | .matched v q => .matched (back v) q
+  | .noMatch => .noMatch
+  | .error => .error
+
+theorem original_outcome : original ∘ outcome value = id := by
+  funext a
+  cases a <;> simp [original, outcome, back_value]
+
+theorem parse_file_decode (src raw fuel) :
+    (parseFile src raw fuel).map original = Spec.parseFile src raw fuel := by
+  rw [parse_file_eq, Option.map_map, original_outcome, Option.map_id_apply]
+
+theorem parse_file_iff (src raw fuel) (ans : Option (Spec.Outcome Spec.Value)) :
+    parseFile src raw fuel = ans.map (outcome value) ↔ Spec.parseFile src raw fuel = ans := by
+  rw [parse_file_eq]
+  constructor
+  · intro hx
+    simpa only [Option.map_map, original_outcome, Option.map_id_apply] using congrArg (Option.map original) hx
+  · exact congrArg (Option.map (outcome value))
+
+theorem checked_file_eq (src raw fuel n q err) :
+    (parseFile src raw fuel = some (.matched (.node (encode n)) q) ∧
+      check src (raw.filter isSignificant) (encode n) = err) ↔
+    (Spec.parseFile src raw fuel = some (.matched (.node n) q) ∧
+      Spec.check src (raw.filter Spec.isSignificant) n = err) := by
+  have a : isSignificant = Spec.isSignificant := rfl
+  rw [a, check_eq]
+  exact and_congr (parse_file_iff src raw fuel (some (.matched (.node n) q))) Iff.rfl
+
+end Iso

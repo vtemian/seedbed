@@ -268,7 +268,7 @@ def parser_proof(lean, name):
 
 def grammar(lean):
     modules = {m: (lean / "Spec" / f"{m}.lean").read_text() for m in SPECS}
-    iso = ["import Spec.Actions", "", "namespace Iso", ""]
+    iso = ["import Spec.Checks", "", "namespace Iso", ""]
     for sym in (
         "TokenKind",
         "Span",
@@ -313,4 +313,7 @@ def grammar(lean):
     evaluator = (reference / "Evaluator.lean.in").read_text()
     original = (lean / "Spec/Actions.lean").read_text()
     actions = port_actions.agreement(original, modules["Actions"], reference)
-    return result, "\n".join((model, evaluator, actions))
+    check_source = (lean / "Spec/Checks.lean").read_text()
+    check_model = port_actions.check_model(check_source, modules["Checks"])
+    checked = (reference / "CheckedFile.lean.in").read_text()
+    return result, "\n".join((model, evaluator, actions, check_model, checked))

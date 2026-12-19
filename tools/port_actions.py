@@ -123,3 +123,22 @@ def agreement(original, specialized, reference):
         model, values, "namespace Iso", "open Spec (Tok Rule)", "open NodeIso", cases,
         "", dispatch(source), "", final, "end Iso", "",
     ))
+
+
+def check_model(original, source):
+    def common(start, stop):
+        part = original[original.index(start):original.index(stop)]
+        if part != source[source.index(start):source.index(stop)]:
+            raise ValueError(f"expected shared check definitions from {start} through {stop}")
+
+    common("inductive CheckError", "def isDocstring")
+    common("def mixedBytes", "def futureFeature")
+    common("instance (src : List Nat) (toks", "instance (src : List Nat) (n")
+    return "\n".join((
+        "namespace Iso", "open Spec (CheckError Tok mixedBytes conversion escape intTooLong)",
+        "namespace Check", "open Spec.Check (featureNameOk textIs wordBytes byteAt)",
+        source[source.index("def isDocstring"):source.index("def mixedBytes")],
+        source[source.index("def futureFeature"):source.index("instance (src : List Nat) (toks")],
+        source[source.index("instance (src : List Nat) (n"):source.index("end Spec")],
+        "end Iso", "",
+    ))
