@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { inventory } from './rules.mjs'
 
 function files(dir, suffix) {
   return readdirSync(dir, { withFileTypes: true })
@@ -48,6 +49,7 @@ for (const path of [...files('specs', '.antt'), ...files('proofs', '.antt')]) {
 
 if (counts[2] || counts[3]) throw Error('Every library function must be total')
 const size = counts.reduce((a, b) => a + b, 0)
+const scopes = inventory()
 const report = [
   '# TypeScript library contracts', '',
   'Regenerate with `node coverage.mjs --write` after reviewing contract changes.',
@@ -56,7 +58,15 @@ const report = [
   'See the [proof scope](README.md#proof-scope) for what the contracts establish.', '',
   '| Library functions | Count |', '| --- | ---: |',
   ...columns.map((label, i) => '| ' + label + ' | ' + counts[i] + ' |'),
-  '| All | ' + size + ' |', '', ...sections
+  '| All | ' + size + ' |', '',
+  '## Grammar obligations', '',
+  '[rules.tsv](rules.tsv) tracks each free parser function returning `Step` and every mutually',
+  'recursive parser function. The scopes describe the local grammar contract on each function.',
+  'The check validates names and contract references. It cannot establish semantic completeness.',
+  'These counts exclude unimplemented language productions. See the [definitions](README.md#grammar-obligations).', '',
+  '| Scope | Functions |', '| --- | ---: |',
+  ...Object.entries(scopes).map(([scope, n]) => '| ' + scope + ' | ' + n + ' |'),
+  '| All | ' + Object.values(scopes).reduce((a, b) => a + b) + ' |', '', ...sections
 ].join('\n')
 
 if (process.argv[2] === '--write') writeFileSync('CONTRACTS.md', report)

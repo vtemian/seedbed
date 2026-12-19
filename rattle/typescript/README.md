@@ -161,6 +161,7 @@ allocated during that call. Both paths preserve the original prefix.
 | [Lexeme](specs/Lexeme.antt) | Every raw token has a derivation from its starting bytes. The rules fix the punctuation choice and width, line terminators, comment boundaries, shebang position, EOF and selected errors. Names, numbers, whitespace and quoted literals have weaker category constraints. Each significant scan has a finite trace of skipped trivia, and its line flag records a line terminator or a multiline comment containing one |
 | [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
+| [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Each result follows the corresponding token and line tests, including the `using of` ambiguity in for loops |
 | [Grammar](specs/Grammar.antt) | Whole-state transitions for skipping, emitting, finishing, expectations, semicolon insertion, identifiers, literal property and module names, and type member separators. The initial token and each ordinary advance have a Lexeme.Look derivation for the next token and newline flag |
 | [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and eleven invalid starts have full transitions given lookahead. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
@@ -196,6 +197,38 @@ could never arise from the source. Rattle's compiler verdicts apply within its
 including possible stack exhaustion. The annotation inventory and the compiler
 verdicts cannot substitute for these missing specifications.
 
+### Grammar obligations
+
+[rules.tsv](rules.tsv) tracks the implementation one production at a time.
+Each row names the function, scope, checked clauses and remaining work.
+The scope records what the statement of a local contract covers.
+
+- `terminal` gives the token choice, diagnostic and state transition for
+  both outcomes, relative to the input parser and the lookahead relation.
+- `composition` describes the production through its terminals and
+  child calls, including errors. Its guarantees depend on those child rules.
+- `success` gives a derivation on success only.
+- `dispatch` constrains the alternatives named by its contracts. Other
+  alternatives may have only a root, span or state guarantee.
+- `pending` still needs the body grammar. Bounds and termination can
+  already be proved for such a function.
+
+The denominator includes free parser functions returning `Step` and all
+functions with recursive measures, including speculative calls. This cannot
+detect TypeScript alternatives missing from the implementation. The guard
+checks references in both directions between this inventory and those
+functions. Rattle checks the referenced contracts. For example, an identifier
+can still be rejected without a grammatical reason under `Statements.Outcome`.
+The file proof inherits that gap.
+
+The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
+requires agreement with the lexical specification, including lexical errors.
+The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)
+requires a stable grammar outcome and agreement on the interpreted tree.
+An ordinary syntax refusal needs a grammar or check reason. Resource failures
+have distinct conditions. Exact first parser diagnostic codes and offsets
+are an additional comparison against TypeScript here.
+
 ## Optimized runs
 
 [bench.mjs](bench.mjs) checks the ordered manifest of path, bytes, raw token
@@ -208,8 +241,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.889 | 16.110 | 0.589 | 16.434 | 38.956 | 285.871 |
-| 2 | 8.853 | 16.147 | 0.594 | 16.406 | 39.088 | 303.595 |
+| 1 | 9.402 | 17.017 | 0.652 | 17.436 | 45.513 | 353.148 |
+| 2 | 10.071 | 18.616 | 0.708 | 19.393 | 52.232 | 407.803 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

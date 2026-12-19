@@ -13,6 +13,22 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 | Neither | 0 |
 | All | 167 |
 
+## Grammar obligations
+
+[rules.tsv](rules.tsv) tracks each free parser function returning `Step` and every mutually
+recursive parser function. The scopes describe the local grammar contract on each function.
+The check validates names and contract references. It cannot establish semantic completeness.
+These counts exclude unimplemented language productions. See the [definitions](README.md#grammar-obligations).
+
+| Scope | Functions |
+| --- | ---: |
+| terminal | 4 |
+| composition | 6 |
+| success | 1 |
+| dispatch | 1 |
+| pending | 69 |
+| All | 81 |
+
 ## [src/ascii.rt](src/ascii.rt)
 
 **Total with postcondition** — `byte_at`, `is_start`, `is_part`, `is_space`, `scan_part`, `scan_digits`, `scan_space`, `newline`

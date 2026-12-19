@@ -15,6 +15,7 @@ generated:
 	node termination.mjs --check
 
 coverage:
+	node --test rules.test.mjs
 	node coverage.mjs
 
 check: generated coverage build

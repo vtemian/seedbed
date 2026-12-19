@@ -1,0 +1,82 @@
+function	scope	clauses	remaining
+file	composition	run=File.File	Statement bodies outside the covered dispatch cases
+attribute_string	pending	-	JSX quote consumption and diagnostics
+parse_regex	pending	-	Regular expression rescanning, classes, escapes and flags
+parse_template	pending	-	Template substitution boundaries, tagged escapes and spans
+jsx_ident	pending	-	JSX names and hyphenated suffixes
+tag_name	pending	-	Qualified and namespaced tag names
+jsx_expression	pending	-	Empty, spread and ordinary JSX expression containers
+attributes	pending	-	JSX attribute and spread alternation, initializers
+children	pending	-	Text, nested elements, closing tags and mismatch errors
+parse_jsx	pending	-	Fragments, tags, type arguments and self-closing forms
+parse_declaration	pending	-	Modifiers, decorators and declaration dispatch
+type_declaration	pending	-	Type aliases and interfaces, parameters, heritage and bodies
+enumeration	pending	-	Enum members, initializers and commas
+module	pending	-	Dotted modules, ambient bodies and terminators
+decorator	pending	-	Decorator expression and depth guard
+parse_modifiers	pending	-	Modifier ordering and lookahead
+literal_property	terminal	transition=Grammar.Property	Significant scan
+parse_property_name	pending	-	Computed and literal property name choice
+initializer	pending	-	Optional initializer and assignment expression
+parse_binding	pending	-	Object and array binding elements, defaults and rest
+parse_parameter	pending	-	Parameter modifiers, binding, type and default
+parse_parameters	pending	-	Parenthesized parameter lists and separators
+parse_function	pending	-	Generator, signature, function body and context restoration
+parse_method	pending	-	Method parameters, return annotation and optional body
+heritage	pending	-	Extends and implements clauses
+parse_class	pending	-	Class name, parameters, heritage, body and member loop
+class_member	pending	-	Class member dispatch, signatures and static blocks
+parse_sequence	composition	derivation=Expressions.Sequence	Assignment operands, including the reasons for their failure
+parse_expr	pending	-	Yield, arrow, conditional and assignment alternatives
+arrow_start	pending	-	Speculative signatures, commitment, rollback and diagnostics
+arrow_signature	pending	-	TSX disambiguation, generics, parameters and return annotation
+parse_arrow	pending	-	Arrow body grammar and async context
+parse_binary	success	derivation=Binary.Chain	Failure paths, unary and type operands
+parse_unary	pending	-	Prefix and postfix forms, await, assertions and precedence
+parse_left	pending	-	Left-hand-side chain entry
+parse_heritage	pending	-	Heritage expression chain entry
+type_args	pending	-	Type argument speculation and instantiation follow set
+parse_chain	pending	-	Member access, optional chains, calls and tagged templates
+grouped	pending	-	Grouped expression and closing delimiter
+items	pending	-	Argument or element lists, spread and omissions
+parse_property	pending	-	Object members, methods, accessors and shorthand
+parse_primary	pending	-	Atoms, functions, classes, new, imports, regex, templates and JSX
+parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps	Declarations, variables, labels, expression statements, for, try, switch and modules
+parse_block	composition	derivation=Statements.Derive	Child statement dispatch
+parse_variables	pending	-	Declaration list, await using and separators
+parse_variable	pending	-	Bindings, definite assignment, type and initializer
+condition	composition	derivation=Statements.Condition	Sequence operands
+parse_control	composition	derivation=Statements.Derive	Condition operands and recursive child statements
+parse_for	pending	-	Classic, in, of and await loops with no-in context
+parse_switch	pending	-	Discriminant and case block grammar
+parse_try	pending	-	Try block, catch binding and finally
+jump_label	terminal	grammar=Statements.Label	Significant scan and incoming async and generator flags
+parse_jump	composition	derivation=Statements.Jump	Expression operands and incoming context
+module_name	terminal	transition=Grammar.Module	Significant scan
+parse_specifiers	pending	-	Import and export lists, aliases and type-only markers
+parse_module_source	pending	-	Module source, import attributes and terminator
+parse_alias	pending	-	Import equals and qualified external module references
+parse_import	pending	-	Import clauses, deferred imports and side effects
+parse_export	pending	-	Re-exports, default, namespace and assignment alternatives
+parse_annotation	pending	-	Optional colon and type
+parse_return_annotation	pending	-	Optional return annotation
+parse_return_type	pending	-	Predicates, assertions and ordinary types
+parse_type_parameters	pending	-	Constraints, defaults, variance, const and delimiters
+parse_type_arguments	pending	-	Argument list and angle splitting
+function_type	pending	-	Signature speculation and rollback
+parse_type	pending	-	Conditional type entry
+type_expression	pending	-	Union, intersection and conditional construction
+parse_operand	pending	-	Type operators, infer, array and indexed access chains
+parse_base	pending	-	Primary type dispatch and errors
+parse_jsdoc_function	pending	-	JSDoc-style function signatures
+parse_reference	pending	-	Qualified references, queries and import types
+parse_attributes	pending	-	Attribute entries, delimiters and values
+parse_template_type	pending	-	Template literal types and nested type spans
+parse_tuple	pending	-	Tuple list and separator rules
+parse_tuple_type	pending	-	Named, rest and optional element disambiguation
+parse_mapped	pending	-	Mapped modifiers, remapping and value type
+parse_type_body	pending	-	Braces and member list
+parse_members	pending	-	Signature repetition and progress guard
+parse_index_signature	pending	-	Index parameters, result type and terminator
+parse_member	pending	-	Call, property, method, index and construct signatures
+member_end	terminal	transition=Grammar.MemberEnd	Significant scan and caller-supplied member mark
