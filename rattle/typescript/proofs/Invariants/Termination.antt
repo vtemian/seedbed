@@ -164,7 +164,7 @@ parser-expression-parse_sequence-size p = (256 - p.old.depth) * 14 + 1
 
 abbrev pub parser-expression-parse_sequence {𝓁} : given.parser-expression-parse_sequence-given {𝓁, _}
 parser-expression-parse_sequence = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × expr.Builds expr.Expression now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × expr.Builds expr.Expression now.args.p.old now.p.old × expr.Sequence false now.args.p.old now.p.old (Ok tt);
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

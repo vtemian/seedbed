@@ -8,6 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.Greater as greater_spec };
 
 #[total]
 pub(super) fn parse_sequence(p: &mut Parser) -> Step
+    ensures derivation { expr.Sequence true p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds expr.Expression p.old p.new × ¬ (p.new.token.kind ≡ 28) }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

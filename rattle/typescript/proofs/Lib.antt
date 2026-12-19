@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Blocks
+pub mod Sequences
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use get_elem?-eq-none, get_or-append, get_or-take, get_or-set-ne, get_or-set_same, take-length

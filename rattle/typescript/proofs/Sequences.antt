@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Sequences {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Expressions as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub parser-expression-parse_sequence-loop-p-init :
+    needs.parser-expression-parse_sequence-loop-p-init-goal
+parser-expression-parse_sequence-loop-p-init known =
+    (grind, grind with_elements, grind with_elements, rule.first (grind with_elements))
+
+pub parser-expression-parse_sequence-loop-p-preserved :
+    needs.parser-expression-parse_sequence-loop-p-preserved-goal
+parser-expression-parse_sequence-loop-p-preserved known =
+    (grind, grind with_elements, grind with_elements,
+      rule.pair {rhs = known.borrow-leaf.new} {stop = known.borrow-parse_expr-2.new}
+        known.loop-p.invariant.3 (grind) (grind with_elements) (grind) (grind))
+
+pub parser-expression-parse_sequence-returns-clause-derivation :
+    needs.parser-expression-parse_sequence-returns-clause-derivation-goal
+parser-expression-parse_sequence-returns-clause-derivation known =
+    rw known.end-p (rule.done known.loop-p.invariant.3 (grind))
+
+pub parser-expression-parse_sequence-returns-in_err-parse_expr-clause-derivation :
+    needs.parser-expression-parse_sequence-returns-in_err-parse_expr-clause-derivation-goal
+parser-expression-parse_sequence-returns-in_err-parse_expr-clause-derivation known =
+    rule.missing (grind with_elements)
+
+pub parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-derivation :
+    needs.parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-derivation-goal
+parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-derivation known =
+    rule.rejected {rhs = known.borrow-leaf.new} known.loop-p.invariant.3 (grind) (grind with_elements)
+
+pub parser-expression-parse_sequence-returns-in_err-progress-clause-derivation :
+    needs.parser-expression-parse_sequence-returns-in_err-progress-clause-derivation-goal
+parser-expression-parse_sequence-returns-in_err-progress-clause-derivation known =
+    rule.stalled {rhs = known.borrow-leaf.new} {stop = known.borrow-parse_expr-2.new}
+        known.loop-p.invariant.3 (grind) (grind with_elements) (grind) (grind) (grind)
