@@ -85,6 +85,7 @@ pub(super) fn parse_type_arguments(p: &mut Parser) -> Step {
     p.expect(GREATER_THAN)
 }
 
+#[total]
 fn starts_signature(k: usize) -> bool {
     k == OPEN_PAREN || k == LESS_THAN
 }
@@ -107,6 +108,7 @@ fn function_type(p: &mut Parser) -> bool {
     is_name(k) && parameter_tail(p.nth(2), p.nth(3))
 }
 
+#[total]
 fn parameter_tail(k: usize, next: usize) -> bool {
     matches!(k, COLON | COMMA | EQUALS)
         || k == QUESTION && matches!(next, COLON | COMMA | EQUALS | CLOSE_PAREN)
@@ -235,6 +237,7 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step {
     Ok(())
 }
 
+#[total]
 fn starts_type(k: usize) -> bool {
     matches!(
         k,
@@ -476,7 +479,10 @@ fn parse_tuple_type(p: &mut Parser) -> Step {
     Ok(())
 }
 
-fn mapped(p: &mut Parser) -> bool {
+#[total]
+fn mapped(p: &mut Parser) -> bool
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     let i = match p.nth(1) {
         PLUS | MINUS => 3,
         READONLY_KW => 2,
@@ -526,6 +532,7 @@ fn parse_members(p: &mut Parser) -> Step {
     p.expect(CLOSE_BRACE)
 }
 
+#[total]
 pub(super) fn is_index_signature(p: &Parser) -> bool {
     p.at(OPEN_BRACKET) && is_name(p.nth(1)) && p.nth(2) == COLON
 }
@@ -580,7 +587,10 @@ fn parse_member(p: &mut Parser) -> Step {
     member_end(p, mark, kind)
 }
 
-fn member_end(p: &mut Parser, mark: Mark, kind: usize) -> Step {
+#[total]
+fn member_end(p: &mut Parser, mark: Mark, kind: usize) -> Step
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     if !p.eat(COMMA) {
         p.semi()?;
     }

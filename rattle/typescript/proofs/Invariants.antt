@@ -21,6 +21,9 @@ from Rattle.seedbed_typescript.crate.given use
 from Rattle.seedbed_typescript.crate.given use
     literal-digits-given, literal-escape-given, literal-number-given, literal-quoted-given
 
+from Rattle.seedbed_typescript.crate.given use
+    parser-context-parse_regex-given, parser-context-tag_name-given, parser-statement-parse_specifiers-given
+
 abbrev pub name-contains {𝓁} : name-contains-given {𝓁, _}
 name-contains = record {
   loop-lo = λ now. Search now.ranges.now now.c now.lo now.hi;
@@ -166,4 +169,22 @@ abbrev pub lexer-conflict {𝓁} : lexer-conflict-given {𝓁, _}
 lexer-conflict = record {
   loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
   loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-context-parse_regex {𝓁} : parser-context-parse_regex-given {𝓁, _}
+parser-context-parse_regex = record {
+  loop-i = λ now. now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-context-tag_name {𝓁} : parser-context-tag_name-given {𝓁, _}
+parser-context-tag_name = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-statement-parse_specifiers {𝓁} : parser-statement-parse_specifiers-given {𝓁, _}
+parser-statement-parse_specifiers = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }

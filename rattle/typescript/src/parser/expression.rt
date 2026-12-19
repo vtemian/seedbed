@@ -60,7 +60,10 @@ pub(super) fn parse_expr(p: &mut Parser) -> Step {
     Ok(())
 }
 
-fn contextual_operand(p: &mut Parser) -> bool {
+#[total]
+fn contextual_operand(p: &mut Parser) -> bool
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     let point = p.save();
     p.bump();
     let ok = !p.line && (is_name(p.kind()) || matches!(p.kind(), NUMERIC_LITERAL..=STRING_LITERAL));
@@ -138,6 +141,7 @@ fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool) -> Step {
 
 #[total]
 fn rescan_greater(p: &mut Parser)
+    ensures depth { p.new.depth ≡ p.old.depth }
     ensures {
         let start = p.old.token.start in
         (¬ (p.old.token.kind ≡ 32) → p.new ≡ p.old) ×
@@ -250,6 +254,7 @@ fn type_args(p: &mut Parser, heritage: bool) -> bool {
     false
 }
 
+#[total]
 fn follows_instantiation(p: &Parser) -> bool {
     let k = p.kind();
     if matches!(k, LESS_THAN | GREATER_THAN | PLUS | MINUS)

@@ -30,8 +30,14 @@ fn attribute_end(s: &[u8], start: usize, quote: u8) -> usize
     i
 }
 
-fn attribute_string(p: &mut Parser) -> Step {
+#[total]
+fn attribute_string(p: &mut Parser) -> Step
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     let start = p.token.start;
+    if start >= p.source.len() {
+        return Err(p.fail(1002));
+    }
     let end = attribute_end(p.source, start + 1, p.source[start]);
     if end == p.source.len() {
         return Err(Diagnostic { code: 1002, offset: end });
@@ -41,9 +47,15 @@ fn attribute_string(p: &mut Parser) -> Step {
     Ok(())
 }
 
-pub(super) fn parse_regex(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_regex(p: &mut Parser) -> Step
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     let start = p.token.start;
     let s = p.source;
+    if start >= s.len() {
+        return Err(p.fail(1161));
+    }
     let mut i = start + 1;
     let mut set = false;
     let mut escaped = false;
@@ -68,7 +80,10 @@ pub(super) fn parse_regex(p: &mut Parser) -> Step {
     Err(p.fail(1161))
 }
 
-fn template_token(p: &mut Parser, tagged: bool) {
+#[total]
+fn template_token(p: &mut Parser, tagged: bool)
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     if tagged && matches!(p.token.code, 1125 | 1198 | 1199 | 1487 | 1488) {
         p.token.code = 0;
     }
@@ -103,7 +118,10 @@ pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step {
     Ok(())
 }
 
-fn jsx_ident(p: &mut Parser) -> Step {
+#[total]
+fn jsx_ident(p: &mut Parser) -> Step
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     if !is_name(p.kind()) {
         return Err(p.fail(1003));
     }
@@ -111,7 +129,10 @@ fn jsx_ident(p: &mut Parser) -> Step {
     p.ident()
 }
 
-fn tag_name(p: &mut Parser, tag: bool) -> Step {
+#[total]
+fn tag_name(p: &mut Parser, tag: bool) -> Step
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     let m = p.mark();
     if tag && p.at(THIS_KW) {
         p.leaf();
@@ -122,9 +143,12 @@ fn tag_name(p: &mut Parser, tag: bool) -> Step {
         jsx_ident(p)?;
         p.finish(m, JSX_NAMESPACED_NAME);
     } else if tag {
-        while p.eat(DOT) {
+        while p.at(DOT) {
+            let before = p.token.start;
+            p.bump();
             jsx_ident(p)?;
             p.finish(m, PROPERTY_ACCESS_EXPRESSION);
+            p.progress(before)?;
         }
     }
     Ok(())

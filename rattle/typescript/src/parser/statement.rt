@@ -54,7 +54,10 @@ pub(super) fn parse_statement(p: &mut Parser) -> Step {
     Ok(())
 }
 
-fn starts_declaration(p: &mut Parser) -> bool {
+#[total]
+fn starts_declaration(p: &mut Parser) -> bool
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     let save = p.save();
     let kind = p.kind();
     p.bump();
@@ -82,7 +85,10 @@ pub(super) fn parse_block(p: &mut Parser) -> Step {
     Ok(())
 }
 
-fn starts_variables(p: &mut Parser) -> bool {
+#[total]
+fn starts_variables(p: &mut Parser) -> bool
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     if p.at(LET_KW) {
         return is_name(p.nth(1)) || matches!(p.nth(1), OPEN_BRACE | OPEN_BRACKET);
     }
@@ -287,6 +293,7 @@ fn parse_jump(p: &mut Parser, mark: Mark) -> Step {
 
 #[total]
 fn module_name(p: &mut Parser) -> Step
+    ensures depth { p.new.depth ≡ p.old.depth }
     ensures {
         let t = p.old.token in
         elim result [
@@ -306,6 +313,7 @@ fn module_name(p: &mut Parser) -> Step
     Ok(())
 }
 
+#[total]
 fn type_specifier(p: &Parser) -> bool {
     if !p.at(TYPE_KW) {
         return false;
@@ -319,11 +327,15 @@ fn type_specifier(p: &Parser) -> bool {
     matches!(p.nth(2), COMMA | CLOSE_BRACE)
 }
 
-fn parse_specifiers(p: &mut Parser, importing: bool) -> Step {
+#[total]
+fn parse_specifiers(p: &mut Parser, importing: bool) -> Step
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     let list = p.mark();
     p.expect(OPEN_BRACE)?;
     while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
         let mark = p.mark();
+        let before = p.token.start;
         if type_specifier(p) {
             p.bump();
         }
@@ -346,6 +358,7 @@ fn parse_specifiers(p: &mut Parser, importing: bool) -> Step {
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.expect(CLOSE_BRACE)?;
     p.finish(
@@ -406,6 +419,7 @@ fn parse_alias(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
+#[total]
 fn import_phase(p: &Parser) -> bool {
     if p.at(DEFER_KW) {
         return p.nth(1) == ASTERISK;

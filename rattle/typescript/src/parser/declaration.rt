@@ -136,6 +136,7 @@ fn decorator(p: &mut Parser) -> Step {
     Ok(())
 }
 
+#[total]
 fn modifier(p: &Parser) -> bool {
     if !matches!(
         p.kind(),
@@ -199,6 +200,7 @@ fn accessor(k: usize, next: usize, default: usize) -> usize
 
 #[total]
 pub(super) fn method_kind(p: &mut Parser, default: usize) -> usize
+    ensures depth { p.new.depth ≡ p.old.depth }
     ensures {
         (result ≡ default → p.new ≡ p.old) ×
         (¬ (result ≡ default) → p.new.end ≡ p.old.token.end × p.new.nodes ≡ p.old.nodes ×
@@ -217,6 +219,7 @@ pub(super) fn method_kind(p: &mut Parser, default: usize) -> usize
 
 #[total]
 fn literal_property(p: &mut Parser) -> Step
+    ensures depth { p.new.depth ≡ p.old.depth }
     ensures {
         let t = p.old.token in
         elim result [

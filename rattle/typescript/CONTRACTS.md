@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 68 |
-| Total only | 2 |
-| Postcondition only | 5 |
-| Neither | 90 |
-| All | 165 |
+| Total with postcondition | 82 |
+| Total only | 10 |
+| Postcondition only | 3 |
+| Neither | 71 |
+| All | 166 |
 
 ## [src/ascii.rt](src/ascii.rt)
 
@@ -45,27 +45,31 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 ## [src/parser.rt](src/parser.rt)
 
-**Total with postcondition** — `is_name`, `single_line`, `significant`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `rescan_template`
+**Total with postcondition** — `is_name`, `single_line`, `significant`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `rescan_template`, `progress`, `split_less`
 
-**Postcondition only** — `leave`, `split_less`, `file`, `parse`
+**Postcondition only** — `file`, `parse`
 
 ## [src/parser/context.rt](src/parser/context.rt)
 
-**Total with postcondition** — `suffix`, `attribute_end`
+**Total with postcondition** — `suffix`, `attribute_end`, `attribute_string`, `parse_regex`, `template_token`, `jsx_ident`, `tag_name`
 
-**Neither** — `attribute_string`, `parse_regex`, `template_token`, `parse_template`, `jsx_ident`, `tag_name`, `jsx_expression`, `attributes`, `children`, `parse_jsx`
+**Neither** — `parse_template`, `jsx_expression`, `attributes`, `children`, `parse_jsx`
 
 ## [src/parser/declaration.rt](src/parser/declaration.rt)
 
 **Total with postcondition** — `accessor`, `method_kind`, `literal_property`
 
-**Neither** — `parse_declaration`, `type_declaration`, `enumeration`, `module`, `decorator`, `modifier`, `parse_modifiers`, `parse_property_name`, `initializer`, `parse_binding`, `parse_parameter`, `parse_parameters`, `parse_function`, `parse_method`, `heritage`, `parse_class`, `class_member`
+**Total only** — `modifier`
+
+**Neither** — `parse_declaration`, `type_declaration`, `enumeration`, `module`, `decorator`, `parse_modifiers`, `parse_property_name`, `initializer`, `parse_binding`, `parse_parameter`, `parse_parameters`, `parse_function`, `parse_method`, `heritage`, `parse_class`, `class_member`
 
 ## [src/parser/expression.rt](src/parser/expression.rt)
 
-**Total with postcondition** — `rescan_greater`
+**Total with postcondition** — `contextual_operand`, `rescan_greater`
 
-**Neither** — `parse_sequence`, `parse_expr`, `contextual_operand`, `arrow_start`, `arrow_signature`, `parse_arrow`, `parse_binary`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `parse_chain`, `grouped`, `items`, `parse_property`, `parse_primary`
+**Total only** — `follows_instantiation`
+
+**Neither** — `parse_sequence`, `parse_expr`, `arrow_start`, `arrow_signature`, `parse_arrow`, `parse_binary`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `parse_chain`, `grouped`, `items`, `parse_property`, `parse_primary`
 
 ## [src/parser/greater.rt](src/parser/greater.rt)
 
@@ -77,13 +81,19 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 ## [src/parser/statement.rt](src/parser/statement.rt)
 
-**Total with postcondition** — `module_name`
+**Total with postcondition** — `starts_declaration`, `starts_variables`, `module_name`, `parse_specifiers`
 
-**Neither** — `parse_statement`, `starts_declaration`, `parse_block`, `starts_variables`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `parse_for`, `parse_switch`, `parse_try`, `parse_jump`, `type_specifier`, `parse_specifiers`, `parse_module_source`, `parse_alias`, `import_phase`, `parse_import`, `parse_export`
+**Total only** — `type_specifier`, `import_phase`
+
+**Neither** — `parse_statement`, `parse_block`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `parse_for`, `parse_switch`, `parse_try`, `parse_jump`, `parse_module_source`, `parse_alias`, `parse_import`, `parse_export`
 
 ## [src/parser/types.rt](src/parser/types.rt)
 
-**Neither** — `parse_annotation`, `parse_return_annotation`, `parse_return_type`, `parse_type_parameters`, `parse_type_arguments`, `starts_signature`, `function_type`, `parameter_tail`, `parse_type`, `type_expression`, `parse_operand`, `starts_type`, `parse_base`, `parse_jsdoc_function`, `parse_reference`, `parse_attributes`, `parse_template_type`, `parse_tuple`, `parse_tuple_type`, `mapped`, `parse_mapped`, `parse_type_body`, `parse_members`, `is_index_signature`, `parse_index_signature`, `parse_member`, `member_end`
+**Total with postcondition** — `mapped`, `member_end`
+
+**Total only** — `starts_signature`, `parameter_tail`, `starts_type`, `is_index_signature`
+
+**Neither** — `parse_annotation`, `parse_return_annotation`, `parse_return_type`, `parse_type_parameters`, `parse_type_arguments`, `function_type`, `parse_type`, `type_expression`, `parse_operand`, `parse_base`, `parse_jsdoc_function`, `parse_reference`, `parse_attributes`, `parse_template_type`, `parse_tuple`, `parse_tuple_type`, `parse_mapped`, `parse_type_body`, `parse_members`, `parse_index_signature`, `parse_member`
 
 ## [src/punctuation.rt](src/punctuation.rt)
 
