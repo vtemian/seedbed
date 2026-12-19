@@ -1,0 +1,126 @@
+import Spec.TypeScript.Segment
+import Spec.TypeScript.Eval
+
+namespace Spec.TypeScript.Initial
+
+def Safe {α : Type} (src : Source) (p : Nat) (r : Reply α) : Prop :=
+  ∀ a q trace, r = .hit a q trace → Segment src p q trace.tokens
+
+theorem gather_safe {α : Type} {src : Source} {f : Nat → Reply α}
+    (hv : ∀ p, p ≤ src.length → Safe src p (f p)) (n p : Nat)
+    (hp : p ≤ src.length) : Safe src p (gather f p n) := by
+  induction n generalizing p with
+  | zero => intro a q trace h; cases h
+  | succ n ih =>
+    intro a q trace h
+    rw [gather] at h
+    split at h
+    · cases h; exact .empty hp
+    · contradiction
+    next v r xs he =>
+      have hs := hv p hp v r xs he
+      split at h
+      · contradiction
+      split at h
+      · contradiction
+      next vs t ys hr =>
+        cases h
+        exact hs.append (ih r hs.bounds.2 vs _ ys hr)
+
+theorem eval_safe {Out} {src : Source} {call : Call Out}
+    (hv : ∀ r c p, p ≤ src.length → Safe src p (call r c p))
+    {owner : Rule} {α : Type} (e : Form Out owner α) (c : Context) (p : Nat) (hp : p ≤ src.length) :
+    Safe src p (eval src call c p e) := by
+  induction e generalizing p <;> intro a q trace h <;> rw [eval] at h
+  case here => cases h; exact .empty hp
+  case tok g k =>
+    split at h
+    · contradiction
+    next t hs =>
+      split at h
+      next hh => cases h; exact .one hs hh.2
+      · contradiction
+  case ref r => exact hv r c p hp a q trace h
+  case seq _ _ il ir =>
+    split at h
+    · contradiction
+    next v j xs he =>
+      have hs := il p hp v j xs he
+      split at h
+      · contradiction
+      next w k ys hr =>
+        cases h
+        exact hs.append (ir j hs.bounds.2 w _ ys hr)
+  case map _ _ ih =>
+    split at h
+    · contradiction
+    next v j xs he => cases h; exact ih p hp v _ _ he
+  case tag _ _ ih =>
+    split at h
+    · split at h
+      · contradiction
+      next v j xs he => cases h; exact ih p hp _ _ xs he
+    · contradiction
+  case guard _ _ ih =>
+    split at h
+    · contradiction
+    next v j xs he =>
+      split at h
+      · cases h; exact ih p hp _ _ _ he
+      · contradiction
+  case choice _ _ il ir =>
+    split at h
+    · exact ir p hp a q trace h
+    · exact il p hp a q trace h
+  case look _ _ =>
+    split at h
+    · contradiction
+    · cases h; exact .empty hp
+  case attempt _ ih =>
+    split at h
+    · contradiction
+    · exact ih p hp a q trace h
+  case cut _ ih =>
+    split at h
+    · contradiction
+    · exact ih p hp a q trace h
+  case many _ ih => exact gather_safe ih _ _ hp a q trace h
+
+theorem run_safe {Out} (grammar : Grammar Out) (src : Source) (n : Nat) (r : Rule)
+    (c : Context) (p : Nat) (hp : p ≤ src.length) : Safe src p (run grammar src n r c p) := by
+  induction n generalizing r c p with
+  | zero => intro a q trace h; cases h
+  | succ n ih =>
+    simp only [run]
+    split
+    · intro a q trace h; cases h
+    · exact eval_safe ih _ c p hp
+
+theorem runFile_replay {Out} {grammar : Grammar Out} {src : Source} {ctx : Context} {depth : Nat}
+    {value : Out .file × Token} {next : Nat} {trace : Derivation}
+    (h : runFile grammar src ctx depth = .hit value next trace) :
+    next = src.length ∧ value.2.kind = .eof ∧
+      replay src 0 (trace.tokens.map Token.goal) = some trace.tokens := by
+  rw [runFile] at h
+  split at h
+  · contradiction
+  · contradiction
+  next v q xs hr =>
+    have hs := run_safe grammar src depth .file ctx 0 (Nat.zero_le _) v q xs hr
+    split at h
+    · contradiction
+    next t ht =>
+      split at h
+      next he =>
+        have hh : t.span = ⟨src.length, src.length⟩ := by simpa [he] using (scan_valid ht).1.2.2
+        cases h
+        exact ⟨congrArg Span.stop hh, he, hs.finish ht he⟩
+      · contradiction
+
+theorem runFile_rebuild {Out} {grammar : Grammar Out} {src : Source} {ctx : Context} {depth : Nat}
+    {value : Out .file × Token} {next : Nat} {trace : Derivation}
+    (h : runFile grammar src ctx depth = .hit value next trace) :
+    Spec.TypeScript.rebuild src trace.tokens = src :=
+  replay_rebuild (runFile_replay h).2.2
+
+end Spec.TypeScript.Initial
