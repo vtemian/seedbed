@@ -1,10 +1,10 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Semicolon, close, Expect, mark, MemberEnd, issue, Skip, Take, Ident, Emit
 from Rattle.seedbed_typescript.specs.Types use Annotation, Separator
-from Rattle.seedbed_typescript.specs.Statements use Derive, block, Root
-from Rattle.seedbed_typescript.specs.Expressions use Assignment
-from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound
-from RattleGenerated.Prelude use length, Bool, ℕ, cond, true, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Statements use Derive, block, Root, enter
+from Rattle.seedbed_typescript.specs.Expressions use Assignment, Builds, Left
+from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound, Modifier
+from RattleGenerated.Prelude use length, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub context : Bool → Bool → Parser → Parser
 context async gen a = record a { in_async = async; generator = gen }
@@ -29,8 +29,48 @@ Initializer a b r =
     (¬ equals → b ≡ a × r ≡ Ok tt) ×
     (equals → (q : Parser) × Skip a q × Assignment q b r)
 
-abbrev pub Modifiers : Parser → Parser → Step → Type 0
-Modifiers a b r = Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth)
+abbrev pub Operand : Parser → Parser → Step → Type 0
+Operand p x r = Frame p x × (r ≡ Ok tt → p.depth ≡ x.depth × Builds Left p x)
+
+abbrev pub At : Parser → Parser → Type 0
+At a p = a.token.kind ≡ 60 × a.depth < 256 × Skip (enter a) p
+
+pub data Decorator (a : Parser) : Parser → Step → Type 0 where
+    too-deep : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 60 → 256 ≤ a.depth →
+        Reject 2321 a b e → Decorator a b (Err e)
+    operand-error : {p b : Parser} {e : Diagnostic} → At a p →
+        Operand p b (Err e) → Decorator a b (Err e)
+    decorated : {p x b : Parser} → At a p → Operand p x (Ok tt) →
+        enter b ≡ close (mark a) 171 x → Decorator a b (Ok tt)
+
+abbrev pub ModifierStep : Parser → ℕ → Bool → Parser → ℕ → Bool → Type 0
+ModifierStep p phase seen q next static =
+    let k = p.token.kind in
+    (k ≡ 60 → ¬ (phase ≡ 3) × Decorator p q (Ok tt) × static ≡ seen ×
+        next ≡ cond (eqb phase 1) 2 phase) ×
+    (¬ (k ≡ 60) → Modifier p true × ¬ (seen ≡ true × k ≡ 126) × Emit k p q ×
+        ((static ≡ true) ↔ ((seen ≡ true) ⊎ (k ≡ 126))) ×
+        (phase < 2 → next ≡ 1) × (2 ≤ phase → next ≡ 3))
+
+pub data ModifierPrefix (a : Parser) : Parser → ℕ → Bool → Type 0 where
+    begin : ModifierPrefix a a 0 false
+    applied : {p q : Parser} {phase next : ℕ} {seen static : Bool} →
+        ModifierPrefix a p phase seen → ModifierStep p phase seen q next static →
+        p.token.start < q.token.start → ModifierPrefix a q next static
+
+abbrev pub EndModifiers : Parser → ℕ → Bool → Type 0
+EndModifiers p phase seen =
+    (Modifier p false × ¬ (p.token.kind ≡ 60)) ⊎
+    (p.token.kind ≡ 126 × seen ≡ true) ⊎ (p.token.kind ≡ 60 × phase ≡ 3)
+
+pub data Modifiers (a : Parser) : Parser → Step → Type 0 where
+    exhausted : {b : Parser} {phase : ℕ} {seen : Bool} →
+        ModifierPrefix a b phase seen → EndModifiers b phase seen → Modifiers a b (Ok tt)
+    decorator-error : {p b : Parser} {e : Diagnostic} {phase : ℕ} {seen : Bool} →
+        ModifierPrefix a p phase seen → ¬ (phase ≡ 3) → Decorator p b (Err e) → Modifiers a b (Err e)
+    stalled-modifier : {p b : Parser} {e : Diagnostic} {phase next : ℕ} {seen static : Bool} →
+        ModifierPrefix a p phase seen → ModifierStep p phase seen b next static →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Modifiers a b (Err e)
 
 abbrev pub Receiver : Parser → Parser → Type 0
 Receiver a q = Modifiers a q (Ok tt) × q.token.kind ≡ 110

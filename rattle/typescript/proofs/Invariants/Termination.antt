@@ -88,7 +88,7 @@ parser-declaration-parse_modifiers-size p = (256 - p.old.depth) * 14 + 1
 
 abbrev pub parser-declaration-parse_modifiers {𝓁} : given.parser-declaration-parse_modifiers-given {𝓁, _}
 parser-declaration-parse_modifiers = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × sigs.ModifierPrefix now.args.p.old now.p.old now.phase now.seen;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

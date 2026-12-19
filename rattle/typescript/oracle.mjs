@@ -213,6 +213,18 @@ function generatedFixtures(test) {
       example('invalid-parameter-' + i, 'function f(y,  ' + parameter + ') {}', 1))
     example('late-this', 'function f(x: T, this: T) {}', 0)
     example('async-bindings', 'async function* f(await, yield, {await:a, yield:b}, [await,yield]) {}', 0)
+    const decorated = [
+      'static static: T', 'static public static: T', 'export @a @b private x',
+      '@a @b export @c @d readonly x', '@a.b() x', '@a export @b readonly x'
+    ]
+    const badDecorated = [
+      'static static x', 'static public static x', 'static static\nx', 'export @a static static x',
+      'export @a export @b x', '@a export @b export @c x', 'public @a private x', '@a static @b readonly x', '@a +x'
+    ]
+    for (const [status, cases] of [decorated, badDecorated].entries()) {
+      cases.forEach((value, i) =>
+        example('parameter-modifiers-' + status + '-' + i, 'function f(' + value + ') {}', status))
+    }
     const methods = [
       ['function g()', '{}'], ['async function g()', '{}'], ['function* g()', '{}'],
       ['const g = async function()', '{};'], ['const g = function*()', '{};'],

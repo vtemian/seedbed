@@ -13,8 +13,8 @@ parse_declaration	pending	-	Modifiers, decorators and declaration dispatch
 type_declaration	pending	-	Type aliases and interfaces, parameters, heritage and bodies
 enumeration	pending	-	Enum members, initializers and commas
 module	pending	-	Dotted modules, ambient bodies and terminators
-decorator	pending	-	Decorator expression and depth guard
-parse_modifiers	pending	-	Modifier ordering and lookahead
+decorator	composition	derivation=Signatures.Decorator	Left-hand-side expression and its errors
+parse_modifiers	composition	derivation=Signatures.Modifiers	Decorator expression bodies and caller selection
 literal_property	terminal	transition=Grammar.Property	Significant scan
 parse_property_name	pending	-	Computed and literal property name choice
 initializer	composition	derivation=Signatures.Initializer	Assignment expression body

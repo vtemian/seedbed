@@ -160,3 +160,45 @@ parser-declaration-parse_parameter-returns-clause-derivation known =
         (known.borrow-take.new, known.borrow-parse_binding.new,
          (known.borrow-parse_modifiers.new, grind with_elements, grind, grind),
          grind with_elements, grind) (grind) (grind) (grind)
+
+pub parser-declaration-parse_modifiers-loop-p-init :
+    needs.parser-declaration-parse_modifiers-loop-p-init-goal
+parser-declaration-parse_modifiers-loop-p-init known =
+    (grind, grind with_elements, rule.begin)
+
+pub parser-declaration-parse_modifiers-returns-in_err-decorator-clause-derivation :
+    needs.parser-declaration-parse_modifiers-returns-in_err-decorator-clause-derivation-goal
+parser-declaration-parse_modifiers-returns-in_err-decorator-clause-derivation known =
+    rule.decorator-error known.loop-p.invariant.2 (grind) (grind)
+
+pub parser-declaration-parse_modifiers-returns-in_err-progress-clause-derivation :
+    needs.parser-declaration-parse_modifiers-returns-in_err-progress-clause-derivation-goal
+parser-declaration-parse_modifiers-returns-in_err-progress-clause-derivation known =
+    rule.stalled-modifier {next = known.if-at-then-at.phase} {static = known.if-at-then-at.seen}
+        known.loop-p.invariant.2 (grind) (grind) (grind)
+
+pub parser-declaration-parse_modifiers-loop-p-preserved :
+    needs.parser-declaration-parse_modifiers-loop-p-preserved-goal
+parser-declaration-parse_modifiers-loop-p-preserved known =
+    (grind, grind with_elements, rule.applied known.loop-p.invariant.2 (grind) (grind))
+
+pub parser-declaration-parse_modifiers-returns-clause-derivation :
+    needs.parser-declaration-parse_modifiers-returns-clause-derivation-goal
+parser-declaration-parse_modifiers-returns-clause-derivation known =
+    rule.exhausted {phase = known.loop-p.phase} {seen = known.loop-p.seen} (grind) (grind)
+
+pub parser-declaration-decorator-returns-in_err-enter-clause-derivation :
+    needs.parser-declaration-decorator-returns-in_err-enter-clause-derivation-goal
+parser-declaration-decorator-returns-in_err-enter-clause-derivation known =
+    rule.too-deep (grind) (grind) (grind)
+
+pub parser-declaration-decorator-returns-in_err-parse_left-clause-derivation :
+    needs.parser-declaration-decorator-returns-in_err-parse_left-clause-derivation-goal
+parser-declaration-decorator-returns-in_err-parse_left-clause-derivation known =
+    rule.operand-error {p = known.borrow-bump.new} (grind) (grind with_elements)
+
+pub parser-declaration-decorator-returns-clause-derivation :
+    needs.parser-declaration-decorator-returns-clause-derivation-goal
+parser-declaration-decorator-returns-clause-derivation known =
+    rule.decorated {p = known.borrow-bump.new} {x = known.borrow-parse_left.new}
+        (grind) (grind with_elements) (grind)

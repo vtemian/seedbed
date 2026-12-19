@@ -169,6 +169,8 @@ fn module(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn decorator(p: &mut Parser) -> Step
+    requires { p.old.token.kind ≡ 60 }
+    ensures derivation { sigs.Decorator p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 171 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -266,14 +268,28 @@ pub(super) fn modifier(p: &Parser) -> bool
 
 #[total]
 pub(super) fn parse_modifiers(p: &mut Parser) -> Step
+    ensures derivation { sigs.Modifiers p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
+    let mut phase: usize = 0;
+    let mut seen = false;
     while modifier(p) || p.at(AT) {
         let before = p.token.start;
         if p.at(AT) {
+            if phase == 3 {
+                break;
+            }
             decorator(p)?;
+            if phase == 1 {
+                phase = 2;
+            }
         } else {
+            if seen && p.at(STATIC_KW) {
+                break;
+            }
+            seen = seen || p.at(STATIC_KW);
+            phase = if phase < 2 { 1 } else { 3 };
             p.leaf();
         }
         p.progress(before)?;
