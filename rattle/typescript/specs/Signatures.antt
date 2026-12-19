@@ -4,6 +4,7 @@ from Rattle.seedbed_typescript.specs.Types use Annotation, Separator
 from Rattle.seedbed_typescript.specs.Statements use Derive, block, Root, enter
 from Rattle.seedbed_typescript.specs.Expressions use Assignment, Builds, Left, Group
 from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound, Modifier
+from Rattle.seedbed_typescript.specs.Names use LiteralProperty
 from RattleGenerated.Prelude use length, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub context : Bool → Bool → Parser → Parser
@@ -81,6 +82,34 @@ Rest a p = (q : Parser) × Modifiers a q (Ok tt) × ¬ (q.token.kind ≡ 110) ×
 abbrev pub Forbidden : Parser → Parser → Diagnostic → Type 0
 Forbidden p b e = let k = p.token.kind in
     (k ≡ 81 × Reject 18009 p b e) ⊎ (83 ≤ k × k ≤ 118 × Reject 1359 p b e)
+
+abbrev pub Bindable : ℕ → Type 0
+Bindable k = (k ≡ 80) ⊎ (119 ≤ k × k ≤ 166)
+
+abbrev pub BindingName : Parser → Parser → Step → Type 0
+BindingName a b r =
+    let k = a.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    ¬ (Pattern a) →
+        (k ≡ 81 → r ≡ Err (issue a.token 18016) × b ≡ a) ×
+        (reserved → r ≡ Err (issue a.token 1359) × b ≡ a) ×
+        (¬ (k ≡ 81) → ¬ reserved → Ident a b r)
+
+abbrev pub ElementStart : Bool → ℕ → Type 0
+ElementStart array k =
+    (k ≡ 26) ⊎ (k ≡ 23) ⊎
+    (array ≡ true × ((k ≡ 19) ⊎ (k ≡ 28) ⊎ (k ≡ 81) ⊎ Bindable k)) ⊎
+    (array ≡ false × LiteralProperty k)
+
+abbrev pub hole : Parser → Parser
+hole a = close record { start = a.end; first = length a.nodes } 233 a
+
+abbrev pub ElementHead : Bool → Parser → Parser → Step → Type 0
+ElementHead array a b r =
+    let omitted = array ≡ true × a.token.kind ≡ 28 in
+    (¬ (ElementStart array a.token.kind) → b ≡ a × r ≡ Err (issue a.token (cond array 1181 1180))) ×
+    (omitted → b ≡ hole a × r ≡ Ok tt) ×
+    (¬ omitted → r ≡ Ok tt → Root (mark a) 209 b)
 
 abbrev pub Target : Parser → Parser → Step → Type 0
 Target p x r = let k = p.token.kind in

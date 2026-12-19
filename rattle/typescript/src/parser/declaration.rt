@@ -387,7 +387,7 @@ fn initializer(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_binding(p: &mut Parser) -> Step
-    ensures name { ¬ (predict.Pattern p.old) → grammar.Ident p.old p.new result }
+    ensures start { sigs.BindingName p.old p.new result }
     ensures pattern { predict.Pattern p.old → predict.Bound p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -395,40 +395,28 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step
     let mark = p.mark();
     let array = p.at(OPEN_BRACKET);
     if !array && !p.at(OPEN_BRACE) {
+        if p.at(PRIVATE_IDENTIFIER) {
+            return Err(p.fail(18016));
+        }
+        if matches!(p.kind(), BREAK_KW..=WITH_KW) {
+            return Err(p.fail(1359));
+        }
         return p.ident();
     }
+    let outer = p.no_in;
     p.enter()?;
     p.bump();
+    p.no_in = false;
     let close = if array { CLOSE_BRACKET } else { CLOSE_BRACE };
     while !p.at(close) && !p.at(END_OF_FILE) {
         let before = p.token.start;
-        let item = p.mark();
-        if !array && p.at(COMMA) {
-            return Err(p.fail(1180));
-        }
-        if array && p.at(COMMA) {
-            p.finish(
-                Mark {
-                    start: p.end,
-                    first: item.first,
-                },
-                OMITTED_EXPRESSION,
-            );
-        } else {
-            p.take(DOT_DOT_DOT);
-            if !array && (p.at(OPEN_BRACKET) || p.nth(1) == COLON) {
-                parse_property_name(p)?;
-                p.expect(COLON)?;
-            }
-            parse_binding(p)?;
-            initializer(p)?;
-            p.finish(item, BINDING_ELEMENT);
-        }
+        binding_element(p, array)?;
         if !p.eat(COMMA) {
             break;
         }
         p.progress(before)?;
     }
+    p.no_in = outer;
     p.expect(close)?;
     p.finish(
         mark,
@@ -439,6 +427,57 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step
         },
     );
     p.leave();
+    Ok(())
+}
+
+#[total]
+fn binding_name(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ sigs.Bindable k }
+{
+    matches!(k, IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
+}
+
+#[total]
+fn element_start(array: bool, k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ sigs.ElementStart array k }
+{
+    if matches!(k, DOT_DOT_DOT | PRIVATE_IDENTIFIER | OPEN_BRACKET) {
+        return true;
+    }
+    if array {
+        matches!(k, OPEN_BRACE | COMMA) || binding_name(k)
+    } else {
+        matches!(k, NUMERIC_LITERAL..=STRING_LITERAL) || is_name(k)
+    }
+}
+
+#[total]
+fn binding_element(p: &mut Parser, array: bool) -> Step
+    ensures start { sigs.ElementHead array p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let item = p.mark();
+    if !element_start(array, p.kind()) {
+        return Err(p.fail(if array { 1181 } else { 1180 }));
+    }
+    if array && p.at(COMMA) {
+        p.finish(Mark { start: p.end, first: item.first }, OMITTED_EXPRESSION);
+        return Ok(());
+    }
+    p.take(DOT_DOT_DOT);
+    if array {
+        parse_binding(p)?;
+    } else {
+        let shorthand = binding_name(p.kind());
+        parse_property_name(p)?;
+        if !shorthand || p.at(COLON) {
+            p.expect(COLON)?;
+            parse_binding(p)?;
+        }
+    }
+    initializer(p)?;
+    p.finish(item, BINDING_ELEMENT);
     Ok(())
 }
 

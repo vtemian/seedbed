@@ -107,6 +107,9 @@ parser-declaration-parse_binding = record {
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
+abbrev pub parser-declaration-binding_element-size : MutValue Parser → Bool → ℕ
+parser-declaration-binding_element-size p _ = (256 - p.old.depth) * 14 + 4
+
 abbrev pub parser-declaration-parse_parameter-size : MutValue Parser → ℕ
 parser-declaration-parse_parameter-size p = (256 - p.old.depth) * 14 + 3
 

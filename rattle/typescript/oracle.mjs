@@ -246,6 +246,30 @@ function generatedFixtures(test) {
     for (const [status, cases] of [groups, badGroups].entries()) {
       cases.forEach((value, i) => example('group-' + status + '-' + i, value, status))
     }
+    for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
+      const word = ts.tokenToString(k)
+      const reserved = Number(k <= kinds.LastReservedWord)
+      example('array-target-' + k, 'const [' + word + '] = y;', reserved)
+      example('rest-target-' + k, 'const [...' + word + '] = y;', reserved)
+      example('shorthand-target-' + k, 'const {' + word + '} = y;', reserved)
+      example('alias-target-' + k, 'const {a: ' + word + '} = y;', reserved)
+      example('literal-key-' + k, 'const {' + word + ': a} = y;', 0)
+    }
+    const patterns = [
+      '[ /*hole*/, , a, ,]', '[...[a]]', '[...{x}]', '{...class: y}', '{[a,b]: x}',
+      '{default:a, 0:b, #p:c, [k]: d}', '[x, {e: [, y = 1]}]', '{...a:b}'
+    ]
+    const badPatterns = [
+      '[#p]', '[0]', '[...#p]', '[...]', '{#p}', '{0}', '{...class}', '{a: #p}',
+      '{...(}', '{...}', '{+}', '{[x]}', '{,}', '{{}}', '[a, )', '{a,)'
+    ]
+    for (const [status, cases] of [patterns, badPatterns].entries()) {
+      cases.forEach((value, i) => example('pattern-' + status + '-' + i, 'const ' + value + ' = y;', status))
+    }
+    example('pattern-array-in', 'for (const [x = k in obj] of xs) {}', 0)
+    example('pattern-object-in', 'for (const {x = k in obj} of xs) {}', 0)
+    example('pattern-array-bad', 'function f([this]) {}', 1)
+    example('pattern-object-bad', 'function f({default}) {}', 1)
     const methods = [
       ['function g()', '{}'], ['async function g()', '{}'], ['function* g()', '{}'],
       ['const g = async function()', '{};'], ['const g = function*()', '{};'],
