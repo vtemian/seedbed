@@ -13,6 +13,9 @@ def Delimiter (k : Option token.TokenKind) : Prop :=
   k = some .Comma ∨ k = some .Rpar ∨ k = some .Newline ∨ k = some .Rbrace ∨
     k = some .Rsqb ∨ k = some .Colon
 
+private def CanPass (k : Option token.TokenKind) : Prop :=
+  k = some .Equal ∨ Delimiter k
+
 variable {src : List Nat} {toks : List Spec.Tok} {p q : Nat} {v : Spec.Node}
 
 private theorem loop_advances (rd : Ans → Option Ans) (k e : Nat) (best : Ans)
@@ -53,13 +56,13 @@ private theorem grow {r : Spec.Rule} (hl : Spec.pythonGrammar.leftRec r = true)
   obtain ⟨i, hi⟩ := h
   exact ⟨i, fun n hn => (hs n).trans (hi n hn)⟩
 
-private theorem binary (hd : Delimiter (Spec.kindAt toks q)) (hp : p < q) (hq : q ≤ toks.length)
+private theorem binary (hd : CanPass (Spec.kindAt toks q)) (hp : p < q) (hq : q ≤ toks.length)
     (m : expression.BinaryLevel) (ha : Single src toks p q v (tighter m)) :
     Single src toks p q v (outer m) := by
   have hn : Pick (Spec.kindAt toks q) (operators m) none := by
     intro a ha'
     have h := operators_ok m a ha'
-    rcases hd with h' | h' | h' | h' | h' | h' <;>
+    rcases hd with h' | h' | h' | h' | h' | h' | h' <;>
       rw [h'] <;> intro he <;> simp [← Option.some.inj he, BinKind] at h
   refine grow (level_ok m).left hp hq ?_
     (fun n => stop_round src toks p (level_ok m) v q n (.inl hn))
@@ -70,13 +73,13 @@ private theorem binary (hd : Delimiter (Spec.kindAt toks q)) (hp : p < q) (hq : 
   cases he
   exact ⟨_, rfl⟩
 
-private theorem no_pair (src : List Nat) (hd : Delimiter (Spec.kindAt toks p)) (n : Nat) :
+private theorem no_pair (src : List Nat) (hd : CanPass (Spec.kindAt toks p)) (n : Nat) :
     Spec.run Spec.pythonGrammar src toks (n + 2) [] p .compare_op_bitwise_or_pair = some .fail := by
   let k := Spec.kindAt toks p
   have hn : k ≠ some .EqEqual ∧ k ≠ some .NotEqual ∧ k ≠ some .LessEqual ∧
       k ≠ some .Less ∧ k ≠ some .GreaterEqual ∧ k ≠ some .Greater ∧ k ≠ some .KwNot ∧
       k ≠ some .KwIn ∧ k ≠ some .KwIs := by
-    rcases hd with h | h | h | h | h | h <;> simp [k, h]
+    rcases hd with h | h | h | h | h | h | h <;> simp [k, h]
   dsimp only [k] at hn
   obtain ⟨a, b, c, d, e, f, g, i, j⟩ := hn
   simp [Spec.run_succ, grammar_leftRec, Spec.Rule.leftRecursive, grammar_body, Spec.Rule.body,
@@ -86,10 +89,10 @@ private theorem no_pair (src : List Nat) (hd : Delimiter (Spec.kindAt toks p)) (
     Spec.Body.is_bitwise_or, Spec.Body.rule, Spec.exec, Spec.execSeq, Spec.execChoice,
     Spec.ruleRes, Spec.seedFor, a, b, c, d, e, f, g, i, j]
 
-private theorem following_token (h : Delimiter (Spec.kindAt toks p)) :
+private theorem following_token (h : CanPass (Spec.kindAt toks p)) :
     Spec.kindAt toks p ≠ some .DoubleStar ∧ Spec.kindAt toks p ≠ some .KwAnd ∧
     Spec.kindAt toks p ≠ some .KwOr ∧ Spec.kindAt toks p ≠ some .KwIf := by
-  rcases h with hk | hk | hk | hk | hk | hk <;> simp [hk]
+  rcases h with hk | hk | hk | hk | hk | hk | hk <;> simp [hk]
 
 macro "single_pass" : tactic => `(tactic|
   (unfold Spec.parseRule
@@ -106,7 +109,7 @@ macro "single_pass_from " prev:term : tactic => `(tactic|
    refine SpecAns.of_fuel (n := i + 1) ?_
    single_pass))
 
-theorem pass (hk : NoPrefix (Spec.kindAt toks p)) (hd : Delimiter (Spec.kindAt toks q))
+private theorem pass_single (hk : NoPrefix (Spec.kindAt toks p)) (hd : CanPass (Spec.kindAt toks q))
     (hPrimary : Single src toks p q v .primary) : Single src toks p q v .expression := by
   have hpq : p < q := by
     obtain ⟨i, hi⟩ := ev_run hPrimary
@@ -115,7 +118,7 @@ theorem pass (hk : NoPrefix (Spec.kindAt toks p)) (hd : Delimiter (Spec.kindAt t
     rw [run_leftRec src toks (r := .primary) rfl] at hr
     exact loop_advances _ _ _ .fail le_rfl (fun _ _ h => nomatch h) hr
   have hq : q ≤ toks.length := by
-    rcases hd with h | h | h | h | h | h <;> exact (Spec.lt_of_kindAt h).le
+    rcases hd with h | h | h | h | h | h | h <;> exact (Spec.lt_of_kindAt h).le
   obtain ⟨hwa, hn, hp, hm, ht⟩ := hk
   obtain ⟨hpow, hand, hor, hif⟩ := following_token hd
   have hAwait : Single src toks p q v .await_primary := by single_pass_from hPrimary
@@ -137,6 +140,23 @@ theorem pass (hk : NoPrefix (Spec.kindAt toks p)) (hd : Delimiter (Spec.kindAt t
   have hConjunction : Single src toks p q v .conjunction := by single_pass_from hInversion
   have hDisjunction : Single src toks p q v .disjunction := by single_pass_from hConjunction
   single_pass_from hDisjunction
+
+theorem pass (hk : NoPrefix (Spec.kindAt toks p)) (hd : Delimiter (Spec.kindAt toks q))
+    (hPrimary : Single src toks p q v .primary) : Single src toks p q v .expression :=
+  pass_single hk (.inr hd) hPrimary
+
+theorem keyword_name (src : List Nat) (hn : Spec.kindAt toks p = some .Name)
+    (he : Spec.kindAt toks (p + 1) = some .Equal) :
+    SpecAns src toks .expression p (.matched (.node (.name .Load (Spec.tokSpan toks p))) (p + 1)) := by
+  refine pass_single (by simp [NoPrefix, hn]) (.inl he) ?_
+  refine grow (r := .primary) rfl (Nat.lt_succ_self p) (Spec.lt_of_kindAt he).le ?_
+    (fun n => round_stops src toks .Primary p n _ _ (by simp [NoContinuation, he]))
+  refine ⟨1, fun n h => ?_⟩
+  obtain ⟨m, rfl, _⟩ := succ_of_le h
+  simp [roundOf, val, Spec.run_succ, grammar_body, grammar_leftRec, Spec.Rule.leftRecursive,
+    Spec.Rule.body, Spec.Body.primary, Spec.Body.atom, Spec.Body.rule, Spec.exec, Spec.execChoice,
+    Spec.execSeq, Spec.seedFor, Spec.ruleRes, Spec.Peg.isCut, grammar_action, Spec.spineAction,
+    Spec.atomAction, Spec.primaryAction, Spec.passOn, hn]
 
 private theorem binary_exit (m : expression.BinaryLevel) {e : Option Ans} {n : Nat}
     (he : e = none ∨ e = some .error)
