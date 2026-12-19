@@ -1126,6 +1126,11 @@ starters include `Name` for soft keywords and `Star` for unpacking. With at most
 room for the original depth checks. For example, `pass` needs 19 units here
 because the parser first tries to read an expression.
 
+After descending with more than 32 units left, `parse_star_target` goes straight to
+`parse_star_atom` for a name followed by none of `.`, `(` or `[`. At that position
+`parse_single_subscript_attribute_target` returns no match. Both use the same test for
+possible continuations as `primary`. Near the depth limit they keep the full target rules.
+
 `parse_assignment` and `repeat_assigned_target` first look for a logical newline
 within 32 tokens. At the start of an assignment the parser skips trying a target
 when no colon, `=` or augmented assignment operator precedes that newline.

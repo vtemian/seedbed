@@ -1,13 +1,18 @@
+import Proofs.Parser.BareName
 import Proofs.Parser.TPrimaryStep
 import Proofs.Parser.StarTwsa
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem ssat_eq : target.parse_single_subscript_attribute_target =
-    viaDescend (orElse (attrBody .Store) (subBody .Store)) := by
+def ssatBody : RuleFn := fun src s pos x => do
+  let bare ← target.bare_name s pos x
+  if bare then noMatchFn src s pos x
+  else orElse (attrBody .Store) (subBody .Store) src s pos x
+
+theorem ssat_eq : target.parse_single_subscript_attribute_target = viaDescend ssatBody := by
   funext src s pos x
-  unfold target.parse_single_subscript_attribute_target viaDescend orElse
+  unfold target.parse_single_subscript_attribute_target viaDescend ssatBody noMatchFn orElse
   simp only [attribute_eq', subscript_eq']
   rfl
 
@@ -50,7 +55,16 @@ theorem ssat_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (ssat_not_leftRec) (ssat_body) n]
   rfl
 
-theorem parse_single_subscript_attribute_target_step 
+private theorem bare_ssat {src : List Nat} {toks : List Spec.Tok} {p : Nat}
+    (ht : Spec.run Spec.pythonGrammar src toks 2 [] p .t_primary = some .fail) :
+    SpecAns src toks .single_subscript_attribute_target p .noMatch := by
+  apply SpecAns.of_fuel (n := 3)
+  rw [Spec.parseRule, Spec.run_succ]
+  simp [grammar_body, grammar_leftRec, Spec.Rule.leftRecursive,
+    Spec.Rule.body, Spec.Body.single_subscript_attribute_target, Spec.Body.rule,
+    Spec.exec, Spec.execChoice, Spec.execSeq, Spec.seedFor, Spec.ruleRes, Spec.Res.outcome, ht]
+
+theorem parse_single_subscript_attribute_target_step
     (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b : Usize) (hr : Room toks)
     (hP : ∀ c, c.val + 1 = b.val → RuleSpec toks src .t_primary target.parse_t_primary c)
     (hL : ∀ c, c.val + 1 = b.val → LookaheadSpec toks src c)
@@ -58,7 +72,18 @@ theorem parse_single_subscript_attribute_target_step
     RuleSpec toks src .single_subscript_attribute_target
       target.parse_single_subscript_attribute_target b := by
   rw [ssat_eq]
-  exact desc_rule_step toks src .single_subscript_attribute_target _ b
-    (fun c hc => ssat_raw_step toks src hr c (hP c hc) (hL c hc) (hS c hc))
+  refine desc_rule_step toks src .single_subscript_attribute_target ssatBody b ?_
+  intro c hc seeds s pos he hfit hg hp hml hm hms
+  unfold ssatBody
+  step with bare_name_spec s pos c as ⟨bare, hb⟩
+  split
+  · obtain ⟨_, hn, ht⟩ := hb (by assumption)
+    rw [hg.1] at hn ht
+    unfold noMatchFn
+    step*
+    subst_vars
+    exact ⟨hg, Grow.refl _, trivial, trivial, hm, bare_ssat (bare_t_primary hn ht), hms⟩
+  · exact ssat_raw_step toks src hr c (hP c hc) (hL c hc) (hS c hc)
+      seeds s pos he hfit hg hp hml hm hms
 
 end seedbed_python.parser

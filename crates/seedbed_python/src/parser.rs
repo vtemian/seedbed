@@ -1420,6 +1420,33 @@ mod tests {
         }
     }
 
+    fn check_bare_target(text: &str, budget: usize, cached: bool) {
+        let source = text.as_bytes();
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        let Ok(mut state) = start_parser(&tokens) else {
+            panic!("invalid tokens");
+        };
+        let sub =
+            super::target::parse_single_subscript_attribute_target(source, &mut state, 0, budget);
+        assert!(matches!(sub, Ok(None)));
+        let star = super::target::parse_star_target(source, &mut state, 0, budget);
+        assert!(matches!(star, Ok(Some(hit)) if hit.end == 1));
+        assert_eq!(!state.memo.extra.is_empty(), cached, "{text}");
+    }
+
+    #[test]
+    fn bare_targets_skip_trailer_probes_only_with_budget_to_spare() {
+        for text in ["x = y", "x, y", "x in items", "x += 1"] {
+            check_bare_target(text, 33, true);
+            check_bare_target(text, 34, false);
+        }
+        for text in ["x.y = z", "x[i] = z", "x().y = z", "x().y, z = pair"] {
+            assert_eq!(outcome(text), "ok", "{text}");
+        }
+    }
+
     #[test]
     fn assignment_scan_preserves_targets_and_chains() {
         for text in [

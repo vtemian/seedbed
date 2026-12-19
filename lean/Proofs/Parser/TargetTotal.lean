@@ -1,3 +1,4 @@
+import Proofs.Parser.BareName
 import Proofs.Parser.StarTargetTotal
 open Aeneas Aeneas.Std Result
 

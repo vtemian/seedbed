@@ -751,7 +751,7 @@ def parser.cannot_start_expression
       ok (¬ b)
 
 /-- [seedbed_python::parser::target::parse_t_lookahead]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 578:0-592:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 590:0-604:1 -/
 def parser.target.parse_t_lookahead
   (_source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -791,7 +791,7 @@ def parser.target.parse_t_lookahead
     ok (r1, state)
 
 /-- [seedbed_python::parser::target::followed_by_lookahead]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 269:0-277:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 278:0-286:1 -/
 def parser.target.followed_by_lookahead
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -808,6 +808,22 @@ def parser.target.followed_by_lookahead
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
         Bool (core.convert.FromSame error.ParseError) residual
     ok (r1, state1)
+
+/-- [seedbed_python::parser::target::bare_name]:
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 146:0-150:1 -/
+def parser.target.bare_name
+  (state : parser.Parser) (pos : Std.Usize) (budget : Std.Usize) :
+  Result Bool
+  := do
+  if budget > 32#usize
+  then
+    let b ← parser.at state pos token.TokenKind.Name
+    if b
+    then
+      let i ← pos + 1#usize
+      parser.stop_growth state parser.Memoized.Primary pos i
+    else ok false
+  else ok false
 
 /-- [seedbed_python::parser::string::after]:
     Source: 'crates/seedbed_python/src/parser/string.rs', lines 875:0-881:1 -/
@@ -17053,7 +17069,7 @@ def parser.target.star_targets_one_comma
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::parse_star_target]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 146:0-154:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 152:0-163:1 -/
 def parser.target.parse_star_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17064,7 +17080,10 @@ def parser.target.parse_star_target
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    parser.memoized source state pos val parser.Memoized.StarTarget
+    let b ← parser.target.bare_name state pos val
+    if b
+    then parser.target.parse_star_atom source state pos val
+    else parser.memoized source state pos val parser.Memoized.StarTarget
   | core.ops.control_flow.ControlFlow.Break residual =>
     let r1 ←
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -17074,7 +17093,7 @@ def parser.target.parse_star_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::star_target_raw]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 156:0-167:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 165:0-176:1 -/
 def parser.target.star_target_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17098,7 +17117,7 @@ def parser.target.star_target_raw
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::starred_target]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 169:0-182:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 178:0-191:1 -/
 def parser.target.starred_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17135,7 +17154,7 @@ def parser.target.starred_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::parse_target_with_star_atom]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 184:0-192:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 193:0-201:1 -/
 def parser.target.parse_target_with_star_atom
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17156,7 +17175,7 @@ def parser.target.parse_target_with_star_atom
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::target_with_star_atom_raw]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 194:0-209:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 203:0-218:1 -/
 def parser.target.target_with_star_atom_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17196,7 +17215,7 @@ def parser.target.target_with_star_atom_raw
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::attribute_target]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 211:0-235:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 220:0-244:1 -/
 def parser.target.attribute_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (ctx : tree.ExprContext) :
@@ -17252,7 +17271,7 @@ def parser.target.attribute_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::subscript_target]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 237:0-267:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 246:0-276:1 -/
 def parser.target.subscript_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) (ctx : tree.ExprContext) :
@@ -17320,7 +17339,7 @@ def parser.target.subscript_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::parse_star_atom]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 279:0-299:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 288:0-308:1 -/
 def parser.target.parse_star_atom
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17384,7 +17403,7 @@ def parser.target.parse_star_atom
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::parenthesized_target]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 301:0-318:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 310:0-327:1 -/
 def parser.target.parenthesized_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17423,7 +17442,7 @@ def parser.target.parenthesized_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::tuple_target]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 320:0-340:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 329:0-349:1 -/
 def parser.target.tuple_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17473,7 +17492,7 @@ def parser.target.tuple_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::list_target]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 342:0-362:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 351:0-371:1 -/
 def parser.target.list_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17523,7 +17542,7 @@ def parser.target.list_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::parse_single_target]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 364:0-380:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 373:0-389:1 -/
 def parser.target.parse_single_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17575,7 +17594,7 @@ def parser.target.parse_single_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::single_target_group]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 382:0-399:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 391:0-408:1 -/
 def parser.target.single_target_group
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17613,7 +17632,7 @@ def parser.target.single_target_group
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::parse_single_subscript_attribute_target]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 401:0-413:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 410:0-425:1 -/
 def parser.target.parse_single_subscript_attribute_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17624,23 +17643,28 @@ def parser.target.parse_single_subscript_attribute_target
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let (r1, state1) ←
-      parser.target.attribute_target source state pos val
-        tree.ExprContext.Store
-    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      match val1 with
-      | none =>
-        parser.target.subscript_target source state1 pos val
+    let b ← parser.target.bare_name state pos val
+    if b
+    then let r1 ← parser.no_match tree.NodeId
+         ok (r1, state)
+    else
+      let (r1, state1) ←
+        parser.target.attribute_target source state pos val
           tree.ExprContext.Store
-      | some _ => ok (core.result.Result.Ok val1, state1)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r2 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-          error.ParseError) residual
-      ok (r2, state1)
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        match val1 with
+        | none =>
+          parser.target.subscript_target source state1 pos val
+            tree.ExprContext.Store
+        | some _ => ok (core.result.Result.Ok val1, state1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r2 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
+            error.ParseError) residual
+        ok (r2, state1)
   | core.ops.control_flow.ControlFlow.Break residual =>
     let r1 ←
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -17650,7 +17674,7 @@ def parser.target.parse_single_subscript_attribute_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::parse_t_primary]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 415:0-423:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 427:0-435:1 -/
 def parser.target.parse_t_primary
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17671,7 +17695,7 @@ def parser.target.parse_t_primary
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::t_primary_raw]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 425:0-448:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 437:0-460:1 -/
 def parser.target.t_primary_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17736,7 +17760,7 @@ def parser.target.t_primary_raw
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::t_primary_attribute]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 450:0-473:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 462:0-485:1 -/
 def parser.target.t_primary_attribute
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17793,7 +17817,7 @@ def parser.target.t_primary_attribute
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::t_primary_subscript]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 475:0-504:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 487:0-516:1 -/
 def parser.target.t_primary_subscript
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17862,7 +17886,7 @@ def parser.target.t_primary_subscript
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::t_primary_generator]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 506:0-531:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 518:0-543:1 -/
 def parser.target.t_primary_generator
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -17942,7 +17966,7 @@ def parser.target.t_primary_generator
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::t_primary_call]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 533:0-560:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 545:0-572:1 -/
 def parser.target.t_primary_call
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -18035,7 +18059,7 @@ def parser.target.t_primary_call
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::t_primary_atom]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 562:0-576:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 574:0-588:1 -/
 def parser.target.t_primary_atom
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -18074,7 +18098,7 @@ def parser.target.t_primary_atom
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::parse_del_targets]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 594:0-608:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 606:0-620:1 -/
 def parser.target.parse_del_targets
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -18124,7 +18148,7 @@ def parser.target.parse_del_targets
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::repeat_del_target]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 617:4-629:5 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 629:4-641:5 -/
 @[rust_loop]
 def parser.target.repeat_del_target_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -18158,7 +18182,7 @@ def parser.target.repeat_del_target_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::repeat_del_target]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 610:0-630:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 622:0-642:1 -/
 @[reducible]
 def parser.target.repeat_del_target
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -18170,7 +18194,7 @@ def parser.target.repeat_del_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::parse_del_target]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 632:0-640:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 644:0-652:1 -/
 def parser.target.parse_del_target
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -18191,7 +18215,7 @@ def parser.target.parse_del_target
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::del_target_raw]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 642:0-657:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 654:0-669:1 -/
 def parser.target.del_target_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -18230,7 +18254,7 @@ def parser.target.del_target_raw
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::parse_del_t_atom]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 659:0-679:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 671:0-691:1 -/
 def parser.target.parse_del_t_atom
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -18294,7 +18318,7 @@ def parser.target.parse_del_t_atom
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::del_parenthesized]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 681:0-693:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 693:0-705:1 -/
 def parser.target.del_parenthesized
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -18332,7 +18356,7 @@ def parser.target.del_parenthesized
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::del_tuple]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 695:0-715:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 707:0-727:1 -/
 def parser.target.del_tuple
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -18381,7 +18405,7 @@ def parser.target.del_tuple
 partial_fixpoint
 
 /-- [seedbed_python::parser::target::del_list]:
-    Source: 'crates/seedbed_python/src/parser/target.rs', lines 717:0-737:1 -/
+    Source: 'crates/seedbed_python/src/parser/target.rs', lines 729:0-749:1 -/
 def parser.target.del_list
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
