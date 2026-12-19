@@ -1,0 +1,59 @@
+from Prim.Native.Nat use ◌-◌
+from RattleGenerated.Prelude use
+    ℕ, Bool, true, false, cond, eqb, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Frame, Emit, Skip, mark, close
+from Rattle.seedbed_typescript.specs.Expressions use Builds, Unary
+from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
+from Rattle.seedbed_typescript.specs.Greater use longest
+from Rattle.seedbed_typescript.specs.Types use Syntax
+
+abbrev pub Scan : Parser → Parser → Type 0
+Scan a b =
+    let t = a.token in
+    (¬ (t.kind ≡ 32) → b ≡ a) ×
+    (t.kind ≡ 32 →
+        let pair = longest a.source.now t.start in
+        b ≡ record a { token = record t { kind = pair.0; end = pair.1 } })
+
+abbrev pub Eligible : ℕ → Parser → Type 0
+Eligible limit p =
+    let k = p.token.kind in
+    Continues k (precedence k) limit p.no_in p.line
+
+abbrev pub Begin : Parser → Parser → Type 0
+Begin a b =
+    let start = record a { depth = a.depth + 1 } in
+    a.depth < 256 × b.depth ≡ start.depth × Frame start b × Builds Unary start b
+
+abbrev pub Cast : ℕ → Parser → Parser → Parser → Type 0
+Cast limit start left result =
+    (op rhs stop : Parser) ×
+    let k = op.token.kind in
+    Scan left op × Eligible limit op × ((k ≡ 130) ⊎ (k ≡ 152)) × Skip op rhs ×
+    Frame rhs stop × Builds Syntax rhs stop × rhs.depth ≡ stop.depth ×
+    result ≡ close (mark start) (cond (eqb k 130) 235 239) stop ×
+    left.token.start < result.token.start
+
+abbrev pub Infix : ℕ → Parser → ℕ → Parser → Type 0
+Infix limit left next rhs =
+    (op : Parser) ×
+    let k = op.token.kind in
+    let rank = precedence k in
+    Scan left op × Eligible limit op × ¬ (k ≡ 130) × ¬ (k ≡ 152) ×
+    Emit k op rhs × next ≡ cond (eqb k 43) rank (rank + 1)
+
+abbrev pub Stop : ℕ → Parser → Parser → Type 0
+Stop limit left result =
+    (op : Parser) × Scan left op × ¬ (Eligible limit op) ×
+    result ≡ record op { depth = op.depth - 1 }
+
+pub data Chain : Bool → ℕ → Parser → Parser → Type 0 where
+    first : {limit : ℕ} {a b : Parser} → Begin a b → Chain false limit a b
+    cast : {limit : ℕ} {a b c : Parser} →
+        Chain false limit a b → Cast limit a b c → Chain false limit a c
+    pair : {limit next : ℕ} {a b rhs stop c : Parser} →
+        Chain false limit a b → Infix limit b next rhs → Chain true next rhs stop →
+        c ≡ close (mark a) 227 stop → b.token.start < c.token.start → Chain false limit a c
+    done : {limit : ℕ} {a b c : Parser} →
+        Chain false limit a b → Stop limit b c → Chain true limit a c

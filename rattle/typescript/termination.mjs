@@ -35,6 +35,7 @@ const output = [
   'from native.List use length',
   'use Rattle.seedbed_typescript.specs.Expressions as expr',
   'use Rattle.seedbed_typescript.specs.Types as ty',
+  'use Rattle.seedbed_typescript.specs.Binary as binary',
   'from Rattle.seedbed_typescript.specs.Grammar use Frame, mark',
   'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark',
   'use Rattle.seedbed_typescript.crate.given as given',
@@ -65,6 +66,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       invariant += ' × Frame now.args.p.old now.p.old'
       const form = { parse_chain: 'Left', parse_sequence: 'Expression', parse_binary: 'Binary' }[fn]
       if (form) invariant += ' × expr.Builds expr.' + form + ' now.args.p.old now.p.old'
+      if (fn === 'parse_binary') invariant += ' × binary.Chain false now.min now.args.p.old now.p.old'
       if (fn === 'parse_operand') invariant += ' × expr.Builds ty.Operand now.args.p.old now.p.old'
       if (fn === 'type_expression') {
         invariant += i === 0

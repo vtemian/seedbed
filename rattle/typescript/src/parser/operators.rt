@@ -27,6 +27,7 @@ pub(crate) fn precedence(k: usize) -> usize
 #[total]
 pub(super) fn next_min(k: usize, rank: usize) -> usize
     requires { rank ≤ 11 }
+    ensures threshold { result ≡ cond (eqb k 43) rank (rank + 1) }
     ensures { (other : ℕ) → (result ≤ other) ↔ operators.RightOperand k rank other }
 {
     if k == ASTERISK_ASTERISK { rank } else { rank + 1 }

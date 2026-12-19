@@ -160,6 +160,7 @@ allocated during that call. Both paths preserve the original prefix.
 | [Grammar](specs/Grammar.antt) | Whole-state transitions for skipping, emitting, finishing, expectations, semicolon insertion, identifiers, literal property and module names, and type member separators. These describe the next token and newline flag as scanner outputs. Only the significant-token constraints on that lookahead are proved here |
 | [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and eleven invalid starts have full transitions given lookahead. Declaration and variable lookahead restore the complete input state |
 | [Expressions](specs/Expressions.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
+| [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. Right operands have their own derivations at the specified threshold. Unary and type operands use their current root and frame contracts |
 | [Types](specs/Types.antt) | Successful type expressions, operands, tuple items, references, mapped types and signature members produce roots in the specified categories with their input marks. The nonconditional mode excludes conditional roots. The proofs also cover absent annotations and type parameters and invalid type members starting with a colon or question mark |
 | [File](specs/File.antt) | Every raw result has an initial state, a finite sequence of advancing statement transitions, an EOF or error exit, and a report that prioritizes pending lexical errors. Every checked result arises from such a raw result and the structural check. The transition relation only describes the statement properties above, leaving the body grammar and many errors open |
 | [Greater](specs/Greater.antt) and [Operators](specs/Operators.antt) | Longest right-angle operator and bounds, precedence, right operand threshold and restrictions on continuing with `in`, `as` or `satisfies` |
@@ -171,7 +172,10 @@ Advancing two bytes in the ASCII name loop broke its invariant. Giving addition
 multiplicative precedence broke the rank contract. Accepting any nonempty tree
 in place of `check` broke `parse_checked`. Emitting a block at the root broke
 `file`'s return contract. Giving `parse_type` the same rank as `type_expression`
-failed the decrease obligation for that call.
+failed the decrease obligation for that call. In a separate focused check,
+replacing `next_min(op, rank)` with `rank` in the right operand call failed
+the infix derivation at `binary.pair`. That change would make operators such
+as subtraction associate to the right.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs

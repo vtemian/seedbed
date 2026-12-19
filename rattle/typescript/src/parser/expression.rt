@@ -3,6 +3,7 @@ use super::*;
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.Binary as binary };
 ghost { use Rattle.seedbed_typescript.specs.Greater as greater_spec };
 
 #[total]
@@ -173,6 +174,7 @@ fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool) -> Step
 
 #[total]
 fn rescan_greater(p: &mut Parser)
+    ensures scan { binary.Scan p.old p.new }
     ensures form { p.new.nodes ≡ p.old.nodes × p.new.end ≡ p.old.end }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
@@ -193,6 +195,7 @@ fn rescan_greater(p: &mut Parser)
 
 #[total]
 fn parse_binary(p: &mut Parser, min: usize) -> Step
+    ensures derivation { result ≡ Ok tt → binary.Chain true min p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Binary p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
