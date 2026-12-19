@@ -132,6 +132,17 @@ class SpecializedProofs(unittest.TestCase):
         self.assertEqual(options, ["-m", "Proofs.Parser.Assembly"])
         self.assertFalse(self.scope(native=True)[0].specialize)
 
+    def test_native_prefixes(self):
+        names = "NativeAscii NativeLines NativeBlanks".split()
+        args, _ = self.scope(native=True)
+        self.assertEqual(args.module, names)
+        for end in range(1, len(names) + 1):
+            prefix = names[:end]
+            _, options = self.scope(module=prefix)
+            self.assertEqual(options, [s for module in prefix for s in ("-m", module, "-k", module)])
+        with self.assertRaises(SystemExit):
+            self.scope(module=names[::-1])
+
     def test_missing_rule_and_dispatch_shadow(self):
         roots = {"seedbed_python.parser.dispatch.Rule.parse_total"}
         with self.assertRaises(SystemExit) as error:

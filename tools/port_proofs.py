@@ -24,8 +24,12 @@ import port_specialize
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = ROOT / "lean"
 PREFIXES = ("Proofs", "Spec")
-NATIVE = ["NativeAscii", "NativeLines"]
-LINKABLE = (["NativeAscii"], NATIVE)
+NATIVE = [
+    "NativeAscii",
+    "NativeLines",
+    "NativeBlanks",
+]
+LINKABLE = tuple(NATIVE[:end] for end in range(1, len(NATIVE) + 1))
 
 
 def digest(path):
@@ -336,7 +340,7 @@ def check(args, tools):
         raise SystemExit("no declarations from Proofs or Spec")
     names = manifest["theorems"]
     if args.link and (names or manifest["modules"] not in LINKABLE or manifest["grammar"]):
-        raise SystemExit("--link requires a dump made with --native or --module NativeAscii")
+        raise SystemExit("--link requires --native or a prefix of its modules in order")
     scope = names or manifest["modules"] or list(PREFIXES)
     model = "specialized grammar" if manifest.get("grammar") else "Rust reference"
     if "implementation" in manifest:

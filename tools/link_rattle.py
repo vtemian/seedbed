@@ -21,6 +21,11 @@ LINES = [
     ("line_end_width", "LineEndWidth", "width_model", "pos"),
     ("scan_comment", "ScanComment", "comment_model", "start"),
 ]
+BLANKS = [
+    ("continuation_end", "ContinuationEnd", "joined_model", "backslash"),
+    ("skip_blank", "SkipBlank", "skip_model", "pos"),
+    ("scan_blanks", "ScanBlanks", "blanks_model", "start"),
+]
 
 
 def replace_once(text, old, new):
@@ -68,10 +73,10 @@ rattle_logic(
     (target / "BUILD.bazel").write_text(logic + source)
 
 
-def contract(source, function, model, argument):
-    header = rf"(?m)^(#\[total\]\n[^\n]*\bfn {function}\([^\n]*\n)    ensures (\{{ [^\n]* \}})$"
+def contract(source, function, model, argument, alias="reference"):
+    header = rf"(?m)^(#\[total\]\n[^\n]*\bfn {function}\([^\n]*\n(?:    requires [^\n]*\n)?)    ensures (\{{ [^\n]* \}})$"
     args = "byte" if argument == "byte" else f"source.now {argument}"
-    clause = rf"\1    ensures value \2\n    ensures model {{ reference.{model} {args} result }}"
+    clause = rf"\1    ensures value \2\n    ensures model {{ {alias}.{model} {args} result }}"
     source, count = re.subn(header, clause, source)
     if count != 1:
         raise SystemExit(f"expected one total function with a result contract for {function}")
@@ -79,7 +84,19 @@ def contract(source, function, model, argument):
 
 
 def goal(proofs, name, lemma, argument):
-    if argument == "byte":
+    if lemma in ("joined_model", "skip_model"):
+        inputs = f"known.args.source.now known.args.{argument} _ (grind) (grind with_elements)"
+    elif lemma == "blanks_model":
+        if "-in_err-pos-" in name:
+            result = "(Err known.in_err-pos.field-0) (grind default_tactic)"
+        else:
+            result = """_
+    (elim known.not-then-pos-len.branch [
+      | inl way ↦ blanks_stop _ _ _ known.loop-pos.invariant (grind with_elements)
+      | inr way ↦ blanks_stop _ _ _ known.loop-pos.invariant (grind with_elements)
+    ])"""
+        inputs = f"known.args.source.now known.args.start {result}"
+    elif argument == "byte":
         inputs = "known.args.byte _ (grind) (grind)"
     else:
         inputs = f"known.args.source.now known.args.{argument} _ (grind with_elements)"
@@ -91,7 +108,7 @@ pub {name} {{𝓁}} : {name}-goal {{𝓁}}
 """
 
 
-def connect(target, module, file, rows):
+def connect(target, module, file, rows, alias="reference"):
     shutil.copyfile(RATTLE / f"reference/{module}.antt", target / f"specs/{module}.antt")
     spec = target / "specs/Lib.antt"
     spec.write_text(f"pub mod {module}\n" + spec.read_text())
@@ -103,11 +120,15 @@ def connect(target, module, file, rows):
     proofs = replace_once(proof.read_text(), anchor, f"from {name} use {imports}\n{anchor}")
     source = src.read_text()
     start = source.index("ghost {")
-    source = source[:start] + f"ghost {{ use {name} as reference }};\n" + source[start:]
+    source = source[:start] + f"ghost {{ use {name} as {alias} }};\n" + source[start:]
     for function, model, lemma, argument in rows:
-        source = contract(source, function, model, argument)
+        source = contract(source, function, model, argument, alias)
         claim = f"lexer-{file}-{function}-returns-clause-model"
         proofs = goal(proofs, claim, lemma, argument)
+        if function == "scan_blanks":
+            proofs = replace_once(proofs, "Prelude use inl, inr", "Prelude use inl, inr, Err")
+            error = f"lexer-{file}-{function}-returns-in_err-pos-clause-model"
+            proofs = goal(proofs, error, lemma, argument)
         if function == "line_end_width":
             for case in ("then-byte_at-eq10", "then-is_line_end"):
                 branch = f"lexer-{file}-{function}-returns-{case}-clause-model"
@@ -124,6 +145,14 @@ def prepare(tree, target, modules):
     connect(target, "NativeAscii", "ascii", ASCII)
     if "NativeLines" in modules:
         connect(target, "NativeLines", "cursor", LINES)
+    if "NativeBlanks" in modules:
+        connect(target, "NativeBlanks", "cursor", BLANKS, alias="blankRef")
+        ascii_spec = target / "specs/NativeAscii.antt"
+        ascii_spec.write_text(replace_once(
+            ascii_spec.read_text(),
+            "from ml.Aeneas.Std.Primitives use Result",
+            "from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Result",
+        ))
 
 
 def verify(work, rattle, jobs, modules):

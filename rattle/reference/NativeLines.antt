@@ -23,7 +23,7 @@ IsBlank = Matches rust_blank
 abbrev pub StartsGap : ℕ → Bool → Type 0
 StartsGap = Matches rust_gap
 
-blank_path : (n : ℕ) → lines.whitespace n ≡ blank n
+pub blank_path : (n : ℕ) → lines.whitespace n ≡ blank n
 blank_path n = or_path (or_path (sym (Nat-beq_native n 32)) (sym (Nat-beq_native n 9)))
     (sym (Nat-beq_native n 12))
 
@@ -65,7 +65,7 @@ width_path a b =
     let one = cond_same (lines.line_end a) 1 0 ∙ (λ j. lean_cond (end_path a j) 1 0) in
     cond_same c 2 (cond (lines.line_end a) 1 0) ∙ λ j. lean_cond (pair j) 2 (one j)
 
-project_width : (s : LeanList ℕ) (i : ℕ) →
+pub project_width : (s : LeanList ℕ) (i : ℕ) →
     lines.newline (project s) i ≡ width (read_byte s i) (read_byte s (suc i))
 project_width s i =
     let next : i + 1 ≡ suc i = grind in
@@ -79,14 +79,14 @@ width_model bytes i v same source pos srcEq posEq =
     width_at source pos v
       (same ∙ (λ j. lines.newline (srcEq j) (posEq j)) ∙ project_width (source_bytes source) (UScalar-val pos))
 
-project_length : (s : LeanList ℕ) → length (project s) ≡ List-length s
+pub project_length : (s : LeanList ℕ) → length (project s) ≡ List-length s
 project_length List-nil-con = refl
 project_length (List-cons-con x xs) = ap suc (project_length xs)
 
 to_le : (m n : ℕ) → Nat-ble m n ≡ true → m ≤ n
 to_le m n h = (leb-eq-true_iff m n).0 (sym (Nat-ble_native m n) ∙ h)
 
-of_le : (m n : ℕ) → m ≤ n → Nat-ble m n ≡ true
+pub of_le : (m n : ℕ) → m ≤ n → Nat-ble m n ≡ true
 of_le m n h = Nat-ble_native m n ∙ (leb-eq-true_iff m n).1 h
 
 line_path : (s : LeanList ℕ) (i : ℕ) → ends (read_byte s i) ≡ lines.line_end (get_or (project s) i 0)

@@ -1,9 +1,11 @@
+import json
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
 import link_rattle as link
+import port_proofs as port
 
 
 class NativeLexer(unittest.TestCase):
@@ -31,3 +33,39 @@ class NativeLexer(unittest.TestCase):
         for bad in ("", src + src, src.replace("#[total]", "")):
             with self.assertRaises(SystemExit):
                 link.contract(bad, "byte_at", "ByteAt", "pos")
+
+    def package(self, size, contracts, goals):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        tree = Path(tmp.name) / "tree"
+        tree.mkdir()
+        (tree / "antt-project.json").write_text(json.dumps({"axioms": link.AXIOMS}))
+        target = Path(tmp.name) / "linked"
+        modules = port.NATIVE[:size]
+        self.assertIn(modules, port.LINKABLE)
+        link.prepare(tree, target, modules)
+        specs = (target / "specs/Lib.antt").read_text()
+        for module in modules:
+            self.assertEqual(specs.count(f"pub mod {module}\n"), 1)
+        count = 0
+        for path in (link.RATTLE / "src/lexer").glob("*.rt"):
+            source = (target / "src/lexer" / path.name).read_text()
+            count += source.count("    ensures model {")
+            plain = "".join(
+                line for line in source.splitlines(keepends=True)
+                if not line.startswith(("    ensures model {", "ghost { use Rattle.seedbed_python.specs.Native"))
+            )
+            self.assertEqual(plain.replace("ensures value", "ensures"), path.read_text())
+        self.assertEqual(count, contracts)
+        proofs = (target / "proofs/Lib.antt").read_text()
+        self.assertEqual(proofs.count("-clause-model known ="), goals)
+        return target, proofs
+
+    def test_blanks(self):
+        target, proofs = self.package(3, 12, 15)
+        self.assertIn("lexer-cursor-scan_blanks-returns-in_err-pos-clause-model known", proofs)
+        self.assertIn("(Err known.in_err-pos.field-0)", proofs)
+        self.assertIn("blanks_stop _ _ _ known.loop-pos.invariant", proofs)
+        ascii_model = (target / "specs/NativeAscii.antt").read_text()
+        self.assertIn("Aeneas-Std-Result as Result", ascii_model)
+        self.assertNotIn("Aeneas-Std-Result as Result", (link.RATTLE / "reference/NativeAscii.antt").read_text())

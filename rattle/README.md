@@ -267,7 +267,7 @@ values of the Rust slice and index and proves the result is zero past the end.
 
 ## Checking the Rattle implementation against Rust
 
-Use `--native` to include the byte and cursor proofs. Use fresh directories
+Use `--native` to include the linked lexer proofs. Use fresh directories
 and run the second step on Linux.
 
 ```sh
@@ -291,11 +291,15 @@ relates the first line ending or end of input to the length of the
 prefix consumed by the Rust scanner. To check just the first five
 functions, use `--module NativeAscii` in place of `--native`.
 
+`NativeBlanks` checks `continuation_end`, `skip_blank` and `scan_blanks`.
+The first two require an offset inside the source. The scan covers
+both successful stops and errors at line continuations.
+
 The linked verdict allows excluded middle, choice and `ml.Base.Choice.eps`.
 The driver checks this list in `bench.verdict.axioms` and saves the file in
 the result directory. It also compares the linked O3 benchmark executable
 byte for byte with the ordinary build. The ordinary build keeps its original
-assumptions. The additional postconditions cover these nine functions only.
+assumptions. The additional postconditions cover these 12 functions only.
 
 ## Checking the specialized grammar
 
