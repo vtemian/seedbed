@@ -204,6 +204,31 @@ pub {goal}-in_err-pos-clause-model {{𝓁}} : {goal}-in_err-pos-clause-model-goa
 """)
 
 
+def connect_block(target):
+    rows = [("ascii_block", "AsciiBlock", "block_model", "pos")]
+    module = attach(target, "NativeBlock", "ascii", rows, "blockRef")
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    proofs = replace_once(
+        lib.read_text(),
+        needs,
+        f"from {module} use block_model\nfrom Rattle.seedbed_python.specs use ascii_block_iff\n{needs}",
+    )
+    for case in ("", "-then-len-lt32"):
+        goal = f"lexer-ascii-ascii_block-returns{case}-clause-model"
+        proofs = replace_once(proofs, needs, needs + f"    {goal}-goal,\n")
+        evidence = "(grind default_tactic)"
+        if not case:
+            evidence = "(block_done known.args.source.now known.args.pos _ _ known.loop-index.invariant (grind))"
+        proofs += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known =
+    block_model known.args.source.now known.args.pos _
+      (ascii_block_iff _ _) {evidence}
+"""
+    lib.write_text(proofs)
+
+
 def prepare(tree, target, modules):
     for directory in ("src", "tests", "examples", "specs", "proofs"):
         shutil.copytree(RATTLE / directory, target / directory)
@@ -229,6 +254,8 @@ def prepare(tree, target, modules):
         connect(target, "NativeUtf8", "encoding", BOM)
     if "NativeText" in modules:
         connect_text(target)
+    if "NativeBlock" in modules:
+        connect_block(target)
 
 
 def verify(work, rattle, jobs, modules):

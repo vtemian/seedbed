@@ -1,0 +1,64 @@
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Scalar.Core use UScalar, UScalar-val, UScalarTy-U8-con, UScalarTy-Usize-con
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Nat use Nat-add, Nat-ble
+from ml.Base.NatLaws use Nat-add_native
+from ml.Init.Prelude use List as LeanList, List-length
+from ml.NativeAscii use read_byte, source_bytes
+from ml.NativeBlock use ReadsBlock, block_at
+from native.List use get_or, length
+from native.Nat use add_comm
+from Rattle.seedbed_python.specs.NativeAscii use project, project_read
+from Rattle.seedbed_python.specs.NativeLines use of_le, to_le, project_length
+from std.Bool use Bool, true
+from std.List use List
+from std.Logic use ◌↔◌
+from std.Path use ap, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Span : List ℕ → ℕ → Type 0
+Span bytes i = i + 32 ≤ length bytes ×
+    ((j : ℕ) → j < 32 → 0 < get_or bytes (i + j) 0 × get_or bytes (i + j) 0 < 128)
+
+abbrev HasBlock : LeanList ℕ → ℕ → Type 0
+HasBlock s i = (Nat-ble (Nat-add i 32) (List-length s) ≡ true) ×
+    ((j : ℕ) → Nat-ble (suc j) 32 ≡ true →
+      (Nat-ble 1 (read_byte s (Nat-add i j)) ≡ true) ×
+      (Nat-ble (suc (read_byte s (Nat-add i j))) 128 ≡ true))
+
+add_path : (x y : ℕ) → Nat-add x y ≡ x + y
+add_path x y = Nat-add_native x y ∙ add_comm y x
+
+mod _ (s : LeanList ℕ) (i : ℕ) where
+  read_path : (j : ℕ) → get_or (project s) (i + j) 0 ≡ read_byte s (Nat-add i j)
+  read_path j = project_read s (i + j) ∙ ap (read_byte s) (sym (add_path i j))
+
+  to_block : Span (project s) i → HasBlock s i
+  to_block (fits, every) = (of_le (Nat-add i 32) (List-length s) (grind only (fits, project_length s, add_path i 32)),
+      λ j inside.
+        let ok = every j (to_le (suc j) 32 inside) in
+        (of_le 1 (read_byte s (Nat-add i j)) (grind only (ok.0, read_path j)),
+         of_le (suc (read_byte s (Nat-add i j))) 128 (grind only (ok.1, read_path j))))
+
+  from_block : HasBlock s i → Span (project s) i
+  from_block (fits, every) =
+      (grind only (to_le (Nat-add i 32) (List-length s) fits, project_length s, add_path i 32),
+        λ j inside.
+          let ok = every j (of_le (suc j) 32 inside) in
+          (grind only (to_le 1 (read_byte s (Nat-add i j)) ok.0, read_path j),
+           grind only (to_le (suc (read_byte s (Nat-add i j))) 128 ok.1, read_path j)))
+
+abbrev pub AsciiBlock : List ℕ → ℕ → Bool → Type 0
+AsciiBlock bytes i v =
+    (source : Slice (UScalar UScalarTy-U8-con)) (pos : UScalar UScalarTy-Usize-con) →
+    bytes ≡ project (source_bytes source) → i ≡ UScalar-val {ty = UScalarTy-Usize-con} pos →
+    i ≤ length bytes → ReadsBlock source pos v
+
+pub block_model : (bytes : List ℕ) (i : ℕ) (v : Bool) {P : Type 0} →
+    (P ↔ Span bytes i) → ((v ≡ true) ↔ P) → AsciiBlock bytes i v
+block_model bytes i v iff same source pos srcEq posEq inside =
+    let s = source_bytes source in
+    let p = UScalar-val {ty = UScalarTy-Usize-con} pos in
+    let path : Span bytes i ≡ Span (project s) p = λ j. Span (srcEq j) (posEq j) in
+    block_at source pos v (of_le p (List-length s) (grind only (inside, srcEq, posEq, project_length s)))
+      (λ h. to_block s p (subst (λ X. X) path (iff.0 (same.0 h))),
+       λ h. same.1 (iff.1 (subst (λ X. X) (sym path) (from_block s p h))))

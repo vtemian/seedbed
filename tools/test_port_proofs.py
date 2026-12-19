@@ -133,7 +133,7 @@ class SpecializedProofs(unittest.TestCase):
         self.assertFalse(self.scope(native=True)[0].specialize)
 
     def test_native_prefixes(self):
-        names = "NativeAscii NativeLines NativeBlanks NativeUtf8 NativeText".split()
+        names = "NativeAscii NativeLines NativeBlanks NativeUtf8 NativeText NativeBlock".split()
         args, _ = self.scope(native=True)
         self.assertEqual(args.module, names)
         for end in range(1, len(names) + 1):

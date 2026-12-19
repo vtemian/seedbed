@@ -88,3 +88,11 @@ class NativeLexer(unittest.TestCase):
         self.assertIn("success_model known.args.source.now", proofs)
         self.assertIn("error_model known.args.source.now known.in_err-pos.field-0", proofs)
         self.assertIn("earlier known.args.source.now 0 known.loop-pos.pos", proofs)
+
+    def test_ascii_block(self):
+        target, proofs = self.package(6, 22, 33)
+        src = (target / "src/lexer/ascii.rt").read_text()
+        self.assertIn("ensures model { blockRef.AsciiBlock source.now pos result }", src)
+        self.assertIn("lexer-ascii-ascii_block-returns-then-len-lt32-clause-model known", proofs)
+        self.assertIn("(block_done known.args.source.now known.args.pos", proofs)
+        self.assertEqual(proofs.count("block_model known.args.source.now known.args.pos"), 2)
