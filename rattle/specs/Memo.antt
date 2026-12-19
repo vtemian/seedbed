@@ -3,7 +3,7 @@ from Rattle.seedbed_python.types use
     parser-MemoRow as Row, parser-MemoTable as Table, Matched, NoMatch, Unknown,
     Primary, Expression, Disjunction, BitwiseOr, Strings, SimpleStmt, StarExpression,
     StarTarget, TargetWithStarAtom, TPrimary, DelTarget, DottedName, ClosedPattern, Attr
-from RattleGenerated.Prelude use None, Option, Some, [], ◌∷◌, inl, inr, refl, ℕ, ◌+◌, ◌++◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from RattleGenerated.Prelude use ⊤, None, Option, Some, [], ◌∷◌, inl, inr, refl, ℕ, ◌+◌, ◌++◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌
 from Rattle.core.specs.Lemmas.Lists use at_replicate
 from native.Bool use ltb
 from std.Bool use cond
@@ -11,11 +11,11 @@ from native.List use set, get_or, get_elem?, get_elem?-eq-none, length, length-r
 from std.Path use subst
 from Prim.Native.Nat use min, suc, zero
 from native.List use
-    get_or-append, get_or-append_right, get_or-eq_default,
+    get_elem?-eq-get_or, get_or-append, get_or-append_right, get_or-eq_default,
     get_or-replicate, get_or-set-ne, get_or-set_same, length-append, length-set
 from std.List use List
 from std.Logic use ◌≢◌
-from std.Path use sym, ◌∙◌
+from std.Path use ap, sym, ◌∙◌
 
 abbrev pub index : Rule → ℕ
 index Primary = 0
@@ -373,3 +373,158 @@ no_panic t p valid =
     let bound : (row t p).extra ≤ length t.extra =
           grind (valid.bounds p, get_or-eq_default t.rows empty_row {n = p}) in
     λ panic. grind only (valid.count, valid.size, usage_le t.rows, bound, panic)
+selected : (t : Table) (p : ℕ) (r : Rule) (result : Memo)
+    → Valid t → p < length t.rows → Reads t p r result → Decodes (lookup t p (index r)) result
+selected t p r result valid inside reads =
+    let i = index r in
+    let x = (row t p).extra in
+    let hit = subst (ReadsRow t i result) (get_elem?-eq-get_or t.rows empty_row inside) reads in
+    let which : i < 2 ⊎ 2 ≤ i = grind in
+    elim which [
+      | inl inline ↦
+          let slots = (row t p).slots in
+          let i_in : i < length slots = grind only (valid.inline_width p inside, inline) in
+          let same : get_or slots i empty_slot ≡ lookup t p i = grind only inline in
+          subst (λ s. Decodes s result) same
+            (subst (ReadsSlot result) (get_elem?-eq-get_or slots empty_slot i_in) (hit.0 inline))
+      | inr spillover ↦
+          let extra = hit.1 spillover in
+          let used_or_free : 0 < x ⊎ x ≡ 0 = grind in
+          elim used_or_free [
+            | inr vacant ↦
+                let same : empty_slot ≡ lookup t p i = grind only (spillover, vacant) in
+                subst (λ s. Decodes s result) same (subst (Decodes empty_slot) (sym (extra.0 vacant)) refl)
+            | inl assigned ↦
+                let k = x - 1 in
+                let k_in : k < length t.extra = grind only (assigned, valid.bounds p inside) in
+                let cells = (get_or t.extra k blank).slots in
+                let j = i - 2 in
+                let j_in : j < length cells = grind only (valid.extra_width k k_in, index_bound r) in
+                let at : Option Extra → Type 0 = λ option. elim option [
+                      | None ↦ result ≡ Unknown
+                      | Some item ↦ ReadsSlot result (get_elem? item.slots j)
+                    ] in
+                let found = subst at (get_elem?-eq-get_or t.extra blank k_in) (extra.1 assigned) in
+                let same : get_or cells j empty_slot ≡ lookup t p i = grind only (spillover, assigned) in
+                subst (λ s. Decodes s result) same
+                  (subst (ReadsSlot result) (get_elem?-eq-get_or cells empty_slot j_in) found)
+          ]
+    ]
+
+same_decoding : (s : Slot) (a b : Memo) → Decodes s a → Decodes s b → a ≡ b
+same_decoding _ Unknown Unknown _ _ = refl
+same_decoding _ Unknown NoMatch ea eb = absurd (grind only (ea, eb))
+same_decoding _ NoMatch Unknown ea eb = absurd (grind only (ea, eb))
+same_decoding _ NoMatch NoMatch _ _ = refl
+same_decoding _ Unknown (Matched _ _) ea eb = absurd (grind only (ea, eb.1, eb.2))
+same_decoding _ NoMatch (Matched _ _) ea eb = absurd (grind only (ea, eb.1, eb.2))
+same_decoding _ (Matched _ _) Unknown ea eb = absurd (grind only (ea.1, ea.2, eb))
+same_decoding _ (Matched _ _) NoMatch ea eb = absurd (grind only (ea.1, ea.2, eb))
+same_decoding _ (Matched _ _) (Matched _ _) ea eb = grind only (ea.0, ea.1, eb.0, eb.1)
+
+abbrev pub Storable : Memo → Type 0
+Storable Unknown = ⊤
+Storable NoMatch = ⊤
+Storable (Matched _ stop) = stop < 4294967294
+
+roundtrip : (entry : Memo) → Storable entry → Decodes (encode entry) entry
+roundtrip Unknown _ = refl
+roundtrip NoMatch _ = refl
+roundtrip (Matched node stop) ok = (grind only ok, grind only ok, ok)
+
+pub read_after_write : (a b : Parser) (p : ℕ) (r : Rule) (entry result : Memo)
+    → Valid a.memo → p < length a.memo.rows → Storable entry
+    → Writes a b p r entry → Reads b.memo p r result → result ≡ entry
+read_after_write a b p r entry result valid inside ok write read =
+    let after = updated a b p r entry valid inside write in
+    let decoded = selected b.memo p r result after.valid (grind only (after.size, inside)) read in
+    same_decoding (encode entry) result entry (subst (λ s. Decodes s result) after.set_at decoded)
+        (roundtrip entry ok)
+
+abbrev unindex : ℕ → Rule
+unindex n = get_or [ Primary, Expression, Disjunction, BitwiseOr, Strings, SimpleStmt, StarExpression, StarTarget, TargetWithStarAtom, TPrimary, DelTarget, DottedName, ClosedPattern, Attr ] n Primary
+
+recover : (r : Rule) → unindex (index r) ≡ r
+recover Primary = refl
+recover Expression = refl
+recover Disjunction = refl
+recover BitwiseOr = refl
+recover Strings = refl
+recover SimpleStmt = refl
+recover StarExpression = refl
+recover StarTarget = refl
+recover TargetWithStarAtom = refl
+recover TPrimary = refl
+recover DelTarget = refl
+recover DottedName = refl
+recover ClosedPattern = refl
+recover Attr = refl
+
+pub index_injective : (r s : Rule) → index r ≡ index s → r ≡ s
+index_injective r s eq = sym (recover r) ∙ ap unindex eq ∙ recover s
+
+read_other_in : (a b : Parser) (p q : ℕ) (r s : Rule) (entry old new : Memo)
+    → Valid a.memo → p < length a.memo.rows → q < length a.memo.rows
+    → (p ≢ q ⊎ r ≢ s) → Writes a b p r entry
+    → Reads a.memo q s old → Reads b.memo q s new → new ≡ old
+read_other_in a b p q r s entry old new valid inside at diff write before after =
+    let next = updated a b p r entry valid inside write in
+    let indices : p ≢ q ⊎ index r ≢ index s = elim diff [
+          | inl other ↦ inl other
+          | inr rules ↦ inr (λ eq. rules (index_injective r s eq))
+        ] in
+    let decoded = selected b.memo q s new next.valid (grind only (next.size, at)) after in
+    same_decoding (lookup a.memo q (index s)) new old
+        (subst (λ slot. Decodes slot new) (next.other q (index s) at indices) decoded)
+        (selected a.memo q s old valid at before)
+
+pub write_preserves : (a b : Parser) (p : ℕ) (r : Rule) (entry : Memo)
+    → Valid a.memo → Writes a b p r entry
+    → (b.tokens ≡ a.tokens) × (b.arena ≡ a.arena) × Valid b.memo × (length b.memo.rows ≡ length a.memo.rows)
+write_preserves a b p r entry valid write =
+    let bounds : p < length a.memo.rows ⊎ length a.memo.rows ≤ p = grind in
+    elim bounds [
+      | inl inside ↦
+          let after = updated a b p r entry valid inside write in
+          (write.0, write.1, after.valid, after.size)
+      | inr outside ↦
+          let same = write.2 outside in
+          (write.0, write.1, subst Valid (sym same) valid, grind only same)
+    ]
+
+outside_read : (t : Table) (q : ℕ) (s : Rule) (result : Memo)
+    → length t.rows ≤ q → Reads t q s result → result ≡ Unknown
+outside_read t q s result out read =
+    subst (ReadsRow t (index s) result) (get_elem?-eq-none t.rows out) read
+
+pub read_other : (a b : Parser) (p q : ℕ) (r s : Rule) (entry old new : Memo)
+    → Valid a.memo → (p ≢ q ⊎ r ≢ s) → Writes a b p r entry
+    → Reads a.memo q s old → Reads b.memo q s new → new ≡ old
+read_other a b p q r s entry old new valid diff write before after =
+    let qs : q < length a.memo.rows ⊎ length a.memo.rows ≤ q = grind in
+    elim qs [
+      | inr out ↦
+          let size = (write_preserves a b p r entry valid write).3 in
+          outside_read b.memo q s new (grind only (out, size)) after ∙ sym (outside_read a.memo q s old out before)
+      | inl at ↦
+          let ps : p < length a.memo.rows ⊎ length a.memo.rows ≤ p = grind in
+          elim ps [
+            | inl inside ↦ read_other_in a b p q r s entry old new valid inside at diff write before after
+            | inr out ↦
+                let unchanged = subst (λ u. Reads u q s new) (write.2 out) after in
+                same_decoding (lookup a.memo q (index s)) new old
+                    (selected a.memo q s new valid at unchanged)
+                    (selected a.memo q s old valid at before)
+          ]
+    ]
+
+pub read_unstorable : (a b : Parser) (p : ℕ) (r : Rule) (entry result : Memo)
+    → Valid a.memo → p < length a.memo.rows → ¬ Storable entry
+    → Writes a b p r entry → Reads b.memo p r result → result ≡ Unknown
+read_unstorable a b p r Unknown _ _ _ bad _ _ = absurd (bad tt)
+read_unstorable a b p r NoMatch _ _ _ bad _ _ = absurd (bad tt)
+read_unstorable a b p r (Matched node stop) result valid inside bad write read =
+    let next = updated a b p r (Matched node stop) valid inside write in
+    let decoded = selected b.memo p r result next.valid (grind only (next.size, inside)) read in
+    let unencodable : encode (Matched node stop) ≡ empty_slot = grind only bad in
+    empty_decodes result (subst (λ s. Decodes s result) (next.set_at ∙ unencodable) decoded)

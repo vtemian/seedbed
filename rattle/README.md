@@ -147,6 +147,14 @@ no extra reference can acquire one. `updated` proves that an in-range
 write preserves the invariant. `no_panic` excludes both panic conditions
 for every valid table. Rattle's stack and heap limits still apply.
 
+`write_preserves` proves that writes leave the tokens, arena and row
+count unchanged and preserve the layout invariant. For a position in the
+table, `read_after_write` recovers every storable entry. A matched end of
+at least 4,294,967,294 collides with the two sentinels or exceeds the word
+size. `read_unstorable` proves that this case reads back as `Unknown`.
+`read_other` proves that every other position and rule still reads its old
+value, including lookups outside the table.
+
 `Tree::push` is total under Rattle's allocation model. When the old
 node count fits in 32 bits it returns that count as the node ID and
 appends exactly the supplied node, preserving every other field. A count
