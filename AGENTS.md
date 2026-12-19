@@ -772,15 +772,15 @@ actions return a list; their correctness statement is `ListSpec` (see Proof temp
 20-byte `MemoRow` per significant token. Each row holds the slots for `Primary` and `Expression`
 and a one-based `u32` index into `state.memo.extra`. Zero means all 12 remaining slots are
 `Unknown`. The first write to any of those slots appends a 96-byte `ExtraRow` and saves
-its index. `empty_memo` reserves capacity for one extra row per four positions. The vector
+its index. `empty_memo` reserves capacity for one extra row per six positions. The vector
 can grow, and reallocation preserves the indices.
 Each eight-byte `MemoSlot` holds a `NodeId` and a `u32` encoding of the end position.
 Zero means `Unknown`, so a new row is all zeros. `u32::MAX` means `NoMatch`. A match
 stores its end plus one, including end zero. The existing `MAX_TOKENS` limit keeps that
 encoding below `u32::MAX`. `memo_get` decodes the selected slot
 into a `Memo`, and `memo_put` updates one slot in place.
-The node arena reserves one slot per significant token plus one per eight tokens.
-This extra capacity reduces reallocations on files with more nodes than tokens.
+For `n` significant tokens the arena reserves `n - n / 8` nodes and `n / 2` list
+entries. Both vectors start empty and can grow without changing existing IDs.
 
 The per-rule entry point is the target for per-rule tests and keeps every `parse_<rule>` alive,
 so no `expect(dead_code)` is needed:

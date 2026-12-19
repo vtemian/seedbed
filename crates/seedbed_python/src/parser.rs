@@ -162,8 +162,8 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError> {
     Ok(Parser {
         tokens: significant,
         arena: Tree {
-            nodes: Vec::with_capacity(count + count / 8),
-            lists: Vec::new(),
+            nodes: Vec::with_capacity(count - count / 8),
+            lists: Vec::with_capacity(count / 2),
             identifiers: Vec::new(),
             optional_lists: Vec::new(),
             cmp_operators: Vec::new(),
@@ -333,7 +333,7 @@ fn empty_row() -> MemoRow {
 fn empty_memo(count: usize) -> MemoTable {
     MemoTable {
         rows: alloc::vec![empty_row(); count],
-        extra: Vec::with_capacity(count / 4),
+        extra: Vec::with_capacity(count / 6),
     }
 }
 
@@ -832,6 +832,31 @@ mod tests {
         BoolOperator, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Mod,
         NodeId, NodeKind, NodeList, Operator, Stmt, Tree, UnaryOperator,
     };
+
+    #[test]
+    fn initial_capacities_follow_significant_tokens() {
+        for text in [
+            "",
+            "pass",
+            "# comment\na = (1,\n 2, 3)\n",
+            "a, b, c = x, y, z",
+        ] {
+            let Ok(tokens) = tokenize(text.as_bytes()) else {
+                panic!("lex error");
+            };
+            let Ok(state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let n = state.tokens.len();
+            assert_eq!(state.arena.nodes.capacity(), n - n / 8);
+            assert_eq!(state.arena.lists.capacity(), n / 2);
+            assert_eq!(state.memo.extra.capacity(), n / 6);
+            assert!(state.arena.nodes.is_empty());
+            assert!(state.arena.lists.is_empty());
+            assert!(state.memo.extra.is_empty());
+            assert_eq!(state.memo.rows.len(), n);
+        }
+    }
 
     #[test]
     fn zeroed_memo_rows_preserve_both_end_boundaries() {

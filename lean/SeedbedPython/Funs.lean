@@ -24300,7 +24300,7 @@ def parser.empty_memo (count : Std.Usize) : Result parser.MemoTable := do
   let mr ← parser.empty_row
   let v ←
     alloc.vec.from_elem_global parser.MemoRow.Insts.CoreCloneClone mr count
-  let i ← count / 4#usize
+  let i ← count / 6#usize
   let v1 := alloc.vec.Vec.with_capacity parser.ExtraRow i
   ok { rows := v, extra := v1 }
 
@@ -24400,15 +24400,17 @@ def parser.start_parser
       let count := alloc.vec.Vec.len significant
       let memo ← parser.empty_memo count
       let i1 ← count / 8#usize
-      let i2 ← count + i1
+      let i2 ← count - i1
       let v := alloc.vec.Vec.with_capacity tree.Node i2
+      let i3 ← count / 2#usize
+      let v1 := alloc.vec.Vec.with_capacity tree.NodeId i3
       ok (core.result.Result.Ok
         {
           tokens := significant,
           arena :=
             {
               nodes := v,
-              lists := (alloc.vec.Vec.new tree.NodeId),
+              lists := v1,
               identifiers := (alloc.vec.Vec.new text.TextRange),
               optional_lists := (alloc.vec.Vec.new (Option tree.NodeId)),
               cmp_operators := (alloc.vec.Vec.new tree.CmpOperator),
