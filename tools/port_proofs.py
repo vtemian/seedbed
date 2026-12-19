@@ -13,7 +13,6 @@ import port_grammar
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = ROOT / "lean"
-INPUTS = ("lean.dump", "overrides.dump", "memo.dump", "roots.txt")
 PREFIXES = ("Proofs", "Spec")
 
 
@@ -22,10 +21,39 @@ def digest(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
+def reference_modules(folder):
+    yield "Memo"
+    prefixes = ("Spec.Lexical.start_", "Spec.Lexical.continue_")
+    with (folder / "roots.txt").open() as roots:
+        if any(s.startswith(prefixes) and s.rstrip().endswith("._proof_1_1") for s in roots):
+            yield "Xid"
+
+
+def overrides(folder):
+    yield "overrides.dump"
+    for module in reference_modules(folder):
+        yield module.lower() + ".dump"
+
+
+def hashes(folder):
+    inputs = ("lean.dump", "roots.txt", *overrides(folder))
+    return {name: digest(folder / name) for name in inputs}
+
+
 def modules():
     for prefix in PREFIXES:
         for path in sorted((LEAN / prefix).rglob("*.lean")):
             yield ".".join(path.relative_to(LEAN).with_suffix("").parts)
+
+
+def lexical_modules():
+    lexer = (
+        "Cursor Dispatch Encoding Indentation InterpolatedString Keywords LexerResult "
+        "Name Number Operator Spec String TokenCapacity Tokenize"
+    )
+    direct = [f"Proofs.{name}" for name in lexer.split()]
+    nested = [m for m in modules() if m.startswith(("Proofs.Lexical.", "Spec.Lexical."))]
+    return sorted(direct + nested)
 
 
 def selection(args):
@@ -93,21 +121,28 @@ def export_terms(tools, folder, options, grammar):
             [lean, "-o", build / "TrOv.olean", "TrOv.lean"], cwd=base, env=env, check=True
         )
         subprocess.run([program, folder / "overrides.dump", "-a", "TrOv"], env=env, check=True)
-        reference = ROOT / "rattle/reference"
-        subprocess.run(
-            [lean, "-o", build / "Memo.olean", "Memo.lean"], cwd=reference, env=env, check=True
-        )
-        subprocess.run([program, folder / "memo.dump", "-a", "Memo"], env=env, check=True)
+        model = env.copy()
         if grammar:
-            compile_grammar(folder, lean, env)
+            compile_grammar(folder, lean, model)
         for prefix in PREFIXES:
             options.extend(["-k", prefix])
         subprocess.run(
             [program, folder / "lean.dump", *options, "-l", folder / "roots.txt"],
             cwd=LEAN,
-            env=env,
+            env=model,
             check=True,
         )
+        reference = ROOT / "rattle/reference"
+        for module in reference_modules(folder):
+            name = module.lower() + ".dump"
+            flags = ["-DmaxRecDepth=1024", "-DwarningAsError=true"] if module == "Xid" else []
+            subprocess.run(
+                [lean, *flags, "-o", build / f"{module}.olean", f"{module}.lean"],
+                cwd=reference,
+                env=env,
+                check=True,
+            )
+            subprocess.run([program, folder / name, "-a", module], env=env, check=True)
 
 
 def export_proofs(args, tools, options):
@@ -120,7 +155,7 @@ def export_proofs(args, tools, options):
         "modules": args.module,
         "theorems": args.theorem,
         "lean": (LEAN / "lean-toolchain").read_text().strip(),
-        "sha256": {name: digest(folder / name) for name in INPUTS},
+        "sha256": hashes(folder),
     }
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
@@ -128,6 +163,8 @@ def export_proofs(args, tools, options):
 def dump(args, tools):
     if args.grammar:
         args.module = port_grammar.MODULES
+    if args.lexical:
+        args.module = lexical_modules()
     options = selection(args)
     args.folder.mkdir(parents=True)
     subprocess.run(["make", "verify"], cwd=ROOT, check=True)
@@ -154,7 +191,7 @@ def translator_for(tools, work):
 def check(args, tools):
     folder = args.folder.resolve()
     manifest = json.loads((folder / "manifest.json").read_text())
-    if manifest["sha256"] != {name: digest(folder / name) for name in INPUTS}:
+    if manifest["sha256"] != hashes(folder):
         raise SystemExit("proof dump changed since extraction")
     if not (folder / "roots.txt").stat().st_size:
         raise SystemExit("no declarations from Proofs or Spec")
@@ -166,12 +203,11 @@ def check(args, tools):
     work.mkdir(parents=True)
     antt = tools.parents[1]
     jobs = os.environ.get("JOBS", "4")
-    overrides = os.pathsep.join(str(folder / name) for name in ("overrides.dump", "memo.dump"))
     env = dict(
         os.environ,
         PATH=f"{antt}/target/release:{os.environ['PATH']}",
         TR_THREADS=jobs,
-        TR_OV=overrides,
+        TR_OV=os.pathsep.join(str(folder / name) for name in overrides(folder)),
         JOBS=jobs,
     )
     env.pop("TR_SIGS", None)
@@ -202,6 +238,9 @@ def main():
     export.set_defaults(run=dump)
     export.add_argument("folder", type=Path)
     scope = export.add_mutually_exclusive_group()
+    scope.add_argument(
+        "--lexical", action="store_true", help="check the tokenizer and lexical rules"
+    )
     scope.add_argument("--grammar", action="store_true", help="specialize nested grammar types")
     scope.add_argument("--module", action="append", default=[])
     scope.add_argument("--theorem", action="append", default=[])

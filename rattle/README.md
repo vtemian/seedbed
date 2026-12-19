@@ -155,6 +155,17 @@ See `out/fail.tsv` for translation failures and `left-out.tsv` for exclusions
 during checking. The generated library is in `tree/src`. A successful named
 run writes the checked statements and their assumptions to `statements`.
 
+Use `dump .tools/lexer-proofs --lexical` followed by
+`check .tools/lexer-proofs .tools/lexer-result` to check the tokenizer,
+its lexical specification and the examples. This includes
+`Proofs.Lexical.Lines.tokenize_correct`, which relates the Rust tokenizer's
+result, including errors, to `Spec.Lexical.tokens` for inputs satisfying
+`2 * source.length + 2 ≤ Usize.max`. For dumps that depend on the identifier
+tables, `reference/Xid.lean` proves the original bounds, pairwise ordering
+and containment statements. It checks each range against the previous
+upper bound and proves by induction that every pair is ordered. It also
+proves that each identifier start range lies inside a continuation range.
+
 The separate `--grammar` run exports `Spec.Peg`, `Spec.PegLemmas`,
 `Spec.Grammar`, `Spec.Phase1`, `Spec.Actions`, `Spec.Checks` and
 `Proofs.Grammar`, including progress and fuel sufficiency. For example,
