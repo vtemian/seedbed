@@ -25,5 +25,5 @@ rattle_test(
             "@rattle//library/std",
         ],
     )
-    for example in ["tokens", "tree"]
+    for example in ["tokens", "tree", "bench"]
 ]
