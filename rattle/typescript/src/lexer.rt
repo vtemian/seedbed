@@ -42,6 +42,7 @@ impl Token {
 #[total]
 pub(crate) fn line(s: &[u8], i: usize) -> usize
     ensures { i ≤ length s.now → i + result ≤ length s.now }
+    ensures width { result ≡ stream.line s.now i }
 {
     if byte_at(s, i) == 0xe2 && byte_at(s, i + 1) == 0x80 && matches!(byte_at(s, i + 2), 168 | 169) {
         return 3;
@@ -57,7 +58,10 @@ fn space(s: &[u8], start: usize) -> usize
     let mut i = scan_space(s, start);
     while i < s.len() && s[i] >= 128 {
         let (c, width) = decode(s, i);
-        if !matches!(c, 160 | 5760 | 8192..=8203 | 8239 | 8287 | 12288 | 65279) {
+        if c == 133 && i == start {
+            return i + width;
+        }
+        if !matches!(c, 133 | 160 | 5760 | 8192..=8203 | 8239 | 8287 | 12288 | 65279) {
             break;
         }
         i = scan_space(s, i + width);
@@ -146,9 +150,7 @@ pub fn tokenize(source: &[u8]) -> Vec<Token>
     let mut i = 0;
     while i < source.len() {
         let token = scan(source, i);
-        if token.kind != NEW_LINE_TRIVIA || token.end - i != 3 {
-            tokens.push(token);
-        }
+        tokens.push(token);
         i = token.end;
     }
     tokens.push(Token::new(END_OF_FILE, i, i));
@@ -170,6 +172,18 @@ mod tests {
         assert_eq!(tokens[4].code, 1010);
         assert_eq!(tokens[4].offset, 12);
         assert_eq!(tokens[5].kind, END_OF_FILE);
+    }
+
+    #[test]
+    fn unicode_trivia_partitions_input() {
+        let input = b"\xc2\x85 \xc2\x85\xe2\x80\xa8\xe2\x80\xa9";
+        let tokens = tokenize(input);
+        assert_eq!(tokens.len(), 5);
+        assert_eq!(tokens[0].end, 2);
+        assert_eq!(tokens[1].end, 5);
+        assert_eq!(tokens[2].kind, NEW_LINE_TRIVIA);
+        assert_eq!(tokens[3].kind, NEW_LINE_TRIVIA);
+        assert_eq!(tokens[4].start, input.len());
     }
 
     #[test]

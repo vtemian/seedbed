@@ -34,7 +34,14 @@ function scan(source, byte) {
   const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, source)
   const rows = []
   do {
+    const from = scanner.getTextPos()
     const kind = scanner.scan()
+    for (let i = from; i < scanner.getTokenPos(); i++) {
+      const c = source.charCodeAt(i)
+      if (c !== 133 && c !== 8232 && c !== 8233) throw Error(`Unexpected scanner gap at ${i}`)
+      const trivia = c === 133 ? ts.SyntaxKind.WhitespaceTrivia : ts.SyntaxKind.NewLineTrivia
+      rows.push([trivia, byte[i], byte[i + 1]].join(' '))
+    }
     rows.push([kind, byte[scanner.getTokenPos()], byte[scanner.getTextPos()]].join(' '))
   } while (scanner.getToken() !== ts.SyntaxKind.EndOfFileToken)
   return rows

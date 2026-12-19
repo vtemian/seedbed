@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
+from RattleGenerated.Prelude use ◌≡◌
 from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌, ◌+◌
 from Rattle.seedbed_typescript.crate.given use
     ascii-scan_digits-given, ascii-scan_part-given, ascii-scan_space-given
@@ -11,7 +12,8 @@ from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Identifier use Search
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
-from Rattle.seedbed_typescript.specs.Tokens use Run
+from Rattle.seedbed_typescript.specs.Tokens use Run, SingleLine
+from Rattle.seedbed_typescript.crate.given use parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
 from Rattle.seedbed_typescript.crate.given use
     name-decode-given, name-escaped-given, name-word-given, name-name-given
 from Rattle.seedbed_typescript.crate.given use
@@ -116,4 +118,25 @@ abbrev pub literal-quoted {𝓁} : literal-quoted-given {𝓁, _}
 literal-quoted = record {
   loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
   loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-single_line {𝓁} : parser-single_line-given {𝓁, _}
+parser-single_line = record {
+  loop-i = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ now.end) ×
+      SingleLine now.s.now now.args.start now.i;
+  loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub parser-significant {𝓁} : parser-significant-given {𝓁, _}
+parser-significant = record {
+  loop-t = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ length now.s.now);
+  loop-t-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-impl-Parser-a-nth {𝓁} : parser-impl-Parser-a-nth-given {𝓁, _}
+parser-impl-Parser-a-nth = record {
+  loop-count = λ now. now.count ≤ now.n × (now.count ≡ 0 → now.token ≡ now.args.self.now.token) ×
+      (now.args.self.now.token.kind ≡ 1 → length now.args.self.now.source.now ≤ now.args.self.now.token.end →
+       now.token.kind ≡ 1 × length now.args.self.now.source.now ≤ now.token.end);
+  loop-count-measure = λ now. now.n - now.count;
 }
