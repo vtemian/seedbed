@@ -5,7 +5,7 @@ MODULES = [f"Spec.{name}" for name in SPECS] + ["Proofs.Grammar"]
 PARSER = (
     "SeedPos MemoRow MemoRead MemoLayout MemoExtra MemoWrite Basic Helpers Bridge Pass Step "
     "Memo FirstRound Factor Assign StopGrowth Grow Binary BinaryRound Chain Memoised "
-    "BinaryLoop FastBinary Sum Term Shift Bitwise"
+    "BinaryLoop FastBinary Sum Term Shift Bitwise AssignmentBoundary ExprStart"
 ).split()
 MODULES.extend(f"Proofs.Parser.{name}" for name in PARSER)
 
@@ -206,8 +206,22 @@ def checks(source, raw):
     return before + "def isFutureFrom" + mid + "end Check" + after
 
 
+def peg_analysis(source):
+    source = re.sub(r"\bList (?:E|Peg)\b", "Spec.PegList Spec.Rule", source)
+    for case in ("seq", "choice"):
+        source = source.replace(f"{case} es =>", f"raw{case.title()} es =>")
+        source = source.replace(f"{case} es |", f"raw{case.title()} es |")
+    return (
+        source.replace("| .seq (a :: _)", "| .rawSeq (.cons a _)")
+        .replace("| [] =>", "| .nil =>")
+        .replace("| e :: tail =>", "| .cons e tail =>")
+    )
+
+
 def parser_proof(lean, name):
     source = (lean / "Proofs" / "Parser" / f"{name}.lean").read_text()
+    if name in ("AssignmentBoundary", "ExprStart"):
+        return peg_analysis(source)
     if name == "SeedPos":
         return peg_cases(source)
     if name in ("Pass", "Factor", "Assign"):
