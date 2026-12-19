@@ -2,11 +2,15 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import resource
 import shutil
 import subprocess
 import sys
 import tempfile
+from collections import deque
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from graphlib import TopologicalSorter
 from pathlib import Path
 
 import link_rattle
@@ -87,18 +91,44 @@ def lean_env(build):
     )
 
 
-def compile_grammar(folder, lean, env):
-    modules, iso = port_grammar.grammar(LEAN)
-    source = folder / "grammar"
-    source.mkdir()
-    (source / "Iso.lean").write_text(iso)
-    compiler = [lean, "-j1", "-DwarningAsError=true"]
-    subprocess.run([*compiler, "-DmaxRecDepth=1024", "Iso.lean"], cwd=source, env=env, check=True)
+def build_order(modules):
+    order = TopologicalSorter()
+    for name, text in modules.items():
+        imports = re.findall(r"^[ \t]*(?:public[ \t]+)?import[ \t]+(.+)$", text, re.MULTILINE)
+        local = []
+        for dep in " ".join(imports).split():
+            if dep in modules:
+                local.append(dep)
+            elif dep.split(".")[0] in PREFIXES:
+                raise ValueError(f"{name} requires missing specialized module {dep}")
+        order.add(name, *local)
+    order.prepare()
+    return order
+
+
+def build_modules(modules, compile_one, jobs):
+    order = build_order(modules)
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        ready = deque()
+        running = {}
+        while order.is_active():
+            ready.extend(order.get_ready())
+            while ready and len(running) < jobs:
+                name = ready.popleft()
+                running[pool.submit(compile_one, name)] = name
+            done, _ = wait(running, return_when=FIRST_COMPLETED)
+            for task in done:
+                task.result()
+                order.done(running.pop(task))
+
+
+def compile_modules(modules, source, compiler, env):
     env["LEAN_PATH"] = f"{source}:{env['LEAN_PATH']}"
-    for module, text in modules.items():
+
+    def compile_one(module):
         file = Path(*module.split(".")).with_suffix(".lean")
-        (source / file.parent).mkdir(exist_ok=True)
-        (source / file).write_text(text)
+        (source / file.parent).mkdir(parents=True, exist_ok=True)
+        (source / file).write_text(modules[module])
         flags = ["-DmaxRecDepth=1024"] if module.startswith("Proofs.") else []
         subprocess.run(
             [*compiler, *flags, "-o", file.with_suffix(".olean"), file],
@@ -106,6 +136,18 @@ def compile_grammar(folder, lean, env):
             env=env,
             check=True,
         )
+
+    build_modules(modules, compile_one, int(os.environ.get("JOBS", "2")))
+
+
+def compile_grammar(folder, lean, env):
+    modules, iso = port_grammar.grammar(LEAN)
+    source = folder / "grammar"
+    source.mkdir()
+    (source / "Iso.lean").write_text(iso)
+    compiler = [lean, "-j1", "-DwarningAsError=true"]
+    subprocess.run([*compiler, "-DmaxRecDepth=1024", "Iso.lean"], cwd=source, env=env, check=True)
+    compile_modules(modules, source, compiler, env)
 
 
 def export_terms(tools, folder, options, args):
