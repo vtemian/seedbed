@@ -3,7 +3,7 @@ use crate::kind::*;
 ghost { use Rattle.seedbed_typescript.specs.Operators as operators };
 
 #[total]
-pub(super) fn precedence(k: usize) -> usize
+pub(crate) fn precedence(k: usize) -> usize
     ensures { result ≡ operators.precedence k }
     ensures bound { result ≤ 11 }
 {

@@ -6,6 +6,14 @@ from Rattle.seedbed_typescript.crate.given use
     ascii-scan_digits-given, ascii-scan_part-given, ascii-scan_space-given
 from Rattle.seedbed_typescript.specs.Ascii use Prefix, digit, part, space
 from native.List use length
+from Rattle.seedbed_typescript.crate.given use check-spans-given
+from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix
+
+abbrev pub check-spans {𝓁} : check-spans-given {𝓁, _}
+check-spans = record {
+  loop-i = λ now. TreePrefix now.nodes.now now.size now.i;
+  loop-i-measure = λ now. length now.nodes - now.i;
+}
 
 abbrev pub ascii-scan_digits {𝓁} : ascii-scan_digits-given {𝓁, _}
 ascii-scan_digits = record {

@@ -1,6 +1,7 @@
 #![targets("x86_64-linux")]
 
 mod ascii;
+mod check;
 pub mod kind;
 mod lexer;
 mod literal;
@@ -9,6 +10,6 @@ mod parser;
 mod punctuation;
 mod unicode;
 
+pub use check::{check, parse_checked};
 pub use lexer::{Token, tokenize};
-
 pub use parser::{Diagnostic, Node, parse};

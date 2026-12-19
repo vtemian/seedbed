@@ -15,6 +15,7 @@ use context::*;
 use declaration::*;
 use expression::*;
 use operators::*;
+pub(crate) use operators::precedence;
 use statement::*;
 use types::*;
 
