@@ -43,6 +43,7 @@ pub(super) fn parse_type_parameters(p: &mut Parser) -> Step {
         return Ok(());
     }
     while !p.at(GREATER_THAN) {
+        let before = p.token.start;
         if p.at(COMMA) {
             return Err(p.fail(1139));
         }
@@ -51,7 +52,9 @@ pub(super) fn parse_type_parameters(p: &mut Parser) -> Step {
         }
         let mark = p.mark();
         while matches!(p.kind(), CONST_KW | IN_KW | OUT_KW) && is_name(p.nth(1)) {
+            let before = p.token.start;
             p.leaf();
+            p.progress(before)?;
         }
         p.ident()?;
         if p.eat(EXTENDS_KW) {
@@ -64,6 +67,7 @@ pub(super) fn parse_type_parameters(p: &mut Parser) -> Step {
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.expect(GREATER_THAN)
 }
@@ -77,10 +81,12 @@ pub(super) fn parse_type_arguments(p: &mut Parser) -> Step {
         p.kind(),
         GREATER_THAN | END_OF_FILE | SEMICOLON | CLOSE_PAREN
     ) {
+        let before = p.token.start;
         parse_type(p)?;
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.expect(GREATER_THAN)
 }
@@ -143,9 +149,11 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step {
     } else {
         let mut union = p.eat(BAR);
         loop {
+            let before = p.token.start;
             let item = p.mark();
             let mut intersection = p.eat(AMPERSAND);
             loop {
+                let before = p.token.start;
                 if union || intersection {
                     let code = if intersection { 1387 } else { 1385 };
                     let start = p.end;
@@ -167,6 +175,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step {
                     break;
                 }
                 intersection = true;
+                p.progress(before)?;
             }
             if intersection {
                 p.finish(item, INTERSECTION_TYPE);
@@ -175,6 +184,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step {
                 break;
             }
             union = true;
+            p.progress(before)?;
         }
         if union {
             p.finish(mark, UNION_TYPE);
@@ -215,6 +225,7 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step {
     } else {
         parse_base(p, mark)?;
         while !p.line {
+            let before = p.token.start;
             if p.eat(EXCLAMATION) {
                 p.finish(mark, JSDOC_NON_NULLABLE_TYPE);
             } else if p.at(QUESTION) && !starts_type(p.nth(1)) {
@@ -232,6 +243,7 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step {
                 p.expect(CLOSE_BRACKET)?;
                 p.finish(mark, INDEXED_ACCESS_TYPE);
             }
+            p.progress(before)?;
         }
     }
     Ok(())
@@ -253,6 +265,9 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step {
     match p.kind() {
         ASTERISK => p.emit(JSDOC_ALL_TYPE),
         QUESTION | QUESTION_QUESTION => {
+            if p.token.start >= p.token.end {
+                return Err(p.fail(1110));
+            }
             p.reset(p.token.start + 1);
             if matches!(p.kind(), COMMA | CLOSE_BRACE | CLOSE_PAREN | GREATER_THAN | BAR | EQUALS) {
                 p.finish(mark, JSDOC_UNKNOWN_TYPE);
@@ -327,6 +342,7 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step {
     p.bump();
     p.expect(OPEN_PAREN)?;
     while !matches!(p.kind(), CLOSE_PAREN | END_OF_FILE) {
+        let before = p.token.start;
         let param = p.mark();
         if p.at(THIS_KW) || p.at(NEW_KW) {
             p.ident()?;
@@ -335,7 +351,9 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step {
         let ty = p.mark();
         if p.at(MODULE_KW) {
             while !matches!(p.kind(), COMMA | CLOSE_BRACE | END_OF_FILE) {
+                let before = p.token.start;
                 p.bump();
+                p.progress(before)?;
             }
             p.finish(ty, JSDOC_NAMEPATH_TYPE);
         } else {
@@ -352,6 +370,7 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step {
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.expect(CLOSE_PAREN)?;
     parse_annotation(p)?;
@@ -373,9 +392,12 @@ fn parse_reference(p: &mut Parser, mark: Mark) -> Step {
     if !imported || p.eat(DOT) {
         let name = p.mark();
         p.ident()?;
-        while p.eat(DOT) {
+        while p.at(DOT) {
+            let before = p.token.start;
+            p.bump();
             p.ident()?;
             p.finish(name, QUALIFIED_NAME);
+            p.progress(before)?;
         }
     }
     if !p.line && matches!(p.kind(), LESS_THAN | LESS_THAN_LESS_THAN) {
@@ -401,6 +423,7 @@ fn parse_attributes(p: &mut Parser) -> Step {
     let attrs = p.mark();
     p.expect(OPEN_BRACE)?;
     while !p.at(CLOSE_BRACE) {
+        let before = p.token.start;
         let item = p.mark();
         if !p.take(STRING_LITERAL) {
             p.ident()?;
@@ -411,6 +434,7 @@ fn parse_attributes(p: &mut Parser) -> Step {
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.expect(CLOSE_BRACE)?;
     p.finish(attrs, IMPORT_ATTRIBUTES);
@@ -421,6 +445,7 @@ fn parse_attributes(p: &mut Parser) -> Step {
 fn parse_template_type(p: &mut Parser, mark: Mark) -> Step {
     p.leaf();
     loop {
+        let before = p.token.start;
         let span = p.mark();
         parse_type(p)?;
         if !p.at(CLOSE_BRACE) {
@@ -433,6 +458,7 @@ fn parse_template_type(p: &mut Parser, mark: Mark) -> Step {
         if last {
             break;
         }
+        p.progress(before)?;
     }
     p.finish(mark, TEMPLATE_LITERAL_TYPE);
     Ok(())
@@ -441,6 +467,7 @@ fn parse_template_type(p: &mut Parser, mark: Mark) -> Step {
 fn parse_tuple(p: &mut Parser, mark: Mark) -> Step {
     p.bump();
     while !p.at(CLOSE_BRACKET) {
+        let before = p.token.start;
         let item = p.mark();
         let rest = p.at(DOT_DOT_DOT);
         let i = if rest { 1 } else { 0 };
@@ -462,6 +489,7 @@ fn parse_tuple(p: &mut Parser, mark: Mark) -> Step {
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.expect(CLOSE_BRACKET)?;
     p.finish(mark, TUPLE_TYPE);
@@ -527,7 +555,9 @@ pub(super) fn parse_type_body(p: &mut Parser) -> Step {
 
 fn parse_members(p: &mut Parser) -> Step {
     while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        let before = p.token.start;
         parse_member(p)?;
+        p.progress(before)?;
     }
     p.expect(CLOSE_BRACE)
 }
@@ -540,10 +570,12 @@ pub(super) fn is_index_signature(p: &Parser) -> bool {
 pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step {
     p.expect(OPEN_BRACKET)?;
     while !p.at(CLOSE_BRACKET) {
+        let before = p.token.start;
         parse_parameter(p)?;
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.expect(CLOSE_BRACKET)?;
     parse_annotation(p)?;

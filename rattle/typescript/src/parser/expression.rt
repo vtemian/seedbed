@@ -5,9 +5,12 @@ ghost { use Rattle.seedbed_typescript.specs.Greater as greater_spec };
 pub(super) fn parse_sequence(p: &mut Parser) -> Step {
     let m = p.mark();
     parse_expr(p)?;
-    while p.take(COMMA) {
+    while p.at(COMMA) {
+        let before = p.token.start;
+        p.leaf();
         parse_expr(p)?;
         p.finish(m, BINARY_EXPRESSION);
+        p.progress(before)?;
     }
     Ok(())
 }
@@ -162,6 +165,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step {
     let m = p.mark();
     parse_unary(p)?;
     loop {
+        let before = p.token.start;
         rescan_greater(p);
         let op = p.kind();
         let rank = precedence(op);
@@ -184,6 +188,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step {
             parse_binary(p, next_min(op, rank))?;
             p.finish(m, BINARY_EXPRESSION);
         }
+        p.progress(before)?;
     }
     p.leave();
     Ok(())
@@ -284,6 +289,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step {
     let m = p.mark();
     parse_primary(p)?;
     loop {
+        let before = p.token.start;
         if constructor && p.at(QUESTION_DOT) {
             return Err(p.fail(1209));
         }
@@ -330,6 +336,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step {
                 break;
             }
         }
+        p.progress(before)?;
     }
     if heritage {
         p.finish(m, EXPRESSION_WITH_TYPE_ARGUMENTS);
@@ -350,6 +357,7 @@ fn items(p: &mut Parser, close: usize) -> Step {
     p.no_in = false;
     p.bump();
     while !p.at(close) && !p.at(END_OF_FILE) {
+        let before = p.token.start;
         let m = p.mark();
         if close == CLOSE_PAREN && p.at(SEMICOLON) {
             break;
@@ -379,6 +387,7 @@ fn items(p: &mut Parser, close: usize) -> Step {
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.no_in = outer;
     p.expect(close)

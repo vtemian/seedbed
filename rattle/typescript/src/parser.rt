@@ -522,6 +522,15 @@ mod tests {
     }
 
     #[test]
+    fn nested_repetitions_and_contextual_cursors() {
+        assert!(parse(b"type U<T> = T & A | B & C | D; a, b, c;", false).is_ok());
+        assert!(parse(b"const node = <><b/>  {a.b.c} text</>", true).is_ok());
+        assert!(parse(b"let x: A.B.C; x: while (true) break x;", false).is_ok());
+        assert!(parse(b"const node = <>text ", true).is_err());
+        assert!(parse(b"type T = A | B & ;", false).is_err());
+    }
+
+    #[test]
     fn containment_and_full_source() {
         let s = b"const x: T = 1 + 2 * 3;  ";
         let Ok(nodes) = parse(s, false) else {

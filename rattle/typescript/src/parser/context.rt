@@ -98,6 +98,7 @@ pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step {
         return Ok(());
     }
     loop {
+        let before = p.token.start;
         let span = p.mark();
         parse_sequence(p)?;
         if !p.at(CLOSE_BRACE) {
@@ -113,6 +114,7 @@ pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step {
         if tail {
             break;
         }
+        p.progress(before)?;
     }
     p.finish(mark, TEMPLATE_EXPRESSION);
     Ok(())
@@ -172,6 +174,7 @@ fn attributes(p: &mut Parser) -> Step {
         m.start = p.end;
     }
     while !matches!(p.kind(), SLASH | GREATER_THAN | END_OF_FILE) {
+        let before = p.token.start;
         let item = p.mark();
         if p.eat(OPEN_BRACE) {
             p.expect(DOT_DOT_DOT)?;
@@ -193,6 +196,7 @@ fn attributes(p: &mut Parser) -> Step {
             }
             p.finish(item, JSX_ATTRIBUTE);
         }
+        p.progress(before)?;
     }
     p.finish(m, JSX_ATTRIBUTES);
     Ok(())
@@ -231,6 +235,9 @@ fn children(p: &mut Parser, name: usize, fragment: bool) -> Step {
             }
             p.reset(end);
             p.finish(text, JSX_TEXT);
+        }
+        if p.end <= start {
+            return Err(p.fail(1128));
         }
     }
 }

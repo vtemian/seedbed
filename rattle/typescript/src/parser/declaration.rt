@@ -6,6 +6,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step {
     let mark = p.mark();
     let mut asynchronous = false;
     loop {
+        let before = p.token.start;
         match p.kind() {
             EXPORT_KW
                 if matches!(p.nth(1), OPEN_BRACE | ASTERISK | EQUALS | AS_KW)
@@ -32,6 +33,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step {
             AT => decorator(p)?,
             _ => break,
         }
+        p.progress(before)?;
     }
     match p.kind() {
         IMPORT_KW => parse_import(p, mark),
@@ -87,6 +89,7 @@ fn enumeration(p: &mut Parser, mark: Mark) -> Step {
     p.ident()?;
     p.expect(OPEN_BRACE)?;
     while !p.at(CLOSE_BRACE) {
+        let before = p.token.start;
         let member = p.mark();
         parse_property_name(p)?;
         initializer(p)?;
@@ -94,6 +97,7 @@ fn enumeration(p: &mut Parser, mark: Mark) -> Step {
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.expect(CLOSE_BRACE)?;
     p.finish(mark, ENUM_DECLARATION);
@@ -114,7 +118,9 @@ fn module(p: &mut Parser, mark: Mark) -> Step {
         module(p, nested)?;
     } else if p.eat(OPEN_BRACE) {
         while !p.at(CLOSE_BRACE) && !p.at(END_OF_FILE) {
+            let before = p.token.start;
             parse_statement(p)?;
+            p.progress(before)?;
         }
         p.expect(CLOSE_BRACE)?;
         p.finish(body, MODULE_BLOCK);
@@ -170,11 +176,13 @@ fn modifier(p: &Parser) -> bool {
 
 pub(super) fn parse_modifiers(p: &mut Parser) -> Step {
     while modifier(p) || p.at(AT) {
+        let before = p.token.start;
         if p.at(AT) {
             decorator(p)?;
         } else {
             p.leaf();
         }
+        p.progress(before)?;
     }
     Ok(())
 }
@@ -265,6 +273,7 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step {
     p.bump();
     let close = if array { CLOSE_BRACKET } else { CLOSE_BRACE };
     while !p.at(close) && !p.at(END_OF_FILE) {
+        let before = p.token.start;
         let item = p.mark();
         if !array && p.at(COMMA) {
             return Err(p.fail(1180));
@@ -290,6 +299,7 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step {
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.expect(close)?;
     p.finish(
@@ -319,6 +329,7 @@ pub(super) fn parse_parameter(p: &mut Parser) -> Step {
 pub(super) fn parse_parameters(p: &mut Parser) -> Step {
     p.expect(OPEN_PAREN)?;
     while !p.at(CLOSE_PAREN) && !p.at(END_OF_FILE) {
+        let before = p.token.start;
         if matches!(p.kind(), COLON | SEMICOLON | COMMA) {
             return Err(p.fail(1138));
         }
@@ -326,6 +337,7 @@ pub(super) fn parse_parameters(p: &mut Parser) -> Step {
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.expect(CLOSE_PAREN)
 }
@@ -375,15 +387,19 @@ pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize) -> Step {
 
 fn heritage(p: &mut Parser) -> Step {
     while p.at(EXTENDS_KW) || p.at(IMPLEMENTS_KW) {
+        let before = p.token.start;
         let mark = p.mark();
         p.bump();
         loop {
+            let before = p.token.start;
             parse_heritage(p)?;
             if !p.eat(COMMA) || p.at(OPEN_BRACE) || p.at(IMPLEMENTS_KW) {
                 break;
             }
+            p.progress(before)?;
         }
         p.finish(mark, HERITAGE_CLAUSE);
+        p.progress(before)?;
     }
     Ok(())
 }
@@ -397,7 +413,9 @@ pub(super) fn parse_class(p: &mut Parser, mark: Mark, expression: bool) -> Step 
     heritage(p)?;
     p.expect(OPEN_BRACE)?;
     while !p.at(CLOSE_BRACE) && !p.at(END_OF_FILE) {
+        let before = p.token.start;
         class_member(p)?;
+        p.progress(before)?;
     }
     p.expect(CLOSE_BRACE)?;
     p.finish(
@@ -419,6 +437,7 @@ fn class_member(p: &mut Parser) -> Step {
     }
     let mut asynchronous = false;
     while modifier(p) || p.at(AT) {
+        let before = p.token.start;
         if p.at(STATIC_KW) && p.nth(1) == OPEN_BRACE {
             p.bump();
             parse_block(p)?;
@@ -431,6 +450,7 @@ fn class_member(p: &mut Parser) -> Step {
             asynchronous = asynchronous || p.at(ASYNC_KW);
             p.leaf();
         }
+        p.progress(before)?;
     }
     if is_index_signature(p) {
         return parse_index_signature(p, mark);

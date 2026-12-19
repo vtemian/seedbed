@@ -42,7 +42,9 @@ pub(super) fn parse_statement(p: &mut Parser) -> Step {
         _ => {
             parse_sequence(p)?;
             if !p.line && (is_name(p.kind()) || p.at(STRING_LITERAL))
-                && p.nodes.len() == mark.first + 1 && p.nodes[mark.first].kind == IDENTIFIER
+                && p.nodes.len() > mark.first
+                && p.nodes.len() - mark.first == 1
+                && p.nodes[mark.first].kind == IDENTIFIER
             {
                 return Err(Diagnostic { code: 1434, offset: mark.start });
             }
@@ -78,7 +80,9 @@ pub(super) fn parse_block(p: &mut Parser) -> Step {
     let mark = p.mark();
     p.expect(OPEN_BRACE)?;
     while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        let before = p.token.start;
         parse_statement(p)?;
+        p.progress(before)?;
     }
     p.expect(CLOSE_BRACE)?;
     p.finish(mark, BLOCK);
@@ -111,6 +115,7 @@ pub(super) fn parse_variables(p: &mut Parser) -> Step {
     p.eat(AWAIT_KW);
     p.bump();
     loop {
+        let before = p.token.start;
         if matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE) {
             break;
         }
@@ -130,6 +135,7 @@ pub(super) fn parse_variables(p: &mut Parser) -> Step {
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.finish(mark, VARIABLE_DECLARATION_LIST);
     Ok(())
@@ -220,6 +226,7 @@ fn parse_switch(p: &mut Parser, mark: Mark) -> Step {
     let block = p.mark();
     p.expect(OPEN_BRACE)?;
     while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        let before = p.token.start;
         let clause = p.mark();
         let kind = if p.eat(CASE_KW) {
             parse_sequence(p)?;
@@ -231,9 +238,12 @@ fn parse_switch(p: &mut Parser, mark: Mark) -> Step {
         };
         p.expect(COLON)?;
         while !matches!(p.kind(), CASE_KW | DEFAULT_KW | CLOSE_BRACE | END_OF_FILE) {
+            let before = p.token.start;
             parse_statement(p)?;
+            p.progress(before)?;
         }
         p.finish(clause, kind);
+        p.progress(before)?;
     }
     p.expect(CLOSE_BRACE)?;
     p.finish(block, CASE_BLOCK);
@@ -383,6 +393,7 @@ fn parse_module_source(p: &mut Parser) -> Step {
     p.bump();
     p.expect(OPEN_BRACE)?;
     while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        let before = p.token.start;
         let item = p.mark();
         module_name(p)?;
         p.expect(COLON)?;
@@ -391,6 +402,7 @@ fn parse_module_source(p: &mut Parser) -> Step {
         if !p.eat(COMMA) {
             break;
         }
+        p.progress(before)?;
     }
     p.expect(CLOSE_BRACE)?;
     p.finish(list, IMPORT_ATTRIBUTES);
@@ -409,9 +421,12 @@ fn parse_alias(p: &mut Parser, mark: Mark) -> Step {
         p.finish(module, EXTERNAL_MODULE_REFERENCE);
     } else {
         p.ident()?;
-        while p.eat(DOT) {
+        while p.at(DOT) {
+            let before = p.token.start;
+            p.bump();
             p.ident()?;
             p.finish(module, QUALIFIED_NAME);
+            p.progress(before)?;
         }
     }
     p.semi()?;
