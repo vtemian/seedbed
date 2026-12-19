@@ -24,10 +24,16 @@ theorem widen_exact (value : U32) : action.widen value ⦃ r => r.val = value.va
   simp only [UScalar.bv_toNat]
   scalar_tac
 
+private def priorEnd (e : U32) : Usize := Usize.ofNat (e.val - 1) (by scalar_tac)
+
+private theorem priorEnd_val (e : U32) : (priorEnd e).val = e.val - 1 := by
+  unfold priorEnd
+  exact UScalar.ofNatCore_val_eq _
+
 def decodeSlot (s : MemoSlot) : Memo :=
-  if s.«end».val = 4294967295 then .Unknown
-  else if s.«end».val = 4294967294 then .NoMatch
-  else .Matched s.node (UScalar.cast .Usize s.«end»)
+  if s.«end».val = 0 then .Unknown
+  else if s.«end».val = 4294967295 then .NoMatch
+  else .Matched s.node (priorEnd s.«end»)
 
 def Storable : Memo → Prop
   | .Matched _ e => e.val < 4294967294
@@ -57,13 +63,17 @@ theorem decode_memo_spec (s : MemoSlot) : decode_memo s ⦃ r => r = decodeSlot 
     simp only [WP.spec_ok, h]
     rfl
   · rename_i h1 h2
+    have nz : s.«end».val ≠ 0 := fun h => h1 (UScalar.eq_of_val_eq h)
+    have nm : s.«end».val ≠ 4294967295 := fun h => h2 (UScalar.eq_of_val_eq h)
+    step as ⟨encoded, henc⟩
     step with widen_exact as ⟨i, hi⟩
-    rw [ite_eq_right (fun h : s.«end».val = 4294967295 => h1 (UScalar.eq_of_val_eq h)),
-        ite_eq_right (fun h : s.«end».val = 4294967294 => h2 (UScalar.eq_of_val_eq h))]
-    exact congrArg (Memo.Matched s.node) (UScalar.eq_of_val_eq (by simpa using hi))
+    rw [ite_eq_right nz, ite_eq_right nm]
+    exact congrArg (Memo.Matched s.node) (UScalar.eq_of_val_eq (by
+      rw [priorEnd_val, hi]
+      scalar_tac))
 
-theorem no_match_end : NO_MATCH = ok 4294967294#u32 := by
-  unfold NO_MATCH
+theorem memo_end_limit : END_LIMIT = ok 4294967294#u32 := by
+  unfold END_LIMIT
   rfl
 
 theorem encode_memo_spec (e : Memo) : encode_memo e ⦃ s => decodeSlot s = stored e ⦄ := by
@@ -71,17 +81,18 @@ theorem encode_memo_spec (e : Memo) : encode_memo e ⦃ s => decodeSlot s = stor
   cases e with
   | Unknown => simp only [WP.spec_ok, stored, decode_empty]
   | NoMatch =>
-    simp only [no_match_end, bind_ok, WP.spec_ok]
+    simp only [WP.spec_ok]
     rfl
   | Matched node e =>
     step as ⟨r, hr, hbig⟩
     by_cases h : e.val ≤ U32.max
     · obtain ⟨x, rfl, hx⟩ := hr h
-      simp only [no_match_end, bind_ok, stored]
+      simp only [memo_end_limit, bind_ok, stored]
       split
-      · simp only [WP.spec_ok, decodeSlot]
+      · step as ⟨encoded, henc⟩
+        simp only [decodeSlot]
         rw [ite_eq_right (by scalar_tac), ite_eq_right (by scalar_tac), ite_eq_left (by scalar_tac)]
-        exact congrArg (Memo.Matched node) (UScalar.eq_of_val_eq (by simpa using hx))
+        exact congrArg (Memo.Matched node) (UScalar.eq_of_val_eq (by rw [priorEnd_val]; scalar_tac))
       · simp only [WP.spec_ok, decode_empty, ite_eq_right (by scalar_tac : ¬ e.val < 4294967294)]
     · rw [hbig (by scalar_tac)]
       simp only [stored, ite_eq_right (by scalar_tac : ¬ e.val < 4294967294), WP.spec_ok]

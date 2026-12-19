@@ -92,13 +92,13 @@ struct MemoSlot {
     end: u32,
 }
 
-const NO_MATCH: u32 = u32::MAX - 1;
+const END_LIMIT: u32 = u32::MAX - 1;
 const EMPTY_SLOT: MemoSlot = MemoSlot {
-    node: NodeId(u32::MAX),
-    end: u32::MAX,
+    node: NodeId(0),
+    end: 0,
 };
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct MemoRow {
     slots: [MemoSlot; 2],
     extra: u32,
@@ -493,10 +493,10 @@ fn encode_memo(entry: Memo) -> MemoSlot {
         Memo::Unknown => EMPTY_SLOT,
         Memo::NoMatch => MemoSlot {
             node: NodeId(0),
-            end: NO_MATCH,
+            end: u32::MAX,
         },
         Memo::Matched { node, end } => match u32::try_from(end) {
-            Ok(end) if end < NO_MATCH => MemoSlot { node, end },
+            Ok(end) if end < END_LIMIT => MemoSlot { node, end: end + 1 },
             Ok(_) | Err(_) => EMPTY_SLOT,
         },
     }
@@ -505,11 +505,11 @@ fn encode_memo(entry: Memo) -> MemoSlot {
 #[inline]
 fn decode_memo(slot: MemoSlot) -> Memo {
     match slot.end {
-        u32::MAX => Memo::Unknown,
-        NO_MATCH => Memo::NoMatch,
+        0 => Memo::Unknown,
+        u32::MAX => Memo::NoMatch,
         end => Memo::Matched {
             node: slot.node,
-            end: action::widen(end),
+            end: action::widen(end - 1),
         },
     }
 }
@@ -832,6 +832,39 @@ mod tests {
         BoolOperator, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Mod,
         NodeId, NodeKind, NodeList, Operator, Stmt, Tree, UnaryOperator,
     };
+
+    #[test]
+    fn zeroed_memo_rows_preserve_both_end_boundaries() {
+        let row = super::empty_row();
+        assert_eq!(row.extra, 0);
+        for slot in row.slots {
+            assert!(matches!(
+                slot,
+                MemoSlot {
+                    node: NodeId(0),
+                    end: 0
+                }
+            ));
+            assert!(matches!(super::decode_memo(slot), Memo::Unknown));
+        }
+        let limit = super::action::widen(super::END_LIMIT);
+        for end in [0, limit - 1, limit, limit + 1, usize::MAX] {
+            let slot = super::encode_memo(Memo::Matched {
+                node: NodeId(0),
+                end,
+            });
+            let entry = super::decode_memo(slot);
+            if end < limit {
+                assert!(matches!(entry, Memo::Matched { node: NodeId(0), end: n } if n == end));
+            } else {
+                assert!(matches!(entry, Memo::Unknown));
+            }
+        }
+        assert!(matches!(
+            super::decode_memo(super::encode_memo(Memo::NoMatch)),
+            Memo::NoMatch
+        ));
+    }
 
     #[test]
     fn memo_rows_keep_independent_eight_byte_slots() {

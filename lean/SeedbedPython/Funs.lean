@@ -414,8 +414,7 @@ def parser.memo_found
 /-- [seedbed_python::parser::EMPTY_SLOT]
     Source: 'crates/seedbed_python/src/parser.rs', lines 96:0-99:2 -/
 @[global_simps, irreducible]
-def parser.EMPTY_SLOT : parser.MemoSlot :=
-  { node := core.num.U32.MAX, «end» := core.num.U32.MAX }
+def parser.EMPTY_SLOT : parser.MemoSlot := { node := 0#u32, «end» := 0#u32 }
 
 /-- [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::MemoSlot}::clone]:
     Source: 'crates/seedbed_python/src/parser.rs', lines 89:9-89:14
@@ -481,27 +480,26 @@ def parser.extra_index
       ok (some index, { rows := v1, extra := v })
     | core.result.Result.Err _ => ok (none, memo)
 
-/-- [seedbed_python::parser::NO_MATCH]
-    Source: 'crates/seedbed_python/src/parser.rs', lines 95:0-95:35 -/
+/-- [seedbed_python::parser::END_LIMIT]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 95:0-95:36 -/
 @[global_simps, irreducible]
-def parser.NO_MATCH : Result Std.U32 := core.num.U32.MAX - 1#u32
+def parser.END_LIMIT : Result Std.U32 := core.num.U32.MAX - 1#u32
 
 /-- [seedbed_python::parser::encode_memo]:
     Source: 'crates/seedbed_python/src/parser.rs', lines 491:0-503:1 -/
 def parser.encode_memo (entry : parser.Memo) : Result parser.MemoSlot := do
   match entry with
   | parser.Memo.Unknown => ok parser.EMPTY_SLOT
-  | parser.Memo.NoMatch =>
-    let i ← parser.NO_MATCH
-    ok { node := 0#u32, «end» := i }
+  | parser.Memo.NoMatch => ok { node := 0#u32, «end» := core.num.U32.MAX }
   | parser.Memo.Matched node «end» =>
     let r ←
       core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from «end»
     match r with
     | core.result.Result.Ok end1 =>
-      let i ← parser.NO_MATCH
+      let i ← parser.END_LIMIT
       if end1 < i
-      then ok { node, «end» := end1 }
+      then let i1 ← end1 + 1#u32
+           ok { node, «end» := i1 }
       else ok parser.EMPTY_SLOT
     | core.result.Result.Err _ => ok parser.EMPTY_SLOT
 
@@ -581,11 +579,12 @@ def parser.remember
     Source: 'crates/seedbed_python/src/parser.rs', lines 506:0-515:1 -/
 def parser.decode_memo (slot : parser.MemoSlot) : Result parser.Memo := do
   match slot.end with
-  | 4294967295#uscalar => ok parser.Memo.Unknown
-  | 4294967294#uscalar => ok parser.Memo.NoMatch
+  | 0#uscalar => ok parser.Memo.Unknown
+  | 4294967295#uscalar => ok parser.Memo.NoMatch
   | _ =>
-    let i ← parser.action.widen slot.end
-    ok (parser.Memo.Matched slot.node i)
+    let i ← slot.end - 1#u32
+    let i1 ← parser.action.widen i
+    ok (parser.Memo.Matched slot.node i1)
 
 /-- [seedbed_python::parser::memo_get]:
     Source: 'crates/seedbed_python/src/parser.rs', lines 518:0-533:1 -/
@@ -24124,10 +24123,7 @@ def parser.empty_row : Result parser.MemoRow := do
     Visibility: public -/
 def parser.MemoRow.Insts.CoreCloneClone.clone
   (self : parser.MemoRow) : Result parser.MemoRow := do
-  let a ←
-    core.array.CloneArray.clone parser.MemoSlot.Insts.CoreCloneClone self.slots
-  let i ← lift (core.clone.impls.CloneU32.clone self.extra)
-  ok { slots := a, extra := i }
+  ok self
 
 /-- Trait implementation: [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::MemoRow}]
     Source: 'crates/seedbed_python/src/parser.rs', lines 101:9-101:14 -/
@@ -34083,6 +34079,13 @@ def parser.Memoized.Insts.CoreMarkerCopy : core.marker.Copy parser.Memoized
 def parser.MemoSlot.Insts.CoreMarkerCopy : core.marker.Copy parser.MemoSlot
   := {
   cloneInst := parser.MemoSlot.Insts.CoreCloneClone
+}
+
+/-- Trait implementation: [seedbed_python::parser::{impl core::marker::Copy for seedbed_python::parser::MemoRow}]
+    Source: 'crates/seedbed_python/src/parser.rs', lines 101:16-101:20 -/
+@[reducible]
+def parser.MemoRow.Insts.CoreMarkerCopy : core.marker.Copy parser.MemoRow := {
+  cloneInst := parser.MemoRow.Insts.CoreCloneClone
 }
 
 /-- [seedbed_python::parser::{impl core::clone::Clone for seedbed_python::parser::Separated}::clone]:

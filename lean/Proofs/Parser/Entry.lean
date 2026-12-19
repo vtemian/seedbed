@@ -47,17 +47,7 @@ theorem significant_tokens_spec (tokens : Slice token.Token) :
 
 private theorem memo_row_clone (row : MemoRow) :
     MemoRow.Insts.CoreCloneClone.clone row = ok row := by
-  unfold MemoRow.Insts.CoreCloneClone.clone
-  have h := core.array.CloneArray.clone_spec MemoSlot.Insts.CoreCloneClone row.slots
-    (by intro x _; rfl)
-  cases he : core.array.CloneArray.clone MemoSlot.Insts.CoreCloneClone row.slots with
-  | ret a =>
-    rw [he] at h
-    have ha := (WP.spec_ok a).mp h
-    subst ha
-    simp only [bind_ok, lift, core.clone.impls.CloneU32.clone]
-  | vis i k => rw [he] at h; exact ((WP.spec_vis i k).mp h).elim
-  | div => rw [he] at h; exact (WP.spec_div.mp h).elim
+  rfl
 
 @[step]
 theorem empty_memo_spec (count : Usize) :

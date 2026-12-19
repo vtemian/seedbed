@@ -754,9 +754,10 @@ and a one-based `u32` index into `state.memo.extra`. Zero means all 12 remaining
 `Unknown`. The first write to any of those slots appends a 96-byte `ExtraRow` and saves
 its index. `empty_memo` reserves capacity for one extra row per four positions. The vector
 can grow, and reallocation preserves the indices.
-Each eight-byte `MemoSlot` holds a `NodeId` and a `u32` end position.
-`u32::MAX` means `Unknown`, and `u32::MAX - 1` means `NoMatch`. The existing `MAX_TOKENS`
-limit keeps both values above every valid end position. `memo_get` decodes the selected slot
+Each eight-byte `MemoSlot` holds a `NodeId` and a `u32` encoding of the end position.
+Zero means `Unknown`, so a new row is all zeros. `u32::MAX` means `NoMatch`. A match
+stores its end plus one, including end zero. The existing `MAX_TOKENS` limit keeps that
+encoding below `u32::MAX`. `memo_get` decodes the selected slot
 into a `Memo`, and `memo_put` updates one slot in place.
 The node arena reserves one slot per significant token plus one per eight tokens.
 This extra capacity reduces reallocations on files with more nodes than tokens.
