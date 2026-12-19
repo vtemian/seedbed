@@ -2338,6 +2338,27 @@ fell by 7.74% and 8.04%. A separate Rust 1.96.0 build showed median paired savin
 of 7.51% and 7.55% over 40 rounds. Timings include tokenization, parsing, syntax
 checks and dropping the results. They exclude I/O, linting and type inference.
 
+On 2026-12-19, `afcb457d` extended assignment lookahead, skipped digit scans for short
+number tokens, reused expression cache entries, bypassed the string cache for single
+literals, shared the first simple statement and tracked patterns during parsing.
+The same M1 Max PGO harness compared it with `45cfe26e` and the shared Ruff/ty parser
+at `68ee7e86ace3`. All three ran in the same binary on the same preloaded files.
+The table gives median process CPU time across 72 rounds per corpus after warmup,
+with each of the six orders run 12 times. Each percentage uses the indicated
+reference median as its denominator.
+
+| Corpus | Seedbed before | Seedbed after | Ruff/ty | CPU saved vs before | CPU saved vs Ruff/ty |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard library, 1,863 files | 225.621 ms | 216.385 ms | 243.197 ms | 4.09% | 11.02% |
+| Local projects, 1,518 files | 81.049 ms | 78.079 ms | 85.221 ms | 3.67% | 8.38% |
+
+Seedbed used less CPU than Ruff/ty in all 72 rounds on each corpus. It beat the
+previous revision in 72 and 70 rounds respectively. A separate 40-round Rust 1.96.0
+PGO comparison with the previous revision showed median CPU reductions of 3.92%
+and 3.68%. The 11 training files shared no content hashes with either corpus.
+The measurements cover tokenization, checked parsing and dropping results.
+They exclude file I/O, linting and type inference.
+
 ## Status
 
 The plan `plans/2026-12-11-full-python-grammar.md` is complete. The state:
