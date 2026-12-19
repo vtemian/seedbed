@@ -181,6 +181,13 @@ and containment statements. It checks each range against the previous
 upper bound and proves by induction that every pair is ordered. It also
 proves that each identifier start range lies inside a continuation range.
 
+Use `dump .tools/ascii-proofs --module NativeAscii` followed by
+`check .tools/ascii-proofs .tools/ascii-result` for the statements used to
+compare Rattle's byte operations with Rust. This module is exported alone
+to keep the generated names stable. It relates the four ASCII predicates
+to their Rust results for every byte. For byte lookup it uses the byte
+values of the Rust slice and index and proves the result is zero past the end.
+
 The separate `--grammar` run exports `Spec.Peg`, `Spec.PegLemmas`,
 `Spec.Grammar`, `Spec.Phase1`, `Spec.Actions`, `Spec.Checks`,
 `Proofs.Grammar` and selected modules from `Proofs.Parser`.

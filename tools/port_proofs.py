@@ -60,6 +60,8 @@ def selection(args):
     available = list(modules())
     if not available:
         raise SystemExit("no Seedbed Lean modules found")
+    if args.module == ["NativeAscii"]:
+        return ["-m", "NativeAscii", "-k", "NativeAscii"]
     if args.module:
         for name in args.module:
             if name not in available:
@@ -103,7 +105,7 @@ def compile_grammar(folder, lean, env):
         )
 
 
-def export_terms(tools, folder, options, grammar):
+def export_terms(tools, folder, options, args):
     translator = tools / "translate"
     with tempfile.TemporaryDirectory() as tmp:
         build = Path(tmp)
@@ -122,7 +124,16 @@ def export_terms(tools, folder, options, grammar):
         )
         subprocess.run([program, folder / "overrides.dump", "-a", "TrOv"], env=env, check=True)
         model = env.copy()
-        if grammar:
+        reference = ROOT / "rattle/reference"
+        if args.module == ["NativeAscii"]:
+            compiler = [lean, "-j1", "-DwarningAsError=true"]
+            subprocess.run(
+                [*compiler, "-o", build / "NativeAscii.olean", "NativeAscii.lean"],
+                cwd=reference,
+                env=model,
+                check=True,
+            )
+        if args.grammar:
             compile_grammar(folder, lean, model)
         for prefix in PREFIXES:
             options.extend(["-k", prefix])
@@ -132,7 +143,6 @@ def export_terms(tools, folder, options, grammar):
             env=model,
             check=True,
         )
-        reference = ROOT / "rattle/reference"
         for module in reference_modules(folder):
             name = module.lower() + ".dump"
             flags = ["-DmaxRecDepth=1024", "-DwarningAsError=true"] if module == "Xid" else []
@@ -147,7 +157,7 @@ def export_terms(tools, folder, options, grammar):
 
 def export_proofs(args, tools, options):
     folder = args.folder.resolve()
-    export_terms(tools, folder, options, args.grammar)
+    export_terms(tools, folder, options, args)
     if not (folder / "roots.txt").stat().st_size:
         raise SystemExit("no declarations from Proofs or Spec")
     manifest = {
