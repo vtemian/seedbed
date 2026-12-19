@@ -41,13 +41,15 @@ private def property : Body .left_hand_side (Node → Node) :=
       .mk ⟨base.span.start, name.span.stop⟩ (.propertyAccessExpression base name))
       (tok .dot ⋄ propertyName .normal))
 
+def callHead : Body .left_hand_side (Option Delimited × Token) :=
+  .attempt (opt (.ref .type_arguments) ⋄ tok .leftParen)
+
 private def call : Body .left_hand_side (Node → Node) :=
   .tag ⟨"call", by decide⟩
     (.map (fun ((types, l), value, q, r) base =>
       let args := Items.mk ⟨l.span.stop, q⟩ value.toList false
       .mk ⟨base.span.start, r.span.stop⟩ (.callExpression base (types.map Delimited.items) args))
-      (.attempt (opt (.ref .type_arguments) ⋄ tok .leftParen) ⋄
-        opt (.ref .expression) ⋄ .here ⋄ .cut (tok .rightParen)))
+      (callHead ⋄ opt (.ref .expression) ⋄ .here ⋄ .cut (tok .rightParen)))
 
 private def postfixAllowed (base : Node) (rest : List (Node → Node)) : Bool :=
   match base.kind with
@@ -65,14 +67,18 @@ private def chain {r} (first next : Alternative r) (operand : Body r Node)
     .mk ⟨left.span.start, right.span.stop⟩ (.binaryExpression left (.mk t.span op) right)) base)
     (.tag first operand ⋄ .many (.tag next (tok kind ⋄ .cut operand)))
 
+def arrowTypes : Body .arrow_function Delimited :=
+  .guard (fun ctx xs => decide (ctx.mode = .ts) || xs.items.trailingComma) (.ref .type_parameters)
+
+def arrowHead : Body .arrow_function (Delimited × Delimited × Token) :=
+  .attempt (arrowTypes ⋄ .ref .parameter_list ⋄ tok .arrow)
+
 private def arrow : Body .arrow_function Node :=
-  let types : Body .arrow_function Delimited :=
-    .guard (fun ctx xs => decide (ctx.mode = .ts) || xs.items.trailingComma) (.ref .type_parameters)
   .tag ⟨"generic", by decide⟩
     (.map (fun ((ts, params, t), body) =>
       .mk ⟨ts.span.start, body.span.stop⟩
         (.arrowFunction ts.items params.items (.mk t.span .equalsGreaterThanToken) body))
-      (.attempt (types ⋄ .ref .parameter_list ⋄ tok .arrow) ⋄ .cut (.ref .concise_body)))
+      (arrowHead ⋄ .cut (.ref .concise_body)))
 
 def expressionGrammar : Grammar Value
   | .expression => some (.tag ⟨"assignment", by decide⟩ (.ref .assignment_expression))

@@ -1,5 +1,7 @@
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
+import Proofs.TypeScript.Parser.ArrowHead
+import Proofs.TypeScript.Parser.CallHead
 import Proofs.TypeScript.Parser.Cut
 import Proofs.TypeScript.Parser.Look
 import Proofs.TypeScript.Parser.ParameterList
@@ -180,6 +182,24 @@ theorem coverage.cut : ∀ {A B : Type} {c : Bool} {last : A → Nat} {rel : Par
     (_ : Post c last rel s r t ans),
     error.cut r pos ⦃ r' => Post true last rel s r' t (cutReply pos.val ans) ⦄ :=
   @parser.cut_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.arrow_head : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.head.arrow_head src s pos depth ⦃ r out =>
+      parser.Post true (fun p => p.arrow.stop.val) (parser.head.ArrowRel (specSource src)) s r out
+        (eval (specSource src) (run grammar (specSource src) depth.val)
+          ⟨specMode s.mode⟩ pos.val Initial.arrowHead) ⦄ :=
+  @parser.head.arrow_head_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.call_head : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.head.call_head src s pos depth ⦃ r out =>
+      parser.Post true (fun p => p.left.stop.val) (parser.head.CallRel (specSource src)) s r out
+        (eval (specSource src) (run grammar (specSource src) depth.val)
+          ⟨specMode s.mode⟩ pos.val Initial.callHead) ⦄ :=
+  @parser.head.call_head_spec
 
 open Lean in
 run_cmd do

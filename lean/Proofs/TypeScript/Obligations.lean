@@ -96,7 +96,11 @@ def obligations : List Obligation :=
    ⟨some (.whole .parameter_list), `seedbed_typescript.parser.types.parse_parameter_list_spec,
     `Proofs.TypeScript.Parser.ParameterList, `seedbed_typescript.coverage.parse_parameter_list⟩,
    ⟨none, `seedbed_typescript.parser.cut_spec, `Proofs.TypeScript.Parser.Cut,
-    `seedbed_typescript.coverage.cut⟩]
+    `seedbed_typescript.coverage.cut⟩,
+   ⟨none, `seedbed_typescript.parser.head.arrow_head_spec, `Proofs.TypeScript.Parser.ArrowHead,
+    `seedbed_typescript.coverage.arrow_head⟩,
+   ⟨none, `seedbed_typescript.parser.head.call_head_spec, `Proofs.TypeScript.Parser.CallHead,
+    `seedbed_typescript.coverage.call_head⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧
