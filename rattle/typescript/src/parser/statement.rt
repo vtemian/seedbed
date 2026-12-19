@@ -9,6 +9,7 @@ pub(super) fn parse_statement(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures start { forms.Start p.old p.new result }
     ensures nested { forms.Nested p.old p.new result }
+    ensures jumps { forms.Jumps p.old p.new result }
     ensures root { result ≡ Ok tt → forms.Produces p.old p.new × length p.old.nodes < length p.new.nodes }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -347,6 +348,7 @@ fn jump_label(p: &mut Parser) -> Step
 
 #[total]
 fn parse_jump(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { forms.Jump mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (forms.jump p.old.token.kind) p.new }

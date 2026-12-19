@@ -1,0 +1,32 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Jumps {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Statements as rules
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub parser-statement-parse_jump-returns-in_err-parse_sequence-clause-derivation :
+    needs.parser-statement-parse_jump-returns-in_err-parse_sequence-clause-derivation-goal
+parser-statement-parse_jump-returns-in_err-parse_sequence-clause-derivation known =
+    rules.operand-error known.bump.ensures.transition (grind)
+
+pub parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-derivation :
+    needs.parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-derivation-goal
+parser-statement-parse_jump-returns-in_err-parse_sequence-2-clause-derivation known =
+    rules.operand-error known.bump.ensures.transition (grind)
+
+pub parser-statement-parse_jump-returns-in_err-jump_label-clause-derivation :
+    needs.parser-statement-parse_jump-returns-in_err-jump_label-clause-derivation-goal
+parser-statement-parse_jump-returns-in_err-jump_label-clause-derivation known =
+    rules.operand-error known.bump.ensures.transition (grind)
+
+pub parser-statement-parse_jump-returns-in_err-semi-clause-derivation :
+    needs.parser-statement-parse_jump-returns-in_err-semi-clause-derivation-goal
+parser-statement-parse_jump-returns-in_err-semi-clause-derivation known =
+    rules.separator-error {u = known.after-if-kind-eq258.p}
+        known.bump.ensures.transition (grind with_elements) (grind)
+
+pub parser-statement-parse_jump-returns-clause-derivation :
+    needs.parser-statement-parse_jump-returns-clause-derivation-goal
+parser-statement-parse_jump-returns-clause-derivation known =
+    rules.jumped {u = known.after-if-kind-eq258.p} {v = known.borrow-semi.new}
+        known.bump.ensures.transition (grind with_elements) (grind) (grind)

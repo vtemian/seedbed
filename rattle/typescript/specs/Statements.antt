@@ -1,8 +1,9 @@
 from Prim.Native.Nat use ◌+◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, Frame, Expect, close, Reject
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, Frame, Expect, close, Reject, Skip, Semicolon
+from Rattle.seedbed_typescript.specs.Expressions use Sequence
 from RattleGenerated.Prelude use
-    ℕ, true, Ok, Err, length, cond, eqb, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+    ℕ, true, false, Ok, Err, length, cond, eqb, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 pub from Rattle.seedbed_typescript.specs.Grammar use last, Span
 
 abbrev pub Root : Mark → ℕ → Parser → Type 0
@@ -50,16 +51,55 @@ Lead k root =
 abbrev pub Produces : Parser → Parser → Type 0
 Produces a b = Span (mark a) b × Statement (last b).kind × Lead a.token.kind (last b).kind
 
-abbrev pub Outcome : Parser → Parser → Step → Type 0
-Outcome a b result =
-    Start a b result × Frame a b ×
-    (result ≡ Ok tt → Produces a b × length a.nodes < length b.nodes × b.depth ≡ a.depth)
+abbrev pub Label : Parser → Parser → Step → Type 0
+Label a b result =
+    let k = a.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    let contextual = (k ≡ 127 × a.generator ≡ true) ⊎ (k ≡ 135 × a.in_async ≡ true) in
+    let allowed = (k ≡ 80) ⊎ (119 ≤ k × k ≤ 166 × ¬ contextual) in
+    elim result [
+      | Ok _ ↦ allowed × Emit 80 a b
+      | Err e ↦ ¬ allowed ×
+          ((reserved × Reject 1359 a b e) ⊎ (k ≡ 81 × Reject 18016 a b e) ⊎
+            (¬ reserved × ¬ (k ≡ 81) × Reject 1003 a b e))
+    ]
+
+abbrev pub Payload : ℕ → Parser → Parser → Step → Type 0
+Payload k a b r =
+    let t = a.token.kind in
+    let more = a.line ≡ false × ¬ (t ≡ 27) × ¬ (t ≡ 20) × ¬ (t ≡ 1) in
+    let expr = (k ≡ 258 × a.line ≡ false) ⊎ (k ≡ 254 × more) in
+    let label = ((k ≡ 252) ⊎ (k ≡ 253)) × more in
+    let missing = k ≡ 258 × a.line ≡ true in
+    (expr → Sequence true a b r) ×
+    (label → Label a b r) ×
+    (missing → r ≡ Ok tt × b ≡ close record { start = a.end; first = length a.nodes } 80 a) ×
+    (¬ expr → ¬ label → ¬ missing → r ≡ Ok tt × b ≡ a)
+
+pub data Jump (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    operand-error : {q b : Parser} {e : Diagnostic} → Skip a q →
+        Payload (jump a.token.kind) q b (Err e) → Jump m a b (Err e)
+    separator-error : {q u b : Parser} {e : Diagnostic} → Skip a q →
+        Payload (jump a.token.kind) q u (Ok tt) → Semicolon u b (Err e) → Jump m a b (Err e)
+    jumped : {q u v b : Parser} → Skip a q → Payload (jump a.token.kind) q u (Ok tt) →
+        Semicolon u v (Ok tt) → b ≡ close m (jump a.token.kind) v → Jump m a b (Ok tt)
 
 abbrev pub enter : Parser → Parser
 enter a = record a { depth = a.depth + 1 }
 
 abbrev pub child : Parser → Step → Parser
 child b result = elim result [ | Ok _ ↦ enter b | Err _ ↦ b ]
+
+abbrev pub Jumps : Parser → Parser → Step → Type 0
+Jumps a b r =
+    let k = a.token.kind in
+    (k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107) ⊎ (k ≡ 111) →
+    a.depth < 256 → Jump (mark a) (enter a) (child b r) r
+
+abbrev pub Outcome : Parser → Parser → Step → Type 0
+Outcome a b result =
+    Start a b result × Frame a b × Jumps a b result ×
+    (result ≡ Ok tt → Produces a b × length a.nodes < length b.nodes × b.depth ≡ a.depth)
 
 abbrev pub More : Parser → Type 0
 More p = ¬ (p.token.kind ≡ 20) × ¬ (p.token.kind ≡ 1)
@@ -91,16 +131,3 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
 
 abbrev pub Nested : Parser → Parser → Step → Type 0
 Nested a b r = a.token.kind ≡ 19 → a.depth < 256 → Derive block (enter a) (child b r) r
-
-abbrev pub Label : Parser → Parser → Step → Type 0
-Label a b result =
-    let k = a.token.kind in
-    let reserved = 83 ≤ k × k ≤ 118 in
-    let contextual = (k ≡ 127 × a.generator ≡ true) ⊎ (k ≡ 135 × a.in_async ≡ true) in
-    let allowed = (k ≡ 80) ⊎ (119 ≤ k × k ≤ 166 × ¬ contextual) in
-    elim result [
-      | Ok _ ↦ allowed × Emit 80 a b
-      | Err e ↦ ¬ allowed ×
-          ((reserved × Reject 1359 a b e) ⊎ (k ≡ 81 × Reject 18016 a b e) ⊎
-            (¬ reserved × ¬ (k ≡ 81) × Reject 1003 a b e))
-    ]
