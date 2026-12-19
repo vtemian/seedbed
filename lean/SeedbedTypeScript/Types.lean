@@ -21,20 +21,27 @@ set_option maxRecDepth 2048
 namespace seedbed_typescript
 
 /-- [seedbed_typescript::error::LexError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-4:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-8:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
+| InvalidPosition : Std.Usize → error.LexError
+| UnexpectedByte : Std.Usize → error.LexError
 | UnterminatedComment : Std.Usize → error.LexError
+| UnterminatedRegex : Std.Usize → error.LexError
+| LeadingZero : Std.Usize → error.LexError
 
 /-- [seedbed_typescript::scanner::run::Run]
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-10:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-13:1 -/
 @[discriminant isize]
 inductive scanner.run.Run where
 | Space : scanner.run.Run
 | LineText : scanner.run.Run
 | BeforeBreak : scanner.run.Run
 | BeforeClose : scanner.run.Run
+| Digits : scanner.run.Run
+| Name : Bool → scanner.run.Run
+| RegexBody : scanner.run.Run
 
 /-- [seedbed_typescript::source::ByteStep]
     Source: 'crates/seedbed_typescript/src/source.rs', lines 1:0-4:1
@@ -44,7 +51,7 @@ structure source.ByteStep where
   next : Std.Usize
 
 /-- [seedbed_typescript::token::TriviaKind]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 4:0-9:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 6:0-11:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.TriviaKind where
@@ -61,10 +68,65 @@ structure text.Span where
   stop : Std.Usize
 
 /-- [seedbed_typescript::token::Trivia]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 12:0-15:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 14:0-17:1
     Visibility: public -/
 structure token.Trivia where
   kind : token.TriviaKind
   span : text.Span
+
+/-- [seedbed_typescript::token::TokenKind]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:0-57:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.TokenKind where
+| Identifier : token.TokenKind
+| Integer : token.TokenKind
+| Regex : token.TokenKind
+| KwConst : token.TokenKind
+| KwIf : token.TokenKind
+| KwNumber : token.TokenKind
+| LeftParen : token.TokenKind
+| RightParen : token.TokenKind
+| LeftBrace : token.TokenKind
+| RightBrace : token.TokenKind
+| Less : token.TokenKind
+| Greater : token.TokenKind
+| Comma : token.TokenKind
+| Colon : token.TokenKind
+| Semicolon : token.TokenKind
+| Dot : token.TokenKind
+| Equal : token.TokenKind
+| Arrow : token.TokenKind
+| Slash : token.TokenKind
+| RightShift : token.TokenKind
+| LessSlash : token.TokenKind
+| Eof : token.TokenKind
+
+/-- [seedbed_typescript::token::Goal]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 26:0-31:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.Goal where
+| Normal : token.Goal
+| Regex : token.Goal
+| TypeDelimiter : token.Goal
+| JsxTag : token.Goal
+
+/-- [seedbed_typescript::token::Mode]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 20:0-23:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.Mode where
+| Ts : token.Mode
+| Tsx : token.Mode
+
+/-- [seedbed_typescript::token::Token]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 59:0-64:1
+    Visibility: public -/
+structure token.Token where
+  kind : token.TokenKind
+  span : text.Span
+  leading : alloc.vec.Vec token.Trivia
+  goal : token.Goal
 
 end seedbed_typescript

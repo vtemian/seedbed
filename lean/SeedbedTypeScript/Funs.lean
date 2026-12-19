@@ -65,6 +65,47 @@ def scanner.run.Run.Insts.CoreMarkerCopy : core.marker.Copy scanner.run.Run
   cloneInst := scanner.run.Run.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::scanner::run::digit]:
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 19:0-21:1 -/
+def scanner.run.digit (byte : Std.U8) : Result Bool := do
+  if 48#u8 <= byte
+  then if byte <= 57#u8
+       then ok true
+       else ok false
+  else ok false
+
+/-- [seedbed_typescript::scanner::run::name_start]:
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 23:0-25:1 -/
+def scanner.run.name_start (byte : Std.U8) : Result Bool := do
+  match byte with
+  | 36#uscalar => ok true
+  | 95#uscalar => ok true
+  | _ =>
+    if 65#u8 <= byte
+    then
+      if byte <= 90#u8
+      then ok true
+      else
+        if 97#u8 <= byte
+        then if byte <= 122#u8
+             then ok true
+             else ok false
+        else ok false
+    else
+      if 97#u8 <= byte
+      then if byte <= 122#u8
+           then ok true
+           else ok false
+      else ok false
+
+/-- [seedbed_typescript::scanner::run::name_part]:
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 27:0-29:1 -/
+def scanner.run.name_part (byte : Std.U8) : Result Bool := do
+  let b ← scanner.run.name_start byte
+  if b
+  then ok true
+  else scanner.run.digit byte
+
 /-- [seedbed_typescript::source::read_byte]:
     Source: 'crates/seedbed_typescript/src/source.rs', lines 7:0-16:1
     Visibility: public -/
@@ -81,7 +122,7 @@ def source.read_byte
   else ok none
 
 /-- [seedbed_typescript::scanner::run::match_pair]:
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 13:0-28:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 32:0-47:1 -/
 def scanner.run.match_pair
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) (second : Std.U8) :
   Result (Option Std.Usize)
@@ -101,7 +142,7 @@ def scanner.run.match_pair
                   else ok none
 
 /-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 8:0-39:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 13:0-44:1
     Visibility: public -/
 def scanner.scan_line_terminator_sequence
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
@@ -144,7 +185,7 @@ def scanner.scan_line_terminator_sequence
         else ok none
 
 /-- [seedbed_typescript::scanner::run::keep]:
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 30:0-40:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 49:0-65:1 -/
 def scanner.run.keep
   (bytes : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8)
   (run : scanner.run.Run) :
@@ -172,9 +213,29 @@ def scanner.run.keep
   | scanner.run.Run.BeforeClose =>
     let o ← scanner.run.match_pair bytes pos 42#u8 47#u8
     ok (core.option.Option.is_none o)
+  | scanner.run.Run.Digits => scanner.run.digit byte
+  | scanner.run.Run.Name jsx =>
+    let b ← scanner.run.name_part byte
+    if b
+    then ok true
+    else if jsx
+         then ok (byte = 45#u8)
+         else ok false
+  | scanner.run.Run.RegexBody =>
+    let b ←
+      match byte with
+      | 47#uscalar => ok true
+      | 92#uscalar => ok true
+      | 91#uscalar => ok true
+      | _ => ok false
+    if b
+    then ok false
+    else
+      let o ← scanner.scan_line_terminator_sequence bytes pos
+      ok (core.option.Option.is_none o)
 
 /-- [seedbed_typescript::scanner::run::scan_run]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 43:4-48:5 -/
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 68:4-73:5 -/
 @[rust_loop]
 def scanner.run.scan_run_loop
   (pos : Std.Usize) (bytes : Slice Std.U8) (run : scanner.run.Run) :
@@ -191,7 +252,7 @@ def scanner.run.scan_run_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::scanner::run::scan_run]:
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 42:0-50:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 67:0-75:1 -/
 @[reducible]
 def scanner.run.scan_run
   (bytes : Slice Std.U8) (pos : Std.Usize) (run : scanner.run.Run) :
@@ -299,6 +360,276 @@ def scanner.trivia.scan_leading
   := do
   scanner.trivia.scan_leading_loop bytes pos (alloc.vec.Vec.new token.Trivia)
 
+/-- [seedbed_typescript::scanner::word_is]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 51:4-58:1 -/
+@[rust_loop]
+def scanner.word_is_loop
+  (bytes : Slice Std.U8) (start : Std.Usize) (word : Slice Std.U8)
+  (index : Std.Usize) :
+  Result Bool
+  := do
+  let i := Slice.len word
+  if index < i
+  then
+    let i1 ← start + index
+    let i2 ← Slice.index_usize bytes i1
+    let i3 ← Slice.index_usize word index
+    if i2 != i3
+    then ok false
+    else
+      let index1 ← index + 1#usize
+      scanner.word_is_loop bytes start word index1
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::word_is]:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 46:0-58:1 -/
+def scanner.word_is
+  (bytes : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
+  (word : Slice Std.U8) :
+  Result Bool
+  := do
+  let i ← stop - start
+  let i1 := Slice.len word
+  if i != i1
+  then ok false
+  else scanner.word_is_loop bytes start word 0#usize
+
+/-- [seedbed_typescript::scanner::word_kind]:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 60:0-70:1 -/
+def scanner.word_kind
+  (bytes : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
+  Result token.TokenKind
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 5#usize [ 99#u8, 111#u8, 110#u8, 115#u8, 116#u8 ]))
+  let b ← scanner.word_is bytes start stop s
+  if b
+  then ok token.TokenKind.KwConst
+  else
+    let s1 ← lift (Array.to_slice (Array.make 2#usize [ 105#u8, 102#u8 ]))
+    let b1 ← scanner.word_is bytes start stop s1
+    if b1
+    then ok token.TokenKind.KwIf
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 6#usize [
+            110#u8, 117#u8, 109#u8, 98#u8, 101#u8, 114#u8
+            ]))
+      let b2 ← scanner.word_is bytes start stop s2
+      if b2
+      then ok token.TokenKind.KwNumber
+      else ok token.TokenKind.Identifier
+
+/-- [seedbed_typescript::scanner::punctuation]:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 72:0-84:1 -/
+def scanner.punctuation (byte : Std.U8) : Result (Option token.TokenKind) := do
+  match byte with
+  | 40#uscalar => ok (some token.TokenKind.LeftParen)
+  | 41#uscalar => ok (some token.TokenKind.RightParen)
+  | 123#uscalar => ok (some token.TokenKind.LeftBrace)
+  | 125#uscalar => ok (some token.TokenKind.RightBrace)
+  | 44#uscalar => ok (some token.TokenKind.Comma)
+  | 58#uscalar => ok (some token.TokenKind.Colon)
+  | 59#uscalar => ok (some token.TokenKind.Semicolon)
+  | 46#uscalar => ok (some token.TokenKind.Dot)
+  | _ => ok none
+
+/-- [seedbed_typescript::scanner::match_byte]:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 86:0-91:1 -/
+def scanner.match_byte
+  (bytes : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
+  Result (Option Std.Usize)
+  := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok none
+  | some s => if s.value = byte
+              then ok (some s.next)
+              else ok none
+
+/-- [seedbed_typescript::scanner::decimal_integer]:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 95:0-104:1 -/
+def scanner.decimal_integer
+  (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep) :
+  Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
+  := do
+  let stop ← scanner.run.scan_run bytes first.next scanner.run.Run.Digits
+  if first.value = 48#u8
+  then
+    if first.next < stop
+    then ok (core.result.Result.Err (error.LexError.LeadingZero pos))
+    else
+      let o ← scanner.match_byte bytes stop 46#u8
+      let b := core.option.Option.is_some o
+      if b
+      then ok (core.result.Result.Err (error.LexError.UnexpectedByte stop))
+      else ok (core.result.Result.Ok (token.TokenKind.Integer, stop))
+  else
+    let o ← scanner.match_byte bytes stop 46#u8
+    let b := core.option.Option.is_some o
+    if b
+    then ok (core.result.Result.Err (error.LexError.UnexpectedByte stop))
+    else ok (core.result.Result.Ok (token.TokenKind.Integer, stop))
+
+/-- [seedbed_typescript::scanner::simple_regex]:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 106:0-121:1 -/
+def scanner.simple_regex
+  (bytes : Slice Std.U8) (pos : Std.Usize) (body : Std.Usize) :
+  Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
+  := do
+  let stop ← scanner.run.scan_run bytes body scanner.run.Run.RegexBody
+  let o ← source.read_byte bytes stop
+  match o with
+  | none => ok (core.result.Result.Err (error.LexError.UnterminatedRegex pos))
+  | some last =>
+    if last.value = 47#u8
+    then
+      let i ←
+        scanner.run.scan_run bytes last.next (scanner.run.Run.Name false)
+      ok (core.result.Result.Ok (token.TokenKind.Regex, i))
+    else
+      if last.value = 92#u8
+      then ok (core.result.Result.Err (error.LexError.UnexpectedByte stop))
+      else
+        if last.value = 91#u8
+        then ok (core.result.Result.Err (error.LexError.UnexpectedByte stop))
+        else ok (core.result.Result.Err (error.LexError.UnterminatedRegex pos))
+
+/-- [seedbed_typescript::scanner::symbol]:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 123:0-157:1 -/
+def scanner.symbol
+  (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep)
+  (goal : token.Goal) (mode : token.Mode) :
+  Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
+  := do
+  if first.value = 47#u8
+  then
+    let b ←
+      match goal with
+      | token.Goal.Normal => ok false
+      | token.Goal.Regex => ok true
+      | token.Goal.TypeDelimiter => ok false
+      | token.Goal.JsxTag => ok false
+    if b
+    then scanner.simple_regex bytes pos first.next
+    else ok (core.result.Result.Ok (token.TokenKind.Slash, first.next))
+  else
+    if first.value = 61#u8
+    then
+      let o ← scanner.match_byte bytes first.next 62#u8
+      match o with
+      | none => ok (core.result.Result.Ok (token.TokenKind.Equal, first.next))
+      | some stop => ok (core.result.Result.Ok (token.TokenKind.Arrow, stop))
+    else
+      if first.value = 62#u8
+      then
+        let b ←
+          match goal with
+          | token.Goal.Normal => ok true
+          | token.Goal.Regex => ok false
+          | token.Goal.TypeDelimiter => ok false
+          | token.Goal.JsxTag => ok false
+        if b
+        then
+          let o ← scanner.match_byte bytes first.next 62#u8
+          match o with
+          | none =>
+            ok (core.result.Result.Ok (token.TokenKind.Greater, first.next))
+          | some stop =>
+            ok (core.result.Result.Ok (token.TokenKind.RightShift, stop))
+        else ok (core.result.Result.Ok (token.TokenKind.Greater, first.next))
+      else
+        if first.value = 60#u8
+        then
+          let b ←
+            match mode with
+            | token.Mode.Ts => ok false
+            | token.Mode.Tsx => ok true
+          if b
+          then
+            let o ← scanner.match_byte bytes first.next 47#u8
+            match o with
+            | none =>
+              ok (core.result.Result.Ok (token.TokenKind.Less, first.next))
+            | some stop =>
+              let o1 ← scanner.match_byte bytes stop 42#u8
+              let b1 := core.option.Option.is_none o1
+              if b1
+              then ok (core.result.Result.Ok (token.TokenKind.LessSlash, stop))
+              else
+                ok (core.result.Result.Ok (token.TokenKind.Less, first.next))
+          else ok (core.result.Result.Ok (token.TokenKind.Less, first.next))
+        else
+          let o ← scanner.punctuation first.value
+          match o with
+          | none =>
+            ok (core.result.Result.Err (error.LexError.UnexpectedByte pos))
+          | some kind => ok (core.result.Result.Ok (kind, first.next))
+
+/-- [seedbed_typescript::scanner::lexeme]:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 159:0-172:1 -/
+def scanner.lexeme
+  (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
+  (mode : token.Mode) :
+  Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
+  := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok (core.result.Result.Ok (token.TokenKind.Eof, pos))
+  | some first =>
+    let b ← scanner.run.name_start first.value
+    if b
+    then
+      let b1 ←
+        match goal with
+        | token.Goal.Normal => ok false
+        | token.Goal.Regex => ok false
+        | token.Goal.TypeDelimiter => ok false
+        | token.Goal.JsxTag => ok true
+      let stop ←
+        scanner.run.scan_run bytes first.next (scanner.run.Run.Name b1)
+      let tk ← scanner.word_kind bytes pos stop
+      ok (core.result.Result.Ok (tk, stop))
+    else
+      let b1 ← scanner.run.digit first.value
+      if b1
+      then scanner.decimal_integer bytes pos first
+      else scanner.symbol bytes pos first goal mode
+
+/-- [seedbed_typescript::scanner::scan]:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 174:0-186:1
+    Visibility: public -/
+def scanner.scan
+  (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
+  (mode : token.Mode) :
+  Result (core.result.Result token.Token error.LexError)
+  := do
+  let i := Slice.len bytes
+  if i < pos
+  then ok (core.result.Result.Err (error.LexError.InvalidPosition pos))
+  else
+    let r ← scanner.trivia.scan_leading bytes pos
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (leading, start) := val
+      let r1 ← scanner.lexeme bytes start goal mode
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        let (kind, stop) := val1
+        ok (core.result.Result.Ok
+          { kind, span := { start, stop }, leading, goal })
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          token.Token (core.convert.FromSame error.LexError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        token.Token (core.convert.FromSame error.LexError) residual
+
 /-- [seedbed_typescript::text::{impl core::clone::Clone for seedbed_typescript::text::Span}::clone]:
     Source: 'crates/seedbed_typescript/src/text.rs', lines 1:9-1:14
     Visibility: public -/
@@ -321,14 +652,14 @@ def text.Span.Insts.CoreMarkerCopy : core.marker.Copy text.Span := {
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TriviaKind}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 3:9-3:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 5:9-5:14
     Visibility: public -/
 def token.TriviaKind.Insts.CoreCloneClone.clone
   (self : token.TriviaKind) : Result token.TriviaKind := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TriviaKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 3:9-3:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 5:9-5:14 -/
 @[reducible]
 def token.TriviaKind.Insts.CoreCloneClone : core.clone.Clone token.TriviaKind
   := {
@@ -336,7 +667,7 @@ def token.TriviaKind.Insts.CoreCloneClone : core.clone.Clone token.TriviaKind
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::TriviaKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 3:16-3:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 5:16-5:20 -/
 @[reducible]
 def token.TriviaKind.Insts.CoreMarkerCopy : core.marker.Copy token.TriviaKind
   := {
@@ -344,24 +675,89 @@ def token.TriviaKind.Insts.CoreMarkerCopy : core.marker.Copy token.TriviaKind
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Trivia}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 11:9-11:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 13:9-13:14
     Visibility: public -/
 def token.Trivia.Insts.CoreCloneClone.clone
   (self : token.Trivia) : Result token.Trivia := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Trivia}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 11:9-11:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 13:9-13:14 -/
 @[reducible]
 def token.Trivia.Insts.CoreCloneClone : core.clone.Clone token.Trivia := {
   clone := token.Trivia.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::Trivia}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 11:16-11:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 13:16-13:20 -/
 @[reducible]
 def token.Trivia.Insts.CoreMarkerCopy : core.marker.Copy token.Trivia := {
   cloneInst := token.Trivia.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Mode}::clone]:
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 19:9-19:14
+    Visibility: public -/
+def token.Mode.Insts.CoreCloneClone.clone
+  (self : token.Mode) : Result token.Mode := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Mode}]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 19:9-19:14 -/
+@[reducible]
+def token.Mode.Insts.CoreCloneClone : core.clone.Clone token.Mode := {
+  clone := token.Mode.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::Mode}]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 19:16-19:20 -/
+@[reducible]
+def token.Mode.Insts.CoreMarkerCopy : core.marker.Copy token.Mode := {
+  cloneInst := token.Mode.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Goal}::clone]:
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 25:9-25:14
+    Visibility: public -/
+def token.Goal.Insts.CoreCloneClone.clone
+  (self : token.Goal) : Result token.Goal := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Goal}]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 25:9-25:14 -/
+@[reducible]
+def token.Goal.Insts.CoreCloneClone : core.clone.Clone token.Goal := {
+  clone := token.Goal.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::Goal}]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 25:16-25:20 -/
+@[reducible]
+def token.Goal.Insts.CoreMarkerCopy : core.marker.Copy token.Goal := {
+  cloneInst := token.Goal.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenKind}::clone]:
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:9-33:14
+    Visibility: public -/
+def token.TokenKind.Insts.CoreCloneClone.clone
+  (self : token.TokenKind) : Result token.TokenKind := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenKind}]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:9-33:14 -/
+@[reducible]
+def token.TokenKind.Insts.CoreCloneClone : core.clone.Clone token.TokenKind
+  := {
+  clone := token.TokenKind.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::TokenKind}]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:16-33:20 -/
+@[reducible]
+def token.TokenKind.Insts.CoreMarkerCopy : core.marker.Copy token.TokenKind
+  := {
+  cloneInst := token.TokenKind.Insts.CoreCloneClone
 }
 
 end seedbed_typescript

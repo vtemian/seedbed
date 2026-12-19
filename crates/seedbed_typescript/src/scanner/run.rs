@@ -7,6 +7,25 @@ pub(super) enum Run {
     LineText,
     BeforeBreak,
     BeforeClose,
+    Digits,
+    Name(bool),
+    RegexBody,
+}
+
+#[expect(
+    clippy::manual_is_ascii_check,
+    reason = "Aeneas has no model for is_ascii_digit"
+)]
+pub(super) fn digit(byte: u8) -> bool {
+    matches!(byte, b'0'..=b'9')
+}
+
+pub(super) fn name_start(byte: u8) -> bool {
+    matches!(byte, b'$' | b'_' | b'A'..=b'Z' | b'a'..=b'z')
+}
+
+fn name_part(byte: u8) -> bool {
+    name_start(byte) || digit(byte)
 }
 
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
@@ -36,6 +55,12 @@ fn keep(bytes: &[u8], pos: usize, byte: u8, run: Run) -> bool {
                 && scan_line_terminator_sequence(bytes, pos).is_none()
         }
         Run::BeforeClose => match_pair(bytes, pos, b'*', b'/').is_none(),
+        Run::Digits => digit(byte),
+        Run::Name(jsx) => name_part(byte) || (jsx && byte == b'-'),
+        Run::RegexBody => {
+            !matches!(byte, b'/' | b'\\' | b'[')
+                && scan_line_terminator_sequence(bytes, pos).is_none()
+        }
     }
 }
 

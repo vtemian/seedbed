@@ -17,7 +17,11 @@ def specTrivia (t : token.Trivia) : Spec.TypeScript.Trivia :=
   ⟨specTriviaKind t.kind, specSpan t.span⟩
 
 def specLexError : error.LexError → Spec.TypeScript.Diagnostic
+  | .InvalidPosition offset => ⟨.invalidPosition, offset.val⟩
+  | .UnexpectedByte offset => ⟨.unexpectedByte, offset.val⟩
   | .UnterminatedComment offset => ⟨.unterminatedComment, offset.val⟩
+  | .UnterminatedRegex offset => ⟨.unterminatedRegex, offset.val⟩
+  | .LeadingZero offset => ⟨.leadingZero, offset.val⟩
 
 def specLex {α β : Type} (f : α → β) :
     core.result.Result α error.LexError → Except Spec.TypeScript.Diagnostic β
