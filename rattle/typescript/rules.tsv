@@ -18,8 +18,8 @@ parse_modifiers	composition	derivation=Signatures.Modifiers	Decorator expression
 literal_property	terminal	transition=Grammar.Property	Significant scan
 parse_property_name	composition	derivation=Signatures.PropertyName	Assignment operands in computed names
 initializer	composition	derivation=Signatures.Initializer	Assignment expression body
-parse_binding	dispatch	start=Signatures.BindingName	Object and array pattern derivations
-binding_element	dispatch	start=Signatures.ElementHead	Rest, aliases, recursive bindings and defaults
+parse_binding	composition	start=Signatures.BindingName,derivation=Signatures.Binding	Assignment operands and computed name expressions
+binding_element	composition	start=Signatures.ElementHead,derivation=Signatures.Binding	Assignment operands and computed name expressions
 parse_parameter	composition	derivation=Signatures.ParameterRun	Modifiers, binding patterns, child types and initializer expressions
 parse_parameters	composition	derivation=Signatures.Parameters	Individual parameters and their failure conditions
 parse_function	pending	-	Generator, signature, function body and context restoration

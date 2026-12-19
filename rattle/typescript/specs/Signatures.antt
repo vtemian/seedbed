@@ -111,10 +111,100 @@ ElementHead array a b r =
     (omitted → b ≡ hole a × r ≡ Ok tt) ×
     (¬ omitted → r ≡ Ok tt → Root (mark a) 209 b)
 
+pub data PropertyName (a : Parser) : Parser → Step → Type 0 where
+    literal : {b : Parser} {r : Step} →
+        ¬ (a.token.kind ≡ 23) → Property a b r → PropertyName a b r
+    computed-error : {q b : Parser} {e : Diagnostic} →
+        Expect 23 a q (Ok tt) → Group 24 q b (Err e) → PropertyName a b (Err e)
+    computed : {q x b : Parser} →
+        Expect 23 a q (Ok tt) → Group 24 q x (Ok tt) →
+        b ≡ close (mark a) 168 x → PropertyName a b (Ok tt)
+
+abbrev pub arrayMode : Parser → Bool
+arrayMode a = eqb a.token.kind 23
+
+abbrev pub closer : Parser → ℕ
+closer a = cond (arrayMode a) 24 20
+
+abbrev pub More : Parser → Parser → Type 0
+More a p = ¬ (p.token.kind ≡ closer a) × ¬ (p.token.kind ≡ 1)
+
+abbrev pub EndPattern : Parser → Parser → Parser → Step → Type 0
+EndPattern a x b r =
+    let token = closer a in
+    let final = record x { no_in = a.no_in } in
+    elim r [
+      | Err e ↦ Expect token final b (Err e)
+      | Ok _ ↦ (y : Parser) × Expect token final y (Ok tt) ×
+          enter b ≡ close (mark a) (cond (arrayMode a) 208 207) y
+    ]
+
+abbrev pub Spread : Bool → Parser → Parser → Type 0
+Spread array a p =
+    ElementStart array a.token.kind × ¬ (array ≡ true × a.token.kind ≡ 28) × Take 26 a p
+
+abbrev pub Key : Parser → Parser → Parser → Type 0
+Key a p q = Spread false a p × PropertyName p q (Ok tt)
+
+abbrev pub Rename : Parser → Parser → Type 0
+Rename p q = ¬ (Bindable p.token.kind) ⊎ (q.token.kind ≡ 59)
+
+abbrev pub Destination : Bool → Parser → Parser → Type 0
+Destination array a x =
+    (array ≡ true → Spread true a x) ×
+    (array ≡ false → (p q : Parser) × Key a p q × Rename p q × Expect 59 q x (Ok tt))
+
+pub data BindingPart : Type 0 where
+    target : BindingPart
+    items : BindingPart
+    element : Bool → BindingPart
+    selected : Bool → BindingPart
+
+pub data Binding : BindingPart → Parser → Parser → Step → Type 0 where
+    simple : {a b : Parser} {r : Step} →
+        ¬ (Pattern a) → BindingName a b r → Binding target a b r
+    depth-error : {a b : Parser} {e : Diagnostic} → Pattern a → 256 ≤ a.depth →
+        Reject 2321 a b e → Binding target a b (Err e)
+    opened : {a q b : Parser} → Pattern a → a.depth < 256 → Skip (enter a) q →
+        b ≡ record q { no_in = false } → Binding items a b (Ok tt)
+    another : {a p x b : Parser} → Binding items a p (Ok tt) → More a p →
+        Binding (element (arrayMode a)) p x (Ok tt) → Separator x b →
+        p.token.start < b.token.start → Binding items a b (Ok tt)
+    stopped : {a p b : Parser} {r : Step} → Binding items a p (Ok tt) → ¬ (More a p) →
+        EndPattern a p b r → Binding target a b r
+    last-item : {a p x b : Parser} {r : Step} → Binding items a p (Ok tt) → More a p →
+        Binding (element (arrayMode a)) p x (Ok tt) → ¬ (x.token.kind ≡ 28) →
+        EndPattern a x b r → Binding target a b r
+    stalled-item : {a p x b : Parser} {e : Diagnostic} → Binding items a p (Ok tt) → More a p →
+        Binding (element (arrayMode a)) p x (Ok tt) → Separator x b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Binding target a b (Err e)
+    item-error : {a p b : Parser} {e : Diagnostic} → Binding items a p (Ok tt) → More a p →
+        Binding (element (arrayMode a)) p b (Err e) → Binding target a b (Err e)
+    invalid-element : {array : Bool} {a b : Parser} {e : Diagnostic} →
+        ¬ (ElementStart array a.token.kind) → Reject (cond array 1181 1180) a b e →
+        Binding (element array) a b (Err e)
+    omitted : {array : Bool} {a b : Parser} → array ≡ true → a.token.kind ≡ 28 → b ≡ hole a →
+        Binding (element array) a b (Ok tt)
+    key-error : {array : Bool} {a p b : Parser} {e : Diagnostic} → array ≡ false → Spread false a p →
+        PropertyName p b (Err e) → Binding (element array) a b (Err e)
+    colon-error : {array : Bool} {a p q b : Parser} {e : Diagnostic} →
+        array ≡ false → Key a p q → Rename p q →
+        Expect 59 q b (Err e) → Binding (element array) a b (Err e)
+    nested-error : {array : Bool} {a x b : Parser} {e : Diagnostic} → Destination array a x →
+        Binding target x b (Err e) → Binding (element array) a b (Err e)
+    nested : {array : Bool} {a x b : Parser} → Destination array a x →
+        Binding target x b (Ok tt) → Binding (selected array) a b (Ok tt)
+    shorthand : {array : Bool} {a p b : Parser} → array ≡ false → Key a p b → ¬ (Rename p b) →
+        Binding (selected array) a b (Ok tt)
+    initializer-error : {array : Bool} {a x b : Parser} {e : Diagnostic} →
+        Binding (selected array) a x (Ok tt) → Initializer x b (Err e) → Binding (element array) a b (Err e)
+    initialized : {array : Bool} {a x y b : Parser} → Binding (selected array) a x (Ok tt) →
+        Initializer x y (Ok tt) → b ≡ close (mark a) 209 y → Binding (element array) a b (Ok tt)
+
 abbrev pub Target : Parser → Parser → Step → Type 0
 Target p x r = let k = p.token.kind in
     ¬ (k ≡ 81) × ¬ (83 ≤ k × k ≤ 118) ×
-    (Pattern p → Bound p x r) × (¬ (Pattern p) → Ident p x r)
+    Binding target p x r × (Pattern p → Bound p x r) × (¬ (Pattern p) → Ident p x r)
 
 abbrev pub Named : Parser → Parser → Type 0
 Named a y = (p x : Parser) × Rest a p × Target p x (Ok tt) × Take 58 x y
@@ -205,12 +295,3 @@ pub data Method (m : Mark) (k : ℕ) (async gen required : Bool) (a : Parser) : 
         (Braced required x → Derive block (context async gen x) y (Ok tt)) →
         (¬ (Braced required x) → End x × Semicolon x y (Ok tt)) →
         b ≡ close m k (restore a y) → Method m k async gen required a b (Ok tt)
-
-pub data PropertyName (a : Parser) : Parser → Step → Type 0 where
-    literal : {b : Parser} {r : Step} →
-        ¬ (a.token.kind ≡ 23) → Property a b r → PropertyName a b r
-    computed-error : {q b : Parser} {e : Diagnostic} →
-        Expect 23 a q (Ok tt) → Group 24 q b (Err e) → PropertyName a b (Err e)
-    computed : {q x b : Parser} →
-        Expect 23 a q (Ok tt) → Group 24 q x (Ok tt) →
-        b ≡ close (mark a) 168 x → PropertyName a b (Ok tt)

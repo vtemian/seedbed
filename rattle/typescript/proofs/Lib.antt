@@ -4,6 +4,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 pub mod Arguments
 pub mod Blocks
 pub mod Binary
+pub mod Bindings
 pub mod Control
 pub mod Jumps
 pub mod Sequences
