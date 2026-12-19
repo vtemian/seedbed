@@ -47,7 +47,8 @@ def parseJson (src : Source) (mode : Mode) : IO Json := do
   | .fail (.syntaxError pos) => return errorJson "syntaxError" pos
   | .fail (.lexical d) =>
     match d.kind with
-    | .unterminatedComment | .unterminatedRegex | .unexpectedByte => return errorJson d.kind.name d.offset
+    | .unterminatedComment | .unterminatedRegex | .unexpectedByte | .leadingZero =>
+      return errorJson d.kind.name d.offset
     | .invalidPosition => throw (IO.userError "Invalid scanner position")
   | .fail _ => throw (IO.userError "Unexpected internal parser failure")
 

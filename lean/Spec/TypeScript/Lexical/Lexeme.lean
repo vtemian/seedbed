@@ -11,6 +11,24 @@ theorem punctuation_ne_eof {b : Nat} {kind : TokenKind}
   unfold punctuation at h
   split at h <;> cases h <;> decide
 
+theorem decimalInteger_valid {src : Source} {pos stop : Nat} {first : ByteStep} {kind : TokenKind}
+    (hb : first.next ≤ src.length) (h : decimalInteger src pos first = .ok (kind, stop)) :
+    kind = .integer ∧ first.next ≤ stop ∧ stop ≤ src.length ∧
+      (first.value = 48 → stop = first.next) ∧ matchBytes src stop [46] = none := by
+  unfold decimalInteger at h
+  dsimp only at h
+  split at h
+  · contradiction
+  next hz =>
+    split at h
+    · contradiction
+    next hd =>
+      cases h
+      obtain ⟨hl, hh⟩ := runEnd_bounds (keep := fun b _ => digit b) hb
+      exact ⟨rfl, hl, hh, fun he =>
+        Nat.le_antisymm (Nat.le_of_not_gt (fun lt => hz ⟨he, lt⟩)) hl,
+        Option.not_isSome_iff_eq_none.mp hd⟩
+
 theorem simpleRegex_valid {src : Source} {pos body stop : Nat} {kind : TokenKind}
     (hp : pos < body) (hb : body ≤ src.length)
     (h : simpleRegex src pos body = .ok (kind, stop)) :
@@ -76,8 +94,8 @@ theorem lexeme_valid {src : Source} {start stop : Nat} {goal : Goal} {kind : Tok
       · cases h
         exact ⟨wordKind_ne_eof _, Nat.lt_of_lt_of_le hp (runEnd_bounds hb).1, (runEnd_bounds hb).2⟩
       split at h
-      · cases h
-        exact ⟨by decide, Nat.lt_of_lt_of_le hp (runEnd_bounds hb).1, (runEnd_bounds hb).2⟩
+      · obtain ⟨rfl, hl, hh, _⟩ := decimalInteger_valid hb h
+        exact ⟨by decide, Nat.lt_of_lt_of_le hp hl, hh⟩
       exact symbol_valid hp hb h
     rw [ite_eq_right hvalid.1]
     exact ⟨Nat.le_of_lt hvalid.2.1, hvalid.2.2, hvalid.2.1⟩

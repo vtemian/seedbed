@@ -17,7 +17,9 @@ const trivia = {
   [k.WhitespaceTrivia]: 'space', [k.NewLineTrivia]: 'lineTerminator',
   [k.SingleLineCommentTrivia]: 'lineComment', [k.MultiLineCommentTrivia]: 'blockComment',
 }
-const errors = { 1010: 'unterminatedComment', 1161: 'unterminatedRegex' }
+const errors = {
+  1010: 'unterminatedComment', 1121: 'leadingZero', 1161: 'unterminatedRegex', 1489: 'leadingZero',
+}
 
 function scanner(file, skipTrivia) {
   const s = ts.createScanner(ts.ScriptTarget.ESNext, skipTrivia, file.languageVariant, file.text)

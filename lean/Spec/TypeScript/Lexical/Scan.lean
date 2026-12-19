@@ -34,6 +34,12 @@ def punctuation : Nat → Option TokenKind
 
 abbrev Lexeme := Except Diagnostic (TokenKind × Nat)
 
+def decimalInteger (src : Source) (pos : Nat) (first : ByteStep) : Lexeme :=
+  let stop := runEnd (fun b _ => digit b) src first.next
+  if first.value = 48 ∧ first.next < stop then .error ⟨.leadingZero, pos⟩
+  else if (matchBytes src stop [46]).isSome then .error ⟨.unexpectedByte, stop⟩
+  else .ok (.integer, stop)
+
 def simpleRegex (src : Source) (pos body : Nat) : Lexeme :=
   let stop := runEnd (fun b bs => b != 47 && b != 92 && b != 91 && beforeLine b bs) src body
   match readByte src stop with
@@ -63,7 +69,7 @@ def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : Lexeme :=
     if nameStart first.value then
       let stop := runEnd (fun b _ => namePart b || (goal == .jsxTag && b == 45)) src first.next
       .ok (wordKind (Span.bytes ⟨pos, stop⟩ src), stop)
-    else if digit first.value then .ok (.integer, runEnd (fun b _ => digit b) src first.next)
+    else if digit first.value then decimalInteger src pos first
     else symbol src pos first goal mode
 
 def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : ScanResult :=
@@ -89,6 +95,13 @@ example : scan (ascii "/*a*/12") 0 .normal .ts =
 example : scan (ascii "//x\n") 0 .normal .ts =
     .ok ⟨.eof, ⟨4, 4⟩, [⟨.lineComment, ⟨0, 3⟩⟩, ⟨.lineTerminator, ⟨3, 4⟩⟩], .normal⟩ := by with_unfolding_all rfl
 example : scan [] 1 .normal .ts = .error ⟨.invalidPosition, 1⟩ := by with_unfolding_all rfl
+
+example : scan (ascii " 00") 0 .normal .ts = .error ⟨.leadingZero, 1⟩ := by decide +kernel
+example : scan (ascii "x=08") 2 .normal .tsx = .error ⟨.leadingZero, 2⟩ := by decide +kernel
+example : scan (ascii "1.f()") 0 .normal .ts = .error ⟨.unexpectedByte, 1⟩ := by decide +kernel
+example : scan (ascii "10.5") 0 .normal .tsx = .error ⟨.unexpectedByte, 2⟩ := by decide +kernel
+example : scan (ascii "0 .f()") 0 .normal .ts =
+    .ok ⟨.integer, ⟨0, 1⟩, [], .normal⟩ := by decide +kernel
 
 example : scan (ascii "<//x\nT>") 0 .typeDelimiter .ts =
     .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter⟩ := by decide +kernel

@@ -31,6 +31,8 @@ const cases = [
   ['ts', regex],
   ['ts', 'if (ok) /*α\u2029β*/ /x/g.test(s); //🌱\r\n'],
   ['ts', 'const number: number = number;'],
+  ['ts', '1 .f();'],
+  ['tsx', '1/*hi*/.f();'],
   ['ts', 'const box: Box<//🍐\u2028T>=value;'],
   ['ts', 'f(ok) / x / g;'],
   ['ts', 'const box: Box<Box<number>> = value;'],
@@ -45,6 +47,8 @@ const cases = [
   ['tsx', '/*🍐*/ const n = (1); f(); <A />; //α'],
   ['tsx', bare, 'syntaxError', 10, 1382],
   ['ts', 'const x = 1; )', 'syntaxError', 13, 1128],
+  ['ts', 'const x = 01;', 'leadingZero', 10, 1121],
+  ['tsx', 'const x = /*🍐*/ 08;', 'leadingZero', 19, 1489],
   ['ts', 'if (ok) /x', 'unterminatedRegex', 8, 1161],
 ]
 const results = leanTrees(cases.map(([mode, text]) => ({ mode, bytes: Buffer.from(text) })))

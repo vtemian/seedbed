@@ -53,6 +53,19 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
   probe('if (ok) /x/g.test(s);', [7, 'normal'], [7, 'regex'])
   probe('Box<number>>', [4, 'normal'], [10, 'typeDelimiter'], [10, 'normal'])
   probe('<a-b/>', [1, 'normal'], [1, 'jsxTag'], [4, 'jsxTag'], [5, 'jsxTag'])
+  for (const suffix of ['ts', 'tsx']) {
+    for (const [text, pos, target] of [
+      ['0', 0, 'integer@0:1'],
+      ['109', 0, 'integer@0:3'],
+      ['00', 0, 'error:leadingZero@0'],
+      ['017', 0, 'error:leadingZero@0'],
+      ['018', 0, 'error:leadingZero@0'],
+      ['x; /*🍐*/ 09', 2, 'error:leadingZero@12'],
+    ]) {
+      files.push({ path: `probe${files.length}.${suffix}`, bytes: Buffer.from(text),
+        requests: [[pos, 'normal', target]] })
+    }
+  }
   for (const [text, pos, tsTarget, tsxTarget] of [
     ['</', 0, 'less@0:1', 'lessSlash@0:2'],
     ['</ ', 0, 'less@0:1', 'lessSlash@0:2'],

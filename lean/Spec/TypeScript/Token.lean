@@ -51,7 +51,7 @@ def Token.precedingLineBreak (t : Token) : Bool := t.leading.any Trivia.hasLineB
 def Token.spans (t : Token) : List Span := t.leading.map Trivia.span ++ [t.span]
 
 inductive DiagnosticKind where
-  | invalidPosition | unexpectedByte | unterminatedComment | unterminatedRegex
+  | invalidPosition | unexpectedByte | unterminatedComment | unterminatedRegex | leadingZero
   deriving DecidableEq, Repr
 
 structure Diagnostic where
