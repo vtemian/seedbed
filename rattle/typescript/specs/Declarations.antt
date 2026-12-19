@@ -1,0 +1,26 @@
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, Take, close, mark
+from Rattle.seedbed_typescript.specs.Prediction use Pattern
+from Rattle.seedbed_typescript.specs.Signatures use Binding, target, Initializer
+from Rattle.seedbed_typescript.specs.Types use Annotation
+from RattleGenerated.Prelude use Bool, Ok, Err, true, false, ◌≡◌
+
+abbrev pub Definite : Bool → Parser → Parser → Parser → Type 0
+Definite allow a p q =
+    let permitted = allow ≡ true × ¬ (Pattern a) × p.line ≡ false in
+    (permitted → Take 54 p q) × (¬ permitted → q ≡ p)
+
+abbrev pub Name : Bool → Parser → Parser → Type 0
+Name allow a q = (p : Parser) × ¬ (a.token.kind ≡ 81) × Binding target a p (Ok tt) × Definite allow a p q
+
+pub data Variable (allow : Bool) (a : Parser) : Parser → Step → Type 0 where
+    private-name : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 81 → Reject 18029 a b e →
+        Variable allow a b (Err e)
+    name-error : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 81) → Binding target a b (Err e) →
+        Variable allow a b (Err e)
+    annotation-error : {q b : Parser} {e : Diagnostic} → Name allow a q → Annotation false q b (Err e) →
+        Variable allow a b (Err e)
+    initializer-error : {q x b : Parser} {e : Diagnostic} → Name allow a q → Annotation false q x (Ok tt) →
+        Initializer x b (Err e) → Variable allow a b (Err e)
+    declared : {q x y b : Parser} → Name allow a q → Annotation false q x (Ok tt) →
+        Initializer x y (Ok tt) → b ≡ close (mark a) 261 y → Variable allow a b (Ok tt)

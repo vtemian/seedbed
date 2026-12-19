@@ -253,8 +253,8 @@ parser-statement-parse_variables = record {
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
-abbrev pub parser-statement-parse_variable-size : MutValue Parser → ℕ
-parser-statement-parse_variable-size p = (256 - p.old.depth) * 14 + 3
+abbrev pub parser-statement-parse_variable-size : MutValue Parser → Bool → ℕ
+parser-statement-parse_variable-size p _ = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-statement-condition-size : MutValue Parser → ℕ
 parser-statement-condition-size p = (256 - p.old.depth) * 14 + 2

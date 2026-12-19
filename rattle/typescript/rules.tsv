@@ -45,7 +45,7 @@ parse_primary	pending	-	Atoms, functions, classes, new, imports, regex, template
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps	Declarations, variables, labels, expression statements, for, try, switch and modules
 parse_block	composition	derivation=Statements.Derive	Child statement dispatch
 parse_variables	pending	-	Declaration list, await using and separators
-parse_variable	pending	-	Bindings, definite assignment, type and initializer
+parse_variable	composition	derivation=Declarations.Variable	Child types, initializer expressions and caller permission for definite assignment
 condition	composition	derivation=Statements.Condition	Sequence operands
 parse_control	composition	derivation=Statements.Derive	Condition operands and recursive child statements
 parse_for	pending	-	Classic, in, of and await loops with no-in context

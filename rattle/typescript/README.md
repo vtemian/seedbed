@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 1,245 | 789 | 2,034/2,034 | 2,034/2,034 |
+| Fixtures and generated cases | 1,319 | 860 | 2,179/2,179 | 2,179/2,179 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 1,672 | 1,398 | 3,070/3,070 | 3,070/3,070 |
+| Total | 1,746 | 1,469 | 3,215/3,215 | 3,215/3,215 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -147,6 +147,9 @@ The 448 destructuring cases use every keyword as an array target, rest
 target, object shorthand, alias target and literal key. They also cover
 holes, nested patterns, private identifiers and defaults containing `in`.
 The binary at `30ecffda` disagreed on 159 of them.
+The 145 variable cases compare declarations, later entries in the same list,
+catch bindings and loop initializers. The binary at `925ab34c` disagreed with
+the compiler on 38 of them.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -239,6 +242,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Parameter lists](proofs/Signatures.antt) | After an opening parenthesis or bracket, the list consists of zero or more advancing comma-terminated parameters and an optional final parameter, then the matching closing delimiter. Invalid starts produce 1390 for a keyword or 1138 otherwise, subject to lexical error priority. A parameter failure or stalled step aborts the list. Index signatures require a bracketed list, an optional type annotation and a member terminator. Method headers require a parenthesized list. Each element needs an individual parameter derivation |
 | [Binding starts](specs/Signatures.antt) | A simple binding emits an identifier or fails with the diagnostic for a private, reserved or missing name, subject to lexical error priority. Object and array elements have distinct allowed starts. A comma in an array emits an empty omitted expression at the preceding end. Other successful elements produce binding element roots. |
 | [Binding derivations](proofs/Bindings.antt) | Every pattern starts with an array or object delimiter, uses a finite list of advancing comma steps and an optional final element, then checks the corresponding closer. Defaults allow `in` and the loop restores the enclosing flag before the closing delimiter. Elements derive a hole, a rest or ordinary target, or a property name followed by shorthand or a colon and a nested binding. Nested patterns require the same derivation, including rejection. Parameter targets now carry that proof. Computed keys and defaults depend on the assignment grammar |
+| [Variable declarations](proofs/Declarations.antt) | A private name fails with 18029 unless a lexical issue takes priority. Other targets require a binding derivation. A definite assignment marker can follow a simple name on the same line when the caller permits it. The rule then requires an annotation and initializer derivation, including the absent cases, before appending the declaration. Type and expression bodies still have partial contracts |
 | [Parameters](specs/Signatures.antt) | A `this` parameter cannot take modifiers, a question mark or an initializer. Other parameters parse an optional rest token, binding, optional question mark, annotation and default. Reserved and private names have distinct diagnostics. An equals sign requires an assignment operand. Decorator expressions, assignment operands and child types have weaker contracts |
 | [Signatures](specs/Signatures.antt) | With no colon, an annotation leaves the state unchanged. A colon requires an ordinary type or a return predicate or type, according to the caller. Method parsing supplies its async and generator flags to the parameter list and block, restores the outer flags for the return annotation and restores them again before finishing. A required block or opening brace invokes the block grammar. Otherwise the method needs a semicolon, explicit or implicit, or it fails with 1144 unless a lexical issue takes priority. Generic parameters, parts of individual parameters and the caller's choice of flags remain open |
 | [Types](specs/Types.antt) | Successful type expressions, operands, tuple items, references, mapped types and signature members produce roots in the specified categories with their input marks. Entry to `parse_type` clears the async and generator flags for the child and restores them on both outcomes. The nonconditional mode excludes conditional roots. The proofs also cover absent annotations and type parameters and invalid type members starting with a colon or question mark |
@@ -325,8 +329,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.804 | 16.552 | 0.601 | 16.911 | 38.919 | 290.545 |
-| 2 | 8.863 | 16.634 | 0.610 | 16.934 | 39.407 | 307.239 |
+| 1 | 8.878 | 16.152 | 0.603 | 16.511 | 39.656 | 297.590 |
+| 2 | 8.835 | 16.210 | 0.609 | 16.395 | 39.150 | 292.207 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

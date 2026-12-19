@@ -270,6 +270,22 @@ function generatedFixtures(test) {
     example('pattern-object-in', 'for (const {x = k in obj} of xs) {}', 0)
     example('pattern-array-bad', 'function f([this]) {}', 1)
     example('pattern-object-bad', 'function f({default}) {}', 1)
+    const positions = [
+      ['const ', ';'], ['let first, ', ';'], ['try {} catch (', ') {}'], ['for (const ', ';;) {}']
+    ]
+    for (const [mode, [start, end]] of positions.entries()) {
+      for (const [i, name] of ['x', 'await', 'yield', '{x}', '[x]', '#p', 'class'].entries()) {
+        for (const [j, suffix] of ['', ': T', ' = v', '!: T', '!: T = v'].entries()) {
+          const invalid = i >= 5 || j >= 3 && (mode >= 2 || i >= 3)
+          example('variable-' + mode + '-' + i + '-' + j, start + name + suffix + end, Number(invalid))
+        }
+      }
+    }
+    example('variable-line', 'let x\n!y;', 0)
+    example('catch-rest', 'try {} catch ({a: [b, ...c]}: unknown) {}', 0)
+    example('catch-incomplete', 'try {} catch ({a: }: unknown) {}', 1)
+    example('variable-type-missing', 'const a, b!: = v;', 1)
+    example('variable-default-missing', 'let x: T = ;', 1)
     const methods = [
       ['function g()', '{}'], ['async function g()', '{}'], ['function* g()', '{}'],
       ['const g = async function()', '{};'], ['const g = function*()', '{};'],

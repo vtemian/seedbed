@@ -3,6 +3,7 @@ use super::*;
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
 #[total]
@@ -158,10 +159,11 @@ pub(super) fn parse_variables(p: &mut Parser) -> Step
             }
             return Err(p.fail(1389));
         }
-        if !is_name(p.kind()) && !matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET) {
+        if !is_name(p.kind()) && !matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET | PRIVATE_IDENTIFIER) {
             return Err(p.fail(1134));
         }
-        parse_variable(p)?;
+        let allow = !p.no_in;
+        parse_variable(p, allow)?;
         if !p.eat(COMMA) {
             break;
         }
@@ -172,20 +174,23 @@ pub(super) fn parse_variables(p: &mut Parser) -> Step
 }
 
 #[total]
-pub(super) fn parse_variable(p: &mut Parser) -> Step
+pub(super) fn parse_variable(p: &mut Parser, allow: bool) -> Step
+    ensures derivation { decl.Variable allow p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 261 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
+    if p.at(PRIVATE_IDENTIFIER) {
+        return Err(p.fail(18029));
+    }
+    let pattern = matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET);
     parse_binding(p)?;
-    if !p.line && !p.no_in {
+    if allow && !pattern && !p.line {
         p.take(EXCLAMATION);
     }
     parse_annotation(p)?;
-    if p.eat(EQUALS) {
-        parse_expr(p)?;
-    }
+    initializer(p)?;
     p.finish(mark, VARIABLE_DECLARATION);
     Ok(())
 }
@@ -322,7 +327,7 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
     let clause = p.mark();
     if p.eat(CATCH_KW) {
         if p.eat(OPEN_PAREN) {
-            parse_variable(p)?;
+            parse_variable(p, false)?;
             p.expect(CLOSE_PAREN)?;
         }
         parse_block(p)?;

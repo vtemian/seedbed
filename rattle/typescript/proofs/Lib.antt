@@ -6,6 +6,7 @@ pub mod Blocks
 pub mod Binary
 pub mod Bindings
 pub mod Control
+pub mod Declarations
 pub mod Jumps
 pub mod Sequences
 pub mod Signatures

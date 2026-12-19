@@ -374,7 +374,7 @@ pub(super) fn parse_property_name(p: &mut Parser) -> Step
 }
 
 #[total]
-fn initializer(p: &mut Parser) -> Step
+pub(super) fn initializer(p: &mut Parser) -> Step
     ensures derivation { sigs.Initializer p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
