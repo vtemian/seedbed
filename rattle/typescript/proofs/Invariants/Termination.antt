@@ -5,6 +5,8 @@ from RattleGenerated.Prelude use Bool, false, ◌≡◌
 from Prim.Native.Nat use ℕ, ◌-◌, ◌*◌, ◌+◌, ◌<◌
 from RattleOwnership.References use MutValue
 from native.List use length
+use Rattle.seedbed_typescript.specs.Statements as forms
+from RattleGenerated.Prelude use Ok
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Types as ty
 use Rattle.seedbed_typescript.specs.Binary as binary
@@ -234,7 +236,7 @@ parser-statement-parse_block-size p = (256 - p.old.depth) * 14 + 1
 
 abbrev pub parser-statement-parse_block {𝓁} : given.parser-statement-parse_block-given {𝓁, _}
 parser-statement-parse_block = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × forms.Derive forms.prefix now.args.p.old now.p.old (Ok tt);
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

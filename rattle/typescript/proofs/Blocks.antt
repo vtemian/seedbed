@@ -1,0 +1,40 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Blocks {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Statements as rules
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub parser-statement-parse_block-loop-p-init : needs.parser-statement-parse_block-loop-p-init-goal
+parser-statement-parse_block-loop-p-init known =
+    (grind, grind with_elements, rules.opening (grind))
+
+pub parser-statement-parse_block-loop-p-preserved : needs.parser-statement-parse_block-loop-p-preserved-goal
+parser-statement-parse_block-loop-p-preserved known =
+    (grind, grind with_elements, rules.append known.loop-p.invariant.2 (grind)
+        (rules.dispatch (grind with_elements) (grind)) (grind))
+
+pub parser-statement-parse_block-returns-clause-derivation :
+    needs.parser-statement-parse_block-returns-clause-derivation-goal
+parser-statement-parse_block-returns-clause-derivation known =
+    rules.closing {c = known.borrow-expect-2.new} known.loop-p.invariant.2 (grind) (grind) (grind)
+
+pub parser-statement-parse_block-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_block-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_block-returns-in_err-expect-clause-derivation known =
+    rules.missing-open (grind)
+
+pub parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation :
+    needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation-goal
+parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation known =
+    rules.rejected known.loop-p.invariant.2 (grind) (rules.dispatch (grind with_elements) (grind))
+
+pub parser-statement-parse_block-returns-in_err-progress-clause-derivation :
+    needs.parser-statement-parse_block-returns-in_err-progress-clause-derivation-goal
+parser-statement-parse_block-returns-in_err-progress-clause-derivation known =
+    rules.stalled known.loop-p.invariant.2 (grind) (rules.dispatch (grind with_elements) (grind))
+        (grind) (grind)
+
+pub parser-statement-parse_block-returns-in_err-expect-2-clause-derivation :
+    needs.parser-statement-parse_block-returns-in_err-expect-2-clause-derivation-goal
+parser-statement-parse_block-returns-in_err-expect-2-clause-derivation known =
+    rules.missing-close known.loop-p.invariant.2 (grind) (grind)

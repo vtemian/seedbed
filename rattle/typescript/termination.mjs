@@ -33,6 +33,8 @@ const output = [
   'from Prim.Native.Nat use ℕ, ◌-◌, ◌*◌, ◌+◌, ◌<◌',
   'from RattleOwnership.References use MutValue',
   'from native.List use length',
+  'use Rattle.seedbed_typescript.specs.Statements as forms',
+  'from RattleGenerated.Prelude use Ok',
   'use Rattle.seedbed_typescript.specs.Expressions as expr',
   'use Rattle.seedbed_typescript.specs.Types as ty',
   'use Rattle.seedbed_typescript.specs.Binary as binary',
@@ -67,6 +69,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       const form = { parse_chain: 'Left', parse_sequence: 'Expression', parse_binary: 'Binary' }[fn]
       if (form) invariant += ' × expr.Builds expr.' + form + ' now.args.p.old now.p.old'
       if (fn === 'parse_binary') invariant += ' × binary.Chain false now.min now.args.p.old now.p.old'
+      if (fn === 'parse_block') invariant += ' × forms.Derive forms.prefix now.args.p.old now.p.old (Ok tt)'
       if (fn === 'parse_operand') invariant += ' × expr.Builds ty.Operand now.args.p.old now.p.old'
       if (fn === 'type_expression') {
         invariant += i === 0

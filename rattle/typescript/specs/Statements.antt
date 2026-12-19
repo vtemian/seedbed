@@ -1,6 +1,6 @@
 from Prim.Native.Nat use ◌-◌, ◌+◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node
-from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, Frame, Expect, close
 from RattleGenerated.Prelude use
     ℕ, Ok, Err, length, cond, eqb, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from native.List use get_or
@@ -57,3 +57,45 @@ Lead k root =
 
 abbrev pub Produces : Parser → Parser → Type 0
 Produces a b = Span (mark a) b × Statement (last b).kind × Lead a.token.kind (last b).kind
+
+abbrev pub Outcome : Parser → Parser → Step → Type 0
+Outcome a b result =
+    Start a b result × Frame a b ×
+    (result ≡ Ok tt → Produces a b × length a.nodes < length b.nodes × b.depth ≡ a.depth)
+
+abbrev pub enter : Parser → Parser
+enter a = record a { depth = a.depth + 1 }
+
+abbrev pub child : Parser → Step → Parser
+child b result = elim result [ | Ok _ ↦ enter b | Err _ ↦ b ]
+
+abbrev pub More : Parser → Type 0
+More p = ¬ (p.token.kind ≡ 20) × ¬ (p.token.kind ≡ 1)
+
+pub data Form : Type 0 where
+    statement : Form
+    prefix : Form
+    block : Form
+
+pub data Derive : Form → Parser → Parser → Step → Type 0 where
+    dispatch : {a b : Parser} {r : Step} →
+        Outcome a b r →
+        (a.token.kind ≡ 19 → a.depth < 256 → Derive block (enter a) (child b r) r) →
+        Derive statement a b r
+    opening : {a b : Parser} → Expect 19 a b (Ok tt) → Derive prefix a b (Ok tt)
+    append : {a b c : Parser} → Derive prefix a b (Ok tt) → More b →
+        Derive statement b c (Ok tt) → b.token.start < c.token.start → Derive prefix a c (Ok tt)
+    closing : {a b c d : Parser} → Derive prefix a b (Ok tt) → b.token.kind ≡ 20 →
+        Expect 20 b c (Ok tt) → d ≡ close (mark a) 242 c → Derive block a d (Ok tt)
+    missing-open : {a b : Parser} {e : Diagnostic} →
+        Expect 19 a b (Err e) → Derive block a b (Err e)
+    missing-close : {a b c : Parser} {e : Diagnostic} → Derive prefix a b (Ok tt) →
+        b.token.kind ≡ 1 → Expect 20 b c (Err e) → Derive block a c (Err e)
+    rejected : {a b c : Parser} {e : Diagnostic} → Derive prefix a b (Ok tt) → More b →
+        Derive statement b c (Err e) → Derive block a c (Err e)
+    stalled : {a b c : Parser} {e : Diagnostic} → Derive prefix a b (Ok tt) → More b →
+        Derive statement b c (Ok tt) → c.token.start ≤ b.token.start → e ≡ issue c.token 1128 →
+        Derive block a c (Err e)
+
+abbrev pub Nested : Parser → Parser → Step → Type 0
+Nested a b r = a.token.kind ≡ 19 → a.depth < 256 → Derive block (enter a) (child b r) r
