@@ -278,8 +278,10 @@ belong to a later file of the table).
   separately, so inconsistent tabs and spaces are an error. Their ranges include the leading
   whitespace. The two columns are CPython's `col`, where a tab moves to the next multiple of 8,
   and `altcol`, where a tab counts as 1; a form feed in the leading whitespace sets both to 0.
-  When the leading whitespace holds a joining, the column at the first backslash whose column is
-  not 0 is the line's indentation in both columns (CPython's `cont_line_col`). Blank lines,
+  The scanner counts initial groups of four ASCII spaces in both columns at once, then
+  continues one character at a time. When the leading whitespace holds a joining, the column
+  at the first backslash whose column is not 0 is the line's indentation in both columns
+  (CPython's `cont_line_col`). Blank lines,
   comment-only lines and lines inside brackets have no indentation. A larger column is pushed with
   one `Indent`, from the start of the last physical line of the leading whitespace to the first
   token, unless 99 levels are open (`TooManyIndentLevels`, CPython's `MAXINDENT` of 100 entries)

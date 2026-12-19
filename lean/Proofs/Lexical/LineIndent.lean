@@ -1,3 +1,4 @@
+import Proofs.Indentation
 import Proofs.Lexical.LineTokens
 open Aeneas Aeneas.Std Result
 
@@ -235,13 +236,45 @@ theorem scan_indentation_loop_eq (source : Slice U8) (scan : indentation.Scan) (
 termination_by source.length - scan.«end».val
 decreasing_by scalar_decr_tac
 
+private theorem lead_spaces (s : List Nat) (start width fuel : Nat)
+    (hw : width ≤ 2147483647) (hs : ∀ i, start ≤ i → i < start + width → s.getD i 0 = 32) :
+    leading_whitespace s (fuel + width) ⟨start, start, Column.zero, 0⟩ =
+      leading_whitespace s fuel ⟨start + width, start, ⟨width, width⟩, 0⟩ := by
+  induction width generalizing fuel with
+  | zero => rfl
+  | succ w ih =>
+    have hspace := hs (start + w) (by scalar_tac) (by scalar_tac)
+    have hlt : start + w < s.length := lt_of_getD_ne s _ (by rw [hspace]; decide)
+    have hok : too_wide ⟨w, w⟩ = false := by
+      simp only [too_wide, MAX_COLUMN, Bool.or_eq_false_iff]
+      exact ⟨decide_eq_false (by scalar_tac), decide_eq_false (by scalar_tac)⟩
+    rw [show fuel + w.succ = fuel + 1 + w by scalar_tac,
+      ih (fuel + 1) (by scalar_tac) (fun i hi hj => hs i hi (by scalar_tac)),
+      lead_step s fuel _ hlt]
+    simp only [hspace, leadStep, hok]
+    rfl
+
 theorem scan_indentation_eq (source : Slice U8) (start : Usize) :
     indentation.scan_indentation source start ⦃ r =>
       leadRes r = leading_whitespace (specSrc source) (specSrc source).length
         ⟨start.val, start.val, Column.zero, 0⟩ ⦄ := by
-  unfold indentation.scan_indentation indentation.zero_column
-  simp only [Std.bind_ok]
-  exact scan_indentation_loop_eq source _ _ (by rw [specSrc_length]; exact Nat.sub_le _ _)
+  unfold indentation.scan_indentation
+  step with indentation.space_prefix_spec source start as ⟨pos, hstart, hpos, hw, hs⟩
+  step as ⟨width, he⟩
+  have hsum : start.val + width.val = pos.val := by scalar_tac
+  have hle : width.val ≤ (specSrc source).length := by
+    rw [specSrc_length]
+    rcases hpos with h | h <;> scalar_tac
+  have hspace : ∀ i, start.val ≤ i → i < start.val + width.val →
+      (specSrc source).getD i 0 = 32 := by
+    intro i hi hj
+    rw [getD_val, hs i hi (by scalar_tac)]
+    rfl
+  have h := lead_spaces (specSrc source) start.val width.val
+    ((specSrc source).length - width.val) (by scalar_tac) hspace
+  rw [Nat.sub_add_cancel hle, hsum] at h
+  rw [h]
+  exact scan_indentation_loop_eq source _ _ (by dsimp only; rw [specSrc_length]; scalar_tac)
 
 theorem final_column_eq (scan : indentation.Scan) :
     indentation.final_column scan ⦃ c => colOf c = indentation_level (leadOf scan) ⦄ := by
