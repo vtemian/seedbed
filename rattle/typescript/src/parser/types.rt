@@ -4,6 +4,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
+ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser) -> Step
@@ -106,10 +107,7 @@ pub(super) fn parse_type_arguments(p: &mut Parser) -> Step
         p.split_less();
     }
     p.expect(LESS_THAN)?;
-    while !matches!(
-        p.kind(),
-        GREATER_THAN | END_OF_FILE | SEMICOLON | CLOSE_PAREN
-    ) {
+    while starts_argument(p) {
         let before = p.token.start;
         parse_type(p)?;
         if !p.eat(COMMA) {
@@ -118,6 +116,29 @@ pub(super) fn parse_type_arguments(p: &mut Parser) -> Step
         p.progress(before)?;
     }
     p.expect(GREATER_THAN)
+}
+
+#[total]
+fn starts_argument(p: &Parser) -> bool
+    ensures prediction { predict.Argument p.now result }
+{
+    let mut token = p.token;
+    while token.kind == OPEN_PAREN {
+        token = significant(p.source, token.end).0;
+    }
+    let k = token.kind;
+    if k == MINUS {
+        let next = significant(p.source, token.end).0;
+        return matches!(next.kind, NUMERIC_LITERAL | BIG_INT_LITERAL);
+    }
+    if p.at(OPEN_PAREN) {
+        if matches!(k, CLOSE_PAREN | AT | PRIVATE_IDENTIFIER | CONST_KW | DEFAULT_KW | EXPORT_KW | IN_KW) {
+            return true;
+        }
+    } else if k == COMMA {
+        return true;
+    }
+    !matches!(k, CONST_KW | QUESTION_QUESTION) && starts_type(k)
 }
 
 #[total]
@@ -307,7 +328,9 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step
 }
 
 #[total]
-fn starts_type(k: usize) -> bool {
+fn starts_type(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.TypeCandidate k }
+{
     matches!(
         k,
         IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW | NUMERIC_LITERAL..=STRING_LITERAL

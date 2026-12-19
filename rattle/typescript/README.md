@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 374 | 303 | 677/677 | 677/677 |
+| Fixtures and generated cases | 404 | 321 | 725/725 | 725/725 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 801 | 912 | 1,713/1,713 | 1,713/1,713 |
+| Total | 831 | 930 | 1,761/1,761 | 1,761/1,761 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -109,7 +109,10 @@ generated merge markers and lookalikes. They also cover both `break` and
 generators, plus private identifiers, numbers and line breaks in comments.
 After `f<T>`, the tests try every keyword and 31 other suffixes, including
 adjacent and separated equals signs, dynamic imports, operators and regex
-literals. The previous binary disagreed on 30 of those 115 inputs.
+literals. The binary at `a2a7f3a0` disagreed on 30 of those 115 inputs.
+The type argument cases pair each of 24 lists with a type reference and
+a speculative call. The binary at `ef90ff91` accepted ten invalid files and
+gave four incorrect diagnostics in that set.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -145,7 +148,9 @@ The contracts preserve depth on success. A failed speculative parse may
 leave a deeper state, so the lookahead paths restore their saved checkpoint.
 Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
-the bytes or nodes remaining. A guard failure returns an error. Termination
+the bytes or nodes remaining. When predicting a type argument, each opening
+parenthesis advances the token end or leads to a token other than an opening
+parenthesis, which has measure zero. A guard failure returns an error. Termination
 alone gives no guarantee that a valid file avoids those errors.
 
 Every recursive production satisfies `Grammar.Frame` on both success and
@@ -170,7 +175,7 @@ are independent of whether the grammar decision itself is correct.
 | [Lexeme](specs/Lexeme.antt) | Every raw token has a derivation from its starting bytes. The rules fix the punctuation choice and width, line terminators, comment boundaries, shebang position, EOF and selected errors. Names, numbers, whitespace and quoted literals have weaker category constraints. Each significant scan has a finite trace of skipped trivia, and its line flag records a line terminator or a multiline comment containing one |
 | [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
-| [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Each result follows the corresponding token and line tests, including the `using of` ambiguity in for loops. The instantiation follow rule specifies the decision after a closing angle, including adjacent equals signs, binary operators, newlines and import lookahead |
+| [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Each result follows the corresponding token and line tests, including the `using of` ambiguity in for loops. The instantiation follow rule specifies the decision after a closing angle, including adjacent equals signs, binary operators, newlines and import lookahead. The type argument prediction follows a finite sequence of opening parentheses and tests the resulting token, including lookahead for a numeric literal after a minus |
 | [Grammar](specs/Grammar.antt) | Whole-state transitions for skipping, emitting, finishing, expectations, semicolon insertion, identifiers, literal property and module names, and type member separators. The initial token and each ordinary advance have a Lexeme.Look derivation for the next token and newline flag |
 | [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and eleven invalid starts have full transitions given lookahead. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
@@ -253,8 +258,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.774 | 16.048 | 0.594 | 16.426 | 38.758 | 277.564 |
-| 2 | 8.813 | 16.071 | 0.589 | 16.385 | 38.713 | 285.825 |
+| 1 | 8.806 | 16.002 | 0.597 | 16.306 | 38.689 | 279.069 |
+| 2 | 8.795 | 16.034 | 0.590 | 16.345 | 38.716 | 282.967 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -274,3 +279,8 @@ The label proof uses the current generator and async flags. The parser
 does not yet revisit earlier statements in a file later identified as a
 module. For example, it accepts `break await; export {};`, where TypeScript
 reports 1003 at byte 6.
+
+The type argument start test does not yet distinguish expression context
+from type context for `await` and `yield`. In `async function f(){ const a=b<await>(); }`
+it accepts an instantiation where TypeScript instead tries a comparison
+and reports 1109 at byte 35.

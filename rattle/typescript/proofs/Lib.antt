@@ -43,6 +43,8 @@ from Rattle.seedbed_typescript.crate.needs use
 use Rattle.seedbed_typescript.specs.Binary as binary
 
 from Rattle.seedbed_typescript.crate.needs use
+    parser-types-starts_argument-loop-token-init-goal,
+    parser-types-starts_argument-loop-token-preserved-goal,
     parser-impl-Parser-a-nth-loop-count-init-goal,
     parser-impl-Parser-a-nth-loop-count-preserved-goal,
     parser-expression-contextual_operand-returns-clause-prediction-goal,
@@ -251,3 +253,12 @@ pub parser-types-function_type-returns-then-matches-2-clause-rollback {𝓁} : p
 parser-types-function_type-returns-then-matches-2-clause-rollback known =
     let nodes = preserved known.args.p.old known.args.p.new (parser-types-function_type-returns-then-matches-2-clause-frame known) (grind with_elements) in
     grind with_elements
+
+pub parser-types-starts_argument-loop-token-init {𝓁} :
+    parser-types-starts_argument-loop-token-init-goal {𝓁}
+parser-types-starts_argument-loop-token-init known = (predict.start, grind)
+
+pub parser-types-starts_argument-loop-token-preserved {𝓁} :
+    parser-types-starts_argument-loop-token-preserved-goal {𝓁}
+parser-types-starts_argument-loop-token-preserved known =
+    (predict.peel known.loop-token.invariant.0 known.loop-token-test.is known.significant-token.ensures.trace, grind)

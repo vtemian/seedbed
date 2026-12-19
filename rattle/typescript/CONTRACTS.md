@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 158 |
-| Total only | 9 |
+| Total with postcondition | 160 |
+| Total only | 8 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 167 |
+| All | 168 |
 
 ## Grammar obligations
 
@@ -91,9 +91,9 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/types.rt](src/parser/types.rt)
 
-**Total with postcondition** — `parse_annotation`, `parse_return_annotation`, `parse_return_type`, `parse_type_parameters`, `parse_type_arguments`, `function_type`, `parse_type`, `type_expression`, `parse_operand`, `parse_base`, `parse_jsdoc_function`, `parse_reference`, `parse_attributes`, `parse_template_type`, `parse_tuple`, `parse_tuple_type`, `mapped`, `parse_mapped`, `parse_type_body`, `parse_members`, `parse_index_signature`, `parse_member`, `member_end`
+**Total with postcondition** — `parse_annotation`, `parse_return_annotation`, `parse_return_type`, `parse_type_parameters`, `parse_type_arguments`, `starts_argument`, `function_type`, `parse_type`, `type_expression`, `parse_operand`, `starts_type`, `parse_base`, `parse_jsdoc_function`, `parse_reference`, `parse_attributes`, `parse_template_type`, `parse_tuple`, `parse_tuple_type`, `mapped`, `parse_mapped`, `parse_type_body`, `parse_members`, `parse_index_signature`, `parse_member`, `member_end`
 
-**Total only** — `starts_signature`, `parameter_tail`, `starts_type`, `is_index_signature`
+**Total only** — `starts_signature`, `parameter_tail`, `is_index_signature`
 
 ## [src/punctuation.rt](src/punctuation.rt)
 

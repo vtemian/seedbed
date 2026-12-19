@@ -137,6 +137,17 @@ function generatedFixtures(test) {
     const rejected = ['==x;', '===x;', '=>x;', '/=x;', ' if(x) y;', ' import x from "x";']
     accepted.forEach((suffix, i) => example('instantiation-pass-' + i, 'f<T>' + suffix, 0))
     rejected.forEach((suffix, i) => example('instantiation-fail-' + i, 'f<T>' + suffix, 1))
+    const types = [
+      'T', 'T,', 'T, U', 'T, -1', '((1))', '((-3n))', '(const)', '(x:T)=>U',
+      '() => string', '<T>(x:T)=>T', 'readonly T[]', 'typeof f', 'T | U', '!!T', 'function'
+    ]
+    const invalid = ['const', '??', 'T, const', 'T, ??', '((??))', '(-x)', '((,', '-x', 'class']
+    for (const [status, cases] of [types, invalid].entries()) {
+      cases.forEach((type, i) => {
+        example('arguments-type-' + status + '-' + i, 'type A = B<' + type + '>;', status)
+        example('arguments-call-' + status + '-' + i, 'const f = b<' + type + '>();', status)
+      })
+    }
     for (const jump of ['break', 'continue']) {
       for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
         const statement = jump + ' ' + ts.tokenToString(k) + ';'

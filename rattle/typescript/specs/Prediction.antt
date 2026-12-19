@@ -74,3 +74,27 @@ Instantiation a answer =
     (check → (t : ℕ) × Nth a 1 t × ((answer ≡ true) ↔ ¬ ((t ≡ 21) ⊎ (t ≡ 25) ⊎ (t ≡ 30)))) ×
     (¬ check → ((answer ≡ true) ↔ (¬ adjacent × ¬ ambiguous ×
         ((a.line ≡ true) ⊎ (0 < precedence k) ⊎ ¬ (OperandStart k)))))
+
+abbrev pub TypeCandidate : ℕ → Type 0
+TypeCandidate k =
+    (9 ≤ k × k ≤ 11) ⊎ (15 ≤ k × k ≤ 16) ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
+    (k ≡ 26) ⊎ (k ≡ 30) ⊎ (41 ≤ k × k ≤ 42) ⊎ (51 ≤ k × k ≤ 52) ⊎ (k ≡ 54) ⊎
+    (k ≡ 58) ⊎ (k ≡ 61) ⊎ (k ≡ 80) ⊎ (k ≡ 87) ⊎ (k ≡ 97) ⊎ (k ≡ 100) ⊎ (k ≡ 102) ⊎
+    (105 ≤ k × k ≤ 106) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (k ≡ 114) ⊎ (k ≡ 116) ⊎ (119 ≤ k × k ≤ 166)
+
+pub data Parentheses (a : Parser) : Token → Type 0 where
+    start : Parentheses a a.token
+    peel : {t u : Token} {line : Bool} →
+        Parentheses a t → t.kind ≡ 21 → Look a.source.now t.end u line → Parentheses a u
+
+abbrev pub Argument : Parser → Bool → Type 0
+Argument a answer =
+    (t : Token) × Parentheses a t ×
+    let k = t.kind in
+    let parameter = (k ≡ 22) ⊎ (k ≡ 60) ⊎ (k ≡ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) in
+    ¬ (k ≡ 21) ×
+    (k ≡ 41 → (u : Token) × (line : Bool) × Look a.source.now t.end u line ×
+        ((answer ≡ true) ↔ ((u.kind ≡ 9) ⊎ (u.kind ≡ 10)))) ×
+    (¬ (k ≡ 41) → ((answer ≡ true) ↔
+        ((a.token.kind ≡ 21 × parameter) ⊎ (a.token.kind ≡ 28) ⊎
+            (TypeCandidate k × ¬ (k ≡ 87) × ¬ (k ≡ 61)))))
