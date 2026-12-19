@@ -1,3 +1,4 @@
+pub(crate) mod atom;
 pub(crate) mod head;
 pub(crate) mod types;
 

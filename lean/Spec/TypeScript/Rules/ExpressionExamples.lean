@@ -3,6 +3,42 @@ import Spec.TypeScript.Eval
 
 namespace Spec.TypeScript.Initial.ExpressionExamples
 
+private def probe {r} {α : Type} (text : String) (body : Body r α) : Reply α :=
+  let src := ascii text
+  eval src (run expressionGrammar src 0) ⟨.tsx⟩ 0 body
+
+example : (match probe "/x/g" primaryAtom, probe "/x/g" (tok (r := .multiplicative) .slash) with
+    | .hit (.mk ⟨0, 4⟩ .regularExpressionLiteral) 4 ⟨[t], [⟨.primary_expression, "regex", 0, 4⟩]⟩,
+      .hit s 1 _ => t.goal == .regex && s.goal == .normal && s.kind == .slash
+    | _, _ => false) = true := by decide +kernel
+
+example : (match probe " /x" primaryAtom with
+    | .fail (.lexical ⟨.unterminatedRegex, 1⟩) => true
+    | _ => false) = true := by decide +kernel
+
+example : (match probe "if" primaryAtom with
+    | .fail .miss => true
+    | _ => false) = true := by decide +kernel
+
+example : (match probe "number" primaryAtom, probe "12" primaryAtom with
+    | .hit (.mk _ .identifier) 6 ⟨[t], _⟩, .hit (.mk _ .numericLiteral) 2 _ => t.kind == .kwNumber
+    | _, _ => false) = true := by decide +kernel
+
+private def propertyToken (text : String) (goal : Goal) : Option (TokenKind × Nat) :=
+  let owner := if goal == .jsxTag then Rule.jsx_attribute else .left_hand_side
+  match probe text (propertyName (r := owner) goal) with
+  | .hit (.mk span .identifier) stop ⟨[t], []⟩ =>
+    if span == ⟨0, stop⟩ && t.goal == goal then some (t.kind, stop) else none
+  | _ => none
+
+example : propertyToken "if" .jsxTag = some (.kwIf, 2) := by decide +kernel
+
+example : propertyToken "const" .normal = some (.kwConst, 5) := by decide +kernel
+
+example : propertyToken "if-x" .jsxTag = some (.identifier, 4) := by decide +kernel
+
+example : propertyToken "if-x" .normal = some (.kwIf, 2) := by decide +kernel
+
 private def parse (text : String) (mode : Mode := .ts) (depth : Nat := 16) : Reply Node :=
   run expressionGrammar (ascii text) depth .expression ⟨mode⟩ 0
 

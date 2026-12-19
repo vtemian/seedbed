@@ -42,18 +42,18 @@ inductive error.ParseError where
 | Exhausted : error.ParseError
 | TooLarge : error.ParseError
 
+/-- [seedbed_typescript::tree::NodeId]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 8:0-8:25
+    Visibility: public -/
+@[reducible]
+def tree.NodeId := Std.Usize
+
 /-- [seedbed_typescript::text::Span]
     Source: 'crates/seedbed_typescript/src/text.rs', lines 2:0-5:1
     Visibility: public -/
 structure text.Span where
   start : Std.Usize
   stop : Std.Usize
-
-/-- [seedbed_typescript::tree::NodeId]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 8:0-8:25
-    Visibility: public -/
-@[reducible]
-def tree.NodeId := Std.Usize
 
 /-- [seedbed_typescript::tree::Items]
     Source: 'crates/seedbed_typescript/src/tree.rs', lines 10:0-14:1
@@ -62,29 +62,6 @@ structure tree.Items where
   span : text.Span
   values : alloc.vec.Vec tree.NodeId
   trailing_comma : Bool
-
-/-- [seedbed_typescript::parser::Delimited]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 58:0-61:1
-    Visibility: public -/
-structure parser.Delimited where
-  span : text.Span
-  items : tree.Items
-
-/-- [seedbed_typescript::parser::head::ArrowHead]
-    Source: 'crates/seedbed_typescript/src/parser/head.rs', lines 8:0-12:1
-    Visibility: public -/
-structure parser.head.ArrowHead where
-  types : parser.Delimited
-  params : parser.Delimited
-  arrow : text.Span
-
-/-- [seedbed_typescript::token::Mode]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 20:0-23:1
-    Visibility: public -/
-@[discriminant isize]
-inductive token.Mode where
-| Ts : token.Mode
-| Tsx : token.Mode
 
 /-- [seedbed_typescript::token::TokenKind]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 34:0-57:1
@@ -171,19 +148,6 @@ inductive tree.NodeKind where
   Option tree.NodeId →
   tree.NodeKind
 
-/-- [seedbed_typescript::tree::Node]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 100:0-103:1
-    Visibility: public -/
-structure tree.Node where
-  span : text.Span
-  kind : tree.NodeKind
-
-/-- [seedbed_typescript::tree::Arena]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 105:0-107:1
-    Visibility: public -/
-structure tree.Arena where
-  nodes : alloc.vec.Vec tree.Node
-
 /-- [seedbed_typescript::token::Goal]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 26:0-31:1
     Visibility: public -/
@@ -227,13 +191,13 @@ structure trace.Trace where
   slots : alloc.vec.Vec token.Token
   live : Std.Usize
 
-/-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 88:0-92:1
+/-- [seedbed_typescript::token::Mode]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 20:0-23:1
     Visibility: public -/
-structure parser.Parser where
-  mode : token.Mode
-  log : trace.Trace
-  arena : tree.Arena
+@[discriminant isize]
+inductive token.Mode where
+| Ts : token.Mode
+| Tsx : token.Mode
 
 /-- [seedbed_typescript::source::ByteStep]
     Source: 'crates/seedbed_typescript/src/source.rs', lines 1:0-4:1
@@ -254,19 +218,55 @@ inductive scanner.run.Run where
 | Name : Bool → scanner.run.Run
 | RegexBody : scanner.run.Run
 
+/-- [seedbed_typescript::tree::Node]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 100:0-103:1
+    Visibility: public -/
+structure tree.Node where
+  span : text.Span
+  kind : tree.NodeKind
+
+/-- [seedbed_typescript::tree::Arena]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 105:0-107:1
+    Visibility: public -/
+structure tree.Arena where
+  nodes : alloc.vec.Vec tree.Node
+
+/-- [seedbed_typescript::parser::Parser]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 89:0-93:1
+    Visibility: public -/
+structure parser.Parser where
+  mode : token.Mode
+  log : trace.Trace
+  arena : tree.Arena
+
+/-- [seedbed_typescript::parser::Parsed]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 54:0-57:1
+    Visibility: public -/
+structure parser.Parsed where
+  id : tree.NodeId
+  span : text.Span
+
 /-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 14:0-17:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 15:0-18:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
   kind : token.TokenKind
 
-/-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 53:0-56:1
+/-- [seedbed_typescript::parser::Delimited]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 59:0-62:1
     Visibility: public -/
-structure parser.Parsed where
-  id : tree.NodeId
+structure parser.Delimited where
   span : text.Span
+  items : tree.Items
+
+/-- [seedbed_typescript::parser::head::ArrowHead]
+    Source: 'crates/seedbed_typescript/src/parser/head.rs', lines 8:0-12:1
+    Visibility: public -/
+structure parser.head.ArrowHead where
+  types : parser.Delimited
+  params : parser.Delimited
+  arrow : text.Span
 
 /-- [seedbed_typescript::parser::head::CallHead]
     Source: 'crates/seedbed_typescript/src/parser/head.rs', lines 54:0-57:1

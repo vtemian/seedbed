@@ -12,6 +12,7 @@ mod trace;
 mod tree;
 
 pub use crate::error::{LexError, ParseError, cut};
+pub use crate::parser::atom::{primary_atom, property_name};
 pub use crate::parser::head::{ArrowHead, CallHead, arrow_head, call_head};
 pub use crate::parser::types::{
     parse_annotation, parse_parameter_list, parse_type, parse_type_arguments, parse_type_parameter,

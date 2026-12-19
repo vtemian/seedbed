@@ -2,7 +2,7 @@ import Spec.TypeScript.Rules.Types
 
 namespace Spec.TypeScript.Initial
 
-private def propertyName {r} (goal : Goal) : Body r Node :=
+def propertyName {r} (goal : Goal) : Body r Node :=
   .map (fun t => ⟨t.span, .identifier⟩)
     (.choice (.choice (.tok goal .identifier) (.tok goal .kwNumber))
       (.choice (.tok goal .kwConst) (.tok goal .kwIf)))
@@ -24,16 +24,19 @@ private def jsxElement : Body .jsx_self_closing_element Node :=
       (.tok .jsxTag .less ⋄ propertyName .jsxTag ⋄ opt (.ref .type_arguments) ⋄ .here ⋄
        .many (.ref .jsx_attribute) ⋄ .here ⋄ .tok .jsxTag .slash ⋄ .tok .jsxTag .greater))
 
-private def primary : Body .primary_expression Node :=
+def primaryAtom : Body .primary_expression Node :=
   .choice (.tag ⟨"name", by decide⟩ ident)
   (.choice (.tag ⟨"integer", by decide⟩
     (.map (fun t => .mk t.span .numericLiteral) (tok .integer)))
-  (.choice (.tag ⟨"regex", by decide⟩
-    (.map (fun t => .mk t.span .regularExpressionLiteral) (.tok .regex .regex)))
+  (.tag ⟨"regex", by decide⟩
+    (.map (fun t => .mk t.span .regularExpressionLiteral) (.tok .regex .regex))))
+
+private def primary : Body .primary_expression Node :=
+  .choice primaryAtom
   (.choice (.tag ⟨"group", by decide⟩
     (.map (fun (l, e, r) => .mk ⟨l.span.start, r.span.stop⟩ (.parenthesizedExpression e))
       (tok .leftParen ⋄ .ref .expression ⋄ tok .rightParen)))
-  (.tag ⟨"jsx", by decide⟩ (.ref .jsx_self_closing_element)))))
+  (.tag ⟨"jsx", by decide⟩ (.ref .jsx_self_closing_element)))
 
 private def property : Body .left_hand_side (Node → Node) :=
   .tag ⟨"property", by decide⟩
