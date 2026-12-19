@@ -1,9 +1,11 @@
+import re
 import unittest
 from argparse import Namespace
 from graphlib import CycleError
 
 import port_grammar
 import port_proofs as port
+import port_replay
 
 
 class ProofImports(unittest.TestCase):
@@ -47,6 +49,23 @@ class ProofImports(unittest.TestCase):
 
 
 class SpecializedProofs(unittest.TestCase):
+    def test_replay_preserves_theorems_and_specifications(self):
+        baseline = port.all_sources(port_grammar.grammar(port.LEAN)[0])
+        replay = port_replay.sources(baseline)
+        port.build_modules(replay, lambda name: None, 2)
+        self.assertEqual(set(replay) - set(baseline), {"Runtime", "Proofs.Parser.KeywordStep"})
+        theorem = re.compile(r"\btheorem\s+(\S+)")
+        for module, text in baseline.items():
+            result = replay[module]
+            self.assertNotIn("import SeedbedPython.Funs", result)
+            self.assertFalse(set(theorem.findall(text)) - set(theorem.findall(result)), module)
+            if module.startswith("Spec."):
+                self.assertEqual(result.replace("import Runtime", "import SeedbedPython.Funs"), text)
+        for kind in ("pass", "break", "continue"):
+            self.assertIn(f"theorem runtime_{kind} : statement.parse_{kind}_stmt =",
+                          replay["Proofs.Parser.KeywordStep"])
+        self.assertIn("theorem int_digits_skip", replay["Proofs.CheckInt"])
+
     def scope(self, **changes):
         args = Namespace(
             module=[], theorem=[], lexical=False, grammar=False, native=False, specialize=False
