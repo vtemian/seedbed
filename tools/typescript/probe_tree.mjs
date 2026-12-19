@@ -77,6 +77,15 @@ function checkMarks(result) {
   const alternatives = new Map(result.marks.map(([id]) => [id, ['tsx']]))
   const rows = ruleRows(fixture, result)
   const row = rows.find(r => r.id === 'type_parameter.plain')
+  const list = rows.find(r => r.id === 'type_parameters.list')
+  assert.deepEqual(list.tree, { span: [11, 15],
+    items: { span: [12, 14], values: [row.tree], trailingComma: true } })
+  const output = [JSON.stringify(list.tree), ...list.trace.map(pair => pair.join('\t'))].join('\x1f')
+  checkRule(list, output)
+  for (const bad of [output.replace('true', 'false'), output.replace('[12,14]', '[12,13]'),
+    output.replace('typeDelimiter', 'normal'), output.replace('[11,15]', '[10,15]')]) {
+    assert.throws(() => checkRule(list, bad), /Rust rule mismatch/)
+  }
   assert.equal(row.input, ['tsx', 'type_parameter', 12, ...fixture.bytes].join(' '))
   const line = JSON.stringify(row.tree) + '\x1fnormal\tidentifier\t12\t13\t0\t'
   checkRule(row, line)

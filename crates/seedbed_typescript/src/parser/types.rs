@@ -1,5 +1,6 @@
 use crate::error::ParseError;
-use crate::parser::{Parsed, Parser};
+use crate::parser::{Delimited, Parsed, Parser};
+use crate::token::{Goal, TokenKind};
 use crate::tree::NodeKind;
 
 pub fn parse_type_parameter(
@@ -15,9 +16,56 @@ pub fn parse_type_parameter(
     state.node(param.span, NodeKind::TypeParameter { name: param.id })
 }
 
+fn trailing_comma(src: &[u8], state: &mut Parser, pos: usize) -> Result<(usize, bool), ParseError> {
+    match state.take(src, pos, Goal::Normal, TokenKind::Comma) {
+        Ok(comma) => Ok((comma.stop, true)),
+        Err(ParseError::Miss) => Ok((pos, false)),
+        Err(e) => Err(e),
+    }
+}
+
+fn type_parameters_body(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Delimited, ParseError> {
+    let left = state.take(src, pos, Goal::TypeDelimiter, TokenKind::Less)?;
+    let param = parse_type_parameter(src, state, left.stop, depth)?;
+    let (stop, trailing_comma) = trailing_comma(src, state, param.span.stop)?;
+    let right = state.take(src, stop, Goal::TypeDelimiter, TokenKind::Greater)?;
+    Ok(Delimited::single(
+        left,
+        right,
+        stop,
+        param.id,
+        trailing_comma,
+    ))
+}
+
+pub fn parse_type_parameters(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Delimited, ParseError> {
+    if depth == 0 {
+        return Err(ParseError::Exhausted);
+    }
+    let saved = state.log.checkpoint();
+    let result = type_parameters_body(src, state, pos, depth - 1);
+    if matches!(result, Err(ParseError::Miss)) {
+        state.log.rewind(saved);
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
-    use crate::{LexError, Mode, NodeKind, ParseError, Parser, TokenKind, parse_type_parameter};
+    use super::parse_type_parameters;
+    use crate::{
+        Goal, LexError, Mode, NodeKind, ParseError, Parser, TokenKind, parse_type_parameter,
+    };
 
     #[test]
     fn parameter_wraps_the_name_and_leaves_the_comma() {
@@ -55,5 +103,71 @@ mod tests {
             Err(ParseError::Lexical(LexError::UnexpectedByte { offset: 0 }))
         ));
         assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    #[test]
+    fn list_spans_exclude_trailing_spaces_and_split_the_shift() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            for (src, comma, stop, count) in [
+                (&b" < T >>"[..], false, 4, 3),
+                (&b" < T , >>"[..], true, 6, 4),
+            ] {
+                let mut state = Parser::empty(mode);
+                let list = parse_type_parameters(src, &mut state, 0, 2).ok().unwrap();
+                assert_eq!((list.span.start, list.span.stop), (1, src.len() - 1));
+                let items = list.items;
+                assert_eq!((items.span.start, items.span.stop), (2, stop));
+                assert_eq!(items.trailing_comma, comma);
+                assert_eq!(items.values.len(), 1);
+                let param = state.arena.node(items.values[0]).unwrap();
+                assert!(matches!(param.kind, NodeKind::TypeParameter { .. }));
+                assert_eq!((param.span.start, param.span.stop), (3, 4));
+                assert_eq!(state.log.checkpoint(), count);
+                let close = state.log.token(count - 1).unwrap();
+                assert!(matches!(close.kind, TokenKind::Greater));
+                assert!(matches!(close.goal, Goal::TypeDelimiter));
+            }
+        }
+    }
+
+    #[test]
+    fn list_miss_restores_prior_tokens_and_keeps_prior_nodes() {
+        for src in [&b"p<"[..], b"p<>", b"p<T", b"p<T,", b"p<T, U>"] {
+            let mut state = Parser::empty(Mode::Ts);
+            let prior = state.ident(src, 0).ok().unwrap();
+            assert!(matches!(
+                parse_type_parameters(src, &mut state, prior.span.stop, 2),
+                Err(ParseError::Miss)
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(1).is_none());
+            assert!(matches!(
+                state.log.token(0).unwrap().kind,
+                TokenKind::Identifier
+            ));
+            let node = state.arena.node(prior.id).unwrap();
+            assert!(matches!(node.kind, NodeKind::Identifier));
+            assert_eq!((node.span.start, node.span.stop), (0, 1));
+        }
+    }
+
+    #[test]
+    fn list_propagates_lexical_errors_and_exhaustion_without_rewinding() {
+        for src in [&b"<@"[..], b"<T@", b"<T,@"] {
+            let mut state = Parser::empty(Mode::Tsx);
+            assert!(matches!(
+                parse_type_parameters(src, &mut state, 0, 2),
+                Err(ParseError::Lexical(LexError::UnexpectedByte { offset })) if offset == src.len() - 1
+            ));
+            assert_eq!(state.log.checkpoint(), src.len() - 1);
+        }
+        for depth in [0, 1] {
+            let mut state = Parser::empty(Mode::Tsx);
+            assert!(matches!(
+                parse_type_parameters(b"<@", &mut state, 0, depth),
+                Err(ParseError::Exhausted)
+            ));
+            assert_eq!(state.log.checkpoint(), depth);
+        }
     }
 }

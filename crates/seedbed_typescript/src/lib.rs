@@ -12,8 +12,8 @@ mod trace;
 mod tree;
 
 pub use crate::error::{LexError, ParseError};
-pub use crate::parser::types::parse_type_parameter;
-pub use crate::parser::{Parsed, Parser, Terminal, terminal};
+pub use crate::parser::types::{parse_type_parameter, parse_type_parameters};
+pub use crate::parser::{Delimited, Parsed, Parser, Terminal, terminal};
 pub use crate::scanner::trivia::{scan_leading, scan_trivia};
 pub use crate::scanner::{scan, scan_line_terminator_sequence};
 pub use crate::source::{ByteStep, read_byte};

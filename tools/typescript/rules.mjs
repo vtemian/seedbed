@@ -20,7 +20,31 @@ function typeParameter(nodes, tokens, bytes, label) {
   return parent
 }
 
-const rules = new Map([['type_parameter.plain', typeParameter]])
+function angleList(field, nodes, tokens, label) {
+  const first = tokens[0]
+  const last = tokens.at(-1)
+  assert.deepEqual([first.goal, first.kind], ['typeDelimiter', 'less'], label)
+  assert.deepEqual([last.goal, last.kind], ['typeDelimiter', 'greater'], label)
+  const matches = nodes.flatMap(node => node.fields ?? []).filter(([name, list]) =>
+    name === field && list && list.span[0] === first.end && list.span[1] === last.fullStart)
+  assert.equal(matches.length, 1, `${label} ${field} count`)
+  return { span: [first.start, last.end], items: matches[0][1] }
+}
+
+function typeParameters(nodes, tokens, bytes, label) {
+  const list = angleList('typeParameters', nodes, tokens, label)
+  assert.ok(tokens.length === 3 || tokens.length === 4, `${label} token count`)
+  const comma = tokens.length === 4
+  if (comma) assert.deepEqual([tokens[2].goal, tokens[2].kind], ['normal', 'comma'], label)
+  assert.equal(list.items.trailingComma, comma, label)
+  assert.deepEqual(list.items.values, [typeParameter(nodes, [tokens[1]], bytes, label)], label)
+  return list
+}
+
+const rules = new Map([
+  ['type_parameter.plain', typeParameter],
+  ['type_parameters.list', typeParameters],
+])
 
 export function ruleRows({ path, mode, bytes }, { tree, trace, marks }) {
   const nodes = []

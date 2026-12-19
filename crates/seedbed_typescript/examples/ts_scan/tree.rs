@@ -2,7 +2,8 @@ use std::fmt::Write;
 use std::io;
 
 use seedbed_typescript::{
-    Arena, Goal, Mode, Node, NodeKind, Parser, Span, Trace, parse_type_parameter,
+    Arena, Delimited, Goal, Items, Mode, Node, NodeKind, Parsed, Parser, Span, Trace,
+    parse_type_parameter, parse_type_parameters,
 };
 
 fn spelling(src: &[u8], span: Span) -> io::Result<String> {
@@ -88,21 +89,55 @@ fn append_trace(row: &mut String, log: &Trace) -> io::Result<()> {
     Ok(())
 }
 
-pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Result<String> {
-    let mut parser = Parser::empty(mode);
-    let parsed = match rule {
-        "type_parameter" => parse_type_parameter(src, &mut parser, pos, 1),
-        _ => return Err(io::Error::other("unknown parser rule")),
+fn items_json(src: &[u8], arena: &Arena, items: &Items) -> io::Result<String> {
+    let Span { start, stop } = items.span;
+    if start > stop || stop > src.len() {
+        return Err(io::Error::other("invalid list span"));
     }
-    .map_err(|_| io::Error::other("parser rule did not match"))?;
-    let root = parser
-        .arena
-        .node(parsed.id)
-        .ok_or(io::ErrorKind::InvalidData)?;
+    let mut values = Vec::new();
+    for &id in &items.values {
+        let child = arena.node(id).ok_or(io::ErrorKind::InvalidData)?;
+        values.push(node_json(src, arena, child)?);
+    }
+    let values = values.join(",");
+    let trailing = items.trailing_comma;
+    Ok(format!(
+        r#"{{"span":[{start},{stop}],"values":[{values}],"trailingComma":{trailing}}}"#
+    ))
+}
+
+fn delimited_json(src: &[u8], arena: &Arena, list: &Delimited) -> io::Result<String> {
+    let Span { start, stop } = list.span;
+    if start > list.items.span.start || list.items.span.stop > stop || stop > src.len() {
+        return Err(io::Error::other("invalid delimiter span"));
+    }
+    let items = items_json(src, arena, &list.items)?;
+    Ok(format!(r#"{{"span":[{start},{stop}],"items":{items}}}"#))
+}
+
+fn parsed_json(src: &[u8], arena: &Arena, parsed: &Parsed) -> io::Result<String> {
+    let root = arena.node(parsed.id).ok_or(io::ErrorKind::InvalidData)?;
     if parsed.span.start != root.span.start || parsed.span.stop != root.span.stop {
         return Err(io::Error::other("mismatched root span"));
     }
-    let mut row = node_json(src, &parser.arena, root)?;
+    node_json(src, arena, root)
+}
+
+pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Result<String> {
+    let mut parser = Parser::empty(mode);
+    let mut row = match rule {
+        "type_parameter" => {
+            let parsed = parse_type_parameter(src, &mut parser, pos, 1)
+                .map_err(|_| io::Error::other("parser rule did not match"))?;
+            parsed_json(src, &parser.arena, &parsed)?
+        }
+        "type_parameters" => {
+            let list = parse_type_parameters(src, &mut parser, pos, 2)
+                .map_err(|_| io::Error::other("expected type parameters"))?;
+            delimited_json(src, &parser.arena, &list)?
+        }
+        _ => return Err(io::Error::other("unknown parser rule")),
+    };
     append_trace(&mut row, &parser.log)?;
     Ok(row)
 }

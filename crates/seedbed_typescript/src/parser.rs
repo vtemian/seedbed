@@ -1,11 +1,13 @@
 pub(crate) mod types;
 
+use alloc::vec::Vec;
+
 use crate::error::ParseError;
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 use crate::trace::Trace;
-use crate::tree::{Arena, Node, NodeId, NodeKind};
+use crate::tree::{Arena, Items, Node, NodeId, NodeKind};
 
 #[derive(Clone, Copy)]
 pub struct Terminal {
@@ -41,6 +43,36 @@ pub struct Parsed {
     pub span: Span,
 }
 
+pub struct Delimited {
+    pub span: Span,
+    pub items: Items,
+}
+
+impl Delimited {
+    #[expect(
+        clippy::vec_init_then_push,
+        reason = "vec! has no model in the Aeneas library"
+    )]
+    fn single(left: Span, right: Span, stop: usize, item: NodeId, trailing_comma: bool) -> Self {
+        let mut values = Vec::new();
+        values.push(item);
+        Self {
+            span: Span {
+                start: left.start,
+                stop: right.stop,
+            },
+            items: Items {
+                span: Span {
+                    start: left.stop,
+                    stop,
+                },
+                values,
+                trailing_comma,
+            },
+        }
+    }
+}
+
 pub struct Parser {
     pub mode: Mode,
     pub log: Trace,
@@ -60,6 +92,16 @@ impl Parser {
     pub fn node(&mut self, span: Span, kind: NodeKind) -> Result<Parsed, ParseError> {
         let id = self.arena.push(Node { span, kind })?;
         Ok(Parsed { id, span })
+    }
+
+    fn take(
+        &mut self,
+        src: &[u8],
+        pos: usize,
+        goal: Goal,
+        kind: TokenKind,
+    ) -> Result<Span, ParseError> {
+        terminal(src, &mut self.log, pos, self.mode, Terminal { goal, kind })
     }
 
     pub fn ident(&mut self, src: &[u8], pos: usize) -> Result<Parsed, ParseError> {

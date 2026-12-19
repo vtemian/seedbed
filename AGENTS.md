@@ -118,10 +118,12 @@ the defining module and the allowed assumptions.
 The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 32 in
 `Spec.TypeScript.Initial.grammar`. `Initial.parseFile` evaluates them with a proven depth bound.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in Lean.
-Rust implements `type_parameter.plain`. The unfiltered `ts-ast` comparison calls
-`parse_type_parameter` at every such mark in both dialects. It checks the
-parameter, its name and the original token including leading trivia. The parser spends
-one unit of depth before trying this rule. The other 34 alternatives need Rust bodies.
+The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
+committed marks in every applicable dialect. It checks the reachable tree and the full
+token trace including goals and leading trivia. Delimited lists have an outer range
+including the delimiters and an inner range ending before trivia on the closing token.
+Each rule spends one unit of depth. A miss restores the live token prefix.
+See `pending_functions.txt` and `pending_proofs.txt` for the remaining alternatives.
 The arena accepts IDs through `u32::MAX` and stores them as opaque `NodeId(usize)` so
 lookup needs no unmodeled conversion. The allocation proofs assume a wider `usize`.
 The token trace exposes only its live prefix. Rewinding never revives discarded slots.

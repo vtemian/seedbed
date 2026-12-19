@@ -30,5 +30,4 @@ type.reference
 type_arguments.list
 type_assertion.angle
 type_parameter.constrained
-type_parameters.list
 variable_statement.const
