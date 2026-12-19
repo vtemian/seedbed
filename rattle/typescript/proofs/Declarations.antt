@@ -31,3 +31,68 @@ pub parser-statement-parse_variable-returns-clause-derivation :
 parser-statement-parse_variable-returns-clause-derivation known =
     rule.declared {q = known.after-if-allow.p} {x = known.borrow-parse_annotation.new}
         {y = known.borrow-initializer.new} (known.borrow-parse_binding.new, grind, grind, grind) (grind) (grind) (grind)
+
+pub parser-statement-parse_variables-returns-then-not-at-clause-derivation :
+    needs.parser-statement-parse_variables-returns-then-not-at-clause-derivation-goal
+parser-statement-parse_variables-returns-then-not-at-clause-derivation known =
+    rule.missing-using (grind) (grind) (grind) (grind)
+
+pub parser-statement-parse_variables-returns-then-missing_list-clause-derivation :
+    needs.parser-statement-parse_variables-returns-then-missing_list-clause-derivation-goal
+parser-statement-parse_variables-returns-then-missing_list-clause-derivation known =
+    rule.empty {x = known.borrow-bump.new}
+        (known.borrow-eat.new, grind, grind, grind, grind) (grind) (grind)
+
+pub parser-statement-parse_variables-loop-p-init :
+    needs.parser-statement-parse_variables-loop-p-init-goal
+parser-statement-parse_variables-loop-p-init known =
+    (grind, grind with_elements, rule.begin {x = known.borrow-bump.new}
+        (known.borrow-eat.new, grind, grind, grind, grind) (grind) (grind))
+
+pub parser-statement-parse_variables-returns-then-matches-clause-derivation :
+    needs.parser-statement-parse_variables-returns-then-matches-clause-derivation-goal
+parser-statement-parse_variables-returns-then-matches-clause-derivation known =
+    rule.invalid {b = known.args.p.new} (grind) (grind) (grind) (grind) (grind)
+
+pub parser-statement-parse_variables-returns-then-not-variable_start-clause-derivation :
+    needs.parser-statement-parse_variables-returns-then-not-variable_start-clause-derivation-goal
+parser-statement-parse_variables-returns-then-not-variable_start-clause-derivation known =
+    rule.invalid {b = known.args.p.new} (grind) (grind) (grind) (grind) (grind)
+
+pub parser-statement-parse_variables-returns-in_err-parse_variable-clause-derivation :
+    needs.parser-statement-parse_variables-returns-in_err-parse_variable-clause-derivation-goal
+parser-statement-parse_variables-returns-in_err-parse_variable-clause-derivation known =
+    rule.item-error known.loop-p.invariant.2 (grind)
+
+pub parser-statement-parse_variables-returns-in_err-progress-clause-derivation :
+    needs.parser-statement-parse_variables-returns-in_err-progress-clause-derivation-goal
+parser-statement-parse_variables-returns-in_err-progress-clause-derivation known =
+    rule.stalled {x = known.borrow-parse_variable.new} known.loop-p.invariant.2
+        (grind) (grind) (grind) (grind)
+
+pub parser-statement-parse_variables-loop-p-preserved :
+    needs.parser-statement-parse_variables-loop-p-preserved-goal
+parser-statement-parse_variables-loop-p-preserved known =
+    (grind, grind with_elements, rule.append {x = known.borrow-parse_variable.new}
+        known.loop-p.invariant.2 (grind) (grind) (grind))
+
+pub parser-statement-parse_variables-returns-clause-derivation :
+    needs.parser-statement-parse_variables-returns-clause-derivation-goal
+parser-statement-parse_variables-returns-clause-derivation known =
+    elim known.after-loop-p.branch [
+      | inl stop ↦ rule.stopped known.loop-p.invariant.2 (grind) (grind) (grind)
+      | inr final ↦ rule.last {x = known.after-loop-p.p} known.loop-p.invariant.2 (grind) (grind) (grind)
+    ]
+
+pub parser-statement-missing_list-returns-clause-prediction :
+    needs.parser-statement-missing_list-returns-clause-prediction-goal
+parser-statement-missing_list-returns-clause-prediction known =
+    (grind, λ of-token.
+        (known.significant-next.result.0, known.significant-next.result.1, grind, grind, λ contextual.
+         elim known.after-if-context_name.branch [
+           | inl matched ↦ (matched.significant.result.0, matched.significant.result.1, grind, grind)
+           | inr other ↦ elim other.not-then-context_name.branch [
+               | inl reserved ↦ absurd grind
+               | inr different ↦ (different.significant.result.0, different.significant.result.1, grind, grind)
+             ]
+         ]))

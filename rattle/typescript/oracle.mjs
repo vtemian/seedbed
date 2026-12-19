@@ -287,6 +287,27 @@ function generatedFixtures(test) {
     for (const [status, cases] of [starters, badStarters].entries()) {
       cases.forEach((value, i) => example('variable-start-' + status + '-' + i, value, status))
     }
+    for (const [mode, prefix] of ['let', 'var', 'const', 'await using'].entries()) {
+      for (const [i, rest] of ['xs', 'of', 'await', 'yield', 'of xs', 'in obj', 'of xs.f', 'of xs()'].entries()) {
+        example('list-of-' + mode + '-' + i, 'for (' + prefix + ' of ' + rest + ') {}', 0)
+      }
+      for (const [i, rest] of ['xs.f', 'xs()', 'true', '0', 'xs, x', 'xs[0]', 'this', 'class'].entries()) {
+        example('list-of-bad-' + mode + '-' + i, 'for (' + prefix + ' of ' + rest + ') {}', 1)
+      }
+    }
+    const lists = [
+      'const;', 'const x,;', 'const\n42;', 'const x,\n42;', 'const x,\nclass A {}',
+      'let a,\n{x}, [y] = z;', 'const x,\nof;', 'const\n[a] = obj;', 'for (let x, of of xs) {}',
+      'for (let x, of in xs) {}', 'for (let x, of = xs;;) {}', 'for (const x = function(){ let z = a in b; };;) {}'
+    ]
+    const badLists = [
+      'const in x;', 'const x, => y;', 'const x, in y;', 'const of x);', 'const x, of x;',
+      'const ,;', 'const\n#x;', 'const x, 12;', 'const x, null;', 'for (let x, of xs) {}',
+      'async function f(){ for (let of await) {} }', 'function* f(){ for (let of yield) {} }'
+    ]
+    for (const [status, cases] of [lists, badLists].entries()) {
+      cases.forEach((value, i) => example('variable-list-' + status + '-' + i, value, status))
+    }
     const positions = [
       ['const ', ';'], ['let first, ', ';'], ['try {} catch (', ') {}'], ['for (const ', ';;) {}']
     ]

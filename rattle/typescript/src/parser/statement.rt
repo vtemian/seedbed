@@ -32,7 +32,7 @@ pub(super) fn parse_statement(p: &mut Parser) -> Step
         IMPORT_KW if !matches!(p.nth(1), OPEN_PAREN | DOT | LESS_THAN) => parse_import(p, mark)?,
         CONST_KW if p.nth(1) == ENUM_KW => parse_declaration(p)?,
         VAR_KW | CONST_KW | LET_KW | USING_KW | AWAIT_KW if starts_variables(p, false) => {
-            parse_variables(p)?;
+            parse_variables(p, false)?;
             p.semi()?;
             p.finish(mark, VARIABLE_STATEMENT);
         }
@@ -129,6 +129,7 @@ fn starts_resource(p: &Parser, plain_for: bool) -> bool
 #[total]
 fn starts_variables(p: &mut Parser, in_for: bool) -> bool
     ensures prediction { predict.Variables in_for p.old result }
+    ensures head { result ≡ true → decl.Head p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures state { p.new ≡ p.old }
     ensures depth { p.new.depth ≡ p.old.depth }
@@ -149,38 +150,60 @@ fn starts_variables(p: &mut Parser, in_for: bool) -> bool
 }
 
 #[total]
-pub(super) fn parse_variables(p: &mut Parser) -> Step
+fn missing_list(p: &Parser) -> bool
+    ensures prediction { decl.Omitted p.now result }
+{
+    if !p.at(OF_KW) {
+        return false;
+    }
+    let next = significant(p.source, p.token.end).0;
+    context_name(p, next.kind) && significant(p.source, next.end).0.kind == CLOSE_PAREN
+}
+
+#[total]
+fn variable_start(p: &Parser) -> bool
+    ensures prediction { (result ≡ true) ↔ decl.Start p.now }
+{
+    binding_name(p.kind()) || matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET | PRIVATE_IDENTIFIER)
+}
+
+#[total]
+pub(super) fn parse_variables(p: &mut Parser, in_for: bool) -> Step
+    requires { decl.Head p.old }
+    ensures derivation { decl.Variables in_for p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 262 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
-    p.eat(AWAIT_KW);
+    let outer = p.no_in;
+    if p.eat(AWAIT_KW) && !p.at(USING_KW) {
+        return Err(p.fail(1005));
+    }
     p.bump();
+    if missing_list(p) {
+        p.finish(mark, VARIABLE_DECLARATION_LIST);
+        return Ok(());
+    }
+    p.no_in = in_for;
     loop {
         let before = p.token.start;
-        if matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE) {
-            break;
-        }
-        if p.no_in && (p.at(IN_KW) || p.at(OF_KW) && p.nth(1) != OF_KW && is_name(p.nth(1))) {
-            break;
-        }
-        if matches!(p.kind(), BREAK_KW..=WITH_KW) {
-            if p.line {
+        if !variable_start(p) {
+            if p.line || matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE | IN_KW | EQUALS_GREATER_THAN) {
                 break;
             }
-            return Err(p.fail(1389));
-        }
-        if !is_name(p.kind()) && !matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET | PRIVATE_IDENTIFIER) {
+            if matches!(p.kind(), BREAK_KW..=WITH_KW) {
+                return Err(p.fail(1389));
+            }
             return Err(p.fail(1134));
         }
-        let allow = !p.no_in;
-        parse_variable(p, allow)?;
+        parse_variable(p, !in_for)?;
         if !p.eat(COMMA) {
             break;
         }
         p.progress(before)?;
     }
+    p.no_in = outer;
     p.finish(mark, VARIABLE_DECLARATION_LIST);
     Ok(())
 }
@@ -262,7 +285,7 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
     let saved = p.no_in;
     p.no_in = true;
     if starts_variables(p, true) {
-        parse_variables(p)?;
+        parse_variables(p, true)?;
     } else if !p.at(SEMICOLON) {
         parse_sequence(p)?;
     }

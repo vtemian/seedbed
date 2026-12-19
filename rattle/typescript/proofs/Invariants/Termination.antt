@@ -10,6 +10,7 @@ from RattleGenerated.Prelude use Ok
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Types as ty
 use Rattle.seedbed_typescript.specs.Signatures as sigs
+use Rattle.seedbed_typescript.specs.Declarations as decl
 use Rattle.seedbed_typescript.specs.Binary as binary
 from Rattle.seedbed_typescript.specs.Grammar use Frame, mark
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
@@ -244,12 +245,12 @@ parser-statement-parse_block = record {
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
-abbrev pub parser-statement-parse_variables-size : MutValue Parser → ℕ
-parser-statement-parse_variables-size p = (256 - p.old.depth) * 14 + 4
+abbrev pub parser-statement-parse_variables-size : MutValue Parser → Bool → ℕ
+parser-statement-parse_variables-size p _ = (256 - p.old.depth) * 14 + 4
 
 abbrev pub parser-statement-parse_variables {𝓁} : given.parser-statement-parse_variables-given {𝓁, _}
 parser-statement-parse_variables = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × decl.Prefix now.args.in_for now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

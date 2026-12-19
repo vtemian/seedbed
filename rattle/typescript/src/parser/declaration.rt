@@ -55,7 +55,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
     match p.kind() {
         IMPORT_KW => parse_import(p, mark),
         CONST_KW | LET_KW | VAR_KW | USING_KW | AWAIT_KW => {
-            parse_variables(p)?;
+            parse_variables(p, false)?;
             p.semi()?;
             p.finish(mark, VARIABLE_STATEMENT);
             Ok(())

@@ -1,9 +1,10 @@
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, Take, close, mark
-from Rattle.seedbed_typescript.specs.Prediction use Pattern
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, Take, close, mark, Skip, issue
+from Rattle.seedbed_typescript.specs.Prediction use Pattern, ContextName, Bindable
 from Rattle.seedbed_typescript.specs.Signatures use Binding, target, Initializer
-from Rattle.seedbed_typescript.specs.Types use Annotation
-from RattleGenerated.Prelude use Bool, Ok, Err, true, false, ◌≡◌
+from Rattle.seedbed_typescript.specs.Types use Annotation, Separator
+from RattleGenerated.Prelude use Bool, Ok, Err, true, false, ◌≡◌, cond, ◌↔◌, ◌⊎◌, ◌≤◌, ◌<◌
+from Rattle.seedbed_typescript.specs.Lexeme use Look
 
 abbrev pub Definite : Bool → Parser → Parser → Parser → Type 0
 Definite allow a p q =
@@ -24,3 +25,57 @@ pub data Variable (allow : Bool) (a : Parser) : Parser → Step → Type 0 where
         Initializer x b (Err e) → Variable allow a b (Err e)
     declared : {q x y b : Parser} → Name allow a q → Annotation false q x (Ok tt) →
         Initializer x y (Ok tt) → b ≡ close (mark a) 261 y → Variable allow a b (Ok tt)
+
+abbrev pub Head : Parser → Type 0
+Head a = let k = a.token.kind in
+    (k ≡ 87) ⊎ (k ≡ 115) ⊎ (k ≡ 121) ⊎ (k ≡ 135) ⊎ (k ≡ 160)
+
+abbrev pub Intro : Parser → Parser → Type 0
+Intro a x =
+    (p : Parser) × Head a ×
+    (a.token.kind ≡ 135 → Skip a p × p.token.kind ≡ 160) ×
+    (¬ (a.token.kind ≡ 135) → p ≡ a) × Skip p x
+
+abbrev pub Omitted : Parser → Bool → Type 0
+Omitted x answer =
+    (¬ (x.token.kind ≡ 165) → answer ≡ false) ×
+    (x.token.kind ≡ 165 → (t : Token) × (line : Bool) × Look x.source.now x.token.end t line ×
+        (¬ (ContextName x t.kind) → answer ≡ false) ×
+        (ContextName x t.kind → (u : Token) × (newline : Bool) × Look x.source.now t.end u newline ×
+            ((answer ≡ true) ↔ (u.kind ≡ 22))))
+
+abbrev pub Start : Parser → Type 0
+Start p = Bindable p.token.kind ⊎ Pattern p ⊎ (p.token.kind ≡ 81)
+
+abbrev pub End : Parser → Type 0
+End p = let k = p.token.kind in
+    (k ≡ 1) ⊎ (k ≡ 20) ⊎ (k ≡ 27) ⊎ (k ≡ 39) ⊎ (k ≡ 103) ⊎ (p.line ≡ true)
+
+abbrev pub Item : Bool → Parser → Parser → Step → Type 0
+Item loop p q r = Start p × Variable (cond loop false true) p q r
+
+pub data Prefix (loop : Bool) (a : Parser) : Parser → Type 0 where
+    begin : {x p : Parser} → Intro a x → Omitted x false → p ≡ record x { no_in = loop } →
+        Prefix loop a p
+    append : {p x q : Parser} → Prefix loop a p → Item loop p x (Ok tt) → Separator x q →
+        p.token.start < q.token.start → Prefix loop a q
+
+abbrev pub finish : Parser → Parser → Parser
+finish a p = close (mark a) 262 record p { no_in = a.no_in }
+
+pub data Variables (loop : Bool) (a : Parser) : Parser → Step → Type 0 where
+    missing-using : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 135 → Skip a b →
+        ¬ (b.token.kind ≡ 160) → e ≡ issue b.token 1005 → Variables loop a b (Err e)
+    empty : {x b : Parser} → Intro a x → Omitted x true → b ≡ close (mark a) 262 x →
+        Variables loop a b (Ok tt)
+    stopped : {p b : Parser} → Prefix loop a p → ¬ (Start p) → End p → b ≡ finish a p →
+        Variables loop a b (Ok tt)
+    last : {p x b : Parser} → Prefix loop a p → Item loop p x (Ok tt) →
+        ¬ (x.token.kind ≡ 28) → b ≡ finish a x → Variables loop a b (Ok tt)
+    invalid : {b : Parser} {e : Diagnostic} → Prefix loop a b → ¬ (Start b) → ¬ (End b) →
+        ((83 ≤ b.token.kind × b.token.kind ≤ 118) → e ≡ issue b.token 1389) → (¬ (83 ≤ b.token.kind × b.token.kind ≤ 118) → e ≡ issue b.token 1134) →
+        Variables loop a b (Err e)
+    item-error : {p b : Parser} {e : Diagnostic} → Prefix loop a p → Item loop p b (Err e) →
+        Variables loop a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Prefix loop a p → Item loop p x (Ok tt) →
+        Separator x b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Variables loop a b (Err e)

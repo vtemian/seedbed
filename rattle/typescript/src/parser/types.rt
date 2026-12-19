@@ -781,7 +781,7 @@ fn parse_members(p: &mut Parser) -> Step
 }
 
 #[total]
-fn context_name(p: &Parser, k: usize) -> bool
+pub(super) fn context_name(p: &Parser, k: usize) -> bool
     ensures prediction { (result ≡ true) ↔ predict.ContextName p.now k }
 {
     matches!(k, IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)

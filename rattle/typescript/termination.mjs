@@ -38,6 +38,7 @@ const output = [
   'use Rattle.seedbed_typescript.specs.Expressions as expr',
   'use Rattle.seedbed_typescript.specs.Types as ty',
   'use Rattle.seedbed_typescript.specs.Signatures as sigs',
+  'use Rattle.seedbed_typescript.specs.Declarations as decl',
   'use Rattle.seedbed_typescript.specs.Binary as binary',
   'from Rattle.seedbed_typescript.specs.Grammar use Frame, mark',
   'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark',
@@ -72,6 +73,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (fn === 'parse_binary') invariant += ' × binary.Chain false now.min now.args.p.old now.p.old'
       if (fn === 'parse_sequence') invariant += ' × expr.Sequence false now.args.p.old now.p.old (Ok tt)'
       if (fn === 'parse_block') invariant += ' × forms.Derive forms.prefix now.args.p.old now.p.old (Ok tt)'
+      if (fn === 'parse_variables') invariant += ' × decl.Prefix now.args.in_for now.args.p.old now.p.old'
       if (fn === 'parse_binding') invariant += ' × sigs.Binding sigs.items now.args.p.old now.p.old (Ok tt)'
       if (fn === 'parse_modifiers') invariant += ' × sigs.ModifierPrefix now.args.p.old now.p.old now.phase now.seen'
       if (fn === 'parse_parameters') invariant += ' × sigs.Prefix now.args.bracket now.args.p.old now.p.old'
