@@ -1,0 +1,34 @@
+import Proofs.TypeScript.Source
+import Spec.TypeScript.Token
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript
+
+def specSpan (span : text.Span) : Spec.TypeScript.Span :=
+  ⟨span.start.val, span.stop.val⟩
+
+def specTriviaKind : token.TriviaKind → Spec.TypeScript.TriviaKind
+  | .Space => .space
+  | .LineTerminator => .lineTerminator
+  | .LineComment => .lineComment
+  | .BlockComment hasLineBreak => .blockComment hasLineBreak
+
+def specTrivia (t : token.Trivia) : Spec.TypeScript.Trivia :=
+  ⟨specTriviaKind t.kind, specSpan t.span⟩
+
+def specLexError : error.LexError → Spec.TypeScript.Diagnostic
+  | .UnterminatedComment offset => ⟨.unterminatedComment, offset.val⟩
+
+def specLex {α β : Type} (f : α → β) :
+    core.result.Result α error.LexError → Except Spec.TypeScript.Diagnostic β
+  | .Ok value => .ok (f value)
+  | .Err err => .error (specLexError err)
+
+@[step]
+theorem scanner.trivia.piece_spec (kind : token.TriviaKind) (start stop : Usize) :
+    scanner.trivia.piece kind start stop ⦃ r =>
+      specTrivia r = ⟨specTriviaKind kind, ⟨start.val, stop.val⟩⟩ ⦄ := by
+  unfold scanner.trivia.piece
+  simp [specTrivia, specSpan]
+
+end seedbed_typescript

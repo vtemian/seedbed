@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Lexical.Line
+import Proofs.TypeScript.Lexical.Trivia
 import Proofs.TypeScript.Obligations
 open Aeneas Aeneas.Std Result
 
@@ -13,6 +13,11 @@ theorem coverage.scan_line_terminator_sequence : ∀ (src : Slice U8) (pos : Usi
     scanner.scan_line_terminator_sequence src pos ⦃ r =>
       r.map (·.val) = Spec.TypeScript.lineTerminatorSequence (specSource src) pos.val ⦄ :=
   @scanner.scan_line_terminator_sequence_spec
+
+theorem coverage.scan_trivia : ∀ (src : Slice U8) (pos : Usize),
+    scanner.trivia.scan_trivia src pos ⦃ r =>
+      specLex (Option.map specTrivia) r = Spec.TypeScript.Initial.triviaStep (specSource src) pos.val ⦄ :=
+  @scanner.trivia.scan_trivia_spec
 
 open Lean in
 run_cmd do
