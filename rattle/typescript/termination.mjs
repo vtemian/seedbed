@@ -5,13 +5,13 @@ const ranks = [
   'function_type initializer parse_alias parse_attributes parse_block parse_modifiers parse_module_source parse_sequence parse_type',
   'condition grouped jsx_expression parse_annotation parse_arrow parse_assertion parse_export parse_import parse_jump parse_property_name parse_return_type parse_template parse_template_type parse_tuple_type parse_type_arguments parse_type_parameters',
   'attributes children enumeration parse_control parse_jsdoc_function parse_parameter parse_reference parse_return_annotation parse_switch parse_tuple parse_variable type_args',
-  'parse_index_signature parse_parameters parse_try parse_variables',
-  'arrow_signature parse_for parse_member parse_method',
-  'arrow_start class_member parse_function parse_members parse_property',
-  'items parse_mapped parse_type_body',
-  'parse_base parse_primary',
-  'parse_chain parse_operand',
-  'parse_heritage parse_left',
+  'parse_parameters parse_try parse_variables',
+  'arrow_signature parse_for parse_index_signature parse_method',
+  'arrow_start class_member parse_function parse_member parse_property',
+  'items parse_members',
+  'parse_mapped parse_primary parse_type_body',
+  'parse_base parse_chain',
+  'parse_heritage parse_left parse_operand',
   'heritage parse_unary',
   'parse_class type_declaration',
   'parse_declaration'
@@ -37,6 +37,7 @@ const output = [
   'from RattleGenerated.Prelude use Ok',
   'use Rattle.seedbed_typescript.specs.Expressions as expr',
   'use Rattle.seedbed_typescript.specs.Types as ty',
+  'use Rattle.seedbed_typescript.specs.Signatures as sigs',
   'use Rattle.seedbed_typescript.specs.Binary as binary',
   'from Rattle.seedbed_typescript.specs.Grammar use Frame, mark',
   'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark',
@@ -71,6 +72,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (fn === 'parse_binary') invariant += ' × binary.Chain false now.min now.args.p.old now.p.old'
       if (fn === 'parse_sequence') invariant += ' × expr.Sequence false now.args.p.old now.p.old (Ok tt)'
       if (fn === 'parse_block') invariant += ' × forms.Derive forms.prefix now.args.p.old now.p.old (Ok tt)'
+      if (fn === 'parse_parameters') invariant += ' × sigs.Prefix now.args.bracket now.args.p.old now.p.old'
       if (fn === 'parse_type_arguments') invariant += ' × ty.Prefix now.args.p.old now.p.old'
       if (fn === 'parse_operand') invariant += ' × expr.Builds ty.Operand now.args.p.old now.p.old'
       if (fn === 'type_expression') {

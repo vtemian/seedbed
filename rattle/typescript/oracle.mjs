@@ -183,6 +183,22 @@ function generatedFixtures(test) {
           start + ' { [' + name + ']: T }', status))
       }
     }
+    const badParameters = [
+      ':', ';', ',', '=', '=>', '.', '(', '}', '??', '+', '/', '%', '&&', '||', '^',
+      ']', '...', '!', '?', '*', 'break', 'class', 'function', 'return', 'switch'
+    ]
+    badParameters.forEach((bad, i) => {
+      example('parameter-list-' + i, 'function f(x: K, ' + bad + ') {}', 1)
+      example('index-list-' + i, 'interface A { [x: K, ' + (bad === ']' ? ')' : bad) + ']: T }', 1)
+    })
+    for (const [i, rest] of ['...', ',', ':', 'k,', ''].entries()) {
+      example('parameter-eof-' + i, 'function f(x: K, ' + rest, 1)
+      example('index-eof-' + i, 'interface A { [x: K, ' + rest, 1)
+    }
+    example('multiple-rest', 'function f(...x?: T[], ...y: T[],) {}', 0)
+    example('rest-leading', 'function f(...x?: T[], y: T,) {}', 0)
+    example('index-annotation', 'interface A { [x: K, y: V]: ; }', 1)
+    example('index-end', 'interface A { [x: K]: T next }', 1)
     const methods = [
       ['function g()', '{}'], ['async function g()', '{}'], ['function* g()', '{}'],
       ['const g = async function()', '{};'], ['const g = function*()', '{};'],

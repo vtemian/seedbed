@@ -5,6 +5,7 @@ ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser) -> Step
@@ -276,7 +277,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
             p.bump();
         }
         parse_type_parameters(p)?;
-        parse_parameters(p)?;
+        parse_parameters(p, false)?;
         p.expect(EQUALS_GREATER_THAN)?;
         parse_return_type(p)?;
         p.finish(
@@ -400,7 +401,7 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step
 }
 
 #[total]
-fn starts_type(k: usize) -> bool
+pub(super) fn starts_type(k: usize) -> bool
     ensures prediction { (result ≡ true) ↔ predict.TypeCandidate k }
 {
     matches!(
@@ -813,20 +814,12 @@ pub(super) fn is_index_signature(p: &Parser) -> bool
 
 #[total]
 pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { sigs.Index mark p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root mark 182 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.expect(OPEN_BRACKET)?;
-    while !p.at(CLOSE_BRACKET) {
-        let before = p.token.start;
-        parse_parameter(p)?;
-        if !p.eat(COMMA) {
-            break;
-        }
-        p.progress(before)?;
-    }
-    p.expect(CLOSE_BRACKET)?;
+    parse_parameters(p, true)?;
     parse_annotation(p)?;
     member_end(p, mark, INDEX_SIGNATURE)
 }
@@ -872,7 +865,7 @@ fn parse_member(p: &mut Parser) -> Step
         }
     }
     parse_type_parameters(p)?;
-    parse_parameters(p)?;
+    parse_parameters(p, false)?;
     parse_return_annotation(p)?;
     member_end(p, mark, kind)
 }

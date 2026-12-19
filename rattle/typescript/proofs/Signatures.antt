@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget
+from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
@@ -42,3 +42,61 @@ parser-declaration-parse_method-returns-clause-derivation known =
     rule.complete {x = known.borrow-parse_return_annotation.new} {y = known.after-if-at.p}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
          grind with_elements, grind with_elements, grind) (grind) (grind) (grind)
+
+pub parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation :
+    needs.parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation-goal
+parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation known =
+    rule.left-error (grind)
+
+pub parser-declaration-parse_parameters-loop-p-init :
+    needs.parser-declaration-parse_parameters-loop-p-init-goal
+parser-declaration-parse_parameters-loop-p-init known =
+    (grind, grind with_elements, rule.left (grind))
+
+pub parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-derivation :
+    needs.parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-derivation-goal
+parser-declaration-parse_parameters-returns-then-not-parameter_start-clause-derivation known =
+    rule.unexpected known.loop-p.invariant.2 (grind)
+
+pub parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-derivation :
+    needs.parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-derivation-goal
+parser-declaration-parse_parameters-returns-in_err-parse_parameter-clause-derivation known =
+    rule.rejected known.loop-p.invariant.2 (grind with_elements)
+
+pub parser-declaration-parse_parameters-returns-in_err-progress-clause-derivation :
+    needs.parser-declaration-parse_parameters-returns-in_err-progress-clause-derivation-goal
+parser-declaration-parse_parameters-returns-in_err-progress-clause-derivation known =
+    rule.stalled {x = known.borrow-parse_parameter.new} known.loop-p.invariant.2
+        (grind with_elements) (grind) (grind) (grind)
+
+pub parser-declaration-parse_parameters-loop-p-preserved :
+    needs.parser-declaration-parse_parameters-loop-p-preserved-goal
+parser-declaration-parse_parameters-loop-p-preserved known =
+    (grind, grind with_elements,
+     rule.item {x = known.borrow-parse_parameter.new} known.loop-p.invariant.2
+        (grind with_elements) (grind) (grind))
+
+pub parser-declaration-parse_parameters-returns-clause-derivation :
+    needs.parser-declaration-parse_parameters-returns-clause-derivation-goal
+parser-declaration-parse_parameters-returns-clause-derivation known =
+    elim known.after-loop-p.branch [
+      | inl last ↦ rule.final {x = known.after-loop-p.p} known.loop-p.invariant.2
+          (grind with_elements) (grind) (grind)
+      | inr end ↦ rule.stop known.loop-p.invariant.2 (grind) (grind)
+    ]
+
+pub parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation :
+    needs.parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation-goal
+parser-types-parse_index_signature-returns-in_err-parse_parameters-clause-derivation known =
+    rule.list-error (grind)
+
+pub parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-derivation :
+    needs.parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-derivation-goal
+parser-types-parse_index_signature-returns-in_err-parse_annotation-clause-derivation known =
+    rule.type-error {q = known.borrow-parse_parameters.new} (grind) (grind)
+
+pub parser-types-parse_index_signature-returns-clause-derivation :
+    needs.parser-types-parse_index_signature-returns-clause-derivation-goal
+parser-types-parse_index_signature-returns-clause-derivation known =
+    rule.signature {q = known.borrow-parse_parameters.new} {x = known.borrow-parse_annotation.new}
+        (grind) (grind) known.member_end.ensures.transition

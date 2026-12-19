@@ -20,7 +20,7 @@ parse_property_name	pending	-	Computed and literal property name choice
 initializer	pending	-	Optional initializer and assignment expression
 parse_binding	pending	-	Object and array binding elements, defaults and rest
 parse_parameter	pending	-	Parameter modifiers, binding, type and default
-parse_parameters	pending	-	Parenthesized parameter lists and separators
+parse_parameters	composition	derivation=Signatures.Parameters	Individual parameters and their failure conditions
 parse_function	pending	-	Generator, signature, function body and context restoration
 parse_method	composition	derivation=Signatures.Method	Type parameters, parameters, block children, caller flags and kind
 heritage	pending	-	Extends and implements clauses
@@ -78,6 +78,6 @@ parse_tuple_type	pending	-	Named, rest and optional element disambiguation
 parse_mapped	pending	-	Mapped modifiers, remapping and value type
 parse_type_body	pending	-	Braces and member list
 parse_members	pending	-	Signature repetition and progress guard
-parse_index_signature	pending	-	Index parameters, result type and terminator
+parse_index_signature	composition	derivation=Signatures.Index	Parameter and result type bodies, caller selection
 parse_member	pending	-	Call, property, method, index and construct signatures
 member_end	terminal	transition=Grammar.MemberEnd	Significant scan and caller-supplied member mark

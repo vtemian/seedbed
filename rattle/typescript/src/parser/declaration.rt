@@ -425,7 +425,7 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step
 }
 
 #[total]
-pub(super) fn parse_parameter(p: &mut Parser) -> Step
+fn parse_parameter(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 170 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -442,15 +442,26 @@ pub(super) fn parse_parameter(p: &mut Parser) -> Step
 }
 
 #[total]
-pub(super) fn parse_parameters(p: &mut Parser) -> Step
+fn parameter_start(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ sigs.Start k }
+{
+    matches!(k, PRIVATE_IDENTIFIER | AT | DEFAULT_KW | EXPORT_KW | IN_KW)
+        || (starts_type(k) && !matches!(k, OPEN_PAREN | MINUS | QUESTION_QUESTION | FUNCTION_KW))
+}
+
+#[total]
+pub(super) fn parse_parameters(p: &mut Parser, bracket: bool) -> Step
+    ensures derivation { sigs.Parameters bracket p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    p.expect(OPEN_PAREN)?;
-    while !p.at(CLOSE_PAREN) && !p.at(END_OF_FILE) {
+    p.expect(if bracket { OPEN_BRACKET } else { OPEN_PAREN })?;
+    while !matches!(p.kind(), CLOSE_PAREN | CLOSE_BRACKET | END_OF_FILE) {
         let before = p.token.start;
-        if matches!(p.kind(), COLON | SEMICOLON | COMMA) {
-            return Err(p.fail(1138));
+        let k = p.kind();
+        if !parameter_start(k) {
+            let code = if matches!(k, BREAK_KW..=DEFER_KW) { 1390 } else { 1138 };
+            return Err(p.fail(code));
         }
         parse_parameter(p)?;
         if !p.eat(COMMA) {
@@ -458,7 +469,7 @@ pub(super) fn parse_parameters(p: &mut Parser) -> Step
         }
         p.progress(before)?;
     }
-    p.expect(CLOSE_PAREN)
+    p.expect(if bracket { CLOSE_BRACKET } else { CLOSE_PAREN })
 }
 
 #[total]
@@ -508,7 +519,7 @@ pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize, asynchronous
     parse_type_parameters(p)?;
     p.in_async = asynchronous;
     p.generator = generator;
-    parse_parameters(p)?;
+    parse_parameters(p, false)?;
     p.in_async = outer.0;
     p.generator = outer.1;
     parse_return_annotation(p)?;

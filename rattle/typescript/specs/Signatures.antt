@@ -1,8 +1,8 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Semicolon, close
-from Rattle.seedbed_typescript.specs.Types use Annotation
-from Rattle.seedbed_typescript.specs.Statements use Derive, block
-from RattleGenerated.Prelude use Bool, ℕ, true, Ok, Err, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Semicolon, close, Expect, mark, MemberEnd, issue
+from Rattle.seedbed_typescript.specs.Types use Annotation, Separator
+from Rattle.seedbed_typescript.specs.Statements use Derive, block, Root
+from RattleGenerated.Prelude use Bool, ℕ, cond, true, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub context : Bool → Bool → Parser → Parser
 context async gen a = record a { in_async = async; generator = gen }
@@ -10,15 +10,61 @@ context async gen a = record a { in_async = async; generator = gen }
 abbrev pub restore : Parser → Parser → Parser
 restore a b = context a.in_async a.generator b
 
-abbrev pub Parameters : Parser → Parser → Step → Type 0
-Parameters a b r = Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth)
+abbrev pub Start : ℕ → Type 0
+Start k =
+    (9 ≤ k × k ≤ 11) ⊎ (15 ≤ k × k ≤ 16) ⊎ (k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 26) ⊎
+    (k ≡ 30) ⊎ (k ≡ 42) ⊎ (51 ≤ k × k ≤ 52) ⊎ (k ≡ 54) ⊎ (k ≡ 58) ⊎ (k ≡ 60) ⊎
+    (80 ≤ k × k ≤ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 97) ⊎
+    (102 ≤ k × k ≤ 103) ⊎ (105 ≤ k × k ≤ 106) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (k ≡ 114) ⊎
+    (k ≡ 116) ⊎ (119 ≤ k × k ≤ 166)
+
+abbrev pub Stop : ℕ → Type 0
+Stop k = (k ≡ 1) ⊎ (k ≡ 22) ⊎ (k ≡ 24)
+
+abbrev pub Parameter : Parser → Parser → Step → Type 0
+Parameter a b r =
+    Start a.token.kind × Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth × Root (mark a) 170 b)
+
+pub data Prefix (bracket : Bool) (a : Parser) : Parser → Type 0 where
+    left : {b : Parser} → Expect (cond bracket 23 21) a b (Ok tt) → Prefix bracket a b
+    item : {p x b : Parser} → Prefix bracket a p → Parameter p x (Ok tt) →
+        Separator x b → p.token.start < b.token.start → Prefix bracket a b
+
+abbrev pub Unexpected : Parser → Parser → Diagnostic → Type 0
+Unexpected p b e =
+    let keyword = 83 ≤ p.token.kind × p.token.kind ≤ 166 in
+    ¬ (Stop p.token.kind) × ¬ (Start p.token.kind) ×
+    (keyword → Reject 1390 p b e) × (¬ keyword → Reject 1138 p b e)
+
+pub data Parameters (bracket : Bool) (a : Parser) : Parser → Step → Type 0 where
+    left-error : {b : Parser} {e : Diagnostic} → Expect (cond bracket 23 21) a b (Err e) →
+        Parameters bracket a b (Err e)
+    unexpected : {p b : Parser} {e : Diagnostic} → Prefix bracket a p →
+        Unexpected p b e → Parameters bracket a b (Err e)
+    rejected : {p b : Parser} {e : Diagnostic} → Prefix bracket a p →
+        Parameter p b (Err e) → Parameters bracket a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Prefix bracket a p →
+        Parameter p x (Ok tt) → Separator x b → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Parameters bracket a b (Err e)
+    stop : {p b : Parser} {r : Step} → Prefix bracket a p → Stop p.token.kind →
+        Expect (cond bracket 24 22) p b r → Parameters bracket a b r
+    final : {p x b : Parser} {r : Step} → Prefix bracket a p → Parameter p x (Ok tt) →
+        ¬ (x.token.kind ≡ 28) → Expect (cond bracket 24 22) x b r → Parameters bracket a b r
+
+pub data Index (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    list-error : {b : Parser} {e : Diagnostic} → Parameters true a b (Err e) → Index m a b (Err e)
+    type-error : {q b : Parser} {e : Diagnostic} → Parameters true a q (Ok tt) →
+        Annotation false q b (Err e) → Index m a b (Err e)
+    signature : {q x b : Parser} {r : Step} → Parameters true a q (Ok tt) →
+        Annotation false q x (Ok tt) → MemberEnd m 182 x b r → Index m a b r
 
 abbrev pub Generics : Parser → Parser → Step → Type 0
-Generics a b r = Parameters a b r × (¬ (a.token.kind ≡ 30) → b ≡ a × r ≡ Ok tt)
+Generics a b r = Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth) ×
+    (¬ (a.token.kind ≡ 30) → b ≡ a × r ≡ Ok tt)
 
 abbrev pub Header : Bool → Bool → Parser → Parser → Step → Type 0
 Header async gen a x r = (q p : Parser) × Generics a q (Ok tt) ×
-    Parameters (context async gen q) p (Ok tt) × Annotation true (restore a p) x r
+    Parameters false (context async gen q) p (Ok tt) × Annotation true (restore a p) x r
 
 abbrev pub Braced : Bool → Parser → Type 0
 Braced required x = (x.token.kind ≡ 19) ⊎ (required ≡ true)
@@ -30,7 +76,7 @@ pub data Method (m : Mark) (k : ℕ) (async gen required : Bool) (a : Parser) : 
     generic-error : {b : Parser} {e : Diagnostic} → Generics a b (Err e) →
         Method m k async gen required a b (Err e)
     parameter-error : {q b : Parser} {e : Diagnostic} → Generics a q (Ok tt) →
-        Parameters (context async gen q) b (Err e) → Method m k async gen required a b (Err e)
+        Parameters false (context async gen q) b (Err e) → Method m k async gen required a b (Err e)
     return-error : {b : Parser} {e : Diagnostic} → Header async gen a b (Err e) →
         Method m k async gen required a b (Err e)
     block-error : {x b : Parser} {e : Diagnostic} → Header async gen a x (Ok tt) →

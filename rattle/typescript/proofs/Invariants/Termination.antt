@@ -9,6 +9,7 @@ use Rattle.seedbed_typescript.specs.Statements as forms
 from RattleGenerated.Prelude use Ok
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Types as ty
+use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Binary as binary
 from Rattle.seedbed_typescript.specs.Grammar use Frame, mark
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
@@ -109,12 +110,12 @@ parser-declaration-parse_binding = record {
 abbrev pub parser-declaration-parse_parameter-size : MutValue Parser → ℕ
 parser-declaration-parse_parameter-size p = (256 - p.old.depth) * 14 + 3
 
-abbrev pub parser-declaration-parse_parameters-size : MutValue Parser → ℕ
-parser-declaration-parse_parameters-size p = (256 - p.old.depth) * 14 + 4
+abbrev pub parser-declaration-parse_parameters-size : MutValue Parser → Bool → ℕ
+parser-declaration-parse_parameters-size p _ = (256 - p.old.depth) * 14 + 4
 
 abbrev pub parser-declaration-parse_parameters {𝓁} : given.parser-declaration-parse_parameters-given {𝓁, _}
 parser-declaration-parse_parameters = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × sigs.Prefix now.args.bracket now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
@@ -352,7 +353,7 @@ parser-types-type_expression = record {
 }
 
 abbrev pub parser-types-parse_operand-size : MutValue Parser → Bool → ℕ
-parser-types-parse_operand-size p _ = (256 - p.old.depth) * 14 + 9
+parser-types-parse_operand-size p _ = (256 - p.old.depth) * 14 + 10
 
 abbrev pub parser-types-parse_operand {𝓁} : given.parser-types-parse_operand-given {𝓁, _}
 parser-types-parse_operand = record {
@@ -361,7 +362,7 @@ parser-types-parse_operand = record {
 }
 
 abbrev pub parser-types-parse_base-size : MutValue Parser → Mark → ℕ
-parser-types-parse_base-size p _ = (256 - p.old.depth) * 14 + 8
+parser-types-parse_base-size p _ = (256 - p.old.depth) * 14 + 9
 
 abbrev pub parser-types-parse_jsdoc_function-size : MutValue Parser → Mark → ℕ
 parser-types-parse_jsdoc_function-size p _ = (256 - p.old.depth) * 14 + 3
@@ -414,13 +415,13 @@ abbrev pub parser-types-parse_tuple_type-size : MutValue Parser → ℕ
 parser-types-parse_tuple_type-size p = (256 - p.old.depth) * 14 + 2
 
 abbrev pub parser-types-parse_mapped-size : MutValue Parser → Mark → ℕ
-parser-types-parse_mapped-size p _ = (256 - p.old.depth) * 14 + 7
+parser-types-parse_mapped-size p _ = (256 - p.old.depth) * 14 + 8
 
 abbrev pub parser-types-parse_type_body-size : MutValue Parser → ℕ
-parser-types-parse_type_body-size p = (256 - p.old.depth) * 14 + 7
+parser-types-parse_type_body-size p = (256 - p.old.depth) * 14 + 8
 
 abbrev pub parser-types-parse_members-size : MutValue Parser → ℕ
-parser-types-parse_members-size p = (256 - p.old.depth) * 14 + 6
+parser-types-parse_members-size p = (256 - p.old.depth) * 14 + 7
 
 abbrev pub parser-types-parse_members {𝓁} : given.parser-types-parse_members-given {𝓁, _}
 parser-types-parse_members = record {
@@ -429,13 +430,7 @@ parser-types-parse_members = record {
 }
 
 abbrev pub parser-types-parse_index_signature-size : MutValue Parser → Mark → ℕ
-parser-types-parse_index_signature-size p _ = (256 - p.old.depth) * 14 + 4
-
-abbrev pub parser-types-parse_index_signature {𝓁} : given.parser-types-parse_index_signature-given {𝓁, _}
-parser-types-parse_index_signature = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
-  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
-}
+parser-types-parse_index_signature-size p _ = (256 - p.old.depth) * 14 + 5
 
 abbrev pub parser-types-parse_member-size : MutValue Parser → ℕ
-parser-types-parse_member-size p = (256 - p.old.depth) * 14 + 5
+parser-types-parse_member-size p = (256 - p.old.depth) * 14 + 6
