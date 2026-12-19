@@ -14,6 +14,20 @@ inductive Shape (α : Type) where
   | typeReference (name : α) (arguments : Option (Items α))
   | typeParameter (name : α)
   | parameter (name : α) (annotation : Option α)
+  | numericLiteral
+  | regularExpressionLiteral
+  | parenthesizedExpression (value : α)
+  | slashToken
+  | greaterThanGreaterThanToken
+  | equalsGreaterThanToken
+  | binaryExpression (lhs op rhs : α)
+  | propertyAccessExpression (base name : α)
+  | callExpression (base : α) (types : Option (Items α)) (args : Items α)
+  | arrowFunction (types params : Items α) (arrow body : α)
+  | jsxSelfClosingElement (tagName : α) (types : Option (Items α)) (attrs : α)
+  | jsxAttributes (properties : Items α)
+  | jsxAttribute (name value : α)
+  | jsxExpression (value : α)
   deriving Repr
 
 inductive Node where
