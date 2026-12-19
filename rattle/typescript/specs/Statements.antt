@@ -104,15 +104,40 @@ Outcome a b result =
 abbrev pub More : Parser → Type 0
 More p = ¬ (p.token.kind ≡ 20) × ¬ (p.token.kind ≡ 1)
 
+pub data Condition (a : Parser) : Parser → Step → Type 0 where
+    left-error : {b : Parser} {e : Diagnostic} → Expect 21 a b (Err e) → Condition a b (Err e)
+    test-error : {q b : Parser} {e : Diagnostic} → Expect 21 a q (Ok tt) →
+        Sequence true q b (Err e) → Condition a b (Err e)
+    tested : {q u b : Parser} {r : Step} → Expect 21 a q (Ok tt) →
+        Sequence true q u (Ok tt) → Expect 22 u b r → Condition a b r
+
+abbrev pub Flow : ℕ → Type 0
+Flow k = (k ≡ 101) ⊎ (k ≡ 92) ⊎ (k ≡ 117) ⊎ (k ≡ 118)
+
+abbrev pub Header : Parser → Parser → Parser → Type 0
+Header a q u =
+    Skip a q × (a.token.kind ≡ 92 → u ≡ q) × (¬ (a.token.kind ≡ 92) → Condition q u (Ok tt))
+
+abbrev pub Otherwise : Parser → Parser → Type 0
+Otherwise a x = a.token.kind ≡ 101 × x.token.kind ≡ 93
+
+abbrev pub OptionalSemi : Parser → Parser → Type 0
+OptionalSemi a b = (a.token.kind ≡ 27 → Skip a b) × (¬ (a.token.kind ≡ 27) → b ≡ a)
+
+abbrev pub Finish : Mark → ℕ → Parser → Parser → Step → Type 0
+Finish m k a b r = elim r [ | Ok _ ↦ b ≡ close m k a | Err _ ↦ b ≡ a ]
+
 pub data Form : Type 0 where
     statement : Form
     prefix : Form
     block : Form
+    flow : Mark → Form
 
 pub data Derive : Form → Parser → Parser → Step → Type 0 where
     dispatch : {a b : Parser} {r : Step} →
         Outcome a b r →
         (a.token.kind ≡ 19 → a.depth < 256 → Derive block (enter a) (child b r) r) →
+        (Flow a.token.kind → a.depth < 256 → Derive (flow (mark a)) (enter a) (child b r) r) →
         Derive statement a b r
     opening : {a b : Parser} → Expect 19 a b (Ok tt) → Derive prefix a b (Ok tt)
     append : {a b c : Parser} → Derive prefix a b (Ok tt) → More b →
@@ -129,5 +154,28 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         Derive statement b c (Ok tt) → c.token.start ≤ b.token.start → e ≡ issue c.token 1128 →
         Derive block a c (Err e)
 
+    header-error : {m : Mark} {a q b : Parser} {e : Diagnostic} →
+        Skip a q → ¬ (a.token.kind ≡ 92) → Condition q b (Err e) → Derive (flow m) a b (Err e)
+    body-error : {m : Mark} {a q u b : Parser} {e : Diagnostic} →
+        Header a q u → Derive statement u b (Err e) → Derive (flow m) a b (Err e)
+    plain : {m : Mark} {a q u x b : Parser} →
+        Header a q u → Derive statement u x (Ok tt) → ¬ (a.token.kind ≡ 92) →
+        ¬ (Otherwise a x) → b ≡ close m (control a.token.kind) x → Derive (flow m) a b (Ok tt)
+    alternative : {m : Mark} {a q u x y z b : Parser} {r : Step} →
+        Header a q u → Derive statement u x (Ok tt) → Otherwise a x → Skip x y →
+        Derive statement y z r → Finish m 246 z b r → Derive (flow m) a b r
+    while-error : {m : Mark} {a q x b : Parser} {e : Diagnostic} →
+        a.token.kind ≡ 92 → Skip a q → Derive statement q x (Ok tt) →
+        Expect 117 x b (Err e) → Derive (flow m) a b (Err e)
+    condition-error : {m : Mark} {a q x y b : Parser} {e : Diagnostic} →
+        a.token.kind ≡ 92 → Skip a q → Derive statement q x (Ok tt) →
+        Expect 117 x y (Ok tt) → Condition y b (Err e) → Derive (flow m) a b (Err e)
+    post-test : {m : Mark} {a q x y z u b : Parser} →
+        a.token.kind ≡ 92 → Skip a q → Derive statement q x (Ok tt) →
+        Expect 117 x y (Ok tt) → Condition y z (Ok tt) → OptionalSemi z u →
+        b ≡ close m 247 u → Derive (flow m) a b (Ok tt)
+
 abbrev pub Nested : Parser → Parser → Step → Type 0
-Nested a b r = a.token.kind ≡ 19 → a.depth < 256 → Derive block (enter a) (child b r) r
+Nested a b r =
+    (a.token.kind ≡ 19 → a.depth < 256 → Derive block (enter a) (child b r) r) ×
+    (Flow a.token.kind → a.depth < 256 → Derive (flow (mark a)) (enter a) (child b r) r)

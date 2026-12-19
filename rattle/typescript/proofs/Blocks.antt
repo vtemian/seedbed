@@ -11,7 +11,7 @@ parser-statement-parse_block-loop-p-init known =
 pub parser-statement-parse_block-loop-p-preserved : needs.parser-statement-parse_block-loop-p-preserved-goal
 parser-statement-parse_block-loop-p-preserved known =
     (grind, grind with_elements, rules.append known.loop-p.invariant.2 (grind)
-        (rules.dispatch (grind with_elements) (grind)) (grind))
+        (rules.dispatch (grind with_elements) (grind) (grind)) (grind))
 
 pub parser-statement-parse_block-returns-clause-derivation :
     needs.parser-statement-parse_block-returns-clause-derivation-goal
@@ -26,12 +26,12 @@ parser-statement-parse_block-returns-in_err-expect-clause-derivation known =
 pub parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation :
     needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation-goal
 parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation known =
-    rules.rejected known.loop-p.invariant.2 (grind) (rules.dispatch (grind with_elements) (grind))
+    rules.rejected known.loop-p.invariant.2 (grind) (rules.dispatch (grind with_elements) (grind) (grind))
 
 pub parser-statement-parse_block-returns-in_err-progress-clause-derivation :
     needs.parser-statement-parse_block-returns-in_err-progress-clause-derivation-goal
 parser-statement-parse_block-returns-in_err-progress-clause-derivation known =
-    rules.stalled known.loop-p.invariant.2 (grind) (rules.dispatch (grind with_elements) (grind))
+    rules.stalled known.loop-p.invariant.2 (grind) (rules.dispatch (grind with_elements) (grind) (grind))
         (grind) (grind)
 
 pub parser-statement-parse_block-returns-in_err-expect-2-clause-derivation :

@@ -188,6 +188,7 @@ pub(super) fn parse_variable(p: &mut Parser) -> Step
 
 #[total]
 fn condition(p: &mut Parser) -> Step
+    ensures derivation { forms.Condition p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -198,6 +199,7 @@ fn condition(p: &mut Parser) -> Step
 
 #[total]
 fn parse_control(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { forms.Derive (forms.flow mark) p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (forms.control p.old.token.kind) p.new }
