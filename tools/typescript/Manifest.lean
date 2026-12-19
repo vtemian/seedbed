@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Obligations
 import Spec.TypeScript.Grammar
+import Spec.TypeScript.Lexical.Projection
 open Spec.TypeScript Spec.TypeScript.Initial
 
 def modesText : Modes → String
@@ -7,20 +8,10 @@ def modesText : Modes → String
   | .ts => "ts"
   | .tsx => "tsx"
 
-open Lean in
-private def labels (name : Name) : Elab.Tactic.TacticM Unit := do
-  let info ← getConstInfoInduct name
-  Elab.Tactic.closeMainGoal `labels (toExpr (info.ctors.map (·.getString!)))
-
-def goals : List String := by run_tac labels ``Goal
-def tokens : List String := by run_tac labels ``TokenKind
-
 def ruleName (rule : Rule) : String := catalogue.2[rule.ctorIdx]'(by cases rule <;> decide)
 
 def terminal (goal : Goal) (kind : TokenKind) : String :=
-  let g := goals[goal.ctorIdx]'(by cases goal <;> decide)
-  let k := tokens[kind.ctorIdx]'(by cases kind <;> decide)
-  s!"{g}.{k}"
+  s!"{goal.name}.{kind.name}"
 
 structure EntryInfo where
   labels : List String := []

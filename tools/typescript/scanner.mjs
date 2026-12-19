@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { ts } from './oracle.mjs'
+import { sourceView } from './source.mjs'
 
 const k = ts.SyntaxKind
 const tokens = {
@@ -73,4 +74,40 @@ export function scannerOracle(file, view) {
     return [tokens[kind], offset(start), offset(s.getTokenEnd()), line,
       leading(raw, offset, pos, start)].join('\t')
   }
+}
+
+export function compareTrace(file, trace) {
+  assert.equal(file.parseDiagnostics.length, 0, 'Cannot compare a recovered tree')
+  assert.ok(Array.isArray(trace), 'Missing scanner trace')
+  const view = sourceView(file)
+  const scan = scannerOracle(file, view)
+  let pos = 0
+  let index = 0
+  let eof = false
+
+  function visit(node) {
+    if (!ts.isToken(node)) {
+      for (const child of node.getChildren(file)) visit(child)
+      return
+    }
+    const label = `${file.fileName} token ${index} at byte ${pos}`
+    assert.ok(!eof, `Unexpected leaf after EOF in ${label}`)
+    const row = trace[index++]
+    assert.ok(Array.isArray(row) && row.length === 2, `Missing or malformed trace entry in ${label}`)
+    const [goal, expected] = row
+    assert.equal(view.offset(node.getFullStart()), pos, `Full start of ${label}`)
+    const actual = scan(pos, goal)
+    assert.equal(actual, expected, `${label} with goal ${goal}`)
+    const [kind, start, end] = actual.split('\t')
+    const leaf = node.kind === k.Identifier ? ts.stringToToken(node.text) ?? k.Identifier : node.kind
+    assert.equal(kind, tokens[leaf], `Leaf kind of ${label}`)
+    assert.deepEqual([Number(start), Number(end)], view.span(node), `Leaf range of ${label}`)
+    pos = Number(end)
+    eof = node.kind === k.EndOfFileToken
+  }
+
+  visit(file)
+  assert.ok(eof, 'Missing EOF leaf')
+  assert.equal(pos, view.offset(file.text.length), 'Trace ends before source')
+  assert.equal(trace.length, index, 'Trace token count')
 }

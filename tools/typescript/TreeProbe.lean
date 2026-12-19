@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Spec.TypeScript.Fuel
+import Spec.TypeScript.Lexical.Projection
 import Spec.TypeScript.Projection
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Initial
@@ -40,13 +41,13 @@ def parseJson (src : Source) (mode : Mode) : IO Json := do
   match parseFile src mode with
   | .hit tree _ trace =>
     let value ← treeJson src ((src.length + 1) * 20) tree
-    return .mkObj [("tree", value), ("marks", toJson (trace.marks.map markJson))]
+    let tokens := trace.tokens.map fun t => (t.goal.name, t.row)
+    return .mkObj [("tree", value), ("marks", toJson (trace.marks.map markJson)),
+      ("trace", toJson tokens)]
   | .fail (.syntaxError pos) => return errorJson "syntaxError" pos
   | .fail (.lexical d) =>
     match d.kind with
-    | .unterminatedComment => return errorJson "unterminatedComment" d.offset
-    | .unterminatedRegex => return errorJson "unterminatedRegex" d.offset
-    | .unexpectedByte => return errorJson "unexpectedByte" d.offset
+    | .unterminatedComment | .unterminatedRegex | .unexpectedByte => return errorJson d.kind.name d.offset
     | .invalidPosition => throw (IO.userError "Invalid scanner position")
   | .fail _ => throw (IO.userError "Unexpected internal parser failure")
 

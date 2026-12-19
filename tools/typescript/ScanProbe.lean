@@ -1,18 +1,6 @@
-import Lean.Elab.Tactic.Basic
+import Spec.TypeScript.Lexical.Projection
 import Spec.TypeScript.Lexical.Scan
 open Spec.TypeScript
-
-open Lean in
-private def enumLabels (decl : Name) : Elab.Tactic.TacticM Unit := do
-  let info ← getConstInfoInduct decl
-  Elab.Tactic.closeMainGoal `enumLabels (toExpr (info.ctors.map (·.getString!)))
-
-def tokenNames : List String := by run_tac enumLabels ``TokenKind
-def diagnosticNames : List String := by run_tac enumLabels ``DiagnosticKind
-
-def tokenName (kind : TokenKind) : String := tokenNames[kind.ctorIdx]'(by cases kind <;> decide)
-def diagnosticName (kind : DiagnosticKind) : String :=
-  diagnosticNames[kind.ctorIdx]'(by cases kind <;> decide)
 
 def parseMode : String → Option Mode
   | "ts" => some .ts
@@ -29,20 +17,6 @@ def parseGoal : String → Option Goal
 def decimal (field : String) : Option Nat := do
   guard (field.all Char.isDigit)
   field.toNat?
-
-def triviaText (a : Trivia) : String :=
-  let loc := s!"@{a.span.start}:{a.span.stop}"
-  match a.kind with
-  | .space => "space" ++ loc
-  | .lineTerminator => "lineTerminator" ++ loc
-  | .lineComment => "lineComment" ++ loc
-  | .blockComment b => s!"blockComment{loc}:{b.toNat}"
-
-def resultText : ScanResult → String
-  | .error d => s!"error\t{diagnosticName d.kind}\t{d.offset}"
-  | .ok t =>
-    let trivia := String.intercalate "," (t.leading.map triviaText)
-    s!"{tokenName t.kind}\t{t.span.start}\t{t.span.stop}\t{t.precedingLineBreak.toNat}\t{trivia}"
 
 def positionAndBytes (fields : List String) : IO (Nat × Source) := do
   let some (pos :: src) := fields.mapM decimal
@@ -62,7 +36,7 @@ def scanQuery (fields : List String) : IO String := do
   let some mode := parseMode dialect | throw (IO.userError s!"Unknown mode {dialect}")
   let some goal := parseGoal tag | throw (IO.userError s!"Unknown lexical goal {tag}")
   let (pos, src) ← positionAndBytes rest
-  return resultText (Initial.scan src pos goal mode)
+  return (Initial.scan src pos goal mode).row
 
 def main (args : List String) : IO Unit := do
   let query ← match args with
