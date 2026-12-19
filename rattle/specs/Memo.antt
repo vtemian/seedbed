@@ -9,6 +9,13 @@ from native.Bool use ltb
 from std.Bool use cond
 from native.List use set, get_or, get_elem?, get_elem?-eq-none, length, length-replicate, replicate
 from std.Path use subst
+from Prim.Native.Nat use min, suc, zero
+from native.List use
+    get_or-append, get_or-append_right, get_or-eq_default,
+    get_or-replicate, get_or-set-ne, get_or-set_same, length-append, length-set
+from std.List use List
+from std.Logic use ◌≢◌
+from std.Path use sym, ◌∙◌
 
 abbrev pub index : Rule → ℕ
 index Primary = 0
@@ -139,3 +146,230 @@ Writes a b p r e =
         (x ≡ 0 →
           (length t.extra < 4294967295 → u ≡ spill (reserve t p) (length t.extra) i slot) ×
           (4294967295 ≤ length t.extra → u ≡ t))))
+
+abbrev used : List Row → ℕ
+used [] = 0
+used (r ∷ rs) = min 1 r.extra + used rs
+
+usage_le : (rs : List Row) → used rs ≤ length rs
+usage_le [] = grind
+usage_le (r ∷ rs) = grind only (usage_le rs)
+
+usage_set : (rs : List Row) (p : ℕ) (r : Row) → p < length rs
+    → used (set rs p r) + min 1 (get_or rs p empty_row).extra ≡ used rs + min 1 r.extra
+usage_set [] _ _ h = absurd (grind only h)
+usage_set (_ ∷ rs) zero r h = grind
+usage_set (_ ∷ rs) (suc p) r h = grind only (usage_set rs p r (grind only h))
+
+usage_empty : (n : ℕ) → used (replicate n empty_row) ≡ 0
+unfolding replicate
+usage_empty zero = refl
+usage_empty (suc n) = grind only (usage_empty n)
+
+pub record Valid (t : Table) : Type 0 where
+    pub size : length t.rows ≤ 4294967295
+    pub count : length t.extra ≡ used t.rows
+    pub bounds : (p : ℕ) → p < length t.rows → (row t p).extra ≤ length t.extra
+    pub unique : (p q : ℕ) → p < length t.rows → q < length t.rows
+        → 0 < (row t p).extra → (row t p).extra ≡ (row t q).extra → p ≡ q
+    pub inline_width : (p : ℕ) → p < length t.rows → length (row t p).slots ≡ 2
+    pub extra_width : (j : ℕ) → j < length t.extra → length (get_or t.extra j blank).slots ≡ 12
+
+pub initial_valid : (n : ℕ) (t : Table) → n ≤ 4294967295 → Initial n t → Valid t
+initial_valid n t small init =
+    let size : length t.rows ≡ n = grind only (init.0, length-replicate n empty_row) in
+    let at : (p : ℕ) → p < length t.rows → row t p ≡ empty_row =
+          λ p inside. grind only (init.0, get_or-replicate empty_row empty_row {i = p} n
+            (grind only (size, inside))) in
+    record {
+        size = grind only (small, size);
+        count = grind only (init.0, init.1, usage_empty n);
+        bounds = λ p inside. grind only (at p inside);
+        unique = λ p q inside _ pos _. absurd (grind only (at p inside, pos));
+        inline_width = λ p inside. grind only (at p inside, length-replicate 2 empty_slot);
+        extra_width = λ j inside. absurd (grind only (init.1, inside))
+    }
+
+pub room : (t : Table) (p : ℕ) → Valid t → p < length t.rows → (row t p).extra ≡ 0
+    → length t.extra < 4294967295
+room t p valid inside vacant =
+    let placed = record (row t p) { extra = 1 } in
+    grind only (valid.count, valid.size, vacant, usage_set t.rows p placed inside,
+        usage_le (set t.rows p placed), length-set t.rows p placed)
+
+abbrev lookup : Table → ℕ → ℕ → Slot
+lookup t p i =
+    let cur = row t p in
+    cond (ltb i 2) (get_or cur.slots i empty_slot)
+        (cond (ltb 0 cur.extra) (get_or (get_or t.extra (cur.extra - 1) blank).slots (i - 2) empty_slot)
+            empty_slot)
+
+pub record Updated (t u : Table) (p i : ℕ) (slot : Slot) : Type 0 where
+    pub valid : Valid u
+    pub size : length u.rows ≡ length t.rows
+    pub set_at : lookup u p i ≡ slot
+    pub other : (q j : ℕ) → q < length t.rows → (p ≢ q ⊎ i ≢ j)
+        → lookup u q j ≡ lookup t q j
+
+direct_update : (t : Table) (p i : ℕ) (slot : Slot) → Valid t → p < length t.rows → i < 2
+    → Updated t (direct t p i slot) p i slot
+direct_update t p i slot v inside inline =
+    let old = row t p in
+    let new = record old { slots = set old.slots i slot } in
+    let u = direct t p i slot in
+    let same : (q : ℕ) → (row u q).extra ≡ (row t q).extra =
+          λ q. grind (get_or-set_same t.rows p new empty_row inside,
+              get_or-set-ne t.rows p q new empty_row) in
+    let size = length-set t.rows p new in
+    let width = v.inline_width p inside in
+    record {
+        valid = record {
+            size = grind only (size, v.size);
+            count = grind only (usage_set t.rows p new inside, v.count);
+            bounds = λ q h. grind only (same q, v.bounds q (grind only (size, h)));
+            unique = λ q r h k nz eq. v.unique q r (grind only (size, h)) (grind only (size, k))
+                (grind only (nz, same q)) (grind only (eq, same q, same r));
+            inline_width = λ q h. grind (v.inline_width q (grind only (size, h)), width,
+                get_or-set_same t.rows p new empty_row inside,
+                get_or-set-ne t.rows p q new empty_row, length-set old.slots i slot);
+            extra_width = v.extra_width
+        };
+        size = size;
+        set_at = grind only (inline, get_or-set_same t.rows p new empty_row inside,
+            get_or-set_same old.slots i slot empty_slot (grind only (inline, width)));
+        other = λ q j h diff. grind (get_or-set_same t.rows p new empty_row inside,
+            get_or-set-ne t.rows p q new empty_row, get_or-set-ne old.slots i j slot empty_slot)
+    }
+
+spill_update : (t : Table) (p i : ℕ) (slot : Slot) → Valid t → p < length t.rows
+    → 2 ≤ i → i < 14 → 0 < (row t p).extra
+    → Updated t (spill t ((row t p).extra - 1) i slot) p i slot
+spill_update t p i slot v inside spillover bound assigned =
+    let k = (row t p).extra - 1 in
+    let old = get_or t.extra k blank in
+    let new = record old { slots = set old.slots (i - 2) slot } in
+    let u = spill t k i slot in
+    let k_in : k < length t.extra = grind only (assigned, v.bounds p inside) in
+    let width = v.extra_width k k_in in
+    let here = get_or-set_same t.extra k new blank k_in in
+    let size = length-set t.extra k new in
+    record {
+        valid = record {
+            size = v.size;
+            count = size ∙ v.count;
+            bounds = λ q h. grind only (size, v.bounds q h);
+            unique = v.unique;
+            inline_width = v.inline_width;
+            extra_width = λ j h. grind (v.extra_width j (grind only (size, h)), width, here,
+                get_or-set-ne t.extra k j new blank, length-set old.slots (i - 2) slot)
+        };
+        size = refl;
+        set_at = grind only (spillover, assigned, here,
+            get_or-set_same old.slots (i - 2) slot empty_slot (grind only (width, spillover, bound)));
+        other = λ q j h diff.
+            let equal = v.unique p q inside h assigned in
+            grind (equal, here, get_or-set-ne t.extra k ((row t q).extra - 1) new blank,
+                get_or-set-ne old.slots (i - 2) (j - 2) slot empty_slot)
+    }
+
+reserve_valid : (t : Table) (p : ℕ) → Valid t → p < length t.rows → (row t p).extra ≡ 0
+    → Valid (reserve t p)
+reserve_valid t p v inside vacant =
+    let l = length t.extra in
+    let u = reserve t p in
+    let new = record (row t p) { extra = l + 1 } in
+    let size = length-set t.rows p new in
+    let more = length-append t.extra [ blank ] in
+    let here = get_or-set_same t.rows p new empty_row inside in
+    let unchanged : (q : ℕ) → p ≢ q → row u q ≡ row t q =
+          λ q. get_or-set-ne t.rows p q new empty_row in
+    record {
+        size = grind only (size, v.size);
+        count = grind only (more, usage_set t.rows p new inside, vacant, v.count);
+        bounds = λ q h. grind (here, more, unchanged q, v.bounds q (grind only (size, h)));
+        unique = λ q r h k nz eq.
+            let iq : q < length t.rows = grind only (h, size) in
+            let ir : r < length t.rows = grind only (k, size) in
+            grind (here, unchanged q, unchanged r, v.bounds q iq, v.bounds r ir, v.unique q r iq ir);
+        inline_width = λ q h. grind (here, unchanged q, v.inline_width p inside,
+            v.inline_width q (grind only (size, h)));
+        extra_width = λ j h. grind (more, length-replicate 12 empty_slot,
+            v.extra_width j, get_or-append t.extra [ blank ] blank j,
+            get_or-append_right t.extra [ blank ] blank j)
+    }
+
+reserve_same : (t : Table) (p : ℕ) → Valid t → p < length t.rows → (row t p).extra ≡ 0
+    → (q j : ℕ) → q < length t.rows → lookup (reserve t p) q j ≡ lookup t q j
+reserve_same t p v inside vacant q j h =
+    let l = length t.extra in
+    let new = record (row t p) { extra = l + 1 } in
+    let here = get_or-set_same t.rows p new empty_row inside in
+    let appended = get_or-append_right t.extra [ blank ] blank l (grind) in
+    grind (here, appended, v.bounds q h, get_or-set-ne t.rows p q new empty_row,
+        get_or-append t.extra [ blank ] blank ((row t q).extra - 1),
+        get_or-replicate empty_slot empty_slot {i = j - 2} 12,
+        get_or-eq_default blank.slots empty_slot {n = j - 2}, length-replicate 12 empty_slot)
+
+fresh_update : (t : Table) (p i : ℕ) (slot : Slot) → Valid t → p < length t.rows
+    → 2 ≤ i → i < 14 → (row t p).extra ≡ 0
+    → Updated t (spill (reserve t p) (length t.extra) i slot) p i slot
+fresh_update t p i slot v inside spillover bound vacant =
+    let l = length t.extra in
+    let u = reserve t p in
+    let new = record (row t p) { extra = l + 1 } in
+    let here = get_or-set_same t.rows p new empty_row inside in
+    let size = length-set t.rows p new in
+    let z : (row u p).extra - 1 ≡ l = grind only here in
+    let moved = spill_update u p i slot (reserve_valid t p v inside vacant)
+          (grind only (inside, size)) spillover bound (grind only here) in
+    subst (λ k. Updated t (spill u k i slot) p i slot) z (record {
+        valid = moved.valid;
+        size = moved.size ∙ size;
+        set_at = moved.set_at;
+        other = λ q j h diff. moved.other q j (grind only (size, h)) diff ∙ reserve_same t p v inside vacant q j h
+    })
+
+index_bound : (r : Rule) → index r < 14
+index_bound Primary = grind
+index_bound Expression = grind
+index_bound Disjunction = grind
+index_bound BitwiseOr = grind
+index_bound Strings = grind
+index_bound SimpleStmt = grind
+index_bound StarExpression = grind
+index_bound StarTarget = grind
+index_bound TargetWithStarAtom = grind
+index_bound TPrimary = grind
+index_bound DelTarget = grind
+index_bound DottedName = grind
+index_bound ClosedPattern = grind
+index_bound Attr = grind
+
+pub updated : (a b : Parser) (p : ℕ) (r : Rule) (e : Memo)
+    → Valid a.memo → p < length a.memo.rows → Writes a b p r e
+    → Updated a.memo b.memo p (index r) (encode e)
+updated a b p r e valid inside write =
+    let t = a.memo in
+    let i = index r in
+    let at : Table → Type 0 = λ u. Updated t u p i (encode e) in
+    let change = write.3 inside in
+    let which : i < 2 ⊎ 2 ≤ i = grind in
+    elim which [
+      | inl inline ↦ subst at (sym (change.0 inline)) (direct_update t p i _ valid inside inline)
+      | inr spillover ↦
+          let effect = change.1 spillover in
+          let used_or_free : 0 < (row t p).extra ⊎ (row t p).extra ≡ 0 = grind in
+          elim used_or_free [
+            | inl assigned ↦ subst at (sym (effect.0 assigned))
+                (spill_update t p i _ valid inside spillover (index_bound r) assigned)
+            | inr vacant ↦ subst at (sym ((effect.1 vacant).0 (room t p valid inside vacant)))
+                (fresh_update t p i _ valid inside spillover (index_bound r) vacant)
+          ]
+    ]
+
+pub no_panic : (t : Table) (p : ℕ) → Valid t
+    → ¬ ((length t.extra < (row t p).extra) ⊎ (4294967295 < length t.extra))
+no_panic t p valid =
+    let bound : (row t p).extra ≤ length t.extra =
+          grind (valid.bounds p, get_or-eq_default t.rows empty_row {n = p}) in
+    λ panic. grind only (valid.count, valid.size, usage_le t.rows, bound, panic)

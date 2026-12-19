@@ -139,6 +139,14 @@ table leave it unchanged. The two inline slots live in each token row.
 The other twelve share a separate row allocated on the first write.
 An exhausted row number leaves the table unchanged.
 
+`Memo.Valid` ties the number of extra rows to the number of nonzero
+references. It also checks the row count, reference bounds, uniqueness
+and both slot widths. `initial_valid` establishes this invariant for a
+fresh table of at most 4,294,967,295 rows. `room` proves that a row with
+no extra reference can acquire one. `updated` proves that an in-range
+write preserves the invariant. `no_panic` excludes both panic conditions
+for every valid table. Rattle's stack and heap limits still apply.
+
 `Tree::push` is total under Rattle's allocation model. When the old
 node count fits in 32 bits it returns that count as the node ID and
 appends exactly the supplied node, preserving every other field. A count
