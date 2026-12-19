@@ -1,0 +1,232 @@
+use super::*;
+use crate::ascii::{byte_at, is_part};
+use crate::name::decode;
+
+pub(super) fn parse_regex(p: &mut Parser) -> Step {
+    let start = p.token.start;
+    let s = p.source;
+    let mut i = start + 1;
+    let mut set = false;
+    let mut escaped = false;
+    while i < s.len() && line(s, i) == 0 {
+        let b = s[i];
+        i += 1;
+        if escaped {
+            escaped = false;
+        } else if b == b'\\' {
+            escaped = true;
+        } else if b == b'[' {
+            set = true;
+        } else if b == b']' {
+            set = false;
+        } else if b == b'/' && !set {
+            while i < s.len() && (is_part(s[i]) || s[i] >= 128) {
+                i += decode(s, i).1;
+            }
+            p.token = Token::new(REGULAR_EXPRESSION_LITERAL, start, i);
+            p.leaf();
+            return Ok(());
+        }
+    }
+    Err(p.fail(1161))
+}
+
+fn template_token(p: &mut Parser, tagged: bool) {
+    if tagged && matches!(p.token.code, 1125 | 1198 | 1199 | 1487 | 1488) {
+        p.token.code = 0;
+    }
+    p.leaf();
+}
+
+pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step {
+    let mark = p.mark();
+    let simple = p.at(NO_SUBSTITUTION_TEMPLATE_LITERAL);
+    template_token(p, tagged);
+    if simple {
+        return Ok(());
+    }
+    loop {
+        let span = p.mark();
+        parse_sequence(p)?;
+        if !p.at(CLOSE_BRACE) {
+            return Err(p.fail(1005));
+        }
+        p.rescan_template();
+        let tail = p.at(TEMPLATE_TAIL);
+        template_token(p, tagged);
+        p.finish(span, TEMPLATE_SPAN);
+        if tail {
+            break;
+        }
+    }
+    p.finish(mark, TEMPLATE_EXPRESSION);
+    Ok(())
+}
+
+fn jsx_ident(p: &mut Parser) -> Step {
+    if !is_name(p.kind()) {
+        return Err(p.fail(1003));
+    }
+    let mut i = p.token.end;
+    while i < p.source.len() && (p.source[i] == b'-' || is_part(p.source[i])) {
+        i += 1;
+    }
+    p.token.end = i;
+    p.ident()
+}
+
+fn tag_name(p: &mut Parser, tag: bool) -> Step {
+    let m = p.mark();
+    if tag && p.at(THIS_KW) {
+        p.leaf();
+    } else {
+        jsx_ident(p)?;
+    }
+    if p.eat(COLON) {
+        jsx_ident(p)?;
+        p.finish(m, JSX_NAMESPACED_NAME);
+    } else if tag {
+        while p.eat(DOT) {
+            jsx_ident(p)?;
+            p.finish(m, PROPERTY_ACCESS_EXPRESSION);
+        }
+    }
+    Ok(())
+}
+
+fn jsx_expression(p: &mut Parser) -> Step {
+    let m = p.mark();
+    p.expect(OPEN_BRACE)?;
+    if !p.at(CLOSE_BRACE) {
+        p.take(DOT_DOT_DOT);
+        parse_sequence(p)?;
+    }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(m, JSX_EXPRESSION);
+    Ok(())
+}
+
+fn attributes(p: &mut Parser) -> Step {
+    let mut m = p.mark();
+    if p.at(SLASH) || p.at(GREATER_THAN) {
+        m.start = p.end;
+    }
+    while !matches!(p.kind(), SLASH | GREATER_THAN | END_OF_FILE) {
+        let item = p.mark();
+        if p.eat(OPEN_BRACE) {
+            p.expect(DOT_DOT_DOT)?;
+            parse_expr(p)?;
+            p.expect(CLOSE_BRACE)?;
+            p.finish(item, JSX_SPREAD_ATTRIBUTE);
+        } else {
+            tag_name(p, false)?;
+            if p.eat(EQUALS) {
+                if p.at(OPEN_BRACE) {
+                    jsx_expression(p)?;
+                } else if p.at(LESS_THAN) {
+                    parse_jsx(p)?;
+                } else if !p.take(STRING_LITERAL) {
+                    return Err(p.fail(1145));
+                }
+            }
+            p.finish(item, JSX_ATTRIBUTE);
+        }
+    }
+    p.finish(m, JSX_ATTRIBUTES);
+    Ok(())
+}
+
+fn children(p: &mut Parser, name: usize, fragment: bool) -> Step {
+    loop {
+        let start = p.end;
+        if start >= p.source.len() {
+            return Err(Diagnostic {
+                code: if fragment { 17014 } else { 17008 },
+                offset: name,
+            });
+        }
+        if p.source[start] == b'<' {
+            if byte_at(p.source, start + 1) == b'/' {
+                return Ok(());
+            }
+            parse_jsx(p)?;
+        } else if p.source[start] == b'{' {
+            jsx_expression(p)?;
+        } else {
+            let mut end = start;
+            while end < p.source.len() && !matches!(p.source[end], b'{' | b'<') {
+                if matches!(p.source[end], b'>' | b'}') {
+                    return Err(Diagnostic {
+                        code: 1382,
+                        offset: end,
+                    });
+                }
+                end += 1;
+            }
+            let mut text = p.mark();
+            if text.start > end {
+                text.start = end;
+            }
+            p.reset(end);
+            p.finish(text, JSX_TEXT);
+        }
+    }
+}
+
+pub(super) fn parse_jsx(p: &mut Parser) -> Step {
+    p.enter()?;
+    let mark = p.mark();
+    p.expect(LESS_THAN)?;
+    let name = p.token.start;
+    let fragment = p.at(GREATER_THAN);
+    let mut name_end = name;
+    if !fragment {
+        tag_name(p, true)?;
+        name_end = p.end;
+        if p.at(LESS_THAN) {
+            parse_type_arguments(p)?;
+        }
+        attributes(p)?;
+        if p.eat(SLASH) {
+            p.expect(GREATER_THAN)?;
+            p.finish(mark, JSX_SELF_CLOSING_ELEMENT);
+            p.leave();
+            return Ok(());
+        }
+    }
+    p.expect(GREATER_THAN)?;
+    p.finish(
+        mark,
+        if fragment {
+            JSX_OPENING_FRAGMENT
+        } else {
+            JSX_OPENING_ELEMENT
+        },
+    );
+    children(p, name, fragment)?;
+    let close = p.mark();
+    p.expect(LESS_THAN)?;
+    p.expect(SLASH)?;
+    if !fragment {
+        let start = p.token.start;
+        tag_name(p, true)?;
+        if p.source.get(name..name_end) != p.source.get(start..p.end) {
+            return Err(Diagnostic {
+                code: 17002,
+                offset: start,
+            });
+        }
+    }
+    p.expect(GREATER_THAN)?;
+    p.finish(
+        close,
+        if fragment {
+            JSX_CLOSING_FRAGMENT
+        } else {
+            JSX_CLOSING_ELEMENT
+        },
+    );
+    p.finish(mark, if fragment { JSX_FRAGMENT } else { JSX_ELEMENT });
+    p.leave();
+    Ok(())
+}

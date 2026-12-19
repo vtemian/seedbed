@@ -1,0 +1,464 @@
+use super::*;
+
+pub(super) fn parse_statement(p: &mut Parser) -> Step {
+    p.enter()?;
+    let mark = p.mark();
+    match p.kind() {
+        OPEN_BRACE => parse_block(p)?,
+        SEMICOLON => {
+            p.bump();
+            p.finish(mark, EMPTY_STATEMENT);
+        }
+        IF_KW | WHILE_KW | WITH_KW | DO_KW => parse_control(p, mark)?,
+        FOR_KW => parse_for(p, mark)?,
+        SWITCH_KW => parse_switch(p, mark)?,
+        TRY_KW => parse_try(p, mark)?,
+        BREAK_KW | CONTINUE_KW | RETURN_KW | THROW_KW | DEBUGGER_KW => parse_jump(p, mark)?,
+        IMPORT_KW if p.nth(1) == END_OF_FILE => return Err(p.fail(1128)),
+        IMPORT_KW if !matches!(p.nth(1), OPEN_PAREN | DOT | LESS_THAN) => parse_import(p, mark)?,
+        CONST_KW if p.nth(1) == ENUM_KW => parse_declaration(p)?,
+        VAR_KW | CONST_KW | LET_KW | USING_KW | AWAIT_KW if starts_variables(p) => {
+            parse_variables(p)?;
+            p.semi()?;
+            p.finish(mark, VARIABLE_STATEMENT);
+        }
+        EXPORT_KW | CLASS_KW | FUNCTION_KW | ENUM_KW | AT => parse_declaration(p)?,
+        ASYNC_KW | ABSTRACT_KW | DECLARE_KW | TYPE_KW | INTERFACE_KW | MODULE_KW | NAMESPACE_KW
+        | GLOBAL_KW
+            if starts_declaration(p) =>
+        {
+            parse_declaration(p)?
+        }
+        DOT_DOT_DOT | CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET | ELSE_KW | FINALLY_KW
+        | CATCH_KW | CASE_KW | DEFAULT_KW => return Err(p.fail(1128)),
+        k if is_name(k) && p.nth(1) == COLON => {
+            p.ident()?;
+            p.bump();
+            parse_statement(p)?;
+            p.finish(mark, LABELED_STATEMENT);
+        }
+        _ => {
+            parse_sequence(p)?;
+            p.semi()?;
+            p.finish(mark, EXPRESSION_STATEMENT);
+        }
+    }
+    p.leave();
+    Ok(())
+}
+
+fn starts_declaration(p: &mut Parser) -> bool {
+    let save = p.save();
+    let kind = p.kind();
+    p.bump();
+    let result = !p.line
+        && match kind {
+            ASYNC_KW => p.at(FUNCTION_KW),
+            ABSTRACT_KW => p.at(CLASS_KW),
+            MODULE_KW => is_name(p.kind()) || p.at(STRING_LITERAL),
+            GLOBAL_KW => p.at(OPEN_BRACE),
+            INTERFACE_KW => is_name(p.kind()) || p.at(OPEN_BRACE),
+            _ => is_name(p.kind()),
+        };
+    p.restore(save);
+    result
+}
+
+pub(super) fn parse_block(p: &mut Parser) -> Step {
+    let mark = p.mark();
+    p.expect(OPEN_BRACE)?;
+    while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        parse_statement(p)?;
+    }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(mark, BLOCK);
+    Ok(())
+}
+
+fn starts_variables(p: &mut Parser) -> bool {
+    if p.at(LET_KW) {
+        return is_name(p.nth(1)) || matches!(p.nth(1), OPEN_BRACE | OPEN_BRACKET);
+    }
+    if !matches!(p.kind(), AWAIT_KW | USING_KW) {
+        return matches!(p.kind(), CONST_KW | VAR_KW);
+    }
+    let save = p.save();
+    let using = !p.eat(AWAIT_KW) || !p.line;
+    let result = using
+        && p.eat(USING_KW)
+        && !p.line
+        && (p.at(OPEN_BRACE)
+            || is_name(p.kind()) && (!p.no_in || !p.at(OF_KW) || p.nth(1) == EQUALS));
+    p.restore(save);
+    result
+}
+
+pub(super) fn parse_variables(p: &mut Parser) -> Step {
+    let mark = p.mark();
+    p.eat(AWAIT_KW);
+    p.bump();
+    loop {
+        if matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE) {
+            break;
+        }
+        if p.no_in && (p.at(IN_KW) || p.at(OF_KW) && p.nth(1) != OF_KW && is_name(p.nth(1))) {
+            break;
+        }
+        if matches!(p.kind(), BREAK_KW..=WITH_KW) {
+            if p.line {
+                break;
+            }
+            return Err(p.fail(1389));
+        }
+        if !is_name(p.kind()) && !matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET) {
+            return Err(p.fail(1134));
+        }
+        parse_variable(p)?;
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.finish(mark, VARIABLE_DECLARATION_LIST);
+    Ok(())
+}
+
+pub(super) fn parse_variable(p: &mut Parser) -> Step {
+    let mark = p.mark();
+    parse_binding(p)?;
+    if !p.line && !p.no_in {
+        p.take(EXCLAMATION);
+    }
+    parse_annotation(p)?;
+    if p.eat(EQUALS) {
+        parse_expr(p)?;
+    }
+    p.finish(mark, VARIABLE_DECLARATION);
+    Ok(())
+}
+
+fn condition(p: &mut Parser) -> Step {
+    p.expect(OPEN_PAREN)?;
+    parse_sequence(p)?;
+    p.expect(CLOSE_PAREN)
+}
+
+fn parse_control(p: &mut Parser, mark: Mark) -> Step {
+    let kind = match p.kind() {
+        IF_KW => IF_STATEMENT,
+        DO_KW => DO_STATEMENT,
+        WHILE_KW => WHILE_STATEMENT,
+        _ => WITH_STATEMENT,
+    };
+    p.bump();
+    if kind == DO_STATEMENT {
+        parse_statement(p)?;
+        p.expect(WHILE_KW)?;
+        condition(p)?;
+        p.eat(SEMICOLON);
+    } else {
+        condition(p)?;
+        parse_statement(p)?;
+        if kind == IF_STATEMENT && p.eat(ELSE_KW) {
+            parse_statement(p)?;
+        }
+    }
+    p.finish(mark, kind);
+    Ok(())
+}
+
+fn parse_for(p: &mut Parser, mark: Mark) -> Step {
+    p.bump();
+    p.take(AWAIT_KW);
+    p.expect(OPEN_PAREN)?;
+    let saved = p.no_in;
+    p.no_in = true;
+    if starts_variables(p) {
+        parse_variables(p)?;
+    } else if !p.at(SEMICOLON) {
+        parse_sequence(p)?;
+    }
+    p.no_in = saved;
+    let kind = if p.eat(OF_KW) {
+        parse_expr(p)?;
+        FOR_OF_STATEMENT
+    } else if p.eat(IN_KW) {
+        parse_sequence(p)?;
+        FOR_IN_STATEMENT
+    } else {
+        p.expect(SEMICOLON)?;
+        if !p.at(SEMICOLON) {
+            parse_sequence(p)?;
+        }
+        p.expect(SEMICOLON)?;
+        if !p.at(CLOSE_PAREN) {
+            parse_sequence(p)?;
+        }
+        FOR_STATEMENT
+    };
+    p.expect(CLOSE_PAREN)?;
+    parse_statement(p)?;
+    p.finish(mark, kind);
+    Ok(())
+}
+
+fn parse_switch(p: &mut Parser, mark: Mark) -> Step {
+    p.bump();
+    condition(p)?;
+    let block = p.mark();
+    p.expect(OPEN_BRACE)?;
+    while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        let clause = p.mark();
+        let kind = if p.eat(CASE_KW) {
+            parse_sequence(p)?;
+            CASE_CLAUSE
+        } else if p.eat(DEFAULT_KW) {
+            DEFAULT_CLAUSE
+        } else {
+            return Err(p.fail(1130));
+        };
+        p.expect(COLON)?;
+        while !matches!(p.kind(), CASE_KW | DEFAULT_KW | CLOSE_BRACE | END_OF_FILE) {
+            parse_statement(p)?;
+        }
+        p.finish(clause, kind);
+    }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(block, CASE_BLOCK);
+    p.finish(mark, SWITCH_STATEMENT);
+    Ok(())
+}
+
+fn parse_try(p: &mut Parser, mark: Mark) -> Step {
+    p.bump();
+    parse_block(p)?;
+    let clause = p.mark();
+    if p.eat(CATCH_KW) {
+        if p.eat(OPEN_PAREN) {
+            parse_variable(p)?;
+            p.expect(CLOSE_PAREN)?;
+        }
+        parse_block(p)?;
+        p.finish(clause, CATCH_CLAUSE);
+    } else if !p.at(FINALLY_KW) {
+        return Err(p.fail(1472));
+    }
+    if p.eat(FINALLY_KW) {
+        parse_block(p)?;
+    }
+    p.finish(mark, TRY_STATEMENT);
+    Ok(())
+}
+
+fn parse_jump(p: &mut Parser, mark: Mark) -> Step {
+    let kind = match p.kind() {
+        BREAK_KW => BREAK_STATEMENT,
+        CONTINUE_KW => CONTINUE_STATEMENT,
+        RETURN_KW => RETURN_STATEMENT,
+        THROW_KW => THROW_STATEMENT,
+        _ => DEBUGGER_STATEMENT,
+    };
+    p.bump();
+    if kind == THROW_STATEMENT && p.line {
+        let empty = Mark {
+            first: p.nodes.len(),
+            start: p.end,
+        };
+        p.finish(empty, IDENTIFIER);
+    } else if kind == THROW_STATEMENT {
+        parse_sequence(p)?;
+    } else if !p.line && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE) {
+        if kind == RETURN_STATEMENT {
+            parse_sequence(p)?;
+        } else if kind != DEBUGGER_STATEMENT && is_name(p.kind()) {
+            p.ident()?;
+        }
+    }
+    p.semi()?;
+    p.finish(mark, kind);
+    Ok(())
+}
+
+fn module_name(p: &mut Parser) -> Step {
+    if !p.take(STRING_LITERAL) {
+        p.ident()?;
+    }
+    Ok(())
+}
+
+fn type_specifier(p: &Parser) -> bool {
+    if !p.at(TYPE_KW) {
+        return false;
+    }
+    if p.nth(1) != AS_KW {
+        return is_name(p.nth(1)) || p.nth(1) == STRING_LITERAL;
+    }
+    if p.nth(2) == AS_KW {
+        return is_name(p.nth(3)) || p.nth(3) == STRING_LITERAL;
+    }
+    matches!(p.nth(2), COMMA | CLOSE_BRACE)
+}
+
+fn parse_specifiers(p: &mut Parser, importing: bool) -> Step {
+    let list = p.mark();
+    p.expect(OPEN_BRACE)?;
+    while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        let mark = p.mark();
+        if type_specifier(p) {
+            p.bump();
+        }
+        if p.nth(1) == AS_KW {
+            module_name(p)?;
+            p.bump();
+        }
+        if importing && matches!(p.kind(), STRING_LITERAL | BREAK_KW..=WITH_KW) {
+            return Err(p.fail(1003));
+        }
+        module_name(p)?;
+        p.finish(
+            mark,
+            if importing {
+                IMPORT_SPECIFIER
+            } else {
+                EXPORT_SPECIFIER
+            },
+        );
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(
+        list,
+        if importing {
+            NAMED_IMPORTS
+        } else {
+            NAMED_EXPORTS
+        },
+    );
+    Ok(())
+}
+
+fn parse_module_source(p: &mut Parser) -> Step {
+    if !p.take(STRING_LITERAL) {
+        parse_expr(p)?;
+    }
+    if p.line || !matches!(p.kind(), WITH_KW | ASSERT_KW) {
+        return Ok(());
+    }
+    let list = p.mark();
+    p.bump();
+    p.expect(OPEN_BRACE)?;
+    while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        let item = p.mark();
+        module_name(p)?;
+        p.expect(COLON)?;
+        parse_expr(p)?;
+        p.finish(item, IMPORT_ATTRIBUTE);
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(list, IMPORT_ATTRIBUTES);
+    Ok(())
+}
+
+fn parse_alias(p: &mut Parser, mark: Mark) -> Step {
+    p.ident()?;
+    p.expect(EQUALS)?;
+    let module = p.mark();
+    if p.at(REQUIRE_KW) && p.nth(1) == OPEN_PAREN {
+        p.bump();
+        p.bump();
+        parse_expr(p)?;
+        p.expect(CLOSE_PAREN)?;
+        p.finish(module, EXTERNAL_MODULE_REFERENCE);
+    } else {
+        p.ident()?;
+        while p.eat(DOT) {
+            p.ident()?;
+            p.finish(module, QUALIFIED_NAME);
+        }
+    }
+    p.semi()?;
+    p.finish(mark, IMPORT_EQUALS_DECLARATION);
+    Ok(())
+}
+
+fn import_phase(p: &Parser) -> bool {
+    if p.at(DEFER_KW) {
+        return p.nth(1) == ASTERISK;
+    }
+    if !p.at(TYPE_KW) {
+        return false;
+    }
+    if p.nth(1) == FROM_KW {
+        return matches!(p.nth(2), FROM_KW | EQUALS | COMMA);
+    }
+    is_name(p.nth(1)) || matches!(p.nth(1), OPEN_BRACE | ASTERISK)
+}
+
+pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step {
+    p.expect(IMPORT_KW)?;
+    if !p.at(STRING_LITERAL) {
+        let clause = p.mark();
+        if import_phase(p) {
+            p.bump();
+        }
+        let default = is_name(p.kind());
+        if default && p.nth(1) == EQUALS {
+            return parse_alias(p, mark);
+        }
+        if default {
+            p.ident()?;
+        }
+        if !default || p.eat(COMMA) {
+            let name = p.mark();
+            if p.eat(ASTERISK) {
+                p.expect(AS_KW)?;
+                p.ident()?;
+                p.finish(name, NAMESPACE_IMPORT);
+            } else {
+                parse_specifiers(p, true)?;
+            }
+        }
+        p.finish(clause, IMPORT_CLAUSE);
+        p.expect(FROM_KW)?;
+    }
+    parse_module_source(p)?;
+    p.semi()?;
+    p.finish(mark, IMPORT_DECLARATION);
+    Ok(())
+}
+
+pub(super) fn parse_export(p: &mut Parser, mark: Mark) -> Step {
+    p.expect(EXPORT_KW)?;
+    let kind = if p.eat(DEFAULT_KW) || p.eat(EQUALS) {
+        parse_expr(p)?;
+        EXPORT_ASSIGNMENT
+    } else if p.eat(AS_KW) {
+        p.expect(NAMESPACE_KW)?;
+        p.ident()?;
+        NAMESPACE_EXPORT_DECLARATION
+    } else {
+        p.eat(TYPE_KW);
+        let name = p.mark();
+        if p.eat(ASTERISK) {
+            if p.eat(AS_KW) {
+                module_name(p)?;
+                p.finish(name, NAMESPACE_EXPORT);
+            }
+            p.expect(FROM_KW)?;
+            parse_module_source(p)?;
+        } else {
+            parse_specifiers(p, false)?;
+            if p.eat(FROM_KW) {
+                parse_module_source(p)?;
+            }
+        }
+        EXPORT_DECLARATION
+    };
+    p.semi()?;
+    p.finish(mark, kind);
+    Ok(())
+}

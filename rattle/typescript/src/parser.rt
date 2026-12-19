@@ -1,0 +1,336 @@
+#![dialect(Rust)]
+
+mod context;
+mod declaration;
+mod expression;
+mod statement;
+mod types;
+
+use crate::kind::*;
+use crate::lexer::{Token, line, scan};
+use crate::literal::quoted;
+use context::*;
+use declaration::*;
+use expression::*;
+use statement::*;
+use types::*;
+
+#[derive(Clone, Copy)]
+pub struct Node {
+    pub kind: usize,
+    pub start: usize,
+    pub end: usize,
+    pub first: usize,
+}
+
+#[derive(Clone, Copy)]
+pub struct Diagnostic {
+    pub code: usize,
+    pub offset: usize,
+}
+
+type Step = Result<(), Diagnostic>;
+
+#[derive(Clone, Copy)]
+struct Mark {
+    start: usize,
+    first: usize,
+}
+
+#[derive(Clone, Copy)]
+struct Checkpoint {
+    token: Token,
+    end: usize,
+    line: bool,
+    error: Option<Diagnostic>,
+    count: usize,
+    depth: usize,
+    no_in: bool,
+    generator: bool,
+    in_async: bool,
+}
+
+struct Parser<'a> {
+    source: &'a [u8],
+    token: Token,
+    end: usize,
+    line: bool,
+    error: Option<Diagnostic>,
+    nodes: Vec<Node>,
+    depth: usize,
+    tsx: bool,
+    no_in: bool,
+    generator: bool,
+    in_async: bool,
+}
+
+fn is_name(kind: usize) -> bool {
+    kind == IDENTIFIER || (kind >= BREAK_KW && kind <= DEFER_KW)
+}
+
+fn significant(s: &[u8], start: usize) -> (Token, bool) {
+    let mut i = start;
+    let mut newline = false;
+    loop {
+        let t = scan(s, i);
+        if t.kind < SINGLE_LINE_COMMENT_TRIVIA
+            || t.kind > NON_TEXT_FILE_MARKER_TRIVIA
+            || t.code != 0
+        {
+            return (t, newline);
+        }
+        if t.kind == NEW_LINE_TRIVIA {
+            newline = true;
+        } else if t.kind == MULTI_LINE_COMMENT_TRIVIA {
+            while i < t.end && !newline {
+                newline = line(s, i) > 0;
+                i += 1;
+            }
+        }
+        i = t.end;
+    }
+}
+
+impl<'a> Parser<'a> {
+    fn save(&self) -> Checkpoint {
+        Checkpoint {
+            token: self.token,
+            end: self.end,
+            line: self.line,
+            error: self.error,
+            depth: self.depth,
+            count: self.nodes.len(),
+            no_in: self.no_in,
+            generator: self.generator,
+            in_async: self.in_async,
+        }
+    }
+
+    fn restore(&mut self, saved: Checkpoint) {
+        self.token = saved.token;
+        self.end = saved.end;
+        self.line = saved.line;
+        self.error = saved.error;
+        self.depth = saved.depth;
+        self.nodes.truncate(saved.count);
+        self.no_in = saved.no_in;
+        self.generator = saved.generator;
+        self.in_async = saved.in_async;
+    }
+
+    fn mark(&self) -> Mark {
+        Mark {
+            start: self.token.start,
+            first: self.nodes.len(),
+        }
+    }
+
+    fn finish(&mut self, mark: Mark, kind: usize) {
+        self.nodes.push(Node {
+            kind,
+            start: mark.start,
+            end: self.end,
+            first: mark.first,
+        });
+    }
+
+    fn kind(&self) -> usize {
+        self.token.kind
+    }
+
+    fn at(&self, k: usize) -> bool {
+        self.token.kind == k
+    }
+
+    fn nth(&self, n: usize) -> usize {
+        let mut token = self.token;
+        let mut count = 0;
+        while count < n {
+            token = significant(self.source, token.end).0;
+            count += 1;
+        }
+        token.kind
+    }
+
+    fn reset(&mut self, i: usize) {
+        self.end = i;
+        let (token, newline) = significant(self.source, i);
+        self.token = token;
+        self.line = newline;
+    }
+
+    fn bump(&mut self) {
+        if self.token.code != 0 && self.error.is_none() {
+            self.error = Some(Diagnostic {
+                code: self.token.code,
+                offset: self.token.offset,
+            });
+        }
+        self.reset(self.token.end);
+    }
+
+    fn eat(&mut self, kind: usize) -> bool {
+        if !self.at(kind) {
+            return false;
+        }
+        self.bump();
+        true
+    }
+
+    fn fail(&self, code: usize) -> Diagnostic {
+        if self.token.code != 0 {
+            return Diagnostic {
+                code: self.token.code,
+                offset: self.token.offset,
+            };
+        }
+        Diagnostic {
+            code,
+            offset: self.token.start,
+        }
+    }
+
+    fn expect(&mut self, kind: usize) -> Step {
+        if self.eat(kind) {
+            Ok(())
+        } else {
+            Err(self.fail(1005))
+        }
+    }
+
+    fn semi(&mut self) -> Step {
+        if self.eat(SEMICOLON) || self.line || self.at(CLOSE_BRACE) || self.at(END_OF_FILE) {
+            return Ok(());
+        }
+        Err(self.fail(1005))
+    }
+
+    fn emit(&mut self, kind: usize) {
+        let mark = self.mark();
+        self.bump();
+        self.finish(mark, kind);
+    }
+
+    fn leaf(&mut self) {
+        let k = self.kind();
+        self.emit(k);
+    }
+
+    fn take(&mut self, kind: usize) -> bool {
+        if !self.at(kind) {
+            return false;
+        }
+        self.leaf();
+        true
+    }
+
+    fn ident(&mut self) -> Step {
+        if is_name(self.kind()) {
+            self.emit(IDENTIFIER);
+        } else if !self.take(PRIVATE_IDENTIFIER) {
+            return Err(self.fail(1003));
+        }
+        Ok(())
+    }
+
+    fn enter(&mut self) -> Step {
+        if self.depth >= 256 {
+            return Err(self.fail(2321));
+        }
+        self.depth += 1;
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.depth -= 1;
+    }
+
+    fn rescan_template(&mut self) {
+        self.token = quoted(self.source, self.token.start);
+    }
+
+    fn split_less(&mut self) {
+        if self.at(LESS_THAN_LESS_THAN) {
+            self.token.kind = LESS_THAN;
+            self.token.end = self.token.start + 1;
+        }
+    }
+}
+
+fn file(p: &mut Parser) -> Step {
+    let root = p.mark();
+    while !p.at(END_OF_FILE) {
+        let start = p.token.start;
+        parse_statement(p)?;
+        if p.token.start <= start {
+            return Err(p.fail(1128));
+        }
+    }
+    p.leaf();
+    p.finish(root, SOURCE_FILE);
+    Ok(())
+}
+
+pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic> {
+    let (token, newline) = significant(source, 0);
+    let mut p = Parser {
+        source,
+        token,
+        end: 0,
+        line: newline,
+        nodes: Vec::new(),
+        depth: 0,
+        tsx,
+        error: None,
+        generator: false,
+        no_in: false,
+        in_async: false,
+    };
+    let result = file(&mut p);
+    if let Some(error) = p.error {
+        return Err(error);
+    }
+    result?;
+    Ok(p.nodes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BINARY_EXPRESSION, END_OF_FILE, SOURCE_FILE, parse};
+
+    #[test]
+    fn containment_and_full_source() {
+        let s = b"const x: T = 1 + 2 * 3;  ";
+        let Ok(nodes) = parse(s, false) else {
+            assert!(false);
+            return;
+        };
+        let root = nodes[nodes.len() - 1];
+        assert_eq!(root.kind, SOURCE_FILE);
+        assert_eq!(root.first, 0);
+        assert_eq!(root.end, s.len());
+        assert_eq!(nodes[nodes.len() - 2].kind, END_OF_FILE);
+        let mut i = 0;
+        let mut binary = 0;
+        while i < nodes.len() {
+            let item = nodes[i];
+            assert!(item.first <= i);
+            assert!(item.start <= item.end && item.end <= s.len());
+            if item.kind == BINARY_EXPRESSION {
+                binary += 1;
+            }
+            i += 1;
+        }
+        assert_eq!(binary, 2);
+    }
+
+    #[test]
+    fn depth_budget() {
+        let mut input = Vec::new();
+        while input.len() < 500 {
+            input.push(b'!');
+        }
+        input.push(b'x');
+        assert!(matches!(parse(&input, false), Err(e) if e.code == 2321));
+    }
+}

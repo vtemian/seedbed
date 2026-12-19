@@ -1,0 +1,404 @@
+use super::*;
+
+pub(super) fn parse_declaration(p: &mut Parser) -> Step {
+    let mark = p.mark();
+    let mut asynchronous = false;
+    loop {
+        match p.kind() {
+            EXPORT_KW
+                if matches!(p.nth(1), OPEN_BRACE | ASTERISK | EQUALS | AS_KW)
+                    || (p.nth(1) == TYPE_KW && matches!(p.nth(2), OPEN_BRACE | ASTERISK)) =>
+            {
+                return parse_export(p, mark);
+            }
+            EXPORT_KW
+                if p.nth(1) == DEFAULT_KW
+                    && !matches!(
+                        p.nth(2),
+                        CLASS_KW | FUNCTION_KW | INTERFACE_KW | ABSTRACT_KW | AT
+                    )
+                    && !(p.nth(2) == ASYNC_KW && p.nth(3) == FUNCTION_KW) =>
+            {
+                return parse_export(p, mark);
+            }
+            EXPORT_KW | DEFAULT_KW | DECLARE_KW | ABSTRACT_KW => p.leaf(),
+            ASYNC_KW => {
+                asynchronous = true;
+                p.leaf();
+            }
+            CONST_KW if p.nth(1) == ENUM_KW => p.leaf(),
+            AT => decorator(p)?,
+            _ => break,
+        }
+    }
+    match p.kind() {
+        IMPORT_KW => parse_import(p, mark),
+        CONST_KW | LET_KW | VAR_KW | USING_KW | AWAIT_KW => {
+            parse_variables(p)?;
+            p.semi()?;
+            p.finish(mark, VARIABLE_STATEMENT);
+            Ok(())
+        }
+        FUNCTION_KW => {
+            let outer = p.in_async;
+            p.in_async = asynchronous;
+            parse_function(p, mark, false)?;
+            p.in_async = outer;
+            Ok(())
+        }
+        CLASS_KW => parse_class(p, mark, false),
+        INTERFACE_KW | TYPE_KW => type_declaration(p, mark),
+        ENUM_KW => enumeration(p, mark),
+        NAMESPACE_KW | MODULE_KW | GLOBAL_KW => {
+            if !p.at(GLOBAL_KW) {
+                p.bump();
+            }
+            module(p, mark)
+        }
+        _ => Err(p.fail(1128)),
+    }
+}
+
+fn type_declaration(p: &mut Parser, mark: Mark) -> Step {
+    let alias = p.at(TYPE_KW);
+    p.bump();
+    if !alias && !is_name(p.kind()) {
+        return Err(p.fail(1438));
+    }
+    p.ident()?;
+    parse_type_parameters(p)?;
+    if alias {
+        p.expect(EQUALS)?;
+        parse_type(p)?;
+        p.semi()?;
+        p.finish(mark, TYPE_ALIAS_DECLARATION);
+    } else {
+        heritage(p)?;
+        parse_type_body(p)?;
+        p.finish(mark, INTERFACE_DECLARATION);
+    }
+    Ok(())
+}
+
+fn enumeration(p: &mut Parser, mark: Mark) -> Step {
+    p.bump();
+    p.ident()?;
+    p.expect(OPEN_BRACE)?;
+    while !p.at(CLOSE_BRACE) {
+        let member = p.mark();
+        parse_property_name(p)?;
+        initializer(p)?;
+        p.finish(member, ENUM_MEMBER);
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(mark, ENUM_DECLARATION);
+    Ok(())
+}
+
+fn module(p: &mut Parser, mark: Mark) -> Step {
+    p.enter()?;
+    if !p.take(STRING_LITERAL) {
+        p.ident()?;
+    }
+    let body = p.mark();
+    if p.eat(DOT) {
+        let nested = p.mark();
+        module(p, nested)?;
+    } else if p.eat(OPEN_BRACE) {
+        while !p.at(CLOSE_BRACE) && !p.at(END_OF_FILE) {
+            parse_statement(p)?;
+        }
+        p.expect(CLOSE_BRACE)?;
+        p.finish(body, MODULE_BLOCK);
+    } else {
+        p.semi()?;
+    }
+    p.finish(mark, MODULE_DECLARATION);
+    p.leave();
+    Ok(())
+}
+
+fn decorator(p: &mut Parser) -> Step {
+    let mark = p.mark();
+    p.bump();
+    parse_left(p)?;
+    p.finish(mark, DECORATOR);
+    Ok(())
+}
+
+fn modifier(p: &Parser) -> bool {
+    if !matches!(
+        p.kind(),
+        ABSTRACT_KW
+            | ACCESSOR_KW
+            | ASYNC_KW
+            | DECLARE_KW
+            | OVERRIDE_KW
+            | PRIVATE_KW
+            | PROTECTED_KW
+            | PUBLIC_KW
+            | READONLY_KW
+            | STATIC_KW
+    ) {
+        return false;
+    }
+    let next = p.nth(1);
+    is_name(next)
+        || matches!(
+            next,
+            OPEN_BRACKET
+                | PRIVATE_IDENTIFIER
+                | STRING_LITERAL
+                | NUMERIC_LITERAL
+                | ASTERISK
+                | AT
+                | DOT_DOT_DOT
+                | OPEN_BRACE
+        )
+}
+
+pub(super) fn parse_modifiers(p: &mut Parser) -> Step {
+    while modifier(p) || p.at(AT) {
+        if p.at(AT) {
+            decorator(p)?;
+        } else {
+            p.leaf();
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn parse_property_name(p: &mut Parser) -> Step {
+    let mark = p.mark();
+    if p.eat(OPEN_BRACKET) {
+        parse_sequence(p)?;
+        p.expect(CLOSE_BRACKET)?;
+        p.finish(mark, COMPUTED_PROPERTY_NAME);
+    } else if matches!(p.kind(), STRING_LITERAL | NUMERIC_LITERAL | BIG_INT_LITERAL) {
+        p.leaf();
+    } else {
+        p.ident()?;
+    }
+    Ok(())
+}
+
+fn initializer(p: &mut Parser) -> Step {
+    if p.eat(EQUALS) {
+        parse_expr(p)?;
+    }
+    Ok(())
+}
+
+pub(super) fn parse_binding(p: &mut Parser) -> Step {
+    let mark = p.mark();
+    let array = p.at(OPEN_BRACKET);
+    if !array && !p.at(OPEN_BRACE) {
+        return p.ident();
+    }
+    p.enter()?;
+    p.bump();
+    let close = if array { CLOSE_BRACKET } else { CLOSE_BRACE };
+    while !p.at(close) && !p.at(END_OF_FILE) {
+        let item = p.mark();
+        if array && p.at(COMMA) {
+            p.finish(
+                Mark {
+                    start: p.end,
+                    first: item.first,
+                },
+                OMITTED_EXPRESSION,
+            );
+        } else {
+            p.take(DOT_DOT_DOT);
+            if !array && (p.at(OPEN_BRACKET) || p.nth(1) == COLON) {
+                parse_property_name(p)?;
+                p.expect(COLON)?;
+            }
+            parse_binding(p)?;
+            initializer(p)?;
+            p.finish(item, BINDING_ELEMENT);
+        }
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.expect(close)?;
+    p.finish(
+        mark,
+        if array {
+            ARRAY_BINDING_PATTERN
+        } else {
+            OBJECT_BINDING_PATTERN
+        },
+    );
+    p.leave();
+    Ok(())
+}
+
+pub(super) fn parse_parameter(p: &mut Parser) -> Step {
+    let mark = p.mark();
+    parse_modifiers(p)?;
+    p.take(DOT_DOT_DOT);
+    parse_binding(p)?;
+    p.take(QUESTION);
+    parse_annotation(p)?;
+    initializer(p)?;
+    p.finish(mark, PARAMETER);
+    Ok(())
+}
+
+pub(super) fn parse_parameters(p: &mut Parser) -> Step {
+    p.expect(OPEN_PAREN)?;
+    while !p.at(CLOSE_PAREN) && !p.at(END_OF_FILE) {
+        parse_parameter(p)?;
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.expect(CLOSE_PAREN)
+}
+
+pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool) -> Step {
+    p.expect(FUNCTION_KW)?;
+    let outer = p.generator;
+    p.generator = p.take(ASTERISK);
+    if is_name(p.kind()) {
+        p.ident()?;
+    } else if !expression {
+        let mut i = mark.first;
+        while i < p.nodes.len() && p.nodes[i].kind != DEFAULT_KW {
+            i += 1;
+        }
+        if i == p.nodes.len() {
+            return Err(p.fail(1003));
+        }
+    }
+    parse_method(
+        p,
+        mark,
+        if expression {
+            FUNCTION_EXPRESSION
+        } else {
+            FUNCTION_DECLARATION
+        },
+    )?;
+    p.generator = outer;
+    Ok(())
+}
+
+pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize) -> Step {
+    parse_type_parameters(p)?;
+    parse_parameters(p)?;
+    parse_return_annotation(p)?;
+    if p.at(OPEN_BRACE) || kind == FUNCTION_EXPRESSION {
+        parse_block(p)?;
+    } else {
+        p.semi()?;
+    }
+    p.finish(mark, kind);
+    Ok(())
+}
+
+fn heritage(p: &mut Parser) -> Step {
+    while p.at(EXTENDS_KW) || p.at(IMPLEMENTS_KW) {
+        let mark = p.mark();
+        p.bump();
+        loop {
+            parse_heritage(p)?;
+            if !p.eat(COMMA) || p.at(OPEN_BRACE) || p.at(IMPLEMENTS_KW) {
+                break;
+            }
+        }
+        p.finish(mark, HERITAGE_CLAUSE);
+    }
+    Ok(())
+}
+
+pub(super) fn parse_class(p: &mut Parser, mark: Mark, expression: bool) -> Step {
+    p.expect(CLASS_KW)?;
+    if is_name(p.kind()) && !p.at(EXTENDS_KW) && !p.at(IMPLEMENTS_KW) {
+        p.ident()?;
+    }
+    parse_type_parameters(p)?;
+    heritage(p)?;
+    p.expect(OPEN_BRACE)?;
+    while !p.at(CLOSE_BRACE) && !p.at(END_OF_FILE) {
+        class_member(p)?;
+    }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(
+        mark,
+        if expression {
+            CLASS_EXPRESSION
+        } else {
+            CLASS_DECLARATION
+        },
+    );
+    Ok(())
+}
+
+fn class_member(p: &mut Parser) -> Step {
+    let mark = p.mark();
+    if p.eat(SEMICOLON) {
+        p.finish(mark, SEMICOLON_CLASS_ELEMENT);
+        return Ok(());
+    }
+    let mut asynchronous = false;
+    while modifier(p) || p.at(AT) {
+        if p.at(STATIC_KW) && p.nth(1) == OPEN_BRACE {
+            p.bump();
+            parse_block(p)?;
+            p.finish(mark, CLASS_STATIC_BLOCK_DECLARATION);
+            return Ok(());
+        }
+        if p.at(AT) {
+            decorator(p)?;
+        } else {
+            asynchronous = asynchronous || p.at(ASYNC_KW);
+            p.leaf();
+        }
+    }
+    if is_index_signature(p) {
+        return parse_index_signature(p, mark);
+    }
+    let generator = p.take(ASTERISK);
+    let kind = if p.at(CONSTRUCTOR_KW) && p.nth(1) == OPEN_PAREN {
+        p.bump();
+        CONSTRUCTOR
+    } else {
+        let mut method = METHOD_DECLARATION;
+        if (p.at(GET_KW) || p.at(SET_KW))
+            && p.nth(1) != OPEN_PAREN
+            && (is_name(p.nth(1))
+                || matches!(p.nth(1), OPEN_BRACKET | STRING_LITERAL | PRIVATE_IDENTIFIER))
+        {
+            method = if p.at(GET_KW) {
+                GET_ACCESSOR
+            } else {
+                SET_ACCESSOR
+            };
+            p.bump();
+        }
+        parse_property_name(p)?;
+        p.take(QUESTION);
+        method
+    };
+    if p.at(OPEN_PAREN) || p.at(LESS_THAN) {
+        let outer = (p.in_async, p.generator);
+        p.in_async = asynchronous;
+        p.generator = generator;
+        parse_method(p, mark, kind)?;
+        p.in_async = outer.0;
+        p.generator = outer.1;
+    } else {
+        p.take(EXCLAMATION);
+        parse_annotation(p)?;
+        initializer(p)?;
+        p.semi()?;
+        p.finish(mark, PROPERTY_DECLARATION);
+    }
+    Ok(())
+}

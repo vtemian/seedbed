@@ -1,0 +1,507 @@
+use super::*;
+
+pub(super) fn parse_annotation(p: &mut Parser) -> Step {
+    if p.eat(COLON) {
+        parse_type(p)?;
+    }
+    Ok(())
+}
+
+pub(super) fn parse_return_annotation(p: &mut Parser) -> Step {
+    if p.eat(COLON) {
+        parse_return_type(p)?;
+    }
+    Ok(())
+}
+
+fn parse_return_type(p: &mut Parser) -> Step {
+    let mark = p.mark();
+    if p.at(ASSERTS_KW) && is_name(p.nth(1)) {
+        p.leaf();
+        if p.at(THIS_KW) {
+            p.emit(THIS_TYPE);
+        } else {
+            p.ident()?;
+        }
+        if p.eat(IS_KW) {
+            parse_type(p)?;
+        }
+        p.finish(mark, TYPE_PREDICATE);
+    } else if is_name(p.kind()) && !p.at(THIS_KW) && p.nth(1) == IS_KW {
+        p.ident()?;
+        p.bump();
+        parse_type(p)?;
+        p.finish(mark, TYPE_PREDICATE);
+    } else {
+        parse_type(p)?;
+    }
+    Ok(())
+}
+
+pub(super) fn parse_type_parameters(p: &mut Parser) -> Step {
+    if !p.eat(LESS_THAN) {
+        return Ok(());
+    }
+    while !p.at(GREATER_THAN) {
+        let mark = p.mark();
+        while matches!(p.kind(), CONST_KW | IN_KW | OUT_KW) && is_name(p.nth(1)) {
+            p.leaf();
+        }
+        p.ident()?;
+        if p.eat(EXTENDS_KW) {
+            parse_type(p)?;
+        }
+        if p.eat(EQUALS) {
+            parse_type(p)?;
+        }
+        p.finish(mark, TYPE_PARAMETER);
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.expect(GREATER_THAN)
+}
+
+pub(super) fn parse_type_arguments(p: &mut Parser) -> Step {
+    if p.at(LESS_THAN_LESS_THAN) {
+        p.split_less();
+    }
+    p.expect(LESS_THAN)?;
+    while !matches!(
+        p.kind(),
+        GREATER_THAN | END_OF_FILE | SEMICOLON | CLOSE_PAREN
+    ) {
+        parse_type(p)?;
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.expect(GREATER_THAN)
+}
+
+fn starts_signature(k: usize) -> bool {
+    k == OPEN_PAREN || k == LESS_THAN
+}
+
+fn function_type(p: &mut Parser) -> bool {
+    if !p.at(OPEN_PAREN) {
+        return p.at(LESS_THAN);
+    }
+    let k = p.nth(1);
+    if matches!(k, DOT_DOT_DOT | CLOSE_PAREN | AT) {
+        return true;
+    }
+    if matches!(k, OPEN_BRACE | OPEN_BRACKET) {
+        let save = p.save();
+        p.bump();
+        let binding = parse_binding(p).is_ok() && parameter_tail(p.kind(), p.nth(1));
+        p.restore(save);
+        return binding;
+    }
+    is_name(k) && parameter_tail(p.nth(2), p.nth(3))
+}
+
+fn parameter_tail(k: usize, next: usize) -> bool {
+    matches!(k, COLON | COMMA | EQUALS)
+        || k == QUESTION && matches!(next, COLON | COMMA | EQUALS | CLOSE_PAREN)
+        || k == CLOSE_PAREN && next == EQUALS_GREATER_THAN
+}
+
+pub(super) fn parse_type(p: &mut Parser) -> Step {
+    type_expression(p, true)
+}
+
+fn type_expression(p: &mut Parser, conditional: bool) -> Step {
+    p.enter()?;
+    let mark = p.mark();
+    let constructor = p.at(NEW_KW) || p.at(ABSTRACT_KW) && p.nth(1) == NEW_KW;
+    if constructor || function_type(p) {
+        if constructor {
+            p.take(ABSTRACT_KW);
+            p.bump();
+        }
+        parse_type_parameters(p)?;
+        parse_parameters(p)?;
+        p.expect(EQUALS_GREATER_THAN)?;
+        parse_return_type(p)?;
+        p.finish(
+            mark,
+            if constructor {
+                CONSTRUCTOR_TYPE
+            } else {
+                FUNCTION_TYPE
+            },
+        );
+    } else {
+        let mut union = p.eat(BAR);
+        loop {
+            let item = p.mark();
+            let mut intersection = p.eat(AMPERSAND);
+            loop {
+                if union || intersection {
+                    let code = if intersection { 1387 } else { 1385 };
+                    let start = p.end;
+                    if function_type(p) {
+                        return Err(Diagnostic {
+                            code,
+                            offset: start,
+                        });
+                    }
+                    if p.at(NEW_KW) || p.at(ABSTRACT_KW) && p.nth(1) == NEW_KW {
+                        return Err(Diagnostic {
+                            code: code + 1,
+                            offset: start,
+                        });
+                    }
+                }
+                parse_operand(p, conditional)?;
+                if !p.eat(AMPERSAND) {
+                    break;
+                }
+                intersection = true;
+            }
+            if intersection {
+                p.finish(item, INTERSECTION_TYPE);
+            }
+            if !p.eat(BAR) {
+                break;
+            }
+            union = true;
+        }
+        if union {
+            p.finish(mark, UNION_TYPE);
+        }
+        if conditional && !p.line && p.eat(EXTENDS_KW) {
+            type_expression(p, false)?;
+            p.expect(QUESTION)?;
+            parse_type(p)?;
+            p.expect(COLON)?;
+            parse_type(p)?;
+            p.finish(mark, CONDITIONAL_TYPE);
+        }
+    }
+    p.leave();
+    Ok(())
+}
+
+fn parse_operand(p: &mut Parser, conditional: bool) -> Step {
+    let mark = p.mark();
+    if matches!(p.kind(), KEY_OF_KW | UNIQUE_KW | READONLY_KW) {
+        p.bump();
+        p.enter()?;
+        parse_operand(p, conditional)?;
+        p.leave();
+        p.finish(mark, TYPE_OPERATOR);
+    } else if p.eat(INFER_KW) {
+        let param = p.mark();
+        p.ident()?;
+        let save = p.save();
+        if p.eat(EXTENDS_KW) {
+            type_expression(p, false)?;
+            if conditional && p.at(QUESTION) {
+                p.restore(save);
+            }
+        }
+        p.finish(param, TYPE_PARAMETER);
+        p.finish(mark, INFER_TYPE);
+    } else {
+        parse_base(p, mark)?;
+        while !p.line && p.eat(OPEN_BRACKET) {
+            if p.eat(CLOSE_BRACKET) {
+                p.finish(mark, ARRAY_TYPE);
+            } else {
+                parse_type(p)?;
+                p.expect(CLOSE_BRACKET)?;
+                p.finish(mark, INDEXED_ACCESS_TYPE);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn parse_base(p: &mut Parser, mark: Mark) -> Step {
+    match p.kind() {
+        OPEN_PAREN => {
+            p.bump();
+            parse_type(p)?;
+            p.expect(CLOSE_PAREN)?;
+            p.finish(mark, PARENTHESIZED_TYPE);
+        }
+        OPEN_BRACKET => parse_tuple(p, mark)?,
+        OPEN_BRACE => {
+            if mapped(p) {
+                parse_mapped(p, mark)?;
+            } else {
+                parse_type_body(p)?;
+                p.finish(mark, TYPE_LITERAL);
+            }
+        }
+        THIS_KW => {
+            p.emit(THIS_TYPE);
+            if !p.line && p.eat(IS_KW) {
+                parse_type(p)?;
+                p.finish(mark, TYPE_PREDICATE);
+            }
+        }
+        TEMPLATE_HEAD => parse_template_type(p, mark)?,
+        MINUS if matches!(p.nth(1), NUMERIC_LITERAL | BIG_INT_LITERAL) => {
+            p.bump();
+            p.leaf();
+            p.finish(mark, PREFIX_UNARY_EXPRESSION);
+            p.finish(mark, LITERAL_TYPE);
+        }
+        STRING_LITERAL
+        | NUMERIC_LITERAL
+        | BIG_INT_LITERAL
+        | TRUE_KW
+        | FALSE_KW
+        | NULL_KW
+        | NO_SUBSTITUTION_TEMPLATE_LITERAL => {
+            p.leaf();
+            p.finish(mark, LITERAL_TYPE);
+        }
+        VOID_KW => p.leaf(),
+        ANY_KW | BOOLEAN_KW | BIG_INT_KW | INTRINSIC_KW | NEVER_KW | NUMBER_KW | OBJECT_KW
+        | STRING_KW | SYMBOL_KW | UNDEFINED_KW | UNKNOWN_KW
+            if p.nth(1) != DOT =>
+        {
+            p.leaf()
+        }
+        IMPORT_KW | TYPE_OF_KW | CONST_KW | IDENTIFIER => parse_reference(p, mark)?,
+        k if k >= IMPLEMENTS_KW && k <= DEFER_KW => parse_reference(p, mark)?,
+        _ => return Err(p.fail(1110)),
+    }
+    Ok(())
+}
+
+fn parse_reference(p: &mut Parser, mark: Mark) -> Step {
+    let query = p.eat(TYPE_OF_KW);
+    let imported = p.eat(IMPORT_KW);
+    if imported {
+        p.expect(OPEN_PAREN)?;
+        parse_type(p)?;
+        if p.eat(COMMA) {
+            parse_attributes(p)?;
+        }
+        p.expect(CLOSE_PAREN)?;
+    }
+    if !imported || p.eat(DOT) {
+        let name = p.mark();
+        p.ident()?;
+        while p.eat(DOT) {
+            p.ident()?;
+            p.finish(name, QUALIFIED_NAME);
+        }
+    }
+    if !p.line && matches!(p.kind(), LESS_THAN | LESS_THAN_LESS_THAN) {
+        parse_type_arguments(p)?;
+    }
+    let kind = if imported {
+        IMPORT_TYPE
+    } else if query {
+        TYPE_QUERY
+    } else {
+        TYPE_REFERENCE
+    };
+    p.finish(mark, kind);
+    Ok(())
+}
+
+fn parse_attributes(p: &mut Parser) -> Step {
+    p.expect(OPEN_BRACE)?;
+    if !p.eat(ASSERT_KW) {
+        p.expect(WITH_KW)?;
+    }
+    p.expect(COLON)?;
+    let attrs = p.mark();
+    p.expect(OPEN_BRACE)?;
+    while !p.at(CLOSE_BRACE) {
+        let item = p.mark();
+        if !p.take(STRING_LITERAL) {
+            p.ident()?;
+        }
+        p.expect(COLON)?;
+        parse_expr(p)?;
+        p.finish(item, IMPORT_ATTRIBUTE);
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.expect(CLOSE_BRACE)?;
+    p.finish(attrs, IMPORT_ATTRIBUTES);
+    p.eat(COMMA);
+    p.expect(CLOSE_BRACE)
+}
+
+fn parse_template_type(p: &mut Parser, mark: Mark) -> Step {
+    p.leaf();
+    loop {
+        let span = p.mark();
+        parse_type(p)?;
+        if !p.at(CLOSE_BRACE) {
+            return Err(p.fail(1005));
+        }
+        p.rescan_template();
+        let last = p.at(TEMPLATE_TAIL);
+        p.leaf();
+        p.finish(span, TEMPLATE_LITERAL_TYPE_SPAN);
+        if last {
+            break;
+        }
+    }
+    p.finish(mark, TEMPLATE_LITERAL_TYPE);
+    Ok(())
+}
+
+fn parse_tuple(p: &mut Parser, mark: Mark) -> Step {
+    p.bump();
+    while !p.at(CLOSE_BRACKET) {
+        let item = p.mark();
+        let rest = p.at(DOT_DOT_DOT);
+        let i = if rest { 1 } else { 0 };
+        if is_name(p.nth(i))
+            && (p.nth(i + 1) == COLON || p.nth(i + 1) == QUESTION && p.nth(i + 2) == COLON)
+        {
+            p.take(DOT_DOT_DOT);
+            p.ident()?;
+            p.take(QUESTION);
+            p.bump();
+            parse_type(p)?;
+            p.finish(item, NAMED_TUPLE_MEMBER);
+        } else {
+            p.eat(DOT_DOT_DOT);
+            parse_type(p)?;
+            if rest {
+                p.finish(item, REST_TYPE);
+            } else if p.eat(QUESTION) {
+                p.finish(item, OPTIONAL_TYPE);
+            }
+        }
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.expect(CLOSE_BRACKET)?;
+    p.finish(mark, TUPLE_TYPE);
+    Ok(())
+}
+
+fn mapped(p: &mut Parser) -> bool {
+    let i = match p.nth(1) {
+        PLUS | MINUS => 3,
+        READONLY_KW => 2,
+        _ => 1,
+    };
+    p.nth(i) == OPEN_BRACKET && is_name(p.nth(i + 1)) && p.nth(i + 2) == IN_KW
+}
+
+fn parse_mapped(p: &mut Parser, mark: Mark) -> Step {
+    p.bump();
+    if p.take(PLUS) || p.take(MINUS) {
+        p.expect(READONLY_KW)?;
+    } else {
+        p.take(READONLY_KW);
+    }
+    p.expect(OPEN_BRACKET)?;
+    let param = p.mark();
+    p.ident()?;
+    p.expect(IN_KW)?;
+    parse_type(p)?;
+    p.finish(param, TYPE_PARAMETER);
+    if p.eat(AS_KW) {
+        parse_type(p)?;
+    }
+    p.expect(CLOSE_BRACKET)?;
+    if p.take(PLUS) || p.take(MINUS) {
+        p.expect(QUESTION)?;
+    } else {
+        p.take(QUESTION);
+    }
+    parse_annotation(p)?;
+    p.semi()?;
+    parse_members(p)?;
+    p.finish(mark, MAPPED_TYPE);
+    Ok(())
+}
+
+pub(super) fn parse_type_body(p: &mut Parser) -> Step {
+    p.expect(OPEN_BRACE)?;
+    parse_members(p)
+}
+
+fn parse_members(p: &mut Parser) -> Step {
+    while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+        parse_member(p)?;
+    }
+    p.expect(CLOSE_BRACE)
+}
+
+pub(super) fn is_index_signature(p: &Parser) -> bool {
+    p.at(OPEN_BRACKET) && is_name(p.nth(1)) && p.nth(2) == COLON
+}
+
+pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step {
+    p.expect(OPEN_BRACKET)?;
+    while !p.at(CLOSE_BRACKET) {
+        parse_parameter(p)?;
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.expect(CLOSE_BRACKET)?;
+    parse_annotation(p)?;
+    member_end(p, mark, INDEX_SIGNATURE)
+}
+
+fn parse_member(p: &mut Parser) -> Step {
+    let mark = p.mark();
+    let mut kind = CALL_SIGNATURE;
+    if p.at(NEW_KW) && starts_signature(p.nth(1)) {
+        p.bump();
+        kind = CONSTRUCT_SIGNATURE;
+    } else if !starts_signature(p.kind()) {
+        parse_modifiers(p)?;
+        if is_index_signature(p) {
+            return parse_index_signature(p, mark);
+        }
+        kind = METHOD_SIGNATURE;
+        if matches!(p.kind(), GET_KW | SET_KW)
+            && (is_name(p.nth(1))
+                || matches!(p.nth(1), OPEN_BRACKET | STRING_LITERAL | NUMERIC_LITERAL))
+        {
+            kind = if p.at(GET_KW) {
+                GET_ACCESSOR
+            } else {
+                SET_ACCESSOR
+            };
+            p.bump();
+        }
+        parse_property_name(p)?;
+        p.take(QUESTION);
+        if kind == METHOD_SIGNATURE && !starts_signature(p.kind()) {
+            if !p.line && is_name(p.kind()) {
+                return Err(Diagnostic {
+                    code: 1131,
+                    offset: mark.start,
+                });
+            }
+            parse_annotation(p)?;
+            if p.eat(EQUALS) {
+                parse_expr(p)?;
+            }
+            return member_end(p, mark, PROPERTY_SIGNATURE);
+        }
+    }
+    parse_type_parameters(p)?;
+    parse_parameters(p)?;
+    parse_return_annotation(p)?;
+    member_end(p, mark, kind)
+}
+
+fn member_end(p: &mut Parser, mark: Mark, kind: usize) -> Step {
+    if !p.eat(COMMA) {
+        p.semi()?;
+    }
+    p.finish(mark, kind);
+    Ok(())
+}

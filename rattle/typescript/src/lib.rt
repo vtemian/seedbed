@@ -5,7 +5,10 @@ pub mod kind;
 mod lexer;
 mod literal;
 mod name;
+mod parser;
 mod punctuation;
 mod unicode;
 
 pub use lexer::{Token, tokenize};
+
+pub use parser::{Diagnostic, Node, parse};

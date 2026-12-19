@@ -1,0 +1,502 @@
+use super::*;
+
+pub(super) fn parse_sequence(p: &mut Parser) -> Step {
+    let m = p.mark();
+    parse_expr(p)?;
+    while p.take(COMMA) {
+        parse_expr(p)?;
+        p.finish(m, BINARY_EXPRESSION);
+    }
+    Ok(())
+}
+
+pub(super) fn parse_expr(p: &mut Parser) -> Step {
+    p.enter()?;
+    let m = p.mark();
+    if p.at(YIELD_KW) && (p.generator || contextual_operand(p)) {
+        p.bump();
+        if !p.line
+            && !matches!(
+                p.kind(),
+                SEMICOLON | CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET | COMMA | COLON | END_OF_FILE
+            )
+        {
+            p.take(ASTERISK);
+            parse_expr(p)?;
+        }
+        p.finish(m, YIELD_EXPRESSION);
+    } else if let Some(asynchronous) = arrow_start(p) {
+        parse_arrow(p, m, asynchronous)?;
+    } else {
+        parse_binary(p, 1)?;
+        if p.take(QUESTION) {
+            let outer = p.no_in;
+            p.no_in = false;
+            parse_expr(p)?;
+            p.no_in = outer;
+            if !p.take(COLON) {
+                return Err(p.fail(1005));
+            }
+            parse_expr(p)?;
+            p.finish(m, CONDITIONAL_EXPRESSION);
+        } else if matches!(p.kind(), EQUALS..=CARET_EQUALS) {
+            if let Some(lhs) = p.nodes.last() {
+                if matches!(
+                    lhs.kind,
+                    BINARY_EXPRESSION | TYPE_ASSERTION_EXPRESSION | DELETE_EXPRESSION
+                        ..=POSTFIX_UNARY_EXPRESSION | AS_EXPRESSION | SATISFIES_EXPRESSION
+                ) {
+                    return Err(p.fail(1005));
+                }
+            }
+            p.leaf();
+            parse_expr(p)?;
+            p.finish(m, BINARY_EXPRESSION);
+        }
+    }
+    p.leave();
+    Ok(())
+}
+
+fn contextual_operand(p: &mut Parser) -> bool {
+    let point = p.save();
+    p.bump();
+    let ok = !p.line && (is_name(p.kind()) || matches!(p.kind(), NUMERIC_LITERAL..=STRING_LITERAL));
+    p.restore(point);
+    ok
+}
+
+fn arrow_start(p: &mut Parser) -> Option<bool> {
+    if !matches!(p.kind(), OPEN_PAREN | LESS_THAN | ASYNC_KW)
+        && (!is_name(p.kind()) || p.nth(1) != EQUALS_GREATER_THAN)
+    {
+        return None;
+    }
+    let point = p.save();
+    let asynchronous = p.at(ASYNC_KW) && p.nth(1) != EQUALS_GREATER_THAN;
+    if asynchronous {
+        p.leaf();
+        if p.line {
+            p.restore(point);
+            return None;
+        }
+    }
+    let ok = if p.at(LESS_THAN) || p.at(OPEN_PAREN) {
+        arrow_signature(p).is_ok()
+    } else if matches!(p.kind(), IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
+        && p.nth(1) == EQUALS_GREATER_THAN
+    {
+        let parameter = p.mark();
+        p.emit(IDENTIFIER);
+        p.finish(parameter, PARAMETER);
+        true
+    } else {
+        false
+    };
+    if ok && p.take(EQUALS_GREATER_THAN) {
+        return Some(asynchronous);
+    }
+    p.restore(point);
+    None
+}
+
+fn arrow_signature(p: &mut Parser) -> Step {
+    if p.at(LESS_THAN) && p.tsx && p.nth(2) == GREATER_THAN {
+        return Err(p.fail(1109));
+    }
+    parse_type_parameters(p)?;
+    parse_parameters(p)?;
+    parse_return_annotation(p)
+}
+
+fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool) -> Step {
+    let outer = (p.in_async, p.generator, p.no_in);
+    p.in_async = asynchronous;
+    p.generator = false;
+    if p.at(OPEN_BRACE) {
+        p.no_in = false;
+        parse_block(p)?;
+    } else {
+        parse_expr(p)?;
+    }
+    p.in_async = outer.0;
+    p.generator = outer.1;
+    p.no_in = outer.2;
+    p.finish(m, ARROW_FUNCTION);
+    Ok(())
+}
+
+fn precedence(k: usize) -> usize {
+    match k {
+        BAR_BAR | QUESTION_QUESTION => 1,
+        AMPERSAND_AMPERSAND => 2,
+        BAR => 3,
+        CARET => 4,
+        AMPERSAND => 5,
+        EQUALS_EQUALS..=EXCLAMATION_EQUALS_EQUALS => 6,
+        LESS_THAN | GREATER_THAN | LESS_THAN_EQUALS | GREATER_THAN_EQUALS | IN_KW
+        | INSTANCE_OF_KW | AS_KW | SATISFIES_KW => 7,
+        LESS_THAN_LESS_THAN..=GREATER_THAN_GREATER_THAN_GREATER_THAN => 8,
+        PLUS | MINUS => 9,
+        ASTERISK | SLASH | PERCENT => 10,
+        ASTERISK_ASTERISK => 11,
+        _ => 0,
+    }
+}
+
+fn rescan_greater(p: &mut Parser) {
+    if !p.at(GREATER_THAN) {
+        return;
+    }
+    let mut i = p.token.end;
+    while i < p.source.len() && p.source[i] == b'>' && i - p.token.start < 3 {
+        i += 1;
+    }
+    let equal = i < p.source.len() && p.source[i] == b'=';
+    p.token.kind = match (i - p.token.start, equal) {
+        (1, false) => GREATER_THAN,
+        (1, true) => GREATER_THAN_EQUALS,
+        (2, false) => GREATER_THAN_GREATER_THAN,
+        (2, true) => GREATER_THAN_GREATER_THAN_EQUALS,
+        (_, false) => GREATER_THAN_GREATER_THAN_GREATER_THAN,
+        (_, true) => GREATER_THAN_GREATER_THAN_GREATER_THAN_EQUALS,
+    };
+    p.token.end = i + usize::from(equal);
+}
+
+fn parse_binary(p: &mut Parser, min: usize) -> Step {
+    p.enter()?;
+    let m = p.mark();
+    parse_unary(p)?;
+    loop {
+        rescan_greater(p);
+        let op = p.kind();
+        let rank = precedence(op);
+        if rank < min || (p.no_in && op == IN_KW) {
+            break;
+        }
+        if op == AS_KW || op == SATISFIES_KW {
+            if p.line {
+                break;
+            }
+            p.bump();
+            parse_type(p)?;
+            p.finish(
+                m,
+                if op == AS_KW {
+                    AS_EXPRESSION
+                } else {
+                    SATISFIES_EXPRESSION
+                },
+            );
+        } else {
+            p.leaf();
+            parse_binary(p, rank + usize::from(op != ASTERISK_ASTERISK))?;
+            p.finish(m, BINARY_EXPRESSION);
+        }
+    }
+    p.leave();
+    Ok(())
+}
+
+fn parse_unary(p: &mut Parser) -> Step {
+    let m = p.mark();
+    let op = p.kind();
+    let kind = match op {
+        DELETE_KW => DELETE_EXPRESSION,
+        TYPE_OF_KW => TYPE_OF_EXPRESSION,
+        VOID_KW => VOID_EXPRESSION,
+        AWAIT_KW if p.in_async || contextual_operand(p) => AWAIT_EXPRESSION,
+        LESS_THAN | LESS_THAN_LESS_THAN if !p.tsx => TYPE_ASSERTION_EXPRESSION,
+        PLUS | MINUS | EXCLAMATION | TILDE | PLUS_PLUS | MINUS_MINUS => PREFIX_UNARY_EXPRESSION,
+        _ => {
+            parse_left(p)?;
+            if !p.line && matches!(p.kind(), PLUS_PLUS | MINUS_MINUS) {
+                p.bump();
+                p.finish(m, POSTFIX_UNARY_EXPRESSION);
+            }
+            return Ok(());
+        }
+    };
+    p.enter()?;
+    if kind == TYPE_ASSERTION_EXPRESSION {
+        p.split_less();
+        p.expect(LESS_THAN)?;
+        parse_type(p)?;
+        p.expect(GREATER_THAN)?;
+    } else {
+        p.bump();
+    }
+    parse_unary(p)?;
+    if p.at(ASTERISK_ASTERISK) && !matches!(op, PLUS_PLUS | MINUS_MINUS) {
+        let code = if kind == TYPE_ASSERTION_EXPRESSION {
+            17007
+        } else {
+            17006
+        };
+        return Err(Diagnostic {
+            code,
+            offset: m.start,
+        });
+    }
+    p.finish(m, kind);
+    p.leave();
+    Ok(())
+}
+
+pub(super) fn parse_left(p: &mut Parser) -> Step {
+    parse_chain(p, false, false)
+}
+
+pub(super) fn parse_heritage(p: &mut Parser) -> Step {
+    parse_chain(p, false, true)
+}
+
+fn type_args(p: &mut Parser, heritage: bool) -> bool {
+    if !matches!(p.kind(), LESS_THAN | LESS_THAN_LESS_THAN) {
+        return false;
+    }
+    let point = p.save();
+    p.split_less();
+    if parse_type_arguments(p).is_ok() && (heritage || follows_instantiation(p)) {
+        return true;
+    }
+    p.restore(point);
+    false
+}
+
+fn follows_instantiation(p: &Parser) -> bool {
+    let k = p.kind();
+    if matches!(k, LESS_THAN | GREATER_THAN | PLUS | MINUS)
+        || (p.token.start == p.end && k == EQUALS)
+    {
+        return false;
+    }
+    if p.line || precedence(k) > 0 {
+        return true;
+    }
+    !is_name(k)
+        && !matches!(
+            k,
+            NUMERIC_LITERAL
+                ..=STRING_LITERAL
+                    | OPEN_BRACKET
+                    | OPEN_BRACE
+                    | PRIVATE_IDENTIFIER
+                    | PLUS_PLUS
+                    | MINUS_MINUS
+                    | EXCLAMATION
+                    | TILDE
+        )
+}
+
+fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step {
+    let m = p.mark();
+    parse_primary(p)?;
+    loop {
+        if constructor && p.at(QUESTION_DOT) {
+            return Err(p.fail(1209));
+        }
+        let optional = p.take(QUESTION_DOT);
+        if optional && p.at(PRIVATE_IDENTIFIER) {
+            return Err(p.fail(18030));
+        }
+        if (!optional && p.eat(DOT)) || (optional && is_name(p.kind())) {
+            p.ident()?;
+            p.finish(m, PROPERTY_ACCESS_EXPRESSION);
+        } else if p.eat(OPEN_BRACKET) {
+            if p.at(CLOSE_BRACKET) {
+                return Err(p.fail(1011));
+            }
+            grouped(p, CLOSE_BRACKET)?;
+            p.finish(m, ELEMENT_ACCESS_EXPRESSION);
+        } else if !optional && !p.line && p.eat(EXCLAMATION) {
+            p.finish(m, NON_NULL_EXPRESSION);
+        } else {
+            let angle = p.token.start;
+            let args = type_args(p, heritage);
+            if matches!(p.kind(), TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL) {
+                parse_template(p, true)?;
+                p.finish(m, TAGGED_TEMPLATE_EXPRESSION);
+            } else if constructor {
+                if p.at(OPEN_PAREN) {
+                    items(p, CLOSE_PAREN)?;
+                }
+                break;
+            } else if p.at(OPEN_PAREN) {
+                items(p, CLOSE_PAREN)?;
+                p.finish(m, CALL_EXPRESSION);
+            } else if optional {
+                return Err(p.fail(if args { 1005 } else { 1003 }));
+            } else if args && !heritage {
+                if p.at(DOT) {
+                    return Err(Diagnostic {
+                        code: 1477,
+                        offset: angle,
+                    });
+                }
+                p.finish(m, EXPRESSION_WITH_TYPE_ARGUMENTS);
+            } else {
+                break;
+            }
+        }
+    }
+    if heritage {
+        p.finish(m, EXPRESSION_WITH_TYPE_ARGUMENTS);
+    }
+    Ok(())
+}
+
+fn grouped(p: &mut Parser, close: usize) -> Step {
+    let outer = p.no_in;
+    p.no_in = false;
+    parse_sequence(p)?;
+    p.no_in = outer;
+    p.expect(close)
+}
+
+fn items(p: &mut Parser, close: usize) -> Step {
+    let outer = p.no_in;
+    p.no_in = false;
+    p.bump();
+    while !p.at(close) && !p.at(END_OF_FILE) {
+        let m = p.mark();
+        if close == CLOSE_BRACE {
+            parse_property(p, m)?;
+        } else if p.at(COMMA) {
+            if close != CLOSE_BRACKET {
+                return Err(p.fail(1135));
+            }
+            p.finish(
+                Mark {
+                    start: p.end,
+                    first: m.first,
+                },
+                OMITTED_EXPRESSION,
+            );
+        } else if p.eat(DOT_DOT_DOT) {
+            parse_expr(p)?;
+            p.finish(m, SPREAD_ELEMENT);
+        } else {
+            parse_expr(p)?;
+        }
+        if !p.eat(COMMA) {
+            break;
+        }
+    }
+    p.no_in = outer;
+    p.expect(close)
+}
+
+fn parse_property(p: &mut Parser, m: Mark) -> Step {
+    if p.eat(DOT_DOT_DOT) {
+        parse_expr(p)?;
+        p.finish(m, SPREAD_ASSIGNMENT);
+        return Ok(());
+    }
+    let asynchronous = p.at(ASYNC_KW);
+    parse_modifiers(p)?;
+    let modified = p.nodes.len() != m.first;
+    let generator = p.take(ASTERISK);
+    let mut method = METHOD_DECLARATION;
+    if matches!(p.kind(), GET_KW | SET_KW) {
+        let next = p.nth(1);
+        if is_name(next)
+            || matches!(
+                next,
+                OPEN_BRACKET | STRING_LITERAL | NUMERIC_LITERAL | BIG_INT_LITERAL
+            )
+        {
+            method = if p.at(GET_KW) {
+                GET_ACCESSOR
+            } else {
+                SET_ACCESSOR
+            };
+            p.bump();
+        }
+    }
+    let shorthand = is_name(p.kind());
+    parse_property_name(p)?;
+    p.take(QUESTION);
+    p.take(EXCLAMATION);
+    if generator || method != METHOD_DECLARATION || matches!(p.kind(), OPEN_PAREN | LESS_THAN) {
+        let outer = (p.in_async, p.generator);
+        p.in_async = asynchronous && modified;
+        p.generator = generator;
+        parse_method(p, m, method)?;
+        p.in_async = outer.0;
+        p.generator = outer.1;
+    } else if shorthand && !p.at(COLON) {
+        if p.take(EQUALS) {
+            parse_expr(p)?;
+        }
+        p.finish(m, SHORTHAND_PROPERTY_ASSIGNMENT);
+    } else {
+        p.expect(COLON)?;
+        parse_expr(p)?;
+        p.finish(m, PROPERTY_ASSIGNMENT);
+    }
+    Ok(())
+}
+
+pub(super) fn parse_primary(p: &mut Parser) -> Step {
+    let m = p.mark();
+    match p.kind() {
+        NUMERIC_LITERAL..=STRING_LITERAL
+        | THIS_KW
+        | TRUE_KW
+        | FALSE_KW
+        | NULL_KW
+        | PRIVATE_IDENTIFIER => p.leaf(),
+        SUPER_KW => {
+            p.leaf();
+            if !matches!(p.kind(), OPEN_PAREN | OPEN_BRACKET | DOT | LESS_THAN) {
+                return Err(p.fail(1034));
+            }
+        }
+        IMPORT_KW | NEW_KW if p.nth(1) == DOT => {
+            p.bump();
+            p.bump();
+            p.ident()?;
+            p.finish(m, META_PROPERTY);
+        }
+        IMPORT_KW if matches!(p.nth(1), OPEN_PAREN | LESS_THAN) => p.leaf(),
+        NEW_KW => {
+            p.enter()?;
+            p.bump();
+            parse_chain(p, true, false)?;
+            p.finish(m, NEW_EXPRESSION);
+            p.leave();
+        }
+        OPEN_PAREN => {
+            p.bump();
+            grouped(p, CLOSE_PAREN)?;
+            p.finish(m, PARENTHESIZED_EXPRESSION);
+        }
+        OPEN_BRACKET => {
+            items(p, CLOSE_BRACKET)?;
+            p.finish(m, ARRAY_LITERAL_EXPRESSION);
+        }
+        OPEN_BRACE => {
+            items(p, CLOSE_BRACE)?;
+            p.finish(m, OBJECT_LITERAL_EXPRESSION);
+        }
+        ASYNC_KW | FUNCTION_KW if p.at(FUNCTION_KW) || p.nth(1) == FUNCTION_KW => {
+            let outer = p.in_async;
+            p.in_async = p.take(ASYNC_KW);
+            parse_function(p, m, true)?;
+            p.in_async = outer;
+        }
+        CLASS_KW => {
+            p.enter()?;
+            parse_class(p, m, true)?;
+            p.leave();
+        }
+        SLASH | SLASH_EQUALS => parse_regex(p)?,
+        TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL => parse_template(p, false)?,
+        LESS_THAN if p.tsx => parse_jsx(p)?,
+        IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW => p.ident()?,
+        _ => return Err(p.fail(1109)),
+    }
+    Ok(())
+}
