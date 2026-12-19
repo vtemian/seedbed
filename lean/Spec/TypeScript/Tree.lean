@@ -1,0 +1,56 @@
+import Spec.TypeScript.Form
+
+namespace Spec.TypeScript.Initial
+
+structure Items (α : Type) where
+  span : Span
+  values : List α
+  trailingComma : Bool := false
+  deriving Repr
+
+inductive Shape (α : Type) where
+  | identifier
+  | numberKeyword
+  | typeReference (name : α) (arguments : Option (Items α))
+  | typeParameter (name : α)
+  | parameter (name : α) (annotation : Option α)
+  deriving Repr
+
+inductive Node where
+  | mk (span : Span) (kind : Shape Node)
+  deriving Repr
+
+def Node.span : Node → Span
+  | .mk s _ => s
+
+def Node.kind : Node → Shape Node
+  | .mk _ k => k
+
+structure Delimited where
+  span : Span
+  items : Items Node
+  deriving Repr
+
+abbrev Value : Rule → Type
+  | .file => Items Node
+  | .type_arguments | .type_parameters | .parameter_list => Delimited
+  | .line_terminator_sequence => Nat
+  | .type | .annotation | .type_parameter | .type_assertion
+  | .statement | .variable_statement | .expression | .assignment_expression
+  | .arrow_function | .conditional_expression | .shift | .multiplicative
+  | .left_hand_side | .primary_expression | .jsx_self_closing_element
+  | .jsx_attribute | .concise_body => Node
+
+abbrev Body (r : Rule) := Form Value r
+
+scoped infixr:65 " ⋄ " => Form.seq
+
+def tok {r} (kind : TokenKind) : Body r Token := .tok .normal kind
+
+def opt {r α} (a : Body r α) : Body r (Option α) :=
+  .choice (.map some a) (.map (fun _ => none) .here)
+
+def ident {r} : Body r Node :=
+  .map (fun t => ⟨t.span, .identifier⟩) (.choice (tok .identifier) (tok .kwNumber))
+
+end Spec.TypeScript.Initial
