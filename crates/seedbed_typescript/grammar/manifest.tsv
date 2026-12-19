@@ -13,6 +13,11 @@ jsx_self_closing_element.tag	tsx	61
 left_hand_side.call	ts,tsx	26
 left_hand_side.primary	ts,tsx	27
 left_hand_side.property	ts,tsx	26
+line_terminator_sequence.cr	ts,tsx	7
+line_terminator_sequence.crlf	ts,tsx	7
+line_terminator_sequence.lf	ts,tsx	7
+line_terminator_sequence.ls	ts,tsx	7
+line_terminator_sequence.ps	ts,tsx	7
 multiplicative.divide	ts,tsx	30
 multiplicative.operand	ts,tsx	30
 parameter_list.parameters	ts,tsx	39

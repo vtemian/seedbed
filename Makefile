@@ -5,7 +5,7 @@ PYTHON := python3.14
 PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
-TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv sources.tsv pending_spec.txt pending_functions.txt pending_proofs.txt)
+TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv sources.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-line translate-python translate-ts verify-ts verify-ts-translation
@@ -87,7 +87,7 @@ ts-oracle:
 
 ts-inventory: tools
 	$(PYTHON) tools/typescript/check_imports.py
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Inventory
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Proofs.TypeScript.Obligations
 
 ts-generate: ts-inventory
 	node tools/typescript/audit.mjs --write

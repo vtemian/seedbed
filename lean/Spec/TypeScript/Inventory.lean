@@ -1,8 +1,10 @@
 import Lean.Elab.Tactic.Basic
+import Spec.TypeScript.Lexical.Line
 
 namespace Spec.TypeScript
 
 inductive Rule where
+  | line_terminator_sequence
   | file | statement | variable_statement | annotation | type | type_arguments
   | expression | assignment_expression | arrow_function | conditional_expression
   | shift | multiplicative | left_hand_side | primary_expression
@@ -23,6 +25,7 @@ def group (owner : Nat) (modes : Modes) (labels : List String) : List Entry :=
   labels.map fun label => ⟨label, modes, owner⟩
 
 def Rule.alts : Rule → List Entry
+  | .line_terminator_sequence => group 7 .both (lineTerminators.map Prod.fst)
   | .file => group 18 .both ["elements"]
   | .statement =>
       group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]

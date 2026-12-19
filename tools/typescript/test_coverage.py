@@ -3,10 +3,40 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from tools.typescript.coverage import STAGES, Snapshot, baseline, check
+from tools.typescript.coverage import STAGES, Snapshot, baseline, certified, check
 
 NAME = "primary_expression.name"
 JSX = "primary_expression.jsx"
+
+
+class CertificateTests(unittest.TestCase):
+    rule = "line_terminator_sequence"
+    header = "rule\tproof\tmodule\twitness\n"
+    helper = (
+        "-\tseedbed_typescript.source.read_byte_spec\tProofs.TypeScript.Source\t"
+        "seedbed_typescript.coverage.read_byte\n"
+    )
+    row = (
+        f"{rule}\tseedbed_typescript.scanner.scan_{rule}_spec\t"
+        f"Proofs.TypeScript.Lexical.Line\tseedbed_typescript.coverage.scan_{rule}\n"
+    )
+
+    def test_only_exact_rule_releases_its_alternatives(self) -> None:
+        expected = {f"{self.rule}.lf", f"{self.rule}.crlf"}
+        modes = {key: {"ts", "tsx"} for key in expected | {f"{self.rule}_extra.lf", "read_byte.byte"}}
+        self.assertEqual(certified(modes, self.header + self.helper), set())
+        self.assertEqual(certified(modes, self.header + self.helper + self.row), expected)
+
+    def test_rejects_duplicate_or_mismatched_certificates(self) -> None:
+        for invalid, reason in [
+            (self.helper.replace("coverage.read_byte", "coverage.other"), "Duplicate"),
+            (self.helper.replace(".source.", ".other."), "Duplicate"),
+            (self.row.replace(self.rule, "unknown"), "Unknown"),
+            (self.row.replace(f"scan_{self.rule}", "scan_other"), "Mismatched function"),
+            (self.row.replace(f"coverage.scan_{self.rule}", "coverage.scan_other"), "Unexpected witness"),
+        ]:
+            with self.subTest(row=invalid), self.assertRaisesRegex(ValueError, reason):
+                certified({f"{self.rule}.lf": {"ts", "tsx"}}, self.header + self.helper + invalid)
 
 
 def fixture(progress: int = 0) -> tuple[Snapshot, dict[str, set[str]]]:
@@ -81,3 +111,9 @@ class CoverageTests(unittest.TestCase):
         self.assertIsNotNone(prior)
         self.assertEqual(prior.sources["tsx_jsx_expression"], JSX)
         self.assertEqual(prior.modes[JSX], {"tsx"})
+
+    def test_removed_helper_theorem(self) -> None:
+        prior, _ = fixture()
+        prior.theorems = frozenset({CertificateTests.helper})
+        current, done = fixture()
+        self.assertIn("read_byte_spec", "\n".join(check(current, done, prior)))

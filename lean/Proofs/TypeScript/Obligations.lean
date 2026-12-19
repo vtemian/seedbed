@@ -1,0 +1,22 @@
+import Spec.TypeScript.Inventory
+
+namespace Proofs.TypeScript
+
+structure Obligation where
+  rule : Option Spec.TypeScript.Rule
+  proofName : Lean.Name
+  proofModule : Lean.Name
+  witnessName : Lean.Name
+
+def obligations : List Obligation :=
+  [⟨none, `seedbed_typescript.source.read_byte_spec, `Proofs.TypeScript.Source,
+    `seedbed_typescript.coverage.read_byte⟩,
+   ⟨some .line_terminator_sequence, `seedbed_typescript.scanner.scan_line_terminator_sequence_spec,
+    `Proofs.TypeScript.Lexical.Line, `seedbed_typescript.coverage.scan_line_terminator_sequence⟩]
+
+theorem obligations_unique :
+    (obligations.map Obligation.proofName).Nodup ∧
+    (obligations.map Obligation.witnessName).Nodup ∧
+    (obligations.filterMap Obligation.rule).Nodup := by decide
+
+end Proofs.TypeScript

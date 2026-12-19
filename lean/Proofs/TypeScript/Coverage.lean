@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Lexical.Line
+import Proofs.TypeScript.Obligations
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -16,20 +17,22 @@ theorem coverage.scan_line_terminator_sequence : ∀ (src : Slice U8) (pos : Usi
 open Lean in
 run_cmd do
   let env ← getEnv
-  let required := [
-    (``seedbed_typescript.source.read_byte_spec, `Proofs.TypeScript.Source),
-    (``seedbed_typescript.coverage.read_byte, `Proofs.TypeScript.Coverage),
-    (``seedbed_typescript.scanner.scan_line_terminator_sequence_spec, `Proofs.TypeScript.Lexical.Line),
-    (``seedbed_typescript.coverage.scan_line_terminator_sequence, `Proofs.TypeScript.Coverage)]
-  for (decl, expectedModule) in required do
-    let .thmInfo _ ← getConstInfo decl | throwError "{decl} must be a theorem"
-    let actualModule := match env.getModuleIdxFor? decl with
+  let check (decl expected : Name) : Elab.Command.CommandElabM TheoremVal := do
+    let .thmInfo info ← getConstInfo decl | throwError "{decl} must be a theorem"
+    let actual := match env.getModuleIdxFor? decl with
       | some i => env.header.moduleNames[i]!
       | none => env.mainModule
-    unless actualModule == expectedModule do
-      throwError "Expected {decl} in {expectedModule}"
+    unless actual == expected do throwError "Expected {decl} in {expected}"
     for dep in ← collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {decl}"
+    return info
+  for task in Proofs.TypeScript.obligations do
+    let p ← check task.proofName task.proofModule
+    let w ← check task.witnessName env.mainModule
+    unless p.type.consumeMData.eqv w.type.consumeMData do
+      throwError "Wrong type for {task.proofName}"
+    unless w.value.consumeMData.isConstOf task.proofName do
+      throwError "Expected {task.witnessName} to use {task.proofName} directly"
 
 end seedbed_typescript

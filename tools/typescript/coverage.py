@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 GRAMMAR = Path("crates/seedbed_typescript/grammar")
 STAGES = ("spec", "functions", "proofs")
-FILES = ("manifest.tsv", "sources.tsv", *(f"pending_{stage}.txt" for stage in STAGES))
+FILES = ("manifest.tsv", "sources.tsv", "theorems.txt", *(f"pending_{stage}.txt" for stage in STAGES))
 
 
 @dataclass
@@ -18,6 +18,7 @@ class Snapshot:
     modes: dict[str, set[str]]
     sources: dict[str, str]
     pending: dict[str, list[str]]
+    theorems: frozenset[str] = frozenset()
 
 
 def snapshot(files: dict[str, str]) -> Snapshot:
@@ -31,7 +32,37 @@ def snapshot(files: dict[str, str]) -> Snapshot:
             for stage in STAGES
             if f"pending_{stage}.txt" in files
         },
+        frozenset(files.get("theorems.txt", "").splitlines()[1:]),
     )
+
+
+def certified(modes: dict[str, set[str]], ledger: str) -> set[str]:
+    header, *rows = ledger.splitlines()
+    if header != "rule\tproof\tmodule\twitness" or not rows:
+        raise ValueError("Invalid theorem ledger")
+    proofs = set()
+    witnesses = set()
+    rules = set()
+    names = {key.split(".")[0] for key in modes}
+    for row in rows:
+        rule, proof, module, witness = row.split("\t")
+        if proof in proofs or witness in witnesses:
+            raise ValueError(f"Duplicate proof or witness {row}")
+        proofs.add(proof)
+        witnesses.add(witness)
+        function = proof.rsplit(".", 1)[-1].removesuffix("_spec")
+        if not proof.startswith("seedbed_typescript.") or not module.startswith("Proofs.TypeScript."):
+            raise ValueError(f"Expected a TypeScript proof {row}")
+        if witness != f"seedbed_typescript.coverage.{function}":
+            raise ValueError(f"Unexpected witness for {proof}")
+        if rule == "-":
+            continue
+        if rule not in names or rule in rules:
+            raise ValueError(f"Unknown or duplicate rule {rule}")
+        if function not in {f"scan_{rule}", f"parse_{rule}", f"check_{rule}"} or not proof.endswith("_spec"):
+            raise ValueError(f"Mismatched function for {rule}")
+        rules.add(rule)
+    return {key for key in modes if key.split(".")[0] in rules}
 
 
 def baseline(root: Path, ref: str = "HEAD") -> Snapshot | None:
@@ -73,6 +104,8 @@ def check(current: Snapshot, completed: dict[str, set[str]], prior: Snapshot | N
             for key in sorted(previously_done.intersection(entries)):
                 errors.append(f"Reopened {stage} entry {key}")
     if prior:
+        for theorem in sorted(prior.theorems - current.theorems):
+            errors.append(f"Lost required theorem {theorem}")
         for key, modes in prior.modes.items():
             if not modes <= current.modes.get(key, set()):
                 errors.append(f"Lost alternative or mode for {key}")
@@ -84,8 +117,10 @@ def check(current: Snapshot, completed: dict[str, set[str]], prior: Snapshot | N
 
 def main() -> int:
     folder = ROOT / GRAMMAR
-    current = snapshot({name: (folder / name).read_text() for name in FILES})
-    completed = {stage: set() for stage in STAGES}
+    files = {name: (folder / name).read_text() for name in FILES}
+    current = snapshot(files)
+    whole_rules = certified(current.modes, files["theorems.txt"])
+    completed = {stage: whole_rules for stage in STAGES}
     errors = check(current, completed, baseline(ROOT))
     for error in errors:
         print(error, file=sys.stderr)

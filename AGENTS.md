@@ -39,7 +39,8 @@ make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library
 make ts-tools   # install the TypeScript compiler used by the comparison tools
 make ts-oracle  # exercise the compiler's parser and later diagnostic stages
 make ts-grammar # check specification imports, compiler sources, inventory and pending alternatives
-make ts-generate # regenerate the TypeScript manifest from Lean
+make ts-generate # regenerate the TypeScript manifest and theorem list from Lean
+make ts-line     # compare line endings across Lean, Rust and TypeScript
 make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
 make translate-ts  # regenerate lean/SeedbedTypeScript only
 make verify-ts     # check the translation, specification and proofs for TypeScript
@@ -100,10 +101,14 @@ TypeScript proofs. Record the required statement of each completed TypeScript op
 the defining module and the allowed assumptions.
 
 The first parser milestone tracks 35 alternatives across 21 rules. All are pending.
+The scanner also has five verified line endings. `Spec.TypeScript.lineTerminators` supplies
+their names and byte sequences. The longest match determines the exclusive end.
 Keep rule and alternative IDs, dialects and batch owners in `Spec.TypeScript.Inventory`.
 The `ts` dialect includes declaration files, `.mts` and `.cts`. The `tsx` dialect enables JSX.
 In `crates/seedbed_typescript/grammar/`, `sources.tsv` independently maps compiler functions
-to these IDs. Run `make ts-generate` to update `manifest.tsv`. Keep each alternative in
+to these IDs. Run `make ts-generate` to update `manifest.tsv` and `theorems.txt`. Only register
+a whole rule in `Proofs.TypeScript.Obligations` once the proof covers all its alternatives.
+Use a helper entry for a theorem outside the grammar. Keep each alternative in
 `pending_spec.txt`, `pending_functions.txt` and `pending_proofs.txt` until the corresponding
 body, implementation and typed proof are present. The comparison with HEAD detects dropped
 alternatives, removed modes, lost source mappings and previously completed work reopened as pending.

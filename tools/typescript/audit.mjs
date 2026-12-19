@@ -45,14 +45,19 @@ export function audit(manifest, sources, anchors) {
 
 if (import.meta.main) {
   const folder = new URL('../../crates/seedbed_typescript/grammar/', import.meta.url)
-  const snapshot = new URL('manifest.tsv', folder)
   const sources = readFileSync(new URL('sources.tsv', folder), 'utf8')
-  const manifest = execFileSync('env', [
+  const output = execFileSync('env', [
     '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
     'lake', 'env', 'lean', '--run', '../tools/typescript/Manifest.lean',
   ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8' })
+  const sections = output.split('\n\n')
+  assert.equal(sections.length, 2, 'Expected inventory and theorem list')
+  const manifest = sections[0] + '\n'
   const { rules, alternatives } = audit(manifest, sources, compilerAnchors())
-  if (process.argv[2] === '--write') writeFileSync(snapshot, manifest)
-  else assert.equal(readFileSync(snapshot, 'utf8'), manifest, 'Stale inventory. Run make ts-generate')
+  for (const [file, contents] of [['manifest.tsv', manifest], ['theorems.txt', sections[1]]]) {
+    const snapshot = new URL(file, folder)
+    if (process.argv[2] === '--write') writeFileSync(snapshot, contents)
+    else assert.equal(readFileSync(snapshot, 'utf8'), contents, `Stale ${file}. Run make ts-generate`)
+  }
   console.log(`TypeScript inventory covers ${rules} rules and ${alternatives} alternatives`)
 }
