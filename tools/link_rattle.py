@@ -15,6 +15,12 @@ ASCII = [
     ("is_name_start", "NameStart", "start_model", "byte"),
     ("is_name_continue", "NameContinue", "continue_model", "byte"),
 ]
+LINES = [
+    ("is_blank", "IsBlank", "blank_model", "byte"),
+    ("starts_gap", "StartsGap", "gap_model", "byte"),
+    ("line_end_width", "LineEndWidth", "width_model", "pos"),
+    ("scan_comment", "ScanComment", "comment_model", "start"),
+]
 
 
 def replace_once(text, old, new):
@@ -102,22 +108,28 @@ def connect(target, module, file, rows):
         source = contract(source, function, model, argument)
         claim = f"lexer-{file}-{function}-returns-clause-model"
         proofs = goal(proofs, claim, lemma, argument)
+        if function == "line_end_width":
+            for case in ("then-byte_at-eq10", "then-is_line_end"):
+                branch = f"lexer-{file}-{function}-returns-{case}-clause-model"
+                proofs = goal(proofs, branch, lemma, argument)
     src.write_text(source)
     proof.write_text(proofs)
 
 
-def prepare(tree, target):
+def prepare(tree, target, modules):
     for directory in ("src", "tests", "examples", "specs", "proofs"):
         shutil.copytree(RATTLE / directory, target / directory)
     library(tree, target)
     build_file(target)
     connect(target, "NativeAscii", "ascii", ASCII)
+    if "NativeLines" in modules:
+        connect(target, "NativeLines", "cursor", LINES)
 
 
-def verify(work, rattle, jobs):
+def verify(work, rattle, jobs, modules):
     with tempfile.TemporaryDirectory(prefix="linked_", dir=RATTLE) as tmp:
         target = Path(tmp)
-        prepare(work / "tree", target)
+        prepare(work / "tree", target, modules)
         subprocess.run(
             [
                 "bazel", "build", f"--override_module=rattle={rattle}/rattle", f"--jobs={jobs}",

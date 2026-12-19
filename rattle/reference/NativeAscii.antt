@@ -32,18 +32,18 @@ NameStart = Matches is_name_start
 abbrev pub NameContinue : ℕ → Bool → Type 0
 NameContinue = Matches is_name_continue
 
-bound : (n : ℕ) → n ≤ 255 → Nat-ble n 255 ≡ true
+pub bound : (n : ℕ) → n ≤ 255 → Nat-ble n 255 ≡ true
 bound n h = Nat-ble_native n 255 ∙ (leb-eq-true_iff n 255).1 h
 
 or_same : (x y : Bool) → (x || y) ≡ Bool-or x y
 or_same true y = refl
 or_same false y = refl
 
-and_same : (x y : Bool) → (x && y) ≡ Bool-and x y
+pub and_same : (x y : Bool) → (x && y) ≡ Bool-and x y
 and_same true y = refl
 and_same false y = refl
 
-or_path : {x y a b : Bool} → x ≡ a → y ≡ b → (x || y) ≡ Bool-or a b
+pub or_path : {x y a b : Bool} → x ≡ a → y ≡ b → (x || y) ≡ Bool-or a b
 or_path {x} {y} f g = or_same x y ∙ λ i. Bool-or (f i) (g i)
 
 abbrev between : ℕ → ℕ → ℕ → Bool

@@ -190,10 +190,12 @@ values of the Rust slice and index and proves the result is zero past the end.
 
 ## Checking the Rattle implementation against Rust
 
-After making the `NativeAscii` dump, use a fresh output directory on Linux.
+Use `--native` to include the byte and cursor proofs. Use fresh directories
+and run the second step on Linux.
 
 ```sh
-python3.14 tools/port_proofs.py check .tools/ascii-proofs .tools/ascii-linked --link
+python3.14 tools/port_proofs.py dump .tools/native-proofs --native
+python3.14 tools/port_proofs.py check .tools/native-proofs .tools/native-linked --link
 ```
 
 This checks both AnTT kernels, then builds a temporary Bazel package
@@ -205,11 +207,18 @@ for every Rust slice and index whose values match the Rattle arguments.
 The Rattle proofs in `reference/NativeAscii.antt` relate the two
 representations of booleans, byte lists and indices.
 
+`reference/NativeLines.antt` adds `is_blank`, `starts_gap`,
+`line_end_width` and `scan_comment`. The width proof covers both early
+returns and the zero case. For any start position, the comment proof
+relates the first line ending or end of input to the length of the
+prefix consumed by the Rust scanner. To check just the first five
+functions, use `--module NativeAscii` in place of `--native`.
+
 The linked verdict allows excluded middle, choice and `ml.Base.Choice.eps`.
 The driver checks this list in `bench.verdict.axioms` and saves the file in
 the result directory. It also compares the linked O3 benchmark executable
 byte for byte with the ordinary build. The ordinary build keeps its original
-assumptions. The additional postconditions cover these five functions only.
+assumptions. The additional postconditions cover these nine functions only.
 
 ## Checking the specialized grammar
 

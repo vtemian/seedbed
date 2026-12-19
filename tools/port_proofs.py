@@ -15,6 +15,8 @@ import port_grammar
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = ROOT / "lean"
 PREFIXES = ("Proofs", "Spec")
+NATIVE = ["NativeAscii", "NativeLines"]
+LINKABLE = (["NativeAscii"], NATIVE)
 
 
 def digest(path):
@@ -61,8 +63,8 @@ def selection(args):
     available = list(modules())
     if not available:
         raise SystemExit("no Seedbed Lean modules found")
-    if args.module == ["NativeAscii"]:
-        return ["-m", "NativeAscii", "-k", "NativeAscii"]
+    if args.module in LINKABLE:
+        return [s for module in args.module for s in ("-m", module, "-k", module)]
     if args.module:
         for name in args.module:
             if name not in available:
@@ -126,14 +128,15 @@ def export_terms(tools, folder, options, args):
         subprocess.run([program, folder / "overrides.dump", "-a", "TrOv"], env=env, check=True)
         model = env.copy()
         reference = ROOT / "rattle/reference"
-        if args.module == ["NativeAscii"]:
-            compiler = [lean, "-j1", "-DwarningAsError=true"]
-            subprocess.run(
-                [*compiler, "-o", build / "NativeAscii.olean", "NativeAscii.lean"],
-                cwd=reference,
-                env=model,
-                check=True,
-            )
+        if args.module in LINKABLE:
+            compiler = [lean, "-j1", "-DwarningAsError=true", "-DmaxRecDepth=1024"]
+            for name in args.module:
+                subprocess.run(
+                    [*compiler, "-o", build / f"{name}.olean", f"{name}.lean"],
+                    cwd=reference,
+                    env=model,
+                    check=True,
+                )
         if args.grammar:
             compile_grammar(folder, lean, model)
         for prefix in PREFIXES:
@@ -172,6 +175,8 @@ def export_proofs(args, tools, options):
 
 
 def dump(args, tools):
+    if args.native:
+        args.module = NATIVE
     if args.grammar:
         args.module = port_grammar.MODULES
     if args.lexical:
@@ -207,8 +212,8 @@ def check(args, tools):
     if not (folder / "roots.txt").stat().st_size:
         raise SystemExit("no declarations from Proofs or Spec")
     names = manifest["theorems"]
-    if args.link and (names or manifest["modules"] != ["NativeAscii"] or manifest["grammar"]):
-        raise SystemExit("--link requires a dump made with --module NativeAscii")
+    if args.link and (names or manifest["modules"] not in LINKABLE or manifest["grammar"]):
+        raise SystemExit("--link requires a dump made with --native or --module NativeAscii")
     scope = names or manifest["modules"] or list(PREFIXES)
     model = "specialized grammar" if manifest.get("grammar") else "Rust reference"
     print(f"Checking the {model} in AnTT for", *scope, flush=True)
@@ -240,7 +245,7 @@ def check(args, tools):
         [sys.executable, tools / "check.py", work, antt, *(names or ["--all"])], env=env, check=True
     )
     if args.link:
-        link_rattle.verify(work, args.rattle.resolve(), jobs)
+        link_rattle.verify(work, args.rattle.resolve(), jobs, manifest["modules"])
 
 
 def main():
@@ -257,6 +262,7 @@ def main():
         "--lexical", action="store_true", help="check the tokenizer and lexical rules"
     )
     scope.add_argument("--grammar", action="store_true", help="specialize nested grammar types")
+    scope.add_argument("--native", action="store_true", help="export the models for --link")
     scope.add_argument("--module", action="append", default=[])
     scope.add_argument("--theorem", action="append", default=[])
     verify = commands.add_parser("check", help="translate the dump and check both AnTT kernels")
