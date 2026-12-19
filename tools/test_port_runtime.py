@@ -31,6 +31,17 @@ ghost { from native.List use get_or };
         self.assertEqual(runtime.erase("lexer/ascii", text).strip(),
                          ("#[inline]\n\n" + signature + body).strip())
 
+    def test_erase_termination_and_panic_clauses(self):
+        signature = "fn next(n: usize) -> usize\n"
+        body = "{ n + 1 }\n"
+        text = signature + """    ensures { result ≡ n + 1 }
+    total_if { ⊤ }
+    panics_only_if {
+        n ≡ 18446744073709551615
+    }
+""" + body
+        self.assertEqual(runtime.erase("other", text), signature + body)
+
     def test_refuse_unrecognized_erasure(self):
         with self.assertRaises(ValueError):
             runtime.erase("lib", '#![targets("aarch64-linux")]\n')
@@ -40,6 +51,9 @@ ghost { from native.List use get_or };
             "fn f() {\nghost { use x };\n}",
             "ghost { use x; fn f() {} };\n",
             "fn f()\n    ensures { True }",
+            "fn f() {\n    total_if { ⊤ }\n}",
+            "panics_only_if { ⊥ }\nfn f() {}",
+            "fn f()\n    panics_only_if { ⊥ } {}",
             "#[total]\n",
             "#[cfg(test)]\nmod tests {}\nfn f() {}",
         ):

@@ -65,6 +65,7 @@ def erase(name, text):
         source = source[len(header):]
     stream = list(tokens(source))
     stream.append(("", len(source), len(source) + 1))
+    clauses = ("requires", "ensures", "total_if", "panics_only_if")
     out, stack = [], []
     start = i = 0
     signature = False
@@ -88,7 +89,7 @@ def erase(name, text):
             require(attr == "#[total]" and not signature, f"unexpected attribute {attr}")
             i += 4
             require(stream[i][0] in ("pub", "fn"), "total without function")
-        elif word in ("ghost", "requires", "ensures"):
+        elif word == "ghost" or word in clauses:
             ghost = word == "ghost"
             require((not stack and not signature) if ghost else signature, f"misplaced {word}")
             i += 1
@@ -106,7 +107,7 @@ def erase(name, text):
                 end = stream[i][2]
                 i += 1
             else:
-                require(stream[i][0] in ("ensures", "requires", "{"), "expected function body")
+                require(stream[i][0] in (*clauses, "{"), "expected function body")
         else:
             i += 1
             continue
