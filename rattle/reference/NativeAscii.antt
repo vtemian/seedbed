@@ -52,7 +52,7 @@ between lo hi n = leb lo n && leb n hi
 abbrev letter : ℕ → Bool
 letter n = between 97 122 n || between 65 90 n
 
-within_path : (lo hi n : ℕ) → between lo hi n ≡ within lo hi n
+pub within_path : (lo hi n : ℕ) → between lo hi n ≡ within lo hi n
 within_path lo hi n = and_same (leb lo n) (leb n hi) ∙
     sym (λ i. Bool-and (Nat-ble_native lo n i) (Nat-ble_native n hi i))
 

@@ -52,7 +52,7 @@ ScanComment = At ReadsComment
 end_path : (n : ℕ) → lines.line_end n ≡ ends n
 end_path n = or_path (sym (Nat-beq_native n 10)) (sym (Nat-beq_native n 13))
 
-cond_same : (x : Bool) (a b : ℕ) → cond x a b ≡ lean_cond x a b
+pub cond_same : (x : Bool) (a b : ℕ) → cond x a b ≡ lean_cond x a b
 cond_same true a b = refl
 cond_same false a b = refl
 
@@ -83,7 +83,7 @@ pub project_length : (s : LeanList ℕ) → length (project s) ≡ List-length s
 project_length List-nil-con = refl
 project_length (List-cons-con x xs) = ap suc (project_length xs)
 
-to_le : (m n : ℕ) → Nat-ble m n ≡ true → m ≤ n
+pub to_le : (m n : ℕ) → Nat-ble m n ≡ true → m ≤ n
 to_le m n h = (leb-eq-true_iff m n).0 (sym (Nat-ble_native m n) ∙ h)
 
 pub of_le : (m n : ℕ) → m ≤ n → Nat-ble m n ≡ true

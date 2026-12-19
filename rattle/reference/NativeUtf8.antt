@@ -1,0 +1,253 @@
+from Prim.Native.Nat use zero, suc, ℕ, ◌+◌, ◌/◌, ◌%◌, ◌≤◌
+from ml.Aeneas.Std.Scalar.Core use UScalar, UScalar-val, UScalarTy-U8-con, UScalarTy-Usize-con
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Explicit use ≡ᵖ_intro
+from ml.Base.Nat use Nat-add, Nat-ble, Nat-beq
+from ml.Base.NatLaws use Nat-add_native, Nat-ble_native, Nat-beq_native
+from ml.Init.Prelude use Bool-and, cond as lean_cond, List as LeanList, List-length,
+    List-cons-con, List-nil-con, Option as LeanOption, Option-none-con, Option-some-con
+from ml.NativeAscii use read_byte, source_bytes, within
+from ml.NativeUtf8 use ReadsBom, ReadsPayload, TestsSecond, ReadsCode, ReadsTwo, ReadsThree, ReadsFour,
+    bom_at, payload_of, continuation, NativeUtf8-second as second, NativeUtf8-low as low,
+    NativeUtf8-high as high, code_at, code_two, code_three, code_four, scalar, spelling, payload_path,
+    NativeUtf8-tail as tail, tail_zero, tail_nil, tail_cons, NativeUtf8-glue as glue, glue_nil, glue_cons,
+    multi, multi_of, multi_scalar, multi_bytes, multi_width, multi_large
+from ml.SeedbedPython.Funs use is_continuation
+from native.Bool use eqb, leb
+from native.List use get_or, length, drop
+from native.Nat use add_comm
+from Rattle.seedbed_python.specs.NativeAscii use Matches, and_same, or_path, bound, project, project_read, within_path
+from Rattle.seedbed_python.specs.NativeLines use of_le, to_le, cond_same, project_length
+from Rattle.seedbed_python.specs.Utf8 use Decodes, decode_iff
+from Rattle.core.specs.Text.Utf8 use IsScalar, IsFirst, encode
+from Rattle.core.specs.Text.Str use lowest_after, highest_after
+from std.Bool use Bool, cond, true, false, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Option use Option, some, none
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Continuation : ℕ → Bool → Type 0
+Continuation = Matches is_continuation
+
+abbrev pub Second : ℕ → ℕ → Bool → Type 0
+Second a b v =
+    (ha : Nat-ble a 255 ≡ true) × (hb : Nat-ble b 255 ≡ true) ×
+    TestsSecond a b (≡ᵖ_intro Bool (Nat-ble a 255) true ha) (≡ᵖ_intro Bool (Nat-ble b 255) true hb) v
+
+abbrev pub Payload : ℕ → ℕ → Type 0
+Payload n v = (h : Nat-ble n 255 ≡ true) × ReadsPayload n (≡ᵖ_intro Bool (Nat-ble n 255) true h) v
+
+abbrev pub Bom : List ℕ → Bool → Type 0
+Bom bytes v = (source : Slice (UScalar UScalarTy-U8-con)) →
+    bytes ≡ project (source_bytes source) → ReadsBom source v
+
+add_path : (x y : ℕ) → Nat-add x y ≡ x + y
+add_path x y = Nat-add_native x y ∙ add_comm y x
+
+pub payload_model : (n v : ℕ) → n ≤ 255 → v + 128 ≡ n → Payload n v
+payload_model n v h same = (bound n h, payload_of n (bound n h) v (add_path v 128 ∙ same))
+
+pub continuation_model : (n : ℕ) (v : Bool) → n ≤ 255 →
+    v ≡ (leb 128 n && leb n 191) → Continuation n v
+continuation_model n v h same = (bound n h, continuation n (bound n h) v (same ∙ within_path 128 191 n))
+
+choose : (a b x y : ℕ) → cond (eqb a b) x y ≡ lean_cond (Nat-beq a b) x y
+choose a b x y = cond_same (eqb a b) x y ∙ sym (λ j. lean_cond (Nat-beq_native a b j) x y)
+
+low_path : (a : ℕ) → lowest_after a ≡ low a
+low_path a = choose a 224 160 (cond (eqb a 240) 144 128) ∙
+    λ j. lean_cond (Nat-beq a 224) 160 (choose a 240 144 128 j)
+
+high_path : (a : ℕ) → highest_after a ≡ high a
+high_path a = choose a 237 159 (cond (eqb a 244) 143 191) ∙
+    λ j. lean_cond (Nat-beq a 237) 159 (choose a 244 143 191 j)
+
+pub second_model : (a b : ℕ) (v : Bool) → a ≤ 255 → b ≤ 255 →
+    v ≡ (leb (lowest_after a) b && leb b (highest_after a)) → Second a b v
+second_model a b v ha hb same =
+    (bound a ha, bound b hb, second a b (bound a ha) (bound b hb) v
+      (same ∙ within_path (lowest_after a) (highest_after a) b ∙
+      (λ j. within (low_path a j) (high_path a j) b)))
+
+and_path : {x y a b : Bool} → x ≡ a → y ≡ b → (x && y) ≡ Bool-and a b
+and_path {x} {y} f g = and_same x y ∙ λ i. Bool-and (f i) (g i)
+
+abbrev marker : List ℕ → Bool
+marker s = eqb (get_or s 0 0) 239 && eqb (get_or s 1 0) 187 && eqb (get_or s 2 0) 191
+
+match_byte : (s : LeanList ℕ) (i n : ℕ) →
+    eqb (get_or (project s) i 0) n ≡ Nat-beq (read_byte s i) n
+match_byte s i n = ap (λ x. eqb x n) (project_read s i) ∙ sym (Nat-beq_native (read_byte s i) n)
+
+pub bom_model : (bytes : List ℕ) (v : Bool) → v ≡ marker bytes → Bom bytes v
+bom_model bytes v same source srcEq =
+    let s = source_bytes source in
+    bom_at source v (same ∙ ap marker srcEq ∙
+      and_path (and_path (match_byte s 0 239) (match_byte s 1 187)) (match_byte s 2 191))
+
+abbrev pub embed : List ℕ → LeanList ℕ
+embed [] = List-nil-con
+embed (x ∷ xs) = List-cons-con x (embed xs)
+
+unproject : (s : LeanList ℕ) → embed (project s) ≡ s
+unproject List-nil-con = refl
+unproject (List-cons-con x xs) = ap (List-cons-con x) (unproject xs)
+
+pub project_injective : (s t : LeanList ℕ) → project s ≡ project t → s ≡ t
+project_injective s t h = sym (unproject s) ∙ ap embed h ∙ unproject t
+
+pub project_drop : (s : LeanList ℕ) (i : ℕ) → project (tail s i) ≡ drop i (project s)
+project_drop s zero = ap project (tail_zero s)
+project_drop List-nil-con (suc i) = ap project (tail_nil (suc i))
+project_drop (List-cons-con x xs) (suc i) = ap project (tail_cons x xs i) ∙ project_drop xs i
+
+pub project_append : (s t : LeanList ℕ) → project (glue s t) ≡ project s ++ project t
+project_append List-nil-con t = ap project (glue_nil t)
+project_append (List-cons-con x xs) t = ap project (glue_cons x xs t) ∙ (λ j. x ∷ project_append xs t j)
+
+scalar_path : (c : ℕ) → (leb c 55295 || (leb 57344 c && leb c 1114111)) ≡ scalar c
+scalar_path c = or_path (sym (Nat-ble_native c 55295))
+    (and_path (sym (Nat-ble_native 57344 c)) (sym (Nat-ble_native c 1114111)))
+
+pub is_scalar : (c : ℕ) → (scalar c ≡ true) ↔ IsScalar c
+is_scalar c = (λ h. grind only (scalar_path c, h), λ h. sym (scalar_path c) ∙ (grind only h))
+
+cond_list : (b : Bool) (x y : LeanList ℕ) →
+    project (lean_cond b x y) ≡ cond b (project x) (project y)
+cond_list true x y = refl
+cond_list false x y = refl
+
+branch : {a b : Bool} {x y : LeanList ℕ} {u v : List ℕ} →
+    a ≡ b → project x ≡ u → project y ≡ v → project (lean_cond a x y) ≡ cond b u v
+branch {a} {b} {x} {y} test left_eq right_eq = cond_list a x y ∙ λ j. cond (test j) (left_eq j) (right_eq j)
+
+pub project_spelling : (c : ℕ) → project (spelling c) ≡ encode c
+project_spelling c =
+    let bits = λ (n : ℕ). ap (Nat-add 128) (payload_path n) ∙ add_path 128 (n % 64) in
+    let a = bits c in
+    let b = bits (c / 64) in
+    let d = bits (c / 4096) in
+    branch (Nat-ble_native (suc c) 128) refl
+      (branch (Nat-ble_native (suc c) 2048) (λ j. [ add_path 192 (c / 64) j, a j ])
+        (branch (Nat-ble_native (suc c) 65536) (λ j. [ add_path 224 (c / 4096) j, b j, a j ])
+          (λ j. [ add_path 240 (c / 262144) j, d j, b j, a j ])))
+
+abbrev Code : Type 0
+Code = Option (ℕ × ℕ)
+
+abbrev ModelCode : Type 0
+ModelCode = LeanOption (ℕ × ℕ)
+
+abbrev pub project_code : Code → ModelCode
+project_code (some pair) = Option-some-con pair
+project_code none = Option-none-con
+
+mod _ (s : LeanList ℕ) (i c n : ℕ) where
+  abbrev rest : List ℕ
+  rest = drop i (project s)
+
+  bytes_path : project (glue (spelling c) (tail (tail s i) n)) ≡ encode c ++ drop n rest
+  bytes_path = project_append (spelling c) (tail (tail s i) n) ∙
+      (λ j. project_spelling c j ++ (project_drop (tail s i) n ∙ ap (drop n) (project_drop s i)) j)
+
+  width_path : List-length (spelling c) ≡ length (encode c)
+  width_path = sym (project_length (spelling c)) ∙ ap length (project_spelling c)
+
+  pub to_multi : 128 ≤ c → n ≡ length (encode c) → IsFirst rest c (drop n rest) →
+      Option-some-con (c, n) ≡ multi s i
+  to_multi large len first =
+      multi_of s i c n (of_le 128 c large) ((is_scalar c).1 first.0) (len ∙ sym width_path)
+        (project_injective (tail s i) _ (project_drop s i ∙ first.1 ∙ sym bytes_path))
+
+  pub from_multi : multi s i ≡ Option-some-con (c,n) →
+      (128 ≤ c) × (n ≡ length (encode c)) × IsFirst rest c (drop n rest)
+  from_multi h =
+      (to_le 128 c (multi_large s i c n h), multi_width s i c n h ∙ width_path,
+        ((is_scalar c).0 (multi_scalar s i c n h),
+        sym (project_drop s i) ∙ ap project (multi_bytes s i c n h) ∙ bytes_path))
+
+no_code : (s : LeanList ℕ) (i : ℕ) → Decodes (project s) i none →
+    (out : ModelCode) → multi s i ≡ out → Option-none-con ≡ out
+no_code s i miss Option-none-con h = refl
+no_code s i miss (Option-some-con (c,n)) h =
+    let bad = (decode_iff (project s) i none miss c n).1 (from_multi s i c n h) in
+    absurd (grind only bad)
+
+pub decoded : (s : LeanList ℕ) (i : ℕ) (v : Code) → Decodes (project s) i v → project_code v ≡ multi s i
+decoded s i none miss = no_code s i miss (multi s i) refl
+decoded s i (some (c,n)) hit =
+    let first = (decode_iff (project s) i (some (c,n)) hit c n).0 refl in
+    to_multi s i c n first.0 first.1 first.2
+
+abbrev Source : Type 0
+Source = Slice (UScalar UScalarTy-U8-con)
+
+abbrev Offset : Type 0
+Offset = UScalar UScalarTy-Usize-con
+
+abbrev Byte : Type 0
+Byte = UScalar UScalarTy-U8-con
+
+abbrev pub Decode : List ℕ → ℕ → Code → Type 0
+Decode bytes i v =
+    (source : Source) (pos : Offset) → bytes ≡ project (source_bytes source) →
+    i ≡ UScalar-val {ty = UScalarTy-Usize-con} pos → ReadsCode source pos (project_code v)
+
+pub decode_model : (bytes : List ℕ) (i : ℕ) (v : Code) → Decodes bytes i v → Decode bytes i v
+decode_model bytes i v same source pos srcEq posEq =
+    let s = source_bytes source in
+    let p = UScalar-val {ty = UScalarTy-Usize-con} pos in
+    let obs = subst (λ u. Decodes (project s) u v) posEq
+      (subst (λ xs. Decodes xs i v) srcEq same) in
+    code_at source pos (project_code v) (decoded s p v obs)
+
+abbrev At : (Source → Offset → Byte → ModelCode → Type 0) →
+    List ℕ → ℕ → ℕ → Code → Type 0
+At reads bytes i a v =
+    (source : Source) (pos : Offset) (first : Byte) →
+    bytes ≡ project (source_bytes source) → i ≡ UScalar-val {ty = UScalarTy-Usize-con} pos →
+    a ≡ UScalar-val {ty = UScalarTy-U8-con} first → reads source pos first (project_code v)
+
+abbrev AtProof : (Source → Offset → Byte → ModelCode → Type 0) → ℕ → ℕ → Type 0
+AtProof reads lo hi =
+    (source : Source) (pos : Offset) (first : Byte) (v : ModelCode) →
+    let s = source_bytes source in
+    let p = UScalar-val {ty = UScalarTy-Usize-con} pos in
+    let f = UScalar-val {ty = UScalarTy-U8-con} first in
+    f ≡ read_byte s p → Nat-ble lo f ≡ true → Nat-ble f hi ≡ true →
+    v ≡ multi s p → reads source pos first v
+
+abbrev Bridge : (Source → Offset → Byte → ModelCode → Type 0) → ℕ → ℕ → Type 0
+Bridge reads lo hi = (bytes : List ℕ) (i a : ℕ) (v : Code) →
+    ((a ≡ get_or bytes i 0) × lo ≤ a × a ≤ hi) → Decodes bytes i v → At reads bytes i a v
+
+bridge : (reads : Source → Offset → Byte → ModelCode → Type 0) (lo hi : ℕ) →
+    AtProof reads lo hi → Bridge reads lo hi
+bridge reads lo hi proof bytes i a v premise same source pos first srcEq posEq byteEq =
+    let s = source_bytes source in
+    let p = UScalar-val {ty = UScalarTy-Usize-con} pos in
+    let f = UScalar-val {ty = UScalarTy-U8-con} first in
+    let obs = subst (λ u. Decodes (project s) u v) posEq
+      (subst (λ xs. Decodes xs i v) srcEq same) in
+    let head = sym byteEq ∙ premise.0 ∙ (λ j. get_or (srcEq j) (posEq j) 0) ∙ project_read s p in
+    proof source pos first (project_code v) head (of_le lo f (grind only (byteEq, premise.1)))
+      (of_le f hi (grind only (byteEq, premise.2))) (decoded s p v obs)
+
+abbrev pub DecodeTwo : List ℕ → ℕ → ℕ → Code → Type 0
+DecodeTwo = At ReadsTwo
+
+abbrev pub DecodeThree : List ℕ → ℕ → ℕ → Code → Type 0
+DecodeThree = At ReadsThree
+
+abbrev pub DecodeFour : List ℕ → ℕ → ℕ → Code → Type 0
+DecodeFour = At ReadsFour
+
+pub two_model : Bridge ReadsTwo 194 223
+two_model = bridge ReadsTwo 194 223 code_two
+
+pub three_model : Bridge ReadsThree 224 239
+three_model = bridge ReadsThree 224 239 code_three
+
+pub four_model : Bridge ReadsFour 240 244
+four_model = bridge ReadsFour 240 244 code_four
