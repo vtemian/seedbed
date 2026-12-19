@@ -2,7 +2,6 @@ import argparse
 import re
 from pathlib import Path
 
-import check_grammar
 import port_chunks
 import port_proofs
 
@@ -45,10 +44,7 @@ def check_text_helpers(draft, reference):
 
 def statements(draft, reference):
     check_text_helpers(draft, reference)
-    grammar = check_grammar.GRAMMAR
-    names = set(check_grammar.listed(grammar / "theorems.txt"))
-    rules = check_grammar.required(check_grammar.read_rules(grammar / "python.gram"))
-    names.update(f"parse_{rule.name}_spec" for rule in rules)
+    names = port_proofs.required_proofs()
     results = {}
     for path in draft.glob("*.jsonl"):
         if path.stem.split(".")[0] not in port_proofs.PREFIXES:
@@ -57,13 +53,12 @@ def statements(draft, reference):
             if row["kind"] != "thm":
                 continue
             name = row["lean"]
-            prefix, _, suffix = name.rpartition(".")
-            if prefix not in port_proofs.REQUIRED_PREFIXES or suffix not in names:
+            if name not in names:
                 continue
             if name in results:
                 raise ValueError(f"duplicate theorem {name}")
             results[name] = statement(row, reference)
-    port_proofs.check_coverage(results.keys())
+    port_proofs.check_coverage(results.keys(), names)
     return results
 
 

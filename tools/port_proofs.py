@@ -34,9 +34,26 @@ NATIVE = [
 ]
 LINKABLE = tuple(NATIVE[:end] for end in range(1, len(NATIVE) + 1))
 ADAPTERS = LINKABLE + (["TextEq", "Transport"],)
-REQUIRED_PREFIXES = {
-    "seedbed_python.lexer", "seedbed_python.parser", "seedbed_python.checkpass",
-    "Proofs.Lexical.Lines", "Spec",
+REQUIRED_HELPERS = {
+    "Proofs.Lexical.Lines": "tokenize_correct",
+    "Spec": "grammar_fuel_stable grammar_fuel_enough parseRule_fuel_stable",
+    "seedbed_python.lexer": "tokenize_well_formed tokenize_total tokenize_count",
+    "seedbed_python.parser": (
+        "parse_factor_step parse_assignment_expression_step parse_total parse_file_total "
+        "tokenize_then_parse parse_returns parse_sum_step parse_pass_stmt_rule_spec "
+        "parse_file_correct parse_file_no_too_deep parse_rule_total tokenize_then_parse_correct"
+    ),
+    "seedbed_python.checkpass": (
+        "meaning_const forward_const forward_alias forward_from meaning_module meaning_expr "
+        "meaning_alias meaning_from forward_expr list_item_eq slice_some kind_at_eq mark_eq "
+        "mark_list_eq step_all bad_iff is_imaginary_eq is_number_with_eq is_real_part_eq "
+        "is_docstring_eq meaning_pos text_is_eq mapM_some_get check_alias_eq aliases_loop_eq "
+        "check_complex_keys_loop_eq check_complex_value_eq visit_marked_eq grow_loop_eq "
+        "check_complex_parts_correct check_conversions_correct escape_step_eq scan_escapes_eq "
+        "string_escapes_eq escape_iff escape_token_eq check_escapes_correct future_import_step_eq "
+        "scan_loop_eq check_future_imports_correct check_int_digits_correct check_mixed_bytes_correct "
+        "check_correct parse_checked_correct tokenize_then_parse_checked_correct"
+    ),
 }
 
 
@@ -259,21 +276,37 @@ def export_terms(tools, folder, options, args):
             subprocess.run([program, folder / name, "-a", module], env=helper_env, check=True)
 
 
-def check_coverage(roots):
-    found = set()
-    for root in roots:
-        prefix, _, name = root.rpartition(".")
-        if prefix in REQUIRED_PREFIXES:
-            found.add(name)
+def required_proofs():
     grammar = check_grammar.GRAMMAR
-    expected = set(check_grammar.listed(grammar / "theorems.txt"))
-    missing = expected - found
     rules = check_grammar.required(check_grammar.read_rules(grammar / "python.gram"))
     required = {f"seedbed_python.parser.parse_{rule.name}_spec" for rule in rules}
-    required.add("seedbed_python.checkpass.tokenize_then_parse_checked_correct")
-    missing.update(required - roots)
+    required.update(
+        f"{prefix}.{name}" for prefix, names in REQUIRED_HELPERS.items() for name in names.split()
+    )
+    listed = check_grammar.listed(grammar / "theorems.txt")
+    expected = {name.rpartition(".")[2] for name in required}
+    if sorted(listed) != sorted(expected - {"parse_pass_stmt_spec"}):
+        raise SystemExit("theorems.txt disagrees with the required AnTT proof inventory")
+    return required
+
+
+def check_coverage(roots, required=None):
+    missing = (required_proofs() if required is None else set(required)) - roots
     if missing:
         raise SystemExit("missing required proofs: " + ", ".join(sorted(missing)))
+
+
+def check_draft(draft, names, modules):
+    if names:
+        check_coverage(set(port_chunks.theorem_names(draft, None)), names)
+    elif not modules:
+        check_coverage(set(port_chunks.theorem_names(draft)))
+    elif modules == ["TextEq", "Transport"]:
+        check_coverage(set(port_chunks.theorem_names(draft, modules)), {
+            "seedbed_python.text_is_eq_same_text",
+            "seedbed_python.text_is_loop_eq_same_text_loop",
+            "seedbed_python.checkpass.same_text_eq",
+        })
 
 
 def export_proofs(args, tools, options):
@@ -382,8 +415,7 @@ def check(args, tools):
     if manifest.get("grammar"):
         port_chunks.split(draft)
         env.setdefault("BATCH_MB", "24")
-    if not names and not manifest["modules"]:
-        check_coverage(set(port_chunks.theorem_names(draft)))
+    check_draft(draft, names, manifest["modules"])
     subprocess.run(
         [sys.executable, tools / "check.py", work, antt, *(names or ["--all"])], env=env, check=True
     )

@@ -93,9 +93,9 @@ def split(draft, limit=5_000_000):
     out.rename(draft)
 
 
-def theorem_names(draft):
+def theorem_names(draft, prefixes=("Proofs", "Spec")):
     for path in draft.glob("*.jsonl"):
-        if path.stem.split(".")[0] in ("Proofs", "Spec"):
+        if prefixes is None or path.stem.split(".")[0] in prefixes:
             for row in rows(path):
                 if row["kind"] == "thm" and row.get("term"):
                     yield row["lean"]

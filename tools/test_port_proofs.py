@@ -152,6 +152,37 @@ class SpecializedProofs(unittest.TestCase):
         self.assertIn("seedbed_python.checkpass.tokenize_then_parse_checked_correct", message)
         self.assertIn("parse_total", message)
 
+    def test_require_the_exact_theorem_owner(self):
+        required = port.required_proofs()
+        port.check_coverage(required)
+        name = "seedbed_python.checkpass.text_is_eq"
+        with self.assertRaisesRegex(SystemExit, name):
+            port.check_coverage(required - {name} | {"Spec.text_is_eq"})
+
+    def test_reject_incomplete_or_duplicate_inventory(self):
+        inventory = port.check_grammar.listed(port.check_grammar.GRAMMAR / "theorems.txt")
+        for entries in ([], inventory[1:], inventory + inventory[:1]):
+            with patch.object(port.check_grammar, "listed", return_value=entries):
+                with self.assertRaisesRegex(SystemExit, "theorems.txt"):
+                    port.required_proofs()
+
+    def test_theorem_selection_requires_a_proof(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "Spec.Test.jsonl"
+            for kind, term in (("def", "body"), ("thm", ""), ("thm", "proof")):
+                row = dict(lean="Spec.p", kind=kind, term=term)
+                path.write_text('{"module":"Spec.Test"}\n' + json.dumps(row) + "\n")
+                if kind == "thm" and term:
+                    port.check_draft(path.parent, ["Spec.p"], [])
+                else:
+                    with self.assertRaisesRegex(SystemExit, "Spec.p"):
+                        port.check_draft(path.parent, ["Spec.p"], [])
+
+    def test_transport_requires_all_three_lemmas(self):
+        with tempfile.TemporaryDirectory() as work:
+            with self.assertRaisesRegex(SystemExit, "checkpass.same_text_eq"):
+                port.check_draft(Path(work), [], ["TextEq", "Transport"])
+
 
 if __name__ == "__main__":
     unittest.main()
