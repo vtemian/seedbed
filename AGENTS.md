@@ -191,7 +191,10 @@ belong to a later file of the table).
   too (`r'\''` is one string, `r'\'` is unterminated), and a hidden `\r\n` counts as one
   character. A single-quoted string may not hold a raw `\n` or `\r` unless a backslash hides
   it. A triple-quoted string spans lines, and its line ends are not `Newline`,
-  `NonLogicalNewline` or indentation. An unterminated string, a line end in a single-quoted one,
+  `NonLogicalNewline` or indentation. The scanner can skip 16 ASCII bytes together when none
+  is the opening quote character, a backslash or a carriage return. After a failed block check
+  it processes characters individually through that block before trying another.
+  An unterminated string, a line end in a single-quoted one,
   or a backslash as the last byte of the input is `UnexpectedByte` at the opening quote. Outside
   ASCII, a `str` literal must hold valid UTF-8 (decoded with `name::decode`), and a bytes literal
   may hold only ASCII bytes (`b'é'` is refused here, where python3.14 refuses it only in

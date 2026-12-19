@@ -28363,7 +28363,7 @@ def lexer.interpolated_string.lex_string_start
     ok (core.result.Result.Ok (), state2)
 
 /-- [seedbed_python::lexer::string::character_end]:
-    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 142:0-157:1 -/
+    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 171:0-186:1 -/
 def lexer.string.character_end
   (source : Slice Std.U8) (pos : Std.Usize) (kind : lexer.string.Literal) :
   Result (core.result.Result Std.Usize error.LexError)
@@ -30860,7 +30860,7 @@ def lexer.string.unterminated
   ok (error.LexError.UnexpectedByte quote_at)
 
 /-- [seedbed_python::lexer::string::skip_character]:
-    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 126:0-140:1 -/
+    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 155:0-169:1 -/
 def lexer.string.skip_character
   (source : Slice Std.U8) (pos : Std.Usize) (quote_at : Std.Usize)
   (kind : lexer.string.Literal) :
@@ -30878,35 +30878,110 @@ def lexer.string.skip_character
       ok (core.result.Result.Err le)
     else lexer.string.character_end source next kind
 
+/-- [seedbed_python::lexer::string::TRIPLE_BLOCK]
+    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 111:0-111:31 -/
+@[global_simps, irreducible]
+def lexer.string.TRIPLE_BLOCK : Std.Usize := 16#usize
+
+/-- [seedbed_python::lexer::string::plain_block]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 116:4-122:5 -/
+@[rust_loop]
+def lexer.string.plain_block_loop
+  (source : Slice Std.U8) (pos : Std.Usize) (quote : Std.U8) (plain : Bool)
+  (i : Std.Usize) :
+  Result Bool
+  := do
+  if i < lexer.string.TRIPLE_BLOCK
+  then
+    let i1 ← pos + i
+    let byte ← Slice.index_usize source i1
+    let plain1 ←
+      if byte >= 128#u8
+      then ok false
+      else
+        if byte = quote
+        then ok false
+        else
+          if byte = 92#u8
+          then ok false
+          else if byte = 13#u8
+               then ok false
+               else ok plain
+    let i2 ← i + 1#usize
+    lexer.string.plain_block_loop source pos quote plain1 i2
+  else ok plain
+partial_fixpoint
+
+/-- [seedbed_python::lexer::string::plain_block]:
+    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 113:0-124:1 -/
+@[reducible]
+def lexer.string.plain_block
+  (source : Slice Std.U8) (pos : Std.Usize) (quote : Std.U8) :
+  Result Bool
+  := do
+  lexer.string.plain_block_loop source pos quote true 0#usize
+
+/-- [seedbed_python::lexer::string::triple_block]:
+    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 126:0-131:1 -/
+def lexer.string.triple_block
+  (source : Slice Std.U8) (pos : Std.Usize) (quote : Std.U8)
+  (window : Std.Usize) :
+  Result (Std.Usize × Bool)
+  := do
+  if pos < window
+  then ok (window, false)
+  else
+    let i := Slice.len source
+    let i1 ← i - pos
+    if i1 < lexer.string.TRIPLE_BLOCK
+    then ok (window, false)
+    else
+      let i2 ← pos + lexer.string.TRIPLE_BLOCK
+      let b ← lexer.string.plain_block source pos quote
+      ok (i2, b)
+
 /-- [seedbed_python::lexer::string::scan_triple]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 114:4-124:1 -/
+    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 137:4-153:1 -/
 @[rust_loop]
 def lexer.string.scan_triple_loop
   (source : Slice Std.U8) (quote_at : Std.Usize) (kind : lexer.string.Literal)
-  (quote : Std.U8) (pos : Std.Usize) :
+  (quote : Std.U8) (pos : Std.Usize) (window : Std.Usize) :
   Result (core.result.Result Std.Usize error.LexError)
   := do
   let i := Slice.len source
   if pos < i
   then
-    let i1 ← Slice.index_usize source pos
-    if i1 = quote
-    then
-      let i2 ← pos + 1#usize
-      let i3 ← lexer.cursor.byte_at source i2
-      if i3 = quote
+    let (next, plain) ← lexer.string.triple_block source pos quote window
+    if plain
+    then lexer.string.scan_triple_loop source quote_at kind quote next next
+    else
+      let i1 ← Slice.index_usize source pos
+      if i1 = quote
       then
-        let i4 ← pos + 2#usize
-        let i5 ← lexer.cursor.byte_at source i4
-        if i5 = quote
-        then let i6 ← pos + 3#usize
-             ok (core.result.Result.Ok i6)
+        let i2 ← pos + 1#usize
+        let i3 ← lexer.cursor.byte_at source i2
+        if i3 = quote
+        then
+          let i4 ← pos + 2#usize
+          let i5 ← lexer.cursor.byte_at source i4
+          if i5 = quote
+          then let i6 ← pos + 3#usize
+               ok (core.result.Result.Ok i6)
+          else
+            let r ← lexer.string.skip_character source pos quote_at kind
+            let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+            match cf with
+            | core.ops.control_flow.ControlFlow.Continue val =>
+              lexer.string.scan_triple_loop source quote_at kind quote val next
+            | core.ops.control_flow.ControlFlow.Break residual =>
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                Std.Usize (core.convert.FromSame error.LexError) residual
         else
           let r ← lexer.string.skip_character source pos quote_at kind
           let cf ← core.result.Result.Insts.CoreOpsTry.branch r
           match cf with
           | core.ops.control_flow.ControlFlow.Continue val =>
-            lexer.string.scan_triple_loop source quote_at kind quote val
+            lexer.string.scan_triple_loop source quote_at kind quote val next
           | core.ops.control_flow.ControlFlow.Break residual =>
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
               Std.Usize (core.convert.FromSame error.LexError) residual
@@ -30915,26 +30990,17 @@ def lexer.string.scan_triple_loop
         let cf ← core.result.Result.Insts.CoreOpsTry.branch r
         match cf with
         | core.ops.control_flow.ControlFlow.Continue val =>
-          lexer.string.scan_triple_loop source quote_at kind quote val
+          lexer.string.scan_triple_loop source quote_at kind quote val next
         | core.ops.control_flow.ControlFlow.Break residual =>
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
             Std.Usize (core.convert.FromSame error.LexError) residual
-    else
-      let r ← lexer.string.skip_character source pos quote_at kind
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        lexer.string.scan_triple_loop source quote_at kind quote val
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          Std.Usize (core.convert.FromSame error.LexError) residual
   else
     let le ← lexer.string.unterminated quote_at
     ok (core.result.Result.Err le)
 partial_fixpoint
 
 /-- [seedbed_python::lexer::string::scan_triple]:
-    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 111:0-124:1 -/
+    Source: 'crates/seedbed_python/src/lexer/string.rs', lines 133:0-153:1 -/
 def lexer.string.scan_triple
   (source : Slice Std.U8) (quote_at : Std.Usize) (kind : lexer.string.Literal)
   :
@@ -30942,7 +31008,7 @@ def lexer.string.scan_triple
   := do
   let quote ← Slice.index_usize source quote_at
   let pos ← quote_at + 3#usize
-  lexer.string.scan_triple_loop source quote_at kind quote pos
+  lexer.string.scan_triple_loop source quote_at kind quote pos pos
 
 /-- [seedbed_python::lexer::string::scan_single]: loop 0:
     Source: 'crates/seedbed_python/src/lexer/string.rs', lines 98:4-109:1 -/

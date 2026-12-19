@@ -108,10 +108,39 @@ fn scan_single(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, L
     Err(unterminated(quote_at))
 }
 
+const TRIPLE_BLOCK: usize = 16;
+
+fn plain_block(source: &[u8], pos: usize, quote: u8) -> bool {
+    let mut plain = true;
+    let mut i = 0;
+    while i < TRIPLE_BLOCK {
+        let byte = source[pos + i];
+        if byte >= 0x80 || byte == quote || byte == b'\\' || byte == b'\r' {
+            plain = false;
+        }
+        i += 1;
+    }
+    plain
+}
+
+fn triple_block(source: &[u8], pos: usize, quote: u8, window: usize) -> (usize, bool) {
+    if pos < window || source.len() - pos < TRIPLE_BLOCK {
+        return (window, false);
+    }
+    (pos + TRIPLE_BLOCK, plain_block(source, pos, quote))
+}
+
 fn scan_triple(source: &[u8], quote_at: usize, kind: Literal) -> Result<usize, LexError> {
     let quote = source[quote_at];
     let mut pos = quote_at + 3;
+    let mut window = pos;
     while pos < source.len() {
+        let (next, plain) = triple_block(source, pos, quote, window);
+        window = next;
+        if plain {
+            pos = next;
+            continue;
+        }
         if source[pos] == quote
             && byte_at(source, pos + 1) == quote
             && byte_at(source, pos + 2) == quote
@@ -153,5 +182,45 @@ pub(crate) fn character_end(source: &[u8], pos: usize, kind: Literal) -> Result<
             Some((_, width)) => Ok(pos + width),
             None => Err(LexError::UnexpectedByte { offset: pos }),
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LexError, Literal, scan_triple, triple_block};
+    use alloc::format;
+
+    #[test]
+    fn triple_blocks_only_skip_ordinary_ascii() {
+        for i in 0..16 {
+            for b in 0..=u8::MAX {
+                let mut src = [b'a'; 16];
+                src[i] = b;
+                let plain = b < 0x80 && !matches!(b, b'"' | b'\\' | b'\r');
+                assert_eq!(triple_block(&src, 0, b'"', 0), (16, plain));
+            }
+        }
+        assert_eq!(triple_block(&[b'a'; 15], 0, b'"', 0), (0, false));
+        assert_eq!(triple_block(&[b'a'; 20], 1, b'"', 16), (16, false));
+    }
+
+    #[test]
+    fn triple_blocks_preserve_terminators_escapes_and_errors() {
+        for n in 0..=33 {
+            let pad = "a".repeat(n);
+            for tail in ["", "\r\n", "\\'''b", "é", "''b", "\\\r\n"] {
+                let src = format!("'''{pad}{tail}'''trailing text");
+                assert!(matches!(scan_triple(src.as_bytes(), 0, Literal::Text),
+                    Ok(end) if end == 6 + n + tail.len()));
+            }
+            let src = format!("'''{pad}é'''");
+            assert!(matches!(scan_triple(src.as_bytes(), 0, Literal::Bytes),
+                Err(LexError::UnexpectedByte{offset}) if offset == 3 + n));
+            let src = format!("'''{pad}\\'''");
+            assert!(matches!(
+                scan_triple(src.as_bytes(), 0, Literal::Text),
+                Err(LexError::UnexpectedByte { offset: 0 })
+            ));
+        }
     }
 }
