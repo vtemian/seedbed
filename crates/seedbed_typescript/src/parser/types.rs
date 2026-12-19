@@ -4,7 +4,7 @@ use crate::error::ParseError;
 use crate::parser::{Delimited, Parsed, Parser, Terminal, look_same_line};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
-use crate::tree::{Items, NodeKind};
+use crate::tree::{Items, NodeId, NodeKind};
 
 fn attached_arguments(
     src: &[u8],
@@ -132,6 +132,87 @@ pub fn parse_type_arguments(
     result
 }
 
+fn annotation_body(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Parsed, ParseError> {
+    let colon = state.take(src, pos, Goal::Normal, TokenKind::Colon)?;
+    parse_type(src, state, colon.stop, depth)
+}
+
+pub fn parse_annotation(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Parsed, ParseError> {
+    if depth == 0 {
+        return Err(ParseError::Exhausted);
+    }
+    let saved = state.log.checkpoint();
+    let result = annotation_body(src, state, pos, depth - 1);
+    if matches!(result, Err(ParseError::Miss)) {
+        state.log.rewind(saved);
+    }
+    result
+}
+
+fn optional_annotation(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<(usize, Option<NodeId>), ParseError> {
+    match parse_annotation(src, state, pos, depth) {
+        Ok(ty) => Ok((ty.span.stop, Some(ty.id))),
+        Err(ParseError::Miss) => Ok((pos, None)),
+        Err(e) => Err(e),
+    }
+}
+
+fn parameter_list_body(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Delimited, ParseError> {
+    let left = state.take(src, pos, Goal::Normal, TokenKind::LeftParen)?;
+    let name = state.ident(src, left.stop)?;
+    let (stop, annotation) = optional_annotation(src, state, name.span.stop, depth)?;
+    let right = state.take(src, stop, Goal::Normal, TokenKind::RightParen)?;
+    let span = Span {
+        start: name.span.start,
+        stop,
+    };
+    let param = state.node(
+        span,
+        NodeKind::Parameter {
+            name: name.id,
+            annotation,
+        },
+    )?;
+    Ok(Delimited::single(left, right, stop, param.id, false))
+}
+
+pub fn parse_parameter_list(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Delimited, ParseError> {
+    if depth == 0 {
+        return Err(ParseError::Exhausted);
+    }
+    let saved = state.log.checkpoint();
+    let result = parameter_list_body(src, state, pos, depth - 1);
+    if matches!(result, Err(ParseError::Miss)) {
+        state.log.rewind(saved);
+    }
+    result
+}
+
 pub fn parse_type_parameter(
     src: &[u8],
     state: &mut Parser,
@@ -191,7 +272,10 @@ pub fn parse_type_parameters(
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_type, parse_type_arguments, parse_type_parameters};
+    use super::{
+        parse_annotation, parse_parameter_list, parse_type, parse_type_arguments,
+        parse_type_parameters,
+    };
     use crate::{
         Goal, LexError, Mode, NodeKind, ParseError, Parser, TokenKind, parse_type_parameter,
     };
@@ -381,6 +465,75 @@ mod tests {
         assert!(matches!(
             parse_type(b"Pair<A, @>", &mut state, 0, 3),
             Err(ParseError::Lexical(LexError::UnexpectedByte { offset: 8 }))
+        ));
+    }
+
+    #[test]
+    fn parameter_list_distinguishes_the_name_from_the_optional_type() {
+        for (src, depth, start, stop, count) in [
+            (&b"( x )"[..], 2, 2, 3, 3),
+            (b"(number: number)", 3, 1, 15, 5),
+        ] {
+            let mut short = Parser::empty(Mode::Tsx);
+            assert!(matches!(
+                parse_parameter_list(src, &mut short, 0, depth - 1),
+                Err(ParseError::Exhausted)
+            ));
+            let mut state = Parser::empty(Mode::Tsx);
+            let list = parse_parameter_list(src, &mut state, 0, depth)
+                .ok()
+                .unwrap();
+            assert_eq!((list.span.start, list.span.stop), (0, src.len()));
+            let items = list.items;
+            assert_eq!((items.span.start, items.span.stop), (1, stop));
+            assert!(!items.trailing_comma);
+            assert_eq!(items.values.len(), 1);
+            let param = state.arena.node(items.values[0]).unwrap();
+            assert_eq!((param.span.start, param.span.stop), (start, stop));
+            let NodeKind::Parameter { name, annotation } = param.kind else {
+                panic!("expected a parameter");
+            };
+            let id = state.arena.node(name).unwrap();
+            assert!(matches!(id.kind, NodeKind::Identifier));
+            assert_eq!(id.span.start, start);
+            assert_eq!(annotation.is_some(), depth == 3);
+            if let Some(ty) = annotation {
+                let node = state.arena.node(ty).unwrap();
+                assert!(matches!(node.kind, NodeKind::NumberKeyword));
+                assert_eq!((id.span.stop, node.span.start, node.span.stop), (7, 9, 15));
+            }
+            assert_eq!(state.log.checkpoint(), count);
+        }
+    }
+
+    #[test]
+    fn parameter_and_annotation_misses_rewind_their_prefixes() {
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            parse_annotation(b":", &mut state, 0, 2),
+            Err(ParseError::Miss)
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+        for src in [&b"(x:)"[..], b"(x:T", b"(x"] {
+            assert!(matches!(
+                parse_parameter_list(src, &mut state, 0, 3),
+                Err(ParseError::Miss)
+            ));
+            assert_eq!(state.log.checkpoint(), 0);
+        }
+    }
+
+    #[test]
+    fn annotation_checks_depth_before_reading_the_type() {
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            parse_annotation(b":@", &mut state, 0, 1),
+            Err(ParseError::Exhausted)
+        ));
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            parse_annotation(b":@", &mut state, 0, 2),
+            Err(ParseError::Lexical(LexError::UnexpectedByte { offset: 1 }))
         ));
     }
 }

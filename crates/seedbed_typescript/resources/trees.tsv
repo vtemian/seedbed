@@ -1,7 +1,10 @@
 path	mode	alternative	expected	diagnostic
+ast/arrow/annotation__1.tsx	tsx	annotation.colon	23:43	-
+ast/arrow/annotation__2.ts	ts	annotation.colon	17:26	-
 ast/arrow/arrow_function__1.tsx	tsx	arrow_function.generic	10:26	-
 ast/arrow/arrow_function__2.ts	ts	arrow_function.generic	10:25	-
 ast/arrow/arrow_function__3.ts	ts	arrow_function.generic	10:26	-
+ast/arrow/parameter_list__1.ts	ts	parameter_list.parameters	14:19	-
 ast/basic/primary_expression__1.ts	ts	primary_expression.group	0:3	-
 ast/binary/multiplicative__1.ts	ts	multiplicative.divide	9:13	-
 ast/binary/shift__1.ts	ts	shift.right	11:16	-
@@ -14,6 +17,7 @@ ast/regex/primary_expression__1.ts	ts	primary_expression.regex	7:12	-
 ast/types/type_arguments__1.ts	ts	type_arguments.list	14:27	-
 ast/types/type_arguments__3.ts	ts	type_arguments.list	14:40	-
 ast/types/type_arguments__4.tsx	tsx	type_arguments.list	17:45	-
+reject/arrow/annotation__1.tsx	tsx	annotation.colon	syntaxError@10	1110
 reject/arrow/arrow_function__1.tsx	tsx	arrow_function.generic	syntaxError@10	1382
 reject/file/file__3.ts	ts	file.elements	syntaxError@13	1128
 reject/jsx/jsx_attribute__1.tsx	tsx	jsx_attribute.expression	syntaxError@12	1005

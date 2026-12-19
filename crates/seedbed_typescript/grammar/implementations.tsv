@@ -1,9 +1,11 @@
 id	function
+annotation.colon	seedbed_typescript.parser.types.parse_annotation
 line_terminator_sequence.cr	seedbed_typescript.scanner.scan_line_terminator_sequence
 line_terminator_sequence.crlf	seedbed_typescript.scanner.scan_line_terminator_sequence
 line_terminator_sequence.lf	seedbed_typescript.scanner.scan_line_terminator_sequence
 line_terminator_sequence.ls	seedbed_typescript.scanner.scan_line_terminator_sequence
 line_terminator_sequence.ps	seedbed_typescript.scanner.scan_line_terminator_sequence
+parameter_list.parameters	seedbed_typescript.parser.types.parse_parameter_list
 type.number	seedbed_typescript.parser.types.parse_type
 type.reference	seedbed_typescript.parser.types.parse_type
 type_arguments.list	seedbed_typescript.parser.types.parse_type_arguments

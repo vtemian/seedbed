@@ -3,7 +3,8 @@ use std::io;
 
 use seedbed_typescript::{
     Arena, Delimited, Goal, Items, Mode, Node, NodeId, NodeKind, Parsed, Parser, Span, Trace,
-    parse_type, parse_type_arguments, parse_type_parameter, parse_type_parameters,
+    parse_annotation, parse_parameter_list, parse_type, parse_type_arguments, parse_type_parameter,
+    parse_type_parameters,
 };
 
 fn spelling(src: &[u8], span: Span) -> io::Result<String> {
@@ -26,6 +27,11 @@ fn name_json(src: &[u8], arena: &Arena, id: NodeId) -> io::Result<String> {
     if !matches!(child.kind, NodeKind::Identifier) {
         return Err(io::Error::other("expected an identifier"));
     }
+    node_json(src, arena, child)
+}
+
+fn child_json(src: &[u8], arena: &Arena, id: NodeId) -> io::Result<String> {
+    let child = arena.node(id).ok_or(io::ErrorKind::InvalidData)?;
     node_json(src, arena, child)
 }
 
@@ -56,8 +62,18 @@ fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
             );
             ("TypeParameter", fields)
         }
-        NodeKind::Parameter { .. }
-        | NodeKind::NumericLiteral
+        NodeKind::Parameter { name, annotation } => {
+            let name = name_json(src, arena, *name)?;
+            let ty = match annotation {
+                Some(id) => child_json(src, arena, *id)?,
+                None => String::from("null"),
+            };
+            let fields = format!(
+                r#"["modifiers",null],["dotDotDotToken",null],["name",{name}],["questionToken",null],["type",{ty}],["initializer",null]"#
+            );
+            ("Parameter", fields)
+        }
+        NodeKind::NumericLiteral
         | NodeKind::RegularExpressionLiteral
         | NodeKind::ParenthesizedExpression { .. }
         | NodeKind::SlashToken
@@ -108,8 +124,7 @@ fn items_json(src: &[u8], arena: &Arena, items: &Items) -> io::Result<String> {
     }
     let mut values = Vec::new();
     for &id in &items.values {
-        let child = arena.node(id).ok_or(io::ErrorKind::InvalidData)?;
-        values.push(node_json(src, arena, child)?);
+        values.push(child_json(src, arena, id)?);
     }
     let values = values.join(",");
     let trailing = items.trailing_comma;
@@ -138,6 +153,16 @@ fn parsed_json(src: &[u8], arena: &Arena, parsed: &Parsed) -> io::Result<String>
 pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Result<String> {
     let mut parser = Parser::empty(mode);
     let mut row = match rule {
+        "annotation" => {
+            let parsed = parse_annotation(src, &mut parser, pos, 64)
+                .map_err(|_| io::Error::other("expected an annotation"))?;
+            parsed_json(src, &parser.arena, &parsed)?
+        }
+        "parameter_list" => {
+            let list = parse_parameter_list(src, &mut parser, pos, 64)
+                .map_err(|_| io::Error::other("expected a parameter list"))?;
+            delimited_json(src, &parser.arena, &list)?
+        }
         "type" => {
             let parsed = parse_type(src, &mut parser, pos, 64)
                 .map_err(|_| io::Error::other("expected a type"))?;

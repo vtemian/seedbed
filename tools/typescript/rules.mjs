@@ -25,19 +25,26 @@ function typeParameter(nodes, tokens, bytes, label) {
   return parent
 }
 
-function angleList(field, nodes, tokens, label) {
+function fieldInRange(field, nodes, start, end, label) {
+  const matches = nodes.flatMap(node => node.fields ?? []).filter(([name, value]) =>
+    name === field && value && value.span[0] === start && value.span[1] === end)
+  assert.equal(matches.length, 1, `${label} ${field} count`)
+  return matches[0][1]
+}
+
+function delimitedList(field, nodes, tokens, label) {
   const first = tokens[0]
   const last = tokens.at(-1)
-  assert.deepEqual([first.goal, first.kind], ['typeDelimiter', 'less'], label)
-  assert.deepEqual([last.goal, last.kind], ['typeDelimiter', 'greater'], label)
-  const matches = nodes.flatMap(node => node.fields ?? []).filter(([name, list]) =>
-    name === field && list && list.span[0] === first.end && list.span[1] === last.fullStart)
-  assert.equal(matches.length, 1, `${label} ${field} count`)
-  return { span: [first.start, last.end], items: matches[0][1] }
+  const [goal, left, right] = field === 'parameters'
+    ? ['normal', 'leftParen', 'rightParen'] : ['typeDelimiter', 'less', 'greater']
+  assert.deepEqual([first.goal, first.kind], [goal, left], label)
+  assert.deepEqual([last.goal, last.kind], [goal, right], label)
+  const items = fieldInRange(field, nodes, first.end, last.fullStart, label)
+  return { span: [first.start, last.end], items }
 }
 
 function typeParameters(nodes, tokens, bytes, label) {
-  const list = angleList('typeParameters', nodes, tokens, label)
+  const list = delimitedList('typeParameters', nodes, tokens, label)
   assert.ok(tokens.length === 3 || tokens.length === 4, `${label} token count`)
   const comma = tokens.length === 4
   if (comma) assert.deepEqual([tokens[2].goal, tokens[2].kind], ['normal', 'comma'], label)
@@ -59,8 +66,20 @@ const rules = new Map([
     return nodeInRange('NumberKeyword', nodes, tokens, label)
   }],
   ['type_arguments.list', (nodes, tokens, _, label) => {
-    const list = angleList('typeArguments', nodes, tokens, label)
+    const list = delimitedList('typeArguments', nodes, tokens, label)
     assert.ok(list.items.values.length > 0 && list.items.trailingComma === false, label)
+    return list
+  }],
+  ['annotation.colon', (nodes, tokens, _, label) => {
+    assert.ok(tokens.length >= 2, label)
+    assert.deepEqual([tokens[0].goal, tokens[0].kind], ['normal', 'colon'], label)
+    return fieldInRange('type', nodes, tokens[1].start, tokens.at(-1).end, label)
+  }],
+  ['parameter_list.parameters', (nodes, tokens, _, label) => {
+    assert.ok(tokens.length >= 3, label)
+    const list = delimitedList('parameters', nodes, tokens, label)
+    assert.equal(list.items.trailingComma, false, label)
+    assert.deepEqual(list.items.values, [nodeInRange('Parameter', nodes, tokens.slice(1, -1), label)], label)
     return list
   }],
 ])

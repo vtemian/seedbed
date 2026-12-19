@@ -13,7 +13,8 @@ mod tree;
 
 pub use crate::error::{LexError, ParseError};
 pub use crate::parser::types::{
-    parse_type, parse_type_arguments, parse_type_parameter, parse_type_parameters,
+    parse_annotation, parse_parameter_list, parse_type, parse_type_arguments, parse_type_parameter,
+    parse_type_parameters,
 };
 pub use crate::parser::{Delimited, Parsed, Parser, Terminal, look_same_line, terminal};
 pub use crate::scanner::trivia::{scan_leading, scan_trivia};
