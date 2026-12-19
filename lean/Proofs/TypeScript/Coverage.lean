@@ -1,6 +1,5 @@
 import Proofs.TypeScript.Obligations
-import Proofs.TypeScript.Parser.Take
-import Proofs.TypeScript.Parser.TypeParameter
+import Proofs.TypeScript.Parser.TypeParameters
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -115,6 +114,14 @@ theorem coverage.parser_take : ∀ (s : parser.Parser) (src : Slice U8) (pos : U
         (eval (specSource src) call ⟨specMode s.mode⟩ pos.val
           (.tok (owner := owner) (specGoal goal) (specTokenKind kind))) ⦄ :=
   @parser.Parser.parser_take_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_type_parameters : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.types.parse_type_parameters src s pos depth ⦃ r out =>
+      parser.DelimitedPost (specSource src) true s r out
+        (run grammar (specSource src) depth.val .type_parameters ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.types.parse_type_parameters_spec
 
 open Lean in
 run_cmd do
