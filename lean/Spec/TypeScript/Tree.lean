@@ -28,6 +28,13 @@ inductive Shape (α : Type) where
   | jsxAttributes (properties : Items α)
   | jsxAttribute (name value : α)
   | jsxExpression (value : α)
+  | sourceFile (statements : Items α) (endOfFile : α)
+  | endOfFileToken
+  | variableStatement (declarationList : α)
+  | variableDeclarationList (keyword : TokenKind) (declarations : Items α)
+  | variableDeclaration (name : α) (annotation : Option α) (initializer : α)
+  | expressionStatement (value : α)
+  | ifStatement (condition yes : α) (otherwise : Option α)
   deriving Repr
 
 inductive Node where

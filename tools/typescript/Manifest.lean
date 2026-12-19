@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Obligations
-import Spec.TypeScript.Rules.Expressions
+import Spec.TypeScript.Grammar
 open Spec.TypeScript Spec.TypeScript.Initial
 
 def modesText : Modes → String
@@ -61,7 +61,7 @@ example : (inspect none [] tagged.look).toOption.isSome = false := by decide
 example : (inspect none [] tagged).toOption.isSome = true := by decide
 
 def describe (rule : Rule) : IO EntryInfo := do
-  let some body := expressionGrammar rule | return {}
+  let some body := grammar rule | return {}
   match inspect none [] body with
   | .error message => throw (IO.userError s!"{ruleName rule} {message}")
   | .ok info =>
