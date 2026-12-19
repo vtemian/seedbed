@@ -6,6 +6,7 @@ pub mod SourceText
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.seedbed_python.crate.needs use
+    check-scan_digits-loop-pos-init-goal, check-scan_digits-loop-pos-preserved-goal,
     lexer-cursor-scan_blanks-loop-pos-preserved-goal, lexer-cursor-scan_blanks-returns-goal,
     lexer-encoding-check_text-loop-pos-preserved-goal, lexer-encoding-check_text-returns-in_err-pos-goal,
     lexer-encoding-check_window-loop-pos-preserved-goal, lexer-encoding-text_character_end-returns-goal,
@@ -14,11 +15,20 @@ from Rattle.seedbed_python.crate.proofs.Lines use blanks_error, blanks_next, bla
 from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
+from Rattle.seedbed_python.specs.IntDigits use count
 from RattleGenerated.Prelude use inl, inr
 from native.List use get_elem?-eq-none
 from std.Path use subst
 
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none, blanks_error)
+
+pub check-scan_digits-loop-pos-init {𝓁} : check-scan_digits-loop-pos-init-goal {𝓁}
+unfolding count
+check-scan_digits-loop-pos-init known = grind
+
+pub check-scan_digits-loop-pos-preserved {𝓁} : check-scan_digits-loop-pos-preserved-goal {𝓁}
+unfolding count
+check-scan_digits-loop-pos-preserved known = grind
 
 pub lexer-cursor-scan_blanks-loop-pos-preserved {𝓁} : lexer-cursor-scan_blanks-loop-pos-preserved-goal {𝓁}
 lexer-cursor-scan_blanks-loop-pos-preserved known =

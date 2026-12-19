@@ -102,6 +102,17 @@ character. The proof in `proofs/SourceText.antt` covers both the 32-byte
 ASCII path and the 1,024-byte windows, including multibyte characters that
 cross a window boundary. Encoding declarations are a separate check.
 
+The decimal limit check in `src/check.rt` covers the token scan in
+`lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
+ASCII digits and requires a nonzero digit. A number made of digits and
+underscores is too long exactly when it has a nonzero digit and more than
+4,300 digits. On rejection the proof identifies the first such token and
+requires `InvalidSyntax` at its start. Both paths through `check_tokens`,
+including `check_stream`, establish that a successful `check` or
+`parse_checked` has no such token. The decimal scan is total. The latter
+contracts state what holds on success and leave termination of the rest
+of the checker open.
+
 The other contracts cover the initial token capacity, widening a 32-bit
 node index, and the parser's recursion budget and memo table. Each call to
 `descend` consumes one unit or returns `TooDeep` at the current token's

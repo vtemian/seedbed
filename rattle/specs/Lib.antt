@@ -1,3 +1,4 @@
+pub mod IntDigits
 pub mod Lines
 pub mod SourceText
 pub mod Utf8

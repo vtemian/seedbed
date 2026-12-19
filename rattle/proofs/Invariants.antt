@@ -3,11 +3,34 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌
 from Rattle.seedbed_python.crate.given use
+    check-scan_digits-given, check-check_int_digits-given, check-check_stream-given,
     lexer-cursor-scan_blanks-given, lexer-cursor-scan_comment-given,
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
+from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 from Rattle.seedbed_python.specs.SourceText use Valid
 from native.List use length
+
+abbrev pub check-scan_digits {𝓁} : check-scan_digits-given {𝓁, _}
+check-scan_digits = record {
+  loop-pos = λ now. now.args.start ≤ now.pos × now.count ≤ now.pos - now.args.start ×
+      (now.args.start < now.pos → now.pos ≤ now.args.end) ×
+      Prefix now.source.now now.args.start now.pos now.count now.nonzero;
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-check_int_digits {𝓁} : check-check_int_digits-given {𝓁, _}
+check-check_int_digits = record {
+  loop-index = λ now. now.index ≤ length now.tokens.now ×
+      DigitLimit now.source.now now.tokens.now now.index;
+  loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-check_stream {𝓁} : check-check_stream-given {𝓁, _}
+check-check_stream = record {
+  loop-index = λ now. now.index ≤ length now.tokens.now ×
+      DigitLimit now.source.now now.tokens.now now.index;
+}
 
 abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}
 lexer-cursor-scan_blanks = record {

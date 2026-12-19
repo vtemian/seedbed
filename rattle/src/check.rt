@@ -11,6 +11,8 @@ use crate::tree::{
     Operator, Pattern, Stmt, Tree, UnaryOperator,
 };
 
+ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
+
 const MAX_INT_DIGITS: usize = 4300;
 
 #[derive(Clone, Copy)]
@@ -78,19 +80,28 @@ enum Digits {
     Decimal { count: usize, nonzero: bool },
 }
 
-pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError> {
+pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
+    ensures digit_limit {
+        (arena : types.tree-Tree) → result ≡ Ok arena →
+            digits.Valid source.now tokens.now (length tokens.now)
+    }
+{
     let arena = parse(source, tokens)?;
     check(source, tokens, &arena)?;
     Ok(arena)
 }
 
-pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError> {
+pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>
+    ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+{
     check_tokens(source, tokens)?;
     check_future_imports(source, arena)?;
     check_complex_parts(source, arena)
 }
 
-fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+{
     if let Ok(()) = check_stream(source, tokens) {
         return Ok(());
     }
@@ -100,7 +111,10 @@ fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     check_int_digits(source, tokens)
 }
 
-fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool {
+#[total]
+fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool
+    ensures digit_limit { kind ≡ types.Number → result ≡ true }
+{
     run.open
         || run.bytes
         || bang.waiting
@@ -118,7 +132,9 @@ fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool {
         )
 }
 
-fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
+{
     let mut run = Run {
         open: false,
         bytes: false,
@@ -150,7 +166,10 @@ fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     Ok(())
 }
 
-fn refuse(offset: usize) -> ParseError {
+#[total]
+fn refuse(offset: usize) -> ParseError
+    ensures { result ≡ types.InvalidSyntax offset }
+{
     ParseError::InvalidSyntax { offset }
 }
 
@@ -464,7 +483,10 @@ fn check_escapes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     Ok(())
 }
 
-fn scan_digits(source: &[u8], start: usize, end: usize) -> Digits {
+#[total]
+fn scan_digits(source: &[u8], start: usize, end: usize) -> Digits
+    ensures { digits.Scan source.now start end result }
+{
     let mut pos = start;
     let mut count = 0;
     let mut nonzero = false;
@@ -481,8 +503,16 @@ fn scan_digits(source: &[u8], start: usize, end: usize) -> Digits {
     Digits::Decimal { count, nonzero }
 }
 
-fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError> {
-    if tok.kind != TokenKind::Number {
+#[total]
+fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError>
+    ensures {
+        elim result [
+          | Ok _ ↦ ¬ digits.TooLong source.now tok
+          | Err e ↦ digits.TooLong source.now tok × (e ≡ types.InvalidSyntax tok.range.start)
+        ]
+    }
+{
+    if !matches!(tok.kind, TokenKind::Number) {
         return Ok(());
     }
     match scan_digits(source, tok.range.start, tok.range.end) {
@@ -497,7 +527,16 @@ fn int_digits_step(source: &[u8], tok: Token) -> Result<(), ParseError> {
     }
 }
 
-fn check_int_digits(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
+#[total]
+fn check_int_digits(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
+    ensures accepted { (result ≡ Ok tt) ↔ digits.Valid source.now tokens.now (length tokens.now) }
+    ensures {
+        elim result [
+          | Ok _ ↦ digits.Valid source.now tokens.now (length tokens.now)
+          | Err e ↦ digits.First source.now tokens.now e
+        ]
+    }
+{
     let mut index = 0;
     while index < tokens.len() {
         int_digits_step(source, tokens[index])?;
@@ -1320,6 +1359,19 @@ mod tests {
             text.push_str("j\n");
             text
         }));
+    }
+
+    #[test]
+    fn decimal_limit_ignores_separators_and_reports_the_first_long_number() {
+        let mut text = digits(4299, '1');
+        text.push_str("_2\n");
+        assert!(accepted(&text));
+        let start = text.len() + 4;
+        text.push_str(&digits(4300, '1'));
+        text.push_str("_2\n");
+        text.push_str(&digits(4301, '1'));
+        text.push('\n');
+        assert!(refused_at(&text, start));
     }
 
     #[test]
