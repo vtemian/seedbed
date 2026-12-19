@@ -5,8 +5,10 @@ pub mod Lines
 pub mod SourceText
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.crate.needs use
+    parser-empty_memo-returns-goal,
     lexer-ascii-ascii_block-loop-index-init-goal, lexer-ascii-ascii_block-loop-index-preserved-goal,
     lexer-ascii-ascii_block-returns-goal,
     check-scan_digits-loop-pos-init-goal, check-scan_digits-loop-pos-preserved-goal,
@@ -100,3 +102,9 @@ lexer-ascii-ascii_block-loop-index-preserved known =
 pub lexer-ascii-ascii_block-returns {𝓁} : lexer-ascii-ascii_block-returns-goal {𝓁}
 lexer-ascii-ascii_block-returns known =
     block_done known.args.source.now known.args.pos _ _ known.loop-index.invariant (grind)
+
+pub parser-empty_memo-returns {𝓁} : parser-empty_memo-returns-goal {𝓁}
+parser-empty_memo-returns known =
+    let rows = exact_copies _ _ _ known.vec!from_elem.ensures.elements
+          λ _ _ cloned. cloned.1 tt in
+    (grind only (rows, known.vec!empty_row.ensures.value), known.with_capacity.ensures.value)

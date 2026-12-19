@@ -24,6 +24,7 @@ use crate::tree::{CmpOperator, NodeId, Operator, Tree};
 use dispatch::Rule;
 
 ghost { from native.List use get_elem? };
+ghost { use Rattle.seedbed_python.specs.Memo as memo };
 
 const MAX_DEPTH: usize = 800;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -318,14 +319,21 @@ fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
     kept
 }
 
-fn empty_row() -> MemoRow {
+#[total]
+fn empty_row() -> MemoRow
+    ensures { result ≡ memo.empty_row }
+{
     MemoRow {
         slots: [EMPTY_SLOT; 2],
         extra: 0,
     }
 }
 
-fn empty_memo(count: usize) -> MemoTable {
+#[total]
+fn empty_memo(count: usize) -> MemoTable
+    ensures { memo.Initial count result }
+    ensures size { length result.rows ≡ count }
+{
     MemoTable {
         rows: vec![empty_row(); count],
         extra: Vec::with_capacity(count / 4),
@@ -477,6 +485,7 @@ fn matched<T>(value: T, end: usize) -> Step<T> {
 #[total]
 fn memo_index(rule: Memoized) -> usize
     ensures { result < 14 }
+    ensures slot { result ≡ memo.index rule }
 {
     match rule {
         Memoized::Primary => 0,
@@ -525,14 +534,7 @@ fn encode_memo(entry: Memo) -> MemoSlot
 #[inline]
 #[total]
 fn decode_memo(slot: MemoSlot) -> Memo
-    ensures {
-        elim result [
-          | types.Unknown ↦ slot.end ≡ 4294967295
-          | types.NoMatch ↦ slot.end ≡ types.parser-NO_MATCH
-          | types.Matched node end ↦
-              (node ≡ slot.node) × (end ≡ slot.end) × (end < types.parser-NO_MATCH)
-        ]
-    }
+    ensures { memo.Decodes slot result }
 {
     match slot.end {
         u32::MAX => Memo::Unknown,
@@ -546,7 +548,9 @@ fn decode_memo(slot: MemoSlot) -> Memo
 
 #[inline]
 #[total]
-fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
+fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo
+    ensures { memo.Reads state.now.memo pos rule result }
+{
     let memo = &state.memo;
     if pos >= memo.rows.len() {
         return Memo::Unknown;

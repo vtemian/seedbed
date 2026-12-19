@@ -1,0 +1,87 @@
+from Rattle.seedbed_python.types use
+    parser-Memo as Memo, parser-Memoized as Rule, parser-MemoSlot as Slot,
+    parser-MemoRow as Row, parser-MemoTable as Table, Matched, NoMatch, Unknown,
+    Primary, Expression, Disjunction, BitwiseOr, Strings, SimpleStmt, StarExpression,
+    StarTarget, TargetWithStarAtom, TPrimary, DelTarget, DottedName, ClosedPattern, Attr
+from RattleGenerated.Prelude use None, Option, Some, [], inl, inr, refl, ℕ, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Lists use at_replicate
+from native.List use get_elem?, get_elem?-eq-none, length, length-replicate, replicate
+from std.Path use subst
+
+abbrev pub index : Rule → ℕ
+index Primary = 0
+index Expression = 1
+index Disjunction = 2
+index BitwiseOr = 3
+index Strings = 4
+index SimpleStmt = 5
+index StarExpression = 6
+index StarTarget = 7
+index TargetWithStarAtom = 8
+index TPrimary = 9
+index DelTarget = 10
+index DottedName = 11
+index ClosedPattern = 12
+index Attr = 13
+
+abbrev pub empty_slot : Slot
+empty_slot = record { node = record { field-0 = 4294967295 }; end = 4294967295 }
+
+abbrev pub empty_row : Row
+empty_row = record { slots = replicate 2 empty_slot; extra = 0 }
+
+abbrev pub Initial : ℕ → Table → Type 0
+Initial count table = (table.rows ≡ replicate count empty_row) × (table.extra ≡ [])
+
+abbrev pub Decodes : Slot → Memo → Type 0
+Decodes slot result = elim result [
+  | Unknown ↦ slot.end ≡ 4294967295
+  | NoMatch ↦ slot.end ≡ 4294967294
+  | Matched node end ↦ (node ≡ slot.node) × (end ≡ slot.end) × (end < 4294967294)
+]
+
+abbrev ReadsSlot : Memo → Option Slot → Type 0
+ReadsSlot result None = result ≡ Unknown
+ReadsSlot result (Some slot) = Decodes slot result
+
+abbrev ReadsRow : Table → ℕ → Memo → Option Row → Type 0
+ReadsRow _ _ result None = result ≡ Unknown
+ReadsRow table i result (Some row) =
+    (i < 2 → ReadsSlot result (get_elem? row.slots i)) ×
+    (2 ≤ i →
+      (row.extra ≡ 0 → result ≡ Unknown) ×
+      (0 < row.extra → elim (get_elem? table.extra (row.extra - 1)) [
+        | None ↦ result ≡ Unknown
+        | Some extra ↦ ReadsSlot result (get_elem? extra.slots (i - 2))
+      ]))
+
+abbrev pub Reads : Table → ℕ → Rule → Memo → Type 0
+Reads table pos rule result = ReadsRow table (index rule) result (get_elem? table.rows pos)
+
+empty_decodes : (result : Memo) → Decodes empty_slot result → result ≡ Unknown
+empty_decodes Unknown _ = refl
+empty_decodes NoMatch bad = absurd (grind only bad)
+empty_decodes (Matched _ _) bad = absurd (grind only (bad.1, bad.2))
+
+pub initial_reads_unknown : (count : ℕ) (table : Table) (pos : ℕ) (rule : Rule) (result : Memo)
+    → Initial count table → Reads table pos rule result → result ≡ Unknown
+initial_reads_unknown count table pos rule result initial read =
+    let i = index rule in
+    let at = ReadsRow table i result in
+    let bounds : pos < count ⊎ count ≤ pos = grind in
+    elim bounds [
+      | inr outside ↦
+          let size = length-replicate count empty_row in
+          subst at (get_elem?-eq-none table.rows {n = pos} (grind only (initial.0, size, outside))) read
+      | inl inside ↦
+          let row : get_elem? table.rows pos ≡ Some empty_row =
+                grind only (initial.0, at_replicate count pos empty_row inside) in
+          let hit = subst at row read in
+          let which : i < 2 ⊎ 2 ≤ i = grind in
+          elim which [
+            | inr overflow ↦ (hit.1 overflow).0 refl
+            | inl direct ↦
+                empty_decodes result
+                  (subst (ReadsSlot result) (at_replicate 2 i empty_slot direct) (hit.0 direct))
+          ]
+    ]

@@ -120,6 +120,19 @@ start, with offset zero past the end. The memo contracts bound the slot
 index and separate a match's end from the two reserved values. Rattle also
 checks that reading the memo table terminates without a bounds failure.
 
+The contracts in `src/parser.rt` and `specs/Memo.antt` give `memo_index`
+its exact slot number for each of the fourteen memoized rules. A fresh
+table has the requested number of rows with two empty slots in each row,
+no extra-row references and no extra rows. The proof of replication uses
+`exact_copies` and the derived clone equality for `MemoRow`.
+
+`memo_get` reads the first two slots directly. For the other twelve, a zero
+or out-of-range extra-row reference gives `Unknown`. An out-of-range token
+position also gives `Unknown`. A slot end of 4,294,967,295 means `Unknown`,
+4,294,967,294 means `NoMatch`, and smaller ends return the stored node and
+end. `initial_reads_unknown` proves that every lookup in a fresh table
+gives `Unknown`, including positions outside the row array.
+
 `Tree::push` is total under Rattle's allocation model. When the old
 node count fits in 32 bits it returns that count as the node ID and
 appends exactly the supplied node, preserving every other field. A count
