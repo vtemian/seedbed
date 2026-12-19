@@ -23,6 +23,7 @@ from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns
 
 pub ruleset arena = (with_elements, get_or-append, get_or-take, get_or-set-ne)
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
+pub ruleset parser-expression-type_args-default_tactic = (default_tactic, arena)
 pub ruleset parser-statement-starts_declaration-default_tactic = (default_tactic, take-length)
 pub ruleset parser-statement-starts_variables-default_tactic = (default_tactic, take-length)
 
