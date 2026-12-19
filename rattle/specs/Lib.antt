@@ -12,8 +12,9 @@ from Rattle.core.specs.Traits.Cmp use is_eq, nat_cmp
 from native.List use
     get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, get_or-drop, get_or-take, length,
     lengths
+from std.Bool use Bool, true
 from std.List use List
-from std.Logic use ◌↔◌
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
 from std.Option use some
 from std.Path use ◌∙◌, ◌≡◌
 
@@ -71,3 +72,37 @@ mod _ (source : List ℕ) (pos : ℕ) where
                 let lt : i < 32 = grind only (get_elem?-eq-none, found, width) in
                 grind only
                   (get_elem?-eq-get_or block 0, lt, width, found, at_index i lt, all i lt)))
+
+  abbrev pub BlockPrefix : ℕ → Bool → Type 0
+  BlockPrefix index valid =
+      pos + 32 ≤ length source × index ≤ 32 × ((valid ≡ true) ↔
+        ((j : ℕ) → j < index → 0 < get_or source (pos + j) 0 × get_or source (pos + j) 0 < 128))
+
+  pub block_start : (index : ℕ) (valid : Bool) → pos + 32 ≤ length source →
+      index ≡ 0 → valid ≡ true → BlockPrefix index valid
+  block_start index valid fits at_zero enabled =
+      (fits, grind only at_zero, (λ _ j below. absurd (grind only (at_zero, below)), λ _. enabled))
+
+  pub block_next : (index : ℕ) (valid : Bool) (next : ℕ) (updated : Bool) →
+      BlockPrefix index valid → index < 32 → next ≡ index + 1 →
+      ((updated ≡ true) ↔ ((valid ≡ true) ×
+        0 < get_or source (pos + index) 0 × get_or source (pos + index) 0 < 128)) →
+      BlockPrefix next updated
+  block_next index valid next updated (fits, _, old) inside step update =
+      (fits, grind only (inside, step),
+        (λ ok j below.
+          let current = update.0 ok in
+          let where_seen : j < index ⊎ (j ≡ index) = grind only (step, below) in
+          elim where_seen [
+            | inl earlier ↦ old.0 current.0 j earlier
+            | inr here ↦ grind only (here, current.1, current.2)
+          ],
+         λ all. update.1
+          (old.1 (λ j lt. all j (grind only (step, lt))),
+           (all index (grind only step)).0, (all index (grind only step)).1)))
+
+  pub block_done : (index : ℕ) (valid : Bool) → BlockPrefix index valid → 32 ≤ index →
+      ((valid ≡ true) ↔ BlockAt source pos)
+  block_done index valid (fits, bound, seen) ended =
+      (λ ok. ascii_block_iff.1 (fits, λ j lt. seen.0 ok j (grind only (ended, lt))),
+       λ yes_block. seen.1 (λ j lt. (ascii_block_iff.0 yes_block).1 j (grind only (bound, lt))))

@@ -5,7 +5,10 @@ pub mod Lines
 pub mod SourceText
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
+from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.crate.needs use
+    lexer-ascii-ascii_block-loop-index-init-goal, lexer-ascii-ascii_block-loop-index-preserved-goal,
+    lexer-ascii-ascii_block-returns-goal,
     check-scan_digits-loop-pos-init-goal, check-scan_digits-loop-pos-preserved-goal,
     lexer-cursor-scan_blanks-loop-pos-preserved-goal, lexer-cursor-scan_blanks-returns-goal,
     lexer-encoding-check_text-loop-pos-preserved-goal, lexer-encoding-check_text-returns-in_err-pos-goal,
@@ -84,3 +87,16 @@ lexer-encoding-text_character_end-returns known =
           rw way.value-is
             (known.requires, inr (grind, malformed known.args.source.now known.args.pos (grind with_elements) miss))
     ]
+
+pub lexer-ascii-ascii_block-loop-index-init {𝓁} : lexer-ascii-ascii_block-loop-index-init-goal {𝓁}
+lexer-ascii-ascii_block-loop-index-init known =
+    block_start known.args.source.now known.args.pos _ _ (grind with_elements) (grind) (grind)
+
+pub lexer-ascii-ascii_block-loop-index-preserved {𝓁} : lexer-ascii-ascii_block-loop-index-preserved-goal {𝓁}
+lexer-ascii-ascii_block-loop-index-preserved known =
+    block_next known.args.source.now known.args.pos _ _ _ _ known.loop-index.invariant
+      (grind) (grind) (grind with_elements)
+
+pub lexer-ascii-ascii_block-returns {𝓁} : lexer-ascii-ascii_block-returns-goal {𝓁}
+lexer-ascii-ascii_block-returns known =
+    block_done known.args.source.now known.args.pos _ _ known.loop-index.invariant (grind)
