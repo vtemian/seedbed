@@ -35,11 +35,101 @@ fn child_json(src: &[u8], arena: &Arena, id: NodeId) -> io::Result<String> {
     node_json(src, arena, child)
 }
 
+fn optional_items(src: &[u8], arena: &Arena, list: Option<&Items>) -> io::Result<String> {
+    match list {
+        Some(items) => items_json(src, arena, items),
+        None => Ok(String::from("null")),
+    }
+}
+
+struct Fields<'a> {
+    src: &'a [u8],
+    arena: &'a Arena,
+}
+
+impl Fields<'_> {
+    fn type_parameter(&self, name: NodeId) -> io::Result<String> {
+        let name = name_json(self.src, self.arena, name)?;
+        Ok(format!(
+            r#"["modifiers",null],["name",{name}],["constraint",null],["default",null],["expression",null]"#
+        ))
+    }
+
+    fn parameter(&self, name: NodeId, annotation: Option<NodeId>) -> io::Result<String> {
+        let name = name_json(self.src, self.arena, name)?;
+        let ty = match annotation {
+            Some(id) => child_json(self.src, self.arena, id)?,
+            None => String::from("null"),
+        };
+        Ok(format!(
+            r#"["modifiers",null],["dotDotDotToken",null],["name",{name}],["questionToken",null],["type",{ty}],["initializer",null]"#
+        ))
+    }
+
+    fn binary(&self, lhs: NodeId, op: NodeId, rhs: NodeId) -> io::Result<String> {
+        let left = child_json(self.src, self.arena, lhs)?;
+        let op = child_json(self.src, self.arena, op)?;
+        let right = child_json(self.src, self.arena, rhs)?;
+        Ok(format!(
+            r#"["left",{left}],["operatorToken",{op}],["right",{right}]"#
+        ))
+    }
+
+    fn property(&self, base: NodeId, name: NodeId) -> io::Result<String> {
+        let base = child_json(self.src, self.arena, base)?;
+        let name = name_json(self.src, self.arena, name)?;
+        Ok(format!(
+            r#"["expression",{base}],["questionDotToken",null],["name",{name}]"#
+        ))
+    }
+
+    fn attribute(&self, name: NodeId, value: NodeId) -> io::Result<String> {
+        let name = name_json(self.src, self.arena, name)?;
+        let value = child_json(self.src, self.arena, value)?;
+        Ok(format!(r#"["name",{name}],["initializer",{value}]"#))
+    }
+
+    fn arrow(
+        &self,
+        types: &Items,
+        params: &Items,
+        arrow: NodeId,
+        body: NodeId,
+    ) -> io::Result<String> {
+        let types = items_json(self.src, self.arena, types)?;
+        let params = items_json(self.src, self.arena, params)?;
+        let arrow = child_json(self.src, self.arena, arrow)?;
+        let body = child_json(self.src, self.arena, body)?;
+        Ok(format!(
+            r#"["modifiers",null],["typeParameters",{types}],["parameters",{params}],["type",null],["equalsGreaterThanToken",{arrow}],["body",{body}],["typeArguments",null]"#
+        ))
+    }
+
+    fn call(&self, base: NodeId, types: Option<&Items>, args: &Items) -> io::Result<String> {
+        let base = child_json(self.src, self.arena, base)?;
+        let types = optional_items(self.src, self.arena, types)?;
+        let args = items_json(self.src, self.arena, args)?;
+        Ok(format!(
+            r#"["expression",{base}],["questionDotToken",null],["typeArguments",{types}],["arguments",{args}]"#
+        ))
+    }
+
+    fn element(&self, tag: NodeId, types: Option<&Items>, attrs: NodeId) -> io::Result<String> {
+        let name = name_json(self.src, self.arena, tag)?;
+        let types = optional_items(self.src, self.arena, types)?;
+        let attrs = child_json(self.src, self.arena, attrs)?;
+        Ok(format!(
+            r#"["tagName",{name}],["typeArguments",{types}],["attributes",{attrs}]"#
+        ))
+    }
+}
+
 fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
     let Span { start, stop } = node.span;
     if start > stop || stop > src.len() {
         return Err(io::Error::other("invalid node span"));
     }
+    let view = Fields { src, arena };
     let (kind, fields) = match &node.kind {
         NodeKind::Identifier => {
             let text = spelling(src, node.span)?;
@@ -48,46 +138,74 @@ fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
         NodeKind::NumberKeyword => ("NumberKeyword", String::new()),
         NodeKind::TypeReference { name, arguments } => {
             let name = name_json(src, arena, *name)?;
-            let args = match arguments {
-                Some(items) => items_json(src, arena, items)?,
-                None => String::from("null"),
-            };
+            let args = optional_items(src, arena, arguments.as_ref())?;
             let fields = format!(r#"["typeName",{name}],["typeArguments",{args}]"#);
             ("TypeReference", fields)
         }
-        NodeKind::TypeParameter { name } => {
-            let name = name_json(src, arena, *name)?;
-            let fields = format!(
-                r#"["modifiers",null],["name",{name}],["constraint",null],["default",null],["expression",null]"#
-            );
-            ("TypeParameter", fields)
-        }
+        NodeKind::TypeParameter { name } => ("TypeParameter", view.type_parameter(*name)?),
         NodeKind::Parameter { name, annotation } => {
-            let name = name_json(src, arena, *name)?;
-            let ty = match annotation {
-                Some(id) => child_json(src, arena, *id)?,
-                None => String::from("null"),
-            };
-            let fields = format!(
-                r#"["modifiers",null],["dotDotDotToken",null],["name",{name}],["questionToken",null],["type",{ty}],["initializer",null]"#
-            );
-            ("Parameter", fields)
+            ("Parameter", view.parameter(*name, *annotation)?)
         }
-        NodeKind::NumericLiteral
-        | NodeKind::RegularExpressionLiteral
-        | NodeKind::ParenthesizedExpression { .. }
-        | NodeKind::SlashToken
-        | NodeKind::GreaterThanGreaterThanToken
-        | NodeKind::EqualsGreaterThanToken
-        | NodeKind::BinaryExpression { .. }
-        | NodeKind::PropertyAccessExpression { .. }
-        | NodeKind::CallExpression { .. }
-        | NodeKind::ArrowFunction { .. }
-        | NodeKind::JsxSelfClosingElement { .. }
-        | NodeKind::JsxAttributes { .. }
-        | NodeKind::JsxAttribute { .. }
-        | NodeKind::JsxExpression { .. }
-        | NodeKind::SourceFile { .. }
+        NodeKind::NumericLiteral => {
+            let text = spelling(src, node.span)?;
+            (
+                "NumericLiteral",
+                format!(r#"["spelling",{text}],["numericLiteralFlags",0]"#),
+            )
+        }
+        NodeKind::RegularExpressionLiteral => {
+            let text = spelling(src, node.span)?;
+            (
+                "RegularExpressionLiteral",
+                format!(r#"["spelling",{text}]"#),
+            )
+        }
+        NodeKind::ParenthesizedExpression { value } => {
+            let value = child_json(src, arena, *value)?;
+            (
+                "ParenthesizedExpression",
+                format!(r#"["expression",{value}]"#),
+            )
+        }
+        NodeKind::SlashToken => ("SlashToken", String::new()),
+        NodeKind::GreaterThanGreaterThanToken => ("GreaterThanGreaterThanToken", String::new()),
+        NodeKind::EqualsGreaterThanToken => ("EqualsGreaterThanToken", String::new()),
+        NodeKind::BinaryExpression { lhs, op, rhs } => {
+            ("BinaryExpression", view.binary(*lhs, *op, *rhs)?)
+        }
+        NodeKind::PropertyAccessExpression { base, name } => {
+            ("PropertyAccessExpression", view.property(*base, *name)?)
+        }
+        NodeKind::CallExpression { base, types, args } => {
+            ("CallExpression", view.call(*base, types.as_ref(), args)?)
+        }
+        NodeKind::ArrowFunction {
+            types,
+            params,
+            arrow,
+            body,
+        } => ("ArrowFunction", view.arrow(types, params, *arrow, *body)?),
+        NodeKind::JsxSelfClosingElement {
+            tag_name,
+            types,
+            attrs,
+        } => (
+            "JsxSelfClosingElement",
+            view.element(*tag_name, types.as_ref(), *attrs)?,
+        ),
+        NodeKind::JsxAttributes { properties } => {
+            let props = items_json(src, arena, properties)?;
+            ("JsxAttributes", format!(r#"["properties",{props}]"#))
+        }
+        NodeKind::JsxAttribute { name, value } => ("JsxAttribute", view.attribute(*name, *value)?),
+        NodeKind::JsxExpression { value } => {
+            let value = child_json(src, arena, *value)?;
+            (
+                "JsxExpression",
+                format!(r#"["dotDotDotToken",null],["expression",{value}]"#),
+            )
+        }
+        NodeKind::SourceFile { .. }
         | NodeKind::EndOfFileToken
         | NodeKind::VariableStatement { .. }
         | NodeKind::VariableDeclarationList { .. }
@@ -188,3 +306,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Re
     append_trace(&mut row, &parser.log)?;
     Ok(row)
 }
+
+#[cfg(test)]
+#[path = "tree/tests.rs"]
+mod tests;

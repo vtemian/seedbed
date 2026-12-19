@@ -10,6 +10,10 @@ publish = { workspace = true }
 [package.metadata.seedbed]
 verified = true
 
+[[example]]
+name = "ts_scan"
+test = true
+
 [dependencies]
 
 [lints]
