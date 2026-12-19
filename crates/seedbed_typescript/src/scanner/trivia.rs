@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use super::scan_line_terminator_sequence;
 use crate::error::LexError;
 use crate::source::read_byte;
@@ -93,9 +95,18 @@ pub fn scan_trivia(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError>
     comment(bytes, pos)
 }
 
+pub fn scan_leading(bytes: &[u8], mut pos: usize) -> Result<(Vec<Trivia>, usize), LexError> {
+    let mut items = Vec::new();
+    while let Some(t) = scan_trivia(bytes, pos)? {
+        pos = t.span.stop;
+        items.push(t);
+    }
+    Ok((items, pos))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{LexError, TriviaKind, scan_trivia};
+    use super::{LexError, TriviaKind, scan_leading, scan_trivia};
 
     fn scanned(bytes: &[u8], start: usize, stop: usize) -> TriviaKind {
         let Ok(Some(trivia)) = scan_trivia(bytes, start) else {
@@ -172,5 +183,68 @@ mod tests {
         }
         assert!(matches!(scan_trivia(b"//", 2), Ok(None)));
         assert!(matches!(scan_trivia(b"/*", usize::MAX), Ok(None)));
+    }
+
+    #[test]
+    fn leading_pieces_keep_their_order_and_stop_at_the_next_token() {
+        let bytes = "a \t//b\r\n/*\u{2029}*/ /**/x".as_bytes();
+        let Ok((items, stop)) = scan_leading(bytes, 1) else {
+            panic!("expected leading trivia");
+        };
+        assert_eq!(&bytes[stop..], b"x");
+        let spans = [(1, 3), (3, 6), (6, 8), (8, 15), (15, 16), (16, 20)];
+        assert_eq!(items.len(), spans.len());
+        for (item, expected) in items.iter().zip(spans) {
+            assert_eq!((item.span.start, item.span.stop), expected);
+        }
+        assert!(matches!(items[0].kind, TriviaKind::Space));
+        assert!(matches!(items[1].kind, TriviaKind::LineComment));
+        assert!(matches!(items[2].kind, TriviaKind::LineTerminator));
+        assert!(matches!(
+            items[3].kind,
+            TriviaKind::BlockComment {
+                has_line_break: true
+            }
+        ));
+        assert!(matches!(items[4].kind, TriviaKind::Space));
+        assert!(matches!(
+            items[5].kind,
+            TriviaKind::BlockComment {
+                has_line_break: false
+            }
+        ));
+    }
+
+    #[test]
+    fn no_leading_trivia_preserves_the_start_position() {
+        for (bytes, pos) in [(&b""[..], 0), (b"/x/", 0), (b" ", 1), (b"/*", usize::MAX)] {
+            assert!(matches!(
+                scan_leading(bytes, pos),
+                Ok((items, next)) if items.is_empty() && next == pos
+            ));
+        }
+    }
+
+    #[test]
+    fn leading_reports_an_unclosed_block_after_complete_pieces() {
+        let bytes = b"x /**/\n//c\r\n/*open";
+        assert!(matches!(
+            scan_leading(bytes, 1),
+            Err(LexError::UnterminatedComment { offset }) if offset == bytes.len()
+        ));
+    }
+
+    #[test]
+    fn long_leading_run_reaches_eof() {
+        let bytes = alloc::vec![b'\n'; 65_536];
+        let Ok((items, stop)) = scan_leading(&bytes, 0) else {
+            panic!("expected leading line terminators");
+        };
+        assert_eq!(stop, bytes.len());
+        assert_eq!(items.len(), bytes.len());
+        for (i, item) in items.iter().enumerate() {
+            assert!(matches!(item.kind, TriviaKind::LineTerminator));
+            assert_eq!((item.span.start, item.span.stop), (i, i + 1));
+        }
     }
 }

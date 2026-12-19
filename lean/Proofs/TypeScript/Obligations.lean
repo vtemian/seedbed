@@ -14,7 +14,9 @@ def obligations : List Obligation :=
    ⟨some .line_terminator_sequence, `seedbed_typescript.scanner.scan_line_terminator_sequence_spec,
     `Proofs.TypeScript.Lexical.Line, `seedbed_typescript.coverage.scan_line_terminator_sequence⟩,
    ⟨none, `seedbed_typescript.scanner.trivia.scan_trivia_spec, `Proofs.TypeScript.Lexical.Trivia,
-    `seedbed_typescript.coverage.scan_trivia⟩]
+    `seedbed_typescript.coverage.scan_trivia⟩,
+   ⟨none, `seedbed_typescript.scanner.trivia.scan_leading_spec, `Proofs.TypeScript.Lexical.Leading,
+    `seedbed_typescript.coverage.scan_leading⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧

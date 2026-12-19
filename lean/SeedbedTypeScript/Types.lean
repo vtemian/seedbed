@@ -28,7 +28,7 @@ inductive error.LexError where
 | UnterminatedComment : Std.Usize → error.LexError
 
 /-- [seedbed_typescript::scanner::trivia::Run]
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 8:0-13:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 10:0-15:1 -/
 @[discriminant isize]
 inductive scanner.trivia.Run where
 | Space : scanner.trivia.Run

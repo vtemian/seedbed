@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Lexical.Trivia
+import Proofs.TypeScript.Lexical.Leading
 import Proofs.TypeScript.Obligations
 open Aeneas Aeneas.Std Result
 
@@ -18,6 +18,11 @@ theorem coverage.scan_trivia : ∀ (src : Slice U8) (pos : Usize),
     scanner.trivia.scan_trivia src pos ⦃ r =>
       specLex (Option.map specTrivia) r = Spec.TypeScript.Initial.triviaStep (specSource src) pos.val ⦄ :=
   @scanner.trivia.scan_trivia_spec
+
+theorem coverage.scan_leading : ∀ (src : Slice U8) (pos : Usize),
+    scanner.trivia.scan_leading src pos ⦃ r =>
+      specLex scanner.trivia.specLeading r = Spec.TypeScript.Initial.leading (specSource src) pos.val ⦄ :=
+  @scanner.trivia.scan_leading_spec
 
 open Lean in
 run_cmd do

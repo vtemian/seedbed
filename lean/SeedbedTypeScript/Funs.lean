@@ -43,14 +43,14 @@ def error.LexError.Insts.CoreMarkerCopy : core.marker.Copy error.LexError := {
 }
 
 /-- [seedbed_typescript::scanner::trivia::{impl core::clone::Clone for seedbed_typescript::scanner::trivia::Run}::clone]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 7:9-7:14
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 9:9-9:14
     Visibility: public -/
 def scanner.trivia.Run.Insts.CoreCloneClone.clone
   (self : scanner.trivia.Run) : Result scanner.trivia.Run := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::scanner::trivia::{impl core::clone::Clone for seedbed_typescript::scanner::trivia::Run}]
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 7:9-7:14 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 9:9-9:14 -/
 @[reducible]
 def scanner.trivia.Run.Insts.CoreCloneClone : core.clone.Clone
   scanner.trivia.Run := {
@@ -58,7 +58,7 @@ def scanner.trivia.Run.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::scanner::trivia::{impl core::marker::Copy for seedbed_typescript::scanner::trivia::Run}]
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 7:16-7:20 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 9:16-9:20 -/
 @[reducible]
 def scanner.trivia.Run.Insts.CoreMarkerCopy : core.marker.Copy
   scanner.trivia.Run := {
@@ -81,7 +81,7 @@ def source.read_byte
   else ok none
 
 /-- [seedbed_typescript::scanner::trivia::match_pair]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 16:0-31:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 18:0-33:1 -/
 def scanner.trivia.match_pair
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) (second : Std.U8) :
   Result (Option Std.Usize)
@@ -144,7 +144,7 @@ def scanner.scan_line_terminator_sequence
         else ok none
 
 /-- [seedbed_typescript::scanner::trivia::keep]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 33:0-43:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 35:0-45:1 -/
 def scanner.trivia.keep
   (bytes : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8)
   (run : scanner.trivia.Run) :
@@ -174,7 +174,7 @@ def scanner.trivia.keep
     ok (core.option.Option.is_none o)
 
 /-- [seedbed_typescript::scanner::trivia::scan_run]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 46:4-51:5 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 48:4-53:5 -/
 @[rust_loop]
 def scanner.trivia.scan_run_loop
   (pos : Std.Usize) (bytes : Slice Std.U8) (run : scanner.trivia.Run) :
@@ -191,7 +191,7 @@ def scanner.trivia.scan_run_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::scanner::trivia::scan_run]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 45:0-53:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 47:0-55:1 -/
 @[reducible]
 def scanner.trivia.scan_run
   (bytes : Slice Std.U8) (pos : Std.Usize) (run : scanner.trivia.Run) :
@@ -200,7 +200,7 @@ def scanner.trivia.scan_run
   scanner.trivia.scan_run_loop pos bytes run
 
 /-- [seedbed_typescript::scanner::trivia::piece]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 55:0-60:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 57:0-62:1 -/
 def scanner.trivia.piece
   (kind : token.TriviaKind) (start : Std.Usize) (stop : Std.Usize) :
   Result token.Trivia
@@ -208,7 +208,7 @@ def scanner.trivia.piece
   ok { kind, span := { start, stop } }
 
 /-- [seedbed_typescript::scanner::trivia::block_comment]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 62:0-72:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 64:0-74:1 -/
 def scanner.trivia.block_comment
   (bytes : Slice Std.U8) (pos : Std.Usize) (body : Std.Usize) :
   Result (core.result.Result (Option token.Trivia) error.LexError)
@@ -228,7 +228,7 @@ def scanner.trivia.block_comment
     ok (core.result.Result.Ok (some t))
 
 /-- [seedbed_typescript::scanner::trivia::comment]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 74:0-83:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 76:0-85:1 -/
 def scanner.trivia.comment
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (Option token.Trivia) error.LexError)
@@ -246,7 +246,7 @@ def scanner.trivia.comment
     ok (core.result.Result.Ok (some t))
 
 /-- [seedbed_typescript::scanner::trivia::scan_trivia]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 85:0-94:1
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 87:0-96:1
     Visibility: public -/
 def scanner.trivia.scan_trivia
   (bytes : Slice Std.U8) (pos : Std.Usize) :
@@ -264,6 +264,42 @@ def scanner.trivia.scan_trivia
   | some stop =>
     let t ← scanner.trivia.piece token.TriviaKind.LineTerminator pos stop
     ok (core.result.Result.Ok (some t))
+
+/-- [seedbed_typescript::scanner::trivia::scan_leading]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 100:4-105:1
+    Visibility: public -/
+@[rust_loop]
+def scanner.trivia.scan_leading_loop
+  (bytes : Slice Std.U8) (pos : Std.Usize) (items : alloc.vec.Vec token.Trivia)
+  :
+  Result (core.result.Result ((alloc.vec.Vec token.Trivia) × Std.Usize)
+    error.LexError)
+  := do
+  let r ← scanner.trivia.scan_trivia bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok (items, pos))
+    | some t =>
+      let items1 ← alloc.vec.Vec.push items t
+      scanner.trivia.scan_leading_loop bytes t.span.stop items1
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      ((alloc.vec.Vec token.Trivia) × Std.Usize) (core.convert.FromSame
+      error.LexError) residual
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::trivia::scan_leading]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 98:0-105:1
+    Visibility: public -/
+@[reducible]
+def scanner.trivia.scan_leading
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result ((alloc.vec.Vec token.Trivia) × Std.Usize)
+    error.LexError)
+  := do
+  scanner.trivia.scan_leading_loop bytes pos (alloc.vec.Vec.new token.Trivia)
 
 /-- [seedbed_typescript::text::{impl core::clone::Clone for seedbed_typescript::text::Span}::clone]:
     Source: 'crates/seedbed_typescript/src/text.rs', lines 1:9-1:14
