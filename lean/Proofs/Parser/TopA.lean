@@ -20,16 +20,16 @@ theorem simple_stmts_single_total (toks : alloc.vec.Vec token.Token) (b : Usize)
     (hp : pos.val ≤ toks.val.length) :
     simpleStmtsSingle src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
       HitList toks pos r ⦄ := by
-  rw [simpleStmtsSingle_eq]
+  unfold simpleStmtsSingle
   auto_list
 
 @[step]
 theorem simple_stmts_gathered_total (toks : alloc.vec.Vec token.Token) (b : Usize)
     (src : Slice U8) (s : Parser) (pos : Usize) (hg : Good toks s) (hD : AllD toks b)
     (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    statement.simple_stmts_gathered src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
+    simpleStmtsGathered src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
       HitList toks pos r ⦄ := by
-  unfold statement.simple_stmts_gathered
+  unfold simpleStmtsGathered statement.simple_stmts_gathered
   auto_list
 
 @[step]
@@ -39,7 +39,7 @@ theorem parse_simple_stmts_total (toks : alloc.vec.Vec token.Token) (b : Usize) 
     statement.parse_simple_stmts src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
       HitList toks pos r ⦄ := by
   rw [parse_simple_stmts_eq]
-  unfold viaDescendL simpleStmtsBody
+  unfold viaDescendL simpleStmtsBody statement.simple_stmts_gathered
   step as ⟨r, hr0⟩
   cases r with
   | Ok v =>

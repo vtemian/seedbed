@@ -50,71 +50,59 @@ def viaDescendL (g : ListFn) : ListFn := fun src s pos b => do
     ok (r1, s)
 
 def simpleStmtsSingle : ListFn := fun src s pos y => do
-  let (r, s1) ← statement.simple_stmts_single src s pos y
-  match r with
-  | .Ok (some hit) =>
-    let nodes ← action.singleton_seq hit.value
-    let r1 ← matched nodes hit.«end»
-    ok (r1, s1)
-  | .Ok none => ok (.Ok none, s1)
-  | .Err e => ok (.Err e, s1)
-
-theorem simpleStmtsSingle_eq (src : Slice U8) (s : Parser) (pos y : Usize) :
-    simpleStmtsSingle src s pos y = (do
-      let (r, s1) ← statement.parse_simple_stmt src s pos y
-      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-      match cf with
-      | core.ops.control_flow.ControlFlow.Continue val =>
-        match val with
-        | none => ok (.Ok none, s1)
-        | some first =>
-          let semi ← parser.«at» s1 first.«end» .Semi
-          if semi then ok (.Ok none, s1)
-          else
-            let newline ← parser.«at» s1 first.«end» .Newline
-            if newline then
-              let nodes ← action.singleton_seq first.value
-              let i ← first.«end» + 1#usize
-              let r1 ← matched nodes i
-              ok (r1, s1)
-            else ok (.Ok none, s1)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          (Option (Hit (alloc.vec.Vec tree.NodeId))) (core.convert.FromSame error.ParseError) residual
-        ok (r1, s1)) := by
-  unfold simpleStmtsSingle statement.simple_stmts_single
-  simp only [Std.bind_assoc]
-  congr 1
-  funext ⟨r, s1⟩
-  rcases r with (_ | first) | e
-  · simp [core.result.Result.Insts.CoreOpsTry.branch, no_match]
-  · simp [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_assoc, matched, oneVec_eq, no_match]
-    congr 1
-    funext semi
-    cases semi
-    · simp [Std.bind_assoc]
-      congr 1
-      funext newline
-      cases newline <;> simp [Std.bind_assoc]
-    · simp
-  · simp [core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-
-def simpleStmtsBody : ListFn := fun source state pos val => do
-  let (r1, state1) ← simpleStmtsSingle source state pos val
-  let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-  match cf1 with
-  | core.ops.control_flow.ControlFlow.Continue val1 =>
-    match val1 with
-    | none => statement.simple_stmts_gathered source state1 pos val
-    | some hit =>
-      let r2 ← parser.matched hit.value hit.«end»
-      ok (r2, state1)
+  let (r, s1) ← statement.parse_simple_stmt src s pos y
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (.Ok none, s)
+    | some first =>
+      let newline ← parser.«at» s1 first.«end» .Newline
+      if newline then
+        let nodes ← action.singleton_seq first.value
+        let i ← first.«end» + 1#usize
+        let r1 ← matched nodes i
+        ok (r1, s1)
+      else ok (.Ok none, s)
   | core.ops.control_flow.ControlFlow.Break residual =>
-    let r2 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        (Option (Hit (alloc.vec.Vec tree.NodeId))) (core.convert.FromSame error.ParseError) residual
-    ok (r2, state1)
+    let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option (Hit (alloc.vec.Vec tree.NodeId))) (core.convert.FromSame error.ParseError) residual
+    ok (r1, s1)
+
+def simpleStmtsGathered : ListFn := fun src s pos y => do
+  let (r, s1) ← statement.parse_simple_stmt src s pos y
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let r1 ← no_match (alloc.vec.Vec tree.NodeId)
+      ok (r1, s1)
+    | some first => statement.simple_stmts_gathered src s1 first y
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option (Hit (alloc.vec.Vec tree.NodeId))) (core.convert.FromSame error.ParseError) residual
+    ok (r1, s1)
+
+def simpleStmtsBody : ListFn := fun src s pos y => do
+  let (r, s1) ← statement.parse_simple_stmt src s pos y
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (.Ok none, s1)
+    | some first =>
+      let newline ← parser.«at» s1 first.«end» .Newline
+      if newline then
+        let nodes ← action.singleton_seq first.value
+        let i ← first.«end» + 1#usize
+        let r1 ← matched nodes i
+        ok (r1, s1)
+      else statement.simple_stmts_gathered src s1 first y
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option (Hit (alloc.vec.Vec tree.NodeId))) (core.convert.FromSame error.ParseError) residual
+    ok (r1, s1)
 
 def statementBody : ListFn := fun source state pos val => do
   let (r1, state1) ← statement.parse_compound_stmt source state pos val
@@ -155,7 +143,7 @@ theorem parse_statement_eq : statement.parse_statement = viaDescendL statementBo
 
 theorem parse_simple_stmts_eq : statement.parse_simple_stmts = viaDescendL simpleStmtsBody := by
   funext src s pos x
-  unfold statement.parse_simple_stmts statement.simple_batch viaDescendL simpleStmtsBody simpleStmtsSingle
+  unfold statement.parse_simple_stmts statement.simple_batch viaDescendL simpleStmtsBody
   simp only [Std.bind_assoc]
   congr 1
   funext r
@@ -167,19 +155,24 @@ theorem parse_simple_stmts_eq : statement.parse_simple_stmts = viaDescendL simpl
     congr 1
     funext ⟨result, state⟩
     rcases result with (_ | h) | e
+    · simp [core.result.Result.Insts.CoreOpsTry.branch, no_match, statement.statement_list]
     · simp [Std.bind_assoc]
-      have hid : ∀ {α : Type} (r : Result α), (do let x ← r; ok x) = r := by
-        intro α r
-        simp
-      conv => rhs; rw [← hid (statement.simple_stmts_gathered src state pos b)]
       congr 1
-      funext ⟨r1, s1⟩
-      rcases r1 with (_ | h1) | e1
-      · simp [statement.statement_list, core.result.Result.Insts.CoreOpsTry.branch, no_match]
-      · simp [statement.statement_list, core.result.Result.Insts.CoreOpsTry.branch, matched]
-      · simp [statement.statement_list, core.result.Result.Insts.CoreOpsTry.branch,
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-    · simp [core.result.Result.Insts.CoreOpsTry.branch, statement.statement_list, matched, oneVec_eq]
+      funext newline
+      cases newline
+      · simp [Std.bind_assoc]
+        have hid : ∀ {α : Type} (r : Result α), (do let x ← r; ok x) = r := by
+          intro α r
+          simp
+        conv => rhs; rw [← hid (statement.simple_stmts_gathered src state h b)]
+        congr 1
+        funext ⟨r1, s1⟩
+        rcases r1 with (_ | h1) | e1
+        · simp [statement.statement_list, core.result.Result.Insts.CoreOpsTry.branch, no_match]
+        · simp [statement.statement_list, core.result.Result.Insts.CoreOpsTry.branch, matched]
+        · simp [statement.statement_list, core.result.Result.Insts.CoreOpsTry.branch,
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+      · simp [statement.statement_list, core.result.Result.Insts.CoreOpsTry.branch, matched, oneVec_eq, Std.bind_assoc]
     · simp [core.result.Result.Insts.CoreOpsTry.branch, statement.statement_list,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 

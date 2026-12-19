@@ -915,7 +915,10 @@ fn raise_cause(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> 
 ```
 
 For `statements: statement+`, the loop pushes each single statement directly into
-the block. Only the gathered alternative in `simple_stmts` needs a separate list.
+the block. Both alternatives of `simple_stmts` share the first `simple_stmt` result.
+A newline finishes a single statement. The semicolon gather starts with the same
+result and builds the list. `parse_simple_stmt` retains memoization when at most
+32 units of budget remain after descending.
 The `parse_statement` and `parse_simple_stmts` rule entry points use `statement_list`
 to return their usual `Vec<NodeId>`.
 

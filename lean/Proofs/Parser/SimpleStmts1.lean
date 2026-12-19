@@ -60,7 +60,7 @@ theorem simple_stmts_single_alt (toks : alloc.vec.Vec token.Token) (src : Slice 
       (fun n => cx (specSrc src) (specToks toks) pos.val n singlePeg) f
       (fun nodes t hit => ActQL (specSrc src) (specToks toks) .simple_stmts pos.val nodes (.alt 0 t) hit) := by
   intro s hg hml hm hms
-  rw [simpleStmtsSingle_eq]
+  unfold simpleStmtsSingle
   step with hS seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   have hAA := agree_of_agrees (agrees_fuel_le _ _ .simple_stmt _ _ hf _ g6) (Q := fun _ _ => True)
@@ -83,57 +83,42 @@ theorem simple_stmts_single_alt (toks : alloc.vec.Vec token.Token) (src : Slice 
     subst hcf
     cases val with
     | none =>
-      simp only []
-      step*
-      subst_vars
-      exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, exit_refV_none _ _ _ _ _ _ hAA⟩
+      simp only [WP.spec_ok]
+      exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, exit_refV_none (Q2 := fun _ _ => True) _ _ _ _ _ _ hAA⟩
     | some first =>
       simp only []
       obtain ⟨av, hsa, hmv⟩ := g6
       have hev := ev_run hsa
       obtain ⟨g31, g32, g33⟩ := g3
-      step with at_kind_spec s1 first.«end» .Semi
-        (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) as ⟨bb, hbb⟩
+      step with at_kind_spec s1 first.«end» .Newline
+        (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) as ⟨bb2, hbb2⟩
       split
-      · rename_i hb
-        obtain ⟨hlt, hkk⟩ := hbb.mp hb
-        have hk' := kindAt_of_at toks s1 first.«end».val .Semi ht1 hlt hkk
+      · rename_i hb2
+        obtain ⟨hlt2, hkk2⟩ := hbb2.mp hb2
+        have hk2 := kindAt_of_at toks s1 first.«end».val .Newline ht1 hlt2 hkk2
+        have hnx := next_lt_at he ht1 hlt2 hkk2 (by simp)
+        step with singleton_seq_content first.value as ⟨v, hv⟩
+        step as ⟨i, hi⟩
         step*
         subst_vars
-        exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lift_ref_ev _ _ _ _ _ _ _ _ hev
-          (eventually_const (fun n => by rw [sq_single_tail]; simp [hk']))⟩
-      · rename_i hb
-        have hk1 := kindAt_of_not_at toks s1 first.«end».val .Semi ht1 (fun h => hb (hbb.mpr h))
-        step with at_kind_spec s1 first.«end» .Newline
-          (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) as ⟨bb2, hbb2⟩
-        split
-        · rename_i hb2
-          obtain ⟨hlt2, hkk2⟩ := hbb2.mp hb2
-          have hk2 := kindAt_of_at toks s1 first.«end».val .Newline ht1 hlt2 hkk2
-          have hnx := next_lt_at he ht1 hlt2 hkk2 (by simp)
-          step with singleton_seq_content first.value as ⟨v, hv⟩
-          step as ⟨i, hi⟩
-          step*
-          subst_vars
-          refine ⟨g1, g2, ⟨by scalar_tac, by scalar_tac, Or.inr (by simp [hv]), ?_⟩,
-            ⟨by scalar_tac, by scalar_tac, ?_⟩, ⟨g5, g7⟩, .seq [.val (.node av), .empty, .tok first.«end».val],
-            lift_ref_ev _ _ _ _ _ _ _ _ hev
-              (eventually_const (fun n => by rw [sq_single_tail]; simp [hk2, hi])),
-            [av], (simple_stmts_actions _ pos.val _).1 _ _, ?_⟩
-          · intro id hid
-            simp only [hv, List.mem_singleton] at hid
-            subst hid
-            exact g33
-          · have : i.val - 1 = first.«end».val := by scalar_tac
-            simp only [this, hkk2]
-            simp
-          · simp only [hv]
-            exact MeansAll.single hmv
-        · rename_i hb2
-          have hk2 := kindAt_of_not_at toks s1 first.«end».val .Newline ht1 (fun h => hb2 (hbb2.mpr h))
-          step*
-          subst_vars
-          exact ⟨g1, g2, trivial, trivial, ⟨g5, g7⟩, lift_ref_ev _ _ _ _ _ _ _ _ hev
-            (eventually_const (fun n => by rw [sq_single_tail]; simp [hk1, hk2]))⟩
+        refine ⟨g1, g2, ⟨by scalar_tac, by scalar_tac, Or.inr (by simp [hv]), ?_⟩,
+          ⟨by scalar_tac, by scalar_tac, ?_⟩, ⟨g5, g7⟩, .seq [.val (.node av), .empty, .tok first.«end».val],
+          lift_ref_ev _ _ _ _ _ _ _ _ hev
+            (eventually_const (fun n => by rw [sq_single_tail]; simp [hk2, hi])),
+          [av], (simple_stmts_actions _ pos.val _).1 _ _, ?_⟩
+        · intro id hid
+          simp only [hv, List.mem_singleton] at hid
+          subst hid
+          exact g33
+        · have : i.val - 1 = first.«end».val := by scalar_tac
+          simp only [this, hkk2]
+          simp
+        · simp only [hv]
+          exact MeansAll.single hmv
+      · rename_i hb2
+        have hk2 := kindAt_of_not_at toks s1 first.«end».val .Newline ht1 (fun h => hb2 (hbb2.mpr h))
+        simp only [WP.spec_ok]
+        exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, lift_ref_ev _ _ _ _ _ _ _ _ hev
+          (eventually_const (fun n => by rw [sq_single_tail]; simp [hk2]))⟩
 
 end seedbed_python.parser

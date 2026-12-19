@@ -1470,6 +1470,32 @@ mod tests {
             dump("pass\npass; pass;\npass"),
             "Module([Pass@0..4, Pass@5..9, Pass@11..15, Pass@17..21])"
         );
+        for text in ["pass;;", "pass; pass +", "pass pass", ";pass"] {
+            assert_eq!(outcome(text), "invalid syntax", "{text}");
+        }
+    }
+
+    #[test]
+    fn simple_statements_only_use_the_cache_near_the_depth_limit() {
+        let source = b"pass; pass;";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        for budget in [34, 35, MAX_DEPTH] {
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let Ok(Some(hit)) = super::statement::parse_simple_stmts(source, &mut state, 0, budget)
+            else {
+                panic!("failed with budget {budget}");
+            };
+            assert_eq!(hit.value.len(), 2);
+            assert_eq!(state.arena.nodes.len(), 2);
+            for pos in [0, 2] {
+                let entry = memo_get(&state, pos, Memoized::SimpleStmt);
+                assert_eq!(matches!(entry, Memo::Matched { .. }), budget == 34);
+            }
+        }
     }
 
     #[test]

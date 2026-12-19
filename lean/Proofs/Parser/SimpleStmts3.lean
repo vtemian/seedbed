@@ -41,11 +41,11 @@ theorem simple_stmts_gathered_alt (toks : alloc.vec.Vec token.Token) (src : Slic
     (hfit : SeedsFit .simple_stmt seeds pos.val) (he : EndsEof toks) (hr : Room toks)
     (hp : pos.val < toks.val.length)
     (hS : RuleSpec toks src .simple_stmt statement.parse_simple_stmt y) :
-    AltSpecV toks src seeds pos statement.simple_stmts_gathered y
+    AltSpecV toks src seeds pos simpleStmtsGathered y
       (fun n => cx (specSrc src) (specToks toks) pos.val n gatherPeg) f
       (fun nodes t hit => ActQL (specSrc src) (specToks toks) .simple_stmts pos.val nodes (.alt 1 t) hit) := by
   intro s hg hml hm hms
-  unfold statement.simple_stmts_gathered
+  unfold simpleStmtsGathered statement.simple_stmts_gathered
   step with hS seeds s pos he hfit hg hp hml hm hms as ⟨r1, s1, h1⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7⟩ := h1
   have hAA := agree_of_agrees (agrees_fuel_le _ _ .simple_stmt _ _ hf _ g6) (Q := fun _ _ => True)
@@ -122,8 +122,7 @@ theorem simple_stmts_gathered_alt (toks : alloc.vec.Vec token.Token) (src : Slic
           have hk2 := kindAt_of_at toks s2 e2.val .Newline ht2 hlt2 hkk2
           have hnx := next_lt_at he ht2 hlt2 hkk2 (by simp)
           step as ⟨i, hi⟩
-          step*
-          subst r2_post
+          simp only [matched, bind_ok, WP.spec_ok]
           have hrest : ∃ o j, Eventually (fun n => SQ (specSrc src) (specToks toks) n
               [.opt (.tok .Semi), .tok .Newline] ([] ++ [.list (.val (.node av) :: acc'.map gUnwrap)]) val1.«end».val)
               (.ok (.seq [.list (.val (.node av) :: acc'.map gUnwrap), .opt o, .tok j]) i.val) := by
@@ -164,8 +163,7 @@ theorem simple_stmts_gathered_alt (toks : alloc.vec.Vec token.Token) (src : Slic
               exact meansAll_cons (hmv.grow b2.2) c7
           exact hgA
         · rename_i hb
-          step*
-          subst r2_post
+          simp only [no_match, bind_ok, WP.spec_ok]
           have hk2 := kindAt_of_not_at toks s2 e2.val .Newline ht2 (fun h => hb (hbb.mpr h))
           have hrest : Eventually (fun n => SQ (specSrc src) (specToks toks) n
               [.opt (.tok .Semi), .tok .Newline] ([] ++ [.list (.val (.node av) :: acc'.map gUnwrap)]) val1.«end».val)

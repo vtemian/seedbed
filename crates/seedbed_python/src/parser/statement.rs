@@ -16,8 +16,8 @@ use super::target::{
 };
 use super::type_param::parse_type_params;
 use super::{
-    Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item, matched,
-    memoized, no_match, optional, repeat_separated,
+    Hit, Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item,
+    matched, memoized, no_match, optional, repeat_separated,
 };
 use crate::error::ParseError;
 use crate::text::TextRange;
@@ -163,43 +163,24 @@ pub(super) fn parse_simple_stmts(
 
 fn simple_batch(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Statements> {
     let budget = descend(state, pos, budget)?;
-    let found = simple_stmts_single(source, state, pos, budget)?;
-    if let Some(hit) = found {
-        return matched(Statements::One(hit.value), hit.end);
+    let Some(first) = parse_simple_stmt(source, state, pos, budget)? else {
+        return no_match();
+    };
+    if at(state, first.end, TokenKind::Newline) {
+        return matched(Statements::One(first.value), first.end + 1);
     }
-    let found = simple_stmts_gathered(source, state, pos, budget)?;
-    let Some(hit) = found else {
+    let Some(hit) = simple_stmts_gathered(source, state, &first, budget)? else {
         return no_match();
     };
     matched(Statements::Many(hit.value), hit.end)
 }
 
-fn simple_stmts_single(
-    source: &[u8],
-    state: &mut Parser,
-    pos: usize,
-    budget: usize,
-) -> Step<NodeId> {
-    let found = parse_simple_stmt(source, state, pos, budget)?;
-    let Some(first) = found else {
-        return no_match();
-    };
-    if at(state, first.end, TokenKind::Semi) || !at(state, first.end, TokenKind::Newline) {
-        return no_match();
-    }
-    matched(first.value, first.end + 1)
-}
-
 fn simple_stmts_gathered(
     source: &[u8],
     state: &mut Parser,
-    pos: usize,
+    first: &Hit<NodeId>,
     budget: usize,
 ) -> Step<Vec<NodeId>> {
-    let found = parse_simple_stmt(source, state, pos, budget)?;
-    let Some(first) = found else {
-        return no_match();
-    };
     let sequence = repeat_separated(
         source,
         state,
@@ -221,6 +202,9 @@ pub(super) fn parse_simple_stmt(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
+    if budget > 32 {
+        return simple_stmt_raw(source, state, pos, budget);
+    }
     memoized(source, state, pos, budget, Memoized::SimpleStmt)
 }
 

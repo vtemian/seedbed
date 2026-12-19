@@ -781,13 +781,13 @@ structure parser.string.Item where
   empty : Bool
 
 /-- [seedbed_python::parser::statement::NameSequence]
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 695:0-698:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 679:0-682:1 -/
 structure parser.statement.NameSequence where
   items : alloc.vec.Vec text.TextRange
   «end» : Std.Usize
 
 /-- [seedbed_python::parser::statement::GatheredNames]
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 700:0-703:1 -/
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 684:0-687:1 -/
 structure parser.statement.GatheredNames where
   list : tree.IdentifierList
   «end» : Std.Usize

@@ -1,21 +1,23 @@
+import Proofs.Parser.CachedArgument
 import Proofs.Parser.SimpleStmts3
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser
 
-theorem simple_stmts_body_eq :
-    simpleStmtsBody = orElseV simpleStmtsSingle statement.simple_stmts_gathered := by
-  funext src s pos x
-  unfold simpleStmtsBody orElseV
-  congr 1
-  funext p
-  obtain ⟨r, s1⟩ := p
-  cases r with
-  | Ok v =>
-    cases v with
-    | none => simp [core.result.Result.Insts.CoreOpsTry.branch]
-    | some hit => simp [core.result.Result.Insts.CoreOpsTry.branch, parser.matched]
-  | Err e => simp [core.result.Result.Insts.CoreOpsTry.branch]
+theorem simple_stmts_body_eq (src : Slice U8) (s : Parser) (pos x : Usize)
+    (r : core.result.Result (Option (Hit tree.NodeId)) error.ParseError) (s1 : Parser)
+    (h : statement.parse_simple_stmt src s pos x = ok (r, s1)) :
+    simpleStmtsBody src s pos x = orElseV simpleStmtsSingle simpleStmtsGathered src s pos x := by
+  unfold simpleStmtsBody orElseV simpleStmtsSingle simpleStmtsGathered
+  rcases r with (_ | first) | e
+  · simp [h, core.result.Result.Insts.CoreOpsTry.branch, no_match]
+  · simp [h, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_assoc]
+    congr 1
+    funext newline
+    cases newline <;> simp [h, no_match,
+      matched, oneVec_eq, Std.bind_assoc]
+  · simp [h, core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
 
 theorem simple_stmts_body : Spec.pythonGrammar.body .simple_stmts =
     .choice ([singlePeg] ++ [gatherPeg]) := rfl
@@ -27,8 +29,10 @@ theorem simple_stmts_raw_step (toks : alloc.vec.Vec token.Token) (src : Slice U8
     (hr : Room toks) (x : Usize)
     (hS : RuleSpec toks src .simple_stmt statement.parse_simple_stmt x) :
     RawSpecL toks src .simple_stmts simpleStmtsBody x := by
-  rw [simple_stmts_body_eq]
   intro seeds s pos he hfit hg hp hml hm hms
+  obtain ⟨⟨r, s1⟩, h, _⟩ := result_witness
+    (hS seeds s pos he (SeedsFit.lower hfit (by decide)) hg hp hml hm hms)
+  rw [simple_stmts_body_eq src s pos x r s1 h]
   refine raw_of_altV toks src seeds .simple_stmts _ x pos s _ (fun n => ?_) hg hml hm hms
     (orElseV_spec toks src seeds pos x _ _ _ _ _ 0 _ (cx_mono _ _ pos.val _)
       (simple_stmts_single_alt toks src seeds pos x _ (by scalar_tac) (SeedsFit.lower hfit (by decide))

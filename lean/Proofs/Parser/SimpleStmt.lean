@@ -142,9 +142,13 @@ theorem simple_stmt_raw_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
   · simp only [↓reduceIte, simpleHead, altChain, orElse_skip]
     rfl
 
-theorem parse_simple_stmt_eq : statement.parse_simple_stmt = viaDescend (memoBody .SimpleStmt) := by
+def simpleStmtBody : RuleFn := fun src s pos x =>
+  if x > 32#usize then statement.simple_stmt_raw src s pos x
+  else memoBody .SimpleStmt src s pos x
+
+theorem parse_simple_stmt_eq : statement.parse_simple_stmt = viaDescend simpleStmtBody := by
   funext src s pos x
-  unfold statement.parse_simple_stmt viaDescend memoBody
+  unfold statement.parse_simple_stmt viaDescend simpleStmtBody memoBody
   rfl
 
 theorem simple_stmt_dispatch_eq (src : Slice U8) (s : Parser) (pos x : Usize) :
@@ -240,9 +244,16 @@ theorem parse_simple_stmt_step (toks : alloc.vec.Vec token.Token) (src : Slice U
     (hNon : ∀ c, c.val + 1 = b.val → RuleSpec toks src .nonlocal_stmt statement.parse_nonlocal_stmt c) :
     RuleSpec toks src .simple_stmt statement.parse_simple_stmt b := by
   rw [parse_simple_stmt_eq]
-  exact memo_rule_step toks src .SimpleStmt statement.simple_stmt_raw simple_stmt_dispatch_eq b
-    (fun c hc => simple_stmt_raw_step toks src hr c (hA c hc) (hT c hc) (hS c hc) (hRet c hc) (hImp c hc)
-      (hRai c hc) (hPas c hc) (hDel c hc) (hYie c hc) (hAss c hc) (hBre c hc) (hCon c hc) (hGlo c hc)
-      (hNon c hc))
+  refine desc_rule_step toks src .simple_stmt simpleStmtBody b ?_
+  intro c hc
+  have raw := simple_stmt_raw_step toks src hr c (hA c hc) (hT c hc) (hS c hc) (hRet c hc) (hImp c hc)
+    (hRai c hc) (hPas c hc) (hDel c hc) (hYie c hc) (hAss c hc) (hBre c hc) (hCon c hc) (hGlo c hc)
+    (hNon c hc)
+  have memo := memoized_spec toks src .SimpleStmt statement.simple_stmt_raw simple_stmt_dispatch_eq c raw
+  intro seeds s pos he hfit hg hp hml hm hms
+  unfold simpleStmtBody
+  split
+  · exact raw seeds s pos he hfit hg hp hml hm hms
+  · exact memo seeds s pos he hfit hg hp hml hm hms
 
 end seedbed_python.parser
