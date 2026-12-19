@@ -1,3 +1,10 @@
 path	mode	alternative	expected	diagnostic
 ast/arrow/arrow_function__1.tsx	tsx	arrow_function.generic	10:26	-
+ast/arrow/arrow_function__2.ts	ts	arrow_function.generic	10:25	-
+ast/arrow/arrow_function__3.ts	ts	arrow_function.generic	10:26	-
+ast/jsx/jsx_attribute__1.tsx	tsx	jsx_attribute.expression	15:21	-
+ast/jsx/jsx_self_closing_element__1.tsx	tsx	jsx_self_closing_element.tag	12:36	-
+ast/types/type_arguments__1.ts	ts	type_arguments.list	14:27	-
 reject/arrow/arrow_function__1.tsx	tsx	arrow_function.generic	syntaxError@10	1382
+reject/jsx/jsx_attribute__1.tsx	tsx	jsx_attribute.expression	syntaxError@12	1005
+reject/types/type_arguments__2.ts	ts	type_arguments.list	syntaxError@14	1005
