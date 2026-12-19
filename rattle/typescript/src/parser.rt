@@ -183,6 +183,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn finish(&mut self, mark: Mark, kind: usize)
+        ensures frame { grammar.Frame self.old self.new }
         ensures root { forms.Root mark kind self.new }
         ensures transition { self.new ≡ grammar.close mark kind self.old }
         ensures depth { self.new.depth ≡ self.old.depth }
@@ -230,6 +231,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn reset(&mut self, i: usize)
+        ensures frame { grammar.Frame self.old self.new }
         ensures transition { self.new ≡ record self.old { token = self.new.token; line = self.new.line; end = i } }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
@@ -246,6 +248,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn bump(&mut self)
+        ensures frame { grammar.Frame self.old self.new }
         ensures transition { grammar.Skip self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
@@ -272,6 +275,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn eat(&mut self, kind: usize) -> bool
+        ensures frame { grammar.Frame self.old self.new }
         ensures transition { result ≡ true → grammar.Skip self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
@@ -309,6 +313,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn expect(&mut self, kind: usize) -> Step
+        ensures frame { grammar.Frame self.old self.new }
         ensures transition { grammar.Expect kind self.old self.new result }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
@@ -330,6 +335,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn semi(&mut self) -> Step
+        ensures frame { grammar.Frame self.old self.new }
         ensures transition { grammar.Semicolon self.old self.new result }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
@@ -352,6 +358,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn emit(&mut self, kind: usize)
+        ensures frame { grammar.Frame self.old self.new }
         ensures transition { grammar.Emit kind self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
@@ -366,6 +373,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn leaf(&mut self)
+        ensures frame { grammar.Frame self.old self.new }
         ensures transition { grammar.Emit self.old.token.kind self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
@@ -379,6 +387,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn take(&mut self, kind: usize) -> bool
+        ensures frame { grammar.Frame self.old self.new }
         ensures transition { result ≡ true → grammar.Emit kind self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
@@ -397,6 +406,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn ident(&mut self) -> Step
+        ensures frame { grammar.Frame self.old self.new }
         ensures transition { grammar.Ident self.old self.new result }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
@@ -418,6 +428,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn enter(&mut self) -> Step
+        ensures frame { grammar.Frame self.old self.new }
         ensures transition {
             elim result [
               | Ok _ ↦ self.new ≡ record self.old { depth = self.old.depth + 1 }
@@ -443,6 +454,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn leave(&mut self)
         requires { 0 < self.old.depth }
+        ensures frame { grammar.Frame self.old self.new }
         ensures transition { self.new ≡ record self.old { depth = self.old.depth - 1 } }
         ensures { self.new.depth + 1 ≡ self.old.depth }
     {
@@ -451,6 +463,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn rescan_template(&mut self)
+        ensures frame { grammar.Frame self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             let start = self.old.token.start in
@@ -475,6 +488,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn split_less(&mut self)
+        ensures frame { grammar.Frame self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             (¬ (self.old.token.kind ≡ 48) → self.new ≡ self.old) ×
@@ -491,6 +505,7 @@ impl<'a> Parser<'a> {
 
 #[total]
 fn file(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures run { program.File p.old p.new result }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
     ensures {

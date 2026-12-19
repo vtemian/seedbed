@@ -1,4 +1,6 @@
 use super::*;
+
+ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 use crate::ascii::byte_at;
 use crate::name::{allowed, decode};
 
@@ -32,6 +34,7 @@ fn attribute_end(s: &[u8], start: usize, quote: u8) -> usize
 
 #[total]
 fn attribute_string(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     let start = p.token.start;
@@ -49,6 +52,7 @@ fn attribute_string(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_regex(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     let start = p.token.start;
@@ -82,6 +86,7 @@ pub(super) fn parse_regex(p: &mut Parser) -> Step
 
 #[total]
 fn template_token(p: &mut Parser, tagged: bool)
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     if tagged && matches!(p.token.code, 1125 | 1198 | 1199 | 1487 | 1488) {
@@ -92,6 +97,7 @@ fn template_token(p: &mut Parser, tagged: bool)
 
 #[total]
 pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
@@ -125,6 +131,7 @@ pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
 
 #[total]
 fn jsx_ident(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     if !is_name(p.kind()) {
@@ -136,6 +143,7 @@ fn jsx_ident(p: &mut Parser) -> Step
 
 #[total]
 fn tag_name(p: &mut Parser, tag: bool) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     let m = p.mark();
@@ -161,6 +169,7 @@ fn tag_name(p: &mut Parser, tag: bool) -> Step
 
 #[total]
 fn jsx_expression(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let m = p.mark();
@@ -176,6 +185,7 @@ fn jsx_expression(p: &mut Parser) -> Step
 
 #[total]
 fn attributes(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mut m = p.mark();
@@ -213,6 +223,7 @@ fn attributes(p: &mut Parser) -> Step
 
 #[total]
 fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     loop {
@@ -256,6 +267,7 @@ fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
 
 #[total]
 pub(super) fn parse_jsx(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.enter()?;

@@ -33,6 +33,7 @@ const output = [
   'from Prim.Native.Nat use ℕ, ◌-◌, ◌*◌, ◌+◌, ◌<◌',
   'from RattleOwnership.References use MutValue',
   'from native.List use length',
+  'from Rattle.seedbed_typescript.specs.Grammar use Frame',
   'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark',
   'use Rattle.seedbed_typescript.crate.given as given',
   ''
@@ -59,6 +60,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (['module', 'parse_binding', 'type_expression', 'parse_binary'].includes(fn)) {
         invariant = 'now.args.p.old.depth < 256 × ' + invariant + ' + 1'
       }
+      invariant += ' × Frame now.args.p.old now.p.old'
       let measure = '18446744073709551616 - now.p.token.start'
       if (cursor === 'i') measure = 'length now.p.nodes - now.i'
       if (cursor === 'end') measure = 'length now.p.source.now - now.end'

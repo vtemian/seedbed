@@ -142,6 +142,13 @@ Their measures subtract the cursor from 2^64. Bounded scans instead count
 the bytes or nodes remaining. A guard failure returns an error. Termination
 alone gives no guarantee that a valid file avoids those errors.
 
+Every recursive production satisfies `Grammar.Frame` on both success and
+failure. The source and TSX mode are unchanged. The arena cannot shrink and
+all nodes that existed at entry retain their values. A successful statement
+strictly grows the arena. Speculative paths may truncate back to a checkpoint
+inside the call. The tuple-type correction may replace the kind of a node
+allocated during that call. Both paths preserve the original prefix.
+
 [Lib.antt](proofs/Lib.antt) includes the induction step for appending a token.
 
 | Specification | What is checked |

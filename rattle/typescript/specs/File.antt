@@ -2,12 +2,13 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Tokens use Significant
 from Rattle.seedbed_typescript.specs.Tree use File as Valid
 from RattleGenerated.Prelude use List, ℕ, Bool, false, length, [], None, Some, Result, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-from Rattle.seedbed_typescript.specs.Grammar use Step, Next, advance, mark, close, issue
+from Rattle.seedbed_typescript.specs.Grammar use Frame, Step, Next, advance, mark, close, issue
 from Rattle.seedbed_typescript.specs.Statements use Start, Produces
 
 abbrev pub Completed : Parser → Parser → Type 0
 Completed a b =
-    ¬ (a.token.kind ≡ 1) × Start a b (Ok tt) × Produces a b × b.depth ≡ a.depth
+    ¬ (a.token.kind ≡ 1) × Start a b (Ok tt) × Produces a b × b.depth ≡ a.depth ×
+    Frame a b × length a.nodes < length b.nodes
 
 pub data Prefix (initial : Parser) : Parser → Type 0 where
     empty : Prefix initial initial

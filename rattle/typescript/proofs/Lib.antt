@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
-from native.List use get_elem?-eq-none, get_or-append, take-length
+from native.List use get_elem?-eq-none, get_or-append, get_or-take, get_or-set-ne, take-length
 
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-file-loop-p-init-goal, parser-file-loop-p-preserved-goal
@@ -12,6 +12,16 @@ from Rattle.seedbed_typescript.specs.Tokens use Run, at
 from RattleGenerated.Prelude use
     List, [], ◌∷◌, length, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌++◌, inl, inr, ◌⊎◌
 
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-finish-returns-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-contextual_operand-returns-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-type_args-returns-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-returns-then-matches-2-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-parse_operand-returns-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-parse_tuple_type-returns-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-clause-frame-goal
+
+pub ruleset arena = (with_elements, get_or-append, get_or-take, get_or-set-ne)
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
 pub ruleset parser-statement-starts_declaration-default_tactic = (default_tactic, take-length)
 pub ruleset parser-statement-starts_variables-default_tactic = (default_tactic, take-length)
@@ -44,7 +54,40 @@ lexer-tokenize-loop-i-preserved known =
       (push _ _ run known.scan-token.result step.0 known.scan-token.ensures.value.0 step.2))
 
 pub parser-file-loop-p-init {𝓁} : parser-file-loop-p-init-goal {𝓁}
-parser-file-loop-p-init known = (grind, empty)
+parser-file-loop-p-init known = (grind, empty, grind with_elements)
 
 pub parser-file-loop-p-preserved {𝓁} : parser-file-loop-p-preserved-goal {𝓁}
-parser-file-loop-p-preserved known = (grind, snoc known.loop-p.invariant.1 (grind with_elements) (grind))
+parser-file-loop-p-preserved known =
+    (grind, snoc known.loop-p.invariant.1 (grind with_elements) (grind), grind with_elements)
+
+pub parser-impl-Parser-a-finish-returns-clause-frame {𝓁} : parser-impl-Parser-a-finish-returns-clause-frame-goal {𝓁}
+parser-impl-Parser-a-finish-returns-clause-frame known =
+    (grind, grind, grind with_elements, λ i d lt. grind arena)
+
+pub parser-expression-contextual_operand-returns-clause-frame {𝓁} : parser-expression-contextual_operand-returns-clause-frame-goal {𝓁}
+parser-expression-contextual_operand-returns-clause-frame known =
+    (grind, grind, grind with_elements, λ i d lt. grind arena)
+
+pub parser-expression-arrow_start-returns-clause-frame {𝓁} : parser-expression-arrow_start-returns-clause-frame-goal {𝓁}
+parser-expression-arrow_start-returns-clause-frame known =
+    (grind, grind, grind with_elements, λ i d lt. grind arena)
+
+pub parser-expression-type_args-returns-clause-frame {𝓁} : parser-expression-type_args-returns-clause-frame-goal {𝓁}
+parser-expression-type_args-returns-clause-frame known =
+    (grind, grind, grind with_elements, λ i d lt. grind arena)
+
+pub parser-types-function_type-returns-then-matches-2-clause-frame {𝓁} : parser-types-function_type-returns-then-matches-2-clause-frame-goal {𝓁}
+parser-types-function_type-returns-then-matches-2-clause-frame known =
+    (grind, grind, grind with_elements, λ i d lt. grind arena)
+
+pub parser-types-parse_operand-returns-clause-frame {𝓁} : parser-types-parse_operand-returns-clause-frame-goal {𝓁}
+parser-types-parse_operand-returns-clause-frame known =
+    (grind, grind, grind with_elements, λ i d lt. grind arena)
+
+pub parser-types-parse_tuple_type-returns-clause-frame {𝓁} : parser-types-parse_tuple_type-returns-clause-frame-goal {𝓁}
+parser-types-parse_tuple_type-returns-clause-frame known =
+    (grind, grind, grind with_elements, λ i d lt. grind arena)
+
+pub parser-types-parse_mapped-returns-clause-frame {𝓁} : parser-types-parse_mapped-returns-clause-frame-goal {𝓁}
+parser-types-parse_mapped-returns-clause-frame known =
+    (grind, grind, grind with_elements, λ i d lt. grind arena)

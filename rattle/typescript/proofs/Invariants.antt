@@ -12,6 +12,7 @@ from native.List use length
 from Rattle.seedbed_typescript.crate.given use check-spans-given
 from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix
 from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix
+from Rattle.seedbed_typescript.specs.Grammar use Frame
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Identifier use Search
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
@@ -182,18 +183,19 @@ parser-context-parse_regex = record {
 
 abbrev pub parser-context-tag_name {𝓁} : parser-context-tag_name-given {𝓁, _}
 parser-context-tag_name = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
 abbrev pub parser-statement-parse_specifiers {𝓁} : parser-statement-parse_specifiers-given {𝓁, _}
 parser-statement-parse_specifiers = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
 abbrev pub parser-file {𝓁} : parser-file-given {𝓁, _}
 parser-file = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × StatementPrefix now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth ×
+      StatementPrefix now.args.p.old now.p.old × Frame now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }

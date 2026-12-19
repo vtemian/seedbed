@@ -1,9 +1,16 @@
 from Rattle.seedbed_typescript.types use
-    parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic, lexer-Token as Token
+    parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node, parser-Diagnostic as Diagnostic, lexer-Token as Token
+from native.List use get_or
+from Prim.Native.Nat use ◌<◌, ◌≤◌
 from RattleGenerated.Prelude use
     ℕ, Bool, true, ⊤, Option, Some, None, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.specs.Tokens use Significant
 from Rattle.seedbed_typescript.specs.Names use Identifier, ModuleName, LiteralProperty
+
+abbrev pub Frame : Parser → Parser → Type 0
+Frame a b =
+    a.source ≡ b.source × a.tsx ≡ b.tsx × length a.nodes ≤ length b.nodes ×
+    ((i : ℕ) (d : Node) → i < length a.nodes → get_or b.nodes i d ≡ get_or a.nodes i d)
 
 abbrev pub Step : Type 0
 Step = Result ⊤ Diagnostic

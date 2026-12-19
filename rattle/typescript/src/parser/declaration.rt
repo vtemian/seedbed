@@ -6,7 +6,11 @@ ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
 #[total]
 pub(super) fn parse_declaration(p: &mut Parser) -> Step
-    ensures root { result ≡ Ok tt → forms.Span (grammar.mark p.old) p.new × forms.Declaration (forms.last p.new).kind }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root {
+        result ≡ Ok tt → forms.Span (grammar.mark p.old) p.new ×
+          forms.Declaration (forms.last p.new).kind × length p.old.nodes < length p.new.nodes
+    }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
@@ -71,6 +75,8 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
 
 #[total]
 fn type_declaration(p: &mut Parser, mark: Mark) -> Step
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (cond (eqb p.old.token.kind 156) 266 265) p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -96,6 +102,8 @@ fn type_declaration(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn enumeration(p: &mut Parser, mark: Mark) -> Step
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 267 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -120,6 +128,8 @@ fn enumeration(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn module(p: &mut Parser, mark: Mark) -> Step
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 268 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -152,6 +162,7 @@ fn module(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn decorator(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 171 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -198,6 +209,7 @@ fn modifier(p: &Parser) -> bool {
 
 #[total]
 pub(super) fn parse_modifiers(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     while modifier(p) || p.at(AT) {
@@ -233,6 +245,7 @@ fn accessor(k: usize, next: usize, default: usize) -> usize
 
 #[total]
 pub(super) fn method_kind(p: &mut Parser, default: usize) -> usize
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
     ensures {
         (result ≡ default → p.new ≡ p.old) ×
@@ -252,6 +265,7 @@ pub(super) fn method_kind(p: &mut Parser, default: usize) -> usize
 
 #[total]
 fn literal_property(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures transition { grammar.Property p.old p.new result }
     ensures depth { p.new.depth ≡ p.old.depth }
     ensures {
@@ -273,6 +287,7 @@ fn literal_property(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_property_name(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
@@ -287,6 +302,7 @@ pub(super) fn parse_property_name(p: &mut Parser) -> Step
 
 #[total]
 fn initializer(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     if p.eat(EQUALS) {
@@ -297,6 +313,7 @@ fn initializer(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_binding(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
@@ -351,6 +368,7 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_parameter(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 170 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -367,6 +385,7 @@ pub(super) fn parse_parameter(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_parameters(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.expect(OPEN_PAREN)?;
@@ -386,6 +405,8 @@ pub(super) fn parse_parameters(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool) -> Step
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (cond expression 219 263) p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -418,6 +439,8 @@ pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool) -> St
 
 #[total]
 pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize) -> Step
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark kind p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -437,6 +460,7 @@ pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize) -> Step
 
 #[total]
 fn heritage(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     while p.at(EXTENDS_KW) || p.at(IMPLEMENTS_KW) {
@@ -459,6 +483,8 @@ fn heritage(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_class(p: &mut Parser, mark: Mark, expression: bool) -> Step
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (cond expression 232 264) p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -488,6 +514,7 @@ pub(super) fn parse_class(p: &mut Parser, mark: Mark, expression: bool) -> Step
 
 #[total]
 fn class_member(p: &mut Parser) -> Step
+    ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
