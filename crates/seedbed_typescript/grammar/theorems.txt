@@ -28,3 +28,5 @@ parameter_list	seedbed_typescript.parser.types.parse_parameter_list_spec	Proofs.
 -	seedbed_typescript.parser.cut_spec	Proofs.TypeScript.Parser.Cut	seedbed_typescript.coverage.cut
 -	seedbed_typescript.parser.head.arrow_head_spec	Proofs.TypeScript.Parser.ArrowHead	seedbed_typescript.coverage.arrow_head
 -	seedbed_typescript.parser.head.call_head_spec	Proofs.TypeScript.Parser.CallHead	seedbed_typescript.coverage.call_head
+-	seedbed_typescript.parser.atom.primary_atom_spec	Proofs.TypeScript.Parser.PrimaryAtom	seedbed_typescript.coverage.primary_atom
+-	seedbed_typescript.parser.atom.property_name_spec	Proofs.TypeScript.Parser.PropertyName	seedbed_typescript.coverage.property_name

@@ -5,6 +5,8 @@ import Proofs.TypeScript.Parser.CallHead
 import Proofs.TypeScript.Parser.Cut
 import Proofs.TypeScript.Parser.Look
 import Proofs.TypeScript.Parser.ParameterList
+import Proofs.TypeScript.Parser.PrimaryAtom
+import Proofs.TypeScript.Parser.PropertyName
 import Proofs.TypeScript.Parser.TypeParameters
 import Proofs.TypeScript.Parser.Types
 open Aeneas Aeneas.Std Result
@@ -200,6 +202,22 @@ theorem coverage.call_head : ∀ (src : Slice U8) (s : parser.Parser) (pos depth
         (eval (specSource src) (run grammar (specSource src) depth.val)
           ⟨specMode s.mode⟩ pos.val Initial.callHead) ⦄ :=
   @parser.head.call_head_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.primary_atom : ∀ (src : Slice U8) (s : parser.Parser) (pos : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max) (call : Call Value),
+    parser.atom.primary_atom src s pos ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (eval (specSource src) call ⟨specMode s.mode⟩ pos.val Initial.primaryAtom) ⦄ :=
+  @parser.atom.primary_atom_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.property_name : ∀ (src : Slice U8) (s : parser.Parser) (pos : Usize)
+    (goal : token.Goal) (_ : s.log.Valid) (_ : U32.max < Usize.max) (owner : Rule) (call : Call Value),
+    parser.atom.property_name src s pos goal ⦃ r out =>
+      parser.NodePost (specSource src) s r out (eval (specSource src) call ⟨specMode s.mode⟩ pos.val
+        (Initial.propertyName (r := owner) (specGoal goal))) ⦄ :=
+  @parser.atom.property_name_spec
 
 open Lean in
 run_cmd do

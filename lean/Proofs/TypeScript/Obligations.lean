@@ -100,7 +100,11 @@ def obligations : List Obligation :=
    ⟨none, `seedbed_typescript.parser.head.arrow_head_spec, `Proofs.TypeScript.Parser.ArrowHead,
     `seedbed_typescript.coverage.arrow_head⟩,
    ⟨none, `seedbed_typescript.parser.head.call_head_spec, `Proofs.TypeScript.Parser.CallHead,
-    `seedbed_typescript.coverage.call_head⟩]
+    `seedbed_typescript.coverage.call_head⟩,
+   ⟨none, `seedbed_typescript.parser.atom.primary_atom_spec, `Proofs.TypeScript.Parser.PrimaryAtom,
+    `seedbed_typescript.coverage.primary_atom⟩,
+   ⟨none, `seedbed_typescript.parser.atom.property_name_spec, `Proofs.TypeScript.Parser.PropertyName,
+    `seedbed_typescript.coverage.property_name⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧
