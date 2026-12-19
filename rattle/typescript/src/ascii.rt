@@ -1,0 +1,99 @@
+ghost { from native.List use get_or };
+ghost { use Rattle.seedbed_typescript.specs.Ascii as ascii };
+
+#[total]
+pub(crate) fn byte_at(s: &[u8], pos: usize) -> u8
+    ensures { result ≡ get_or s.now pos 0 }
+{
+    if pos < s.len() { s[pos] } else { 0 }
+}
+
+#[total]
+pub(crate) fn is_start(b: u8) -> bool
+    ensures { result ≡ ascii.start_char b }
+{
+    b.is_ascii_alphabetic() || b == b'_' || b == b'$'
+}
+
+#[total]
+pub(crate) fn is_part(b: u8) -> bool
+    ensures { result ≡ ascii.part b }
+{
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'$'
+}
+
+#[total]
+fn is_space(b: u8) -> bool
+    ensures { result ≡ ascii.space b }
+{
+    b == b'\t' || b == 11 || b == 12 || b == b' '
+}
+
+#[total]
+pub(crate) fn scan_part(source: &[u8], start: usize) -> usize
+    ensures { ascii.End ascii.part source.now start result }
+{
+    let mut pos = start;
+    while pos < source.len() && is_part(source[pos]) {
+        pos += 1;
+    }
+    pos
+}
+
+#[total]
+pub(crate) fn scan_digits(source: &[u8], start: usize) -> usize
+    ensures { ascii.End ascii.digit source.now start result }
+{
+    let mut pos = start;
+    while pos < source.len() && source[pos].is_ascii_digit() {
+        pos += 1;
+    }
+    pos
+}
+
+#[total]
+pub(crate) fn scan_space(source: &[u8], start: usize) -> usize
+    ensures { ascii.End ascii.space source.now start result }
+{
+    let mut pos = start;
+    while pos < source.len() && is_space(source[pos]) {
+        pos += 1;
+    }
+    pos
+}
+
+#[total]
+pub(crate) fn newline(source: &[u8], pos: usize) -> usize
+    ensures { result ≡ ascii.newline source.now pos }
+    ensures room { pos ≤ length source.now → pos + result ≤ length source.now }
+{
+    let b = byte_at(source, pos);
+    if b == b'\r' && byte_at(source, pos + 1) == b'\n' {
+        return 2;
+    }
+    if b == b'\r' || b == b'\n' { 1 } else { 0 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{byte_at, is_start, newline, scan_digits, scan_part, scan_space};
+
+    #[test]
+    fn maximal_ascii_runs() {
+        assert!(is_start(b'$') && !is_start(b'2'));
+        assert_eq!(scan_part(b":$_aB9\xc3\xa9", 1), 6);
+        assert_eq!(scan_digits(b"+024_1", 1), 4);
+        assert_eq!(scan_digits(b"9", 0), 1);
+        assert_eq!(scan_space(b" \t\x0b\x0c\n", 0), 4);
+        assert_eq!(scan_space(b"", 1), 1);
+    }
+
+    #[test]
+    fn line_end_widths() {
+        assert_eq!(newline(b"\r\n", 0), 2);
+        assert_eq!(newline(b"\r\n", 1), 1);
+        assert_eq!(newline(b"\r", 0), 1);
+        assert_eq!(newline(b"\r", 1), 0);
+        assert_eq!(byte_at(b"", 0), 0);
+    }
+}

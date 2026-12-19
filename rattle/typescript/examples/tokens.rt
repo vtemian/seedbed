@@ -1,0 +1,19 @@
+#![dialect(Rust)]
+
+use seedbed_typescript::tokenize;
+use std::env;
+use std::fs;
+use std::process::ExitCode;
+
+fn main() -> ExitCode {
+    let Some(path) = env::args().nth(1) else {
+        return ExitCode::from(2);
+    };
+    let Ok(source) = fs::read(&path) else {
+        return ExitCode::from(2);
+    };
+    for token in tokenize(&source) {
+        println!("{} {} {}", token.kind, token.start, token.end);
+    }
+    ExitCode::SUCCESS
+}

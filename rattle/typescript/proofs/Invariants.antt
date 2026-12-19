@@ -1,0 +1,26 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.crate.given use
+    ascii-scan_digits-given, ascii-scan_part-given, ascii-scan_space-given
+from Rattle.seedbed_typescript.specs.Ascii use Prefix, digit, part, space
+from native.List use length
+
+abbrev pub ascii-scan_digits {𝓁} : ascii-scan_digits-given {𝓁, _}
+ascii-scan_digits = record {
+  loop-pos = λ now. Prefix digit now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub ascii-scan_part {𝓁} : ascii-scan_part-given {𝓁, _}
+ascii-scan_part = record {
+  loop-pos = λ now. Prefix part now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub ascii-scan_space {𝓁} : ascii-scan_space-given {𝓁, _}
+ascii-scan_space = record {
+  loop-pos = λ now. Prefix space now.source.now now.args.start now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
