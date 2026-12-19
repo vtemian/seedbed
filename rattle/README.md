@@ -206,6 +206,27 @@ in the two verdicts, including dependencies, and the O3 executables.
 Each executable must match its checked verdict without extra assumptions.
 This tests whether removing contracts changes the program Rattle checked.
 
+## Comparing theorem statements
+
+The Rust checker has a private copy of the parser's text comparison.
+Rattle shares the parser function. `TextEq.lean` proves that both Rust
+functions and their loops are equal. `Transport.lean` derives the checker
+postcondition for the shared function. Check these lemmas, then compare
+the two full exports from this revision.
+
+```sh
+python3.14 tools/port_proofs.py dump .tools/shared --module TextEq --module Transport
+python3.14 tools/port_proofs.py check .tools/shared .tools/shared-result
+python3.14 tools/compare_proofs.py .tools/all-result/out/draft .tools/implementation-result/out/draft
+```
+
+The comparison checks the required statements and the symbols they import.
+It ignores the partition number of generated function modules and changes
+one call in `seedbed_python.checkpass.text_is_eq` according to the equality
+above. It can detect drift in the exported statements. It does not check the
+proof terms or compare the bodies of all imported definitions. Run both
+full kernel checks separately.
+
 ## Checking the Lean reference in AnTT
 
 `tools/port_proofs.py` exports elaborated Lean terms after `make verify`.

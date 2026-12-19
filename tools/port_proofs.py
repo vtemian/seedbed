@@ -33,6 +33,11 @@ NATIVE = [
     "NativeBlock",
 ]
 LINKABLE = tuple(NATIVE[:end] for end in range(1, len(NATIVE) + 1))
+ADAPTERS = LINKABLE + (["TextEq", "Transport"],)
+REQUIRED_PREFIXES = {
+    "seedbed_python.lexer", "seedbed_python.parser", "seedbed_python.checkpass",
+    "Proofs.Lexical.Lines", "Spec",
+}
 
 
 def digest(path):
@@ -79,7 +84,7 @@ def selection(args):
     available = list(modules())
     if not available:
         raise SystemExit("no Seedbed Lean modules found")
-    if args.module in LINKABLE:
+    if args.module in ADAPTERS:
         return [s for module in args.module for s in ("-m", module, "-k", module)]
     if args.module:
         for name in args.module:
@@ -222,7 +227,7 @@ def export_terms(tools, folder, options, args):
         subprocess.run([program, folder / "overrides.dump", "-a", "TrOv"], env=env, check=True)
         model = env.copy()
         reference = ROOT / "rattle/reference"
-        if args.module in LINKABLE:
+        if args.module in ADAPTERS:
             compiler = [lean, "-j1", "-DwarningAsError=true", "-DmaxRecDepth=1024"]
             for name in args.module:
                 subprocess.run(
@@ -255,14 +260,10 @@ def export_terms(tools, folder, options, args):
 
 
 def check_coverage(roots):
-    prefixes = {
-        "seedbed_python.lexer", "seedbed_python.parser", "seedbed_python.checkpass",
-        "Proofs.Lexical.Lines", "Spec",
-    }
     found = set()
     for root in roots:
         prefix, _, name = root.rpartition(".")
-        if prefix in prefixes:
+        if prefix in REQUIRED_PREFIXES:
             found.add(name)
     grammar = check_grammar.GRAMMAR
     expected = set(check_grammar.listed(grammar / "theorems.txt"))
@@ -305,8 +306,8 @@ def select_scope(args):
         args.module = lexical_modules()
     if not (args.module or args.theorem):
         args.specialize = True
-    if args.specialize and args.module in LINKABLE:
-        raise SystemExit("the native adapters use the original grammar")
+    if args.specialize and args.module in ADAPTERS:
+        raise SystemExit("the reference adapters use the original grammar")
     return selection(args)
 
 
