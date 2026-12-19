@@ -180,6 +180,30 @@ def connect(target, module, file, rows, alias="reference"):
     proof.write_text(proofs)
 
 
+def connect_text(target):
+    rows = [("check_text", "CheckText", "success_model", "source.now")]
+    module = attach(target, "NativeText", "encoding", rows, "textRef")
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    goal = "lexer-encoding-check_text-returns"
+    proofs = replace_once(
+        lib.read_text(),
+        needs,
+        f"from {module} use success_model, error_model\n{needs}"
+        f"    {goal}-clause-model-goal, {goal}-in_err-pos-clause-model-goal,\n",
+    )
+    lib.write_text(proofs + f"""
+pub {goal}-clause-model {{𝓁}} : {goal}-clause-model-goal {{𝓁}}
+{goal}-clause-model known = success_model known.args.source.now (grind with_elements)
+
+pub {goal}-in_err-pos-clause-model {{𝓁}} : {goal}-in_err-pos-clause-model-goal {{𝓁}}
+{goal}-in_err-pos-clause-model known =
+    error_model known.args.source.now known.in_err-pos.field-0
+      (earlier known.args.source.now 0 known.loop-pos.pos known.in_err-pos.field-0
+        known.loop-pos.invariant (grind only (known.check_window-pos.ensures.value, known.in_err-pos.is)))
+""")
+
+
 def prepare(tree, target, modules):
     for directory in ("src", "tests", "examples", "specs", "proofs"):
         shutil.copytree(RATTLE / directory, target / directory)
@@ -203,6 +227,8 @@ def prepare(tree, target, modules):
         ))
         connect(target, "NativeUtf8", "name", UTF8)
         connect(target, "NativeUtf8", "encoding", BOM)
+    if "NativeText" in modules:
+        connect_text(target)
 
 
 def verify(work, rattle, jobs, modules):

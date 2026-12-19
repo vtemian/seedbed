@@ -80,3 +80,11 @@ class NativeLexer(unittest.TestCase):
         self.assertIn("ensures model { reference.Bom source.now result }", encoding)
         self.assertIn("ensures model { reference.Decode source.now pos result }",
                       (target / "src/lexer/name.rt").read_text())
+
+    def test_source_text(self):
+        target, proofs = self.package(5, 21, 31)
+        src = (target / "src/lexer/encoding.rt").read_text()
+        self.assertIn("ensures model { textRef.CheckText source.now result }", src)
+        self.assertIn("success_model known.args.source.now", proofs)
+        self.assertIn("error_model known.args.source.now known.in_err-pos.field-0", proofs)
+        self.assertIn("earlier known.args.source.now 0 known.loop-pos.pos", proofs)

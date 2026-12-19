@@ -299,11 +299,14 @@ both successful stops and errors at line continuations.
 and second-byte bounds. It also checks `decode_two`, `decode_three`,
 `decode_four` and `decode`, including early returns for malformed input.
 
+`NativeText` checks `check_text` over the entire input, including
+the position of the first invalid byte or NUL.
+
 The linked verdict allows excluded middle, choice and `ml.Base.Choice.eps`.
 The driver checks this list in `bench.verdict.axioms` and saves the file in
 the result directory. It also compares the linked O3 benchmark executable
 byte for byte with the ordinary build. The ordinary build keeps its original
-assumptions. The additional postconditions cover these 20 functions only.
+assumptions. The additional postconditions cover these 21 functions only.
 
 ## Checking the specialized grammar
 
