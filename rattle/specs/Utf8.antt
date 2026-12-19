@@ -1,0 +1,43 @@
+from Rattle.core.specs.Lemmas.Text.Utf8 use
+    HasBytes, first_in, first_once, first_out, spelled_in, spelled_out
+from Rattle.core.specs.Text.Utf8 use IsFirst, IsScalar, byte_at, encode
+from RattleGenerated.Prelude use
+    List, None, Option, Some, drop, length, ℕ, ◌+◌, ◌↔◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or, get_or-drop, get_or-eq_default, get_or_irrel
+
+abbrev pub Multibyte : List ℕ → ℕ → ℕ → Type 0
+Multibyte s i c =
+    128 ≤ c × IsScalar c × HasBytes c (get_or s i 0) (get_or s (i + 1) 0)
+      (get_or s (i + 2) 0) (get_or s (i + 3) 0)
+
+abbrev pub Decodes : List ℕ → ℕ → Option (ℕ × ℕ) → Type 0
+Decodes s i (Some pair) = Multibyte s i pair.0 × (pair.1 ≡ length (encode pair.0)) ×
+    (i + pair.1 ≤ length s)
+Decodes s i None = (c : ℕ) → ¬ (Multibyte s i c)
+
+mod _ (s : List ℕ) (i : ℕ) where
+  abbrev rest : List ℕ
+  rest = drop i s
+
+  padding : (k : ℕ) → (get_or s (i + k) 0 ≡ byte_at rest k) ⊎
+      ((get_or s (i + k) 0 ≡ 0) × (byte_at rest k ≡ 255))
+  padding k = grind only
+      (get_or-drop i s k 255, get_or_irrel s 0 255, get_or-eq_default s 0, get_or-eq_default s 255)
+
+  pub decode_first : (c : ℕ) → Multibyte s i c → IsFirst rest c (drop (length (encode c)) rest)
+  decode_first c h = first_in rest c
+      (spelled_in h.1 (grind only (h.0, h.1, h.2, padding 0, padding 1, padding 2, padding 3)))
+
+  pub first_decode : (c : ℕ) (tail : List ℕ) → 128 ≤ c → IsFirst rest c tail → Multibyte s i c
+  first_decode c tail large h =
+      let bytes = spelled_out (first_out c tail h) in
+      (large, h.0, grind only (large, h.0, bytes, padding 0, padding 1, padding 2, padding 3))
+
+  pub decode_iff : (result : Option (ℕ × ℕ)) → Decodes s i result → (c n : ℕ) →
+      (result ≡ Some (c, n)) ↔ ((128 ≤ c) × (n ≡ length (encode c)) × IsFirst rest c (drop n rest))
+  decode_iff None miss c n = (λ eq. absurd (grind only eq),
+      λ valid. absurd (miss c (first_decode c _ valid.0 valid.2)))
+  decode_iff (Some (x, w)) hit c n =
+      let first = decode_first x hit.0 in
+      (λ eq. grind only (eq, hit.0.0, hit.1, first),
+        λ valid. grind only (hit.1, first_once x c _ _ first valid.2, valid.1))

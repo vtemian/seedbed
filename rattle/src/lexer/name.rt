@@ -2,6 +2,10 @@ use crate::error::LexError;
 use crate::lexer::cursor::{byte_at, is_name_continue, is_name_start};
 use crate::lexer::xid::{xid_continue, xid_start};
 
+ghost { from native.List use get_or };
+ghost { from Rattle.core.specs.Text.Str use lowest_after, highest_after };
+ghost { from Rattle.seedbed_python.specs.Utf8 use Decodes };
+
 pub(crate) fn starts_name(byte: u8) -> bool {
     byte >= 0x80 || is_name_start(byte)
 }
@@ -97,7 +101,10 @@ fn in_ranges(ranges: &[(u32, u32)], code: u32) -> bool {
     false
 }
 
-pub(crate) fn decode(source: &[u8], pos: usize) -> Option<(u32, usize)> {
+#[total]
+pub(crate) fn decode(source: &[u8], pos: usize) -> Option<(u32, usize)>
+    ensures { Decodes source.now pos result }
+{
     let first = byte_at(source, pos);
     match first {
         0xC2..=0xDF => decode_two(source, pos, first),
@@ -107,11 +114,17 @@ pub(crate) fn decode(source: &[u8], pos: usize) -> Option<(u32, usize)> {
     }
 }
 
-fn is_continuation(byte: u8) -> bool {
+#[total]
+fn is_continuation(byte: u8) -> bool
+    ensures { (result ≡ true) ↔ (0x80 ≤ byte × byte ≤ 0xbf) }
+{
     matches!(byte, 0x80..=0xBF)
 }
 
-fn second_in_range(first: u8, second: u8) -> bool {
+#[total]
+fn second_in_range(first: u8, second: u8) -> bool
+    ensures { (result ≡ true) ↔ (lowest_after first ≤ second × second ≤ highest_after first) }
+{
     match first {
         0xE0 => matches!(second, 0xA0..=0xBF),
         0xED => matches!(second, 0x80..=0x9F),
@@ -121,11 +134,19 @@ fn second_in_range(first: u8, second: u8) -> bool {
     }
 }
 
-fn payload(byte: u8) -> u32 {
+#[total]
+fn payload(byte: u8) -> u32
+    requires { 0x80 ≤ byte }
+    ensures { result + 0x80 ≡ byte }
+{
     u32::from(byte) - 0x80
 }
 
-fn decode_two(source: &[u8], pos: usize, first: u8) -> Option<(u32, usize)> {
+#[total]
+fn decode_two(source: &[u8], pos: usize, first: u8) -> Option<(u32, usize)>
+    requires { (first ≡ get_or source.now pos 0) × 0xc2 ≤ first × first ≤ 0xdf }
+    ensures { Decodes source.now pos result }
+{
     let second = byte_at(source, pos + 1);
     if !is_continuation(second) {
         return None;
@@ -134,7 +155,11 @@ fn decode_two(source: &[u8], pos: usize, first: u8) -> Option<(u32, usize)> {
     Some((code, 2))
 }
 
-fn decode_three(source: &[u8], pos: usize, first: u8) -> Option<(u32, usize)> {
+#[total]
+fn decode_three(source: &[u8], pos: usize, first: u8) -> Option<(u32, usize)>
+    requires { (first ≡ get_or source.now pos 0) × 0xe0 ≤ first × first ≤ 0xef }
+    ensures { Decodes source.now pos result }
+{
     let second = byte_at(source, pos + 1);
     if !second_in_range(first, second) {
         return None;
@@ -147,7 +172,11 @@ fn decode_three(source: &[u8], pos: usize, first: u8) -> Option<(u32, usize)> {
     Some((code, 3))
 }
 
-fn decode_four(source: &[u8], pos: usize, first: u8) -> Option<(u32, usize)> {
+#[total]
+fn decode_four(source: &[u8], pos: usize, first: u8) -> Option<(u32, usize)>
+    requires { (first ≡ get_or source.now pos 0) × 0xf0 ≤ first × first ≤ 0xf4 }
+    ensures { Decodes source.now pos result }
+{
     let second = byte_at(source, pos + 1);
     if !second_in_range(first, second) {
         return None;

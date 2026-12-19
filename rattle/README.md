@@ -88,6 +88,13 @@ whitespace or part of a complete join in the skipped span. `scan_comment`
 stops at the first CR or LF, or exhausts the input. The loop invariants and
 decreasing measures are in `proofs/Invariants.antt`.
 
+The non-ASCII decoder keeps Seedbed's byte arithmetic. Its contract uses
+Unicode scalar values and the bytes of their canonical UTF-8 encoding.
+`decode_iff` in `specs/Utf8.antt` proves that a returned pair is exactly
+the first non-ASCII scalar at that offset and its encoded width, in both
+directions. Missing bytes cannot complete a sequence. ASCII input is
+handled separately by callers and gives `None` in this decoder.
+
 The other contracts cover the initial token capacity, widening a 32-bit
 node index, and the parser's recursion budget and memo table. Each call to
 `descend` consumes one unit or returns `TooDeep` at the current token's

@@ -1,4 +1,5 @@
 pub mod Lines
+pub mod Utf8
 
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
 from Rattle.core.specs.Sequences.Search use HasAny
