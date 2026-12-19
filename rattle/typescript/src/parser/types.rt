@@ -139,6 +139,8 @@ fn starts_argument(p: &Parser) -> bool
         }
     } else if k == COMMA {
         return true;
+    } else if (p.in_async && k == AWAIT_KW) || (p.generator && k == YIELD_KW) {
+        return false;
     }
     !matches!(k, CONST_KW | QUESTION_QUESTION) && starts_type(k)
 }
@@ -181,11 +183,19 @@ fn parameter_tail(k: usize, next: usize) -> bool {
 
 #[total]
 pub(super) fn parse_type(p: &mut Parser) -> Step
+    ensures context { p.new.generator ≡ p.old.generator × p.new.in_async ≡ p.old.in_async }
     ensures form { result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    type_expression(p, true)
+    let outer = (p.in_async, p.generator);
+    p.in_async = false;
+    p.generator = false;
+    prove! { p.old ≡ record args.p.old { in_async = false; generator = false } };
+    let parsed = type_expression(p, true);
+    p.in_async = outer.0;
+    p.generator = outer.1;
+    parsed
 }
 
 #[total]

@@ -91,10 +91,11 @@ abbrev pub Argument : Parser → Bool → Type 0
 Argument a answer =
     (t : Token) × Parentheses a t ×
     let k = t.kind in
+    let reserved = (k ≡ 135 × a.in_async ≡ true) ⊎ (k ≡ 127 × a.generator ≡ true) in
     let parameter = (k ≡ 22) ⊎ (k ≡ 60) ⊎ (k ≡ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) in
     ¬ (k ≡ 21) ×
     (k ≡ 41 → (u : Token) × (line : Bool) × Look a.source.now t.end u line ×
         ((answer ≡ true) ↔ ((u.kind ≡ 9) ⊎ (u.kind ≡ 10)))) ×
     (¬ (k ≡ 41) → ((answer ≡ true) ↔
         ((a.token.kind ≡ 21 × parameter) ⊎ (a.token.kind ≡ 28) ⊎
-            (TypeCandidate k × ¬ (k ≡ 87) × ¬ (k ≡ 61)))))
+            (TypeCandidate k × ¬ (k ≡ 87) × ¬ (k ≡ 61) × (reserved → a.token.kind ≡ 21)))))

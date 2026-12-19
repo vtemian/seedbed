@@ -116,8 +116,8 @@ function generatedFixtures(test) {
   const rows = ops.flatMap(a => ops.map(b => `v ${a} w ${b} x;`))
   const dir = mkdtempSync(join(tmpdir(), 'seedbed-ts-'))
   try {
-    function example(name, source, status) {
-      const path = join(dir, name + '.ts')
+    function example(name, source, status, extension = '.ts') {
+      const path = join(dir, name + extension)
       writeFileSync(path, source)
       test(path, status)
     }
@@ -148,6 +148,30 @@ function generatedFixtures(test) {
         example('arguments-call-' + status + '-' + i, 'const f = b<' + type + '>();', status)
       })
     }
+    const contexts = [
+      ['async', 'async function f()', 'await'],
+      ['generator', 'function* f()', 'yield'],
+      ['plain', 'function f()', '']
+    ]
+    for (const [mode, head, reserved] of contexts) {
+      for (const word of ['await', 'yield']) {
+        const name = mode + '-' + word
+        const options = [word, 'T, ' + word, '(' + word + ')', 'A<' + word + '>']
+        options.forEach((type, i) => {
+          const reject = Number(i < 2 && word === reserved)
+          const run = (kind, body, status, extension) =>
+            example(name + '-' + kind + '-' + i, head + '{ ' + body + ' }', status, extension)
+          run('type', 'type V = B<' + type + '>;', 0)
+          run('call', 'const a=b<' + type + '>();', reject)
+          run('element', 'const a=<C<' + type + '>/>;', reject, '.tsx')
+          run('closed', 'const a=<C<' + type + '>></C>;', reject, '.tsx')
+          run('class', 'class C extends B<' + type + '> {}', reject)
+        })
+      }
+    }
+    example('generator-operand', 'function* f(){ a + yield 1; }', 1)
+    example('generator-resume', 'function* f(){ type V = B<yield>; yield 1; }', 0)
+    example('async-resume', 'async function f(){ type V = B<await>; await f(); }', 0)
     for (const jump of ['break', 'continue']) {
       for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
         const statement = jump + ' ' + ts.tokenToString(k) + ';'

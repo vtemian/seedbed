@@ -291,7 +291,14 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
         tag_name(p, true)?;
         name_end = p.end;
         if p.at(LESS_THAN) {
-            parse_type_arguments(p)?;
+            if let Err(error) = parse_type_arguments(p) {
+                if error.code == 1005 && is_name(p.kind()) && p.nth(1) == GREATER_THAN
+                    && attribute_end(p.source, p.token.end, b'<') == p.source.len()
+                {
+                    return Err(Diagnostic { code: 17008, offset: name });
+                }
+                return Err(error);
+            }
         }
         attributes(p)?;
         if p.eat(SLASH) {
