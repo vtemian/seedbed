@@ -23,6 +23,8 @@ use crate::token::{Token, TokenKind};
 use crate::tree::{CmpOperator, NodeId, Operator, Tree};
 use dispatch::Rule;
 
+ghost { from native.List use get_elem? };
+
 const MAX_DEPTH: usize = 800;
 const MAX_TOKENS: usize = 1_431_655_765;
 
@@ -374,7 +376,15 @@ fn at_soft_keyword(source: &[u8], state: &Parser, pos: usize, word: &[u8]) -> bo
     at(state, pos, TokenKind::Name) && same_text(source, state.tokens[pos].range, word)
 }
 
-fn start_offset(state: &Parser, pos: usize) -> usize {
+#[total]
+fn start_offset(state: &Parser, pos: usize) -> usize
+    ensures {
+        elim (get_elem? state.now.tokens pos) [
+          | Some token ↦ result ≡ token.range.start
+          | None ↦ result ≡ 0
+        ]
+    }
+{
     if pos < state.tokens.len() {
         state.tokens[pos].range.start
     } else {
@@ -423,7 +433,18 @@ fn forced(state: &Parser, pos: usize, kind: TokenKind) -> Result<usize, ParseErr
     }
 }
 
-fn descend(state: &Parser, pos: usize, budget: usize) -> Result<usize, ParseError> {
+#[total]
+fn descend(state: &Parser, pos: usize, budget: usize) -> Result<usize, ParseError>
+    ensures {
+        elim result [
+          | Ok remaining ↦ remaining + 1 ≡ budget
+          | Err error ↦ (budget ≡ 0) × elim (get_elem? state.now.tokens pos) [
+              | Some token ↦ error ≡ types.TooDeep token.range.start
+              | None ↦ error ≡ types.TooDeep 0
+            ]
+        ]
+    }
+{
     if budget == 0 {
         Err(ParseError::TooDeep {
             offset: start_offset(state, pos),
@@ -442,7 +463,10 @@ fn matched<T>(value: T, end: usize) -> Step<T> {
 }
 
 #[inline]
-fn memo_index(rule: Memoized) -> usize {
+#[total]
+fn memo_index(rule: Memoized) -> usize
+    ensures { result < 14 }
+{
     match rule {
         Memoized::Primary => 0,
         Memoized::Expression => 1,
@@ -462,7 +486,18 @@ fn memo_index(rule: Memoized) -> usize {
 }
 
 #[inline]
-fn encode_memo(entry: Memo) -> MemoSlot {
+#[total]
+fn encode_memo(entry: Memo) -> MemoSlot
+    ensures {
+        elim entry [
+          | types.Unknown ↦ result.end ≡ 4294967295
+          | types.NoMatch ↦ result.end ≡ types.parser-NO_MATCH
+          | types.Matched node end ↦
+              (end < types.parser-NO_MATCH → (result.node ≡ node) × (result.end ≡ end)) ×
+              (types.parser-NO_MATCH ≤ end → result.end ≡ 4294967295)
+        ]
+    }
+{
     match entry {
         Memo::Unknown => EMPTY_SLOT,
         Memo::NoMatch => MemoSlot {
@@ -477,7 +512,17 @@ fn encode_memo(entry: Memo) -> MemoSlot {
 }
 
 #[inline]
-fn decode_memo(slot: MemoSlot) -> Memo {
+#[total]
+fn decode_memo(slot: MemoSlot) -> Memo
+    ensures {
+        elim result [
+          | types.Unknown ↦ slot.end ≡ 4294967295
+          | types.NoMatch ↦ slot.end ≡ types.parser-NO_MATCH
+          | types.Matched node end ↦
+              (node ≡ slot.node) × (end ≡ slot.end) × (end < types.parser-NO_MATCH)
+        ]
+    }
+{
     match slot.end {
         u32::MAX => Memo::Unknown,
         NO_MATCH => Memo::NoMatch,
@@ -489,6 +534,7 @@ fn decode_memo(slot: MemoSlot) -> Memo {
 }
 
 #[inline]
+#[total]
 fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo {
     let memo = &state.memo;
     if pos >= memo.rows.len() {
@@ -787,7 +833,8 @@ mod tests {
     use super::dispatch::{ExpressionRule1, ExpressionRule2, Rule, TargetRule};
     use super::{
         ExtraRow, MAX_DEPTH, MAX_TOKENS, Memo, MemoRow, MemoSlot, Memoized, end_offset, grow,
-        memo_get, memo_put, parse, parse_rule, same_text, start_parser,
+        decode_memo, descend, encode_memo, memo_get, memo_put, parse, parse_rule, same_text,
+        start_parser,
     };
     use crate::error::ParseError;
     use crate::lexer::tokenize;
@@ -811,6 +858,34 @@ mod tests {
         assert!(!same_text(source, TextRange { start: 1, end: 7 }, b"match"));
         assert!(!same_text(source, TextRange { start: 1, end: 0 }, b""));
         assert!(!same_text(source, TextRange { start: 3, end: 8 }, b"match"));
+    }
+
+    #[test]
+    fn depth_budget_is_spent_one_step_at_a_time() {
+        let Ok(tokens) = tokenize(b"x + y") else {
+            panic!("lex error");
+        };
+        let Ok(state) = start_parser(&tokens) else {
+            panic!("invalid tokens");
+        };
+        assert!(matches!(descend(&state, 2, 1), Ok(0)));
+        assert!(matches!(descend(&state, 2, 0), Err(ParseError::TooDeep { offset: 4 })));
+        assert!(matches!(descend(&state, usize::MAX, 0), Err(ParseError::TooDeep { offset: 0 })));
+    }
+
+    #[test]
+    fn memo_end_cannot_alias_a_reserved_value() {
+        let node = NodeId(42);
+        let last = encode_memo(Memo::Matched { node, end: 4_294_967_293 });
+        assert!(matches!(
+            decode_memo(last),
+            Memo::Matched { node: NodeId(42), end: 4_294_967_293 }
+        ));
+        for end in [4_294_967_294, 4_294_967_295, 4_294_967_296, usize::MAX] {
+            let slot = encode_memo(Memo::Matched { node, end });
+            assert!(matches!(decode_memo(slot), Memo::Unknown));
+        }
+        assert!(matches!(decode_memo(encode_memo(Memo::NoMatch)), Memo::NoMatch));
     }
 
     #[test]

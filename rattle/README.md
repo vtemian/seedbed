@@ -55,6 +55,13 @@ exactly when at least 32 bytes remain at the given position and each
 of the next 32 bytes lies in `1..=127`. The tests vary every byte in every
 position and check short tails.
 
+The other contracts cover the initial token capacity, widening a 32-bit
+node index, and the parser's recursion budget and memo table. Each call to
+`descend` consumes one unit or returns `TooDeep` at the current token's
+start, with offset zero past the end. The memo contracts bound the slot
+index and separate a match's end from the two reserved values. Rattle also
+checks that reading the memo table terminates without a bounds failure.
+
 Run `python3.14 tools/gen_rattle.py --check` from the repository root to
 check the generated files without writing them. Omit `--check` to refresh
 them. The generators read Python 3.14's identifier classes, `Python.asdl`
