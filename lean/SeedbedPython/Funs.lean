@@ -27727,8 +27727,57 @@ def lexer.indentation.scan_step
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
         lexer.indentation.Scan (core.convert.FromSame error.LexError) residual
 
+/-- [seedbed_python::lexer::indentation::four_spaces]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 78:0-83:1 -/
+def lexer.indentation.four_spaces
+  (source : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  let i ← Slice.index_usize source pos
+  let i1 ← pos + 1#usize
+  let i2 ← Slice.index_usize source i1
+  let i3 ← pos + 2#usize
+  let i4 ← Slice.index_usize source i3
+  let i5 ← pos + 3#usize
+  let i6 ← Slice.index_usize source i5
+  ok ((((i = 32#u8) && (i2 = 32#u8)) && (i4 = 32#u8)) && (i6 = 32#u8))
+
+/-- [seedbed_python::lexer::indentation::space_prefix]: loop 0:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 87:4-93:5 -/
+@[rust_loop]
+def lexer.indentation.space_prefix_loop
+  (source : Slice Std.U8) (start : Std.Usize) (pos : Std.Usize) :
+  Result Std.Usize
+  := do
+  let i := Slice.len source
+  if pos < i
+  then
+    let i1 := Slice.len source
+    let i2 ← i1 - pos
+    if i2 >= 4#usize
+    then
+      let i3 ← pos - start
+      let i4 ← lexer.indentation.MAX_COLUMN - 4#usize
+      if i3 <= i4
+      then
+        let b ← lexer.indentation.four_spaces source pos
+        if b
+        then
+          let pos1 ← pos + 4#usize
+          lexer.indentation.space_prefix_loop source start pos1
+        else ok pos
+      else ok pos
+    else ok pos
+  else ok pos
+partial_fixpoint
+
+/-- [seedbed_python::lexer::indentation::space_prefix]:
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 85:0-95:1 -/
+@[reducible]
+def lexer.indentation.space_prefix
+  (source : Slice Std.U8) (start : Std.Usize) : Result Std.Usize := do
+  lexer.indentation.space_prefix_loop source start start
+
 /-- [seedbed_python::lexer::indentation::scan_indentation]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 81:4-85:1 -/
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 109:4-113:1 -/
 @[rust_loop]
 def lexer.indentation.scan_indentation_loop
   (source : Slice Std.U8) (scan : lexer.indentation.Scan) :
@@ -27755,17 +27804,23 @@ def lexer.indentation.scan_indentation_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::indentation::scan_indentation]:
-    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 74:0-85:1 -/
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 97:0-113:1 -/
 def lexer.indentation.scan_indentation
   (source : Slice Std.U8) (start : Std.Usize) :
   Result (core.result.Result lexer.indentation.Scan error.LexError)
   := do
-  let c ← lexer.indentation.zero_column
+  let «end» ← lexer.indentation.space_prefix source start
+  let width ← «end» - start
   lexer.indentation.scan_indentation_loop source
-    { «end» := start, line := start, column := c, joined := 0#usize }
+    {
+      «end»,
+      line := start,
+      column := { tab_to_eight := width, tab_as_one := width },
+      joined := 0#usize
+    }
 
 /-- [seedbed_python::lexer::indentation::final_column]:
-    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 87:0-96:1 -/
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 115:0-124:1 -/
 def lexer.indentation.final_column
   (scan : lexer.indentation.Scan) : Result lexer.indentation.Column := do
   if scan.joined = 0#usize
@@ -27785,7 +27840,7 @@ def lexer.push
   ok { state with tokens := v }
 
 /-- [seedbed_python::lexer::indentation::restore_indent]:
-    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 150:0-157:1 -/
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 178:0-185:1 -/
 def lexer.indentation.restore_indent
   (state : lexer.Lexer) : Result lexer.Lexer := do
   if state.levels = 0#usize
@@ -27799,7 +27854,7 @@ def lexer.indentation.restore_indent
     ok { state with indent := c, levels := i }
 
 /-- [seedbed_python::lexer::indentation::lex_dedents]: loop 0:
-    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 128:4-131:5 -/
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 156:4-159:5 -/
 @[rust_loop]
 def lexer.indentation.lex_dedents_loop
   (state : lexer.Lexer) (column : lexer.indentation.Column)
@@ -27822,7 +27877,7 @@ def lexer.indentation.lex_dedents_loop
 partial_fixpoint
 
 /-- [seedbed_python::lexer::indentation::lex_dedents]:
-    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 127:0-139:1 -/
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 155:0-167:1 -/
 def lexer.indentation.lex_dedents
   (state : lexer.Lexer) (column : lexer.indentation.Column)
   («at» : Std.Usize) :
@@ -27880,7 +27935,7 @@ def lexer.indentation.lex_dedents
         })
 
 /-- [seedbed_python::lexer::indentation::save_indent]:
-    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 141:0-148:1 -/
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 169:0-176:1 -/
 def lexer.indentation.save_indent
   (state : lexer.Lexer) : Result lexer.Lexer := do
   let i := alloc.vec.Vec.len state.outer_indents
@@ -27897,7 +27952,7 @@ def lexer.indentation.save_indent
   ok { state with outer_indents := v, levels := i1 }
 
 /-- [seedbed_python::lexer::indentation::lex_indent]:
-    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 113:0-125:1 -/
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 141:0-153:1 -/
 def lexer.indentation.lex_indent
   (state : lexer.Lexer) (column : lexer.indentation.Column) (start : Std.Usize)
   («end» : Std.Usize) :
@@ -27920,7 +27975,7 @@ def lexer.indentation.lex_indent
       ok (core.result.Result.Ok (), state2)
 
 /-- [seedbed_python::lexer::indentation::lex_line_start]:
-    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 98:0-111:1 -/
+    Source: 'crates/seedbed_python/src/lexer/indentation.rs', lines 126:0-139:1 -/
 def lexer.indentation.lex_line_start
   (source : Slice Std.U8) (state : lexer.Lexer) :
   Result ((core.result.Result Unit error.LexError) × lexer.Lexer)

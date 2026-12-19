@@ -71,11 +71,39 @@ fn scan_step(source: &[u8], scan: Scan) -> Result<Scan, LexError> {
     })
 }
 
+#[expect(
+    clippy::needless_bitwise_bool,
+    reason = "compare all four in-bounds bytes together without a branch per space"
+)]
+fn four_spaces(source: &[u8], pos: usize) -> bool {
+    (source[pos] == b' ')
+        & (source[pos + 1] == b' ')
+        & (source[pos + 2] == b' ')
+        & (source[pos + 3] == b' ')
+}
+
+fn space_prefix(source: &[u8], start: usize) -> usize {
+    let mut pos = start;
+    while pos < source.len()
+        && source.len() - pos >= 4
+        && pos - start <= MAX_COLUMN - 4
+        && four_spaces(source, pos)
+    {
+        pos += 4;
+    }
+    pos
+}
+
 fn scan_indentation(source: &[u8], start: usize) -> Result<Scan, LexError> {
+    let end = space_prefix(source, start);
+    let width = end - start;
     let mut scan = Scan {
-        end: start,
+        end,
         line: start,
-        column: zero_column(),
+        column: Column {
+            tab_to_eight: width,
+            tab_as_one: width,
+        },
         joined: 0,
     };
     while scan.end < source.len() && starts_gap(source[scan.end]) {
@@ -154,4 +182,38 @@ fn restore_indent(state: &mut Lexer) {
     }
     state.levels -= 1;
     state.indent = state.outer_indents[state.levels];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{scan_indentation, space_prefix};
+
+    #[test]
+    fn space_blocks_stop_at_the_first_other_byte_or_short_tail() {
+        for n in 0..=17 {
+            let source = [b' '; 18];
+            assert_eq!(space_prefix(&source[..=n], 1), 1 + n / 4 * 4);
+            let mut mixed = [b' '; 22];
+            mixed[n + 1] = b'\t';
+            assert_eq!(space_prefix(&mixed, 1), 1 + n / 4 * 4);
+        }
+    }
+
+    #[test]
+    fn space_blocks_preserve_columns_and_continuations() {
+        for (src, end, line, wide, narrow, joined) in [
+            (&b"        \t x"[..], 10, 0, 17, 10, 0),
+            (b"     \x0c  x", 8, 0, 2, 2, 0),
+            (b"    \\\r\n  x", 9, 7, 6, 6, 4),
+        ] {
+            let Ok(scan) = scan_indentation(src, 0) else {
+                panic!("unexpected indentation error");
+            };
+            assert_eq!((scan.end, scan.line, scan.joined), (end, line, joined));
+            assert_eq!(
+                (scan.column.tab_to_eight, scan.column.tab_as_one),
+                (wide, narrow)
+            );
+        }
+    }
 }

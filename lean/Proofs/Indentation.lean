@@ -120,15 +120,80 @@ decreasing_by
   have := hi.2.2.1
   scalar_decr_tac
 
+private theorem four_spaces_spec (source : Slice U8) (pos : Usize)
+    (h : pos.val + 4 ≤ source.length) :
+    four_spaces source pos ⦃ r => r = true → ∀ j, pos.val ≤ j → j < pos.val + 4 →
+      source.val[j]! = 32#u8 ⦄ := by
+  unfold four_spaces
+  step as ⟨b0, hb0⟩
+  step as ⟨i1, hi1⟩
+  step as ⟨b1, hb1⟩
+  step as ⟨i2, hi2⟩
+  step as ⟨b2, hb2⟩
+  step as ⟨i3, hi3⟩
+  step as ⟨b3, hb3⟩
+  intro htrue
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at htrue
+  obtain ⟨⟨⟨h0, h1⟩, h2⟩, h3⟩ := htrue
+  intro j hj hj'
+  have hcases : j = pos.val ∨ j = i1.val ∨ j = i2.val ∨ j = i3.val := by scalar_tac
+  rcases hcases with rfl | rfl | rfl | rfl
+  · rw [cursor.getElem!_of_lt _ _ (by scalar_tac), ← hb0, h0]
+  · rw [cursor.getElem!_of_lt _ _ (by scalar_tac), ← hb1, h1]
+  · rw [cursor.getElem!_of_lt _ _ (by scalar_tac), ← hb2, h2]
+  · rw [cursor.getElem!_of_lt _ _ (by scalar_tac), ← hb3, h3]
+
+private theorem space_prefix_loop_spec (source : Slice U8) (start pos : Usize)
+    (hs : start.val ≤ pos.val) (hb : pos.val = start.val ∨ pos.val ≤ source.length)
+    (hw : pos.val - start.val ≤ 2147483647)
+    (hp : ∀ j, start.val ≤ j → j < pos.val → source.val[j]! = 32#u8) :
+    space_prefix_loop source start pos ⦃ e =>
+      start.val ≤ e.val ∧ (e.val = start.val ∨ e.val ≤ source.length) ∧
+      e.val - start.val ≤ 2147483647 ∧
+      ∀ j, start.val ≤ j → j < e.val → source.val[j]! = 32#u8 ⦄ := by
+  unfold space_prefix_loop
+  dsimp only
+  split
+  · step as ⟨remaining, hr⟩
+    split
+    · step as ⟨width, hw'⟩
+      simp only [MAX_COLUMN]
+      step as ⟨limit, hl⟩
+      split
+      · step with four_spaces_spec source pos (by scalar_tac) as ⟨b, hg⟩
+        split
+        · step as ⟨next, hn⟩
+          apply space_prefix_loop_spec source start next (by scalar_tac)
+            (Or.inr (by scalar_tac)) (by scalar_tac)
+          intro j hj hj'
+          rcases Nat.lt_or_ge j pos.val with h | h
+          · exact hp j hj h
+          · exact hg ‹b = true› j h (by scalar_tac)
+        · exact (WP.spec_ok pos).mpr ⟨hs, hb, hw, hp⟩
+      · exact (WP.spec_ok pos).mpr ⟨hs, hb, hw, hp⟩
+    · exact (WP.spec_ok pos).mpr ⟨hs, hb, hw, hp⟩
+  · exact (WP.spec_ok pos).mpr ⟨hs, hb, hw, hp⟩
+termination_by source.length - pos.val
+decreasing_by scalar_decr_tac
+
+theorem space_prefix_spec (source : Slice U8) (start : Usize) :
+    space_prefix source start ⦃ pos =>
+      start.val ≤ pos.val ∧ (pos.val = start.val ∨ pos.val ≤ source.length) ∧
+      pos.val - start.val ≤ 2147483647 ∧
+      ∀ j, start.val ≤ j → j < pos.val → source.val[j]! = 32#u8 ⦄ :=
+  space_prefix_loop_spec source start start (Nat.le_refl _) (Or.inl rfl) (by scalar_tac)
+    (by intro j hj hk; scalar_tac)
+
 theorem scan_indentation_spec (source : Slice U8) (start : Usize) (h : start.val ≤ source.length) :
   scan_indentation source start ⦃ r => match r with
     | .Ok s => ScanInv source start.val s
     | .Err _ => True ⦄ := by
-  unfold scan_indentation zero_column
-  simp only [Std.bind_ok]
+  unfold scan_indentation
+  step with space_prefix_spec source start as ⟨pos, hs, hb, _, hp⟩
+  step as ⟨width, hw⟩
   apply scan_indentation_loop_spec
-  exact ⟨Nat.le_refl _, Nat.le_refl _, h, blank_empty source _, blank_empty source _,
-    fun _ => ⟨rfl, rfl⟩⟩
+  exact ⟨Nat.le_refl _, hs, hb.elim (fun he => he ▸ h) id, blank_empty source _,
+    fun j hj hj' => Or.inl (hp j hj hj'), fun he => ⟨by dsimp only at *; scalar_tac, rfl⟩⟩
 
 theorem final_column_spec (scan : Scan) :
   final_column scan ⦃ c => scan.column.tab_to_eight.val = 0 → scan.joined.val = 0 →
