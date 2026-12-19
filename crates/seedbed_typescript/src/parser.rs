@@ -15,6 +15,17 @@ pub struct Terminal {
     pub kind: TokenKind,
 }
 
+#[must_use]
+pub fn look_same_line(src: &[u8], pos: usize, mode: Mode, want: Terminal) -> bool {
+    let Ok(item) = scan(src, pos, want.goal, mode) else {
+        return false;
+    };
+    if item.kind == TokenKind::Eof {
+        return false;
+    }
+    item.kind == want.kind && !item.preceding_line_break()
+}
+
 pub fn terminal(
     src: &[u8],
     log: &mut Trace,
@@ -123,6 +134,7 @@ impl Parser {
 
 #[cfg(test)]
 mod tests {
+    use super::look_same_line;
     use crate::Goal::{JsxTag, Normal, TypeDelimiter};
     use crate::LexError::UnterminatedRegex;
     use crate::Mode::{Ts, Tsx};
@@ -132,6 +144,42 @@ mod tests {
 
     fn want(goal: Goal, kind: TokenKind) -> Terminal {
         Terminal { goal, kind }
+    }
+
+    #[test]
+    fn same_line_lookahead_checks_all_trivia_from_the_offset() {
+        let left = want(TypeDelimiter, Less);
+        for mode in [Ts, Tsx] {
+            assert!(look_same_line(b"\nx \t/*a*/ <", 2, mode, left));
+            assert!(!look_same_line(b"x\n<", 1, mode, left));
+            assert!(!look_same_line(b"x //a\r\n<", 1, mode, left));
+            for ending in ["\r", "\n", "\r\n", "\u{2028}", "\u{2029}"] {
+                let src = alloc::format!("x /*a{ending}b*/ /*c*/ <");
+                assert!(!look_same_line(src.as_bytes(), 1, mode, left));
+            }
+        }
+    }
+
+    #[test]
+    fn same_line_lookahead_uses_the_requested_goal_and_mode() {
+        let left = want(TypeDelimiter, Less);
+        assert!(look_same_line(b"<//", 0, Ts, left));
+        assert!(!look_same_line(b"<//", 0, Tsx, left));
+        assert!(look_same_line(b"<//", 0, Tsx, want(JsxTag, LessSlash)));
+        assert!(look_same_line(b"/x/", 0, Ts, want(Goal::Regex, Regex)));
+        assert!(!look_same_line(b"/x/", 0, Ts, want(Normal, Regex)));
+    }
+
+    #[test]
+    fn same_line_lookahead_refuses_eof_and_lexical_errors() {
+        let left = want(TypeDelimiter, Less);
+        for mode in [Ts, Tsx] {
+            assert!(!look_same_line(b" /*a*/", 0, mode, want(Normal, Eof)));
+            assert!(!look_same_line(b"<", usize::MAX, mode, left));
+            assert!(!look_same_line(b" /*<", 0, mode, left));
+            assert!(!look_same_line(b"@", 0, mode, left));
+            assert!(!look_same_line(b"/x", 0, mode, want(Goal::Regex, Regex)));
+        }
     }
 
     #[test]

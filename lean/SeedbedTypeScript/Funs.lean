@@ -82,7 +82,7 @@ def tree.Arena.push
     ok (core.result.Result.Err error.ParseError.TooLarge, self)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 92:4-95:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 103:4-106:5
     Visibility: public -/
 def parser.Parser.node
   (self : parser.Parser) (span : text.Span) (kind : tree.NodeKind) :
@@ -697,7 +697,7 @@ def scanner.scan
         token.Token (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_typescript::parser::terminal]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 18:0-39:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 29:0-50:1
     Visibility: public -/
 def parser.terminal
   (src : Slice Std.U8) (log : trace.Trace) (pos : Std.Usize)
@@ -732,7 +732,7 @@ def parser.terminal
     ok (core.result.Result.Err (error.ParseError.Lexical e), log)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::ident]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 107:4-121:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 118:4-132:5
     Visibility: public -/
 def parser.Parser.ident
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize) :
@@ -795,7 +795,7 @@ def parser.types.parse_type_parameter
       ok (r1, state1)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::take]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 97:4-105:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 108:4-116:5 -/
 def parser.Parser.take
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize)
   (goal : token.Goal) (kind : token.TokenKind) :
@@ -826,7 +826,7 @@ def parser.types.trailing_comma
       ok (core.result.Result.Err error.ParseError.TooLarge, state1)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Delimited}::single]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 56:4-73:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 67:4-84:5 -/
 def parser.Delimited.single
   (left : text.Span) (right : text.Span) (stop : Std.Usize)
   (item : tree.NodeId) (trailing_comma : Bool) :
@@ -966,6 +966,63 @@ def parser.Terminal.Insts.CoreMarkerCopy : core.marker.Copy parser.Terminal
   cloneInst := parser.Terminal.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]: loop 0:
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 70:8-82:5
+    Visibility: public -/
+@[rust_loop]
+def token.Token.preceding_line_break_loop
+  (self : token.Token) (i : Std.Usize) : Result Bool := do
+  let i1 := alloc.vec.Vec.len self.leading
+  if i < i1
+  then
+    let t ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Trivia)
+        self.leading i
+    let has_break ←
+      match t.kind with
+      | token.TriviaKind.Space => ok false
+      | token.TriviaKind.LineTerminator => ok true
+      | token.TriviaKind.LineComment => ok false
+      | token.TriviaKind.BlockComment has_line_break => ok has_line_break
+    if has_break
+    then ok true
+    else let i2 ← i + 1#usize
+         token.Token.preceding_line_break_loop self i2
+  else ok false
+partial_fixpoint
+
+/-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]:
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 68:4-82:5
+    Visibility: public -/
+@[reducible]
+def token.Token.preceding_line_break (self : token.Token) : Result Bool := do
+  token.Token.preceding_line_break_loop self 0#usize
+
+/-- [seedbed_typescript::parser::look_same_line]:
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 19:0-27:1
+    Visibility: public -/
+def parser.look_same_line
+  (src : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode)
+  (want : parser.Terminal) :
+  Result Bool
+  := do
+  let r ← scanner.scan src pos want.goal mode
+  match r with
+  | core.result.Result.Ok item =>
+    let b ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq item.kind
+        token.TokenKind.Eof
+    if b
+    then ok false
+    else
+      let b1 ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq item.kind want.kind
+      if b1
+      then let b2 ← token.Token.preceding_line_break item
+           ok (¬ b2)
+      else ok false
+  | core.result.Result.Err _ => ok false
+
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::empty]:
     Source: 'crates/seedbed_typescript/src/tree.rs', lines 111:4-113:5
     Visibility: public -/
@@ -979,7 +1036,7 @@ def trace.Trace.empty : Result trace.Trace := do
   ok { slots := (alloc.vec.Vec.new token.Token), live := 0#usize }
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 84:4-90:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 95:4-101:5
     Visibility: public -/
 def parser.Parser.empty (mode : token.Mode) : Result parser.Parser := do
   let t ← trace.Trace.empty

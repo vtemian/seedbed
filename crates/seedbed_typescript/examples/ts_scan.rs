@@ -61,20 +61,16 @@ fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String>
     if discriminant(&token.goal) != discriminant(&goal) {
         return Err(io::Error::other("scan returned a different lexical goal"));
     }
-    let mut line_break = false;
     let mut trivia = Vec::new();
     for item in &token.leading {
-        let (kind, suffix, has_break) = match item.kind {
-            TriviaKind::Space => ("space", "", false),
-            TriviaKind::LineComment => ("lineComment", "", false),
-            TriviaKind::LineTerminator => ("lineTerminator", "", true),
-            TriviaKind::BlockComment { has_line_break } => (
-                "blockComment",
-                if has_line_break { ":1" } else { ":0" },
-                has_line_break,
-            ),
+        let (kind, suffix) = match item.kind {
+            TriviaKind::Space => ("space", ""),
+            TriviaKind::LineComment => ("lineComment", ""),
+            TriviaKind::LineTerminator => ("lineTerminator", ""),
+            TriviaKind::BlockComment { has_line_break } => {
+                ("blockComment", if has_line_break { ":1" } else { ":0" })
+            }
         };
-        line_break |= has_break;
         let start = item.span.start.to_string();
         let stop = item.span.stop.to_string();
         trivia.push([kind, "@", &start, ":", &stop, suffix].concat());
@@ -83,7 +79,11 @@ fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String>
         name(token.kind),
         &token.span.start.to_string(),
         &token.span.stop.to_string(),
-        if line_break { "1" } else { "0" },
+        if token.preceding_line_break() {
+            "1"
+        } else {
+            "0"
+        },
         &trivia.join(","),
     ]
     .join("\t"))

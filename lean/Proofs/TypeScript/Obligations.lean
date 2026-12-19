@@ -78,7 +78,11 @@ def obligations : List Obligation :=
    ⟨none, `seedbed_typescript.parser.Parser.parser_take_spec, `Proofs.TypeScript.Parser.Take,
     `seedbed_typescript.coverage.parser_take⟩,
    ⟨some (.whole .type_parameters), `seedbed_typescript.parser.types.parse_type_parameters_spec,
-    `Proofs.TypeScript.Parser.TypeParameters, `seedbed_typescript.coverage.parse_type_parameters⟩]
+    `Proofs.TypeScript.Parser.TypeParameters, `seedbed_typescript.coverage.parse_type_parameters⟩,
+   ⟨none, `seedbed_typescript.token.Token.preceding_line_break_spec,
+    `Proofs.TypeScript.Lexical.LineBreak, `seedbed_typescript.coverage.preceding_line_break⟩,
+   ⟨none, `seedbed_typescript.parser.look_same_line_spec, `Proofs.TypeScript.Parser.Look,
+    `seedbed_typescript.coverage.look_same_line⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧

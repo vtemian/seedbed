@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Obligations
+import Proofs.TypeScript.Parser.Look
 import Proofs.TypeScript.Parser.TypeParameters
 open Aeneas Aeneas.Std Result
 
@@ -122,6 +123,20 @@ theorem coverage.parse_type_parameters : ∀ (src : Slice U8) (s : parser.Parser
       parser.DelimitedPost (specSource src) true s r out
         (run grammar (specSource src) depth.val .type_parameters ⟨specMode s.mode⟩ pos.val) ⦄ :=
   @parser.types.parse_type_parameters_spec
+
+theorem coverage.preceding_line_break : ∀ (t : token.Token),
+    token.Token.preceding_line_break t ⦃ r => r = (specToken t).precedingLineBreak ⦄ :=
+  @token.Token.preceding_line_break_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.look_same_line : ∀ (src : Slice U8) (pos : Usize) (mode : token.Mode)
+    (want : parser.Terminal) (owner : Rule) (call : Call Value),
+    parser.look_same_line src pos mode want ⦃ found =>
+      eval (owner := owner) (specSource src) call ⟨specMode mode⟩ pos.val
+        (.look (.guard (fun _ t => !t.precedingLineBreak)
+          (.tok (specGoal want.goal) (specTokenKind want.kind)))) =
+        if found then .hit () pos.val {} else .fail .miss ⦄ :=
+  @parser.look_same_line_spec
 
 open Lean in
 run_cmd do

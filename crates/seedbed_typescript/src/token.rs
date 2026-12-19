@@ -62,3 +62,22 @@ pub struct Token {
     pub leading: Vec<Trivia>,
     pub goal: Goal,
 }
+
+impl Token {
+    #[must_use]
+    pub fn preceding_line_break(&self) -> bool {
+        let mut i = 0;
+        while i < self.leading.len() {
+            let has_break = match self.leading[i].kind {
+                TriviaKind::LineTerminator => true,
+                TriviaKind::BlockComment { has_line_break } => has_line_break,
+                TriviaKind::Space | TriviaKind::LineComment => false,
+            };
+            if has_break {
+                return true;
+            }
+            i += 1;
+        }
+        false
+    }
+}
