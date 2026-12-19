@@ -71,6 +71,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (fn === 'parse_binary') invariant += ' × binary.Chain false now.min now.args.p.old now.p.old'
       if (fn === 'parse_sequence') invariant += ' × expr.Sequence false now.args.p.old now.p.old (Ok tt)'
       if (fn === 'parse_block') invariant += ' × forms.Derive forms.prefix now.args.p.old now.p.old (Ok tt)'
+      if (fn === 'parse_type_arguments') invariant += ' × ty.Prefix now.args.p.old now.p.old'
       if (fn === 'parse_operand') invariant += ' × expr.Builds ty.Operand now.args.p.old now.p.old'
       if (fn === 'type_expression') {
         invariant += i === 0

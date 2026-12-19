@@ -185,6 +185,7 @@ are independent of whether the grammar decision itself is correct.
 | [Expressions](specs/Expressions.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. The rules rely on the current left-hand-side and type contracts |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. Right operands have their own derivations at the specified threshold. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type failures still use the frame contract |
+| [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Child types use their current root, span, depth and frame guarantees |
 | [Types](specs/Types.antt) | Successful type expressions, operands, tuple items, references, mapped types and signature members produce roots in the specified categories with their input marks. The nonconditional mode excludes conditional roots. The proofs also cover absent annotations and type parameters and invalid type members starting with a colon or question mark |
 | [File](specs/File.antt) | Every raw result has an initial state, a finite sequence of advancing statement transitions, an EOF or error exit, and a report that prioritizes pending lexical errors. Every checked result arises from such a raw result and the structural check. Both successful and failing statements carry the properties above, including block, control and jump derivations. Other statement bodies and many errors remain open |
 | [Greater](specs/Greater.antt) and [Operators](specs/Operators.antt) | Longest right-angle operator and bounds, precedence, right operand threshold and restrictions on continuing with `in`, `as` or `satisfies` |
@@ -202,7 +203,9 @@ the infix derivation at `binary.pair`. That change would make operators such
 as subtraction associate to the right. Reversing the multiline-comment line-break test also
 failed the preservation proof for the skipped trivia trace. Omitting `==`
 from the adjacent equals test failed the instantiation prediction proof at
-the return that accepts a binary operator.
+the return that accepts a binary operator. Changing the type argument
+separator to a semicolon broke the proofs for loop preservation, progress
+failure and the final argument.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs

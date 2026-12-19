@@ -1,4 +1,7 @@
-from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Frame, Span, mark, last, Step, Split, Skip, Expect, issue
+from Rattle.seedbed_typescript.specs.Prediction use Argument
+from RattleGenerated.Prelude use ℕ, true, false, Ok, Err, length, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub Primitive : ℕ → Type 0
 Primitive k =
@@ -35,3 +38,30 @@ Lead k root =
     ((9 ≤ k × k ≤ 11) ⊎ (k ≡ 15) ⊎ (k ≡ 41) ⊎ (k ≡ 97) ⊎ (k ≡ 106) ⊎ (k ≡ 112) → root ≡ 202) ×
     (Primitive k → (root ≡ k) ⊎ (root ≡ 184)) ×
     (k ≡ 102 → root ≡ 206) × (k ≡ 114 → (root ≡ 187) ⊎ (root ≡ 206))
+
+abbrev pub Parsed : Parser → Parser → Type 0
+Parsed a b =
+    Frame a b × a.depth ≡ b.depth × length a.nodes < length b.nodes ×
+    Span (mark a) b × Syntax (last b).kind
+
+abbrev pub Separator : Parser → Parser → Type 0
+Separator a b = a.token.kind ≡ 28 × Skip a b
+
+pub data Prefix (a : Parser) : Parser → Type 0 where
+    angle : {q b : Parser} → Split a q → Expect 30 q b (Ok tt) → Prefix a b
+    item : {p x b : Parser} → Prefix a p → Argument p true → Parsed p x →
+        Separator x b → p.token.start < b.token.start → Prefix a b
+
+pub data Arguments (a : Parser) : Parser → Step → Type 0 where
+    left-error : {q b : Parser} {e : Diagnostic} →
+        Split a q → Expect 30 q b (Err e) → Arguments a b (Err e)
+    type-error : {p b : Parser} {e : Diagnostic} →
+        Prefix a p → Argument p true → Frame p b → Arguments a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} →
+        Prefix a p → Argument p true → Parsed p x → Separator x b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Arguments a b (Err e)
+    stop : {p b : Parser} {r : Step} →
+        Prefix a p → Argument p false → Expect 32 p b r → Arguments a b r
+    final : {p x b : Parser} {r : Step} →
+        Prefix a p → Argument p true → Parsed p x → ¬ (x.token.kind ≡ 28) →
+        Expect 32 x b r → Arguments a b r

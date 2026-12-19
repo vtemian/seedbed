@@ -493,6 +493,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn split_less(&mut self)
+        ensures transition { grammar.Split self.old self.new }
         ensures state { self.new.nodes ≡ self.old.nodes × self.new.end ≡ self.old.end }
         ensures frame { grammar.Frame self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }

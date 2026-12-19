@@ -327,7 +327,7 @@ parser-types-parse_type_arguments-size p = (256 - p.old.depth) * 14 + 2
 
 abbrev pub parser-types-parse_type_arguments {𝓁} : given.parser-types-parse_type_arguments-given {𝓁, _}
 parser-types-parse_type_arguments = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × ty.Prefix now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
