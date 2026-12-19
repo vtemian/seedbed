@@ -1,7 +1,136 @@
+use alloc::vec::Vec;
+
 use crate::error::ParseError;
-use crate::parser::{Delimited, Parsed, Parser};
+use crate::parser::{Delimited, Parsed, Parser, Terminal, look_same_line};
+use crate::text::Span;
 use crate::token::{Goal, TokenKind};
-use crate::tree::NodeKind;
+use crate::tree::{Items, NodeKind};
+
+fn attached_arguments(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<(usize, Option<Items>), ParseError> {
+    let opening = Terminal {
+        goal: Goal::TypeDelimiter,
+        kind: TokenKind::Less,
+    };
+    if !look_same_line(src, pos, state.mode, opening) {
+        return Ok((pos, None));
+    }
+    match parse_type_arguments(src, state, pos, depth) {
+        Ok(args) => Ok((args.span.stop, Some(args.items))),
+        Err(ParseError::Miss) => Ok((pos, None)),
+        Err(e) => Err(e),
+    }
+}
+
+pub fn parse_type(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Parsed, ParseError> {
+    if depth == 0 {
+        return Err(ParseError::Exhausted);
+    }
+    match state.take(src, pos, Goal::Normal, TokenKind::KwNumber) {
+        Ok(span) => return state.node(span, NodeKind::NumberKeyword),
+        Err(ParseError::Miss) => {}
+        Err(e) => return Err(e),
+    }
+    let name = state.ident(src, pos)?;
+    let (stop, arguments) = attached_arguments(src, state, name.span.stop, depth - 1)?;
+    let span = Span {
+        start: name.span.start,
+        stop,
+    };
+    state.node(
+        span,
+        NodeKind::TypeReference {
+            name: name.id,
+            arguments,
+        },
+    )
+}
+
+fn comma_type(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Parsed, ParseError> {
+    let comma = state.take(src, pos, Goal::Normal, TokenKind::Comma)?;
+    parse_type(src, state, comma.stop, depth)
+}
+
+fn type_items(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Items, ParseError> {
+    let mut values = Vec::new();
+    let mut item = parse_type(src, state, pos, depth)?;
+    loop {
+        values.push(item.id);
+        let stop = item.span.stop;
+        let saved = state.log.checkpoint();
+        match comma_type(src, state, stop, depth) {
+            Ok(next) => item = next,
+            Err(ParseError::Miss) => {
+                state.log.rewind(saved);
+                return Ok(Items {
+                    span: Span { start: pos, stop },
+                    values,
+                    trailing_comma: false,
+                });
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+fn type_arguments_body(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Delimited, ParseError> {
+    let left = state.take(src, pos, Goal::TypeDelimiter, TokenKind::Less)?;
+    let items = type_items(src, state, left.stop, depth)?;
+    let right = state.take(
+        src,
+        items.span.stop,
+        Goal::TypeDelimiter,
+        TokenKind::Greater,
+    )?;
+    Ok(Delimited {
+        span: Span {
+            start: left.start,
+            stop: right.stop,
+        },
+        items,
+    })
+}
+
+pub fn parse_type_arguments(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Delimited, ParseError> {
+    if depth == 0 {
+        return Err(ParseError::Exhausted);
+    }
+    let saved = state.log.checkpoint();
+    let result = type_arguments_body(src, state, pos, depth - 1);
+    if matches!(result, Err(ParseError::Miss)) {
+        state.log.rewind(saved);
+    }
+    result
+}
 
 pub fn parse_type_parameter(
     src: &[u8],
@@ -62,7 +191,7 @@ pub fn parse_type_parameters(
 
 #[cfg(test)]
 mod tests {
-    use super::parse_type_parameters;
+    use super::{parse_type, parse_type_arguments, parse_type_parameters};
     use crate::{
         Goal, LexError, Mode, NodeKind, ParseError, Parser, TokenKind, parse_type_parameter,
     };
@@ -169,5 +298,89 @@ mod tests {
             ));
             assert_eq!(state.log.checkpoint(), depth);
         }
+    }
+
+    #[test]
+    fn sibling_arguments_share_depth_and_nested_closers_are_separate() {
+        let src = b"<A,B<C>>";
+        assert!(matches!(
+            parse_type_arguments(src, &mut Parser::empty(Mode::Ts), 0, 3),
+            Err(ParseError::Exhausted)
+        ));
+        let mut state = Parser::empty(Mode::Ts);
+        let args = parse_type_arguments(src, &mut state, 0, 4).ok().unwrap();
+        assert_eq!((args.span.start, args.span.stop), (0, 8));
+        assert_eq!((args.items.span.start, args.items.span.stop), (1, 7));
+        assert!(!args.items.trailing_comma);
+        assert_eq!(args.items.values.len(), 2);
+        let a = state.arena.node(args.items.values[0]).unwrap();
+        let b = state.arena.node(args.items.values[1]).unwrap();
+        assert_eq!((a.span.start, a.span.stop), (1, 2));
+        assert_eq!((b.span.start, b.span.stop), (3, 7));
+        let NodeKind::TypeReference {
+            arguments: Some(inner),
+            ..
+        } = &b.kind
+        else {
+            panic!("expected nested type arguments");
+        };
+        assert_eq!((inner.span.start, inner.span.stop), (5, 6));
+        assert_eq!(inner.values.len(), 1);
+        let c = state.arena.node(inner.values[0]).unwrap();
+        assert_eq!((c.span.start, c.span.stop), (5, 6));
+        assert_eq!(state.log.checkpoint(), 8);
+        for i in [6, 7] {
+            let close = state.log.token(i).unwrap();
+            assert!(matches!(close.kind, TokenKind::Greater));
+            assert!(matches!(close.goal, Goal::TypeDelimiter));
+            assert_eq!((close.span.start, close.span.stop), (i, i + 1));
+        }
+    }
+
+    #[test]
+    fn number_precedes_references_and_arguments_require_the_same_line() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let num = parse_type(b"number<B>", &mut state, 0, 1).ok().unwrap();
+        assert_eq!(num.span.stop, 6);
+        assert!(matches!(
+            state.arena.node(num.id).unwrap().kind,
+            NodeKind::NumberKeyword
+        ));
+        let mut state = Parser::empty(Mode::Tsx);
+        let ty = parse_type(b"A/*x*/<B>=x", &mut state, 0, 3).ok().unwrap();
+        assert_eq!(ty.span.stop, 9);
+        assert_eq!(state.log.checkpoint(), 4);
+    }
+
+    #[test]
+    fn failed_argument_lookahead_and_malformed_lists_leave_only_the_name() {
+        for src in [&b"Pair/*\n*/<B>"[..], b"Pair<A,,B>", b"Pair@", b"Pair/*"] {
+            let mut state = Parser::empty(Mode::Ts);
+            let ty = parse_type(src, &mut state, 0, 3).ok().unwrap();
+            assert_eq!(ty.span.stop, 4);
+            let node = state.arena.node(ty.id).unwrap();
+            assert!(matches!(
+                node.kind,
+                NodeKind::TypeReference {
+                    arguments: None,
+                    ..
+                }
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(1).is_none());
+            assert!(matches!(
+                state.log.token(0).unwrap().kind,
+                TokenKind::Identifier
+            ));
+        }
+    }
+
+    #[test]
+    fn lexical_errors_inside_arguments_propagate() {
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            parse_type(b"Pair<A, @>", &mut state, 0, 3),
+            Err(ParseError::Lexical(LexError::UnexpectedByte { offset: 8 }))
+        ));
     }
 }

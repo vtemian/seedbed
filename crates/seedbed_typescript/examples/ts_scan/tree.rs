@@ -2,8 +2,8 @@ use std::fmt::Write;
 use std::io;
 
 use seedbed_typescript::{
-    Arena, Delimited, Goal, Items, Mode, Node, NodeKind, Parsed, Parser, Span, Trace,
-    parse_type_parameter, parse_type_parameters,
+    Arena, Delimited, Goal, Items, Mode, Node, NodeId, NodeKind, Parsed, Parser, Span, Trace,
+    parse_type, parse_type_arguments, parse_type_parameter, parse_type_parameters,
 };
 
 fn spelling(src: &[u8], span: Span) -> io::Result<String> {
@@ -21,6 +21,14 @@ fn spelling(src: &[u8], span: Span) -> io::Result<String> {
     Ok(quoted)
 }
 
+fn name_json(src: &[u8], arena: &Arena, id: NodeId) -> io::Result<String> {
+    let child = arena.node(id).ok_or(io::ErrorKind::InvalidData)?;
+    if !matches!(child.kind, NodeKind::Identifier) {
+        return Err(io::Error::other("expected an identifier"));
+    }
+    node_json(src, arena, child)
+}
+
 fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
     let Span { start, stop } = node.span;
     if start > stop || stop > src.len() {
@@ -31,20 +39,24 @@ fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
             let text = spelling(src, node.span)?;
             ("Identifier", format!(r#"["spelling",{text}]"#))
         }
+        NodeKind::NumberKeyword => ("NumberKeyword", String::new()),
+        NodeKind::TypeReference { name, arguments } => {
+            let name = name_json(src, arena, *name)?;
+            let args = match arguments {
+                Some(items) => items_json(src, arena, items)?,
+                None => String::from("null"),
+            };
+            let fields = format!(r#"["typeName",{name}],["typeArguments",{args}]"#);
+            ("TypeReference", fields)
+        }
         NodeKind::TypeParameter { name } => {
-            let child = arena.node(*name).ok_or(io::ErrorKind::InvalidData)?;
-            if !matches!(child.kind, NodeKind::Identifier) {
-                return Err(io::Error::other("expected an identifier"));
-            }
-            let name = node_json(src, arena, child)?;
+            let name = name_json(src, arena, *name)?;
             let fields = format!(
                 r#"["modifiers",null],["name",{name}],["constraint",null],["default",null],["expression",null]"#
             );
             ("TypeParameter", fields)
         }
-        NodeKind::NumberKeyword
-        | NodeKind::TypeReference { .. }
-        | NodeKind::Parameter { .. }
+        NodeKind::Parameter { .. }
         | NodeKind::NumericLiteral
         | NodeKind::RegularExpressionLiteral
         | NodeKind::ParenthesizedExpression { .. }
@@ -126,6 +138,16 @@ fn parsed_json(src: &[u8], arena: &Arena, parsed: &Parsed) -> io::Result<String>
 pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Result<String> {
     let mut parser = Parser::empty(mode);
     let mut row = match rule {
+        "type" => {
+            let parsed = parse_type(src, &mut parser, pos, 64)
+                .map_err(|_| io::Error::other("expected a type"))?;
+            parsed_json(src, &parser.arena, &parsed)?
+        }
+        "type_arguments" => {
+            let list = parse_type_arguments(src, &mut parser, pos, 64)
+                .map_err(|_| io::Error::other("expected type arguments"))?;
+            delimited_json(src, &parser.arena, &list)?
+        }
         "type_parameter" => {
             let parsed = parse_type_parameter(src, &mut parser, pos, 1)
                 .map_err(|_| io::Error::other("parser rule did not match"))?;

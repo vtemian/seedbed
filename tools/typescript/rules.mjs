@@ -3,15 +3,20 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
+function nodeInRange(kind, nodes, tokens, label) {
+  const start = tokens[0].start
+  const end = tokens.at(-1).end
+  const matches = nodes.filter(node => node.kind === kind && node.span[0] === start && node.span[1] === end)
+  assert.equal(matches.length, 1, `${label} ${kind} count`)
+  return matches[0]
+}
+
 function typeParameter(nodes, tokens, bytes, label) {
   assert.equal(tokens.length, 1, `${label} token count`)
   const [{ goal, kind, start, end }] = tokens
   assert.equal(goal, 'normal', label)
   assert.ok(kind === 'identifier' || kind === 'kwNumber', label)
-  const matches = nodes.filter(node => node.kind === 'TypeParameter' &&
-    node.span[0] === start && node.span[1] === end)
-  assert.equal(matches.length, 1, `${label} TypeParameter count`)
-  const [parent] = matches
+  const parent = nodeInRange('TypeParameter', nodes, tokens, label)
   const child = parent.fields.find(([name]) => name === 'name')?.[1]
   assert.deepEqual(child, { kind: 'Identifier', span: parent.span,
     fields: [['spelling', bytes.subarray(start, end).toString('utf8')]] }, label)
@@ -44,6 +49,20 @@ function typeParameters(nodes, tokens, bytes, label) {
 const rules = new Map([
   ['type_parameter.plain', typeParameter],
   ['type_parameters.list', typeParameters],
+  ['type.reference', (nodes, tokens, _, label) => {
+    assert.deepEqual([tokens[0].goal, tokens[0].kind], ['normal', 'identifier'], label)
+    return nodeInRange('TypeReference', nodes, tokens, label)
+  }],
+  ['type.number', (nodes, tokens, _, label) => {
+    assert.equal(tokens.length, 1, label)
+    assert.deepEqual([tokens[0].goal, tokens[0].kind], ['normal', 'kwNumber'], label)
+    return nodeInRange('NumberKeyword', nodes, tokens, label)
+  }],
+  ['type_arguments.list', (nodes, tokens, _, label) => {
+    const list = angleList('typeArguments', nodes, tokens, label)
+    assert.ok(list.items.values.length > 0 && list.items.trailingComma === false, label)
+    return list
+  }],
 ])
 
 export function ruleRows({ path, mode, bytes }, { tree, trace, marks }) {

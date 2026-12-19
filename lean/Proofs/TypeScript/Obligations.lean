@@ -13,7 +13,9 @@ def implementations : List Implementation :=
      ⟨"ls", by decide⟩, ⟨"ps", by decide⟩],
     `seedbed_typescript.scanner.scan_line_terminator_sequence⟩,
    ⟨.type_parameter, [⟨"plain", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameter⟩,
-   ⟨.type_parameters, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameters⟩]
+   ⟨.type_parameters, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameters⟩,
+   ⟨.type, [⟨"number", by decide⟩, ⟨"reference", by decide⟩], `seedbed_typescript.parser.types.parse_type⟩,
+   ⟨.type_arguments, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_arguments⟩]
 
 theorem implementations_valid :
     (implementations.all fun i => !i.choices.isEmpty) = true ∧

@@ -65,6 +65,21 @@ def error.ParseError.Insts.CoreMarkerCopy : core.marker.Copy error.ParseError
   cloneInst := error.ParseError.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::rewind]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 25:4-29:5
+    Visibility: public -/
+def trace.Trace.rewind
+  (self : trace.Trace) (checkpoint : Std.Usize) : Result trace.Trace := do
+  if checkpoint < self.live
+  then ok { self with live := checkpoint }
+  else ok self
+
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::checkpoint]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 21:4-23:5
+    Visibility: public -/
+def trace.Trace.checkpoint (self : trace.Trace) : Result Std.Usize := do
+  ok self.live
+
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::push]:
     Source: 'crates/seedbed_typescript/src/tree.rs', lines 115:4-122:5
     Visibility: public -/
@@ -772,28 +787,6 @@ def parser.Parser.ident
         parser.Parsed (core.convert.FromSame error.ParseError) residual
     ok (r, { self with log := t2 })
 
-/-- [seedbed_typescript::parser::types::parse_type_parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 6:0-17:1
-    Visibility: public -/
-def parser.types.parse_type_parameter
-  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (depth : Std.Usize) :
-  Result ((core.result.Result parser.Parsed error.ParseError) × parser.Parser)
-  := do
-  if depth = 0#usize
-  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
-  else
-    let (r, state1) ← parser.Parser.ident state src pos
-    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-    match cf with
-    | core.ops.control_flow.ControlFlow.Continue val =>
-      parser.Parser.node state1 val.span (tree.NodeKind.TypeParameter val.id)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r1 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          parser.Parsed (core.convert.FromSame error.ParseError) residual
-      ok (r1, state1)
-
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::take]:
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 108:4-116:5 -/
 def parser.Parser.take
@@ -803,168 +796,6 @@ def parser.Parser.take
   := do
   let (r, t) ← parser.terminal src self.log pos self.mode { goal, kind }
   ok (r, { self with log := t })
-
-/-- [seedbed_typescript::parser::types::trailing_comma]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 19:0-25:1 -/
-def parser.types.trailing_comma
-  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize) :
-  Result ((core.result.Result (Std.Usize × Bool) error.ParseError) ×
-    parser.Parser)
-  := do
-  let (r, state1) ←
-    parser.Parser.take state src pos token.Goal.Normal token.TokenKind.Comma
-  match r with
-  | core.result.Result.Ok comma =>
-    ok (core.result.Result.Ok (comma.stop, true), state1)
-  | core.result.Result.Err pe =>
-    match pe with
-    | error.ParseError.Miss => ok (core.result.Result.Ok (pos, false), state1)
-    | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state1)
-    | error.ParseError.Exhausted =>
-      ok (core.result.Result.Err error.ParseError.Exhausted, state1)
-    | error.ParseError.TooLarge =>
-      ok (core.result.Result.Err error.ParseError.TooLarge, state1)
-
-/-- [seedbed_typescript::parser::{seedbed_typescript::parser::Delimited}::single]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 67:4-84:5 -/
-def parser.Delimited.single
-  (left : text.Span) (right : text.Span) (stop : Std.Usize)
-  (item : tree.NodeId) (trailing_comma : Bool) :
-  Result parser.Delimited
-  := do
-  let values ← alloc.vec.Vec.push (alloc.vec.Vec.new tree.NodeId) item
-  ok
-    {
-      span := { left with stop := right.stop },
-      items := { span := { start := left.stop, stop }, values, trailing_comma }
-    }
-
-/-- [seedbed_typescript::parser::types::type_parameters_body]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 27:0-44:1 -/
-def parser.types.type_parameters_body
-  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (depth : Std.Usize) :
-  Result ((core.result.Result parser.Delimited error.ParseError) ×
-    parser.Parser)
-  := do
-  let (r, state1) ←
-    parser.Parser.take state src pos token.Goal.TypeDelimiter
-      token.TokenKind.Less
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let (r1, state2) ←
-      parser.types.parse_type_parameter src state1 val.stop depth
-    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      let (r2, state3) ←
-        parser.types.trailing_comma src state2 val1.span.stop
-      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
-      match cf2 with
-      | core.ops.control_flow.ControlFlow.Continue val2 =>
-        let (stop, trailing_comma) := val2
-        let (r3, state4) ←
-          parser.Parser.take state3 src stop token.Goal.TypeDelimiter
-            token.TokenKind.Greater
-        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
-        match cf3 with
-        | core.ops.control_flow.ControlFlow.Continue val3 =>
-          let d ←
-            parser.Delimited.single val val3 stop val1.id trailing_comma
-          ok (core.result.Result.Ok d, state4)
-        | core.ops.control_flow.ControlFlow.Break residual =>
-          let r4 ←
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-              parser.Delimited (core.convert.FromSame error.ParseError)
-              residual
-          ok (r4, state4)
-      | core.ops.control_flow.ControlFlow.Break residual =>
-        let r3 ←
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-            parser.Delimited (core.convert.FromSame error.ParseError) residual
-        ok (r3, state3)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r2 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          parser.Delimited (core.convert.FromSame error.ParseError) residual
-      ok (r2, state2)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r1 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        parser.Delimited (core.convert.FromSame error.ParseError) residual
-    ok (r1, state1)
-
-/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::rewind]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 25:4-29:5
-    Visibility: public -/
-def trace.Trace.rewind
-  (self : trace.Trace) (checkpoint : Std.Usize) : Result trace.Trace := do
-  if checkpoint < self.live
-  then ok { self with live := checkpoint }
-  else ok self
-
-/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::checkpoint]:
-    Source: 'crates/seedbed_typescript/src/trace.rs', lines 21:4-23:5
-    Visibility: public -/
-def trace.Trace.checkpoint (self : trace.Trace) : Result Std.Usize := do
-  ok self.live
-
-/-- [seedbed_typescript::parser::types::parse_type_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 46:0-61:1
-    Visibility: public -/
-def parser.types.parse_type_parameters
-  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
-  (depth : Std.Usize) :
-  Result ((core.result.Result parser.Delimited error.ParseError) ×
-    parser.Parser)
-  := do
-  if depth = 0#usize
-  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
-  else
-    let saved ← trace.Trace.checkpoint state.log
-    let i ← depth - 1#usize
-    let (result, state1) ← parser.types.type_parameters_body src state pos i
-    let (state2, result1, b) ←
-      match result with
-      | core.result.Result.Ok _ => ok (state1, result, false)
-      | core.result.Result.Err pe =>
-        do
-        let b1 ←
-          match pe with
-          | error.ParseError.Miss => ok true
-          | error.ParseError.Lexical _ => ok false
-          | error.ParseError.Exhausted => ok false
-          | error.ParseError.TooLarge => ok false
-        ok (state1, result, b1)
-    if b
-    then
-      let t ← trace.Trace.rewind state2.log saved
-      ok (result1, { state2 with log := t })
-    else ok (result1, state2)
-
-/-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 12:9-12:14
-    Visibility: public -/
-def parser.Terminal.Insts.CoreCloneClone.clone
-  (self : parser.Terminal) : Result parser.Terminal := do
-  ok self
-
-/-- Trait implementation: [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 12:9-12:14 -/
-@[reducible]
-def parser.Terminal.Insts.CoreCloneClone : core.clone.Clone parser.Terminal
-  := {
-  clone := parser.Terminal.Insts.CoreCloneClone.clone
-}
-
-/-- Trait implementation: [seedbed_typescript::parser::{impl core::marker::Copy for seedbed_typescript::parser::Terminal}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 12:16-12:20 -/
-@[reducible]
-def parser.Terminal.Insts.CoreMarkerCopy : core.marker.Copy parser.Terminal
-  := {
-  cloneInst := parser.Terminal.Insts.CoreCloneClone
-}
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]: loop 0:
     Source: 'crates/seedbed_typescript/src/token.rs', lines 70:8-82:5
@@ -1022,6 +853,405 @@ def parser.look_same_line
            ok (¬ b2)
       else ok false
   | core.result.Result.Err _ => ok false
+
+mutual
+
+/-- [seedbed_typescript::parser::types::attached_arguments]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 9:0-27:1 -/
+def parser.types.attached_arguments
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (depth : Std.Usize) :
+  Result ((core.result.Result (Std.Usize × (Option tree.Items))
+    error.ParseError) × parser.Parser)
+  := do
+  let b ←
+    parser.look_same_line src pos state.mode
+      { goal := token.Goal.TypeDelimiter, kind := token.TokenKind.Less }
+  if b
+  then
+    let (r, state1) ← parser.types.parse_type_arguments src state pos depth
+    match r with
+    | core.result.Result.Ok args =>
+      ok (core.result.Result.Ok (args.span.stop, some args.items), state1)
+    | core.result.Result.Err pe =>
+      match pe with
+      | error.ParseError.Miss => ok (core.result.Result.Ok (pos, none), state1)
+      | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state1)
+      | error.ParseError.Exhausted =>
+        ok (core.result.Result.Err error.ParseError.Exhausted, state1)
+      | error.ParseError.TooLarge =>
+        ok (core.result.Result.Err error.ParseError.TooLarge, state1)
+  else ok (core.result.Result.Ok (pos, none), state)
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::types::parse_type]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 29:0-56:1
+    Visibility: public -/
+def parser.types.parse_type
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (depth : Std.Usize) :
+  Result ((core.result.Result parser.Parsed error.ParseError) × parser.Parser)
+  := do
+  if depth = 0#usize
+  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
+  else
+    let (r, state1) ←
+      parser.Parser.take state src pos token.Goal.Normal
+        token.TokenKind.KwNumber
+    match r with
+    | core.result.Result.Ok span =>
+      parser.Parser.node state1 span tree.NodeKind.NumberKeyword
+    | core.result.Result.Err pe =>
+      match pe with
+      | error.ParseError.Miss =>
+        let (r1, state2) ← parser.Parser.ident state1 src pos
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let i ← depth - 1#usize
+          let (r2, state3) ←
+            parser.types.attached_arguments src state2 val.span.stop i
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            let (stop, arguments) := val1
+            parser.Parser.node state3 { val.span with stop }
+              (tree.NodeKind.TypeReference val.id arguments)
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            let r3 ←
+              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+                parser.Parsed (core.convert.FromSame error.ParseError) residual
+            ok (r3, state3)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r2 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              parser.Parsed (core.convert.FromSame error.ParseError) residual
+          ok (r2, state2)
+      | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state1)
+      | error.ParseError.Exhausted =>
+        ok (core.result.Result.Err error.ParseError.Exhausted, state1)
+      | error.ParseError.TooLarge =>
+        ok (core.result.Result.Err error.ParseError.TooLarge, state1)
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::types::comma_type]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 58:0-66:1 -/
+def parser.types.comma_type
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (depth : Std.Usize) :
+  Result ((core.result.Result parser.Parsed error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.Parser.take state src pos token.Goal.Normal token.TokenKind.Comma
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    parser.types.parse_type src state1 val.stop depth
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.Parsed (core.convert.FromSame error.ParseError) residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::types::type_items]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 76:4-92:5 -/
+@[rust_loop]
+def parser.types.type_items_loop
+  (src : Slice Std.U8) (state : parser.Parser) (depth : Std.Usize)
+  (values : alloc.vec.Vec tree.NodeId) (item : parser.Parsed) :
+  Result (parser.Parser × (alloc.vec.Vec tree.NodeId) × Std.Usize ×
+    Std.Usize × error.ParseError)
+  := do
+  let values1 ← alloc.vec.Vec.push values item.id
+  let saved ← trace.Trace.checkpoint state.log
+  let (r, state1) ← parser.types.comma_type src state item.span.stop depth
+  match r with
+  | core.result.Result.Ok next =>
+    parser.types.type_items_loop src state1 depth values1 next
+  | core.result.Result.Err pe =>
+    ok (state1, values1, item.span.stop, saved, pe)
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::types::type_items]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 68:0-93:1 -/
+def parser.types.type_items
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (depth : Std.Usize) :
+  Result ((core.result.Result tree.Items error.ParseError) × parser.Parser)
+  := do
+  let (r, state1) ← parser.types.parse_type src state pos depth
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (state2, values, stop, saved, pe) ←
+      parser.types.type_items_loop src state1 depth (alloc.vec.Vec.new
+        tree.NodeId) val
+    match pe with
+    | error.ParseError.Miss =>
+      let t ← trace.Trace.rewind state2.log saved
+      ok (core.result.Result.Ok
+        { span := { start := pos, stop }, values, trailing_comma := false },
+        { state2 with log := t })
+    | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state2)
+    | error.ParseError.Exhausted =>
+      ok (core.result.Result.Err error.ParseError.Exhausted, state2)
+    | error.ParseError.TooLarge =>
+      ok (core.result.Result.Err error.ParseError.TooLarge, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        tree.Items (core.convert.FromSame error.ParseError) residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::types::type_arguments_body]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 95:0-116:1 -/
+def parser.types.type_arguments_body
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (depth : Std.Usize) :
+  Result ((core.result.Result parser.Delimited error.ParseError) ×
+    parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.Parser.take state src pos token.Goal.TypeDelimiter
+      token.TokenKind.Less
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (r1, state2) ← parser.types.type_items src state1 val.stop depth
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let (r2, state3) ←
+        parser.Parser.take state2 src val1.span.stop token.Goal.TypeDelimiter
+          token.TokenKind.Greater
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        ok (core.result.Result.Ok
+          { span := { val with stop := val2.stop }, items := val1 }, state3)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r3 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            parser.Delimited (core.convert.FromSame error.ParseError) residual
+        ok (r3, state3)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          parser.Delimited (core.convert.FromSame error.ParseError) residual
+      ok (r2, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.Delimited (core.convert.FromSame error.ParseError) residual
+    ok (r1, state1)
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::types::parse_type_arguments]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 118:0-133:1
+    Visibility: public -/
+def parser.types.parse_type_arguments
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (depth : Std.Usize) :
+  Result ((core.result.Result parser.Delimited error.ParseError) ×
+    parser.Parser)
+  := do
+  if depth = 0#usize
+  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
+  else
+    let saved ← trace.Trace.checkpoint state.log
+    let i ← depth - 1#usize
+    let (result, state1) ← parser.types.type_arguments_body src state pos i
+    let (state2, result1, b) ←
+      match result with
+      | core.result.Result.Ok _ => ok (state1, result, false)
+      | core.result.Result.Err pe =>
+        do
+        let b1 ←
+          match pe with
+          | error.ParseError.Miss => ok true
+          | error.ParseError.Lexical _ => ok false
+          | error.ParseError.Exhausted => ok false
+          | error.ParseError.TooLarge => ok false
+        ok (state1, result, b1)
+    if b
+    then
+      let t ← trace.Trace.rewind state2.log saved
+      ok (result1, { state2 with log := t })
+    else ok (result1, state2)
+partial_fixpoint
+
+end
+
+/-- [seedbed_typescript::parser::types::parse_type_parameter]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 135:0-146:1
+    Visibility: public -/
+def parser.types.parse_type_parameter
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (depth : Std.Usize) :
+  Result ((core.result.Result parser.Parsed error.ParseError) × parser.Parser)
+  := do
+  if depth = 0#usize
+  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
+  else
+    let (r, state1) ← parser.Parser.ident state src pos
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      parser.Parser.node state1 val.span (tree.NodeKind.TypeParameter val.id)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r1 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          parser.Parsed (core.convert.FromSame error.ParseError) residual
+      ok (r1, state1)
+
+/-- [seedbed_typescript::parser::types::trailing_comma]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 148:0-154:1 -/
+def parser.types.trailing_comma
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize) :
+  Result ((core.result.Result (Std.Usize × Bool) error.ParseError) ×
+    parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.Parser.take state src pos token.Goal.Normal token.TokenKind.Comma
+  match r with
+  | core.result.Result.Ok comma =>
+    ok (core.result.Result.Ok (comma.stop, true), state1)
+  | core.result.Result.Err pe =>
+    match pe with
+    | error.ParseError.Miss => ok (core.result.Result.Ok (pos, false), state1)
+    | error.ParseError.Lexical _ => ok (core.result.Result.Err pe, state1)
+    | error.ParseError.Exhausted =>
+      ok (core.result.Result.Err error.ParseError.Exhausted, state1)
+    | error.ParseError.TooLarge =>
+      ok (core.result.Result.Err error.ParseError.TooLarge, state1)
+
+/-- [seedbed_typescript::parser::{seedbed_typescript::parser::Delimited}::single]:
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 67:4-84:5 -/
+def parser.Delimited.single
+  (left : text.Span) (right : text.Span) (stop : Std.Usize)
+  (item : tree.NodeId) (trailing_comma : Bool) :
+  Result parser.Delimited
+  := do
+  let values ← alloc.vec.Vec.push (alloc.vec.Vec.new tree.NodeId) item
+  ok
+    {
+      span := { left with stop := right.stop },
+      items := { span := { start := left.stop, stop }, values, trailing_comma }
+    }
+
+/-- [seedbed_typescript::parser::types::type_parameters_body]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 156:0-173:1 -/
+def parser.types.type_parameters_body
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (depth : Std.Usize) :
+  Result ((core.result.Result parser.Delimited error.ParseError) ×
+    parser.Parser)
+  := do
+  let (r, state1) ←
+    parser.Parser.take state src pos token.Goal.TypeDelimiter
+      token.TokenKind.Less
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let (r1, state2) ←
+      parser.types.parse_type_parameter src state1 val.stop depth
+    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue val1 =>
+      let (r2, state3) ←
+        parser.types.trailing_comma src state2 val1.span.stop
+      let cf2 ← core.result.Result.Insts.CoreOpsTry.branch r2
+      match cf2 with
+      | core.ops.control_flow.ControlFlow.Continue val2 =>
+        let (stop, trailing_comma) := val2
+        let (r3, state4) ←
+          parser.Parser.take state3 src stop token.Goal.TypeDelimiter
+            token.TokenKind.Greater
+        let cf3 ← core.result.Result.Insts.CoreOpsTry.branch r3
+        match cf3 with
+        | core.ops.control_flow.ControlFlow.Continue val3 =>
+          let d ←
+            parser.Delimited.single val val3 stop val1.id trailing_comma
+          ok (core.result.Result.Ok d, state4)
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          let r4 ←
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              parser.Delimited (core.convert.FromSame error.ParseError)
+              residual
+          ok (r4, state4)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r3 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            parser.Delimited (core.convert.FromSame error.ParseError) residual
+        ok (r3, state3)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          parser.Delimited (core.convert.FromSame error.ParseError) residual
+      ok (r2, state2)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        parser.Delimited (core.convert.FromSame error.ParseError) residual
+    ok (r1, state1)
+
+/-- [seedbed_typescript::parser::types::parse_type_parameters]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 175:0-190:1
+    Visibility: public -/
+def parser.types.parse_type_parameters
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (depth : Std.Usize) :
+  Result ((core.result.Result parser.Delimited error.ParseError) ×
+    parser.Parser)
+  := do
+  if depth = 0#usize
+  then ok (core.result.Result.Err error.ParseError.Exhausted, state)
+  else
+    let saved ← trace.Trace.checkpoint state.log
+    let i ← depth - 1#usize
+    let (result, state1) ← parser.types.type_parameters_body src state pos i
+    let (state2, result1, b) ←
+      match result with
+      | core.result.Result.Ok _ => ok (state1, result, false)
+      | core.result.Result.Err pe =>
+        do
+        let b1 ←
+          match pe with
+          | error.ParseError.Miss => ok true
+          | error.ParseError.Lexical _ => ok false
+          | error.ParseError.Exhausted => ok false
+          | error.ParseError.TooLarge => ok false
+        ok (state1, result, b1)
+    if b
+    then
+      let t ← trace.Trace.rewind state2.log saved
+      ok (result1, { state2 with log := t })
+    else ok (result1, state2)
+
+/-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 12:9-12:14
+    Visibility: public -/
+def parser.Terminal.Insts.CoreCloneClone.clone
+  (self : parser.Terminal) : Result parser.Terminal := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 12:9-12:14 -/
+@[reducible]
+def parser.Terminal.Insts.CoreCloneClone : core.clone.Clone parser.Terminal
+  := {
+  clone := parser.Terminal.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::{impl core::marker::Copy for seedbed_typescript::parser::Terminal}]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 12:16-12:20 -/
+@[reducible]
+def parser.Terminal.Insts.CoreMarkerCopy : core.marker.Copy parser.Terminal
+  := {
+  cloneInst := parser.Terminal.Insts.CoreCloneClone
+}
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::empty]:
     Source: 'crates/seedbed_typescript/src/tree.rs', lines 111:4-113:5

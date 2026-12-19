@@ -4,5 +4,8 @@ line_terminator_sequence.crlf	seedbed_typescript.scanner.scan_line_terminator_se
 line_terminator_sequence.lf	seedbed_typescript.scanner.scan_line_terminator_sequence
 line_terminator_sequence.ls	seedbed_typescript.scanner.scan_line_terminator_sequence
 line_terminator_sequence.ps	seedbed_typescript.scanner.scan_line_terminator_sequence
+type.number	seedbed_typescript.parser.types.parse_type
+type.reference	seedbed_typescript.parser.types.parse_type
+type_arguments.list	seedbed_typescript.parser.types.parse_type_arguments
 type_parameter.plain	seedbed_typescript.parser.types.parse_type_parameter
 type_parameters.list	seedbed_typescript.parser.types.parse_type_parameters
