@@ -118,8 +118,8 @@ parser-declaration-parse_parameters = record {
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
-abbrev pub parser-declaration-parse_function-size : MutValue Parser → Mark → Bool → ℕ
-parser-declaration-parse_function-size p _ _ = (256 - p.old.depth) * 14 + 6
+abbrev pub parser-declaration-parse_function-size : MutValue Parser → Mark → Bool → Bool → ℕ
+parser-declaration-parse_function-size p _ _ _ = (256 - p.old.depth) * 14 + 6
 
 abbrev pub parser-declaration-parse_function {𝓁} : given.parser-declaration-parse_function-given {𝓁, _}
 parser-declaration-parse_function = record {
@@ -127,8 +127,8 @@ parser-declaration-parse_function = record {
   loop-i-measure = λ now. length now.p.nodes - now.i;
 }
 
-abbrev pub parser-declaration-parse_method-size : MutValue Parser → Mark → ℕ → ℕ
-parser-declaration-parse_method-size p _ _ = (256 - p.old.depth) * 14 + 5
+abbrev pub parser-declaration-parse_method-size : MutValue Parser → Mark → ℕ → Bool → Bool → Bool → ℕ
+parser-declaration-parse_method-size p _ _ _ _ _ = (256 - p.old.depth) * 14 + 5
 
 abbrev pub parser-declaration-heritage-size : MutValue Parser → ℕ
 parser-declaration-heritage-size p = (256 - p.old.depth) * 14 + 11

@@ -529,12 +529,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
     p.take(QUESTION);
     p.take(EXCLAMATION);
     if generator || method != METHOD_DECLARATION || matches!(p.kind(), OPEN_PAREN | LESS_THAN) {
-        let outer = (p.in_async, p.generator);
-        p.in_async = asynchronous && modified;
-        p.generator = generator;
-        parse_method(p, m, method)?;
-        p.in_async = outer.0;
-        p.generator = outer.1;
+        parse_method(p, m, method, asynchronous && modified, generator, true)?;
     } else if shorthand && !p.at(COLON) {
         if p.take(EQUALS) {
             parse_expr(p)?;
@@ -600,10 +595,8 @@ pub(super) fn parse_primary(p: &mut Parser) -> Step
             p.finish(m, OBJECT_LITERAL_EXPRESSION);
         }
         ASYNC_KW | FUNCTION_KW if p.at(FUNCTION_KW) || p.nth(1) == FUNCTION_KW => {
-            let outer = p.in_async;
-            p.in_async = p.take(ASYNC_KW);
-            parse_function(p, m, true)?;
-            p.in_async = outer;
+            let asynchronous = p.take(ASYNC_KW);
+            parse_function(p, m, true, asynchronous)?;
         }
         CLASS_KW => {
             p.enter()?;

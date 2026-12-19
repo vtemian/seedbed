@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 714 | 432 | 1,146/1,146 | 1,146/1,146 |
+| Fixtures and generated cases | 788 | 452 | 1,240/1,240 | 1,240/1,240 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 1,141 | 1,041 | 2,182/2,182 | 2,182/2,182 |
+| Total | 1,215 | 1,061 | 2,276/2,276 | 2,276/2,276 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -124,6 +124,10 @@ The 187 assertion cases try every keyword after `asserts` in a type alias
 and a function return type, plus private identifiers, line breaks, comments
 and the ambiguity between `asserts is T` and `asserts x is T`. The binary
 at `c8f213aa` disagreed with the compiler on 131 of these inputs.
+A further 94 tests put `await` or `yield` in the return predicate of a
+method, declaration or function expression. They vary the enclosing context,
+including exported declarations, and check assertion subjects. The binary
+at `13ae12bb` disagreed with the compiler on 37 of these inputs.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -210,6 +214,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
 | [Type entry](specs/Types.antt) | Type arguments, assertions and casts require the child to enter with async and generator flags cleared and return with the original flags. Depth exhaustion produces 2321 unless a lexical issue takes priority. With depth available, `new`, `abstract new` and the function-type prediction select constructor, function or ordinary type parsing. Successful roots agree with that selection. Failures inside each selected body remain partial |
 | [Predicates](proofs/Arguments.antt) | A return predicate starts with an identifier allowed by the current context and a same-line `is`. Otherwise the parser enters an ordinary type. At a primary type starting with `asserts`, same-line lookahead selects an assertion or a reference. An assertion emits its subject as an identifier or a this type and accepts an optional `is` clause. The derivations require the type entry rule for child types, propagate their errors and distinguish invalid subjects. Callers still have to supply the right context |
+| [Signatures](specs/Signatures.antt) | With no colon, an annotation leaves the state unchanged. A colon requires an ordinary type or a return predicate or type, according to the caller. Method parsing supplies its async and generator flags to the parameter list and block, restores the outer flags for the return annotation and restores them again before finishing. A required block or opening brace invokes the block grammar. Otherwise the method needs a semicolon, explicit or implicit, or it fails with 1144 unless a lexical issue takes priority. Parameter contents, generic parameters and the caller's choice of flags remain open |
 | [Types](specs/Types.antt) | Successful type expressions, operands, tuple items, references, mapped types and signature members produce roots in the specified categories with their input marks. Entry to `parse_type` clears the async and generator flags for the child and restores them on both outcomes. The nonconditional mode excludes conditional roots. The proofs also cover absent annotations and type parameters and invalid type members starting with a colon or question mark |
 | [File](specs/File.antt) | Every raw result has an initial state, a finite sequence of advancing statement transitions, an EOF or error exit, and a report that prioritizes pending lexical errors. Every checked result arises from such a raw result and the structural check. Both successful and failing statements carry the properties above, including block, control and jump derivations. Other statement bodies and many errors remain open |
 | [Greater](specs/Greater.antt) and [Operators](specs/Operators.antt) | Longest right-angle operator and bounds, precedence, right operand threshold and restrictions on continuing with `in`, `as` or `satisfies` |
@@ -233,7 +238,9 @@ failure and the final argument. Extending speculative type argument parsing
 to `<=` broke the opening token premise on both outcomes. Removing `?`
 from the decisive tokens after a parameter broke the tail prediction proof.
 Emitting a function type instead of a constructor type failed the dispatch
-proof even though both are valid type node kinds.
+proof even though both are valid type node kinds. Using the method's own
+async flag in its return annotation broke the header proof for both successful
+and failing methods.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -289,8 +296,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 14.234 | 23.452 | 0.712 | 23.561 | 62.015 | 439.256 |
-| 2 | 14.543 | 23.978 | 0.810 | 24.383 | 55.092 | 454.894 |
+| 1 | 14.346 | 23.824 | 0.792 | 24.216 | 58.517 | 455.819 |
+| 2 | 14.075 | 22.957 | 0.787 | 23.049 | 56.783 | 445.394 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

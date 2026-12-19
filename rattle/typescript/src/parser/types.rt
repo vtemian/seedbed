@@ -8,6 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser) -> Step
+    ensures derivation { ty.Annotation false p.old p.new result }
     ensures form { ¬ (p.old.token.kind ≡ 59) → result ≡ Ok tt × p.new ≡ p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -20,6 +21,7 @@ pub(super) fn parse_annotation(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_return_annotation(p: &mut Parser) -> Step
+    ensures derivation { ty.Annotation true p.old p.new result }
     ensures form { ¬ (p.old.token.kind ≡ 59) → result ≡ Ok tt × p.new ≡ p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

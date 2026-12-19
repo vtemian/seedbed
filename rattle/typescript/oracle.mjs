@@ -169,6 +169,28 @@ function generatedFixtures(test) {
         })
       }
     }
+    const methods = [
+      ['function g()', '{}'], ['async function g()', '{}'], ['function* g()', '{}'],
+      ['const g = async function()', '{};'], ['const g = function*()', '{};'],
+      ['class A { async g()', '{} }'], ['class A { *g()', '{} }'],
+      ['const a = { async g()', '{} };'], ['const a = { *g()', '{} };']
+    ]
+    for (const word of ['await', 'yield']) {
+      const predicate = ': ' + word + ' is T '
+      methods.forEach(([start, end], i) => {
+        const name = 'return-' + word + '-' + i
+        const src = start + predicate + end
+        example(name, src, 0)
+        for (const [mode, head, reserved] of contexts) {
+          example(name + '-' + mode, head + '{ ' + src + ' }', Number(word === reserved))
+        }
+        example(name + '-asserts', start + ': asserts ' + word + ' is T ' + end, 0)
+      })
+      for (const prefix of ['export', 'export default async']) {
+        example('return-export-' + word + '-' + prefix.length, prefix + ' function f()' + predicate + '{}',
+          Number(word === 'await'))
+      }
+    }
     example('generator-operand', 'function* f(){ a + yield 1; }', 1)
     example('generator-resume', 'function* f(){ type V = B<yield>; yield 1; }', 0)
     example('async-resume', 'async function f(){ type V = B<await>; await f(); }', 0)

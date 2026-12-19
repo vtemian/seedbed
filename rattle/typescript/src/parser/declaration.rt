@@ -4,6 +4,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
+ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 
 #[total]
 pub(super) fn parse_declaration(p: &mut Parser) -> Step
@@ -16,6 +17,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
 {
     let mark = p.mark();
     let mut asynchronous = false;
+    let mut exported = false;
     loop {
         let before = p.token.start;
         match p.kind() {
@@ -35,7 +37,11 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
             {
                 return parse_export(p, mark);
             }
-            EXPORT_KW | DEFAULT_KW | DECLARE_KW | ABSTRACT_KW => p.leaf(),
+            EXPORT_KW => {
+                exported = true;
+                p.leaf();
+            }
+            DEFAULT_KW | DECLARE_KW | ABSTRACT_KW => p.leaf(),
             ASYNC_KW => {
                 asynchronous = true;
                 p.leaf();
@@ -56,8 +62,8 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
         }
         FUNCTION_KW => {
             let outer = p.in_async;
-            p.in_async = asynchronous;
-            parse_function(p, mark, false)?;
+            p.in_async = outer || exported;
+            parse_function(p, mark, false, asynchronous)?;
             p.in_async = outer;
             Ok(())
         }
@@ -448,15 +454,14 @@ pub(super) fn parse_parameters(p: &mut Parser) -> Step
 }
 
 #[total]
-pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool) -> Step
+pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool, asynchronous: bool) -> Step
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (cond expression 219 263) p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.expect(FUNCTION_KW)?;
-    let outer = p.generator;
-    p.generator = p.take(ASTERISK);
+    let generator = p.take(ASTERISK);
     if is_name(p.kind()) {
         p.ident()?;
     } else if !expression {
@@ -476,28 +481,40 @@ pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool) -> St
         } else {
             FUNCTION_DECLARATION
         },
-    )?;
-    p.generator = outer;
-    Ok(())
+        asynchronous,
+        generator,
+        expression,
+    )
 }
 
 #[total]
-pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize) -> Step
+pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize, asynchronous: bool, generator: bool, required: bool) -> Step
+    ensures derivation { sigs.Method mark kind asynchronous generator required p.old p.new result }
+    ensures context { result ≡ Ok tt → p.new.in_async ≡ p.old.in_async × p.new.generator ≡ p.old.generator }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark kind p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
+    let outer = (p.in_async, p.generator);
     parse_type_parameters(p)?;
+    p.in_async = asynchronous;
+    p.generator = generator;
     parse_parameters(p)?;
+    p.in_async = outer.0;
+    p.generator = outer.1;
     parse_return_annotation(p)?;
-    if p.at(OPEN_BRACE) || kind == FUNCTION_EXPRESSION {
+    if p.at(OPEN_BRACE) || required {
+        p.in_async = asynchronous;
+        p.generator = generator;
         parse_block(p)?;
     } else if !p.at(SEMICOLON) && !insert_semicolon(p.kind(), p.line) {
         return Err(p.fail(1144));
     } else {
         p.semi()?;
     }
+    p.in_async = outer.0;
+    p.generator = outer.1;
     p.finish(mark, kind);
     Ok(())
 }
@@ -597,12 +614,7 @@ fn class_member(p: &mut Parser) -> Step
         method
     };
     if p.at(OPEN_PAREN) || p.at(LESS_THAN) {
-        let outer = (p.in_async, p.generator);
-        p.in_async = asynchronous;
-        p.generator = generator;
-        parse_method(p, mark, kind)?;
-        p.in_async = outer.0;
-        p.generator = outer.1;
+        parse_method(p, mark, kind, asynchronous, generator, false)?;
     } else {
         p.take(EXCLAMATION);
         parse_annotation(p)?;

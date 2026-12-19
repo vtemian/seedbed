@@ -160,3 +160,10 @@ abbrev pub Asserts : Mark → Parser → Parser → Step → Type 0
 Asserts m a b r =
     a.token.kind ≡ 131 → (n : ℕ) × SameLine a n ×
         (80 ≤ n → Assertion m a b r) × (n < 80 → r ≡ Ok tt → (last b).kind ≡ 184)
+
+abbrev pub Annotation : Bool → Parser → Parser → Step → Type 0
+Annotation returned a b r =
+    let colon = a.token.kind ≡ 59 in
+    (¬ colon → b ≡ a × r ≡ Ok tt) ×
+    (colon → (q : Parser) × Skip a q ×
+        (returned ≡ true → Return q b r) × (returned ≡ false → Entry q b r))
