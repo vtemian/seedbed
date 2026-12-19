@@ -1,8 +1,10 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Semicolon, close, Expect, mark, MemberEnd, issue
+from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Semicolon, close, Expect, mark, MemberEnd, issue, Skip, Take, Ident, Emit
 from Rattle.seedbed_typescript.specs.Types use Annotation, Separator
 from Rattle.seedbed_typescript.specs.Statements use Derive, block, Root
-from RattleGenerated.Prelude use Bool, ℕ, cond, true, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Expressions use Assignment
+from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound
+from RattleGenerated.Prelude use length, Bool, ℕ, cond, true, false, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub context : Bool → Bool → Parser → Parser
 context async gen a = record a { in_async = async; generator = gen }
@@ -21,9 +23,54 @@ Start k =
 abbrev pub Stop : ℕ → Type 0
 Stop k = (k ≡ 1) ⊎ (k ≡ 22) ⊎ (k ≡ 24)
 
+abbrev pub Initializer : Parser → Parser → Step → Type 0
+Initializer a b r =
+    let equals = a.token.kind ≡ 64 in
+    (¬ equals → b ≡ a × r ≡ Ok tt) ×
+    (equals → (q : Parser) × Skip a q × Assignment q b r)
+
+abbrev pub Modifiers : Parser → Parser → Step → Type 0
+Modifiers a b r = Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth)
+
+abbrev pub Receiver : Parser → Parser → Type 0
+Receiver a q = Modifiers a q (Ok tt) × q.token.kind ≡ 110
+
+abbrev pub Rest : Parser → Parser → Type 0
+Rest a p = (q : Parser) × Modifiers a q (Ok tt) × ¬ (q.token.kind ≡ 110) × Take 26 q p
+
+abbrev pub Forbidden : Parser → Parser → Diagnostic → Type 0
+Forbidden p b e = let k = p.token.kind in
+    (k ≡ 81 × Reject 18009 p b e) ⊎ (83 ≤ k × k ≤ 118 × Reject 1359 p b e)
+
+abbrev pub Target : Parser → Parser → Step → Type 0
+Target p x r = let k = p.token.kind in
+    ¬ (k ≡ 81) × ¬ (83 ≤ k × k ≤ 118) ×
+    (Pattern p → Bound p x r) × (¬ (Pattern p) → Ident p x r)
+
+abbrev pub Named : Parser → Parser → Type 0
+Named a y = (p x : Parser) × Rest a p × Target p x (Ok tt) × Take 58 x y
+
+pub data ParameterRun (a : Parser) : Parser → Step → Type 0 where
+    modifier-error : {b : Parser} {e : Diagnostic} → Modifiers a b (Err e) → ParameterRun a b (Err e)
+    modified-this : {b : Parser} {e : Diagnostic} → Receiver a b → ¬ (length a.nodes ≡ length b.nodes) →
+        e ≡ record { code = 1433; offset = a.end } → ParameterRun a b (Err e)
+    this-error : {q x b : Parser} {e : Diagnostic} → Receiver a q → length a.nodes ≡ length q.nodes →
+        Emit 80 q x → Annotation false x b (Err e) → ParameterRun a b (Err e)
+    this-parameter : {q x y b : Parser} → Receiver a q → length a.nodes ≡ length q.nodes →
+        Emit 80 q x → Annotation false x y (Ok tt) →
+        b ≡ close (mark a) 170 y → ParameterRun a b (Ok tt)
+    forbidden : {p b : Parser} {e : Diagnostic} → Rest a p → Forbidden p b e → ParameterRun a b (Err e)
+    target-error : {p b : Parser} {e : Diagnostic} → Rest a p → Target p b (Err e) → ParameterRun a b (Err e)
+    annotation-error : {y b : Parser} {e : Diagnostic} → Named a y →
+        Annotation false y b (Err e) → ParameterRun a b (Err e)
+    default-error : {y z b : Parser} {e : Diagnostic} → Named a y →
+        Annotation false y z (Ok tt) → Initializer z b (Err e) → ParameterRun a b (Err e)
+    named : {y z u b : Parser} → Named a y → Annotation false y z (Ok tt) →
+        Initializer z u (Ok tt) → b ≡ close (mark a) 170 u → ParameterRun a b (Ok tt)
+
 abbrev pub Parameter : Parser → Parser → Step → Type 0
 Parameter a b r =
-    Start a.token.kind × Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth × Root (mark a) 170 b)
+    Start a.token.kind × ParameterRun a b r × Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth × Root (mark a) 170 b)
 
 pub data Prefix (bracket : Bool) (a : Parser) : Parser → Type 0 where
     left : {b : Parser} → Expect (cond bracket 23 21) a b (Ok tt) → Prefix bracket a b

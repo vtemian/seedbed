@@ -199,6 +199,20 @@ function generatedFixtures(test) {
     example('rest-leading', 'function f(...x?: T[], y: T,) {}', 0)
     example('index-annotation', 'interface A { [x: K, y: V]: ; }', 1)
     example('index-end', 'interface A { [x: K]: T next }', 1)
+    for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
+      const word = ts.tokenToString(k)
+      const reserved = k <= kinds.LastReservedWord
+      example('parameter-word-' + k, 'function f(' + word + ') {}', Number(reserved && k !== kinds.ThisKeyword))
+      example('parameter-rest-' + k, 'function f(...' + word + ') {}', Number(reserved))
+    }
+    const illegal = [
+      '#p', '...#p', 'public #p', '@d #p', 'public this', '@d this', 'public /*a*/ this',
+      'this?: T', 'this: T = 0', 'public class', 'readonly true', '...this: T', 'this:', 'x ='
+    ]
+    illegal.forEach((parameter, i) =>
+      example('invalid-parameter-' + i, 'function f(y,  ' + parameter + ') {}', 1))
+    example('late-this', 'function f(x: T, this: T) {}', 0)
+    example('async-bindings', 'async function* f(await, yield, {await:a, yield:b}, [await,yield]) {}', 0)
     const methods = [
       ['function g()', '{}'], ['async function g()', '{}'], ['function* g()', '{}'],
       ['const g = async function()', '{};'], ['const g = function*()', '{};'],

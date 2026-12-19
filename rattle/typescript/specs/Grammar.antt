@@ -116,3 +116,6 @@ Split a b =
     let shift = t.kind ≡ 48 × t.start < t.end in
     (shift → b ≡ record a { token = record t { kind = 30; end = t.start + 1 } }) ×
     (¬ shift → b ≡ a)
+
+abbrev pub Take : ℕ → Parser → Parser → Type 0
+Take k a b = (a.token.kind ≡ k → Emit k a b) × (¬ (a.token.kind ≡ k) → b ≡ a)

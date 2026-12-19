@@ -17,9 +17,9 @@ decorator	pending	-	Decorator expression and depth guard
 parse_modifiers	pending	-	Modifier ordering and lookahead
 literal_property	terminal	transition=Grammar.Property	Significant scan
 parse_property_name	pending	-	Computed and literal property name choice
-initializer	pending	-	Optional initializer and assignment expression
+initializer	composition	derivation=Signatures.Initializer	Assignment expression body
 parse_binding	pending	-	Object and array binding elements, defaults and rest
-parse_parameter	pending	-	Parameter modifiers, binding, type and default
+parse_parameter	composition	derivation=Signatures.ParameterRun	Modifiers, binding patterns, child types and initializer expressions
 parse_parameters	composition	derivation=Signatures.Parameters	Individual parameters and their failure conditions
 parse_function	pending	-	Generator, signature, function body and context restoration
 parse_method	composition	derivation=Signatures.Method	Type parameters, parameters, block children, caller flags and kind
