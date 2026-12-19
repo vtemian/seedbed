@@ -4,7 +4,7 @@ use super::action::{
     add_cmp_operators, add_constant, add_list, add_name, add_number, add_optional_list,
     empty_arguments, finish, seq_insert_in_front, singleton_seq, store_name,
 };
-use super::argument::{parse_args, parse_starred_expression};
+use super::argument::{keyword_argument, parse_args, parse_starred_expression};
 use super::comprehension::parse_for_if_clauses;
 use super::display::{parse_double_starred_kvpairs, parse_kvpair, parse_slice};
 use super::lambda::parse_lambda_params;
@@ -1008,7 +1008,10 @@ fn cached_argument(state: &Parser, pos: usize, budget: usize) -> Option<super::H
     else {
         return None;
     };
-    if !at(state, end, TokenKind::Rpar) || at(state, pos + 1, TokenKind::ColonEqual) {
+    if !at(state, end, TokenKind::Rpar)
+        || at(state, pos + 1, TokenKind::ColonEqual)
+        || at(state, pos + 1, TokenKind::Equal)
+    {
         return None;
     }
     Some(super::Hit { value: node, end })
@@ -1447,6 +1450,9 @@ pub(super) fn parse_genexp(
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lpar) {
+        return no_match();
+    }
+    if keyword_argument(state, pos + 1, budget) {
         return no_match();
     }
     let found = genexp_element(source, state, pos + 1, budget)?;

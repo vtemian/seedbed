@@ -14,7 +14,7 @@ theorem result_witness {α : Type} {m : Result α} {p : α → Prop} (h : WP.spe
 structure Cached (s : Parser) (pos : Usize) (hit : Hit tree.NodeId) : Prop where
   star : parser.«at» s pos .Star = ok false
   next : ∃ i : Usize, (pos + 1#usize : Result Usize) = ok i ∧
-    parser.«at» s i .ColonEqual = ok false
+    parser.«at» s i .ColonEqual = ok false ∧ parser.«at» s i .Equal = ok false
   memo : memo_get s pos .Expression = ok (.Matched hit.value hit.«end»)
   rpar : parser.«at» s hit.«end» .Rpar = ok true
 
@@ -78,35 +78,43 @@ theorem cached_probe (s : Parser) (pos b : Usize) :
     obtain ⟨i, hi, _⟩ := result_witness (Usize.add_spec (x := pos) (y := 1#usize) (by scalar_tac))
     obtain ⟨close, hc⟩ := probe_at s e .Rpar
     obtain ⟨assign, ha⟩ := probe_at s i .ColonEqual
-    simp only [hc, hi, ha, bind_ok]
+    obtain ⟨equal, heq⟩ := probe_at s i .Equal
+    simp only [hc, hi, ha, heq, bind_ok]
     cases close
     · exact ⟨none, rfl, by simp⟩
     cases assign
+    case true => exact ⟨none, rfl, by simp⟩
+    cases equal
     · refine ⟨some ⟨node, e⟩, rfl, ?_⟩
       rintro hit he
       cases he
-      exact ⟨hb, trivial, hs, ⟨i, hi, ha⟩, hm, hc⟩
+      exact ⟨hb, trivial, hs, ⟨i, hi, ha, heq⟩, hm, hc⟩
     · exact ⟨none, rfl, by simp⟩
 
 theorem cached_item (src : Slice U8) (s : Parser) (pos b : Usize) (hit : Hit tree.NodeId)
     (h : Cached s pos hit) (hb : 0 < b.val) :
     argument.argument_item src s pos b = ok (.Ok (some hit), s) := by
   obtain ⟨y, hd, _⟩ := cached_descend s pos b hb
+  obtain ⟨i, hi, hcolon, heq⟩ := h.next
+  obtain ⟨isName, hn⟩ := probe_at s pos .Name
+  have hk : argument.keyword_argument s pos b = ok false := by
+    unfold argument.keyword_argument
+    split
+    · cases isName <;> simp [hn, hi, heq]
+    · rfl
   have hs : argument.parse_starred_expression src s pos b = ok (.Ok none, s) := by
     unfold argument.parse_starred_expression
     simp [hd, h.star, no_match, core.result.Result.Insts.CoreOpsTry.branch]
   have ha : expression.parse_assignment_expression src s pos b = ok (.Ok none, s) := by
-    obtain ⟨i, hi, hc⟩ := h.next
-    obtain ⟨v, hn, _⟩ := result_witness (at_kind_spec s pos .Name kind_name)
     unfold expression.parse_assignment_expression
-    cases v <;> simp [hd, hn, hi, hc, no_match, core.result.Result.Insts.CoreOpsTry.branch]
+    cases isName <;> simp [hd, hn, hi, hcolon, no_match, core.result.Result.Insts.CoreOpsTry.branch]
   have he : expression.parse_expression src s pos b = ok (.Ok (some hit), s) := by
     unfold expression.parse_expression memoized
     simp [hd, h.memo, memo_found, matched, core.result.Result.Insts.CoreOpsTry.branch]
   have hc := at_rpar_other s hit.«end» .ColonEqual h.rpar (by simp)
   have hq := at_rpar_other s hit.«end» .Equal h.rpar (by simp)
   unfold argument.argument_item argument.named_or_plain_expression
-  simp [hs, ha, he, hc, hq, core.result.Result.Insts.CoreOpsTry.branch]
+  simp [hk, hs, ha, he, hc, hq, core.result.Result.Insts.CoreOpsTry.branch]
 
 theorem cached_args (src : Slice U8) (s : Parser) (pos b : Usize) (hit : Hit tree.NodeId)
     (hb : 32 < b.val) (hop : parser.«at» s pos .Rpar = ok false)
@@ -133,5 +141,26 @@ theorem cached_args (src : Slice U8) (s : Parser) (pos b : Usize) (hit : Hit tre
   unfold expression.parse_arguments
   simp [show b > 32#usize by scalar_tac, hop, hx, core.result.Result.Insts.CoreOpsTry.branch,
     argument.parse_args, hy, hargs, optional, hcomma, hcl, matched]
+
+@[step]
+theorem keyword_argument_spec (s : Parser) (pos x : Usize) :
+    argument.keyword_argument s pos x ⦃ b => b = true → 32 < x.val ∧
+      Spec.kindAt (specToks s.tokens) pos.val = some .Name ∧
+      Spec.kindAt (specToks s.tokens) (pos.val + 1) = some .Equal ⦄ := by
+  unfold argument.keyword_argument
+  split
+  · step with at_kind_spec s pos .Name kind_name as ⟨b, hb⟩
+    split
+    · obtain ⟨hlt, hk⟩ := hb.mp ‹b = true›
+      step as ⟨i, hi⟩
+      apply WP.spec_mono (at_kind_spec s i .Equal
+        (fun k => by cases k <;> simp [token.TokenKind.read_discriminant]))
+      intro v hv h
+      obtain ⟨hlt', hk'⟩ := hv.mp h
+      rw [← hi]
+      exact ⟨by scalar_tac, kindAt_of_at s.tokens s pos.val .Name rfl hlt hk,
+        kindAt_of_at s.tokens s i.val .Equal rfl hlt' hk'⟩
+    · simp
+  · simp
 
 end seedbed_python.parser

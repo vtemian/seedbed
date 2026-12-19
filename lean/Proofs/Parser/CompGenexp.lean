@@ -1,4 +1,5 @@
 import Proofs.Parser.CompBracket
+import Proofs.Parser.KeywordArgument
 import Proofs.Parser.NamedExpression
 open Aeneas Aeneas.Std Result
 
@@ -352,11 +353,35 @@ theorem genelem_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds :
         (fun nodes t hit ⟨v, ht, hm⟩ => ⟨v, Or.inr (by rw [ht]), hm⟩)))
 
 
+def guardedGenexpElement : RuleFn := fun src s pos x => do
+  let keyword ← argument.keyword_argument s pos x
+  if keyword then noMatchFn src s pos x
+  else expression.genexp_element src s pos x
+
 theorem parse_genexp_eq : expression.parse_genexp = viaDescend
-    (compBody .Lpar .Rpar expression.genexp_element (fun e g => .Expr (.GeneratorExp e g))) := by
+    (compBody .Lpar .Rpar guardedGenexpElement (fun e g => .Expr (.GeneratorExp e g))) := by
   funext src s pos x
-  unfold expression.parse_genexp viaDescend compBody compTail
-  rfl
+  unfold expression.parse_genexp viaDescend compBody compTail guardedGenexpElement noMatchFn
+  simp only [Std.bind_assoc]
+  congr 1
+  funext r
+  congr 1
+  funext cf
+  cases cf with
+  | Break _ => rfl
+  | Continue val =>
+    simp only []
+    congr 1
+    funext lpar
+    split
+    · congr 1
+      funext i
+      congr 1
+      funext keyword
+      split
+      · simp [no_match, core.result.Result.Insts.CoreOpsTry.branch]
+      · rfl
+    · rfl
 
 theorem genexp_means (l : View) (id e : tree.NodeId) (nl : tree.NodeList) (range : text.TextRange)
     (ids : List tree.NodeId) (a : Spec.Node) (vs : List Spec.Node) (k : Nat)
@@ -390,8 +415,10 @@ theorem parse_genexp_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b
       ListSpec toks src .for_if_clauses comprehension.parse_for_if_clauses c) :
     RuleSpec toks src .genexp expression.parse_genexp b := by
   rw [parse_genexp_eq]
-  exact desc_rule_step toks src .genexp _ b (fun c hc =>
-    comp_raw_step2 toks src hr .genexp genElem (by simp [genElem, Spec.Peg.isCut]) .Lpar .Rpar _ _ "GeneratorExp"
+  refine desc_rule_step toks src .genexp _ b ?_
+  intro c hc seeds s pos he hfit hg hp hml hm hms
+  have raw := comp_raw_step2 toks src hr .genexp genElem (by simp [genElem, Spec.Peg.isCut])
+      .Lpar .Rpar expression.genexp_element (fun e g => .Expr (.GeneratorExp e g)) "GeneratorExp"
       (fun m e => m = .alt 0 (.val (.node e)) ∨ m = .alt 1 (.seq [.val (.node e), .empty]))
       (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant])
       (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]) (by simp) (by simp [Spec.isLayoutKind])
@@ -400,6 +427,25 @@ theorem parse_genexp_step (toks : alloc.vec.Vec token.Token) (src : Slice U8) (b
       (fun seeds pos e f he hf hfit h1 h2 =>
         genelem_alt toks src seeds e c f hf he (SeedsFit.later hfit (by scalar_tac))
           (SeedsFit.later hfit (by scalar_tac)) h2 (hA c hc) (hX c hc))
-      (hC c hc))
+      (hC c hc) seeds s pos he hfit hg hp hml hm hms
+  obtain ⟨lpar, hl, hla⟩ := result_witness (at_kind_spec s pos .Lpar
+    (fun k' => by cases k' <;> simp [token.TokenKind.read_discriminant]))
+  have hlen := hr.2.1
+  obtain ⟨i, hi, hi'⟩ := result_witness (Usize.add_spec (x := pos) (y := 1#usize) (by scalar_tac))
+  obtain ⟨keyword, hk, hka⟩ := result_witness (keyword_argument_spec s i c)
+  unfold compBody at raw ⊢
+  unfold guardedGenexpElement
+  simp only [hl, hi, hk, bind_ok] at raw ⊢
+  cases lpar
+  · exact raw
+  cases keyword
+  · exact raw
+  obtain ⟨hlt, hop⟩ := hla.mp rfl
+  obtain ⟨_, hn, heq⟩ := hka rfl
+  have hi1 : i.val = pos.val + 1 := hi'
+  rw [hg.1, hi1] at hn heq
+  have h := kindAt_of_at toks s pos.val .Lpar hg.1 hlt hop
+  simp [noMatchFn, no_match, core.result.Result.Insts.CoreOpsTry.branch, WP.spec_ok]
+  exact ⟨hg, Grow.refl _, trivial, trivial, hm, KeywordArgument.generator h hn heq, hms⟩
 
 end seedbed_python.parser

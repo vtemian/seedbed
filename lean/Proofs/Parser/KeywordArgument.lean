@@ -1,21 +1,7 @@
-import Proofs.Parser.ArgGather
 import Proofs.Parser.PrimaryExpression
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_python.parser.KeywordArgument
-
-theorem positional {toks : List Spec.Tok} {p : Nat} (src : List Nat)
-    (hn : Spec.kindAt toks p = some .Name) (he : Spec.kindAt toks (p + 1) = some .Equal) :
-    Eventually (fun n => cx src toks p n elemA) .fail := by
-  obtain ⟨i, hi⟩ := ev_run (PrimaryExpression.keyword_name src hn he)
-  refine ⟨i + 1, fun n h => ?_⟩
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by scalar_tac)
-  have hr := hi (m + 1) (by scalar_tac)
-  simp only [cx, argX, Spec.exec, Spec.execChoice, Spec.execSeq, hr]
-  simp [resOf, Spec.run_succ, grammar_body, grammar_leftRec,
-    Spec.Rule.leftRecursive, Spec.Rule.body, Spec.Body.rule, Spec.Body.starred_expression,
-    Spec.Body.assignment_expression, Spec.exec, Spec.execChoice, Spec.execSeq, Spec.seedFor,
-    Spec.Peg.isCut, Spec.ruleRes, Spec.notAheadRes, hn, he]
 
 theorem generator {src : List Nat} {toks : List Spec.Tok} {p : Nat}
     (ho : Spec.kindAt toks p = some .Lpar)

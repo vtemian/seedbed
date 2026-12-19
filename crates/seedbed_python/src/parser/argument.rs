@@ -74,12 +74,19 @@ fn trailing_keywords(
     parse_kwargs(source, state, pos + 1, budget)
 }
 
+pub(super) fn keyword_argument(state: &Parser, pos: usize, budget: usize) -> bool {
+    budget > 32 && at(state, pos, TokenKind::Name) && at(state, pos + 1, TokenKind::Equal)
+}
+
 pub(super) fn argument_item(
     source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
 ) -> Step<NodeId> {
+    if keyword_argument(state, pos, budget) {
+        return no_match();
+    }
     let found = parse_starred_expression(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
