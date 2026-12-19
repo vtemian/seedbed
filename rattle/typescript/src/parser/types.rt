@@ -127,6 +127,7 @@ fn starts_signature(k: usize) -> bool {
 
 #[total]
 fn function_type(p: &mut Parser) -> bool
+    ensures rollback { p.new ≡ p.old }
     ensures form { grammar.mark p.new ≡ grammar.mark p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }

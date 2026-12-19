@@ -97,6 +97,7 @@ fn contextual_operand(p: &mut Parser) -> bool
 
 #[total]
 fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
+    ensures rollback { result ≡ Ok None → p.new ≡ p.old }
     ensures form { result ≡ Ok None → grammar.mark p.new ≡ grammar.mark p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
@@ -311,6 +312,7 @@ pub(super) fn parse_heritage(p: &mut Parser) -> Step
 
 #[total]
 fn type_args(p: &mut Parser, heritage: bool) -> bool
+    ensures rollback { result ≡ false → p.new ≡ p.old }
     ensures form {
         result ≡ false → p.new.end ≡ p.old.end ×
           length p.new.nodes ≡ length p.old.nodes ×

@@ -28,7 +28,7 @@ parse_class	pending	-	Class name, parameters, heritage, body and member loop
 class_member	pending	-	Class member dispatch, signatures and static blocks
 parse_sequence	composition	derivation=Expressions.Sequence	Assignment operands, including the reasons for their failure
 parse_expr	pending	-	Yield, arrow, conditional and assignment alternatives
-arrow_start	pending	-	Speculative signatures, commitment, rollback and diagnostics
+arrow_start	pending	-	Speculative signatures, commitment and diagnostics
 arrow_signature	pending	-	TSX disambiguation, generics, parameters and return annotation
 parse_arrow	pending	-	Arrow body grammar and async context
 parse_binary	composition	derivation=Binary.Chain,failure=Binary.Failure	Left-hand-side operands and types after as and satisfies
@@ -63,7 +63,7 @@ parse_return_annotation	pending	-	Optional return annotation
 parse_return_type	pending	-	Predicates, assertions and ordinary types
 parse_type_parameters	pending	-	Constraints, defaults, variance, const and delimiters
 parse_type_arguments	pending	-	Argument list and angle splitting
-function_type	pending	-	Signature speculation and rollback
+function_type	pending	-	Function type recognition and binding speculation
 parse_type	pending	-	Conditional type entry
 type_expression	pending	-	Union, intersection and conditional construction
 parse_operand	pending	-	Type operators, infer, array and indexed access chains

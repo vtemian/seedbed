@@ -152,6 +152,12 @@ strictly grows the arena. Speculative paths may truncate back to a checkpoint
 inside the call. The tuple-type correction may replace the kind of a node
 allocated during that call. Both paths preserve the original prefix.
 
+The rollback proofs for speculative arrow and type argument parsing use the
+prefix theorem and list extensionality. Declining an arrow or type argument
+list restores every field, including every saved node. Function-type lookahead
+also preserves the complete parser on both Boolean results. These guarantees
+are independent of whether the grammar decision itself is correct.
+
 [Lib.antt](proofs/Lib.antt) includes the induction step for appending a token.
 
 | Specification | What is checked |
