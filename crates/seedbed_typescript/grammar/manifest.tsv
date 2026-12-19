@@ -1,41 +1,41 @@
-id	modes	owner
-annotation.colon	ts,tsx	43
-arrow_function.generic	ts,tsx	33
-assignment_expression.arrow	ts,tsx	31
-assignment_expression.conditional	ts,tsx	31
-concise_body.block	ts,tsx	33
-concise_body.expression	ts,tsx	33
-conditional_expression.binary	ts,tsx	31
-expression.assignment	ts,tsx	31
-file.elements	ts,tsx	18
-jsx_attribute.expression	tsx	62
-jsx_self_closing_element.tag	tsx	61
-left_hand_side.call	ts,tsx	26
-left_hand_side.primary	ts,tsx	27
-left_hand_side.property	ts,tsx	26
-line_terminator_sequence.cr	ts,tsx	7
-line_terminator_sequence.crlf	ts,tsx	7
-line_terminator_sequence.lf	ts,tsx	7
-line_terminator_sequence.ls	ts,tsx	7
-line_terminator_sequence.ps	ts,tsx	7
-multiplicative.divide	ts,tsx	30
-multiplicative.operand	ts,tsx	30
-parameter_list.parameters	ts,tsx	39
-primary_expression.group	ts,tsx	22
-primary_expression.integer	ts,tsx	22
-primary_expression.jsx	tsx	61
-primary_expression.name	ts,tsx	22
-primary_expression.regex	ts,tsx	22
-shift.operand	ts,tsx	30
-shift.right	ts,tsx	30
-statement.expression	ts,tsx	34
-statement.if	ts,tsx	36
-statement.variable	ts,tsx	34
-type.number	ts,tsx	43
-type.reference	ts,tsx	43
-type_arguments.list	ts,tsx	44
-type_assertion.angle	ts	29
-type_parameter.constrained	ts,tsx	44
-type_parameter.plain	ts,tsx	44
-type_parameters.list	ts,tsx	44
-variable_statement.const	ts,tsx	35
+id	modes	owner	body	edges
+annotation.colon	ts,tsx	43	initial	normal.colon,type
+arrow_function.generic	ts,tsx	33	pending	-
+assignment_expression.arrow	ts,tsx	31	pending	-
+assignment_expression.conditional	ts,tsx	31	pending	-
+concise_body.block	ts,tsx	33	pending	-
+concise_body.expression	ts,tsx	33	pending	-
+conditional_expression.binary	ts,tsx	31	pending	-
+expression.assignment	ts,tsx	31	pending	-
+file.elements	ts,tsx	18	pending	-
+jsx_attribute.expression	tsx	62	pending	-
+jsx_self_closing_element.tag	tsx	61	pending	-
+left_hand_side.call	ts,tsx	26	pending	-
+left_hand_side.primary	ts,tsx	27	pending	-
+left_hand_side.property	ts,tsx	26	pending	-
+line_terminator_sequence.cr	ts,tsx	7	lexical	-
+line_terminator_sequence.crlf	ts,tsx	7	lexical	-
+line_terminator_sequence.lf	ts,tsx	7	lexical	-
+line_terminator_sequence.ls	ts,tsx	7	lexical	-
+line_terminator_sequence.ps	ts,tsx	7	lexical	-
+multiplicative.divide	ts,tsx	30	pending	-
+multiplicative.operand	ts,tsx	30	pending	-
+parameter_list.parameters	ts,tsx	39	initial	normal.leftParen,normal.identifier,normal.kwNumber,annotation,normal.rightParen
+primary_expression.group	ts,tsx	22	pending	-
+primary_expression.integer	ts,tsx	22	pending	-
+primary_expression.jsx	tsx	61	pending	-
+primary_expression.name	ts,tsx	22	pending	-
+primary_expression.regex	ts,tsx	22	pending	-
+shift.operand	ts,tsx	30	pending	-
+shift.right	ts,tsx	30	pending	-
+statement.expression	ts,tsx	34	pending	-
+statement.if	ts,tsx	36	pending	-
+statement.variable	ts,tsx	34	pending	-
+type.number	ts,tsx	43	initial	normal.kwNumber
+type.reference	ts,tsx	43	initial	normal.identifier,normal.kwNumber,look:guard:typeDelimiter.less,type_arguments
+type_arguments.list	ts,tsx	44	initial	typeDelimiter.less,type,many:normal.comma,many:type,typeDelimiter.greater
+type_assertion.angle	ts	29	pending	-
+type_parameter.constrained	ts,tsx	44	pending	-
+type_parameter.plain	ts,tsx	44	initial	normal.identifier,normal.kwNumber
+type_parameters.list	ts,tsx	44	initial	typeDelimiter.less,type_parameter,normal.comma,typeDelimiter.greater
+variable_statement.const	ts,tsx	35	pending	-

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { audit } from './audit.mjs'
 
-const manifest = 'id\tmodes\towner\nfile.elements\tts,tsx\t18\n'
+const manifest = 'id\tmodes\towner\tbody\tedges\nfile.elements\tts,tsx\t18\tpending\t-\n'
 const header = 'source\tanchor\tmodes\towner\tid\n'
 const row = 'ts_file\tparser.ts#parseSourceFileWorker\tts,tsx\t18\tfile.elements\n'
 const anchors = new Set(['parser.ts#parseSourceFileWorker'])
@@ -10,8 +10,32 @@ const check = (entries, body) => audit(entries, header + body, anchors)
 assert.deepEqual(check(manifest, row), { rules: 1, alternatives: 1 })
 assert.throws(() => check(manifest, row + row), /Duplicate entry/)
 assert.throws(() => check(manifest + manifest.split('\n')[1] + '\n', row), /Duplicate entry/)
-assert.throws(() => check(manifest + 'statement.if\tts,tsx\t36\n', row), /Missing source/)
+assert.throws(() => check(manifest + 'statement.if\tts,tsx\t36\tpending\t-\n', row), /Missing source/)
 assert.throws(() => check(manifest, row.replace('elements', 'other')), /Unknown Lean/)
 assert.throws(() => check(manifest, row.replace('Worker', '')), /Unknown compiler/)
 assert.throws(() => check(manifest, row.replace('ts,tsx', 'ts')), /ts_file/)
 assert.throws(() => check(manifest, row.replace('18', '34')), /ts_file/)
+
+const lexical = manifest.replace('file.elements', 'line_terminator_sequence.lf').replace('pending', 'lexical')
+const lineSource = row.replace('file.elements', 'line_terminator_sequence.lf')
+assert.deepEqual(check(lexical, lineSource), { rules: 1, alternatives: 1 })
+assert.throws(() => check(lexical.replace('lexical', 'pending'), lineSource), /Invalid lexical/)
+assert.throws(() => check(manifest.replace('pending', 'lexical'), row), /Invalid lexical/)
+assert.throws(() => check(manifest.replace('pending', 'other'), row), /Invalid body/)
+assert.throws(() => check(manifest.replace('-', 'normal.identifier'), row), /Unexpected edges/)
+assert.throws(() => check(lexical.replace('-', 'normal.identifier'), lineSource), /Unexpected edges/)
+
+const initial = edges => manifest.replace('pending\t-', `initial\t${edges}`)
+const calls = initial('look:guard:typeDelimiter.less,attempt:cut:many:statement,statement')
+const targets = 'statement.a\tts\t34\tinitial\tnormal.kwNumber,regex.regex\n' +
+  'statement.b\ttsx\t34\tinitial\tjsxTag.identifier\n'
+const sources = row + 'a\tparser.ts#parseSourceFileWorker\tts\t34\tstatement.a\n' +
+  'b\tparser.ts#parseSourceFileWorker\ttsx\t34\tstatement.b\n'
+assert.deepEqual(check(calls + targets, sources), { rules: 2, alternatives: 3 })
+assert.throws(() => check(calls, row), /Unknown rule statement/)
+assert.throws(() => check(calls + targets.split('\n')[0] + '\n', row), /Missing tsx body/)
+assert.throws(() => check(calls + 'statement.a\tts,tsx\t34\tpending\t-\n', row), /Missing ts body/)
+for (const edge of ['', '-', 'file,', ',file', 'file,,file', 'other:file', 'look::file', 'many:',
+  'BAD', 'unknown.identifier', 'normal.', 'regex.Regex', 'normal.identifier.extra']) {
+  assert.throws(() => check(initial(edge), row), /Invalid .*edge/)
+}

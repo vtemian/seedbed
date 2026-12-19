@@ -19,10 +19,11 @@ class Snapshot:
     sources: dict[str, str]
     pending: dict[str, list[str]]
     theorems: frozenset[str] = frozenset()
+    specified: frozenset[str] = frozenset()
 
 
 def snapshot(files: dict[str, str]) -> Snapshot:
-    manifest = csv.DictReader(files["manifest.tsv"].splitlines(), delimiter="\t")
+    manifest = list(csv.DictReader(files["manifest.tsv"].splitlines(), delimiter="\t"))
     sources = csv.DictReader(files["sources.tsv"].splitlines(), delimiter="\t")
     return Snapshot(
         {row["id"]: set(row["modes"].split(",")) for row in manifest},
@@ -33,6 +34,7 @@ def snapshot(files: dict[str, str]) -> Snapshot:
             if f"pending_{stage}.txt" in files
         },
         frozenset(files.get("theorems.txt", "").splitlines()[1:]),
+        frozenset(row["id"] for row in manifest if row.get("body") in {"initial", "lexical"}),
     )
 
 
@@ -63,6 +65,11 @@ def certified(modes: dict[str, set[str]], ledger: str) -> set[str]:
             raise ValueError(f"Mismatched function for {rule}")
         rules.add(rule)
     return {key for key in modes if key.split(".")[0] in rules}
+
+
+def completed(current: Snapshot, ledger: str) -> dict[str, set[str]]:
+    whole_rules = certified(current.modes, ledger)
+    return {"spec": set(current.specified), "functions": whole_rules, "proofs": whole_rules}
 
 
 def baseline(root: Path, ref: str = "HEAD") -> Snapshot | None:
@@ -119,9 +126,7 @@ def main() -> int:
     folder = ROOT / GRAMMAR
     files = {name: (folder / name).read_text() for name in FILES}
     current = snapshot(files)
-    whole_rules = certified(current.modes, files["theorems.txt"])
-    completed = {stage: whole_rules for stage in STAGES}
-    errors = check(current, completed, baseline(ROOT))
+    errors = check(current, completed(current, files["theorems.txt"]), baseline(ROOT))
     for error in errors:
         print(error, file=sys.stderr)
     if not errors:

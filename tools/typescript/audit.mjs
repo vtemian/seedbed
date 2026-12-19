@@ -18,18 +18,50 @@ function rows(text, header) {
   })
 }
 
+function checkEdges(id, modes, edges, rules) {
+  for (const edge of edges.split(',')) {
+    const parts = edge.split(':')
+    const target = parts.pop()
+    assert.ok(parts.every(part => ['look', 'attempt', 'cut', 'many', 'guard'].includes(part)),
+      `Invalid edge prefix ${edge} in ${id}`)
+    if (target.includes('.')) {
+      assert.match(target, /^(?:normal|regex|typeDelimiter|jsxTag)\.[a-z][a-zA-Z0-9]*$/,
+        `Invalid token edge ${edge} in ${id}`)
+      continue
+    }
+    assert.match(target, /^[a-z][a-z0-9_]*$/, `Invalid rule edge ${edge} in ${id}`)
+    const supported = rules.get(target)
+    assert.ok(supported, `Unknown rule ${target} in ${id}`)
+    for (const mode of modes.split(',')) {
+      assert.ok(supported.has(mode), `Missing ${mode} body for ${target} in ${id}`)
+    }
+  }
+}
+
 export function audit(manifest, sources, anchors) {
   const alternatives = new Map()
-  const rules = new Set()
+  const rules = new Map()
+  const entries = rows(manifest, 'id\tmodes\towner\tbody\tedges')
   let previous = ''
-  for (const [id, modes, owner] of rows(manifest, 'id\tmodes\towner')) {
+  for (const [id, modes, owner, body, edges] of entries) {
     assert.match(id, /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/)
     assert.ok(id > previous, `Unsorted inventory at ${id}`)
     previous = id
     assert.ok(['ts', 'tsx', 'ts,tsx'].includes(modes), id)
     assert.match(owner, /^(?:[1-9]|[1-7][0-9]|80)$/)
     alternatives.set(id, { modes, owner })
-    rules.add(id.split('.')[0])
+    const [rule] = id.split('.')
+    if (!rules.has(rule)) rules.set(rule, new Set())
+    assert.equal(body === 'lexical', rule === 'line_terminator_sequence', `Invalid lexical status for ${id}`)
+    if (body === 'initial') {
+      for (const mode of modes.split(',')) rules.get(rule).add(mode)
+    } else {
+      assert.ok(body === 'pending' || body === 'lexical', `Invalid body for ${id}`)
+      assert.equal(edges, '-', `Unexpected edges for ${id}`)
+    }
+  }
+  for (const [id, modes, , body, edges] of entries) {
+    if (body === 'initial') checkEdges(id, modes, edges, rules)
   }
   const missing = new Set(alternatives.keys())
   for (const [source, anchor, modes, owner, id] of rows(sources, 'source\tanchor\tmodes\towner\tid')) {

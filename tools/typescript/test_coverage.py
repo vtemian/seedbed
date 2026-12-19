@@ -3,7 +3,7 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from tools.typescript.coverage import STAGES, Snapshot, baseline, certified, check
+from tools.typescript.coverage import STAGES, Snapshot, baseline, certified, check, completed, snapshot
 
 NAME = "primary_expression.name"
 JSX = "primary_expression.jsx"
@@ -37,6 +37,56 @@ class CertificateTests(unittest.TestCase):
         ]:
             with self.subTest(row=invalid), self.assertRaisesRegex(ValueError, reason):
                 certified({f"{self.rule}.lf": {"ts", "tsx"}}, self.header + self.helper + invalid)
+
+
+class ManifestTests(unittest.TestCase):
+    line = "line_terminator_sequence.lf"
+    ledger = CertificateTests.header + CertificateTests.row
+    files = {
+        "manifest.tsv": (
+            "id\tmodes\towner\tbody\tedges\n"
+            f"{line}\tts,tsx\t7\tlexical\t-\n"
+            f"{JSX}\ttsx\t61\tpending\t-\n"
+            f"{NAME}\tts,tsx\t22\tinitial\tnormal.identifier\n"
+        ),
+        "sources.tsv": "source\tid\n",
+        "theorems.txt": ledger,
+        "pending_spec.txt": f"{JSX}\n",
+        "pending_functions.txt": f"{JSX}\n{NAME}\n",
+        "pending_proofs.txt": f"{JSX}\n{NAME}\n",
+    }
+
+    def test_only_specification_advances_for_initial_body(self) -> None:
+        current = snapshot(self.files)
+        done = completed(current, self.ledger)
+        self.assertEqual(done["spec"], {self.line, NAME})
+        self.assertEqual(done["functions"], {self.line})
+        self.assertEqual(done["proofs"], {self.line})
+        self.assertEqual(check(current, done), [])
+
+    def test_new_sibling_stays_pending(self) -> None:
+        prior = snapshot({
+            name: "".join(row for row in text.splitlines(keepends=True) if JSX not in row)
+            for name, text in self.files.items()
+        })
+        current = snapshot(self.files)
+        done = completed(current, self.ledger)
+        self.assertEqual(check(current, done, prior), [])
+        current.pending["spec"].remove(JSX)
+        self.assertIn(f"Missing pending spec entry {JSX}", check(current, done, prior))
+
+    def test_baseline_before_body_column_preserves_released_alternatives(self) -> None:
+        old = dict(self.files)
+        old["manifest.tsv"] = "".join(
+            "\t".join(row.split("\t")[:3]) + "\n" for row in old["manifest.tsv"].splitlines()
+        )
+        old["pending_spec.txt"] += f"{NAME}\n"
+        prior = snapshot(old)
+        current = snapshot(self.files)
+        done = completed(current, self.ledger)
+        self.assertEqual(check(current, done, prior), [])
+        current.pending["spec"].append(self.line)
+        self.assertIn(f"Reopened spec entry {self.line}", check(current, done, prior))
 
 
 def fixture(progress: int = 0) -> tuple[Snapshot, dict[str, set[str]]]:
