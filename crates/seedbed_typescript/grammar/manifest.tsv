@@ -10,9 +10,9 @@ expression.assignment	ts,tsx	31	initial	assignment_expression
 file.elements	ts,tsx	18	pending	-
 jsx_attribute.expression	tsx	62	initial	jsxTag.identifier,jsxTag.kwNumber,jsxTag.kwConst,jsxTag.kwIf,jsxTag.equal,jsxTag.leftBrace,expression,normal.rightBrace
 jsx_self_closing_element.tag	tsx	61	initial	jsxTag.less,jsxTag.identifier,jsxTag.kwNumber,jsxTag.kwConst,jsxTag.kwIf,type_arguments,many:jsx_attribute,jsxTag.slash,jsxTag.greater
-left_hand_side.call	ts,tsx	26	initial	many:attempt:type_arguments,many:attempt:normal.leftParen,many:expression,many:cut:normal.rightParen
-left_hand_side.primary	ts,tsx	27	initial	primary_expression
-left_hand_side.property	ts,tsx	26	initial	many:normal.dot,many:normal.identifier,many:normal.kwNumber,many:normal.kwConst,many:normal.kwIf
+left_hand_side.call	ts,tsx	26	initial	guard:many:attempt:type_arguments,guard:many:attempt:normal.leftParen,guard:many:expression,guard:many:cut:normal.rightParen
+left_hand_side.primary	ts,tsx	27	initial	guard:primary_expression
+left_hand_side.property	ts,tsx	26	initial	guard:many:normal.dot,guard:many:normal.identifier,guard:many:normal.kwNumber,guard:many:normal.kwConst,guard:many:normal.kwIf
 line_terminator_sequence.cr	ts,tsx	7	lexical	-
 line_terminator_sequence.crlf	ts,tsx	7	lexical	-
 line_terminator_sequence.lf	ts,tsx	7	lexical	-

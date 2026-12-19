@@ -56,4 +56,20 @@ example : failure (parse "<A />" .ts) = some .miss := by decide +kernel
 example : failure (parse "<A x={a") = some .miss := by decide +kernel
 example : failure (parse "<A x={a />") = some (.syntaxError 9) := by decide +kernel
 
+private def complete (s : String) : Bool :=
+  match parse s with
+  | .hit _ pos _ => pos == s.length
+  | .fail _ => false
+
+example : complete "<A/>.x" = false := by decide +kernel
+example : complete "<A/>()" = false := by decide +kernel
+example : complete "<A/><T>()" = false := by decide +kernel
+example : complete "f(<A/>.x)" = false := by decide +kernel
+example : complete "(<A/>).x" = true := by decide +kernel
+example : complete "(<A/>)()" = true := by decide +kernel
+example : complete "(<A/>)<T>()" = true := by decide +kernel
+example : complete "f((<A/>).x)" = true := by decide +kernel
+example : complete "<A/> / x" = true := by decide +kernel
+example : complete "<A/> >> x" = true := by decide +kernel
+
 end Spec.TypeScript.Initial.JsxExamples

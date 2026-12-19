@@ -49,9 +49,15 @@ private def call : Body .left_hand_side (Node → Node) :=
       (.attempt (opt (.ref .type_arguments) ⋄ tok .leftParen) ⋄
         opt (.ref .expression) ⋄ .here ⋄ .cut (tok .rightParen)))
 
+private def postfixAllowed (base : Node) (rest : List (Node → Node)) : Bool :=
+  match base.kind with
+  | .jsxSelfClosingElement .. => rest.isEmpty
+  | _ => true
+
 private def lhs : Body .left_hand_side Node :=
   .map (fun (base, rest) => rest.foldl (fun x f => f x) base)
-    (.tag ⟨"primary", by decide⟩ (.ref .primary_expression) ⋄ .many (.choice property call))
+    (.guard (fun _ (base, rest) => postfixAllowed base rest)
+      (.tag ⟨"primary", by decide⟩ (.ref .primary_expression) ⋄ .many (.choice property call)))
 
 private def chain {r} (first next : Alternative r) (operand : Body r Node)
     (kind : TokenKind) (op : Shape Node) : Body r Node :=
