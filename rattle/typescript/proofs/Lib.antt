@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
-from native.List use get_elem?-eq-none, get_or-append, get_or-take, get_or-set-ne, take-length
+from native.List use get_elem?-eq-none, get_or-append, get_or-take, get_or-set-ne, get_or-set_same, take-length
 
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-file-loop-p-init-goal, parser-file-loop-p-preserved-goal
@@ -20,9 +20,11 @@ from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-return
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_operand-returns-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_tuple_type-returns-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-parse_members-clause-frame-goal
 
 pub ruleset arena = (with_elements, get_or-append, get_or-take, get_or-set-ne)
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
+pub ruleset parser-types-parse_tuple_type-default_tactic = (default_tactic, arena, get_or-set_same)
 pub ruleset parser-expression-type_args-default_tactic = (default_tactic, arena)
 pub ruleset parser-statement-starts_declaration-default_tactic = (default_tactic, take-length)
 pub ruleset parser-statement-starts_variables-default_tactic = (default_tactic, take-length)
@@ -91,4 +93,8 @@ parser-types-parse_tuple_type-returns-clause-frame known =
 
 pub parser-types-parse_mapped-returns-clause-frame {𝓁} : parser-types-parse_mapped-returns-clause-frame-goal {𝓁}
 parser-types-parse_mapped-returns-clause-frame known =
+    (grind, grind, grind with_elements, λ i d lt. grind arena)
+
+pub parser-types-parse_mapped-returns-in_err-parse_members-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-parse_members-clause-frame-goal {𝓁}
+parser-types-parse_mapped-returns-in_err-parse_members-clause-frame known =
     (grind, grind, grind with_elements, λ i d lt. grind arena)

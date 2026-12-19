@@ -1,12 +1,13 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Termination ⦃this_target : ThisTarget⦄ where
 
-from RattleGenerated.Prelude use Bool, ◌≡◌
+from RattleGenerated.Prelude use Bool, false, ◌≡◌
 from Prim.Native.Nat use ℕ, ◌-◌, ◌*◌, ◌+◌, ◌<◌
 from RattleOwnership.References use MutValue
 from native.List use length
 use Rattle.seedbed_typescript.specs.Expressions as expr
-from Rattle.seedbed_typescript.specs.Grammar use Frame
+use Rattle.seedbed_typescript.specs.Types as ty
+from Rattle.seedbed_typescript.specs.Grammar use Frame, mark
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 use Rattle.seedbed_typescript.crate.given as given
 
@@ -338,9 +339,9 @@ parser-types-type_expression-size p _ = (256 - p.old.depth) * 14 + 0
 
 abbrev pub parser-types-type_expression {𝓁} : given.parser-types-type_expression-given {𝓁, _}
 parser-types-type_expression = record {
-  loop-union = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old;
+  loop-union = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × (now.union ≡ false → mark now.p.old ≡ mark now.args.p.old);
   loop-union-measure = λ now. 18446744073709551616 - now.p.token.start;
-  loop-union-else-function_type = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old;
+  loop-union-else-function_type = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × (now.union ≡ false → now.item ≡ mark now.args.p.old) × (now.intersection ≡ false → mark now.p.old ≡ now.item);
   loop-union-else-function_type-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
@@ -349,7 +350,7 @@ parser-types-parse_operand-size p _ = (256 - p.old.depth) * 14 + 9
 
 abbrev pub parser-types-parse_operand {𝓁} : given.parser-types-parse_operand-given {𝓁, _}
 parser-types-parse_operand = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × expr.Builds ty.Operand now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

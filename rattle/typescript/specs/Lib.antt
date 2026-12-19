@@ -9,3 +9,4 @@ pub mod Grammar
 pub mod Statements
 pub mod File
 pub mod Expressions
+pub mod Types

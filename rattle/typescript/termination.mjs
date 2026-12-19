@@ -29,12 +29,13 @@ const output = [
   'from RattleGenerated.Prelude use ThisTarget',
   'mod Termination ⦃this_target : ThisTarget⦄ where',
   '',
-  'from RattleGenerated.Prelude use Bool, ◌≡◌',
+  'from RattleGenerated.Prelude use Bool, false, ◌≡◌',
   'from Prim.Native.Nat use ℕ, ◌-◌, ◌*◌, ◌+◌, ◌<◌',
   'from RattleOwnership.References use MutValue',
   'from native.List use length',
   'use Rattle.seedbed_typescript.specs.Expressions as expr',
-  'from Rattle.seedbed_typescript.specs.Grammar use Frame',
+  'use Rattle.seedbed_typescript.specs.Types as ty',
+  'from Rattle.seedbed_typescript.specs.Grammar use Frame, mark',
   'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark',
   'use Rattle.seedbed_typescript.crate.given as given',
   ''
@@ -64,6 +65,13 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       invariant += ' × Frame now.args.p.old now.p.old'
       const form = { parse_chain: 'Left', parse_sequence: 'Expression', parse_binary: 'Binary' }[fn]
       if (form) invariant += ' × expr.Builds expr.' + form + ' now.args.p.old now.p.old'
+      if (fn === 'parse_operand') invariant += ' × expr.Builds ty.Operand now.args.p.old now.p.old'
+      if (fn === 'type_expression') {
+        invariant += i === 0
+          ? ' × (now.union ≡ false → mark now.p.old ≡ mark now.args.p.old)'
+          : ' × (now.union ≡ false → now.item ≡ mark now.args.p.old)' +
+            ' × (now.intersection ≡ false → mark now.p.old ≡ now.item)'
+      }
       let measure = '18446744073709551616 - now.p.token.start'
       if (cursor === 'i') measure = 'length now.p.nodes - now.i'
       if (cursor === 'end') measure = 'length now.p.source.now - now.end'
