@@ -141,10 +141,9 @@ them. The generators read Python 3.14's identifier classes, `Python.asdl`
 and `python.gram`. Rule dispatch uses the signatures in `rattle/src/parser/`.
 The repository's `make generate` also refreshes these four files.
 
-The existing Lean theorems apply to the Rust reference. A successful Rattle
-build checks the contracts written here. It does not transfer the reference's
-whole-file correctness proofs. Keep running `make check` at the repository root
-for the reference.
+The ordinary Rattle build checks the contracts written here. The separate
+implementation run below checks whole-file correctness on the shared source.
+Keep running `make check` at the repository root for the Rust reference.
 
 ## Extracting the Rattle library
 
@@ -157,6 +156,37 @@ It checks each file against the source embedded in Charon's Linux extraction
 before generating the Lean model with Aeneas. It records the original file
 hashes in `sources.json`. This trusts the two front ends to give the shared
 source the same meaning. The comparison checks source identity only.
+
+## Checking the Rattle source in AnTT
+
+After installing the target above, use a fresh directory for each step.
+The first command includes extraction. Run the second on x86-64 Linux with
+the same checkout and a copy of the complete dump folder. The toolchain
+requirements for the reference run below apply here too.
+
+```sh
+JOBS=2 python3.14 tools/port_proofs.py dump .tools/implementation --implementation
+JOBS=1 python3.14 tools/port_proofs.py check .tools/implementation .tools/implementation-result
+```
+
+The driver checks the grammar isomorphism against the original types, then
+removes the original Seedbed library from Lean's search path. It rebuilds
+the specialized specifications and proofs against the extracted library.
+`reference/Runtime.lean` exports helpers under the names used in the proofs.
+`reference/KeywordStep.lean` relates the three keyword implementations to
+the parser actions. `tools/port_replay.py` adapts the proof steps for the
+changed loops, branches and shared helpers. The check rejects stale inputs,
+changed model files, missing required theorems and partial translations.
+
+`seedbed_python.checkpass.tokenize_then_parse_checked_correct` assumes
+`U32.max < Usize.max` and `2 * source.length + 4 ≤ Usize.max`. It covers
+lexical results and, on tokenization success, parsing and all six checks.
+Successful trees satisfy `CheckedAgrees`, including consumption through EOF.
+The Rust specification leaves `TooLarge` unrestricted and does not specify
+the precise `InvalidSyntax` offset. The proof concerns the Aeneas model
+of the library. It assumes adequate resources and the shared-source
+interpretation described above. It does not certify the CLI or establish
+a correspondence between Charon and Rattle's internal representations.
 
 ## Checking the Lean reference in AnTT
 

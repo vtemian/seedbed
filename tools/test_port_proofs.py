@@ -1,7 +1,12 @@
+import json
+import os
 import re
+import tempfile
 import unittest
 from argparse import Namespace
 from graphlib import CycleError
+from pathlib import Path
+from unittest.mock import patch
 
 import port_grammar
 import port_proofs as port
@@ -49,6 +54,37 @@ class ProofImports(unittest.TestCase):
 
 
 class SpecializedProofs(unittest.TestCase):
+    def test_changed_implementation_rejected_before_translation(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            for name in ("lean.dump", "roots.txt", "overrides.dump", "memo.dump"):
+                (folder / name).write_text("test\n")
+            manifest = dict(grammar=True, modules=[], theorems=[], sha256=port.hashes(folder),
+                            implementation={"model": "before"})
+            (folder / "manifest.json").write_text(json.dumps(manifest))
+            args = Namespace(folder=folder, link=False)
+            with patch.object(port, "implementation_hashes", return_value={"model": "after"}):
+                with self.assertRaisesRegex(SystemExit, "changed since extraction"):
+                    port.check(args, folder)
+
+    def test_isolated_implementation_build(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "reference/SeedbedPython").mkdir(parents=True)
+            env = {"LEAN_PATH": os.pathsep.join(str(root / p) for p in ("reference", "mathlib"))}
+            with patch.object(port.port_runtime, "extract") as extract, \
+                    patch.object(port.subprocess, "run") as run:
+                port.compile_implementation(root, ["lean"], env)
+            extract.assert_called_once_with(root / "implementation")
+            self.assertEqual(env["LEAN_PATH"].split(os.pathsep),
+                             [str(root / "implementation"), str(root / "mathlib")])
+            self.assertEqual([call.args[0][-1].name for call in run.call_args_list],
+                             ["Types.lean", "Funs.lean"])
+            for call in run.call_args_list:
+                self.assertEqual(call.kwargs["cwd"], root / "implementation")
+                self.assertIs(call.kwargs["env"], env)
+                self.assertTrue(call.kwargs["check"])
+
     def test_replay_preserves_theorems_and_specifications(self):
         baseline = port.all_sources(port_grammar.grammar(port.LEAN)[0])
         replay = port_replay.sources(baseline)
@@ -77,6 +113,9 @@ class SpecializedProofs(unittest.TestCase):
     def test_default_includes_all_proofs(self):
         args, options = self.scope()
         self.assertTrue(args.specialize)
+        actual, selected = self.scope(implementation=True)
+        self.assertTrue(actual.specialize)
+        self.assertEqual(selected, options)
         self.assertIn("Proofs.CheckedFileTokenize", options)
         self.assertIn("Spec.Examples", options)
         selected, _ = port_grammar.grammar(port.LEAN)

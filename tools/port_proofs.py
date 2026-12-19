@@ -17,6 +17,8 @@ import check_grammar
 import link_rattle
 import port_chunks
 import port_grammar
+import port_replay
+import port_runtime
 import port_specialize
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -153,7 +155,32 @@ def all_sources(specialized):
     return sources
 
 
-def compile_grammar(folder, lean, env, complete):
+def implementation_hashes(folder):
+    source = folder / "implementation"
+    port_runtime.check_inputs(source)
+    files = ("seedbed_python.llbc", "SeedbedPython/Types.lean", "SeedbedPython/Funs.lean")
+    return {
+        "target": port_runtime.TARGET,
+        "sources": json.loads((source / "sources.json").read_text()),
+        "model": {name: digest(source / name) for name in files},
+    }
+
+
+def compile_implementation(folder, compiler, env):
+    source = folder / "implementation"
+    port_runtime.extract(source)
+    paths = env["LEAN_PATH"].split(os.pathsep)
+    libraries = [path for path in paths if not (Path(path) / "SeedbedPython").is_dir()]
+    env["LEAN_PATH"] = os.pathsep.join([str(source), *libraries])
+    for name in ("Types", "Funs"):
+        file = Path("SeedbedPython") / f"{name}.lean"
+        subprocess.run(
+            [*compiler, "-M12000", "-DElab.async=false", "-o", file.with_suffix(".olean"), file],
+            cwd=source, env=env, check=True,
+        )
+
+
+def compile_grammar(folder, lean, env, complete, implementation=False):
     sources, iso = port_grammar.grammar(LEAN)
     if complete:
         sources = all_sources(sources)
@@ -162,6 +189,9 @@ def compile_grammar(folder, lean, env, complete):
     (source / "Iso.lean").write_text(iso)
     compiler = [lean, "-j1", "-DwarningAsError=true"]
     subprocess.run([*compiler, "-DmaxRecDepth=1024", "Iso.lean"], cwd=source, env=env, check=True)
+    if implementation:
+        compile_implementation(folder, compiler, env)
+        sources = port_replay.sources(sources)
     compile_modules(sources, source, compiler, env)
 
 
@@ -195,7 +225,7 @@ def export_terms(tools, folder, options, args):
                     check=True,
                 )
         if args.grammar or args.specialize:
-            compile_grammar(folder, lean, model, complete=args.specialize)
+            compile_grammar(folder, lean, model, complete=args.specialize, implementation=args.implementation)
         for prefix in PREFIXES:
             options.extend(["-k", prefix])
         subprocess.run(
@@ -204,16 +234,17 @@ def export_terms(tools, folder, options, args):
             env=model,
             check=True,
         )
+        helper_env = model if args.implementation else env
         for module in reference_modules(folder):
             name = module.lower() + ".dump"
             flags = ["-DmaxRecDepth=1024", "-DwarningAsError=true"] if module == "Xid" else []
             subprocess.run(
                 [lean, *flags, "-o", build / f"{module}.olean", f"{module}.lean"],
                 cwd=reference,
-                env=env,
+                env=helper_env,
                 check=True,
             )
-            subprocess.run([program, folder / name, "-a", module], env=env, check=True)
+            subprocess.run([program, folder / name, "-a", module], env=helper_env, check=True)
 
 
 def check_coverage(roots):
@@ -251,6 +282,8 @@ def export_proofs(args, tools, options):
         "lean": (LEAN / "lean-toolchain").read_text().strip(),
         "sha256": hashes(folder),
     }
+    if args.implementation:
+        manifest["implementation"] = implementation_hashes(folder)
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
@@ -306,6 +339,12 @@ def check(args, tools):
         raise SystemExit("--link requires a dump made with --native or --module NativeAscii")
     scope = names or manifest["modules"] or list(PREFIXES)
     model = "specialized grammar" if manifest.get("grammar") else "Rust reference"
+    if "implementation" in manifest:
+        if names or manifest["modules"] or not manifest["grammar"]:
+            raise SystemExit("the Rattle implementation requires the full proof suite")
+        if implementation_hashes(folder) != manifest["implementation"]:
+            raise SystemExit("Rattle sources or generated model changed since extraction")
+        model = "extracted Rattle library"
     print(f"Checking the {model} in AnTT for", *scope, flush=True)
     work = args.output.resolve()
     work.mkdir(parents=True)
@@ -340,13 +379,15 @@ def check(args, tools):
     subprocess.run(
         [sys.executable, tools / "check.py", work, antt, *(names or ["--all"])], env=env, check=True
     )
+    if not names and (work / "left-out.tsv").stat().st_size:
+        raise SystemExit("incomplete proof check")
     if args.link:
         link_rattle.verify(work, args.rattle.resolve(), jobs, manifest["modules"])
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Translate Seedbed's Lean reference proofs to AnTT."
+        description="Translate Seedbed's Lean proofs for Rust and Rattle to AnTT."
     )
     parser.add_argument("--rattle", type=Path, default=ROOT / ".tools/rattle")
     commands = parser.add_subparsers(required=True)
@@ -357,6 +398,9 @@ def main():
         "--specialize", action="store_true", help="use specialized types with --module or --theorem"
     )
     scope = export.add_mutually_exclusive_group()
+    scope.add_argument(
+        "--implementation", action="store_true", help="prove the full library extracted from rattle/src"
+    )
     scope.add_argument(
         "--lexical", action="store_true", help="check the tokenizer and lexical rules"
     )
