@@ -36,4 +36,47 @@ def source.read_byte
     ok (some { value := i1, next := i2 })
   else ok none
 
+/-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 5:0-36:1
+    Visibility: public -/
+def scanner.scan_line_terminator_sequence
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok none
+  | some first =>
+    if first.value = 10#u8
+    then ok (some first.next)
+    else
+      if first.value = 13#u8
+      then
+        let o1 ← source.read_byte bytes first.next
+        match o1 with
+        | none => ok (some first.next)
+        | some second =>
+          if second.value = 10#u8
+          then ok (some second.next)
+          else ok (some first.next)
+      else
+        if first.value = 226#u8
+        then
+          let o1 ← source.read_byte bytes first.next
+          match o1 with
+          | none => ok none
+          | some second =>
+            if second.value = 128#u8
+            then
+              let o2 ← source.read_byte bytes second.next
+              match o2 with
+              | none => ok none
+              | some third =>
+                if third.value = 168#u8
+                then ok (some third.next)
+                else
+                  if third.value = 169#u8
+                  then ok (some third.next)
+                  else ok none
+            else ok none
+        else ok none
+
 end seedbed_typescript

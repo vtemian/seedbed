@@ -98,6 +98,7 @@ ts-grammar: ts-inventory
 	test -s lean/Proofs/TypeScript/Coverage.lean
 
 ts-line: tools
+	cargo build --quiet --locked --package seedbed_typescript --example ts_scan
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Line
 	node tools/typescript/compare_line.mjs
 
