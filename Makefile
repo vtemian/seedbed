@@ -8,9 +8,10 @@ AENEAS := .tools/aeneas
 TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv sources.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
-.PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-line ts-scan-probes ts-scan translate-python translate-ts verify-ts verify-ts-translation
+.PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-line ts-scan-probes ts-scan
+.PHONY: ts-projection ts-tree-probes translate-python translate-ts verify-ts verify-ts-translation
 
-check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-scan-probes ts-scan tokens ast verify
+check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-scan-probes ts-scan ts-tree-probes tokens ast verify
 	@echo "all checks passed"
 
 toolchain:
@@ -106,6 +107,12 @@ ts-scan-probes: ts-lexical
 
 ts-scan: ts-lexical
 	node tools/typescript/compare_scan.mjs --fixtures
+
+ts-projection: tools
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Fuel Spec.TypeScript.Projection
+
+ts-tree-probes: ts-projection
+	node tools/typescript/probe_tree.mjs
 
 ts-line: ts-lexical
 	cargo build --quiet --locked --package seedbed_typescript --example ts_scan
