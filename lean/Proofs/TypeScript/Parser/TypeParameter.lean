@@ -1,23 +1,11 @@
 import Proofs.TypeScript.Parser.Identifier
+import Proofs.TypeScript.Parser.Post
 import Proofs.TypeScript.Parser.TypeParameterEval
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser
 
 open Spec.TypeScript Spec.TypeScript.Initial
-
-def NodePost (src : Source) (s : Parser) (r : core.result.Result Parsed error.ParseError)
-    (out : Parser) (answer : Reply Node) : Prop :=
-  out.mode = s.mode ∧ out.log.Valid ∧ s.arena.nodes.val <+: out.arena.nodes.val ∧
-  s.log.tokens <+: out.log.tokens ∧
-  match r with
-  | .Err .Miss => out.log.tokens = s.log.tokens ∧ answer = .fail .miss
-  | .Err (.Lexical e) => answer = .fail (.lexical (specLexError e))
-  | .Err .Exhausted => answer = .fail .exhausted
-  | .Err .TooLarge => U32.max < out.arena.nodes.val.length ∨ out.log.live.val = Usize.max
-  | .Ok p => ∃ v tr, answer = .hit v p.span.stop.val tr ∧ v.span = specSpan p.span ∧
-      Means src out.arena p.id v ∧
-      out.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens
 
 namespace types
 
@@ -38,7 +26,7 @@ private theorem after_name {src : Source} {s t : Parser} {p : Parsed} {answer : 
     · let leaf := Node.mk (specSpan p.span) .identifier
       refine ⟨.mk (specSpan p.span) (.typeParameter leaf),
         ⟨[specToken x], [⟨.type_parameter, "plain", pos, p.span.stop.val⟩]⟩,
-        ?_, rfl, ?_, by simp [ht', ht]⟩
+        ?_, ⟨rfl, ?_⟩, by simp [ht', ht]⟩
       · simp [Parser.identifier, parameterReply, specToken, hs, Node.span, leaf, specSpan]
       · obtain ⟨_, _, hd⟩ := hx.lookup
         have hb : p.span.start.val ≤ p.span.stop.val ∧ p.span.stop.val ≤ src.length :=
@@ -54,10 +42,10 @@ private theorem name_failure {src : Source} {s t : Parser} {e : error.ParseError
   cases e with
   | Miss =>
     obtain ⟨rfl, rfl⟩ := hr
-    simp [NodePost, hv, parameterReply]
+    simp [NodePost, Post, hv, parameterReply]
   | Lexical e =>
     obtain ⟨rfl, rfl⟩ := hr
-    simp [NodePost, hv, parameterReply]
+    simp [NodePost, Post, hv, parameterReply]
   | Exhausted => exact False.elim hr
   | TooLarge =>
     rcases hr with ⟨rfl, hl, _⟩ | ⟨ha, hl, x, ht, _⟩
@@ -73,7 +61,7 @@ theorem parse_type_parameter_spec (src : Slice U8) (s : Parser) (pos depth : Usi
   split
   next hz =>
     subst depth
-    simp [NodePost, run, h]
+    simp [NodePost, Post, run, h]
   next hz =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show depth.val ≠ 0 by scalar_tac)
     rw [hd, run_type_parameter]

@@ -74,7 +74,9 @@ def obligations : List Obligation :=
     `seedbed_typescript.coverage.parser_ident⟩,
    ⟨some (.selected .type_parameter [⟨"plain", by decide⟩]),
     `seedbed_typescript.parser.types.parse_type_parameter_spec, `Proofs.TypeScript.Parser.TypeParameter,
-    `seedbed_typescript.coverage.parse_type_parameter⟩]
+    `seedbed_typescript.coverage.parse_type_parameter⟩,
+   ⟨none, `seedbed_typescript.parser.Parser.parser_take_spec, `Proofs.TypeScript.Parser.Take,
+    `seedbed_typescript.coverage.parser_take⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧

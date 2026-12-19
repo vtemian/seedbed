@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Obligations
+import Proofs.TypeScript.Parser.Take
 import Proofs.TypeScript.Parser.TypeParameter
 open Aeneas Aeneas.Std Result
 
@@ -104,6 +105,16 @@ theorem coverage.parse_type_parameter : ∀ (src : Slice U8) (s : parser.Parser)
       parser.NodePost (specSource src) s r out
         (run grammar (specSource src) depth.val .type_parameter ⟨specMode s.mode⟩ pos.val) ⦄ :=
   @parser.types.parse_type_parameter_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parser_take : ∀ (s : parser.Parser) (src : Slice U8) (pos : Usize)
+    (goal : token.Goal) (kind : token.TokenKind) (_ : s.log.Valid) (owner : Rule) (call : Call Value),
+    parser.Parser.take s src pos goal kind ⦃ r out =>
+      parser.Post true (fun span => span.stop.val) (fun _ span t => t.span = specSpan span ∧
+        pos.val < span.stop.val ∧ span.stop.val ≤ (specSource src).length) s r out
+        (eval (specSource src) call ⟨specMode s.mode⟩ pos.val
+          (.tok (owner := owner) (specGoal goal) (specTokenKind kind))) ⦄ :=
+  @parser.Parser.parser_take_spec
 
 open Lean in
 run_cmd do

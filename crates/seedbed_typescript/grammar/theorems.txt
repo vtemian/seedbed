@@ -17,3 +17,4 @@ line_terminator_sequence	seedbed_typescript.scanner.scan_line_terminator_sequenc
 -	seedbed_typescript.parser.Parser.parser_node_spec	Proofs.TypeScript.Parser.State	seedbed_typescript.coverage.parser_node
 -	seedbed_typescript.parser.Parser.parser_ident_spec	Proofs.TypeScript.Parser.Identifier	seedbed_typescript.coverage.parser_ident
 type_parameter.plain	seedbed_typescript.parser.types.parse_type_parameter_spec	Proofs.TypeScript.Parser.TypeParameter	seedbed_typescript.coverage.parse_type_parameter
+-	seedbed_typescript.parser.Parser.parser_take_spec	Proofs.TypeScript.Parser.Take	seedbed_typescript.coverage.parser_take
