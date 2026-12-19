@@ -1400,6 +1400,38 @@ mod tests {
     }
 
     #[test]
+    fn plain_indices_reuse_the_lower_expression() {
+        for (text, budget) in [
+            ("a[x]", 33),
+            ("a[x]", 34),
+            ("a[b.c + d]", MAX_DEPTH),
+            ("a[f(x)]", MAX_DEPTH),
+            ("a[(x := 1)]", MAX_DEPTH),
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let Ok(Some(hit)) = super::display::parse_slice(source, &mut state, 2, budget) else {
+                panic!("failed to parse {text} with budget {budget}");
+            };
+            let cached = memo_get(&state, 2, Memoized::Expression);
+            assert!(matches!(cached, Memo::Matched { node, end }
+                    if node.0 == hit.value.0 && end == hit.end));
+            assert_eq!(hit.end + 3, state.tokens.len(), "{text}");
+        }
+        for text in ["a[x := 1]", "a[(x := 1):y]", "a[x:y:z]", "a[:]"] {
+            assert_eq!(outcome(text), "ok", "{text}");
+        }
+        for text in ["a[x + y := z]", "a[x :=]", "a[x := y:z]"] {
+            assert_eq!(outcome(text), "invalid syntax", "{text}");
+        }
+    }
+
+    #[test]
     fn keyword_arguments_skip_speculative_expressions() {
         let source = b"f(flag=True)";
         let Ok(tokens) = tokenize(source) else {

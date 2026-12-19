@@ -1,3 +1,5 @@
+import Proofs.Parser.ListLoop
+import Proofs.Parser.NamedExpression
 import Proofs.Parser.SliceParts
 open Aeneas Aeneas.Std Result
 
@@ -119,13 +121,16 @@ theorem sliceActionZero (toks : List Spec.Tok) (p q x : Nat)
 theorem slice_range_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (seeds : Seeds) (pos x : Usize) (f : Nat) (hf : f ≤ x.val / 2) (hfit : SeedsFit .slice seeds pos.val)
     (he : EndsEof toks) (hp : pos.val < toks.val.length) (hr : Room toks)
-    (hE : RuleSpec toks src .expression expression.parse_expression x) :
-    AltSpec toks src seeds pos display.slice_range x
-      (fun n => cx (specSrc src) (specToks toks) pos.val n sliceAlt0) f
-      (fun nodes t hit => ActQ (specSrc src) (specToks toks) .slice pos.val nodes (.alt 0 t) hit) := by
+    (hE : RuleSpec toks src .expression expression.parse_expression x)
+    (hN : RuleSpec toks src .named_expression expression.parse_named_expression x) :
+    AltSpec toks src seeds pos display.slice_raw x
+      (fun n => (cx (specSrc src) (specToks toks) pos.val n sliceAlt0).bind (chooseNext 0
+        ((cx (specSrc src) (specToks toks) pos.val n (passAlt .named_expression)).bind
+          (chooseNext 1 (some .fail))))) f
+      (ActQ (specSrc src) (specToks toks) .slice pos.val) := by
   intro s hg hml hm hms
   have hfitE : SeedsFit .expression seeds pos.val := SeedsFit.lower hfit (by decide)
-  unfold display.slice_range
+  unfold display.slice_raw
   step with optional_expression_spec toks src x f hf hE seeds s pos he hfitE hg hp hml hm hms
     as ⟨r1, s1, g1, g2, g5, g6⟩
   step as ⟨cf, hcf⟩
@@ -138,7 +143,8 @@ theorem slice_range_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
       subst hcf
       step*
       obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-      exact ⟨g1, g2, trivial, trivial, trivial, agree_oe_err toks src _ pos.val f f (Nat.le_refl _) _ _ err g6⟩
+      refine ⟨g1, g2, trivial, trivial, trivial, agree_first ?_ (by simp)⟩
+      exact agree_oe_err toks src _ pos.val f f (Nat.le_refl _) _ _ err g6
   | Continue val =>
     simp only [unbranch] at hcf
     subst hcf
@@ -176,10 +182,10 @@ theorem slice_range_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
           subst hcf1
           step*
           obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-          exact ⟨h1, g2.trans h2, trivial, trivial, trivial,
-            agree_oe toks src _ pos.val o1 a1 n1 hoe1 _ [] f
-              (agree_tok_yes _ _ .Colon _ _ a1.val f hk1'
-                (agree_oe_err toks src _ _ f f (Nat.le_refl _) _ _ err h6))⟩
+          refine ⟨h1, g2.trans h2, trivial, trivial, trivial, agree_first ?_ (by simp)⟩
+          exact agree_oe toks src _ pos.val o1 a1 n1 hoe1 _ [] f
+            (agree_tok_yes _ _ .Colon _ _ a1.val f hk1'
+              (agree_oe_err toks src _ _ f f (Nat.le_refl _) _ _ err h6))
       | Continue val1 =>
         simp only [unbranch] at hcf1
         subst hcf1
@@ -214,7 +220,7 @@ theorem slice_range_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
             subst hcf2
             step*
             obtain rfl := ‹_ = core.result.Result.Err (resErr _)›
-            refine ⟨k1, g2.trans (h2.trans k2), trivial, trivial, trivial, ?_⟩
+            refine ⟨k1, g2.trans (h2.trans k2), trivial, trivial, trivial, agree_first ?_ (by simp)⟩
             exact agree_oe toks src _ pos.val o1 a1 n1 hoe1 _ [] f
               (agree_tok_yes _ _ .Colon _ _ a1.val f hk1'
                 (agree_oe toks src _ _ o2 a2 n2 hoe2 _ _ f (agree_err_any (k6 _))))
@@ -236,10 +242,11 @@ theorem slice_range_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
           · obtain ⟨hs0, hs1, hs2⟩ := hse
             refine ⟨f1, g2.trans (h2.trans (k2.trans f2)), ⟨by scalar_tac, hel, ?_⟩, ⟨hs0, hs1, hs2⟩,
               ⟨by rw [f3]; exact MemoCorrect.grow k5.1 f2.2, by rw [f3]; exact k5.2⟩,
-              .seq [.opt (n1.map (fun v => .val (.node v))), .tok a1.val,
-                .opt (n2.map (fun v => .val (.node v))), c], ?_, ?_⟩
+              agree_first ?_ (by simp)⟩
             · rw [viewOf_nodes hv]
               simp [hid]
+            refine ⟨.seq [.opt (n1.map (fun v => .val (.node v))), .tok a1.val,
+              .opt (n2.map (fun v => .val (.node v))), c], ?_, ?_⟩
             · have hh := oe_lift toks src _ pos.val o1 a1 n1 hoe1 (.tok .Colon :: [.opt (.ref .expression), .opt (.seq stepItems)]) []
                 (x := .ok (.seq [.opt (n1.map (fun v => .val (.node v))), .tok a1.val,
                   .opt (n2.map (fun v => .val (.node v))), c]) e.val)
@@ -257,9 +264,35 @@ theorem slice_range_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8)
                   (by simpa [viewOf, treeView] using hid) (hoe1.1.grow hl3) (hoe2.1.grow hl3') hm3
     · rename_i hbb1
       have hk1' := kindAt_of_not_at toks s1 a1.val .Colon g1.1 (fun h => hbb1 (hb1.mpr h))
-      step*
-      obtain rfl := ‹_ = core.result.Result.Ok (none : Option (Hit tree.NodeId))›
-      exact ⟨g1, g2, trivial, trivial, ⟨g5.1, g5.2⟩,
-        oe_lift toks src _ pos.val o1 a1 n1 hoe1 _ [] (ev_tok_no _ _ .Colon _ _ a1.val hk1')⟩
+      have hmiss : Eventually (fun n => cx (specSrc src) (specToks toks) pos.val n sliceAlt0) .fail :=
+        oe_lift toks src _ pos.val o1 a1 n1 hoe1 _ [] (ev_tok_no _ _ .Colon _ _ a1.val hk1')
+      have hmono := cx_mono (specSrc src) (specToks toks) pos.val sliceAlt0
+      have hpass : ∀ q v, Spec.pythonGrammar.action (specSrc src) (specToks toks) .slice pos.val q
+          (.alt 1 (.seq [.val (.node v)])) = .node v := by
+        intro q v
+        simp [grammar_action, Spec.spineAction, Spec.sliceAction, Spec.passOn]
+      cases o1
+      case' some id =>
+        simp only []
+        step with plain_index_spec s1 pos a1 x (by have := hr.2.1; scalar_tac) as ⟨plain, hplain⟩
+        split
+        · obtain ⟨_, hp', hq'⟩ := hplain (by assumption)
+          rw [g1.1] at hp' hq'
+          cases n1 with
+          | none => exact False.elim hoe1.1
+          | some v =>
+            obtain ⟨hsa, _, hel, hse⟩ := hoe1.2
+            have hmv : Means (viewOf s1) id v := hoe1.1
+            have hid := MeansAll.lt (MeansAll.single hmv) id (List.mem_singleton_self id)
+            have hev := ev_run (named_of_plain hp' hq' hsa)
+            simp only [matched, bind_ok, WP.spec_ok]
+            refine ⟨g1, g2, ⟨hpa, hel, hid⟩, hse, g5, agree_next hmono hmiss (agree_last ?_)⟩
+            exact ⟨.seq [.val (.node v)], lift_ref_ev _ _ .named_expression [] [] _ _ _ hev
+              (eventually_const (fun _ => rfl)), ⟨v, hpass _ _, hmv⟩⟩
+      all_goals
+        refine WP.spec_mono (pass_alt toks src seeds .slice .named_expression 1 _ pos x f hpass
+          (SeedsFit.lower hfit (by decide)) he hp hf hN s1 g1 (by rw [g2.1]; exact hml) g5.1 g5.2) ?_
+        rintro ⟨r2, s2⟩ ⟨k1, k2, k3, k4, k5, k6⟩
+        exact ⟨k1, g2.trans k2, k3, k4, k5, agree_next hmono hmiss (agree_last k6)⟩
 
 end seedbed_python.parser

@@ -20,11 +20,7 @@ pub(super) fn parse_slice(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    let found = slice_range(source, state, pos, budget)?;
-    if let Some(hit) = found {
-        return Ok(Some(hit));
-    }
-    parse_named_expression(source, state, pos, budget)
+    slice_raw(source, state, pos, budget)
 }
 
 fn optional_expression(
@@ -40,10 +36,21 @@ fn optional_expression(
     }
 }
 
-fn slice_range(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn plain_index(state: &Parser, pos: usize, end: usize, budget: usize) -> bool {
+    budget > 32
+        && !at(state, pos + 1, TokenKind::ColonEqual)
+        && !at(state, end, TokenKind::ColonEqual)
+}
+
+fn slice_raw(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
     let (lower, after_lower) = optional_expression(source, state, pos, budget)?;
     if !at(state, after_lower, TokenKind::Colon) {
-        return no_match();
+        if let Some(value) = lower
+            && plain_index(state, pos, after_lower, budget)
+        {
+            return matched(value, after_lower);
+        }
+        return parse_named_expression(source, state, pos, budget);
     }
     let (upper, after_upper) = optional_expression(source, state, after_lower + 1, budget)?;
     let (step, end) = slice_step(source, state, after_upper, budget)?;

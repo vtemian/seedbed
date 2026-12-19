@@ -1171,6 +1171,13 @@ proofs in `ArgItem.lean` and `KeywordArgument.lean` use `PrimaryExpression.keywo
 to show that the expression stops just before the equals sign. Both `==` and `:=`
 keep their original parsing paths.
 
+`parse_slice` reads a possible lower bound before looking for a colon. When
+there is no colon and more than 32 units of budget remain, `plain_index`
+allows that expression to serve as the index. It checks for `:=` after the
+first token and at the end of the expression. In `NamedExpression.lean`,
+`named_of_plain` shows why these checks rule out the assignment alternative
+and satisfy the negative lookahead in `named_expression`.
+
 `strings_raw` calls `parse_string` directly for a plain `String` token unless
 another `String` or `FstringStart` follows. A lone constant needs no temporary
 list of parts. Joined strings and templates still use `strings_full`.

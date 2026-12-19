@@ -226,7 +226,8 @@ theorem slice_or_starred_total (toks : alloc.vec.Vec token.Token) (b : Usize) (s
 theorem optional_expression_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hp : pos.val ≤ toks.val.length) :
     display.optional_expression src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧
-      ∀ v, r = .Ok v → pos.val ≤ v.2.val ∧ v.2.val ≤ toks.val.length ⦄ := by
+      ∀ v, r = .Ok v → pos.val ≤ v.2.val ∧ v.2.val ≤ toks.val.length ∧
+        ∀ id, v.1 = some id → id.val < s'.arena.nodes.val.length ⦄ := by
   unfold display.optional_expression
   auto_pair
 
@@ -239,10 +240,30 @@ theorem slice_step_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : S
   auto_pair
 
 @[step]
-theorem slice_range_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
+theorem plain_index_spec (s : Parser) (pos e x : Usize) (hp : pos.val < Usize.max) :
+    display.plain_index s pos e x ⦃ b => b = true → 32 < x.val ∧
+      Spec.kindAt (specToks s.tokens) (pos.val + 1) ≠ some .ColonEqual ∧
+      Spec.kindAt (specToks s.tokens) e.val ≠ some .ColonEqual ⦄ := by
+  unfold display.plain_index
+  split
+  · step as ⟨i, hi⟩
+    step with at_kind_spec s i .ColonEqual kind_colon as ⟨b, hb⟩
+    split
+    · simp
+    · rename_i hn
+      step with at_kind_spec s e .ColonEqual kind_colon as ⟨b', hb'⟩
+      intro h
+      rw [← hi]
+      exact ⟨by scalar_tac,
+        kindAt_of_not_at _ s i.val .ColonEqual rfl (fun h' => hn (hb.mpr h')),
+        kindAt_of_not_at _ s e.val .ColonEqual rfl (fun h' => of_decide_eq_true h (hb'.mpr h'))⟩
+  · simp
+
+@[step]
+theorem slice_raw_total (toks : alloc.vec.Vec token.Token) (b : Usize) (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hD : AllD toks b) (hr : Room toks) (hp : pos.val ≤ toks.val.length) :
-    display.slice_range src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold display.slice_range
+    display.slice_raw src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
+  unfold display.slice_raw
   auto_pair
 
 @[step]

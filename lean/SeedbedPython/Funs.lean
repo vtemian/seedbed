@@ -5806,12 +5806,30 @@ def parser.expression.can_try_primary
   else ok false
 
 /-- [seedbed_python::parser::display::singleton_optional]:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 91:0-95:1 -/
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 98:0-102:1 -/
 def parser.display.singleton_optional
   (key : Option tree.NodeId) :
   Result (alloc.vec.Vec (Option tree.NodeId))
   := do
   alloc.vec.Vec.push (alloc.vec.Vec.new (Option tree.NodeId)) key
+
+/-- [seedbed_python::parser::display::plain_index]:
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 39:0-43:1 -/
+def parser.display.plain_index
+  (state : parser.Parser) (pos : Std.Usize) («end» : Std.Usize)
+  (budget : Std.Usize) :
+  Result Bool
+  := do
+  if budget > 32#usize
+  then
+    let i ← pos + 1#usize
+    let b ← parser.at state i token.TokenKind.ColonEqual
+    if b
+    then ok false
+    else
+      let b1 ← parser.at state «end» token.TokenKind.ColonEqual
+      ok (¬ b1)
+  else ok false
 
 /-- [seedbed_python::parser::argument::add_keyword_item]:
     Source: 'crates/seedbed_python/src/parser/argument.rs', lines 240:0-255:1 -/
@@ -6870,7 +6888,7 @@ def parser.comprehension.repeat_if_condition
 partial_fixpoint
 
 /-- [seedbed_python::parser::display::parse_slice]:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 16:0-28:1 -/
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 16:0-24:1 -/
 def parser.display.parse_slice
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -6881,19 +6899,7 @@ def parser.display.parse_slice
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    let (r1, state1) ← parser.display.slice_range source state pos val
-    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      match val1 with
-      | none => parser.expression.parse_named_expression source state1 pos val
-      | some _ => ok (core.result.Result.Ok val1, state1)
-    | core.ops.control_flow.ControlFlow.Break residual =>
-      let r2 ←
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-          (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
-          error.ParseError) residual
-      ok (r2, state1)
+    parser.display.slice_raw source state pos val
   | core.ops.control_flow.ControlFlow.Break residual =>
     let r1 ←
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -6903,7 +6909,7 @@ def parser.display.parse_slice
 partial_fixpoint
 
 /-- [seedbed_python::parser::display::optional_expression]:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 30:0-41:1 -/
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 26:0-37:1 -/
 def parser.display.optional_expression
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -6926,9 +6932,9 @@ def parser.display.optional_expression
     ok (r1, state1)
 partial_fixpoint
 
-/-- [seedbed_python::parser::display::slice_range]:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 43:0-52:1 -/
-def parser.display.slice_range
+/-- [seedbed_python::parser::display::slice_raw]:
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 45:0-59:1 -/
+def parser.display.slice_raw
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
   Result ((core.result.Result (Option (parser.Hit tree.NodeId))
@@ -6970,8 +6976,16 @@ def parser.display.slice_range
             (Option (parser.Hit tree.NodeId)) (core.convert.FromSame
             error.ParseError) residual
         ok (r2, state2)
-    else let r1 ← parser.no_match tree.NodeId
-         ok (r1, state1)
+    else
+      match lower with
+      | none =>
+        parser.expression.parse_named_expression source state1 pos budget
+      | some value =>
+        let b1 ← parser.display.plain_index state1 pos after_lower budget
+        if b1
+        then let r1 ← parser.matched value after_lower
+             ok (r1, state1)
+        else parser.expression.parse_named_expression source state1 pos budget
   | core.ops.control_flow.ControlFlow.Break residual =>
     let r1 ←
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -6981,7 +6995,7 @@ def parser.display.slice_range
 partial_fixpoint
 
 /-- [seedbed_python::parser::display::slice_step]:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 54:0-64:1 -/
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 61:0-71:1 -/
 def parser.display.slice_step
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -6997,7 +7011,7 @@ def parser.display.slice_step
 partial_fixpoint
 
 /-- [seedbed_python::parser::display::parse_double_starred_kvpairs]:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 66:0-85:1 -/
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 73:0-92:1 -/
 def parser.display.parse_double_starred_kvpairs
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -7057,7 +7071,7 @@ def parser.display.parse_double_starred_kvpairs
 partial_fixpoint
 
 /-- [seedbed_python::parser::display::repeat_pairs]: loop 0:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 104:4-114:5 -/
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 111:4-121:5 -/
 @[rust_loop]
 def parser.display.repeat_pairs_loop
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -7090,7 +7104,7 @@ def parser.display.repeat_pairs_loop
 partial_fixpoint
 
 /-- [seedbed_python::parser::display::repeat_pairs]:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 97:0-115:1 -/
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 104:0-122:1 -/
 @[reducible]
 def parser.display.repeat_pairs
   (source : Slice Std.U8) (state : parser.Parser) (budget : Std.Usize)
@@ -7102,7 +7116,7 @@ def parser.display.repeat_pairs
 partial_fixpoint
 
 /-- [seedbed_python::parser::display::comma_pair]:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 117:0-127:1 -/
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 124:0-134:1 -/
 def parser.display.comma_pair
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -7120,7 +7134,7 @@ def parser.display.comma_pair
 partial_fixpoint
 
 /-- [seedbed_python::parser::display::parse_double_starred_kvpair]:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 129:0-141:1 -/
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 136:0-148:1 -/
 def parser.display.parse_double_starred_kvpair
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -7153,7 +7167,7 @@ def parser.display.parse_double_starred_kvpair
 partial_fixpoint
 
 /-- [seedbed_python::parser::display::unpacked_pair]:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 143:0-157:1 -/
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 150:0-164:1 -/
 def parser.display.unpacked_pair
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -7188,7 +7202,7 @@ def parser.display.unpacked_pair
 partial_fixpoint
 
 /-- [seedbed_python::parser::display::parse_kvpair]:
-    Source: 'crates/seedbed_python/src/parser/display.rs', lines 159:0-178:1 -/
+    Source: 'crates/seedbed_python/src/parser/display.rs', lines 166:0-185:1 -/
 def parser.display.parse_kvpair
   (source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
