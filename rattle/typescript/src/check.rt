@@ -65,6 +65,7 @@ pub fn check(nodes: &[Node], size: usize) -> bool
         && eof.kind == END_OF_FILE && eof.start == size && eof.end == size && eof.first == count - 2
 }
 
+#[total]
 pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures {
         (nodes : List types.parser-Node) → result ≡ Ok nodes →

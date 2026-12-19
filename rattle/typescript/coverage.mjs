@@ -46,6 +46,7 @@ for (const path of [...files('specs', '.antt'), ...files('proofs', '.antt')]) {
   }
 }
 
+if (counts[2] || counts[3]) throw Error('Every library function must be total')
 const size = counts.reduce((a, b) => a + b, 0)
 const report = [
   '# TypeScript library contracts', '',

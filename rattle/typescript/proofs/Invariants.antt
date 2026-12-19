@@ -17,7 +17,7 @@ from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space
 from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix
 from Rattle.seedbed_typescript.crate.given use lexer-marker-given, lexer-conflict-given
 from Rattle.seedbed_typescript.crate.given use parser-context-suffix-given, parser-context-attribute_end-given
-from Rattle.seedbed_typescript.crate.given use parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
+from Rattle.seedbed_typescript.crate.given use parser-file-given, parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
 from Rattle.seedbed_typescript.crate.given use
     name-decode-given, name-escaped-given, name-word-given, name-name-given
 from Rattle.seedbed_typescript.crate.given use
@@ -187,6 +187,12 @@ parser-context-tag_name = record {
 
 abbrev pub parser-statement-parse_specifiers {𝓁} : parser-statement-parse_specifiers-given {𝓁, _}
 parser-statement-parse_specifiers = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-file {𝓁} : parser-file-given {𝓁, _}
+parser-file = record {
   loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }

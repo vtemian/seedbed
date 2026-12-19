@@ -420,11 +420,10 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn leave(&mut self)
-        ensures { self.new.depth ≡ self.old.depth - 1 }
+        requires { 0 < self.old.depth }
+        ensures { self.new.depth + 1 ≡ self.old.depth }
     {
-        if self.depth > 0 {
-            self.depth -= 1;
-        }
+        self.depth -= 1;
     }
 
     #[total]
@@ -466,7 +465,9 @@ impl<'a> Parser<'a> {
     }
 }
 
+#[total]
 fn file(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
     ensures {
         result ≡ Ok tt → tree.Framed p.new.nodes (length p.old.nodes) p.old.token.start
     }
@@ -482,6 +483,7 @@ fn file(p: &mut Parser) -> Step
     Ok(())
 }
 
+#[total]
 pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures {
         (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)

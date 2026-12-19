@@ -6,10 +6,11 @@ test oracle and the spelling and numbering data for generated tables. The
 executables do not invoke TypeScript, Node, Rust, Python or an external parser.
 
 **Verdict.** Rattle can build a fast native frontend and check useful functional
-contracts on its implementation. The experiment has **partial functional
-verification**. It has neither a complete specification of TypeScript nor the
-rule-by-rule proofs of Seedbed's Rust/Lean Python frontend. Passing the comparisons
-below does not establish language equivalence. Use trusted inputs only.
+contracts on its implementation. AnTT checks termination of the whole library,
+including the recursive parser. Functional verification is still partial.
+The full TypeScript specification and rule-by-rule correctness proofs needed
+for Rust/Lean parity remain open. Passing the comparisons below does not
+establish language equivalence. Use trusted inputs only.
 
 ## Reproduce
 
@@ -120,10 +121,27 @@ results on known examples. TSX coverage comes from fixtures.
 ## Proof scope
 
 The [per-function inventory](CONTRACTS.md) separates explicit totality from
-postconditions. Of 165 production functions, 68 have both annotations, two have
-only totality, five have only postconditions and 90 have neither. These counts
-are syntactic. The build checks the contracts against the actual Rattle bodies.
-[Invariants.antt](proofs/Invariants.antt) gives loop invariants and measures.
+postconditions. The coverage check requires `#[total]` on every production
+function in the library. Rattle checks the obligations against the bodies,
+including `parse`, `parse_checked` and both error and success paths. Some
+contracts require valid arguments. In particular every call to `leave` proves
+the depth is positive. The public entry points have no such preconditions.
+The IO drivers are outside this termination claim.
+
+[Invariants.antt](proofs/Invariants.antt) and the generated
+[recursive measures](proofs/Invariants/Termination.antt) give loop invariants
+and measures. Regenerate the latter with `node termination.mjs`. For the 71
+mutually recursive productions the measure is `14 * (256 - depth) + rank` in
+natural numbers, with subtraction truncated at zero. A successful entry
+consumes one unit of the depth budget. Other calls in the cycle must decrease
+the rank, which ranges from 0 to 13. The compiler checks every decrease.
+The contracts preserve depth on success. A failed speculative parse may
+leave a deeper state, so the lookahead paths restore their saved checkpoint.
+Repetitions require forward movement of the token offset or JSX text cursor.
+Their measures subtract the cursor from 2^64. Bounded scans instead count
+the bytes or nodes remaining. A guard failure returns an error. Termination
+alone gives no guarantee that a valid file avoids those errors.
+
 [Lib.antt](proofs/Lib.antt) includes the induction step for appending a token.
 
 | Specification | What is checked |
@@ -136,15 +154,16 @@ are syntactic. The build checks the contracts against the actual Rattle bodies.
 | [Parser contracts](src/parser.rt) | Checkpoint state and truncation, leaf and parent construction, EOF lookahead, retaining a pending lexical error on consumption, expectations, semicolon insertion and the depth-entry guard |
 | [Tree](specs/Tree.antt) | Raw parser success gives the final EOF and source-file construction. The total checker decides File, which constrains all node ranges, subtree indices, the final root and EOF positions, and local binary operand and operator layout. Every successful checked parse satisfies both properties |
 
-Four deliberately broken builds in isolated copies failed proof checking.
+Five deliberately broken builds failed proof checking in isolated workspaces.
 Advancing two bytes in the ASCII name loop broke its invariant. Giving addition
 multiplicative precedence broke the rank contract. Accepting any nonempty tree
 in place of `check` broke `parse_checked`. Emitting a block at the root broke
-`file`'s return contract.
+`file`'s return contract. Giving `parse_type` the same rank as `type_expression`
+failed the decrease obligation for that call.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
-of the mutually recursive productions, a parser termination proof, equivalence
+of the full semantics of recursive productions, equivalence
 of acceptance and rejection, and general correctness of contextual rescans,
 diagnostics and tree construction. Structural checks alone permit trees that
 could never arise from the source. Rattle's compiler verdicts apply within its

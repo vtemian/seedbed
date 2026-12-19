@@ -7,9 +7,9 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 153 |
+| Total with postcondition | 156 |
 | Total only | 10 |
-| Postcondition only | 3 |
+| Postcondition only | 0 |
 | Neither | 0 |
 | All | 166 |
 
@@ -19,9 +19,7 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 ## [src/check.rt](src/check.rt)
 
-**Total with postcondition** — `binary_operator`, `binary`, `spans`, `check`
-
-**Postcondition only** — `parse_checked`
+**Total with postcondition** — `binary_operator`, `binary`, `spans`, `check`, `parse_checked`
 
 ## [src/kind.rt](src/kind.rt)
 
@@ -45,9 +43,7 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 ## [src/parser.rt](src/parser.rt)
 
-**Total with postcondition** — `is_name`, `single_line`, `significant`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `rescan_template`, `progress`, `split_less`
-
-**Postcondition only** — `file`, `parse`
+**Total with postcondition** — `is_name`, `single_line`, `significant`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `rescan_template`, `progress`, `split_less`, `file`, `parse`
 
 ## [src/parser/context.rt](src/parser/context.rt)
 
