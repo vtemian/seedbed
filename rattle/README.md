@@ -119,3 +119,34 @@ The existing Lean theorems apply to the Rust reference. A successful Rattle
 build checks the contracts written here. It does not transfer the reference's
 whole-file correctness proofs. Keep running `make check` at the repository root
 for the reference.
+
+## Checking the Lean reference in AnTT
+
+`tools/port_proofs.py` exports elaborated Lean terms after `make verify`.
+The second step generates AnTT source and checks it with both standalone
+kernels. It can run on a different host with a copy of the dump directory,
+the same Rattle revision as above, Python 3.14 and Cargo. Use fresh directories
+for each dump and result. Run these commands from the repository root.
+
+```sh
+(cd .tools/rattle/antt && cargo build --locked --release -p antt -p antt-core)
+python3.14 tools/port_proofs.py dump .tools/token-proofs \
+    --theorem seedbed_python.checkpass.check_tokens_correct
+python3.14 tools/port_proofs.py check .tools/token-proofs .tools/token-result
+```
+
+Repeat `--theorem` for several statements, or use repeated `--module` options
+such as `--module Proofs.Cursor --module Proofs.Lexical.LineBlanks`. Omit both
+to request all of `Proofs` and `Spec`. Supply `--rattle PATH` before the command
+for another checkout. The full translation currently fails on recursive
+fields such as `List (Peg R)`. A missing requested proof fails the check.
+See `out/fail.tsv` for translation failures and `left-out.tsv` for exclusions
+during checking. The generated library is in `tree/src`. A successful named
+run writes the checked statements and their assumptions to `statements`.
+
+The translator inserts explicit casts for Aeneas's signed integer bounds.
+`reference/Memo.lean` supplies case proofs for two generated equations at
+the 32-bit memo sentinels. Both proofs use the original statements.
+This translation uses upstream's classical assumptions, including excluded
+middle and choice. It proves properties of the Aeneas model of the Rust
+code. The Rattle library does not import it or enable those assumptions.

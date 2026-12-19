@@ -1,0 +1,190 @@
+import argparse
+import hashlib
+import json
+import os
+import resource
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LEAN = ROOT / "lean"
+INPUTS = ("lean.dump", "overrides.dump", "memo.dump", "roots.txt")
+PREFIXES = ("Proofs", "Spec")
+
+
+def digest(path):
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def modules():
+    for prefix in PREFIXES:
+        for path in sorted((LEAN / prefix).rglob("*.lean")):
+            yield ".".join(path.relative_to(LEAN).with_suffix("").parts)
+
+
+def selection(args):
+    available = list(modules())
+    if not available:
+        raise SystemExit("no Seedbed Lean modules found")
+    if args.module:
+        for name in args.module:
+            if name not in available:
+                raise SystemExit(f"unknown Seedbed module {name}")
+        return [s for name in args.module for s in ("-m", name)]
+    options = [s for name in available for s in ("-i", name)]
+    if args.theorem:
+        return options + [s for name in args.theorem for s in ("-r", name)]
+    return options + [s for name in PREFIXES for s in ("-p", name)]
+
+
+def lean_env(build):
+    prefix = subprocess.check_output(["lean", "--print-prefix"], cwd=LEAN, text=True).strip()
+    paths = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=LEAN, text=True)
+    return dict(
+        os.environ,
+        LEAN_SYSROOT=prefix,
+        LEAN_PATH=f"{build}:{paths.strip()}",
+        LEAN_STACK_SIZE_KB="300000",
+    )
+
+
+def export_terms(tools, folder, options):
+    translator = tools / "translate"
+    with tempfile.TemporaryDirectory() as tmp:
+        build = Path(tmp)
+        env = lean_env(build)
+        lean = Path(env["LEAN_SYSROOT"]) / "bin/lean"
+        source = translator / "lean"
+        program = build / "dump"
+        c = build / "Dump.c"
+        subprocess.run([lean, "-c", c, "Dump.lean"], cwd=source, env=env, check=True)
+        subprocess.run(
+            [f"{lean}c", "-O2", "-o", program, c, "dump.c"], cwd=source, env=env, check=True
+        )
+        base = shutil.copytree(translator / "base", build / "base")
+        subprocess.run(
+            [lean, "-o", build / "TrOv.olean", "TrOv.lean"], cwd=base, env=env, check=True
+        )
+        subprocess.run([program, folder / "overrides.dump", "-a", "TrOv"], env=env, check=True)
+        reference = ROOT / "rattle/reference"
+        subprocess.run(
+            [lean, "-o", build / "Memo.olean", "Memo.lean"], cwd=reference, env=env, check=True
+        )
+        subprocess.run([program, folder / "memo.dump", "-a", "Memo"], env=env, check=True)
+        for prefix in PREFIXES:
+            options.extend(["-k", prefix])
+        subprocess.run(
+            [program, folder / "lean.dump", *options, "-l", folder / "roots.txt"],
+            cwd=LEAN,
+            env=env,
+            check=True,
+        )
+
+
+def export_proofs(args, tools, options):
+    folder = args.folder.resolve()
+    export_terms(tools, folder, options)
+    if not (folder / "roots.txt").stat().st_size:
+        raise SystemExit("no declarations from Proofs or Spec")
+    manifest = {
+        "modules": args.module,
+        "theorems": args.theorem,
+        "lean": (LEAN / "lean-toolchain").read_text().strip(),
+        "sha256": {name: digest(folder / name) for name in INPUTS},
+    }
+    (folder / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+
+
+def dump(args, tools):
+    options = selection(args)
+    args.folder.mkdir(parents=True)
+    subprocess.run(["make", "verify"], cwd=ROOT, check=True)
+    export_proofs(args, tools, options)
+
+
+def translator_for(tools, work):
+    source = shutil.copytree(
+        tools / "translate", work / "translate", ignore=shutil.ignore_patterns("target")
+    )
+    with (source / "base/REPAIR.txt").open("a") as repairs:
+        name = "Aeneas.Std.IScalar.hBounds"
+        print(f"\n{name}", file=repairs)
+        for i in range(5, 9):
+            print(f"_private.Aeneas.Std.Scalar.Core.0.{name}._proof_1_{i}", file=repairs)
+    subprocess.run(
+        ["cargo", "build", "--release", "--locked", "--offline", "--target-dir", work / "target"],
+        cwd=source,
+        check=True,
+    )
+    return work / "target/release/tr", source / "base"
+
+
+def check(args, tools):
+    folder = args.folder.resolve()
+    manifest = json.loads((folder / "manifest.json").read_text())
+    if manifest["sha256"] != {name: digest(folder / name) for name in INPUTS}:
+        raise SystemExit("proof dump changed since extraction")
+    if not (folder / "roots.txt").stat().st_size:
+        raise SystemExit("no declarations from Proofs or Spec")
+    names = manifest["theorems"]
+    scope = names or manifest["modules"] or list(PREFIXES)
+    print("Checking the Rust reference in AnTT for", *scope, flush=True)
+    work = args.output.resolve()
+    work.mkdir(parents=True)
+    antt = tools.parents[1]
+    jobs = os.environ.get("JOBS", "4")
+    overrides = os.pathsep.join(str(folder / name) for name in ("overrides.dump", "memo.dump"))
+    env = dict(
+        os.environ,
+        PATH=f"{antt}/target/release:{os.environ['PATH']}",
+        TR_THREADS=jobs,
+        TR_OV=overrides,
+        JOBS=jobs,
+    )
+    env.pop("TR_SIGS", None)
+    shutil.copyfile(folder / "manifest.json", work / "manifest.json")
+    translator, base = translator_for(tools, work)
+    shutil.copytree(base, work / "base")
+    (work / "out").mkdir()
+    subprocess.run(
+        [translator, "run", folder / "lean.dump", work / "out", work / "base", *names],
+        env=env,
+        check=True,
+    )
+    subprocess.run(
+        [sys.executable, tools / "check.py", work, antt, *(names or ["--all"])], env=env, check=True
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Translate Seedbed's Lean reference proofs to AnTT."
+    )
+    parser.add_argument("--rattle", type=Path, default=ROOT / ".tools/rattle")
+    commands = parser.add_subparsers(required=True)
+    export = commands.add_parser("dump", help="verify Lean and export the selected proof terms")
+    export.set_defaults(run=dump)
+    export.add_argument("folder", type=Path)
+    scope = export.add_mutually_exclusive_group()
+    scope.add_argument("--module", action="append", default=[])
+    scope.add_argument("--theorem", action="append", default=[])
+    verify = commands.add_parser("check", help="translate the dump and check both AnTT kernels")
+    verify.set_defaults(run=check)
+    verify.add_argument("folder", type=Path)
+    verify.add_argument("output", type=Path)
+    args = parser.parse_args()
+    if sys.platform == "linux":
+        hard = resource.getrlimit(resource.RLIMIT_STACK)[1]
+        resource.setrlimit(resource.RLIMIT_STACK, (hard, hard))
+    try:
+        args.run(args, args.rattle.resolve() / "antt/mathlib/tools")
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(error.returncode) from error
+
+
+if __name__ == "__main__":
+    main()
