@@ -1,6 +1,7 @@
 use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Binary as binary };
@@ -80,6 +81,8 @@ pub(super) fn parse_expr(p: &mut Parser) -> Step
 
 #[total]
 fn contextual_operand(p: &mut Parser) -> bool
+    ensures prediction { predict.Operand p.old result }
+    ensures state { p.new ≡ p.old }
     ensures form { grammar.mark p.new ≡ grammar.mark p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }

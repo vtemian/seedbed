@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use
+    Bool, true, false, List, ℕ, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.Grammar use Skip
+
+pub data Steps (s : List ℕ) (first : Token) : ℕ → Token → Type 0 where
+    here : Steps s first 0 first
+    next : {n : ℕ} {a b : Token} {line : Bool} →
+        Steps s first n a → Look s a.end b line → Steps s first (n + 1) b
+
+abbrev pub Nth : Parser → ℕ → ℕ → Type 0
+Nth p n k = (t : Token) × Steps p.source.now p.token n t × t.kind ≡ k
+
+abbrev pub Name : ℕ → Type 0
+Name k = (k ≡ 80) ⊎ (83 ≤ k × k ≤ 166)
+
+abbrev pub Operand : Parser → Bool → Type 0
+Operand a result =
+    (q : Parser) × Skip a q ×
+    ((result ≡ true) ↔ (q.line ≡ false × (Name q.token.kind ⊎ (9 ≤ q.token.kind × q.token.kind ≤ 11))))
+
+abbrev pub Follows : ℕ → ℕ → Type 0
+Follows k t =
+    (k ≡ 134 → t ≡ 100) ×
+    (k ≡ 128 → t ≡ 86) ×
+    (k ≡ 144 → Name t ⊎ (t ≡ 11)) ×
+    (k ≡ 162 → t ≡ 19) ×
+    (k ≡ 120 → Name t ⊎ (t ≡ 19)) ×
+    (¬ (k ≡ 134) → ¬ (k ≡ 128) → ¬ (k ≡ 144) → ¬ (k ≡ 162) → ¬ (k ≡ 120) → Name t)
+
+abbrev pub Declaration : Parser → Bool → Type 0
+Declaration a result =
+    (q : Parser) × Skip a q ×
+    ((result ≡ true) ↔ (q.line ≡ false × Follows a.token.kind q.token.kind))
+
+abbrev pub AfterAwait : Parser → Parser → Type 0
+AfterAwait a q =
+    (a.token.kind ≡ 135 × Skip a q) ⊎ (a.token.kind ≡ 160 × q ≡ a)
+
+abbrev pub Binding : Parser → Bool → Type 0
+Binding p answer =
+    let k = p.token.kind in
+    let need = p.line ≡ false × k ≡ 165 × p.no_in ≡ true in
+    (need → (next : ℕ) × Nth p 1 next × ((answer ≡ true) ↔ (next ≡ 64))) ×
+    (¬ need → ((answer ≡ true) ↔ (p.line ≡ false × ((k ≡ 19) ⊎ Name k))))
+
+pub data Variables (a : Parser) : Bool → Type 0 where
+    lexical : {k : ℕ} {answer : Bool} → a.token.kind ≡ 121 → Nth a 1 k →
+        ((answer ≡ true) ↔ (Name k ⊎ (k ≡ 19) ⊎ (k ≡ 23))) → Variables a answer
+    ordinary : {answer : Bool} → ¬ (a.token.kind ≡ 121) → ¬ (a.token.kind ≡ 135) →
+        ¬ (a.token.kind ≡ 160) → ((answer ≡ true) ↔ ((a.token.kind ≡ 87) ⊎ (a.token.kind ≡ 115))) →
+        Variables a answer
+    absent : {q : Parser} {answer : Bool} → AfterAwait a q →
+        ((a.token.kind ≡ 135 × q.line ≡ true) ⊎ ¬ (q.token.kind ≡ 160)) → answer ≡ false → Variables a answer
+    resource : {q p : Parser} {answer : Bool} → AfterAwait a q →
+        (a.token.kind ≡ 135 → q.line ≡ false) → q.token.kind ≡ 160 → Skip q p →
+        Binding p answer → Variables a answer

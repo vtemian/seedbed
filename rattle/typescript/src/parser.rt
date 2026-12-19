@@ -24,6 +24,7 @@ ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
 
@@ -219,6 +220,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn nth(&self, n: usize) -> usize
+        ensures trace { predict.Nth self.now n result }
         ensures { n ≡ 0 → result ≡ self.now.token.kind }
         ensures eof { self.now.token.kind ≡ 1 → length self.now.source.now ≤ self.now.token.end → result ≡ 1 }
     {

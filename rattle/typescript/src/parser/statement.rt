@@ -1,6 +1,7 @@
 use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
@@ -68,6 +69,7 @@ pub(super) fn parse_statement(p: &mut Parser) -> Step
 
 #[total]
 fn starts_declaration(p: &mut Parser) -> bool
+    ensures prediction { predict.Declaration p.old result }
     ensures frame { grammar.Frame p.old p.new }
     ensures state { p.new ≡ p.old }
     ensures depth { p.new.depth ≡ p.old.depth }
@@ -110,12 +112,14 @@ pub(super) fn parse_block(p: &mut Parser) -> Step
 
 #[total]
 fn starts_variables(p: &mut Parser) -> bool
+    ensures prediction { predict.Variables p.old result }
     ensures frame { grammar.Frame p.old p.new }
     ensures state { p.new ≡ p.old }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     if p.at(LET_KW) {
-        return is_name(p.nth(1)) || matches!(p.nth(1), OPEN_BRACE | OPEN_BRACKET);
+        let next = p.nth(1);
+        return is_name(next) || matches!(next, OPEN_BRACE | OPEN_BRACKET);
     }
     if !matches!(p.kind(), AWAIT_KW | USING_KW) {
         return matches!(p.kind(), CONST_KW | VAR_KW);

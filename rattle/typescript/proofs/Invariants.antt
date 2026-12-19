@@ -13,6 +13,7 @@ from Rattle.seedbed_typescript.crate.given use check-spans-given
 from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix
 from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix
 from Rattle.seedbed_typescript.specs.Grammar use Frame
+from Rattle.seedbed_typescript.specs.Prediction use Steps
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Identifier use Search
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
@@ -154,7 +155,8 @@ abbrev pub parser-impl-Parser-a-nth {𝓁} : parser-impl-Parser-a-nth-given {�
 parser-impl-Parser-a-nth = record {
   loop-count = λ now. now.count ≤ now.n × (now.count ≡ 0 → now.token ≡ now.args.self.now.token) ×
       (now.args.self.now.token.kind ≡ 1 → length now.args.self.now.source.now ≤ now.args.self.now.token.end →
-       now.token.kind ≡ 1 × length now.args.self.now.source.now ≤ now.token.end);
+       now.token.kind ≡ 1 × length now.args.self.now.source.now ≤ now.token.end) ×
+      Steps now.args.self.now.source.now now.args.self.now.token now.count now.token;
   loop-count-measure = λ now. now.n - now.count;
 }
 

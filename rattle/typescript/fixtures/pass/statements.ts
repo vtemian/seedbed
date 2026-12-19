@@ -33,3 +33,8 @@ function done() {
     return
     next()
 }
+let [left, right] = values
+let {key} = record
+let.value
+for (using of = open(); ready;) break
+for (using of values) consume(using)
