@@ -31,6 +31,13 @@ inductive error.LexError where
 | UnterminatedRegex : Std.Usize → error.LexError
 | LeadingZero : Std.Usize → error.LexError
 
+/-- [seedbed_typescript::error::ParseError]
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 11:0-13:1
+    Visibility: public -/
+@[discriminant isize]
+inductive error.ParseError where
+| TooLarge : error.ParseError
+
 /-- [seedbed_typescript::scanner::run::Run]
     Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-13:1 -/
 @[discriminant isize]
@@ -128,5 +135,89 @@ structure token.Token where
   span : text.Span
   leading : alloc.vec.Vec token.Trivia
   goal : token.Goal
+
+/-- [seedbed_typescript::tree::NodeId]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 8:0-8:25
+    Visibility: public -/
+@[reducible]
+def tree.NodeId := Std.Usize
+
+/-- [seedbed_typescript::tree::Items]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 10:0-14:1
+    Visibility: public -/
+structure tree.Items where
+  span : text.Span
+  values : alloc.vec.Vec tree.NodeId
+  trailing_comma : Bool
+
+/-- [seedbed_typescript::tree::NodeKind]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 16:0-98:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.NodeKind where
+| Identifier : tree.NodeKind
+| NumberKeyword : tree.NodeKind
+| TypeReference : tree.NodeId → Option tree.Items → tree.NodeKind
+| TypeParameter : tree.NodeId → tree.NodeKind
+| Parameter : tree.NodeId → Option tree.NodeId → tree.NodeKind
+| NumericLiteral : tree.NodeKind
+| RegularExpressionLiteral : tree.NodeKind
+| ParenthesizedExpression : tree.NodeId → tree.NodeKind
+| SlashToken : tree.NodeKind
+| GreaterThanGreaterThanToken : tree.NodeKind
+| EqualsGreaterThanToken : tree.NodeKind
+| BinaryExpression :
+  tree.NodeId →
+  tree.NodeId →
+  tree.NodeId →
+  tree.NodeKind
+| PropertyAccessExpression : tree.NodeId → tree.NodeId → tree.NodeKind
+| CallExpression :
+  tree.NodeId →
+  Option tree.Items →
+  tree.Items →
+  tree.NodeKind
+| ArrowFunction :
+  tree.Items →
+  tree.Items →
+  tree.NodeId →
+  tree.NodeId →
+  tree.NodeKind
+| JsxSelfClosingElement :
+  tree.NodeId →
+  Option tree.Items →
+  tree.NodeId →
+  tree.NodeKind
+| JsxAttributes : tree.Items → tree.NodeKind
+| JsxAttribute : tree.NodeId → tree.NodeId → tree.NodeKind
+| JsxExpression : tree.NodeId → tree.NodeKind
+| SourceFile : tree.Items → tree.NodeId → tree.NodeKind
+| EndOfFileToken : tree.NodeKind
+| VariableStatement : tree.NodeId → tree.NodeKind
+| VariableDeclarationList : token.TokenKind → tree.Items → tree.NodeKind
+| VariableDeclaration :
+  tree.NodeId →
+  Option tree.NodeId →
+  tree.NodeId →
+  tree.NodeKind
+| ExpressionStatement : tree.NodeId → tree.NodeKind
+| IfStatement :
+  tree.NodeId →
+  tree.NodeId →
+  Option tree.NodeId →
+  tree.NodeKind
+
+/-- [seedbed_typescript::tree::Node]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 100:0-103:1
+    Visibility: public -/
+structure tree.Node where
+  span : text.Span
+  kind : tree.NodeKind
+
+/-- [seedbed_typescript::tree::Arena]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 105:0-107:1
+    Visibility: public -/
+structure tree.Arena where
+  nodes : alloc.vec.Vec tree.Node
 
 end seedbed_typescript

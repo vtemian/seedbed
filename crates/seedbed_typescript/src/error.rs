@@ -6,3 +6,8 @@ pub enum LexError {
     UnterminatedRegex { offset: usize },
     LeadingZero { offset: usize },
 }
+
+#[derive(Clone, Copy)]
+pub enum ParseError {
+    TooLarge,
+}

@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Lexical.Scan
 import Proofs.TypeScript.Obligations
+import Proofs.TypeScript.Parser.Arena
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -28,6 +29,20 @@ theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token
     scanner.scan src pos goal mode ⦃ r =>
       specScan r = Spec.TypeScript.Initial.scan (specSource src) pos.val (specGoal goal) (specMode mode) ⦄ :=
   @scanner.scan_correct
+
+theorem coverage.arena_empty : tree.Arena.empty ⦃ a => a.nodes.val = [] ⦄ :=
+  tree.Arena.arena_empty_spec
+
+theorem coverage.arena_push : ∀ (a : tree.Arena) (n : tree.Node) (_ : U32.max < Usize.max),
+    tree.Arena.push a n ⦃ r a' =>
+      (r = .Err .TooLarge ∧ a' = a ∧ U32.max < a.nodes.val.length) ∨
+      ∃ id, r = .Ok id ∧ id.val = a.nodes.val.length ∧ id.val ≤ U32.max ∧
+        a'.nodes.val = a.nodes.val ++ [n] ⦄ :=
+  @tree.Arena.arena_push_spec
+
+theorem coverage.arena_node : ∀ (a : tree.Arena) (id : tree.NodeId),
+    tree.Arena.node a id ⦃ r => r = a.nodes.val[id.val]? ⦄ :=
+  @tree.Arena.arena_node_spec
 
 open Lean in
 run_cmd do

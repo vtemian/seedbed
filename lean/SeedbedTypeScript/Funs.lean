@@ -42,6 +42,29 @@ def error.LexError.Insts.CoreMarkerCopy : core.marker.Copy error.LexError := {
   cloneInst := error.LexError.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::error::{impl core::clone::Clone for seedbed_typescript::error::ParseError}::clone]:
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 10:9-10:14
+    Visibility: public -/
+def error.ParseError.Insts.CoreCloneClone.clone
+  (self : error.ParseError) : Result error.ParseError := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::error::{impl core::clone::Clone for seedbed_typescript::error::ParseError}]
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 10:9-10:14 -/
+@[reducible]
+def error.ParseError.Insts.CoreCloneClone : core.clone.Clone error.ParseError
+  := {
+  clone := error.ParseError.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::error::{impl core::marker::Copy for seedbed_typescript::error::ParseError}]
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 10:16-10:20 -/
+@[reducible]
+def error.ParseError.Insts.CoreMarkerCopy : core.marker.Copy error.ParseError
+  := {
+  cloneInst := error.ParseError.Insts.CoreCloneClone
+}
+
 /-- [seedbed_typescript::scanner::run::{impl core::clone::Clone for seedbed_typescript::scanner::run::Run}::clone]:
     Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 4:9-4:14
     Visibility: public -/
@@ -759,5 +782,62 @@ def token.TokenKind.Insts.CoreMarkerCopy : core.marker.Copy token.TokenKind
   := {
   cloneInst := token.TokenKind.Insts.CoreCloneClone
 }
+
+/-- [seedbed_typescript::tree::{impl core::clone::Clone for seedbed_typescript::tree::NodeId}::clone]:
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 7:9-7:14
+    Visibility: public -/
+def tree.NodeId.Insts.CoreCloneClone.clone
+  (self : tree.NodeId) : Result tree.NodeId := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::tree::{impl core::clone::Clone for seedbed_typescript::tree::NodeId}]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 7:9-7:14 -/
+@[reducible]
+def tree.NodeId.Insts.CoreCloneClone : core.clone.Clone tree.NodeId := {
+  clone := tree.NodeId.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::tree::{impl core::marker::Copy for seedbed_typescript::tree::NodeId}]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 7:16-7:20 -/
+@[reducible]
+def tree.NodeId.Insts.CoreMarkerCopy : core.marker.Copy tree.NodeId := {
+  cloneInst := tree.NodeId.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::empty]:
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 111:4-113:5
+    Visibility: public -/
+def tree.Arena.empty : Result tree.Arena := do
+  ok { nodes := (alloc.vec.Vec.new tree.Node) }
+
+/-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::push]:
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 115:4-122:5
+    Visibility: public -/
+def tree.Arena.push
+  (self : tree.Arena) (node : tree.Node) :
+  Result ((core.result.Result tree.NodeId error.ParseError) × tree.Arena)
+  := do
+  let index := alloc.vec.Vec.len self.nodes
+  let r ← core.convert.num.ptr_try_from_impls.TryFromU32Usize.try_from index
+  match r with
+  | core.result.Result.Ok _ =>
+    let v ← alloc.vec.Vec.push self.nodes node
+    ok (core.result.Result.Ok index, { nodes := v })
+  | core.result.Result.Err _ =>
+    ok (core.result.Result.Err error.ParseError.TooLarge, self)
+
+/-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::node]:
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 125:4-131:5
+    Visibility: public -/
+def tree.Arena.node
+  (self : tree.Arena) (id : tree.NodeId) : Result (Option tree.Node) := do
+  let i := alloc.vec.Vec.len self.nodes
+  if id < i
+  then
+    let n ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice tree.Node)
+        self.nodes id
+    ok (some n)
+  else ok none
 
 end seedbed_typescript
