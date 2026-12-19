@@ -127,10 +127,12 @@ fn module(p: &mut Parser, mark: Mark) -> Step {
 }
 
 fn decorator(p: &mut Parser) -> Step {
+    p.enter()?;
     let mark = p.mark();
     p.bump();
     parse_left(p)?;
     p.finish(mark, DECORATOR);
+    p.leave();
     Ok(())
 }
 

@@ -516,6 +516,23 @@ mod tests {
     }
 
     #[test]
+    fn recursive_decorators_consume_depth() {
+        let mut nested = Vec::new();
+        let mut adjacent = Vec::new();
+        while nested.len() < 600 {
+            nested.push(b'@');
+            nested.push(b'{');
+            adjacent.push(b'@');
+            adjacent.push(b'd');
+            adjacent.push(b' ');
+        }
+        nested.push(b'x');
+        adjacent.extend_from_slice(b"class C {}");
+        assert!(matches!(parse(&nested, false), Err(e) if e.code == 2321));
+        assert!(parse(&adjacent, false).is_ok());
+    }
+
+    #[test]
     fn depth_budget() {
         let mut input = Vec::new();
         while input.len() < 500 {
