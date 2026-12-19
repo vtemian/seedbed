@@ -5,7 +5,9 @@ MODULES = [f"Spec.{name}" for name in SPECS] + ["Proofs.Grammar"]
 PARSER = (
     "SeedPos MemoRow MemoRead MemoLayout MemoExtra MemoWrite Basic Helpers Bridge Pass Step "
     "Memo FirstRound Factor Assign StopGrowth Grow Binary BinaryRound Chain Memoised "
-    "BinaryLoop FastBinary Sum Term Shift Bitwise AssignmentBoundary ExprStart"
+    "BinaryLoop FastBinary Sum Term Shift Bitwise AssignmentBoundary ExprStart DelCtx "
+    "Prefix Inversion Power Cond Lookahead Ahead TokenAlt AtomActions AtomProds Atom "
+    "PrimaryExpression Expression ListContent Repeat BoolOp StarExpressions Gather Gather2 Gather3 Gather4"
 ).split()
 MODULES.extend(f"Proofs.Parser.{name}" for name in PARSER)
 
@@ -13,7 +15,7 @@ MODULES.extend(f"Proofs.Parser.{name}" for name in PARSER)
 def list_code(name, param, item, pack="x", unpack="x"):
     implicit = f" {{{param}}}" if param else ""
     target = f"({name} {param})" if param else name
-    return f"""@[match_pattern] def {name}.ofList{implicit} : List {item} → {target}
+    return f"""@[match_pattern] abbrev {name}.ofList{implicit} : List {item} → {target}
   | [] => .nil
   | x :: xs => .cons {pack} (ofList xs)
 
@@ -32,6 +34,14 @@ def {name}.toList{implicit} : {target} → List {item}
   | .cons x rest => by simp [toList, ofList, encode_decode rest]
 termination_by structural xs
 
+@[simp] theorem {name}.ofList.injEq{implicit} (xs ys : List {item}) :
+    (ofList xs = ofList ys) = (xs = ys) := by
+  apply propext
+  constructor
+  · intro h
+    simpa using congrArg toList h
+  · exact congrArg ofList
+
 instance{implicit} : Coe {target} (List {item}) := ⟨{name}.toList⟩
 """
 
@@ -39,7 +49,7 @@ instance{implicit} : Coe {target} (List {item}) := ⟨{name}.toList⟩
 def option_code(name, param, item):
     implicit = f" {{{param}}}" if param else ""
     target = f"({name} {param})" if param else name
-    return f"""@[match_pattern] def {name}.ofOption{implicit} : Option {item} → {target}
+    return f"""@[match_pattern] abbrev {name}.ofOption{implicit} : Option {item} → {target}
   | Option.none => .none
   | Option.some x => .some x
 
@@ -93,6 +103,8 @@ def specialize(source, name, param):
     head, *rows = source[start:stop].split("\n  | ")
     nested = list(nested_types(name, param))
     headers, helpers = nested_code(name, param, nested)
+    if name == "Peg":
+        helpers.append("instance {R} : Coe (List (Peg R)) (PegList R) := ⟨PegList.ofList⟩\n")
     args = f" {param}" if param else ""
     types = {original: suffix for original, suffix, _ in nested}
     types[name + args] = ""
@@ -117,10 +129,20 @@ def specialize(source, name, param):
             convert = "ofOption" if kind == "Opt" else "ofList"
             terms.append(f"({name}{kind}.{convert} {variable})" if kind else variable)
         implicit = f" {{{param}}}" if param else ""
+        keyword = "def" if name == "Peg" else "abbrev"
         helpers.append(
-            f"@[match_pattern] def {name}.{case}{implicit} {params} :=\n"
+            f"@[match_pattern] {keyword} {name}.{case}{implicit} {params} :=\n"
             f"  {name}.{raw} {' '.join(terms)}\n"
         )
+        if name == "PTree" and case in ("seq", "list"):
+            helpers.append(f"""theorem PTree.{case}.injEq {{V}} (xs ys : List (PTree V)) :
+    (PTree.{case} xs = PTree.{case} ys) = (xs = ys) := by
+  apply propext
+  constructor
+  · intro h
+    exact Eq.mp (PTreeList.ofList.injEq xs ys) (PTree.{raw}.inj h)
+  · exact congrArg PTree.{case}
+""")
     data = "\n\n".join(["mutual", "\n  | ".join([head, *fields]), *headers, "end"])
     families = [(name + args, "", constructors)]
     for original, suffix, cases in nested:
@@ -224,16 +246,20 @@ def parser_proof(lean, name):
         return peg_analysis(source)
     if name == "SeedPos":
         return peg_cases(source)
-    if name in ("Pass", "Factor", "Assign"):
-        action = "Spec.passAction," if name == "Pass" else "Spec.ruleRes,"
-        return source.replace(action, action + " Spec.PTree.seq, Spec.PTreeList.ofList,")
     if name == "Binary":
-        call = "Spec.execChoice src toks call seeds"
-        for arg in ("(a :: rest)", "rest", "(alts ++ [last])"):
-            source = source.replace(f"{call} {arg} ", f"{call} (Spec.PegList.ofList {arg}) ")
-        return source.replace(
-            "hbody, Spec.exec, execChoice_chain",
-            "hbody, Spec.Peg.choice, Spec.exec, execChoice_chain",
+        return (
+            source.replace("rest : List (Spec.Peg R)", "rest : Spec.PegList R")
+            .replace("seeds (a :: rest)", "seeds (.cons a rest)")
+            .replace("hbody, Spec.exec, execChoice_chain",
+                     "hbody, Spec.Peg.choice, Spec.exec, execChoice_chain")
+        )
+    if name == "Ahead":
+        return source.replace("call seeds [] i p", "call seeds .nil i p")
+    if name == "Gather":
+        return (
+            source.replace("| .ok (.list a) q =>", "| .ok (.rawList a) q =>")
+            .replace("pre ++ a.map gUnwrap", "pre ++ a.toList.map gUnwrap")
+            .replace("rw [this, hn n kk hn' hk]\n  rfl", "rw [this, hn n kk hn' hk]\n  simp [gList]")
         )
     return source
 

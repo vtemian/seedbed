@@ -194,11 +194,11 @@ checks the specialized definitions and lemmas.
 
 The parser proofs cover grammar progress, fuel sufficiency, memoization,
 the interpretation of arena nodes, assignment boundaries, tokens that
-cannot start expressions and agreement of the Rust model's
-`parse_pass_stmt` with the specialized grammar. The step theorems for
-`factor`, `assignment_expression`, `term`, `sum`, `shift_expr` and the three
-bitwise rules assume specifications for the subrules they call. The module
-list is in `tools/port_grammar.py`. The round trips establish data
+cannot start expressions and agreement of the Rust model's `parse_pass_stmt`
+with the specialized grammar. The expression proofs include conditional
+expressions, atoms, lookahead and comma-separated lists. Step theorems
+assume specifications for the subrules they call. The module list is in
+`tools/port_grammar.py`. The round trips establish data
 preservation. Agreement of the two evaluators, the remaining parser rules
 and whole-file correctness for the specialized grammar remain open.
 
