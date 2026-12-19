@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
 #[total]
@@ -245,6 +246,7 @@ pub(super) fn method_kind(p: &mut Parser, default: usize) -> usize
 
 #[total]
 fn literal_property(p: &mut Parser) -> Step
+    ensures transition { grammar.Property p.old p.new result }
     ensures depth { p.new.depth ≡ p.old.depth }
     ensures {
         let t = p.old.token in

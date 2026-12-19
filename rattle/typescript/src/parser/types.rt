@@ -1,5 +1,7 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -684,6 +686,7 @@ fn parse_member(p: &mut Parser) -> Step
 
 #[total]
 fn member_end(p: &mut Parser, mark: Mark, kind: usize) -> Step
+    ensures transition { grammar.MemberEnd mark kind p.old p.new result }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     if !p.eat(COMMA) {

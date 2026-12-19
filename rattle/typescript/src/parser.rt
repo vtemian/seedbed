@@ -22,6 +22,7 @@ use types::*;
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
+ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 
 #[derive(Clone, Copy)]
 pub struct Node {
@@ -169,6 +170,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn mark(&self) -> Mark
+        ensures transition { result ≡ grammar.mark self.now }
         ensures { result.start ≡ self.now.token.start × result.first ≡ length self.now.nodes }
     {
         Mark {
@@ -179,6 +181,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn finish(&mut self, mark: Mark, kind: usize)
+        ensures transition { self.new ≡ grammar.close mark kind self.old }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             self.new.nodes ≡ self.old.nodes ++
@@ -224,6 +227,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn reset(&mut self, i: usize)
+        ensures transition { self.new ≡ record self.old { token = self.new.token; line = self.new.line; end = i } }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             self.new.end ≡ i × stream.Significant (length self.old.source.now) i self.new.token ×
@@ -239,6 +243,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn bump(&mut self)
+        ensures transition { grammar.Skip self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             self.new.end ≡ self.old.token.end × self.new.nodes ≡ self.old.nodes ×
@@ -264,6 +269,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn eat(&mut self, kind: usize) -> bool
+        ensures transition { result ≡ true → grammar.Skip self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             result ≡ eqb self.old.token.kind kind ×
@@ -280,6 +286,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn fail(&self, code: usize) -> Diagnostic
+        ensures transition { result ≡ grammar.issue self.now.token code }
         ensures {
             result.code ≡ cond (eqb self.now.token.code 0) code self.now.token.code ×
             result.offset ≡ cond (eqb self.now.token.code 0) self.now.token.start self.now.token.offset
@@ -299,6 +306,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn expect(&mut self, kind: usize) -> Step
+        ensures transition { grammar.Expect kind self.old self.new result }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             let t = self.old.token in
@@ -319,6 +327,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn semi(&mut self) -> Step
+        ensures transition { grammar.Semicolon self.old self.new result }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             let t = self.old.token in
@@ -340,6 +349,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn emit(&mut self, kind: usize)
+        ensures transition { grammar.Emit kind self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             names.Leaf self.old.nodes self.new.nodes self.old.token kind ×
@@ -353,6 +363,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn leaf(&mut self)
+        ensures transition { grammar.Emit self.old.token.kind self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             names.Leaf self.old.nodes self.new.nodes self.old.token self.old.token.kind ×
@@ -365,6 +376,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn take(&mut self, kind: usize) -> bool
+        ensures transition { result ≡ true → grammar.Emit kind self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             result ≡ eqb self.old.token.kind kind ×
@@ -382,6 +394,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn ident(&mut self) -> Step
+        ensures transition { grammar.Ident self.old self.new result }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
             let t = self.old.token in

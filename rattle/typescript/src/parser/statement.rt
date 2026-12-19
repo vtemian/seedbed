@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
 #[total]
@@ -333,6 +334,7 @@ fn parse_jump(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn module_name(p: &mut Parser) -> Step
+    ensures transition { grammar.Module p.old p.new result }
     ensures depth { p.new.depth ≡ p.old.depth }
     ensures {
         let t = p.old.token in
