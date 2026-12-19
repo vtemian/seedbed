@@ -1,6 +1,5 @@
 import Proofs.TypeScript.Obligations
-import Proofs.TypeScript.Parser.Arena
-import Proofs.TypeScript.Parser.Terminal
+import Proofs.TypeScript.Parser.Identifier
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -76,6 +75,27 @@ theorem coverage.terminal : ∀ (src : Slice U8) (log : trace.Trace) (pos : Usiz
       parser.TerminalPost log r out (eval (specSource src) call ⟨specMode mode⟩ pos.val
         (.tok (owner := owner) (specGoal want.goal) (specTokenKind want.kind))) ⦄ :=
   @parser.terminal_spec
+
+theorem coverage.parser_empty : ∀ (mode : token.Mode),
+    parser.Parser.empty mode ⦃ s => s.mode = mode ∧ s.log.Valid ∧ s.log.live.val = 0 ∧
+      s.log.tokens = [] ∧ s.arena.nodes.val = [] ⦄ :=
+  @parser.Parser.parser_empty_spec
+
+theorem coverage.parser_node : ∀ (s : parser.Parser) (span : text.Span) (kind : tree.NodeKind)
+    (_ : U32.max < Usize.max),
+    parser.Parser.node s span kind ⦃ r s' =>
+      (r = .Err .TooLarge ∧ s' = s ∧ U32.max < s.arena.nodes.val.length) ∨
+      ∃ id, r = .Ok ⟨id, span⟩ ∧ id.val = s.arena.nodes.val.length ∧ id.val ≤ U32.max ∧
+        s'.mode = s.mode ∧ s'.log = s.log ∧ s'.arena.nodes.val = s.arena.nodes.val ++ [⟨span, kind⟩] ⦄ :=
+  @parser.Parser.parser_node_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parser_ident : ∀ (s : parser.Parser) (src : Slice U8) (pos : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max) (owner : Rule) (call : Call Value),
+    parser.Parser.ident s src pos ⦃ r out =>
+      parser.Parser.IdentPost (specSource src) s r out
+        (eval (specSource src) call ⟨specMode s.mode⟩ pos.val (Initial.ident (r := owner))) ⦄ :=
+  @parser.Parser.parser_ident_spec
 
 open Lean in
 run_cmd do

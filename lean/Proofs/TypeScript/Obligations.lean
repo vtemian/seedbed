@@ -52,7 +52,13 @@ def obligations : List Obligation :=
    ⟨none, `seedbed_typescript.trace.Trace.trace_push_spec, `Proofs.TypeScript.Parser.Trace,
     `seedbed_typescript.coverage.trace_push⟩,
    ⟨none, `seedbed_typescript.parser.terminal_spec, `Proofs.TypeScript.Parser.Terminal,
-    `seedbed_typescript.coverage.terminal⟩]
+    `seedbed_typescript.coverage.terminal⟩,
+   ⟨none, `seedbed_typescript.parser.Parser.parser_empty_spec, `Proofs.TypeScript.Parser.State,
+    `seedbed_typescript.coverage.parser_empty⟩,
+   ⟨none, `seedbed_typescript.parser.Parser.parser_node_spec, `Proofs.TypeScript.Parser.State,
+    `seedbed_typescript.coverage.parser_node⟩,
+   ⟨none, `seedbed_typescript.parser.Parser.parser_ident_spec, `Proofs.TypeScript.Parser.Identifier,
+    `seedbed_typescript.coverage.parser_ident⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧

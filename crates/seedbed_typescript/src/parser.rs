@@ -3,6 +3,7 @@ use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 use crate::trace::Trace;
+use crate::tree::{Arena, Node, NodeId, NodeKind};
 
 #[derive(Clone, Copy)]
 pub struct Terminal {
@@ -30,6 +31,49 @@ pub fn terminal(
         Ok(span)
     } else {
         Err(ParseError::Miss)
+    }
+}
+
+pub struct Parsed {
+    pub id: NodeId,
+    pub span: Span,
+}
+
+pub struct Parser {
+    pub mode: Mode,
+    pub log: Trace,
+    pub arena: Arena,
+}
+
+impl Parser {
+    #[must_use]
+    pub fn empty(mode: Mode) -> Self {
+        Self {
+            mode,
+            log: Trace::empty(),
+            arena: Arena::empty(),
+        }
+    }
+
+    pub fn node(&mut self, span: Span, kind: NodeKind) -> Result<Parsed, ParseError> {
+        let id = self.arena.push(Node { span, kind })?;
+        Ok(Parsed { id, span })
+    }
+
+    pub fn ident(&mut self, src: &[u8], pos: usize) -> Result<Parsed, ParseError> {
+        let word = Terminal {
+            goal: Goal::Normal,
+            kind: TokenKind::Identifier,
+        };
+        let mut result = terminal(src, &mut self.log, pos, self.mode, word);
+        if matches!(result, Err(ParseError::Miss)) {
+            let number = Terminal {
+                goal: Goal::Normal,
+                kind: TokenKind::KwNumber,
+            };
+            result = terminal(src, &mut self.log, pos, self.mode, number);
+        }
+        self.node(result?, NodeKind::Identifier)
     }
 }
 

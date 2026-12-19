@@ -79,7 +79,7 @@ inductive token.Goal where
 | JsxTag : token.Goal
 
 /-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 8:0-11:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 9:0-12:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
@@ -158,6 +158,13 @@ inductive scanner.run.Run where
 @[reducible]
 def tree.NodeId := Std.Usize
 
+/-- [seedbed_typescript::parser::Parsed]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 37:0-40:1
+    Visibility: public -/
+structure parser.Parsed where
+  id : tree.NodeId
+  span : text.Span
+
 /-- [seedbed_typescript::tree::Items]
     Source: 'crates/seedbed_typescript/src/tree.rs', lines 10:0-14:1
     Visibility: public -/
@@ -235,5 +242,13 @@ structure tree.Node where
     Visibility: public -/
 structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
+
+/-- [seedbed_typescript::parser::Parser]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 42:0-46:1
+    Visibility: public -/
+structure parser.Parser where
+  mode : token.Mode
+  log : trace.Trace
+  arena : tree.Arena
 
 end seedbed_typescript
