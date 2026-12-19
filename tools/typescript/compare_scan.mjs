@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { scannerFixtures } from './fixtures.mjs'
 import { scannerOracle } from './scanner.mjs'
 import { parseBytes, sourceView } from './source.mjs'
 
@@ -8,10 +9,15 @@ export function compareScan(files) {
   for (const { path, bytes, requests } of files) {
     const file = parseBytes(path, bytes)
     const scan = scannerOracle(file, sourceView(file))
-    for (const [pos, goal] of requests) {
-      const expected = scan(pos, goal)
-      const input = [goal, pos, ...bytes].join(' ')
+    for (const [pos, goal, target] of requests) {
       const label = `${path} at byte ${pos} with goal ${goal}`
+      const expected = scan(pos, goal)
+      if (target !== undefined) {
+        const [kind, start, end] = expected.split('\t')
+        const actual = kind === 'error' ? `error:${start}@${end}` : `${kind}@${start}:${end}`
+        assert.equal(actual, target, label)
+      }
+      const input = [goal, pos, ...bytes].join(' ')
       rows.push({ label, expected, input })
     }
   }
@@ -31,7 +37,9 @@ export function compareScan(files) {
   console.log(`${rows.length} scanner requests agree between Lean and TypeScript`)
 }
 
-if (import.meta.main) {
+if (import.meta.main && process.argv[2] === '--fixtures') {
+  compareScan(scannerFixtures(process.env.ONLY))
+} else if (import.meta.main) {
   const files = []
   function probe(text, ...requests) {
     files.push({ path: `probe${files.length}.tsx`, bytes: Buffer.from(text), requests })

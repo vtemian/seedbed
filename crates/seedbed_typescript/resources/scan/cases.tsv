@@ -1,0 +1,14 @@
+path	mode	byte	goal	alternative	expected
+jsx/jsx_self_closing_element__1.tsx	tsx	1	jsxTag	jsx_self_closing_element.tag	identifier@1:4
+jsx/jsx_self_closing_element__1.tsx	tsx	1	normal	primary_expression.name	identifier@1:2
+jsx/jsx_self_closing_element__1.tsx	tsx	4	jsxTag	jsx_attribute.expression	identifier@5:6
+jsx/jsx_self_closing_element__1.tsx	tsx	9	normal	shift.right	rightShift@10:12
+jsx/jsx_self_closing_element__1.tsx	tsx	15	jsxTag	jsx_self_closing_element.tag	slash@15:16
+jsx/jsx_self_closing_element__1.tsx	tsx	16	jsxTag	jsx_self_closing_element.tag	greater@16:17
+jsx/jsx_self_closing_element__1.tsx	tsx	17	normal	shift.right	rightShift@17:19
+regex/primary_expression__1.ts	ts	7	normal	multiplicative.divide	slash@18:19
+regex/primary_expression__1.ts	ts	7	regex	primary_expression.regex	regex@18:22
+regex/primary_expression__1.ts	ts	31	normal	file.elements	eof@32:32
+types/type_arguments__1.ts	ts	25	normal	shift.right	rightShift@25:27
+types/type_arguments__1.ts	ts	25	typeDelimiter	type_arguments.list	greater@25:26
+types/type_arguments__1.ts	ts	26	typeDelimiter	type_arguments.list	greater@26:27
