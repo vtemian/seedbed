@@ -25,6 +25,7 @@ use dispatch::Rule;
 
 ghost { from native.List use get_elem? };
 ghost { use Rattle.seedbed_python.specs.Memo as memo };
+ghost { from Rattle.seedbed_python.specs.Memo use Located };
 
 const MAX_DEPTH: usize = 800;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -508,6 +509,7 @@ fn memo_index(rule: Memoized) -> usize
 #[inline]
 #[total]
 fn encode_memo(entry: Memo) -> MemoSlot
+    ensures exact { result ≡ memo.encode entry }
     ensures {
         elim entry [
           | types.Unknown ↦ result.end ≡ 4294967295
@@ -568,7 +570,12 @@ fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo
 }
 
 #[inline]
-fn extra_index(memo: &mut MemoTable, pos: usize) -> Option<usize> {
+fn extra_index(memo: &mut MemoTable, pos: usize) -> Option<usize>
+    requires { pos < length memo.old.rows }
+    ensures { Located memo.old memo.new pos result }
+    total_if { ⊤ }
+    panics_only_if { 4294967295 < length memo.old.extra }
+{
     let extra = memo.rows[pos].extra;
     if extra != 0 {
         return Some(action::widen(extra) - 1);
@@ -585,7 +592,14 @@ fn extra_index(memo: &mut MemoTable, pos: usize) -> Option<usize> {
 }
 
 #[inline]
-fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo) {
+fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo)
+    ensures { memo.Writes state.old state.new pos rule entry }
+    total_if { ⊤ }
+    panics_only_if {
+        (length state.old.memo.extra < (memo.row state.old.memo pos).extra) ⊎
+        (4294967295 < length state.old.memo.extra)
+    }
+{
     let memo = &mut state.memo;
     if pos >= memo.rows.len() {
         return;

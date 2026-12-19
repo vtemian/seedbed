@@ -1,11 +1,13 @@
 from Rattle.seedbed_python.types use
-    parser-Memo as Memo, parser-Memoized as Rule, parser-MemoSlot as Slot,
+    parser-ExtraRow as Extra, parser-Parser as Parser, parser-Memo as Memo, parser-Memoized as Rule, parser-MemoSlot as Slot,
     parser-MemoRow as Row, parser-MemoTable as Table, Matched, NoMatch, Unknown,
     Primary, Expression, Disjunction, BitwiseOr, Strings, SimpleStmt, StarExpression,
     StarTarget, TargetWithStarAtom, TPrimary, DelTarget, DottedName, ClosedPattern, Attr
-from RattleGenerated.Prelude use None, Option, Some, [], inl, inr, refl, ℕ, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from RattleGenerated.Prelude use None, Option, Some, [], ◌∷◌, inl, inr, refl, ℕ, ◌+◌, ◌++◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌, ◌⊎◌
 from Rattle.core.specs.Lemmas.Lists use at_replicate
-from native.List use get_elem?, get_elem?-eq-none, length, length-replicate, replicate
+from native.Bool use ltb
+from std.Bool use cond
+from native.List use set, get_or, get_elem?, get_elem?-eq-none, length, length-replicate, replicate
 from std.Path use subst
 
 abbrev pub index : Rule → ℕ
@@ -85,3 +87,55 @@ initial_reads_unknown count table pos rule result initial read =
                   (subst (ReadsSlot result) (at_replicate 2 i empty_slot direct) (hit.0 direct))
           ]
     ]
+
+abbrev pub row : Table → ℕ → Row
+row table p = get_or table.rows p empty_row
+
+abbrev pub blank : Extra
+blank = record { slots = replicate 12 empty_slot }
+
+abbrev pub encode : Memo → Slot
+encode Unknown = empty_slot
+encode NoMatch = record { node = record { field-0 = 0 }; end = 4294967294 }
+encode (Matched node stop) = cond (ltb stop 4294967294) (record { node = node; end = stop }) empty_slot
+
+abbrev reserve : Table → ℕ → Table
+reserve t pos = record {
+    rows = set t.rows pos (record (row t pos) { extra = length t.extra + 1 });
+    extra = t.extra ++ [ blank ]
+}
+
+abbrev pub Located : Table → Table → ℕ → Option ℕ → Type 0
+Located t u pos result =
+    let x = (row t pos).extra in
+    (0 < x → (result ≡ Some (x - 1)) × (u ≡ t)) ×
+    (x ≡ 0 →
+      (length t.extra < 4294967295 → (result ≡ Some (length t.extra)) × (u ≡ reserve t pos)) ×
+      (4294967295 ≤ length t.extra → (result ≡ None) × (u ≡ t)))
+
+abbrev direct : Table → ℕ → ℕ → Slot → Table
+direct t p i slot =
+    let old = row t p in
+    record t { rows = set t.rows p (record old { slots = set old.slots i slot }) }
+
+abbrev spill : Table → ℕ → ℕ → Slot → Table
+spill t j i slot =
+    let old = get_or t.extra j blank in
+    record t { extra = set t.extra j (record old { slots = set old.slots (i - 2) slot }) }
+
+abbrev pub Writes : Parser → Parser → ℕ → Rule → Memo → Type 0
+Writes a b p r e =
+    let t = a.memo in
+    let u = b.memo in
+    let i = index r in
+    let x = (row t p).extra in
+    let slot = encode e in
+    (b.tokens ≡ a.tokens) × (b.arena ≡ a.arena) ×
+    (length t.rows ≤ p → u ≡ t) ×
+    (p < length t.rows →
+      (i < 2 → u ≡ direct t p i slot) ×
+      (2 ≤ i →
+        (0 < x → u ≡ spill t (x - 1) i slot) ×
+        (x ≡ 0 →
+          (length t.extra < 4294967295 → u ≡ spill (reserve t p) (length t.extra) i slot) ×
+          (4294967295 ≤ length t.extra → u ≡ t))))

@@ -133,6 +133,12 @@ position also gives `Unknown`. A slot end of 4,294,967,295 means `Unknown`,
 end. `initial_reads_unknown` proves that every lookup in a fresh table
 gives `Unknown`, including positions outside the row array.
 
+The contracts for `encode_memo`, `extra_index` and `memo_put` specify the
+stored slot and the exact table after each write. Positions outside the
+table leave it unchanged. The two inline slots live in each token row.
+The other twelve share a separate row allocated on the first write.
+An exhausted row number leaves the table unchanged.
+
 `Tree::push` is total under Rattle's allocation model. When the old
 node count fits in 32 bits it returns that count as the node ID and
 appends exactly the supplied node, preserving every other field. A count
