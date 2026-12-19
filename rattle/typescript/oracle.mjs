@@ -172,6 +172,26 @@ function generatedFixtures(test) {
     example('generator-operand', 'function* f(){ a + yield 1; }', 1)
     example('generator-resume', 'function* f(){ type V = B<yield>; yield 1; }', 0)
     example('async-resume', 'async function f(){ type V = B<await>; await f(); }', 0)
+    const modifiers = 'abstract accessor async declare export in out override private protected public readonly static'.split(' ')
+    for (const word of modifiers) {
+      example('parameter-' + word, 'function f(' + word + ' x:T){}', 0)
+      example('parameter-pattern-' + word, 'function f(' + word + ' [x]:T){}', 0)
+      if (word !== 'in') {
+        const rejected = !['export', 'static'].includes(word)
+        example('parameter-line-' + word, 'function f(' + word + ' /*\n*/ x:T){}', Number(rejected))
+      }
+      if (!['export', 'in'].includes(word)) {
+        example('parameter-name-' + word, 'function f(' + word + ':T){}', 0)
+        example('member-line-' + word, 'class A { ' + word + '\nx:T }', 0)
+      }
+    }
+    example('bigint-member', 'class A { readonly 1n:T }', 0)
+    example('export-decorator', 'function f(export @d x:T){}', 0)
+    example('default-decorator', 'function f(default @d x:T){}', 0)
+    example('export-default-decorator', 'function f(export default @d x:T){}', 0)
+    example('export-static', 'function f(export static x:T){}', 0)
+    example('export-type', 'function f(export type x:T){}', 1)
+    example('export-type-pattern', 'function f(export type [x]:T){}', 1)
     for (const jump of ['break', 'continue']) {
       for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
         const statement = jump + ' ' + ts.tokenToString(k) + ';'

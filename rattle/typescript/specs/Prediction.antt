@@ -99,3 +99,39 @@ Argument a answer =
     (¬ (k ≡ 41) → ((answer ≡ true) ↔
         ((a.token.kind ≡ 21 × parameter) ⊎ (a.token.kind ≡ 28) ⊎
             (TypeCandidate k × ¬ (k ≡ 87) × ¬ (k ≡ 61) × (reserved → a.token.kind ≡ 21)))))
+
+abbrev pub Default : List ℕ → ℕ → Bool → Type 0
+Default s end answer =
+    (t : Token) × (line : Bool) × Look s end t line ×
+    let k = t.kind in
+    let qualified = (k ≡ 128) ⊎ (k ≡ 134) in
+    (qualified → (u : Token) × (newline : Bool) × Look s t.end u newline ×
+        ((answer ≡ true) ↔ (newline ≡ false × ((k ≡ 128 × u.kind ≡ 86) ⊎ (k ≡ 134 × u.kind ≡ 100))))) ×
+    (¬ qualified → ((answer ≡ true) ↔ ((k ≡ 86) ⊎ (k ≡ 100) ⊎ (k ≡ 120) ⊎ (k ≡ 60))))
+
+abbrev pub Target : ℕ → Type 0
+Target k =
+    (80 ≤ k) ⊎ (9 ≤ k × k ≤ 11) ⊎ (k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 26) ⊎ (k ≡ 42)
+
+abbrev pub ExportTarget : ℕ → Type 0
+ExportTarget k = (k ≡ 60) ⊎ (Target k × ¬ (k ≡ 42) × ¬ (k ≡ 130) × ¬ (k ≡ 19))
+
+abbrev pub Export : List ℕ → Token → Bool → Type 0
+Export s t answer =
+    (t.kind ≡ 90 → Default s t.end answer) ×
+    (t.kind ≡ 156 → (u : Token) × (line : Bool) × Look s t.end u line ×
+        ((answer ≡ true) ↔ ExportTarget u.kind)) ×
+    (¬ (t.kind ≡ 90) → ¬ (t.kind ≡ 156) → ((answer ≡ true) ↔ ExportTarget t.kind))
+
+abbrev pub Modifier : Parser → Bool → Type 0
+Modifier a answer =
+    let k = a.token.kind in
+    let s = a.source.now in
+    let candidate = (k ≡ 87) ⊎ (k ≡ 95) ⊎ (k ≡ 103) ⊎ (123 ≤ k × k ≤ 126) ⊎
+        (128 ≤ k × k ≤ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (147 ≤ k × k ≤ 148) ⊎ (k ≡ 164) in
+    (k ≡ 90 → Default s a.token.end answer) ×
+    (¬ (k ≡ 90) → ¬ candidate → answer ≡ false) ×
+    (candidate → (t : Token) × (line : Bool) × Look s a.token.end t line ×
+        (k ≡ 87 → ((answer ≡ true) ↔ (t.kind ≡ 94))) ×
+        (k ≡ 95 → Export s t answer) ×
+        (¬ (k ≡ 87) → ¬ (k ≡ 95) → ((answer ≡ true) ↔ (Target t.kind × ((k ≡ 126) ⊎ (line ≡ false))))))

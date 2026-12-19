@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 510 | 338 | 848/848 | 848/848 |
+| Fixtures and generated cases | 565 | 350 | 915/915 | 915/915 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 937 | 947 | 1,884/1,884 | 1,884/1,884 |
+| Total | 992 | 959 | 1,951/1,951 | 1,951/1,951 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -115,6 +115,8 @@ a speculative call. The binary at `ef90ff91` accepted ten invalid files and
 gave four incorrect diagnostics in that set.
 Another 123 cases check `await` and `yield` in type references, calls, JSX,
 heritage clauses and expressions in ordinary, async and generator functions.
+Modifier cases exercise names, binding patterns, line breaks, bigint member
+names and combinations with export, default and decorators.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -182,6 +184,7 @@ both Boolean results. Its decision is a separate obligation.
 | [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
 | [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Each result follows the corresponding token and line tests, including the `using of` ambiguity in for loops. The instantiation follow rule specifies the decision after a closing angle, including adjacent equals signs, binary operators, newlines and import lookahead. The type argument prediction follows a finite sequence of opening parentheses and tests the resulting token, including lookahead for a numeric literal after a minus and contextual restrictions on bare `await` and `yield` |
+| [Modifier prediction](specs/Prediction.antt) | A single modifier requires the appropriate following token and line flag. Separate conditions cover static, const enum, export type, export default, abstract class and async function. The surrounding loop still needs ordering and duplicate checks |
 | [Grammar](specs/Grammar.antt) | Whole-state transitions for skipping, emitting, finishing, expectations, semicolon insertion, identifiers, literal property and module names, and type member separators. The initial token and each ordinary advance have a Lexeme.Look derivation for the next token and newline flag |
 | [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and eleven invalid starts have full transitions given lookahead. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
@@ -268,8 +271,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 13.192 | 22.925 | 0.828 | 23.127 | 57.926 | 440.463 |
-| 2 | 13.717 | 22.604 | 0.783 | 22.985 | 56.940 | 449.617 |
+| 1 | 9.238 | 17.089 | 0.631 | 17.448 | 40.047 | 308.097 |
+| 2 | 8.963 | 16.666 | 0.596 | 16.936 | 39.147 | 296.080 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

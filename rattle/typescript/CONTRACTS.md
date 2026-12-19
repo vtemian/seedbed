@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 160 |
-| Total only | 8 |
+| Total with postcondition | 164 |
+| Total only | 7 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 168 |
+| All | 171 |
 
 ## Grammar obligations
 
@@ -67,9 +67,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/declaration.rt](src/parser/declaration.rt)
 
-**Total with postcondition** — `parse_declaration`, `type_declaration`, `enumeration`, `module`, `decorator`, `parse_modifiers`, `accessor`, `method_kind`, `literal_property`, `parse_property_name`, `initializer`, `parse_binding`, `parse_parameter`, `parse_parameters`, `parse_function`, `parse_method`, `heritage`, `parse_class`, `class_member`
-
-**Total only** — `modifier`
+**Total with postcondition** — `parse_declaration`, `type_declaration`, `enumeration`, `module`, `decorator`, `default_modifier`, `modifier_target`, `export_target`, `modifier`, `parse_modifiers`, `accessor`, `method_kind`, `literal_property`, `parse_property_name`, `initializer`, `parse_binding`, `parse_parameter`, `parse_parameters`, `parse_function`, `parse_method`, `heritage`, `parse_class`, `class_member`
 
 ## [src/parser/expression.rt](src/parser/expression.rt)
 

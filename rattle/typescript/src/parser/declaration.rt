@@ -3,6 +3,7 @@ use super::*;
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
+ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 
 #[total]
 pub(super) fn parse_declaration(p: &mut Parser) -> Step
@@ -176,13 +177,54 @@ fn decorator(p: &mut Parser) -> Step
 }
 
 #[total]
-fn modifier(p: &Parser) -> bool {
+fn default_modifier(s: &[u8], end: usize) -> bool
+    ensures prediction { predict.Default s.now end result }
+{
+    let t = significant(s, end).0;
+    if matches!(t.kind, ABSTRACT_KW | ASYNC_KW) {
+        let (next, line) = significant(s, t.end);
+        let expected = if t.kind == ABSTRACT_KW { CLASS_KW } else { FUNCTION_KW };
+        return !line && next.kind == expected;
+    }
+    matches!(t.kind, CLASS_KW | FUNCTION_KW | INTERFACE_KW | AT)
+}
+
+#[total]
+fn modifier_target(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.Target k }
+{
+    k >= IDENTIFIER
+        || matches!(
+            k,
+            NUMERIC_LITERAL..=STRING_LITERAL | OPEN_BRACKET | ASTERISK | DOT_DOT_DOT | OPEN_BRACE
+        )
+}
+
+#[total]
+fn export_target(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.ExportTarget k }
+{
+    k == AT || (!matches!(k, ASTERISK | AS_KW | OPEN_BRACE) && modifier_target(k))
+}
+
+#[total]
+pub(super) fn modifier(p: &Parser) -> bool
+    ensures prediction { predict.Modifier p.now result }
+{
+    let k = p.kind();
+    if k == DEFAULT_KW {
+        return default_modifier(p.source, p.token.end);
+    }
     if !matches!(
-        p.kind(),
+        k,
         ABSTRACT_KW
             | ACCESSOR_KW
             | ASYNC_KW
+            | CONST_KW
             | DECLARE_KW
+            | EXPORT_KW
+            | IN_KW
+            | OUT_KW
             | OVERRIDE_KW
             | PRIVATE_KW
             | PROTECTED_KW
@@ -192,19 +234,20 @@ fn modifier(p: &Parser) -> bool {
     ) {
         return false;
     }
-    let next = p.nth(1);
-    is_name(next)
-        || matches!(
-            next,
-            OPEN_BRACKET
-                | PRIVATE_IDENTIFIER
-                | STRING_LITERAL
-                | NUMERIC_LITERAL
-                | ASTERISK
-                | AT
-                | DOT_DOT_DOT
-                | OPEN_BRACE
-        )
+    let (next, line) = significant(p.source, p.token.end);
+    if k == CONST_KW {
+        return next.kind == ENUM_KW;
+    }
+    if k == EXPORT_KW {
+        if next.kind == DEFAULT_KW {
+            return default_modifier(p.source, next.end);
+        }
+        if next.kind == TYPE_KW {
+            return export_target(significant(p.source, next.end).0.kind);
+        }
+        return export_target(next.kind);
+    }
+    (k == STATIC_KW || !line) && modifier_target(next.kind)
 }
 
 #[total]
