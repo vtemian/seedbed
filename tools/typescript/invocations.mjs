@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 export const chainHeads = new Set(['shift.operand', 'multiplicative.operand', 'left_hand_side.primary'])
-const suffixes = new Set([
+export const suffixes = new Set([
   'shift.right', 'multiplicative.divide', 'left_hand_side.property', 'left_hand_side.call',
 ])
 

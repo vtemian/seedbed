@@ -1,5 +1,9 @@
 pub(crate) mod atom;
+pub(crate) mod binary;
+pub(crate) mod expression;
 pub(crate) mod head;
+pub(crate) mod jsx;
+pub(crate) mod postfix;
 pub(crate) mod types;
 
 use alloc::vec::Vec;
@@ -51,6 +55,7 @@ pub fn terminal(
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Parsed {
     pub id: NodeId,
     pub span: Span,

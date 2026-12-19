@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { chainTree } from './chains.mjs'
-import { chainHeads, ruleInvocations } from './invocations.mjs'
+import { chainTree, expressionTree } from './chains.mjs'
+import { chainHeads, ruleInvocations, suffixes } from './invocations.mjs'
 
 function nodeInRange(kind, nodes, tokens, label) {
   const start = tokens[0].start
@@ -55,7 +55,29 @@ function typeParameters(nodes, tokens, bytes, label) {
   return list
 }
 
+const exact = kind => (nodes, tokens, _, label) => nodeInRange(kind, nodes, tokens, label)
+const expression = (nodes, tokens, _, label) => expressionTree(nodes, tokens, label)
+
+function conditional(nodes, tokens, _, label) {
+  const node = expressionTree(nodes, tokens, label)
+  assert.notEqual(node.kind, 'ArrowFunction', label)
+  return node
+}
+
 const rules = new Map([
+  ['expression.assignment', expression],
+  ['assignment_expression.arrow', exact('ArrowFunction')],
+  ['assignment_expression.conditional', conditional],
+  ['arrow_function.generic', exact('ArrowFunction')],
+  ['concise_body.expression', expression],
+  ['conditional_expression.binary', conditional],
+  ['primary_expression.name', exact('Identifier')],
+  ['primary_expression.integer', exact('NumericLiteral')],
+  ['primary_expression.regex', exact('RegularExpressionLiteral')],
+  ['primary_expression.group', exact('ParenthesizedExpression')],
+  ['primary_expression.jsx', exact('JsxSelfClosingElement')],
+  ['jsx_self_closing_element.tag', exact('JsxSelfClosingElement')],
+  ['jsx_attribute.expression', exact('JsxAttribute')],
   ['type_parameter.plain', typeParameter],
   ['type_parameters.list', typeParameters],
   ['type.reference', (nodes, tokens, _, label) => {
@@ -120,7 +142,6 @@ export function ruleRows({ path, mode, bytes }, { tree, trace, marks }) {
     assert.ok(first < after, `${label} invalid trace boundaries`)
     const segment = tokens.slice(first, after)
     const value = chain ? chainTree(nodes, segment, parts, label) : project(nodes, segment, bytes, label)
-    if (!project) continue
     const input = [mode, id.split('.')[0], pos, ...bytes].join(' ')
     rows.push({ label, mode, id, parts, input, tree: value, trace: trace.slice(first, after) })
   }
@@ -141,7 +162,8 @@ export function compareRules(rows, alternatives) {
   const ledger = new URL('../../crates/seedbed_typescript/grammar/implementations.tsv', import.meta.url)
   const ids = readFileSync(ledger, 'utf8').trimEnd().split('\n').slice(1)
     .map(row => row.split('\t')[0]).filter(id => alternatives.has(id))
-  assert.deepEqual(new Set(rules.keys()), new Set(ids), 'Rust rule probes must match implemented alternatives')
+  const probes = new Set([...rules.keys(), ...chainHeads, ...suffixes])
+  assert.deepEqual(probes, new Set(ids), 'Rust rule probes must match implemented alternatives')
   if (!process.env.ONLY) {
     for (const id of ids) {
       const modes = new Set(rows.filter(row => row.parts.some(([part]) => part === id)).map(row => row.mode))

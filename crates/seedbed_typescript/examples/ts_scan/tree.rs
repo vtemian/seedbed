@@ -3,8 +3,11 @@ use std::io;
 
 use seedbed_typescript::{
     Arena, Delimited, Goal, Items, Mode, Node, NodeId, NodeKind, Parsed, Parser, Span, Trace,
-    parse_annotation, parse_parameter_list, parse_type, parse_type_arguments, parse_type_parameter,
-    parse_type_parameters,
+    parse_annotation, parse_arrow_function, parse_assignment_expression, parse_concise_body,
+    parse_conditional_expression, parse_expression, parse_jsx_attribute,
+    parse_jsx_self_closing_element, parse_left_hand_side, parse_multiplicative,
+    parse_parameter_list, parse_primary_expression, parse_shift, parse_type, parse_type_arguments,
+    parse_type_parameter, parse_type_parameters,
 };
 
 fn spelling(src: &[u8], span: Span) -> io::Result<String> {
@@ -301,7 +304,25 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Re
                 .map_err(|_| io::Error::other("expected type parameters"))?;
             delimited_json(src, &parser.arena, &list)?
         }
-        _ => return Err(io::Error::other("unknown parser rule")),
+        _ => {
+            let parse: fn(&[u8], &mut Parser, usize, usize) -> _ = match rule {
+                "expression" => parse_expression,
+                "assignment_expression" => parse_assignment_expression,
+                "arrow_function" => parse_arrow_function,
+                "concise_body" => parse_concise_body,
+                "conditional_expression" => parse_conditional_expression,
+                "shift" => parse_shift,
+                "multiplicative" => parse_multiplicative,
+                "left_hand_side" => parse_left_hand_side,
+                "primary_expression" => parse_primary_expression,
+                "jsx_self_closing_element" => parse_jsx_self_closing_element,
+                "jsx_attribute" => parse_jsx_attribute,
+                _ => return Err(io::Error::other("unknown parser rule")),
+            };
+            let parsed = parse(src, &mut parser, pos, 64)
+                .map_err(|_| io::Error::other(format!("expected {rule} at {pos}")))?;
+            parsed_json(src, &parser.arena, &parsed)?
+        }
     };
     append_trace(&mut row, &parser.log)?;
     Ok(row)

@@ -232,7 +232,7 @@ structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
 
 /-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 89:0-93:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 94:0-98:1
     Visibility: public -/
 structure parser.Parser where
   mode : token.Mode
@@ -240,25 +240,39 @@ structure parser.Parser where
   arena : tree.Arena
 
 /-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 54:0-57:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 59:0-62:1
     Visibility: public -/
 structure parser.Parsed where
   id : tree.NodeId
   span : text.Span
 
 /-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 15:0-18:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 19:0-22:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
   kind : token.TokenKind
 
+/-- [seedbed_typescript::parser::binary::Level]
+    Source: 'crates/seedbed_typescript/src/parser/binary.rs', lines 9:0-12:1 -/
+@[discriminant isize]
+inductive parser.binary.Level where
+| Shift : parser.binary.Level
+| Multiplicative : parser.binary.Level
+
 /-- [seedbed_typescript::parser::Delimited]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 59:0-62:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 64:0-67:1
     Visibility: public -/
 structure parser.Delimited where
   span : text.Span
   items : tree.Items
+
+/-- [seedbed_typescript::parser::head::CallHead]
+    Source: 'crates/seedbed_typescript/src/parser/head.rs', lines 54:0-57:1
+    Visibility: public -/
+structure parser.head.CallHead where
+  types : Option tree.Items
+  left : text.Span
 
 /-- [seedbed_typescript::parser::head::ArrowHead]
     Source: 'crates/seedbed_typescript/src/parser/head.rs', lines 8:0-12:1
@@ -267,12 +281,5 @@ structure parser.head.ArrowHead where
   types : parser.Delimited
   params : parser.Delimited
   arrow : text.Span
-
-/-- [seedbed_typescript::parser::head::CallHead]
-    Source: 'crates/seedbed_typescript/src/parser/head.rs', lines 54:0-57:1
-    Visibility: public -/
-structure parser.head.CallHead where
-  types : Option tree.Items
-  left : text.Span
 
 end seedbed_typescript

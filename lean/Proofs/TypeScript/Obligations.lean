@@ -17,7 +17,31 @@ def implementations : List Implementation :=
    ⟨.type, [⟨"number", by decide⟩, ⟨"reference", by decide⟩], `seedbed_typescript.parser.types.parse_type⟩,
    ⟨.type_arguments, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_arguments⟩,
    ⟨.annotation, [⟨"colon", by decide⟩], `seedbed_typescript.parser.types.parse_annotation⟩,
-   ⟨.parameter_list, [⟨"parameters", by decide⟩], `seedbed_typescript.parser.types.parse_parameter_list⟩]
+   ⟨.parameter_list, [⟨"parameters", by decide⟩], `seedbed_typescript.parser.types.parse_parameter_list⟩,
+   ⟨.expression, [⟨"assignment", by decide⟩],
+    `seedbed_typescript.parser.expression.parse_expression⟩,
+   ⟨.conditional_expression, [⟨"binary", by decide⟩],
+    `seedbed_typescript.parser.expression.parse_conditional_expression⟩,
+   ⟨.assignment_expression, [⟨"arrow", by decide⟩, ⟨"conditional", by decide⟩],
+    `seedbed_typescript.parser.expression.parse_assignment_expression⟩,
+   ⟨.concise_body, [⟨"expression", by decide⟩],
+    `seedbed_typescript.parser.expression.parse_concise_body⟩,
+   ⟨.arrow_function, [⟨"generic", by decide⟩],
+    `seedbed_typescript.parser.expression.parse_arrow_function⟩,
+   ⟨.shift, [⟨"operand", by decide⟩, ⟨"right", by decide⟩],
+    `seedbed_typescript.parser.binary.parse_shift⟩,
+   ⟨.multiplicative, [⟨"divide", by decide⟩, ⟨"operand", by decide⟩],
+    `seedbed_typescript.parser.binary.parse_multiplicative⟩,
+   ⟨.primary_expression,
+    [⟨"group", by decide⟩, ⟨"integer", by decide⟩, ⟨"jsx", by decide⟩,
+     ⟨"name", by decide⟩, ⟨"regex", by decide⟩],
+    `seedbed_typescript.parser.postfix.parse_primary_expression⟩,
+   ⟨.left_hand_side, [⟨"call", by decide⟩, ⟨"primary", by decide⟩, ⟨"property", by decide⟩],
+    `seedbed_typescript.parser.postfix.parse_left_hand_side⟩,
+   ⟨.jsx_attribute, [⟨"expression", by decide⟩],
+    `seedbed_typescript.parser.jsx.parse_jsx_attribute⟩,
+   ⟨.jsx_self_closing_element, [⟨"tag", by decide⟩],
+    `seedbed_typescript.parser.jsx.parse_jsx_self_closing_element⟩]
 
 theorem implementations_valid :
     (implementations.all fun i => !i.choices.isEmpty) = true ∧

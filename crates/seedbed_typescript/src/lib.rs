@@ -13,7 +13,14 @@ mod tree;
 
 pub use crate::error::{LexError, ParseError, cut};
 pub use crate::parser::atom::{primary_atom, property_name};
+pub use crate::parser::binary::{parse_multiplicative, parse_shift};
+pub use crate::parser::expression::{
+    parse_arrow_function, parse_assignment_expression, parse_concise_body,
+    parse_conditional_expression, parse_expression,
+};
 pub use crate::parser::head::{ArrowHead, CallHead, arrow_head, call_head};
+pub use crate::parser::jsx::{parse_jsx_attribute, parse_jsx_self_closing_element};
+pub use crate::parser::postfix::{parse_left_hand_side, parse_primary_expression};
 pub use crate::parser::types::{
     parse_annotation, parse_parameter_list, parse_type, parse_type_arguments, parse_type_parameter,
     parse_type_parameters,

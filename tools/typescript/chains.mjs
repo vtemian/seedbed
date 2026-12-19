@@ -25,16 +25,22 @@ function continues(head, parent, child) {
   return left === child && operatorToken.kind === kind
 }
 
-export function chainTree(nodes, tokens, parts, label) {
-  const [head, pos, stop] = parts[0]
+export function expressionTree(nodes, tokens, label) {
   const start = tokens[0].start
   const end = tokens.at(-1).end
-  assert.equal(pos, tokens[0].fullStart, label)
   const matches = nodes.filter(node => expressions.has(node.kind) &&
     node.span[0] === start && node.span[1] === end)
   assert.equal(matches.length, 1, `${label} expression count`)
+  return matches[0]
+}
+
+export function chainTree(nodes, tokens, parts, label) {
+  const [head, pos, stop] = parts[0]
+  const start = tokens[0].start
+  assert.equal(pos, tokens[0].fullStart, label)
+  const root = expressionTree(nodes, tokens, label)
   const boundaries = new Map(tokens.map((token, i) => [token.fullStart, i]))
-  let node = matches[0]
+  let node = root
   assert.ok(!nodes.some(parent => continues(head, parent, node)), `${label} missing final suffix`)
   for (let i = parts.length - 1; i > 0; i--) {
     const [id, from, to] = parts[i]
@@ -71,5 +77,5 @@ export function chainTree(nodes, tokens, parts, label) {
   }
   assert.deepEqual(node.span, [start, stop], label)
   operand(head, node, label)
-  return matches[0]
+  return root
 }
