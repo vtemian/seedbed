@@ -40,6 +40,23 @@ theorem Post.rollback (h : Post false last rel s (.Err .Miss) t ans) (hv : s.log
   rintro log ⟨ho, _, hr⟩
   exact ⟨hm, ho, ha, by simpa only [hr] using List.prefix_rfl, fun _ => hr, he⟩
 
+theorem Parser.parser_finish_spec (h : Post false last rel s r t ans) (hv : s.log.Valid) :
+    t.finish s.log.live r ⦃ r out => Post true last rel s r out ans ⦄ := by
+  unfold Parser.finish
+  cases r with
+  | Ok _ =>
+    simp
+    exact h.close (by simp)
+  | Err e =>
+    cases e with
+    | Miss =>
+      simp
+      step with h.rollback hv as ⟨log, hl⟩
+      exact hl
+    | Lexical _ | SyntaxError _ | Exhausted | TooLarge =>
+      simp
+      exact h.close (by simp)
+
 end
 
 theorem Post.bind {A B C D : Type} {m : Computation A} {k : Outcome A × Parser → Computation C}

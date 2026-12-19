@@ -126,10 +126,7 @@ pub fn parse_type_arguments(
     }
     let saved = state.log.checkpoint();
     let result = type_arguments_body(src, state, pos, depth - 1);
-    if matches!(result, Err(ParseError::Miss)) {
-        state.log.rewind(saved);
-    }
-    result
+    state.finish(saved, result)
 }
 
 fn annotation_body(
@@ -153,10 +150,7 @@ pub fn parse_annotation(
     }
     let saved = state.log.checkpoint();
     let result = annotation_body(src, state, pos, depth - 1);
-    if matches!(result, Err(ParseError::Miss)) {
-        state.log.rewind(saved);
-    }
-    result
+    state.finish(saved, result)
 }
 
 fn optional_annotation(
@@ -207,10 +201,7 @@ pub fn parse_parameter_list(
     }
     let saved = state.log.checkpoint();
     let result = parameter_list_body(src, state, pos, depth - 1);
-    if matches!(result, Err(ParseError::Miss)) {
-        state.log.rewind(saved);
-    }
-    result
+    state.finish(saved, result)
 }
 
 pub fn parse_type_parameter(
@@ -264,10 +255,7 @@ pub fn parse_type_parameters(
     }
     let saved = state.log.checkpoint();
     let result = type_parameters_body(src, state, pos, depth - 1);
-    if matches!(result, Err(ParseError::Miss)) {
-        state.log.rewind(saved);
-    }
-    result
+    state.finish(saved, result)
 }
 
 #[cfg(test)]

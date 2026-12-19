@@ -105,6 +105,32 @@ def trace.Trace.rewind
 def trace.Trace.checkpoint (self : trace.Trace) : Result Std.Usize := do
   ok self.live
 
+/-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::finish]:
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 134:4-139:5 -/
+def parser.Parser.finish
+  {T : Type _} (self : parser.Parser) (saved : Std.Usize)
+  (result : core.result.Result T error.ParseError) :
+  Result ((core.result.Result T error.ParseError) × parser.Parser)
+  := do
+  let (result1, b) ←
+    match result with
+    | core.result.Result.Ok _ => ok (result, false)
+    | core.result.Result.Err pe =>
+      do
+      let b1 ←
+        match pe with
+        | error.ParseError.Miss => ok true
+        | error.ParseError.Lexical _ => ok false
+        | error.ParseError.SyntaxError _ => ok false
+        | error.ParseError.Exhausted => ok false
+        | error.ParseError.TooLarge => ok false
+      ok (result, b1)
+  if b
+  then
+    let t ← trace.Trace.rewind self.log saved
+    ok (result1, { self with log := t })
+  else ok (result1, self)
+
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::push]:
     Source: 'crates/seedbed_typescript/src/tree.rs', lines 115:4-122:5
     Visibility: public -/
@@ -1080,7 +1106,7 @@ def parser.types.type_arguments_body
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::types::parse_type_arguments]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 118:0-133:1
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 118:0-130:1
     Visibility: public -/
 def parser.types.parse_type_arguments
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -1094,30 +1120,13 @@ def parser.types.parse_type_arguments
     let saved ← trace.Trace.checkpoint state.log
     let i ← depth - 1#usize
     let (result, state1) ← parser.types.type_arguments_body src state pos i
-    let (state2, result1, b) ←
-      match result with
-      | core.result.Result.Ok _ => ok (state1, result, false)
-      | core.result.Result.Err pe =>
-        do
-        let b1 ←
-          match pe with
-          | error.ParseError.Miss => ok true
-          | error.ParseError.Lexical _ => ok false
-          | error.ParseError.SyntaxError _ => ok false
-          | error.ParseError.Exhausted => ok false
-          | error.ParseError.TooLarge => ok false
-        ok (state1, result, b1)
-    if b
-    then
-      let t ← trace.Trace.rewind state2.log saved
-      ok (result1, { state2 with log := t })
-    else ok (result1, state2)
+    parser.Parser.finish state1 saved result
 partial_fixpoint
 
 end
 
 /-- [seedbed_typescript::parser::types::annotation_body]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 135:0-143:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 132:0-140:1 -/
 def parser.types.annotation_body
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
@@ -1136,7 +1145,7 @@ def parser.types.annotation_body
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::types::parse_annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 145:0-160:1
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 142:0-154:1
     Visibility: public -/
 def parser.types.parse_annotation
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -1149,27 +1158,10 @@ def parser.types.parse_annotation
     let saved ← trace.Trace.checkpoint state.log
     let i ← depth - 1#usize
     let (result, state1) ← parser.types.annotation_body src state pos i
-    let (state2, result1, b) ←
-      match result with
-      | core.result.Result.Ok _ => ok (state1, result, false)
-      | core.result.Result.Err pe =>
-        do
-        let b1 ←
-          match pe with
-          | error.ParseError.Miss => ok true
-          | error.ParseError.Lexical _ => ok false
-          | error.ParseError.SyntaxError _ => ok false
-          | error.ParseError.Exhausted => ok false
-          | error.ParseError.TooLarge => ok false
-        ok (state1, result, b1)
-    if b
-    then
-      let t ← trace.Trace.rewind state2.log saved
-      ok (result1, { state2 with log := t })
-    else ok (result1, state2)
+    parser.Parser.finish state1 saved result
 
 /-- [seedbed_typescript::parser::types::optional_annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 162:0-173:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 156:0-167:1 -/
 def parser.types.optional_annotation
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
@@ -1205,7 +1197,7 @@ def parser.Delimited.single
     }
 
 /-- [seedbed_typescript::parser::types::parameter_list_body]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 175:0-197:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 169:0-191:1 -/
 def parser.types.parameter_list_body
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
@@ -1271,7 +1263,7 @@ def parser.types.parameter_list_body
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::types::parse_parameter_list]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 199:0-214:1
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 193:0-205:1
     Visibility: public -/
 def parser.types.parse_parameter_list
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -1285,27 +1277,10 @@ def parser.types.parse_parameter_list
     let saved ← trace.Trace.checkpoint state.log
     let i ← depth - 1#usize
     let (result, state1) ← parser.types.parameter_list_body src state pos i
-    let (state2, result1, b) ←
-      match result with
-      | core.result.Result.Ok _ => ok (state1, result, false)
-      | core.result.Result.Err pe =>
-        do
-        let b1 ←
-          match pe with
-          | error.ParseError.Miss => ok true
-          | error.ParseError.Lexical _ => ok false
-          | error.ParseError.SyntaxError _ => ok false
-          | error.ParseError.Exhausted => ok false
-          | error.ParseError.TooLarge => ok false
-        ok (state1, result, b1)
-    if b
-    then
-      let t ← trace.Trace.rewind state2.log saved
-      ok (result1, { state2 with log := t })
-    else ok (result1, state2)
+    parser.Parser.finish state1 saved result
 
 /-- [seedbed_typescript::parser::types::parse_type_parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 216:0-227:1
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 207:0-218:1
     Visibility: public -/
 def parser.types.parse_type_parameter
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -1327,7 +1302,7 @@ def parser.types.parse_type_parameter
       ok (r1, state1)
 
 /-- [seedbed_typescript::parser::types::trailing_comma]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 229:0-235:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 220:0-226:1 -/
 def parser.types.trailing_comma
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize) :
   Result ((core.result.Result (Std.Usize × Bool) error.ParseError) ×
@@ -1349,7 +1324,7 @@ def parser.types.trailing_comma
       ok (core.result.Result.Err error.ParseError.TooLarge, state1)
 
 /-- [seedbed_typescript::parser::types::type_parameters_body]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 237:0-254:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 228:0-245:1 -/
 def parser.types.type_parameters_body
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
@@ -1405,7 +1380,7 @@ def parser.types.type_parameters_body
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::types::parse_type_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 256:0-271:1
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 247:0-259:1
     Visibility: public -/
 def parser.types.parse_type_parameters
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -1419,24 +1394,7 @@ def parser.types.parse_type_parameters
     let saved ← trace.Trace.checkpoint state.log
     let i ← depth - 1#usize
     let (result, state1) ← parser.types.type_parameters_body src state pos i
-    let (state2, result1, b) ←
-      match result with
-      | core.result.Result.Ok _ => ok (state1, result, false)
-      | core.result.Result.Err pe =>
-        do
-        let b1 ←
-          match pe with
-          | error.ParseError.Miss => ok true
-          | error.ParseError.Lexical _ => ok false
-          | error.ParseError.SyntaxError _ => ok false
-          | error.ParseError.Exhausted => ok false
-          | error.ParseError.TooLarge => ok false
-        ok (state1, result, b1)
-    if b
-    then
-      let t ← trace.Trace.rewind state2.log saved
-      ok (result1, { state2 with log := t })
-    else ok (result1, state2)
+    parser.Parser.finish state1 saved result
 
 /-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}::clone]:
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 12:9-12:14

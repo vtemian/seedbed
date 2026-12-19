@@ -47,20 +47,7 @@ theorem parse_annotation_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     have he : depth.val = d.val + 1 := by scalar_tac
     rw [he, run_annotation]
     step with annotation_body_spec src s pos d h h32 as ⟨r, t, hp⟩
-    have hm := hp.mark .annotation "colon" pos.val
-    cases r with
-    | Ok p =>
-      simp
-      exact hm.close (by simp)
-    | Err e =>
-      cases e
-      case Miss =>
-        simp
-        step with hm.rollback h as ⟨log, hl⟩
-        exact hl
-      all_goals
-        simp
-        exact hm.close (by simp)
+    exact Parser.parser_finish_spec (hp.mark .annotation "colon" pos.val) h
 
 theorem optional_annotation_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (hp : pos.val ≤ (specSource src).length) (h32 : U32.max < Usize.max) :

@@ -130,6 +130,13 @@ impl Parser {
         }
         self.node(result?, NodeKind::Identifier)
     }
+
+    fn finish<T>(&mut self, saved: usize, result: Result<T, ParseError>) -> Result<T, ParseError> {
+        if matches!(result, Err(ParseError::Miss)) {
+            self.log.rewind(saved);
+        }
+        result
+    }
 }
 
 #[cfg(test)]

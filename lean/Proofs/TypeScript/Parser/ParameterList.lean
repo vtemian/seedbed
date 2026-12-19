@@ -81,19 +81,6 @@ theorem parse_parameter_list_spec (src : Slice U8) (s : Parser) (pos depth : Usi
     have he : depth.val = d.val + 1 := by scalar_tac
     rw [he, run_parameter_list]
     step with parameter_list_body_spec src s pos d h h32 as ⟨r, t, hp⟩
-    have hm := hp.mark .parameter_list "parameters" pos.val
-    cases r with
-    | Ok p =>
-      simp
-      exact hm.close (by simp)
-    | Err e =>
-      cases e with
-      | Miss =>
-        simp
-        step with hm.rollback h as ⟨log, hl⟩
-        exact hl
-      | Lexical _ | SyntaxError _ | Exhausted | TooLarge =>
-        simp
-        exact hm.close (by simp)
+    exact Parser.parser_finish_spec (hp.mark .parameter_list "parameters" pos.val) h
 
 end seedbed_typescript.parser.types

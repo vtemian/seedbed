@@ -21,20 +21,7 @@ theorem arguments_step (src : Slice U8) (depth : Usize)
     have he : depth.val = d.val + 1 := by scalar_tac
     rw [he, run_type_arguments]
     step with type_arguments_body_spec src s pos d h (ih d he) as ⟨r, t, hp⟩
-    have hm := hp.mark .type_arguments "list" pos.val
-    cases r with
-    | Ok p =>
-      simp
-      exact hm.close (by simp)
-    | Err e =>
-      cases e with
-      | Miss =>
-        simp
-        step with hm.rollback h as ⟨log, hl⟩
-        exact hl
-      | Lexical _ | SyntaxError _ | Exhausted | TooLarge =>
-        simp
-        exact hm.close (by simp)
+    exact Parser.parser_finish_spec (hp.mark .type_arguments "list" pos.val) h
 
 theorem type_group (src : Slice U8) (depth : Usize) (h32 : U32.max < Usize.max) :
     TypeSpec src depth ∧ ArgumentsSpec src depth := by
