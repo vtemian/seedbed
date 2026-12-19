@@ -20,7 +20,9 @@ use super::{
 use crate::error::ParseError;
 use crate::text::TextRange;
 use crate::token::TokenKind;
-use crate::tree::{IdentifierList, Mod, NodeId, NodeKind, Operator, Stmt};
+use crate::tree::{IdentifierList, Mod, Node, NodeId, NodeKind, Operator, Stmt};
+
+ghost { use Rattle.seedbed_python.specs.Statements as statements };
 
 #[derive(Clone, Copy)]
 enum KeywordStatement {
@@ -368,17 +370,39 @@ fn keyword_statement(
     }
 }
 
+#[total]
+fn finish_keyword(state: &mut Parser, node: Node, stop: usize) -> Step<NodeId>
+    ensures { statements.Append state.old state.new node stop result }
+{
+    let value = state.arena.push(node)?;
+    Ok(Some(super::Hit { value, end: stop }))
+}
+
+#[total]
 pub(super) fn parse_pass_stmt(
     _source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
-    descend(state, pos, budget)?;
-    if !at(state, pos, TokenKind::KwPass) {
-        return no_match();
+) -> Step<NodeId>
+    ensures {
+        statements.Keyword types.KwPass (types.Stmt types.tree-Stmt.Pass)
+            state.old state.new pos budget result
     }
-    finish(state, NodeKind::Stmt(Stmt::Pass), pos, pos + 1)
+{
+    descend(state, pos, budget)?;
+    if pos >= state.tokens.len() {
+        return Ok(None);
+    }
+    let token = state.tokens[pos];
+    if !matches!(token.kind, TokenKind::KwPass) {
+        return Ok(None);
+    }
+    let node = Node {
+        kind: NodeKind::Stmt(Stmt::Pass),
+        range: token.range,
+    };
+    finish_keyword(state, node, pos + 1)
 }
 
 pub(super) fn parse_compound_stmt(
@@ -1041,28 +1065,56 @@ pub(super) fn parse_return_stmt(
     finish(state, NodeKind::Stmt(Stmt::Return { value }), pos, end)
 }
 
+#[total]
 pub(super) fn parse_break_stmt(
     _source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
-    descend(state, pos, budget)?;
-    if !at(state, pos, TokenKind::KwBreak) {
-        return no_match();
+) -> Step<NodeId>
+    ensures {
+        statements.Keyword types.KwBreak (types.Stmt types.tree-Stmt.Break)
+            state.old state.new pos budget result
     }
-    finish(state, NodeKind::Stmt(Stmt::Break), pos, pos + 1)
+{
+    descend(state, pos, budget)?;
+    if pos >= state.tokens.len() {
+        return Ok(None);
+    }
+    let token = state.tokens[pos];
+    if !matches!(token.kind, TokenKind::KwBreak) {
+        return Ok(None);
+    }
+    let node = Node {
+        kind: NodeKind::Stmt(Stmt::Break),
+        range: token.range,
+    };
+    finish_keyword(state, node, pos + 1)
 }
 
+#[total]
 pub(super) fn parse_continue_stmt(
     _source: &[u8],
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
-    descend(state, pos, budget)?;
-    if !at(state, pos, TokenKind::KwContinue) {
-        return no_match();
+) -> Step<NodeId>
+    ensures {
+        statements.Keyword types.KwContinue (types.Stmt types.tree-Stmt.Continue)
+            state.old state.new pos budget result
     }
-    finish(state, NodeKind::Stmt(Stmt::Continue), pos, pos + 1)
+{
+    descend(state, pos, budget)?;
+    if pos >= state.tokens.len() {
+        return Ok(None);
+    }
+    let token = state.tokens[pos];
+    if !matches!(token.kind, TokenKind::KwContinue) {
+        return Ok(None);
+    }
+    let node = Node {
+        kind: NodeKind::Stmt(Stmt::Continue),
+        range: token.range,
+    };
+    finish_keyword(state, node, pos + 1)
 }

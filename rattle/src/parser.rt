@@ -1340,6 +1340,50 @@ mod tests {
     }
 
     #[test]
+    fn keyword_statements_append_only_on_a_match() {
+        let source = b"pass; break; continue";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        let Ok(mut state) = start_parser(&tokens) else {
+            panic!("parser error");
+        };
+        assert!(matches!(
+            super::statement::parse_pass_stmt(source, &mut state, 2, 0),
+            Err(ParseError::TooDeep { offset: 6 })
+        ));
+        assert!(matches!(
+            super::statement::parse_break_stmt(source, &mut state, 0, 1),
+            Ok(None)
+        ));
+        assert!(matches!(
+            super::statement::parse_continue_stmt(source, &mut state, usize::MAX, 1),
+            Ok(None)
+        ));
+        assert!(state.arena.nodes.is_empty());
+        assert!(matches!(
+            super::statement::parse_pass_stmt(source, &mut state, 0, 1),
+            Ok(Some(super::Hit { value: NodeId(0), end: 1 }))
+        ));
+        assert!(matches!(
+            super::statement::parse_break_stmt(source, &mut state, 2, 1),
+            Ok(Some(super::Hit { value: NodeId(1), end: 3 }))
+        ));
+        assert!(matches!(
+            super::statement::parse_continue_stmt(source, &mut state, 4, 1),
+            Ok(Some(super::Hit { value: NodeId(2), end: 5 }))
+        ));
+        assert_eq!(state.arena.nodes.len(), 3);
+        assert!(matches!(state.arena.nodes[0].kind, NodeKind::Stmt(Stmt::Pass)));
+        assert!(matches!(state.arena.nodes[1].kind, NodeKind::Stmt(Stmt::Break)));
+        assert!(matches!(state.arena.nodes[2].kind, NodeKind::Stmt(Stmt::Continue)));
+        for (index, start, end) in [(0, 0, 4), (1, 6, 11), (2, 13, 21)] {
+            assert_eq!(state.arena.nodes[index].range.start, start);
+            assert_eq!(state.arena.nodes[index].range.end, end);
+        }
+    }
+
+    #[test]
     fn name_expression() {
         assert_eq!(dump("x"), "Module([Expr(Name(x, Load)@0..1)@0..1])");
     }

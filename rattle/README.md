@@ -125,6 +125,16 @@ node count fits in 32 bits it returns that count as the node ID and
 appends exactly the supplied node, preserving every other field. A count
 of at least 2³² gives `TooLarge` and leaves the entire tree unchanged.
 
+The Rattle rules for `pass`, `break` and `continue` are total. Their contract
+in `specs/Statements.antt` covers every position and depth budget. An empty
+budget gives `TooDeep` at the token start or zero past the end. Otherwise a
+missing or different token gives no match. A match appends the corresponding
+statement with exactly the token's range and advances by one token, or gives
+`TooLarge` when the node ID cannot fit. Only a successful match changes the
+parser, and only by appending the node. In particular the memo table stays
+unchanged. These contracts are checked directly against the three Rattle
+functions.
+
 Run `python3.14 tools/gen_rattle.py --check` from the repository root to
 check the generated files without writing them. Omit `--check` to refresh
 them. The generators read Python 3.14's identifier classes, `Python.asdl`
