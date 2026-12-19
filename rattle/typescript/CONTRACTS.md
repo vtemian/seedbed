@@ -7,8 +7,8 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 157 |
-| Total only | 10 |
+| Total with postcondition | 158 |
+| Total only | 9 |
 | Postcondition only | 0 |
 | Neither | 0 |
 | All | 167 |
@@ -73,9 +73,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/expression.rt](src/parser/expression.rt)
 
-**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `parse_chain`, `grouped`, `items`, `parse_property`, `parse_primary`
-
-**Total only** — `follows_instantiation`
+**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `parse_chain`, `grouped`, `items`, `parse_property`, `parse_primary`
 
 ## [src/parser/greater.rt](src/parser/greater.rt)
 

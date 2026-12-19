@@ -334,29 +334,48 @@ fn type_args(p: &mut Parser, heritage: bool) -> bool
 }
 
 #[total]
-fn follows_instantiation(p: &Parser) -> bool {
+fn follows_instantiation(p: &Parser) -> bool
+    ensures prediction { predict.Instantiation p.now result }
+{
     let k = p.kind();
+    if k == IMPORT_KW && !p.line {
+        return !matches!(p.nth(1), OPEN_PAREN | LESS_THAN | DOT);
+    }
     if matches!(k, LESS_THAN | GREATER_THAN | PLUS | MINUS)
-        || (p.token.start == p.end && k == EQUALS)
+        || (p.token.start == p.end
+            && matches!(k, EQUALS | EQUALS_EQUALS | EQUALS_EQUALS_EQUALS | EQUALS_GREATER_THAN))
     {
         return false;
     }
     if p.line || precedence(k) > 0 {
         return true;
     }
-    !is_name(k)
-        && !matches!(
-            k,
-            NUMERIC_LITERAL
-                ..=STRING_LITERAL
-                    | OPEN_BRACKET
-                    | OPEN_BRACE
-                    | PRIVATE_IDENTIFIER
-                    | PLUS_PLUS
-                    | MINUS_MINUS
-                    | EXCLAMATION
-                    | TILDE
-        )
+    !matches!(
+        k,
+        NUMERIC_LITERAL..=STRING_LITERAL
+            | OPEN_BRACKET
+            | OPEN_BRACE
+            | PRIVATE_IDENTIFIER
+            | PLUS_PLUS
+            | MINUS_MINUS
+            | EXCLAMATION
+            | TILDE
+            | AT
+            | SLASH_EQUALS
+            | IDENTIFIER
+            | IMPLEMENTS_KW..=DEFER_KW
+            | CLASS_KW
+            | DELETE_KW
+            | FALSE_KW
+            | FUNCTION_KW
+            | NEW_KW
+            | NULL_KW
+            | SUPER_KW
+            | THIS_KW
+            | TRUE_KW
+            | TYPE_OF_KW
+            | VOID_KW
+    )
 }
 
 #[total]

@@ -1,8 +1,9 @@
 from RattleGenerated.Prelude use
-    Bool, true, false, List, ℕ, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+    Bool, true, false, List, ℕ, ◌<◌, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Grammar use Skip
+from Rattle.seedbed_typescript.specs.Operators use precedence
 
 pub data Steps (s : List ℕ) (first : Token) : ℕ → Token → Type 0 where
     here : Steps s first 0 first
@@ -56,3 +57,20 @@ pub data Variables (a : Parser) : Bool → Type 0 where
     resource : {q p : Parser} {answer : Bool} → AfterAwait a q →
         (a.token.kind ≡ 135 → q.line ≡ false) → q.token.kind ≡ 160 → Skip q p →
         Binding p answer → Variables a answer
+
+abbrev pub OperandStart : ℕ → Type 0
+OperandStart k =
+    (9 ≤ k × k ≤ 11) ⊎ (k ≡ 19) ⊎ (k ≡ 23) ⊎ (46 ≤ k × k ≤ 47) ⊎ (54 ≤ k × k ≤ 55) ⊎
+    (k ≡ 60) ⊎ (k ≡ 69) ⊎ (80 ≤ k × k ≤ 81) ⊎ (k ≡ 86) ⊎ (k ≡ 91) ⊎ (k ≡ 97) ⊎
+    (k ≡ 100) ⊎ (105 ≤ k × k ≤ 106) ⊎ (k ≡ 108) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎
+    (k ≡ 114) ⊎ (k ≡ 116) ⊎ (119 ≤ k × k ≤ 166)
+
+abbrev pub Instantiation : Parser → Bool → Type 0
+Instantiation a answer =
+    let k = a.token.kind in
+    let adjacent = a.token.start ≡ a.end × ((k ≡ 35) ⊎ (k ≡ 37) ⊎ (k ≡ 39) ⊎ (k ≡ 64)) in
+    let ambiguous = (k ≡ 30) ⊎ (k ≡ 32) ⊎ (k ≡ 40) ⊎ (k ≡ 41) in
+    let check = k ≡ 102 × a.line ≡ false in
+    (check → (t : ℕ) × Nth a 1 t × ((answer ≡ true) ↔ ¬ ((t ≡ 21) ⊎ (t ≡ 25) ⊎ (t ≡ 30)))) ×
+    (¬ check → ((answer ≡ true) ↔ (¬ adjacent × ¬ ambiguous ×
+        ((a.line ≡ true) ⊎ (0 < precedence k) ⊎ ¬ (OperandStart k)))))

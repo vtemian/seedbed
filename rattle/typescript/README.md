@@ -97,16 +97,19 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 299 | 263 | 562/562 | 562/562 |
+| Fixtures and generated cases | 374 | 303 | 677/677 | 677/677 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 726 | 872 | 1,598/1,598 | 1,598/1,598 |
+| Total | 801 | 912 | 1,713/1,713 | 1,713/1,713 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
 `continue` with all 84 keywords as labels in scripts, async functions and
 generators, plus private identifiers, numbers and line breaks in comments.
+After `f<T>`, the tests try every keyword and 31 other suffixes, including
+adjacent and separated equals signs, dynamic imports, operators and regex
+literals. The previous binary disagreed on 30 of those 115 inputs.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -167,7 +170,7 @@ are independent of whether the grammar decision itself is correct.
 | [Lexeme](specs/Lexeme.antt) | Every raw token has a derivation from its starting bytes. The rules fix the punctuation choice and width, line terminators, comment boundaries, shebang position, EOF and selected errors. Names, numbers, whitespace and quoted literals have weaker category constraints. Each significant scan has a finite trace of skipped trivia, and its line flag records a line terminator or a multiline comment containing one |
 | [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
-| [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Each result follows the corresponding token and line tests, including the `using of` ambiguity in for loops |
+| [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Each result follows the corresponding token and line tests, including the `using of` ambiguity in for loops. The instantiation follow rule specifies the decision after a closing angle, including adjacent equals signs, binary operators, newlines and import lookahead |
 | [Grammar](specs/Grammar.antt) | Whole-state transitions for skipping, emitting, finishing, expectations, semicolon insertion, identifiers, literal property and module names, and type member separators. The initial token and each ordinary advance have a Lexeme.Look derivation for the next token and newline flag |
 | [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and eleven invalid starts have full transitions given lookahead. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
@@ -192,7 +195,9 @@ failed the decrease obligation for that call. In a separate focused check,
 replacing `next_min(op, rank)` with `rank` in the right operand call failed
 the infix derivation at `binary.pair`. That change would make operators such
 as subtraction associate to the right. Reversing the multiline-comment line-break test also
-failed the preservation proof for the skipped trivia trace.
+failed the preservation proof for the skipped trivia trace. Omitting `==`
+from the adjacent equals test failed the instantiation prediction proof at
+the return that accepts a binary operator.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -248,8 +253,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 9.402 | 17.017 | 0.652 | 17.436 | 45.513 | 353.148 |
-| 2 | 10.071 | 18.616 | 0.708 | 19.393 | 52.232 | 407.803 |
+| 1 | 8.774 | 16.048 | 0.594 | 16.426 | 38.758 | 277.564 |
+| 2 | 8.813 | 16.071 | 0.589 | 16.385 | 38.713 | 285.825 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

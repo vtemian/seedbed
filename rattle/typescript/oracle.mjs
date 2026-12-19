@@ -122,8 +122,22 @@ function generatedFixtures(test) {
       test(path, status)
     }
     example('operators', rows.join('\n'), 0)
+    const kinds = ts.SyntaxKind
+    for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
+      const literal = [kinds.TrueKeyword, kinds.FalseKeyword, kinds.NullKeyword, kinds.ThisKeyword]
+      const rejected = (k <= kinds.LastReservedWord && !literal.includes(k)) ||
+        k === kinds.AsKeyword || k === kinds.SatisfiesKeyword
+      example('instantiation-keyword-' + k, 'f<T> ' + ts.tokenToString(k) + ';', Number(rejected))
+    }
+    const accepted = [
+      '=x;', ' = x;', ' ==x;', ' ===x;', '/*c*/==x;', '!=x;', '!==x;', '/=x/;', '\n/= x;',
+      ' import("x");', ' import.meta;', ' import<B>("x");', ' typeof x;', ' class {};', ' in b;',
+      ' as U;', ' ++x;', ' [x];', ' << x;', ' + x;', ' v;', '\n+x;', '();', '`x`;', '`x${v}`;'
+    ]
+    const rejected = ['==x;', '===x;', '=>x;', '/=x;', ' if(x) y;', ' import x from "x";']
+    accepted.forEach((suffix, i) => example('instantiation-pass-' + i, 'f<T>' + suffix, 0))
+    rejected.forEach((suffix, i) => example('instantiation-fail-' + i, 'f<T>' + suffix, 1))
     for (const jump of ['break', 'continue']) {
-      const kinds = ts.SyntaxKind
       for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
         const statement = jump + ' ' + ts.tokenToString(k) + ';'
         const reserved = k <= kinds.LastReservedWord
