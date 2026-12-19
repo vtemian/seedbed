@@ -1375,6 +1375,42 @@ mod tests {
     }
 
     #[test]
+    fn keyword_arguments_skip_speculative_expressions() {
+        let source = b"f(flag=True)";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("lex error");
+        };
+        for budget in [32, 33, MAX_DEPTH] {
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            assert!(matches!(
+                super::expression::parse_genexp(source, &mut state, 1, budget + 1),
+                Ok(None)
+            ));
+            assert!(matches!(
+                super::argument::argument_item(source, &mut state, 2, budget),
+                Ok(None)
+            ));
+            let entry = memo_get(&state, 2, Memoized::Expression);
+            assert_eq!(matches!(entry, Memo::Unknown), budget > 32);
+        }
+        for text in [
+            "f(flag=True)",
+            "f(x, k=x, **kwargs)",
+            "f(x := 1)",
+            "f(x == y)",
+            "f(x for x in y)",
+            "f(x=1, *args, y=2)",
+        ] {
+            assert_eq!(outcome(text), "ok", "{text}");
+        }
+        for text in ["f(x=)", "f(x=1, y)", "f(x=1 for x in y)"] {
+            assert_eq!(outcome(text), "invalid syntax", "{text}");
+        }
+    }
+
+    #[test]
     fn short_expression_statement_skips_temporary_targets() {
         for text in [
             "f(x).items[0]\nvalue = 1",

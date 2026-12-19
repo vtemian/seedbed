@@ -1,4 +1,5 @@
 import Proofs.Parser.ArgGather
+import Proofs.Parser.KeywordArgument
 import Proofs.Parser.NamedExpression
 import Proofs.Parser.SlicesRule
 open Aeneas Aeneas.Std Result
@@ -78,11 +79,17 @@ theorem not_followed_gen (toks : alloc.vec.Vec token.Token) (src : Slice U8)
         exact eventually_bind hev (eventually_const (fun n => by simp [nfK, hk']))
 
 
-def argItemFn : RuleFn := orElse argument.parse_starred_expression (notFollowedFn .Equal namedBody)
+def argItemBody : RuleFn := orElse argument.parse_starred_expression (notFollowedFn .Equal namedBody)
+
+def argItemFn : RuleFn := fun src s pos x => do
+  let keyword ← argument.keyword_argument s pos x
+  if keyword then noMatchFn src s pos x
+  else argItemBody src s pos x
 
 theorem argument_item_eq : argument.argument_item = argItemFn := by
   funext src s pos x
-  unfold argument.argument_item argItemFn orElse notFollowedFn namedBody argument.named_or_plain_expression
+  unfold argument.argument_item argItemFn argItemBody noMatchFn orElse notFollowedFn namedBody
+    argument.named_or_plain_expression
   rfl
 
 theorem AltSpec.congrF (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
@@ -145,6 +152,19 @@ theorem argument_node_of_QX {nodes : View} {t : Spec.PTree Spec.Value} {hit : Hi
   · subst h1
     exact ⟨v, rfl, hm⟩
 
+theorem KeywordArgument.positional {toks : List Spec.Tok} {p : Nat} (src : List Nat)
+    (hn : Spec.kindAt toks p = some .Name) (he : Spec.kindAt toks (p + 1) = some .Equal) :
+    Eventually (fun n => cx src toks p n elemA) .fail := by
+  obtain ⟨i, hi⟩ := ev_run (PrimaryExpression.keyword_name src hn he)
+  refine ⟨i + 1, fun n h => ?_⟩
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by scalar_tac)
+  have hr := hi (m + 1) (by scalar_tac)
+  simp only [cx, argX, Spec.exec, Spec.execChoice, Spec.execSeq, hr]
+  simp [resOf, Spec.run_succ, grammar_body, grammar_leftRec,
+    Spec.Rule.leftRecursive, Spec.Rule.body, Spec.Body.rule, Spec.Body.starred_expression,
+    Spec.Body.assignment_expression, Spec.exec, Spec.execChoice, Spec.execSeq, Spec.seedFor,
+    Spec.Peg.isCut, Spec.ruleRes, Spec.notAheadRes, hn, he]
+
 theorem elem_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Seeds)
     (pos y : Usize) (f : Nat) (hf : f ≤ y.val / 2) (he : EndsEof toks) (hp : pos.val < toks.val.length)
     (hfT : SeedsFit .starred_expression seeds pos.val)
@@ -154,7 +174,18 @@ theorem elem_alt (toks : alloc.vec.Vec token.Token) (src : Slice U8) (seeds : Se
     (hE : RuleSpec toks src .expression expression.parse_expression y) :
     AltSpec toks src seeds pos argItemFn y (fun n => cx (specSrc src) (specToks toks) pos.val n elemA) f
       SepQA := by
-  unfold argItemFn
+  suffices body : AltSpec toks src seeds pos argItemBody y
+      (fun n => cx (specSrc src) (specToks toks) pos.val n elemA) f SepQA by
+    intro s hg hml hm hms
+    unfold argItemFn
+    step with keyword_argument_spec s pos y as ⟨kw, hb⟩
+    split
+    · obtain ⟨_, hn, heq⟩ := hb (by assumption)
+      rw [hg.1] at hn heq
+      simp only [noMatchFn, no_match, bind_ok, WP.spec_ok]
+      exact ⟨hg, Grow.refl _, trivial, trivial, ⟨hm, hms⟩, KeywordArgument.positional _ hn heq⟩
+    · exact body s hg hml hm hms
+  unfold argItemBody
   refine AltSpec.congrF toks src seeds pos _ y f (fun n => (cx_choice2 _ _ pos.val n _ _).symm)
     (orElse_spec toks src seeds pos y _ _ _ _ f 0 _
       (cx_mono (specSrc src) (specToks toks) pos.val (.ref .starred_expression))
