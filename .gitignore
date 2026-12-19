@@ -5,3 +5,4 @@ __pycache__/
 .tools/
 lean/.lake/
 lean/llbc/
+tools/typescript/node_modules/
