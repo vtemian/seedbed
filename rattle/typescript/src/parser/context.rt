@@ -1,6 +1,45 @@
 use super::*;
-use crate::ascii::{byte_at, is_part};
-use crate::name::decode;
+use crate::ascii::byte_at;
+use crate::name::{allowed, decode};
+
+ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
+
+#[total]
+fn suffix(s: &[u8], start: usize, jsx: bool) -> usize
+    ensures { start ≤ result × (start < result → result ≤ length s.now) }
+{
+    let mut i = start;
+    while i < s.len() {
+        let (c, width) = decode(s, i);
+        if !(jsx && c == 45) && !allowed(c, false) {
+            break;
+        }
+        i += width;
+    }
+    i
+}
+
+#[total]
+fn attribute_end(s: &[u8], start: usize, quote: u8) -> usize
+    ensures { stream.AttributeEnd s.now start quote result }
+{
+    let mut i = start;
+    while i < s.len() && s[i] != quote {
+        i += 1;
+    }
+    i
+}
+
+fn attribute_string(p: &mut Parser) -> Step {
+    let start = p.token.start;
+    let end = attribute_end(p.source, start + 1, p.source[start]);
+    if end == p.source.len() {
+        return Err(Diagnostic { code: 1002, offset: end });
+    }
+    p.token = Token::new(STRING_LITERAL, start, end + 1);
+    p.leaf();
+    Ok(())
+}
 
 pub(super) fn parse_regex(p: &mut Parser) -> Step {
     let start = p.token.start;
@@ -20,9 +59,7 @@ pub(super) fn parse_regex(p: &mut Parser) -> Step {
         } else if b == b']' {
             set = false;
         } else if b == b'/' && !set {
-            while i < s.len() && (is_part(s[i]) || s[i] >= 128) {
-                i += decode(s, i).1;
-            }
+            i = suffix(s, i, false);
             p.token = Token::new(REGULAR_EXPRESSION_LITERAL, start, i);
             p.leaf();
             return Ok(());
@@ -67,11 +104,7 @@ fn jsx_ident(p: &mut Parser) -> Step {
     if !is_name(p.kind()) {
         return Err(p.fail(1003));
     }
-    let mut i = p.token.end;
-    while i < p.source.len() && (p.source[i] == b'-' || is_part(p.source[i])) {
-        i += 1;
-    }
-    p.token.end = i;
+    p.token.end = suffix(p.source, p.token.end, true);
     p.ident()
 }
 
@@ -125,7 +158,9 @@ fn attributes(p: &mut Parser) -> Step {
                     jsx_expression(p)?;
                 } else if p.at(LESS_THAN) {
                     parse_jsx(p)?;
-                } else if !p.take(STRING_LITERAL) {
+                } else if p.at(STRING_LITERAL) {
+                    attribute_string(p)?;
+                } else {
                     return Err(p.fail(1145));
                 }
             }
@@ -157,7 +192,7 @@ fn children(p: &mut Parser, name: usize, fragment: bool) -> Step {
             while end < p.source.len() && !matches!(p.source[end], b'{' | b'<') {
                 if matches!(p.source[end], b'>' | b'}') {
                     return Err(Diagnostic {
-                        code: 1382,
+                        code: if p.source[end] == b'}' { 1381 } else { 1382 },
                         offset: end,
                     });
                 }

@@ -12,7 +12,8 @@ from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Identifier use Search
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
-from Rattle.seedbed_typescript.specs.Tokens use Run, SingleLine
+from Rattle.seedbed_typescript.specs.Tokens use Run, SingleLine, AttributePrefix
+from Rattle.seedbed_typescript.crate.given use parser-context-suffix-given, parser-context-attribute_end-given
 from Rattle.seedbed_typescript.crate.given use parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
 from Rattle.seedbed_typescript.crate.given use
     name-decode-given, name-escaped-given, name-word-given, name-name-given
@@ -139,4 +140,16 @@ parser-impl-Parser-a-nth = record {
       (now.args.self.now.token.kind ≡ 1 → length now.args.self.now.source.now ≤ now.args.self.now.token.end →
        now.token.kind ≡ 1 × length now.args.self.now.source.now ≤ now.token.end);
   loop-count-measure = λ now. now.n - now.count;
+}
+
+abbrev pub parser-context-suffix {𝓁} : parser-context-suffix-given {𝓁, _}
+parser-context-suffix = record {
+  loop-i = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ length now.s.now);
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-context-attribute_end {𝓁} : parser-context-attribute_end-given {𝓁, _}
+parser-context-attribute_end = record {
+  loop-i = λ now. AttributePrefix now.s.now now.args.start now.quote now.i;
+  loop-i-measure = λ now. length now.s - now.i;
 }
