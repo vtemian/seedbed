@@ -25,9 +25,6 @@ shift.right
 statement.expression
 statement.if
 statement.variable
-type.number
-type.reference
-type_arguments.list
 type_assertion.angle
 type_parameter.constrained
 variable_statement.const

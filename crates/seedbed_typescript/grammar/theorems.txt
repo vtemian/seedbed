@@ -21,3 +21,5 @@ type_parameter.plain	seedbed_typescript.parser.types.parse_type_parameter_spec	P
 type_parameters	seedbed_typescript.parser.types.parse_type_parameters_spec	Proofs.TypeScript.Parser.TypeParameters	seedbed_typescript.coverage.parse_type_parameters
 -	seedbed_typescript.token.Token.preceding_line_break_spec	Proofs.TypeScript.Lexical.LineBreak	seedbed_typescript.coverage.preceding_line_break
 -	seedbed_typescript.parser.look_same_line_spec	Proofs.TypeScript.Parser.Look	seedbed_typescript.coverage.look_same_line
+type	seedbed_typescript.parser.types.parse_type_spec	Proofs.TypeScript.Parser.Types	seedbed_typescript.coverage.parse_type
+type_arguments	seedbed_typescript.parser.types.parse_type_arguments_spec	Proofs.TypeScript.Parser.Types	seedbed_typescript.coverage.parse_type_arguments

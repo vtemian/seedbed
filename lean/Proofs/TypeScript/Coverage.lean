@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Look
 import Proofs.TypeScript.Parser.TypeParameters
+import Proofs.TypeScript.Parser.Types
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -137,6 +138,22 @@ theorem coverage.look_same_line : ∀ (src : Slice U8) (pos : Usize) (mode : tok
           (.tok (specGoal want.goal) (specTokenKind want.kind)))) =
         if found then .hit () pos.val {} else .fail .miss ⦄ :=
   @parser.look_same_line_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_type : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.types.parse_type src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .type ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.types.parse_type_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_type_arguments : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.types.parse_type_arguments src s pos depth ⦃ r out =>
+      parser.DelimitedPost (specSource src) true s r out
+        (run grammar (specSource src) depth.val .type_arguments ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.types.parse_type_arguments_spec
 
 open Lean in
 run_cmd do
