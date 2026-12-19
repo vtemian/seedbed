@@ -1,0 +1,8 @@
+{
+  "name": "seedbed-typescript-oracle",
+  "private": true,
+  "devDependencies": {
+    "rxjs": "7.8.2",
+    "typescript": "5.9.3"
+  }
+}
