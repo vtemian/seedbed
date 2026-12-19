@@ -1,5 +1,7 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.Greater as greater_spec };
+
 pub(super) fn parse_sequence(p: &mut Parser) -> Step {
     let m = p.mark();
     parse_expr(p)?;
@@ -126,7 +128,15 @@ fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool) -> Step {
     Ok(())
 }
 
-fn rescan_greater(p: &mut Parser) {
+#[total]
+fn rescan_greater(p: &mut Parser)
+    ensures {
+        let start = p.old.token.start in
+        (¬ (p.old.token.kind ≡ 32) → p.new ≡ p.old) ×
+        (p.old.token.kind ≡ 32 → p.new.token.start ≡ start ×
+          (p.new.token.kind, p.new.token.end) ≡ greater_spec.longest p.old.source.now start)
+    }
+{
     if !p.at(GREATER_THAN) {
         return;
     }

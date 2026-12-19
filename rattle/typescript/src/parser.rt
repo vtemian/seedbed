@@ -21,6 +21,7 @@ use types::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
+ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 
 #[derive(Clone, Copy)]
 pub struct Node {
@@ -241,6 +242,13 @@ impl<'a> Parser<'a> {
             stream.Significant (length self.old.source.now) self.old.token.end self.new.token ×
             self.new.source ≡ self.old.source
         }
+        ensures first {
+            let t = self.old.token in
+            self.new.error ≡ elim self.old.error [
+              | Some e ↦ Some e
+              | None ↦ cond (eqb t.code 0) None (Some record { code = t.code; offset = t.offset })
+            ]
+        }
     {
         if self.token.code != 0 && self.error.is_none() {
             self.error = Some(Diagnostic {
@@ -251,7 +259,14 @@ impl<'a> Parser<'a> {
         self.reset(self.token.end);
     }
 
-    fn eat(&mut self, kind: usize) -> bool {
+    #[total]
+    fn eat(&mut self, kind: usize) -> bool
+        ensures {
+            result ≡ eqb self.old.token.kind kind ×
+            (result ≡ false → self.new ≡ self.old) ×
+            (result ≡ true → self.new.end ≡ self.old.token.end × self.new.nodes ≡ self.old.nodes)
+        }
+    {
         if !self.at(kind) {
             return false;
         }
@@ -278,7 +293,18 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn expect(&mut self, kind: usize) -> Step {
+    #[total]
+    fn expect(&mut self, kind: usize) -> Step
+        ensures {
+            let t = self.old.token in
+            elim result [
+              | Ok _ ↦ t.kind ≡ kind × self.new.end ≡ t.end × self.new.nodes ≡ self.old.nodes
+              | Err e ↦ ¬ (t.kind ≡ kind) × self.new ≡ self.old ×
+                  e.code ≡ cond (eqb t.code 0) 1005 t.code ×
+                  e.offset ≡ cond (eqb t.code 0) t.start t.offset
+            ]
+        }
+    {
         if self.eat(kind) {
             Ok(())
         } else {
@@ -286,7 +312,20 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn semi(&mut self) -> Step {
+    #[total]
+    fn semi(&mut self) -> Step
+        ensures {
+            let t = self.old.token in
+            let implicit = (t.kind ≡ 1) ⊎ (t.kind ≡ 20) ⊎ (self.old.line ≡ true) in
+            elim result [
+              | Ok _ ↦ (t.kind ≡ 27 × self.new.end ≡ t.end × self.new.nodes ≡ self.old.nodes) ⊎
+                  (¬ (t.kind ≡ 27) × implicit × self.new ≡ self.old)
+              | Err e ↦ ¬ (t.kind ≡ 27) × ¬ implicit × self.new ≡ self.old ×
+                  e.code ≡ cond (eqb t.code 0) 1005 t.code ×
+                  e.offset ≡ cond (eqb t.code 0) t.start t.offset
+            ]
+        }
+    {
         if self.eat(SEMICOLON) || insert_semicolon(self.kind(), self.line) {
             return Ok(());
         }
@@ -369,15 +408,31 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn leave(&mut self) {
+    fn leave(&mut self)
+        ensures { self.new.depth + 1 ≡ self.old.depth }
+    {
         self.depth -= 1;
     }
 
-    fn rescan_template(&mut self) {
+    #[total]
+    fn rescan_template(&mut self)
+        ensures {
+            let start = self.old.token.start in
+            let size = length self.old.source.now in
+            start < size → self.new.token.start ≡ start ×
+              start < self.new.token.end × self.new.token.end ≤ size × ¬ (self.new.token.kind ≡ 1)
+        }
+    {
         self.token = quoted(self.source, self.token.start);
     }
 
-    fn split_less(&mut self) {
+    fn split_less(&mut self)
+        ensures {
+            (¬ (self.old.token.kind ≡ 48) → self.new ≡ self.old) ×
+            (self.old.token.kind ≡ 48 → self.new.token.kind ≡ 30 ×
+              self.new.token.start ≡ self.old.token.start × self.new.token.end ≡ self.old.token.start + 1)
+        }
+    {
         if self.at(LESS_THAN_LESS_THAN) {
             self.token.kind = LESS_THAN;
             self.token.end = self.token.start + 1;
@@ -385,7 +440,11 @@ impl<'a> Parser<'a> {
     }
 }
 
-fn file(p: &mut Parser) -> Step {
+fn file(p: &mut Parser) -> Step
+    ensures {
+        result ≡ Ok tt → tree.Framed p.new.nodes (length p.old.nodes) p.old.token.start
+    }
+{
     let root = p.mark();
     while !p.at(END_OF_FILE) {
         let start = p.token.start;
@@ -399,7 +458,11 @@ fn file(p: &mut Parser) -> Step {
     Ok(())
 }
 
-pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic> {
+pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
+    ensures {
+        (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)
+    }
+{
     let (token, newline) = significant(source, 0);
     let mut p = Parser {
         source,

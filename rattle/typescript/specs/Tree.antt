@@ -1,6 +1,6 @@
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.types use parser-Node as Node
-from RattleGenerated.Prelude use List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌
+from RattleGenerated.Prelude use List, [], ◌∷◌, ◌++◌, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌
 from native.List use get_elem?, get_or
 from std.Option use some
 from RattleGenerated.Prelude use ◌⊎◌
@@ -37,3 +37,12 @@ File nodes size =
         get_elem? nodes (length nodes - 2) ≡ some eof →
         root.kind ≡ 308 × root.first ≡ 0 × root.end ≡ size ×
         eof.kind ≡ 1 × eof.start ≡ size × eof.end ≡ size × eof.first ≡ length nodes - 2)
+
+abbrev pub Framed : List Node → ℕ → ℕ → Type 0
+Framed nodes first start =
+    (body : List Node) × (lo : ℕ) × (hi : ℕ) ×
+    nodes ≡ (body ++ [ record { kind = 1; start = lo; end = hi; first = length body } ]) ++
+      [ record { kind = 308; start = start; end = hi; first = first } ]
+
+abbrev pub Source : List Node → ℕ → Type 0
+Source nodes size = (start : ℕ) × start ≤ size × Framed nodes 0 start
