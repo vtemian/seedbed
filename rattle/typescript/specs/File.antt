@@ -1,0 +1,67 @@
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Tokens use Significant
+from Rattle.seedbed_typescript.specs.Tree use File as Valid
+from RattleGenerated.Prelude use List, ℕ, Bool, false, length, [], None, Some, Result, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Grammar use Step, Next, advance, mark, close, issue
+from Rattle.seedbed_typescript.specs.Statements use Start, Produces
+
+abbrev pub Completed : Parser → Parser → Type 0
+Completed a b =
+    ¬ (a.token.kind ≡ 1) × Start a b (Ok tt) × Produces a b × b.depth ≡ a.depth
+
+pub data Prefix (initial : Parser) : Parser → Type 0 where
+    empty : Prefix initial initial
+    snoc : {a b : Parser} → Prefix initial a → Completed a b → a.token.start < b.token.start → Prefix initial b
+
+abbrev pub End : Parser → Parser → Parser → Type 0
+End initial stop final =
+    stop.token.kind ≡ 1 × Next stop final ×
+    final ≡ close (mark initial) 308 (close (mark stop) 1 (advance stop final.token final.line))
+
+abbrev pub Error : Parser → Parser → Diagnostic → Type 0
+Error stop final e =
+    ¬ (stop.token.kind ≡ 1) ×
+    (Start stop final (Err e) ⊎
+      (Completed stop final × final.token.start ≤ stop.token.start × e ≡ issue final.token 1128))
+
+abbrev pub File : Parser → Parser → Step → Type 0
+File initial final result =
+    (stop : Parser) × Prefix initial stop ×
+    elim result [
+      | Ok _ ↦ End initial stop final
+      | Err e ↦ Error stop final e
+    ]
+
+abbrev pub Output : Type 0
+Output = Result (List Node) Diagnostic
+
+abbrev pub Initial : List ℕ → Bool → Parser → Type 0
+Initial source tsx p =
+    p.source.now ≡ source × p.tsx ≡ tsx × Significant (length source) 0 p.token ×
+    p.end ≡ 0 × p.depth ≡ 0 × p.nodes ≡ [] × p.error ≡ None ×
+    p.no_in ≡ false × p.generator ≡ false × p.in_async ≡ false
+
+abbrev pub Report : Parser → Step → Output → Type 0
+Report final status result =
+    elim final.error [
+      | Some e ↦ result ≡ Err e
+      | None ↦ elim status [
+          | Ok _ ↦ result ≡ Ok final.nodes
+          | Err e ↦ result ≡ Err e
+        ]
+    ]
+
+abbrev pub Parse : List ℕ → Bool → Output → Type 0
+Parse source tsx result =
+    (a b : Parser) × (status : Step) ×
+    Initial source tsx a × File a b status × Report b status result
+
+abbrev pub Checked : List ℕ → Bool → Output → Type 0
+Checked source tsx result =
+    (raw : Output) × Parse source tsx raw ×
+    elim raw [
+      | Err e ↦ result ≡ Err e
+      | Ok nodes ↦
+          (Valid nodes (length source) → result ≡ Ok nodes) ×
+          (¬ (Valid nodes (length source)) → result ≡ Err record { code = 0; offset = length source })
+    ]

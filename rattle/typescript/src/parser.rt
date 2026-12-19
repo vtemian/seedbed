@@ -24,6 +24,7 @@ ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.File as program };
 
 #[derive(Clone, Copy)]
 pub struct Node {
@@ -463,6 +464,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn progress(&self, before: usize) -> Step
+        ensures stalled { (e : types.parser-Diagnostic) → result ≡ Err e → e ≡ grammar.issue self.now.token 1128 }
         ensures { (result ≡ Ok tt) ↔ (before < self.now.token.start) }
     {
         if self.token.start <= before {
@@ -489,6 +491,7 @@ impl<'a> Parser<'a> {
 
 #[total]
 fn file(p: &mut Parser) -> Step
+    ensures run { program.File p.old p.new result }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
     ensures {
         result ≡ Ok tt → tree.Framed p.new.nodes (length p.old.nodes) p.old.token.start
@@ -507,6 +510,7 @@ fn file(p: &mut Parser) -> Step
 
 #[total]
 pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
+    ensures run { program.Parse source.now tsx result }
     ensures {
         (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)
     }

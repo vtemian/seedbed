@@ -5,6 +5,8 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use get_elem?-eq-none, get_or-append, take-length
 
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-preserved-goal
+from Rattle.seedbed_typescript.crate.needs use parser-file-loop-p-init-goal, parser-file-loop-p-preserved-goal
+from Rattle.seedbed_typescript.specs.File use empty, snoc
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Tokens use Run, at
 from RattleGenerated.Prelude use
@@ -40,3 +42,9 @@ lexer-tokenize-loop-i-preserved known =
     let run = known.loop-i.invariant.1 in
     (step.1, rw known.push.ensures.value
       (push _ _ run known.scan-token.result step.0 known.scan-token.ensures.value.0 step.2))
+
+pub parser-file-loop-p-init {𝓁} : parser-file-loop-p-init-goal {𝓁}
+parser-file-loop-p-init known = (grind, empty)
+
+pub parser-file-loop-p-preserved {𝓁} : parser-file-loop-p-preserved-goal {𝓁}
+parser-file-loop-p-preserved known = (grind, snoc known.loop-p.invariant.1 (grind with_elements) (grind))
