@@ -43,6 +43,23 @@ example : (match parse .type_arguments " < A , B >" with
       span == ⟨1, 10⟩ && items == ⟨2, 8⟩ && a.span == ⟨3, 4⟩ && b.span == ⟨7, 8⟩
     | _ => false) = true := by decide +kernel
 
+example : failure (parse .type_arguments "<A,,B>") = some .miss := by decide +kernel
+example : failure (parse .type_arguments "<A,B<C>") = some .miss := by decide +kernel
+
+example : (match parse .type "Pair<A,,B>" with
+    | reply@(.hit (.mk span (.typeReference id none)) 4 _) =>
+      span == id.span && traceOf reply == [(.identifier, .normal, ⟨0, 4⟩)]
+    | _ => false) = true := by decide +kernel
+
+example : failure (parse .type_arguments "<A,B<C>>" 3) = some .exhausted := by decide +kernel
+example : failure (parse .type_arguments "<A,B<C>>" 4) = none := by decide +kernel
+
+example : failure (parse .type_arguments "<A, @>") =
+    some (.lexical ⟨.unexpectedByte, 4⟩) := by decide +kernel
+
+example : failure (parse .type "Pair<A, /*") =
+    some (.lexical ⟨.unterminatedComment, 10⟩) := by decide +kernel
+
 private def typeParameters (text : String) : Option (Span × Span × Bool) :=
   match parse .type_parameters text with
   | .hit ⟨span, ⟨items, [.mk _ (.typeParameter (.mk _ .identifier))], trailing⟩⟩ _ _ =>
