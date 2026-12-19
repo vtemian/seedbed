@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { scanCases } from './fixtures.mjs'
+import { scanCases, treeCases } from './fixtures.mjs'
 
 const alternatives = new Map([
   ['primary_expression.name', ['ts', 'tsx']],
@@ -44,3 +44,30 @@ for (const [from, to] of [
   assert.throws(() => scanCases(table.replace(from, to), paths, alternatives))
 }
 assert.throws(() => scanCases(table.replace(last, ''), paths, alternatives, 'expr'))
+
+const ast = `ast/${paths[0]}`
+const reject = `reject/${paths[2]}`
+const sources = new Map([[ast, Buffer.from('/*α*/a;')], [reject, Buffer.from('/x')]])
+const good = `${ast}\tts\tprimary_expression.name\t0:7\t-\n`
+const bad = `${reject}\ttsx\tprimary_expression.regex\tunterminatedRegex@0\t1161\n`
+const trees = 'path\tmode\talternative\texpected\tdiagnostic\n' + bad + good
+const read = (input, only) => treeCases(input, sources, alternatives, only)
+assert.deepEqual(read(trees).map(x => [x.path, x.code]), [[ast, null], [reject, 1161]])
+assert.equal(read(trees, 'expr/primary_expression__1').length, 1)
+assert.deepEqual(read(trees, 'jsx').map(x => x.path), [reject])
+assert.throws(() => read(trees, 'missing'))
+assert.throws(() => read(trees + good))
+assert.throws(() => read(trees.replace(good, '')))
+assert.throws(() => read(trees.slice(0, -1)))
+assert.throws(() => treeCases(trees.replace(bad, ''), new Map([[ast, sources.get(ast)]]), alternatives))
+const other = new Map(alternatives).set('other.name', ['ts'])
+assert.throws(() => treeCases(trees.replace('primary_expression.name', 'other.name'), sources, other))
+for (const [from, to] of [
+  ['diagnostic', 'code'], [ast, 'ast/unknown/name__1.ts'], ['\tts\t', '\ttsx\t'],
+  ['primary_expression.name', 'primary_expression.jsx'], ['primary_expression.name', 'primary_expression.bad'],
+  ['0:7', '3:7'], ['0:7', '7:6'], ['0:7', '0:9'], ['0:7', '0:01'], ['0:7', '0:1:2'],
+  ['\t-\n', '\t1161\n'], ['1161', '-'], ['1161', '0'], ['1161', '9007199254740992'],
+  ['unterminatedRegex', 'unexpectedByte'], ['unterminatedRegex', 'exhausted'], ['@0', '@3'],
+]) {
+  assert.throws(() => read(trees.replace(from, to), 'jsx'))
+}

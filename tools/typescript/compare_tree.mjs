@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { isDeepStrictEqual } from 'node:util'
+import { treeFixtures } from './fixtures.mjs'
+import { compareTrace } from './scanner.mjs'
+import { parseBytes } from './source.mjs'
+import { projectTree } from './tree.mjs'
+
+export function leanTrees(files) {
+  assert.ok(files.length, 'Empty tree selection')
+  const env = { ...process.env }
+  for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE']) delete env[key]
+  const output = execFileSync('lake', ['env', 'lean', '--run', '../tools/typescript/TreeProbe.lean'], {
+    cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', env, timeout: 60000,
+    maxBuffer: 32 * 1024 * 1024,
+    input: files.map(({ mode, bytes }) => [mode, ...bytes].join(' ')).join('\n') + '\n',
+  })
+  const lines = output.split(/\r?\n/)
+  assert.equal(lines.pop(), '', 'Lean tree probe missing final newline')
+  assert.equal(lines.length, files.length, 'Lean tree result count')
+  return lines.map(line => JSON.parse(line))
+}
+
+function compareProjection({ tree, trace }, expected, bytes) {
+  let actual = tree
+  let path = 'SourceFile'
+  let span = expected.span
+  while (!isDeepStrictEqual(actual, expected)) {
+    if (expected?.span) span = expected.span
+    const key = actual && expected && typeof actual === 'object' && typeof expected === 'object'
+      ? Object.keys(expected).find(k => !isDeepStrictEqual(actual[k], expected[k]))
+      : undefined
+    if (key === undefined) {
+      const [start, end] = span
+      const token = trace.find(([, row]) => Number(row.split('\t')[1]) >= start)
+      const excerpt = bytes.subarray(Math.max(start - 16, 0), start + 48).toString('utf8')
+      assert.deepEqual(actual, expected,
+        `${path} at ${start}..${end}, goal ${token?.[0]} near ${JSON.stringify(excerpt)}`)
+    }
+    if (key === 'fields' && Array.isArray(actual.fields)) {
+      const i = expected.fields.findIndex((f, j) => !isDeepStrictEqual(f, actual.fields[j]))
+      if (i >= 0 && Array.isArray(actual.fields[i]) && actual.fields[i].length === 2 &&
+          expected.fields[i][0] === actual.fields[i][0]) {
+        path += '.' + expected.fields[i][0]
+        actual = actual.fields[i][1]
+        expected = expected.fields[i][1]
+        continue
+      }
+    }
+    path += Array.isArray(expected) ? `[${key}]` : '.' + key
+    actual = actual[key]
+    expected = expected[key]
+  }
+}
+
+export function checkTree(fixture, result, alternatives) {
+  const { path, bytes, mode, alternative, expected, code } = fixture
+  const file = parseBytes(path, bytes)
+  assert.equal(mode, path.endsWith('.tsx') ? 'tsx' : 'ts')
+  assert.ok(alternatives.get(alternative)?.includes(mode), `Unknown ${mode} alternative ${alternative}`)
+  const diagnostics = file.parseDiagnostics.map(d => d.code)
+  if (path.startsWith('reject/')) {
+    assert.ok(diagnostics.includes(code), `Expected TS${code}, got [${diagnostics}]`)
+    const [error, offset] = expected.split('@')
+    assert.deepEqual(result, { error, offset: Number(offset) })
+    return
+  }
+  assert.ok(path.startsWith('ast/') && code === null, `Invalid acceptance case ${path}`)
+  assert.deepEqual(diagnostics, [])
+  assert.deepEqual(Object.keys(result).sort(), ['marks', 'trace', 'tree'])
+  compareTrace(file, result.trace)
+  compareProjection(result, projectTree(file), bytes)
+  assert.ok(Array.isArray(result.marks), 'Missing derivation marks')
+  let matched = false
+  for (const mark of result.marks) {
+    assert.ok(Array.isArray(mark) && mark.length === 3, 'Malformed derivation mark')
+    const [id, start, end] = mark
+    assert.ok(alternatives.get(id)?.includes(mode), `Unknown ${mode} mark ${id}`)
+    assert.ok(Number.isInteger(start) && Number.isInteger(end) &&
+      0 <= start && start <= end && end <= bytes.length, `Invalid mark range ${mark}`)
+    if (id === alternative && `${start}:${end}` === expected) matched = true
+  }
+  assert.ok(matched, `Missing committed ${alternative} at ${expected}`)
+}
+
+if (import.meta.main) {
+  const { files, alternatives } = treeFixtures(process.env.ONLY)
+  const results = leanTrees(files)
+  for (const [i, fixture] of files.entries()) {
+    try {
+      checkTree(fixture, results[i], alternatives)
+    } catch (cause) {
+      const only = fixture.path.split('/').slice(1).join('/').split('.')[0]
+      const excerpt = JSON.stringify(fixture.bytes.toString('utf8').slice(0, 160))
+      throw new Error(`${fixture.path} (${fixture.mode}) ${excerpt}\nRun make ts-ast ONLY=${only}`, { cause })
+    }
+  }
+  console.log(`${files.length} tree fixtures agree between Lean and TypeScript`)
+}

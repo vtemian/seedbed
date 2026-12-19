@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { checkTree, leanTrees } from './compare_tree.mjs'
 import { parse } from './oracle.mjs'
 import { compareTrace } from './scanner.mjs'
 import { projectTree } from './tree.mjs'
@@ -29,15 +29,7 @@ const cases = [
   ['ts', 'const x = 1; )', 'syntaxError', 13, 1128],
   ['ts', 'if (ok) /x', 'unterminatedRegex', 8, 1161],
 ]
-const env = { ...process.env }
-for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE']) delete env[key]
-const output = execFileSync('lake', ['env', 'lean', '--run', '../tools/typescript/TreeProbe.lean'], {
-  cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', env, timeout: 60000,
-  input: cases.map(([mode, text]) => [mode, ...Buffer.from(text)].join(' ')).join('\n') + '\n',
-})
-const lines = output.split(/\r?\n/)
-assert.equal(lines.pop(), '', 'Lean tree probe missing final newline')
-assert.equal(lines.length, cases.length, 'Lean tree result count')
+const results = leanTrees(cases.map(([mode, text]) => ({ mode, bytes: Buffer.from(text) })))
 const kinds = new Set()
 function visit(value) {
   if (!value || typeof value !== 'object') return
@@ -55,19 +47,56 @@ function checkMutations(file, trace) {
   reject(trace.slice(0, -1))
   reject([...trace, trace.at(-1)])
 }
+function checkMarks(result) {
+  const alternative = 'arrow_function.generic'
+  const fixture = { path: 'ast/arrow/arrow_function__1.tsx', mode: 'tsx', bytes: Buffer.from(arrow),
+    alternative, expected: '10:26', code: null }
+  const alternatives = new Map(result.marks.map(([id]) => [id, ['tsx']]))
+  alternatives.set('type_assertion.angle', ['ts'])
+  checkTree(fixture, result, alternatives)
+  const wrong = structuredClone(result)
+  wrong.tree.fields[0][1].values[0].span[1]--
+  assert.throws(() => checkTree(fixture, wrong, alternatives),
+    /SourceFile\.statements\.values\[0\]\.span\[1\] at 0\.\.27, goal normal/)
+  const extra = structuredClone(result)
+  extra.tree.fields[0].push(null)
+  assert.throws(() => checkTree(fixture, extra, alternatives), assert.AssertionError)
+  const reject = marks => assert.throws(() => checkTree(fixture, { ...result, marks }, alternatives),
+    assert.AssertionError)
+  const rest = result.marks.filter(([id]) => id !== alternative)
+  reject(rest)
+  reject([...rest, [alternative, 11, 26]])
+  reject([...result.marks, ['unknown.label', 10, 26]])
+  reject([...result.marks, ['type_assertion.angle', 10, 26]])
+  for (const [start, end] of [[-1, 26], [0.5, 26], [26, 10], [10, 28]]) {
+    reject([...result.marks, [alternative, start, end]])
+  }
+}
 for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
   const file = parse(`probe${i}.${mode}`, text)
-  const result = JSON.parse(lines[i])
+  const result = results[i]
   if (error) {
     assert.ok(file.parseDiagnostics.some(d => d.code === code), text)
     assert.throws(() => projectTree(file), /Cannot project a recovered tree/)
     assert.deepEqual(result, { error, offset }, text)
+    if (text === bare) {
+      const alternative = 'arrow_function.generic'
+      const fixture = { path: 'reject/arrow/arrow_function__1.tsx', mode, bytes: Buffer.from(text),
+        alternative, expected: `${error}@${offset}`, code }
+      const alternatives = new Map([[alternative, [mode]]])
+      checkTree(fixture, result, alternatives)
+      assert.throws(() => checkTree({ ...fixture, code: 1128 }, result, alternatives))
+      for (const bad of [{ error: 'exhausted', offset }, { error, offset: offset + 1 }, { ...result, tree: {} }]) {
+        assert.throws(() => checkTree(fixture, bad, alternatives))
+      }
+    }
     continue
   }
   assert.deepEqual(file.parseDiagnostics, [], text)
   assert.deepEqual(result.tree, projectTree(file), `${mode} ${text}`)
   compareTrace(file, result.trace)
   if (text === regex) checkMutations(file, result.trace)
+  if (text === arrow && mode === 'tsx') checkMarks(result)
   visit(result.tree)
   if (text === arrow || text === bare) {
     assert.deepEqual(result.marks.filter(([id]) => id === 'arrow_function.generic'),

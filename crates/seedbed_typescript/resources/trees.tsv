@@ -1,0 +1,3 @@
+path	mode	alternative	expected	diagnostic
+ast/arrow/arrow_function__1.tsx	tsx	arrow_function.generic	10:26	-
+reject/arrow/arrow_function__1.tsx	tsx	arrow_function.generic	syntaxError@10	1382

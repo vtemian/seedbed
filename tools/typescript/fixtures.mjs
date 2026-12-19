@@ -54,19 +54,87 @@ function suitePaths(directory) {
   }
   const tracked = execFileSync('git', ['ls-files', '-z', '--', '.'], { cwd: directory, encoding: 'utf8' })
   assert.deepEqual(paths.sort(), tracked.split('\0').filter(Boolean).sort(), 'Untracked or missing fixtures')
-  return paths.filter(path => path !== 'cases.tsv')
+  return paths
+}
+
+function inventory(initialOnly) {
+  const catalog = readFileSync(join(root, 'grammar/manifest.tsv'), 'utf8')
+  const alternatives = new Map()
+  for (const row of catalog.trimEnd().split('\n').slice(1)) {
+    const [id, modes, , body] = row.split('\t')
+    if (!initialOnly || body === 'initial') alternatives.set(id, modes.split(','))
+  }
+  return alternatives
 }
 
 export function scannerFixtures(only) {
   const directory = join(root, 'resources/scan')
-  const paths = suitePaths(directory)
-  const catalog = readFileSync(join(root, 'grammar/manifest.tsv'), 'utf8')
-  const alternatives = new Map(catalog.trimEnd().split('\n').slice(1).map(row => {
-    const [id, modes] = row.split('\t')
-    return [id, modes.split(',')]
-  }))
-  const cases = scanCases(readFileSync(join(directory, 'cases.tsv'), 'utf8'), paths, alternatives, only)
+  const paths = suitePaths(directory).filter(path => path !== 'cases.tsv')
+  const cases = scanCases(readFileSync(join(directory, 'cases.tsv'), 'utf8'), paths, inventory(false), only)
   return Array.from(cases, ([path, requests]) => ({
     path, bytes: readFileSync(join(directory, path)), requests,
   }))
+}
+
+function offset(text, bytes) {
+  assert.match(text, /^(0|[1-9][0-9]*)$/)
+  const pos = Number(text)
+  assert.ok(pos <= bytes.length && (pos === bytes.length || (bytes[pos] & 0xc0) !== 0x80),
+    `Invalid UTF-8 byte boundary ${text}`)
+  return pos
+}
+
+export function treeCases(table, sources, alternatives, only = '') {
+  const lines = table.split('\n')
+  assert.equal(lines.shift(), 'path\tmode\talternative\texpected\tdiagnostic')
+  assert.equal(lines.pop(), '', 'Missing final newline in trees.tsv')
+  const files = []
+  const suites = new Set()
+  const unseen = new Set(sources.keys())
+  for (const line of lines) {
+    const fields = line.split('\t')
+    assert.equal(fields.length, 5, line)
+    const [path, mode, alternative, expected, diagnostic] = fields
+    assert.ok(unseen.delete(path), `Missing or duplicate fixture ${path}`)
+    const bytes = sources.get(path)
+    const [suite, ...parts] = path.split('/')
+    assert.ok(suite === 'ast' || suite === 'reject', line)
+    suites.add(suite)
+    const name = parts.join('/')
+    const include = selected(name, only)
+    assert.equal(fixture.exec(name)[2], alternative.split('.')[0], line)
+    assert.equal(mode, path.endsWith('.tsx') ? 'tsx' : 'ts', line)
+    assert.ok(alternatives.get(alternative)?.includes(mode), line)
+    let code = null
+    if (suite === 'ast') {
+      assert.equal(diagnostic, '-', line)
+      const bounds = expected.split(':')
+      assert.equal(bounds.length, 2, line)
+      assert.ok(offset(bounds[0], bytes) <= offset(bounds[1], bytes), line)
+    } else {
+      assert.match(expected, /^(syntaxError|unterminatedRegex|unterminatedComment)@[0-9]+$/)
+      offset(expected.split('@')[1], bytes)
+      assert.match(diagnostic, /^[1-9][0-9]*$/)
+      code = Number(diagnostic)
+      assert.ok(Number.isSafeInteger(code), line)
+    }
+    if (include) files.push({ path, mode, alternative, expected, code, bytes })
+  }
+  assert.equal(unseen.size, 0, `Unlisted tree fixtures ${[...unseen].join(', ')}`)
+  assert.equal(suites.size, 2, 'Expected both ast and reject fixtures')
+  assert.ok(files.length, `Empty tree selection ${only}`)
+  return files.sort((a, b) => a.path < b.path ? -1 : 1)
+}
+
+export function treeFixtures(only) {
+  const directory = join(root, 'resources')
+  execFileSync('git', ['ls-files', '--error-unmatch', '--', 'trees.tsv'], { cwd: directory })
+  const sources = new Map()
+  for (const suite of ['ast', 'reject']) {
+    const folder = join(directory, suite)
+    for (const path of suitePaths(folder)) sources.set(`${suite}/${path}`, readFileSync(join(folder, path)))
+  }
+  const alternatives = inventory(true)
+  const files = treeCases(readFileSync(join(directory, 'trees.tsv'), 'utf8'), sources, alternatives, only)
+  return { files, alternatives }
 }
