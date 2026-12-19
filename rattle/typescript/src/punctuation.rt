@@ -3,7 +3,11 @@
 use crate::ascii::byte_at;
 use crate::kind::*;
 
-pub(crate) fn punctuation(s: &[u8], i: usize) -> (usize, usize) {
+#[total]
+pub(crate) fn punctuation(s: &[u8], i: usize) -> (usize, usize)
+    requires { i < length s.now }
+    ensures { ¬ (result.0 ≡ 1) × 0 < result.1 × i + result.1 ≤ length s.now }
+{
     match s[i] {
         b'{' => (OPEN_BRACE, 1),
         b'}' => (CLOSE_BRACE, 1),

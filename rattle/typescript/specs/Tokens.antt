@@ -1,0 +1,19 @@
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from RattleGenerated.Prelude use List, [], ◌∷◌, length, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌++◌
+from native.List use get_or
+
+abbrev pub at : List Token → ℕ → Token
+at xs j = get_or xs j record { kind = 0; start = 0; end = 0; code = 0; offset = 0 }
+
+abbrev pub Run : List Token → ℕ → Type 0
+Run tokens stop =
+    length tokens ≤ stop ×
+    ((j : ℕ) → j < length tokens →
+      let t = at tokens j in
+      ¬ (t.kind ≡ 1) × t.start < t.end × t.end ≤ stop ×
+      (j + 1 < length tokens → t.end ≤ (at tokens (j + 1)).start))
+
+abbrev pub Stream : List Token → ℕ → Type 0
+Stream tokens size =
+    (body : List Token) × Run body size ×
+    tokens ≡ body ++ [ record { kind = 1; start = size; end = size; code = 0; offset = 0 } ]

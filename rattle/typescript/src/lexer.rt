@@ -6,6 +6,8 @@ use crate::literal::{number, quoted};
 use crate::name::{decode, name};
 use crate::punctuation::punctuation;
 
+ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
+
 #[derive(Clone, Copy)]
 pub struct Token {
     pub kind: usize,
@@ -16,23 +18,42 @@ pub struct Token {
 }
 
 impl Token {
-    pub(crate) fn new(kind: usize, start: usize, end: usize) -> Self {
+    #[total]
+    pub(crate) fn new(kind: usize, start: usize, end: usize) -> Self
+        ensures {
+            result.kind ≡ kind × result.start ≡ start × result.end ≡ end ×
+            result.code ≡ 0 × result.offset ≡ 0
+        }
+    {
         Self::bad(kind, start, end, 0, 0)
     }
 
-    pub(crate) fn bad(kind: usize, start: usize, end: usize, code: usize, offset: usize) -> Self {
+    #[total]
+    pub(crate) fn bad(kind: usize, start: usize, end: usize, code: usize, offset: usize) -> Self
+        ensures {
+            result.kind ≡ kind × result.start ≡ start × result.end ≡ end ×
+            result.code ≡ code × result.offset ≡ offset
+        }
+    {
         Self { kind, start, end, code, offset }
     }
 }
 
-pub(crate) fn line(s: &[u8], i: usize) -> usize {
+#[total]
+pub(crate) fn line(s: &[u8], i: usize) -> usize
+    ensures { i ≤ length s.now → i + result ≤ length s.now }
+{
     if byte_at(s, i) == 0xe2 && byte_at(s, i + 1) == 0x80 && matches!(byte_at(s, i + 2), 168 | 169) {
         return 3;
     }
     newline(s, i)
 }
 
-fn space(s: &[u8], start: usize) -> usize {
+#[total]
+fn space(s: &[u8], start: usize) -> usize
+    requires { start ≤ length s.now }
+    ensures { start ≤ result × result ≤ length s.now }
+{
     let mut i = scan_space(s, start);
     while i < s.len() && s[i] >= 128 {
         let (c, width) = decode(s, i);
@@ -44,7 +65,11 @@ fn space(s: &[u8], start: usize) -> usize {
     i
 }
 
-fn comment(s: &[u8], start: usize, kind: usize) -> Token {
+#[total]
+fn comment(s: &[u8], start: usize, kind: usize) -> Token
+    requires { start + 2 ≤ length s.now }
+    ensures { result.kind ≡ kind × result.start ≡ start × start < result.end × result.end ≤ length s.now }
+{
     let mut i = start + 2;
     while i < s.len() {
         if kind == MULTI_LINE_COMMENT_TRIVIA {
@@ -62,7 +87,14 @@ fn comment(s: &[u8], start: usize, kind: usize) -> Token {
     Token::new(kind, start, i)
 }
 
-pub(crate) fn scan(s: &[u8], i: usize) -> Token {
+#[total]
+pub(crate) fn scan(s: &[u8], i: usize) -> Token
+    ensures {
+        result.start ≡ i × (i < length s.now →
+          i < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1))
+    }
+    ensures eof { length s.now ≤ i → result.end ≡ i × result.kind ≡ 1 }
+{
     if i >= s.len() {
         return Token::new(END_OF_FILE, i, i);
     }
@@ -106,19 +138,21 @@ pub(crate) fn scan(s: &[u8], i: usize) -> Token {
     Token::new(kind, i, i + width)
 }
 
-pub fn tokenize(source: &[u8]) -> Vec<Token> {
+#[total]
+pub fn tokenize(source: &[u8]) -> Vec<Token>
+    ensures { stream.Stream result (length source.now) }
+{
     let mut tokens = Vec::new();
     let mut i = 0;
-    loop {
+    while i < source.len() {
         let token = scan(source, i);
         if token.kind != NEW_LINE_TRIVIA || token.end - i != 3 {
             tokens.push(token);
         }
-        if token.kind == END_OF_FILE {
-            return tokens;
-        }
         i = token.end;
     }
+    tokens.push(Token::new(END_OF_FILE, i, i));
+    tokens
 }
 
 #[cfg(test)]

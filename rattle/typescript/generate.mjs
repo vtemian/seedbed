@@ -19,9 +19,10 @@ for (const [label, value] of Object.entries(ts.SyntaxKind)) {
     .replace(/([a-z])([A-Z])/g, '$1_$2').toUpperCase()
 }
 const kinds = names.map((name, i) => `pub const ${name}: usize = ${i};`)
-kinds.push('', 'pub(crate) fn keyword(word: &[u8]) -> usize {', '    match word {')
+kinds.push('', '#[total]', 'pub(crate) fn keyword(word: &[u8]) -> usize',
+  '    ensures { 80 ≤ result × result ≤ 166 }', '{', '    match word {')
 for (let i = ts.SyntaxKind.FirstKeyword; i <= ts.SyntaxKind.LastKeyword; i++) {
-  kinds.push(`        b"${ts.tokenToString(i)}" => ${names[i]},`)
+  kinds.push(`        b"${ts.tokenToString(i)}" => return ${names[i]},`)
 }
 kinds.push('        _ => IDENTIFIER,', '    }', '}')
 save('kind', kinds)
@@ -34,7 +35,10 @@ for (let i = ts.SyntaxKind.FirstPunctuation; i <= ts.SyntaxKind.LastPunctuation;
   operators.get(text[0]).push([text, names[i]])
 }
 const dispatch = ['use crate::ascii::byte_at;', 'use crate::kind::*;', '',
-  'pub(crate) fn punctuation(s: &[u8], i: usize) -> (usize, usize) {', '    match s[i] {']
+  '#[total]', 'pub(crate) fn punctuation(s: &[u8], i: usize) -> (usize, usize)',
+  '    requires { i < length s.now }',
+  '    ensures { ¬ (result.0 ≡ 1) × 0 < result.1 × i + result.1 ≤ length s.now }',
+  '{', '    match s[i] {']
 for (const [first, choices] of operators) {
   for (const [word, kind] of choices.sort(([a], [b]) => b.length - a.length)) {
     const guard = [...word.slice(1)].map((c, i) => `byte_at(s, i + ${i + 1}) == b'${c}'`)

@@ -5,23 +5,29 @@ use crate::kind::*;
 use crate::unicode::{PART, START};
 use crate::Token;
 
-pub(crate) fn decode(s: &[u8], i: usize) -> (u32, usize) {
+#[total]
+pub(crate) fn decode(s: &[u8], i: usize) -> (u32, usize)
+    ensures { 0 < result.1 × (i < length s.now → i + result.1 ≤ length s.now) }
+{
     let b = byte_at(s, i);
-    let (width, mask, min) = match b {
+    let (width, payload, min) = match b {
         0..=127 => return (u32::from(b), 1),
-        194..=223 => (2, 31, 128),
-        224..=239 => (3, 15, 2048),
-        240..=244 => (4, 7, 65536),
+        194..=223 => (2, b - 192, 128),
+        224..=239 => (3, b - 224, 2048),
+        240..=244 => (4, b - 240, 65536),
         _ => return (0xfffd, 1),
     };
-    let mut value = u32::from(b & mask);
+    if i >= s.len() || s.len() - i < width {
+        return (0xfffd, 1);
+    }
     let mut j = 1;
+    let mut value = u32::from(payload);
     while j < width {
-        let c = byte_at(s, i + j);
-        if c & 192 != 128 {
+        let c = s[i + j];
+        if !matches!(c, 128..=191) {
             return (0xfffd, 1);
         }
-        value = value * 64 + u32::from(c & 63);
+        value = value * 64 + u32::from(c - 128);
         j += 1;
     }
     if value < min || value > 0x10ffff || matches!(value, 0xd800..=0xdfff) {
@@ -52,7 +58,11 @@ fn contains(ranges: &[(u32, u32)], c: u32) -> bool
     false
 }
 
-fn escaped(s: &[u8], i: usize) -> (u32, usize) {
+#[total]
+fn escaped(s: &[u8], i: usize) -> (u32, usize)
+    requires { i < length s.now }
+    ensures { i + result.1 ≤ length s.now }
+{
     if byte_at(s, i + 1) != b'u' {
         return (0, 0);
     }
@@ -77,6 +87,7 @@ fn escaped(s: &[u8], i: usize) -> (u32, usize) {
     if !braces && j == i + 6 { (c, 6) } else { (0, 0) }
 }
 
+#[total]
 fn allowed(c: u32, first: bool) -> bool {
     if c < 128 {
         let Ok(b) = u8::try_from(c) else { return false; };
@@ -85,9 +96,13 @@ fn allowed(c: u32, first: bool) -> bool {
     if first { contains(&START, c) } else { contains(&PART, c) }
 }
 
-fn word(s: &[u8], start: usize, end: usize) -> usize {
-    let mut bytes = Vec::new();
+#[total]
+fn word(s: &[u8], start: usize, end: usize) -> usize
+    requires { end ≤ length s.now }
+    ensures { 80 ≤ result × result ≤ 166 }
+{
     let mut i = start;
+    let mut bytes = Vec::new();
     while i < end && bytes.len() < 12 {
         if s[i] != b'\\' {
             bytes.push(s[i]);
@@ -95,6 +110,9 @@ fn word(s: &[u8], start: usize, end: usize) -> usize {
             continue;
         }
         let (c, width) = escaped(s, i);
+        if width == 0 {
+            return IDENTIFIER;
+        }
         let Ok(b) = u8::try_from(c) else { return IDENTIFIER; };
         bytes.push(b);
         i += width;
@@ -102,7 +120,11 @@ fn word(s: &[u8], start: usize, end: usize) -> usize {
     if i == end { keyword(&bytes) } else { IDENTIFIER }
 }
 
-pub(crate) fn name(s: &[u8], start: usize) -> Token {
+#[total]
+pub(crate) fn name(s: &[u8], start: usize) -> Token
+    requires { start < length s.now }
+    ensures { result.start ≡ start × start < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1) }
+{
     let private = s[start] == b'#';
     let first = start + usize::from(private);
     let mut i = first;
@@ -114,7 +136,7 @@ pub(crate) fn name(s: &[u8], start: usize) -> Token {
         } else {
             decode(s, i)
         };
-        if !allowed(c, i == first) {
+        if width == 0 || !allowed(c, i == first) {
             break;
         }
         i = scan_part(s, i + width);

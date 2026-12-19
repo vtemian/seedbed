@@ -1,16 +1,21 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use ◌-◌
+from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌, ◌+◌
 from Rattle.seedbed_typescript.crate.given use
     ascii-scan_digits-given, ascii-scan_part-given, ascii-scan_space-given
 from Rattle.seedbed_typescript.specs.Ascii use Prefix, digit, part, space
 from native.List use length
 from Rattle.seedbed_typescript.crate.given use check-spans-given
 from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix
-
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Identifier use Search
+from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
+from Rattle.seedbed_typescript.specs.Tokens use Run
+from Rattle.seedbed_typescript.crate.given use
+    name-decode-given, name-escaped-given, name-word-given, name-name-given
+from Rattle.seedbed_typescript.crate.given use
+    literal-digits-given, literal-escape-given, literal-number-given, literal-quoted-given
 
 abbrev pub name-contains {𝓁} : name-contains-given {𝓁, _}
 name-contains = record {
@@ -40,4 +45,75 @@ abbrev pub ascii-scan_space {𝓁} : ascii-scan_space-given {𝓁, _}
 ascii-scan_space = record {
   loop-pos = λ now. Prefix space now.source.now now.args.start now.pos;
   loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-space {𝓁} : lexer-space-given {𝓁, _}
+lexer-space = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-comment {𝓁} : lexer-comment-given {𝓁, _}
+lexer-comment = record {
+  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
+lexer-tokenize = record {
+  loop-i = λ now. now.i ≤ length now.source.now × Run now.tokens now.i;
+  loop-i-measure = λ now. length now.source - now.i;
+}
+
+abbrev pub name-decode {𝓁} : name-decode-given {𝓁, _}
+name-decode = record {
+  loop-j = λ now. 1 ≤ now.j × now.j ≤ now.width ×
+      (now.j ≤ 1 → now.value < 32) ×
+      (now.j ≤ 2 → now.value < 2048) ×
+      (now.j ≤ 3 → now.value < 131072);
+  loop-j-measure = λ now. now.width - now.j;
+}
+
+abbrev pub name-escaped {𝓁} : name-escaped-given {𝓁, _}
+name-escaped = record {
+  loop-j = λ now. now.i + 2 ≤ now.j × now.j ≤ length now.s.now × now.c ≤ 1114111;
+  loop-j-measure = λ now. length now.s - now.j;
+}
+
+abbrev pub name-word {𝓁} : name-word-given {𝓁, _}
+name-word = record {
+  loop-i = λ now. length now.bytes ≤ 12;
+  loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub name-name {𝓁} : name-name-given {𝓁, _}
+name-name = record {
+  loop-i = λ now. now.first ≤ now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub literal-digits {𝓁} : literal-digits-given {𝓁, _}
+literal-digits = record {
+  loop-i = λ now. now.args.start ≤ now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub literal-number {𝓁} : literal-number-given {𝓁, _}
+literal-number = record {
+  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub literal-escape {𝓁} : literal-escape-given {𝓁, _}
+literal-escape = record {
+  loop-i = λ now. now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
+  loop-j = λ now. now.j ≤ now.end;
+  loop-j-measure = λ now. now.end - now.j;
+}
+
+abbrev pub literal-quoted {𝓁} : literal-quoted-given {𝓁, _}
+literal-quoted = record {
+  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
+  loop-i-measure = λ now. length now.s - now.i;
 }
