@@ -1,4 +1,4 @@
-import Spec.TypeScript.Grammar
+import Proofs.TypeScript.Parser.SequenceEval
 
 namespace seedbed_typescript.parser
 
@@ -31,5 +31,17 @@ theorem seq_hit {src : Source} {call : Call Value} {ctx : Context} {pos q : Nat}
     next y last tb hb =>
       cases h
       exact ⟨p, ta, tb, ha, hb⟩
+
+theorem opt_run_bounds {src : Source} {depth : Nat} {ctx : Context} {pos q : Nat}
+    {r : Rule} {v : Option (Value r)} {tr : Derivation} (hp : pos ≤ src.length)
+    (h : optReply pos (run grammar src depth r ctx pos) = .hit v q tr) :
+    pos ≤ q ∧ q ≤ src.length := by
+  unfold optReply at h
+  split at h
+  · cases h; exact ⟨Nat.le_refl _, hp⟩
+  · contradiction
+  next x _ _ he =>
+    cases h
+    exact (run_safe grammar src depth r ctx pos hp x _ _ he).bounds
 
 end seedbed_typescript.parser
