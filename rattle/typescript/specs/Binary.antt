@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.Expressions use Builds, Unary
 from Rattle.seedbed_typescript.specs.Unary use Derive, Enter
 from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
 from Rattle.seedbed_typescript.specs.Greater use longest
-from Rattle.seedbed_typescript.specs.Types use Syntax
+from Rattle.seedbed_typescript.specs.Types use Entry
 
 abbrev pub Scan : Parser → Parser → Type 0
 Scan a b =
@@ -32,7 +32,7 @@ Cast limit start left result =
     (op rhs stop : Parser) ×
     let k = op.token.kind in
     Scan left op × Eligible limit op × ((k ≡ 130) ⊎ (k ≡ 152)) × Skip op rhs ×
-    Frame rhs stop × Builds Syntax rhs stop × rhs.depth ≡ stop.depth ×
+    Entry rhs stop (Ok tt) ×
     result ≡ close (mark start) (cond (eqb k 130) 235 239) stop
 
 abbrev pub Infix : ℕ → Parser → ℕ → Parser → Type 0
@@ -69,7 +69,7 @@ pub data Failure : ℕ → Parser → Parser → Diagnostic → Type 0 where
     type-error : {limit : ℕ} {a b op rhs c : Parser} {e : Diagnostic} →
         Chain false limit a b → Scan b op → Eligible limit op →
         ((op.token.kind ≡ 130) ⊎ (op.token.kind ≡ 152)) → Skip op rhs →
-        Frame rhs c → Failure limit a c e
+        Entry rhs c (Err e) → Failure limit a c e
     operand : {limit next : ℕ} {a b rhs c : Parser} {e : Diagnostic} →
         Chain false limit a b → Infix limit b next rhs → Failure next rhs c e → Failure limit a c e
     cast-stalled : {limit : ℕ} {a b c : Parser} {e : Diagnostic} →

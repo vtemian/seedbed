@@ -41,3 +41,10 @@ parser-types-parse_type_arguments-returns-clause-derivation known =
             (grind) (grind with_elements) (grind) known.expect-2.ensures.transition
       | inr empty ↦ rule.stop known.loop-p.invariant.2 (grind) (grind)
     ]
+
+pub parser-types-parse_type-returns-clause-derivation :
+    needs.parser-types-parse_type-returns-clause-derivation-goal
+parser-types-parse_type-returns-clause-derivation known =
+    rule.enter {x = known.borrow-type_expression.new}
+        (known.type_expression-parsed.ensures.start, known.type_expression-parsed.ensures.frame,
+         grind with_elements) known.end-p

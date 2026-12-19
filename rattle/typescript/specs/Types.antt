@@ -1,7 +1,7 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Frame, Span, mark, last, Step, Split, Skip, Expect, issue
-from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation, Function, Nth
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub Primitive : ℕ → Type 0
 Primitive k =
@@ -44,26 +44,53 @@ Parsed a b =
     Frame a b × a.depth ≡ b.depth × length a.nodes < length b.nodes ×
     Span (mark a) b × Syntax (last b).kind
 
+abbrev pub Constructor : Parser → Bool → Type 0
+Constructor p answer =
+    let k = p.token.kind in
+    (k ≡ 128 → (n : ℕ) × Nth p 1 n × ((answer ≡ true) ↔ (n ≡ 105))) ×
+    (¬ (k ≡ 128) → ((answer ≡ true) ↔ (k ≡ 105)))
+
+abbrev pub Dispatch : Parser → Parser → Step → Type 0
+Dispatch a b r =
+    let p = record a { depth = a.depth + 1 } in
+    let k = (last b).kind in
+    (256 ≤ a.depth → b ≡ a × r ≡ Err (issue a.token 2321)) ×
+    (a.depth < 256 →
+        (Constructor p true × (r ≡ Ok tt → k ≡ 186)) ⊎
+        (Constructor p false ×
+            ((Function p true × (r ≡ Ok tt → k ≡ 185)) ⊎
+             (Function p false × (r ≡ Ok tt → ¬ (k ≡ 185) × ¬ (k ≡ 186))))))
+
+abbrev pub Body : Bool → Parser → Parser → Step → Type 0
+Body conditional a b r =
+    Dispatch a b r × Frame a b ×
+    (r ≡ Ok tt → Parsed a b × (conditional ≡ false → ¬ ((last b).kind ≡ 195)))
+
+pub data Entry (a : Parser) : Parser → Step → Type 0 where
+    enter : {x b : Parser} {r : Step} →
+        Body true (record a { in_async = false; generator = false }) x r →
+        b ≡ record x { in_async = a.in_async; generator = a.generator } → Entry a b r
+
 abbrev pub Separator : Parser → Parser → Type 0
 Separator a b = a.token.kind ≡ 28 × Skip a b
 
 pub data Prefix (a : Parser) : Parser → Type 0 where
     angle : {q b : Parser} → Split a q → Expect 30 q b (Ok tt) → Prefix a b
-    item : {p x b : Parser} → Prefix a p → Argument p true → Parsed p x →
+    item : {p x b : Parser} → Prefix a p → Argument p true → Entry p x (Ok tt) →
         Separator x b → p.token.start < b.token.start → Prefix a b
 
 pub data Arguments (a : Parser) : Parser → Step → Type 0 where
     left-error : {q b : Parser} {e : Diagnostic} →
         Split a q → Expect 30 q b (Err e) → Arguments a b (Err e)
     type-error : {p b : Parser} {e : Diagnostic} →
-        Prefix a p → Argument p true → Frame p b → Arguments a b (Err e)
+        Prefix a p → Argument p true → Entry p b (Err e) → Arguments a b (Err e)
     stalled : {p x b : Parser} {e : Diagnostic} →
-        Prefix a p → Argument p true → Parsed p x → Separator x b →
+        Prefix a p → Argument p true → Entry p x (Ok tt) → Separator x b →
         b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Arguments a b (Err e)
     stop : {p b : Parser} {r : Step} →
         Prefix a p → Argument p false → Expect 32 p b r → Arguments a b r
     final : {p x b : Parser} {r : Step} →
-        Prefix a p → Argument p true → Parsed p x → ¬ (x.token.kind ≡ 28) →
+        Prefix a p → Argument p true → Entry p x (Ok tt) → ¬ (x.token.kind ≡ 28) →
         Expect 32 x b r → Arguments a b r
 
 abbrev pub Angle : Parser → Type 0

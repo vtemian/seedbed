@@ -209,6 +209,7 @@ fn parameter_tail(k: usize, next: usize) -> bool
 
 #[total]
 pub(super) fn parse_type(p: &mut Parser) -> Step
+    ensures derivation { ty.Entry p.old p.new result }
     ensures context { p.new.generator ≡ p.old.generator × p.new.in_async ≡ p.old.in_async }
     ensures form { result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -226,6 +227,7 @@ pub(super) fn parse_type(p: &mut Parser) -> Step
 
 #[total]
 fn type_expression(p: &mut Parser, conditional: bool) -> Step
+    ensures start { ty.Dispatch p.old p.new result }
     ensures form {
         result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new ×
           (conditional ≡ false → ¬ ((forms.last p.new).kind ≡ 195))
