@@ -31,7 +31,7 @@ pub(super) fn parse_statement(p: &mut Parser) -> Step
         IMPORT_KW if p.nth(1) == END_OF_FILE => return Err(p.fail(1128)),
         IMPORT_KW if !matches!(p.nth(1), OPEN_PAREN | DOT | LESS_THAN) => parse_import(p, mark)?,
         CONST_KW if p.nth(1) == ENUM_KW => parse_declaration(p)?,
-        VAR_KW | CONST_KW | LET_KW | USING_KW | AWAIT_KW if starts_variables(p) => {
+        VAR_KW | CONST_KW | LET_KW | USING_KW | AWAIT_KW if starts_variables(p, false) => {
             parse_variables(p)?;
             p.semi()?;
             p.finish(mark, VARIABLE_STATEMENT);
@@ -52,13 +52,17 @@ pub(super) fn parse_statement(p: &mut Parser) -> Step
             p.finish(mark, LABELED_STATEMENT);
         }
         _ => {
+            let head = p.kind();
             parse_sequence(p)?;
-            if !p.line && (is_name(p.kind()) || p.at(STRING_LITERAL))
+            if !p.line
+                && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE)
+                && (matches!(head, LET_KW | USING_KW) || is_name(p.kind()) || p.at(STRING_LITERAL))
                 && p.nodes.len() > mark.first
                 && p.nodes.len() - mark.first == 1
                 && p.nodes[mark.first].kind == IDENTIFIER
             {
-                return Err(Diagnostic { code: 1434, offset: mark.start });
+                let code = if head == LET_KW { 1440 } else { 1434 };
+                return Err(Diagnostic { code, offset: mark.start });
             }
             p.semi()?;
             p.finish(mark, EXPRESSION_STATEMENT);
@@ -112,26 +116,34 @@ pub(super) fn parse_block(p: &mut Parser) -> Step
 }
 
 #[total]
-fn starts_variables(p: &mut Parser) -> bool
-    ensures prediction { predict.Variables p.old result }
+fn starts_resource(p: &Parser, plain_for: bool) -> bool
+    ensures prediction { predict.Binding plain_for p.now result }
+{
+    if plain_for && p.at(OF_KW) {
+        let next = p.nth(1);
+        return matches!(next, EQUALS | SEMICOLON | COLON);
+    }
+    !p.line && (p.at(OPEN_BRACE) || binding_name(p.kind()))
+}
+
+#[total]
+fn starts_variables(p: &mut Parser, in_for: bool) -> bool
+    ensures prediction { predict.Variables in_for p.old result }
     ensures frame { grammar.Frame p.old p.new }
     ensures state { p.new ≡ p.old }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     if p.at(LET_KW) {
         let next = p.nth(1);
-        return is_name(next) || matches!(next, OPEN_BRACE | OPEN_BRACKET);
+        return in_for || binding_name(next) || matches!(next, OPEN_BRACE | OPEN_BRACKET);
     }
     if !matches!(p.kind(), AWAIT_KW | USING_KW) {
         return matches!(p.kind(), CONST_KW | VAR_KW);
     }
     let save = p.save();
-    let using = !p.eat(AWAIT_KW) || !p.line;
-    let result = using
-        && p.eat(USING_KW)
-        && !p.line
-        && (p.at(OPEN_BRACE)
-            || is_name(p.kind()) && (!p.no_in || !p.at(OF_KW) || p.nth(1) == EQUALS));
+    let awaited = p.eat(AWAIT_KW);
+    let using = p.eat(USING_KW);
+    let result = using && starts_resource(p, in_for && !awaited);
     p.restore(save);
     result
 }
@@ -249,7 +261,7 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
     p.expect(OPEN_PAREN)?;
     let saved = p.no_in;
     p.no_in = true;
-    if starts_variables(p) {
+    if starts_variables(p, true) {
         parse_variables(p)?;
     } else if !p.at(SEMICOLON) {
         parse_sequence(p)?;

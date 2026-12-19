@@ -432,8 +432,8 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step
 }
 
 #[total]
-fn binding_name(k: usize) -> bool
-    ensures prediction { (result ≡ true) ↔ sigs.Bindable k }
+pub(super) fn binding_name(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.Bindable k }
 {
     matches!(k, IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
 }

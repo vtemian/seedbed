@@ -270,6 +270,23 @@ function generatedFixtures(test) {
     example('pattern-object-in', 'for (const {x = k in obj} of xs) {}', 0)
     example('pattern-array-bad', 'function f([this]) {}', 1)
     example('pattern-object-bad', 'function f({default}) {}', 1)
+    const starters = [
+      'let in x;', 'let instanceof T;', 'let\nclass A {}', 'using in x;', 'using instanceof T;',
+      'using\nclass A {}', 'using\n[x] = y;', 'using[x] = y;', 'using {x} = y;', 'let\n[x] = y;',
+      'await\nusing x = y;', 'await\nusing {x} = y;', 'await using\nx = y;', 'using of = y;',
+      'await using of = y;', 'let of = y;', 'for (let ;;) {}', 'for (using in obj) {}',
+      'for (using of;;) {}', 'for (using of: T = x;;) {}', 'for (using of: T of xs) {}',
+      'for (using\nof: T = x;;) {}', 'for (using of = x;;) {}', 'for (using of xs) {}',
+      'for (await\nusing x of xs) {}', 'for (using {x} of xs) {}', 'for (using [x] of xs) {}'
+    ]
+    const badStarters = [
+      'for (let #x in o) {}', 'for (let = 0; let < 3; let++) {}', 'for (let class = y;;) {}',
+      'let null;', 'let #p = x;', 'let return 1;', 'let "x";', 'let 1;', 'let class {}',
+      'using null;', 'using #p = x;', 'using return 1;', 'using "x";', 'using 1;', 'using class {}'
+    ]
+    for (const [status, cases] of [starters, badStarters].entries()) {
+      cases.forEach((value, i) => example('variable-start-' + status + '-' + i, value, status))
+    }
     const positions = [
       ['const ', ';'], ['let first, ', ';'], ['try {} catch (', ') {}'], ['for (const ', ';;) {}']
     ]

@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 1,319 | 860 | 2,179/2,179 | 2,179/2,179 |
+| Fixtures and generated cases | 1,346 | 875 | 2,221/2,221 | 2,221/2,221 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 1,746 | 1,469 | 3,215/3,215 | 3,215/3,215 |
+| Total | 1,773 | 1,484 | 3,257/3,257 | 3,257/3,257 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -150,6 +150,9 @@ The binary at `30ecffda` disagreed on 159 of them.
 The 145 variable cases compare declarations, later entries in the same list,
 catch bindings and loop initializers. The binary at `925ab34c` disagreed with
 the compiler on 38 of them.
+The 42 cases for `let`, `using` and `await using` include expression uses,
+invalid declaration starts and line breaks around contextual words. The
+binary at `48539771` disagreed on 27 of them.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -222,7 +225,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Lexeme](specs/Lexeme.antt) | Every raw token has a derivation from its starting bytes. The rules fix the punctuation choice and width, line terminators, comment boundaries, shebang position, EOF and selected errors. Names, numbers, whitespace and quoted literals have weaker category constraints. Each significant scan has a finite trace of skipped trivia, and its line flag records a line terminator or a multiline comment containing one |
 | [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
-| [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Each result follows the corresponding token and line tests, including the `using of` ambiguity in for loops. The instantiation follow rule specifies the decision after a closing angle, including adjacent equals signs, binary operators, newlines and import lookahead. The type argument prediction follows a finite sequence of opening parentheses and tests the resulting token, including lookahead for a numeric literal after a minus and contextual restrictions on bare `await` and `yield` |
+| [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Each result follows the corresponding token and line tests, including when `let` is a declaration and which followers make `of` a binding after plain `using` in a loop header. The instantiation follow rule specifies the decision after a closing angle, including adjacent equals signs, binary operators, newlines and import lookahead. The type argument prediction follows a finite sequence of opening parentheses and tests the resulting token, including lookahead for a numeric literal after a minus and contextual restrictions on bare `await` and `yield` |
 | [Modifier prediction](specs/Prediction.antt) | A single modifier requires the appropriate following token and line flag. Separate conditions cover static, const enum, export type, export default, abstract class and async function. The class and declaration loops still need proofs |
 | [Modifier lists](proofs/Signatures.antt) | Each parameter requires a modifier derivation. The loop admits leading decorators, modifiers, trailing decorators and a final modifier group. It stops before a second static or another decorator after the final group. Each modifier emits its token and each decorator requires a depth check, an at sign and a left-hand-side operand. A failed decorator or stalled step aborts the list. The operand contract still permits some invalid expressions |
 | [Index prediction](specs/Prediction.antt) | Up to three significant tokens after an opening bracket distinguish an index signature from a computed property. The rule covers empty lists, rest parameters, modifier and name pairs, colons, commas and optional parameters, including context restrictions on `await` and `yield` |
@@ -329,8 +332,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.878 | 16.152 | 0.603 | 16.511 | 39.656 | 297.590 |
-| 2 | 8.835 | 16.210 | 0.609 | 16.395 | 39.150 | 292.207 |
+| 1 | 8.944 | 16.432 | 0.609 | 16.525 | 42.072 | 329.547 |
+| 2 | 8.945 | 16.238 | 0.613 | 16.685 | 39.669 | 321.582 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

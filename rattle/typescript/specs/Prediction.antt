@@ -39,24 +39,28 @@ abbrev pub AfterAwait : Parser → Parser → Type 0
 AfterAwait a q =
     (a.token.kind ≡ 135 × Skip a q) ⊎ (a.token.kind ≡ 160 × q ≡ a)
 
-abbrev pub Binding : Parser → Bool → Type 0
-Binding p answer =
-    let k = p.token.kind in
-    let need = p.line ≡ false × k ≡ 165 × p.no_in ≡ true in
-    (need → (next : ℕ) × Nth p 1 next × ((answer ≡ true) ↔ (next ≡ 64))) ×
-    (¬ need → ((answer ≡ true) ↔ (p.line ≡ false × ((k ≡ 19) ⊎ Name k))))
+abbrev pub Bindable : ℕ → Type 0
+Bindable k = (k ≡ 80) ⊎ (119 ≤ k × k ≤ 166)
 
-pub data Variables (a : Parser) : Bool → Type 0 where
+abbrev pub Binding : Bool → Parser → Bool → Type 0
+Binding plainFor p answer =
+    let k = p.token.kind in
+    let need = k ≡ 165 × plainFor ≡ true in
+    (need → (next : ℕ) × Nth p 1 next ×
+        ((answer ≡ true) ↔ ((next ≡ 64) ⊎ (next ≡ 27) ⊎ (next ≡ 59)))) ×
+    (¬ need → ((answer ≡ true) ↔ (p.line ≡ false × ((k ≡ 19) ⊎ Bindable k))))
+
+pub data Variables (loop : Bool) (a : Parser) : Bool → Type 0 where
     lexical : {k : ℕ} {answer : Bool} → a.token.kind ≡ 121 → Nth a 1 k →
-        ((answer ≡ true) ↔ (Name k ⊎ (k ≡ 19) ⊎ (k ≡ 23))) → Variables a answer
+        ((answer ≡ true) ↔ ((loop ≡ true) ⊎ Bindable k ⊎ (k ≡ 19) ⊎ (k ≡ 23))) → Variables loop a answer
     ordinary : {answer : Bool} → ¬ (a.token.kind ≡ 121) → ¬ (a.token.kind ≡ 135) →
         ¬ (a.token.kind ≡ 160) → ((answer ≡ true) ↔ ((a.token.kind ≡ 87) ⊎ (a.token.kind ≡ 115))) →
-        Variables a answer
+        Variables loop a answer
     absent : {q : Parser} {answer : Bool} → AfterAwait a q →
-        ((a.token.kind ≡ 135 × q.line ≡ true) ⊎ ¬ (q.token.kind ≡ 160)) → answer ≡ false → Variables a answer
+        ¬ (q.token.kind ≡ 160) → answer ≡ false → Variables loop a answer
     resource : {q p : Parser} {answer : Bool} → AfterAwait a q →
-        (a.token.kind ≡ 135 → q.line ≡ false) → q.token.kind ≡ 160 → Skip q p →
-        Binding p answer → Variables a answer
+        q.token.kind ≡ 160 → Skip q p →
+        Binding (cond (eqb a.token.kind 135) false loop) p answer → Variables loop a answer
 
 abbrev pub OperandStart : ℕ → Type 0
 OperandStart k =

@@ -3,7 +3,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Semicolon,
 from Rattle.seedbed_typescript.specs.Types use Annotation, Separator
 from Rattle.seedbed_typescript.specs.Statements use Derive, block, Root, enter
 from Rattle.seedbed_typescript.specs.Expressions use Assignment, Builds, Left, Group
-from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound, Modifier
+from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound, Modifier, Bindable
 from Rattle.seedbed_typescript.specs.Names use LiteralProperty
 from RattleGenerated.Prelude use length, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
@@ -82,9 +82,6 @@ Rest a p = (q : Parser) × Modifiers a q (Ok tt) × ¬ (q.token.kind ≡ 110) ×
 abbrev pub Forbidden : Parser → Parser → Diagnostic → Type 0
 Forbidden p b e = let k = p.token.kind in
     (k ≡ 81 × Reject 18009 p b e) ⊎ (83 ≤ k × k ≤ 118 × Reject 1359 p b e)
-
-abbrev pub Bindable : ℕ → Type 0
-Bindable k = (k ≡ 80) ⊎ (119 ≤ k × k ≤ 166)
 
 abbrev pub BindingName : Parser → Parser → Step → Type 0
 BindingName a b r =

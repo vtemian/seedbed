@@ -232,22 +232,10 @@ pub parser-statement-starts_variables-returns-clause-prediction {𝓁} :
     parser-statement-starts_variables-returns-clause-prediction-goal {𝓁}
 parser-statement-starts_variables-returns-clause-prediction known =
     let q = known.borrow-eat.new in
-    let blocked = (known.args.p.old.token.kind ≡ 135 × q.line ≡ true) ⊎ ¬ (q.token.kind ≡ 160) in
-    let cases : blocked ⊎ ¬ blocked = grind in
+    let cases : (q.token.kind ≡ 160) ⊎ ¬ (q.token.kind ≡ 160) = grind in
     elim cases [
-      | inl stop ↦ predict.absent {q = q} (grind) stop (grind)
-      | inr start ↦ predict.resource {q = q} {p = known.after-if-using.p}
-            (grind) (grind) (grind) (grind)
-            ((λ need. elim known.after-if-using.branch [
-                | inl accepted ↦ (64, grind, grind)
-                | inr rejected ↦ elim rejected.not-then-using.branch [
-                    | inl lf ↦ absurd grind
-                    | inr (inl other) ↦ absurd grind
-                    | inr (inr (inl lf)) ↦ absurd grind
-                    | inr (inr (inr (inl missing))) ↦ absurd grind
-                    | inr (inr (inr (inr last))) ↦ (last.nth.result, grind, grind)
-                  ]
-              ]), grind)
+      | inl present ↦ predict.resource {q = q} {p = known.borrow-eat-2.new} (grind) present (grind) (grind)
+      | inr absent ↦ predict.absent {q = q} (grind) absent (grind)
     ]
 
 preserved : (a b : Parser) → Frame a b → length b.nodes ≡ length a.nodes → b.nodes ≡ a.nodes
