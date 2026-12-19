@@ -1,10 +1,12 @@
 use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
 #[total]
 pub(super) fn parse_declaration(p: &mut Parser) -> Step
+    ensures root { result ≡ Ok tt → forms.Span (grammar.mark p.old) p.new × forms.Declaration (forms.last p.new).kind }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
@@ -69,6 +71,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
 
 #[total]
 fn type_declaration(p: &mut Parser, mark: Mark) -> Step
+    ensures root { result ≡ Ok tt → forms.Root mark (cond (eqb p.old.token.kind 156) 266 265) p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let alias = p.at(TYPE_KW);
@@ -93,6 +96,7 @@ fn type_declaration(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn enumeration(p: &mut Parser, mark: Mark) -> Step
+    ensures root { result ≡ Ok tt → forms.Root mark 267 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.bump();
@@ -116,6 +120,7 @@ fn enumeration(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn module(p: &mut Parser, mark: Mark) -> Step
+    ensures root { result ≡ Ok tt → forms.Root mark 268 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.enter()?;
@@ -147,6 +152,7 @@ fn module(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn decorator(p: &mut Parser) -> Step
+    ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 171 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.enter()?;
@@ -345,6 +351,7 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_parameter(p: &mut Parser) -> Step
+    ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 170 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
@@ -379,6 +386,7 @@ pub(super) fn parse_parameters(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool) -> Step
+    ensures root { result ≡ Ok tt → forms.Root mark (cond expression 219 263) p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.expect(FUNCTION_KW)?;
@@ -410,6 +418,7 @@ pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool) -> St
 
 #[total]
 pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize) -> Step
+    ensures root { result ≡ Ok tt → forms.Root mark kind p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     parse_type_parameters(p)?;
@@ -450,6 +459,7 @@ fn heritage(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_class(p: &mut Parser, mark: Mark, expression: bool) -> Step
+    ensures root { result ≡ Ok tt → forms.Root mark (cond expression 232 264) p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.expect(CLASS_KW)?;

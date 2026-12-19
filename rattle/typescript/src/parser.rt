@@ -23,6 +23,7 @@ ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 
 #[derive(Clone, Copy)]
 pub struct Node {
@@ -181,6 +182,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn finish(&mut self, mark: Mark, kind: usize)
+        ensures root { forms.Root mark kind self.new }
         ensures transition { self.new ≡ grammar.close mark kind self.old }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
@@ -415,6 +417,12 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn enter(&mut self) -> Step
+        ensures transition {
+            elim result [
+              | Ok _ ↦ self.new ≡ record self.old { depth = self.old.depth + 1 }
+              | Err _ ↦ self.new ≡ self.old
+            ]
+        }
         ensures {
             elim result [
               | Ok _ ↦ self.old.depth < 256 × self.new.depth ≡ self.old.depth + 1
@@ -434,6 +442,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn leave(&mut self)
         requires { 0 < self.old.depth }
+        ensures transition { self.new ≡ record self.old { depth = self.old.depth - 1 } }
         ensures { self.new.depth + 1 ≡ self.old.depth }
     {
         self.depth -= 1;

@@ -1,0 +1,59 @@
+from Prim.Native.Nat use ◌-◌, ◌+◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark
+from RattleGenerated.Prelude use
+    ℕ, Ok, Err, length, cond, eqb, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+
+abbrev pub last : Parser → Node
+last p = get_or p.nodes (length p.nodes - 1) record { kind = 0; start = 0; end = 0; first = 0 }
+
+abbrev pub Span : Mark → Parser → Type 0
+Span m p =
+    let n = last p in
+    0 < length p.nodes × n.start ≡ m.start × n.first ≡ m.first × n.end ≡ p.end
+
+abbrev pub Root : Mark → ℕ → Parser → Type 0
+Root m k p = Span m p × (last p).kind ≡ k
+
+abbrev pub control : ℕ → ℕ
+control k = cond (eqb k 101) 246 (cond (eqb k 92) 247 (cond (eqb k 117) 248 255))
+
+abbrev pub jump : ℕ → ℕ
+jump k = cond (eqb k 83) 253 (cond (eqb k 88) 252
+  (cond (eqb k 107) 254 (cond (eqb k 111) 258 260)))
+
+abbrev pub Import : ℕ → Type 0
+Import k = (k ≡ 272) ⊎ (k ≡ 273)
+
+abbrev pub Export : ℕ → Type 0
+Export k = (k ≡ 271) ⊎ (k ≡ 278) ⊎ (k ≡ 279)
+
+abbrev pub Declaration : ℕ → Type 0
+Declaration k = (k ≡ 244) ⊎ (263 ≤ k × k ≤ 268) ⊎ Import k ⊎ Export k
+
+abbrev pub Statement : ℕ → Type 0
+Statement k = (242 ≤ k × k ≤ 260) ⊎ Declaration k
+
+abbrev pub Invalid : ℕ → Type 0
+Invalid k =
+    (k ≡ 20) ⊎ (k ≡ 22) ⊎ (24 ≤ k × k ≤ 26) ⊎ (k ≡ 29) ⊎ (k ≡ 84) ⊎
+    (k ≡ 85) ⊎ (k ≡ 90) ⊎ (k ≡ 93) ⊎ (k ≡ 98)
+
+abbrev pub Start : Parser → Parser → Step → Type 0
+Start a b r =
+    let k = a.token.kind in
+    (256 ≤ a.depth → r ≡ Err (issue a.token 2321) × b ≡ a) ×
+    (a.depth < 256 → k ≡ 27 → r ≡ Ok tt × Emit 243 a b) ×
+    (a.depth < 256 → Invalid k → r ≡ Err (issue a.token 1128) × b ≡ record a { depth = a.depth + 1 })
+
+abbrev pub Lead : ℕ → ℕ → Type 0
+Lead k root =
+    (k ≡ 19 → root ≡ 242) × (k ≡ 27 → root ≡ 243) ×
+    ((k ≡ 101) ⊎ (k ≡ 92) ⊎ (k ≡ 117) ⊎ (k ≡ 118) → root ≡ control k) ×
+    (k ≡ 99 → 249 ≤ root × root ≤ 251) ×
+    (k ≡ 109 → root ≡ 256) × (k ≡ 113 → root ≡ 259) ×
+    ((k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107) ⊎ (k ≡ 111) → root ≡ jump k)
+
+abbrev pub Produces : Parser → Parser → Type 0
+Produces a b = Span (mark a) b × Statement (last b).kind × Lead a.token.kind (last b).kind

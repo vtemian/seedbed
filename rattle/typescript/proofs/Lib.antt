@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use with_elements
-from native.List use get_elem?-eq-none, get_or-append
+from native.List use get_elem?-eq-none, get_or-append, take-length
 
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-loop-i-preserved-goal
 from Rattle.seedbed_typescript.types use lexer-Token as Token
@@ -11,6 +11,8 @@ from RattleGenerated.Prelude use
     List, [], ◌∷◌, length, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌++◌, inl, inr, ◌⊎◌
 
 pub ruleset default_tactic = (with_elements, get_elem?-eq-none)
+pub ruleset parser-statement-starts_declaration-default_tactic = (default_tactic, take-length)
+pub ruleset parser-statement-starts_variables-default_tactic = (default_tactic, take-length)
 
 mod _ (xs : List Token) (i : ℕ) (run : Run xs i) (t : Token) (progress : i < t.end) where
   push : t.start ≡ i → ¬ (t.kind ≡ 1) → Run (xs ++ [ t ]) t.end
