@@ -166,6 +166,12 @@ both libraries with the specialized grammar in the dump directory. Set
 `JOBS` to limit parallel Lean processes. The default is two. The export
 requires every theorem in `theorems.txt`, the specification of every
 reachable parser rule and `tokenize_then_parse_checked_correct`.
+The checker looks for these theorems again in the generated AnTT terms.
+To limit memory use, the driver splits the large `SeedbedPython.Funs` module
+at declaration boundaries and updates its importers. Each signature and
+proof term stays intact. The original drafts remain in `out/unsplit`.
+The checker uses 24 MB batches for specialized proofs unless `BATCH_MB`
+is set. Use `JOBS=1` on machines with limited memory.
 
 ```sh
 python3.14 tools/port_proofs.py dump .tools/all-proofs

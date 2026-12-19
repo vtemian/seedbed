@@ -15,6 +15,7 @@ from pathlib import Path
 
 import check_grammar
 import link_rattle
+import port_chunks
 import port_grammar
 import port_specialize
 
@@ -330,6 +331,12 @@ def check(args, tools):
     failures = work / "out/fail.tsv"
     if not names and failures.stat().st_size:
         raise SystemExit(f"incomplete translation, see {failures}")
+    draft = work / "out/draft"
+    if manifest.get("grammar"):
+        port_chunks.split(draft)
+        env.setdefault("BATCH_MB", "24")
+    if not names and not manifest["modules"]:
+        check_coverage(set(port_chunks.theorem_names(draft)))
     subprocess.run(
         [sys.executable, tools / "check.py", work, antt, *(names or ["--all"])], env=env, check=True
     )
