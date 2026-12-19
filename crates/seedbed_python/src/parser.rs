@@ -1432,6 +1432,46 @@ mod tests {
     }
 
     #[test]
+    fn tuple_subscripts_build_each_slice_once() {
+        for (text, items, slices) in [
+            ("a[i, j]", 2, 0),
+            ("a[lo:hi,]", 1, 1),
+            ("a[:, j, ::-1]", 3, 2),
+            ("a[x := y, :]", 2, 1),
+            ("a[*xs]", 1, 0),
+            ("a[*xs, :]", 2, 1),
+            ("a[:, *xs,]", 2, 1),
+        ] {
+            let source = text.as_bytes();
+            let Ok(tokens) = tokenize(source) else {
+                panic!("lex error");
+            };
+            let Ok(mut state) = start_parser(&tokens) else {
+                panic!("invalid tokens");
+            };
+            let Ok(Some(hit)) = super::expression::parse_slices(source, &mut state, 2, MAX_DEPTH)
+            else {
+                panic!("failed to parse {text}");
+            };
+            assert_eq!(hit.end + 3, state.tokens.len(), "{text}");
+            let nodes = &state.arena.nodes;
+            let index = usize::try_from(hit.value.0).unwrap();
+            let NodeKind::Expr(Expr::Tuple { elts, .. }) = &nodes[index].kind else {
+                panic!("expected a tuple for {text}");
+            };
+            assert_eq!(elts.len, items, "{text}");
+            let count = nodes
+                .iter()
+                .filter(|node| matches!(node.kind, NodeKind::Expr(Expr::Slice { .. })))
+                .count();
+            assert_eq!(count, slices, "{text}");
+        }
+        for text in ["a[,]", "a[lo:hi,,j]", "a[*]", "a[x, y :=]"] {
+            assert_eq!(outcome(text), "invalid syntax", "{text}");
+        }
+    }
+
+    #[test]
     fn keyword_arguments_skip_speculative_expressions() {
         let source = b"f(flag=True)";
         let Ok(tokens) = tokenize(source) else {

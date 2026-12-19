@@ -1393,29 +1393,27 @@ pub(super) fn parse_slices(
     budget: usize,
 ) -> Step<NodeId> {
     let budget = descend(state, pos, budget)?;
-    let found = single_slice(source, state, pos, budget)?;
+    let found = parse_slice(source, state, pos, budget)?;
     if let Some(hit) = found {
+        if at(state, hit.end, TokenKind::Comma) {
+            return slices_tuple(source, state, pos, budget, &hit);
+        }
         return Ok(Some(hit));
     }
-    slices_tuple(source, state, pos, budget)
-}
-
-fn single_slice(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
-    let found = parse_slice(source, state, pos, budget)?;
-    let Some(hit) = found else {
-        return no_match();
-    };
-    if at(state, hit.end, TokenKind::Comma) {
-        return no_match();
-    }
-    Ok(Some(hit))
-}
-
-fn slices_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
-    let found = slice_or_starred(source, state, pos, budget)?;
+    let found = parse_starred_expression(source, state, pos, budget)?;
     let Some(first) = found else {
         return no_match();
     };
+    slices_tuple(source, state, pos, budget, &first)
+}
+
+fn slices_tuple(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    first: &super::Hit<NodeId>,
+) -> Step<NodeId> {
     let sequence = repeat_separated(
         source,
         state,

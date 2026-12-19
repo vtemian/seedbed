@@ -174,7 +174,7 @@ theorem parse_slices_total (toks : alloc.vec.Vec token.Token) (b : Usize) (hr : 
     (ih : ∀ b' : Usize, b'.val < b.val → AllD toks b') (src : Slice U8) (s : Parser) (pos : Usize)
     (hg : Good toks s) (hp : pos.val ≤ toks.val.length) :
     expression.parse_slices src s pos b ⦃ r s' => Good toks s' ∧ Grow s s' ∧ HitOk toks pos s' r ⦄ := by
-  unfold expression.parse_slices
+  unfold expression.parse_slices expression.slices_tuple
   step as ⟨r, hr0⟩
   cases r with
   | Ok v =>

@@ -1178,6 +1178,11 @@ first token and at the end of the expression. In `NamedExpression.lean`,
 `named_of_plain` shows why these checks rule out the assignment alternative
 and satisfy the negative lookahead in `named_expression`.
 
+`parse_slices` parses the first slice once. A comma makes it the first
+element of a tuple, even if the comma is trailing. If the slice fails to
+match, the parser tries a starred expression at the same position. Only
+subsequent elements call `slice_or_starred`.
+
 `strings_raw` calls `parse_string` directly for a plain `String` token unless
 another `String` or `FstringStart` follows. A lone constant needs no temporary
 list of parts. Joined strings and templates still use `strings_full`.
