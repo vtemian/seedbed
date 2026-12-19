@@ -1,5 +1,7 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.Names as names };
+
 pub(super) fn parse_declaration(p: &mut Parser) -> Step {
     let mark = p.mark();
     let mut asynchronous = false;
@@ -171,17 +173,70 @@ pub(super) fn parse_modifiers(p: &mut Parser) -> Step {
     Ok(())
 }
 
+#[total]
+fn accessor(k: usize, next: usize, default: usize) -> usize
+    ensures { names.Accessor k next default result }
+{
+    if !is_name(next)
+        && !matches!(
+            next,
+            OPEN_BRACKET | PRIVATE_IDENTIFIER | STRING_LITERAL | NUMERIC_LITERAL | BIG_INT_LITERAL
+        )
+    {
+        return default;
+    }
+    match k {
+        GET_KW => GET_ACCESSOR,
+        SET_KW => SET_ACCESSOR,
+        _ => default,
+    }
+}
+
+#[total]
+pub(super) fn method_kind(p: &mut Parser, default: usize) -> usize
+    ensures {
+        (result ≡ default → p.new ≡ p.old) ×
+        (¬ (result ≡ default) → p.new.end ≡ p.old.token.end × p.new.nodes ≡ p.old.nodes ×
+          ((p.old.token.kind ≡ 139 × result ≡ 178) ⊎ (p.old.token.kind ≡ 153 × result ≡ 179)))
+    }
+{
+    if !matches!(p.kind(), GET_KW | SET_KW) {
+        return default;
+    }
+    let kind = accessor(p.kind(), p.nth(1), default);
+    if kind != default {
+        p.bump();
+    }
+    kind
+}
+
+#[total]
+fn literal_property(p: &mut Parser) -> Step
+    ensures {
+        let t = p.old.token in
+        elim result [
+          | Ok _ ↦ names.LiteralProperty t.kind × p.new.end ≡ t.end ×
+              names.Leaf p.old.nodes p.new.nodes t (cond (eqb t.kind 81) 81
+                (cond (eqb t.kind 9) 9 (cond (eqb t.kind 10) 10 (cond (eqb t.kind 11) 11 80))))
+          | Err e ↦ ¬ (names.LiteralProperty t.kind) × p.new ≡ p.old × names.Reject t e
+        ]
+    }
+{
+    if matches!(p.kind(), STRING_LITERAL | NUMERIC_LITERAL | BIG_INT_LITERAL) {
+        p.leaf();
+        return Ok(());
+    }
+    p.ident()
+}
+
 pub(super) fn parse_property_name(p: &mut Parser) -> Step {
     let mark = p.mark();
-    if p.eat(OPEN_BRACKET) {
-        parse_sequence(p)?;
-        p.expect(CLOSE_BRACKET)?;
-        p.finish(mark, COMPUTED_PROPERTY_NAME);
-    } else if matches!(p.kind(), STRING_LITERAL | NUMERIC_LITERAL | BIG_INT_LITERAL) {
-        p.leaf();
-    } else {
-        p.ident()?;
+    if !p.eat(OPEN_BRACKET) {
+        return literal_property(p);
     }
+    parse_sequence(p)?;
+    p.expect(CLOSE_BRACKET)?;
+    p.finish(mark, COMPUTED_PROPERTY_NAME);
     Ok(())
 }
 
@@ -369,19 +424,7 @@ fn class_member(p: &mut Parser) -> Step {
         p.bump();
         CONSTRUCTOR
     } else {
-        let mut method = METHOD_DECLARATION;
-        if (p.at(GET_KW) || p.at(SET_KW))
-            && p.nth(1) != OPEN_PAREN
-            && (is_name(p.nth(1))
-                || matches!(p.nth(1), OPEN_BRACKET | STRING_LITERAL | PRIVATE_IDENTIFIER))
-        {
-            method = if p.at(GET_KW) {
-                GET_ACCESSOR
-            } else {
-                SET_ACCESSOR
-            };
-            p.bump();
-        }
+        let method = method_kind(p, METHOD_DECLARATION);
         parse_property_name(p)?;
         p.take(QUESTION);
         method

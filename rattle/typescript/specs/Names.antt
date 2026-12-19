@@ -1,0 +1,27 @@
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node, parser-Diagnostic as Diagnostic
+from RattleGenerated.Prelude use
+    List, [], ◌∷◌, length, cond, eqb, ℕ, ◌++◌, ◌≤◌, ◌≡◌, ◌⊎◌
+
+abbrev pub Identifier : ℕ → Type 0
+Identifier k = (k ≡ 80) ⊎ (k ≡ 81) ⊎ (83 ≤ k × k ≤ 166)
+
+abbrev pub LiteralProperty : ℕ → Type 0
+LiteralProperty k = Identifier k ⊎ (9 ≤ k × k ≤ 11)
+
+abbrev pub ModuleName : ℕ → Type 0
+ModuleName k = Identifier k ⊎ (k ≡ 11)
+
+abbrev pub Accessor : ℕ → ℕ → ℕ → ℕ → Type 0
+Accessor k next default result =
+    let property = LiteralProperty next ⊎ (next ≡ 23) in
+    (property → result ≡ cond (eqb k 139) 178 (cond (eqb k 153) 179 default)) ×
+    (¬ property → result ≡ default)
+
+abbrev pub Leaf : List Node → List Node → Token → ℕ → Type 0
+Leaf before after t kind =
+    after ≡ before ++ [ record { kind = kind; start = t.start; end = t.end; first = length before } ]
+
+abbrev pub Reject : Token → Diagnostic → Type 0
+Reject t e =
+    e.code ≡ cond (eqb t.code 0) 1003 t.code ×
+    e.offset ≡ cond (eqb t.code 0) t.start t.offset

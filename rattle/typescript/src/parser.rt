@@ -20,6 +20,7 @@ use statement::*;
 use types::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
+ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
 #[derive(Clone, Copy)]
 pub struct Node {
@@ -179,7 +180,8 @@ impl<'a> Parser<'a> {
     fn finish(&mut self, mark: Mark, kind: usize)
         ensures {
             self.new.nodes ≡ self.old.nodes ++
-                [ record { kind = kind; start = mark.start; end = self.old.end; first = mark.first } ]
+                [ record { kind = kind; start = mark.start; end = self.old.end; first = mark.first } ] ×
+            self.new.end ≡ self.old.end
         }
     {
         self.nodes.push(Node {
@@ -294,9 +296,8 @@ impl<'a> Parser<'a> {
     #[total]
     fn emit(&mut self, kind: usize)
         ensures {
-            self.new.nodes ≡ self.old.nodes ++
-                [ record { kind = kind; start = self.old.token.start; end = self.old.token.end;
-                           first = length self.old.nodes } ]
+            names.Leaf self.old.nodes self.new.nodes self.old.token kind ×
+            self.new.end ≡ self.old.token.end
         }
     {
         let mark = self.mark();
@@ -304,12 +305,26 @@ impl<'a> Parser<'a> {
         self.finish(mark, kind);
     }
 
-    fn leaf(&mut self) {
+    #[total]
+    fn leaf(&mut self)
+        ensures {
+            names.Leaf self.old.nodes self.new.nodes self.old.token self.old.token.kind ×
+            self.new.end ≡ self.old.token.end
+        }
+    {
         let k = self.kind();
         self.emit(k);
     }
 
-    fn take(&mut self, kind: usize) -> bool {
+    #[total]
+    fn take(&mut self, kind: usize) -> bool
+        ensures {
+            result ≡ eqb self.old.token.kind kind ×
+            (result ≡ false → self.new ≡ self.old) ×
+            (result ≡ true → names.Leaf self.old.nodes self.new.nodes self.old.token kind ×
+              self.new.end ≡ self.old.token.end)
+        }
+    {
         if !self.at(kind) {
             return false;
         }
@@ -317,7 +332,17 @@ impl<'a> Parser<'a> {
         true
     }
 
-    fn ident(&mut self) -> Step {
+    #[total]
+    fn ident(&mut self) -> Step
+        ensures {
+            let t = self.old.token in
+            elim result [
+              | Ok _ ↦ names.Identifier t.kind × self.new.end ≡ t.end ×
+                  names.Leaf self.old.nodes self.new.nodes t (cond (eqb t.kind 81) 81 80)
+              | Err e ↦ ¬ (names.Identifier t.kind) × self.new ≡ self.old × names.Reject t e
+            ]
+        }
+    {
         if is_name(self.kind()) {
             self.emit(IDENTIFIER);
         } else if !self.take(PRIVATE_IDENTIFIER) {

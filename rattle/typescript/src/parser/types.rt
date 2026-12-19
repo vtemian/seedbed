@@ -545,18 +545,7 @@ fn parse_member(p: &mut Parser) -> Step {
         if is_index_signature(p) {
             return parse_index_signature(p, mark);
         }
-        kind = METHOD_SIGNATURE;
-        if matches!(p.kind(), GET_KW | SET_KW)
-            && (is_name(p.nth(1))
-                || matches!(p.nth(1), OPEN_BRACKET | STRING_LITERAL | NUMERIC_LITERAL))
-        {
-            kind = if p.at(GET_KW) {
-                GET_ACCESSOR
-            } else {
-                SET_ACCESSOR
-            };
-            p.bump();
-        }
+        kind = method_kind(p, METHOD_SIGNATURE);
         parse_property_name(p)?;
         p.take(QUESTION);
         if kind == METHOD_SIGNATURE && !starts_signature(p.kind()) {

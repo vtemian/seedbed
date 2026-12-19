@@ -1,5 +1,7 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.Names as names };
+
 pub(super) fn parse_statement(p: &mut Parser) -> Step {
     p.enter()?;
     let mark = p.mark();
@@ -278,9 +280,23 @@ fn parse_jump(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn module_name(p: &mut Parser) -> Step {
-    if !p.take(STRING_LITERAL) {
-        p.ident()?;
+#[total]
+fn module_name(p: &mut Parser) -> Step
+    ensures {
+        let t = p.old.token in
+        elim result [
+          | Ok _ ↦ names.ModuleName t.kind × p.new.end ≡ t.end ×
+              names.Leaf p.old.nodes p.new.nodes t (cond (eqb t.kind 11) 11 80)
+          | Err e ↦ ¬ (names.ModuleName t.kind) × p.new ≡ p.old × names.Reject t e
+        ]
+    }
+{
+    if p.at(STRING_LITERAL) {
+        p.leaf();
+    } else if is_name(p.kind()) || p.at(PRIVATE_IDENTIFIER) {
+        p.emit(IDENTIFIER);
+    } else {
+        return Err(p.fail(1003));
     }
     Ok(())
 }

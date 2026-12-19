@@ -366,23 +366,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step {
     parse_modifiers(p)?;
     let modified = p.nodes.len() != m.first;
     let generator = p.take(ASTERISK);
-    let mut method = METHOD_DECLARATION;
-    if matches!(p.kind(), GET_KW | SET_KW) {
-        let next = p.nth(1);
-        if is_name(next)
-            || matches!(
-                next,
-                OPEN_BRACKET | STRING_LITERAL | NUMERIC_LITERAL | BIG_INT_LITERAL
-            )
-        {
-            method = if p.at(GET_KW) {
-                GET_ACCESSOR
-            } else {
-                SET_ACCESSOR
-            };
-            p.bump();
-        }
-    }
+    let method = method_kind(p, METHOD_DECLARATION);
     let shorthand = is_name(p.kind());
     parse_property_name(p)?;
     p.take(QUESTION);
