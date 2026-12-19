@@ -35,6 +35,8 @@ verified = true
 make check    # every check below; run it before you say a task is done
 make fmt      # fix formatting
 make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library) into .tools/aeneas
+make ts-tools   # install the TypeScript compiler used by the comparison tools
+make ts-oracle  # exercise the compiler's parser and later diagnostic stages
 make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aeneas
 make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs and examples/tree/fields.rs (tools/gen_tree.py),
                 # lean/Spec/Grammar.lean (tools/gen_lean_grammar.py)
@@ -47,8 +49,9 @@ make bench      # time that release and ast.parse over the same accepted python3
 make bench-baseline  # same benchmark with Cargo's ordinary release profile
 ```
 
-`make check` runs, in order: the pinned toolchain check, `cargo fmt --check`, clippy with warnings
-denied, Rust tests and the release driver unit tests, `tools/check_core.py`, `make grammar`, `make generated`, which runs
+`make check` runs the pinned toolchain check, `make ts-oracle`, `cargo fmt --check`, clippy
+with warnings denied, Rust tests and the release driver unit tests, `tools/check_core.py`,
+`make grammar`, `make generated`, which runs
 `make generate` and fails if `lexer/xid.rs`, `tree.rs`, `examples/tree/fields.rs` or
 `lean/Spec/Grammar.lean` then differs
 from the file in the index or is not tracked, `make tokens`, which compares our tokens with CPython's `tokenize` on the files in
@@ -68,6 +71,18 @@ must leave a list when it is done, and `theorems.txt` names the top-level theore
 The oracle is `python3.14`.
 
 The Makefile puts rustup's cargo first on `PATH`: only rustup honours `rust-toolchain.toml`.
+
+## TypeScript and TSX
+
+Follow [the TypeScript plan](plans/2026-12-19-full-typescript-grammar.md). Lean defines the
+language. The [TypeScript v6.0.3 compiler](https://github.com/microsoft/TypeScript/tree/v6.0.3)
+is a test oracle. Use Node 26.13.1 and run `make ts-tools` before the first `make check` and
+after a lockfile change. The runtime pin and package version live in
+`tools/typescript/package.json`. The lockfile pins the package integrity.
+
+Use the real file suffix for each fixture. Read parse diagnostics even if the compiler
+returns a tree. Test later syntax restrictions separately on isolated inputs. Unresolved
+names and type mismatches alone do not make a file syntactically invalid.
 
 ## Architecture
 

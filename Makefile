@@ -7,8 +7,9 @@ AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
+.PHONY: ts-tools ts-oracle
 
-check: toolchain format clippy test core grammar generated tokens ast verify
+check: toolchain ts-oracle format clippy test core grammar generated tokens ast verify
 	@echo "all checks passed"
 
 toolchain:
@@ -71,6 +72,13 @@ fmt:
 
 tools:
 	tools/install_aeneas.sh $(AENEAS_TAG) $(AENEAS)
+
+ts-tools:
+	cd tools/typescript && npm ci --ignore-scripts --no-audit --no-fund --engine-strict
+
+ts-oracle:
+	@test -f tools/typescript/node_modules/typescript/lib/typescript.js || { echo "run make ts-tools first"; exit 1; }
+	node tools/typescript/probes.mjs
 
 translate: tools
 	cd crates/seedbed_python && ../../$(AENEAS)/charon cargo --preset=aeneas --dest-file ../../lean/llbc/seedbed_python.llbc
