@@ -126,42 +126,13 @@ fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool) -> Step {
     Ok(())
 }
 
-fn precedence(k: usize) -> usize {
-    match k {
-        BAR_BAR | QUESTION_QUESTION => 1,
-        AMPERSAND_AMPERSAND => 2,
-        BAR => 3,
-        CARET => 4,
-        AMPERSAND => 5,
-        EQUALS_EQUALS..=EXCLAMATION_EQUALS_EQUALS => 6,
-        LESS_THAN | GREATER_THAN | LESS_THAN_EQUALS | GREATER_THAN_EQUALS | IN_KW
-        | INSTANCE_OF_KW | AS_KW | SATISFIES_KW => 7,
-        LESS_THAN_LESS_THAN..=GREATER_THAN_GREATER_THAN_GREATER_THAN => 8,
-        PLUS | MINUS => 9,
-        ASTERISK | SLASH | PERCENT => 10,
-        ASTERISK_ASTERISK => 11,
-        _ => 0,
-    }
-}
-
 fn rescan_greater(p: &mut Parser) {
     if !p.at(GREATER_THAN) {
         return;
     }
-    let mut i = p.token.end;
-    while i < p.source.len() && p.source[i] == b'>' && i - p.token.start < 3 {
-        i += 1;
-    }
-    let equal = i < p.source.len() && p.source[i] == b'=';
-    p.token.kind = match (i - p.token.start, equal) {
-        (1, false) => GREATER_THAN,
-        (1, true) => GREATER_THAN_EQUALS,
-        (2, false) => GREATER_THAN_GREATER_THAN,
-        (2, true) => GREATER_THAN_GREATER_THAN_EQUALS,
-        (_, false) => GREATER_THAN_GREATER_THAN_GREATER_THAN,
-        (_, true) => GREATER_THAN_GREATER_THAN_GREATER_THAN_EQUALS,
-    };
-    p.token.end = i + usize::from(equal);
+    let (kind, end) = greater::greater(p.source, p.token.start);
+    p.token.kind = kind;
+    p.token.end = end;
 }
 
 fn parse_binary(p: &mut Parser, min: usize) -> Step {
@@ -172,13 +143,10 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step {
         rescan_greater(p);
         let op = p.kind();
         let rank = precedence(op);
-        if rank < min || (p.no_in && op == IN_KW) {
+        if !continues(op, rank, min, p.no_in, p.line) {
             break;
         }
         if op == AS_KW || op == SATISFIES_KW {
-            if p.line {
-                break;
-            }
             p.bump();
             parse_type(p)?;
             p.finish(
@@ -191,7 +159,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step {
             );
         } else {
             p.leaf();
-            parse_binary(p, rank + usize::from(op != ASTERISK_ASTERISK))?;
+            parse_binary(p, next_min(op, rank))?;
             p.finish(m, BINARY_EXPRESSION);
         }
     }

@@ -3,6 +3,8 @@
 mod context;
 mod declaration;
 mod expression;
+mod greater;
+mod operators;
 mod statement;
 mod types;
 
@@ -12,6 +14,7 @@ use crate::literal::quoted;
 use context::*;
 use declaration::*;
 use expression::*;
+use operators::*;
 use statement::*;
 use types::*;
 
@@ -64,7 +67,10 @@ struct Parser<'a> {
     in_async: bool,
 }
 
-fn is_name(kind: usize) -> bool {
+#[total]
+fn is_name(kind: usize) -> bool
+    ensures { (result ≡ true) ↔ ((kind ≡ 80) ⊎ (83 ≤ kind × kind ≤ 166)) }
+{
     kind == IDENTIFIER || (kind >= BREAK_KW && kind <= DEFER_KW)
 }
 
@@ -91,8 +97,23 @@ fn significant(s: &[u8], start: usize) -> (Token, bool) {
     }
 }
 
+#[total]
+fn insert_semicolon(kind: usize, line: bool) -> bool
+    ensures { (result ≡ true) ↔ ((kind ≡ 1) ⊎ (kind ≡ 20) ⊎ (line ≡ true)) }
+{
+    line || kind == CLOSE_BRACE || kind == END_OF_FILE
+}
+
 impl<'a> Parser<'a> {
-    fn save(&self) -> Checkpoint {
+    #[total]
+    fn save(&self) -> Checkpoint
+        ensures {
+            result.token ≡ self.now.token × result.end ≡ self.now.end × result.line ≡ self.now.line ×
+            result.error ≡ self.now.error × result.depth ≡ self.now.depth ×
+            result.count ≡ length self.now.nodes × result.no_in ≡ self.now.no_in ×
+            result.generator ≡ self.now.generator × result.in_async ≡ self.now.in_async
+        }
+    {
         Checkpoint {
             token: self.token,
             end: self.end,
@@ -106,7 +127,16 @@ impl<'a> Parser<'a> {
         }
     }
 
-    fn restore(&mut self, saved: Checkpoint) {
+    #[total]
+    fn restore(&mut self, saved: Checkpoint)
+        ensures {
+            self.new.token ≡ saved.token × self.new.end ≡ saved.end × self.new.line ≡ saved.line ×
+            self.new.error ≡ saved.error × self.new.depth ≡ saved.depth ×
+            self.new.nodes ≡ take saved.count self.old.nodes × self.new.no_in ≡ saved.no_in ×
+            self.new.generator ≡ saved.generator × self.new.in_async ≡ saved.in_async ×
+            self.new.source ≡ self.old.source × self.new.tsx ≡ self.old.tsx
+        }
+    {
         self.token = saved.token;
         self.end = saved.end;
         self.line = saved.line;
@@ -118,14 +148,23 @@ impl<'a> Parser<'a> {
         self.in_async = saved.in_async;
     }
 
-    fn mark(&self) -> Mark {
+    #[total]
+    fn mark(&self) -> Mark
+        ensures { result.start ≡ self.now.token.start × result.first ≡ length self.now.nodes }
+    {
         Mark {
             start: self.token.start,
             first: self.nodes.len(),
         }
     }
 
-    fn finish(&mut self, mark: Mark, kind: usize) {
+    #[total]
+    fn finish(&mut self, mark: Mark, kind: usize)
+        ensures {
+            self.new.nodes ≡ self.old.nodes ++
+                [ record { kind = kind; start = mark.start; end = self.old.end; first = mark.first } ]
+        }
+    {
         self.nodes.push(Node {
             kind,
             start: mark.start,
@@ -134,11 +173,17 @@ impl<'a> Parser<'a> {
         });
     }
 
-    fn kind(&self) -> usize {
+    #[total]
+    fn kind(&self) -> usize
+        ensures { result ≡ self.now.token.kind }
+    {
         self.token.kind
     }
 
-    fn at(&self, k: usize) -> bool {
+    #[total]
+    fn at(&self, k: usize) -> bool
+        ensures { result ≡ eqb self.now.token.kind k }
+    {
         self.token.kind == k
     }
 
@@ -177,7 +222,13 @@ impl<'a> Parser<'a> {
         true
     }
 
-    fn fail(&self, code: usize) -> Diagnostic {
+    #[total]
+    fn fail(&self, code: usize) -> Diagnostic
+        ensures {
+            result.code ≡ cond (eqb self.now.token.code 0) code self.now.token.code ×
+            result.offset ≡ cond (eqb self.now.token.code 0) self.now.token.start self.now.token.offset
+        }
+    {
         if self.token.code != 0 {
             return Diagnostic {
                 code: self.token.code,
@@ -199,7 +250,7 @@ impl<'a> Parser<'a> {
     }
 
     fn semi(&mut self) -> Step {
-        if self.eat(SEMICOLON) || self.line || self.at(CLOSE_BRACE) || self.at(END_OF_FILE) {
+        if self.eat(SEMICOLON) || insert_semicolon(self.kind(), self.line) {
             return Ok(());
         }
         Err(self.fail(1005))
@@ -233,7 +284,17 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
-    fn enter(&mut self) -> Step {
+    #[total]
+    fn enter(&mut self) -> Step
+        ensures {
+            elim result [
+              | Ok _ ↦ self.old.depth < 256 × self.new.depth ≡ self.old.depth + 1
+              | Err e ↦ 256 ≤ self.old.depth × self.new.depth ≡ self.old.depth ×
+                  e.code ≡ cond (eqb self.old.token.code 0) 2321 self.old.token.code ×
+                  e.offset ≡ cond (eqb self.old.token.code 0) self.old.token.start self.old.token.offset
+            ]
+        }
+    {
         if self.depth >= 256 {
             return Err(self.fail(2321));
         }
