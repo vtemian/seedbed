@@ -9,6 +9,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import port_grammar
+
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = ROOT / "lean"
 INPUTS = ("lean.dump", "overrides.dump", "memo.dump", "roots.txt")
@@ -52,7 +54,28 @@ def lean_env(build):
     )
 
 
-def export_terms(tools, folder, options):
+def compile_grammar(folder, lean, env):
+    modules, iso = port_grammar.grammar(LEAN)
+    source = folder / "grammar"
+    source.mkdir()
+    (source / "Iso.lean").write_text(iso)
+    compiler = [lean, "-j1", "-DwarningAsError=true"]
+    subprocess.run([*compiler, "Iso.lean"], cwd=source, env=env, check=True)
+    env["LEAN_PATH"] = f"{source}:{env['LEAN_PATH']}"
+    for module, text in modules.items():
+        file = Path(*module.split(".")).with_suffix(".lean")
+        (source / file.parent).mkdir(exist_ok=True)
+        (source / file).write_text(text)
+        flags = ["-DmaxRecDepth=1024"] if module.startswith("Proofs.") else []
+        subprocess.run(
+            [*compiler, *flags, "-o", file.with_suffix(".olean"), file],
+            cwd=source,
+            env=env,
+            check=True,
+        )
+
+
+def export_terms(tools, folder, options, grammar):
     translator = tools / "translate"
     with tempfile.TemporaryDirectory() as tmp:
         build = Path(tmp)
@@ -75,6 +98,8 @@ def export_terms(tools, folder, options):
             [lean, "-o", build / "Memo.olean", "Memo.lean"], cwd=reference, env=env, check=True
         )
         subprocess.run([program, folder / "memo.dump", "-a", "Memo"], env=env, check=True)
+        if grammar:
+            compile_grammar(folder, lean, env)
         for prefix in PREFIXES:
             options.extend(["-k", prefix])
         subprocess.run(
@@ -87,10 +112,11 @@ def export_terms(tools, folder, options):
 
 def export_proofs(args, tools, options):
     folder = args.folder.resolve()
-    export_terms(tools, folder, options)
+    export_terms(tools, folder, options, args.grammar)
     if not (folder / "roots.txt").stat().st_size:
         raise SystemExit("no declarations from Proofs or Spec")
     manifest = {
+        "grammar": args.grammar,
         "modules": args.module,
         "theorems": args.theorem,
         "lean": (LEAN / "lean-toolchain").read_text().strip(),
@@ -100,6 +126,8 @@ def export_proofs(args, tools, options):
 
 
 def dump(args, tools):
+    if args.grammar:
+        args.module = port_grammar.MODULES
     options = selection(args)
     args.folder.mkdir(parents=True)
     subprocess.run(["make", "verify"], cwd=ROOT, check=True)
@@ -132,7 +160,8 @@ def check(args, tools):
         raise SystemExit("no declarations from Proofs or Spec")
     names = manifest["theorems"]
     scope = names or manifest["modules"] or list(PREFIXES)
-    print("Checking the Rust reference in AnTT for", *scope, flush=True)
+    model = "specialized grammar" if manifest.get("grammar") else "Rust reference"
+    print(f"Checking the {model} in AnTT for", *scope, flush=True)
     work = args.output.resolve()
     work.mkdir(parents=True)
     antt = tools.parents[1]
@@ -155,6 +184,9 @@ def check(args, tools):
         env=env,
         check=True,
     )
+    failures = work / "out/fail.tsv"
+    if not names and failures.stat().st_size:
+        raise SystemExit(f"incomplete translation, see {failures}")
     subprocess.run(
         [sys.executable, tools / "check.py", work, antt, *(names or ["--all"])], env=env, check=True
     )
@@ -170,6 +202,7 @@ def main():
     export.set_defaults(run=dump)
     export.add_argument("folder", type=Path)
     scope = export.add_mutually_exclusive_group()
+    scope.add_argument("--grammar", action="store_true", help="specialize nested grammar types")
     scope.add_argument("--module", action="append", default=[])
     scope.add_argument("--theorem", action="append", default=[])
     verify = commands.add_parser("check", help="translate the dump and check both AnTT kernels")

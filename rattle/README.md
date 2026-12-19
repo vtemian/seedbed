@@ -155,6 +155,19 @@ See `out/fail.tsv` for translation failures and `left-out.tsv` for exclusions
 during checking. The generated library is in `tree/src`. A successful named
 run writes the checked statements and their assumptions to `statements`.
 
+The separate `--grammar` run exports `Spec.Peg`, `Spec.PegLemmas`,
+`Spec.Grammar`, `Spec.Phase1`, `Spec.Actions`, `Spec.Checks` and
+`Proofs.Grammar`, including progress and fuel sufficiency. For example,
+run `dump .tools/grammar-proofs --grammar` and then
+`check .tools/grammar-proofs .tools/grammar-result` with the same driver.
+It replaces recursive uses of `List` and `Option` in the three data types
+with mutually recursive types in the dump directory. Lean checks
+`grammar/Iso.lean` against the originals and proves both round trips for
+the grammar expressions, parse trees, ASTs and their containers. AnTT
+checks the specialized definitions and lemmas. The round trips establish
+data preservation. Agreement of the two evaluators and the implementation
+proofs that depend on the original types remain open.
+
 The translator inserts explicit casts for Aeneas's signed integer bounds.
 `reference/Memo.lean` supplies case proofs for two generated equations at
 the 32-bit memo sentinels. Both proofs use the original statements.
