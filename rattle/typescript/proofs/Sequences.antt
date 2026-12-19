@@ -36,3 +36,13 @@ pub parser-expression-parse_sequence-returns-in_err-progress-clause-derivation :
 parser-expression-parse_sequence-returns-in_err-progress-clause-derivation known =
     rule.stalled {rhs = known.borrow-leaf.new} {stop = known.borrow-parse_expr-2.new}
         known.loop-p.invariant.3 (grind) (grind with_elements) (grind) (grind) (grind)
+
+pub parser-expression-grouped-returns-in_err-parse_sequence-clause-derivation :
+    needs.parser-expression-grouped-returns-in_err-parse_sequence-clause-derivation-goal
+parser-expression-grouped-returns-in_err-parse_sequence-clause-derivation known =
+    rule.bad-sequence (grind)
+
+pub parser-expression-grouped-returns-clause-derivation :
+    needs.parser-expression-grouped-returns-clause-derivation-goal
+parser-expression-grouped-returns-clause-derivation known =
+    rule.grouped {x = known.borrow-parse_sequence.new} (grind) known.expect.ensures.transition

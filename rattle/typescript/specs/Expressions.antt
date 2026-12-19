@@ -1,6 +1,6 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from RattleGenerated.Prelude use Bool, ℕ, true, false, Ok, Err, length, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-from Rattle.seedbed_typescript.specs.Grammar use mark, last, Span, Emit, close, Step, Frame, issue
+from Rattle.seedbed_typescript.specs.Grammar use mark, last, Span, Emit, close, Step, Frame, issue, Expect
 
 abbrev pub Jsx : ℕ → Type 0
 Jsx k = (285 ≤ k × k ≤ 286) ⊎ (k ≡ 289)
@@ -65,3 +65,10 @@ pub data Sequence : Bool → Parser → Parser → Step → Type 0 where
         Sequence false a b (Ok tt) → Comma b rhs → Assignment rhs stop (Ok tt) →
         c ≡ close (mark a) 227 stop → c.token.start ≤ b.token.start → e ≡ issue c.token 1128 →
         Sequence true a c (Err e)
+
+pub data Group (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    bad-sequence : {b : Parser} {e : Diagnostic} →
+        Sequence true (record a { no_in = false }) b (Err e) → Group k a b (Err e)
+    grouped : {x b : Parser} {r : Step} →
+        Sequence true (record a { no_in = false }) x (Ok tt) →
+        Expect k (record x { no_in = a.no_in }) b r → Group k a b r

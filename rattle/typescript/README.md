@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 949 | 620 | 1,569/1,569 | 1,569/1,569 |
+| Fixtures and generated cases | 959 | 627 | 1,586/1,586 | 1,586/1,586 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 1,376 | 1,229 | 2,605/2,605 | 2,605/2,605 |
+| Total | 1,386 | 1,236 | 2,622/2,622 | 2,622/2,622 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -140,6 +140,9 @@ marks and default values. The binary at `2ef0bf8f` disagreed on 59 of them.
 Fifteen further cases check repeated static modifiers and the ordering
 of decorators before and after modifier groups. The binary at `33153204`
 disagreed on six of those inputs.
+Seventeen cases exercise grouped expressions, element access and
+computed property names, including `in` in a for initializer. The binary
+at `39b4129e` disagreed with the compiler on seven of these inputs.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -222,6 +225,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Control statements](proofs/Control.antt) | If, while and with have a parenthesized sequence followed by a recursive statement. An if consumes an else exactly when present after its first child. A do statement takes the child first, then while, a condition and an optional semicolon. Failures cover each condition, delimiter and child |
 | [Jump derivations](proofs/Jumps.antt) | Break, continue, debugger, return and throw use the label, sequence or empty operand selected by the keyword and lookahead. A line break after throw emits a zero-width identifier. Both success and failure include operand handling, and a successful operand requires the semicolon rule before the parent can be emitted |
 | [Sequence derivations](proofs/Sequences.antt) | Success starts with one assignment expression, emits each comma leaf and appends a left-associated binary parent after each right operand. Failure propagates an operand diagnostic or a progress failure. Assignment expressions still use root, span, depth and frame constraints |
+| [Grouped expressions](proofs/Sequences.antt) | A group allows `in` in its sequence, propagates sequence errors and restores the outer flag before checking the closing token. A property name is either a literal property or an opening bracket and a group ending in a closing bracket. Only a successful group produces the computed property parent |
 | [Expressions](specs/Expressions.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. The rules rely on the current left-hand-side and type contracts |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. Right operands have their own derivations at the specified threshold. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
@@ -313,8 +317,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.784 | 15.972 | 0.600 | 16.238 | 38.515 | 282.157 |
-| 2 | 8.786 | 16.085 | 0.593 | 16.365 | 38.406 | 275.211 |
+| 1 | 8.799 | 16.023 | 0.598 | 16.266 | 38.266 | 299.162 |
+| 2 | 8.815 | 15.991 | 0.596 | 16.251 | 38.531 | 272.984 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

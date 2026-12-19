@@ -1,8 +1,8 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Semicolon, close, Expect, mark, MemberEnd, issue, Skip, Take, Ident, Emit
+from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Semicolon, close, Expect, mark, MemberEnd, issue, Skip, Take, Ident, Emit, Property
 from Rattle.seedbed_typescript.specs.Types use Annotation, Separator
 from Rattle.seedbed_typescript.specs.Statements use Derive, block, Root, enter
-from Rattle.seedbed_typescript.specs.Expressions use Assignment, Builds, Left
+from Rattle.seedbed_typescript.specs.Expressions use Assignment, Builds, Left, Group
 from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound, Modifier
 from RattleGenerated.Prelude use length, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
@@ -176,3 +176,12 @@ pub data Method (m : Mark) (k : ℕ) (async gen required : Bool) (a : Parser) : 
         (Braced required x → Derive block (context async gen x) y (Ok tt)) →
         (¬ (Braced required x) → End x × Semicolon x y (Ok tt)) →
         b ≡ close m k (restore a y) → Method m k async gen required a b (Ok tt)
+
+pub data PropertyName (a : Parser) : Parser → Step → Type 0 where
+    literal : {b : Parser} {r : Step} →
+        ¬ (a.token.kind ≡ 23) → Property a b r → PropertyName a b r
+    computed-error : {q b : Parser} {e : Diagnostic} →
+        Expect 23 a q (Ok tt) → Group 24 q b (Err e) → PropertyName a b (Err e)
+    computed : {q x b : Parser} →
+        Expect 23 a q (Ok tt) → Group 24 q x (Ok tt) →
+        b ≡ close (mark a) 168 x → PropertyName a b (Ok tt)

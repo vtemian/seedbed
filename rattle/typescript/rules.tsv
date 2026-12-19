@@ -16,7 +16,7 @@ module	pending	-	Dotted modules, ambient bodies and terminators
 decorator	composition	derivation=Signatures.Decorator	Left-hand-side expression and its errors
 parse_modifiers	composition	derivation=Signatures.Modifiers	Decorator expression bodies and caller selection
 literal_property	terminal	transition=Grammar.Property	Significant scan
-parse_property_name	pending	-	Computed and literal property name choice
+parse_property_name	composition	derivation=Signatures.PropertyName	Assignment operands in computed names
 initializer	composition	derivation=Signatures.Initializer	Assignment expression body
 parse_binding	pending	-	Object and array binding elements, defaults and rest
 parse_parameter	composition	derivation=Signatures.ParameterRun	Modifiers, binding patterns, child types and initializer expressions
@@ -37,7 +37,7 @@ parse_left	pending	-	Left-hand-side chain entry
 parse_heritage	pending	-	Heritage expression chain entry
 type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode
 parse_chain	pending	-	Member access, optional chains, calls and tagged templates
-grouped	pending	-	Grouped expression and closing delimiter
+grouped	composition	derivation=Expressions.Group	Assignment operands and caller selection of the delimiter
 items	pending	-	Argument or element lists, spread and omissions
 parse_property	pending	-	Object members, methods, accessors and shorthand
 parse_primary	pending	-	Atoms, functions, classes, new, imports, regex, templates and JSX

@@ -360,6 +360,7 @@ fn literal_property(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_property_name(p: &mut Parser) -> Step
+    ensures derivation { sigs.PropertyName p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -367,8 +368,7 @@ pub(super) fn parse_property_name(p: &mut Parser) -> Step
     if !p.eat(OPEN_BRACKET) {
         return literal_property(p);
     }
-    parse_sequence(p)?;
-    p.expect(CLOSE_BRACKET)?;
+    grouped(p, CLOSE_BRACKET)?;
     p.finish(mark, COMPUTED_PROPERTY_NAME);
     Ok(())
 }

@@ -225,6 +225,27 @@ function generatedFixtures(test) {
       cases.forEach((value, i) =>
         example('parameter-modifiers-' + status + '-' + i, 'function f(' + value + ') {}', status))
     }
+    const groups = [
+      'for (const {[k in obj]: x} of xs) {}',
+      'for (const {[k in obj]: x} in xs) {}',
+      'for (class A { get [k in obj]() {} };;) {}',
+      'for (const C = class { [k in obj] = 1 };;) {}',
+      'for (const C = class { [a.b, b in obj]() {} };;) {}',
+      'for (let x = (k in obj); x;) {}',
+      'for (let x = items[k in obj]; x;) {}',
+      'class A { get/* hi\n */[a,b]() {} set/*\n*/[k ? m : n](x:T) {} }',
+      'interface A { get/*\n*/[a,b](): T, set [k](x:T); get?(): T; set?: K; }',
+      'const x = { get\n[foo]() {}, set\n#p(x){}, get() {}, set: 1 };'
+    ]
+    const badGroups = [
+      'for (const C = class { [a, b in obj]() {} };;) {}',
+      'for (const {[k in obj: x} of xs) {}',
+      'for (const {[k in ]: x} of xs) {}',
+      'const o = { [a,]: 1 };', 'const o = { [x: 1 };', 'items[k in obj;', '(k in obj;'
+    ]
+    for (const [status, cases] of [groups, badGroups].entries()) {
+      cases.forEach((value, i) => example('group-' + status + '-' + i, value, status))
+    }
     const methods = [
       ['function g()', '{}'], ['async function g()', '{}'], ['function* g()', '{}'],
       ['const g = async function()', '{};'], ['const g = function*()', '{};'],

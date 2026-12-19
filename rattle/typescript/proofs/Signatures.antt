@@ -202,3 +202,18 @@ pub parser-declaration-decorator-returns-clause-derivation :
 parser-declaration-decorator-returns-clause-derivation known =
     rule.decorated {p = known.borrow-bump.new} {x = known.borrow-parse_left.new}
         (grind) (grind with_elements) (grind)
+
+pub parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation :
+    needs.parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation-goal
+parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation known =
+    rule.literal (grind) (grind)
+
+pub parser-declaration-parse_property_name-returns-in_err-grouped-clause-derivation :
+    needs.parser-declaration-parse_property_name-returns-in_err-grouped-clause-derivation-goal
+parser-declaration-parse_property_name-returns-in_err-grouped-clause-derivation known =
+    rule.computed-error {q = known.borrow-eat.new} (grind) (grind)
+
+pub parser-declaration-parse_property_name-returns-clause-derivation :
+    needs.parser-declaration-parse_property_name-returns-clause-derivation-goal
+parser-declaration-parse_property_name-returns-clause-derivation known =
+    rule.computed {q = known.borrow-eat.new} {x = known.borrow-grouped.new} (grind) (grind) (grind)

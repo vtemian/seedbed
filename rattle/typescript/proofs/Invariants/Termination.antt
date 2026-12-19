@@ -63,7 +63,7 @@ abbrev pub parser-declaration-type_declaration-size : MutValue Parser → Mark �
 parser-declaration-type_declaration-size p _ = (256 - p.old.depth) * 14 + 12
 
 abbrev pub parser-declaration-enumeration-size : MutValue Parser → Mark → ℕ
-parser-declaration-enumeration-size p _ = (256 - p.old.depth) * 14 + 3
+parser-declaration-enumeration-size p _ = (256 - p.old.depth) * 14 + 4
 
 abbrev pub parser-declaration-enumeration {𝓁} : given.parser-declaration-enumeration-given {𝓁, _}
 parser-declaration-enumeration = record {
@@ -93,7 +93,7 @@ parser-declaration-parse_modifiers = record {
 }
 
 abbrev pub parser-declaration-parse_property_name-size : MutValue Parser → ℕ
-parser-declaration-parse_property_name-size p = (256 - p.old.depth) * 14 + 2
+parser-declaration-parse_property_name-size p = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-declaration-initializer-size : MutValue Parser → ℕ
 parser-declaration-initializer-size p = (256 - p.old.depth) * 14 + 1

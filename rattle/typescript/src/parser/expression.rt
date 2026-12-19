@@ -453,7 +453,8 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step
 }
 
 #[total]
-fn grouped(p: &mut Parser, close: usize) -> Step
+pub(super) fn grouped(p: &mut Parser, close: usize) -> Step
+    ensures derivation { expr.Group close p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
