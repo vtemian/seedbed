@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { resolve } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { treeFixtures } from './fixtures.mjs'
 import { compareTrace } from './scanner.mjs'
@@ -98,18 +99,74 @@ export function checkCoverage(files, results, alternatives) {
   return required
 }
 
+function typeParameterRows({ path, mode, bytes }, { tree, trace, marks }) {
+  const nodes = []
+  function visit(node) {
+    if (!node || typeof node !== 'object') return
+    if (node.kind === 'TypeParameter') nodes.push(node)
+    for (const [, child] of node.fields ?? []) visit(child)
+    for (const child of node.values ?? []) visit(child)
+  }
+  visit(tree)
+  const rows = []
+  for (const [id, pos, end] of marks) {
+    if (id !== 'type_parameter.plain') continue
+    const label = `${path} (${mode}) ${id} at ${pos}..${end}`
+    const matches = nodes.filter(({ span }) => span[0] >= pos && span[1] === end)
+    assert.equal(matches.length, 1, `${label} TypeParameter count`)
+    const [parent] = matches
+    const [start] = parent.span
+    assert.ok(start < end, label)
+    const child = parent.fields.find(([name]) => name === 'name')?.[1]
+    assert.deepEqual(child, { kind: 'Identifier', span: parent.span,
+      fields: [['spelling', bytes.subarray(start, end).toString('utf8')]] }, label)
+    assert.deepEqual(parent.fields, [['modifiers', null], ['name', child],
+      ['constraint', null], ['default', null], ['expression', null]], label)
+    const tokens = trace.filter(([goal, row], i) => {
+      const [kind, from, to] = row.split('\t')
+      return goal === 'normal' && (kind === 'identifier' || kind === 'kwNumber') &&
+        Number(from) === start && Number(to) === end &&
+        (i === 0 ? 0 : Number(trace[i - 1][1].split('\t')[2])) === pos
+    })
+    assert.equal(tokens.length, 1, `${label} normal trace count`)
+    const expected = [...parent.span, ...child.span, tokens[0][1]].join('\t')
+    rows.push({ label, mode, expected, input: [mode, pos, ...bytes].join(' ') })
+  }
+  return rows
+}
+
+function compareTypeParameters(rows) {
+  if (!process.env.ONLY) assert.deepEqual(new Set(rows.map(r => r.mode)), new Set(['ts', 'tsx']))
+  if (!rows.length) return
+  const suffix = process.platform === 'win32' ? '.exe' : ''
+  const driver = resolve(import.meta.dirname, `../../target/debug/examples/ts_scan${suffix}`)
+  const input = rows.map(r => r.input).join('\n') + '\n'
+  const output = execFileSync(driver, ['type_parameter'], { input, encoding: 'utf8', timeout: 60000 })
+  const lines = output.split(/\r?\n/)
+  assert.equal(lines.pop(), '', 'Rust type_parameter missing final newline')
+  assert.equal(lines.length, rows.length, 'Rust type_parameter result count')
+  for (const [i, row] of rows.entries()) {
+    assert.equal(lines[i], row.expected, `${row.label}\nRust ${lines[i]}\nLean ${row.expected}`)
+  }
+  const noun = rows.length === 1 ? 'parameter' : 'parameters'
+  console.log(`Compared ${rows.length} plain type ${noun} between Rust, Lean and TypeScript`)
+}
+
 if (import.meta.main) {
   const { files, alternatives } = treeFixtures(process.env.ONLY)
   const results = leanTrees(files)
+  const rows = []
   for (const [i, fixture] of files.entries()) {
     try {
       checkTree(fixture, results[i], alternatives)
+      if (fixture.code === null) rows.push(...typeParameterRows(fixture, results[i]))
     } catch (cause) {
       const only = fixture.path.split('/').slice(1).join('/').split('.')[0]
       const excerpt = JSON.stringify(fixture.bytes.toString('utf8').slice(0, 160))
       throw new Error(`${fixture.path} (${fixture.mode}) ${excerpt}\nRun make ts-ast ONLY=${only}`, { cause })
     }
   }
+  compareTypeParameters(rows)
   if (!process.env.ONLY) {
     const count = checkCoverage(files, results, alternatives)
     console.log(`Accepted files exercise ${count} combinations of grammar alternative and dialect`)

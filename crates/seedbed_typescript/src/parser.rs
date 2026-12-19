@@ -1,3 +1,5 @@
+pub(crate) mod types;
+
 use crate::error::ParseError;
 use crate::scanner::scan;
 use crate::text::Span;

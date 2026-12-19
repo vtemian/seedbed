@@ -39,7 +39,7 @@ make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library
 make ts-tools   # install the TypeScript compiler used by the comparison tools
 make ts-oracle  # exercise the compiler's parser and later diagnostic stages
 make ts-grammar # check specification imports, compiler sources, inventory and pending alternatives
-make ts-generate # regenerate the TypeScript manifest and theorem list from Lean
+make ts-generate # regenerate the TypeScript manifest, implementations and theorem list from Lean
 make ts-line     # compare line endings across Lean, Rust and TypeScript
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
@@ -118,7 +118,13 @@ the defining module and the allowed assumptions.
 The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 32 in
 `Spec.TypeScript.Initial.grammar`. `Initial.parseFile` evaluates them with a proven depth bound.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in Lean.
-All 35 alternatives still need Rust implementations and proofs about the translated code.
+Rust implements `type_parameter.plain`. The unfiltered `ts-ast` comparison calls
+`parse_type_parameter` at every such mark in both dialects. It checks the
+parameter, its name and the original token including leading trivia. The parser spends
+one unit of depth before trying this rule. The other 34 alternatives need Rust bodies.
+The arena accepts IDs through `u32::MAX` and stores them as opaque `NodeId(usize)` so
+lookup needs no unmodeled conversion. The allocation proofs assume a wider `usize`.
+The token trace exposes only its live prefix. Rewinding never revives discarded slots.
 The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
 and all four lexical goals. This covers leading trivia, ASCII names, three keywords,
 decimal integers, simple regular expressions and the punctuation of the initial grammar.
@@ -128,7 +134,10 @@ The longest match determines the exclusive end.
 Keep rule and alternative IDs, dialects and batch owners in `Spec.TypeScript.Inventory`.
 The `ts` dialect includes declaration files, `.mts` and `.cts`. The `tsx` dialect enables JSX.
 In `crates/seedbed_typescript/grammar/`, `sources.tsv` independently maps compiler functions
-to these IDs. Run `make ts-generate` to update `manifest.tsv` and `theorems.txt`. Only register
+to these IDs. Register explicit alternative names and the translated function in
+`Proofs.TypeScript.implementations`. Run `make ts-generate` to update `manifest.tsv`,
+`implementations.tsv` and `theorems.txt`. The grammar check inspects tracked Rust sources
+and Lean checks that the function is defined in `SeedbedTypeScript.Funs`. Only register
 a whole rule in `Proofs.TypeScript.Obligations` once the proof covers all its alternatives.
 Use a helper entry for a theorem outside the grammar. Keep each alternative in
 `pending_spec.txt`, `pending_functions.txt` and `pending_proofs.txt` until the corresponding

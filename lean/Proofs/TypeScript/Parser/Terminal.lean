@@ -14,6 +14,7 @@ def TerminalPost (log : trace.Trace) (r : core.result.Result text.Span error.Par
   out.Valid ∧
   match r with
   | .Err .Miss => out = log ∧ answer = .fail .miss
+  | .Err .Exhausted => False
   | .Err (.Lexical e) => out = log ∧ answer = .fail (.lexical (specLexError e))
   | .Err .TooLarge => out = log ∧ log.live.val = Usize.max ∧
       ∃ item, answer = .hit item item.span.stop { tokens := [item] }
@@ -25,7 +26,7 @@ theorem TerminalPost.prefix {log r out answer} (h : TerminalPost log r out answe
     log.tokens <+: out.tokens := by
   have hr := h.2
   cases r with
-  | Err e => cases e <;> rw [hr.1]
+  | Err e => cases e <;> first | exact False.elim hr | rw [hr.1]
   | Ok span =>
     obtain ⟨item, _, ht, _⟩ := hr
     rw [ht]

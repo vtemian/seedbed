@@ -117,7 +117,7 @@ ts-projection: tools
 ts-tree-probes: ts-projection
 	node tools/typescript/probe_tree.mjs
 
-ts-ast: ts-projection ts-grammar
+ts-ast: ts-projection ts-grammar ts-scan-driver
 	node tools/typescript/compare_tree.mjs
 
 ts-line: ts-lexical ts-scan-driver

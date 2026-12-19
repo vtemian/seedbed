@@ -13,6 +13,7 @@ def IdentPost (src : Source) (s : Parser) (r : core.result.Result Parsed error.P
   out.mode = s.mode ∧ out.log.Valid ∧
   match r with
   | .Err .Miss => out = s ∧ answer = .fail .miss
+  | .Err .Exhausted => False
   | .Err (.Lexical e) => out = s ∧ answer = .fail (.lexical (specLexError e))
   | .Err .TooLarge =>
     (out = s ∧ s.log.live.val = Usize.max ∧ ∃ t, answer = identifier t) ∨
@@ -66,6 +67,7 @@ theorem parser_ident_spec (s : Parser) (src : Slice U8) (pos : Usize) (h : s.log
     exact ident_hit h32 hv ht ha
   | Err e =>
     cases e with
+    | Exhausted => exact False.elim hr
     | Lexical e =>
       obtain ⟨rfl, he⟩ := hr
       simp [he, core.result.Result.Insts.CoreOpsTry.branch,
@@ -88,14 +90,18 @@ theorem parser_ident_spec (s : Parser) (src : Slice U8) (pos : Usize) (h : s.log
         simp [ha, core.result.Result.Insts.CoreOpsTry.branch]
         exact ident_hit h32 hu ht ha
       | Err e =>
-        cases e
-        · obtain ⟨rfl, he⟩ := hr
+        cases e with
+        | Exhausted => exact False.elim hr
+        | Miss =>
+          obtain ⟨rfl, he⟩ := hr
           simp [he, core.result.Result.Insts.CoreOpsTry.branch,
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, IdentPost, h]
-        · obtain ⟨rfl, he⟩ := hr
+        | Lexical e =>
+          obtain ⟨rfl, he⟩ := hr
           simp [he, core.result.Result.Insts.CoreOpsTry.branch,
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, IdentPost, h]
-        · obtain ⟨rfl, hl, x, he⟩ := hr
+        | TooLarge =>
+          obtain ⟨rfl, hl, x, he⟩ := hr
           simp [he, core.result.Result.Insts.CoreOpsTry.branch,
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, IdentPost, h,
             hl, identifier]

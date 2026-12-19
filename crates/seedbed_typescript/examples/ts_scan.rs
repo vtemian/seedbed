@@ -4,7 +4,8 @@ use std::mem::discriminant;
 use std::str::FromStr;
 
 use seedbed_typescript::{
-    Goal, LexError, Mode, Token, TokenKind, TriviaKind, scan, scan_line_terminator_sequence,
+    Goal, LexError, Mode, NodeKind, Parser, Token, TokenKind, TriviaKind, parse_type_parameter,
+    scan, scan_line_terminator_sequence,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -41,7 +42,7 @@ fn name(kind: TokenKind) -> &'static str {
     }
 }
 
-fn scan_row(result: Result<Token, LexError>, goal: Goal) -> io::Result<String> {
+fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String> {
     let token = match result {
         Ok(token) => token,
         Err(error) => {
@@ -60,7 +61,7 @@ fn scan_row(result: Result<Token, LexError>, goal: Goal) -> io::Result<String> {
     }
     let mut line_break = false;
     let mut trivia = Vec::new();
-    for item in token.leading {
+    for item in &token.leading {
         let (kind, suffix, has_break) = match item.kind {
             TriviaKind::Space => ("space", "", false),
             TriviaKind::LineComment => ("lineComment", "", false),
@@ -86,30 +87,63 @@ fn scan_row(result: Result<Token, LexError>, goal: Goal) -> io::Result<String> {
     .join("\t"))
 }
 
+fn parameter_row(src: &[u8], pos: usize, mode: Mode) -> io::Result<String> {
+    let mut parser = Parser::empty(mode);
+    let parsed = parse_type_parameter(src, &mut parser, pos, 1)
+        .map_err(|_| io::Error::other("expected a type parameter"))?;
+    let invalid = io::ErrorKind::InvalidData;
+    let parent = parser.arena.node(parsed.id).ok_or(invalid)?;
+    let NodeKind::TypeParameter { name } = parent.kind else {
+        return Err(invalid.into());
+    };
+    let child = parser.arena.node(name).ok_or(invalid)?;
+    if !matches!(child.kind, NodeKind::Identifier)
+        || parsed.span.start != parent.span.start
+        || parsed.span.stop != parent.span.stop
+        || parser.log.checkpoint() != 1
+    {
+        return Err(invalid.into());
+    }
+    let token = parser.log.token(0).ok_or(invalid)?;
+    Ok([
+        parent.span.start.to_string(),
+        parent.span.stop.to_string(),
+        child.span.start.to_string(),
+        child.span.stop.to_string(),
+        scan_row(Ok(token), Goal::Normal)?,
+    ]
+    .join("\t"))
+}
+
 fn main() -> io::Result<()> {
     let scan_mode = env::args_os().skip(1).eq(["scan"]);
-    if !scan_mode && env::args_os().skip(1).ne(["line"]) {
+    let parameter = env::args_os().skip(1).eq(["type_parameter"]);
+    if !scan_mode && !parameter && env::args_os().skip(1).ne(["line"]) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|scan",
+            "usage: ts_scan line|scan|type_parameter",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
     for line in io::stdin().lines() {
         let line = line?;
         let mut fields = line.split(' ');
-        let request = if scan_mode {
+        let request = if scan_mode || parameter {
             let mode = match fields.next() {
                 Some("ts") => Mode::Ts,
                 Some("tsx") => Mode::Tsx,
                 _ => return Err(io::ErrorKind::InvalidData.into()),
             };
-            let goal = match fields.next() {
-                Some("normal") => Goal::Normal,
-                Some("regex") => Goal::Regex,
-                Some("typeDelimiter") => Goal::TypeDelimiter,
-                Some("jsxTag") => Goal::JsxTag,
-                _ => return Err(io::ErrorKind::InvalidData.into()),
+            let goal = if parameter {
+                Goal::Normal
+            } else {
+                match fields.next() {
+                    Some("normal") => Goal::Normal,
+                    Some("regex") => Goal::Regex,
+                    Some("typeDelimiter") => Goal::TypeDelimiter,
+                    Some("jsxTag") => Goal::JsxTag,
+                    _ => return Err(io::ErrorKind::InvalidData.into()),
+                }
             };
             Some((mode, goal))
         } else {
@@ -118,7 +152,11 @@ fn main() -> io::Result<()> {
         let pos = decimal(fields.next().ok_or(io::ErrorKind::InvalidData)?)?;
         let bytes = fields.map(decimal).collect::<io::Result<Vec<u8>>>()?;
         let row = if let Some((mode, goal)) = request {
-            scan_row(scan(&bytes, pos, goal, mode), goal)?
+            if parameter {
+                parameter_row(&bytes, pos, mode)?
+            } else {
+                scan_row(scan(&bytes, pos, goal, mode).as_ref(), goal)?
+            }
         } else {
             scan_line_terminator_sequence(&bytes, pos)
                 .map_or_else(|| String::from("none"), |stop| stop.to_string())

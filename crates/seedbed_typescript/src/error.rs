@@ -11,5 +11,6 @@ pub enum LexError {
 pub enum ParseError {
     Miss,
     Lexical(LexError),
+    Exhausted,
     TooLarge,
 }
