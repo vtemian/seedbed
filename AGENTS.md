@@ -1148,6 +1148,14 @@ alternatives share a gather of keywords and starred arguments. If no second
 group follows, return the first group with its original end position so the
 caller can still consume a trailing comma.
 
+With more than 32 units of budget left, `argument_item` skips the positional
+alternative when a name is followed by `=`. To rule out a generator,
+`parse_genexp` uses the same test immediately inside the opening parenthesis.
+The single-argument cache also excludes `=` after the first token. The grammar
+proofs in `ArgItem.lean` and `KeywordArgument.lean` use `PrimaryExpression.keyword_name`
+to show that the expression stops just before the equals sign. Both `==` and `:=`
+keep their original parsing paths.
+
 `strings_raw` calls `parse_string` directly for a plain `String` token unless
 another `String` or `FstringStart` follows. A lone constant needs no temporary
 list of parts. Joined strings and templates still use `strings_full`.
@@ -2371,6 +2379,26 @@ PGO comparison with the previous revision showed median CPU reductions of 3.92%
 and 3.68%. The 11 training files shared no content hashes with either corpus.
 The measurements cover tokenization, checked parsing and dropping results.
 They exclude file I/O, linting and type inference.
+
+Later on 2026-12-19, `e645937d` added zero-initialized memo rows, four-space
+indentation steps, 16-byte scans in triple-quoted strings, a narrower scan for
+chained assignments and shortcuts for bare targets and keyword arguments.
+The same M1 Max PGO harness timed `825b760b`, the optimized parser and the shared
+Ruff/ty parser at `68ee7e86ace3` in one binary. The table shows median process
+CPU time per pass over preloaded files. Each of the six orders ran 12 times
+after warmup. Savings use each reference median as the denominator.
+
+| Corpus | Seedbed before | Seedbed after | Ruff/ty | CPU saved vs before | CPU saved vs Ruff/ty |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard library, 1,863 files | 213.524 ms | 208.435 ms | 240.680 ms | 2.38% | 13.40% |
+| Local projects, 1,518 files | 76.539 ms | 75.032 ms | 83.593 ms | 1.97% | 10.24% |
+
+Seedbed used less CPU than Ruff/ty in 72 of 72 rounds on each corpus and less
+than `825b760b` in 69 and 70 rounds respectively. On pinned Rust 1.96.0,
+40 alternating PGO rounds showed median CPU reductions of 2.67% and 2.38%
+versus `825b760b`. The 11 training files and both evaluation corpora were
+disjoint by content hash. Timings include tokenization, checked parsing and
+dropping the results. They exclude I/O, linting and type inference.
 
 ## Status
 
