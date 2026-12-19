@@ -4,6 +4,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.Unary as unary };
 ghost { use Rattle.seedbed_typescript.specs.Binary as binary };
 ghost { use Rattle.seedbed_typescript.specs.Greater as greater_spec };
@@ -312,6 +313,7 @@ pub(super) fn parse_heritage(p: &mut Parser) -> Step
 
 #[total]
 fn type_args(p: &mut Parser, heritage: bool) -> bool
+    ensures derivation { ty.Speculate heritage p.old p.new result }
     ensures rollback { result ≡ false → p.new ≡ p.old }
     ensures form {
         result ≡ false → p.new.end ≡ p.old.end ×

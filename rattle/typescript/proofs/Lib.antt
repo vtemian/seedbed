@@ -42,6 +42,11 @@ from Rattle.seedbed_typescript.crate.needs use
     parser-expression-parse_binary-loop-op-preserved-goal,
     parser-expression-parse_binary-returns-clause-derivation-goal
 use Rattle.seedbed_typescript.specs.Binary as binary
+use Rattle.seedbed_typescript.specs.Types as types
+from Rattle.seedbed_typescript.crate.needs use
+    parser-expression-type_args-returns-then-not-matches-clause-derivation-goal,
+    parser-expression-type_args-returns-then-follows_instantiation-clause-derivation-goal,
+    parser-expression-type_args-returns-clause-derivation-goal
 
 from Rattle.seedbed_typescript.crate.needs use
     parser-types-starts_argument-loop-token-init-goal,
@@ -263,3 +268,20 @@ pub parser-types-starts_argument-loop-token-preserved {𝓁} :
     parser-types-starts_argument-loop-token-preserved-goal {𝓁}
 parser-types-starts_argument-loop-token-preserved known =
     (predict.peel known.loop-token.invariant.0 known.loop-token-test.is known.significant-token.ensures.trace, grind)
+
+pub parser-expression-type_args-returns-then-not-matches-clause-derivation {𝓁} :
+    parser-expression-type_args-returns-then-not-matches-clause-derivation-goal {𝓁}
+parser-expression-type_args-returns-then-not-matches-clause-derivation known =
+    types.absent (grind) known.end-p
+
+pub parser-expression-type_args-returns-then-follows_instantiation-clause-derivation {𝓁} :
+    parser-expression-type_args-returns-then-follows_instantiation-clause-derivation-goal {𝓁}
+parser-expression-type_args-returns-then-follows_instantiation-clause-derivation known =
+    types.attempt (grind) known.split_less.ensures.transition known.parse_type_arguments.ensures.derivation
+        (grind) (grind) (grind)
+
+pub parser-expression-type_args-returns-clause-derivation {𝓁} :
+    parser-expression-type_args-returns-clause-derivation-goal {𝓁}
+parser-expression-type_args-returns-clause-derivation known =
+    types.attempt (grind) known.split_less.ensures.transition known.parse_type_arguments.ensures.derivation
+        (grind) (grind) (parser-expression-type_args-returns-clause-rollback known)

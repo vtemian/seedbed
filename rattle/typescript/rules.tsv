@@ -35,7 +35,7 @@ parse_binary	composition	derivation=Binary.Chain,failure=Binary.Failure	Left-han
 parse_unary	composition	derivation=Unary.Derive	Left-hand-side operands and the type in angle assertions
 parse_left	pending	-	Left-hand-side chain entry
 parse_heritage	pending	-	Heritage expression chain entry
-type_args	pending	-	Type argument speculation and instantiation follow set
+type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode
 parse_chain	pending	-	Member access, optional chains, calls and tagged templates
 grouped	pending	-	Grouped expression and closing delimiter
 items	pending	-	Argument or element lists, spread and omissions

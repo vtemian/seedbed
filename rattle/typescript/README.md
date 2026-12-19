@@ -162,9 +162,13 @@ allocated during that call. Both paths preserve the original prefix.
 
 The rollback proofs for speculative arrow and type argument parsing use the
 prefix theorem and list extensionality. Declining an arrow or type argument
-list restores every field, including every saved node. Function-type lookahead
-also preserves the complete parser on both Boolean results. These guarantees
-are independent of whether the grammar decision itself is correct.
+list restores every field, including every saved node. The
+[speculation proof](specs/Types.antt) also requires an opening `<` or `<<` to
+attempt a list. A failed list rolls back. A successful one commits the entire
+result in heritage mode. In expression mode it commits exactly when the
+instantiation follow rule succeeds. The caller still has to select the
+correct mode. Function-type lookahead preserves the complete parser on
+both Boolean results. Its decision is a separate obligation.
 
 [Lib.antt](proofs/Lib.antt) includes the induction step for appending a token.
 
@@ -205,7 +209,8 @@ failed the preservation proof for the skipped trivia trace. Omitting `==`
 from the adjacent equals test failed the instantiation prediction proof at
 the return that accepts a binary operator. Changing the type argument
 separator to a semicolon broke the proofs for loop preservation, progress
-failure and the final argument.
+failure and the final argument. Extending speculative type argument parsing
+to `<=` broke the opening token premise on both outcomes.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
