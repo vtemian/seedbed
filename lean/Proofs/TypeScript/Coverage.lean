@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Lexical.Leading
+import Proofs.TypeScript.Lexical.Scan
 import Proofs.TypeScript.Obligations
 open Aeneas Aeneas.Std Result
 
@@ -23,6 +23,11 @@ theorem coverage.scan_leading : ∀ (src : Slice U8) (pos : Usize),
     scanner.trivia.scan_leading src pos ⦃ r =>
       specLex scanner.trivia.specLeading r = Spec.TypeScript.Initial.leading (specSource src) pos.val ⦄ :=
   @scanner.trivia.scan_leading_spec
+
+theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
+    scanner.scan src pos goal mode ⦃ r =>
+      specScan r = Spec.TypeScript.Initial.scan (specSource src) pos.val (specGoal goal) (specMode mode) ⦄ :=
+  @scanner.scan_correct
 
 open Lean in
 run_cmd do

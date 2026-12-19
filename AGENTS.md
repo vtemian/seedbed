@@ -41,7 +41,7 @@ make ts-oracle  # exercise the compiler's parser and later diagnostic stages
 make ts-grammar # check specification imports, compiler sources, inventory and pending alternatives
 make ts-generate # regenerate the TypeScript manifest and theorem list from Lean
 make ts-line     # compare line endings across Lean, Rust and TypeScript
-make ts-scan-probes # compare scanner goals, trivia and errors in Lean and TypeScript
+make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
 make ts-ast       # compare accepted trees and rejected files in Lean and TypeScript
@@ -119,8 +119,12 @@ The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 
 `Spec.TypeScript.Initial.grammar`. `Initial.parseFile` evaluates them with a proven depth bound.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in Lean.
 All 35 alternatives still need Rust implementations and proofs about the translated code.
-The Rust scanner has five verified line endings. `Spec.TypeScript.lineTerminators` supplies
-their names and byte sequences. The longest match determines the exclusive end.
+The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
+and all four lexical goals. This covers leading trivia, ASCII names, three keywords,
+decimal integers, simple regular expressions and the punctuation of the initial grammar.
+An integer followed immediately by a dot is still unsupported.
+`Spec.TypeScript.lineTerminators` supplies the five line endings and their byte sequences.
+The longest match determines the exclusive end.
 Keep rule and alternative IDs, dialects and batch owners in `Spec.TypeScript.Inventory`.
 The `ts` dialect includes declaration files, `.mts` and `.cts`. The `tsx` dialect enables JSX.
 In `crates/seedbed_typescript/grammar/`, `sources.tsv` independently maps compiler functions

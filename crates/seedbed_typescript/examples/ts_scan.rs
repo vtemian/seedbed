@@ -1,8 +1,11 @@
 use std::env;
 use std::io::{self, Write};
+use std::mem::discriminant;
 use std::str::FromStr;
 
-use seedbed_typescript::scan_line_terminator_sequence;
+use seedbed_typescript::{
+    Goal, LexError, Mode, Token, TokenKind, TriviaKind, scan, scan_line_terminator_sequence,
+};
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
     if !field.as_bytes().iter().all(u8::is_ascii_digit) {
@@ -11,23 +14,117 @@ fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
     field.parse().map_err(|_| io::ErrorKind::InvalidData.into())
 }
 
+fn name(kind: TokenKind) -> &'static str {
+    match kind {
+        TokenKind::Identifier => "identifier",
+        TokenKind::Integer => "integer",
+        TokenKind::Regex => "regex",
+        TokenKind::KwConst => "kwConst",
+        TokenKind::KwIf => "kwIf",
+        TokenKind::KwNumber => "kwNumber",
+        TokenKind::LeftParen => "leftParen",
+        TokenKind::RightParen => "rightParen",
+        TokenKind::LeftBrace => "leftBrace",
+        TokenKind::RightBrace => "rightBrace",
+        TokenKind::Less => "less",
+        TokenKind::Greater => "greater",
+        TokenKind::Comma => "comma",
+        TokenKind::Colon => "colon",
+        TokenKind::Semicolon => "semicolon",
+        TokenKind::Dot => "dot",
+        TokenKind::Equal => "equal",
+        TokenKind::Arrow => "arrow",
+        TokenKind::Slash => "slash",
+        TokenKind::RightShift => "rightShift",
+        TokenKind::LessSlash => "lessSlash",
+        TokenKind::Eof => "eof",
+    }
+}
+
+fn scan_row(result: Result<Token, LexError>, goal: Goal) -> io::Result<String> {
+    let token = match result {
+        Ok(token) => token,
+        Err(error) => {
+            let (kind, offset) = match error {
+                LexError::InvalidPosition { offset } => ("invalidPosition", offset),
+                LexError::UnexpectedByte { offset } => ("unexpectedByte", offset),
+                LexError::UnterminatedComment { offset } => ("unterminatedComment", offset),
+                LexError::UnterminatedRegex { offset } => ("unterminatedRegex", offset),
+                LexError::LeadingZero { offset } => ("leadingZero", offset),
+            };
+            return Ok(["error", kind, &offset.to_string()].join("\t"));
+        }
+    };
+    if discriminant(&token.goal) != discriminant(&goal) {
+        return Err(io::Error::other("scan returned a different lexical goal"));
+    }
+    let mut line_break = false;
+    let mut trivia = Vec::new();
+    for item in token.leading {
+        let (kind, suffix, has_break) = match item.kind {
+            TriviaKind::Space => ("space", "", false),
+            TriviaKind::LineComment => ("lineComment", "", false),
+            TriviaKind::LineTerminator => ("lineTerminator", "", true),
+            TriviaKind::BlockComment { has_line_break } => (
+                "blockComment",
+                if has_line_break { ":1" } else { ":0" },
+                has_line_break,
+            ),
+        };
+        line_break |= has_break;
+        let start = item.span.start.to_string();
+        let stop = item.span.stop.to_string();
+        trivia.push([kind, "@", &start, ":", &stop, suffix].concat());
+    }
+    Ok([
+        name(token.kind),
+        &token.span.start.to_string(),
+        &token.span.stop.to_string(),
+        if line_break { "1" } else { "0" },
+        &trivia.join(","),
+    ]
+    .join("\t"))
+}
+
 fn main() -> io::Result<()> {
-    if env::args_os().skip(1).ne(["line"]) {
+    let scan_mode = env::args_os().skip(1).eq(["scan"]);
+    if !scan_mode && env::args_os().skip(1).ne(["line"]) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line",
+            "usage: ts_scan line|scan",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
     for line in io::stdin().lines() {
         let line = line?;
         let mut fields = line.split(' ');
+        let request = if scan_mode {
+            let mode = match fields.next() {
+                Some("ts") => Mode::Ts,
+                Some("tsx") => Mode::Tsx,
+                _ => return Err(io::ErrorKind::InvalidData.into()),
+            };
+            let goal = match fields.next() {
+                Some("normal") => Goal::Normal,
+                Some("regex") => Goal::Regex,
+                Some("typeDelimiter") => Goal::TypeDelimiter,
+                Some("jsxTag") => Goal::JsxTag,
+                _ => return Err(io::ErrorKind::InvalidData.into()),
+            };
+            Some((mode, goal))
+        } else {
+            None
+        };
         let pos = decimal(fields.next().ok_or(io::ErrorKind::InvalidData)?)?;
         let bytes = fields.map(decimal).collect::<io::Result<Vec<u8>>>()?;
-        match scan_line_terminator_sequence(&bytes, pos) {
-            Some(stop) => writeln!(output, "{stop}")?,
-            None => writeln!(output, "none")?,
-        }
+        let row = if let Some((mode, goal)) = request {
+            scan_row(scan(&bytes, pos, goal, mode), goal)?
+        } else {
+            scan_line_terminator_sequence(&bytes, pos)
+                .map_or_else(|| String::from("none"), |stop| stop.to_string())
+        };
+        output.write_all(row.as_bytes())?;
+        output.write_all(b"\n")?;
     }
     output.flush()
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { resolve } from 'node:path'
 import { scannerFixtures } from './fixtures.mjs'
 import { ts } from './oracle.mjs'
 import { scannerOracle } from './scanner.mjs'
@@ -26,17 +27,25 @@ export function compareScan(files) {
   assert.ok(rows.length, 'Empty scanner selection')
   const env = { ...process.env }
   for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE']) delete env[key]
-  const output = execFileSync('lake', ['env', 'lean', '--run', '../tools/typescript/ScanProbe.lean', 'scan'], {
-    cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', env, timeout: 60000,
-    input: rows.map(row => row.input).join('\n') + '\n',
-  })
-  const lines = output.split(/\r?\n/)
-  assert.equal(lines.pop(), '', 'Lean scanner missing final newline')
-  assert.equal(lines.length, rows.length, 'Lean scanner result count')
-  for (const [i, row] of rows.entries()) {
-    assert.equal(lines[i], row.expected, `${row.label}\nLean ${lines[i]}\nTypeScript ${row.expected}`)
+  const root = resolve(import.meta.dirname, '../..')
+  const suffix = process.platform === 'win32' ? '.exe' : ''
+  const input = rows.map(row => row.input).join('\n') + '\n'
+  function results(name, command, args, cwd) {
+    const output = execFileSync(command, args, { cwd, env, encoding: 'utf8', input, timeout: 60000 })
+    const lines = output.split(/\r?\n/)
+    assert.equal(lines.pop(), '', `${name} scanner missing final newline`)
+    assert.equal(lines.length, rows.length, `${name} scanner result count`)
+    return lines
   }
-  console.log(`${rows.length} scanner requests agree between Lean and TypeScript`)
+  const args = ['env', 'lean', '--run', '../tools/typescript/ScanProbe.lean', 'scan']
+  const lean = results('Lean', `lake${suffix}`, args, resolve(root, 'lean'))
+  const rust = results('Rust', resolve(root, `target/debug/examples/ts_scan${suffix}`), ['scan'], root)
+  for (const [i, row] of rows.entries()) {
+    if (lean[i] !== row.expected || rust[i] !== row.expected) {
+      assert.fail(`${row.label}\nLean ${lean[i]}\nRust ${rust[i]}\nTypeScript ${row.expected}`)
+    }
+  }
+  console.log(`${rows.length} scanner requests agree between Lean, Rust and TypeScript`)
 }
 
 if (import.meta.main && process.argv[2] === '--fixtures') {
