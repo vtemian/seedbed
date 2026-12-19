@@ -2,7 +2,9 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 import subprocess
+import tempfile
 from itertools import islice
 from pathlib import Path
 
@@ -153,13 +155,106 @@ def check_inputs(folder):
             name = file["name"]["Local"]
             require(name not in files, f"duplicate input file: {name}")
             files[name] = file["contents"]
+    inputs = {}
     hashes = json.loads((folder / "sources.json").read_text())
     for path, body, digest in sources():
         name = str(Path("src") / path)
         require(hashes.pop(str(path.with_suffix(".rt")), None) == digest, f"changed source: {name}")
-        require(files.pop(name, None) == body == (folder / name).read_bytes().decode(),
+        inputs[path] = (folder / name).read_bytes()
+        require(files.pop(name, None) == body == inputs[path].decode(),
                 f"source disagrees with Charon: {name}")
     require(not files and not hashes, "unexpected input files")
+    return inputs
+
+
+def erased_package(inputs, package):
+    rattle = SOURCE.parent
+    shutil.copyfile(rattle / "BUILD.bazel", package / "BUILD.bazel")
+    for directory in ("examples", "tests"):
+        shutil.copytree(rattle / directory, package / directory)
+    for path, body in inputs.items():
+        name = path.with_suffix("").as_posix()
+        source = DIRECTIVES.get(name, "").encode() + body
+        require(erase(name, source.decode()).encode() == body, f"round trip failed: {path}")
+        target = package / "src" / path.with_suffix(".rt")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(source)
+    proofs = package / "proofs"
+    proofs.mkdir()
+    (proofs / "Lib.antt").write_text("""from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+""")
+    (proofs / "Invariants.antt").write_text("""from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ◌+◌, ◌≤◌
+from Rattle.seedbed_python.crate.given use lexer-ascii-ascii_block-given
+from native.List use length
+
+abbrev pub lexer-ascii-ascii_block {𝓁} : lexer-ascii-ascii_block-given {𝓁, _}
+lexer-ascii-ascii_block = record {
+  loop-index = λ now. now.index ≤ 32 × now.args.pos + 32 ≤ length now.source.now;
+}
+""")
+
+
+PROGRAMS = ("bench", "tokens", "tree")
+
+
+def checked_outputs(folder):
+    outputs = {}
+    for program in PROGRAMS:
+        require(not (folder / f"{program}.verdict.axioms").exists(),
+                f"conditional verdict in {folder}: {program}")
+        data = (folder / program).read_bytes()
+        require(data and (folder / f"{program}.verdict").read_bytes() == data,
+                f"verdict differs in {folder}: {program}")
+        cache = folder / f"{program}.verdict.cache"
+        quoted = {p.name: p.read_bytes() for p in cache.glob("Quoted*.oantt")}
+        require(quoted.get("Quoted-seedbed_python.oantt") and all(quoted.values()),
+                f"missing quoted Seedbed MIR in {folder}: {program}")
+        outputs[program] = data, quoted
+    return outputs
+
+
+def compare_outputs(original, erased):
+    for name in PROGRAMS:
+        left, quoted = original[name]
+        right, other = erased[name]
+        require(quoted == other, f"erasure changed quoted MIR for {name}")
+        require(left == right, f"erasure changed {name}")
+        print(f"{name}: {len(quoted)} identical MIR files, O3 SHA-256 {hashlib.sha256(left).hexdigest()}")
+
+
+def ordinary_library(build):
+    before, marker, drivers = build.partition("    rattle_binary(")
+    require(drivers.count('":seedbed_python"') == 1, "unexpected example dependencies")
+    return before + marker + drivers.replace('":seedbed_python"', '"//:seedbed_python"')
+
+
+def compare(folder, rattle, jobs):
+    inputs = check_inputs(folder)
+    workspace = SOURCE.parent
+    with tempfile.TemporaryDirectory(prefix="erased_", dir=workspace) as work:
+        package = Path(work)
+        erased_package(inputs, package)
+        build = package / "BUILD.bazel"
+        peer = build.read_text()
+        targets = [f"//{package.name}:{name}" for name in PROGRAMS]
+
+        def run(config):
+            build.write_text(config)
+            subprocess.run(
+                ["bazel", "build", f"--override_module=rattle={rattle}/rattle", f"--jobs={jobs}", *targets],
+                cwd=workspace, check=True,
+            )
+            return checked_outputs(workspace / "bazel-bin" / package.name)
+
+        original = run(ordinary_library(peer))
+        erased = run(peer)
+        compare_outputs(original, erased)
 
 
 def extract(folder):
@@ -187,4 +282,11 @@ def extract(folder):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Extract the executable subset of the Rattle library")
     parser.add_argument("folder", type=Path)
-    extract(parser.parse_args().folder)
+    parser.add_argument("--compare", action="store_true", help="compare O3 builds from an existing extraction")
+    parser.add_argument("--rattle", type=Path, default=ROOT / ".tools/rattle")
+    parser.add_argument("--jobs", type=int, default=1)
+    args = parser.parse_args()
+    if args.compare:
+        compare(args.folder, args.rattle.resolve(), args.jobs)
+    else:
+        extract(args.folder)

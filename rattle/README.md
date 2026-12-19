@@ -188,6 +188,24 @@ of the library. It assumes adequate resources and the shared-source
 interpretation described above. It does not certify the CLI or establish
 a correspondence between Charon and Rattle's internal representations.
 
+## Comparing the two Rattle builds
+
+On the Linux host with the bootstrapped compiler, run
+`python3.14 tools/port_runtime.py .tools/implementation/implementation --compare`.
+For a standalone extraction pass `.tools/rattle-model` instead. Use
+`--rattle PATH` for another checkout of the compiler.
+
+The control build reads the exact files recorded by Charon. It restores
+only the target and dialect directives, adds a bounds proof for the ASCII
+loop and uses Rattle's default tactic. The other build uses the original
+library with its contracts. Both use the same paths for the example drivers
+because panic messages include those paths.
+
+For `bench`, `tokens` and `tree`, this compares all quoted MIR modules
+in the two verdicts, including dependencies, and the O3 executables.
+Each executable must match its checked verdict without extra assumptions.
+This tests whether removing contracts changes the program Rattle checked.
+
 ## Checking the Lean reference in AnTT
 
 `tools/port_proofs.py` exports elaborated Lean terms after `make verify`.
