@@ -19,8 +19,19 @@ theorem implementations_valid :
     (implementations.flatMap fun i => i.choices.map fun a => (i.rule, a.val)).Nodup ∧
     (implementations.map Implementation.functionName).Nodup := by decide +kernel
 
+inductive ProofScope where
+  | whole (rule : Spec.TypeScript.Rule)
+  | selected (rule : Spec.TypeScript.Rule) (choices : List (Spec.TypeScript.Alternative rule))
+
+def ProofScope.rule : ProofScope → Spec.TypeScript.Rule
+  | .whole r | .selected r _ => r
+
+def ProofScope.labels : ProofScope → List String
+  | .whole r => r.alts.map Spec.TypeScript.Entry.label
+  | .selected _ xs => xs.map Subtype.val
+
 structure Obligation where
-  rule : Option Spec.TypeScript.Rule
+  scope : Option ProofScope
   proofName : Lean.Name
   proofModule : Lean.Name
   witnessName : Lean.Name
@@ -28,7 +39,7 @@ structure Obligation where
 def obligations : List Obligation :=
   [⟨none, `seedbed_typescript.source.read_byte_spec, `Proofs.TypeScript.Source,
     `seedbed_typescript.coverage.read_byte⟩,
-   ⟨some .line_terminator_sequence, `seedbed_typescript.scanner.scan_line_terminator_sequence_spec,
+   ⟨some (.whole .line_terminator_sequence), `seedbed_typescript.scanner.scan_line_terminator_sequence_spec,
     `Proofs.TypeScript.Lexical.Line, `seedbed_typescript.coverage.scan_line_terminator_sequence⟩,
    ⟨none, `seedbed_typescript.scanner.trivia.scan_trivia_spec, `Proofs.TypeScript.Lexical.Trivia,
     `seedbed_typescript.coverage.scan_trivia⟩,
@@ -59,11 +70,16 @@ def obligations : List Obligation :=
    ⟨none, `seedbed_typescript.parser.Parser.parser_node_spec, `Proofs.TypeScript.Parser.State,
     `seedbed_typescript.coverage.parser_node⟩,
    ⟨none, `seedbed_typescript.parser.Parser.parser_ident_spec, `Proofs.TypeScript.Parser.Identifier,
-    `seedbed_typescript.coverage.parser_ident⟩]
+    `seedbed_typescript.coverage.parser_ident⟩,
+   ⟨some (.selected .type_parameter [⟨"plain", by decide⟩]),
+    `seedbed_typescript.parser.types.parse_type_parameter_spec, `Proofs.TypeScript.Parser.TypeParameter,
+    `seedbed_typescript.coverage.parse_type_parameter⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧
     (obligations.map Obligation.witnessName).Nodup ∧
-    (obligations.filterMap Obligation.rule).Nodup := by decide
+    ((obligations.filterMap Obligation.scope).map ProofScope.rule).Nodup ∧
+    ((obligations.filterMap Obligation.scope).all fun s =>
+      !s.labels.isEmpty && s.labels.Nodup) = true := by decide +kernel
 
 end Proofs.TypeScript

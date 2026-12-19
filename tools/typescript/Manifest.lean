@@ -75,8 +75,12 @@ def main : IO Unit := do
   for row in rows.mergeSort do IO.println row
   IO.println "\nrule\tproof\tmodule\twitness"
   for task in Proofs.TypeScript.obligations do
-    let rule := task.rule.elim "-" ruleName
-    IO.println s!"{rule}\t{task.proofName}\t{task.proofModule}\t{task.witnessName}"
+    let scope := match task.scope with
+      | none => "-"
+      | some (.whole rule) => ruleName rule
+      | some s@(.selected rule _) =>
+        String.intercalate "," (s.labels.map fun label => s!"{ruleName rule}.{label}")
+    IO.println s!"{scope}\t{task.proofName}\t{task.proofModule}\t{task.witnessName}"
   IO.println "\nid\tfunction"
   let functions := Proofs.TypeScript.implementations.flatMap fun entry =>
     entry.choices.map fun choice => s!"{ruleName entry.rule}.{choice.val}\t{entry.functionName}"

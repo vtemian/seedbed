@@ -35,30 +35,34 @@ class Snapshot:
 
 def snapshot(files: dict[str, str]) -> Snapshot:
     manifest = list(csv.DictReader(files["manifest.tsv"].splitlines(), delimiter="\t"))
+    modes = {row["id"]: set(row["modes"].split(",")) for row in manifest}
     sources = csv.DictReader(files["sources.tsv"].splitlines(), delimiter="\t")
     return Snapshot(
-        {row["id"]: set(row["modes"].split(",")) for row in manifest},
+        modes,
         {row["source"]: row["id"] for row in sources},
         {
             stage: files[f"pending_{stage}.txt"].splitlines()
             for stage in STAGES
             if f"pending_{stage}.txt" in files
         },
-        frozenset(files.get("theorems.txt", "").splitlines()[1:]),
+        theorem_rows(modes, files["theorems.txt"]) if "theorems.txt" in files else frozenset(),
         frozenset(row["id"] for row in manifest if row.get("body") in {"initial", "lexical"}),
     )
 
 
-def certified(modes: dict[str, set[str]], ledger: str) -> set[str]:
+def theorem_rows(modes: dict[str, set[str]], ledger: str) -> frozenset[str]:
     header, *rows = ledger.splitlines()
     if header != "rule\tproof\tmodule\twitness" or not rows:
         raise ValueError("Invalid theorem ledger")
     proofs = set()
     witnesses = set()
     rules = set()
-    names = {key.split(".")[0] for key in modes}
+    required = set()
+    choices: dict[str, set[str]] = {}
+    for key in modes:
+        choices.setdefault(key.partition(".")[0], set()).add(key)
     for row in rows:
-        rule, proof, module, witness = row.split("\t")
+        scope, proof, module, witness = row.split("\t")
         if proof in proofs or witness in witnesses:
             raise ValueError(f"Duplicate proof or witness {row}")
         proofs.add(proof)
@@ -68,14 +72,27 @@ def certified(modes: dict[str, set[str]], ledger: str) -> set[str]:
             raise ValueError(f"Expected a TypeScript proof {row}")
         if witness != f"seedbed_typescript.coverage.{function}":
             raise ValueError(f"Unexpected witness for {proof}")
-        if rule == "-":
+        if scope == "-":
+            required.add(row)
             continue
-        if rule not in names or rule in rules:
+        rule = scope.partition(".")[0]
+        if rule not in choices or rule in rules:
             raise ValueError(f"Unknown or duplicate rule {rule}")
         if function not in {f"scan_{rule}", f"parse_{rule}", f"check_{rule}"} or not proof.endswith("_spec"):
             raise ValueError(f"Mismatched function for {rule}")
+        ids = choices[rule]
+        if scope != rule:
+            listed = scope.split(",")
+            ids = set(listed)
+            if len(ids) != len(listed) or not ids <= choices[rule]:
+                raise ValueError(f"Invalid or duplicate alternatives for {rule}: {scope}")
+        required.update(f"{key}\t{proof}\t{module}\t{witness}" for key in ids)
         rules.add(rule)
-    return {key for key in modes if key.split(".")[0] in rules}
+    return frozenset(required)
+
+
+def certified(modes: dict[str, set[str]], ledger: str) -> set[str]:
+    return {row.partition("\t")[0] for row in theorem_rows(modes, ledger) if not row.startswith("-\t")}
 
 
 def rust_functions(files: dict[str, str]) -> set[str]:

@@ -85,6 +85,19 @@ class CertificateTests(unittest.TestCase):
         self.assertEqual(certified(modes, self.header + self.helper), set())
         self.assertEqual(certified(modes, self.header + self.helper + self.row), expected)
 
+    def test_exact_alternative_scopes(self) -> None:
+        lf, cr = f"{self.rule}.lf", f"{self.rule}.cr"
+        modes = {key: {"ts", "tsx"} for key in [lf, cr, f"{self.rule}.crlf", NAME]}
+        ledger = self.header + self.row
+        self.assertEqual(certified(modes, ledger.replace(self.rule, lf, 1)), {lf})
+        self.assertEqual(certified(modes, ledger.replace(self.rule, f"{cr},{lf}", 1)), {lf, cr})
+        for scope in [f"{lf},{lf}", f"{lf},{NAME}", f"{lf},", f"{self.rule}.bad", f"{lf},{self.rule}"]:
+            with self.subTest(scope=scope), self.assertRaises(ValueError):
+                certified(modes, ledger.replace(self.rule, scope, 1))
+        other = self.row.replace(self.rule, lf, 1).replace("scan_", "parse_")
+        with self.assertRaisesRegex(ValueError, "duplicate rule"):
+            certified(modes, ledger + other)
+
     def test_rejects_duplicate_or_mismatched_certificates(self) -> None:
         for invalid, reason in [
             (self.helper.replace("coverage.read_byte", "coverage.other"), "Duplicate"),
@@ -141,6 +154,22 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(check(current, done), [])
         current.pending["functions"].remove(JSX)
         self.assertIn(f"Missing pending functions entry {JSX}", check(current, done))
+
+    def test_proof_scope_can_widen_but_not_shrink(self) -> None:
+        def scoped(scope: str) -> Snapshot:
+            row = f"{scope}\t{PRIMARY}_spec\tProofs.TypeScript.Parser.Primary\t"
+            row += "seedbed_typescript.coverage.parse_primary_expression\n"
+            return snapshot({**self.files, "theorems.txt": self.ledger + CertificateTests.helper + row})
+
+        narrow = scoped(NAME)
+        wide = scoped(f"{JSX},{NAME}")
+        whole = scoped("primary_expression")
+        done = completed(narrow, self.ledger, {self.line})
+        self.assertIn(CertificateTests.helper.rstrip(), narrow.theorems)
+        self.assertEqual(check(wide, done, narrow), [])
+        self.assertEqual(check(whole, done, narrow), [])
+        self.assertEqual(whole.theorems, wide.theorems)
+        self.assertIn(f"Lost required theorem {JSX}\t", "\n".join(check(narrow, done, whole)))
 
     def test_whole_rule_proof_requires_every_implementation(self) -> None:
         current = snapshot(self.files)

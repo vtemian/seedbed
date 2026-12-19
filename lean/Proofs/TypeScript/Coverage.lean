@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Obligations
-import Proofs.TypeScript.Parser.Identifier
+import Proofs.TypeScript.Parser.TypeParameter
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -97,6 +97,14 @@ theorem coverage.parser_ident : ∀ (s : parser.Parser) (src : Slice U8) (pos : 
         (eval (specSource src) call ⟨specMode s.mode⟩ pos.val (Initial.ident (r := owner))) ⦄ :=
   @parser.Parser.parser_ident_spec
 
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_type_parameter : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.types.parse_type_parameter src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .type_parameter ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.types.parse_type_parameter_spec
+
 open Lean in
 run_cmd do
   let env ← getEnv
@@ -117,11 +125,13 @@ run_cmd do
         throwError "Unexpected assumption {dep} in {decl}"
     return info
   for task in Proofs.TypeScript.obligations do
-    if let some rule := task.rule then
-      let some impl := Proofs.TypeScript.implementations.find? (fun i => i.rule = rule)
+    if let some scope := task.scope then
+      let some impl := Proofs.TypeScript.implementations.find? (fun i => i.rule = scope.rule)
         | throwError "Missing implementation for {task.proofName}"
       unless task.proofName == impl.functionName.appendAfter "_spec" do
         throwError "Expected {task.proofName} to prove {impl.functionName}"
+      unless scope.labels.all (fun label => impl.choices.any (fun a => a.val == label)) do
+        throwError "Unimplemented alternative in {task.proofName}"
     let p ← check task.proofName task.proofModule
     let w ← check task.witnessName env.mainModule
     unless p.type.consumeMData.eqv w.type.consumeMData do
