@@ -22,10 +22,15 @@ def Post {A B : Type} (closed : Bool) (last : A → Nat) (rel : Parser → A →
   | .Ok p => ∃ v tr, answer = .hit v (last p) tr ∧ rel out p v ∧
       out.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens
 
+abbrev NodeRel (src : Source) (out : Parser) (p : Parsed) (v : Node) : Prop :=
+  v.span = specSpan p.span ∧ Means src out.arena p.id v
+
 abbrev NodePost (src : Source) (s : Parser) (r : Outcome Parsed) (out : Parser)
     (answer : Reply Node) : Prop :=
-  Post true (fun p => p.span.stop.val)
-    (fun t p v => v.span = specSpan p.span ∧ Means src t.arena p.id v)
-    s r out answer
+  Post true (fun p => p.span.stop.val) (NodeRel src) s r out answer
+
+abbrev NodeBodyPost (src : Source) (s : Parser) (r : Outcome Parsed) (out : Parser)
+    (answer : Reply Node) : Prop :=
+  Post false (fun p => p.span.stop.val) (NodeRel src) s r out answer
 
 end seedbed_typescript.parser
