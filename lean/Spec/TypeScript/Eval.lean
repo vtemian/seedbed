@@ -1,0 +1,93 @@
+import Spec.TypeScript.Form
+import Spec.TypeScript.Lexical.Scan
+
+namespace Spec.TypeScript.Initial
+
+def Failure.speculate : Failure → Failure
+  | .lexical _ | .syntaxError _ => .miss
+  | other => other
+
+def gather {α : Type} (step : Nat → Reply α) (pos : Nat) : Nat → Reply (List α)
+  | 0 => .fail .noProgress
+  | n + 1 =>
+    match step pos with
+    | .fail .miss => .hit [] pos {}
+    | .fail reason => .fail reason
+    | .hit value next first =>
+      if next ≤ pos then .fail .noProgress
+      else match gather step next n with
+        | .fail reason => .fail reason
+        | .hit values last rest => .hit (value :: values) last (first.append rest)
+
+def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (pos : Nat) :
+    {α : Type} → Form Out owner α → Reply α
+  | _, .here => .hit pos pos {}
+  | _, .tok goal kind =>
+    match scan src pos goal with
+    | .error d => .fail (.lexical d)
+    | .ok t =>
+      if t.kind = kind ∧ t.kind ≠ .eof then .hit t t.span.stop { tokens := [t] }
+      else .fail .miss
+  | _, .ref r => call r ctx pos
+  | _, .seq a b =>
+    match eval src call ctx pos a with
+    | .fail reason => .fail reason
+    | .hit x next first =>
+      match eval src call ctx next b with
+      | .fail reason => .fail reason
+      | .hit y last rest => .hit (x, y) last (first.append rest)
+  | _, .map f a =>
+    match eval src call ctx pos a with
+    | .fail reason => .fail reason
+    | .hit x next trace => .hit (f x) next trace
+  | _, .tag name a =>
+    if enabled owner name ctx then
+      match eval src call ctx pos a with
+      | .fail reason => .fail reason
+      | .hit x next trace =>
+        .hit x next { trace with marks := ⟨owner, name.val, pos, next⟩ :: trace.marks }
+    else .fail .miss
+  | _, .guard f a =>
+    match eval src call ctx pos a with
+    | .fail reason => .fail reason
+    | .hit x next trace => if f ctx x then .hit x next trace else .fail .miss
+  | _, .choice a b =>
+    match eval src call ctx pos a with
+    | .fail .miss => eval src call ctx pos b
+    | other => other
+  | _, .look a =>
+    match eval src call ctx pos a with
+    | .fail reason => .fail reason.speculate
+    | .hit _ _ _ => .hit () pos {}
+  | _, .attempt a =>
+    match eval src call ctx pos a with
+    | .fail reason => .fail reason.speculate
+    | other => other
+  | _, .cut a =>
+    match eval src call ctx pos a with
+    | .fail .miss => .fail (.syntaxError pos)
+    | other => other
+  | _, .many a =>
+    gather (fun p => eval src call ctx p a) pos (src.length - pos + 1)
+
+def run {Out} (grammar : Grammar Out) (src : Source) : Nat → Call Out
+  | 0 => fun _ _ _ => .fail .exhausted
+  | depth + 1 => fun r ctx pos =>
+    match grammar r with
+    | none => .fail (.pending r)
+    | some body => eval src (run grammar src depth) ctx pos body
+
+def runFile {Out} (grammar : Grammar Out) (src : Source) (ctx : Context) (depth : Nat) :
+    Reply (Out .file × Token) :=
+  match run grammar src depth .file ctx 0 with
+  | .fail .miss => .fail (.syntaxError 0)
+  | .fail reason => .fail reason
+  | .hit value next trace =>
+    match scan src next .normal with
+    | .error d => .fail (.lexical d)
+    | .ok t =>
+      if t.kind = .eof then
+        .hit (value, t) t.span.stop { trace with tokens := trace.tokens ++ [t] }
+      else .fail (.syntaxError t.span.start)
+
+end Spec.TypeScript.Initial

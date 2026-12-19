@@ -1,0 +1,66 @@
+import Spec.TypeScript.Inventory
+import Spec.TypeScript.Token
+
+namespace Spec.TypeScript.Initial
+
+inductive Mode where
+  | ts | tsx
+  deriving DecidableEq, Repr
+
+structure Context where
+  mode : Mode
+
+def enabled (r : Rule) (a : Alternative r) (ctx : Context) : Bool :=
+  r.alts.any fun entry => entry.label == a.val && match entry.modes with
+    | .both => true
+    | .ts => decide (ctx.mode = .ts)
+    | .tsx => decide (ctx.mode = .tsx)
+
+inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
+  | here : Form Out owner Nat
+  | tok (goal : Goal) (kind : TokenKind) : Form Out owner Token
+  | ref (r : Rule) : Form Out owner (Out r)
+  | seq {α β} (a : Form Out owner α) (b : Form Out owner β) : Form Out owner (α × β)
+  | map {α β} (f : α → β) (a : Form Out owner α) : Form Out owner β
+  | tag {α} (name : Alternative owner) (a : Form Out owner α) : Form Out owner α
+  | guard {α} (f : Context → α → Bool) (a : Form Out owner α) : Form Out owner α
+  | choice {α} (a b : Form Out owner α) : Form Out owner α
+  | look {α} (a : Form Out owner α) : Form Out owner Unit
+  | attempt {α} (a : Form Out owner α) : Form Out owner α
+  | cut {α} (a : Form Out owner α) : Form Out owner α
+  | many {α} (a : Form Out owner α) : Form Out owner (List α)
+
+abbrev Grammar (Out : Rule → Type) := (r : Rule) → Option (Form Out r (Out r))
+
+structure Mark where
+  rule : Rule
+  label : String
+  start : Nat
+  stop : Nat
+  deriving DecidableEq
+
+structure Derivation where
+  tokens : List Token := []
+  marks : List Mark := []
+  deriving DecidableEq
+
+def Derivation.append (a b : Derivation) : Derivation :=
+  ⟨a.tokens ++ b.tokens, a.marks ++ b.marks⟩
+
+inductive Failure where
+  | miss
+  | lexical (error : Diagnostic)
+  | syntaxError (pos : Nat)
+  | pending (rule : Rule)
+  | exhausted
+  | noProgress
+  deriving DecidableEq
+
+inductive Reply (α : Type) where
+  | hit (value : α) (next : Nat) (trace : Derivation)
+  | fail (reason : Failure)
+  deriving DecidableEq
+
+abbrev Call (Out : Rule → Type) := (r : Rule) → Context → Nat → Reply (Out r)
+
+end Spec.TypeScript.Initial
