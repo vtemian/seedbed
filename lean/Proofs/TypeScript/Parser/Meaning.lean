@@ -50,6 +50,18 @@ theorem resolve_prefix (src : Source) (h : xs <+: ys) (hi : i.val < xs.length) :
   rw [← he, resolve, List.getElem?_append_left (by simpa using hi)]
   rfl
 
+theorem resolve_option_grow {id : Option tree.NodeId} {v : Option Initial.Node}
+    (h : id.mapM (resolve (decode src xs)) = some v) (hp : xs <+: ys) :
+    id.mapM (resolve (decode src ys)) = some v := by
+  cases id with
+  | none => exact h
+  | some id =>
+    cases he : resolve (decode src xs) id with
+    | none => simp [he] at h
+    | some n =>
+      have hi : id.val < xs.length := by simpa using resolve_lt he
+      simpa only [Option.mapM_some, resolve_prefix src hp hi] using h
+
 theorem resolve_push (src : Source) (n : tree.Node) (hi : i.val = xs.length) :
     resolve (decode src (xs ++ [n])) i = decodeNode src (decode src xs) n := by
   have hs : decode src (xs ++ [n]) = decode src xs ++ [decodeNode src (decode src xs) n] := by

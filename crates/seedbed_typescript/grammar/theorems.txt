@@ -23,3 +23,5 @@ type_parameters	seedbed_typescript.parser.types.parse_type_parameters_spec	Proof
 -	seedbed_typescript.parser.look_same_line_spec	Proofs.TypeScript.Parser.Look	seedbed_typescript.coverage.look_same_line
 type	seedbed_typescript.parser.types.parse_type_spec	Proofs.TypeScript.Parser.Types	seedbed_typescript.coverage.parse_type
 type_arguments	seedbed_typescript.parser.types.parse_type_arguments_spec	Proofs.TypeScript.Parser.Types	seedbed_typescript.coverage.parse_type_arguments
+annotation	seedbed_typescript.parser.types.parse_annotation_spec	Proofs.TypeScript.Parser.Annotation	seedbed_typescript.coverage.parse_annotation
+parameter_list	seedbed_typescript.parser.types.parse_parameter_list_spec	Proofs.TypeScript.Parser.ParameterList	seedbed_typescript.coverage.parse_parameter_list

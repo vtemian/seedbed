@@ -1,5 +1,7 @@
 import Proofs.TypeScript.Obligations
+import Proofs.TypeScript.Parser.Annotation
 import Proofs.TypeScript.Parser.Look
+import Proofs.TypeScript.Parser.ParameterList
 import Proofs.TypeScript.Parser.TypeParameters
 import Proofs.TypeScript.Parser.Types
 open Aeneas Aeneas.Std Result
@@ -154,6 +156,22 @@ theorem coverage.parse_type_arguments : ∀ (src : Slice U8) (s : parser.Parser)
       parser.DelimitedPost (specSource src) true s r out
         (run grammar (specSource src) depth.val .type_arguments ⟨specMode s.mode⟩ pos.val) ⦄ :=
   @parser.types.parse_type_arguments_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_annotation : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.types.parse_annotation src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .annotation ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.types.parse_annotation_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_parameter_list : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.types.parse_parameter_list src s pos depth ⦃ r out =>
+      parser.DelimitedPost (specSource src) true s r out
+        (run grammar (specSource src) depth.val .parameter_list ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.types.parse_parameter_list_spec
 
 open Lean in
 run_cmd do
