@@ -5,9 +5,31 @@ namespace seedbed_python.lexer.string
 
 open parser Proofs.Lexical.Strings Spec.Lexical Proofs.Lexical.Re
 
+private theorem plain_span_eq (source : Slice U8) (quote : U8) (bytes : Bool) (start stop qa : Nat)
+    (hq : quote.val = 39 ∨ quote.val = 34) (hle : start ≤ stop) (hstop : stop ≤ source.length)
+    (hs : PlainSpan source quote start stop) :
+    res bytes (long_body quote.val) start qa ((specSrc source).drop start) =
+      res bytes (long_body quote.val) stop qa ((specSrc source).drop stop) := by
+  rcases Nat.eq_or_lt_of_le hle with he | hlt
+  · rw [he]
+  have hi : start < source.val.length := by scalar_tac
+  have hb := hs start hi (Nat.le_refl _) hlt
+  rw [byte_getD source start hi] at hb
+  obtain ⟨hl, hnq, h92, h13⟩ := hb
+  have hp : start < (specSrc source).length := by
+    simp only [specSrc, List.length_map]
+    exact hi
+  have hadv := skip_adv bytes quote.val _ (long_body_spec quote.val hq) (specSrc source) start qa
+    hp hnq (fun _ => long_newline quote.val hq) (fun _ => long_cr quote.val hq)
+  simp only [skip, cend, h92, h13, hl, false_and, ↓reduceIte, Adv] at hadv
+  exact hadv.2.2.trans (plain_span_eq source quote bytes (start + 1) stop qa hq hlt hstop
+    (fun i hi hlow hhigh => hs i hi (by scalar_tac) hhigh))
+termination_by stop - start
+decreasing_by scalar_decr_tac
+
 theorem scan_triple_loop_eq (source : Slice U8) (quote_at : Usize) (kind : Literal) (quote : U8)
-    (pos : Usize) (hq : quote.val = 39 ∨ quote.val = 34) :
-    scan_triple_loop source quote_at kind quote pos ⦃ x => specEnd x =
+    (pos window : Usize) (hq : quote.val = 39 ∨ quote.val = 34) :
+    scan_triple_loop source quote_at kind quote pos window ⦃ x => specEnd x =
       res (bytes_of kind) (long_body quote.val) pos.val quote_at.val
         ((specSrc source).drop pos.val) ⦄ := by
   have hB := long_body_spec quote.val hq
@@ -17,6 +39,13 @@ theorem scan_triple_loop_eq (source : Slice U8) (quote_at : Usize) (kind : Liter
   split
   next hlt =>
     have hlt' : pos.val < source.length := by scalar_tac
+    step with triple_block_spec source pos quote window hlt' as ⟨next, plain, hb⟩
+    split
+    · obtain ⟨hg, hstop, hs⟩ := hb ‹plain = true›
+      apply WP.spec_mono (scan_triple_loop_eq source quote_at kind quote next next hq)
+      intro x hx
+      exact hx.trans (plain_span_eq source quote (bytes_of kind) pos.val next.val quote_at.val
+        hq (Nat.le_of_lt hg) hstop hs).symm
     have hlen : pos.val < (specSrc source).length := by
       simp only [specSrc, List.length_map]
       scalar_tac
@@ -65,7 +94,7 @@ theorem scan_triple_loop_eq (source : Slice U8) (quote_at : Usize) (kind : Liter
             | Continue val =>
               simp only [unbranch, core.result.Result.Ok.injEq] at hcf
               subst hcf
-              apply WP.spec_mono (scan_triple_loop_eq source quote_at kind quote v hq)
+              apply WP.spec_mono (scan_triple_loop_eq source quote_at kind quote v next hq)
               intro r hr
               rw [hr, g3]
             | Break e =>
@@ -98,7 +127,7 @@ theorem scan_triple_loop_eq (source : Slice U8) (quote_at : Usize) (kind : Liter
           | Continue val =>
             simp only [unbranch, core.result.Result.Ok.injEq] at hcf
             subst hcf
-            apply WP.spec_mono (scan_triple_loop_eq source quote_at kind quote v hq)
+            apply WP.spec_mono (scan_triple_loop_eq source quote_at kind quote v next hq)
             intro r hr
             rw [hr, g3]
           | Break e =>
@@ -134,7 +163,7 @@ theorem scan_triple_loop_eq (source : Slice U8) (quote_at : Usize) (kind : Liter
         | Continue val =>
           simp only [unbranch, core.result.Result.Ok.injEq] at hcf
           subst hcf
-          apply WP.spec_mono (scan_triple_loop_eq source quote_at kind quote v hq)
+          apply WP.spec_mono (scan_triple_loop_eq source quote_at kind quote v next hq)
           intro r hr
           rw [hr, g3]
         | Break e =>
@@ -188,7 +217,7 @@ theorem scan_triple_eq (source : Slice U8) (quote_at : Usize) (kind : Literal) (
   have hv : quote.val = q := by
     rw [hquote, byte_getD source quote_at.val (by scalar_tac), hqv]
   step as ⟨pos, hpos⟩
-  apply WP.spec_mono (scan_triple_loop_eq source quote_at kind quote pos (hv ▸ hq))
+  apply WP.spec_mono (scan_triple_loop_eq source quote_at kind quote pos pos (hv ▸ hq))
   intro x hx
   rw [hx, hv, hpos]
 
