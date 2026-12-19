@@ -2,7 +2,10 @@ use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
-pub(super) fn parse_declaration(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_declaration(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     let mut asynchronous = false;
     loop {
@@ -63,7 +66,10 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step {
     }
 }
 
-fn type_declaration(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn type_declaration(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let alias = p.at(TYPE_KW);
     p.bump();
     if !alias && !is_name(p.kind()) {
@@ -84,7 +90,10 @@ fn type_declaration(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn enumeration(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn enumeration(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.bump();
     p.ident()?;
     p.expect(OPEN_BRACE)?;
@@ -104,7 +113,10 @@ fn enumeration(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn module(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn module(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.enter()?;
     if !p.take(STRING_LITERAL) {
         if p.at(OPEN_BRACE) {
@@ -132,7 +144,10 @@ fn module(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn decorator(p: &mut Parser) -> Step {
+#[total]
+fn decorator(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.enter()?;
     let mark = p.mark();
     p.bump();
@@ -174,7 +189,10 @@ fn modifier(p: &Parser) -> bool {
         )
 }
 
-pub(super) fn parse_modifiers(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_modifiers(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     while modifier(p) || p.at(AT) {
         let before = p.token.start;
         if p.at(AT) {
@@ -245,7 +263,10 @@ fn literal_property(p: &mut Parser) -> Step
     p.ident()
 }
 
-pub(super) fn parse_property_name(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_property_name(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     if !p.eat(OPEN_BRACKET) {
         return literal_property(p);
@@ -256,14 +277,20 @@ pub(super) fn parse_property_name(p: &mut Parser) -> Step {
     Ok(())
 }
 
-fn initializer(p: &mut Parser) -> Step {
+#[total]
+fn initializer(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     if p.eat(EQUALS) {
         parse_expr(p)?;
     }
     Ok(())
 }
 
-pub(super) fn parse_binding(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_binding(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     let array = p.at(OPEN_BRACKET);
     if !array && !p.at(OPEN_BRACE) {
@@ -314,7 +341,10 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step {
     Ok(())
 }
 
-pub(super) fn parse_parameter(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_parameter(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     parse_modifiers(p)?;
     p.take(DOT_DOT_DOT);
@@ -326,7 +356,10 @@ pub(super) fn parse_parameter(p: &mut Parser) -> Step {
     Ok(())
 }
 
-pub(super) fn parse_parameters(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_parameters(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.expect(OPEN_PAREN)?;
     while !p.at(CLOSE_PAREN) && !p.at(END_OF_FILE) {
         let before = p.token.start;
@@ -342,7 +375,10 @@ pub(super) fn parse_parameters(p: &mut Parser) -> Step {
     p.expect(CLOSE_PAREN)
 }
 
-pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool) -> Step {
+#[total]
+pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.expect(FUNCTION_KW)?;
     let outer = p.generator;
     p.generator = p.take(ASTERISK);
@@ -370,7 +406,10 @@ pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool) -> St
     Ok(())
 }
 
-pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize) -> Step {
+#[total]
+pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     parse_type_parameters(p)?;
     parse_parameters(p)?;
     parse_return_annotation(p)?;
@@ -385,7 +424,10 @@ pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize) -> Step {
     Ok(())
 }
 
-fn heritage(p: &mut Parser) -> Step {
+#[total]
+fn heritage(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     while p.at(EXTENDS_KW) || p.at(IMPLEMENTS_KW) {
         let before = p.token.start;
         let mark = p.mark();
@@ -404,7 +446,10 @@ fn heritage(p: &mut Parser) -> Step {
     Ok(())
 }
 
-pub(super) fn parse_class(p: &mut Parser, mark: Mark, expression: bool) -> Step {
+#[total]
+pub(super) fn parse_class(p: &mut Parser, mark: Mark, expression: bool) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.expect(CLASS_KW)?;
     if is_name(p.kind()) && !p.at(EXTENDS_KW) && !p.at(IMPLEMENTS_KW) {
         p.ident()?;
@@ -429,7 +474,10 @@ pub(super) fn parse_class(p: &mut Parser, mark: Mark, expression: bool) -> Step 
     Ok(())
 }
 
-fn class_member(p: &mut Parser) -> Step {
+#[total]
+fn class_member(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     if p.eat(SEMICOLON) {
         p.finish(mark, SEMICOLON_CLASS_ELEMENT);

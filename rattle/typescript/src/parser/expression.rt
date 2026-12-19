@@ -2,7 +2,10 @@ use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Greater as greater_spec };
 
-pub(super) fn parse_sequence(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_sequence(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let m = p.mark();
     parse_expr(p)?;
     while p.at(COMMA) {
@@ -15,7 +18,10 @@ pub(super) fn parse_sequence(p: &mut Parser) -> Step {
     Ok(())
 }
 
-pub(super) fn parse_expr(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_expr(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.enter()?;
     let m = p.mark();
     if p.at(YIELD_KW) && (p.generator || contextual_operand(p)) {
@@ -74,7 +80,10 @@ fn contextual_operand(p: &mut Parser) -> bool
     ok
 }
 
-fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic> {
+#[total]
+fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
+    ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
+{
     if !matches!(p.kind(), OPEN_PAREN | LESS_THAN | ASYNC_KW)
         && (!is_name(p.kind()) || p.nth(1) != EQUALS_GREATER_THAN)
     {
@@ -113,7 +122,10 @@ fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic> {
     Ok(None)
 }
 
-fn arrow_signature(p: &mut Parser) -> Step {
+#[total]
+fn arrow_signature(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     if p.at(LESS_THAN) && p.tsx && p.nth(2) == GREATER_THAN {
         return Err(p.fail(1109));
     }
@@ -122,7 +134,10 @@ fn arrow_signature(p: &mut Parser) -> Step {
     parse_return_annotation(p)
 }
 
-fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool) -> Step {
+#[total]
+fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let outer = (p.in_async, p.generator, p.no_in);
     p.in_async = asynchronous;
     p.generator = false;
@@ -160,7 +175,10 @@ fn rescan_greater(p: &mut Parser)
     p.token.end = end;
 }
 
-fn parse_binary(p: &mut Parser, min: usize) -> Step {
+#[total]
+fn parse_binary(p: &mut Parser, min: usize) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.enter()?;
     let m = p.mark();
     parse_unary(p)?;
@@ -194,7 +212,10 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step {
     Ok(())
 }
 
-fn parse_unary(p: &mut Parser) -> Step {
+#[total]
+fn parse_unary(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let m = p.mark();
     let op = p.kind();
     let kind = match op {
@@ -238,15 +259,24 @@ fn parse_unary(p: &mut Parser) -> Step {
     Ok(())
 }
 
-pub(super) fn parse_left(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_left(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     parse_chain(p, false, false)
 }
 
-pub(super) fn parse_heritage(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_heritage(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     parse_chain(p, false, true)
 }
 
-fn type_args(p: &mut Parser, heritage: bool) -> bool {
+#[total]
+fn type_args(p: &mut Parser, heritage: bool) -> bool
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     if !matches!(p.kind(), LESS_THAN | LESS_THAN_LESS_THAN) {
         return false;
     }
@@ -285,7 +315,10 @@ fn follows_instantiation(p: &Parser) -> bool {
         )
 }
 
-fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step {
+#[total]
+fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let m = p.mark();
     parse_primary(p)?;
     loop {
@@ -344,7 +377,10 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step {
     Ok(())
 }
 
-fn grouped(p: &mut Parser, close: usize) -> Step {
+#[total]
+fn grouped(p: &mut Parser, close: usize) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let outer = p.no_in;
     p.no_in = false;
     parse_sequence(p)?;
@@ -352,7 +388,10 @@ fn grouped(p: &mut Parser, close: usize) -> Step {
     p.expect(close)
 }
 
-fn items(p: &mut Parser, close: usize) -> Step {
+#[total]
+fn items(p: &mut Parser, close: usize) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let outer = p.no_in;
     p.no_in = false;
     p.bump();
@@ -393,7 +432,10 @@ fn items(p: &mut Parser, close: usize) -> Step {
     p.expect(close)
 }
 
-fn parse_property(p: &mut Parser, m: Mark) -> Step {
+#[total]
+fn parse_property(p: &mut Parser, m: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     if p.eat(DOT_DOT_DOT) {
         parse_expr(p)?;
         p.finish(m, SPREAD_ASSIGNMENT);
@@ -428,7 +470,10 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step {
     Ok(())
 }
 
-pub(super) fn parse_primary(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_primary(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let m = p.mark();
     match p.kind() {
         NUMERIC_LITERAL..=STRING_LITERAL

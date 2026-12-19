@@ -1,20 +1,29 @@
 use super::*;
 
-pub(super) fn parse_annotation(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_annotation(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     if p.eat(COLON) {
         parse_type(p)?;
     }
     Ok(())
 }
 
-pub(super) fn parse_return_annotation(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_return_annotation(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     if p.eat(COLON) {
         parse_return_type(p)?;
     }
     Ok(())
 }
 
-fn parse_return_type(p: &mut Parser) -> Step {
+#[total]
+fn parse_return_type(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     if p.at(ASSERTS_KW) && is_name(p.nth(1)) {
         p.leaf();
@@ -38,7 +47,10 @@ fn parse_return_type(p: &mut Parser) -> Step {
     Ok(())
 }
 
-pub(super) fn parse_type_parameters(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_type_parameters(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     if !p.eat(LESS_THAN) {
         return Ok(());
     }
@@ -72,7 +84,10 @@ pub(super) fn parse_type_parameters(p: &mut Parser) -> Step {
     p.expect(GREATER_THAN)
 }
 
-pub(super) fn parse_type_arguments(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_type_arguments(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     if p.at(LESS_THAN_LESS_THAN) {
         p.split_less();
     }
@@ -96,7 +111,10 @@ fn starts_signature(k: usize) -> bool {
     k == OPEN_PAREN || k == LESS_THAN
 }
 
-fn function_type(p: &mut Parser) -> bool {
+#[total]
+fn function_type(p: &mut Parser) -> bool
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
     if !p.at(OPEN_PAREN) {
         return p.at(LESS_THAN);
     }
@@ -121,11 +139,17 @@ fn parameter_tail(k: usize, next: usize) -> bool {
         || k == CLOSE_PAREN && next == EQUALS_GREATER_THAN
 }
 
-pub(super) fn parse_type(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_type(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     type_expression(p, true)
 }
 
-fn type_expression(p: &mut Parser, conditional: bool) -> Step {
+#[total]
+fn type_expression(p: &mut Parser, conditional: bool) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.enter()?;
     let mark = p.mark();
     let constructor = p.at(NEW_KW) || p.at(ABSTRACT_KW) && p.nth(1) == NEW_KW;
@@ -202,7 +226,10 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step {
     Ok(())
 }
 
-fn parse_operand(p: &mut Parser, conditional: bool) -> Step {
+#[total]
+fn parse_operand(p: &mut Parser, conditional: bool) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     if matches!(p.kind(), KEY_OF_KW | UNIQUE_KW | READONLY_KW) {
         p.bump();
@@ -261,7 +288,10 @@ fn starts_type(k: usize) -> bool {
     )
 }
 
-fn parse_base(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_base(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     match p.kind() {
         ASTERISK => p.emit(JSDOC_ALL_TYPE),
         QUESTION | QUESTION_QUESTION => {
@@ -338,7 +368,10 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.bump();
     p.expect(OPEN_PAREN)?;
     while !matches!(p.kind(), CLOSE_PAREN | END_OF_FILE) {
@@ -378,7 +411,10 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn parse_reference(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_reference(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let query = p.eat(TYPE_OF_KW);
     let imported = p.eat(IMPORT_KW);
     if imported {
@@ -414,7 +450,10 @@ fn parse_reference(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn parse_attributes(p: &mut Parser) -> Step {
+#[total]
+fn parse_attributes(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.expect(OPEN_BRACE)?;
     if !p.eat(ASSERT_KW) {
         p.expect(WITH_KW)?;
@@ -442,7 +481,10 @@ fn parse_attributes(p: &mut Parser) -> Step {
     p.expect(CLOSE_BRACE)
 }
 
-fn parse_template_type(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_template_type(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.leaf();
     loop {
         let before = p.token.start;
@@ -464,7 +506,10 @@ fn parse_template_type(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn parse_tuple(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_tuple(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.bump();
     while !p.at(CLOSE_BRACKET) {
         let before = p.token.start;
@@ -496,7 +541,10 @@ fn parse_tuple(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn parse_tuple_type(p: &mut Parser) -> Step {
+#[total]
+fn parse_tuple_type(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let prefix = p.at(QUESTION) || p.at(QUESTION_QUESTION);
     let first = p.nodes.len();
     parse_type(p)?;
@@ -519,7 +567,10 @@ fn mapped(p: &mut Parser) -> bool
     p.nth(i) == OPEN_BRACKET && is_name(p.nth(i + 1)) && p.nth(i + 2) == IN_KW
 }
 
-fn parse_mapped(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.bump();
     if p.take(PLUS) || p.take(MINUS) {
         p.expect(READONLY_KW)?;
@@ -548,12 +599,18 @@ fn parse_mapped(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-pub(super) fn parse_type_body(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_type_body(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.expect(OPEN_BRACE)?;
     parse_members(p)
 }
 
-fn parse_members(p: &mut Parser) -> Step {
+#[total]
+fn parse_members(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
         let before = p.token.start;
         parse_member(p)?;
@@ -567,7 +624,10 @@ pub(super) fn is_index_signature(p: &Parser) -> bool {
     p.at(OPEN_BRACKET) && is_name(p.nth(1)) && p.nth(2) == COLON
 }
 
-pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.expect(OPEN_BRACKET)?;
     while !p.at(CLOSE_BRACKET) {
         let before = p.token.start;
@@ -582,7 +642,10 @@ pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step {
     member_end(p, mark, INDEX_SIGNATURE)
 }
 
-fn parse_member(p: &mut Parser) -> Step {
+#[total]
+fn parse_member(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     if matches!(p.kind(), COLON | QUESTION) {
         return Err(p.fail(1131));

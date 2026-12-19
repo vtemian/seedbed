@@ -12,6 +12,7 @@ build:
 
 generated:
 	node generate.mjs --check
+	node termination.mjs --check
 
 coverage:
 	node coverage.mjs

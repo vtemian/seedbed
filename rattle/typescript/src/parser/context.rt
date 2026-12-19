@@ -90,7 +90,10 @@ fn template_token(p: &mut Parser, tagged: bool)
     p.leaf();
 }
 
-pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step {
+#[total]
+pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     let simple = p.at(NO_SUBSTITUTION_TEMPLATE_LITERAL);
     template_token(p, tagged);
@@ -156,7 +159,10 @@ fn tag_name(p: &mut Parser, tag: bool) -> Step
     Ok(())
 }
 
-fn jsx_expression(p: &mut Parser) -> Step {
+#[total]
+fn jsx_expression(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let m = p.mark();
     p.expect(OPEN_BRACE)?;
     if !p.at(CLOSE_BRACE) {
@@ -168,7 +174,10 @@ fn jsx_expression(p: &mut Parser) -> Step {
     Ok(())
 }
 
-fn attributes(p: &mut Parser) -> Step {
+#[total]
+fn attributes(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mut m = p.mark();
     if p.at(SLASH) || p.at(GREATER_THAN) {
         m.start = p.end;
@@ -202,7 +211,10 @@ fn attributes(p: &mut Parser) -> Step {
     Ok(())
 }
 
-fn children(p: &mut Parser, name: usize, fragment: bool) -> Step {
+#[total]
+fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     loop {
         let start = p.end;
         if start >= p.source.len() {
@@ -242,7 +254,10 @@ fn children(p: &mut Parser, name: usize, fragment: bool) -> Step {
     }
 }
 
-pub(super) fn parse_jsx(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_jsx(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.enter()?;
     let mark = p.mark();
     p.expect(LESS_THAN)?;

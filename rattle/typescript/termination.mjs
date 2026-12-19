@@ -1,0 +1,75 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+
+const ranks = [
+  'decorator module parse_binary parse_binding parse_expr parse_jsx parse_statement type_expression',
+  'function_type initializer parse_alias parse_attributes parse_block parse_modifiers parse_module_source parse_sequence parse_type',
+  'condition grouped jsx_expression parse_annotation parse_arrow parse_export parse_import parse_jump parse_property_name parse_return_type parse_template parse_template_type parse_tuple_type parse_type_arguments parse_type_parameters',
+  'attributes children enumeration parse_control parse_jsdoc_function parse_parameter parse_reference parse_return_annotation parse_switch parse_tuple parse_variable type_args',
+  'parse_index_signature parse_parameters parse_try parse_variables',
+  'arrow_signature parse_for parse_member parse_method',
+  'arrow_start class_member parse_function parse_members parse_property',
+  'items parse_mapped parse_type_body',
+  'parse_base parse_primary',
+  'parse_chain parse_operand',
+  'parse_heritage parse_left',
+  'heritage parse_unary',
+  'parse_class type_declaration',
+  'parse_declaration'
+]
+const rank = new Map(ranks.flatMap((row, i) => row.split(' ').map(name => [name, i])))
+const types = { '&mut Parser': 'MutValue Parser', Mark: 'Mark', usize: 'ℕ', bool: 'Bool' }
+const loopNames = {
+  parse_binary: ['op'],
+  parse_chain: ['constructor'],
+  type_expression: ['union', 'union-else-function_type'],
+  parse_jsdoc_function: ['p', 'p-then-at'],
+  heritage: ['p', 'p-then-at']
+}
+const output = [
+  'from RattleGenerated.Prelude use ThisTarget',
+  'mod Termination ⦃this_target : ThisTarget⦄ where',
+  '',
+  'from RattleGenerated.Prelude use Bool, ◌≡◌',
+  'from Prim.Native.Nat use ℕ, ◌-◌, ◌*◌, ◌+◌, ◌<◌',
+  'from RattleOwnership.References use MutValue',
+  'from native.List use length',
+  'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark',
+  'use Rattle.seedbed_typescript.crate.given as given',
+  ''
+]
+for (const part of ['context', 'declaration', 'expression', 'statement', 'types']) {
+  const src = readFileSync('src/parser/' + part + '.rt', 'utf8')
+  for (const [, fn, args, body] of src.matchAll(/\bfn (\w+)\(([^)]*)\)([\s\S]*?\n\})/g)) {
+    if (!rank.has(fn)) continue
+    const name = 'parser-' + part + '-' + fn
+    const params = args.split(', ').map(a => types[a.split(': ')[1]])
+    if (params.some(p => !p)) throw Error('Unsupported signature ' + fn)
+    output.push('abbrev pub ' + name + '-size : ' + params.join(' → ') + ' → ℕ',
+      name + '-size p' + ' _'.repeat(params.length - 1) +
+        ' = (256 - p.old.depth) * ' + ranks.length + ' + ' + rank.get(fn), '')
+    rank.delete(fn)
+    const loops = [...body.matchAll(/^ +(?:while (\S+)|loop \{\n +let (\w+))/gm)]
+    if (!loops.length) continue
+    output.push('abbrev pub ' + name + ' {𝓁} : given.' + name + '-given {𝓁, _}', name + ' = record {')
+    for (const [i, [, condition, first]] of loops.entries()) {
+      const cursor = first ?? (['i', 'end'].includes(condition) ? condition : 'p')
+      const fallback = cursor === 'before' ? 'p' : cursor
+      const loop = 'loop-' + (loopNames[fn]?.[i] ?? (fallback + (i && cursor === 'p' ? '-2' : '')))
+      let invariant = 'now.p.old.depth ≡ now.args.p.old.depth'
+      if (['module', 'parse_binding', 'type_expression', 'parse_binary'].includes(fn)) {
+        invariant = 'now.args.p.old.depth < 256 × ' + invariant + ' + 1'
+      }
+      let measure = '18446744073709551616 - now.p.token.start'
+      if (cursor === 'i') measure = 'length now.p.nodes - now.i'
+      if (cursor === 'end') measure = 'length now.p.source.now - now.end'
+      if (cursor === 'start') measure = '18446744073709551616 - now.p.end'
+      output.push('  ' + loop + ' = λ now. ' + invariant + ';',
+        '  ' + loop + '-measure = λ now. ' + measure + ';')
+    }
+    output.push('}', '')
+  }
+}
+if (rank.size) throw Error('Unmatched recursive functions ' + [...rank])
+const path = 'proofs/Invariants/Termination.antt'
+if (!process.argv.includes('--check')) writeFileSync(path, output.join('\n'))
+else if (output.join('\n') !== readFileSync(path, 'utf8')) throw Error('Stale ' + path)

@@ -2,7 +2,10 @@ use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
-pub(super) fn parse_statement(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_statement(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.enter()?;
     let mark = p.mark();
     match p.kind() {
@@ -76,7 +79,10 @@ fn starts_declaration(p: &mut Parser) -> bool
     result
 }
 
-pub(super) fn parse_block(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_block(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     p.expect(OPEN_BRACE)?;
     while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
@@ -110,7 +116,10 @@ fn starts_variables(p: &mut Parser) -> bool
     result
 }
 
-pub(super) fn parse_variables(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_variables(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     p.eat(AWAIT_KW);
     p.bump();
@@ -141,7 +150,10 @@ pub(super) fn parse_variables(p: &mut Parser) -> Step {
     Ok(())
 }
 
-pub(super) fn parse_variable(p: &mut Parser) -> Step {
+#[total]
+pub(super) fn parse_variable(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let mark = p.mark();
     parse_binding(p)?;
     if !p.line && !p.no_in {
@@ -155,13 +167,19 @@ pub(super) fn parse_variable(p: &mut Parser) -> Step {
     Ok(())
 }
 
-fn condition(p: &mut Parser) -> Step {
+#[total]
+fn condition(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.expect(OPEN_PAREN)?;
     parse_sequence(p)?;
     p.expect(CLOSE_PAREN)
 }
 
-fn parse_control(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_control(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let kind = match p.kind() {
         IF_KW => IF_STATEMENT,
         DO_KW => DO_STATEMENT,
@@ -185,7 +203,10 @@ fn parse_control(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn parse_for(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_for(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.bump();
     p.take(AWAIT_KW);
     p.expect(OPEN_PAREN)?;
@@ -220,7 +241,10 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn parse_switch(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_switch(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.bump();
     condition(p)?;
     let block = p.mark();
@@ -251,7 +275,10 @@ fn parse_switch(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn parse_try(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_try(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.bump();
     parse_block(p)?;
     let clause = p.mark();
@@ -272,7 +299,10 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-fn parse_jump(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_jump(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     let kind = match p.kind() {
         BREAK_KW => BREAK_STATEMENT,
         CONTINUE_KW => CONTINUE_STATEMENT,
@@ -382,7 +412,10 @@ fn parse_specifiers(p: &mut Parser, importing: bool) -> Step
     Ok(())
 }
 
-fn parse_module_source(p: &mut Parser) -> Step {
+#[total]
+fn parse_module_source(p: &mut Parser) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     if !p.take(STRING_LITERAL) {
         parse_expr(p)?;
     }
@@ -409,7 +442,10 @@ fn parse_module_source(p: &mut Parser) -> Step {
     Ok(())
 }
 
-fn parse_alias(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+fn parse_alias(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.ident()?;
     p.expect(EQUALS)?;
     let module = p.mark();
@@ -448,7 +484,10 @@ fn import_phase(p: &Parser) -> bool {
     is_name(p.nth(1)) || matches!(p.nth(1), OPEN_BRACE | ASTERISK)
 }
 
-pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.expect(IMPORT_KW)?;
     if !p.at(STRING_LITERAL) {
         let clause = p.mark();
@@ -481,7 +520,10 @@ pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step {
     Ok(())
 }
 
-pub(super) fn parse_export(p: &mut Parser, mark: Mark) -> Step {
+#[total]
+pub(super) fn parse_export(p: &mut Parser, mark: Mark) -> Step
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.expect(EXPORT_KW)?;
     let kind = if p.eat(DEFAULT_KW) || p.eat(EQUALS) {
         parse_expr(p)?;
