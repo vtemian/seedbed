@@ -86,6 +86,9 @@ pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step {
         let span = p.mark();
         parse_sequence(p)?;
         if !p.at(CLOSE_BRACE) {
+            if p.token.offset > p.token.start {
+                return Err(Diagnostic { code: 1005, offset: p.token.start });
+            }
             return Err(p.fail(1005));
         }
         p.rescan_template();

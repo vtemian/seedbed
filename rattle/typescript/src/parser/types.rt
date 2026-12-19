@@ -43,6 +43,12 @@ pub(super) fn parse_type_parameters(p: &mut Parser) -> Step {
         return Ok(());
     }
     while !p.at(GREATER_THAN) {
+        if p.at(COMMA) {
+            return Err(p.fail(1139));
+        }
+        if p.at(EXTENDS_KW) {
+            return Err(p.fail(1005));
+        }
         let mark = p.mark();
         while matches!(p.kind(), CONST_KW | IN_KW | OUT_KW) && is_name(p.nth(1)) {
             p.leaf();
@@ -217,6 +223,9 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step {
             } else if p.eat(CLOSE_BRACKET) {
                 p.finish(mark, ARRAY_TYPE);
             } else {
+                if matches!(p.kind(), COMMA | SEMICOLON) {
+                    return Err(p.fail(1005));
+                }
                 parse_type(p)?;
                 p.expect(CLOSE_BRACKET)?;
                 p.finish(mark, INDEXED_ACCESS_TYPE);
@@ -536,6 +545,9 @@ pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step {
 
 fn parse_member(p: &mut Parser) -> Step {
     let mark = p.mark();
+    if matches!(p.kind(), COLON | QUESTION) {
+        return Err(p.fail(1131));
+    }
     let mut kind = CALL_SIGNATURE;
     if p.at(NEW_KW) && starts_signature(p.nth(1)) {
         p.bump();

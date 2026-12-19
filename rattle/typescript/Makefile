@@ -21,6 +21,8 @@ check: generated build
 corpus: check
 	node oracle.mjs tokens corpus $(BIN)/tokens
 	node oracle.mjs tree corpus $(BIN)/tree
+	node oracle.mjs tokens deletions $(BIN)/tokens
+	node oracle.mjs tree deletions $(BIN)/tree
 
 bench: build
 	node bench.mjs $(BIN)/bench

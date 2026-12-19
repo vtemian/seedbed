@@ -57,7 +57,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step {
             }
             module(p, mark)
         }
-        _ => Err(p.fail(1128)),
+        _ => Err(Diagnostic { code: 1128, offset: mark.start }),
     }
 }
 
@@ -103,6 +103,9 @@ fn enumeration(p: &mut Parser, mark: Mark) -> Step {
 fn module(p: &mut Parser, mark: Mark) -> Step {
     p.enter()?;
     if !p.take(STRING_LITERAL) {
+        if p.at(OPEN_BRACE) {
+            return Err(p.fail(1437));
+        }
         p.ident()?;
     }
     let body = p.mark();
@@ -258,6 +261,9 @@ pub(super) fn parse_binding(p: &mut Parser) -> Step {
     let close = if array { CLOSE_BRACKET } else { CLOSE_BRACE };
     while !p.at(close) && !p.at(END_OF_FILE) {
         let item = p.mark();
+        if !array && p.at(COMMA) {
+            return Err(p.fail(1180));
+        }
         if array && p.at(COMMA) {
             p.finish(
                 Mark {
@@ -308,6 +314,9 @@ pub(super) fn parse_parameter(p: &mut Parser) -> Step {
 pub(super) fn parse_parameters(p: &mut Parser) -> Step {
     p.expect(OPEN_PAREN)?;
     while !p.at(CLOSE_PAREN) && !p.at(END_OF_FILE) {
+        if matches!(p.kind(), COLON | SEMICOLON | COMMA) {
+            return Err(p.fail(1138));
+        }
         parse_parameter(p)?;
         if !p.eat(COMMA) {
             break;
@@ -350,6 +359,8 @@ pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize) -> Step {
     parse_return_annotation(p)?;
     if p.at(OPEN_BRACE) || kind == FUNCTION_EXPRESSION {
         parse_block(p)?;
+    } else if !p.at(SEMICOLON) && !insert_semicolon(p.kind(), p.line) {
+        return Err(p.fail(1144));
     } else {
         p.semi()?;
     }

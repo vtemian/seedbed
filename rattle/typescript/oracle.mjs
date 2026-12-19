@@ -95,8 +95,7 @@ function reference(path, mode) {
   return { status: 0, rows: tree(root, byte) }
 }
 
-function compare(path, mode, binary, status) {
-  const expected = reference(path, mode)
+function compare(path, mode, binary, status, expected) {
   if (mode === 'tree' && status !== undefined && expected.status !== status) {
     throw Error(`${path} unexpected oracle result ${expected.rows[0]}`)
   }
@@ -135,6 +134,17 @@ function generatedFixtures(test) {
   }
 }
 
+function deletion(source) {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, source)
+  const spans = []
+  while (scanner.scan() !== ts.SyntaxKind.EndOfFileToken) {
+    spans.push([scanner.getTokenPos(), scanner.getTextPos()])
+  }
+  if (!spans.length) return null
+  const [start, end] = spans[Math.floor(spans.length / 2)]
+  return source.slice(0, start) + source.slice(end)
+}
+
 function main([mode, group, binary]) {
   if (!['tokens', 'tree'].includes(mode)) throw Error('Specify tokens or tree')
   if (group === 'dump') {
@@ -143,8 +153,11 @@ function main([mode, group, binary]) {
   }
   let matches = 0
   let count = 0
+  let rejected = 0
   function test(path, status) {
-    if (compare(path, mode, binary, status)) matches++
+    const expected = reference(path, mode)
+    rejected += expected.status
+    if (compare(path, mode, binary, status, expected)) matches++
     count++
   }
   if (group === 'corpus') {
@@ -163,6 +176,24 @@ function main([mode, group, binary]) {
     } finally {
       rmSync(dir, { recursive: true })
     }
+  } else if (group === 'deletions') {
+    const dir = mkdtempSync(join(tmpdir(), 'seedbed-ts-'))
+    let empty = 0
+    try {
+      for (const path of corpus()) {
+        const source = deletion(readFileSync(path, 'utf8'))
+        if (source === null) {
+          empty++
+          continue
+        }
+        const edited = join(dir, path.replaceAll('/', '_'))
+        writeFileSync(edited, source)
+        test(edited)
+      }
+    } finally {
+      rmSync(dir, { recursive: true })
+    }
+    console.log(empty, 'files had no nontrivia token to delete')
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
     for (const path of files('fixtures/fail')) test(path, 1)
@@ -172,8 +203,9 @@ function main([mode, group, binary]) {
     for (const path of files(group)) test(path)
   }
   if (!count) throw Error('No inputs')
+  if (mode === 'tree') console.log('TypeScript accepted', count - rejected, 'and rejected', rejected)
   console.log(mode, group, binary || 'oracle only', matches, '/', count)
   if (matches !== count) process.exitCode = 1
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2))
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main(process.argv.slice(2))
