@@ -59,6 +59,26 @@ theorem Parser.parser_finish_spec (h : Post false last rel s r t ans) (hv : s.lo
 
 end
 
+theorem Post.prepend {A B : Type} {last : A → Nat} {rel : Parser → A → B → Prop}
+    {s t out : Parser} {r : Outcome A} {ans : Reply B} {tr : Derivation} {q : Nat}
+    (h : Post false last rel t r out ans) (hm : t.mode = s.mode)
+    (ha : s.arena.nodes.val <+: t.arena.nodes.val) (hl : s.log.tokens <+: t.log.tokens)
+    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    Post false last rel s r out (bindReply (.hit () q tr) fun _ _ => ans) := by
+  obtain ⟨hm', vo, ha', hl', hr⟩ := h
+  refine ⟨hm'.trans hm, vo, ha.trans ha', hl.trans hl', ?_⟩
+  cases r with
+  | Err e =>
+    cases e with
+    | Miss => exact ⟨by simp, by simp only [bindReply, hr.2]⟩
+    | TooLarge => exact hr
+    | Lexical _ | SyntaxError _ | Exhausted => simp only [bindReply, hr]
+  | Ok p =>
+    obtain ⟨v, rest, hw, hp, ht'⟩ := hr
+    refine ⟨v, tr.append rest, by simp only [bindReply, hw], hp, ?_⟩
+    rw [ht', ht, List.append_assoc]
+    rfl
+
 theorem Post.bind {A B C D : Type} {m : Computation A} {k : Outcome A × Parser → Computation C}
     {c : Bool} {last : A → Nat} {last' : C → Nat}
     {rel : Parser → A → B → Prop} {rel' : Parser → C → D → Prop}
@@ -82,19 +102,8 @@ theorem Post.bind {A B C D : Type} {m : Computation A} {k : Outcome A × Parser 
   | Ok a =>
     obtain ⟨v, tr, he, hv', ht⟩ := hr
     apply WP.spec_mono (hok a t v tr hmode hv ha he hv')
-    rintro ⟨r, out⟩ ⟨hmode', ho, ha', hl', hr'⟩
-    refine ⟨hmode'.trans hmode, ho, ha.trans ha', hl.trans hl', ?_⟩
+    rintro ⟨r, out⟩ h
     rw [he]
-    cases r with
-    | Err e =>
-      cases e <;> simp only [] at hr' ⊢
-      case Miss => simp [bindReply, hr'.2]
-      case TooLarge => exact hr'
-      all_goals simp [bindReply, hr']
-    | Ok p =>
-      obtain ⟨w, rest, hw, hp, ht'⟩ := hr'
-      refine ⟨w, tr.append rest, by simp [bindReply, hw], hp, ?_⟩
-      rw [ht', ht, List.append_assoc]
-      rfl
+    exact h.prepend (q := last a) hmode ha hl ht
 
 end seedbed_typescript.parser

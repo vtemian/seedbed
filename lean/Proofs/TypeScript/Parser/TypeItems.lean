@@ -79,20 +79,10 @@ private theorem type_items_loop_spec (src : Slice U8) (depth start : Usize)
         (hvalues.grow ha) hx)
       intro result h
       apply WP.spec_mono h
-      rintro ⟨r, out⟩ ⟨hm', vo, ha', hl', hr⟩
-      refine ⟨hm'.trans hm, vo, ha.trans ha', hl.trans hl', ?_⟩
-      rw [hm] at hr
-      cases r with
-      | Err e =>
-        cases e with
-        | Miss => exact ⟨by simp, by simp only [bindReply, hr.2]⟩
-        | TooLarge => exact hr
-        | Lexical _ | SyntaxError _ | Exhausted => simp only [bindReply, hr]
-      | Ok xs =>
-        obtain ⟨nodes, rest, hw, hrel, ht'⟩ := hr
-        refine ⟨nodes, tr.append rest, by simp only [bindReply, hw], hrel, ?_⟩
-        rw [ht', ht, List.append_assoc]
-        rfl
+      rintro ⟨r, out⟩ hpost
+      rw [hm] at hpost
+      apply Post.prepend _ hm ha hl ht
+      exact hpost
 
 theorem type_items_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
     (h : s.log.Valid) (hlo : 0 < pos.val) (hhi : pos.val ≤ (specSource src).length)

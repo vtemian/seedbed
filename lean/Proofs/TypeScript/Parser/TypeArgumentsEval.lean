@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Parser.SequenceEval
+import Proofs.TypeScript.Parser.Gather
 
 namespace seedbed_typescript.parser.types
 
@@ -24,11 +24,6 @@ def typeArgumentsReply (src : Source) (ctx : Context) (depth pos : Nat) : Reply 
   bindReply (eval (owner := .type_arguments) src call ctx stop (.tok .typeDelimiter .greater))
     fun right last =>
   .hit ⟨⟨left.span.start, right.span.stop⟩, items⟩ last {}
-
-private theorem eval_many {r : Rule} {α : Type} (src : Source) (call : Call Value)
-    (ctx : Context) (pos : Nat) (a : Body r α) :
-    eval src call ctx pos (.many a) =
-    gather (fun q => eval src call ctx q a) pos (src.length - pos + 1) := by rw [eval]
 
 theorem run_type_arguments (src : Source) (ctx : Context) (depth pos : Nat) :
     run grammar src (depth + 1) .type_arguments ctx pos =

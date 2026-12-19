@@ -35,6 +35,21 @@ theorem run_settled {src : Source} {depth : Nat} {r : Rule} {ctx : Context} {p :
     · intro he
       simpa [he] using hx
 
+theorem run_progress {src : Source} {depth : Nat} {r : Rule} {ctx : Context} {p q : Nat}
+    {v : Value r} {tr : Derivation} (hs : strict r = true) (hp : p ≤ src.length)
+    (h : run grammar src depth r ctx p = .hit v q tr) : p < q ∧ q ≤ src.length := by
+  have hg : (grammar r).isSome = true := by
+    cases hb : grammar r with
+    | some => rfl
+    | none => cases depth <;> simp [run, hb] at h
+  have hn : run grammar src depth r ctx p ≠ .fail .exhausted := by simp [h]
+  have hd : depth ≤ depth + weight src.length p r + 1 :=
+    Nat.le_succ_of_le (Nat.le_add_right _ _)
+  have ok := run_settled (src := src) (ctx := ctx) hg hp
+    (Nat.lt_succ_of_le (Nat.le_add_left _ depth))
+  rw [run_mono hd hn, h] at ok
+  exact ⟨ok.2.2 hs, ok.2.1⟩
+
 def fuel (src : Source) : Nat := (src.length + 1) * 10
 
 def Finished : Reply Node → Prop
