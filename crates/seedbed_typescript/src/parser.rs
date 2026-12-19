@@ -1,3 +1,4 @@
+pub(crate) mod head;
 pub(crate) mod types;
 
 use alloc::vec::Vec;
@@ -137,6 +138,14 @@ impl Parser {
         }
         result
     }
+
+    fn attempt<T>(&mut self, saved: usize, result: Result<T, ParseError>) -> Result<T, ParseError> {
+        let candidate = match result {
+            Err(ParseError::Lexical(_) | ParseError::SyntaxError { .. }) => Err(ParseError::Miss),
+            other => other,
+        };
+        self.finish(saved, candidate)
+    }
 }
 
 #[cfg(test)]
@@ -145,12 +154,32 @@ mod tests {
     use crate::Goal::{JsxTag, Normal, TypeDelimiter};
     use crate::LexError::UnterminatedRegex;
     use crate::Mode::{Ts, Tsx};
-    use crate::ParseError::{Lexical, Miss};
+    use crate::ParseError::{Lexical, Miss, SyntaxError, TooLarge};
     use crate::TokenKind::{Eof, Identifier, Less, LessSlash, Regex};
-    use crate::{Goal, Span, Terminal, TokenKind, Trace, TriviaKind, terminal};
+    use crate::{Goal, Parser, Span, Terminal, TokenKind, Trace, TriviaKind, cut, terminal};
 
     fn want(goal: Goal, kind: TokenKind) -> Terminal {
         Terminal { goal, kind }
+    }
+
+    #[test]
+    fn speculative_cut_rewinds_to_the_prefix_and_preserves_resource_errors() {
+        let mut state = Parser::empty(Tsx);
+        let src = b"f x ;";
+        assert!(state.ident(src, 0).is_ok());
+        let saved = state.log.checkpoint();
+        assert!(state.ident(src, 1).is_ok());
+        let required = cut(state.ident(src, 3), 3);
+        assert!(matches!(required, Err(SyntaxError { offset: 3 })));
+        assert!(matches!(state.attempt(saved, required), Err(Miss)));
+        assert_eq!(state.log.checkpoint(), saved);
+        assert!(state.log.token(saved).is_none());
+        assert!(state.ident(src, 1).is_ok());
+        assert!(matches!(
+            state.attempt::<()>(saved, Err(TooLarge)),
+            Err(TooLarge)
+        ));
+        assert_eq!(state.log.checkpoint(), saved + 1);
     }
 
     #[test]
