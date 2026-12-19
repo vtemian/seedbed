@@ -20,11 +20,51 @@ set_option maxRecDepth 2048
 
 namespace seedbed_typescript
 
+/-- [seedbed_typescript::error::LexError]
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-4:1
+    Visibility: public -/
+@[discriminant isize]
+inductive error.LexError where
+| UnterminatedComment : Std.Usize → error.LexError
+
+/-- [seedbed_typescript::scanner::trivia::Run]
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 8:0-13:1 -/
+@[discriminant isize]
+inductive scanner.trivia.Run where
+| Space : scanner.trivia.Run
+| LineText : scanner.trivia.Run
+| BeforeBreak : scanner.trivia.Run
+| BeforeClose : scanner.trivia.Run
+
 /-- [seedbed_typescript::source::ByteStep]
     Source: 'crates/seedbed_typescript/src/source.rs', lines 1:0-4:1
     Visibility: public -/
 structure source.ByteStep where
   value : Std.U8
   next : Std.Usize
+
+/-- [seedbed_typescript::token::TriviaKind]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 4:0-9:1
+    Visibility: public -/
+@[discriminant isize]
+inductive token.TriviaKind where
+| Space : token.TriviaKind
+| LineTerminator : token.TriviaKind
+| LineComment : token.TriviaKind
+| BlockComment : Bool → token.TriviaKind
+
+/-- [seedbed_typescript::text::Span]
+    Source: 'crates/seedbed_typescript/src/text.rs', lines 2:0-5:1
+    Visibility: public -/
+structure text.Span where
+  start : Std.Usize
+  stop : Std.Usize
+
+/-- [seedbed_typescript::token::Trivia]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 12:0-15:1
+    Visibility: public -/
+structure token.Trivia where
+  kind : token.TriviaKind
+  span : text.Span
 
 end seedbed_typescript

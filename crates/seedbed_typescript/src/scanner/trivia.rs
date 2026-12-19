@@ -1,0 +1,176 @@
+use super::scan_line_terminator_sequence;
+use crate::error::LexError;
+use crate::source::read_byte;
+use crate::text::Span;
+use crate::token::{Trivia, TriviaKind};
+
+#[derive(Clone, Copy)]
+enum Run {
+    Space,
+    LineText,
+    BeforeBreak,
+    BeforeClose,
+}
+
+#[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
+fn match_pair(bytes: &[u8], pos: usize, first: u8, second: u8) -> Option<usize> {
+    let Some(a) = read_byte(bytes, pos) else {
+        return None;
+    };
+    if a.value != first {
+        return None;
+    }
+    let Some(b) = read_byte(bytes, a.next) else {
+        return None;
+    };
+    if b.value == second {
+        Some(b.next)
+    } else {
+        None
+    }
+}
+
+fn keep(bytes: &[u8], pos: usize, byte: u8, run: Run) -> bool {
+    match run {
+        Run::Space => matches!(byte, b'\t' | 11 | 12 | b' '),
+        Run::LineText => scan_line_terminator_sequence(bytes, pos).is_none(),
+        Run::BeforeBreak => {
+            match_pair(bytes, pos, b'*', b'/').is_none()
+                && scan_line_terminator_sequence(bytes, pos).is_none()
+        }
+        Run::BeforeClose => match_pair(bytes, pos, b'*', b'/').is_none(),
+    }
+}
+
+fn scan_run(bytes: &[u8], mut pos: usize, run: Run) -> usize {
+    while let Some(step) = read_byte(bytes, pos) {
+        if !keep(bytes, pos, step.value, run) {
+            break;
+        }
+        pos = step.next;
+    }
+    pos
+}
+
+fn piece(kind: TriviaKind, start: usize, stop: usize) -> Trivia {
+    Trivia {
+        kind,
+        span: Span { start, stop },
+    }
+}
+
+fn block_comment(bytes: &[u8], pos: usize, body: usize) -> Result<Option<Trivia>, LexError> {
+    let first = scan_run(bytes, body, Run::BeforeBreak);
+    let close = scan_run(bytes, first, Run::BeforeClose);
+    let Some(stop) = match_pair(bytes, close, b'*', b'/') else {
+        return Err(LexError::UnterminatedComment { offset: close });
+    };
+    let kind = TriviaKind::BlockComment {
+        has_line_break: first < close,
+    };
+    Ok(Some(piece(kind, pos, stop)))
+}
+
+fn comment(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
+    if let Some(body) = match_pair(bytes, pos, b'/', b'/') {
+        let stop = scan_run(bytes, body, Run::LineText);
+        return Ok(Some(piece(TriviaKind::LineComment, pos, stop)));
+    }
+    match match_pair(bytes, pos, b'/', b'*') {
+        Some(body) => block_comment(bytes, pos, body),
+        None => Ok(None),
+    }
+}
+
+pub fn scan_trivia(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
+    if let Some(stop) = scan_line_terminator_sequence(bytes, pos) {
+        return Ok(Some(piece(TriviaKind::LineTerminator, pos, stop)));
+    }
+    let stop = scan_run(bytes, pos, Run::Space);
+    if pos < stop {
+        return Ok(Some(piece(TriviaKind::Space, pos, stop)));
+    }
+    comment(bytes, pos)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{LexError, TriviaKind, scan_trivia};
+
+    fn scanned(bytes: &[u8], start: usize, stop: usize) -> TriviaKind {
+        let Ok(Some(trivia)) = scan_trivia(bytes, start) else {
+            panic!("expected trivia at {start} in {bytes:?}");
+        };
+        assert_eq!((trivia.span.start, trivia.span.stop), (start, stop));
+        trivia.kind
+    }
+
+    fn block(bytes: &[u8], start: usize, stop: usize) -> bool {
+        let TriviaKind::BlockComment { has_line_break } = scanned(bytes, start, stop) else {
+            panic!("expected block comment in {bytes:?}");
+        };
+        has_line_break
+    }
+
+    #[test]
+    fn spaces_stop_before_a_line_or_nul() {
+        let bytes = b"x\t\x0b\x0c \r\n \0";
+        assert!(matches!(scanned(bytes, 1, 5), TriviaKind::Space));
+        assert!(matches!(scanned(bytes, 5, 7), TriviaKind::LineTerminator));
+        assert!(matches!(scanned(bytes, 7, 8), TriviaKind::Space));
+        assert!(matches!(scan_trivia(bytes, 8), Ok(None)));
+    }
+
+    #[test]
+    fn line_endings_stop_line_comments_and_flag_block_comments() {
+        for ending in ["\n", "\r", "\r\n", "\u{2028}", "\u{2029}"] {
+            let line = alloc::format!("x//\0{ending}y");
+            let bytes = line.as_bytes();
+            assert!(matches!(scanned(bytes, 1, 4), TriviaKind::LineComment));
+            assert!(matches!(
+                scanned(bytes, 4, 4 + ending.len()),
+                TriviaKind::LineTerminator
+            ));
+            let text = alloc::format!("/*{ending}*/*/");
+            assert!(block(text.as_bytes(), 0, 4 + ending.len()));
+        }
+    }
+
+    #[test]
+    fn first_closing_pair_ends_the_block() {
+        assert!(!block(b"/**/\n", 0, 4));
+        assert!(!block(b"x/***/", 1, 6));
+        assert!(!block(b"/*a/*b*/\n*/", 0, 8));
+        assert!(block(b"/*a\nb\rc*/\n", 0, 9));
+    }
+
+    #[test]
+    fn partial_utf8_and_nul_are_comment_bytes() {
+        for bytes in [&b"//"[..], b"//\0", b"//\xe2", b"//\xe2\x80"] {
+            assert!(matches!(
+                scanned(bytes, 0, bytes.len()),
+                TriviaKind::LineComment
+            ));
+        }
+        assert!(!block(b"/*\0\xe2\x80*/", 0, 7));
+    }
+
+    #[test]
+    fn unclosed_blocks_report_eof() {
+        for bytes in [&b"x/*"[..], b"x/*/", b"x/**", b"x/*\n\0*"] {
+            assert!(matches!(
+                scan_trivia(bytes, 1),
+                Err(LexError::UnterminatedComment { offset }) if offset == bytes.len()
+            ));
+        }
+    }
+
+    #[test]
+    fn non_trivia_and_out_of_bounds_positions_do_not_match() {
+        for bytes in [&b""[..], b"/", b"/x/", b"\xe2", b"\xe2\x80", b"\0"] {
+            assert!(matches!(scan_trivia(bytes, 0), Ok(None)));
+        }
+        assert!(matches!(scan_trivia(b"//", 2), Ok(None)));
+        assert!(matches!(scan_trivia(b"/*", usize::MAX), Ok(None)));
+    }
+}

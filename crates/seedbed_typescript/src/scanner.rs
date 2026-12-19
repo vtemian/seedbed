@@ -1,3 +1,5 @@
+pub(crate) mod trivia;
+
 use crate::source::read_byte;
 
 #[must_use]
