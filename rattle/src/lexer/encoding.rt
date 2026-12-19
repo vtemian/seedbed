@@ -3,6 +3,9 @@ use crate::lexer::ascii::{ASCII_BLOCK_WIDTH, ascii_block};
 use crate::lexer::cursor::{FORM_FEED, byte_at, is_digit, is_name_start};
 use crate::lexer::name::decode;
 
+ghost { use Rattle.seedbed_python.specs.SourceText as source_text };
+ghost { from native.List use get_or };
+
 pub(crate) const BYTE_ORDER_MARK_WIDTH: usize = 3;
 const TEXT_WINDOW: usize = 1024;
 
@@ -14,11 +17,26 @@ enum Run {
     LineText,
 }
 
-pub(crate) fn has_byte_order_mark(source: &[u8]) -> bool {
+#[total]
+pub(crate) fn has_byte_order_mark(source: &[u8]) -> bool
+    ensures {
+        (result ≡ true) ↔ ((get_or source.now 0 0 ≡ 0xef) ×
+            (get_or source.now 1 0 ≡ 0xbb) × (get_or source.now 2 0 ≡ 0xbf))
+    }
+    ensures room { result ≡ true → 3 ≤ length source.now }
+{
     byte_at(source, 0) == 0xEF && byte_at(source, 1) == 0xBB && byte_at(source, 2) == 0xBF
 }
 
-pub(crate) fn check_text(source: &[u8]) -> Result<(), LexError> {
+#[total]
+pub(crate) fn check_text(source: &[u8]) -> Result<(), LexError>
+    ensures {
+        ((result ≡ Ok tt) ↔ source_text.Valid source.now 0 (length source.now)) × elim result [
+          | Ok _ ↦ source_text.Valid source.now 0 (length source.now)
+          | Err e ↦ source_text.FirstError source.now 0 e
+        ]
+    }
+{
     let mut pos = 0;
     while pos < source.len() {
         if ascii_block(source, pos) {
@@ -30,7 +48,16 @@ pub(crate) fn check_text(source: &[u8]) -> Result<(), LexError> {
     Ok(())
 }
 
-fn check_window(source: &[u8], start: usize) -> Result<usize, LexError> {
+#[total]
+fn check_window(source: &[u8], start: usize) -> Result<usize, LexError>
+    requires { start < length source.now }
+    ensures {
+        elim result [
+          | Ok end ↦ (start < end) × source_text.Valid source.now start end
+          | Err e ↦ source_text.FirstError source.now start e
+        ]
+    }
+{
     let stop = if source.len() - start < TEXT_WINDOW {
         source.len()
     } else {
@@ -43,7 +70,16 @@ fn check_window(source: &[u8], start: usize) -> Result<usize, LexError> {
     Ok(pos)
 }
 
-fn text_character_end(source: &[u8], pos: usize) -> Result<usize, LexError> {
+#[total]
+fn text_character_end(source: &[u8], pos: usize) -> Result<usize, LexError>
+    requires { pos < length source.now }
+    ensures {
+        elim result [
+          | Ok end ↦ (pos < end) × source_text.Valid source.now pos end
+          | Err e ↦ source_text.FailsAt source.now pos e
+        ]
+    }
+{
     let byte = source[pos];
     if byte == 0 {
         return Err(LexError::NullByte { offset: pos });

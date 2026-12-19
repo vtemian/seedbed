@@ -1,4 +1,5 @@
 pub mod Lines
+pub mod SourceText
 pub mod Utf8
 
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌

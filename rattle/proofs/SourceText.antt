@@ -1,0 +1,84 @@
+from Rattle.core.specs.Lemmas.Text.Characters use utf8_of_ascii
+from Rattle.core.specs.Lemmas.Text.Utf8 use
+    first_out, spelled_out, utf8_after, utf8_append, utf8_encode, utf8_ended
+from Rattle.core.specs.Text.Utf8 use AreScalars, HasNo, IsFirst, IsUtf8, encode, encode_all
+from Rattle.seedbed_python.specs use BlockAt, ascii_block_iff
+from Rattle.seedbed_python.specs.SourceText use FirstError, Valid
+from Rattle.seedbed_python.specs.Utf8 use Multibyte, decode_first, first_decode
+from Rattle.seedbed_python.types use error-LexError as LexError
+from RattleGenerated.Prelude use
+    List, [], drop, inl, inr, length, take, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use
+    drop-drop, drop-take, get_elem?-eq-get_or, get_or, get_or-drop, get_or-eq_default, get_or_irrel,
+    get_or-take, lengths, take-add, take-append-drop, take-length, take_left
+from std.List use append_assoc
+from std.Path use subst, sym
+
+after_scalars : (cs rest : List ℕ) → AreScalars cs → IsUtf8 (encode_all cs ++ rest) → IsUtf8 rest
+after_scalars [] rest _ whole = whole
+after_scalars (c ∷ cs) rest valid whole =
+    after_scalars cs rest valid.1
+      (utf8_after c (encode_all cs ++ rest) (valid.0, append_assoc (encode c) (encode_all cs) rest) whole)
+
+mod _ (s : List ℕ) where
+  abbrev span : ℕ → ℕ → List ℕ
+  span i j = take (j - i) (drop i s)
+
+  pub valid_append : (i j k : ℕ) → Valid s i j → Valid s j k → Valid s i k
+  valid_append i j k left right =
+      let joined : span i k ≡ span i j ++ span j k =
+            grind only (left.0, right.0, take-add (j - i) (k - j) (drop i s), drop-drop (j - i) i s) in
+      (grind only (left.0, right.0), right.1,
+        subst IsUtf8 (sym joined) (utf8_append left.2 right.2),
+        λ p a b.
+          let split : (p < j) ⊎ (j ≤ p) = grind in
+          elim split [
+            | inl lt ↦ left.3 p a lt
+            | inr ge ↦ right.3 p ge b
+          ])
+
+  pub earlier : (i j : ℕ) (e : LexError) → Valid s i j → FirstError s j e → FirstError s i e
+  earlier i j e before (k, after, bad) = (k, valid_append i j k before after, bad)
+
+  pub no_error : (e : LexError) → FirstError s 0 e → ¬ (Valid s 0 (length s))
+  no_error e (i, before, (inside, inl nul)) whole =
+      grind only (nul.1, whole.3 i grind inside)
+  no_error e (i, before, (inside, inr malformed)) whole =
+      let all : IsUtf8 s = subst IsUtf8 (grind only (take-length s)) whole.2 in
+      let prefix : take i s ≡ encode_all before.2.0 = grind only before.2.2 in
+      let parts : s ≡ encode_all before.2.0 ++ drop i s =
+            grind only (prefix, take-append-drop i s) in
+      let rest = after_scalars before.2.0 (drop i s) before.2.1 (subst IsUtf8 parts all) in
+      grind only (inside, lengths, utf8_ended (drop i s) malformed.1 rest)
+
+  pub ascii : (i : ℕ) → i < length s → 0 < get_or s i 0 → get_or s i 0 < 128 → Valid s i (i + 1)
+  ascii i inside positive small =
+      (grind, grind only inside,
+        utf8_of_ascii (span i (i + 1)) (λ k b lt found.
+          grind only (small, lengths, lt, found, get_elem?-eq-get_or (span i (i + 1)) 0,
+            get_or-take (i + 1 - i) (drop i s) k 0, get_or-drop i s k 0)),
+        λ p a b. grind only (positive, a, b))
+
+  pub block : (i : ℕ) → BlockAt s i → Valid s i (i + 32)
+  block i h =
+      let all = (ascii_block_iff s i).0 h in
+      (grind, all.0,
+        subst IsUtf8 (drop-take i (i + 32) s) (utf8_of_ascii _ h.1.1),
+        λ p lo hi. grind only ((all.1 (p - i) (grind only (lo, hi))).0, lo))
+
+  pub character : (i c n : ℕ) → Multibyte s i c → n ≡ length (encode c) →
+      i + n ≤ length s → Valid s i (i + n)
+  character i c n bytes width fits =
+      let first = decode_first s i c bytes in
+      let front : span i (i + n) ≡ encode c =
+            grind only (width, first.1, take_left (encode c) (drop (length (encode c)) (drop i s))) in
+      (grind, fits, subst IsUtf8 (sym front) (utf8_encode c bytes.1),
+        λ p a b. grind only (bytes.0, bytes.1, bytes.2, width, a, b))
+
+  pub malformed : (i : ℕ) → 128 ≤ get_or s i 0 → ((c : ℕ) → ¬ (Multibyte s i c)) →
+      HasNo IsFirst (drop i s)
+  malformed i high missing c tail h =
+      let form = spelled_out (first_out c tail h) in
+      let large : 128 ≤ c = grind only (high, form, get_or-drop i s 0 255, get_or-drop i s 0 0,
+            get_or_irrel s 0 255, get_or-eq_default s 0) in
+      missing c (first_decode s i c tail large h)

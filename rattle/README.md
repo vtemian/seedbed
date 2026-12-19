@@ -95,6 +95,13 @@ the first non-ASCII scalar at that offset and its encoded width, in both
 directions. Missing bytes cannot complete a sequence. ASCII input is
 handled separately by callers and gives `None` in this decoder.
 
+`check_text` accepts exactly NUL-free UTF-8. On failure it returns the first
+bad offset, with a valid prefix up to that byte. `NullByte` identifies an
+actual zero and `UnexpectedByte` identifies a suffix with no valid first
+character. The proof in `proofs/SourceText.antt` covers both the 32-byte
+ASCII path and the 1,024-byte windows, including multibyte characters that
+cross a window boundary. Encoding declarations are a separate check.
+
 The other contracts cover the initial token capacity, widening a 32-bit
 node index, and the parser's recursion budget and memo table. Each call to
 `descend` consumes one unit or returns `TooDeep` at the current token's
