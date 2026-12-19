@@ -82,11 +82,14 @@ if (import.meta.main) {
     '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
     'lake', 'env', 'lean', '--run', '../tools/typescript/Manifest.lean',
   ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8' })
-  const sections = output.split('\n\n')
-  assert.equal(sections.length, 2, 'Expected inventory and theorem list')
-  const manifest = sections[0] + '\n'
+  assert.ok(output.endsWith('\n'), 'Missing final newline')
+  const sections = output.slice(0, -1).split('\n\n').map(section => section + '\n')
+  assert.equal(sections.length, 3, 'Expected inventory, theorem list and implementations')
+  const [manifest, theorems, implementations] = sections
   const { rules, alternatives } = audit(manifest, sources, compilerAnchors())
-  for (const [file, contents] of [['manifest.tsv', manifest], ['theorems.txt', sections[1]]]) {
+  for (const [file, contents] of [
+    ['manifest.tsv', manifest], ['theorems.txt', theorems], ['implementations.tsv', implementations],
+  ]) {
     const snapshot = new URL(file, folder)
     if (process.argv[2] === '--write') writeFileSync(snapshot, contents)
     else assert.equal(readFileSync(snapshot, 'utf8'), contents, `Stale ${file}. Run make ts-generate`)

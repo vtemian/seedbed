@@ -3,10 +3,68 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from tools.typescript.coverage import STAGES, Snapshot, baseline, certified, check, completed, snapshot
+from tools.typescript.coverage import (
+    STAGES, Snapshot, baseline, certified, check, completed, implemented, rust_functions, snapshot,
+)
 
 NAME = "primary_expression.name"
 JSX = "primary_expression.jsx"
+PRIMARY = "seedbed_typescript.parser.primary.parse_primary_expression"
+
+
+class ImplementationTests(unittest.TestCase):
+    header = "id\tfunction\n"
+    row = f"{NAME}\t{PRIMARY}\n"
+
+    def test_only_top_level_rule_bodies_count(self) -> None:
+        files = {
+            "parser/primary.rs": (
+                "pub(crate) fn parse_primary_expression(\n    pos: usize,\n) -> usize {\n"
+                "    fn parse_nested() { return; }\n    pos\n}\n"
+                "// fn parse_line_comment() { return; }\n"
+                "/*\nfn parse_block_comment() { return; }\n*/\n"
+                'const SAMPLE: &str = "\nfn parse_string() { return; }\n";\n'
+                'const RAW: &str = r#"\nfn parse_raw() { return; }\n"#;\n'
+                "trait Grammar {\n    fn parse_signature();\n}\n"
+                "#[test]\nfn parse_standalone() { return; }\n"
+                "#[cfg(test)]\nfn parse_test() { return; }\nfn parse_empty() {}\n"
+            ),
+            "parser/dispatch.rs": "pub fn parse_dispatch() { return; }\n",
+            "scanner.rs": "pub fn scan_name() -> bool { true }\nfn parse_type() { return; }\n",
+            "check.rs": "fn check_labels() -> bool { false }\n",
+        }
+        self.assertEqual(rust_functions(files), {
+            PRIMARY, "seedbed_typescript.scanner.scan_name", "seedbed_typescript.check.check_labels",
+        })
+
+    def test_registry_releases_only_named_alternatives(self) -> None:
+        registry = self.header + self.row
+        self.assertEqual(implemented(registry, {PRIMARY}), {NAME})
+        self.assertEqual(implemented(registry + f"{JSX}\t{PRIMARY}\n", {PRIMARY}), {NAME, JSX})
+
+    def test_existing_rule_needs_registration(self) -> None:
+        rules = {"primary_expression", "type"}
+        helper = "seedbed_typescript.parser.parse_helper"
+        registry = self.header + self.row
+        self.assertEqual(implemented(registry, {PRIMARY, helper}, rules), {NAME})
+        with self.assertRaisesRegex(ValueError, "Unregistered Rust function"):
+            implemented(registry, {PRIMARY, "seedbed_typescript.parser.types.parse_type"}, rules)
+
+    def test_invalid_registry_data(self) -> None:
+        wrong_name = PRIMARY.replace("parse_primary_expression", "parse_expression")
+        wrong_module = PRIMARY.replace(".parser.", ".scanner.")
+        other = PRIMARY.replace(".primary.", ".other.")
+        for invalid in [
+            "", "rule\tfunction\n" + self.row, self.header + self.row * 2,
+            self.header + self.row.rstrip() + "\textra\n", self.header + f"{NAME}\n",
+            self.header + f"primary_expression\t{PRIMARY}\n",
+            self.header + f"{NAME}\t{wrong_name}\n", self.header + f"{NAME}\t{wrong_module}\n",
+            self.header + self.row + f"{JSX}\t{other}\n",
+        ]:
+            with self.subTest(data=invalid), self.assertRaises(ValueError):
+                implemented(invalid, {PRIMARY, wrong_name, wrong_module, other})
+        with self.assertRaises(ValueError):
+            implemented(self.header + self.row, {other})
 
 
 class CertificateTests(unittest.TestCase):
@@ -58,7 +116,7 @@ class ManifestTests(unittest.TestCase):
 
     def test_only_specification_advances_for_initial_body(self) -> None:
         current = snapshot(self.files)
-        done = completed(current, self.ledger)
+        done = completed(current, self.ledger, {self.line})
         self.assertEqual(done["spec"], {self.line, NAME})
         self.assertEqual(done["functions"], {self.line})
         self.assertEqual(done["proofs"], {self.line})
@@ -70,10 +128,30 @@ class ManifestTests(unittest.TestCase):
             for name, text in self.files.items()
         })
         current = snapshot(self.files)
-        done = completed(current, self.ledger)
+        done = completed(current, self.ledger, {self.line})
         self.assertEqual(check(current, done, prior), [])
         current.pending["spec"].remove(JSX)
         self.assertIn(f"Missing pending spec entry {JSX}", check(current, done, prior))
+
+    def test_implementation_leaves_proofs_and_sibling_pending(self) -> None:
+        current = snapshot(self.files)
+        current.pending["functions"].remove(NAME)
+        done = completed(current, self.ledger, {self.line, NAME})
+        self.assertEqual(done["proofs"], {self.line})
+        self.assertEqual(check(current, done), [])
+        current.pending["functions"].remove(JSX)
+        self.assertIn(f"Missing pending functions entry {JSX}", check(current, done))
+
+    def test_whole_rule_proof_requires_every_implementation(self) -> None:
+        current = snapshot(self.files)
+        current.pending["functions"].remove(NAME)
+        current.pending["proofs"].clear()
+        proof = (
+            f"primary_expression\t{PRIMARY}_spec\tProofs.TypeScript.Parser.Primary\t"
+            "seedbed_typescript.coverage.parse_primary_expression\n"
+        )
+        done = completed(current, self.ledger + proof, {self.line, NAME})
+        self.assertIn(f"proofs has no prerequisite for {JSX}", check(current, done))
 
     def test_baseline_before_body_column_preserves_released_alternatives(self) -> None:
         old = dict(self.files)
@@ -83,7 +161,7 @@ class ManifestTests(unittest.TestCase):
         old["pending_spec.txt"] += f"{NAME}\n"
         prior = snapshot(old)
         current = snapshot(self.files)
-        done = completed(current, self.ledger)
+        done = completed(current, self.ledger, {self.line})
         self.assertEqual(check(current, done, prior), [])
         current.pending["spec"].append(self.line)
         self.assertIn(f"Reopened spec entry {self.line}", check(current, done, prior))

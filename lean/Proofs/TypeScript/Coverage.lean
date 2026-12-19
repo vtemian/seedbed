@@ -80,17 +80,28 @@ theorem coverage.terminal : ∀ (src : Slice U8) (log : trace.Trace) (pos : Usiz
 open Lean in
 run_cmd do
   let env ← getEnv
-  let check (decl expected : Name) : Elab.Command.CommandElabM TheoremVal := do
-    let .thmInfo info ← getConstInfo decl | throwError "{decl} must be a theorem"
+  let checkModule (decl expected : Name) : Elab.Command.CommandElabM Unit := do
     let actual := match env.getModuleIdxFor? decl with
       | some i => env.header.moduleNames[i]!
       | none => env.mainModule
     unless actual == expected do throwError "Expected {decl} in {expected}"
+  for impl in Proofs.TypeScript.implementations do
+    let .defnInfo _ ← getConstInfo impl.functionName
+      | throwError "{impl.functionName} must be a definition"
+    checkModule impl.functionName `SeedbedTypeScript.Funs
+  let check (decl expected : Name) : Elab.Command.CommandElabM TheoremVal := do
+    let .thmInfo info ← getConstInfo decl | throwError "{decl} must be a theorem"
+    checkModule decl expected
     for dep in ← collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {decl}"
     return info
   for task in Proofs.TypeScript.obligations do
+    if let some rule := task.rule then
+      let some impl := Proofs.TypeScript.implementations.find? (fun i => i.rule = rule)
+        | throwError "Missing implementation for {task.proofName}"
+      unless task.proofName == impl.functionName.appendAfter "_spec" do
+        throwError "Expected {task.proofName} to prove {impl.functionName}"
     let p ← check task.proofName task.proofModule
     let w ← check task.witnessName env.mainModule
     unless p.type.consumeMData.eqv w.type.consumeMData do

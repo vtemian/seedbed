@@ -77,3 +77,7 @@ def main : IO Unit := do
   for task in Proofs.TypeScript.obligations do
     let rule := task.rule.elim "-" ruleName
     IO.println s!"{rule}\t{task.proofName}\t{task.proofModule}\t{task.witnessName}"
+  IO.println "\nid\tfunction"
+  let functions := Proofs.TypeScript.implementations.flatMap fun entry =>
+    entry.choices.map fun choice => s!"{ruleName entry.rule}.{choice.val}\t{entry.functionName}"
+  for row in functions.mergeSort do IO.println row

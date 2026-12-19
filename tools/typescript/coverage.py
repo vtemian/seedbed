@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -8,9 +9,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+if not __package__:
+    sys.path.insert(0, str(ROOT))
+
+from tools.check_core import drop_test_items, item_end, texts, tokenize
+
 GRAMMAR = Path("crates/seedbed_typescript/grammar")
+SRC = GRAMMAR.parent / "src"
 STAGES = ("spec", "functions", "proofs")
-FILES = ("manifest.tsv", "sources.tsv", "theorems.txt", *(f"pending_{stage}.txt" for stage in STAGES))
+FILES = (
+    "manifest.tsv", "sources.tsv", "implementations.tsv", "theorems.txt",
+    *(f"pending_{stage}.txt" for stage in STAGES),
+)
+PREFIXES = {"scanner": "scan_", "parser": "parse_", "check": "check_"}
 
 
 @dataclass
@@ -67,9 +78,67 @@ def certified(modes: dict[str, set[str]], ledger: str) -> set[str]:
     return {key for key in modes if key.split(".")[0] in rules}
 
 
-def completed(current: Snapshot, ledger: str) -> dict[str, set[str]]:
-    whole_rules = certified(current.modes, ledger)
-    return {"spec": set(current.specified), "functions": whole_rules, "proofs": whole_rules}
+def rust_functions(files: dict[str, str]) -> set[str]:
+    found = set()
+    for path, source in files.items():
+        if not path.endswith(".rs") or Path(path).name == "dispatch.rs":
+            continue
+        modules = Path(path).with_suffix("").parts
+        if modules[0] not in PREFIXES:
+            continue
+        code = [token for token in tokenize(source) if token.kind != "comment"]
+        tokens, _ = drop_test_items(code)
+        depth = 0
+        skip_until = 0
+        for i, token in enumerate(tokens):
+            if i < skip_until:
+                continue
+            if token.text == "#" and texts(tokens, i, 4) == ["#", "[", "test", "]"]:
+                skip_until = item_end(tokens, i + 4)
+                continue
+            if token.text == "{":
+                depth += 1
+            elif token.text == "}":
+                depth -= 1
+            elif depth == 0 and token.text == "fn" and i + 1 < len(tokens):
+                name = tokens[i + 1].text
+                if name.startswith(PREFIXES[modules[0]]):
+                    end = item_end(tokens, i)
+                    if tokens[end - 1].text == "}" and tokens[end - 2].text != "{":
+                        found.add(".".join(("seedbed_typescript", *modules, name)))
+    return found
+
+
+def implemented(ledger: str, functions: set[str], rules: set[str] | None = None) -> set[str]:
+    header, *rows = ledger.splitlines()
+    if header != "id\tfunction" or not rows:
+        raise ValueError("Invalid implementation ledger")
+    alternatives = set()
+    by_rule = {}
+    for row in rows:
+        key, function = row.split("\t")
+        if not re.fullmatch(r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*", key) or key in alternatives:
+            raise ValueError(f"Invalid or duplicate implementation ID {key}")
+        rule = key.split(".")[0]
+        parts = function.split(".")
+        if len(parts) < 3 or parts[0] != "seedbed_typescript" or parts[1] not in PREFIXES:
+            raise ValueError(f"Invalid implementation path {function}")
+        if parts[-1] != PREFIXES[parts[1]] + rule or by_rule.setdefault(rule, function) != function:
+            raise ValueError(f"Mismatched function for {key}")
+        if function not in functions:
+            raise ValueError(f"Missing Rust function {function} for {key}")
+        alternatives.add(key)
+    if rules is not None:
+        for function in sorted(functions):
+            parts = function.split(".")
+            rule = parts[-1].removeprefix(PREFIXES[parts[1]])
+            if rule in rules and by_rule.get(rule) != function:
+                raise ValueError(f"Unregistered Rust function {function}")
+    return alternatives
+
+
+def completed(current: Snapshot, ledger: str, functions: set[str]) -> dict[str, set[str]]:
+    return {"spec": set(current.specified), "functions": functions, "proofs": certified(current.modes, ledger)}
 
 
 def baseline(root: Path, ref: str = "HEAD") -> Snapshot | None:
@@ -126,7 +195,14 @@ def main() -> int:
     folder = ROOT / GRAMMAR
     files = {name: (folder / name).read_text() for name in FILES}
     current = snapshot(files)
-    errors = check(current, completed(current, files["theorems.txt"]), baseline(ROOT))
+    tracked = subprocess.check_output(["git", "ls-files", "-z", "--", str(SRC)], cwd=ROOT, text=True)
+    sources = {
+        str(Path(path).relative_to(SRC)): (ROOT / path).read_text()
+        for path in tracked.split("\0") if path.endswith(".rs")
+    }
+    rules = {key.split(".")[0] for key in current.modes}
+    functions = implemented(files["implementations.tsv"], rust_functions(sources), rules)
+    errors = check(current, completed(current, files["theorems.txt"], functions), baseline(ROOT))
     for error in errors:
         print(error, file=sys.stderr)
     if not errors:

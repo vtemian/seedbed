@@ -2,6 +2,22 @@ import Spec.TypeScript.Inventory
 
 namespace Proofs.TypeScript
 
+structure Implementation where
+  rule : Spec.TypeScript.Rule
+  choices : List (Spec.TypeScript.Alternative rule)
+  functionName : Lean.Name
+
+def implementations : List Implementation :=
+  [⟨.line_terminator_sequence,
+    [⟨"cr", by decide⟩, ⟨"crlf", by decide⟩, ⟨"lf", by decide⟩,
+     ⟨"ls", by decide⟩, ⟨"ps", by decide⟩],
+    `seedbed_typescript.scanner.scan_line_terminator_sequence⟩]
+
+theorem implementations_valid :
+    (implementations.all fun i => !i.choices.isEmpty) = true ∧
+    (implementations.flatMap fun i => i.choices.map fun a => (i.rule, a.val)).Nodup ∧
+    (implementations.map Implementation.functionName).Nodup := by decide +kernel
+
 structure Obligation where
   rule : Option Spec.TypeScript.Rule
   proofName : Lean.Name
