@@ -2427,6 +2427,34 @@ versus `825b760b`. The 11 training files and both evaluation corpora were
 disjoint by content hash. Timings include tokenization, checked parsing and
 dropping the results. They exclude I/O, linting and type inference.
 
+On 2026-12-19, the changes through `5762770c` sized three parser buffers from
+significant token counts and reused subscript expressions. On the M1 Max,
+two PGO runs compared this revision with `293dc587` and the shared Ruff/ty
+parser at `68ee7e86ace3` in one binary. The same 11 training files were
+disjoint from the two evaluation corpora by content hash. Each of the six
+orders ran 24 times per corpus after warmup. The table gives median process
+CPU time for tokenization, checked parsing and dropping results on preloaded
+files. All candidates accepted every file.
+
+| Corpus | Seedbed before | Seedbed after | Ruff/ty | CPU saved vs before | CPU saved vs Ruff/ty |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Standard library, 1,863 files | 226.306 ms | 224.885 ms | 267.301 ms | 0.63% | 15.87% |
+| Local projects, 1,518 files | 80.532 ms | 79.411 ms | 91.907 ms | 1.39% | 13.60% |
+
+Seedbed used less CPU than Ruff/ty in all 144 rounds on each corpus. A separate
+Rust 1.96.0 PGO binary compared all four revisions in all 24 orders. The final
+revision used 0.20% and 0.64% less median CPU time than `293dc587`. The buffer
+change alone saved 0.69% and 0.94%. The subscript changes showed no consistent
+additional CPU benefit. Wall times varied with load on the shared machine.
+
+Separate instrumentation summed the final capacities of the node, node-ID list
+and extra memo vectors across 3,381 files. The total fell from 1,077,569,520
+to 822,611,716 bytes (23.66%). These totals exclude other allocations and
+allocator overhead. They do not measure peak resident memory.
+The number of files requiring any growth fell from 3,353 to 22. Reusing
+subscript results avoided 6,303 slice calls, 75,952 expression memo hits and
+485 temporary nodes. Full expression parses held steady at 1,900,234.
+
 ## Status
 
 The plan `plans/2026-12-11-full-python-grammar.md` is complete. The state:
