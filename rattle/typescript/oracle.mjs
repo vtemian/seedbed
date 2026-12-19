@@ -122,6 +122,21 @@ function generatedFixtures(test) {
       test(path, status)
     }
     example('operators', rows.join('\n'), 0)
+    for (const jump of ['break', 'continue']) {
+      const kinds = ts.SyntaxKind
+      for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
+        const statement = jump + ' ' + ts.tokenToString(k) + ';'
+        const reserved = k <= kinds.LastReservedWord
+        example(jump + '-script-' + k, statement, Number(reserved))
+        example(jump + '-generator-' + k, 'function* f(){' + statement + '}',
+          Number(reserved || k === kinds.YieldKeyword))
+        example(jump + '-async-' + k, 'async function f(){' + statement + '}',
+          Number(reserved || k === kinds.AwaitKeyword))
+      }
+      example(jump + '-private', jump + ' #x;', 1)
+      example(jump + '-number', jump + ' 3;', 1)
+      example(jump + '-line', jump + ' /*\n*/ true;', 0)
+    }
     const conflict = ['<<<<<<< HEAD', 'let a = 1', '=======', 'let a = 2', '>>>>>>> theirs']
     example('merge', conflict.join('\n') + '\n', 1)
     conflict.splice(2, 0, '||||||| base', 'let a = 0')

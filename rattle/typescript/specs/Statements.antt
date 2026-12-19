@@ -1,8 +1,8 @@
 from Prim.Native.Nat use ◌-◌, ◌+◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, Frame, Expect, close
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, Frame, Expect, close, Reject
 from RattleGenerated.Prelude use
-    ℕ, Ok, Err, length, cond, eqb, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+    ℕ, true, Ok, Err, length, cond, eqb, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from native.List use get_or
 
 abbrev pub last : Parser → Node
@@ -99,3 +99,16 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
 
 abbrev pub Nested : Parser → Parser → Step → Type 0
 Nested a b r = a.token.kind ≡ 19 → a.depth < 256 → Derive block (enter a) (child b r) r
+
+abbrev pub Label : Parser → Parser → Step → Type 0
+Label a b result =
+    let k = a.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    let contextual = (k ≡ 127 × a.generator ≡ true) ⊎ (k ≡ 135 × a.in_async ≡ true) in
+    let allowed = (k ≡ 80) ⊎ (119 ≤ k × k ≤ 166 × ¬ contextual) in
+    elim result [
+      | Ok _ ↦ allowed × Emit 80 a b
+      | Err e ↦ ¬ allowed ×
+          ((reserved × Reject 1359 a b e) ⊎ (k ≡ 81 × Reject 18016 a b e) ⊎
+            (¬ reserved × ¬ (k ≡ 81) × Reject 1003 a b e))
+    ]

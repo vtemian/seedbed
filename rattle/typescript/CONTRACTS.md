@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 156 |
+| Total with postcondition | 157 |
 | Total only | 10 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 166 |
+| All | 167 |
 
 ## [src/ascii.rt](src/ascii.rt)
 
@@ -71,7 +71,7 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 ## [src/parser/statement.rt](src/parser/statement.rt)
 
-**Total with postcondition** — `parse_statement`, `starts_declaration`, `parse_block`, `starts_variables`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `parse_for`, `parse_switch`, `parse_try`, `parse_jump`, `module_name`, `parse_specifiers`, `parse_module_source`, `parse_alias`, `parse_import`, `parse_export`
+**Total with postcondition** — `parse_statement`, `starts_declaration`, `parse_block`, `starts_variables`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `parse_for`, `parse_switch`, `parse_try`, `jump_label`, `parse_jump`, `module_name`, `parse_specifiers`, `parse_module_source`, `parse_alias`, `parse_import`, `parse_export`
 
 **Total only** — `type_specifier`, `import_phase`
 

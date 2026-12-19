@@ -331,6 +331,21 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
+fn jump_label(p: &mut Parser) -> Step
+    ensures grammar { forms.Label p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    match p.kind() {
+        BREAK_KW..=WITH_KW => Err(p.fail(1359)),
+        PRIVATE_IDENTIFIER => Err(p.fail(18016)),
+        YIELD_KW if p.generator => Err(p.fail(1003)),
+        AWAIT_KW if p.in_async => Err(p.fail(1003)),
+        _ => p.ident(),
+    }
+}
+
+#[total]
 fn parse_jump(p: &mut Parser, mark: Mark) -> Step
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -356,8 +371,8 @@ fn parse_jump(p: &mut Parser, mark: Mark) -> Step
     } else if !p.line && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE) {
         if kind == RETURN_STATEMENT {
             parse_sequence(p)?;
-        } else if kind != DEBUGGER_STATEMENT && is_name(p.kind()) {
-            p.ident()?;
+        } else if kind != DEBUGGER_STATEMENT {
+            jump_label(p)?;
         }
     }
     p.semi()?;

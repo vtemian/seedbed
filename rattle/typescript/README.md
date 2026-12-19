@@ -97,14 +97,17 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 13 | 39 | 52/52 | 52/52 |
+| Fixtures and generated cases | 299 | 263 | 562/562 | 562/562 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 440 | 648 | 1,088/1,088 | 1,088/1,088 |
+| Total | 726 | 872 | 1,598/1,598 | 1,598/1,598 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
-generated merge markers and lookalikes. Valid files in `fixtures/pass` exercise
+generated merge markers and lookalikes. They also cover both `break` and
+`continue` with all 84 keywords as labels in scripts, async functions and
+generators, plus private identifiers, numbers and line breaks in comments.
+Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
 Counting visited kinds cannot measure grammar alternatives.
@@ -159,7 +162,7 @@ allocated during that call. Both paths preserve the original prefix.
 | [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
 | [Grammar](specs/Grammar.antt) | Whole-state transitions for skipping, emitting, finishing, expectations, semicolon insertion, identifiers, literal property and module names, and type member separators. The initial token and each ordinary advance have a Lexeme.Look derivation for the next token and newline flag |
-| [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and eleven invalid starts have full transitions given lookahead. Declaration and variable lookahead restore the complete input state |
+| [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and eleven invalid starts have full transitions given lookahead. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
 | [Expressions](specs/Expressions.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. Right operands have their own derivations at the specified threshold. Unary and type operands use their current root and frame contracts |
@@ -201,8 +204,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 9.468 | 17.326 | 0.661 | 17.450 | 45.323 | 351.796 |
-| 2 | 13.796 | 23.064 | 0.794 | 23.201 | 58.842 | 478.724 |
+| 1 | 8.889 | 16.110 | 0.589 | 16.434 | 38.956 | 285.871 |
+| 2 | 8.853 | 16.147 | 0.594 | 16.406 | 39.088 | 303.595 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -210,10 +213,15 @@ diagnostic comparison. Rattle materializes the raw token vector while the
 TypeScript scanner is consumed for a count. The native parser stores four
 integers per node and stops at the first error. The compiler constructs richer
 objects and supports recovery. The timing advantage applies to this workload
-and representation. Both implementations slowed as host load rose.
+and representation.
 
 The node projection omits field roles, decoded values, flags and attached
 JSDoc. Type checking, binding, subsequent diagnostics and recovery trees are
 outside the comparison. The recursion budget is 256 guarded entries. A concrete
 difference is 500 unary `!` operators followed by `x` and a newline. TypeScript
 accepts that file and this parser reports 2321 at byte 253.
+
+The label proof uses the current generator and async flags. The parser
+does not yet revisit earlier statements in a file later identified as a
+module. For example, it accepts `break await; export {};`, where TypeScript
+reports 1003 at byte 6.
