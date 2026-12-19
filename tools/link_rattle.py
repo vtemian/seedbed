@@ -26,6 +26,23 @@ BLANKS = [
     ("skip_blank", "SkipBlank", "skip_model", "pos"),
     ("scan_blanks", "ScanBlanks", "blanks_model", "start"),
 ]
+UTF8 = [
+    ("is_continuation", "Continuation", "continuation_model", "byte"),
+    ("payload", "Payload", "payload_model", "byte"),
+    ("second_in_range", "Second", "second_model", "first second"),
+    ("decode_two", "DecodeTwo", "two_model", "source.now pos first"),
+    ("decode_three", "DecodeThree", "three_model", "source.now pos first"),
+    ("decode_four", "DecodeFour", "four_model", "source.now pos first"),
+    ("decode", "Decode", "decode_model", "source.now pos"),
+]
+BOM = [
+    ("has_byte_order_mark", "Bom", "bom_model", "source.now"),
+]
+EARLY_DECODER_RETURNS = {
+    "decode_two": ["then-not-is_continuation"],
+    "decode_three": ["then-not-second_in_range", "then-not-is_continuation"],
+    "decode_four": ["then-not-second_in_range", "then-not-is_continuation", "then-not-is_continuation-2"],
+}
 
 
 def replace_once(text, old, new):
@@ -74,8 +91,14 @@ rattle_logic(
 
 
 def contract(source, function, model, argument, alias="reference"):
-    header = rf"(?m)^(#\[total\]\n[^\n]*\bfn {function}\([^\n]*\n(?:    requires [^\n]*\n)?)    ensures (\{{ [^\n]* \}})$"
-    args = "byte" if argument == "byte" else f"source.now {argument}"
+    header = (
+        rf"(?m)^(#\[total\]\n[^\n]*\bfn {function}\([^\n]*\n(?:    requires [^\n]*\n)?)"
+        r"    ensures (\{ [^\n]* \}|\{\n(?:        [^\n]*\n)+    \})$"
+    )
+    if argument in ("byte", "first second") or argument.startswith("source.now"):
+        args = argument
+    else:
+        args = f"source.now {argument}"
     clause = rf"\1    ensures value \2\n    ensures model {{ {alias}.{model} {args} result }}"
     source, count = re.subn(header, clause, source)
     if count != 1:
@@ -96,6 +119,16 @@ def goal(proofs, name, lemma, argument):
       | inr way ↦ blanks_stop _ _ _ known.loop-pos.invariant (grind with_elements)
     ])"""
         inputs = f"known.args.source.now known.args.start {result}"
+    elif argument == "first second":
+        inputs = "known.args.first known.args.second _ (grind) (grind) (grind)"
+    elif argument.startswith("source.now"):
+        args = " ".join(f"known.args.{field}" for field in argument.split())
+        if argument.endswith(" first"):
+            width = {"two_model": 2, "three_model": 3, "four_model": 4}[lemma]
+            result = "None" if "-returns-then-" in name else f"(Some (known.code.result, {width}))"
+            inputs = f"{args} {result} known.requires (grind default_tactic)"
+        else:
+            inputs = f"{args} _ (grind default_tactic)"
     elif argument == "byte":
         inputs = "known.args.byte _ (grind) (grind)"
     else:
@@ -108,32 +141,42 @@ pub {name} {{𝓁}} : {name}-goal {{𝓁}}
 """
 
 
-def connect(target, module, file, rows, alias="reference"):
-    shutil.copyfile(RATTLE / f"reference/{module}.antt", target / f"specs/{module}.antt")
-    spec = target / "specs/Lib.antt"
-    spec.write_text(f"pub mod {module}\n" + spec.read_text())
-    proof = target / "proofs/Lib.antt"
+def attach(target, module, file, rows, alias):
+    bridge = target / f"specs/{module}.antt"
+    if not bridge.exists():
+        shutil.copyfile(RATTLE / f"reference/{module}.antt", bridge)
+        spec = target / "specs/Lib.antt"
+        spec.write_text(f"pub mod {module}\n" + spec.read_text())
     src = target / f"src/lexer/{file}.rt"
     name = f"Rattle.seedbed_python.specs.{module}"
-    imports = ", ".join(lemma for _, _, lemma, _ in rows)
-    anchor = "from Rattle.core.specs.Lemmas.Auto use with_elements"
-    proofs = replace_once(proof.read_text(), anchor, f"from {name} use {imports}\n{anchor}")
     source = src.read_text()
     start = source.index("ghost {")
     source = source[:start] + f"ghost {{ use {name} as {alias} }};\n" + source[start:]
-    for function, model, lemma, argument in rows:
+    for function, model, _, argument in rows:
         source = contract(source, function, model, argument, alias)
+    src.write_text(source)
+    return name
+
+
+def connect(target, module, file, rows, alias="reference"):
+    name = attach(target, module, file, rows, alias)
+    proof = target / "proofs/Lib.antt"
+    imports = ", ".join(lemma for _, _, lemma, _ in rows)
+    anchor = "from Rattle.core.specs.Lemmas.Auto use with_elements"
+    proofs = replace_once(proof.read_text(), anchor, f"from {name} use {imports}\n{anchor}")
+    for function, _, lemma, argument in rows:
         claim = f"lexer-{file}-{function}-returns-clause-model"
         proofs = goal(proofs, claim, lemma, argument)
         if function == "scan_blanks":
             proofs = replace_once(proofs, "Prelude use inl, inr", "Prelude use inl, inr, Err")
             error = f"lexer-{file}-{function}-returns-in_err-pos-clause-model"
             proofs = goal(proofs, error, lemma, argument)
+        cases = EARLY_DECODER_RETURNS.get(function, ())
         if function == "line_end_width":
-            for case in ("then-byte_at-eq10", "then-is_line_end"):
-                branch = f"lexer-{file}-{function}-returns-{case}-clause-model"
-                proofs = goal(proofs, branch, lemma, argument)
-    src.write_text(source)
+            cases = ("then-byte_at-eq10", "then-is_line_end")
+        for case in cases:
+            branch = f"lexer-{file}-{function}-returns-{case}-clause-model"
+            proofs = goal(proofs, branch, lemma, argument)
     proof.write_text(proofs)
 
 
@@ -153,6 +196,13 @@ def prepare(tree, target, modules):
             "from ml.Aeneas.Std.Primitives use Result",
             "from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Result",
         ))
+    if "NativeUtf8" in modules:
+        proof = target / "proofs/Lib.antt"
+        proof.write_text(replace_once(
+            proof.read_text(), "Prelude use inl, inr, Err", "Prelude use inl, inr, Err, Some, None"
+        ))
+        connect(target, "NativeUtf8", "name", UTF8)
+        connect(target, "NativeUtf8", "encoding", BOM)
 
 
 def verify(work, rattle, jobs, modules):

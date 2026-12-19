@@ -69,3 +69,14 @@ class NativeLexer(unittest.TestCase):
         ascii_model = (target / "specs/NativeAscii.antt").read_text()
         self.assertIn("Aeneas-Std-Result as Result", ascii_model)
         self.assertNotIn("Aeneas-Std-Result as Result", (link.RATTLE / "reference/NativeAscii.antt").read_text())
+
+    def test_utf8(self):
+        target, proofs = self.package(4, 20, 29)
+        for width, lemma in enumerate(("two_model", "three_model", "four_model"), 2):
+            start = f"{lemma} known.args.source.now known.args.pos known.args.first "
+            self.assertEqual(proofs.count(start + "None known.requires"), width - 1)
+            self.assertIn(start + f"(Some (known.code.result, {width})) known.requires", proofs)
+        encoding = (target / "src/lexer/encoding.rt").read_text()
+        self.assertIn("ensures model { reference.Bom source.now result }", encoding)
+        self.assertIn("ensures model { reference.Decode source.now pos result }",
+                      (target / "src/lexer/name.rt").read_text())

@@ -28,6 +28,7 @@ NATIVE = [
     "NativeAscii",
     "NativeLines",
     "NativeBlanks",
+    "NativeUtf8",
 ]
 LINKABLE = tuple(NATIVE[:end] for end in range(1, len(NATIVE) + 1))
 
