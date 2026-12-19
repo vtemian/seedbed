@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Lexical.Scan
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Arena
+import Proofs.TypeScript.Parser.Trace
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -43,6 +44,31 @@ theorem coverage.arena_push : ∀ (a : tree.Arena) (n : tree.Node) (_ : U32.max 
 theorem coverage.arena_node : ∀ (a : tree.Arena) (id : tree.NodeId),
     tree.Arena.node a id ⦃ r => r = a.nodes.val[id.val]? ⦄ :=
   @tree.Arena.arena_node_spec
+
+open trace.Trace in
+theorem coverage.trace_empty : trace.Trace.empty ⦃ t => Valid t ∧ t.live.val = 0 ∧ tokens t = [] ⦄ :=
+  trace_empty_spec
+
+theorem coverage.trace_checkpoint : ∀ (t : trace.Trace), trace.Trace.checkpoint t ⦃ n => n = t.live ⦄ :=
+  @trace.Trace.trace_checkpoint_spec
+
+open trace.Trace in
+theorem coverage.trace_token : ∀ (t : trace.Trace) (i : Usize) (_ : Valid t),
+    trace.Trace.token t i ⦃ r => r = (tokens t)[i.val]? ⦄ :=
+  @trace_token_spec
+
+open trace.Trace in
+theorem coverage.trace_rewind : ∀ (t : trace.Trace) (p : Usize) (_ : Valid t),
+    rewind t p ⦃ u => Valid u ∧ u.slots = t.slots ∧ u.live.val = min p.val t.live.val ∧
+      tokens u = (tokens t).take p.val ⦄ :=
+  @trace_rewind_spec
+
+open trace.Trace in
+theorem coverage.trace_push : ∀ (t : trace.Trace) (x : token.Token) (_ : Valid t),
+    push t x ⦃ r t' =>
+      (r = .Err .TooLarge ∧ t' = t ∧ t.live.val = Usize.max) ∨
+      (r = .Ok () ∧ Valid t' ∧ t'.live.val = t.live.val + 1 ∧ tokens t' = tokens t ++ [x]) ⦄ :=
+  @trace_push_spec
 
 open Lean in
 run_cmd do

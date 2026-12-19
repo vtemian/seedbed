@@ -24,7 +24,17 @@ def obligations : List Obligation :=
    ⟨none, `seedbed_typescript.tree.Arena.arena_push_spec, `Proofs.TypeScript.Parser.Arena,
     `seedbed_typescript.coverage.arena_push⟩,
    ⟨none, `seedbed_typescript.tree.Arena.arena_node_spec, `Proofs.TypeScript.Parser.Arena,
-    `seedbed_typescript.coverage.arena_node⟩]
+    `seedbed_typescript.coverage.arena_node⟩,
+   ⟨none, `seedbed_typescript.trace.Trace.trace_empty_spec, `Proofs.TypeScript.Parser.Trace,
+    `seedbed_typescript.coverage.trace_empty⟩,
+   ⟨none, `seedbed_typescript.trace.Trace.trace_checkpoint_spec, `Proofs.TypeScript.Parser.Trace,
+    `seedbed_typescript.coverage.trace_checkpoint⟩,
+   ⟨none, `seedbed_typescript.trace.Trace.trace_token_spec, `Proofs.TypeScript.Parser.Trace,
+    `seedbed_typescript.coverage.trace_token⟩,
+   ⟨none, `seedbed_typescript.trace.Trace.trace_rewind_spec, `Proofs.TypeScript.Parser.Trace,
+    `seedbed_typescript.coverage.trace_rewind⟩,
+   ⟨none, `seedbed_typescript.trace.Trace.trace_push_spec, `Proofs.TypeScript.Parser.Trace,
+    `seedbed_typescript.coverage.trace_push⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧

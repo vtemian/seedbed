@@ -783,6 +783,63 @@ def token.TokenKind.Insts.CoreMarkerCopy : core.marker.Copy token.TokenKind
   cloneInst := token.TokenKind.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::empty]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 13:4-18:5
+    Visibility: public -/
+def trace.Trace.empty : Result trace.Trace := do
+  ok { slots := (alloc.vec.Vec.new token.Token), live := 0#usize }
+
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::checkpoint]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 21:4-23:5
+    Visibility: public -/
+def trace.Trace.checkpoint (self : trace.Trace) : Result Std.Usize := do
+  ok self.live
+
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::rewind]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 25:4-29:5
+    Visibility: public -/
+def trace.Trace.rewind
+  (self : trace.Trace) (checkpoint : Std.Usize) : Result trace.Trace := do
+  if checkpoint < self.live
+  then ok { self with live := checkpoint }
+  else ok self
+
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::push]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 31:4-42:5
+    Visibility: public -/
+def trace.Trace.push
+  (self : trace.Trace) (item : token.Token) :
+  Result ((core.result.Result Unit error.ParseError) × trace.Trace)
+  := do
+  if self.live = core.num.Usize.MAX
+  then ok (core.result.Result.Err error.ParseError.TooLarge, self)
+  else
+    let i := alloc.vec.Vec.len self.slots
+    let v ←
+      if self.live < i
+      then
+        do
+        let (_, index_mut_back) ←
+          alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+            token.Token) self.slots self.live
+        ok (index_mut_back item)
+      else alloc.vec.Vec.push self.slots item
+    let i1 ← self.live + 1#usize
+    ok (core.result.Result.Ok (), { slots := v, live := i1 })
+
+/-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::token]:
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 45:4-51:5
+    Visibility: public -/
+def trace.Trace.token
+  (self : trace.Trace) (index : Std.Usize) : Result (Option token.Token) := do
+  if index < self.live
+  then
+    let t ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice token.Token)
+        self.slots index
+    ok (some t)
+  else ok none
+
 /-- [seedbed_typescript::tree::{impl core::clone::Clone for seedbed_typescript::tree::NodeId}::clone]:
     Source: 'crates/seedbed_typescript/src/tree.rs', lines 7:9-7:14
     Visibility: public -/

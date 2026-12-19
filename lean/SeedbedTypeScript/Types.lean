@@ -136,6 +136,13 @@ structure token.Token where
   leading : alloc.vec.Vec token.Trivia
   goal : token.Goal
 
+/-- [seedbed_typescript::trace::Trace]
+    Source: 'crates/seedbed_typescript/src/trace.rs', lines 6:0-9:1
+    Visibility: public -/
+structure trace.Trace where
+  slots : alloc.vec.Vec token.Token
+  live : Std.Usize
+
 /-- [seedbed_typescript::tree::NodeId]
     Source: 'crates/seedbed_typescript/src/tree.rs', lines 8:0-8:25
     Visibility: public -/
