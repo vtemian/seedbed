@@ -211,6 +211,24 @@ function generatedFixtures(test) {
     for (const [status, cases] of [signatures, refused].entries()) {
       cases.forEach((type, i) => example('function-head-' + status + '-' + i, 'type F = ' + type + ';', status))
     }
+    for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
+      const word = ts.tokenToString(k)
+      const reserved = k <= kinds.LastReservedWord && k !== kinds.ThisKeyword
+      example('asserts-type-' + k, 'type A = asserts ' + word + ';', Number(reserved))
+      example('asserts-return-' + k, 'declare function f(): asserts ' + word + ';',
+        Number(reserved || k === kinds.IsKeyword))
+    }
+    const assertions = [
+      'asserts x', 'asserts x is T', 'asserts this is T', 'asserts x | T',
+      'asserts x\nis T', 'asserts\nx', 'asserts /*\n*/ x', 'asserts asserts is T'
+    ]
+    assertions.forEach((type, i) => {
+      example('assertion-type-' + i, 'type A = ' + type + ';', 0)
+      example('assertion-return-' + i, 'declare function f(): ' + type + ';', 0)
+    })
+    example('assertion-name', 'declare function f(): asserts is T;', 0)
+    example('assertion-private', 'type A = asserts #x;', 1)
+    example('assertion-empty', 'declare function f(): asserts this is;', 1)
     for (const jump of ['break', 'continue']) {
       for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
         const statement = jump + ' ' + ts.tokenToString(k) + ';'

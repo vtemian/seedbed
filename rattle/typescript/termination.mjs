@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 const ranks = [
   'decorator module parse_binary parse_binding parse_expr parse_jsx parse_statement type_expression',
   'function_type initializer parse_alias parse_attributes parse_block parse_modifiers parse_module_source parse_sequence parse_type',
-  'condition grouped jsx_expression parse_annotation parse_arrow parse_export parse_import parse_jump parse_property_name parse_return_type parse_template parse_template_type parse_tuple_type parse_type_arguments parse_type_parameters',
+  'condition grouped jsx_expression parse_annotation parse_arrow parse_assertion parse_export parse_import parse_jump parse_property_name parse_return_type parse_template parse_template_type parse_tuple_type parse_type_arguments parse_type_parameters',
   'attributes children enumeration parse_control parse_jsdoc_function parse_parameter parse_reference parse_return_annotation parse_switch parse_tuple parse_variable type_args',
   'parse_index_signature parse_parameters parse_try parse_variables',
   'arrow_signature parse_for parse_member parse_method',

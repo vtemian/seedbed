@@ -311,6 +311,9 @@ parser-types-parse_return_annotation-size p = (256 - p.old.depth) * 14 + 3
 abbrev pub parser-types-parse_return_type-size : MutValue Parser → ℕ
 parser-types-parse_return_type-size p = (256 - p.old.depth) * 14 + 2
 
+abbrev pub parser-types-parse_assertion-size : MutValue Parser → Mark → ℕ
+parser-types-parse_assertion-size p _ = (256 - p.old.depth) * 14 + 2
+
 abbrev pub parser-types-parse_type_parameters-size : MutValue Parser → ℕ
 parser-types-parse_type_parameters-size p = (256 - p.old.depth) * 14 + 2
 

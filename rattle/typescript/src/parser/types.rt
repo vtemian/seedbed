@@ -31,31 +31,64 @@ pub(super) fn parse_return_annotation(p: &mut Parser) -> Step
 }
 
 #[total]
+fn peek_same_line(p: &Parser) -> usize
+    ensures prediction { ty.SameLine p.now result }
+{
+    let (next, line) = significant(p.source, p.token.end);
+    if line { UNKNOWN } else { next.kind }
+}
+
+#[total]
+fn predicate_prefix(p: &Parser) -> bool
+    ensures prediction { ty.Predicate p.now result }
+{
+    matches!(p.kind(), IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
+        && !(p.generator && p.at(YIELD_KW))
+        && !(p.in_async && p.at(AWAIT_KW))
+        && peek_same_line(p) == IS_KW
+}
+
+#[total]
 fn parse_return_type(p: &mut Parser) -> Step
+    ensures derivation { ty.Return p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
+    if !predicate_prefix(p) {
+        return parse_type(p);
+    }
     let mark = p.mark();
-    if p.at(ASSERTS_KW) && is_name(p.nth(1)) {
-        p.leaf();
-        if p.at(THIS_KW) {
-            p.emit(THIS_TYPE);
-        } else {
-            p.ident()?;
-        }
-        if p.eat(IS_KW) {
-            parse_type(p)?;
-        }
-        p.finish(mark, TYPE_PREDICATE);
-    } else if is_name(p.kind()) && !p.at(THIS_KW) && p.nth(1) == IS_KW {
-        p.ident()?;
-        p.bump();
-        parse_type(p)?;
-        p.finish(mark, TYPE_PREDICATE);
-    } else {
+    p.emit(IDENTIFIER);
+    p.expect(IS_KW)?;
+    parse_type(p)?;
+    p.finish(mark, TYPE_PREDICATE);
+    Ok(())
+}
+
+#[total]
+fn parse_assertion(p: &mut Parser, mark: Mark) -> Step
+    requires { p.old.token.kind ≡ 131 }
+    ensures derivation { ty.Assertion mark p.old p.new result }
+    ensures form { result ≡ Ok tt → forms.Root mark 183 p.new × length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.leaf();
+    let k = p.kind();
+    if !matches!(k, IDENTIFIER | THIS_KW | IMPLEMENTS_KW..=DEFER_KW) {
+        let code = match k {
+            PRIVATE_IDENTIFIER => 18016,
+            BREAK_KW..=WITH_KW => 1359,
+            _ => 1003,
+        };
+        return Err(p.fail(code));
+    }
+    p.emit(if k == THIS_KW { THIS_TYPE } else { IDENTIFIER });
+    if p.eat(IS_KW) {
         parse_type(p)?;
     }
+    p.finish(mark, TYPE_PREDICATE);
     Ok(())
 }
 
@@ -383,6 +416,7 @@ fn starts_type(k: usize) -> bool
 
 #[total]
 fn parse_base(p: &mut Parser, mark: Mark) -> Step
+    ensures start { ty.Asserts mark p.old p.new result }
     ensures form {
         mark ≡ grammar.mark p.old → result ≡ Ok tt → expr.Builds ty.Base p.old p.new ×
           ty.Lead p.old.token.kind (forms.last p.new).kind
@@ -434,6 +468,12 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
                 parse_type(p)?;
                 p.finish(mark, TYPE_PREDICATE);
             }
+        }
+        ASSERTS_KW => {
+            if peek_same_line(p) >= IDENTIFIER {
+                return parse_assertion(p, mark);
+            }
+            return parse_reference(p, mark);
         }
         TEMPLATE_HEAD => parse_template_type(p, mark)?,
         MINUS if matches!(p.nth(1), NUMERIC_LITERAL | BIG_INT_LITERAL) => {

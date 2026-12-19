@@ -48,3 +48,47 @@ parser-types-parse_type-returns-clause-derivation known =
     rule.enter {x = known.borrow-type_expression.new}
         (known.type_expression-parsed.ensures.start, known.type_expression-parsed.ensures.frame,
          grind with_elements) known.end-p
+
+pub parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-derivation :
+    needs.parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-derivation-goal
+parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-derivation known =
+    rule.ordinary (grind) known.parse_type.ensures.derivation
+
+pub parser-types-parse_return_type-returns-in_err-expect-clause-derivation :
+    needs.parser-types-parse_return_type-returns-in_err-expect-clause-derivation-goal
+parser-types-parse_return_type-returns-in_err-expect-clause-derivation known =
+    rule.missing-is (grind) known.emit.ensures.transition (grind)
+
+pub parser-types-parse_return_type-returns-in_err-parse_type-clause-derivation :
+    needs.parser-types-parse_return_type-returns-in_err-parse_type-clause-derivation-goal
+parser-types-parse_return_type-returns-in_err-parse_type-clause-derivation known =
+    rule.rejected-type {x = known.borrow-expect.new}
+        (grind) known.emit.ensures.transition (grind) (grind)
+
+pub parser-types-parse_return_type-returns-clause-derivation :
+    needs.parser-types-parse_return_type-returns-clause-derivation-goal
+parser-types-parse_return_type-returns-clause-derivation known =
+    rule.predicate {x = known.borrow-expect.new} {y = known.borrow-parse_type-2.new}
+        (grind) known.emit.ensures.transition (grind) (grind) (grind)
+
+pub parser-types-parse_assertion-returns-then-not-matches-clause-derivation :
+    needs.parser-types-parse_assertion-returns-then-not-matches-clause-derivation-goal
+parser-types-parse_assertion-returns-then-not-matches-clause-derivation known =
+    rule.bad-subject {q = known.borrow-leaf.new} (grind) (grind)
+
+pub parser-types-parse_assertion-returns-in_err-parse_type-clause-derivation :
+    needs.parser-types-parse_assertion-returns-in_err-parse_type-clause-derivation-goal
+parser-types-parse_assertion-returns-in_err-parse_type-clause-derivation known =
+    rule.bad-type {p = known.borrow-emit.new} {x = known.borrow-eat.new}
+        (known.borrow-leaf.new, grind, grind, grind) (grind) (grind)
+
+pub parser-types-parse_assertion-returns-clause-derivation :
+    needs.parser-types-parse_assertion-returns-clause-derivation-goal
+parser-types-parse_assertion-returns-clause-derivation known =
+    elim known.if-eat.branch [
+      | inl typed ↦ rule.asserted {p = known.borrow-emit.new}
+            {x = known.borrow-eat.new} {y = typed.borrow-parse_type.new}
+            (known.borrow-leaf.new, grind, grind, grind) (grind) (grind) (grind)
+      | inr bare ↦ rule.bare {p = known.borrow-emit.new}
+            (known.borrow-leaf.new, grind, grind, grind) (grind) (grind)
+    ]
