@@ -1039,6 +1039,14 @@ function generatedFixtures(test, recovery = false) {
     for (const [i, id] of ['9n', '012', '0x', '1__0', "'no", '/*', '€', '\\u002d', '@', '9e_'].entries()) {
       example('jsx-attr-name-' + i, 'const x = <C ' + id + '/>;', 1, '.tsx')
     }
+    const tagPaths = ['X.Y.Z', '#a.B.C', 'a:foo-bar', 'this:default', 'this.if.this', 'namespace.class',
+      'a.$._', 'a-b.c.d', 'a:', 'a..b', 'X.Y.', 'X.#z', 'X.Y.#z', 'a:b.c', 'a:b:c', 'a.b:c', 'a.b-c',
+      'a.9x', 'a.\\u0061', 'A . #x', 'A.\nC D', 'A .\nB .\nC']
+    for (const [i, id] of tagPaths.entries()) {
+      for (const [j, end] of ['/>;', ' x={foo}/>;', ' {...x,y}/>;'].entries()) {
+        example('jsx-path-' + i + '-' + j, 'const x = <' + id + end, Number((i >= 8 && i < 21) || (i === 21 && j === 1)), '.tsx')
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

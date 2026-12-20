@@ -2,9 +2,10 @@ from RattleGenerated.Prelude use List, Option, Some, None, Bool, true, false, co
 from Rattle.seedbed_typescript.specs.Expressions use Sequence
 from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed, Escape
 from Rattle.seedbed_typescript.specs.Prediction use Nth
+from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject, Expect, Take, mark, close, IdentifierName
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject, Expect, Take, mark, close, issue, IdentifierName
 from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd
 
 abbrev pub Raw : Parser → ℕ → Type 0
@@ -79,3 +80,26 @@ pub data Identifier (tag : Bool) (a : Parser) : Parser → Step → Type 0 where
     name : {b : Parser} {stop : ℕ} → 80 ≤ a.token.kind → Suffix a.source.now a.token.end true stop →
         EscapeIssue a stop None → (tag ≡ true → a.token.kind ≡ 110 → stop ≡ a.token.end → Nth a 1 59) →
         Emit 80 (Extended a stop) b → Identifier tag a b (Ok tt)
+
+abbrev pub Property : Parser → Parser → Parser → Parser → Parser → Type 0
+Property a p q x b = Dot p q × EntityRight false q x (Ok tt) × EscapeIssue q q.token.end None ×
+    b ≡ close (mark a) 212 x
+
+pub data Path (a : Parser) : Parser → Type 0 where
+    simple : {p : Parser} → Identifier true a p (Ok tt) → ¬ (p.token.kind ≡ 59) → Path a p
+    dotted : {p q x b : Parser} → Path a p → Property a p q x b → p.token.start < b.token.start → Path a b
+
+pub data TagName (tag : Bool) (a : Parser) : Parser → Step → Type 0 where
+    first-error : {b : Parser} {e : Diagnostic} → Identifier tag a b (Err e) → TagName tag a b (Err e)
+    attribute : {b : Parser} → tag ≡ false → Identifier false a b (Ok tt) → ¬ (b.token.kind ≡ 59) →
+        TagName tag a b (Ok tt)
+    namespace : {p q x b : Parser} {r : Step} → Identifier tag a p (Ok tt) → Expect 59 p q (Ok tt) →
+        Identifier false q x r → b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close (mark a) 296 x ] →
+        TagName tag a b r
+    right-error : {p q b : Parser} {e : Diagnostic} → tag ≡ true → Path a p → Dot p q →
+        EntityRight false q b (Err e) → TagName tag a b (Err e)
+    right-escape : {p q b : Parser} {e : Diagnostic} → tag ≡ true → Path a p → Dot p q →
+        EntityRight false q b (Ok tt) → EscapeIssue q q.token.end (Some e) → TagName tag a b (Err e)
+    stalled : {p q x b : Parser} {e : Diagnostic} → tag ≡ true → Path a p → Property a p q x b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → TagName tag a b (Err e)
+    tag-end : {b : Parser} → tag ≡ true → Path a b → ¬ (b.token.kind ≡ 25) → TagName tag a b (Ok tt)

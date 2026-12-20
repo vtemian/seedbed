@@ -230,6 +230,7 @@ fn jsx_ident(p: &mut Parser, tag: bool) -> Step
 
 #[total]
 fn tag_name(p: &mut Parser, tag: bool) -> Step
+    ensures derivation { jsx.TagName tag p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
@@ -238,18 +239,21 @@ fn tag_name(p: &mut Parser, tag: bool) -> Step
     if p.eat(COLON) {
         jsx_ident(p, false)?;
         p.finish(m, JSX_NAMESPACED_NAME);
-    } else if tag {
-        while p.at(DOT) {
-            let before = p.token.start;
-            p.bump();
-            let problem = jsx_escape(p, p.token.end);
-            entity_right(p, false)?;
-            if let Some(error) = problem {
-                return Err(error);
-            }
-            p.finish(m, PROPERTY_ACCESS_EXPRESSION);
-            p.progress(before)?;
+        return Ok(());
+    }
+    if !tag {
+        return Ok(());
+    }
+    while p.at(DOT) {
+        let before = p.token.start;
+        p.bump();
+        let problem = jsx_escape(p, p.token.end);
+        entity_right(p, false)?;
+        if let Some(error) = problem {
+            return Err(error);
         }
+        p.finish(m, PROPERTY_ACCESS_EXPRESSION);
+        p.progress(before)?;
     }
     Ok(())
 }
