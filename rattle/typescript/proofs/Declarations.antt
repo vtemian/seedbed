@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Declarations as rule
+use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-statement-parse_variable-returns-then-at-clause-derivation :
@@ -96,3 +97,13 @@ parser-statement-missing_list-returns-clause-prediction known =
                | inr different ↦ (different.significant.result.0, different.significant.result.1, grind, grind)
              ]
          ]))
+
+pub parser-declaration-class_start-loop-token-init :
+    needs.parser-declaration-class_start-loop-token-init-goal
+parser-declaration-class_start-loop-token-init known =
+    predict.first-member
+
+pub parser-declaration-class_start-loop-token-preserved :
+    needs.parser-declaration-class_start-loop-token-preserved-goal
+parser-declaration-class_start-loop-token-preserved known =
+    predict.skip-modifier known.loop-token.invariant (grind) (grind) known.significant-next.ensures.trace

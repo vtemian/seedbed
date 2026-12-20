@@ -255,3 +255,33 @@ BaseStart a answer =
         (¬ (t ≡ 102) → ((answer ≡ true) ↔ ¬ (OperandStart t ⊎ (t ≡ 21) ⊎ (15 ≤ t × t ≤ 16) ⊎
             (0 < precedence t × ¬ (a.no_in ≡ true × t ≡ 103)))))) ×
     (¬ (k ≡ 19) → ¬ (k ≡ 102) → ¬ (k ≡ 119) → ((answer ≡ true) ↔ BaseOperand a k))
+
+abbrev pub ClassModifier : ℕ → Type 0
+ClassModifier k = (123 ≤ k × k ≤ 126) ⊎ (k ≡ 129) ⊎ (k ≡ 148) ⊎ (k ≡ 164)
+
+abbrev pub ClassFollower : ℕ → Bool → Type 0
+ClassFollower k line =
+    (k ≡ 23) ⊎ (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 54) ⊎ (k ≡ 59) ⊎ (k ≡ 64) ⊎ (k ≡ 58) ⊎
+    (k ≡ 27) ⊎ (k ≡ 1) ⊎ (k ≡ 20) ⊎ (line ≡ true)
+
+pub data MemberScan (a : Parser) : Token → Bool → Bool → Type 0 where
+    first-member : MemberScan a a.token a.line false
+    skip-modifier : {t u : Token} {line seen newline : Bool} →
+        MemberScan a t line seen → ModifierKind t.kind → ¬ (ClassModifier t.kind) →
+        Look a.source.now t.end u newline → MemberScan a u newline true
+
+abbrev pub ClassStart : Parser → Bool → Type 0
+ClassStart a answer =
+    let direct = (a.token.kind ≡ 60) ⊎ (a.token.kind ≡ 27) in
+    (direct → answer ≡ true) ×
+    (¬ direct → (t : Token) × (line seen : Bool) × MemberScan a t line seen ×
+        let k = t.kind in
+        let forced = ClassModifier k ⊎ (k ≡ 42) in
+        let name = (80 ≤ k) ⊎ (9 ≤ k × k ≤ 11) in
+        let check = 83 ≤ k × k ≤ 166 × ¬ (k ≡ 139) × ¬ (k ≡ 153) in
+        ¬ (ModifierKind k × ¬ (ClassModifier k)) ×
+        (forced → answer ≡ true) ×
+        (¬ forced → name → ¬ check → answer ≡ true) ×
+        (¬ forced → name → check → (u : Token) × (nl : Bool) × Look a.source.now t.end u nl ×
+            ((answer ≡ true) ↔ ClassFollower u.kind nl)) ×
+        (¬ forced → ¬ name → ((answer ≡ true) ↔ ((k ≡ 23) ⊎ (seen ≡ true × ClassFollower k line)))))

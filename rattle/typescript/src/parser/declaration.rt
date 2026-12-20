@@ -762,12 +762,62 @@ pub(super) fn parse_class(p: &mut Parser, mark: Mark, expression: bool) -> Step
 }
 
 #[total]
+fn class_modifier(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.ClassModifier k }
+{
+    matches!(
+        k,
+        PUBLIC_KW | PRIVATE_KW | PROTECTED_KW | READONLY_KW | OVERRIDE_KW | STATIC_KW | ACCESSOR_KW
+    )
+}
+
+#[total]
+fn class_follower(k: usize, line: bool) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.ClassFollower k line }
+{
+    matches!(
+        k,
+        OPEN_BRACKET | OPEN_PAREN | LESS_THAN | EXCLAMATION | COLON | EQUALS | QUESTION | SEMICOLON
+    ) || insert_semicolon(k, line)
+}
+
+#[total]
+fn class_start(p: &Parser) -> bool
+    ensures prediction { predict.ClassStart p.now result }
+{
+    if matches!(p.kind(), AT | SEMICOLON) {
+        return true;
+    }
+    let mut token = p.token;
+    let mut line = p.line;
+    let mut seen = false;
+    while modifier_kind(token.kind) && !class_modifier(token.kind) {
+        let next = significant(p.source, token.end);
+        token = next.0;
+        line = next.1;
+        seen = true;
+    }
+    let k = token.kind;
+    if class_modifier(k) || k == ASTERISK {
+        return true;
+    }
+    if k >= IDENTIFIER || matches!(k, NUMERIC_LITERAL..=STRING_LITERAL) {
+        if !matches!(k, BREAK_KW..=DEFER_KW) || matches!(k, GET_KW | SET_KW) {
+            return true;
+        }
+        let next = significant(p.source, token.end);
+        return class_follower(next.0.kind, next.1);
+    }
+    k == OPEN_BRACKET || (seen && class_follower(k, line))
+}
+
+#[total]
 fn class_member(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
-    if p.at(COMMA) {
+    if !class_start(p) {
         return Err(p.fail(1068));
     }
     if p.eat(SEMICOLON) {

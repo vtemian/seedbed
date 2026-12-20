@@ -313,6 +313,21 @@ function generatedFixtures(test) {
       badGenericBases.forEach((value, j) => example(prefix + 'invalid-' + j, head + value + ' {}', 1))
       example(prefix + 'no-body', head + 'A<T>', 1)
     }
+    const rejectedMembers = [
+      '(', '<T>', '...x', '!', '++x', '=', '\u003f', '=>', ',', '.', '...', '{',
+      '+x', '-x', '/re/', '/=x/', '&&', '|', 'if x', 'let x', 'class foo', 'in @d x;',
+      'export @a x;', 'default @a x;', 'abstract if x', 'async class x;', 'const @d static x;'
+    ]
+    const acceptedMembers = [
+      ';', 'x', '#x', '0', '1n', '"m"', '[x]', 'if() {}', 'var\nx', 'if: T', 'if!', 'if?',
+      'if=1', 'if<T>() {}', 'if;', 'if\n[x]() {}', 'get', 'set', 'get x() {}', 'set x(v) {}',
+      '*g() {}', 'static {}', 'async *g() {}', '@a m() {}', 'public x;', 'accessor x;', 'readonly x;',
+      'protected x;', 'override m() {}', 'private x;', 'static\nm() {}'
+    ]
+    for (const [i, head] of ['class C { ', 'x = class { ', 'class C { foo; '].entries()) {
+      rejectedMembers.forEach((v, j) => example('class-start-invalid-' + i + '-' + j, head + v + ' }', 1))
+      acceptedMembers.forEach((v, j) => example('class-start-valid-' + i + '-' + j, head + v + ' }', 0))
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
