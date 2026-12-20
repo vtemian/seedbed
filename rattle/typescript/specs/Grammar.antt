@@ -3,8 +3,9 @@ from Rattle.seedbed_typescript.types use
 from native.List use get_or
 from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from RattleGenerated.Prelude use
-    List, ℕ, Bool, true, ⊤, Option, Some, None, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌⊎◌
+    List, ℕ, Bool, true, false, ⊤, Option, Some, None, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.Quoted use Scan
 from Rattle.seedbed_typescript.specs.Tokens use Significant, Previous
 from Rattle.seedbed_typescript.specs.Names use Identifier, ModuleName, LiteralProperty
 
@@ -142,3 +143,14 @@ Root m k p = Span m p × (last p).kind ≡ k
 
 abbrev pub enter : Parser → Parser
 enter a = record a { depth = a.depth + 1 }
+
+abbrev pub Rescan : Parser → Parser → Type 0
+Rescan a b = Scan a.source.now a.token.start false b.token × b ≡ record a { token = b.token }
+
+abbrev pub TemplateToken : Bool → Parser → Parser → Type 0
+TemplateToken tagged a b =
+    let t = a.token in
+    let retry = tagged ≡ true × ¬ (t.code ≡ 0) in
+    (¬ retry → Emit t.kind a b) ×
+    (retry → (u : Token) × Scan a.source.now t.start true u ×
+      Emit t.kind (record a { token = record t { code = u.code; offset = u.offset } }) b)

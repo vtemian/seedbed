@@ -3,6 +3,7 @@ from RattleGenerated.Prelude use
     Bool, true, false, List, [], ◌∷◌, ◌++◌, length, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌, cond, eqb, ◌&&◌
 from native.List use get_or
 from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Quoted use Scan
 from Rattle.seedbed_typescript.specs.Ascii use digit, start_char, space
 from Rattle.seedbed_typescript.specs.Tokens use line, SingleLine, Significant, Marker
 
@@ -87,7 +88,7 @@ Raw s i t =
       (b ≡ 35 → y ≡ 33 → i ≡ 0 → Comment s i 6 t) ×
       (b ≡ 35 → y ≡ 33 → 0 < i → t.kind ≡ 0 × t.code ≡ 18026 × t.offset ≡ i × t.end ≡ i + 1) ×
       (numeric → (t.kind ≡ 9) ⊎ (t.kind ≡ 10)) ×
-      (quote → (t.kind ≡ 11) ⊎ (15 ≤ t.kind × t.kind ≤ 18)) ×
+      (quote → Scan s i false t × ((t.kind ≡ 11) ⊎ (15 ≤ t.kind × t.kind ≤ 18))) ×
       (ident → ¬ (b ≡ 35 × y ≡ 33) → line s i ≡ 0 →
           (t.kind ≡ 0) ⊎ (80 ≤ t.kind × t.kind ≤ 166) ⊎ (128 ≤ b × t.kind ≡ 5 × t.code ≡ 0)) ×
       (Marker s i → t.kind ≡ 7 × t.code ≡ 1185 × t.offset ≡ i) ×

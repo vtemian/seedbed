@@ -17,3 +17,39 @@ literal-escape-loop-i-preserved known =
     (grind, grind, rw known.i-3.is
       (rule.append {d = known.digit.result} known.loop-i.invariant.2
         (grind) (grind with_elements) (grind) (grind with_elements) (grind)))
+
+pub literal-quoted-loop-i-init :
+    needs.literal-quoted-loop-i-init-goal
+literal-quoted-loop-i-init known =
+    (grind, grind, grind, rw known.i.is (rule.begin (grind)))
+
+pub literal-quoted-loop-i-preserved :
+    needs.literal-quoted-loop-i-preserved-goal
+literal-quoted-loop-i-preserved known =
+    (grind with_elements, grind with_elements, grind,
+        rule.advance known.loop-i.invariant.3 (grind with_elements) (grind with_elements))
+
+pub literal-quoted-returns-then-b-quote-clause-trace :
+    needs.literal-quoted-returns-then-b-quote-clause-trace-goal
+literal-quoted-returns-then-b-quote-clause-trace known =
+    rule.closed known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind) (grind)
+
+pub literal-quoted-returns-then-byte_at-eq123-clause-trace :
+    needs.literal-quoted-returns-then-byte_at-eq123-clause-trace-goal
+literal-quoted-returns-then-byte_at-eq123-clause-trace known =
+    rule.splice known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind) (grind)
+
+pub literal-quoted-returns-then-matches-clause-trace :
+    needs.literal-quoted-returns-then-matches-clause-trace-goal
+literal-quoted-returns-then-matches-clause-trace known =
+    rule.line-end known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements) (grind with_elements) (grind)
+
+pub literal-quoted-returns-then-add-len-clause-trace :
+    needs.literal-quoted-returns-then-add-len-clause-trace-goal
+literal-quoted-returns-then-add-len-clause-trace known =
+    rule.dangling known.loop-i.invariant.3 (grind with_elements) (grind with_elements) (grind) (grind with_elements) (grind)
+
+pub literal-quoted-returns-clause-trace :
+    needs.literal-quoted-returns-clause-trace-goal
+literal-quoted-returns-clause-trace known =
+    rule.exhausted known.loop-i.invariant.3 (grind) (grind with_elements) (grind with_elements)

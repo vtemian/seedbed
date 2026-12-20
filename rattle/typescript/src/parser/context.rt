@@ -91,6 +91,7 @@ pub(super) fn parse_regex(p: &mut Parser) -> Step
 
 #[total]
 fn template_token(p: &mut Parser, tagged: bool)
+    ensures trace { grammar.TemplateToken tagged p.old p.new }
     ensures form { forms.Root (grammar.mark p.old) p.old.token.kind p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }

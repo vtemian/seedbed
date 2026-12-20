@@ -190,6 +190,7 @@ fn escape(s: &[u8], slash: usize, t: &mut Issue)
 
 #[total]
 pub(crate) fn quoted(s: &[u8], start: usize, tagged: bool) -> Token
+    ensures trace { rule.Scan s.now start tagged result }
     ensures suppressed {
         tagged ≡ true → (result.code ≡ 0) ⊎ (result.code ≡ 1002) ⊎ (result.code ≡ 1126) ⊎ (result.code ≡ 1160)
     }
@@ -222,13 +223,14 @@ pub(crate) fn quoted(s: &[u8], start: usize, tagged: bool) -> Token
             return Token::bad(part, start, i + 2, t.code, t.offset);
         }
         if !template && matches!(b, b'\n' | b'\r') {
-            break;
+            flag(&mut t, 1002, i);
+            return Token::bad(kind, start, i, t.code, t.offset);
         }
         if b == b'\\' {
             if i + 1 == s.len() {
                 i += 1;
                 flag(&mut t, 1126, i);
-                break;
+                return Token::bad(kind, start, i, t.code, t.offset);
             }
             if !tagged {
                 escape(s, i, &mut t);

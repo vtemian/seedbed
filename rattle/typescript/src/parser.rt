@@ -506,6 +506,7 @@ impl<'a> Parser<'a> {
 
     #[total]
     fn rescan_template(&mut self)
+        ensures trace { grammar.Rescan self.old self.new }
         ensures frame { grammar.Frame self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {
