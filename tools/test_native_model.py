@@ -85,6 +85,27 @@ class ImplementationLinks(unittest.TestCase):
             linked = (self.root / f"src/{file}.rt").read_text()
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_unicode_byte_proofs_keep_both_inputs_and_payload_bound(self):
+        (self.root / "src/lexer").mkdir()
+        for file in ("name", "encoding"):
+            path = f"src/lexer/{file}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.utf8_bytes(self.root)
+        proof = self.lib.read_text()
+        self.assertIn("(lexer-name-CONTINUATION_CLASS-value {𝓁}) known.from.result", proof)
+        self.assertIn("known.element-value.is known.ranges.byte refl (grind only known.from.ensures.value)", proof)
+        self.assertIn("payload_model known.args.byte _ known.requires", proof)
+        self.assertIn("second_model known.args.first known.args.second _", proof)
+        for file, clauses in (("name", ("bytetests.Class byte", "utf8bytes.Second first second",
+                                        "utf8bytes.Payload byte")),
+                              ("encoding", ("utf8bytes.Bom source.now",))):
+            path = f"src/lexer/{file}.rt"
+            source = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            for clause in clauses:
+                self.assertIn(f"ensures model {{ {clause} result }}", linked)
+            self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()

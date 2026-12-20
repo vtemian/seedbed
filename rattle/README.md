@@ -750,6 +750,14 @@ braces, hexadecimal digits in the checker, radix prefixes, string prefix
 bits, literal kinds and interpolation modes. The last two include every
 invalid prefix and the exact raw flag for each interpolation mode.
 
+`linked/ByteTests.antt` also checks all 256 entries of the identifier
+continuation table against the extracted lookup theorem.
+`linked/Utf8Bytes.antt` connects `payload` on bytes from 128 through 255
+and `second_in_range` on all byte pairs. It proves the equivalence of
+the four restrictions after E0, ED, F0 and F4 with the native lower
+and upper bounds. The byte order mark proof checks all three reads
+including the zero default on short input.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.

@@ -7,11 +7,12 @@ from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
 from ml.Base.Nat use Nat-beq, Nat-ble
 from ml.Init.Data.List.BasicAux use List-get_d
 from ml.Init.Data.Nat.Bitwise.Basic use Nat-bitwise
-from ml.Init.Prelude use List as LeanList, List-nil-con, List-cons-con, Bool-or, Char-of_nat
+from ml.Init.Prelude use List as LeanList, List-nil-con, List-cons-con, Bool-and, Bool-or, Char-of_nat
 from ml.Proofs.Lexical.Decode use byte_at_get_d
 from ml.Proofs.Lexical.LineBlanks use starts_gap_eq
 from ml.Proofs.Lexical.LineMoves use is_line-end-eq, starts-name-eq, Proofs-Lexical-Lines-is_quote-eq
-from ml.Proofs.Lexical.NameClass use is_name-start-eq, is_name_continue_eq
+from ml.Proofs.Lexical.NameClass use is_name-start-eq, is_name_continue_eq,
+    continuation_class_eq, seedbed_python-lexer-name-continuation_class as classify
 from ml.Proofs.Lexical.NumberModel use dec-digit, hex_digit, float_tail
 from ml.Proofs.Lexical.NumberScan use seedbed_python-lexer-number-is_digit-eq,
     seedbed_python-lexer-number-is_hex_digit-eq, is_float_tail-eq, radix_pred, in_radix_eq
@@ -31,8 +32,9 @@ from Rattle.seedbed_python.specs.Computation use complete
 from Rattle.seedbed_python.specs.Results use Agrees, Returns
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
-from RattleGenerated.Prelude use eqb, inl, inr, List, ◌&&◌, ◌||◌
-from native.List use get_or
+from RattleGenerated.Prelude use eqb, inl, inr, List, [], ◌∷◌, Some, ◌&&◌, ◌||◌
+from native.Bool use eqb-eq-true_iff
+from native.List use get_or, get_elem?
 from native.Nat use le-suc_iff
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
@@ -64,6 +66,10 @@ byte_model xs i n h src p same pos =
     (r.0, r.1, h ∙ (λ j. get_or (same j) (pos j) 0) ∙ read (spec_src src) (count p) ∙
         sym (≡ᵖ_elim ℕ ℕ_coded (byte r.0) v r.2))
 
+pub conjunction : (a b : Bool) → (a && b) ≡ Bool-and a b
+conjunction false b = refl
+conjunction true b = refl
+
 abbrev Predicate : Type 0
 Predicate = ℕ → Bool
 
@@ -89,6 +95,26 @@ sound f g (suc n) i all lt =
       | inl smaller ↦ sound f g n i h.1 smaller
       | inr last ↦ subst (λ j. f j ≡ g j) {x = n} {y = i} (grind only last) h.0
     ]
+
+unfoldable pub Class : ℕ → ℕ → Type 0
+Class = Agrees (UScalar-coded {ty = UScalarTy-U8-con}) byte byte impl.seedbed_python-lexer-name-continuation_class-8460
+
+lookup : (xs : List ℕ) (j v : ℕ) → get_elem? xs j ≡ Some v → v ≡ get_or xs j 0
+lookup [] _ _ h = absurd (grind only h)
+lookup (x ∷ xs) zero v h = grind only h
+lookup (x ∷ xs) (suc j) v h = lookup xs j v h
+
+abbrev entry : List ℕ → Predicate
+entry xs n = eqb (get_or xs n 0) (byte (classify n))
+
+pub class_model : (i v : ℕ) (xs : List ℕ) (j : ℕ) → get_elem? xs j ≡ Some v → i < 256 →
+    compare (entry xs) (λ _. true) 256 ≡ true → j ≡ i → Class i v
+unfolding Class
+class_model i v xs j found bound all index x eq =
+    let same = (eqb-eq-true_iff (get_or xs i 0) (byte (classify i))).0
+        (sound (entry xs) (λ _. true) 256 i all bound) in
+    let value = lookup xs j v found ∙ ap (λ k. get_or xs k 0) index in
+    (classify (byte x), continuation_class_eq x, value ∙ same ∙ ap (λ n. byte (classify n)) eq)
 
 abbrev Operation : Type 0
 Operation = Byte → Computation Bool ⦃cα = Bool-coded⦄

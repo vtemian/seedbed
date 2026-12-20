@@ -26,7 +26,7 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use follow
 from Rattle.seedbed_python.specs.Arena use size
-from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, read
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, read, conjunction
 from Rattle.seedbed_python.specs.Comments use raw, byte_code, project_bytes, either
 from Rattle.seedbed_python.specs.Computation use complete
 from Rattle.seedbed_python.specs.Emission use Room, Push
@@ -47,10 +47,6 @@ choice P d x y true eq = ap width (sym (ite-eq_left P d (of_decide-eq_true P d (
     (Maybe ℕ) (Option-coded ⦃cα = ℕ_coded⦄) x y))
 choice P d x y false eq = ap width (sym (ite-eq_right P d
     (λ h. absurd (grind only (eq, decide-eq_true P d h))) (Maybe ℕ) (Option-coded ⦃cα = ℕ_coded⦄) x y))
-
-both : (a b : Bool) → (a && b) ≡ Bool-and a b
-both false b = refl
-both true b = refl
 
 abbrev longest : LeanList ℕ → ℕ → ℕ
 longest xs i = width (Spec-Re-longest Spec-newline (List-drop ⦃cα = ℕ_coded⦄ i xs))
@@ -76,7 +72,7 @@ line xs i =
     let end = choice p dp (Option-some-con 1) Option-none-con (line_end a)
         (either (eqb a 10) (eqb a 13) ∙ (λ j. Bool-or (a10 j) (a13 j))) in
     ap (cond pair 2) end ∙ choice q dq (Option-some-con 2) one pair
-        (both (eqb a 13) (eqb b 10) ∙ (λ j. Bool-and (a13 j) (b10 j))) ∙
+        (conjunction (eqb a 13) (eqb b 10) ∙ (λ j. Bool-and (a13 j) (b10 j))) ∙
         sym (ap width (newline_at xs i))
 
 unfoldable pub Width : List ℕ → ℕ → ℕ → Type 0

@@ -23,6 +23,11 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.NameClass", "continuation_class_eq"),
+    ("Proofs.Name", "payload_spec"),
+    ("Proofs.Lexical.Decode", "second_in_range_iff"),
+    ("Proofs.Lexical.StartState", "has_bom_eq"),
+    ("Proofs.Lexical.StartState", "bom_get_d"),
     ("SeedbedPython.FunsPart023", "lex-newline"),
     ("Proofs.Lexical.LineBlanks", "line-end-width-eq"),
     ("Proofs.Lexical.LineBlanks", "newline_at"),
@@ -136,7 +141,7 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 
 
 def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",),
-          reuse=False, owner=None, witnesses=(), recursive=False, unit=False):
+          reuse=False, owner=None, witnesses=(), recursive=False, unit=False, evidence=None):
     module = f"Rattle.seedbed_python.specs.{specs}"
     source = target / f"src/{file}.rt"
     indent = "    " if owner else ""
@@ -172,13 +177,12 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     for branch in (*branches, ""):
         returns = f"{file.replace('/', '-')}-{function}-returns{branch}"
         goal = f"{returns}-clause-model"
-        evidence = f"({returns} known)" if reuse else "(grind default_tactic)"
-        if facts:
-            evidence = f"{facts} {evidence}"
+        last = f"({returns} known)" if reuse else evidence or "(grind default_tactic)"
+        arguments = f"{facts} {last}" if facts else last
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof} {inputs} {evidence}
+{goal} known = {proof} {inputs} {arguments}
 """
     lib.write_text(text)
 
@@ -315,6 +319,24 @@ def byte_tests(target):
           module, "Radix", "radix_model", (), ("radix", "byte"))
 
 
+def utf8_bytes(target):
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    table = "lexer-name-CONTINUATION_CLASS-value"
+    lib.write_text(link.replace_once(lib.read_text(), needs,
+                                     f"from Rattle.seedbed_python.crate.contracts use {table}\n{needs}"))
+    paths(target, "lexer/name", "continuation_class", "fn continuation_class(byte: u8) -> u8",
+          "ByteTests", "Class", "class_model", (), ("byte",),
+          evidence=f"({table} {{𝓁}}) known.from.result known.element-value.is known.ranges.byte "
+                   "refl (grind only known.from.ensures.value)")
+    paths(target, "lexer/name", "payload", "fn payload(byte: u8) -> u32",
+          "Utf8Bytes", "Payload", "payload_model", (), ("byte",), witnesses=("requires",))
+    paths(target, "lexer/name", "second_in_range", "fn second_in_range(first: u8, second: u8) -> bool",
+          "Utf8Bytes", "Second", "second_model", (), ("first", "second"))
+    paths(target, "lexer/encoding", "has_byte_order_mark", "pub(crate) fn has_byte_order_mark(source: &[u8]) -> bool",
+          "Utf8Bytes", "Bom", "bom_model", (), ("source.now",))
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -357,7 +379,7 @@ def prepare(folder, result, target):
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
-               "Comments", "Newlines")
+               "Comments", "Newlines", "Utf8Bytes")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -395,6 +417,7 @@ def prepare(folder, result, target):
     native_check.checked(target)
     byte_tests(target)
     native_bytes.attach(target, paths)
+    utf8_bytes(target)
     emission(target)
     comments(target)
     newlines(target)
