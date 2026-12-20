@@ -641,7 +641,7 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
 
 #[cfg(test)]
 mod tests {
-    use super::{BINARY_EXPRESSION, CALL_EXPRESSION, END_OF_FILE, SOURCE_FILE, Node, append_nodes, parse};
+    use super::{ARROW_FUNCTION, BINARY_EXPRESSION, CALL_EXPRESSION, END_OF_FILE, SOURCE_FILE, Node, append_nodes, parse};
 
     #[test]
     fn append_rebases_subtree_indices() {
@@ -732,25 +732,35 @@ mod tests {
         assert!(matches!(parse(&expression, false), Err(e) if e.code == 2321));
     }
 
-    #[test]
-    fn speculative_type_argument_depth() {
+    fn probe_depth(head: &[u8], unit: &[u8], count: usize, tail: &[u8], kind: usize) {
         let mut input = Vec::new();
-        input.extend_from_slice(b"f<");
+        input.extend_from_slice(head);
         let mut i = 0;
-        while i < 252 {
-            input.extend_from_slice(b"keyof\n");
+        while i < count {
+            input.extend_from_slice(unit);
             i += 1;
         }
         let mut within = Vec::new();
         within.extend_from_slice(&input);
-        within.extend_from_slice(b"A>(x);");
+        within.extend_from_slice(tail);
         let Ok(nodes) = parse(&within, false) else {
             assert!(false);
             return;
         };
-        assert_eq!(nodes[nodes.len() - 4].kind, CALL_EXPRESSION);
-        input.extend_from_slice(b"keyof\nA>(x);");
+        assert_eq!(nodes[nodes.len() - 4].kind, kind);
+        input.extend_from_slice(unit);
+        input.extend_from_slice(tail);
         assert!(matches!(parse(&input, false), Err(e) if e.code == 2321));
+    }
+
+    #[test]
+    fn speculative_type_argument_depth() {
+        probe_depth(b"f<", b"keyof\n", 252, b"A>(x);", CALL_EXPRESSION);
+    }
+
+    #[test]
+    fn speculative_arrow_depth() {
+        probe_depth(b"(x, y: ", b"keyof ", 253, b"T) => y;", ARROW_FUNCTION);
     }
 
     #[test]

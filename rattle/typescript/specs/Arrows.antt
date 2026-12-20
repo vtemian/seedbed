@@ -67,7 +67,8 @@ Single p x ok =
 abbrev pub Attempt : Parser → Parser → Bool → Bool → Bool → Type 0
 Attempt a x async sure ok =
     (p : Parser) × Prefix a p async × (async ≡ true → p.line ≡ false) × Definite p sure ×
-    (Compound p.token.kind → (r : Step) × Signature p x r × ((ok ≡ true) ↔ (r ≡ Ok tt))) ×
+    (Compound p.token.kind → (r : Step) × Signature p x r × ((ok ≡ true) ↔ (r ≡ Ok tt)) ×
+        ((e : Diagnostic) → r ≡ Err e → sure ≡ false × ¬ (e.code ≡ 2321))) ×
     (¬ (Compound p.token.kind) → Single p x ok)
 
 abbrev pub ResultOfProbe : Type 0
@@ -79,6 +80,9 @@ pub data Probe (a : Parser) : Parser → ResultOfProbe → Type 0 where
     rejected : {p b : Parser} {async : Bool} {e : Diagnostic} →
         Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p true →
         Signature p b (Err e) → Probe a b (Err e)
+    exhausted : {p b : Parser} {async : Bool} {e : Diagnostic} →
+        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → Compound p.token.kind →
+        Signature p b (Err e) → e.code ≡ 2321 → Probe a b (Err e)
     rollback : {x : Parser} {async sure ok : Bool} → Attempt a x async sure ok →
         sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (x.token.kind ≡ 19)) → Probe a a (Ok None)
     missing : {b : Parser} {async sure : Bool} {e : Diagnostic} → Attempt a b async sure true →

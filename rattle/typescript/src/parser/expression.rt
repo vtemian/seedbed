@@ -164,7 +164,14 @@ fn arrow_start(p: &mut Parser) -> Result<Option<bool>, Diagnostic>
         arrow_signature(p)?;
         true
     } else if p.at(LESS_THAN) || p.at(OPEN_PAREN) {
-        arrow_signature(p).is_ok()
+        if let Err(error) = arrow_signature(p) {
+            if error.code == 2321 {
+                return Err(error);
+            }
+            false
+        } else {
+            true
+        }
     } else if matches!(p.kind(), IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
         && p.nth(1) == EQUALS_GREATER_THAN
     {

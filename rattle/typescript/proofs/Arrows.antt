@@ -58,3 +58,8 @@ pub parser-expression-arrow_start-returns-in_err-arrow_signature-clause-derivati
     needs.parser-expression-arrow_start-returns-in_err-arrow_signature-clause-derivation-goal
 parser-expression-arrow_start-returns-in_err-arrow_signature-clause-derivation known =
     rule.rejected known.prove (grind) (grind) (grind)
+
+pub parser-expression-arrow_start-returns-then-code-eq2321-clause-derivation :
+    needs.parser-expression-arrow_start-returns-then-code-eq2321-clause-derivation-goal
+parser-expression-arrow_start-returns-then-code-eq2321-clause-derivation known =
+    rule.exhausted known.prove (grind) (grind) (grind) (grind) (grind)
