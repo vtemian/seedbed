@@ -47,9 +47,9 @@ theorem blockComment_line {src : Source} {pos body : Nat} {t : Trivia}
           (fun _ _ hk => (Bool.and_eq_true_iff.mp hk).2) hi hi'
       exact delimiter_no_line (.inr rfl) (.inl rfl) he (Nat.le_trans (Nat.le_of_not_gt hle) hi') hhi
 
-theorem comment_line {src : Source} {pos : Nat} {t : Trivia}
-    (h : comment src pos = .ok (some t)) : BreakFlag src pos t.span.stop t.hasLineBreak := by
-  unfold comment at h
+theorem singleLineComment_line {src : Source} {pos : Nat} {t : Trivia}
+    (h : singleLineComment src pos = some t) : BreakFlag src pos t.span.stop t.hasLineBreak := by
+  unfold singleLineComment at h
   split at h
   next body ho =>
     cases h
@@ -58,9 +58,23 @@ theorem comment_line {src : Source} {pos : Nat} {t : Trivia}
     rcases Nat.lt_or_ge i body with hi | hi
     · exact delimiter_no_line (.inl rfl) (.inl rfl) ho hlo hi
     exact runEnd_no_line (keep := beforeLine) (fun _ _ hk => hk) hi hhi
-  next =>
-    split at h
-    next body ho => exact blockComment_line ho h
-    · cases h
+  · cases h
+
+theorem multiLineComment_line {src : Source} {pos : Nat} {t : Trivia}
+    (h : multiLineComment src pos = .ok (some t)) :
+    BreakFlag src pos t.span.stop t.hasLineBreak := by
+  unfold multiLineComment at h
+  split at h
+  next body ho => exact blockComment_line ho h
+  · cases h
+
+theorem comment_line {src : Source} {pos : Nat} {t : Trivia}
+    (h : comment src pos = .ok (some t)) : BreakFlag src pos t.span.stop t.hasLineBreak := by
+  unfold comment at h
+  split at h
+  next item hs =>
+    cases h
+    exact singleLineComment_line hs
+  · exact multiLineComment_line h
 
 end Spec.TypeScript

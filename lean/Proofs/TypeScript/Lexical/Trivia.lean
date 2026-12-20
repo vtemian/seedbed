@@ -28,7 +28,7 @@ theorem block_comment_spec (src : Slice U8) (pos body : Usize) :
 theorem comment_spec (src : Slice U8) (pos : Usize) :
     comment src pos ⦃ r =>
       specLex (Option.map specTrivia) r = Spec.TypeScript.comment (specSource src) pos.val ⦄ := by
-  unfold comment Spec.TypeScript.comment
+  unfold comment Spec.TypeScript.comment singleLineComment multiLineComment
   step as ⟨line, hl⟩
   rw [← hl]
   cases line with

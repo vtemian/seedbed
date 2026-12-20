@@ -50,7 +50,7 @@ theorem scan_at_end (src : Source) (goal : Goal) (mode : Mode) :
     rw [← line_drop_none, List.drop_length]
     rfl
   have ht : triviaStep src src.length = .ok none := by
-    simp [triviaStep, hn, spaceCursor_end, comment, matchBytes, hr]
+    simp [triviaStep, hn, spaceCursor_end, comment, singleLineComment, multiLineComment, matchBytes, hr]
   have hl : leading src src.length = .ok ([], src.length) := by
     rw [leading]
     split <;> simp_all

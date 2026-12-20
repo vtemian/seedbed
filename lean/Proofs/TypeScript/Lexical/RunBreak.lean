@@ -1,4 +1,4 @@
-import Spec.TypeScript.Lexical.Trivia
+import Spec.TypeScript.Lexical.Comment
 
 namespace Spec.TypeScript
 
