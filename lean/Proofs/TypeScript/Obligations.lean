@@ -189,7 +189,9 @@ def obligations : List Obligation :=
    ⟨none, `seedbed_typescript.parser.file.parse_total,
     `Proofs.TypeScript.Parser.ParseCorrect, `seedbed_typescript.coverage.parse_total⟩,
    ⟨none, `seedbed_typescript.parser.file.parse_file_correct,
-    `Proofs.TypeScript.Parser.ParseCorrect, `seedbed_typescript.coverage.parse_file_correct⟩]
+    `Proofs.TypeScript.Parser.ParseCorrect, `seedbed_typescript.coverage.parse_file_correct⟩,
+   ⟨some (.whole .duplicate_jsx_attribute), `seedbed_typescript.check.check_duplicate_jsx_attribute_spec,
+    `Proofs.TypeScript.Check.Attributes, `seedbed_typescript.coverage.check_duplicate_jsx_attribute⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧
