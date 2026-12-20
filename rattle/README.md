@@ -105,7 +105,7 @@ containing `compiler/base/src/counts.rt` and `library/`. Set `COUNTER_BIN`
 if the counting compiler is outside its default `build/marks/rattle`.
 
 ```sh
-make -C rattle calls COVERAGE=95 COUNTER_TREE=/path/to/counting/rattle
+make -C rattle calls COUNTER_TREE=/path/to/counting/rattle
 taskset -c "$CPU" python3.14 tools/bench_rattle.py \
     --rust "target/pgo/$(rustc --print host-tuple)/release/examples/bench" \
     --rattle rattle/bazel-bin/bench.calls
@@ -207,6 +207,29 @@ Tokenization took 5.1% to 6.3% less time than before. The whole pipeline
 improved on two CPUs and regressed on one. It took 0.9% to 5.2% longer
 than Rust. Separate two-program runs against Rust varied from 2.1%
 faster to 6.6% slower on the shared host.
+
+### Choosing call coverage with block counts
+
+When `COUNTER_TREE` is set, training defaults to 98% call coverage.
+`COVERAGE` overrides either default. The 98% profile selected 194 pairs
+and grew the checked benchmark from 552,136 bytes at 97% to 560,248 bytes.
+
+On the same 655 files, each pinned CPU ran eight rounds with four builds,
+each in every position twice. The fourth build omitted an inlining hint
+for `primary_raw`. The table gives median end-to-end times in milliseconds
+using the best of seven repetitions in each round.
+
+| CPU | Rust PGO | Rattle 97% | Rattle 98% |
+| ---: | ---: | ---: | ---: |
+| 2 | 78.166 | 79.786 | 78.872 |
+| 4 | 77.815 | 80.292 | 78.944 |
+| 5 | 77.355 | 79.766 | 78.896 |
+
+The 98% build also beat 99% and 100% on all three CPUs in a separate,
+noisier comparison. Six alternating rounds against Rust alone put it
+between 0.3% faster and 3.6% slower end to end. Parsing still took
+4.7% to 8.0% longer. The 98% binaries matched Rust on 141 token cases,
+2,765 tree cases and 1,870 standard library files.
 
 ## Verification
 

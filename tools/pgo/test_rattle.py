@@ -1,8 +1,30 @@
+import os
+import subprocess
 import unittest
 from collections import Counter
 from pathlib import Path
 
 import rattle
+
+
+class Training(unittest.TestCase):
+    def test_coverage(self):
+        project = Path(__file__).resolve().parents[2] / "rattle"
+        inherited = {"COVERAGE", "MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES"}
+        env = {k: v for k, v in os.environ.items() if k not in inherited}
+        for tree, args, expected in [
+            ("", [], 70),
+            ("/counter", [], 98),
+            ("/counter", ["COVERAGE=95"], 95),
+            ("", ["COVERAGE=80"], 80),
+        ]:
+            with self.subTest(tree=tree, args=args):
+                commands = subprocess.check_output(
+                    ["make", "-n", "-C", project, "train", f"COUNTER_TREE={tree}", *args],
+                    text=True, env=env,
+                )
+                self.assertIn(f'--coverage "{expected}"', commands)
+                self.assertEqual("rattle_blocks.py" in commands, bool(tree))
 
 
 class CallProfile(unittest.TestCase):
