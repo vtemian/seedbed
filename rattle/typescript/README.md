@@ -95,6 +95,8 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
+The last full verified run below is at `3847698a`.
+
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
 | Fixtures and generated cases | 5,591 | 4,332 | 9,923/9,923 | 9,923/9,923 |
@@ -303,6 +305,10 @@ The 402 modifier and fallback tests compare declaration prefixes,
 including sequences with line breaks and comments. A local smoke
 build at `937ef88a` disagreed on 242. Another 150 cases compare
 reserved modifier starts in lists, required bodies and switch clauses.
+The 128 type declaration cases exercise decorated, ambient and default
+exports with line breaks, reserved names, private names, missing names,
+generic parameters and incomplete bodies. A local smoke build at
+`3847698a` disagreed on 66.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -415,6 +421,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Type declarations](specs/Methods.antt) | After the keyword, EOF reports a missing name at the keyword end. Otherwise an alias rejects a line break before the name. Both forms require a contextual identifier and generic parameters when present. An alias consumes equals, a value and a terminator. An interface requires heritage and a type body, including their recursive expression and block obligations. Only successful parses append the declaration with the original mark. Type expression semantics and the caller’s modifier choice are incomplete |
 | [Alias values](specs/Types.antt) | At the start of an alias value, `intrinsic` emits one keyword token unless followed by a dot. All other cases require a type entry derivation. Ordinary base types beginning with `intrinsic` must produce a type reference on success |
 | [Type entry](specs/Types.antt) | Type arguments, assertions and casts require the child to enter with async and generator flags cleared and return with the original flags. Depth exhaustion produces 2321 unless a lexical issue takes priority. With depth available, `new`, `abstract new` and the function-type prediction select constructor, function or ordinary type parsing. Successful roots agree with that selection. Failures inside each selected body remain partial |
 | [Predicates](proofs/Arguments.antt) | A return predicate starts with an identifier allowed by the current context and a same-line `is`. Otherwise the parser enters an ordinary type. At a primary type starting with `asserts`, same-line lookahead selects an assertion or a reference. An assertion emits its subject as an identifier or a this type and accepts an optional `is` clause. The derivations require the type entry rule for child types, propagate their errors and distinguish invalid subjects. Callers still have to supply the right context |
@@ -560,7 +567,8 @@ branches of the alias value proof. Permitting reserved words after
 `type` or `interface` broke the declaration prediction proof. Consuming
 the next token after a standalone `declare` broke its expression proof.
 Ending declaration prediction immediately at `static` broke the proof of
-the modifier step.
+the modifier step. Reporting 1003 instead of 1142 after a line break
+in an alias head broke the diagnostic equality in the declaration proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs

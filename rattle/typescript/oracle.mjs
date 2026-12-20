@@ -603,6 +603,21 @@ function generatedFixtures(test) {
         example('required-modifier-operand-' + i + '-' + j, 'if (ok) ' + mod + ' ' + operator + ' x;', 0)
       }
     }
+    for (const [prefix, keyword] of [['declare ', 'type'], ['@d ', 'type'], ['@d ', 'interface'], ['export default ', 'interface']]) {
+      const alias = keyword === 'type'
+      const head = prefix + keyword
+      const suffix = alias ? ' = intrinsic;' : ' extends Parent<T> { get value(): T }'
+      for (const [i, name] of ['X', 'type', 'await', 'yield', 'string', 'X<T = U>', 'default', '#x', 'if', 'this', '', '42'].entries()) {
+        for (const space of [' ', ' /*\n*/ ']) {
+          const expected = i >= 6 || (alias && space.length > 1)
+          example(`type-head-${head.trim().replaceAll(' ', '-')}-${i}-${space.length}`,
+            head + space + name + suffix, Number(expected))
+        }
+      }
+      for (const [i, tail] of ['', '  ', '\n', ' X<T,', ' X<T>', ' X = ;', ' X extends Y {', ' X = A B'].entries()) {
+        example(`type-tail-${head.trim().replaceAll(' ', '-')}-${i}`, head + tail, 1)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

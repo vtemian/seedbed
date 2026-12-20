@@ -792,3 +792,30 @@ ObjectType m a b r = a.token.kind ≡ 19 →
     (predict.Mapped a true × Mapped m a b r) ⊎
     (predict.Mapped a false × (x : Parser) × TypeBody a x r ×
         b ≡ elim r [ | Ok _ ↦ close m 188 x | Err _ ↦ x ])
+
+pub heritage-result : {a b : Parser} {r s : Step} →
+    Heritage atoms.complete a b r → r ≡ s → Heritage atoms.complete a b s
+heritage-result d h = rw (← h) d
+
+pub type-body-result : {a b : Parser} {r s : Step} → TypeBody a b r → r ≡ s → TypeBody a b s
+type-body-result d h = rw (← h) d
+
+abbrev pub TypeDeclarationCalls : {m : Mark} {a b : Parser} {r : Step} → methods.TypeDeclaration m a b r → Calls
+TypeDeclarationCalls (methods.missing-type-name _ _ _ _) = empty
+TypeDeclarationCalls (methods.alias-line _ _ _ _ _) = empty
+TypeDeclarationCalls (methods.bad-type-name _) = empty
+TypeDeclarationCalls (methods.bad-type-parameters _ _) = empty
+TypeDeclarationCalls (methods.alias-equals _ _ _) = empty
+TypeDeclarationCalls (methods.alias-value _ _ _ _) = empty
+TypeDeclarationCalls (methods.alias-declaration _ _ _ _ _ _) = empty
+TypeDeclarationCalls (methods.interface-bases _ _ parents) = HeritageCalls parents
+TypeDeclarationCalls (methods.interface-declaration _ _ parents body _) =
+    both (HeritageCalls parents) (TypeBodyCalls body)
+
+abbrev pub TypeDeclaration : Mark → Parser → Parser → Step → Type 0
+TypeDeclaration m a b r = (d : methods.TypeDeclaration m a b r) × Satisfied (TypeDeclarationCalls d)
+
+pub interface-bases : {m : Mark} {a p b : Parser} {e : Diagnostic} →
+    a.token.kind ≡ 120 → methods.TypeHead a p → Heritage atoms.complete p b (Err e) →
+    TypeDeclaration m a b (Err e)
+interface-bases h header d = (methods.interface-bases h header d.0, d.1)

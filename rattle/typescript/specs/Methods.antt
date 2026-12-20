@@ -4,8 +4,8 @@ from Rattle.seedbed_typescript.specs.Statements use Derive, block
 from Rattle.seedbed_typescript.specs.Signatures use context, restore, Header, Generics, Parameters, Modifiers, Modified, PropertyName, Initializer, Index
 from RattleGenerated.Prelude use Bool, ℕ, cond, eqb, ◌||◌, ◌<◌, ◌≤◌, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.specs.Prediction use Nth, ContextName, Bindable, Name
-from Rattle.seedbed_typescript.specs.Types use Annotation, Entry, MappedParameter, MappedModifier
-from Rattle.seedbed_typescript.specs.Atoms use Body
+from Rattle.seedbed_typescript.specs.Types use Annotation, Entry, MappedParameter, MappedModifier, AliasType
+from Rattle.seedbed_typescript.specs.Atoms use Body, Heritage, complete
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Names as names
@@ -294,3 +294,32 @@ pub data Mapped (m : Mark) (a : Parser) : Parser → Step → Type 0 where
     mapped-members : {z p q x b : Parser} {r : Step} → MappedValue a z → Annotation false z p (Ok tt) →
         Semicolon p q (Ok tt) → Members q x r →
         b ≡ elim r [ | Ok _ ↦ close m 201 x | Err _ ↦ x ] → Mapped m a b r
+
+abbrev pub TypeName : Parser → Parser → Step → Type 0
+TypeName a b r =
+    (p : Parser) × Skip a p × ¬ (p.token.kind ≡ 1) ×
+    (a.token.kind ≡ 156 → p.line ≡ false) × predict.ContextIdentifier p b r
+
+abbrev pub TypeHead : Parser → Parser → Type 0
+TypeHead a x = (p : Parser) × TypeName a p (Ok tt) × Generics p x (Ok tt)
+
+pub data TypeDeclaration (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    missing-type-name : {b : Parser} {e : Diagnostic} → Skip a b → b.token.kind ≡ 1 →
+        e.code ≡ 1003 → e.offset ≡ b.end → TypeDeclaration m a b (Err e)
+    alias-line : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → Skip a b →
+        ¬ (b.token.kind ≡ 1) → b.line ≡ true → e ≡ issue b.token 1142 → TypeDeclaration m a b (Err e)
+    bad-type-name : {b : Parser} {e : Diagnostic} → TypeName a b (Err e) → TypeDeclaration m a b (Err e)
+    bad-type-parameters : {p b : Parser} {e : Diagnostic} → TypeName a p (Ok tt) →
+        Generics p b (Err e) → TypeDeclaration m a b (Err e)
+    alias-equals : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → TypeHead a p →
+        Expect 64 p b (Err e) → TypeDeclaration m a b (Err e)
+    alias-value : {p q b : Parser} {e : Diagnostic} → a.token.kind ≡ 156 → TypeHead a p →
+        Expect 64 p q (Ok tt) → AliasType q b (Err e) → TypeDeclaration m a b (Err e)
+    alias-declaration : {p q x y b : Parser} {r : Step} → a.token.kind ≡ 156 → TypeHead a p →
+        Expect 64 p q (Ok tt) → AliasType q x (Ok tt) → Semicolon x y r →
+        b ≡ elim r [ | Ok _ ↦ close m 266 y | Err _ ↦ y ] → TypeDeclaration m a b r
+    interface-bases : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 120 → TypeHead a p →
+        Heritage p complete b (Err e) → TypeDeclaration m a b (Err e)
+    interface-declaration : {p q x b : Parser} {r : Step} → a.token.kind ≡ 120 → TypeHead a p →
+        Heritage p complete q (Ok tt) → TypeBody q x r →
+        b ≡ elim r [ | Ok _ ↦ close m 265 x | Err _ ↦ x ] → TypeDeclaration m a b r

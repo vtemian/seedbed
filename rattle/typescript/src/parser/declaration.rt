@@ -97,6 +97,8 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
 
 #[total]
 fn type_declaration(p: &mut Parser, mark: Mark) -> Step
+    requires { (p.old.token.kind ≡ 120) ⊎ (p.old.token.kind ≡ 156) }
+    ensures derivation { links.TypeDeclaration mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (cond (eqb p.old.token.kind 156) 266 265) p.new }
@@ -104,21 +106,26 @@ fn type_declaration(p: &mut Parser, mark: Mark) -> Step
 {
     let alias = p.at(TYPE_KW);
     p.bump();
-    if !alias && !is_name(p.kind()) {
-        return Err(p.fail(1438));
+    if p.at(END_OF_FILE) {
+        return Err(Diagnostic { code: 1003, offset: p.end });
     }
-    p.ident()?;
+    if alias && p.line {
+        return Err(p.fail(1142));
+    }
+    context_identifier(p)?;
+    prove! { method.TypeName args.p.old p.old (Ok tt) };
     parse_type_parameters(p)?;
+    prove! { method.TypeHead args.p.old p.old };
     if alias {
         p.expect(EQUALS)?;
         alias_type(p)?;
         p.semi()?;
         p.finish(mark, TYPE_ALIAS_DECLARATION);
-    } else {
-        heritage(p)?;
-        parse_type_body(p)?;
-        p.finish(mark, INTERFACE_DECLARATION);
+        return Ok(());
     }
+    heritage(p)?;
+    parse_type_body(p)?;
+    p.finish(mark, INTERFACE_DECLARATION);
     Ok(())
 }
 

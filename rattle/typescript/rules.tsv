@@ -12,7 +12,7 @@ attributes	pending	-	JSX attribute and spread alternation, initializers
 children	pending	-	Text, nested elements, closing tags and mismatch errors
 parse_jsx	pending	-	Fragments, tags, type arguments and self-closing forms
 parse_declaration	pending	-	Modifiers, decorators and declaration dispatch
-type_declaration	pending	-	Type aliases and interfaces, parameters, heritage and bodies
+type_declaration	composition	derivation=Links.TypeDeclaration	Child type semantics, generic constraints and selection after modifiers
 enumeration	composition	derivation=Links.Enum	Declaration modifiers, nested declaration and type children, and lexical error priority
 module	composition	derivation=Links.Module	Declaration lookahead, competing lexical errors and nested declarations outside the linked dispatch
 decorator	composition	derivation=Signatures.Decorator	Primary bodies and generic decorator diagnostics
