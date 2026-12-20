@@ -777,6 +777,14 @@ there is room to append the node with ID 4,294,967,295. When the old
 length no longer fits in a 32-bit ID, the result is `TooLarge` and
 every field of the tree stays unchanged.
 
+`linked/Items.antt` and `linked/Copies.antt` prove the shared loop that
+copies node IDs, optional node IDs, identifiers and comparison operators.
+Each extracted loop satisfies the same equation. The proof follows the
+slice read, vector append and index increment for every item. The final
+length also has to fit in 32 bits. Starting from a representable length
+`n`, overflow leaves the first `2^32 - n` items appended, even when the
+last append succeeded and the final length check failed.
+
 `linked/Actions.antt` combines the range and insertion proofs at
 the calls made by `add_node`. Its conclusion relates both the
 returned ID or error and the entire parser state. The proof of
