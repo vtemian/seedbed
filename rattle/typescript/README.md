@@ -363,6 +363,12 @@ these cases. They matched after the minus correction at `9d8c3eb2`.
 The 104 rescanning cases cover star and question-mark types next to
 initializers and delimiters. A smoke build at `5ef8e9f7` rejected 12
 valid annotations because the scanner had combined the star and equals.
+A further 150 JSDoc function cases vary predicates, receiver names,
+rest and optional wrappers and the first token of a parameter. The 109
+module namepath cases cover comments, line ends, horizontal spaces,
+Unicode and punctuation. Smoke builds before the respective changes
+disagreed on 84 parameter cases at `695ec848` and 60 namepaths at
+`a90c5e9c`.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -476,6 +482,8 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [JSDoc parameter types](specs/Types.antt) | The parameter gate admits a type start or one of six additional tokens. For a value parameter, the optional rest token precedes a type or predicate. Successful parsing wraps a variadic value before an optional value. Both use the same starting mark |
+| [Namepath boundaries](specs/Tokens.antt) | From the end of the first ordinary token after `module`, a raw path extends to the first comma, right brace, space, tab, vertical tab, form feed or end of input. The prefix contains no earlier stop byte |
 | [Rescanned types](specs/Types.antt) | A combined `*=` emits the star node ending at the next byte and leaves the equals sign for the next scan. A single or doubled question mark restarts lookahead one byte after its start. Six delimiter kinds select the unknown type. Other followers require a type entry, with a nullable wrapper on success |
 | [Literal types](specs/Types.antt) | A literal leaf is wrapped by a LiteralType. After a minus, the next token must be a number or bigint. The parser wraps that leaf in a PrefixUnaryExpression before closing the type, using the minus as the start of both nodes. Otherwise it restores the whole parser and reports 1110 at the minus, subject to scanner errors |
 | [Parenthesized and receiver types](specs/Types.antt) | A parenthesized type needs a type entry and a closing parenthesis before its wrapper. A `this` type emits one leaf. Only a same-line `is` consumes a child type and wraps the result as a predicate. A failed child or delimiter retains its state and diagnostic |

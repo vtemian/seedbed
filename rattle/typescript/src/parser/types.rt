@@ -4,6 +4,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
+ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
@@ -789,6 +790,17 @@ fn parse_doc_value(p: &mut Parser) -> Step
 }
 
 #[total]
+fn doc_path_end(s: &[u8], start: usize) -> usize
+    ensures { stream.PathEnd s.now start result }
+{
+    let mut i = start;
+    while i < s.len() && !matches!(s[i], 9 | 11 | 12 | 32 | 44 | 125) {
+        i += 1;
+    }
+    i
+}
+
+#[total]
 fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
     ensures form { result ≡ Ok tt → forms.Root mark 318 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -808,10 +820,14 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
         }
         if p.at(MODULE_KW) {
             let ty = p.mark();
-            while !matches!(p.kind(), COMMA | CLOSE_BRACE | END_OF_FILE) {
-                let before = p.token.start;
+            p.bump();
+            if !matches!(p.kind(), COMMA | CLOSE_BRACE | END_OF_FILE) {
+                let end = doc_path_end(p.source, p.token.end);
+                p.token.end = end;
                 p.bump();
-                p.progress(before)?;
+                if end < p.source.len() && !matches!(p.source[end], 44 | 125) {
+                    return Err(Diagnostic { code: 1005, offset: end });
+                }
             }
             p.finish(ty, JSDOC_NAMEPATH_TYPE);
         } else {

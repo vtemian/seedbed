@@ -27,8 +27,9 @@ from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space
 from native.List use get_or
 from RattleGenerated.Prelude use true, false, ◌⊎◌
 from Rattle.seedbed_typescript.specs.Lexeme use Body, Trail, Leading
-from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix, Back
+from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix, PathPrefix, Back
 from Rattle.seedbed_typescript.crate.given use lexer-marker-given, lexer-conflict-given
+from Rattle.seedbed_typescript.crate.given use parser-types-doc_path_end-given
 from Rattle.seedbed_typescript.crate.given use parser-context-suffix-given, parser-context-attribute_end-given
 from Rattle.seedbed_typescript.crate.given use parser-previous_character-given, parser-append_nodes-given, parser-file-given, parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
 from Rattle.seedbed_typescript.crate.given use
@@ -176,6 +177,12 @@ parser-impl-Parser-a-nth = record {
 abbrev pub parser-context-suffix {𝓁} : parser-context-suffix-given {𝓁, _}
 parser-context-suffix = record {
   loop-i = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ length now.s.now);
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-types-doc_path_end {𝓁} : parser-types-doc_path_end-given {𝓁, _}
+parser-types-doc_path_end = record {
+  loop-i = λ now. PathPrefix now.s.now now.args.start now.i;
   loop-i-measure = λ now. length now.s - now.i;
 }
 

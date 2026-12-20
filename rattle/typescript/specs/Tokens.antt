@@ -68,3 +68,18 @@ Back s end i = i < end × ((j : ℕ) → i < j → j < end → Continuation s j)
 abbrev pub Previous : List ℕ → ℕ → ℕ → Type 0
 Previous s end i =
     (end ≡ 0 × i ≡ 0) ⊎ (Back s end i × (0 < i → ¬ (Continuation s i)))
+
+abbrev pub Horizontal : ℕ → Type 0
+Horizontal b = (b ≡ 9) ⊎ (b ≡ 11) ⊎ (b ≡ 12) ⊎ (b ≡ 32)
+
+abbrev pub PathStop : ℕ → Type 0
+PathStop b = (b ≡ 44) ⊎ (b ≡ 125) ⊎ Horizontal b
+
+abbrev pub PathPrefix : List ℕ → ℕ → ℕ → Type 0
+PathPrefix s start stop =
+    start ≤ stop × (start < stop → stop ≤ length s) ×
+    ((j : ℕ) → start ≤ j → j < stop → ¬ (PathStop (get_or s j 0)))
+
+abbrev pub PathEnd : List ℕ → ℕ → ℕ → Type 0
+PathEnd s start stop =
+    PathPrefix s start stop × (stop < length s → PathStop (get_or s stop 0))

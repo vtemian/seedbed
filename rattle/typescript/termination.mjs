@@ -22,7 +22,6 @@ const loopNames = {
   parse_attribute_list: ['more'],
   parse_binary: ['op'],
   parse_chain: ['constructor'],
-  parse_jsdoc_function: ['p', 'p-then-at'],
   heritage: ['p', 'separated']
 }
 const output = [

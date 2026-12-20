@@ -861,6 +861,19 @@ function generatedFixtures(test) {
         example('bad-doc-parameter-' + i + '-' + j, 'type J = function(' + start + body + ');', 1)
       }
     }
+    const paths = ['module', 'module:', 'module :x', 'module:#', 'module:x//y', 'module:x=', 'module:x\n',
+      'module:x\r\n', 'module:😀', 'module:pkg/path~X.y', 'module:}x', 'module:X(0)', 'module:x/*block*/',
+      'module:x /*c*/', 'module: x', 'module:x ', 'module:x\t', 'module:x\v', 'module:x\f', 'module:x\n ',
+      'module "file name"', 'module:=ZZ', 'module x', 'module:abc=123', 'module: a,b', 'module:A#@T']
+    for (const [i, body] of paths.entries()) {
+      for (const [j, start] of ['', 'A, ', 'this:', 'new: '].entries()) {
+        example('doc-path-' + i + '-' + j, 'type J = function(' + start + body + ',T);',
+          Number(i === 10 || i >= 13 && i < 20 || i === 24))
+      }
+    }
+    for (const [i, tail] of ['module:x);', 'module:x', 'module:x}', 'module:x=', 'module:x//y);'].entries()) {
+      example('doc-path-end-' + i, 'type J = function(' + tail, 1)
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
