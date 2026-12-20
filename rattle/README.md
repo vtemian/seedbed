@@ -263,6 +263,15 @@ leading-zero check accepts only zeros and underscores. The number
 boundary proof distinguishes the whole words `and`, `else`, `for`, `not`
 and `or` from the prefixes `if`, `in` and `is`.
 
+The string prefix scan stops at the first unrecognized or repeated
+letter, ignoring case. `specs/Strings.antt` defines the flag mask and the
+accepted ordinary, byte, formatted and template prefixes. At a valid
+opening quote, the ordinary string scanner terminates without a panic
+and success ends just after the matching one or three closing quotes.
+`character_end` consumes CRLF together. For a non-ASCII byte it rejects
+byte literals and uses the canonical UTF-8 decoder in text literals.
+A final backslash reports the opening quote.
+
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
 ASCII digits and requires a nonzero digit. A number made of digits and

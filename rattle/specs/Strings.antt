@@ -1,0 +1,59 @@
+from Prim.Native.Nat use bit_and, bit_or, suc, zero
+from Rattle.seedbed_python.types use
+    error-LexError as LexError, UnexpectedByte, lexer-string-Literal as Literal, Text, Bytes,
+    lexer-interpolated_string-Interpolation as Interpolation, Format, Template
+from Rattle.seedbed_python.specs.Utf8 use Decodes
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, cond, eqb, false, length, ℕ,
+    ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_or
+
+abbrev pub letter : ℕ → ℕ
+letter b = cond (eqb b 66 || eqb b 98) 1
+    (cond (eqb b 82 || eqb b 114) 2
+      (cond (eqb b 85 || eqb b 117) 4
+        (cond (eqb b 70 || eqb b 102) 8 (cond (eqb b 84 || eqb b 116) 16 0))))
+
+unfoldable pub mask : List ℕ → ℕ → ℕ → ℕ
+mask s start zero = 0
+mask s start (suc n) = bit_or (mask s start n) (letter (get_or s (start + n) 0))
+
+abbrev pub Fresh : List ℕ → ℕ → ℕ → Type 0
+Fresh s start i =
+    let b = letter (get_or s i 0) in
+    0 < b × (bit_and (mask s start (i - start)) b ≡ 0)
+
+abbrev pub Prefix : List ℕ → ℕ → ℕ → ℕ → Type 0
+Prefix s start stop flags =
+    start ≤ stop × (start ≤ length s → stop ≤ length s) × (flags ≡ mask s start (stop - start)) ×
+    ((i : ℕ) → start ≤ i → i < stop → Fresh s start i)
+
+abbrev pub literal : ℕ → Option Literal
+literal p = cond (eqb p 0 || eqb p 2 || eqb p 4) (Some Text)
+    (cond (eqb p 1 || eqb p 3) (Some Bytes) None)
+
+abbrev pub interpolation : ℕ → Option (Interpolation × Bool)
+interpolation p = cond (eqb p 8 || eqb p 10) (Some (Format, eqb p 10))
+    (cond (eqb p 16 || eqb p 18) (Some (Template, eqb p 18)) None)
+
+abbrev pub Character : List ℕ → ℕ → Literal → Result ℕ LexError → Type 0
+Character s pos kind res =
+    let b = get_or s pos 0 in
+    let pair = eqb b 13 && eqb (get_or s (pos + 1) 0) 10 in
+    let bad = res ≡ Err (UnexpectedByte pos) in
+    (b < 128 → res ≡ Ok (pos + cond pair 2 1)) ×
+    (128 ≤ b → elim kind [
+      | Bytes ↦ bad
+      | Text ↦ (Decodes s pos None × bad) ⊎
+          ((p : ℕ × ℕ) × Decodes s pos (Some p) × (res ≡ Ok (pos + p.1)))
+    ])
+
+abbrev pub Closing : List ℕ → ℕ → ℕ → ℕ → Type 0
+Closing s q w stop =
+    q + w + w ≤ stop × (0 < get_or s q 0 → stop ≤ length s) ×
+    ((i : ℕ) → stop - w ≤ i → i < stop → get_or s i 0 ≡ get_or s q 0)
+
+abbrev pub width : List ℕ → ℕ → ℕ
+width s q =
+    let quote = get_or s q 0 in
+    cond (eqb (get_or s (q + 1) 0) quote && eqb (get_or s (q + 2) 0) quote) 3 1

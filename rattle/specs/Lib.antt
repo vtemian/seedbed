@@ -10,6 +10,7 @@ pub mod Numbers
 pub mod ParserInput
 pub mod SourceText
 pub mod Statements
+pub mod Strings
 pub mod Utf8
 
 pub from Rattle.seedbed_python.specs.ParserInput use Completed

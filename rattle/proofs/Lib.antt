@@ -9,6 +9,7 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
 from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.crate.needs use
+    lexer-string-scan_prefix-loop-pos-init-goal, lexer-string-scan_prefix-loop-pos-preserved-goal,
     lexer-keywords-keyword-returns-then-not-matches-clause-classification-goal,
     lexer-keywords-keyword-returns-clause-classification-goal,
     lexer-keywords-word_is-returns-then-source-word-goal, lexer-keywords-word_is-returns-goal,
@@ -38,6 +39,7 @@ from Rattle.seedbed_python.crate.proofs.Lines use blanks_error, blanks_next, bla
 from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
+from Rattle.seedbed_python.specs.Strings use mask
 from Rattle.seedbed_python.specs.IntDigits use count
 from Rattle.seedbed_python.specs.Keywords use matches_iff, dispatch, outside
 from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty
@@ -141,6 +143,14 @@ check-scan_digits-loop-pos-init known = grind
 pub check-scan_digits-loop-pos-preserved {𝓁} : check-scan_digits-loop-pos-preserved-goal {𝓁}
 unfolding count
 check-scan_digits-loop-pos-preserved known = grind
+
+pub lexer-string-scan_prefix-loop-pos-init {𝓁} : lexer-string-scan_prefix-loop-pos-init-goal {𝓁}
+unfolding mask
+lexer-string-scan_prefix-loop-pos-init known = grind
+
+pub lexer-string-scan_prefix-loop-pos-preserved {𝓁} : lexer-string-scan_prefix-loop-pos-preserved-goal {𝓁}
+unfolding mask
+lexer-string-scan_prefix-loop-pos-preserved known = grind with_elements
 
 pub lexer-cursor-scan_blanks-loop-pos-preserved {𝓁} : lexer-cursor-scan_blanks-loop-pos-preserved-goal {𝓁}
 lexer-cursor-scan_blanks-loop-pos-preserved known =

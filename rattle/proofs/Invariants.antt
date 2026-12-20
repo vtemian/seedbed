@@ -19,6 +19,7 @@ from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, R
 from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
+from Rattle.seedbed_python.specs.Strings use Prefix as StringPrefix
 from Rattle.seedbed_python.specs.ParserInput use SamePrefix, filtered, loopIdx
 from Rattle.seedbed_python.specs use BlockPrefix, Dedents, Preserves
 from native.List use length, take
@@ -279,6 +280,24 @@ lexer-number-starts_with = record {
   loop-index = λ now. now.index ≤ length now.word.now ×
       SamePrefix now.source.now now.args.pos now.word.now now.index;
   loop-index-measure = λ now. length now.word - now.index;
+}
+
+abbrev pub lexer-string-scan_prefix {𝓁} : parser_frames.lexer-string-scan_prefix-given {𝓁, _}
+lexer-string-scan_prefix = record {
+  loop-pos = λ now. StringPrefix now.source.now now.args.start now.pos now.seen;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-string-scan_single {𝓁} : parser_frames.lexer-string-scan_single-given {𝓁, _}
+lexer-string-scan_single = record {
+  loop-pos = λ now. now.args.quote_at + 1 ≤ now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-string-scan_triple {𝓁} : parser_frames.lexer-string-scan_triple-given {𝓁, _}
+lexer-string-scan_triple = record {
+  loop-pos = λ now. now.args.quote_at + 3 ≤ now.pos;
+  loop-pos-measure = λ now. length now.source - now.pos;
 }
 
 abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}
