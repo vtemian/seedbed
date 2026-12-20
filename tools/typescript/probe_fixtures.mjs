@@ -82,16 +82,22 @@ const checkRow = (path, expected) =>
 const pass = checkRow(checkPaths[0], 'pass')
 const fail = checkRow(checkPaths[1], '15:16')
 const checks = 'path\tmode\talternative\tcheck\texpected\n' + fail + pass
-const cases = (text, only) => checkCases(text, examples, active, only)
+const id = 'duplicate_jsx_attribute.repeated_name'
+const checkModes = new Map([[id, ['tsx']]])
+const cases = (text, only, modes = checkModes) => checkCases(text, examples, active, only, modes)
 assert.deepEqual(cases(checks, 'jsx').map(x => x.path), checkPaths)
 assert.deepEqual(cases(checks, key).map(x => x.expected), ['pass', '15:16'])
 assert.deepEqual(cases(checks, `${key}__2`), [{ path: checkPaths[1], mode: 'tsx',
   alternative: 'jsx_attribute.expression', check: 'duplicateJsxAttribute', expected: '15:16',
   bytes: examples.get(checkPaths[1]) }])
 assert.throws(() => cases(checks, 'missing'))
-assert.throws(() => checkCases(checks, examples, alternatives))
+assert.throws(() => cases(checks, '', new Map()))
+assert.throws(() => cases(checks, '', new Map([[id, ['ts']]])))
+assert.throws(() => cases(checks, key, new Map([[id, ['ts', 'tsx']]])), /Missing pair/)
+assert.throws(() => cases(checks, key, new Map(checkModes).set('other.check', ['tsx'])), /Missing pair/)
+assert.throws(() => checkCases(checks, examples, alternatives, '', checkModes))
 const renamed = new Map([...examples].map(([path, bytes]) => [path.replace(key, 'jsx/other'), bytes]))
-assert.throws(() => checkCases(checks.replaceAll(key, 'jsx/other'), renamed, active))
+assert.throws(() => checkCases(checks.replaceAll(key, 'jsx/other'), renamed, active, '', checkModes))
 assert.throws(() => cases(checks + pass))
 assert.throws(() => cases(checks.replace(fail, '')))
 assert.throws(() => cases(checks.slice(0, -1)))

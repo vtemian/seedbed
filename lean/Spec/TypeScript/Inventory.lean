@@ -10,6 +10,7 @@ inductive Rule where
   | shift | multiplicative | left_hand_side | primary_expression
   | jsx_self_closing_element | jsx_attribute | type_assertion
   | type_parameter | type_parameters | parameter_list | concise_body
+  | duplicate_jsx_attribute
   deriving DecidableEq
 
 inductive Modes where
@@ -49,6 +50,7 @@ def Rule.alts : Rule → List Entry
   | .type_parameters => group 44 .both ["list"]
   | .parameter_list => group 39 .both ["parameters"]
   | .concise_body => group 33 .both ["expression", "block"]
+  | .duplicate_jsx_attribute => group 70 .tsx ["repeated_name"]
 
 theorem Rule.valid (r : Rule) :
     r.alts.isEmpty = false ∧ (r.alts.map Entry.label).Nodup := by

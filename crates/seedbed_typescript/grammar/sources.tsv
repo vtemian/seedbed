@@ -39,3 +39,4 @@ ts_type_parameter_list	parser.ts#parseTypeParameters	ts,tsx	44	type_parameters.l
 ts_formal_parameters	parser.ts#parseParametersWorker	ts,tsx	39	parameter_list.parameters
 ts_arrow_expression_body	parser.ts#parseArrowFunctionExpressionBody	ts,tsx	33	concise_body.expression
 ts_arrow_block_body	parser.ts#parseArrowFunctionExpressionBody	ts,tsx	33	concise_body.block
+tsx_duplicate_attribute	checker.ts#checkGrammarJsxElement	tsx	70	duplicate_jsx_attribute.repeated_name

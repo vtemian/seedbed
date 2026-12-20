@@ -1,3 +1,4 @@
 concise_body.block
+duplicate_jsx_attribute.repeated_name
 type_assertion.angle
 type_parameter.constrained

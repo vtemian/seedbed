@@ -38,10 +38,28 @@ def duplicateAttributes (src : Source) (prior : List Node) : List Node → Optio
   | attr :: rest =>
     earlier (duplicateAt src prior attr) (duplicateAttributes src (prior ++ [attr]) rest)
 
-def checkNode (src : Source) (n : Node) : Option Nat :=
+def duplicateJsxAttribute (src : Source) (n : Node) : Option Nat :=
   match n.kind with
   | .jsxAttributes attrs => duplicateAttributes src [] attrs.values
   | _ => none
+
+structure NodeCheck where
+  rule : Rule
+  alternative : Alternative rule
+  run : Source → Node → Option Nat
+
+def nodeChecks : List NodeCheck :=
+  [⟨.duplicate_jsx_attribute, ⟨"repeated_name", by decide⟩, duplicateJsxAttribute⟩]
+
+theorem nodeChecks_unique :
+    (nodeChecks.map fun c => (c.rule, c.alternative.val)).Nodup := by decide +kernel
+
+def checkNode (src : Source) (n : Node) : Option Nat :=
+  nodeChecks.foldr (fun c result => earlier (c.run src n) result) none
+
+theorem checkNode_eq (src : Source) (n : Node) :
+    checkNode src n = duplicateJsxAttribute src n :=
+  earlier_none _
 
 def checkNodes (src : Source) (nodes : List Node) : Option Nat :=
   nodes.foldr (fun n result => earlier (checkNode src n) result) none

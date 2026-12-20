@@ -141,10 +141,10 @@ export function treeFixtures(only) {
 }
 
 const checks = new Map([
-  ['duplicateJsxAttribute', ['duplicate_jsx_attribute', 'jsx_attribute.expression', 'tsx']],
+  ['duplicateJsxAttribute', { id: 'duplicate_jsx_attribute.repeated_name', mark: 'jsx_attribute.expression' }],
 ])
 
-export function checkCases(table, sources, alternatives, only = '') {
+export function checkCases(table, sources, alternatives, only = '', checkModes = inventory('check')) {
   const lines = table.split('\n')
   assert.equal(lines.shift(), 'path\tmode\talternative\tcheck\texpected')
   assert.equal(lines.pop(), '', 'Missing final newline in cases.tsv')
@@ -160,18 +160,24 @@ export function checkCases(table, sources, alternatives, only = '') {
     const include = selected(path, only)
     assert.equal(mode, path.endsWith('.tsx') ? 'tsx' : 'ts', line)
     assert.ok(alternatives.get(alternative)?.includes(mode), line)
-    assert.deepEqual([fixture.exec(path)[2], alternative, mode], checks.get(check), line)
+    const entry = checks.get(check)
+    assert.ok(entry && checkModes.get(entry.id)?.includes(mode), line)
+    assert.equal(fixture.exec(path)[2], entry.id.split('.')[0], line)
+    assert.equal(alternative, entry.mark, line)
     if (expected !== 'pass') {
       const bounds = expected.split(':')
       assert.equal(bounds.length, 2, line)
       assert.ok(offset(bounds[0], bytes) < offset(bounds[1], bytes), line)
     }
-    outcomes.add(`${check}:${expected === 'pass' ? 'pass' : 'fail'}`)
+    outcomes.add(`${entry.id}:${mode}:${expected === 'pass' ? 'pass' : 'fail'}`)
     if (include) files.push({ path, mode, alternative, check, expected, bytes })
   }
   assert.equal(unseen.size, 0, `Unlisted check fixtures ${[...unseen].join(', ')}`)
-  for (const check of checks.keys()) {
-    assert.ok(outcomes.has(`${check}:pass`) && outcomes.has(`${check}:fail`), `Missing pair for ${check}`)
+  for (const [id, modes] of checkModes) {
+    for (const mode of modes) {
+      const key = `${id}:${mode}`
+      assert.ok(outcomes.has(`${key}:pass`) && outcomes.has(`${key}:fail`), `Missing pair for ${key}`)
+    }
   }
   assert.ok(files.length, `Empty check selection ${only}`)
   return files.sort((a, b) => a.path < b.path ? -1 : 1)

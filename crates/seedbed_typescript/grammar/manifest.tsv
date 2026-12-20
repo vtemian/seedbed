@@ -6,6 +6,7 @@ assignment_expression.conditional	ts,tsx	31	initial	conditional_expression
 concise_body.block	ts,tsx	33	pending	-
 concise_body.expression	ts,tsx	33	initial	assignment_expression
 conditional_expression.binary	ts,tsx	31	initial	shift
+duplicate_jsx_attribute.repeated_name	tsx	70	check	-
 expression.assignment	ts,tsx	31	initial	assignment_expression
 file.elements	ts,tsx	18	initial	many:statement
 jsx_attribute.expression	tsx	62	initial	jsxTag.identifier,jsxTag.kwNumber,jsxTag.kwConst,jsxTag.kwIf,jsxTag.equal,jsxTag.leftBrace,expression,normal.rightBrace
