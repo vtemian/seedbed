@@ -835,7 +835,7 @@ fn parse_member(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
-    if matches!(p.kind(), COLON | QUESTION) {
+    if matches!(p.kind(), COLON | QUESTION | SEMICOLON | COMMA | OPEN_BRACE) {
         return Err(p.fail(1131));
     }
     let mut kind = CALL_SIGNATURE;
@@ -849,7 +849,9 @@ fn parse_member(p: &mut Parser) -> Step
         }
         kind = method_kind(p, METHOD_SIGNATURE);
         parse_property_name(p)?;
-        p.take(QUESTION);
+        if kind == METHOD_SIGNATURE {
+            p.take(QUESTION);
+        }
         if kind == METHOD_SIGNATURE && !starts_signature(p.kind()) {
             if !p.line && is_name(p.kind()) {
                 return Err(Diagnostic {
@@ -867,6 +869,11 @@ fn parse_member(p: &mut Parser) -> Step
     parse_type_parameters(p)?;
     parse_parameters(p, false)?;
     parse_return_annotation(p)?;
+    if matches!(kind, GET_ACCESSOR | SET_ACCESSOR) && p.at(OPEN_BRACE) {
+        parse_block(p)?;
+        p.finish(mark, kind);
+        return Ok(());
+    }
     member_end(p, mark, kind)
 }
 

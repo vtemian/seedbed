@@ -319,6 +319,7 @@ fn accessor(k: usize, next: usize, default: usize) -> usize
 
 #[total]
 pub(super) fn method_kind(p: &mut Parser, default: usize) -> usize
+    ensures prediction { method.Accessor default p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
     ensures {
@@ -330,7 +331,8 @@ pub(super) fn method_kind(p: &mut Parser, default: usize) -> usize
     if !matches!(p.kind(), GET_KW | SET_KW) {
         return default;
     }
-    let kind = accessor(p.kind(), p.nth(1), default);
+    let next = p.nth(1);
+    let kind = accessor(p.kind(), next, default);
     if kind != default {
         p.bump();
     }
@@ -718,17 +720,21 @@ fn class_member(p: &mut Parser) -> Step
     if is_index_signature(p) {
         return parse_index_signature(p, mark);
     }
+    let method = method_kind(p, METHOD_DECLARATION);
+    if method != METHOD_DECLARATION {
+        parse_property_name(p)?;
+        return parse_method(p, mark, method, false, false, false);
+    }
     let generator = p.take(ASTERISK);
-    let kind = if p.at(CONSTRUCTOR_KW) && p.nth(1) == OPEN_PAREN {
+    let kind = if !generator && p.at(CONSTRUCTOR_KW) && p.nth(1) == OPEN_PAREN {
         p.bump();
         CONSTRUCTOR
     } else {
-        let method = method_kind(p, METHOD_DECLARATION);
         parse_property_name(p)?;
         p.take(QUESTION);
-        method
+        METHOD_DECLARATION
     };
-    if p.at(OPEN_PAREN) || p.at(LESS_THAN) {
+    if generator || p.at(OPEN_PAREN) || p.at(LESS_THAN) {
         parse_method(p, mark, kind, asynchronous, generator, false)?;
     } else {
         p.take(EXCLAMATION);

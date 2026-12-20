@@ -148,6 +148,27 @@ function generatedFixtures(test) {
         example('arguments-call-' + status + '-' + i, 'const f = b<' + type + '>();', status)
       })
     }
+    for (const [mode, base] of ['const o = { ', 'class C { ', 'interface I { ', 'type I = { '].entries()) {
+      for (const [word, args] of [['get', '()'], ['set', '(v: T)']]) {
+        const key = 'accessor-' + mode + '-' + word + '-'
+        const head = word + ' x'
+        const variants = [
+          [head + ';', 1], [head + ': T;', 1], [head + '?' + args, 1], [head + '!' + args, 1],
+          [head + args, 0], [head + '<T>' + args + ': T', 0], [head + args + ' {}', 0],
+          [head + args + ' {},', Number(mode !== 0)], [head + args + ',', Number(mode < 2)],
+          [word + ' [k]' + args + ': T', 0], [word + ' "x"' + args + ' {}', 0],
+          [word + ' 0' + args, 0], [word + '\nx' + args, 0], [word + ' [k]: T', 1],
+          [word + '()' + (mode < 2 ? ' {}' : ''), 0]
+        ]
+        if (mode < 2) {
+          variants.push(['*' + head + args + ' {}', 1])
+          variants.push(['async ' + head + args + ' { await; }', 0])
+        }
+        variants.forEach(([member, bad], i) => example(key + i, base + member + ' }', bad))
+      }
+    }
+    const generators = ['*constructor() {}', '*get() {}', '*set() {}', '*x?() {}', '*x;', '*x: T;', '*[k];']
+    generators.forEach((head, i) => example('generator-class-' + i, 'class C { ' + head + ' }', Number(i >= 4)))
     const methodHeads = ['m()', '*gen()', 'async m()', 'm<T>(): T', 'get x()', 'set x(v)', 'get x<T>(): T']
     const methodTails = [' {}', '\n{}', ';', '', '\n', ',', ';\n,', '\n,', ' = 0', ' #', ' 1__2', ' "bad']
     methodHeads.forEach((head, i) => {

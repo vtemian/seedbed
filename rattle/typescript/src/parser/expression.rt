@@ -655,13 +655,19 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
     let asynchronous = p.at(ASYNC_KW);
     parse_modifiers(p)?;
     let modified = p.nodes.len() != m.first;
-    let generator = p.take(ASTERISK);
     let method = method_kind(p, METHOD_DECLARATION);
+    if method != METHOD_DECLARATION {
+        parse_property_name(p)?;
+        parse_method(p, m, method, false, false, true)?;
+        p.no_in = outer;
+        return Ok(());
+    }
+    let generator = p.take(ASTERISK);
     let shorthand = context_name(p, p.kind());
     parse_property_name(p)?;
     p.take(QUESTION);
     p.take(EXCLAMATION);
-    if generator || method != METHOD_DECLARATION || matches!(p.kind(), OPEN_PAREN | LESS_THAN) {
+    if generator || matches!(p.kind(), OPEN_PAREN | LESS_THAN) {
         parse_method(p, m, method, asynchronous && modified, generator, true)?;
     } else if shorthand && !p.at(COLON) {
         if p.take(EQUALS) {

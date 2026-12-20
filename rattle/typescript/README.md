@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 2,136 | 2,168 | 4,304/4,304 | 4,304/4,304 |
+| Fixtures and generated cases | 2,214 | 2,225 | 4,439/4,439 | 4,439/4,439 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 2,563 | 2,777 | 5,340/5,340 | 5,340/5,340 |
+| Total | 2,641 | 2,834 | 5,475/5,475 | 5,475/5,475 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -201,7 +201,11 @@ recursive decorator path.
 
 The method ending tests compare 210 combinations of headers, braced
 bodies, separators, line breaks and malformed following tokens. The binary
-at `2035a6c2` disagreed on 89 of them.
+at `2035a6c2` disagreed on 89 of them. A further 128 vary getter and setter
+names, signatures, modifiers and bodies across object literals, classes,
+interfaces and type literals. The binary at `72cef1ef` disagreed on 38 of
+those. Seven class cases distinguish generator methods from properties,
+constructors and accessors.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -318,7 +322,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Variable declarations](proofs/Declarations.antt) | A private name fails with 18029 unless a lexical issue takes priority. Other targets require a binding derivation. A definite assignment marker can follow a simple name on the same line when the caller permits it. The rule then requires an annotation and initializer derivation, including the absent cases, before appending the declaration. Type and expression bodies still have partial contracts |
 | [Declaration lists](specs/Declarations.antt) | Callers prove that the first token can introduce the list. An initial `await` requires `using`. Before the first binding, `of` followed by a contextual identifier and a closing parenthesis omits the list. Otherwise a prefix of advancing comma steps precedes the final declaration or a terminator. Each element requires a variable derivation. A successful list restores the outer `in` flag. Errors distinguish reserved names, invalid starts, child failures and stalled iterations. Direct variable statements select ordinary mode and loop initializers select loop mode. Modified declaration callers still need a proof of that choice |
 | [Parameters](specs/Signatures.antt) | A `this` parameter cannot take modifiers, a question mark or an initializer. Other parameters parse an optional rest token, binding, optional question mark, annotation and default. Reserved and private names have distinct diagnostics. An equals sign requires an assignment operand. Decorator expressions, assignment operands and child types have weaker contracts |
-| [Signatures](specs/Signatures.antt) | With no colon, an annotation leaves the state unchanged. A colon requires an ordinary type or a return predicate or type, according to the caller. Method parsing supplies its async and generator flags to the parameter list and block, restores the outer flags for the return annotation and restores them again before finishing. An opening brace requires the block grammar. A function expression needs a block. Other methods allow a semicolon, explicit or implicit. A missing body or terminator gives 1005 for function expressions, object members and accessors, or 1144 for ordinary class methods, constructors and function declarations. A scanner error later within the next token cannot hide the earlier missing body. Generic parameters, parts of individual parameters and the caller's choice of flags remain open |
+| [Signatures](specs/Signatures.antt) | With no colon, an annotation leaves the state unchanged. A colon requires an ordinary type or a return predicate or type, according to the caller. Method parsing supplies its async and generator flags to the parameter list and block, restores the outer flags for the return annotation and restores them again before finishing. The accessor predictor checks the token after `get` or `set` against the property-name starts and consumes the keyword only for an accessor. An opening brace requires the block grammar. A function expression needs a block. Other methods allow a semicolon, explicit or implicit. A missing body or terminator gives 1005 for function expressions, object members and accessors, or 1144 for ordinary class methods, constructors and function declarations. A scanner error later within the next token cannot hide the earlier missing body. Generic parameters, parts of individual parameters and the caller's choice of flags remain open |
 | [Types](specs/Types.antt) | Successful type expressions, operands, tuple items, references, mapped types and signature members produce roots in the specified categories with their input marks. Entry to `parse_type` clears the async and generator flags for the child and restores them on both outcomes. The nonconditional mode excludes conditional roots. The proofs also cover absent annotations and type parameters and invalid type members starting with a colon or question mark |
 | [File](specs/File.antt) | Every raw result has an initial state, a finite sequence of advancing statement transitions, an EOF or error exit, and a report that prioritizes pending lexical errors. Every checked result arises from such a raw result and the structural check. Both successful and failing statements carry the properties above, including block, control, for, switch, try, jump, variable, labeled and expression statement derivations. The expression branch at file level and in nested blocks additionally requires a linked sequence and all its assignment proofs, including arrows whose bodies return to statement parsing. For variable heads the statement must exhibit a `const enum` lookahead, a negative variable prediction or a positive prediction followed by a list in ordinary mode. On success it must also consume a semicolon or permit insertion and append the statement node. Failure must arise from the list or the terminator. Declaration bodies and many errors remain open |
 | [Greater](specs/Greater.antt) and [Operators](specs/Operators.antt) | Longest right-angle operator and bounds, precedence, right operand threshold and restrictions on continuing with `in`, `as` or `satisfies` |
@@ -368,7 +372,8 @@ last state equality in the property proof to reach the case split limit.
 Requiring heritage mode for an ordinary left-hand side broke four
 proofs, for success and failure of both unary expressions and decorators.
 Starting an array hole at the next comma instead of the previous token
-end broke the omitted node proof.
+end broke the omitted node proof. Looking two tokens ahead after `get` or
+`set` instead of one failed the accessor prediction proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -432,8 +437,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.810 | 16.091 | 0.598 | 16.429 | 38.802 | 277.609 |
-| 2 | 8.800 | 16.102 | 0.602 | 16.395 | 39.475 | 297.506 |
+| 1 | 8.784 | 16.115 | 0.597 | 16.439 | 38.622 | 281.553 |
+| 2 | 8.812 | 16.189 | 0.594 | 16.408 | 39.205 | 305.078 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

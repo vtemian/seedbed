@@ -1,8 +1,17 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, issue, Semicolon, close
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Step, issue, Semicolon, close
 from Rattle.seedbed_typescript.specs.Statements use Derive, block
 from Rattle.seedbed_typescript.specs.Signatures use context, restore, Header, Generics, Parameters
 from RattleGenerated.Prelude use Bool, ℕ, cond, eqb, ◌||◌, ◌<◌, true, false, Ok, Err, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Prediction use Nth
+use Rattle.seedbed_typescript.specs.Names as names
+
+abbrev pub Accessor : ℕ → Parser → Parser → ℕ → Type 0
+Accessor default a b k =
+    let word = (a.token.kind ≡ 139) ⊎ (a.token.kind ≡ 153) in
+    (¬ word → k ≡ default) ×
+    (word → (n : ℕ) × Nth a 1 n × names.Accessor a.token.kind n default k) ×
+    (k ≡ default → b ≡ a) × (¬ (k ≡ default) → Skip a b)
 
 abbrev pub End : ℕ → Parser → Type 0
 End k x = ¬ (k ≡ 219) ×
