@@ -7,6 +7,8 @@ import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.File
 import Proofs.TypeScript.Parser.Look
 import Proofs.TypeScript.Parser.ParameterList
+import Proofs.TypeScript.Parser.Parse
+import Proofs.TypeScript.Parser.ParseCorrect
 import Proofs.TypeScript.Parser.PrimaryAtom
 import Proofs.TypeScript.Parser.PropertyName
 import Proofs.TypeScript.Parser.Statement
@@ -349,6 +351,27 @@ theorem coverage.run_file : ∀ (src : Slice U8) (s : parser.Parser) (depth : Us
       parser.NodePost (specSource src) s r out
         (Spec.TypeScript.Initial.parse (specSource src) (specMode s.mode) depth.val) ⦄ :=
   @parser.file.run_file_spec
+
+theorem coverage.parse : ∀ (src : Slice U8) (mode : token.Mode) (_ : U32.max < Usize.max),
+    parser.file.parse src mode ⦃ r => parser.file.ParsePost src mode r ⦄ :=
+  @parser.file.parse_spec
+
+theorem coverage.trace_rebuilds_source : ∀ (src : Slice U8) (mode : token.Mode)
+    (_ : U32.max < Usize.max) (t : tree.Tree) (_ : parser.file.parse src mode = ok (.Ok t)),
+    Spec.TypeScript.rebuild (specSource src) (t.log.tokens.map specToken) = specSource src :=
+  @parser.file.trace_rebuilds_source
+
+theorem coverage.parse_total : ∀ (src : Slice U8) (mode : token.Mode) (_ : U32.max < Usize.max),
+    ∃ r, parser.file.parse src mode = ok r ∧ parser.file.ParsePost src mode r :=
+  @parser.file.parse_total
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_file_correct : ∀ (src : Slice U8) (mode : token.Mode)
+    (_ : U32.max < Usize.max) (_ : parser.file.FileRoom src mode)
+    (_ : Initial.parse (specSource src) (specMode mode) parser.file.MAX_DEPTH.val ≠ .fail .exhausted),
+    parser.file.parse src mode ⦃ r =>
+      parser.file.FileResult (specSource src) (parseFile (specSource src) (specMode mode)) r ⦄ :=
+  @parser.file.parse_file_correct
 
 open Lean in
 run_cmd do

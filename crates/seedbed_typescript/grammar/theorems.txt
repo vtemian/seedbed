@@ -46,3 +46,7 @@ statement	seedbed_typescript.parser.statement.parse_statement_spec	Proofs.TypeSc
 file	seedbed_typescript.parser.file.parse_file_spec	Proofs.TypeScript.Parser.File	seedbed_typescript.coverage.parse_file
 -	seedbed_typescript.parser.file.end_of_file_spec	Proofs.TypeScript.Parser.EndOfFile	seedbed_typescript.coverage.end_of_file
 -	seedbed_typescript.parser.file.run_file_spec	Proofs.TypeScript.Parser.Whole	seedbed_typescript.coverage.run_file
+-	seedbed_typescript.parser.file.parse_spec	Proofs.TypeScript.Parser.Parse	seedbed_typescript.coverage.parse
+-	seedbed_typescript.parser.file.trace_rebuilds_source	Proofs.TypeScript.Parser.Parse	seedbed_typescript.coverage.trace_rebuilds_source
+-	seedbed_typescript.parser.file.parse_total	Proofs.TypeScript.Parser.ParseCorrect	seedbed_typescript.coverage.parse_total
+-	seedbed_typescript.parser.file.parse_file_correct	Proofs.TypeScript.Parser.ParseCorrect	seedbed_typescript.coverage.parse_file_correct
