@@ -1,0 +1,134 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-ok as returned,
+    Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-some-con
+from ml.SeedbedPython.FunsPart001 use add-node, node-range, Tree-push, matched, seedbed_python-parser-action-finish as finish
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Arena use Push, Native, IdResult, id_code, output, word_code, code as tree_code
+from Rattle.seedbed_python.specs.Early use code, flow
+from Rattle.seedbed_python.specs.Results use Word, Returns, result
+from Rattle.seedbed_python.specs.Spans use Range
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use Result, Ok, Err, Option, Some
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev state_code : {A : Type 0} (a : Coded A) → Coded (A × model.Parser)
+state_code {A} a = Prod-coded A ⦃cα = a⦄ model.Parser ⦃cβ = model.Parser-coded⦄
+
+abbrev update : {A B : Type 0} → (A → B) → (A × model.Parser) → (B × rt.parser-Parser)
+update f pair = (f pair.0, project.parser-Parser pair.1)
+
+follow : {A B : Type 0} (a : Coded A) (b : Coded B)
+    (op : Computation A ⦃cα = a⦄) (x : A) (k : A → Computation B ⦃cα = b⦄) (y : B) →
+    op ≡ returned ⦃cα = a⦄ x → k x ≡ returned ⦃cα = b⦄ y →
+    bind ⦃cα = a⦄ ⦃cβ = b⦄ op k ≡ returned ⦃cα = b⦄ y
+follow a b op x k y eq rest = advance a b op x k eq ∙ rest
+
+unfoldable pub Add : rt.parser-Parser → rt.parser-Parser → rt.tree-NodeKind → ℕ → ℕ → Native → Type 0
+Add old new kind start end r =
+    (s : model.Parser) (k : model.NodeKind) (p e : Count) →
+    old ≡ project.parser-Parser s → kind ≡ project.tree-NodeKind k → start ≡ count p → end ≡ count e →
+    Returns (state_code id_code) (update output) (add-node s k p e) (r, new)
+
+pub add_model : (old new : rt.parser-Parser) (kind : rt.tree-NodeKind) (start end : ℕ) (r : Native)
+    (range : rt.text-TextRange) (tree : rt.tree-Tree) → Range old start end range →
+    Push old.arena tree (record { kind = kind; range = range }) r →
+    new ≡ record old { arena = tree } → Add old new kind start end r
+unfolding Add Range Push
+add_model old new kind start end r range tree span push state s k p e same tag i j =
+    let a = span s p e same i j in
+    let x : model.seedbed_python-tree-Node = record { kind = k; range = a.0 } in
+    let b = push s.arena x (λ t. (same t).arena) (λ t. record { kind = tag t; range = a.2 t }) in
+    let y : IdResult × model.Parser = (b.0.0, record s { arena = b.0.1 }) in
+    let path : add-node s k p e ≡ returned ⦃cα = state_code id_code⦄ y =
+        follow model.TextRange-coded (state_code id_code) (node-range s p e) a.0 _ y a.1
+            (advance tree_code (state_code id_code) (Tree-push s.arena x) b.0 _ b.1) in
+    let final : new ≡ project.parser-Parser y.1 =
+        state ∙ (λ t. record (same t) { arena = (b.2 t).1 }) in
+    (y, path, λ t. ((b.2 t).0, final t))
+
+abbrev Match : Type 0
+Match = Maybe (model.seedbed_python-parser-Hit Word)
+
+abbrev match_code : Coded Match
+match_code = Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = word_code⦄⦄
+
+abbrev Step : Type 0
+Step = Returned Match model.ParseError
+
+abbrev step_code : Coded Step
+step_code = code match_code
+
+abbrev NativeStep : Type 0
+NativeStep = Result (Option (rt.parser-Hit rt.tree-NodeId)) rt.error-ParseError
+
+abbrev step : Step → NativeStep
+step = result (project.optional (project.parser-Hit project.tree-NodeId)) project.error-ParseError
+
+abbrev wrap : ℕ → Native → NativeStep
+wrap end (Ok id) = Ok (Some record { value = id; end = end })
+wrap end (Err err) = Err err
+
+abbrev promote : Count → IdResult → Step
+promote e (success n) = success (Option-some-con record { value = n; end = e })
+promote e (failure err) = failure err
+
+wrap_eq : (e : Count) (r : IdResult) → wrap (count e) (output r) ≡ step (promote e r)
+wrap_eq e (success n) = refl
+wrap_eq e (failure err) = refl
+
+abbrev Run : Type 0
+Run = Computation (Step × model.Parser) ⦃cα = state_code step_code⦄
+
+abbrev done : model.Parser → Step → Run
+done s r = returned ⦃cα = state_code step_code⦄ (r, s)
+
+abbrev resume : Count → (IdResult × model.Parser) → Run
+resume end pair =
+    bind ⦃cα = flow word_code⦄ ⦃cβ = state_code step_code⦄
+        (Result-branch ⦃cT = word_code⦄ ⦃cE = model.ParseError-coded⦄ pair.0)
+        (λ cf. elim cf [
+          | ControlFlow-continue-con id ↦ bind ⦃cα = step_code⦄ ⦃cβ = state_code step_code⦄
+                (matched ⦃cT = word_code⦄ id end) (done pair.1)
+          | ControlFlow-break-con error ↦ bind ⦃cα = step_code⦄ ⦃cβ = state_code step_code⦄
+                (Result-from_residual Match ⦃cT = match_code⦄ ⦃cF = model.ParseError-coded⦄
+                    model.closed-8cfc50d0bc15 error) (done pair.1)
+        ])
+
+finish_eq : (e : Count) (s : model.Parser) (r : IdResult) → resume e (r, s) ≡ done s (promote e r)
+finish_eq e s (success n) =
+    follow (flow word_code) (state_code step_code) _ (ControlFlow-continue-con n) _ _ refl
+        (bind_tc_ok Step step_code (Step × model.Parser) (state_code step_code) (promote e (success n)) (done s))
+finish_eq e s (failure err) =
+    follow (flow word_code) (state_code step_code) _ (ControlFlow-break-con (failure err)) _ _ refl
+        (advance step_code (state_code step_code) _ (failure err) (done s)
+            (bind_tc_ok model.ParseError model.ParseError-coded Step step_code err
+                (λ v. returned ⦃cα = step_code⦄ (failure v))))
+
+unfoldable pub Finish : rt.parser-Parser → rt.parser-Parser → rt.tree-NodeKind → ℕ → ℕ → NativeStep → Type 0
+Finish old new kind start end r =
+    (s : model.Parser) (k : model.NodeKind) (p e : Count) →
+    old ≡ project.parser-Parser s → kind ≡ project.tree-NodeKind k → start ≡ count p → end ≡ count e →
+    Returns (state_code step_code) (update step) (finish s k p e) (r, new)
+
+pub finish_model : (old new : rt.parser-Parser) (kind : rt.tree-NodeKind) (start end : ℕ) (r : NativeStep)
+    (id : Native) → Add old new kind start end id → r ≡ wrap end id → Finish old new kind start end r
+unfolding Add Finish
+finish_model old new kind start end r id add eq s k p e same tag i j =
+    let a = add s k p e same tag i j in
+    let res = a.0.0 in
+    let state = a.0.1 in
+    let path : finish s k p e ≡ done state (promote e res) =
+        advance (state_code id_code) (state_code step_code) (add-node s k p e) a.0 (resume e) a.1 ∙
+        finish_eq e state res in
+    let hit = eq ∙ (λ t. wrap (j t) (a.2 t).0) ∙ wrap_eq e res in
+    ((promote e res, state), path, λ t. (hit t, (a.2 t).1))

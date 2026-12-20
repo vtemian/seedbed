@@ -205,3 +205,17 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"tree-impl-Tree-push-returns{branch}-clause-model-goal", proof)
         self.assertEqual(proof.count("push_model known.args.self.old known.args.self.new known.args.node"), 2)
         self.assertEqual(port_runtime.erase("tree", original).split(), port_runtime.erase("tree", linked).split())
+
+    def test_composes_mutating_calls_and_propagates_both_finish_outcomes(self):
+        original = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
+        self.source.write_text(original)
+        native_model.actions(self.root)
+        linked = self.source.read_text()
+        for action in ("Add", "Finish"):
+            self.assertIn(f"actions.{action} state.old state.new kind start end result", linked)
+        proof = self.lib.read_text()
+        self.assertIn("known.node_range-range.ensures.model known.push.ensures.model", proof)
+        self.assertEqual(proof.count("known.add_node-node.result known.add_node-node.ensures.model"), 2)
+        self.assertIn("parser-action-finish-returns-in_err-node-clause-model-goal", proof)
+        self.assertEqual(port_runtime.erase("parser/action", original).split(),
+                         port_runtime.erase("parser/action", linked).split())

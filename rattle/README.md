@@ -754,6 +754,12 @@ there is room to append the node with ID 4,294,967,295. When the old
 length no longer fits in a 32-bit ID, the result is `TooLarge` and
 every field of the tree stays unchanged.
 
+`linked/Actions.antt` combines the range and insertion proofs at
+the calls made by `add_node`. Its conclusion relates both the
+returned ID or error and the entire parser state. The proof of
+`finish` follows that result through `?`. A match has the new ID and
+the requested end position. An error keeps its original value.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

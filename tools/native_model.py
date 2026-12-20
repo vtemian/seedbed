@@ -100,7 +100,7 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 
 
 def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",),
-          reuse=False, owner=None):
+          reuse=False, owner=None, witnesses=()):
     module = f"Rattle.seedbed_python.specs.{specs}"
     source = target / f"src/{file}.rt"
     indent = "    " if owner else ""
@@ -126,14 +126,17 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}")
     inputs = " ".join(f"known.args.{arg}" for arg in args)
+    facts = " ".join(f"known.{w}" for w in witnesses)
     for branch in (*branches, ""):
         returns = f"{file.replace('/', '-')}-{function}-returns{branch}"
         goal = f"{returns}-clause-model"
-        evidence = f"{returns} known" if reuse else "grind default_tactic"
+        evidence = f"({returns} known)" if reuse else "(grind default_tactic)"
+        if facts:
+            evidence = f"{facts} {evidence}"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof} {inputs} _ ({evidence})
+{goal} known = {proof} {inputs} _ {evidence}
 """
     lib.write_text(text)
 
@@ -181,6 +184,22 @@ def arena(target):
           ("self.old", "self.new", "node"), owner="Tree")
 
 
+def actions(target):
+    args = ("state.old", "state.new", "kind", "start", "end")
+    add = """pub(super) fn add_node(
+    state: &mut Parser,
+    kind: NodeKind,
+    start: usize,
+    end: usize,
+) -> Result<NodeId, ParseError>"""
+    paths(target, "parser/action", "add_node", add, "Actions", "Add", "add_model", (), args,
+          witnesses=("node_range-range.result", "borrow-push.new", "node_range-range.ensures.model",
+                     "push.ensures.model"))
+    finish = "pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usize) -> Step<NodeId>"
+    paths(target, "parser/action", "finish", finish, "Actions", "Finish", "finish_model", ("-in_err-node",), args,
+          witnesses=("add_node-node.result", "add_node-node.ensures.model"))
+
+
 def check_program(source, target):
     def tokens(text):
         return [token for token, *_ in port_runtime.tokens(text)]
@@ -206,7 +225,7 @@ def prepare(folder, result, target):
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
-               "Conditions", "Spans", "Arena")
+               "Conditions", "Spans", "Arena", "Actions")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -231,6 +250,7 @@ def prepare(folder, result, target):
     lookahead(target)
     spans(target)
     arena(target)
+    actions(target)
     initial = list(port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
     later = port_chunks.rows(draft / "SeedbedPython.FunsPart022.jsonl")
     native_guards.attach(target, types, rows, {"impl": initial, "later": later}, paths)

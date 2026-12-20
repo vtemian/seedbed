@@ -21,13 +21,13 @@ from Rattle.seedbed_python.specs.Setup use Start, start_model
 from RattleGenerated.Prelude use Ok, Err, Result, List
 from std.Path use ap, refl, ◌∙◌, ◌≡◌
 
-abbrev code : {A : Type 0} → Coded A → Coded (Returned A model.ParseError)
+abbrev pub code : {A : Type 0} → Coded A → Coded (Returned A model.ParseError)
 code a = Returned-coded ⦃cT = a⦄ ⦃cE = model.ParseError-coded⦄
 
 abbrev Residual : Type 0
 Residual = Returned Never model.ParseError
 
-abbrev flow : {A : Type 0} → Coded A → Coded (ControlFlow Residual A)
+abbrev pub flow : {A : Type 0} → Coded A → Coded (ControlFlow Residual A)
 flow a = ControlFlow-coded ⦃cB = code Never-coded⦄ ⦃cC = a⦄
 
 abbrev Run : {A : Type 0} → Coded A → Type 0
