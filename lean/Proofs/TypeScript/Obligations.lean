@@ -115,6 +115,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Lexical.Trivia, `seedbed_typescript.coverage.scan_single_line_comment⟩,
    ⟨some (.whole .multi_line_comment), `seedbed_typescript.scanner.trivia.scan_multi_line_comment_spec,
     `Proofs.TypeScript.Lexical.Trivia, `seedbed_typescript.coverage.scan_multi_line_comment⟩,
+   ⟨some (.whole .conflict_marker), `seedbed_typescript.scanner.conflict.scan_conflict_marker_spec,
+    `Proofs.TypeScript.Lexical.ScanConflict, `seedbed_typescript.coverage.scan_conflict_marker⟩,
    ⟨none, `seedbed_typescript.scanner.trivia.scan_trivia_spec, `Proofs.TypeScript.Lexical.Trivia,
     `seedbed_typescript.coverage.scan_trivia⟩,
    ⟨none, `seedbed_typescript.scanner.trivia.scan_leading_spec, `Proofs.TypeScript.Lexical.Leading,

@@ -29,6 +29,16 @@ theorem name_part_spec (byte : U8) : name_part byte ⦃ r => r = Initial.namePar
   · simpa using digit_spec byte
   · simp
 
+theorem matchBytes_append (src : Source) (pos : Nat) (xs ys : Source) :
+    matchBytes src pos (xs ++ ys) =
+      (matchBytes src pos xs).bind fun mid => matchBytes src mid ys := by
+  induction xs generalizing pos with
+  | nil => simp [matchBytes]
+  | cons x xs ih =>
+    cases h : readByte src pos with
+    | none => simp [matchBytes, h]
+    | some s => by_cases hx : s.value = x <;> simp [matchBytes, h, hx, ih]
+
 @[step]
 theorem match_pair_spec (src : Slice U8) (pos : Usize) (a b : U8) :
     match_pair src pos a b ⦃ r => r.map (·.val) = matchBytes (specSource src) pos.val [a.val, b.val] ⦄ := by

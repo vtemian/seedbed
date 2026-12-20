@@ -8,16 +8,6 @@ namespace seedbed_typescript.scanner.trivia
 
 open Spec.TypeScript seedbed_typescript.scanner.run
 
-private theorem matchBytes_append (src : Source) (pos : Nat) (xs ys : Source) :
-    matchBytes src pos (xs ++ ys) =
-      (matchBytes src pos xs).bind fun mid => matchBytes src mid ys := by
-  induction xs generalizing pos with
-  | nil => simp [matchBytes]
-  | cons x xs ih =>
-    cases h : readByte src pos with
-    | none => simp [matchBytes, h]
-    | some s => by_cases hx : s.value = x <;> simp [matchBytes, h, hx, ih]
-
 @[step]
 theorem bom_end_spec (src : Slice U8) (pos : Usize) :
     bom_end src pos ⦃ r => r.map (·.val) = matchBytes (specSource src) pos.val [239, 187, 191] ⦄ := by

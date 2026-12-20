@@ -2,6 +2,7 @@ import Proofs.TypeScript.Check.Preservation
 import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
 import Proofs.TypeScript.Lexical.ScanBreak
+import Proofs.TypeScript.Lexical.ScanConflict
 import Proofs.TypeScript.Lexical.ScanSpace
 import Proofs.TypeScript.Lexical.ScanTerminator
 import Proofs.TypeScript.Lexical.Start
@@ -84,6 +85,11 @@ theorem coverage.scan_multi_line_comment : ∀ (src : Slice U8) (pos : Usize),
     scanner.trivia.scan_multi_line_comment src pos ⦃ r =>
       specLex (Option.map specTrivia) r = Spec.TypeScript.multiLineComment (specSource src) pos.val ⦄ :=
   @scanner.trivia.scan_multi_line_comment_spec
+
+theorem coverage.scan_conflict_marker : ∀ (src : Slice U8) (pos : Usize),
+    scanner.conflict.scan_conflict_marker src pos ⦃ r =>
+      r.map (·.val) = Spec.TypeScript.conflictMarker (specSource src) pos.val ⦄ :=
+  @scanner.conflict.scan_conflict_marker_spec
 
 theorem coverage.scan_trivia : ∀ (src : Slice U8) (pos : Usize),
     scanner.trivia.scan_trivia src pos ⦃ r =>
