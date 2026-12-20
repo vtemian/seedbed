@@ -2,7 +2,3 @@ concise_body.block
 source_character.scalar
 type_assertion.angle
 type_parameter.constrained
-utf8_sequence.ascii
-utf8_sequence.four_byte
-utf8_sequence.three_byte
-utf8_sequence.two_byte

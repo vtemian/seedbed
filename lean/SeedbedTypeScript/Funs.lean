@@ -719,7 +719,7 @@ def source.read_byte
   else ok none
 
 /-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 13:0-44:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 14:0-45:1
     Visibility: public -/
 def scanner.scan_line_terminator_sequence
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
@@ -899,7 +899,7 @@ def scanner.run.scan_run
   scanner.run.scan_run_loop pos bytes run
 
 /-- [seedbed_typescript::scanner::simple_regex]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 106:0-121:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 107:0-122:1 -/
 def scanner.simple_regex
   (bytes : Slice Std.U8) (pos : Std.Usize) (body : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -923,7 +923,7 @@ def scanner.simple_regex
         else ok (core.result.Result.Err (error.LexError.UnterminatedRegex pos))
 
 /-- [seedbed_typescript::scanner::match_byte]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 86:0-91:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 87:0-92:1 -/
 def scanner.match_byte
   (bytes : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
   Result (Option Std.Usize)
@@ -936,7 +936,7 @@ def scanner.match_byte
               else ok none
 
 /-- [seedbed_typescript::scanner::punctuation]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 72:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 73:0-85:1 -/
 def scanner.punctuation (byte : Std.U8) : Result (Option token.TokenKind) := do
   match byte with
   | 40#uscalar => ok (some token.TokenKind.LeftParen)
@@ -950,7 +950,7 @@ def scanner.punctuation (byte : Std.U8) : Result (Option token.TokenKind) := do
   | _ => ok none
 
 /-- [seedbed_typescript::scanner::symbol]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 123:0-157:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 124:0-158:1 -/
 def scanner.symbol
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep)
   (goal : token.Goal) (mode : token.Mode) :
@@ -1021,7 +1021,7 @@ def scanner.symbol
           | some kind => ok (core.result.Result.Ok (kind, first.next))
 
 /-- [seedbed_typescript::scanner::decimal_integer]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 95:0-104:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 96:0-105:1 -/
 def scanner.decimal_integer
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -1045,7 +1045,7 @@ def scanner.decimal_integer
     else ok (core.result.Result.Ok (token.TokenKind.Integer, stop))
 
 /-- [seedbed_typescript::scanner::word_is]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 51:4-58:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 52:4-59:1 -/
 @[rust_loop]
 def scanner.word_is_loop
   (bytes : Slice Std.U8) (start : Std.Usize) (word : Slice Std.U8)
@@ -1067,7 +1067,7 @@ def scanner.word_is_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::scanner::word_is]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 46:0-58:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 47:0-59:1 -/
 def scanner.word_is
   (bytes : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
   (word : Slice Std.U8) :
@@ -1080,7 +1080,7 @@ def scanner.word_is
   else scanner.word_is_loop bytes start word 0#usize
 
 /-- [seedbed_typescript::scanner::word_kind]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 60:0-70:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 61:0-71:1 -/
 def scanner.word_kind
   (bytes : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
   Result token.TokenKind
@@ -1108,7 +1108,7 @@ def scanner.word_kind
       else ok token.TokenKind.Identifier
 
 /-- [seedbed_typescript::scanner::lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 159:0-172:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 160:0-173:1 -/
 def scanner.lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
   (mode : token.Mode) :
@@ -1238,7 +1238,7 @@ def scanner.trivia.scan_leading
   scanner.trivia.scan_leading_loop bytes pos (alloc.vec.Vec.new token.Trivia)
 
 /-- [seedbed_typescript::scanner::scan]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 174:0-186:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 175:0-187:1
     Visibility: public -/
 def scanner.scan
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
@@ -3599,6 +3599,174 @@ def scanner.run.Run.Insts.CoreMarkerCopy : core.marker.Copy scanner.run.Run
   := {
   cloneInst := scanner.run.Run.Insts.CoreCloneClone
 }
+
+/-- [seedbed_typescript::scanner::utf8::payload]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 46:0-48:1 -/
+def scanner.utf8.payload (byte : Std.U8) : Result Std.U32 := do
+  let i ← lift (core.convert.num.FromU32U8.from byte)
+  i - 128#u32
+
+/-- [seedbed_typescript::scanner::utf8::is_continuation]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 32:0-34:1 -/
+def scanner.utf8.is_continuation (byte : Std.U8) : Result Bool := do
+  if 128#u8 <= byte
+  then if byte <= 191#u8
+       then ok true
+       else ok false
+  else ok false
+
+/-- [seedbed_typescript::scanner::utf8::second_in_range]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 36:0-44:1 -/
+def scanner.utf8.second_in_range
+  (first : Std.U8) (second : Std.U8) : Result Bool := do
+  match first with
+  | 224#uscalar =>
+    if 160#u8 <= second
+    then if second <= 191#u8
+         then ok true
+         else ok false
+    else ok false
+  | 237#uscalar =>
+    if 128#u8 <= second
+    then if second <= 159#u8
+         then ok true
+         else ok false
+    else ok false
+  | 240#uscalar =>
+    if 144#u8 <= second
+    then if second <= 191#u8
+         then ok true
+         else ok false
+    else ok false
+  | 244#uscalar =>
+    if 128#u8 <= second
+    then if second <= 143#u8
+         then ok true
+         else ok false
+    else ok false
+  | _ => scanner.utf8.is_continuation second
+
+/-- [seedbed_typescript::scanner::utf8::tail_byte]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 25:0-30:1 -/
+def scanner.utf8.tail_byte
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok 0#u8
+  | some step => ok step.value
+
+/-- [seedbed_typescript::scanner::utf8::decode_four]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 72:0-90:1 -/
+def scanner.utf8.decode_four
+  (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
+  Result (Option (Std.U32 × Std.Usize))
+  := do
+  let i ← pos + 1#usize
+  let second ← scanner.utf8.tail_byte bytes i
+  let b ← scanner.utf8.second_in_range first second
+  if b
+  then
+    let i1 ← pos + 2#usize
+    let third ← scanner.utf8.tail_byte bytes i1
+    let b1 ← scanner.utf8.is_continuation third
+    if b1
+    then
+      let i2 ← pos + 3#usize
+      let fourth ← scanner.utf8.tail_byte bytes i2
+      let b2 ← scanner.utf8.is_continuation fourth
+      if b2
+      then
+        let i3 ← lift (core.convert.num.FromU32U8.from first)
+        let i4 ← i3 - 240#u32
+        let i5 ← i4 * 262144#u32
+        let i6 ← scanner.utf8.payload second
+        let i7 ← i6 * 4096#u32
+        let i8 ← i5 + i7
+        let i9 ← scanner.utf8.payload third
+        let i10 ← i9 * 64#u32
+        let i11 ← i8 + i10
+        let i12 ← scanner.utf8.payload fourth
+        let code ← i11 + i12
+        ok (some (code, 4#usize))
+      else ok none
+    else ok none
+  else ok none
+
+/-- [seedbed_typescript::scanner::utf8::decode_three]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 59:0-70:1 -/
+def scanner.utf8.decode_three
+  (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
+  Result (Option (Std.U32 × Std.Usize))
+  := do
+  let i ← pos + 1#usize
+  let second ← scanner.utf8.tail_byte bytes i
+  let b ← scanner.utf8.second_in_range first second
+  if b
+  then
+    let i1 ← pos + 2#usize
+    let third ← scanner.utf8.tail_byte bytes i1
+    let b1 ← scanner.utf8.is_continuation third
+    if b1
+    then
+      let i2 ← lift (core.convert.num.FromU32U8.from first)
+      let i3 ← i2 - 224#u32
+      let i4 ← i3 * 4096#u32
+      let i5 ← scanner.utf8.payload second
+      let i6 ← i5 * 64#u32
+      let i7 ← i4 + i6
+      let i8 ← scanner.utf8.payload third
+      let code ← i7 + i8
+      ok (some (code, 3#usize))
+    else ok none
+  else ok none
+
+/-- [seedbed_typescript::scanner::utf8::decode_two]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 50:0-57:1 -/
+def scanner.utf8.decode_two
+  (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
+  Result (Option (Std.U32 × Std.Usize))
+  := do
+  let i ← pos + 1#usize
+  let second ← scanner.utf8.tail_byte bytes i
+  let b ← scanner.utf8.is_continuation second
+  if b
+  then
+    let i1 ← lift (core.convert.num.FromU32U8.from first)
+    let i2 ← i1 - 192#u32
+    let i3 ← i2 * 64#u32
+    let i4 ← scanner.utf8.payload second
+    let code ← i3 + i4
+    ok (some (code, 2#usize))
+  else ok none
+
+/-- [seedbed_typescript::scanner::utf8::scan_utf8_sequence]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 5:0-23:1
+    Visibility: public -/
+def scanner.utf8.scan_utf8_sequence
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Std.U32 × Std.Usize))
+  := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok none
+  | some first =>
+    if first.value < 128#u8
+    then
+      let i ← lift (core.convert.num.FromU32U8.from first.value)
+      ok (some (i, 1#usize))
+    else
+      if first.value < 194#u8
+      then ok none
+      else
+        if first.value < 224#u8
+        then scanner.utf8.decode_two bytes pos first.value
+        else
+          if first.value < 240#u8
+          then scanner.utf8.decode_three bytes pos first.value
+          else
+            if first.value <= 244#u8
+            then scanner.utf8.decode_four bytes pos first.value
+            else ok none
 
 /-- [seedbed_typescript::text::{impl core::clone::Clone for seedbed_typescript::text::Span}::clone]:
     Source: 'crates/seedbed_typescript/src/text.rs', lines 1:9-1:14

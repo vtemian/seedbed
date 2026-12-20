@@ -1,5 +1,6 @@
 mod run;
 pub(crate) mod trivia;
+pub(crate) mod utf8;
 
 use self::run::{Run, digit, name_start, scan_run};
 use self::trivia::scan_leading;
