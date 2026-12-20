@@ -51,13 +51,14 @@ structure tree.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::token::TokenKind]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 35:0-140:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 35:0-141:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.TokenKind where
 | Identifier : token.TokenKind
 | PrivateIdentifier : token.TokenKind
-| Integer : token.TokenKind
+| NumericLiteral : token.TokenKind
+| BigIntLiteral : token.TokenKind
 | Regex : token.TokenKind
 | KwBreak : token.TokenKind
 | KwCase : token.TokenKind
@@ -232,7 +233,7 @@ structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
 
 /-- [seedbed_typescript::token::TokenFlags]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 143:0-146:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 144:0-147:1
     Visibility: public -/
 structure token.TokenFlags where
   fixed : Bool
@@ -267,7 +268,7 @@ structure token.Trivia where
   span : text.Span
 
 /-- [seedbed_typescript::token::Token]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 148:0-154:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 149:0-155:1
     Visibility: public -/
 structure token.Token where
   kind : token.TokenKind

@@ -5,7 +5,8 @@ import { sourceView } from './source.mjs'
 const k = ts.SyntaxKind
 const tokens = {
   [k.Identifier]: 'identifier', [k.PrivateIdentifier]: 'privateIdentifier',
-  [k.NumericLiteral]: 'integer', [k.RegularExpressionLiteral]: 'regex',
+  [k.NumericLiteral]: 'numericLiteral', [k.BigIntLiteral]: 'bigIntLiteral',
+  [k.RegularExpressionLiteral]: 'regex',
   [k.OpenParenToken]: 'leftParen', [k.CloseParenToken]: 'rightParen',
   [k.OpenBraceToken]: 'leftBrace', [k.CloseBraceToken]: 'rightBrace',
   [k.LessThanToken]: 'less', [k.LessThanSlashToken]: 'lessSlash', [k.GreaterThanToken]: 'greater',

@@ -122,7 +122,7 @@ fn decimal_integer(bytes: &[u8], pos: usize, first: &ByteStep) -> Lexeme {
     if match_byte(bytes, stop, b'.').is_some() {
         return Err(LexError::UnexpectedByte { offset: stop });
     }
-    Ok((TokenKind::Integer, stop))
+    Ok((TokenKind::NumericLiteral, stop))
 }
 
 fn simple_regex(bytes: &[u8], pos: usize, body: usize) -> Lexeme {
@@ -296,7 +296,7 @@ mod tests {
         for word in [&b"const$"[..], b"if2", b"number_"] {
             check(word, 0, Normal, Ts, (TokenKind::Identifier, word.len()));
         }
-        check(b"109;", 0, Normal, Ts, (TokenKind::Integer, 3));
+        check(b"109;", 0, Normal, Ts, (TokenKind::NumericLiteral, 3));
     }
 
     #[test]

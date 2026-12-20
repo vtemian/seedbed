@@ -38,7 +38,13 @@ mod tests {
         }
         atom(b"x if2;", &Identifier, TokenKind::Identifier, Normal, 5);
         atom(b"x number;", &Identifier, TokenKind::KwNumber, Normal, 8);
-        atom(b"x 123;", &NumericLiteral, TokenKind::Integer, Normal, 5);
+        atom(
+            b"x 123;",
+            &NumericLiteral,
+            TokenKind::NumericLiteral,
+            Normal,
+            5,
+        );
         atom(
             b"x /ab/g;",
             &RegularExpressionLiteral,

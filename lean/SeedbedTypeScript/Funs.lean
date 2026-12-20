@@ -1371,13 +1371,13 @@ def scanner.decimal_integer
       let b := core.option.Option.is_some o
       if b
       then ok (core.result.Result.Err (error.LexError.UnexpectedByte stop))
-      else ok (core.result.Result.Ok (token.TokenKind.Integer, stop))
+      else ok (core.result.Result.Ok (token.TokenKind.NumericLiteral, stop))
   else
     let o ← scanner.match_byte bytes stop 46#u8
     let b := core.option.Option.is_some o
     if b
     then ok (core.result.Result.Err (error.LexError.UnexpectedByte stop))
-    else ok (core.result.Result.Ok (token.TokenKind.Integer, stop))
+    else ok (core.result.Result.Ok (token.TokenKind.NumericLiteral, stop))
 
 /-- [seedbed_typescript::scanner::words::WORDS]
     Source: 'crates/seedbed_typescript/src/scanner/words.rs', lines 4:0-169:2 -/
@@ -3169,7 +3169,8 @@ def name_role.generic_type (kind : token.TokenKind) : Result Bool := do
   match kind with
   | token.TokenKind.Identifier => ok true
   | token.TokenKind.PrivateIdentifier => ok false
-  | token.TokenKind.Integer => ok false
+  | token.TokenKind.NumericLiteral => ok false
+  | token.TokenKind.BigIntLiteral => ok false
   | token.TokenKind.Regex => ok false
   | token.TokenKind.KwBreak => ok true
   | token.TokenKind.KwCase => ok true
@@ -3278,7 +3279,8 @@ def name_role.property (kind : token.TokenKind) : Result Bool := do
   match kind with
   | token.TokenKind.Identifier => ok true
   | token.TokenKind.PrivateIdentifier => ok false
-  | token.TokenKind.Integer => ok false
+  | token.TokenKind.NumericLiteral => ok false
+  | token.TokenKind.BigIntLiteral => ok false
   | token.TokenKind.Regex => ok false
   | token.TokenKind.KwBreak => ok true
   | token.TokenKind.KwCase => ok true
@@ -3387,7 +3389,8 @@ def name_role.ordinary (kind : token.TokenKind) : Result Bool := do
   match kind with
   | token.TokenKind.Identifier => ok true
   | token.TokenKind.PrivateIdentifier => ok false
-  | token.TokenKind.Integer => ok false
+  | token.TokenKind.NumericLiteral => ok false
+  | token.TokenKind.BigIntLiteral => ok false
   | token.TokenKind.Regex => ok false
   | token.TokenKind.KwBreak => ok false
   | token.TokenKind.KwCase => ok false
@@ -3593,7 +3596,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]: loop 0:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 160:8-172:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 161:8-173:5
     Visibility: public -/
 @[rust_loop]
 def token.Token.preceding_line_break_loop
@@ -3619,7 +3622,7 @@ def token.Token.preceding_line_break_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 158:4-172:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 159:4-173:5
     Visibility: public -/
 @[reducible]
 def token.Token.preceding_line_break (self : token.Token) : Result Bool := do
@@ -4533,7 +4536,7 @@ def parser.atom.primary_atom
     | error.ParseError.Miss =>
       let (r1, state2) ←
         parser.atom.literal src state1 pos
-          { goal := token.Goal.Normal, kind := token.TokenKind.Integer }
+          { goal := token.Goal.Normal, kind := token.TokenKind.NumericLiteral }
           tree.NodeKind.NumericLiteral
       match r1 with
       | core.result.Result.Ok _ => ok (r1, state2)
@@ -6997,14 +7000,14 @@ def token.TokenKind.Insts.CoreCmpEq : core.cmp.Eq token.TokenKind := {
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 142:9-142:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 143:9-143:14
     Visibility: public -/
 def token.TokenFlags.Insts.CoreCloneClone.clone
   (self : token.TokenFlags) : Result token.TokenFlags := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 142:9-142:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 143:9-143:14 -/
 @[reducible]
 def token.TokenFlags.Insts.CoreCloneClone : core.clone.Clone token.TokenFlags
   := {
@@ -7012,7 +7015,7 @@ def token.TokenFlags.Insts.CoreCloneClone : core.clone.Clone token.TokenFlags
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::TokenFlags}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 142:16-142:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 143:16-143:20 -/
 @[reducible]
 def token.TokenFlags.Insts.CoreMarkerCopy : core.marker.Copy token.TokenFlags
   := {

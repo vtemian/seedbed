@@ -26,7 +26,7 @@ private def jsxElement : Body .jsx_self_closing_element Node :=
 def primaryAtom : Body .primary_expression Node :=
   .choice (.tag ⟨"name", by decide⟩ ident)
   (.choice (.tag ⟨"integer", by decide⟩
-    (.map (fun t => .mk t.span .numericLiteral) (tok .integer)))
+    (.map (fun t => .mk t.span .numericLiteral) (tok .numericLiteral)))
   (.tag ⟨"regex", by decide⟩
     (.map (fun t => .mk t.span .regularExpressionLiteral) (.tok .regex .regex))))
 

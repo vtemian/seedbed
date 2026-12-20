@@ -31,7 +31,8 @@ fn name(kind: TokenKind) -> &'static str {
     match kind {
         TokenKind::Identifier => "identifier",
         TokenKind::PrivateIdentifier => "privateIdentifier",
-        TokenKind::Integer => "integer",
+        TokenKind::NumericLiteral => "numericLiteral",
+        TokenKind::BigIntLiteral => "bigIntLiteral",
         TokenKind::Regex => "regex",
         TokenKind::KwBreak => "kwBreak",
         TokenKind::KwCase => "kwCase",

@@ -34,7 +34,7 @@ inductive Goal where
   deriving DecidableEq, Repr
 
 inductive TokenKind where
-  | identifier | privateIdentifier | integer | regex
+  | identifier | privateIdentifier | numericLiteral | bigIntLiteral | regex
   | kwBreak | kwCase | kwCatch | kwClass | kwConst | kwContinue | kwDebugger | kwDefault
   | kwDelete | kwDo | kwElse | kwEnum | kwExport | kwExtends | kwFalse | kwFinally | kwFor
   | kwFunction | kwIf | kwImport | kwIn | kwInstanceof | kwNew | kwNull | kwReturn | kwSuper

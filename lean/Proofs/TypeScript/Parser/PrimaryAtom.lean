@@ -66,7 +66,7 @@ theorem primary_atom_spec (src : Slice U8) (s : Parser) (pos : Usize)
   intro t hm ht _
   rw [← hm, eval_choice, eval_tag, ite_eq_left (by rfl), eval_tag, ite_eq_left (by rfl)]
   apply Post.choice
-  · apply WP.spec_mono (literal_spec src t pos ht h32 call ⟨.Normal, .Integer⟩
+  · apply WP.spec_mono (literal_spec src t pos ht h32 call ⟨.Normal, .NumericLiteral⟩
       .NumericLiteral .numericLiteral (fun _ => rfl))
     rintro ⟨_, _⟩ hi
     apply Post.mark

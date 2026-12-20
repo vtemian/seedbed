@@ -35,7 +35,8 @@ pub enum Goal {
 pub enum TokenKind {
     Identifier,
     PrivateIdentifier,
-    Integer,
+    NumericLiteral,
+    BigIntLiteral,
     Regex,
     KwBreak,
     KwCase,

@@ -30,7 +30,7 @@ def decimalInteger (src : Source) (pos : Nat) (first : ByteStep) : Lexeme :=
   let stop := runEnd (fun b _ => digit b) src first.next
   if first.value = 48 ∧ first.next < stop then .error ⟨.leadingZero, pos⟩
   else if (matchBytes src stop [46]).isSome then .error ⟨.unexpectedByte, stop⟩
-  else .ok (.integer, stop)
+  else .ok (.numericLiteral, stop)
 
 def simpleRegex (src : Source) (pos body : Nat) : Lexeme :=
   let stop := runEnd (fun b bs => b != 47 && b != 92 && b != 91 && beforeLine b bs) src body
@@ -87,7 +87,7 @@ example : scan (ascii "=>") 0 .normal .ts =
 example : scan (ascii "if2") 0 .normal .ts =
     .ok ⟨.identifier, ⟨0, 3⟩, [], .normal, .plain⟩ := by with_unfolding_all rfl
 example : scan (ascii "/*a*/12") 0 .normal .ts =
-    .ok ⟨.integer, ⟨5, 7⟩, [⟨.blockComment false, ⟨0, 5⟩⟩], .normal, .plain⟩ := by with_unfolding_all rfl
+    .ok ⟨.numericLiteral, ⟨5, 7⟩, [⟨.blockComment false, ⟨0, 5⟩⟩], .normal, .plain⟩ := by with_unfolding_all rfl
 example : scan (ascii "//x\n") 0 .normal .ts =
     .ok ⟨.eof, ⟨4, 4⟩, [⟨.lineComment, ⟨0, 3⟩⟩, ⟨.lineTerminator, ⟨3, 4⟩⟩], .normal, .plain⟩ := by with_unfolding_all rfl
 example : scan [] 1 .normal .ts = .error ⟨.invalidPosition, 1⟩ := by with_unfolding_all rfl
@@ -97,7 +97,7 @@ example : scan (ascii "x=08") 2 .normal .tsx = .error ⟨.leadingZero, 2⟩ := b
 example : scan (ascii "1.f()") 0 .normal .ts = .error ⟨.unexpectedByte, 1⟩ := by decide +kernel
 example : scan (ascii "10.5") 0 .normal .tsx = .error ⟨.unexpectedByte, 2⟩ := by decide +kernel
 example : scan (ascii "0 .f()") 0 .normal .ts =
-    .ok ⟨.integer, ⟨0, 1⟩, [], .normal, .plain⟩ := by decide +kernel
+    .ok ⟨.numericLiteral, ⟨0, 1⟩, [], .normal, .plain⟩ := by decide +kernel
 
 example : scan (ascii "<//x\nT>") 0 .typeDelimiter .ts =
     .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter, .plain⟩ := by decide +kernel

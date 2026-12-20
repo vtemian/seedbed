@@ -9,7 +9,7 @@ theorem punctuation_ne_eof {b : Nat} {kind : TokenKind}
 
 theorem decimalInteger_valid {src : Source} {pos stop : Nat} {first : ByteStep} {kind : TokenKind}
     (hb : first.next ≤ src.length) (h : decimalInteger src pos first = .ok (kind, stop)) :
-    kind = .integer ∧ first.next ≤ stop ∧ stop ≤ src.length ∧
+    kind = .numericLiteral ∧ first.next ≤ stop ∧ stop ≤ src.length ∧
       (first.value = 48 → stop = first.next) ∧ matchBytes src stop [46] = none := by
   unfold decimalInteger at h
   dsimp only at h

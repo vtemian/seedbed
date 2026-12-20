@@ -160,8 +160,8 @@ function checkNames(file, result) {
   const [goal, row] = result.trace[i]
   assert.ok(row.endsWith('\t1\t1'))
   const fixture = { path: file.fileName, mode: 'ts', bytes: Buffer.from(file.text) }
-  const trace = result.trace.with(i, [goal, row.replace('kwIf', 'integer')])
-  assert.throws(() => ruleRows(fixture, { ...result, trace }), /invalid Property name integer/)
+  const trace = result.trace.with(i, [goal, row.replace('kwIf', 'bigIntLiteral')])
+  assert.throws(() => ruleRows(fixture, { ...result, trace }), /invalid Property name bigIntLiteral/)
   for (const flags of ['\t0\t1', '\t1\t0', '']) {
     const changed = result.trace.with(i, [goal, row.slice(0, -4) + flags])
     assert.throws(() => compareTrace(file, changed), assert.AssertionError)
@@ -256,6 +256,7 @@ function checkMarks(result) {
   assert.ok(acceptsName('kwFunction', 'Property'))
   for (const [pos, kind, error] of [
     [12, 'kwIf', /invalid Ordinary name kwIf/],
+    [12, 'numericLiteral', /invalid Ordinary name numericLiteral/],
     [19, 'kwNumber', /invalid GenericType name kwNumber/],
     [25, 'kwDefault', /invalid Ordinary name kwDefault/],
   ]) {

@@ -65,11 +65,11 @@ pub fn primary_atom(src: &[u8], state: &mut Parser, pos: usize) -> Result<Parsed
         Err(ParseError::Miss) => {}
         result => return result,
     }
-    let integer = Terminal {
+    let number = Terminal {
         goal: Goal::Normal,
-        kind: TokenKind::Integer,
+        kind: TokenKind::NumericLiteral,
     };
-    match literal(src, state, pos, integer, NodeKind::NumericLiteral) {
+    match literal(src, state, pos, number, NodeKind::NumericLiteral) {
         Err(ParseError::Miss) => {}
         result => return result,
     }
