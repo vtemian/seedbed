@@ -8,6 +8,7 @@ import Proofs.TypeScript.Parser.Look
 import Proofs.TypeScript.Parser.ParameterList
 import Proofs.TypeScript.Parser.PrimaryAtom
 import Proofs.TypeScript.Parser.PropertyName
+import Proofs.TypeScript.Parser.Statement
 import Proofs.TypeScript.Parser.TypeParameters
 import Proofs.TypeScript.Parser.Types
 import Proofs.TypeScript.Parser.Variable
@@ -316,6 +317,14 @@ theorem coverage.parse_variable_statement : ∀ (src : Slice U8) (s : parser.Par
       parser.NodePost (specSource src) s r out
         (run grammar (specSource src) depth.val .variable_statement ⟨specMode s.mode⟩ pos.val) ⦄ :=
   @parser.«variable».parse_variable_statement_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_statement : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.statement.parse_statement src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .statement ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.statement.parse_statement_spec
 
 open Lean in
 run_cmd do
