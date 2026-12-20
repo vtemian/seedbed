@@ -846,6 +846,13 @@ of the selected name with both UTF-8 regular expressions. The bare
 `utf8` alias is valid only without a BOM. Rejection returns
 `UnsupportedEncoding` at the first byte of the name.
 
+`linked/LexerStart.antt` follows `start_state` through the capacity
+calculation, BOM test and encoding check. Both error paths preserve
+the exact error. On success, the proof compares all eleven fields of
+the lexer. With a BOM the cursor starts at byte three and the token
+list contains exactly the mark. Otherwise the cursor starts at zero
+with no tokens.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.

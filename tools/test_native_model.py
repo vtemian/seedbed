@@ -195,6 +195,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/encoding", source).split(),
                          port_runtime.erase("lexer/encoding", linked).split())
 
+    def test_lexer_start_compares_both_bom_paths_and_their_declaration_errors(self):
+        lexer = self.root / "src/lexer.rt"
+        source = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        lexer.write_text(source)
+        native_model.lexer_start(self.root)
+        linked = lexer.read_text()
+        self.assertIn("ensures model { lexerstart.Start source.now result }", linked)
+        proof = self.lib.read_text()
+        for branch in ("-in_err-check_declaration", "-in_err-check_declaration-2", "-then-not-has_byte_order_mark", ""):
+            self.assertIn(f"lexer-start_state-returns{branch}-clause-model known = "
+                          "lexer_start_model known.args.source.now _", proof)
+        self.assertEqual(port_runtime.erase("lexer", source).split(), port_runtime.erase("lexer", linked).split())
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()

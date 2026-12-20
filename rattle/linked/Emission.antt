@@ -15,7 +15,7 @@ from std.Path use ap, refl, ◌∙◌, ◌≡◌
 abbrev pub Room : rt.lexer-Lexer → Type 0
 Room s = length s.tokens < Usize-max
 
-abbrev added : rt.lexer-Lexer → rt.token-TokenKind → ℕ → ℕ → rt.lexer-Lexer
+abbrev pub added : rt.lexer-Lexer → rt.token-TokenKind → ℕ → ℕ → rt.lexer-Lexer
 added s k i j = record s {
     tokens = s.tokens ++ [ record { kind = k; range = record { start = i; end = j } } ]
 }

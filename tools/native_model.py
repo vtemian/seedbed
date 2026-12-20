@@ -23,6 +23,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.TokenCapacity", "token_capacity_spec"),
     ("Proofs.Lexical.DeclarationCheck", "check_declaration_eq"),
     ("Proofs.Lexical.DeclarationCheck", "second_line-name-eq"),
     ("Spec.Lexical.Encoding", "Spec-declaration_at"),
@@ -442,6 +443,13 @@ def declaration_runs(target):
     (grind only known.match-found.branch)""")
 
 
+def lexer_start(target):
+    paths(target, "lexer", "start_state", "fn start_state(source: &[u8]) -> Result<Lexer, LexError>",
+          "LexerStart", "Start", "lexer_start_model",
+          ("-in_err-check_declaration", "-in_err-check_declaration-2", "-then-not-has_byte_order_mark"),
+          ("source.now",))
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -485,7 +493,7 @@ def prepare(folder, result, target):
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
-               "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames")
+               "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -528,6 +536,7 @@ def prepare(folder, result, target):
     source_text(target)
     token_errors(target)
     declaration_runs(target)
+    lexer_start(target)
     emission(target)
     comments(target)
     newlines(target)

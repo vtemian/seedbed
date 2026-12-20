@@ -111,7 +111,7 @@ created v table small =
     advance index_code code (reserve n) q.0 (finish v table) q.1 ∙
         advance index_code code add s.0 (λ _. returned ⦃cα = code⦄ (built v table)) s.1
 
-nil : {A B : Type 0} (a : Coded A) (f : A → B) →
+pub nil : {A B : Type 0} (a : Coded A) (f : A → B) →
     [] ≡ project.many f (Vec-val ⦃cα = a⦄ (Vec-new A ⦃cα = a⦄))
 nil {A} a f = ap (project.many f) (sym (Vec-from_val A a List-nil-con (Vec-new-proof_1 A)))
 
