@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { parse, ts } from './oracle.mjs'
+import { diagnostics, parse, ts } from './oracle.mjs'
 import { scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
@@ -77,11 +77,30 @@ for (const name of ['identifier.ts', 'identifier.tsx']) {
   assert.equal(file.statements[2].expression.name.text, 'default')
   assert.equal(parse(name, 'const \\u0069f = 1;').parseDiagnostics[0].code, 1389)
   assert.equal(parse(name, 'c\\u006fnst x = 1;').parseDiagnostics[0].code, 1260)
+
+  const fields = parse(name, 'class C { #default; #\\u0069f; #\\u{10400}; }')
+  assert.deepEqual(fields.parseDiagnostics, [])
+  assert.deepEqual(fields.statements[0].members.map(m => [m.name.kind, m.name.text]), [
+    [k.PrivateIdentifier, '#default'], [k.PrivateIdentifier, '#if'], [k.PrivateIdentifier, '#𐐀'],
+  ])
+  for (const raw of ['if-𐐀', 'a--', 'a-23', 'x', 'a-b']) {
+    const tag = scanner(name, raw + ':y')
+    assert.deepEqual(tag(true), {
+      kind: k.Identifier, span: [8, 8 + Buffer.byteLength(raw)], raw, value: raw, flags: 0, errors: [],
+    })
+    assert.equal(tag().kind, k.ColonToken)
+  }
+  assert.equal(scanner(name, 'a-b:c')().raw, 'a')
 }
 
-const tag = scanner('identifier.tsx', 'a-b:c')
-assert.equal(tag(true).raw, 'a-b')
-assert.equal(tag().kind, k.ColonToken)
-assert.equal(scanner('identifier.tsx', 'a-b:c')().raw, 'a')
+for (const [text, start] of [
+  ['<\\u0061/>;', 1], ['<a \\u{78}={1}/>;', 3], ['<a x={1} \\u0078={2}/>;', 9],
+]) {
+  const file = parse('identifier.tsx', text)
+  assert.deepEqual(file.parseDiagnostics.map(d => [d.code, d.start, d.length]), [[17021, start, 6]])
+}
+const duplicate = parse('identifier.tsx', '<a x={1} x={2}/>;')
+assert.deepEqual(duplicate.parseDiagnostics, [])
+assert.deepEqual(diagnostics(duplicate).later.map(d => [d.code, d.start, d.length]), [[17001, 9, 1]])
 
 if (import.meta.main) console.log('TypeScript identifier probes passed')
