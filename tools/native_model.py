@@ -21,6 +21,7 @@ ROOTS = (
     ("Proofs.Parser.Basic", "is_layout_spec"),
     ("Proofs.Parser.FileRust", "seedbed_python-parser-is_significant_eq"),
     ("Proofs.Parser.FileRust", "significant_tokens-eq"),
+    ("Proofs.Parser.FileRust", "ends_with_eq"),
 )
 
 
@@ -122,6 +123,8 @@ def prepare(folder, result, target):
              "Significant", "significant_model")
     contract(target, "parser", "significant_tokens", "tokens.now", "result ≡ input.filtered tokens.now",
              "Filtered", "filtered_model", specs="Inputs", reuse=True)
+    contract(target, "parser", "ends_with_end_of_file", "tokens.now", "(result ≡ true) ↔ input.Ends tokens.now",
+             "EndsModel", "ends_model", specs="Inputs")
     native_cases.attach(target, types, rows, port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
     check_program(folder / "implementation/src", target / "src")
 

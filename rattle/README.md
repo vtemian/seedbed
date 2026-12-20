@@ -690,7 +690,10 @@ significant token filter. By induction on that list it drops comments,
 nonlogical newlines and the byte order mark. Each retained token keeps
 its kind, byte range and place in the sequence. The native
 `significant_tokens` loop and the extracted computation then give the
-same list for every input slice.
+same list for every input slice. The `ends_with_end_of_file` proof
+compares the native last-index test with the specification's last
+element. The empty slice returns false. On a nonempty slice the
+answer depends only on the last token's kind.
 
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
