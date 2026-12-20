@@ -1,0 +1,118 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Assignments {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Assignments as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use inl, inr
+
+pub parser-expression-parse_arrow-returns-then-matches-clause-derivation :
+    needs.parser-expression-parse_arrow-returns-then-matches-clause-derivation-goal
+parser-expression-parse_arrow-returns-then-matches-clause-derivation known =
+    rule.forbidden (grind) (grind)
+
+pub parser-expression-parse_arrow-returns-in_err-parse_block-clause-derivation :
+    needs.parser-expression-parse_arrow-returns-in_err-parse_block-clause-derivation-goal
+parser-expression-parse_arrow-returns-in_err-parse_block-clause-derivation known =
+    rule.block {x = known.borrow-parse_block.new} (grind) (grind) (grind)
+
+pub parser-expression-parse_arrow-returns-in_err-parse_expr-clause-derivation :
+    needs.parser-expression-parse_arrow-returns-in_err-parse_expr-clause-derivation-goal
+parser-expression-parse_arrow-returns-in_err-parse_expr-clause-derivation known =
+    rule.expression {x = known.borrow-parse_expr.new} (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_arrow-returns-clause-derivation :
+    needs.parser-expression-parse_arrow-returns-clause-derivation-goal
+parser-expression-parse_arrow-returns-clause-derivation known =
+    elim known.if-at.branch [
+      | inl braced ↦ rule.block {x = braced.borrow-parse_block.new} (grind) (grind) (grind)
+      | inr short ↦ rule.expression {x = short.borrow-parse_expr.new} (grind) (grind) (grind) (grind)
+    ]
+
+pub parser-expression-parse_expr-returns-in_err-enter-clause-derivation :
+    needs.parser-expression-parse_expr-returns-in_err-enter-clause-derivation-goal
+parser-expression-parse_expr-returns-in_err-enter-clause-derivation known =
+    rule.depth (grind) (grind)
+
+pub parser-expression-parse_expr-returns-in_err-parse_expr-clause-derivation :
+    needs.parser-expression-parse_expr-returns-in_err-parse_expr-clause-derivation-goal
+parser-expression-parse_expr-returns-in_err-parse_expr-clause-derivation known =
+    rule.yielded {q = known.borrow-take.new} {x = known.borrow-parse_expr.new}
+        known.prove (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_expr-returns-in_err-arrow_start-clause-derivation :
+    needs.parser-expression-parse_expr-returns-in_err-arrow_start-clause-derivation-goal
+parser-expression-parse_expr-returns-in_err-arrow_start-clause-derivation known =
+    rule.probe-error (grind) (grind)
+
+pub parser-expression-parse_expr-returns-in_err-parse_arrow-clause-derivation :
+    needs.parser-expression-parse_expr-returns-in_err-parse_arrow-clause-derivation-goal
+parser-expression-parse_expr-returns-in_err-parse_arrow-clause-derivation known =
+    rule.lambda {q = known.borrow-arrow_start.new} {async = known.in-Some.field-0}
+        (grind) (grind) (grind)
+
+pub parser-expression-parse_expr-returns-in_err-parse_binary-clause-derivation :
+    needs.parser-expression-parse_expr-returns-in_err-parse_binary-clause-derivation-goal
+parser-expression-parse_expr-returns-in_err-parse_binary-clause-derivation known =
+    rule.infix-error (grind) (grind)
+
+pub parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-derivation :
+    needs.parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-derivation-goal
+parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-derivation known =
+    rule.true-error {p = known.borrow-parse_binary.new} {q = known.borrow-take-else-arrow_start.new}
+        (grind) (grind)
+
+pub parser-expression-parse_expr-returns-then-not-take-clause-derivation :
+    needs.parser-expression-parse_expr-returns-then-not-take-clause-derivation-goal
+parser-expression-parse_expr-returns-then-not-take-clause-derivation known =
+    rule.missing-colon {p = known.borrow-parse_binary.new} {q = known.borrow-take-else-arrow_start.new}
+        {x = known.borrow-parse_expr-then-take.new} (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-derivation :
+    needs.parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-derivation-goal
+parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-derivation known =
+    rule.conditional {p = known.borrow-parse_binary.new} {q = known.borrow-take-else-arrow_start.new}
+        {x = known.borrow-parse_expr-then-take.new} {y = known.borrow-take-then-take.new}
+        {z = known.borrow-parse_expr-then-take-2.new} (grind) (grind) (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_expr-returns-then-matches-clause-derivation :
+    needs.parser-expression-parse_expr-returns-then-matches-clause-derivation-goal
+parser-expression-parse_expr-returns-then-matches-clause-derivation known =
+    rule.invalid known.prove-else-arrow_start (grind) (grind with_elements) (grind)
+
+pub parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-derivation :
+    needs.parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-derivation-goal
+parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-derivation known =
+    rule.assign {q = known.borrow-leaf.new} {x = known.borrow-parse_expr-then-matches.new}
+        known.prove-else-arrow_start (grind) (grind with_elements) (grind) (grind) (grind)
+
+pub parser-expression-parse_expr-returns-clause-derivation :
+    needs.parser-expression-parse_expr-returns-clause-derivation-goal
+parser-expression-parse_expr-returns-clause-derivation known =
+    elim known.after-if-at.branch [
+      | inl gen ↦ elim gen.after-if-not-line.branch [
+          | inl value ↦ rule.yielded {q = value.borrow-take.new} {x = value.borrow-parse_expr.new}
+              gen.prove (grind) (grind) (grind) (grind)
+          | inr bare ↦ rule.bare-yield gen.prove (grind) (grind)
+        ]
+      | inr other ↦ elim other.after-try-arrow_start.branch [
+          | inl fn ↦ rule.lambda {q = other.borrow-arrow_start.new} {async = fn.in-Some.field-0}
+              (grind) (grind) (grind)
+          | inr op ↦ elim op.if-take.branch [
+              | inl test ↦ rule.conditional {p = op.borrow-parse_binary.new}
+                  {q = op.borrow-take-else-arrow_start.new} {x = test.borrow-parse_expr-then-take.new}
+                  {y = test.borrow-take-then-take.new} {z = test.borrow-parse_expr-then-take-2.new}
+                  (op.prove-else-arrow_start,
+                   grind only (op.take-else-arrow_start.ensures.unnamed-4.0, test.if-take.is),
+                   op.take-else-arrow_start.ensures.transition test.if-take.is)
+                  (grind) (grind only (test.take-then-take.ensures.unnamed-4.0, test.if-not-take.is))
+                  (test.take-then-take.ensures.transition test.if-not-take.is) (grind) (grind)
+              | inr rest ↦ elim rest.if-matches.branch [
+                  | inl rhs ↦ rule.assign {q = rhs.borrow-leaf.new} {x = rhs.borrow-parse_expr-then-matches.new}
+                      op.prove-else-arrow_start (grind) (grind with_elements)
+                      (grind only (op.take-else-arrow_start.ensures.unnamed-4.1 rest.if-take.is,
+                          rhs.leaf.ensures.transition)) (grind) (grind)
+                  | inr stop ↦ rule.plain op.prove-else-arrow_start (grind) (grind) (grind)
+                ]
+            ]
+        ]
+    ]
