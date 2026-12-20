@@ -118,6 +118,20 @@ fn single_line(s: &[u8], start: usize, end: usize) -> bool
 }
 
 #[total]
+fn previous_character(s: &[u8], end: usize) -> usize
+    ensures position { stream.Previous s.now end result }
+{
+    if end == 0 {
+        return 0;
+    }
+    let mut i = end - 1;
+    while i > 0 && matches!(crate::ascii::byte_at(s, i), 128..=191) {
+        i -= 1;
+    }
+    i
+}
+
+#[total]
 fn significant(s: &[u8], start: usize) -> (Token, bool)
     ensures trace { lexeme.Look s.now start result.0 result.1 }
     ensures { stream.Significant (length s.now) start result.0 }
@@ -294,7 +308,12 @@ impl<'a> Parser<'a> {
                 offset: self.token.offset,
             });
         }
+        let minus = self.at(MINUS);
         self.reset(self.token.end);
+        if minus && self.token.code == 1121 {
+            self.token.offset = previous_character(self.source, self.token.start);
+            return;
+        }
     }
 
     #[total]

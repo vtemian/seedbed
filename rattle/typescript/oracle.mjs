@@ -804,6 +804,12 @@ function generatedFixtures(test) {
     for (const [i, gap] of [' ', '\n', '\r', '/*c*/', '/*\n*/', '\u2028', '\u2029'].entries()) {
       example('conditional-gap-' + i, 'type T = X' + gap + 'extends Y ? T : U;', Number(i !== 0 && i !== 3))
     }
+    const minusGaps = ['', ' ', '\n', '\r\n', '\t', '/*c*/', '\u00a0', '\u2028', '\ufeff', '  \u3000', '/*π*/']
+    for (const [i, gap] of minusGaps.entries()) {
+      for (const [j, frame] of ['type T = -$;', 'x = -$;', 'x = a -$;', 'x = +$;', 'x = a +$;', 'x = --$;'].entries()) {
+        example('sign-' + i + '-' + j, frame.replace('$', gap + '01'), 1)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 6,569 | 5,197 | 11,766/11,766 | 11,766/11,766 |
+| Fixtures and generated cases | 6,569 | 5,263 | 11,832/11,832 | 11,832/11,832 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 6,996 | 5,806 | 12,802/12,802 | 12,802/12,802 |
+| Total | 6,996 | 5,872 | 12,868/12,868 | 12,868/12,868 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -348,6 +348,9 @@ The 133 conditional cases cover nesting in both branches, constrained
 inference, missing delimiters, and line breaks before `extends`. In
 `type T = infer R extends X ? ;` the question mark belongs to the
 constraint as a nullable suffix.
+The 66 sign cases vary the token before a legacy octal number and
+the intervening whitespace or comments, including multibyte spaces.
+A local smoke build at `56393b61` gave 33 wrong offsets.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -429,6 +432,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Modifier prediction](specs/Prediction.antt) | A single modifier requires the appropriate following token and line flag. Separate conditions cover static, const enum, export type, export default, abstract class and async function. Declaration modifier selection still needs a proof |
 | [Modifier lists](proofs/Signatures.antt) | Class members use the shared list parser with two extra rules. A same-line target allows `const` and `static` before an opening brace stays available to start a block. Parameters and object literals use ordinary mode. The loop admits leading decorators, modifiers, trailing decorators and a final modifier group. It stops before a second static or another decorator after the final group. The result records whether any consumed modifier was async, including one after another modifier. Each modifier emits its token and each decorator requires a depth check, an at sign and a decorator chain derivation for its operand. A failed decorator or stalled step aborts the list. The operand contract still permits some invalid expressions |
 | [Index prediction](specs/Prediction.antt) | Up to three significant tokens after an opening bracket distinguish an index signature from a computed property. The rule covers empty lists, rest parameters, modifier and name pairs, colons, commas and optional parameters, including context restrictions on `await` and `yield` |
+| [Diagnostic after minus](specs/Grammar.antt) | When advancing over a minus token, a following diagnostic 1121 moves to the start of the preceding UTF-8 character. The proof checks a backward scan over continuation bytes and preservation of the scanned token’s other fields. All other combinations keep the scanned token. Raw token spans are unchanged |
 | [Grammar](specs/Grammar.antt) | Whole-state transitions for skipping, emitting, finishing, expectations, semicolon insertion, identifiers, literal property and module names, and type member separators. The initial token and each ordinary advance have a Lexeme.Look derivation for the next token and newline flag |
 | [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and 31 invalid starts have full transitions given lookahead. The file proof selects the file context, which requires a different diagnostic for a misplaced `default` than a block does. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
@@ -649,6 +653,8 @@ Using a bar for the leading and repeated intersection separators broke
 the prefix, progress error and final element proofs.
 Allowing another conditional at the top level of the bound broke six
 recursive proofs, covering a failed bound through the successful node.
+Omitting byte 128 from the backward scan broke the proof of the previous
+character position.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with
@@ -730,8 +736,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.917 | 17.724 | 0.607 | 18.092 | 39.119 | 293.075 |
-| 2 | 8.891 | 17.766 | 0.612 | 18.115 | 38.940 | 301.068 |
+| 1 | 8.776 | 18.185 | 0.596 | 18.488 | 39.382 | 286.532 |
+| 2 | 8.785 | 18.262 | 0.601 | 18.518 | 38.925 | 297.097 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

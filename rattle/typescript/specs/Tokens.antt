@@ -58,3 +58,13 @@ Marker s i =
     ((c ≡ 60) ⊎ (c ≡ 62) ⊎ (c ≡ 61) ⊎ (c ≡ 124)) ×
     i + 7 < length s × Same s i (i + 7) ×
     ((c ≡ 61) ⊎ (get_or s (i + 7) 0 ≡ 32))
+
+abbrev pub Continuation : List ℕ → ℕ → Type 0
+Continuation s i = 128 ≤ get_or s i 0 × get_or s i 0 < 192
+
+abbrev pub Back : List ℕ → ℕ → ℕ → Type 0
+Back s end i = i < end × ((j : ℕ) → i < j → j < end → Continuation s j)
+
+abbrev pub Previous : List ℕ → ℕ → ℕ → Type 0
+Previous s end i =
+    (end ≡ 0 × i ≡ 0) ⊎ (Back s end i × (0 < i → ¬ (Continuation s i)))

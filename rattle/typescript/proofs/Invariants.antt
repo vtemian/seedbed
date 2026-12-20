@@ -27,10 +27,10 @@ from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space
 from native.List use get_or
 from RattleGenerated.Prelude use true, false, ◌⊎◌
 from Rattle.seedbed_typescript.specs.Lexeme use Body, Trail, Leading
-from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix
+from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix, Back
 from Rattle.seedbed_typescript.crate.given use lexer-marker-given, lexer-conflict-given
 from Rattle.seedbed_typescript.crate.given use parser-context-suffix-given, parser-context-attribute_end-given
-from Rattle.seedbed_typescript.crate.given use parser-append_nodes-given, parser-file-given, parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
+from Rattle.seedbed_typescript.crate.given use parser-previous_character-given, parser-append_nodes-given, parser-file-given, parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
 from Rattle.seedbed_typescript.crate.given use
     name-decode-given, name-escaped-given, name-word-given, name-name-given
 from Rattle.seedbed_typescript.crate.given use
@@ -149,6 +149,12 @@ parser-single_line = record {
   loop-i = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ now.end) ×
       SingleLine now.s.now now.args.start now.i;
   loop-i-measure = λ now. now.end - now.i;
+}
+
+abbrev pub parser-previous_character {𝓁} : parser-previous_character-given {𝓁, _}
+parser-previous_character = record {
+  loop-i = λ now. Back now.s.now now.args.end now.i;
+  loop-i-measure = λ now. now.i;
 }
 
 abbrev pub parser-significant {𝓁} : parser-significant-given {𝓁, _}

@@ -3,9 +3,9 @@ from Rattle.seedbed_typescript.types use
 from native.List use get_or
 from Prim.Native.Nat use ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from RattleGenerated.Prelude use
-    ℕ, Bool, true, ⊤, Option, Some, None, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌⊎◌
+    List, ℕ, Bool, true, ⊤, Option, Some, None, Result, Ok, Err, cond, eqb, length, [], ◌∷◌, ◌++◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.specs.Lexeme use Look
-from Rattle.seedbed_typescript.specs.Tokens use Significant
+from Rattle.seedbed_typescript.specs.Tokens use Significant, Previous
 from Rattle.seedbed_typescript.specs.Names use Identifier, ModuleName, LiteralProperty
 
 abbrev pub last : Parser → Node
@@ -46,9 +46,16 @@ advance p next newline =
     ] in
     record p { token = next; line = newline; end = t.end; error = error }
 
+pub data Following (s : List ℕ) (previous : Token) : Token → Bool → Type 0 where
+    scanned : {t : Token} {line : Bool} → Look s previous.end t line →
+        ¬ (previous.kind ≡ 41 × t.code ≡ 1121) → Following s previous t line
+    octal : {t u : Token} {line : Bool} → Look s previous.end t line →
+        previous.kind ≡ 41 → t.code ≡ 1121 → Previous s t.start u.offset →
+        u ≡ record t { offset = u.offset } → Following s previous u line
+
 abbrev pub Next : Parser → Parser → Type 0
 Next a b =
-    Significant (length a.source.now) a.token.end b.token × Look a.source.now a.token.end b.token b.line
+    Significant (length a.source.now) a.token.end b.token × Following a.source.now a.token b.token b.line
 
 abbrev pub Skip : Parser → Parser → Type 0
 Skip a b = Next a b × b ≡ advance a b.token b.line
