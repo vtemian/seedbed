@@ -103,6 +103,27 @@ profile. Times include tokenization, parsing and the check pass.
 The order reversed between runs. This workload shows no clear overall
 speed advantage for either compiler. Rattle tokenized faster in both runs.
 
+### Inlining experiment
+
+At `9e945c89` the trainer read 35 Python files. The held-out sample had
+47 standard-library files, 490,345 bytes and 92,821 tokens. Each run of
+`bench 0` read the inputs, tokenized and parsed them with checks, then
+tokenized them again to count tokens. The counts below estimate executed
+x86 instructions from QEMU block traces and decoded block lengths.
+
+| Whole-program O3 | Call hints | Instructions | Executable bytes |
+| --- | ---: | ---: | ---: |
+| No profile | 0 | 65,362,021 | 476,576 |
+| 70% | 34 | 60,898,819 | 492,472 |
+| 90% | 90 | 58,110,604 | 524,360 |
+| 95% | 138 | 57,642,672 | 552,576 |
+| 100% | 404 | 58,430,020 | 660,768 |
+
+The 95% build used the fewest instructions on this sample. Its output
+also matched Rust on 141 token fixtures, 2,765 tree inputs and 1,870
+standard-library files. Native timings against the Rust PGO release are
+still needed to evaluate elapsed time.
+
 ## Verification
 
 Run `make -C rattle verify` from the repository root for the full proof
@@ -124,6 +145,26 @@ to a fresh directory. Set `RATTLE` to the compiler checkout containing
 `antt/` and `rattle/`. Paths are relative to the `rattle/` directory.
 The default is `JOBS=1`. The sections below describe individual steps
 and how to split the work across machines.
+
+### Results at `9e945c89`
+
+The Python experiment started from `b188f39e`. The split run used Lean
+and the translator on macOS and the two AnTT kernels on x86-64 Linux
+under emulation. Both kernels accepted every declaration in both trees.
+
+| Export | Declarations | Items checked by each kernel |
+| --- | ---: | ---: |
+| Rust reference | 88,362 | 169,273 |
+| Rattle implementation with statement checks | 94,890 | 188,579 |
+
+The second row includes 6,384 additional declarations in
+`tree/src/Parity.antt`, one for each of the 5,912 named theorems and
+472 examples. The whole-file proof is in
+`tree/src/Proofs/CheckedFileTokenize.antt`. It covers the extracted model
+under the assumptions in [Checking the Rattle source in AnTT](#checking-the-rattle-source-in-antt).
+The direct Rattle contracts cover a smaller part of the library.
+
+### Native contracts
 
 The library exports `tokenize`, `parse`, `parse_rule`, `check` and `parse_checked`.
 All 199 grammar rules share a memo table and a depth budget. The tree dumper
