@@ -165,7 +165,9 @@ def obligations : List Obligation :=
     `seedbed_typescript.parser.«variable».parse_variable_statement_spec,
     `Proofs.TypeScript.Parser.Variable, `seedbed_typescript.coverage.parse_variable_statement⟩,
    ⟨some (.whole .statement), `seedbed_typescript.parser.statement.parse_statement_spec,
-    `Proofs.TypeScript.Parser.Statement, `seedbed_typescript.coverage.parse_statement⟩]
+    `Proofs.TypeScript.Parser.Statement, `seedbed_typescript.coverage.parse_statement⟩,
+   ⟨some (.whole .file), `seedbed_typescript.parser.file.parse_file_spec,
+    `Proofs.TypeScript.Parser.File, `seedbed_typescript.coverage.parse_file⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧

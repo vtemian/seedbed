@@ -4,6 +4,7 @@ import Proofs.TypeScript.Parser.ArrowHead
 import Proofs.TypeScript.Parser.CallHead
 import Proofs.TypeScript.Parser.Cut
 import Proofs.TypeScript.Parser.Expressions
+import Proofs.TypeScript.Parser.File
 import Proofs.TypeScript.Parser.Look
 import Proofs.TypeScript.Parser.ParameterList
 import Proofs.TypeScript.Parser.PrimaryAtom
@@ -325,6 +326,14 @@ theorem coverage.parse_statement : ∀ (src : Slice U8) (s : parser.Parser) (pos
       parser.NodePost (specSource src) s r out
         (run grammar (specSource src) depth.val .statement ⟨specMode s.mode⟩ pos.val) ⦄ :=
   @parser.statement.parse_statement_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_file : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.file.parse_file src s pos depth ⦃ r out =>
+      parser.Post true (fun xs => xs.span.stop.val) (parser.ItemsRel (specSource src)) s r out
+        (run grammar (specSource src) depth.val .file ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.file.parse_file_spec
 
 open Lean in
 run_cmd do
