@@ -844,6 +844,23 @@ function generatedFixtures(test) {
           (i === 6 && j <= 2)))
       }
     }
+    const docArguments = [
+      '', 'T', 'T,', 'T,U,V', 'this:T', 'new:T', 'this: ...X=', 'this: this is T', 'new: ...X',
+      '...new () => X', '...if', 'this:class', 'x is T', '...x is T=', 'this: x is T=, new: U, ...x is T=',
+      'default, const, in, export, #x, -1, function(), (A),', 'T, this: A, new: B', 'this:class, ...if, new: U, this: ...x is T=,'
+    ]
+    for (const [i, body] of docArguments.entries()) {
+      for (const [j, end] of ['', ': V', ': x is T', ': this is A', ': x is'].entries()) {
+        example('doc-parameter-' + i + '-' + j, 'type J = function(' + body + ')' + end + ';', Number(j === 4))
+      }
+    }
+    const invalidDoc = [',', 'if', 'class', '??T', '-foo', '*=', ']', '@D', 'this', 'new', 'new() => X',
+      'this is T', '...', 'this:', 'x is', '...x is', 'x is T==', 'T U', ';', 'function(,)']
+    for (const [i, body] of invalidDoc.entries()) {
+      for (const [j, start] of ['', 'A, ', 'this:T, new: X, '].entries()) {
+        example('bad-doc-parameter-' + i + '-' + j, 'type J = function(' + start + body + ');', 1)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

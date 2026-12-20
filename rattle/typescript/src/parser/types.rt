@@ -763,6 +763,32 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
+fn starts_doc_parameter(p: &Parser) -> bool
+    ensures prediction { ty.DocStart p.now result }
+{
+    matches!(p.kind(), PRIVATE_IDENTIFIER | AT | CONST_KW | DEFAULT_KW | EXPORT_KW | IN_KW)
+        || type_start(p)
+}
+
+#[total]
+fn parse_doc_value(p: &mut Parser) -> Step
+    ensures derivation { ty.DocValue p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    let variadic = p.eat(DOT_DOT_DOT);
+    parse_return_type(p)?;
+    if variadic {
+        p.finish(mark, JSDOC_VARIADIC_TYPE);
+    }
+    if p.eat(EQUALS) {
+        p.finish(mark, JSDOC_OPTIONAL_TYPE);
+    }
+    Ok(())
+}
+
+#[total]
 fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
     ensures form { result ≡ Ok tt → forms.Root mark 318 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -770,15 +796,18 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
 {
     p.bump();
     p.expect(OPEN_PAREN)?;
-    while !matches!(p.kind(), CLOSE_PAREN | END_OF_FILE) {
+    while !matches!(p.kind(), CLOSE_PAREN | CLOSE_BRACKET | END_OF_FILE) {
         let before = p.token.start;
+        if !starts_doc_parameter(p) {
+            return Err(p.fail(1138));
+        }
         let param = p.mark();
         if p.at(THIS_KW) || p.at(NEW_KW) {
             p.ident()?;
             p.expect(COLON)?;
         }
-        let ty = p.mark();
         if p.at(MODULE_KW) {
+            let ty = p.mark();
             while !matches!(p.kind(), COMMA | CLOSE_BRACE | END_OF_FILE) {
                 let before = p.token.start;
                 p.bump();
@@ -786,14 +815,7 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
             }
             p.finish(ty, JSDOC_NAMEPATH_TYPE);
         } else {
-            let variadic = p.eat(DOT_DOT_DOT);
-            parse_type(p, true)?;
-            if variadic {
-                p.finish(ty, JSDOC_VARIADIC_TYPE);
-            }
-        }
-        if p.eat(EQUALS) {
-            p.finish(ty, JSDOC_OPTIONAL_TYPE);
+            parse_doc_value(p)?;
         }
         p.finish(param, PARAMETER);
         if !p.eat(COMMA) {
@@ -802,7 +824,7 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
         p.progress(before)?;
     }
     p.expect(CLOSE_PAREN)?;
-    parse_annotation(p, true)?;
+    parse_return_annotation(p)?;
     p.finish(mark, JSDOC_FUNCTION_TYPE);
     Ok(())
 }

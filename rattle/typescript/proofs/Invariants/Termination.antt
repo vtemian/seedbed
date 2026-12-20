@@ -402,8 +402,11 @@ parser-types-parse_operand = record {
 abbrev pub parser-types-parse_base-size : MutValue Parser → Mark → ℕ
 parser-types-parse_base-size p _ = (256 - p.old.depth) * 14 + 9
 
+abbrev pub parser-types-parse_doc_value-size : MutValue Parser → ℕ
+parser-types-parse_doc_value-size p = (256 - p.old.depth) * 14 + 3
+
 abbrev pub parser-types-parse_jsdoc_function-size : MutValue Parser → Mark → ℕ
-parser-types-parse_jsdoc_function-size p _ = (256 - p.old.depth) * 14 + 3
+parser-types-parse_jsdoc_function-size p _ = (256 - p.old.depth) * 14 + 4
 
 abbrev pub parser-types-parse_jsdoc_function {𝓁} : given.parser-types-parse_jsdoc_function-given {𝓁, _}
 parser-types-parse_jsdoc_function = record {

@@ -343,3 +343,26 @@ pub data Nullable (m : Mark) (a : Parser) : Parser → Step → Type 0 where
 abbrev pub Rescanned : Mark → Parser → Parser → Step → Type 0
 Rescanned m a b r =
     Star a b r × ((a.token.kind ≡ 58) ⊎ (a.token.kind ≡ 61) → Nullable m a b r)
+
+abbrev pub DocStart : Parser → Bool → Type 0
+DocStart a valid =
+    let k = a.token.kind in
+    let extra = (k ≡ 60) ⊎ (k ≡ 81) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) in
+    (extra → valid ≡ true) × (¬ extra → Start a valid)
+
+abbrev pub DocRest : Parser → Bool → Parser → Type 0
+DocRest a variadic p =
+    variadic ≡ eqb a.token.kind 26 × (variadic ≡ true → Skip a p) × (variadic ≡ false → p ≡ a)
+
+abbrev pub DocOptional : Mark → Parser → Parser → Type 0
+DocOptional m x b =
+    (x.token.kind ≡ 64 → (q : Parser) × Skip x q × b ≡ close m 317 q) ×
+    (¬ (x.token.kind ≡ 64) → b ≡ x)
+
+pub data DocValue (a : Parser) : Parser → Step → Type 0 where
+    missing-value : {variadic : Bool} {p b : Parser} {e : Diagnostic} → DocRest a variadic p →
+        Return p b (Err e) → DocValue a b (Err e)
+    parameter-value : {variadic : Bool} {p q x b : Parser} → DocRest a variadic p →
+        Return p q (Ok tt) → (variadic ≡ true → x ≡ close (mark a) 319 q) →
+        (variadic ≡ false → x ≡ q) → DocOptional (mark a) x b →
+        DocValue a b (Ok tt)
