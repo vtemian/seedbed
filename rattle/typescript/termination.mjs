@@ -2,9 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs'
 
 const ranks = [
   'constraint_value decorator module parse_binary parse_binding parse_expr parse_jsx parse_statement type_expression',
-  'function_type infer_bound initializer parse_attribute_list parse_block parse_modifiers parse_sequence parse_type required_statement',
-  'alias_type decorated_expression expression_statement grouped jsx_expression mapped_parameter parse_annotation parse_arrow parse_assertion parse_attributes parse_index_type parse_module_specifier parse_infer parse_jump parse_return_type template_value parse_template_type parse_tuple_type parse_type_arguments expression_constraint',
-  'attributes children condition parse_alias parse_field parse_module_source parse_template parse_doc_value parse_parameter parse_property_name parse_reference parse_return_annotation parse_tuple_member parse_variable type_parameter_tail type_args',
+  'function_type infer_bound initializer parse_attribute_list parse_block scan_modifiers parse_sequence parse_type required_statement',
+  'alias_type parse_modifiers expression_statement grouped jsx_expression mapped_parameter parse_annotation parse_arrow parse_assertion parse_attributes parse_index_type parse_module_specifier parse_infer parse_jump parse_return_type template_value parse_template_type parse_tuple_type parse_type_arguments expression_constraint',
+  'attributes children condition decorated_expression parse_alias parse_field parse_module_source parse_template parse_doc_value parse_parameter parse_property_name parse_reference parse_return_annotation parse_tuple_member parse_variable type_parameter_tail type_args',
   'binding_element enumeration parse_control parse_export parse_import parse_doc_parameter parse_parameters parse_switch parse_try parse_tuple parse_type_parameters parse_variables',
   'arrow_signature parse_for parse_index_signature parse_jsdoc_function parse_method parse_signature',
   'arrow_start class_member parse_function parse_member parse_property',
@@ -93,7 +93,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       }
       if (fn === 'parse_variables') invariant += ' × decl.Prefix now.args.in_for now.args.p.old now.p.old'
       if (fn === 'parse_binding') invariant += ' × sigs.Binding sigs.items now.args.p.old now.p.old (Ok tt)'
-      if (fn === 'parse_modifiers') invariant += ' × sigs.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen now.asynchronous'
+      if (fn === 'scan_modifiers') invariant += ' × sigs.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen (sigs.flags now.asynchronous now.exported now.defaulted now.decorated)'
       if (fn === 'parse_parameters') invariant += ' × sigs.Prefix now.args.bracket now.args.conditional now.args.p.old now.p.old'
       if (fn === 'parse_type_parameters') invariant += ' × sigs.GenericListPrefix now.args.conditional now.args.p.old now.p.old'
       if (fn === 'parse_jsdoc_function') invariant += ' × ty.DocPrefix now.args.p.old now.p.old'

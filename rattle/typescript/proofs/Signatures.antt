@@ -165,31 +165,31 @@ parser-declaration-parse_parameter-returns-clause-derivation known =
          (known.borrow-parse_modifiers.new, grind with_elements, grind, grind),
          grind with_elements, grind) (grind) (grind) (grind)
 
-pub parser-declaration-parse_modifiers-loop-p-init :
-    needs.parser-declaration-parse_modifiers-loop-p-init-goal
-parser-declaration-parse_modifiers-loop-p-init known =
+pub parser-declaration-scan_modifiers-loop-p-init :
+    needs.parser-declaration-scan_modifiers-loop-p-init-goal
+parser-declaration-scan_modifiers-loop-p-init known =
     (grind, grind with_elements, rule.begin)
 
-pub parser-declaration-parse_modifiers-returns-in_err-decorator-clause-derivation :
-    needs.parser-declaration-parse_modifiers-returns-in_err-decorator-clause-derivation-goal
-parser-declaration-parse_modifiers-returns-in_err-decorator-clause-derivation known =
+pub parser-declaration-scan_modifiers-returns-in_err-decorator-clause-derivation :
+    needs.parser-declaration-scan_modifiers-returns-in_err-decorator-clause-derivation-goal
+parser-declaration-scan_modifiers-returns-in_err-decorator-clause-derivation known =
     rule.decorator-error known.loop-p.invariant.2 (grind) (grind)
 
-pub parser-declaration-parse_modifiers-returns-in_err-progress-clause-derivation :
-    needs.parser-declaration-parse_modifiers-returns-in_err-progress-clause-derivation-goal
-parser-declaration-parse_modifiers-returns-in_err-progress-clause-derivation known =
+pub parser-declaration-scan_modifiers-returns-in_err-progress-clause-derivation :
+    needs.parser-declaration-scan_modifiers-returns-in_err-progress-clause-derivation-goal
+parser-declaration-scan_modifiers-returns-in_err-progress-clause-derivation known =
     rule.stalled-modifier {next = known.if-at-then-at.phase} {static = known.if-at-then-at.seen}
         known.loop-p.invariant.2 (grind) (grind) (grind)
 
-pub parser-declaration-parse_modifiers-loop-p-preserved :
-    needs.parser-declaration-parse_modifiers-loop-p-preserved-goal
-parser-declaration-parse_modifiers-loop-p-preserved known =
+pub parser-declaration-scan_modifiers-loop-p-preserved :
+    needs.parser-declaration-scan_modifiers-loop-p-preserved-goal
+parser-declaration-scan_modifiers-loop-p-preserved known =
     (grind, grind with_elements, rule.applied known.loop-p.invariant.2 (grind) (grind) (grind))
 
-pub parser-declaration-parse_modifiers-returns-clause-derivation :
-    needs.parser-declaration-parse_modifiers-returns-clause-derivation-goal
-parser-declaration-parse_modifiers-returns-clause-derivation known =
-    rule.exhausted {phase = known.loop-p.phase} {seen = known.loop-p.seen} (grind) (grind)
+pub parser-declaration-scan_modifiers-returns-clause-derivation :
+    needs.parser-declaration-scan_modifiers-returns-clause-derivation-goal
+parser-declaration-scan_modifiers-returns-clause-derivation known =
+    (known.loop-p.phase, known.loop-p.seen, grind, grind)
 
 pub parser-declaration-decorator-returns-in_err-enter-clause-derivation :
     needs.parser-declaration-decorator-returns-in_err-enter-clause-derivation-goal
@@ -882,3 +882,10 @@ pub parser-types-type_expression-returns-clause-derivation :
     needs.parser-types-type_expression-returns-clause-derivation-goal
 parser-types-type_expression-returns-clause-derivation known =
     joins.plain known.prove-else-function_type (grind) (grind)
+
+pub parser-declaration-parse_modifiers-returns-clause-derivation :
+    needs.parser-declaration-parse_modifiers-returns-clause-derivation-goal
+parser-declaration-parse_modifiers-returns-clause-derivation known =
+    let summary : rule.Summary known.args.member known.args.p.old known.args.p.new (Ok known.in_ok-flags.field-0) =
+        grind with_elements in
+    rule.exhausted summary.2 summary.3

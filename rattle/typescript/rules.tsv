@@ -18,6 +18,7 @@ type_declaration	composition	derivation=Links.TypeDeclaration	Child type semanti
 enumeration	composition	derivation=Links.Enum	Declaration modifiers, nested declaration and type children, and lexical error priority
 module	composition	derivation=Links.Module	Declaration lookahead, competing lexical errors and nested declarations outside the linked dispatch
 decorator	composition	derivation=Signatures.Decorator	Primary bodies and generic decorator diagnostics
+scan_modifiers	composition	derivation=Signatures.Summary	Decorator expression bodies and caller selection
 parse_modifiers	composition	derivation=Signatures.Modifiers	Decorator expression bodies and caller selection
 literal_property	terminal	transition=Grammar.Property	Significant scan
 parse_property_name	composition	derivation=Links.PropertyName	Nested type and declaration bodies and contextual rescans

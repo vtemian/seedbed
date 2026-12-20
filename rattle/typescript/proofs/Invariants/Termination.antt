@@ -87,14 +87,17 @@ parser-declaration-module = record {
 abbrev pub parser-declaration-decorator-size : MutValue Parser → ℕ
 parser-declaration-decorator-size p = (256 - p.old.depth) * 14 + 0
 
-abbrev pub parser-declaration-parse_modifiers-size : MutValue Parser → Bool → ℕ
-parser-declaration-parse_modifiers-size p _ = (256 - p.old.depth) * 14 + 1
+abbrev pub parser-declaration-scan_modifiers-size : MutValue Parser → Bool → ℕ
+parser-declaration-scan_modifiers-size p _ = (256 - p.old.depth) * 14 + 1
 
-abbrev pub parser-declaration-parse_modifiers {𝓁} : given.parser-declaration-parse_modifiers-given {𝓁, _}
-parser-declaration-parse_modifiers = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × sigs.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen now.asynchronous;
+abbrev pub parser-declaration-scan_modifiers {𝓁} : given.parser-declaration-scan_modifiers-given {𝓁, _}
+parser-declaration-scan_modifiers = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × sigs.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen (sigs.flags now.asynchronous now.exported now.defaulted now.decorated);
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
+
+abbrev pub parser-declaration-parse_modifiers-size : MutValue Parser → Bool → ℕ
+parser-declaration-parse_modifiers-size p _ = (256 - p.old.depth) * 14 + 2
 
 abbrev pub parser-declaration-parse_property_name-size : MutValue Parser → ℕ
 parser-declaration-parse_property_name-size p = (256 - p.old.depth) * 14 + 3
@@ -231,7 +234,7 @@ abbrev pub parser-expression-parse_property-size : MutValue Parser → Mark → 
 parser-expression-parse_property-size p _ = (256 - p.old.depth) * 14 + 6
 
 abbrev pub parser-expression-decorated_expression-size : MutValue Parser → ℕ
-parser-expression-decorated_expression-size p = (256 - p.old.depth) * 14 + 2
+parser-expression-decorated_expression-size p = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-expression-parse_primary-size : MutValue Parser → Bool → ℕ
 parser-expression-parse_primary-size p _ = (256 - p.old.depth) * 14 + 8

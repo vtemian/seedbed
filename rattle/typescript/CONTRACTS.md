@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 266 |
+| Total with postcondition | 267 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 266 |
+| All | 267 |
 
 ## Grammar obligations
 
@@ -23,11 +23,11 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | Scope | Functions |
 | --- | ---: |
 | terminal | 11 |
-| composition | 106 |
+| composition | 107 |
 | success | 0 |
 | dispatch | 2 |
 | pending | 1 |
-| All | 120 |
+| All | 121 |
 
 ## [src/ascii.rt](src/ascii.rt)
 
@@ -63,7 +63,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/declaration.rt](src/parser/declaration.rt)
 
-**Total with postcondition** — `parse_declaration`, `type_declaration`, `enumeration`, `module`, `decorator`, `default_modifier`, `modifier_target`, `export_target`, `modifier_kind`, `modifier`, `modifier_with_const`, `modifier_in`, `parse_modifiers`, `accessor`, `method_kind`, `literal_property`, `parse_property_name`, `initializer`, `parse_binding`, `binding_name`, `element_start`, `binding_element`, `parse_parameter`, `parameter_start`, `parse_parameters`, `parse_function`, `missing_body`, `parse_method`, `import_follower`, `base_start`, `base_end`, `heritage`, `class_name`, `parse_class`, `class_modifier`, `class_follower`, `class_start`, `field_end`, `parse_field`, `class_member`
+**Total with postcondition** — `parse_declaration`, `type_declaration`, `enumeration`, `module`, `decorator`, `default_modifier`, `modifier_target`, `export_target`, `modifier_kind`, `modifier`, `modifier_with_const`, `modifier_in`, `scan_modifiers`, `parse_modifiers`, `accessor`, `method_kind`, `literal_property`, `parse_property_name`, `initializer`, `parse_binding`, `binding_name`, `element_start`, `binding_element`, `parse_parameter`, `parameter_start`, `parse_parameters`, `parse_function`, `missing_body`, `parse_method`, `import_follower`, `base_start`, `base_end`, `heritage`, `class_name`, `parse_class`, `class_modifier`, `class_follower`, `class_start`, `field_end`, `parse_field`, `class_member`
 
 ## [src/parser/expression.rt](src/parser/expression.rt)
 

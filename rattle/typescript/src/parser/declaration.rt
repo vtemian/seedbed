@@ -336,21 +336,33 @@ fn modifier_in(p: &Parser, member: bool) -> bool
     modifier_with_const(p)
 }
 
+#[derive(Clone, Copy)]
+struct ModifierFlags {
+    asynchronous: bool,
+    exported: bool,
+    defaulted: bool,
+    decorated: bool,
+}
+
 #[total]
-pub(super) fn parse_modifiers(p: &mut Parser, member: bool) -> Result<bool, Diagnostic>
-    ensures derivation { sigs.Modifiers member p.old p.new result }
+fn scan_modifiers(p: &mut Parser, member: bool) -> Result<ModifierFlags, Diagnostic>
+    ensures derivation { sigs.Summary member p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
 {
     let mut phase: usize = 0;
     let mut seen = false;
     let mut asynchronous = false;
+    let mut exported = false;
+    let mut defaulted = false;
+    let mut decorated = false;
     while modifier_in(p, member) || p.at(AT) {
         let before = p.token.start;
         if p.at(AT) {
             if phase == 3 {
                 break;
             }
+            decorated = true;
             decorator(p)?;
             if phase == 1 {
                 phase = 2;
@@ -360,13 +372,25 @@ pub(super) fn parse_modifiers(p: &mut Parser, member: bool) -> Result<bool, Diag
                 break;
             }
             asynchronous = asynchronous || p.at(ASYNC_KW);
+            exported = exported || p.at(EXPORT_KW);
+            defaulted = defaulted || p.at(DEFAULT_KW);
             seen = seen || p.at(STATIC_KW);
             phase = if phase < 2 { 1 } else { 3 };
             p.leaf();
         }
         p.progress(before)?;
     }
-    Ok(asynchronous)
+    Ok(ModifierFlags { asynchronous, exported, defaulted, decorated })
+}
+
+#[total]
+pub(super) fn parse_modifiers(p: &mut Parser, member: bool) -> Result<bool, Diagnostic>
+    ensures derivation { sigs.Modifiers member p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
+{
+    let flags = scan_modifiers(p, member)?;
+    Ok(flags.asynchronous)
 }
 
 #[total]
