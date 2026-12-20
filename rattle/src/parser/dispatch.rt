@@ -43,6 +43,7 @@ impl ArgumentRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::Args => from_arguments(argument::parse_args(source, state, pos, budget)),
@@ -86,6 +87,7 @@ impl CompoundRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::Block => from_nodes(compound::parse_block(source, state, pos, budget)),
@@ -126,6 +128,7 @@ impl ComprehensionRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::ForIfClauses => from_nodes(comprehension::parse_for_if_clauses(
@@ -156,6 +159,7 @@ impl DefinitionRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::ClassDef => from_node(definition::parse_class_def(source, state, pos, budget)),
@@ -192,6 +196,7 @@ impl DisplayRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::SliceRule => from_node(display::parse_slice(source, state, pos, budget)),
@@ -243,6 +248,7 @@ impl ExpressionRule1 {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::Expressions => {
@@ -349,6 +355,7 @@ impl ExpressionRule2 {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::BitwiseOr => from_node(expression::parse_bitwise_or(source, state, pos, budget)),
@@ -407,6 +414,7 @@ impl ImportRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::ImportName => from_node(import::parse_import_name(source, state, pos, budget)),
@@ -454,6 +462,7 @@ impl LambdaRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::LambdaParams => {
@@ -514,6 +523,7 @@ impl ParameterRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::Params => from_node(parameter::parse_params(source, state, pos, budget)),
@@ -584,6 +594,7 @@ impl PatternRule1 {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::MatchStmt => from_node(pattern::parse_match_stmt(source, state, pos, budget)),
@@ -655,6 +666,7 @@ impl PatternRule2 {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::WildcardPattern => {
@@ -743,6 +755,7 @@ impl StatementRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::File => from_node(statement::parse_file(source, state, pos, budget)),
@@ -809,6 +822,7 @@ impl StringRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::FstringMiddle => {
@@ -875,6 +889,7 @@ impl TargetRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::StarTargets => from_node(target::parse_star_targets(source, state, pos, budget)),
@@ -925,6 +940,7 @@ impl TypeParamRule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::TypeParams => {
@@ -956,6 +972,7 @@ impl Rule {
         budget: usize,
     ) -> Step<RuleValue>
         ensures frame { specs.Preserves state.old state.new }
+        total_if { ⊤ }
     {
         match self {
             Self::Argument(rule) => rule.parse(source, state, pos, budget),

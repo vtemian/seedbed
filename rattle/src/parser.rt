@@ -188,7 +188,7 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>
 }
 
 pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
-    total_if { ¬ input.Ready tokens.now }
+    total_if { ⊤ }
     panics_only_if { input.Ready tokens.now }
     ensures entry { input.Entry tokens.now result }
     ensures root {
@@ -212,6 +212,7 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
 
 fn refusal(source: &[u8], state: &mut Parser) -> Result<ParseError, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = statement::parse_statements(source, state, 0, MAX_DEPTH)?;
     let consumed = match found {
@@ -228,7 +229,7 @@ pub fn parse_rule(
     tokens: &[Token],
     rule: Rule,
 ) -> Result<Option<RuleMatch>, ParseError>
-    total_if { ¬ input.Ready tokens.now }
+    total_if { ⊤ }
     panics_only_if { input.Ready tokens.now }
     ensures entry { input.Entry tokens.now result }
 {
@@ -389,7 +390,9 @@ fn empty_memo(count: usize) -> MemoTable
     }
 }
 
-fn cannot_start_expression(state: &Parser, pos: usize, budget: usize) -> bool {
+fn cannot_start_expression(state: &Parser, pos: usize, budget: usize) -> bool
+    total_if { ⊤ }
+{
     if budget <= 32 || pos >= state.tokens.len() {
         return false;
     }
@@ -746,6 +749,7 @@ fn memoized(
     rule: Memoized,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     match memo_get(state, pos, rule) {
         Memo::Unknown => {
@@ -765,6 +769,7 @@ fn left_recursive(
     rule: Memoized,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     match memo_get(state, pos, rule) {
         Memo::Unknown => grow(source, state, pos, budget, rule),
@@ -780,6 +785,7 @@ fn grow(
     rule: Memoized,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut best = Memo::NoMatch;
     let mut best_end = pos;
@@ -814,6 +820,7 @@ fn first_round(
     rule: Memoized,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     match rule {
         Memoized::Primary => expression::parse_atom(source, state, pos, budget),
@@ -869,6 +876,7 @@ fn memo_dispatch(
     rule: Memoized,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     match rule {
         Memoized::SimpleStmt => statement::simple_stmt_raw(source, state, pos, budget),
@@ -915,6 +923,7 @@ fn separated_item(
     which: Separated,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, separator(which)) {
         return no_match();
@@ -956,6 +965,7 @@ fn repeat_separated(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {

@@ -58,11 +58,14 @@ def outputs() -> dict[Path, str]:
     tree = gen_tree.Renderer(definitions).render("#![dialect(Rust)]")
     fields = gen_tree.FieldsRenderer(definitions).render(set())
     dispatch = ROOT / "src/parser/dispatch.rt"
+    dispatch_text, _, _ = gen_parser_frames.annotate("parser/dispatch", gen_dispatch.generate(dispatch))
     return {
         ROOT / "src/lexer/xid.rt": gen_xid.render(),
         ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
-        dispatch: gen_parser_frames.annotate("parser/dispatch", gen_dispatch.generate(dispatch))[0],
+        dispatch: dispatch_text.replace(
+            gen_parser_frames.CLAUSE, gen_parser_frames.CLAUSE + "\n        total_if { ⊤ }"
+        ),
     }
 
 

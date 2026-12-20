@@ -13,6 +13,7 @@ pub(super) fn parse_for_if_clauses(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let empty = Sequence {
@@ -33,6 +34,7 @@ fn repeat_for_if_clause(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -54,6 +56,7 @@ pub(super) fn parse_for_if_clause(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if at(state, pos, TokenKind::KwAsync) {
@@ -76,6 +79,7 @@ fn clause_after_for(
     is_async: u32,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let target_pos = if is_async == 1 { pos + 2 } else { pos + 1 };
     let found = parse_star_targets(source, state, target_pos, budget)?;
@@ -111,6 +115,7 @@ fn repeat_if_condition(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {

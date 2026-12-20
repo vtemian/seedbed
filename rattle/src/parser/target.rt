@@ -15,6 +15,7 @@ pub(super) fn parse_star_targets(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = single_star_target(source, state, pos, budget)?;
@@ -31,6 +32,7 @@ fn single_star_target(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_star_target(source, state, pos, budget)?;
     let Some(hit) = found else {
@@ -49,6 +51,7 @@ fn star_targets_tuple(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_star_target(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -68,6 +71,7 @@ fn repeat_star_target(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -92,6 +96,7 @@ pub(super) fn parse_star_targets_list_seq(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_star_target(source, state, pos, budget)?;
@@ -110,6 +115,7 @@ pub(super) fn parse_star_targets_tuple_seq(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = star_targets_several(source, state, pos, budget)?;
@@ -126,6 +132,7 @@ fn star_targets_several(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_star_target(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -146,6 +153,7 @@ fn star_targets_one_comma(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_star_target(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -164,6 +172,7 @@ pub(super) fn parse_star_target(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::StarTarget)
@@ -176,6 +185,7 @@ pub(super) fn star_target_raw(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = starred_target(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -186,6 +196,7 @@ pub(super) fn star_target_raw(
 
 fn starred_target(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Star) || at(state, pos + 1, TokenKind::Star) {
         return no_match();
@@ -208,6 +219,7 @@ pub(super) fn parse_target_with_star_atom(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::TargetWithStarAtom)
@@ -220,6 +232,7 @@ pub(super) fn target_with_star_atom_raw(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = attribute_target(source, state, pos, budget, ExprContext::Store)?;
     if let Some(hit) = found {
@@ -240,6 +253,7 @@ fn attribute_target(
     ctx: ExprContext,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_t_primary(source, state, pos, budget)?;
     let Some(value) = found else {
@@ -268,6 +282,7 @@ fn subscript_target(
     ctx: ExprContext,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_t_primary(source, state, pos, budget)?;
     let Some(value) = found else {
@@ -301,6 +316,7 @@ fn followed_by_lookahead(
     budget: usize,
 ) -> Result<bool, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_t_lookahead(source, state, pos, budget)?;
     Ok(found.is_some())
@@ -313,6 +329,7 @@ pub(super) fn parse_star_atom(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if at(state, pos, TokenKind::Name) {
@@ -337,6 +354,7 @@ fn parenthesized_target(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -353,6 +371,7 @@ fn parenthesized_target(
 
 fn tuple_target(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -377,6 +396,7 @@ fn tuple_target(source: &[u8], state: &mut Parser, pos: usize, budget: usize) ->
 
 fn list_target(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Lsqb) {
         return no_match();
@@ -406,6 +426,7 @@ pub(super) fn parse_single_target(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_single_subscript_attribute_target(source, state, pos, budget)?;
@@ -426,6 +447,7 @@ fn single_target_group(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -447,6 +469,7 @@ pub(super) fn parse_single_subscript_attribute_target(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = attribute_target(source, state, pos, budget, ExprContext::Store)?;
@@ -463,6 +486,7 @@ pub(super) fn parse_t_primary(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     left_recursive(source, state, pos, budget, Memoized::TPrimary)
@@ -475,6 +499,7 @@ pub(super) fn t_primary_raw(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = t_primary_attribute(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -502,6 +527,7 @@ fn t_primary_attribute(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_t_primary(source, state, pos, budget)?;
     let Some(value) = found else {
@@ -529,6 +555,7 @@ fn t_primary_subscript(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_t_primary(source, state, pos, budget)?;
     let Some(value) = found else {
@@ -562,6 +589,7 @@ fn t_primary_generator(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_t_primary(source, state, pos, budget)?;
     let Some(func) = found else {
@@ -586,6 +614,7 @@ fn t_primary_generator(
 
 fn t_primary_call(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_t_primary(source, state, pos, budget)?;
     let Some(func) = found else {
@@ -622,6 +651,7 @@ pub(super) fn t_primary_atom(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_atom(source, state, pos, budget)?;
     let Some(hit) = found else {
@@ -640,6 +670,7 @@ pub(super) fn parse_t_lookahead(
     budget: usize,
 ) -> Step<()>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     descend(state, pos, budget)?;
     if at(state, pos, TokenKind::Lpar)
@@ -658,6 +689,7 @@ pub(super) fn parse_del_targets(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_del_target(source, state, pos, budget)?;
@@ -676,6 +708,7 @@ fn repeat_del_target(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -700,6 +733,7 @@ pub(super) fn parse_del_target(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::DelTarget)
@@ -712,6 +746,7 @@ pub(super) fn del_target_raw(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = attribute_target(source, state, pos, budget, ExprContext::Del)?;
     if let Some(hit) = found {
@@ -731,6 +766,7 @@ pub(super) fn parse_del_t_atom(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if at(state, pos, TokenKind::Name) {
@@ -750,6 +786,7 @@ pub(super) fn parse_del_t_atom(
 
 fn del_parenthesized(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -766,6 +803,7 @@ fn del_parenthesized(source: &[u8], state: &mut Parser, pos: usize, budget: usiz
 
 fn del_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -790,6 +828,7 @@ fn del_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> St
 
 fn del_list(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Lsqb) {
         return no_match();

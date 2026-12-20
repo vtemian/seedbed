@@ -44,6 +44,7 @@ generate:
 
 generated: generate
 	$(PYTHON) tools/gen_parser_frames.py --check
+	$(PYTHON) tools/gen_parser_sizes.py --check
 	git diff --exit-code -- $(GENERATED)
 	git ls-files --error-unmatch -- $(GENERATED)
 

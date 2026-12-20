@@ -450,6 +450,7 @@ pub(super) fn parse_string(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::String) {
@@ -485,6 +486,7 @@ pub(super) fn parse_strings(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::Strings)
@@ -497,6 +499,7 @@ pub(super) fn strings_raw(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if single_string(state, pos) {
         return parse_string(source, state, pos, budget);
@@ -515,6 +518,7 @@ fn single_string(state: &Parser, pos: usize) -> bool
 
 fn strings_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let empty = Sequence {
         items: Vec::new(),
@@ -534,6 +538,7 @@ fn repeat_string_part(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -550,6 +555,7 @@ fn repeat_string_part(
 
 fn string_part(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_fstring(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -560,6 +566,7 @@ fn string_part(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> 
 
 fn template_strings(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let empty = Sequence {
         items: Vec::new(),
@@ -579,6 +586,7 @@ fn repeat_tstring(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -880,6 +888,7 @@ pub(super) fn parse_fstring(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::FstringStart) {
@@ -907,6 +916,7 @@ fn repeat_fstring_middle(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -928,6 +938,7 @@ pub(super) fn parse_fstring_middle(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_fstring_replacement_field(source, state, pos, budget)?;
@@ -947,6 +958,7 @@ pub(super) fn parse_fstring_replacement_field(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lbrace) {
@@ -1079,6 +1091,7 @@ pub(super) fn parse_fstring_conversion(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Exclamation) || !at(state, pos + 1, TokenKind::Name) {
@@ -1095,6 +1108,7 @@ pub(super) fn parse_fstring_full_format_spec(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Colon) {
@@ -1130,6 +1144,7 @@ fn repeat_format_spec(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -1151,6 +1166,7 @@ pub(super) fn parse_fstring_format_spec(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if at(state, pos, TokenKind::FstringMiddle) {
@@ -1166,6 +1182,7 @@ pub(super) fn parse_tstring(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     tstring_raw(source, state, pos, budget)
@@ -1178,6 +1195,7 @@ pub(super) fn tstring_raw(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::TstringStart) {
         return no_match();
@@ -1204,6 +1222,7 @@ fn repeat_tstring_middle(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -1225,6 +1244,7 @@ pub(super) fn parse_tstring_middle(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_tstring_replacement_field(source, state, pos, budget)?;
@@ -1336,6 +1356,7 @@ pub(super) fn parse_tstring_replacement_field(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lbrace) {
@@ -1440,6 +1461,7 @@ pub(super) fn parse_tstring_full_format_spec(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Colon) {
@@ -1475,6 +1497,7 @@ fn repeat_tstring_format_spec(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -1496,6 +1519,7 @@ pub(super) fn parse_tstring_format_spec(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if at(state, pos, TokenKind::TstringMiddle) {
@@ -1511,6 +1535,7 @@ pub(super) fn parse_tstring_format_spec_replacement_field(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lbrace) {

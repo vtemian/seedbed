@@ -232,8 +232,17 @@ The contracts for `parse`, `parse_rule` and `parse_checked` guarantee
 termination with `TooLarge` above 1,431,655,765 retained tokens. Within
 that limit, an empty list or a last retained token other than EOF
 guarantees termination with `InvalidSyntax` at offset zero. Setup checks
-only the last retained token for EOF. These contracts leave termination
-on other token lists open.
+only the last retained token for EOF.
+
+On all inputs, `parse` and `parse_rule` cannot diverge. This still allows
+a panic after successful setup. The checker in `parse_checked` has a
+separate termination obligation. Rattle checks a decreasing measure for
+each of the 63 parser loops and for calls within two mutually recursive
+groups. The 298 functions in one group use `11 * budget + rank` and the
+51 in the other use `4 * budget + rank`. A call at the same budget must
+decrease the rank. Spending a budget unit allows any rank in the group.
+Run `python3.14 tools/gen_parser_sizes.py` to print the measures for
+`proofs/Invariants.antt`. `make generated` checks that they are current.
 
 On success, `parse` and `parse_checked` return a tree whose root is its
 last node and whose root kind is `Mod::Module`. Its body occupies the

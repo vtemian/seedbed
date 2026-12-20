@@ -26,6 +26,7 @@ pub(super) fn parse_args(
     budget: usize,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = positional_arguments(source, state, pos, budget)?;
@@ -42,6 +43,7 @@ fn positional_arguments(
     budget: usize,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = argument_item(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -71,6 +73,7 @@ fn trailing_keywords(
     budget: usize,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Comma) {
         return no_match();
@@ -85,6 +88,7 @@ pub(super) fn argument_item(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_starred_expression(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -107,6 +111,7 @@ fn named_or_plain_expression(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_assignment_expression(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -129,6 +134,7 @@ pub(super) fn parse_kwargs(
     budget: usize,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     starred_then_double_starred(source, state, pos, budget)
@@ -142,6 +148,7 @@ fn keywords_only(
     which: KeywordItem,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = keyword_gather(source, state, pos, budget, which)?;
     match found {
@@ -157,6 +164,7 @@ fn starred_then_double_starred(
     budget: usize,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = keyword_gather(source, state, pos, budget, KeywordItem::OrStarred)?;
     let Some(first) = found else {
@@ -172,6 +180,7 @@ fn double_starred_after(
     first: Hit<KeywordGather>,
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, first.end, TokenKind::Comma) {
         return matched((first.value.starred, first.value.keywords), first.end);
@@ -199,6 +208,7 @@ fn keyword_gather(
     which: KeywordItem,
 ) -> Step<KeywordGather>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = keyword_item(source, state, pos, budget, which)?;
     let Some(first) = found else {
@@ -223,6 +233,7 @@ fn repeat_keywords(
     sequence: KeywordGather,
 ) -> Result<KeywordGather, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -245,6 +256,7 @@ fn comma_keyword_item(
     which: KeywordItem,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Comma) {
         return no_match();
@@ -280,6 +292,7 @@ fn keyword_item(
     which: KeywordItem,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     match which {
         KeywordItem::OrStarred => parse_kwarg_or_starred(source, state, pos, budget),
@@ -294,6 +307,7 @@ pub(super) fn parse_starred_expression(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Star) {
@@ -317,6 +331,7 @@ pub(super) fn parse_kwarg_or_starred(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = named_keyword(source, state, pos, budget)?;
@@ -333,6 +348,7 @@ pub(super) fn parse_kwarg_or_double_starred(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = named_keyword(source, state, pos, budget)?;
@@ -355,6 +371,7 @@ pub(super) fn parse_kwarg_or_double_starred(
 
 fn named_keyword(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Name) || !at(state, pos + 1, TokenKind::Equal) {
         return no_match();

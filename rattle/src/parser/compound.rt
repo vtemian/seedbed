@@ -25,6 +25,7 @@ pub(super) fn parse_block(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = block_indented(source, state, pos, budget)?;
@@ -41,6 +42,7 @@ fn block_indented(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Newline) || !at(state, pos + 1, TokenKind::Indent) {
         return no_match();
@@ -62,6 +64,7 @@ pub(super) fn parse_decorators(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let empty = Sequence {
@@ -82,6 +85,7 @@ fn repeat_decorator(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -98,6 +102,7 @@ fn repeat_decorator(
 
 fn decorator(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::At) {
         return no_match();
@@ -120,6 +125,7 @@ fn branch(
     keyword: TokenKind,
 ) -> Step<Branch>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, keyword) {
         return no_match();
@@ -151,6 +157,7 @@ pub(super) fn parse_if_stmt(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if_chain(source, state, pos, budget, TokenKind::KwIf)
@@ -163,6 +170,7 @@ pub(super) fn parse_elif_stmt(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if_chain(source, state, pos, budget, TokenKind::KwElif)
@@ -176,6 +184,7 @@ fn if_chain(
     keyword: TokenKind,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = branch(source, state, pos, budget, keyword)?;
     let Some(head) = found else {
@@ -220,6 +229,7 @@ pub(super) fn parse_else_block(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwElse) {
@@ -236,6 +246,7 @@ pub(super) fn parse_while_stmt(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = branch(source, state, pos, budget, TokenKind::KwWhile)?;
@@ -348,6 +359,7 @@ pub(super) fn parse_for_stmt(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let Some(flavor) = flavor_at(state, pos, TokenKind::KwFor) else {
@@ -381,6 +393,7 @@ fn for_header(
     budget: usize,
 ) -> Step<(NodeId, NodeId)>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_star_targets(source, state, pos, budget)?;
     let Some(target) = found else {
@@ -437,6 +450,7 @@ pub(super) fn parse_with_stmt(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let Some(flavor) = flavor_at(state, pos, TokenKind::KwWith) else {
@@ -465,6 +479,7 @@ pub(super) fn parse_with_stmt(
 
 fn with_clauses(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<WithClauses>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = with_parenthesised_head(source, state, pos, budget)?;
     let mut block_tried = None;
@@ -512,6 +527,7 @@ fn with_parenthesised_head(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -538,6 +554,7 @@ fn with_plain_head(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = with_items(source, state, pos, budget)?;
     let Some(items) = found else {
@@ -551,6 +568,7 @@ fn with_plain_head(
 
 fn with_items(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_with_item(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -568,6 +586,7 @@ pub(super) fn parse_with_item(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_expression(source, state, pos, budget)?;
@@ -591,6 +610,7 @@ pub(super) fn parse_with_item(
 
 fn with_item_target(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::KwAs) {
         return no_match();
@@ -615,6 +635,7 @@ pub(super) fn parse_try_stmt(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwTry) {
@@ -677,6 +698,7 @@ fn repeat_except_block(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -698,6 +720,7 @@ fn repeat_except_star_block(
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let mut sequence = sequence;
     loop {
@@ -719,6 +742,7 @@ fn try_tail(
     pos: usize,
 ) -> Result<TryTail, ParseError>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_else_block(source, state, pos, budget)?;
     let (orelse, after_else) = match found {
@@ -773,6 +797,7 @@ pub(super) fn parse_except_block(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = except_type(source, state, pos, budget)?;
@@ -797,6 +822,7 @@ pub(super) fn parse_except_star_block(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     let found = except_star_type(source, state, pos, budget)?;
@@ -812,6 +838,7 @@ pub(super) fn parse_except_star_block(
 
 fn except_type(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::KwExcept) {
         return no_match();
@@ -821,6 +848,7 @@ fn except_type(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> 
 
 fn except_named(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::KwExcept) {
         return no_match();
@@ -830,6 +858,7 @@ fn except_named(source: &[u8], state: &mut Parser, pos: usize, budget: usize) ->
 
 fn except_types(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::KwExcept) {
         return no_match();
@@ -839,6 +868,7 @@ fn except_types(source: &[u8], state: &mut Parser, pos: usize, budget: usize) ->
 
 fn except_bare(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::KwExcept) || !at(state, pos + 1, TokenKind::Colon) {
         return no_match();
@@ -848,6 +878,7 @@ fn except_bare(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> 
 
 fn except_star_type(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::KwExcept) || !at(state, pos + 1, TokenKind::Star) {
         return no_match();
@@ -857,6 +888,7 @@ fn except_star_type(source: &[u8], state: &mut Parser, pos: usize, budget: usize
 
 fn except_star_named(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::KwExcept) || !at(state, pos + 1, TokenKind::Star) {
         return no_match();
@@ -866,6 +898,7 @@ fn except_star_named(source: &[u8], state: &mut Parser, pos: usize, budget: usiz
 
 fn except_star_types(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     if !at(state, pos, TokenKind::KwExcept) || !at(state, pos + 1, TokenKind::Star) {
         return no_match();
@@ -881,6 +914,7 @@ fn type_clause(
     start: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_expression(source, state, start, budget)?;
     let Some(kind) = found else {
@@ -901,6 +935,7 @@ fn named_clause(
     start: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_expression(source, state, start, budget)?;
     let Some(kind) = found else {
@@ -925,6 +960,7 @@ fn types_clause(
     start: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_expressions(source, state, start, budget)?;
     let Some(kinds) = found else {
@@ -956,6 +992,7 @@ fn handler_body(
     parts: (Option<NodeId>, Option<TextRange>, usize),
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let found = parse_block(source, state, parts.2, budget)?;
     let Some(body) = found else {
@@ -977,6 +1014,7 @@ pub(super) fn parse_finally_block(
     budget: usize,
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwFinally) {
