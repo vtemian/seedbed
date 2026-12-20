@@ -23,6 +23,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.LineLoop", "ends_inside-eq"),
     ("Proofs.TokenCapacity", "token_capacity_spec"),
     ("Proofs.Lexical.DeclarationCheck", "check_declaration_eq"),
     ("Proofs.Lexical.DeclarationCheck", "second_line-name-eq"),
@@ -476,6 +477,11 @@ def lexer_start(target):
           ("source.now",))
 
 
+def implicit_line(target):
+    paths(target, "lexer", "ends_inside_a_line", "fn ends_inside_a_line(source: &[u8]) -> bool",
+          "Implicit", "End", "terminator_model", (), ("source.now",))
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -519,7 +525,8 @@ def prepare(folder, result, target):
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
-               "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup")
+               "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
+               "Implicit")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -563,6 +570,7 @@ def prepare(folder, result, target):
     token_startup(target)
     declaration_runs(target)
     lexer_start(target)
+    implicit_line(target)
     emission(target)
     comments(target)
     newlines(target)

@@ -860,6 +860,11 @@ the lexer. With a BOM the cursor starts at byte three and the token
 list contains exactly the mark. Otherwise the cursor starts at zero
 with no tokens.
 
+`linked/Implicit.antt` compares `ends_inside_a_line` with the extracted
+implicit terminator test. It returns true exactly when the source has
+at least one byte after the optional BOM and its final byte is neither
+CR nor LF. The proof covers arbitrary bytes, including malformed text.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.

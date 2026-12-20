@@ -215,6 +215,17 @@ class ImplementationLinks(unittest.TestCase):
                           "lexer_start_model known.args.source.now _", proof)
         self.assertEqual(port_runtime.erase("lexer", source).split(), port_runtime.erase("lexer", linked).split())
 
+    def test_implicit_newline_compares_the_last_byte_after_the_bom(self):
+        lexer = self.root / "src/lexer.rt"
+        source = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        lexer.write_text(source)
+        native_model.implicit_line(self.root)
+        linked = lexer.read_text()
+        self.assertIn("ensures model { implicit.End source.now result }", linked)
+        self.assertIn("lexer-ends_inside_a_line-returns-clause-model known = "
+                      "terminator_model known.args.source.now _", self.lib.read_text())
+        self.assertEqual(port_runtime.erase("lexer", source).split(), port_runtime.erase("lexer", linked).split())
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
