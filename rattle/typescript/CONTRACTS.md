@@ -59,7 +59,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser.rt](src/parser.rt)
 
-**Total with postcondition** — `is_name`, `single_line`, `significant`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `rescan_template`, `progress`, `split_less`, `file`, `parse`
+**Total with postcondition** — `is_name`, `single_line`, `significant`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `rescan_template`, `progress`, `split_less`, `context_identifier`, `file`, `parse`
 
 ## [src/parser/context.rt](src/parser/context.rt)
 
@@ -83,7 +83,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/statement.rt](src/parser/statement.rt)
 
-**Total with postcondition** — `misplaced`, `parse_statement`, `expression_statement`, `starts_declaration`, `parse_block`, `starts_resource`, `starts_variables`, `missing_list`, `variable_start`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `required_body_error`, `required_statement`, `parse_for`, `clause_error`, `parse_switch`, `parse_try`, `jump_label`, `parse_jump`, `module_name`, `parse_specifiers`, `parse_module_source`, `parse_alias`, `parse_import`, `parse_export`
+**Total with postcondition** — `misplaced`, `parse_statement`, `expression_statement`, `starts_declaration`, `parse_block`, `starts_resource`, `starts_variables`, `missing_list`, `variable_start`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `required_body_error`, `required_statement`, `parse_for`, `clause_error`, `parse_switch`, `parse_try`, `parse_jump`, `module_name`, `parse_specifiers`, `parse_module_source`, `parse_alias`, `parse_import`, `parse_export`
 
 **Total only** — `type_specifier`, `import_phase`
 

@@ -3,7 +3,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, Frame, Expect, close, Reject, Skip, Semicolon
 from Rattle.seedbed_typescript.specs.Expressions use Sequence, Group
 use Rattle.seedbed_typescript.specs.Loops as loops
-from Rattle.seedbed_typescript.specs.Prediction use Nth, Variables as Predicted, Declaration as PredictDecl
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, Variables as Predicted, Declaration as PredictDecl
 from Rattle.seedbed_typescript.specs.Declarations use Head, Variable, Variables as VariableList
 from RattleGenerated.Prelude use
     ℕ, Bool, true, false, Ok, Err, inl, inr, length, cond, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
@@ -80,19 +80,6 @@ Lead k root =
 abbrev pub Produces : Parser → Parser → Type 0
 Produces a b = Span (mark a) b × Statement (last b).kind × Lead a.token.kind (last b).kind
 
-abbrev pub Label : Parser → Parser → Step → Type 0
-Label a b result =
-    let k = a.token.kind in
-    let reserved = 83 ≤ k × k ≤ 118 in
-    let contextual = (k ≡ 127 × a.generator ≡ true) ⊎ (k ≡ 135 × a.in_async ≡ true) in
-    let allowed = (k ≡ 80) ⊎ (119 ≤ k × k ≤ 166 × ¬ contextual) in
-    elim result [
-      | Ok _ ↦ allowed × Emit 80 a b
-      | Err e ↦ ¬ allowed ×
-          ((reserved × Reject 1359 a b e) ⊎ (k ≡ 81 × Reject 18016 a b e) ⊎
-            (¬ reserved × ¬ (k ≡ 81) × Reject 1003 a b e))
-    ]
-
 abbrev pub Payload : ℕ → Parser → Parser → Step → Type 0
 Payload k a b r =
     let t = a.token.kind in
@@ -101,7 +88,7 @@ Payload k a b r =
     let label = ((k ≡ 252) ⊎ (k ≡ 253)) × more in
     let missing = k ≡ 258 × a.line ≡ true in
     (expr → Sequence true a b r) ×
-    (label → Label a b r) ×
+    (label → ContextIdentifier a b r) ×
     (missing → r ≡ Ok tt × b ≡ close record { start = a.end; first = length a.nodes } 80 a) ×
     (¬ expr → ¬ label → ¬ missing → r ≡ Ok tt × b ≡ a)
 

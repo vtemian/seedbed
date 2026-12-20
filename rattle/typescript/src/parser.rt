@@ -511,6 +511,21 @@ impl<'a> Parser<'a> {
 }
 
 #[total]
+fn context_identifier(p: &mut Parser) -> Step
+    ensures grammar { predict.ContextIdentifier p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    match p.kind() {
+        BREAK_KW..=WITH_KW => Err(p.fail(1359)),
+        PRIVATE_IDENTIFIER => Err(p.fail(18016)),
+        YIELD_KW if p.generator => Err(p.fail(1003)),
+        AWAIT_KW if p.in_async => Err(p.fail(1003)),
+        _ => p.ident(),
+    }
+}
+
+#[total]
 fn file(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures run { program.File p.old p.new result }
