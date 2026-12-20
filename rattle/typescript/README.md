@@ -95,15 +95,15 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `3939a4a7`.
+The last full verified run below is at `273145b5`.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 7,230 | 5,930 | 13,160/13,160 | 13,160/13,160 |
+| Fixtures and generated cases | 7,518 | 6,174 | 13,692/13,692 | 13,692/13,692 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 7,657 | 6,539 | 14,196/14,196 | 14,196/14,196 |
+| Total | 7,945 | 6,783 | 14,728/14,728 | 14,728/14,728 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -387,6 +387,14 @@ Before the shared diagnostic rule, 15 results differed at `09f9e246`.
 For a missing right brace, an error inside a later token loses priority
 to the missing delimiter. A diagnostic at that same byte or an unfinished
 block comment takes precedence.
+The 240 substitution cases include `in` operators inside ordinary and
+tagged templates in loop headers. At `33a5ef0a` a local smoke build
+disagreed on 176 because the outer restriction on `in` leaked inside.
+The 292 JSX string cases include both delimiters and trivia after
+the equals sign. Of these, 56 were false accepts at `a70c8219`.
+A further 163 JSX expression cases at `5ca0f723` cover spread attributes,
+children and attribute values. A local smoke build matched all 163,
+up from 137 at `273145b5`. They postdate the table above.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -414,7 +422,7 @@ The IO drivers are outside this termination claim.
 
 [Invariants.antt](proofs/Invariants.antt) and the generated
 [recursive measures](proofs/Invariants/Termination.antt) give loop invariants
-and measures. Regenerate the latter with `node termination.mjs`. For the 92
+and measures. Regenerate the latter with `node termination.mjs`. For the 95
 mutually recursive productions the measure is `14 * (256 - depth) + rank` in
 natural numbers, with subtraction truncated at zero. A successful entry
 consumes one unit of the depth budget. Other calls in the cycle must decrease
@@ -464,7 +472,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Quoted literals](specs/Quoted.antt) | A finite sequence of ordinary bytes and escape steps starts after the delimiter. Each escape advances over the following byte and over LF after CR. Endings distinguish a closing delimiter, a substitution opener, a line break in a string, a final backslash and EOF. The proof fixes token kind, start, end and the first diagnostic. Raw lexing and rescanning at a right brace both require this scan. Invalid escapes are suppressed when rescanning a tagged template or a simple template literal type |
 | [Escape validation](specs/Quoted.antt) | Hex digits have exact values in both letter cases. A braced escape consumes a maximal hex run, accumulating until the value exceeds U+10FFFF. Fixed forms check two or four digits. Each escape retains any earlier issue and otherwise records the specified code and byte for decimal escapes, incomplete digits, overflow and missing braces. In tagged mode the quote scanner can report an unterminated literal or trailing backslash, with escape validation suppressed |
 | [Lexeme](specs/Lexeme.antt) | Every raw token has a derivation from its starting bytes. The rules fix the punctuation choice and width, line terminators, comment boundaries, shebang position, EOF and selected errors. Names, numbers and whitespace have weaker category constraints. Each significant scan has a finite trace of skipped trivia, and its line flag records a line terminator or a multiline comment containing one |
-| [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
+| [Identifier](specs/Identifier.antt) | UTF-8 decoding fixes the scalar and width through the leading byte and each continuation. Truncated sequences, invalid continuations, overlong encodings, surrogates and values above U+10FFFF return U+FFFD and advance one byte. Binary search agrees with interval membership under the sorted-table premise |
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
 | [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Private names on the same line can start contextual await and yield operands. Each result follows the corresponding token and line tests, including when `let` is a declaration and which followers make `of` a binding after plain `using` in a loop header. The instantiation follow rule specifies the decision after a closing angle, including adjacent equals signs, binary operators, newlines and import lookahead. The type argument prediction follows a finite sequence of opening parentheses and tests the resulting token, including lookahead for a numeric literal after a minus and contextual restrictions on bare `await` and `yield` |
 | [Modifier prediction](specs/Prediction.antt) | A single modifier requires the appropriate following token and line flag. Separate conditions cover static, const enum, export type, export default, abstract class and async function. Declaration modifier selection still needs a proof |
@@ -497,7 +505,9 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Item starts](specs/Atoms.antt) | Object properties, array elements and ordinary arguments have different start sets. The prediction tests whether `in` is allowed for a binary operator and inspects the token following `import`. An invalid start gives 1135, 1136 or 1137 according to the list kind, subject to scanner errors |
 | [Argument and collection lists](proofs/Atoms.antt) | The opening delimiter must match the requested closer. Calls allow `in` and arrays and objects keep the incoming flag. Each advancing iteration needs a valid item followed by a comma. A hole adds a zero-width node at the preceding end. A spread requires an assignment operand and adds a parent only on success. A last item may omit the comma. The list restores its incoming flag before checking the closing delimiter. Primary expressions, calls and constructors require these list derivations, including errors. The list proof also requires a recursive property run for each object member and an assignment run for each array or argument expression, including a failed last element. The primary and call proofs retain these runs, including the argument list of a constructor when present |
 | [Object properties](specs/Methods.antt) | Spreads consume an assignment with the incoming `in` flag. Other members allow `in` for their modifiers, name and body and restore the enclosing flag on success. A getter or setter requires a name and a method with both flags cleared. Ordinary members allow a generator star and optional question and exclamation marks. Method parameters and bodies inherit the selected async and generator flags. Only a contextual name without a colon qualifies as shorthand. A spread, default value or colon value requires an assignment derivation, including failures. The property proof requires recursive runs for these assignments and for methods and accessors through their blocks. Parameters, computed names and some statement bodies still need recursive proofs |
-| [Calls and type arguments](specs/Atoms.antt) | Type arguments in expression chains use the speculative rule. The resulting token determines whether to require a tagged template, complete a constructor, consume call arguments, reject a missing optional call or build an instantiation. The ordinary stop case restores the input state. A property access after instantiation fails with 1477 at the opening angle, including an optional access followed by a name. An optional chain directly after constructor type arguments fails with 1209 at the question dot, subject to lexical error priority. Template and argument bodies still have partial contracts |
+| [Calls and type arguments](specs/Atoms.antt) | Type arguments in expression chains use the speculative rule. The resulting token determines whether to require a tagged template, complete a constructor, consume call arguments, reject a missing optional call or build an instantiation. The ordinary stop case restores the input state. A property access after instantiation fails with 1477 at the opening angle, including an optional access followed by a name. An optional chain directly after constructor type arguments fails with 1209 at the question dot, subject to lexical error priority. Type arguments and several expression children still have partial contracts |
+| [Template expressions](specs/Links.antt) | Primary and tagged templates require a run in the corresponding escape mode. Every substitution has a sequence run with the restriction on `in` lifted. The original flag is restored on success and failure. Each continuation requires a rescan from the right brace, a span and progress. A tail closes the expression |
+| [JSX containers](specs/Jsx.antt) | After trivia a quoted attribute uses the ordinary token. An adjacent quote requires a raw scan to the first matching delimiter or 1002 at EOF. Expression containers allow an empty body or a sequence, with an optional spread token only in children. A spread attribute requires the ellipsis and a sequence. The proof retains the child run even on error. Outer tag and attribute dispatch remain open |
 | [Expression roots](specs/Roots.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
@@ -720,9 +730,15 @@ Emitting a template head in place of a middle broke the proof at the
 substitution opener. Switching off tagged mode for a simple template
 literal type broke its leaf proof. Ending a template literal type at a
 middle segment instead of a tail failed three obligations.
+Disabling `in` during substitution failed the child run proof.
+Calling the template parser in ordinary mode after a tag failed the
+caller proofs for both outcomes. Reversing the adjacency test in JSX
+strings failed four proofs. Accepting a child spread in an attribute
+value broke the opening brace proof. Raising the UTF-8 scalar ceiling
+to U+11FFFF failed the decoder proof.
 
-**Open obligations.** Span coverage does not specify every token kind, decoding
-result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with
+**Open obligations.** Span coverage does not specify every token kind,
+literal value or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with
 a newline before `extends`, TypeScript rolls back after recovering from
 the missing name and reports 1128 at byte 17. This parser stops at
 1003 at byte 28. JSDoc type starts currently skip comments, whereas
@@ -736,6 +752,13 @@ The verified build at `3939a4a7` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
+
+For malformed JSX containers, run
+`node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
+The smoke build at `5ca0f723` matched 9 of 16. In particular TypeScript
+can report 17008 at the opening tag after a missing brace, while this
+parser stops at an expression error inside the attribute.
+
 The parser lacks a complete grammar relation, proofs
 of the full semantics of recursive productions, equivalence
 of acceptance and rejection, and general correctness of contextual rescans,
@@ -811,8 +834,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 12.033 | 24.555 | 0.784 | 24.686 | 54.863 | 428.229 |
-| 2 | 8.790 | 18.512 | 0.640 | 18.807 | 39.423 | 322.212 |
+| 1 | 8.321 | 17.895 | 0.597 | 18.229 | 38.599 | 275.258 |
+| 2 | 8.337 | 17.899 | 0.595 | 18.187 | 39.026 | 287.953 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
