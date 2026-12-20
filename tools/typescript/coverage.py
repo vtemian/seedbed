@@ -213,7 +213,8 @@ def check(current: Snapshot, completed: dict[str, set[str]], prior: Snapshot | N
             for key in sorted(previously_done.intersection(entries)):
                 errors.append(f"Reopened {stage} entry {key}")
     if prior:
-        for theorem in sorted(prior.theorems - current.theorems):
+        helpers = {"-\t" + row.partition("\t")[2] for row in current.theorems}
+        for theorem in sorted(prior.theorems - current.theorems - helpers):
             errors.append(f"Lost required theorem {theorem}")
         for key, modes in prior.modes.items():
             if not modes <= current.modes.get(key, set()):

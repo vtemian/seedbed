@@ -191,6 +191,31 @@ class ManifestTests(unittest.TestCase):
         current.pending["functions"].remove(JSX)
         self.assertIn(f"Missing pending functions entry {JSX}", check(current, done))
 
+    def test_helper_can_become_a_rule_with_the_same_certificate(self) -> None:
+        rule = CertificateTests.rule
+        helper = self.ledger.replace(rule, "-", 1)
+        prior = snapshot({
+            **self.files, "theorems.txt": helper,
+            "pending_proofs.txt": self.files["pending_proofs.txt"] + self.line + "\n",
+        })
+        before = completed(prior, helper, {self.line})
+        self.assertEqual(before["proofs"], set())
+        self.assertEqual(check(prior, before), [])
+        for scope in (self.line, rule):
+            ledger = self.ledger.replace(rule, scope, 1)
+            current = snapshot({**self.files, "theorems.txt": ledger})
+            done = completed(current, ledger, {self.line})
+            self.assertEqual(done["proofs"], {self.line})
+            self.assertEqual(check(current, done, prior), [])
+            self.assertIn(f"Lost required theorem {self.line}\t", "\n".join(check(prior, before, current)))
+        for changed in (
+            self.ledger.replace(".scanner.", ".scanner.other."),
+            self.ledger.replace(".Lexical.Line", ".Lexical.Other"),
+        ):
+            moved = snapshot({**self.files, "theorems.txt": changed})
+            done = completed(moved, changed, {self.line})
+            self.assertIn("Lost required theorem -\t", "\n".join(check(moved, done, prior)))
+
     def test_proof_scope_can_widen_but_not_shrink(self) -> None:
         def scoped(scope: str) -> Snapshot:
             row = f"{scope}\t{PRIMARY}_spec\tProofs.TypeScript.Parser.Primary\t"
