@@ -194,6 +194,9 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
     ensures root {
         (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena arena.root
     }
+    ensures span {
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.FileSpan tokens.now arena
+    }
 {
     let mut state = start_parser(tokens)?;
     let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
@@ -462,7 +465,10 @@ fn start_offset(state: &Parser, pos: usize) -> usize
     }
 }
 
-fn end_offset(state: &Parser, start: usize, end: usize) -> usize {
+#[total]
+fn end_offset(state: &Parser, start: usize, end: usize) -> usize
+    ensures { input.EndOffset state.now.tokens start end result }
+{
     if start < end && end <= state.tokens.len() {
         state.tokens[end - 1].range.end
     } else {
@@ -470,14 +476,20 @@ fn end_offset(state: &Parser, start: usize, end: usize) -> usize {
     }
 }
 
-fn is_layout(kind: TokenKind) -> bool {
-    kind == TokenKind::EndOfFile
-        || kind == TokenKind::Newline
-        || kind == TokenKind::Indent
-        || kind == TokenKind::Dedent
+#[total]
+fn is_layout(kind: TokenKind) -> bool
+    ensures { result ≡ input.layout kind }
+{
+    PartialEq::eq(&kind, &TokenKind::EndOfFile)
+        || PartialEq::eq(&kind, &TokenKind::Newline)
+        || PartialEq::eq(&kind, &TokenKind::Indent)
+        || PartialEq::eq(&kind, &TokenKind::Dedent)
 }
 
-fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize {
+#[total]
+fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize
+    ensures { input.Solid state.now.tokens start end result }
+{
     let mut index = if end <= state.tokens.len() {
         end
     } else {
@@ -2276,6 +2288,8 @@ mod tests {
         };
         let root = widen(tree.root.0);
         assert_eq!(root + 1, tree.nodes.len());
+        assert_eq!(tree.nodes[root].range.start, 0);
+        assert_eq!(tree.nodes[root].range.end, source.len());
         let NodeKind::Mod(Mod::Module { body, type_ignores }) = &tree.nodes[root].kind else {
             panic!("expected a module");
         };
@@ -3044,5 +3058,9 @@ mod tests {
         assert_eq!(end_offset(&state, 3, 3), 3);
         assert_eq!(end_offset(&state, 4, 4), 3);
         assert_eq!(end_offset(&state, 2, 3), 3);
+        assert_eq!(end_offset(&state, 0, usize::MAX), 3);
+        assert_eq!(end_offset(&state, usize::MAX, 0), 0);
+        assert_eq!(end_offset(&state, 2, 0), 2);
+        assert_eq!(end_offset(&state, 0, 4), 4);
     }
 }

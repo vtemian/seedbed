@@ -52,7 +52,12 @@ pub(super) fn parse_file(
     }
     ensures eof {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
-            0 < hit.end × input.Has state.new.tokens (hit.end - 1) types.EndOfFile
+            0 < hit.end × hit.end ≤ length state.old.tokens ×
+            input.Has state.old.tokens (hit.end - 1) types.EndOfFile
+    }
+    ensures span {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            statements.Span state.old.tokens state.new.arena hit.value pos hit.end
     }
     ensures frame { specs.Preserves state.old state.new }
 {

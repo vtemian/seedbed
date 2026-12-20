@@ -1,8 +1,9 @@
+from Prim.Native.Nat use min, suc, zero
 from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
 from Rattle.seedbed_python.types use
     error-ParseError as ParseError, InvalidSyntax, TooLarge, parser-Parser as Parser,
     text-TextRange as TextRange, token-Token as Token, token-TokenKind as TokenKind,
-    Comment, NonLogicalNewline, ByteOrderMark, EndOfFile, Name
+    Comment, NonLogicalNewline, ByteOrderMark, EndOfFile, Name, Newline, Indent, Dedent
 from RattleGenerated.Prelude use
     Bool, List, Option, Some, None, Result, Ok, Err, true, false, cond, length, refl,
     ℕ, ◌+◌, ◌-◌, ◌≡◌, ◌<◌, ◌≤◌
@@ -32,6 +33,43 @@ Has xs i kind = elim (get_elem? xs i) [
 
 abbrev pub Ends : List Token → Type 0
 Ends xs = Has xs (length xs - 1) EndOfFile
+
+abbrev pub layout : TokenKind → Bool
+layout EndOfFile = true
+layout Newline = true
+layout Indent = true
+layout Dedent = true
+layout _ = false
+
+unfoldable pub loopIdx : List Token → ℕ → ℕ
+loopIdx xs zero = 0
+loopIdx xs (suc zero) = 1
+loopIdx xs (suc (suc i)) = elim (get_elem? xs (suc i)) [
+  | Some t ↦ cond (layout t.kind) (loopIdx xs (suc i)) (suc (suc i))
+  | None ↦ loopIdx xs (suc i)
+]
+
+abbrev pub begin : List Token → ℕ → ℕ
+begin xs pos = elim (get_elem? xs pos) [
+  | Some t ↦ t.range.start
+  | None ↦ 0
+]
+
+abbrev pub stop : List Token → ℕ → ℕ
+stop xs end = elim (get_elem? xs (end - 1)) [
+  | Some t ↦ t.range.end
+  | None ↦ 0
+]
+
+abbrev pub Solid : List Token → ℕ → ℕ → ℕ → Type 0
+Solid xs start end result =
+    let i = loopIdx xs (min end (length xs)) in
+    (i ≡ 0 → result ≡ begin xs start) × (0 < i → result ≡ stop xs i)
+
+abbrev pub EndOffset : List Token → ℕ → ℕ → ℕ → Type 0
+EndOffset xs start end result =
+    let direct = start < end × end ≤ length xs in
+    (direct → result ≡ stop xs end) × (¬ direct → Solid xs start end result)
 
 abbrev pub SamePrefix : List ℕ → ℕ → List ℕ → ℕ → Type 0
 SamePrefix source start word n =

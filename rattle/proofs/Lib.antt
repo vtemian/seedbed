@@ -9,6 +9,8 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
 from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.crate.needs use
+    parser-parse-returns-clause-span-goal,
+    parser-last_solid_end-loop-index-preserved-goal, parser-last_solid_end-returns-goal,
     parser-significant_tokens-loop-index-init-goal, parser-significant_tokens-loop-index-preserved-goal,
     parser-significant_tokens-returns-goal,
     parser-empty_memo-returns-goal,
@@ -24,7 +26,7 @@ from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.seedbed_python.specs.IntDigits use count
-from Rattle.seedbed_python.specs.ParserInput use start, kept, skipped
+from Rattle.seedbed_python.specs.ParserInput use start, kept, skipped, loopIdx
 from RattleGenerated.Prelude use inl, inr
 from native.List use get_elem?-eq-none, take_of_length-le
 from std.List use append-nil, append_assoc
@@ -32,6 +34,25 @@ from std.Path use subst
 
 pub ruleset default_tactic =
     (with_elements, get_elem?-eq-none, blanks_error, at_front, append-nil, append_assoc, take_next, take_of_length-le)
+
+pub parser-parse-returns-clause-span {𝓁} : parser-parse-returns-clause-span-goal {𝓁}
+parser-parse-returns-clause-span known = λ arena ok.
+    elim known.match-found.branch [
+      | inl way ↦
+          let hit = way.in-Some.field-0 in
+          let found = known.parse_file-found.ensures.eof hit (grind only (known.in_ok-found.is, way.in-Some.is)) in
+          let span = known.parse_file-found.ensures.span hit (grind only (known.in_ok-found.is, way.in-Some.is)) in
+          (hit.end, found.0, grind, grind, grind)
+      | inr way ↦ absurd (grind only (way.value-is, ok))
+    ]
+
+pub parser-last_solid_end-loop-index-preserved {𝓁} : parser-last_solid_end-loop-index-preserved-goal {𝓁}
+unfolding loopIdx
+parser-last_solid_end-loop-index-preserved known = grind with_elements
+
+pub parser-last_solid_end-returns {𝓁} : parser-last_solid_end-returns-goal {𝓁}
+unfolding loopIdx
+parser-last_solid_end-returns known = grind with_elements
 
 pub parser-significant_tokens-loop-index-init {𝓁} : parser-significant_tokens-loop-index-init-goal {𝓁}
 parser-significant_tokens-loop-index-init known = grind (with_elements, start)

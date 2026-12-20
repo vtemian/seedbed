@@ -10,14 +10,22 @@ use crate::tree::{
 };
 
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
+ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 
-pub(super) fn node_range(state: &Parser, start: usize, end: usize) -> TextRange {
+#[total]
+pub(super) fn node_range(state: &Parser, start: usize, end: usize) -> TextRange
+    ensures {
+        (result.start ≡ input.begin state.now.tokens start) ×
+        input.EndOffset state.now.tokens start end result.end
+    }
+{
     TextRange {
         start: start_offset(state, start),
         end: end_offset(state, start, end),
     }
 }
 
+#[total]
 pub(super) fn add_node(
     state: &mut Parser,
     kind: NodeKind,
@@ -29,6 +37,10 @@ pub(super) fn add_node(
     ensures appended {
         (id : types.tree-NodeId) → result ≡ Ok id →
             length state.new.arena.nodes ≡ length state.old.arena.nodes + 1
+    }
+    ensures span {
+        (id : types.tree-NodeId) → result ≡ Ok id →
+            statements.Span state.old.tokens state.new.arena id start end
     }
     ensures {
         (id : types.tree-NodeId) → result ≡ Ok id → statements.Last state.new.arena.nodes id kind
@@ -159,12 +171,17 @@ fn has_float_mark(source: &[u8], start: usize, end: usize) -> bool {
     false
 }
 
+#[total]
 pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     ensures lists { state.new.arena.lists ≡ state.old.arena.lists }
     ensures appended {
         (value : Option (types.parser-Hit types.tree-NodeId)) → result ≡ Ok value →
             length state.new.arena.nodes ≡ length state.old.arena.nodes + 1
+    }
+    ensures span {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            statements.Span state.old.tokens state.new.arena hit.value start end
     }
     ensures {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →

@@ -89,6 +89,9 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
     ensures root {
         (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena arena.root
     }
+    ensures span {
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.FileSpan tokens.now arena
+    }
     ensures digit_limit {
         (arena : types.tree-Tree) → result ≡ Ok arena →
             digits.Valid source.now tokens.now (length tokens.now)
