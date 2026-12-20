@@ -64,6 +64,12 @@ startup, file reads, input selection and every stage in all seven
 repetitions. Use the `tokenize + parse_checked` row for end-to-end
 elapsed time. Check the fixture and corpus comparisons before timing.
 
+Run `make -C rattle whole` to build all three programs with whole-program
+optimization at O3 and check them against Rust on the fixtures and the
+standard library. Fallback stays disabled. To time that build, use
+`--rattle rattle/bazel-bin/bench.whole` in the command above. It uses
+the same benchmark inputs and does not require a training profile.
+
 On an AMD Ryzen 5 3600 running Linux, pinned to one logical CPU, both
 accepted all 655 files in the Python 3.14.7 standard library installed
 there (11,774,511 bytes and 1,615,991 tokens). These two runs used the

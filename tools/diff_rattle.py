@@ -31,7 +31,7 @@ def compare(binary: Path, paths: list[Path]) -> None:
     if not paths:
         raise SystemExit(f"no inputs for {binary.name}")
     for path in paths:
-        expected = dump(REFERENCE / binary.name, path)
+        expected = dump(REFERENCE / binary.name.removesuffix(".whole"), path)
         actual = dump(binary, path)
         if expected[0] != actual[0]:
             raise SystemExit(f"{binary.name} on {path} exited {actual[0]}, expected {expected[0]}")
@@ -57,6 +57,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Compare Seedbed's Rattle and Rust executables.")
     parser.add_argument("--corpus", action="store_true", help="use Python's standard library")
     parser.add_argument("--bin-dir", type=Path, default=RATTLE)
+    parser.add_argument("--whole", action="store_true", help="check the whole-program O3 binaries")
     args = parser.parse_args()
     if sys.version_info[:2] != (3, 14):
         raise SystemExit("run tools/diff_rattle.py with python3.14")
@@ -65,9 +66,10 @@ def main() -> int:
     else:
         tokens = sorted(diff_tokens.FIXTURES.glob("*.py")) + sorted(diff_tokens.REJECTS.glob("*.py"))
         trees = diff_ast.selected(diff_ast.FIXTURES, "") + diff_ast.selected(diff_ast.REJECTS, "")
-    compare(args.bin_dir / "tokens", tokens)
-    compare(args.bin_dir / "tree", trees)
-    if counts(REFERENCE / "bench", trees) != counts(args.bin_dir / "bench", trees):
+    suffix = ".whole" if args.whole else ""
+    compare(args.bin_dir / f"tokens{suffix}", tokens)
+    compare(args.bin_dir / f"tree{suffix}", trees)
+    if counts(REFERENCE / "bench", trees) != counts(args.bin_dir / f"bench{suffix}", trees):
         raise SystemExit("benchmark inputs or counts differ")
     print("bench matched the accepted paths, file count, bytes and tokens")
     return 0
