@@ -473,6 +473,24 @@ function generatedFixtures(test) {
       const prefixes = ['declare ', 'export ', 'export declare ', '@d ', '@d export ', 'export @d ', '@d declare ']
       prefixes.forEach((head, i) => example('missing-' + word + '-' + i, head + word + ' {}', 1))
     }
+    for (const [i, head] of [
+      'interface A { ', 'type T = { ', 'type T = { [K in T]: T; ', 'interface A { x: T, '
+    ].entries()) {
+      const starts = [
+        'x: T', 'x?: T', 'x?: T, y', 'x', '#x', '"x"', '42', '1n', 'x? = 1', 'x: T = 1', 'x\n= 1',
+        'x\nfoo: T', 'x /*\n*/ foo: T', '[x] = 1', 'get = 1', 'set = 1', 'get x(): T', 'set x(v: T)',
+        'get: T', '(): T', '<T>(): T', 'new(x: T): T', 'readonly [x: string]: T', 'readonly: T',
+        'readonly\nfoo: T', 'public x: T', 'public static foo(): T', 'x; y', 'x, y', 'x,\n'
+      ]
+      const errors = [
+        ';', '...', '...foo', 'x = 1', 'x!: T', 'x.foo: T', 'public get x(): T', 'x:T,, y:U',
+        'x? y: T', '[x] y: T', 'x[T]: Y', 'x () => T', 'x y: T', 'x /*c*/ y', 'x @y', 'x:: T',
+        'x * y', 'x / y', 'x + y', 'x && y', 'x | y', 'x ~', 'public readonly x = 1', 'readonly x!',
+        '@d x: T', '@d()', 'x<T>:', ': T', '?', 'x?: T; ;', 'x:T, @d y', 'x;;', 'x[T]'
+      ]
+      starts.forEach((v, j) => example('type-member-ok-' + i + '-' + j, head + v + ' }', 0))
+      errors.forEach((v, j) => example('type-member-bad-' + i + '-' + j, head + v + ' }', 1))
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

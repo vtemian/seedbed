@@ -907,7 +907,44 @@ pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
+fn type_follower(k: usize, line: bool) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.TypeFollower k line }
+{
+    starts_signature(k) || matches!(k, QUESTION | COLON | COMMA | SEMICOLON) || insert_semicolon(k, line)
+}
+
+#[total]
+fn type_member_start(p: &Parser) -> bool
+    ensures prediction { predict.TypeStart p.now result }
+{
+    if matches!(p.kind(), COLON | QUESTION) {
+        return false;
+    }
+    if starts_signature(p.kind()) || matches!(p.kind(), GET_KW | SET_KW) {
+        return true;
+    }
+    let mut token = p.token;
+    let mut line = p.line;
+    let mut seen = false;
+    while modifier_kind(token.kind) {
+        let next = significant(p.source, token.end);
+        token = next.0;
+        line = next.1;
+        seen = true;
+    }
+    if token.kind == OPEN_BRACKET {
+        return true;
+    }
+    if token.kind >= IDENTIFIER || matches!(token.kind, NUMERIC_LITERAL..=STRING_LITERAL) {
+        let next = significant(p.source, token.end);
+        return type_follower(next.0.kind, next.1);
+    }
+    seen && type_follower(token.kind, line)
+}
+
+#[total]
 fn parse_member(p: &mut Parser) -> Step
+    ensures start { predict.MemberGate p.old p.new result }
     ensures form {
         (result ≡ Ok tt → expr.Builds ty.Member p.old p.new) ×
           ((p.old.token.kind ≡ 59) ⊎ (p.old.token.kind ≡ 58) →
@@ -917,7 +954,7 @@ fn parse_member(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
-    if matches!(p.kind(), COLON | QUESTION | SEMICOLON | COMMA | OPEN_BRACE) {
+    if !type_member_start(p) {
         return Err(p.fail(1131));
     }
     let mut kind = CALL_SIGNATURE;
@@ -935,12 +972,6 @@ fn parse_member(p: &mut Parser) -> Step
             p.take(QUESTION);
         }
         if kind == METHOD_SIGNATURE && !starts_signature(p.kind()) {
-            if !p.line && is_name(p.kind()) {
-                return Err(Diagnostic {
-                    code: 1131,
-                    offset: mark.start,
-                });
-            }
             parse_annotation(p)?;
             if p.eat(EQUALS) {
                 parse_expr(p)?;

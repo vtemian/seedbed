@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
+use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Methods as method
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -491,8 +492,8 @@ pub parser-declaration-parse_field-returns-clause-derivation :
 parser-declaration-parse_field-returns-clause-derivation known =
     links.checked-field (method.field-result {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
         {y = known.borrow-initializer.new} {z = known.borrow-field_end.new}
-        (grind) (grind) (grind) (grind) (grind)
-) (grind)
+        (grind) (grind) (grind) (grind) (grind)) (grind)
+
 pub parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation :
     needs.parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation-goal
 parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation known =
@@ -502,3 +503,13 @@ pub parser-declaration-initializer-returns-clause-derivation :
     needs.parser-declaration-initializer-returns-clause-derivation-goal
 parser-declaration-initializer-returns-clause-derivation known =
     links.checked-initialize (grind, λ equals. (known.borrow-eat.new, grind, grind)) (λ equals. grind)
+
+pub parser-types-type_member_start-loop-token-init :
+    needs.parser-types-type_member_start-loop-token-init-goal
+parser-types-type_member_start-loop-token-init known =
+    predict.first-type
+
+pub parser-types-type_member_start-loop-token-preserved :
+    needs.parser-types-type_member_start-loop-token-preserved-goal
+parser-types-type_member_start-loop-token-preserved known =
+    predict.type-modifier known.loop-token.invariant (grind) known.significant-next.ensures.trace

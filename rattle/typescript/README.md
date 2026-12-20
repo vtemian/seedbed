@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 4,369 | 3,646 | 8,015/8,015 | 8,015/8,015 |
+| Fixtures and generated cases | 4,489 | 3,778 | 8,267/8,267 | 8,267/8,267 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 4,796 | 4,255 | 9,051/9,051 | 9,051/9,051 |
+| Total | 4,916 | 4,387 | 9,303/9,303 | 9,303/9,303 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -274,6 +274,10 @@ missing blocks, nested statements and contextual names. The binary at
 in `lib.esnext.intl.d.ts` caught a regression in the first version of
 this change. Another 14 cases now distinguish 1437 after `declare`,
 1128 at an export and 1003 after decorators.
+The 252 type member cases compare property, method, accessor and
+index starts inside interfaces, type literals and mapped types. They
+include malformed modifiers and line breaks inside comments.
+The binary at `4a2fb1b9` disagreed on 88.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -406,6 +410,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Type parameter lists](proofs/Signatures.antt) | With no opening angle the parser leaves its state unchanged. Each parameter requires a head, an optional `extends` constraint, an optional default and a TypeParameter node over the whole parameter. A comma extends the proved prefix only with forward progress. Empty lists, trailing commas and final parameters require a closing angle. Methods and arrow signatures require this derivation on success and failure. Defaults require the ordinary type entry rule |
 | [Constraint expressions](specs/Signatures.antt) | When the argument predictor rejects a type start and the next token can begin an expression, the parser takes a unary operand followed by an optional exponent. The right operand of `**` requires precedence 11. The constraint uses a fresh node list, carrying the enclosing cursor, flags and any scanner error. After parsing the optional default, the parser appends the constraint nodes with adjusted subtree indices. A rejected copy requires a forward reference in that list. Proving that this cannot occur still requires stronger tree invariants |
 | [Signatures](specs/Signatures.antt) | With no colon, an annotation leaves the state unchanged. A colon requires an ordinary type or a return predicate or type, according to the caller. Method parsing starts type parameters in the incoming context. The parameter list and block use the function's async and generator flags. Return annotations use the outer flags with await enabled for exported functions. Success restores the incoming flags before finishing. The accessor predictor checks the token after `get` or `set` against the property-name starts and consumes the keyword only for an accessor. An opening brace requires the block grammar. A function expression needs a block. Other methods allow a semicolon, explicit or implicit. A missing body or terminator gives 1005 for function expressions, object members and accessors, or 1144 for ordinary class methods, constructors and function declarations. A scanner error later within the next token cannot hide the earlier missing body. Parts of individual parameters and the caller's choice of flags remain open |
+| [Type member lookahead](specs/Prediction.antt) | A parenthesis, opening angle or accessor keyword can start a member directly. Otherwise a finite scan skips modifiers and permits a bracket or checks the token after a literal property name. If the modifiers themselves supply the name, the final scanned token is the follower. The rule tests the newline before that follower for semicolon insertion. Invalid starts require 1131 subject to lexical error priority. The selected body still needs a proof |
 | [Types](specs/Types.antt) | Successful type expressions, operands, tuple items, references, mapped types and signature members produce roots in the specified categories with their input marks. Entry to `parse_type` clears the async and generator flags for the child and restores them on both outcomes. The nonconditional mode excludes conditional roots. The proofs also cover absent annotations and type parameters and invalid type members starting with a colon or question mark |
 | [File](specs/File.antt) | Every raw result has an initial state, a finite sequence of advancing statement transitions, an EOF or error exit, and a report that prioritizes pending lexical errors. Every checked result arises from such a raw result and the structural check. Both successful and failing statements carry the properties above, including block, control, for, switch, try, jump, variable, labeled and expression statement derivations. The expression branch at file level and in nested blocks additionally requires a linked sequence and all its assignment proofs, including arrows whose bodies return to statement parsing. For variable heads the statement must exhibit a `const enum` lookahead, a negative variable prediction or a positive prediction followed by a list in ordinary mode. On success it must also consume a semicolon or permit insertion and append the statement node. Failure must arise from the list or the terminator. Declaration bodies and many errors remain open |
 | [Greater](specs/Greater.antt) and [Operators](specs/Operators.antt) | Longest right-angle operator and bounds, precedence, right operand threshold and restrictions on continuing with `in`, `as` or `satisfies` |
@@ -505,7 +510,8 @@ Starting an enum member at the declaration mark broke preservation and
 the two error proofs that require a completed member. Emitting the
 original token kind for a meta-property name broke its transition proof.
 Emitting an ordinary block instead of a module block broke the proof
-for a completed module.
+for a completed module. Checking the line break before the name
+instead of the one after it broke the type member lookahead proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -583,8 +589,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.821 | 16.210 | 0.600 | 16.479 | 39.076 | 292.579 |
-| 2 | 8.802 | 16.235 | 0.593 | 16.517 | 39.138 | 302.047 |
+| 1 | 8.832 | 16.795 | 0.601 | 17.199 | 39.165 | 300.469 |
+| 2 | 8.804 | 16.835 | 0.590 | 17.138 | 38.609 | 294.011 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

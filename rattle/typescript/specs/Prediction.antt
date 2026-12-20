@@ -285,3 +285,32 @@ ClassStart a answer =
         (¬ forced → name → check → (u : Token) × (nl : Bool) × Look a.source.now t.end u nl ×
             ((answer ≡ true) ↔ ClassFollower u.kind nl)) ×
         (¬ forced → ¬ name → ((answer ≡ true) ↔ ((k ≡ 23) ⊎ (seen ≡ true × ClassFollower k line)))))
+
+abbrev pub TypeFollower : ℕ → Bool → Type 0
+TypeFollower k line =
+    (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 58) ⊎ (k ≡ 59) ⊎ (k ≡ 28) ⊎ (k ≡ 27) ⊎
+    (k ≡ 1) ⊎ (k ≡ 20) ⊎ (line ≡ true)
+
+pub data TypeScan (a : Parser) : Token → Bool → Bool → Type 0 where
+    first-type : TypeScan a a.token a.line false
+    type-modifier : {t u : Token} {line seen newline : Bool} →
+        TypeScan a t line seen → ModifierKind t.kind →
+        Look a.source.now t.end u newline → TypeScan a u newline true
+
+abbrev pub TypeStart : Parser → Bool → Type 0
+TypeStart a answer =
+    let k = a.token.kind in
+    let invalid = (k ≡ 59) ⊎ (k ≡ 58) in
+    let direct = (k ≡ 21) ⊎ (k ≡ 30) ⊎ (k ≡ 139) ⊎ (k ≡ 153) in
+    (invalid → answer ≡ false) × (direct → answer ≡ true) ×
+    (¬ invalid → ¬ direct → (t : Token) × (line seen : Bool) × TypeScan a t line seen ×
+        let n = t.kind in
+        let name = (80 ≤ n) ⊎ (9 ≤ n × n ≤ 11) in
+        ¬ (ModifierKind n) × (n ≡ 23 → answer ≡ true) ×
+        (name → (u : Token) × (nl : Bool) × Look a.source.now t.end u nl ×
+            ((answer ≡ true) ↔ TypeFollower u.kind nl)) ×
+        (¬ (n ≡ 23) → ¬ name → ((answer ≡ true) ↔ (seen ≡ true × TypeFollower n line))))
+
+abbrev pub MemberGate : Parser → Parser → Step → Type 0
+MemberGate a b r = TypeStart a true ⊎
+    (TypeStart a false × elim r [ | Ok _ ↦ ⊥ | Err e ↦ Reject 1131 a b e ])

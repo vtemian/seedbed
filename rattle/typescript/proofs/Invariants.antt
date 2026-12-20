@@ -13,8 +13,8 @@ from Rattle.seedbed_typescript.crate.given use check-spans-given
 from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix, Copied
 from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix
 from Rattle.seedbed_typescript.specs.Grammar use Frame
-from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, ModifiersTo, MemberScan
-from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-given
+from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, ModifiersTo, MemberScan, TypeScan
+from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-given, parser-types-type_member_start-given
 from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given, parser-types-type_parameter_head-given
 from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
@@ -244,5 +244,11 @@ parser-append_nodes = record {
 abbrev pub parser-declaration-class_start {𝓁} : parser-declaration-class_start-given {𝓁, _}
 parser-declaration-class_start = record {
   loop-token = λ now. MemberScan now.args.p.now now.token now.line now.seen;
+  loop-token-measure = λ now. cond (eqb now.token.kind 1) 0 (18446744073709551616 - now.token.end);
+}
+
+abbrev pub parser-types-type_member_start {𝓁} : parser-types-type_member_start-given {𝓁, _}
+parser-types-type_member_start = record {
+  loop-token = λ now. TypeScan now.args.p.now now.token now.line now.seen;
   loop-token-measure = λ now. cond (eqb now.token.kind 1) 0 (18446744073709551616 - now.token.end);
 }
