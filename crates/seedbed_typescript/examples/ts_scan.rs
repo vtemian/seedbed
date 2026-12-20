@@ -282,7 +282,7 @@ fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String>
         let stop = item.span.stop.to_string();
         trivia.push([kind, "@", &start, ":", &stop, suffix].concat());
     }
-    Ok([
+    let mut row = [
         name(token.kind),
         &token.span.start.to_string(),
         &token.span.stop.to_string(),
@@ -293,7 +293,14 @@ fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String>
         },
         &trivia.join(","),
     ]
-    .join("\t"))
+    .join("\t");
+    if token.flags.fixed || token.flags.braced {
+        for flag in [token.flags.fixed, token.flags.braced] {
+            row.push('\t');
+            row.push(if flag { '1' } else { '0' });
+        }
+    }
+    Ok(row)
 }
 
 fn main() -> io::Result<()> {
@@ -362,4 +369,25 @@ fn main() -> io::Result<()> {
         output.write_all(b"\n")?;
     }
     output.flush()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Goal, Mode, scan, scan_row};
+    use seedbed_typescript::TokenFlags;
+
+    #[test]
+    fn scan_row_appends_both_escape_flags_only_for_escaped_tokens() {
+        let mut token = scan(b" if", 0, Goal::Normal, Mode::Ts).ok().unwrap();
+        for (fixed, braced, stop, expected) in [
+            (false, false, 3, "kwIf\t1\t3\t0\tspace@0:1"),
+            (true, false, 8, "kwIf\t1\t8\t0\tspace@0:1\t1\t0"),
+            (false, true, 8, "kwIf\t1\t8\t0\tspace@0:1\t0\t1"),
+            (true, true, 13, "kwIf\t1\t13\t0\tspace@0:1\t1\t1"),
+        ] {
+            token.flags = TokenFlags { fixed, braced };
+            token.span.stop = stop;
+            assert_eq!(scan_row(Ok(&token), token.goal).unwrap(), expected);
+        }
+    }
 }

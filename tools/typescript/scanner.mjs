@@ -4,14 +4,18 @@ import { sourceView } from './source.mjs'
 
 const k = ts.SyntaxKind
 const tokens = {
-  [k.Identifier]: 'identifier', [k.NumericLiteral]: 'integer', [k.RegularExpressionLiteral]: 'regex',
-  [k.ConstKeyword]: 'kwConst', [k.IfKeyword]: 'kwIf', [k.NumberKeyword]: 'kwNumber',
+  [k.Identifier]: 'identifier', [k.PrivateIdentifier]: 'privateIdentifier',
+  [k.NumericLiteral]: 'integer', [k.RegularExpressionLiteral]: 'regex',
   [k.OpenParenToken]: 'leftParen', [k.CloseParenToken]: 'rightParen',
   [k.OpenBraceToken]: 'leftBrace', [k.CloseBraceToken]: 'rightBrace',
   [k.LessThanToken]: 'less', [k.LessThanSlashToken]: 'lessSlash', [k.GreaterThanToken]: 'greater',
   [k.CommaToken]: 'comma', [k.ColonToken]: 'colon', [k.SemicolonToken]: 'semicolon',
   [k.DotToken]: 'dot', [k.EqualsToken]: 'equal', [k.EqualsGreaterThanToken]: 'arrow',
   [k.SlashToken]: 'slash', [k.GreaterThanGreaterThanToken]: 'rightShift', [k.EndOfFileToken]: 'eof',
+}
+for (let id = k.FirstKeyword; id <= k.LastKeyword; id++) {
+  const word = ts.tokenToString(id)
+  tokens[id] = 'kw' + word[0].toUpperCase() + word.slice(1)
 }
 const trivia = {
   [k.WhitespaceTrivia]: 'space', [k.NewLineTrivia]: 'lineTerminator',
@@ -84,8 +88,13 @@ export function scannerOracle(file, view) {
     if (kind === k.NumericLiteral) assert.match(s.getTokenText(), /^[0-9]+$/)
     const start = s.getTokenStart()
     const line = Number(s.hasPrecedingLineBreak())
-    return [tokens[kind], offset(start), offset(s.getTokenEnd()), line,
-      leading(raw, offset, pos, start)].join('\t')
+    const row = [tokens[kind], offset(start), offset(s.getTokenEnd()), line,
+      leading(raw, offset, pos, start)]
+    const flags = s.getTokenFlags()
+    const fixed = (flags & ts.TokenFlags.UnicodeEscape) !== 0
+    const braced = (flags & ts.TokenFlags.ExtendedUnicodeEscape) !== 0
+    if (fixed || braced) row.push(Number(fixed), Number(braced))
+    return row.join('\t')
   }
 }
 

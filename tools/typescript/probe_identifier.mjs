@@ -28,10 +28,17 @@ function scanner(name, text) {
 }
 
 for (const name of ['identifier.ts', 'identifier.tsx']) {
-  function oracle(text) {
+  function oracle(text, goal = 'normal') {
     const source = parse(name, '/*🍐*/' + text)
-    return scannerOracle(source, sourceView(source))(8, 'normal')
+    return scannerOracle(source, sourceView(source))(8, goal)
   }
+  assert.equal(oracle('#if-x'), 'privateIdentifier\t8\t11\t0\t')
+  assert.equal(oracle('#if-x', 'jsxTag'), 'identifier\t8\t13\t0\t')
+  assert.equal(oracle('#1'), 'error\tunexpectedByte\t8')
+  assert.equal(oracle('\\u0063lass'), 'kwClass\t8\t18\t0\t\t1\t0')
+  assert.equal(oracle('#\\u{78}'), 'privateIdentifier\t8\t15\t0\t\t0\t1')
+  assert.equal(oracle('\\u0069\\u{66}'), 'kwIf\t8\t20\t0\t\t1\t1')
+  assert.equal(oracle('\na\\u{73}'), 'kwAs\t9\t16\t1\tlineTerminator@8:9\t0\t1')
   for (const [raw, value = raw, flags = 0, kind = k.Identifier] of [
     ['$_0'], ['_℘·'], ['\u037a\u309b'], ['a\u0301\u200c\u200d'], ['𐐀x𐐀'],
     ['\\u00610', 'a0', fixed], ['\\u{00000010400}x', '𐐀x', braced],
@@ -91,6 +98,14 @@ for (const name of ['identifier.ts', 'identifier.tsx']) {
     assert.equal(tag().kind, k.ColonToken)
   }
   assert.equal(scanner(name, 'a-b:c')().raw, 'a')
+}
+
+for (const [text, expected] of [['<#x-y/>', '#x-y'], ['<x #a/>', '#a']]) {
+  const file = parse('identifier.tsx', text)
+  assert.deepEqual(file.parseDiagnostics, [])
+  const tag = file.statements[0].expression
+  const name = tag.attributes.properties[0]?.name ?? tag.tagName
+  assert.deepEqual([name.kind, name.text], [k.Identifier, expected])
 }
 
 for (const [text, start] of [
