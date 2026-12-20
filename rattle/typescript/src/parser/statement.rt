@@ -12,6 +12,7 @@ pub(super) fn parse_statement(p: &mut Parser) -> Step
     ensures start { forms.Start p.old p.new result }
     ensures nested { forms.Nested p.old p.new result }
     ensures jumps { forms.Jumps p.old p.new result }
+    ensures grammar { forms.Variables p.old p.new result }
     ensures root { result ≡ Ok tt → forms.Produces p.old p.new × length p.old.nodes < length p.new.nodes }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
