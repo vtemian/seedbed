@@ -90,4 +90,25 @@ theorem Spells.unique {src : Source} {p stop : Nat} {us vs : List IdentifierUnit
       cases Option.some.inj (hr.symm.trans hs)
       rw [ih rest]
 
+def replayName (src : Source) (pos stop : Nat) : Option (List Nat) :=
+  if _hlt : pos < stop then
+    match replayUnit src pos stop with
+    | none => none
+    | some u =>
+      if _hp : pos < u.next then (replayName src u.next stop).map (u.value :: ·)
+      else none
+  else if pos = stop then some [] else none
+termination_by stop - pos
+decreasing_by exact Nat.sub_lt_sub_left _hlt _hp
+
+theorem Spells.replayName {src : Source} {pos stop : Nat} {us : List IdentifierUnit}
+    (h : Spells src pos stop us) : replayName src pos stop = some (us.map IdentifierUnit.value) := by
+  induction h with
+  | nil =>
+    rw [Spec.TypeScript.replayName]
+    simp
+  | cons hr hp _ ih =>
+    rw [Spec.TypeScript.replayName, dite_eq_left (replayUnit_some.mp hr).1]
+    simp [hr, hp, ih]
+
 end Spec.TypeScript

@@ -6,11 +6,12 @@ inductive Field (α : Type) where
   | child (node : Option α)
   | children (items : Option (Items α))
   | spelling
+  | identifierValue
   | keyword (token : TokenKind)
   | count (n : Nat)
 
 def Shape.project {α} : Shape α → String × List (String × Field α)
-  | .identifier => ("Identifier", [("spelling", .spelling)])
+  | .identifier => ("Identifier", [("spelling", .spelling), ("value", .identifierValue)])
   | .numberKeyword => ("NumberKeyword", [])
   | .typeReference name args =>
     ("TypeReference", [("typeName", .child (some name)), ("typeArguments", .children args)])

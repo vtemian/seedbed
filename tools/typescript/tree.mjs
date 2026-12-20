@@ -44,6 +44,16 @@ const fileMetadata = new Set(`text fileName path resolvedPath originalFileName l
   packageJsonScope imports moduleAugmentations ambientModuleNames classifiableNames impliedNodeFormat
   jsDocParsingMode`.split(/\s+/))
 
+export function identifierValue(spelling) {
+  const value = spelling.replace(/\\u(?:([0-9a-fA-F]{4})|\{([0-9a-fA-F]+)\})/g, (_, fixed, braced) => {
+    const cp = Number.parseInt(fixed ?? braced, 16)
+    assert.ok(cp <= 0x10ffff && (cp < 0xd800 || cp > 0xdfff), 'Invalid identifier scalar')
+    return String.fromCodePoint(cp)
+  })
+  assert.ok(!value.includes('\\'), 'Invalid identifier escape')
+  return value
+}
+
 export function projectTree(file) {
   assert.equal(file.kind, ts.SyntaxKind.SourceFile)
   assert.equal(file.parseDiagnostics.length, 0, 'Cannot project a recovered tree')
@@ -62,7 +72,7 @@ export function projectTree(file) {
     const kind = projectKind(node.kind)
     assert.ok(Object.hasOwn(schema, kind), `Unsupported syntax kind ${kind}`)
     const decls = kind === 'VariableDeclarationList'
-    assert.equal(node.flags, ambient | (decls ? ts.NodeFlags.Const : 0), `${kind} flags`)
+    let flags = ambient | (decls ? ts.NodeFlags.Const : 0)
     const specs = schema[kind] ? schema[kind].split(' ') : []
     const keys = Object.keys(node).filter(k => !metadata.has(k) && (node !== file || !fileMetadata.has(k)))
     assert.deepEqual(keys, specs.map(name => name.replace(/\?$/, '')), `${kind} fields`)
@@ -72,8 +82,12 @@ export function projectTree(file) {
       if (name === 'text' || name === 'escapedText') {
         const spelling = view.raw(node)
         assert.equal(typeof value, 'string')
-        if (kind !== 'NumericLiteral') assert.equal(node.text, spelling)
         fields.push(['spelling', spelling])
+        if (kind === 'Identifier') {
+          assert.equal(node.text, identifierValue(spelling), 'Identifier value')
+          fields.push(['value', node.text])
+          if (spelling.includes('\\u{')) flags |= ts.NodeFlags.IdentifierHasExtendedUnicodeEscape
+        } else if (kind !== 'NumericLiteral') assert.equal(node.text, spelling)
       } else if (name === 'numericLiteralFlags') {
         assert.equal(value, 0)
         fields.push([name, value])
@@ -84,6 +98,7 @@ export function projectTree(file) {
         fields.push([name, lists.has(name) ? list(value) : visit(value)])
       }
     }
+    assert.equal(node.flags, flags, `${kind} flags`)
     return { kind, span: view.span(node), fields }
   }
 

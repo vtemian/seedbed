@@ -1,6 +1,7 @@
 import Lean.Data.Json
 import Spec.TypeScript.Checked
 import Spec.TypeScript.Lexical.Projection
+import Spec.TypeScript.Lexical.Replay
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Initial
 
@@ -17,6 +18,14 @@ def fieldJson (src : Source) (span : Span) (visit : Node → IO Json) : Field No
     let bytes := ByteArray.mk ((span.bytes src).map Nat.toUInt8).toArray
     let some text := String.fromUTF8? bytes | throw (IO.userError "Invalid UTF-8 spelling")
     return .str text
+  | .identifierValue => do
+    let some values := replayName src span.start span.stop
+      | throw (IO.userError "Invalid identifier spelling")
+    if values.isEmpty then throw (IO.userError "Empty identifier")
+    let chars ← values.mapM fun value =>
+      if h : value.isValidChar then pure (Char.ofNatAux value h)
+      else throw (IO.userError "Invalid identifier scalar")
+    return .str (String.ofList chars)
   | .keyword .kwConst => pure (.str "const")
   | .keyword _ => throw (IO.userError "Unexpected declaration keyword")
   | .count n => pure (toJson n)

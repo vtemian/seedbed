@@ -125,7 +125,7 @@ ts-scan: ts-lexical ts-scan-driver
 	node tools/typescript/compare_scan.mjs --fixtures
 
 ts-projection: tools
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Checked Spec.TypeScript.Lexical.Projection
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Checked Spec.TypeScript.Lexical.Projection Spec.TypeScript.Lexical.Replay
 
 ts-tree-probes: ts-projection
 	node tools/typescript/probe_tree.mjs

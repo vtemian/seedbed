@@ -3,6 +3,35 @@ use seedbed_typescript::{Arena, Items, MAX_DEPTH, Mode, Node, NodeId, NodeKind, 
 use super::{node_json, rule_row};
 
 #[test]
+fn identifier_keeps_the_spelling_and_each_scalar_between_escapes() {
+    let src = r".\u0061𐐀\u{63};";
+    let node = Node {
+        span: Span { start: 1, stop: 17 },
+        kind: NodeKind::Identifier,
+    };
+    let expected = concat!(
+        r#"{"kind":"Identifier","span":[1,17],"fields":["#,
+        r#"["spelling","\u005c\u0075\u0030\u0030\u0036\u0031\ud801\udc00\u005c\u0075\u007b\u0036\u0033\u007d"],"#,
+        r#"["value","\u0061\ud801\udc00\u0063"]]}"#,
+    );
+    assert_eq!(
+        node_json(src.as_bytes(), &Arena::empty(), &node).unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn identifier_rejects_truncated_escapes_and_surrogates() {
+    for (src, stop) in [(br"\u0061", 5), (br"\ud800", 6)] {
+        let node = Node {
+            span: Span { start: 0, stop },
+            kind: NodeKind::Identifier,
+        };
+        assert!(node_json(src, &Arena::empty(), &node).is_err());
+    }
+}
+
+#[test]
 fn whole_file_errors_distinguish_exhaustion_from_syntax_without_a_trace() {
     let nested = format!("{}x;", "if(x)".repeat(MAX_DEPTH));
     for rule in ["run_file", "run_checks"] {
@@ -54,9 +83,9 @@ fn file_keeps_statement_list_bounds_and_eof_after_trivia() {
     let expected = concat!(
         r#"{"kind":"SourceFile","span":[0,10],"fields":["#,
         r#"["statements",{"span":[0,8],"values":[{"kind":"IfStatement","span":[1,8],"fields":["#,
-        r#"["expression",{"kind":"Identifier","span":[4,5],"fields":[["spelling","\u0061"]]}],"#,
+        r#"["expression",{"kind":"Identifier","span":[4,5],"fields":[["spelling","\u0061"],["value","\u0061"]]}],"#,
         r#"["thenStatement",{"kind":"ExpressionStatement","span":[6,8],"fields":["#,
-        r#"["expression",{"kind":"Identifier","span":[6,7],"fields":[["spelling","\u0062"]]}]]}],"#,
+        r#"["expression",{"kind":"Identifier","span":[6,7],"fields":[["spelling","\u0062"],["value","\u0062"]]}]]}],"#,
         r#"["elseStatement",null]]}],"trailingComma":false}],"#,
         r#"["endOfFileToken",{"kind":"EndOfFileToken","span":[10,10],"fields":[]}]]}"#,
     );
@@ -86,11 +115,11 @@ fn if_statement_keeps_a_present_else_branch() {
     };
     let expected = concat!(
         r#"{"kind":"IfStatement","span":[0,14],"fields":["#,
-        r#"["expression",{"kind":"Identifier","span":[3,4],"fields":[["spelling","\u0061"]]}],"#,
+        r#"["expression",{"kind":"Identifier","span":[3,4],"fields":[["spelling","\u0061"],["value","\u0061"]]}],"#,
         r#"["thenStatement",{"kind":"ExpressionStatement","span":[5,7],"fields":["#,
-        r#"["expression",{"kind":"Identifier","span":[5,6],"fields":[["spelling","\u0062"]]}]]}],"#,
+        r#"["expression",{"kind":"Identifier","span":[5,6],"fields":[["spelling","\u0062"],["value","\u0062"]]}]]}],"#,
         r#"["elseStatement",{"kind":"ExpressionStatement","span":[12,14],"fields":["#,
-        r#"["expression",{"kind":"Identifier","span":[12,13],"fields":[["spelling","\u0063"]]}]]}]]}"#,
+        r#"["expression",{"kind":"Identifier","span":[12,13],"fields":[["spelling","\u0063"],["value","\u0063"]]}]]}]]}"#,
     );
     assert_eq!(node_json(src, &arena, &root).unwrap(), expected);
 }
@@ -151,7 +180,7 @@ fn generic_call_keeps_type_arguments_and_empty_arguments() {
     };
     let expected = concat!(
         r#"{"kind":"CallExpression","span":[0,11],"fields":["#,
-        r#"["expression",{"kind":"Identifier","span":[0,1],"fields":[["spelling","\u0066"]]}],"#,
+        r#"["expression",{"kind":"Identifier","span":[0,1],"fields":[["spelling","\u0066"],["value","\u0066"]]}],"#,
         r#"["questionDotToken",null],["typeArguments",{"span":[2,8],"values":["#,
         r#"{"kind":"NumberKeyword","span":[2,8],"fields":[]}],"trailingComma":false}],"#,
         r#"["arguments",{"span":[10,10],"values":[],"trailingComma":false}]]}"#,
@@ -203,7 +232,7 @@ fn annotated_const_keeps_statement_list_and_declaration_ranges() {
         r#"["modifiers",null],["declarationList",{"kind":"VariableDeclarationList","span":[0,19],"fields":["#,
         r#"["keyword","const"],["declarations",{"span":[5,19],"values":["#,
         r#"{"kind":"VariableDeclaration","span":[6,19],"fields":["#,
-        r#"["name",{"kind":"Identifier","span":[6,7],"fields":[["spelling","\u0078"]]}],"#,
+        r#"["name",{"kind":"Identifier","span":[6,7],"fields":[["spelling","\u0078"],["value","\u0078"]]}],"#,
         r#"["exclamationToken",null],["type",{"kind":"NumberKeyword","span":[9,15],"fields":[]}],"#,
         r#"["initializer",{"kind":"NumericLiteral","span":[18,19],"fields":["#,
         r#"["spelling","\u0031"],["numericLiteralFlags",0]]}]]}],"#,

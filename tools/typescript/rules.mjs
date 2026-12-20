@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { chainTree, expressionTree } from './chains.mjs'
 import { chainHeads, ruleInvocations, suffixes } from './invocations.mjs'
+import { identifierValue } from './tree.mjs'
 
 function nodeInRange(kind, nodes, tokens, label) {
   const start = tokens[0].start
@@ -20,8 +21,9 @@ function typeParameter(nodes, tokens, bytes, label) {
   assert.ok(kind === 'identifier' || kind === 'kwNumber', label)
   const parent = nodeInRange('TypeParameter', nodes, tokens, label)
   const child = parent.fields.find(([name]) => name === 'name')?.[1]
+  const spelling = bytes.subarray(start, end).toString('utf8')
   assert.deepEqual(child, { kind: 'Identifier', span: parent.span,
-    fields: [['spelling', bytes.subarray(start, end).toString('utf8')]] }, label)
+    fields: [['spelling', spelling], ['value', identifierValue(spelling)]] }, label)
   assert.deepEqual(parent.fields, [['modifiers', null], ['name', child],
     ['constraint', null], ['default', null], ['expression', null]], label)
   return parent

@@ -9,17 +9,12 @@ use seedbed_typescript::{
     parse_jsx_self_closing_element, parse_left_hand_side, parse_multiplicative,
     parse_parameter_list, parse_primary_expression, parse_shift, parse_statement, parse_type,
     parse_type_arguments, parse_type_parameter, parse_type_parameters, parse_variable_statement,
+    replay_unit,
 };
 
-fn spelling(src: &[u8], span: Span) -> io::Result<String> {
-    let bytes = src
-        .get(span.start..span.stop)
-        .ok_or(io::ErrorKind::InvalidData)?;
+fn quote(text: &str) -> io::Result<String> {
     let mut quoted = String::from("\"");
-    for unit in str::from_utf8(bytes)
-        .map_err(io::Error::other)?
-        .encode_utf16()
-    {
+    for unit in text.encode_utf16() {
         write!(quoted, r"\u{unit:04x}").map_err(io::Error::other)?;
     }
     quoted.push('"');
@@ -53,8 +48,31 @@ struct Fields<'a> {
 
 impl Fields<'_> {
     fn spelling(&self, span: Span) -> io::Result<String> {
-        let text = spelling(self.src, span)?;
+        let bytes = self
+            .src
+            .get(span.start..span.stop)
+            .ok_or(io::ErrorKind::InvalidData)?;
+        let text = quote(str::from_utf8(bytes).map_err(io::Error::other)?)?;
         Ok(format!(r#"["spelling",{text}]"#))
+    }
+
+    fn identifier(&self, span: Span) -> io::Result<String> {
+        let text = self.spelling(span)?;
+        let mut value = String::new();
+        let mut pos = span.start;
+        if pos == span.stop {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        while pos < span.stop {
+            let unit = replay_unit(self.src, pos, span.stop).ok_or(io::ErrorKind::InvalidData)?;
+            if unit.next <= pos || unit.next > span.stop {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            value.push(char::from_u32(unit.value).ok_or(io::ErrorKind::InvalidData)?);
+            pos = unit.next;
+        }
+        let value = quote(&value)?;
+        Ok(format!(r#"{text},["value",{value}]"#))
     }
 
     fn number(&self, span: Span) -> io::Result<String> {
@@ -214,7 +232,7 @@ fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
     }
     let view = Fields { src, arena };
     let (kind, fields) = match &node.kind {
-        NodeKind::Identifier => ("Identifier", view.spelling(node.span)?),
+        NodeKind::Identifier => ("Identifier", view.identifier(node.span)?),
         NodeKind::NumberKeyword => ("NumberKeyword", String::new()),
         NodeKind::TypeReference { name, arguments } => {
             ("TypeReference", view.reference(*name, arguments.as_ref())?)

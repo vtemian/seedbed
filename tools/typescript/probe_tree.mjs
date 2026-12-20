@@ -37,6 +37,7 @@ const arrow = 'const id = <T,>(x: T) => x;'
 const bare = 'const id = <T>(x: T) => x;'
 const regex = 'if (ok) /x/g.test(s);'
 const nested = 'f /*a*/ .x(g(h).k) / n >> b / c >> d;'
+const escaped = 'const \\u0061 = obj.\\u0069\\u{66};'
 const trivia = ' //x\r\n/*🍐*/ '
 const multiple = '/*🍐*/ const n = (1); f(); <A />; //α'
 const cases = [
@@ -46,6 +47,10 @@ const cases = [
   ['ts', regex],
   ['ts', 'if (ok) /*α\u2029β*/ /x/g.test(s); //🌱\r\n'],
   ['ts', 'const number: number = number;'],
+  ['ts', escaped],
+  ['ts', 'const __\\u{10400} = 𐐀x\u0301;'],
+  ['tsx', 'const id = <\\u0054,>(x: \\u0054) => x;'],
+  ['tsx', '<#if-x #a={\\u0061} />;'],
   ['ts', '1 .f();'],
   ['tsx', '1/*hi*/.f();'],
   ['ts', 'const box: Box<//🍐\u2028T>=value;'],
@@ -94,6 +99,29 @@ function checkMutations(file, trace) {
   reject(trace.with(index, [goal, token.replace('12', '11')]))
   reject(trace.slice(0, -1))
   reject([...trace, trace.at(-1)])
+}
+function checkNames(file, result) {
+  const statements = Object.fromEntries(result.tree.fields).statements.values
+  const list = Object.fromEntries(statements[0].fields).declarationList
+  const declaration = Object.fromEntries(list.fields).declarations.values[0]
+  const { name, initializer } = Object.fromEntries(declaration.fields)
+  const property = Object.fromEntries(initializer.fields).name
+  assert.deepEqual(name.fields, [['spelling', '\\u0061'], ['value', 'a']])
+  assert.deepEqual(property.fields, [['spelling', '\\u0069\\u{66}'], ['value', 'if']])
+  const i = result.trace.findIndex(([, row]) => row.startsWith('kwIf\t'))
+  const [goal, row] = result.trace[i]
+  assert.ok(row.endsWith('\t1\t1'))
+  for (const flags of ['\t0\t1', '\t1\t0', '']) {
+    const changed = result.trace.with(i, [goal, row.slice(0, -4) + flags])
+    assert.throws(() => compareTrace(file, changed), assert.AssertionError)
+  }
+  const node = file.statements[0].declarationList.declarations[0].initializer.name
+  const flags = node.flags
+  node.flags = 0
+  assert.throws(() => projectTree(file), /Identifier flags/)
+  node.flags = flags
+  node.escapedText = 'ix'
+  assert.throws(() => projectTree(file), /Identifier value/)
 }
 function checkElements(mode, text, result) {
   const fixture = { path: 'ast/file/file__1.' + mode, mode, bytes: Buffer.from(text) }
@@ -243,6 +271,7 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
     [{ id: 'file.elements', pos: 0, end: 0, parts: [['file.elements', 0, 0]] }])
   if (text === nested) checkInvocations(result)
   if (text === regex) checkMutations(file, result.trace)
+  if (text === escaped) checkNames(file, result)
   if (text === arrow && mode === 'tsx') checkMarks(result)
   visit(result.tree)
   if (text === arrow || text === bare) {
