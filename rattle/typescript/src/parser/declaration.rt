@@ -559,8 +559,8 @@ fn binding_element(p: &mut Parser, array: bool) -> Step
 }
 
 #[total]
-fn parse_parameter(p: &mut Parser) -> Step
-    ensures derivation { sigs.ParameterRun p.old p.new result }
+fn parse_parameter(p: &mut Parser, conditional: bool) -> Step
+    ensures derivation { sigs.ParameterRun conditional p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 170 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -573,7 +573,7 @@ fn parse_parameter(p: &mut Parser) -> Step
             return Err(Diagnostic { code: 1433, offset: start });
         }
         p.emit(IDENTIFIER);
-        parse_annotation(p, true)?;
+        parse_annotation(p, conditional)?;
         p.finish(mark, PARAMETER);
         return Ok(());
     }
@@ -584,7 +584,7 @@ fn parse_parameter(p: &mut Parser) -> Step
     }
     parse_binding(p)?;
     p.take(QUESTION);
-    parse_annotation(p, true)?;
+    parse_annotation(p, conditional)?;
     initializer(p)?;
     p.finish(mark, PARAMETER);
     Ok(())
@@ -599,8 +599,8 @@ fn parameter_start(k: usize) -> bool
 }
 
 #[total]
-pub(super) fn parse_parameters(p: &mut Parser, bracket: bool) -> Step
-    ensures derivation { sigs.Parameters bracket p.old p.new result }
+pub(super) fn parse_parameters(p: &mut Parser, bracket: bool, conditional: bool) -> Step
+    ensures derivation { sigs.ParametersIn bracket conditional p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -612,7 +612,7 @@ pub(super) fn parse_parameters(p: &mut Parser, bracket: bool) -> Step
             let code = if matches!(k, BREAK_KW..=DEFER_KW) { 1390 } else { 1138 };
             return Err(p.fail(code));
         }
-        parse_parameter(p)?;
+        parse_parameter(p, conditional)?;
         if !p.eat(COMMA) {
             break;
         }
@@ -684,7 +684,7 @@ pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize, asynchronous
     parse_type_parameters(p)?;
     p.in_async = asynchronous;
     p.generator = generator;
-    parse_parameters(p, false)?;
+    parse_parameters(p, false, true)?;
     p.in_async = outer.0 || exported;
     p.generator = outer.1;
     parse_return_annotation(p)?;

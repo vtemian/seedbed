@@ -745,6 +745,19 @@ function generatedFixtures(test) {
     for (const [i, tail] of ['', '  ', ' /* gap */', '\n'].entries()) {
       example('infer-eof-' + i, 'type T = infer' + tail, 1)
     }
+    const typeParameterModes = [
+      '(x: $) => T', '(this: $) => T', '(...xs: $) => T', '(a: string, b?: $) => T',
+      'new (x: $) => T', 'abstract new (x: $) => T', '(x: ($)) => T',
+      '(x: [$]) => T', '(x: A<$>) => T', '(x: { a: $ }) => T', '(x: X[$]) => T',
+      '(x: (() => $)) => T', '() => $', 'new () => $', '() => x is $',
+    ]
+    for (const [i, sig] of typeParameterModes.entries()) {
+      for (const [j, frame] of ['$', 'T extends $ ? X : Y', 'T extends ($) ? X : Y',
+        'T extends infer U extends $ ? X : Y', 'T extends keyof $ ? X : Y'].entries()) {
+        const expression = frame.replace('$', sig.replace('$', 'A extends B ? Y : N'))
+        example('parameter-mode-' + i + '-' + j, 'type T = ' + expression + ';', Number(i < 6 && (j === 1 || j === 3) || j === 4))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

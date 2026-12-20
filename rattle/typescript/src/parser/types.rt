@@ -378,7 +378,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
             p.bump();
         }
         parse_type_parameters(p)?;
-        parse_parameters(p, false)?;
+        parse_parameters(p, false, conditional)?;
         p.expect(EQUALS_GREATER_THAN)?;
         parse_return_type(p)?;
         p.finish(
@@ -1114,7 +1114,7 @@ pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    parse_parameters(p, true)?;
+    parse_parameters(p, true, true)?;
     parse_annotation(p, true)?;
     member_end(p, mark, INDEX_SIGNATURE)
 }
@@ -1208,7 +1208,7 @@ fn parse_signature(p: &mut Parser, mark: Mark, kind: usize) -> Step
     parse_type_parameters(p)?;
     p.in_async = false;
     p.generator = false;
-    parse_parameters(p, false)?;
+    parse_parameters(p, false, true)?;
     p.in_async = outer.0;
     p.generator = outer.1;
     if !accessor && p.at(EQUALS_GREATER_THAN) {

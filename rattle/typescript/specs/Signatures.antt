@@ -1,6 +1,6 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Root, enter, close, Expect, mark, MemberEnd, issue, Skip, Take, Ident, Emit, Property
-from Rattle.seedbed_typescript.specs.Types use Annotation, Separator, SameLine, Entry
+from Rattle.seedbed_typescript.specs.Types use AnnotationMode, Annotation, Separator, SameLine, Entry
 from Rattle.seedbed_typescript.specs.Expressions use Assignment, Group
 from Rattle.seedbed_typescript.specs.Atoms use LeftSide
 from Rattle.seedbed_typescript.specs.Prediction use Argument, Pattern, Bound, Modifier, Bindable, Target as ModifierTarget, Nth, ContextIdentifier, ContextName
@@ -223,32 +223,32 @@ Target p x r = let k = p.token.kind in
 abbrev pub Named : Parser → Parser → Type 0
 Named a y = (p x : Parser) × Rest a p × Target p x (Ok tt) × Take 58 x y
 
-pub data ParameterRun (a : Parser) : Parser → Step → Type 0 where
-    modifier-error : {b : Parser} {e : Diagnostic} → Modifiers false a b (Err e) → ParameterRun a b (Err e)
+pub data ParameterRun (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    modifier-error : {b : Parser} {e : Diagnostic} → Modifiers false a b (Err e) → ParameterRun conditional a b (Err e)
     modified-this : {b : Parser} {e : Diagnostic} → Receiver a b → ¬ (length a.nodes ≡ length b.nodes) →
-        e ≡ record { code = 1433; offset = a.end } → ParameterRun a b (Err e)
+        e ≡ record { code = 1433; offset = a.end } → ParameterRun conditional a b (Err e)
     this-error : {q x b : Parser} {e : Diagnostic} → Receiver a q → length a.nodes ≡ length q.nodes →
-        Emit 80 q x → Annotation false x b (Err e) → ParameterRun a b (Err e)
+        Emit 80 q x → AnnotationMode conditional false x b (Err e) → ParameterRun conditional a b (Err e)
     this-parameter : {q x y b : Parser} → Receiver a q → length a.nodes ≡ length q.nodes →
-        Emit 80 q x → Annotation false x y (Ok tt) →
-        b ≡ close (mark a) 170 y → ParameterRun a b (Ok tt)
-    forbidden : {p b : Parser} {e : Diagnostic} → Rest a p → Forbidden p b e → ParameterRun a b (Err e)
-    target-error : {p b : Parser} {e : Diagnostic} → Rest a p → Target p b (Err e) → ParameterRun a b (Err e)
+        Emit 80 q x → AnnotationMode conditional false x y (Ok tt) →
+        b ≡ close (mark a) 170 y → ParameterRun conditional a b (Ok tt)
+    forbidden : {p b : Parser} {e : Diagnostic} → Rest a p → Forbidden p b e → ParameterRun conditional a b (Err e)
+    target-error : {p b : Parser} {e : Diagnostic} → Rest a p → Target p b (Err e) → ParameterRun conditional a b (Err e)
     annotation-error : {y b : Parser} {e : Diagnostic} → Named a y →
-        Annotation false y b (Err e) → ParameterRun a b (Err e)
+        AnnotationMode conditional false y b (Err e) → ParameterRun conditional a b (Err e)
     default-error : {y z b : Parser} {e : Diagnostic} → Named a y →
-        Annotation false y z (Ok tt) → Initializer z b (Err e) → ParameterRun a b (Err e)
-    named : {y z u b : Parser} → Named a y → Annotation false y z (Ok tt) →
-        Initializer z u (Ok tt) → b ≡ close (mark a) 170 u → ParameterRun a b (Ok tt)
+        AnnotationMode conditional false y z (Ok tt) → Initializer z b (Err e) → ParameterRun conditional a b (Err e)
+    named : {y z u b : Parser} → Named a y → AnnotationMode conditional false y z (Ok tt) →
+        Initializer z u (Ok tt) → b ≡ close (mark a) 170 u → ParameterRun conditional a b (Ok tt)
 
-abbrev pub Parameter : Parser → Parser → Step → Type 0
-Parameter a b r =
-    Start a.token.kind × ParameterRun a b r × Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth × Root (mark a) 170 b)
+abbrev pub Parameter : Bool → Parser → Parser → Step → Type 0
+Parameter conditional a b r =
+    Start a.token.kind × ParameterRun conditional a b r × Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth × Root (mark a) 170 b)
 
-pub data Prefix (bracket : Bool) (a : Parser) : Parser → Type 0 where
-    left : {b : Parser} → Expect (cond bracket 23 21) a b (Ok tt) → Prefix bracket a b
-    item : {p x b : Parser} → Prefix bracket a p → Parameter p x (Ok tt) →
-        Separator x b → p.token.start < b.token.start → Prefix bracket a b
+pub data Prefix (bracket conditional : Bool) (a : Parser) : Parser → Type 0 where
+    left : {b : Parser} → Expect (cond bracket 23 21) a b (Ok tt) → Prefix bracket conditional a b
+    item : {p x b : Parser} → Prefix bracket conditional a p → Parameter conditional p x (Ok tt) →
+        Separator x b → p.token.start < b.token.start → Prefix bracket conditional a b
 
 abbrev pub Unexpected : Parser → Parser → Diagnostic → Type 0
 Unexpected p b e =
@@ -256,20 +256,23 @@ Unexpected p b e =
     ¬ (Stop p.token.kind) × ¬ (Start p.token.kind) ×
     (keyword → Reject 1390 p b e) × (¬ keyword → Reject 1138 p b e)
 
-pub data Parameters (bracket : Bool) (a : Parser) : Parser → Step → Type 0 where
+pub data ParametersIn (bracket conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
     left-error : {b : Parser} {e : Diagnostic} → Expect (cond bracket 23 21) a b (Err e) →
-        Parameters bracket a b (Err e)
-    unexpected : {p b : Parser} {e : Diagnostic} → Prefix bracket a p →
-        Unexpected p b e → Parameters bracket a b (Err e)
-    rejected : {p b : Parser} {e : Diagnostic} → Prefix bracket a p →
-        Parameter p b (Err e) → Parameters bracket a b (Err e)
-    stalled : {p x b : Parser} {e : Diagnostic} → Prefix bracket a p →
-        Parameter p x (Ok tt) → Separator x b → b.token.start ≤ p.token.start →
-        e ≡ issue b.token 1128 → Parameters bracket a b (Err e)
-    stop : {p b : Parser} {r : Step} → Prefix bracket a p → Stop p.token.kind →
-        Expect (cond bracket 24 22) p b r → Parameters bracket a b r
-    final : {p x b : Parser} {r : Step} → Prefix bracket a p → Parameter p x (Ok tt) →
-        ¬ (x.token.kind ≡ 28) → Expect (cond bracket 24 22) x b r → Parameters bracket a b r
+        ParametersIn bracket conditional a b (Err e)
+    unexpected : {p b : Parser} {e : Diagnostic} → Prefix bracket conditional a p →
+        Unexpected p b e → ParametersIn bracket conditional a b (Err e)
+    rejected : {p b : Parser} {e : Diagnostic} → Prefix bracket conditional a p →
+        Parameter conditional p b (Err e) → ParametersIn bracket conditional a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Prefix bracket conditional a p →
+        Parameter conditional p x (Ok tt) → Separator x b → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → ParametersIn bracket conditional a b (Err e)
+    stop : {p b : Parser} {r : Step} → Prefix bracket conditional a p → Stop p.token.kind →
+        Expect (cond bracket 24 22) p b r → ParametersIn bracket conditional a b r
+    final : {p x b : Parser} {r : Step} → Prefix bracket conditional a p → Parameter conditional p x (Ok tt) →
+        ¬ (x.token.kind ≡ 28) → Expect (cond bracket 24 22) x b r → ParametersIn bracket conditional a b r
+
+abbrev pub Parameters : Bool → Parser → Parser → Step → Type 0
+Parameters bracket = ParametersIn bracket true
 
 pub data Index (m : Mark) (a : Parser) : Parser → Step → Type 0 where
     list-error : {b : Parser} {e : Diagnostic} → Parameters true a b (Err e) → Index m a b (Err e)

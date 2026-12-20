@@ -95,6 +95,8 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
+The last full verified run below is at `0c1e9c36`.
+
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
 | Fixtures and generated cases | 6,337 | 4,964 | 11,301/11,301 | 11,301/11,301 |
@@ -331,6 +333,11 @@ and the question mark in a conditional type. A local smoke build at
 The 84 inference cases cover contextual, reserved, private and missing
 names and ambiguous constraints. A local smoke build at `280e2e13`
 disagreed on 47.
+The 75 parameter cases cover function and constructor types as
+constraints. The local smoke build at `ba0460ea` accepted 12 invalid
+annotations. In `type T = T extends (x: A extends B ? Y : N) => T ? X : Y;`
+the parameter type must stop before the second `extends`, giving 1005
+at byte 25. Parenthesizing that type makes it valid.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -458,7 +465,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Alias values](specs/Types.antt) | At the start of an alias value, `intrinsic` emits one keyword token unless followed by a dot. All other cases require a type entry derivation. Ordinary base types beginning with `intrinsic` must produce a type reference on success |
 | [Type entry](specs/Types.antt) | Type arguments, assertions and casts require the child to enter with async and generator flags cleared and return with the original flags. Depth exhaustion produces 2321 unless a lexical issue takes priority. With depth available, `new`, `abstract new` and the function-type prediction select constructor, function or ordinary type parsing. Successful roots agree with that selection. Failures inside each selected body remain partial |
 | [Predicates](proofs/Arguments.antt) | A return predicate starts with an identifier allowed by the current context and a same-line `is`. Otherwise the parser enters an ordinary type. At a primary type starting with `asserts`, same-line lookahead selects an assertion or a reference. An assertion emits its subject as an identifier or a this type and accepts an optional `is` clause. The derivations require the type entry rule for child types, propagate their errors and distinguish invalid subjects. Callers still have to supply the right context |
-| [Parameter lists](proofs/Signatures.antt) | After an opening parenthesis or bracket, the list consists of zero or more advancing comma-terminated parameters and an optional final parameter, then the matching closing delimiter. Invalid starts produce 1390 for a keyword or 1138 otherwise, subject to lexical error priority. A parameter failure or stalled step aborts the list. Index signatures require a bracketed list, an optional type annotation and a member terminator. Method headers require a parenthesized list. Each element needs an individual parameter derivation |
+| [Parameter lists](proofs/Signatures.antt) | After an opening parenthesis or bracket, the list consists of zero or more advancing comma-terminated parameters and an optional final parameter, then the matching closing delimiter. Invalid starts produce 1390 for a keyword or 1138 otherwise, subject to lexical error priority. A parameter failure or stalled step aborts the list. Index signatures require a bracketed list, an optional type annotation and a member terminator. Method headers require a parenthesized list. Each element needs an individual parameter derivation. Its annotation uses the conditional mode passed to the entire list |
 | [Binding starts](specs/Signatures.antt) | A simple binding emits an identifier or fails with the diagnostic for a private, reserved or missing name, subject to lexical error priority. Object and array elements have distinct allowed starts. A comma in an array emits an empty omitted expression at the preceding end. Other successful elements produce binding element roots. |
 | [Binding derivations](proofs/Bindings.antt) | Every pattern starts with an array or object delimiter, uses a finite list of advancing comma steps and an optional final element, then checks the corresponding closer. Defaults allow `in` and the loop restores the enclosing flag before the closing delimiter. Elements derive a hole, a rest or ordinary target, or a property name followed by shorthand or a colon and a nested binding. Nested patterns require the same derivation, including rejection. Parameter targets now carry that proof. Computed keys and defaults depend on the assignment grammar |
 | [Variable declarations](proofs/Declarations.antt) | A private name fails with 18029 unless a lexical issue takes priority. Other targets require a binding derivation. A definite assignment marker can follow a simple name on the same line when the caller permits it. The rule then requires an annotation and initializer derivation, including the absent cases, before appending the declaration. Type and expression bodies still have partial contracts |
@@ -616,14 +623,14 @@ state restoration proof. Reversing the conditional mode in the
 `infer` constraint test broke both the commit and rollback proofs.
 Wrapping an exclamation suffix in a nullable node broke the proof of
 the operand loop step even though both node kinds have valid type spans.
+Forcing conditional types on for every parameter annotation broke five
+proofs for ordinary and `this` parameters.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with
 a newline before `extends`, TypeScript rolls back after recovering from
 the missing name and reports 1128 at byte 17. This parser stops at
-1003 at byte 28. It also accepts a conditional annotation in
-`type T = T extends (x: A extends B ? Y : N) => T ? X : Y;`, where
-TypeScript reports 1005 at byte 25.
+1003 at byte 28.
 The parser lacks a complete grammar relation, proofs
 of the full semantics of recursive productions, equivalence
 of acceptance and rejection, and general correctness of contextual rescans,

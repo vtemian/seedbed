@@ -196,7 +196,7 @@ fn arrow_signature(p: &mut Parser) -> Step
         return Err(p.fail(1109));
     }
     parse_type_parameters(p)?;
-    parse_parameters(p, false)?;
+    parse_parameters(p, false, true)?;
     parse_return_annotation(p)
 }
 
