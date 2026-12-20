@@ -25,6 +25,7 @@ pub(super) fn add_node(
     end: usize,
 ) -> Result<NodeId, ParseError>
     ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures lists { state.new.arena.lists ≡ state.old.arena.lists }
     ensures {
         (id : types.tree-NodeId) → result ≡ Ok id → statements.Last state.new.arena.nodes id kind
     }
@@ -68,8 +69,24 @@ fn push_constant(state: &mut Parser, value: Literal, pos: usize) -> Step<NodeId>
     matched(node, pos + 1)
 }
 
+#[total]
 pub(super) fn add_list(state: &mut Parser, items: &[NodeId]) -> Result<NodeList, ParseError>
     ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures {
+        let lists = state.old.arena.lists in
+        let n = length lists in
+        elim result [
+          | Ok span ↦ (span.start ≡ n) × (span.len ≡ length items.now) ×
+              (n + length items.now < 4294967296) ×
+              (state.new ≡ record state.old {
+                  arena = record state.old.arena { lists = lists ++ items.now }
+              })
+          | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ n + length items.now) ×
+              (state.new ≡ record state.old {
+                  arena = record state.old.arena { lists = lists ++ take (4294967296 - n) items.now }
+              })
+        ]
+    }
 {
     state.arena.push_list(items)
 }
@@ -128,6 +145,7 @@ fn has_float_mark(source: &[u8], start: usize, end: usize) -> bool {
 
 pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usize) -> Step<NodeId>
     ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures lists { state.new.arena.lists ≡ state.old.arena.lists }
     ensures {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ end) × statements.Last state.new.arena.nodes hit.value kind

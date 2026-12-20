@@ -192,7 +192,7 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
     panics_only_if { input.Ready tokens.now }
     ensures entry { input.Entry tokens.now result }
     ensures root {
-        (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena.nodes arena.root
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena arena.root
     }
 {
     let mut state = start_parser(tokens)?;
@@ -2211,6 +2211,8 @@ mod tests {
             panic!("expected a module");
         };
         assert_eq!(body.len, 2);
+        assert_eq!(widen(body.start) + widen(body.len), tree.lists.len());
+        assert_eq!(widen(type_ignores.start), tree.lists.len());
         assert_eq!(type_ignores.len, 0);
     }
 

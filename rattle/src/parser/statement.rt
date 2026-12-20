@@ -48,7 +48,7 @@ pub(super) fn parse_file(
 ) -> Step<NodeId>
     ensures root {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
-            statements.ModuleRoot state.new.arena.nodes hit.value
+            statements.ModuleRoot state.new.arena hit.value
     }
     ensures eof {
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →

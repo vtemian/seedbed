@@ -2,9 +2,9 @@ use Rattle.seedbed_python.types as types
 from Rattle.seedbed_python.types use
     error-ParseError as ParseError, TooDeep, TooLarge,
     parser-Hit as Hit, parser-Parser as Parser, token-TokenKind as TokenKind,
-    tree-Node as Node, tree-NodeId as NodeId, tree-NodeKind as NodeKind
+    tree-Node as Node, tree-NodeId as NodeId, tree-NodeKind as NodeKind, tree-Tree as Tree
 from RattleGenerated.Prelude use
-    Err, None, Ok, Option, Result, Some, List, [], length, ℕ, ⊤, ◌++◌, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+    Err, None, Ok, Option, Result, Some, List, [], length, ℕ, ◌++◌, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
 from native.List use get_elem?
 
 abbrev pub Step : Type 0
@@ -12,17 +12,22 @@ Step = Result (Option (Hit NodeId)) ParseError
 
 abbrev pub Last : List Node → NodeId → NodeKind → Type 0
 Last nodes id kind =
-    (id.field-0 + 1 ≡ length nodes) ×
-    ((n : Node) → get_elem? nodes id.field-0 ≡ Some n → n.kind ≡ kind)
+    (id.field-0 + 1 ≡ length nodes) × elim (get_elem? nodes id.field-0) [
+      | Some node ↦ node.kind ≡ kind
+      | None ↦ ⊥
+    ]
 
-abbrev pub ModuleKind : NodeKind → Type 0
-ModuleKind (types.Mod (types.tree-Mod.Module _ _)) = ⊤
-ModuleKind _ = ⊥
+abbrev pub ModuleKind : ℕ → NodeKind → Type 0
+ModuleKind count (types.Mod (types.tree-Mod.Module body ignores)) =
+    (body.start + body.len ≡ count) × (ignores.start ≡ count) × (ignores.len ≡ 0)
+ModuleKind _ _ = ⊥
 
-abbrev pub ModuleRoot : List Node → NodeId → Type 0
-ModuleRoot nodes id =
-    (id.field-0 + 1 ≡ length nodes) ×
-    ((n : Node) → get_elem? nodes id.field-0 ≡ Some n → ModuleKind n.kind)
+abbrev pub ModuleRoot : Tree → NodeId → Type 0
+ModuleRoot arena id =
+    (id.field-0 + 1 ≡ length arena.nodes) × elim (get_elem? arena.nodes id.field-0) [
+      | Some node ↦ ModuleKind (length arena.lists) node.kind
+      | None ↦ ⊥
+    ]
 
 abbrev pub Append : Parser → Parser → Node → ℕ → Step → Type 0
 Append old new node stop result =

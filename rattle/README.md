@@ -236,7 +236,9 @@ only the last retained token for EOF. These contracts leave termination
 on other token lists open.
 
 On success, `parse` and `parse_checked` return a tree whose root is its
-last node and whose root kind is `Mod::Module`. The proof follows the
+last node and whose root kind is `Mod::Module`. Its body occupies the
+final slice of the node ID list. The type-ignore slice is empty and
+starts immediately after the body. The proof follows the
 node returned by `Tree::push` through `add_node`, `finish` and `parse_file`.
 The file rule also proves that the token immediately before its returned
 position is EOF in the resulting parser state. A caller can supply a list

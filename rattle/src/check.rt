@@ -87,7 +87,7 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
     panics_only_if { input.Ready tokens.now }
     ensures entry { input.Entry tokens.now result }
     ensures root {
-        (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena.nodes arena.root
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena arena.root
     }
     ensures digit_limit {
         (arena : types.tree-Tree) → result ≡ Ok arena →
