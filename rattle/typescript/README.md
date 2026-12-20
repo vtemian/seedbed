@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 2,214 | 2,225 | 4,439/4,439 | 4,439/4,439 |
+| Fixtures and generated cases | 2,337 | 2,270 | 4,607/4,607 | 4,607/4,607 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 2,641 | 2,834 | 5,475/5,475 | 5,475/5,475 |
+| Total | 2,764 | 2,879 | 5,643/5,643 | 5,643/5,643 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -205,7 +205,9 @@ at `2035a6c2` disagreed on 89 of them. A further 128 vary getter and setter
 names, signatures, modifiers and bodies across object literals, classes,
 interfaces and type literals. The binary at `72cef1ef` disagreed on 38 of
 those. Seven class cases distinguish generator methods from properties,
-constructors and accessors.
+constructors and accessors. Another 168 object methods vary the position
+of `async` among other modifiers and test both `await;` and `await(x);`.
+The binary at `fbfa5b48` disagreed on 60 of them.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -285,7 +287,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
 | [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Private names on the same line can start contextual await and yield operands. Each result follows the corresponding token and line tests, including when `let` is a declaration and which followers make `of` a binding after plain `using` in a loop header. The instantiation follow rule specifies the decision after a closing angle, including adjacent equals signs, binary operators, newlines and import lookahead. The type argument prediction follows a finite sequence of opening parentheses and tests the resulting token, including lookahead for a numeric literal after a minus and contextual restrictions on bare `await` and `yield` |
 | [Modifier prediction](specs/Prediction.antt) | A single modifier requires the appropriate following token and line flag. Separate conditions cover static, const enum, export type, export default, abstract class and async function. The class and declaration loops still need proofs |
-| [Modifier lists](proofs/Signatures.antt) | Each parameter requires a modifier derivation. The loop admits leading decorators, modifiers, trailing decorators and a final modifier group. It stops before a second static or another decorator after the final group. Each modifier emits its token and each decorator requires a depth check, an at sign and an ordinary chain derivation for its operand. A failed decorator or stalled step aborts the list. The operand contract still permits some invalid expressions |
+| [Modifier lists](proofs/Signatures.antt) | Each parameter requires a modifier derivation. The loop admits leading decorators, modifiers, trailing decorators and a final modifier group. It stops before a second static or another decorator after the final group. The result records whether any consumed modifier was async, including one after another modifier. Each modifier emits its token and each decorator requires a depth check, an at sign and an ordinary chain derivation for its operand. A failed decorator or stalled step aborts the list. The operand contract still permits some invalid expressions |
 | [Index prediction](specs/Prediction.antt) | Up to three significant tokens after an opening bracket distinguish an index signature from a computed property. The rule covers empty lists, rest parameters, modifier and name pairs, colons, commas and optional parameters, including context restrictions on `await` and `yield` |
 | [Grammar](specs/Grammar.antt) | Whole-state transitions for skipping, emitting, finishing, expectations, semicolon insertion, identifiers, literal property and module names, and type member separators. The initial token and each ordinary advance have a Lexeme.Look derivation for the next token and newline flag |
 | [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and 31 invalid starts have full transitions given lookahead. The file proof selects the file context, which requires a different diagnostic for a misplaced `default` than a block does. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
@@ -373,7 +375,8 @@ Requiring heritage mode for an ordinary left-hand side broke four
 proofs, for success and failure of both unary expressions and decorators.
 Starting an array hole at the next comma instead of the previous token
 end broke the omitted node proof. Looking two tokens ahead after `get` or
-`set` instead of one failed the accessor prediction proof.
+`set` instead of one failed the accessor prediction proof. Forgetting
+an earlier `async` when consuming a later modifier broke the loop invariant.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -437,8 +440,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.784 | 16.115 | 0.597 | 16.439 | 38.622 | 281.553 |
-| 2 | 8.812 | 16.189 | 0.594 | 16.408 | 39.205 | 305.078 |
+| 1 | 8.807 | 16.251 | 0.596 | 16.556 | 38.756 | 288.177 |
+| 2 | 8.820 | 16.273 | 0.598 | 16.524 | 38.553 | 298.032 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

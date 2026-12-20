@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Expressions use Assignment, Group
 from Rattle.seedbed_typescript.specs.Atoms use LeftSide
 from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound, Modifier, Bindable
 from Rattle.seedbed_typescript.specs.Names use LiteralProperty
-from RattleGenerated.Prelude use length, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use length, Result, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub context : Bool → Bool → Parser → Parser
 context async gen a = record a { in_async = async; generator = gen }
@@ -50,31 +50,35 @@ ModifierStep p phase seen q next static =
         ((static ≡ true) ↔ ((seen ≡ true) ⊎ (k ≡ 126))) ×
         (phase < 2 → next ≡ 1) × (2 ≤ phase → next ≡ 3))
 
-pub data ModifierPrefix (a : Parser) : Parser → ℕ → Bool → Type 0 where
-    begin : ModifierPrefix a a 0 false
-    applied : {p q : Parser} {phase next : ℕ} {seen static : Bool} →
-        ModifierPrefix a p phase seen → ModifierStep p phase seen q next static →
-        p.token.start < q.token.start → ModifierPrefix a q next static
+pub data ModifierPrefix (a : Parser) : Parser → ℕ → Bool → Bool → Type 0 where
+    begin : ModifierPrefix a a 0 false false
+    applied : {p q : Parser} {phase next : ℕ} {seen static async found : Bool} →
+        ModifierPrefix a p phase seen async → ModifierStep p phase seen q next static →
+        ((found ≡ true) ↔ ((async ≡ true) ⊎ (p.token.kind ≡ 134))) →
+        p.token.start < q.token.start → ModifierPrefix a q next static found
 
 abbrev pub EndModifiers : Parser → ℕ → Bool → Type 0
 EndModifiers p phase seen =
     (Modifier p false × ¬ (p.token.kind ≡ 60)) ⊎
     (p.token.kind ≡ 126 × seen ≡ true) ⊎ (p.token.kind ≡ 60 × phase ≡ 3)
 
-pub data Modifiers (a : Parser) : Parser → Step → Type 0 where
-    exhausted : {b : Parser} {phase : ℕ} {seen : Bool} →
-        ModifierPrefix a b phase seen → EndModifiers b phase seen → Modifiers a b (Ok tt)
-    decorator-error : {p b : Parser} {e : Diagnostic} {phase : ℕ} {seen : Bool} →
-        ModifierPrefix a p phase seen → ¬ (phase ≡ 3) → Decorator p b (Err e) → Modifiers a b (Err e)
-    stalled-modifier : {p b : Parser} {e : Diagnostic} {phase next : ℕ} {seen static : Bool} →
-        ModifierPrefix a p phase seen → ModifierStep p phase seen b next static →
+pub data Modifiers (a : Parser) : Parser → Result Bool Diagnostic → Type 0 where
+    exhausted : {b : Parser} {phase : ℕ} {seen async : Bool} →
+        ModifierPrefix a b phase seen async → EndModifiers b phase seen → Modifiers a b (Ok async)
+    decorator-error : {p b : Parser} {e : Diagnostic} {phase : ℕ} {seen async : Bool} →
+        ModifierPrefix a p phase seen async → ¬ (phase ≡ 3) → Decorator p b (Err e) → Modifiers a b (Err e)
+    stalled-modifier : {p b : Parser} {e : Diagnostic} {phase next : ℕ} {seen static async : Bool} →
+        ModifierPrefix a p phase seen async → ModifierStep p phase seen b next static →
         b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Modifiers a b (Err e)
 
+abbrev pub Modified : Parser → Parser → Type 0
+Modified a q = (async : Bool) × Modifiers a q (Ok async)
+
 abbrev pub Receiver : Parser → Parser → Type 0
-Receiver a q = Modifiers a q (Ok tt) × q.token.kind ≡ 110
+Receiver a q = Modified a q × q.token.kind ≡ 110
 
 abbrev pub Rest : Parser → Parser → Type 0
-Rest a p = (q : Parser) × Modifiers a q (Ok tt) × ¬ (q.token.kind ≡ 110) × Take 26 q p
+Rest a p = (q : Parser) × Modified a q × ¬ (q.token.kind ≡ 110) × Take 26 q p
 
 abbrev pub Forbidden : Parser → Parser → Diagnostic → Type 0
 Forbidden p b e = let k = p.token.kind in

@@ -181,7 +181,7 @@ parser-declaration-parse_modifiers-returns-in_err-progress-clause-derivation kno
 pub parser-declaration-parse_modifiers-loop-p-preserved :
     needs.parser-declaration-parse_modifiers-loop-p-preserved-goal
 parser-declaration-parse_modifiers-loop-p-preserved known =
-    (grind, grind with_elements, rule.applied known.loop-p.invariant.2 (grind) (grind))
+    (grind, grind with_elements, rule.applied known.loop-p.invariant.2 (grind) (grind) (grind))
 
 pub parser-declaration-parse_modifiers-returns-clause-derivation :
     needs.parser-declaration-parse_modifiers-returns-clause-derivation-goal

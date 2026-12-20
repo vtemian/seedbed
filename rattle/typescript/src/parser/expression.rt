@@ -652,9 +652,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
     }
     let outer = p.no_in;
     p.no_in = false;
-    let asynchronous = p.at(ASYNC_KW);
-    parse_modifiers(p)?;
-    let modified = p.nodes.len() != m.first;
+    let asynchronous = parse_modifiers(p)?;
     let method = method_kind(p, METHOD_DECLARATION);
     if method != METHOD_DECLARATION {
         parse_property_name(p)?;
@@ -668,7 +666,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
     p.take(QUESTION);
     p.take(EXCLAMATION);
     if generator || matches!(p.kind(), OPEN_PAREN | LESS_THAN) {
-        parse_method(p, m, method, asynchronous && modified, generator, true)?;
+        parse_method(p, m, method, asynchronous, generator, true)?;
     } else if shorthand && !p.at(COLON) {
         if p.take(EQUALS) {
             parse_expr(p)?;

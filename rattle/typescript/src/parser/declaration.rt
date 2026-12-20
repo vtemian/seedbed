@@ -268,13 +268,14 @@ pub(super) fn modifier(p: &Parser) -> bool
 }
 
 #[total]
-pub(super) fn parse_modifiers(p: &mut Parser) -> Step
+pub(super) fn parse_modifiers(p: &mut Parser) -> Result<bool, Diagnostic>
     ensures derivation { sigs.Modifiers p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
-    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+    ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
 {
     let mut phase: usize = 0;
     let mut seen = false;
+    let mut asynchronous = false;
     while modifier(p) || p.at(AT) {
         let before = p.token.start;
         if p.at(AT) {
@@ -289,13 +290,14 @@ pub(super) fn parse_modifiers(p: &mut Parser) -> Step
             if seen && p.at(STATIC_KW) {
                 break;
             }
+            asynchronous = asynchronous || p.at(ASYNC_KW);
             seen = seen || p.at(STATIC_KW);
             phase = if phase < 2 { 1 } else { 3 };
             p.leaf();
         }
         p.progress(before)?;
     }
-    Ok(())
+    Ok(asynchronous)
 }
 
 #[total]

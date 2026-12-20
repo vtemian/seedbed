@@ -169,6 +169,18 @@ function generatedFixtures(test) {
     }
     const generators = ['*constructor() {}', '*get() {}', '*set() {}', '*x?() {}', '*x;', '*x: T;', '*[k];']
     generators.forEach((head, i) => example('generator-class-' + i, 'class C { ' + head + ' }', Number(i >= 4)))
+    const methodPrefixes = [
+      '', 'public ', 'static ', 'async ', 'public async ', 'async readonly ', 'static async ',
+      'protected async ', 'private static async ', 'override async ', 'async async ', 'abstract async '
+    ]
+    methodPrefixes.forEach((prefix, i) => {
+      const bad = Number(prefix.includes('async '))
+      for (const [j, method] of ['m()', '*gen()', '[key]()', 'm<T>()', 'async()', 'get x()', 'set x(v)'].entries()) {
+        const head = 'const o = { ' + prefix + method
+        example('method-flags-' + i + '-' + j, head + ' { await; } };', j < 5 ? bad : 0)
+        example('method-operand-' + i + '-' + j, head + ' { await(x); } };', 0)
+      }
+    })
     const methodHeads = ['m()', '*gen()', 'async m()', 'm<T>(): T', 'get x()', 'set x(v)', 'get x<T>(): T']
     const methodTails = [' {}', '\n{}', ';', '', '\n', ',', ';\n,', '\n,', ' = 0', ' #', ' 1__2', ' "bad']
     methodHeads.forEach((head, i) => {
