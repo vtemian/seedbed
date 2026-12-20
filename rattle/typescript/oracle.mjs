@@ -111,7 +111,7 @@ function compare(path, mode, binary, status, expected) {
   return false
 }
 
-function generatedFixtures(test) {
+function generatedFixtures(test, recovery = false) {
   const ops = '|| ?? && | ^ & == != === !== < > <= >= in instanceof << >> >>> + - * / % **'.split(' ')
   const rows = ops.flatMap(a => ops.map(b => `v ${a} w ${b} x;`))
   const dir = mkdtempSync(join(tmpdir(), 'seedbed-ts-'))
@@ -120,6 +120,14 @@ function generatedFixtures(test) {
       const path = join(dir, name + extension)
       writeFileSync(path, source)
       test(path, status)
+    }
+    const braceTails = ['`;', ' "unterminated', ' "\\u"', ' 01', ' @', ' /*', ';', '', '  ', ' \n ',
+      ' /*ok*/', ' \n"unterminated', ' \\?', ' +', ' ]', ' )', ' ;', ' \u0001']
+    if (recovery) {
+      for (const [i, tail] of braceTails.entries()) {
+        example('tag-recovery-' + i, 'tag`${T' + tail, 1)
+      }
+      return
     }
     example('operators', rows.join('\n'), 0)
     const kinds = ts.SyntaxKind
@@ -911,6 +919,12 @@ function generatedFixtures(test) {
           Number(j < 2 || i < 9))
       }
     }
+    for (const [i, body] of braceTails.entries()) {
+      for (const [j, start] of ['type T = `${T', 'type T = `${T}b${U', 'let x:`${U',
+        'x = `${T', 'x = `${T}b${U', 'x = tag`${T'].entries()) {
+        example('template-close-' + i + '-' + j, start + body, 1)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
@@ -1493,6 +1507,8 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
+  } else if (group === 'template-recovery') {
+    generatedFixtures(test, true)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
     for (const path of files('fixtures/fail')) test(path, 1)

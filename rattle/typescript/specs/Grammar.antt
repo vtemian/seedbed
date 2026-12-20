@@ -154,3 +154,8 @@ TemplateToken tagged a b =
     (¬ retry → Emit t.kind a b) ×
     (retry → (u : Token) × Scan a.source.now t.start true u ×
       Emit t.kind (record a { token = record t { code = u.code; offset = u.offset } }) b)
+
+abbrev pub TemplateIssue : Token → Diagnostic → Type 0
+TemplateIssue t e =
+    let early = ¬ (t.kind ≡ 3) × t.start < t.offset in
+    (early → e ≡ record { code = 1005; offset = t.start }) × (¬ early → e ≡ issue t 1005)

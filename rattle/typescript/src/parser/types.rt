@@ -1010,7 +1010,7 @@ fn parse_template_type(p: &mut Parser, mark: Mark) -> Step
         let span = p.mark();
         parse_type(p, true)?;
         if !p.at(CLOSE_BRACE) {
-            return Err(p.fail(1005));
+            return Err(p.missing_template_brace());
         }
         p.rescan_template();
         let last = p.at(TEMPLATE_TAIL);

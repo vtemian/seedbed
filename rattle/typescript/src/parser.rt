@@ -505,6 +505,16 @@ impl<'a> Parser<'a> {
     }
 
     #[total]
+    fn missing_template_brace(&self) -> Diagnostic
+        ensures transition { grammar.TemplateIssue self.now.token result }
+    {
+        if !self.at(MULTI_LINE_COMMENT_TRIVIA) && self.token.offset > self.token.start {
+            return Diagnostic { code: 1005, offset: self.token.start };
+        }
+        self.fail(1005)
+    }
+
+    #[total]
     fn rescan_template(&mut self)
         ensures trace { grammar.Rescan self.old self.new }
         ensures frame { grammar.Frame self.old self.new }

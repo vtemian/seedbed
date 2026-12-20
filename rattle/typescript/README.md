@@ -382,6 +382,11 @@ spans. At `cf9d776a` the local smoke build disagreed with the compiler
 on 72. Plain backticks in a type accept invalid escapes and retain
 diagnostics for a missing ending. A template with substitutions still
 checks the escapes.
+The 108 missing-brace cases cover template types and assignments.
+Before the shared diagnostic rule, 15 results differed at `09f9e246`.
+For a missing right brace, an error inside a later token loses priority
+to the missing delimiter. A diagnostic at that same byte or an unfinished
+block comment takes precedence.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -721,6 +726,14 @@ the missing name and reports 1128 at byte 17. This parser stops at
 1003 at byte 28. JSDoc type starts currently skip comments, whereas
 TypeScript includes them. In `type T = /*c*/ *;` the star node starts
 at byte 15 here and at byte 9 in TypeScript.
+
+A separate probe uses the same malformed substitutions in standalone
+tagged-template statements. Run
+`node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
+The smoke build matched 10 of 18, outside the table above. TypeScript
+can recover to a missing semicolon after the tag and report 1443 at
+the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
+it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 The parser lacks a complete grammar relation, proofs
 of the full semantics of recursive productions, equivalence
 of acceptance and rejection, and general correctness of contextual rescans,
