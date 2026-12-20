@@ -520,3 +520,43 @@ pub parser-statement-import_clause-returns-clause-derivation :
     needs.parser-statement-import_clause-returns-clause-derivation-goal
 parser-statement-import_clause-returns-clause-derivation known =
     m.from-keyword known.prove-2 (grind)
+
+pub parser-statement-parse_import-prove :
+    needs.parser-statement-parse_import-prove-goal
+parser-statement-parse_import-prove known =
+    (known.borrow-expect.new, grind, known.mark-clause.ensures.transition, known.import_phase-phase.result,
+     known.import_phase-phase.ensures.prediction, grind, grind, grind, grind)
+
+pub parser-statement-parse_import-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_import-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_import-returns-in_err-expect-clause-derivation known =
+    (m.missing-import (grind), tt)
+
+pub parser-statement-parse_import-returns-then-not-matches-clause-derivation :
+    needs.parser-statement-parse_import-returns-then-not-matches-clause-derivation-goal
+parser-statement-parse_import-returns-then-not-matches-clause-derivation known =
+    let path = known.parse_alias.ensures.derivation in
+    (m.alias {start = known.mark-clause.result} {n = known.matches!nth.result} (grind) (grind) (grind) path.0, path.1)
+
+pub parser-statement-parse_import-returns-in_err-import_clause-clause-derivation :
+    needs.parser-statement-parse_import-returns-in_err-import_clause-clause-derivation-goal
+parser-statement-parse_import-returns-in_err-import_clause-clause-derivation known =
+    (m.bad-clause known.prove (grind) (grind) (grind), tt)
+
+pub parser-statement-parse_import-returns-in_err-parse_module_source-clause-derivation :
+    needs.parser-statement-parse_import-returns-in_err-parse_module_source-clause-derivation-goal
+parser-statement-parse_import-returns-in_err-parse_module_source-clause-derivation known =
+    let src = links.source-result known.parse_module_source.ensures.derivation known.in_err-parse_module_source.is in
+    rw known.end-p (m.bad-module known.prove-2 src.0, src.1)
+
+pub parser-statement-parse_import-returns-in_err-semi-clause-derivation :
+    needs.parser-statement-parse_import-returns-in_err-semi-clause-derivation-goal
+parser-statement-parse_import-returns-in_err-semi-clause-derivation known =
+    let src = links.source-result known.parse_module_source.ensures.derivation known.in_ok-parse_module_source.is in
+    (m.imported {y = known.borrow-semi.new} known.prove-2 src.0 (grind) (grind), src.1)
+
+pub parser-statement-parse_import-returns-clause-derivation :
+    needs.parser-statement-parse_import-returns-clause-derivation-goal
+parser-statement-parse_import-returns-clause-derivation known =
+    let src = links.source-result known.parse_module_source.ensures.derivation known.in_ok-parse_module_source.is in
+    (m.imported {y = known.borrow-semi.new} known.prove-2 src.0 (grind) (grind), src.1)

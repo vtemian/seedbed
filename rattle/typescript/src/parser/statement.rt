@@ -875,6 +875,7 @@ fn import_clause(p: &mut Parser, clause: Mark, default: bool) -> Step
 
 #[total]
 pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { links.Import mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Span mark p.new × forms.Import (forms.last p.new).kind }
@@ -888,12 +889,14 @@ pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
         p.bump();
     }
     let default = context_name(p, p.kind());
+    prove! { modules.ImportStart args.p.old clause default deferred p.old };
     if default && !deferred && !matches!(p.nth(1), COMMA | FROM_KW) {
         return parse_alias(p, mark);
     }
     if default || matches!(p.kind(), ASTERISK | OPEN_BRACE) {
         import_clause(p, clause, default)?;
     }
+    prove! { modules.ImportHead args.p.old p.old };
     parse_module_source(p)?;
     p.semi()?;
     p.finish(mark, IMPORT_DECLARATION);

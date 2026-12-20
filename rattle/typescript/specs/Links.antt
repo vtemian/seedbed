@@ -1123,3 +1123,16 @@ AliasHead a b = (h : modules.AliasHead a b) × Satisfied (AliasHeadCalls h)
 
 abbrev pub Alias : Mark → Parser → Parser → Step → Type 0
 Alias m a b r = (d : modules.Alias m a b r) × Satisfied (AliasCalls d)
+
+pub source-result : {a b : Parser} {r s : Step} → ModuleSource a b r → r ≡ s → ModuleSource a b s
+source-result d h = rw (← h) d
+
+abbrev pub ImportCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Import m a b r → Calls
+ImportCalls (modules.missing-import _) = empty
+ImportCalls (modules.alias _ _ _ d) = AliasCalls d
+ImportCalls (modules.bad-clause _ _ _ _) = empty
+ImportCalls (modules.bad-module _ d) = SourceCalls d
+ImportCalls (modules.imported _ d _ _) = SourceCalls d
+
+abbrev pub Import : Mark → Parser → Parser → Step → Type 0
+Import m a b r = (d : modules.Import m a b r) × Satisfied (ImportCalls d)

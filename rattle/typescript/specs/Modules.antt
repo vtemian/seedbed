@@ -2,9 +2,9 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter, Skip, Expect, Reject, Emit, mark, close, issue, Module, Ident, Semicolon
 from Rattle.seedbed_typescript.specs.Expressions use Sequence
 from Rattle.seedbed_typescript.specs.Assignments use Derive, assignment
-from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName, TypeSpecifier
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName, TypeSpecifier, ImportPhase
 from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion, Body, Suffix, TypeIndex, DocFunction
-from RattleGenerated.Prelude use cond, ℕ, Bool, Ok, Err, true, false, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
+from RattleGenerated.Prelude use cond, eqb, ℕ, Bool, Ok, Err, true, false, ◌↔◌, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
 
 abbrev pub AttributeName : Parser → Parser → Step → Type 0
 AttributeName a b r =
@@ -357,3 +357,37 @@ pub data Clause (m : Mark) (def : Bool) (a : Parser) : Parser → Step → Type 
     bindings-error : {x b : Parser} {e : Diagnostic} → BindingStart def a x →
         Bindings x b (Err e) → Clause m def a b (Err e)
     from-keyword : {x b : Parser} {r : Step} → Bound def a x → Expect 161 (close m 274 x) b r → Clause m def a b r
+
+abbrev pub ImportStart : Parser → Mark → Bool → Bool → Parser → Type 0
+ImportStart a m def deferred x =
+    (p : Parser) × Expect 102 a p (Ok tt) × m ≡ mark p ×
+    (phase : Bool) × ImportPhase p phase ×
+    (phase ≡ true → Skip p x) × (phase ≡ false → x ≡ p) ×
+    deferred ≡ cond phase (eqb p.token.kind 166) false × ((def ≡ true) ↔ ContextName x x.token.kind)
+
+abbrev pub ClauseFollower : ℕ → Type 0
+ClauseFollower k = (k ≡ 28) ⊎ (k ≡ 161)
+
+abbrev pub OrdinaryImport : Bool → Bool → Parser → Type 0
+OrdinaryImport def deferred x =
+    def ≡ true → deferred ≡ false → (n : ℕ) × Nth x 1 n × ClauseFollower n
+
+abbrev pub HasClause : Bool → Parser → Type 0
+HasClause def x = (def ≡ true) ⊎ (x.token.kind ≡ 42) ⊎ (x.token.kind ≡ 19)
+
+abbrev pub ImportHead : Parser → Parser → Type 0
+ImportHead a p =
+    (x : Parser) × (m : Mark) × (def deferred : Bool) × ImportStart a m def deferred x ×
+    OrdinaryImport def deferred x × (HasClause def x → Clause m def x p (Ok tt)) ×
+    (¬ (HasClause def x) → p ≡ x)
+
+pub data Import (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    missing-import : {b : Parser} {e : Diagnostic} → Expect 102 a b (Err e) → Import m a b (Err e)
+    alias : {start : Mark} {x b : Parser} {n : ℕ} {r : Step} →
+        ImportStart a start true false x → Nth x 1 n → ¬ (ClauseFollower n) → Alias m x b r → Import m a b r
+    bad-clause : {start : Mark} {x b : Parser} {def deferred : Bool} {e : Diagnostic} →
+        ImportStart a start def deferred x → OrdinaryImport def deferred x → HasClause def x →
+        Clause start def x b (Err e) → Import m a b (Err e)
+    bad-module : {p b : Parser} {e : Diagnostic} → ImportHead a p → ModuleSource p b (Err e) → Import m a b (Err e)
+    imported : {p x y b : Parser} {r : Step} → ImportHead a p → ModuleSource p x (Ok tt) →
+        Semicolon x y r → b ≡ elim r [ | Err _ ↦ y | Ok _ ↦ close m 273 y ] → Import m a b r

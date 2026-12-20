@@ -1242,6 +1242,14 @@ function generatedFixtures(test, recovery = false) {
         example('namespace-import-context-' + i + '-' + j, fn + 'import * as ' + word + ' from "m";}', Number(bad))
       }
     }
+    for (const [i, clause] of ['', 'defer ', 'x from ', 'type x from ', 'type from ', 'defer x from ', 'x, {type y} from ',
+      'type {x} from ', 'defer {x} from ', 'defer * as x from ', 'type * as x from ', 'defer from from '].entries()) {
+      const positive = ['"m";', '"m"\nfoo();', '"m" with {type:"json"};', '"m" assert {x: f(1)};']
+      const negative = ['"m" with {x:};', '"m" x;', '"m" + 1;', '"m" assert']
+      for (const [j, source] of positive.concat(negative).entries()) {
+        example('import-path-' + i + '-' + j, 'import ' + clause + source, Number(j >= positive.length))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
