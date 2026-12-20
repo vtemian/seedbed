@@ -29,7 +29,7 @@ pub(super) fn hex_digit(byte: u8) -> Option<u32> {
     }
 }
 
-fn hex_digits(bytes: &[u8], mut pos: usize, mut limit: usize) -> Option<HexRun> {
+pub(super) fn hex_digits(bytes: &[u8], mut pos: usize, mut limit: usize) -> Option<HexRun> {
     let mut value = 0;
     while limit > 0 {
         let Some(step) = read_byte(bytes, pos) else {

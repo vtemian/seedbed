@@ -604,7 +604,7 @@ structure scanner.keyword.WordHit where
   category : scanner.keyword.WordClass
 
 /-- [seedbed_typescript::scanner::string_escape::LegacyEscapeKind]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 13:0-16:1
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 17:0-20:1
     Visibility: public -/
 @[discriminant isize]
 inductive scanner.string_escape.LegacyEscapeKind where
@@ -612,10 +612,31 @@ inductive scanner.string_escape.LegacyEscapeKind where
 | NonOctalDecimal : scanner.string_escape.LegacyEscapeKind
 
 /-- [seedbed_typescript::scanner::string_escape::LegacyEscape]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 18:0-21:1
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 22:0-25:1
     Visibility: public -/
 structure scanner.string_escape.LegacyEscape where
   kind : scanner.string_escape.LegacyEscapeKind
   next : Std.Usize
+
+/-- [seedbed_typescript::scanner::string_escape::StringUnitKind]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 77:0-85:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.string_escape.StringUnitKind where
+| Raw : scanner.string_escape.StringUnitKind
+| Simple : scanner.string_escape.StringUnitKind
+| Identity : scanner.string_escape.StringUnitKind
+| Hex : scanner.string_escape.StringUnitKind
+| Fixed : scanner.string_escape.StringUnitKind
+| Braced : scanner.string_escape.StringUnitKind
+| Continuation : scanner.string_escape.StringUnitKind
+
+/-- [seedbed_typescript::scanner::string_escape::StringUnit]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 87:0-91:1
+    Visibility: public -/
+structure scanner.string_escape.StringUnit where
+  value : Option Std.U32
+  next : Std.Usize
+  kind : scanner.string_escape.StringUnitKind
 
 end seedbed_typescript

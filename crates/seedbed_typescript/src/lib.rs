@@ -57,7 +57,8 @@ pub use crate::scanner::number::{
 };
 pub use crate::scanner::space::{scan_line_terminator, scan_white_space, space_run};
 pub use crate::scanner::string_escape::{
-    LegacyEscape, LegacyEscapeKind, scan_legacy_escape, scan_line_continuation,
+    LegacyEscape, LegacyEscapeKind, StringUnit, StringUnitKind, scan_escape_sequence,
+    scan_hex_escape, scan_legacy_escape, scan_line_continuation,
 };
 pub use crate::scanner::trivia::{scan_leading, scan_source_start, scan_trivia};
 pub use crate::scanner::utf8::{
