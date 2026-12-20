@@ -170,10 +170,14 @@ class ImplementationLinks(unittest.TestCase):
         linked = (self.root / path).read_text()
         self.assertIn("ensures model { runs.Test byte run result }", linked)
         self.assertIn("ensures model { runs.Scan source.now start run result }", linked)
+        self.assertIn("ensures model { marker.Test source.now pos result }", linked)
         self.assertEqual(linked.count("as runs"), 1)
         proof = self.lib.read_text()
         self.assertIn("in_run_model known.args.byte known.args.run _", proof)
         self.assertIn("scan_run_model known.args.source.now known.args.start known.args.run _", proof)
+        for branch in ("-then-sub-lt7", ""):
+            self.assertIn(f"lexer-encoding-at_coding-returns{branch}-clause-model known = "
+                          "at_coding_model known.args.source.now known.args.pos _ known.requires", proof)
         self.assertEqual(port_runtime.erase("lexer/encoding", source).split(),
                          port_runtime.erase("lexer/encoding", linked).split())
 

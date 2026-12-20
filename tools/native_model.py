@@ -23,6 +23,11 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.DeclarationLoop", "coding_f"),
+    ("Proofs.Lexical.DeclarationLoop", "coding_at_of_head"),
+    ("Proofs.Lexical.DeclarationLoop", "coding_at_of_not_head"),
+    ("Proofs.Lexical.DeclarationScan", "at_coding_eq"),
+    ("Proofs.Lexical.DeclarationScan", "coding_head"),
     ("Proofs.Lexical.DeclarationScan", "in_run-eq"),
     ("Proofs.Lexical.DeclarationScan", "scan-run-eq"),
     ("Proofs.Lexical.DeclarationScan", "spec_src-length"),
@@ -415,6 +420,8 @@ def declaration_runs(target):
           "Runs", "Test", "in_run_model", (), ("byte", "run"))
     paths(target, "lexer/encoding", "scan_run", "fn scan_run(source: &[u8], start: usize, run: Run) -> usize",
           "Runs", "Scan", "scan_run_model", (), ("source.now", "start", "run"))
+    paths(target, "lexer/encoding", "at_coding", "fn at_coding(source: &[u8], pos: usize) -> bool",
+          "Marker", "Test", "at_coding_model", ("-then-sub-lt7",), ("source.now", "pos"), witnesses=("requires",))
 
 
 def emission(target):
@@ -460,7 +467,7 @@ def prepare(folder, result, target):
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
-               "TokenErrors", "Runs")
+               "TokenErrors", "Runs", "Marker")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

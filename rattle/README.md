@@ -819,6 +819,13 @@ names and line text. For every start through EOF, `scan_run` stops at
 the start plus the length of the longest matching prefix of the suffix.
 The proof uses the first nonmatching byte when the run ends before EOF.
 
+`linked/Marker.antt` compares `at_coding` with the extracted seven-byte
+test. A colon or equals sign at the last position proves that the whole
+marker lies in the source, since an out-of-bounds read yields zero.
+The `hit` and `miss` lemmas connect a marker, optional spaces and tabs,
+and a nonempty name to the specification's answer at that position.
+They do not yet select the first declaration on a line.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.
