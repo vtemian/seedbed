@@ -20,53 +20,9 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
-    let mut asynchronous = false;
-    let mut exported = false;
-    let mut defaulted = false;
-    let mut decorated = false;
-    loop {
-        let before = p.token.start;
-        match p.kind() {
-            EXPORT_KW
-                if matches!(p.nth(1), OPEN_BRACE | ASTERISK | EQUALS | AS_KW)
-                    || (p.nth(1) == TYPE_KW && matches!(p.nth(2), OPEN_BRACE | ASTERISK)) =>
-            {
-                return parse_export(p, mark);
-            }
-            EXPORT_KW
-                if p.nth(1) == DEFAULT_KW
-                    && !matches!(
-                        p.nth(2),
-                        CLASS_KW | FUNCTION_KW | INTERFACE_KW | ABSTRACT_KW | AT
-                    )
-                    && !(p.nth(2) == ASYNC_KW && p.nth(3) == FUNCTION_KW) =>
-            {
-                return parse_export(p, mark);
-            }
-            EXPORT_KW => {
-                exported = true;
-                p.leaf();
-            }
-            DEFAULT_KW => {
-                defaulted = true;
-                p.leaf();
-            }
-            DECLARE_KW | ABSTRACT_KW | ACCESSOR_KW | PRIVATE_KW | PROTECTED_KW
-            | PUBLIC_KW | READONLY_KW | STATIC_KW => p.leaf(),
-            ASYNC_KW => {
-                asynchronous = true;
-                p.leaf();
-            }
-            CONST_KW if p.nth(1) == ENUM_KW => p.leaf(),
-            AT => {
-                decorated = true;
-                decorator(p)?;
-            }
-            _ => break,
-        }
-        p.progress(before)?;
-    }
+    let flags = scan_modifiers(p, false)?;
     match p.kind() {
+        EXPORT_KW => parse_export(p, mark),
         IMPORT_KW => parse_import(p, mark),
         CONST_KW | LET_KW | VAR_KW | USING_KW | AWAIT_KW => {
             parse_variables(p, false)?;
@@ -74,16 +30,16 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
             p.finish(mark, VARIABLE_STATEMENT);
             Ok(())
         }
-        FUNCTION_KW => parse_function(p, mark, false, asynchronous, defaulted, exported),
-        CLASS_KW => parse_class(p, mark, false, exported),
+        FUNCTION_KW => parse_function(p, mark, false, flags.asynchronous, flags.defaulted, flags.exported),
+        CLASS_KW => parse_class(p, mark, false, flags.exported),
         INTERFACE_KW | TYPE_KW => type_declaration(p, mark),
         ENUM_KW => enumeration(p, mark),
         NAMESPACE_KW | MODULE_KW | GLOBAL_KW => {
             let kind = p.kind();
             if kind != GLOBAL_KW {
                 p.bump();
-                if !decorated && p.at(OPEN_BRACE) {
-                    if exported {
+                if !flags.decorated && p.at(OPEN_BRACE) {
+                    if flags.exported {
                         return Err(Diagnostic { code: 1128, offset: mark.start });
                     }
                     return Err(p.fail(1437));
@@ -91,6 +47,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
             }
             module(p, mark, kind)
         }
+        _ if p.token.start != mark.start => Err(Diagnostic { code: 1146, offset: p.end }),
         _ => Err(Diagnostic { code: 1128, offset: mark.start }),
     }
 }

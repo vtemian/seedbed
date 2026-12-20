@@ -1283,6 +1283,26 @@ function generatedFixtures(test, recovery = false) {
         example('export-form-' + i + '-' + j, head + value + ';', Number(j >= positive.length))
       }
     }
+    for (const [i, head] of ['@d', '@d export @b', 'export @a', '@a @b @c'].entries()) {
+      for (const [j, mod] of ['in', 'override', 'out', 'async', 'abstract', 'public', 'private', 'readonly', 'declare', 'static'].entries()) {
+        for (const [k, gap] of [' ', '/*body*/ ', '\n', '/*\n*/'].entries()) {
+          example('decorated-prefix-' + i + '-' + j + '-' + k, head + ' ' + mod + gap + 'class C {}', Number(k >= 2 && j !== 9))
+        }
+      }
+      for (const [j, tail] of ['x;', '{}', ';', 'abstract;', 'static static class C {}', 'export @c class C {}', 'namespace {}', 'module {}'].entries()) {
+        example('decorated-stop-' + i + '-' + j, head + ' ' + tail, Number(j !== 5 || i === 1 || i === 2))
+      }
+    }
+    for (const [i, gap] of [' ', '/*x*/ ', '\n', '/*\n*/'].entries()) {
+      for (const [j, tail] of ['async', 'abstract', 'async;', 'abstract;', 'abstract class C {}', 'async function f() {}'].entries()) {
+        example('default-prefix-' + i + '-' + j, 'export default' + gap + tail.replace(' ', gap), 0)
+      }
+    }
+    for (const [i, mod] of ['declare', 'export', 'static', 'declare static', 'abstract', 'readonly'].entries()) {
+      for (const [j, tail] of ['defer X;', 'defer as;', 'defer yield;', 'defer\nX;', 'static static class C {}'].entries()) {
+        example('modifier-end-' + i + '-' + j, mod + ' ' + tail, Number(j !== 3 || i !== 0))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

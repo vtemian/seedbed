@@ -329,7 +329,7 @@ DeclAction p n =
     let k = p.token.kind in
     let using = (k ≡ 135) ⊎ (k ≡ 160) in
     let ambient = (k ≡ 144) ⊎ (k ≡ 145) in
-    let typed = (k ≡ 120) ⊎ (k ≡ 156) ⊎ ambient in
+    let typed = (k ≡ 120) ⊎ (k ≡ 156) ⊎ (k ≡ 166) ⊎ ambient in
     (DirectDecl k → n ≡ 1) ×
     (k ≡ 126 → n ≡ 2) ×
     (DeclModifier k → (t : Token) × (line : Bool) × Look p.source.now p.token.end t line ×
