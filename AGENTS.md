@@ -44,7 +44,8 @@ make ts-line     # compare line endings across Lean, Rust and TypeScript
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
-make ts-ast       # compare accepted trees and rejected files in Lean and TypeScript
+make ts-ast       # compare trees and parse errors across Rust, Lean and TypeScript
+make ts-checks    # compare checked files, near misses and diagnostic suppression
 make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
 make translate-ts  # regenerate lean/SeedbedTypeScript only
 make verify-ts     # check the translation, specification and proofs for TypeScript
@@ -90,7 +91,7 @@ is a test oracle. Use Node 26.13.1 and run `make ts-tools` before the first `mak
 after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
-`make check` includes `ts-line`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes` and `ts-ast`.
+`make check` includes `ts-line`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast` and `ts-checks`.
 Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
 `make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
 The last command runs both the accepting and rejecting TSX files.
@@ -105,6 +106,11 @@ include the specified compiler parse diagnostic, even if the compiler returns a 
 Test later syntax restrictions separately on isolated inputs. Unresolved names and
 type mismatches alone do not make a file syntactically invalid.
 
+`make ts-checks ONLY=jsx/duplicate_jsx_attribute` compares the raw tree and checked
+result with the cases in `checks/cases.tsv`. Each refusal records the UTF-8 byte range
+of the first duplicate name. The Rust error points to the start of that range.
+The unfiltered run also checks that compiler diagnostic suppression leaves our answer unchanged.
+
 Write the independent specification in `lean/Spec/TypeScript/` first. Bridge the generated
 Rust definitions to it in `lean/Proofs/TypeScript/`. The first operation, `read_byte`, returns
 the byte and next offset or `None` at and beyond EOF. A zero byte is data.
@@ -116,8 +122,10 @@ TypeScript proofs. Record the required statement of each completed TypeScript op
 the defining module and the allowed assumptions.
 
 The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 32 in
-`Spec.TypeScript.Initial.grammar`. `Initial.parseFile` evaluates them with a proven depth bound.
-Angle assertions, constrained type parameters and block arrow bodies remain pending in Lean.
+`Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 32.
+Angle assertions, constrained type parameters and block arrow bodies remain pending in all
+three lists. Five line endings and the duplicate JSX attribute check bring the inventory
+to 41 alternatives. The inventory will grow as the rest of the language is specified.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
 token trace including goals and leading trivia. Delimited lists have an outer range
@@ -127,6 +135,18 @@ See `pending_functions.txt` and `pending_proofs.txt` for the remaining alternati
 The arena accepts IDs through `u32::MAX` and stores them as opaque `NodeId(usize)` so
 lookup needs no unmodeled conversion. The allocation proofs assume a wider `usize`.
 The token trace exposes only its live prefix. Rewinding never revives discarded slots.
+
+`parse(src, mode)` returns a tree through EOF or a parser error. `parse_checked(src, mode)`
+adds the source-local checks on reachable nodes and preserves the exact tree on success.
+`CheckedError::Parse` preserves parser failures, including resource limits.
+`CheckedError::Check` carries a later violation. The first check compares JSX attribute
+spellings within each tag and reports the smallest byte offset across the file.
+`Initial.parseFile` and `Initial.parseChecked` use a proven fuel bound. Rust uses a provisional
+depth budget of 64. The file equivalence proofs assume sufficient room and no depth
+exhaustion. The totality proofs account for both limits under `U32.max < Usize.max`.
+See the [first slice measurements and proof templates](plans/2026-12-20-typescript-first-slice.md)
+for the exact scope, stack measurements and cost of speculative parsing.
+
 The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
 and all four lexical goals. This covers leading trivia, ASCII names, three keywords,
 decimal integers, simple regular expressions and the punctuation of the initial grammar.
