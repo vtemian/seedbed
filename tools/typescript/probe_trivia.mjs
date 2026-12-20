@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { parse, ts } from './oracle.mjs'
+import { scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
 const k = ts.SyntaxKind
@@ -18,6 +19,25 @@ function raw(file) {
 }
 
 for (const name of ['trivia.ts', 'trivia.tsx']) {
+  for (const [text, row] of [
+    ['#!', 'eof\t2\t2\t0\thashbang@0:2'],
+    ['#!\0\u0085body', 'eof\t9\t9\t0\thashbang@0:9'],
+    ['#!\0\u0085body\r\nx;', 'identifier\t11\t12\t1\thashbang@0:9,lineTerminator@9:11'],
+    ['#!/🍐\u2028x;', 'identifier\t10\t11\t1\thashbang@0:7,lineTerminator@7:10'],
+    ['\uFEFF\uFEFF\u0085x;', 'identifier\t8\t9\t0\tspace@0:8'],
+  ]) {
+    const source = probe(name, text)
+    assert.equal(scannerOracle(source, sourceView(source))(0, 'normal'), row)
+  }
+  for (const [text, pos, offset] of [
+    ['\uFEFF#!x', 0, 3], ['#!foo\n#!bar', 0, 6],
+    ['/*🍐*/#!x', 8, 8], ['/*🍐*/\uFEFF\uFEFF#!x', 8, 14],
+  ]) {
+    const source = probe(name, text, [[18026, offset, offset + 2]])
+    assert.equal(scannerOracle(source, sourceView(source))(pos, 'normal'),
+      `error\tmisplacedHashbang\t${offset}`)
+  }
+
   probe(name, '/*🍐*/\0x;', [[1127, 8, 9]])
   const file = probe(name, '/*🍐\0*/"a\0b";//\0')
   assert.equal(file.statements[0].expression.text, 'a\0b')

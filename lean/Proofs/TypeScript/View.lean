@@ -12,6 +12,7 @@ def specTriviaKind : token.TriviaKind → Spec.TypeScript.TriviaKind
   | .LineTerminator => .lineTerminator
   | .LineComment => .lineComment
   | .BlockComment hasLineBreak => .blockComment hasLineBreak
+  | .Hashbang => .hashbang
 
 def specTrivia (t : token.Trivia) : Spec.TypeScript.Trivia :=
   ⟨specTriviaKind t.kind, specSpan t.span⟩
@@ -23,6 +24,7 @@ def specLexError : error.LexError → Spec.TypeScript.Diagnostic
   | .UnterminatedComment offset => ⟨.unterminatedComment, offset.val⟩
   | .UnterminatedRegex offset => ⟨.unterminatedRegex, offset.val⟩
   | .LeadingZero offset => ⟨.leadingZero, offset.val⟩
+  | .MisplacedHashbang offset => ⟨.misplacedHashbang, offset.val⟩
 
 def specLex {α β : Type} (f : α → β) :
     core.result.Result α error.LexError → Except Spec.TypeScript.Diagnostic β

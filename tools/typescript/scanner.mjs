@@ -16,10 +16,11 @@ const tokens = {
 const trivia = {
   [k.WhitespaceTrivia]: 'space', [k.NewLineTrivia]: 'lineTerminator',
   [k.SingleLineCommentTrivia]: 'lineComment', [k.MultiLineCommentTrivia]: 'blockComment',
+  [k.ShebangTrivia]: 'hashbang',
 }
 const errors = {
   1010: 'unterminatedComment', 1121: 'leadingZero', 1127: 'unexpectedByte',
-  1161: 'unterminatedRegex', 1489: 'leadingZero',
+  1161: 'unterminatedRegex', 1489: 'leadingZero', 18026: 'misplacedHashbang',
 }
 
 function scanner(file, skipTrivia) {

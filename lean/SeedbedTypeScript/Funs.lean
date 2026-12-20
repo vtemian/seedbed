@@ -928,7 +928,7 @@ def trace.Trace.push
     ok (core.result.Result.Ok (), { slots := v, live := i1 })
 
 /-- [seedbed_typescript::token::{impl core::cmp::PartialEq<seedbed_typescript::token::TokenKind> for seedbed_typescript::token::TokenKind}::eq]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:22-33:31
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:22-34:31
     Visibility: public -/
 def token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
   (self : token.TokenKind) (other : token.TokenKind) : Result Bool := do
@@ -1697,7 +1697,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]: loop 0:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 70:8-82:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 71:8-83:5
     Visibility: public -/
 @[rust_loop]
 def token.Token.preceding_line_break_loop
@@ -1714,6 +1714,7 @@ def token.Token.preceding_line_break_loop
       | token.TriviaKind.LineTerminator => ok true
       | token.TriviaKind.LineComment => ok false
       | token.TriviaKind.BlockComment has_line_break => ok has_line_break
+      | token.TriviaKind.Hashbang => ok false
     if has_break
     then ok true
     else let i2 ← i + 1#usize
@@ -1722,7 +1723,7 @@ def token.Token.preceding_line_break_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 68:4-82:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 69:4-83:5
     Visibility: public -/
 @[reducible]
 def token.Token.preceding_line_break (self : token.Token) : Result Bool := do
@@ -2600,7 +2601,7 @@ def parser.atom.primary_atom
     | error.ParseError.TooLarge => ok (r, state1)
 
 /-- [seedbed_typescript::error::cut]:
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 20:0-26:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 21:0-27:1
     Visibility: public -/
 def error.cut
   {T : Type _} (result : core.result.Result T error.ParseError)
@@ -3642,7 +3643,7 @@ def parser.file.parse_file
       ok (core.result.Result.Err error.ParseError.TooLarge, state1)
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::cmp::PartialEq<seedbed_typescript::token::TokenKind> for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:22-33:31 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:22-34:31 -/
 @[reducible]
 impl_def token.TokenKind.Insts.CoreCmpPartialEqTokenKind : core.cmp.PartialEq
   token.TokenKind token.TokenKind := {
@@ -3779,14 +3780,14 @@ def error.LexError.Insts.CoreMarkerCopy : core.marker.Copy error.LexError := {
 }
 
 /-- [seedbed_typescript::error::{impl core::clone::Clone for seedbed_typescript::error::ParseError}::clone]:
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 11:9-11:14
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 12:9-12:14
     Visibility: public -/
 def error.ParseError.Insts.CoreCloneClone.clone
   (self : error.ParseError) : Result error.ParseError := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::error::{impl core::clone::Clone for seedbed_typescript::error::ParseError}]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 11:9-11:14 -/
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 12:9-12:14 -/
 @[reducible]
 def error.ParseError.Insts.CoreCloneClone : core.clone.Clone error.ParseError
   := {
@@ -3794,7 +3795,7 @@ def error.ParseError.Insts.CoreCloneClone : core.clone.Clone error.ParseError
 }
 
 /-- Trait implementation: [seedbed_typescript::error::{impl core::marker::Copy for seedbed_typescript::error::ParseError}]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 11:16-11:20 -/
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 12:16-12:20 -/
 @[reducible]
 def error.ParseError.Insts.CoreMarkerCopy : core.marker.Copy error.ParseError
   := {
@@ -3959,77 +3960,77 @@ def token.TriviaKind.Insts.CoreMarkerCopy : core.marker.Copy token.TriviaKind
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Trivia}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 13:9-13:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 14:9-14:14
     Visibility: public -/
 def token.Trivia.Insts.CoreCloneClone.clone
   (self : token.Trivia) : Result token.Trivia := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Trivia}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 13:9-13:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 14:9-14:14 -/
 @[reducible]
 def token.Trivia.Insts.CoreCloneClone : core.clone.Clone token.Trivia := {
   clone := token.Trivia.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::Trivia}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 13:16-13:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 14:16-14:20 -/
 @[reducible]
 def token.Trivia.Insts.CoreMarkerCopy : core.marker.Copy token.Trivia := {
   cloneInst := token.Trivia.Insts.CoreCloneClone
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Mode}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 19:9-19:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 20:9-20:14
     Visibility: public -/
 def token.Mode.Insts.CoreCloneClone.clone
   (self : token.Mode) : Result token.Mode := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Mode}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 19:9-19:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 20:9-20:14 -/
 @[reducible]
 def token.Mode.Insts.CoreCloneClone : core.clone.Clone token.Mode := {
   clone := token.Mode.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::Mode}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 19:16-19:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 20:16-20:20 -/
 @[reducible]
 def token.Mode.Insts.CoreMarkerCopy : core.marker.Copy token.Mode := {
   cloneInst := token.Mode.Insts.CoreCloneClone
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Goal}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 25:9-25:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 26:9-26:14
     Visibility: public -/
 def token.Goal.Insts.CoreCloneClone.clone
   (self : token.Goal) : Result token.Goal := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::Goal}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 25:9-25:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 26:9-26:14 -/
 @[reducible]
 def token.Goal.Insts.CoreCloneClone : core.clone.Clone token.Goal := {
   clone := token.Goal.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::Goal}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 25:16-25:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 26:16-26:20 -/
 @[reducible]
 def token.Goal.Insts.CoreMarkerCopy : core.marker.Copy token.Goal := {
   cloneInst := token.Goal.Insts.CoreCloneClone
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenKind}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:9-33:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:9-34:14
     Visibility: public -/
 def token.TokenKind.Insts.CoreCloneClone.clone
   (self : token.TokenKind) : Result token.TokenKind := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:9-33:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:9-34:14 -/
 @[reducible]
 def token.TokenKind.Insts.CoreCloneClone : core.clone.Clone token.TokenKind
   := {
@@ -4037,7 +4038,7 @@ def token.TokenKind.Insts.CoreCloneClone : core.clone.Clone token.TokenKind
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:16-33:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:16-34:20 -/
 @[reducible]
 def token.TokenKind.Insts.CoreMarkerCopy : core.marker.Copy token.TokenKind
   := {
@@ -4045,14 +4046,14 @@ def token.TokenKind.Insts.CoreMarkerCopy : core.marker.Copy token.TokenKind
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::StructuralPartialEq for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:22-33:31 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:22-34:31 -/
 @[reducible]
 def token.TokenKind.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq token.TokenKind := {
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::cmp::Eq for seedbed_typescript::token::TokenKind}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 33:33-33:35 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:33-34:35 -/
 @[reducible]
 def token.TokenKind.Insts.CoreCmpEq : core.cmp.Eq token.TokenKind := {
   partialEqInst := token.TokenKind.Insts.CoreCmpPartialEqTokenKind

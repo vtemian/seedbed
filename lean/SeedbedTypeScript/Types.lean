@@ -51,7 +51,7 @@ structure tree.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::token::TokenKind]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 34:0-57:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 35:0-58:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.TokenKind where
@@ -149,7 +149,7 @@ structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
 
 /-- [seedbed_typescript::token::Goal]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 26:0-31:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 27:0-32:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.Goal where
@@ -159,7 +159,7 @@ inductive token.Goal where
 | JsxTag : token.Goal
 
 /-- [seedbed_typescript::token::TriviaKind]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 6:0-11:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 6:0-12:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.TriviaKind where
@@ -167,16 +167,17 @@ inductive token.TriviaKind where
 | LineTerminator : token.TriviaKind
 | LineComment : token.TriviaKind
 | BlockComment : Bool → token.TriviaKind
+| Hashbang : token.TriviaKind
 
 /-- [seedbed_typescript::token::Trivia]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 14:0-17:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 15:0-18:1
     Visibility: public -/
 structure token.Trivia where
   kind : token.TriviaKind
   span : text.Span
 
 /-- [seedbed_typescript::token::Token]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 59:0-64:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 60:0-65:1
     Visibility: public -/
 structure token.Token where
   kind : token.TokenKind
@@ -240,7 +241,7 @@ inductive tree.children.WalkError where
 | InvalidChild : tree.children.WalkError
 
 /-- [seedbed_typescript::error::LexError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-9:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-10:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
@@ -250,9 +251,10 @@ inductive error.LexError where
 | UnterminatedComment : Std.Usize → error.LexError
 | UnterminatedRegex : Std.Usize → error.LexError
 | LeadingZero : Std.Usize → error.LexError
+| MisplacedHashbang : Std.Usize → error.LexError
 
 /-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 12:0-18:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 13:0-19:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where
@@ -271,7 +273,7 @@ inductive checked.CheckedError where
 | Check : check.CheckError → checked.CheckedError
 
 /-- [seedbed_typescript::token::Mode]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 20:0-23:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 21:0-24:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.Mode where

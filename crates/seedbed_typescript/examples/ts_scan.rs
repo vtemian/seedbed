@@ -53,6 +53,7 @@ fn lex_error(error: LexError) -> (&'static str, usize) {
         LexError::UnterminatedComment { offset } => ("unterminatedComment", offset),
         LexError::UnterminatedRegex { offset } => ("unterminatedRegex", offset),
         LexError::LeadingZero { offset } => ("leadingZero", offset),
+        LexError::MisplacedHashbang { offset } => ("misplacedHashbang", offset),
     }
 }
 
@@ -94,6 +95,7 @@ fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String>
         let (kind, suffix) = match item.kind {
             TriviaKind::Space => ("space", ""),
             TriviaKind::LineComment => ("lineComment", ""),
+            TriviaKind::Hashbang => ("hashbang", ""),
             TriviaKind::LineTerminator => ("lineTerminator", ""),
             TriviaKind::BlockComment { has_line_break } => {
                 ("blockComment", if has_line_break { ":1" } else { ":0" })
