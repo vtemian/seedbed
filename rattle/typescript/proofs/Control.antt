@@ -140,7 +140,7 @@ pub parser-statement-required_statement-returns-then-error-ne0-clause-derivation
     needs.parser-statement-required_statement-returns-then-error-ne0-clause-derivation-goal
 parser-statement-required_statement-returns-then-error-ne0-clause-derivation known =
     let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
-    rules.missing-body (grind only (invalid.0)) (grind)
+    rules.missing-body (grind only (invalid.0)) (grind) (grind)
 
 pub parser-statement-required_statement-returns-clause-derivation :
     needs.parser-statement-required_statement-returns-clause-derivation-goal
@@ -237,7 +237,7 @@ parser-statement-expression_statement-returns-clause-derivation known =
 pub parser-statement-parse_statement-returns-clause-nested :
     needs.parser-statement-parse_statement-returns-clause-nested-goal
 parser-statement-parse_statement-returns-clause-nested known =
-    (grind, grind, grind, grind, grind, grind with_elements)
+    (grind, grind, grind, grind, grind, grind with_elements steps 8000000)
 
 pub parser-statement-parse_statement-returns-clause-run :
     needs.parser-statement-parse_statement-returns-clause-run-goal
@@ -245,3 +245,21 @@ parser-statement-parse_statement-returns-clause-run known = λ room.
     let nested = parser-statement-parse_statement-returns-clause-nested known in
     let selected = nested.5 room in
     grind with_elements
+
+pub parser-statement-required_statement-returns-in_err-enter-clause-derivation :
+    needs.parser-statement-required_statement-returns-in_err-enter-clause-derivation-goal
+parser-statement-required_statement-returns-in_err-enter-clause-derivation known =
+    let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
+    rules.restricted-depth (grind only (invalid.0)) (grind) (grind) (grind)
+
+pub parser-statement-required_statement-returns-in_err-expression_statement-clause-derivation :
+    needs.parser-statement-required_statement-returns-in_err-expression_statement-clause-derivation-goal
+parser-statement-required_statement-returns-in_err-expression_statement-clause-derivation known =
+    let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
+    rules.restricted-body (grind only (invalid.0)) (grind) (grind) (grind)
+
+pub parser-statement-required_statement-returns-then-restricted-clause-derivation :
+    needs.parser-statement-required_statement-returns-then-restricted-clause-derivation-goal
+parser-statement-required_statement-returns-then-restricted-clause-derivation known =
+    let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
+    rules.restricted-body (grind only (invalid.0)) (grind) (grind) (grind)

@@ -2,6 +2,7 @@ from Prim.Native.Nat use ◌+◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, Frame, Expect, close, Reject, Skip, Semicolon, IdentifierName
 from Rattle.seedbed_typescript.specs.Expressions use Sequence, Group
+from Rattle.seedbed_typescript.specs.Types use SameLine
 use Rattle.seedbed_typescript.specs.Loops as loops
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, Variables as Predicted, Declaration as PredictDecl
 from Rattle.seedbed_typescript.specs.Declarations use Head, Variable, Variables as VariableList
@@ -38,19 +39,17 @@ abbrev pub ImportFollower : ℕ → Type 0
 ImportFollower n =
     (n ≡ 11) ⊎ (n ≡ 19) ⊎ (n ≡ 21) ⊎ (n ≡ 25) ⊎ (n ≡ 30) ⊎ (n ≡ 42) ⊎ (80 ≤ n)
 
-abbrev pub ExportFollower : ℕ → Type 0
-ExportFollower n =
-    (n ≡ 19) ⊎ (n ≡ 42) ⊎ (n ≡ 60) ⊎ (n ≡ 64) ⊎ (86 ≤ n × n ≤ 87) ⊎ (n ≡ 90) ⊎
-    (94 ≤ n × n ≤ 95) ⊎ (n ≡ 100) ⊎ (n ≡ 102) ⊎ (n ≡ 115) ⊎ (120 ≤ n × n ≤ 121) ⊎
-    (123 ≤ n × n ≤ 126) ⊎ (128 ≤ n × n ≤ 130) ⊎ (134 ≤ n × n ≤ 135) ⊎ (n ≡ 138) ⊎
-    (144 ≤ n × n ≤ 145) ⊎ (n ≡ 148) ⊎ (n ≡ 156) ⊎ (n ≡ 160) ⊎ (n ≡ 162) ⊎ (n ≡ 166)
+abbrev pub Restricted : ℕ → Type 0
+Restricted k = (123 ≤ k × k ≤ 126) ⊎ (k ≡ 129) ⊎ (k ≡ 148)
 
 abbrev pub Misplaced : Parser → Bool → Type 0
 Misplaced p bad =
     let k = p.token.kind in
+    let declaration = PredictDecl p (cond bad false true) in
     (k ≡ 102 → (n : ℕ) × Nth p 1 n × ((bad ≡ false) ↔ ImportFollower n)) ×
-    (k ≡ 95 → (n : ℕ) × Nth p 1 n × ((bad ≡ false) ↔ ExportFollower n)) ×
-    (¬ (k ≡ 102) → ¬ (k ≡ 95) → ((bad ≡ true) ↔ Invalid k))
+    (k ≡ 95 → declaration) ×
+    (Restricted k → (n : ℕ) × SameLine p n × (n < 80 → bad ≡ false) × (80 ≤ n → declaration)) ×
+    (¬ (k ≡ 102) → ¬ (k ≡ 95) → ¬ (Restricted k) → ((bad ≡ true) ↔ Invalid k))
 
 abbrev pub misplaced : ℕ → ℕ → ℕ
 misplaced k code = cond (eqb k 85) 1005 (cond (eqb k 98) 1005 code)
@@ -210,8 +209,8 @@ abbrev pub AlwaysDecl : ℕ → Type 0
 AlwaysDecl k = (k ≡ 60) ⊎ (k ≡ 86) ⊎ (k ≡ 94) ⊎ (k ≡ 95) ⊎ (k ≡ 100)
 
 abbrev pub ContextualDecl : ℕ → Type 0
-ContextualDecl k = (k ≡ 120) ⊎ (k ≡ 128) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎
-    (k ≡ 144) ⊎ (k ≡ 145) ⊎ (k ≡ 156) ⊎ (k ≡ 162)
+ContextualDecl k = (k ≡ 120) ⊎ (123 ≤ k × k ≤ 126) ⊎ (k ≡ 128) ⊎ (k ≡ 129) ⊎ (k ≡ 134) ⊎
+    (k ≡ 138) ⊎ (k ≡ 144) ⊎ (k ≡ 145) ⊎ (k ≡ 148) ⊎ (k ≡ 156) ⊎ (k ≡ 162)
 
 abbrev pub Dynamic : ℕ → Type 0
 Dynamic k = (k ≡ 21) ⊎ (k ≡ 25) ⊎ (k ≡ 30)
@@ -280,7 +279,11 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         Derive statement b c (Ok tt) → c.token.start ≤ b.token.start → e ≡ issue c.token 1128 →
         Derive block a c (Err e)
 
-    missing-body : {a b : Parser} {e : Diagnostic} → Misplaced a true →
+    restricted-depth : {a b : Parser} {e : Diagnostic} → Misplaced a true → Restricted a.token.kind →
+        256 ≤ a.depth → Reject 2321 a b e → Derive required a b (Err e)
+    restricted-body : {a b : Parser} {r : Step} → Misplaced a true → Restricted a.token.kind →
+        a.depth < 256 → Derive expression (enter a) (child b r) r → Derive required a b r
+    missing-body : {a b : Parser} {e : Diagnostic} → Misplaced a true → ¬ (Restricted a.token.kind) →
         Reject (BodyError a.token.kind) a b e → Derive required a b (Err e)
     body : {a b : Parser} {r : Step} → Misplaced a false → Derive statement a b r → Derive required a b r
 

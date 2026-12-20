@@ -70,8 +70,10 @@ from Rattle.seedbed_typescript.crate.needs use
     parser-expression-contextual_operand-returns-clause-prediction-goal,
     parser-statement-starts_variables-returns-then-at-clause-prediction-goal,
     parser-statement-starts_variables-returns-then-not-matches-clause-prediction-goal,
-    parser-statement-starts_variables-returns-clause-prediction-goal,
-    parser-statement-starts_declaration-returns-clause-prediction-goal
+    parser-statement-starts_variables-returns-clause-prediction-goal
+from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-loop-action-init-goal
+from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-loop-action-preserved-goal
+from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction-goal
 use Rattle.seedbed_typescript.specs.Prediction as predict
 
 pub ruleset arena = (with_elements, get_or-append, get_or-take, get_or-set-ne)
@@ -80,7 +82,6 @@ pub ruleset parser-types-parse_tuple_type-default_tactic = (default_tactic, aren
 pub ruleset parser-types-function_type-default_tactic = (default_tactic, take-length)
 pub ruleset parser-expression-contextual_operand-default_tactic = (default_tactic, take-length)
 pub ruleset parser-expression-type_args-default_tactic = (default_tactic, arena)
-pub ruleset parser-statement-starts_declaration-default_tactic = (default_tactic, take-length)
 pub ruleset parser-statement-starts_variables-default_tactic = (default_tactic, take-length)
 
 mod _ (xs : List Token) (i : ℕ) (run : Run xs i) (t : Token) (progress : i < t.end) where
@@ -212,11 +213,6 @@ pub parser-expression-contextual_operand-returns-clause-prediction {𝓁} :
 parser-expression-contextual_operand-returns-clause-prediction known =
     (known.borrow-bump.new, known.bump.ensures.transition, grind)
 
-pub parser-statement-starts_declaration-returns-clause-prediction {𝓁} :
-    parser-statement-starts_declaration-returns-clause-prediction-goal {𝓁}
-parser-statement-starts_declaration-returns-clause-prediction known =
-    (known.borrow-bump.new, known.bump.ensures.transition, grind)
-
 pub parser-statement-starts_variables-returns-then-at-clause-prediction {𝓁} :
     parser-statement-starts_variables-returns-then-at-clause-prediction-goal {𝓁}
 parser-statement-starts_variables-returns-then-at-clause-prediction known =
@@ -329,3 +325,15 @@ parser-append_nodes-loop-i-preserved known =
     (grind, (grind, grind with_elements,
      (grind with_elements, λ j d lt. grind arena),
      λ j d lt. grind arena))
+
+pub parser-statement-starts_declaration-loop-action-init {𝓁} : parser-statement-starts_declaration-loop-action-init-goal {𝓁}
+parser-statement-starts_declaration-loop-action-init known =
+    rw known.new.ensures.value predict.decl-start
+
+pub parser-statement-starts_declaration-loop-action-preserved {𝓁} : parser-statement-starts_declaration-loop-action-preserved-goal {𝓁}
+parser-statement-starts_declaration-loop-action-preserved known =
+    predict.decl-next known.loop-action.invariant (grind) (grind)
+
+pub parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction {𝓁} : parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction-goal {𝓁}
+parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction known =
+    predict.decl-end known.loop-action.invariant known.declaration_step-action.ensures.prediction (grind) (grind)

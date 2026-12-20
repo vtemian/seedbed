@@ -51,7 +51,8 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
                 defaulted = true;
                 p.leaf();
             }
-            DECLARE_KW | ABSTRACT_KW => p.leaf(),
+            DECLARE_KW | ABSTRACT_KW | ACCESSOR_KW | PRIVATE_KW | PROTECTED_KW
+            | PUBLIC_KW | READONLY_KW | STATIC_KW => p.leaf(),
             ASYNC_KW => {
                 asynchronous = true;
                 p.leaf();

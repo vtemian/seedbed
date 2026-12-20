@@ -3,6 +3,8 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 pub mod Termination
 pub from Rattle.seedbed_typescript.crate.invariants.Termination use *
+from Rattle.seedbed_typescript.crate.given use parser-statement-starts_declaration-given
+from Rattle.seedbed_typescript.specs.Prediction use DeclPrefix
 from RattleGenerated.Prelude use ◌≡◌, cond, eqb
 from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌, ◌+◌
 from Rattle.seedbed_typescript.crate.given use
@@ -251,4 +253,10 @@ abbrev pub parser-types-type_member_start {𝓁} : parser-types-type_member_star
 parser-types-type_member_start = record {
   loop-token = λ now. TypeScan now.args.p.now now.token now.line now.seen;
   loop-token-measure = λ now. cond (eqb now.token.kind 1) 0 (18446744073709551616 - now.token.end);
+}
+
+abbrev pub parser-statement-starts_declaration {𝓁} : parser-statement-starts_declaration-given {𝓁, _}
+parser-statement-starts_declaration = record {
+  loop-action = λ now. DeclPrefix now.args.p.now now.look;
+  loop-action-measure = λ now. cond (eqb now.look.token.kind 1) 0 (18446744073709551616 - now.look.token.end);
 }

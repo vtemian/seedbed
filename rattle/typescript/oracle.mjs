@@ -576,6 +576,33 @@ function generatedFixtures(test) {
         example('declare-end-' + i + '-' + j, 'declare' + gap + body, Number(bad))
       }
     }
+    for (const [i, mod] of [
+      'abstract', 'accessor', 'async', 'declare', 'private', 'protected', 'public', 'readonly', 'static',
+      'async abstract', 'public static', 'static public readonly', 'abstract declare', 'declare readonly',
+    ].entries()) {
+      for (const [j, end] of ['class C {}', 'function f() {}', 'const x = 1;', 'interface T {}', 'type A = T;', 'enum E {}', 'namespace M {}'].entries()) {
+        for (const [k, gap] of [' ', '/*body*/ ', '\n', '/*\n*/'].entries()) {
+          const bad = k >= 2 && i >= 9 && i !== 10 && i !== 13
+          example('declaration-modifiers-' + i + '-' + j + '-' + k, mod + gap + end, Number(bad))
+        }
+      }
+    }
+    for (const [i, tail] of ['x;', 'true;', 'if (a) {}', 'return;', 'interface {}', 'namespace {}', 'interface\n{}', 'namespace\n{}', 'module\n"m";', 'x = f();'].entries()) {
+      example('declare-fallback-' + i, 'declare ' + tail, Number(i === 4 || i === 5))
+    }
+    for (const [i, mod] of ['accessor', 'private', 'protected', 'public', 'static', 'readonly', 'export'].entries()) {
+      for (const [j, tail] of ['x;', 'true;', 'abstract\nclass C {}', 'declare\nclass C {}', 'interface {}', 'type true = X;'].entries()) {
+        for (const [k, wrapper] of ['', 'if (ok) ', 'switch (s) { case 1: '].entries()) {
+          const close = k === 2 ? ' }' : ''
+          example('restricted-declaration-' + i + '-' + j + '-' + k, wrapper + mod + ' ' + tail + close, 1)
+        }
+      }
+    }
+    for (const [i, mod] of ['accessor', 'private', 'protected', 'public', 'static', 'readonly'].entries()) {
+      for (const [j, operator] of ['in', 'instanceof', 'as', 'satisfies'].entries()) {
+        example('required-modifier-operand-' + i + '-' + j, 'if (ok) ' + mod + ' ' + operator + ' x;', 0)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

@@ -95,15 +95,13 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `1e6c4d90`.
-
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 4,775 | 4,070 | 8,845/8,845 | 8,845/8,845 |
+| Fixtures and generated cases | 5,591 | 4,332 | 9,923/9,923 | 9,923/9,923 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 5,202 | 4,679 | 9,881/9,881 | 9,881/9,881 |
+| Total | 6,018 | 4,941 | 10,959/10,959 | 10,959/10,959 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -301,6 +299,10 @@ A local smoke build at `4662532a` disagreed on 74.
 Another 56 cases distinguish bare `declare` before a new statement
 from calls, labels, assignments and arrows. A local smoke build at
 `407f4094` disagreed on 12.
+The 402 modifier and fallback tests compare declaration prefixes,
+including sequences with line breaks and comments. A local smoke
+build at `937ef88a` disagreed on 242. Another 150 cases compare
+reserved modifier starts in lists, required bodies and switch clauses.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -339,8 +341,8 @@ Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
 the bytes remaining. When predicting a type argument, each opening
 parenthesis advances the token end or leads to a token other than an opening
-parenthesis, which has measure zero. The signature modifier scan uses the
-token end with measure zero at EOF. A guard failure returns an error. Termination
+parenthesis, which has measure zero. The signature and declaration modifier scans
+use the token end with measure zero at EOF. A guard failure returns an error. Termination
 alone gives no guarantee that a valid file avoids those errors.
 
 Every recursive production satisfies `Grammar.Frame` on both success and
@@ -387,8 +389,9 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
 | [Statement selection](specs/Statements.antt) | Within the depth bound each call exhibits a specialized alternative or an expression derivation. A specialized branch needs an invalid start, a fixed statement keyword or delimiter, an import or declaration head, or a positive variable prediction followed by a variable statement. An expression requires negative predictions for applicable contextual declarations and variables. In that branch `import` must precede `(`, `<` or `.`. A declaration or import still has only a partial child contract |
 | [Expression statements](proofs/Control.antt) | The sequence permits `in`. After restoring the enclosing flag, the parser recognizes a label exactly when the last node is an identifier and the next token is a colon. It requires a recursive body after that colon. An otherwise unterminated identifier starting with the token `declare` closes the statement without consuming the next token. Other expressions require a terminator. Missing terminators after identifiers have distinct errors for `let` and `is`. The file and nested statement proofs require this rule on the expression branch. Individual operands still have partial contracts |
-| [Contextual declarations](specs/Prediction.antt) | Unmodified type aliases and interfaces require a same-line contextual name, and modules and namespaces also allow strings. Global tests for a brace, an ordinary identifier or export even across a newline. If no declaration starts, the parser tries an expression and label before diagnosing a missing or invalid name at the following token. Declaration modifiers and spelling suggestions remain incomplete |
-| [Module keyword lookahead](specs/Statements.antt) | Lookahead past `import` and `export` uses a trace of significant tokens. If the follower cannot begin a declaration or an import expression, the keyword triggers 1128 in a statement list, 1109 in a required body and 1129 within a switch clause. The one-token test admits potential declaration modifiers. Further declaration lookahead and the module productions are open |
+| [Declaration modifiers](specs/Prediction.antt) | Lookahead uses a separate parser with an empty arena. Every skipped prefix has an advancing scan step. Static and export can cross lines. The other modifiers require a same-line follower. Declare followed by type commits immediately. The final decision accounts for the declaration keyword, an import or export form, a resource binding or failure. Six restricted modifier starts followed by a same-line name require a declaration in a list. A required body instead permits an expression there, subject to the depth guard |
+| [Contextual declarations](specs/Prediction.antt) | Unmodified type aliases and interfaces require a same-line contextual name, and modules and namespaces also allow strings. Global tests for a brace, an ordinary identifier or export even across a newline. If no declaration starts, the parser tries an expression and label before diagnosing a missing or invalid name at the following token. Parsing the selected declaration and spelling suggestions remain incomplete |
+| [Module keyword lookahead](specs/Statements.antt) | Lookahead past `import` and `export` uses a trace of significant tokens. If the follower cannot begin a declaration or an import expression, the keyword triggers 1128 in a statement list, 1109 in a required body and 1129 within a switch clause. Export lookahead uses declaration prediction. The import and export productions remain open |
 | [Required statement bodies](specs/Statements.antt) | When a control or loop body is required, 31 invalid starts give 1005 for `catch`, `finally` or an arrow and 1109 for the other 28, subject to lexical error priority. Invalid module starts also give 1109. Other starts require the recursive statement relation. A label uses the same helper after its colon |
 | [For statements](specs/Loops.antt) | Initializers disallow `in` and require the declaration prediction followed by a variable list, expression sequence or empty clause. After the initializer, `in` is enabled. Classic loops need two semicolons. The `in` form requires a sequence and the `of` form requires an assignment operand. An await token forces `of`. Before the closing parenthesis the parser restores the outer flag. Invalid body starts have their own diagnostics. Other bodies require a recursive statement derivation. Expression operands still have partial contracts |
 | [Switch statements](proofs/Switch.antt) | After the discriminant and opening brace, two loop invariants require an advancing prefix of clauses and an advancing prefix of recursive statements in each clause. A case expression allows `in` and ends at a colon. A default header requires the colon immediately. Both loops can fail on a rejected child or stalled iteration. The clause grammar distinguishes selected invalid statement starts from a missing clause header. Other clause starts still depend on the partial statement grammar |
@@ -556,6 +559,8 @@ remapping error proof. Reversing the dot test for `intrinsic` broke both
 branches of the alias value proof. Permitting reserved words after
 `type` or `interface` broke the declaration prediction proof. Consuming
 the next token after a standalone `declare` broke its expression proof.
+Ending declaration prediction immediately at `static` broke the proof of
+the modifier step.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -633,8 +638,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.799 | 17.042 | 0.594 | 17.305 | 39.046 | 288.202 |
-| 2 | 8.815 | 17.048 | 0.594 | 17.355 | 38.868 | 301.487 |
+| 1 | 8.799 | 17.158 | 0.595 | 17.496 | 38.875 | 300.785 |
+| 2 | 8.793 | 17.163 | 0.599 | 17.466 | 38.916 | 274.052 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

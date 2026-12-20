@@ -1,5 +1,5 @@
 from RattleGenerated.Prelude use
-    Bool, true, false, List, ℕ, cond, eqb, Ok, Err, length, ◌<◌, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+    Bool, true, false, List, [], ℕ, cond, eqb, Ok, Err, length, ◌<◌, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Grammar use Skip, Span, mark, last, Step, Frame, Emit, Reject
@@ -25,21 +25,6 @@ abbrev pub ContextName : Parser → ℕ → Type 0
 ContextName p k =
     ((k ≡ 80) ⊎ (119 ≤ k × k ≤ 166)) ×
     ¬ (k ≡ 127 × p.generator ≡ true) × ¬ (k ≡ 135 × p.in_async ≡ true)
-
-abbrev pub Follows : ℕ → Parser → Type 0
-Follows k q =
-    let t = q.token.kind in
-    let ambient = (k ≡ 144) ⊎ (k ≡ 145) in
-    let typed = (k ≡ 120) ⊎ (k ≡ 156) in
-    (k ≡ 162 → (t ≡ 19) ⊎ (t ≡ 80) ⊎ (t ≡ 95)) ×
-    (¬ (k ≡ 162) → q.line ≡ false ×
-        (k ≡ 134 → t ≡ 100) × (k ≡ 128 → t ≡ 86) ×
-        (ambient → ContextName q t ⊎ (t ≡ 11)) × (typed → ContextName q t) ×
-        (¬ (k ≡ 134) → ¬ (k ≡ 128) → ¬ ambient → ¬ typed → Name t))
-
-abbrev pub Declaration : Parser → Bool → Type 0
-Declaration a result =
-    (q : Parser) × Skip a q × ((result ≡ true) ↔ Follows a.token.kind q)
 
 abbrev pub AfterAwait : Parser → Parser → Type 0
 AfterAwait a q =
@@ -328,3 +313,40 @@ Mapped p answer =
     (sign → (u : Token) × (nl : Bool) × Look p.source.now t.end u nl × ((answer ≡ true) ↔ (u.kind ≡ 148))) ×
     (t.kind ≡ 148 → (u : Token) × (nl : Bool) × Look p.source.now t.end u nl × MappedKey p u answer) ×
     (¬ sign → ¬ (t.kind ≡ 148) → MappedKey p t answer)
+
+abbrev pub DeclModifier : ℕ → Type 0
+DeclModifier k = (123 ≤ k × k ≤ 125) ⊎ (128 ≤ k × k ≤ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (k ≡ 148)
+
+abbrev pub DirectDecl : ℕ → Type 0
+DirectDecl k = (k ≡ 86) ⊎ (k ≡ 87) ⊎ (k ≡ 94) ⊎ (k ≡ 100) ⊎ (k ≡ 115) ⊎ (k ≡ 121)
+
+abbrev pub ExportForm : ℕ → Type 0
+ExportForm k = (k ≡ 19) ⊎ (k ≡ 42) ⊎ (k ≡ 60) ⊎ (k ≡ 64) ⊎ (k ≡ 90) ⊎ (k ≡ 130)
+
+abbrev pub DeclAction : Parser → ℕ → Type 0
+DeclAction p n =
+    let k = p.token.kind in
+    let using = (k ≡ 135) ⊎ (k ≡ 160) in
+    let ambient = (k ≡ 144) ⊎ (k ≡ 145) in
+    let typed = (k ≡ 120) ⊎ (k ≡ 156) ⊎ ambient in
+    (DirectDecl k → n ≡ 1) ×
+    (k ≡ 126 → n ≡ 2) ×
+    (DeclModifier k → (t : Token) × (line : Bool) × Look p.source.now p.token.end t line ×
+        (line ≡ true → n ≡ 0) × (line ≡ false → n ≡ cond (eqb k 138) (cond (eqb t.kind 156) 1 2) 2)) ×
+    (k ≡ 95 → (u v : ℕ) × Nth p 1 u × (u ≡ 156 → Nth p 2 v) × (¬ (u ≡ 156) → v ≡ u) ×
+        (ExportForm v → n ≡ 1) × (¬ (ExportForm v) → n ≡ 2)) ×
+    (using → n ≤ 1 × Variables false p (eqb n 1)) ×
+    (k ≡ 102 → (u : ℕ) × Nth p 1 u × n ≤ 1 × ((n ≡ 1) ↔ ((u ≡ 11) ⊎ (u ≡ 19) ⊎ (u ≡ 42) ⊎ (80 ≤ u)))) ×
+    (k ≡ 162 → (u : ℕ) × Nth p 1 u × n ≤ 1 × ((n ≡ 1) ↔ ((u ≡ 19) ⊎ (u ≡ 80) ⊎ (u ≡ 95)))) ×
+    (typed → (t : Token) × (line : Bool) × Look p.source.now p.token.end t line × n ≤ 1 ×
+        ((n ≡ 1) ↔ (line ≡ false × (ContextName p t.kind ⊎ (ambient × t.kind ≡ 11))))) ×
+    (¬ (DirectDecl k) → ¬ (k ≡ 126) → ¬ (DeclModifier k) → ¬ (k ≡ 95) → ¬ using →
+        ¬ (k ≡ 102) → ¬ (k ≡ 162) → ¬ typed → n ≡ 0)
+
+pub data DeclPrefix (a : Parser) : Parser → Type 0 where
+    decl-start : DeclPrefix a (record a { nodes = [] })
+    decl-next : {p q : Parser} → DeclPrefix a p → DeclAction p 2 → Skip p q → DeclPrefix a q
+
+pub data Declaration (a : Parser) : Bool → Type 0 where
+    decl-end : {p : Parser} {n : ℕ} {answer : Bool} → DeclPrefix a p → DeclAction p n →
+        ¬ (n ≡ 2) → ((answer ≡ true) ↔ (n ≡ 1)) → Declaration a answer
