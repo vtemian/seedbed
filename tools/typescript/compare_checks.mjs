@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { compareAccepted, fileRow, leanTrees } from './compare_tree.mjs'
+import { compareAccepted, fileComparisons, leanTrees } from './compare_tree.mjs'
 import { checkFixtures } from './fixtures.mjs'
 import { diagnostics, ts } from './oracle.mjs'
 import { compareRows } from './rules.mjs'
@@ -19,8 +19,9 @@ function firstDuplicate(file) {
   return ranges.sort(([a], [b]) => a - b)[0] ?? null
 }
 
-function compareCheck(fixture, { checked, ...raw }) {
-  const { path, mode, bytes, alternative, check, expected, suppressed } = fixture
+function compareCheck(fixture, result) {
+  const { raw, checked, rows } = fileComparisons(fixture, result)
+  const { path, bytes, alternative, check, expected, suppressed } = fixture
   const file = parseBytes(path, bytes)
   if (!suppressed) assert.doesNotMatch(file.text, /@ts-(?:expect-error|ignore|nocheck)\b/i)
   compareAccepted(file, raw, bytes)
@@ -30,10 +31,7 @@ function compareCheck(fixture, { checked, ...raw }) {
   assert.ok(found, `Missing committed ${alternative} for ${expected}`)
   assert.deepEqual(checked, range && { error: check, offset: range[0] })
   assert.deepEqual(firstDuplicate(file), suppressed ? null : range)
-  const input = [mode, 'run_checks', 0, ...bytes].join(' ')
-  const label = `${path} (${mode}) run_checks`
-  const row = { label, mode, id: 'run_checks', parts: [], input, tree: checked, trace: [] }
-  return [fileRow(fixture, raw), row]
+  return rows
 }
 
 const { files } = checkFixtures(process.env.ONLY)

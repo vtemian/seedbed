@@ -2,8 +2,8 @@ use std::fmt::Write;
 use std::io;
 
 use seedbed_typescript::{
-    Arena, CheckError, Delimited, Goal, Items, Mode, Node, NodeId, NodeKind, ParseError, Parsed,
-    Parser, Span, TokenKind, Trace, parse_annotation, parse_arrow_function,
+    Arena, CheckError, CheckedError, Delimited, Goal, Items, Mode, Node, NodeId, NodeKind,
+    ParseError, Parsed, Parser, Span, TokenKind, Trace, parse_annotation, parse_arrow_function,
     parse_assignment_expression, parse_concise_body, parse_conditional_expression,
     parse_expression, parse_file, parse_jsx_attribute, parse_jsx_self_closing_element,
     parse_left_hand_side, parse_multiplicative, parse_parameter_list, parse_primary_expression,
@@ -353,41 +353,40 @@ fn parsed_json(src: &[u8], arena: &Arena, parsed: &Parsed) -> io::Result<String>
     node_json(src, arena, root)
 }
 
-fn run_file(src: &[u8], mode: Mode) -> io::Result<String> {
-    let (kind, offset) = match seedbed_typescript::parse(src, mode) {
+fn run_file(src: &[u8], mode: Mode, checked: bool) -> io::Result<String> {
+    let result = if checked {
+        seedbed_typescript::parse_checked(src, mode)
+    } else {
+        seedbed_typescript::parse(src, mode).map_err(CheckedError::Parse)
+    };
+    let (kind, offset) = match result {
         Ok(tree) => {
             let mut row = child_json(src, &tree.arena, tree.root)?;
             append_trace(&mut row, &tree.log)?;
             return Ok(row);
         }
-        Err(ParseError::SyntaxError { offset }) => ("syntaxError", offset),
-        Err(ParseError::Lexical(error)) => super::lex_error(error),
-        Err(ParseError::Miss) => return Err(io::Error::other("whole-file parser missed")),
-        Err(ParseError::Exhausted) => return Err(io::Error::other("parser depth exhausted")),
-        Err(ParseError::TooLarge) => return Err(io::Error::other("parser capacity exceeded")),
+        Err(CheckedError::Parse(error)) => match error {
+            ParseError::SyntaxError { offset } => ("syntaxError", offset),
+            ParseError::Lexical(error) => super::lex_error(error),
+            ParseError::Miss => return Err(io::Error::other("whole-file parser missed")),
+            ParseError::Exhausted => return Err(io::Error::other("parser depth exhausted")),
+            ParseError::TooLarge => return Err(io::Error::other("parser capacity exceeded")),
+        },
+        Err(CheckedError::Check(error)) => match error {
+            CheckError::DuplicateJsxAttribute { offset } => ("duplicateJsxAttribute", offset),
+            CheckError::InvalidTree => return Err(io::Error::other("invalid tree during checks")),
+            CheckError::InvalidSpan => return Err(io::Error::other("invalid span during checks")),
+        },
     };
     Ok(format!(r#"{{"error":"{kind}","offset":{offset}}}"#))
 }
 
-fn run_checks(src: &[u8], mode: Mode) -> io::Result<String> {
-    let tree = seedbed_typescript::parse(src, mode)
-        .map_err(|_| io::Error::other("expected raw parse success before checks"))?;
-    match seedbed_typescript::check(src, &tree) {
-        Ok(()) => Ok(String::from("null")),
-        Err(CheckError::DuplicateJsxAttribute { offset }) => Ok(format!(
-            r#"{{"error":"duplicateJsxAttribute","offset":{offset}}}"#
-        )),
-        Err(CheckError::InvalidTree) => Err(io::Error::other("invalid tree during checks")),
-        Err(CheckError::InvalidSpan) => Err(io::Error::other("invalid span during checks")),
-    }
-}
-
 pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Result<String> {
-    match rule {
-        "run_file" | "run_checks" if pos != 0 => return Err(io::ErrorKind::InvalidInput.into()),
-        "run_file" => return run_file(src, mode),
-        "run_checks" => return run_checks(src, mode),
-        _ => {}
+    if matches!(rule, "run_file" | "run_checks") {
+        if pos != 0 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return run_file(src, mode, rule == "run_checks");
     }
     let mut parser = Parser::empty(mode);
     let mut row = match rule {

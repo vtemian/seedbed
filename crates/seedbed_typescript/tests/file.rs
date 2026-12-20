@@ -1,10 +1,12 @@
 #[cfg(test)]
 mod tests {
+    use seedbed_typescript::CheckError::DuplicateJsxAttribute;
+    use seedbed_typescript::CheckedError::{Check, Parse};
     use seedbed_typescript::LexError::{InvalidPosition, UnterminatedComment};
     use seedbed_typescript::Mode::{Ts, Tsx};
     use seedbed_typescript::NodeKind::{EndOfFileToken, ExpressionStatement, SourceFile};
     use seedbed_typescript::ParseError::{Exhausted, Lexical, SyntaxError};
-    use seedbed_typescript::{Goal, Parser, TokenKind, parse, parse_file};
+    use seedbed_typescript::{Goal, Parser, TokenKind, parse, parse_checked, parse_file};
 
     #[test]
     fn empty_and_trivia_only_files_leave_eof_for_the_caller() {
@@ -136,5 +138,50 @@ mod tests {
     fn deep_groups_exhaust_the_default_budget() {
         let src = format!("{}x{};", "(".repeat(100), ")".repeat(100));
         assert!(matches!(parse(src.as_bytes(), Ts), Err(Exhausted)));
+        assert!(matches!(
+            parse_checked(src.as_bytes(), Ts),
+            Err(Parse(Exhausted))
+        ));
+    }
+
+    #[test]
+    fn checked_success_preserves_the_tree_and_token_trace() {
+        assert!(parse_checked(b"const id = <T>(x:T)=>x;", Ts).is_ok());
+        let src = b"<a x={1} X={2}/>;\n";
+        let tree = parse_checked(src, Tsx).ok().unwrap();
+        let root = tree.arena.node(tree.root).unwrap();
+        assert_eq!((root.span.start, root.span.stop), (0, src.len()));
+        let SourceFile { statements, .. } = &root.kind else {
+            panic!("expected a checked source file");
+        };
+        assert_eq!(statements.values.len(), 1);
+        let statement = tree.arena.node(statements.values[0]).unwrap();
+        assert!(matches!(statement.kind, ExpressionStatement { .. }));
+        assert_eq!((statement.span.start, statement.span.stop), (0, 17));
+        assert_eq!(tree.log.checkpoint(), 16);
+        let attr = tree.log.token(7).unwrap();
+        assert!(matches!(attr.goal, Goal::JsxTag));
+        assert_eq!(&src[attr.span.start..attr.span.stop], b"X");
+        let eof = tree.log.token(15).unwrap();
+        assert!(matches!(eof.kind, TokenKind::Eof));
+        assert!(eof.preceding_line_break());
+    }
+
+    #[test]
+    fn duplicate_attributes_are_checked_only_after_a_complete_parse() {
+        let duplicate = b"<a x={1} x={2}/>;";
+        assert!(parse(duplicate, Tsx).is_ok());
+        assert!(matches!(
+            parse_checked(duplicate, Tsx),
+            Err(Check(DuplicateJsxAttribute { offset: 9 }))
+        ));
+        assert!(matches!(
+            parse_checked(b"<a x={1} x={2}/>; )", Tsx),
+            Err(Parse(SyntaxError { offset: 18 }))
+        ));
+        assert!(matches!(
+            parse_checked(b"<a x={1} x={2}/>; /*", Tsx),
+            Err(Parse(Lexical(UnterminatedComment { offset: 20 })))
+        ));
     }
 }

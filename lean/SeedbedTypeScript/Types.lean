@@ -261,6 +261,14 @@ inductive error.ParseError where
 | Exhausted : error.ParseError
 | TooLarge : error.ParseError
 
+/-- [seedbed_typescript::checked::CheckedError]
+    Source: 'crates/seedbed_typescript/src/checked.rs', lines 7:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive checked.CheckedError where
+| Parse : error.ParseError → checked.CheckedError
+| Check : check.CheckError → checked.CheckedError
+
 /-- [seedbed_typescript::token::Mode]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 20:0-23:1
     Visibility: public -/
@@ -268,6 +276,21 @@ inductive error.ParseError where
 inductive token.Mode where
 | Ts : token.Mode
 | Tsx : token.Mode
+
+/-- [seedbed_typescript::parser::Parser]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 97:0-101:1
+    Visibility: public -/
+structure parser.Parser where
+  mode : token.Mode
+  log : trace.Trace
+  arena : tree.Arena
+
+/-- [seedbed_typescript::parser::Parsed]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 62:0-65:1
+    Visibility: public -/
+structure parser.Parsed where
+  id : tree.NodeId
+  span : text.Span
 
 /-- [seedbed_typescript::source::ByteStep]
     Source: 'crates/seedbed_typescript/src/source.rs', lines 1:0-4:1
@@ -288,34 +311,12 @@ inductive scanner.run.Run where
 | Name : Bool → scanner.run.Run
 | RegexBody : scanner.run.Run
 
-/-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 97:0-101:1
-    Visibility: public -/
-structure parser.Parser where
-  mode : token.Mode
-  log : trace.Trace
-  arena : tree.Arena
-
-/-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 62:0-65:1
-    Visibility: public -/
-structure parser.Parsed where
-  id : tree.NodeId
-  span : text.Span
-
 /-- [seedbed_typescript::parser::Terminal]
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 22:0-25:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
   kind : token.TokenKind
-
-/-- [seedbed_typescript::parser::binary::Level]
-    Source: 'crates/seedbed_typescript/src/parser/binary.rs', lines 9:0-12:1 -/
-@[discriminant isize]
-inductive parser.binary.Level where
-| Shift : parser.binary.Level
-| Multiplicative : parser.binary.Level
 
 /-- [seedbed_typescript::parser::Delimited]
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 67:0-70:1
@@ -338,5 +339,12 @@ structure parser.head.ArrowHead where
   types : parser.Delimited
   params : parser.Delimited
   arrow : text.Span
+
+/-- [seedbed_typescript::parser::binary::Level]
+    Source: 'crates/seedbed_typescript/src/parser/binary.rs', lines 9:0-12:1 -/
+@[discriminant isize]
+inductive parser.binary.Level where
+| Shift : parser.binary.Level
+| Multiplicative : parser.binary.Level
 
 end seedbed_typescript

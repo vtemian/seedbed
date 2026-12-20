@@ -90,11 +90,18 @@ export function checkTree(fixture, result, alternatives) {
   assert.ok(matched, `Missing committed ${alternative} at ${expected}`)
 }
 
-export function fileRow({ path, mode, bytes }, result) {
-  const input = [mode, 'run_file', 0, ...bytes].join(' ')
-  const row = { label: `${path} (${mode}) run_file`, mode, id: 'run_file', parts: [], input }
+export function fileRow({ path, mode, bytes }, result, id = 'run_file') {
+  const input = [mode, id, 0, ...bytes].join(' ')
+  const row = { label: `${path} (${mode}) ${id}`, mode, id, parts: [], input }
   if ('error' in result) return { ...row, tree: result, trace: [] }
   return { ...row, tree: result.tree, trace: result.trace }
+}
+
+export function fileComparisons(fixture, result) {
+  const { checked, ...raw } = result
+  assert.equal(Object.hasOwn(result, 'checked'), !('error' in raw), `Unexpected check phase for ${fixture.path}`)
+  const rows = [fileRow(fixture, raw), fileRow(fixture, checked ?? raw, 'run_checks')]
+  return { raw, checked, rows }
 }
 
 export function checkCoverage(files, results, alternatives) {
@@ -114,13 +121,14 @@ export function checkCoverage(files, results, alternatives) {
 
 if (import.meta.main) {
   const { files, alternatives } = treeFixtures(process.env.ONLY)
-  const results = leanTrees(files)
+  const results = leanTrees(files, true)
   const rows = []
   for (const [i, fixture] of files.entries()) {
     try {
-      checkTree(fixture, results[i], alternatives)
-      rows.push(fileRow(fixture, results[i]))
-      if (fixture.code === null) rows.push(...ruleRows(fixture, results[i]))
+      const { raw, rows: whole } = fileComparisons(fixture, results[i])
+      checkTree(fixture, raw, alternatives)
+      rows.push(...whole)
+      if (fixture.code === null) rows.push(...ruleRows(fixture, raw))
     } catch (cause) {
       const only = fixture.path.split('/').slice(1).join('/').split('.')[0]
       const excerpt = JSON.stringify(fixture.bytes.toString('utf8').slice(0, 160))
