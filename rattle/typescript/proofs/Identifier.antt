@@ -2,9 +2,10 @@ from RattleGenerated.Prelude use ThisTarget, ◌≡◌, ◌+◌
 mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Identifier as rule
+use Rattle.seedbed_typescript.specs.Quoted as quoted
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
-from RattleGenerated.Prelude use Bool, List, true, inl, inr, [], ◌∷◌, ◌&&◌
+from RattleGenerated.Prelude use Bool, List, true, cond, inl, inr, [], ◌∷◌, ◌&&◌
 from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
 from Prim.Native.Nat use ℕ, zero, suc, ◌≤◌
 from native.Bool use leb
@@ -103,3 +104,57 @@ pub parser-context-suffix-loop-i-preserved :
 parser-context-suffix-loop-i-preserved known =
     (grind, grind, rw known.i.is
         (rule.extend known.loop-i.invariant.2 (grind) known.decode-c.ensures.decoded (grind)))
+
+pub name-escaped-returns-then-byte_at-ne117-clause-trace :
+    needs.name-escaped-returns-then-byte_at-ne117-clause-trace-goal
+name-escaped-returns-then-byte_at-ne117-clause-trace known =
+    rule.other (grind)
+
+pub name-escaped-loop-j-init :
+    needs.name-escaped-loop-j-init-goal
+name-escaped-loop-j-init known =
+    let start : known.j.result ≡ cond known.braces.result (known.args.i + 3) (known.args.i + 2) = grind in
+    (grind, grind, grind, grind with_elements, grind, grind, rw start quoted.zero)
+
+pub name-escaped-returns-then-c-gt1114111-clause-trace :
+    needs.name-escaped-returns-then-c-gt1114111-clause-trace-goal
+name-escaped-returns-then-c-gt1114111-clause-trace known =
+    rule.overflow {d = known.digit-digit.result} known.loop-j.invariant
+        (grind) (grind) (grind with_elements) (grind) (grind)
+
+pub name-escaped-loop-j-preserved :
+    needs.name-escaped-loop-j-preserved-goal
+name-escaped-loop-j-preserved known =
+    (grind, grind, grind, grind, grind, grind, rw known.j-2.is
+        (quoted.append {d = known.digit-digit.result} known.loop-j.invariant.6
+            (grind) (grind with_elements) (grind) (grind) (grind)))
+
+pub name-escaped-returns-then-j-add-clause-trace :
+    needs.name-escaped-returns-then-j-add-clause-trace-goal
+name-escaped-returns-then-j-add-clause-trace known =
+    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)
+
+pub name-escaped-returns-then-not-braces-clause-trace :
+    needs.name-escaped-returns-then-not-braces-clause-trace-goal
+name-escaped-returns-then-not-braces-clause-trace known =
+    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)
+
+pub name-escaped-returns-then-j-add-2-clause-trace :
+    needs.name-escaped-returns-then-j-add-2-clause-trace-goal
+name-escaped-returns-then-j-add-2-clause-trace known =
+    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)
+
+pub name-escaped-returns-then-j-len-clause-trace :
+    needs.name-escaped-returns-then-j-len-clause-trace-goal
+name-escaped-returns-then-j-len-clause-trace known =
+    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)
+
+pub name-escaped-returns-then-s-ne125-clause-trace :
+    needs.name-escaped-returns-then-s-ne125-clause-trace-goal
+name-escaped-returns-then-s-ne125-clause-trace known =
+    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)
+
+pub name-escaped-returns-clause-trace :
+    needs.name-escaped-returns-clause-trace-goal
+name-escaped-returns-clause-trace known =
+    rule.digits known.loop-j.invariant (grind with_elements) (grind with_elements)

@@ -23,7 +23,7 @@ from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-give
 from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Atoms use Pattern
-from Rattle.seedbed_typescript.specs.Identifier use Search, Decoding, SuffixPrefix
+from Rattle.seedbed_typescript.specs.Identifier use Search, Decoding, SuffixPrefix, EscapeDigits
 from Rattle.seedbed_typescript.specs.Quoted use HexRun, Fixed, Prefix as QuotedPrefix
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
 from native.List use get_or
@@ -106,7 +106,7 @@ name-decode = record {
 
 abbrev pub name-escaped {𝓁} : name-escaped-given {𝓁, _}
 name-escaped = record {
-  loop-j = λ now. now.i + 2 ≤ now.j × now.j ≤ length now.s.now × now.c ≤ 1114111;
+  loop-j = λ now. EscapeDigits now.s.now now.i now.braces now.j now.c;
   loop-j-measure = λ now. length now.s - now.j;
 }
 

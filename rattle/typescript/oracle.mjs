@@ -1010,6 +1010,19 @@ function generatedFixtures(test, recovery = false) {
         example('jsx-dot-' + i + '-' + j, 'const x = <' + head + '.' + id + '/>;', Number(i >= 12), '.tsx')
       }
     }
+    const letterEscapes = ['0061', '03B1', '{61}', '{000000061}', '{1D49C}', '00E1', '0030', '200C',
+      '0301', '{200D}', '0000', 'D800', '{DFFF}', '{110000}', '{10FFFF}', '{}', '{x}', '0g', '', '{61', '123']
+    for (const [i, text] of letterEscapes.entries()) {
+      for (const [j, frame] of ['const ~ = 1;', 'const a~ = 1;', 'let x = o.~;', 'let x = o.#~;'].entries()) {
+        example('escaped-name-' + i + '-' + j, frame.replace('~', '\\u' + text), Number(i >= (j === 1 ? 10 : 6)))
+      }
+    }
+    const escapeEndings = ['', ' ', 'g', '}', 'g}', 'x', '\\u0061', '\n', ' + 1;', ';', '/*c*/;', '\\u{61']
+    for (const [i, head] of ['let ', 'let v', 'a.', 'a.#', 'let x = '].entries()) {
+      for (const [j, tail] of escapeEndings.entries()) {
+        example('escape-tail-' + i + '-' + j, head + '\\u{61' + tail, Number(j !== 3))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

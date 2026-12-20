@@ -26,7 +26,7 @@ fn flag(t: &mut Issue, code: usize, offset: usize)
 }
 
 #[total]
-fn digit(b: u8) -> u8
+pub(crate) fn digit(b: u8) -> u8
     ensures value { rule.Hex b result }
     ensures { result ≤ 16 × ((result < 10) ↔ (48 ≤ b × b ≤ 57)) }
 {

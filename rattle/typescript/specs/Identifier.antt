@@ -1,6 +1,7 @@
-from RattleGenerated.Prelude use Bool, true, false, cond, ◌↔◌, List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌
+from RattleGenerated.Prelude use Bool, true, false, cond, eqb, ◌↔◌, List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌
 from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
 from Rattle.seedbed_typescript.specs.Ascii use start_char, part
+from Rattle.seedbed_typescript.specs.Quoted use HexRun, Hex, Valid
 from native.List use get_elem?, get_or
 from Prim.Native.Nat use ◌*◌
 from std.Option use some
@@ -64,3 +65,33 @@ Suffix s start jsx stop =
     SuffixPrefix s start jsx stop ×
     (stop < length s → (c : ℕ) × (w : ℕ) × Decoded s stop c w ×
         ¬ (jsx ≡ true × c ≡ 45) × Allowed c false false)
+
+abbrev pub EscapeDigits : List ℕ → ℕ → Bool → ℕ → ℕ → Type 0
+EscapeDigits s i braces j v =
+    get_or s (i + 1) 0 ≡ 117 × braces ≡ eqb (get_or s (i + 2) 0) 123 ×
+    cond braces (i + 3) (i + 2) ≤ j × j ≤ length s × (braces ≡ false → j ≤ i + 6) ×
+    v ≤ 1114111 × HexRun s (cond braces (i + 3) (i + 2)) j v
+
+abbrev pub MoreDigits : ℕ → Bool → ℕ → Type 0
+MoreDigits i braces j = (braces ≡ true) ⊎ (j < i + 6)
+
+abbrev pub EscapeEnd : List ℕ → ℕ → Bool → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+EscapeEnd s i braces j v c w code =
+    let invalid = c ≡ 0 × w ≡ 0 × code ≡ 0 in
+    (braces ≡ false →
+        (j < i + 6 → invalid) × (j ≡ i + 6 → c ≡ v × w ≡ 6 × code ≡ 0)) ×
+    (braces ≡ true →
+        (j ≡ i + 3 → invalid) ×
+        (i + 3 < j → c ≡ v ×
+          (j ≡ length s → i + w ≡ j × code ≡ 1126) ×
+          (j < length s →
+            (get_or s j 0 ≡ 125 → i + w ≡ j + 1 × code ≡ 0) ×
+            (¬ (get_or s j 0 ≡ 125) → i + w ≡ j × code ≡ 1199))))
+
+pub data Escape (s : List ℕ) (i : ℕ) : ℕ → ℕ → ℕ → Type 0 where
+    other : ¬ (get_or s (i + 1) 0 ≡ 117) → Escape s i 0 0 0
+    overflow : {braces : Bool} {j v d : ℕ} → EscapeDigits s i braces j v → MoreDigits i braces j →
+        j < length s → Hex (get_or s j 0) d → d < 16 → 1114111 < v * 16 + d → Escape s i 0 0 0
+    digits : {braces : Bool} {j v c w code : ℕ} → EscapeDigits s i braces j v →
+        (j < length s → MoreDigits i braces j → ¬ (Valid (get_or s j 0))) →
+        EscapeEnd s i braces j v c w code → Escape s i c w code

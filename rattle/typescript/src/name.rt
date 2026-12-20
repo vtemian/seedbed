@@ -60,32 +60,44 @@ fn contains(ranges: &[(u32, u32)], c: u32) -> bool
 }
 
 #[total]
-fn escaped(s: &[u8], i: usize) -> (u32, usize)
+pub(crate) fn escaped(s: &[u8], i: usize) -> (u32, usize, usize)
     requires { i < length s.now }
+    ensures trace { identifier.Escape s.now i result.0 result.1 result.2 }
     ensures { i + result.1 ≤ length s.now }
 {
     if byte_at(s, i + 1) != b'u' {
-        return (0, 0);
+        return (0, 0, 0);
     }
     let braces = byte_at(s, i + 2) == b'{';
     let mut j = i + 2 + usize::from(braces);
     let mut c = 0;
     while j < s.len() && (braces || j < i + 6) {
-        let b = s[j];
-        let digit = match b {
-            b'0'..=b'9' => b - b'0',
-            b'a'..=b'f' => b - b'a' + 10,
-            b'A'..=b'F' => b - b'A' + 10,
-            b'}' if braces => return (c, j + 1 - i),
-            _ => return (0, 0),
-        };
+        let digit = crate::literal::digit(s[j]);
+        if digit == 16 {
+            break;
+        }
         c = c * 16 + u32::from(digit);
         if c > 0x10ffff {
-            return (0, 0);
+            return (0, 0, 0);
         }
         j += 1;
     }
-    if !braces && j == i + 6 { (c, 6) } else { (0, 0) }
+    if !braces {
+        if j == i + 6 {
+            return (c, 6, 0);
+        }
+        return (0, 0, 0);
+    }
+    if j == i + 3 {
+        return (0, 0, 0);
+    }
+    if j == s.len() {
+        return (c, j - i, 1126);
+    }
+    if s[j] != b'}' {
+        return (c, j - i, 1199);
+    }
+    (c, j + 1 - i, 0)
 }
 
 #[total]
@@ -112,7 +124,7 @@ fn word(s: &[u8], start: usize, end: usize) -> usize
             i += 1;
             continue;
         }
-        let (c, width) = escaped(s, i);
+        let (c, width, _) = escaped(s, i);
         if width == 0 {
             return IDENTIFIER;
         }
@@ -133,15 +145,22 @@ pub(crate) fn name(s: &[u8], start: usize) -> Token
     let first = start + usize::from(private);
     let mut i = first;
     let mut escape = false;
+    let mut code = 0;
+    let mut offset = 0;
     while i < s.len() {
-        let (c, width) = if s[i] == b'\\' {
+        let (c, width, problem) = if s[i] == b'\\' {
             escape = true;
             escaped(s, i)
         } else {
-            decode(s, i)
+            let (c, width) = decode(s, i);
+            (c, width, 0)
         };
         if width == 0 || !allowed(c, i == first) {
             break;
+        }
+        if code == 0 && problem != 0 {
+            code = problem;
+            offset = i + width;
         }
         i = scan_part(s, i + width);
         if i < s.len() && s[i] < 128 && s[i] != b'\\' {
@@ -154,12 +173,14 @@ pub(crate) fn name(s: &[u8], start: usize) -> Token
     }
     let kind = if private {
         PRIVATE_IDENTIFIER
+    } else if code != 0 {
+        IDENTIFIER
     } else if escape {
         word(s, first, i)
     } else {
         keyword(&s[start..i])
     };
-    Token::new(kind, start, i)
+    Token::bad(kind, start, i, code, offset)
 }
 
 #[cfg(test)]
