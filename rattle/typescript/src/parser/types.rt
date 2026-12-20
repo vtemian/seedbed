@@ -798,17 +798,31 @@ fn parse_tuple_type(p: &mut Parser) -> Step
 }
 
 #[total]
-fn mapped(p: &mut Parser) -> bool
-    ensures form { p.new ≡ p.old }
-    ensures frame { grammar.Frame p.old p.new }
-    ensures depth { p.new.depth ≡ p.old.depth }
+fn mapped(p: &Parser) -> bool
+    ensures prediction { predict.Mapped p.now result }
 {
-    let i = match p.nth(1) {
-        PLUS | MINUS => 3,
-        READONLY_KW => 2,
-        _ => 1,
-    };
-    p.nth(i) == OPEN_BRACKET && is_name(p.nth(i + 1)) && p.nth(i + 2) == IN_KW
+    let first = significant(p.source, p.token.end).0;
+    if matches!(first.kind, PLUS | MINUS) {
+        return significant(p.source, first.end).0.kind == READONLY_KW;
+    }
+    if first.kind == READONLY_KW {
+        return mapped_key(p, significant(p.source, first.end).0);
+    }
+    mapped_key(p, first)
+}
+
+#[total]
+fn mapped_key(p: &Parser, bracket: Token) -> bool
+    ensures prediction { predict.MappedKey p.now bracket result }
+{
+    if bracket.kind != OPEN_BRACKET {
+        return false;
+    }
+    let name = significant(p.source, bracket.end).0;
+    if !context_name(p, name.kind) {
+        return false;
+    }
+    significant(p.source, name.end).0.kind == IN_KW
 }
 
 #[total]
@@ -825,7 +839,7 @@ fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
     }
     p.expect(OPEN_BRACKET)?;
     let param = p.mark();
-    p.ident()?;
+    identifier_name(p)?;
     p.expect(IN_KW)?;
     parse_type(p)?;
     p.finish(param, TYPE_PARAMETER);

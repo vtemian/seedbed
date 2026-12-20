@@ -95,6 +95,8 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
+The last full verified run below is at `eade917d`.
+
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
 | Fixtures and generated cases | 4,675 | 3,966 | 8,641/8,641 | 8,641/8,641 |
@@ -286,6 +288,9 @@ Another 198 cases put modifiers before property and index signatures,
 methods, accessors and the name `new`. They compare the effects of
 a second static, a line break and an intervening decorator.
 The binary at `f9b05d8c` disagreed on 54.
+The 204 mapped-type cases vary signs, readonly, intervening comments,
+name classes, remapping, optional markers, extra members and malformed
+headers. The binary at `eade917d` disagreed on 69.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -421,6 +426,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Signature modifiers](specs/Prediction.antt) | Each step skips a modifier during function type lookahead and emits its token during type member parsing. Both modes stop when no modifier follows or before a second static. Neither consumes decorators |
 | [Type member lookahead](specs/Prediction.antt) | A parenthesis, opening angle or accessor keyword can start a member directly. Otherwise a finite scan skips modifiers and permits a bracket or checks the token after a literal property name. If the modifiers themselves supply the name, the final scanned token is the follower. The rule tests the newline before that follower for semicolon insertion. Invalid starts require 1131 subject to lexical error priority. |
 | [Type members](proofs/Signatures.antt) | A leading parenthesis or angle starts a call signature. A leading `new` requires the same lookahead to start a construct signature. Other members scan modifiers first. The index and accessor tests distinguish index signatures, accessors and ordinary keys. A method can have a question mark after the name. A property requires an annotation step, initializer step and separator. The proof follows computed keys and initializers into expression parsing and accessor bodies into block parsing. Parameter and annotation children still have partial contracts |
+| [Mapped type prediction](specs/Prediction.antt) | A leading sign selects a mapped type exactly when the next token is readonly. With no sign the parser skips an optional readonly and requires an opening bracket, a contextual identifier and the keyword `in`. The proof uses a single sequence of significant scans. The parameter itself uses IdentifierName so a signed form can contain reserved or private names |
 | [Type bodies](specs/Methods.antt) | An opening brace starts a finite list of type members. Only EOF and a closing brace end the list, and a closing brace is required there. The proof carries the recursive obligations for each member through the loop, a member failure, the progress guard and the final expectation. A nonadvancing successful member gives 1128 subject to lexical error priority |
 | [Type signatures](specs/Methods.antt) | Call, construct, method and accessor signatures parse type parameters in the enclosing context. Parameter defaults and accessor blocks clear the async and generator flags. Return annotations restore the enclosing context. A stray arrow before a return annotation gives 1005 for calls, constructors and methods even after a newline. An accessor block requires a recursive block derivation through failure or success. All other endings require a member separator or semicolon insertion. Parameter and type children still have partial contracts |
 | [Types](specs/Types.antt) | Successful type expressions, operands, tuple items, references, mapped types and signature members produce roots in the specified categories with their input marks. Entry to `parse_type` clears the async and generator flags for the child and restores them on both outcomes. The nonconditional mode excludes conditional roots. The proofs also cover absent annotations and type parameters and invalid type members starting with a colon or question mark |
@@ -529,6 +535,7 @@ and accessor blocks broke six proofs. Skipping a modifier in emission
 mode broke the signature modifier loop invariant. Choosing a call
 signature for a construct signature failed on kind 180 versus 181.
 Expecting a closing bracket after the member list broke its final step.
+Allowing reserved words in the unsigned mapped lookahead broke its proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs

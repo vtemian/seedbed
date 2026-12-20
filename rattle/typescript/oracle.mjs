@@ -522,6 +522,19 @@ function generatedFixtures(test) {
         }
       }
     }
+    for (const [i, mod] of ['', 'readonly ', '+readonly ', '- /*x*/ readonly ', '+foo ', '-'].entries()) {
+      for (const [j, key] of ['K', 'keyof', 'yield', 'await', 'this', 'true', 'false', 'class', 'if', 'default', 'new', '123', '#k'].entries()) {
+        const bad = i < 2 ? j >= 7 && j <= 10 : i >= 4 || j === 11
+        for (const [k, gap] of [' ', '/*\n*/'].entries()) {
+          const field = mod + '[' + key + gap + 'in T]: U;'
+          example('mapped-key-' + i + '-' + j + '-' + k, 'type A = { ' + field + ' }', Number(bad))
+        }
+      }
+      for (const [j, body] of ['x: T;', '[k: T]: U;', '[k in T as K]?: U;', '[k in T]-?: U;', '[k in T]+: U;', '[k in T]: U,', '[', '[k in T]; [x: string]: U;'].entries()) {
+        const bad = i >= 4 || j >= 4 && j <= 6 || (i >= 2 && j < 2)
+        example('mapped-form-' + i + '-' + j, 'type A = { ' + mod + body + ' }', Number(bad))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
