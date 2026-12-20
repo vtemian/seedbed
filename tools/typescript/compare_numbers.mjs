@@ -1,26 +1,17 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { compareProbeRows } from './compare_scan.mjs'
-import { scanNumber } from './number.mjs'
+import { numberError, numericDiagnostics, scanNumber } from './number.mjs'
 import { numberCases } from './number_cases.mjs'
 import { parse, ts } from './oracle.mjs'
 import { parseBytes, sourceView } from './source.mjs'
-
-const errors = {
-  1121: 'legacyOctal', 1124: 'digitExpected', 1125: 'hexDigitExpected',
-  1126: 'unexpectedEndOfText', 1177: 'binaryDigitExpected', 1178: 'octalDigitExpected',
-  1199: 'unterminatedUnicodeEscape', 1351: 'identifierAfterNumber', 1352: 'bigintExponent',
-  1353: 'bigintFraction', 1489: 'leadingZero', 6188: 'numericSeparator',
-  6189: 'consecutiveNumericSeparators',
-}
 
 function expected(file, pos) {
   const token = scanNumber(file, pos)
   assert.equal(token.start, pos)
   if (token.errors.length) {
     const [code, at] = token.errors[0]
-    assert.ok(errors[code], 'Unexpected TS' + code + ' in ' + file.text)
-    const error = errors[code] + ':' + at
+    const error = numberError(code, at)
     return [error, error]
   }
   const { kind, raw, stop, flags } = token
@@ -58,7 +49,7 @@ for (const raw of numberCases()) {
 }
 const count = rows.length
 const observed = new Set(rows.map(row => row.expected.split(':')[0]))
-for (const kind of Object.values(errors)) assert.ok(observed.has(kind), 'Missing diagnostic ' + kind)
+for (const kind of Object.values(numericDiagnostics)) assert.ok(observed.has(kind), 'Missing diagnostic ' + kind)
 for (const text of ['', '.', '..0', '._1', 'e2', '_1', '-1', '+1', ' 0', '０']) {
   add(text, 0, ['none', 'none'])
 }

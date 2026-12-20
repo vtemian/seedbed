@@ -98,12 +98,42 @@ def namesQuery (fields : List String) : IO String := do
     readerField wordField (keyword src pos),
     readerField wordField (contextualWord src pos)]
 
-private def numberField (n : NumericLiteral) : String :=
-  let sign := match n.exponent with
+private def digitField (run : DigitRun) : String := s!"{run.stop}:{run.separated.toNat}"
+
+def digitsQuery (fields : List String) : IO String := do
+  let (pos, src) ← positionAndBytes fields
+  let radices : List Radix := [.binary, .octal, .decimal, .hex]
+  return String.intercalate "\t" (radices.map fun radix =>
+    readerField digitField (digits src pos radix))
+
+def prefixedQuery (fields : List String) : IO String := do
+  let (pos, src) ← positionAndBytes fields
+  return String.intercalate "\t" [
+    readerField digitField (binaryInteger src pos),
+    readerField digitField (octalInteger src pos),
+    readerField digitField (hexInteger src pos)]
+
+private def signField : ExponentSign → String
+  | .unsigned => "unsigned"
+  | .plus => "plus"
+  | .minus => "minus"
+
+private def exponentField (e : Exponent) : String :=
+  s!"{e.stop}:{e.separated.toNat}:{signField e.sign}"
+
+def decimalQuery (fields : List String) : IO String := do
+  let (pos, src) ← positionAndBytes fields
+  let legacy := match legacyInteger src pos with
     | none => "none"
-    | some .unsigned => "unsigned"
-    | some .plus => "plus"
-    | some .minus => "minus"
+    | some run => s!"{run.stop}:{run.octal.toNat}"
+  return String.intercalate "\t" [
+    readerField digitField (decimalInteger src pos),
+    readerField digitField (fraction src pos),
+    readerField exponentField (exponent src pos),
+    legacy]
+
+private def numberField (n : NumericLiteral) : String :=
+  let sign := (n.exponent.map signField).getD "none"
   s!"{n.stop}:{n.radix.base}:{n.separated.toNat}:{n.fraction.toNat}:{sign}:{n.bigint.toNat}"
 
 def numbersQuery (fields : List String) : IO String := do
@@ -126,7 +156,11 @@ def main (args : List String) : IO Unit := do
     | ["utf8"] => pure utf8Query
     | ["unit"] => pure unitQuery
     | ["names"] => pure namesQuery
+    | ["digits"] => pure digitsQuery
+    | ["prefixed"] => pure prefixedQuery
+    | ["decimal"] => pure decimalQuery
     | ["numbers"] => pure numbersQuery
-    | _ => throw (IO.userError "Expected line, scan, utf8, unit, names or numbers")
+    | _ => throw (IO.userError
+        "Expected line, scan, utf8, unit, names, digits, prefixed, decimal or numbers")
   for line in ← (← IO.getStdin).lines do
     IO.println (← query (line.splitOn " "))

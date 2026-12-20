@@ -112,6 +112,9 @@ ts-words: ts-lexical ts-scan-driver
 	node tools/typescript/compare_words.mjs
 
 ts-numbers: ts-lexical
+	node tools/typescript/compare_digits.mjs
+	node tools/typescript/compare_prefixed.mjs
+	node tools/typescript/compare_decimal.mjs
 	node tools/typescript/compare_numbers.mjs
 
 ts-unicode: ts-lexical ts-scan-driver
