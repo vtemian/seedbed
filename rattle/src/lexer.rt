@@ -280,7 +280,13 @@ fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
     }
 }
 
-fn operator(first: u8, second: u8, third: u8) -> Option<(TokenKind, usize)> {
+#[total]
+fn operator(first: u8, second: u8, third: u8) -> Option<(TokenKind, usize)>
+    ensures { result ≡ specs.symbol first second third }
+    ensures size {
+        (p : types.token-TokenKind × ℕ) → result ≡ Some p → 1 ≤ p.1 × p.1 ≤ 3
+    }
+{
     match first {
         b',' => Some((TokenKind::Comma, 1)),
         b';' => Some((TokenKind::Semi, 1)),
@@ -317,7 +323,11 @@ fn operator(first: u8, second: u8, third: u8) -> Option<(TokenKind, usize)> {
     }
 }
 
-fn with_equal(next: u8, plain: TokenKind, equal: TokenKind, width: usize) -> (TokenKind, usize) {
+#[total]
+fn with_equal(next: u8, plain: TokenKind, equal: TokenKind, width: usize) -> (TokenKind, usize)
+    requires { width ≤ 2 }
+    ensures { result ≡ cond (eqb next 61) (equal, width + 1) (plain, width) }
+{
     if next == b'=' {
         (equal, width + 1)
     } else {
@@ -325,7 +335,10 @@ fn with_equal(next: u8, plain: TokenKind, equal: TokenKind, width: usize) -> (To
     }
 }
 
-fn dot(second: u8, third: u8) -> (TokenKind, usize) {
+#[total]
+fn dot(second: u8, third: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 46 second third }
+{
     if second == b'.' && third == b'.' {
         (TokenKind::Ellipsis, 3)
     } else {
@@ -333,7 +346,10 @@ fn dot(second: u8, third: u8) -> (TokenKind, usize) {
     }
 }
 
-fn minus(second: u8) -> (TokenKind, usize) {
+#[total]
+fn minus(second: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 45 second 0 }
+{
     if second == b'>' {
         (TokenKind::Rarrow, 2)
     } else {
@@ -341,7 +357,10 @@ fn minus(second: u8) -> (TokenKind, usize) {
     }
 }
 
-fn star(second: u8, third: u8) -> (TokenKind, usize) {
+#[total]
+fn star(second: u8, third: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 42 second third }
+{
     if second == b'*' {
         with_equal(third, TokenKind::DoubleStar, TokenKind::DoubleStarEqual, 2)
     } else {
@@ -349,7 +368,10 @@ fn star(second: u8, third: u8) -> (TokenKind, usize) {
     }
 }
 
-fn slash(second: u8, third: u8) -> (TokenKind, usize) {
+#[total]
+fn slash(second: u8, third: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 47 second third }
+{
     if second == b'/' {
         with_equal(
             third,
@@ -362,7 +384,10 @@ fn slash(second: u8, third: u8) -> (TokenKind, usize) {
     }
 }
 
-fn less(second: u8, third: u8) -> (TokenKind, usize) {
+#[total]
+fn less(second: u8, third: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 60 second third }
+{
     if second == b'<' {
         with_equal(third, TokenKind::LeftShift, TokenKind::LeftShiftEqual, 2)
     } else {
@@ -370,7 +395,10 @@ fn less(second: u8, third: u8) -> (TokenKind, usize) {
     }
 }
 
-fn greater(second: u8, third: u8) -> (TokenKind, usize) {
+#[total]
+fn greater(second: u8, third: u8) -> (TokenKind, usize)
+    ensures { Some result ≡ specs.symbol 62 second third }
+{
     if second == b'>' {
         with_equal(third, TokenKind::RightShift, TokenKind::RightShiftEqual, 2)
     } else {
@@ -379,7 +407,21 @@ fn greater(second: u8, third: u8) -> (TokenKind, usize) {
 }
 
 #[inline]
-fn open(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError> {
+fn open(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { 18446744073709551616 ≤ state.old.pos + 1 }
+    ensures effect { result ≡ Ok tt → state.new ≡ specs.opened state.old kind closing }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures position { result ≡ Ok tt → state.new.pos ≡ state.old.pos + 1 }
+    ensures nesting {
+        (state.old.depth < 200 → (result ≡ Ok tt) × (state.new.depth ≡ state.old.depth + 1) ×
+            (state.old.depth ≤ length state.old.brackets → specs.Closes state.new closing)) ×
+        (200 ≤ state.old.depth → (result ≡ Err (types.TooManyNestedBrackets state.old.pos)) ×
+            (state.new ≡ state.old))
+    }
+{
     if state.depth >= MAX_BRACKETS {
         return Err(LexError::TooManyNestedBrackets { offset: state.pos });
     }
@@ -394,7 +436,10 @@ fn open(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError>
     Ok(())
 }
 
-fn closes_last_open(state: &Lexer, closing: u8) -> bool {
+#[total]
+fn closes_last_open(state: &Lexer, closing: u8) -> bool
+    ensures { (result ≡ true) ↔ specs.Closes state.now closing }
+{
     let depth = state.depth;
     if depth == 0 || depth > state.brackets.len() {
         return false;
@@ -403,7 +448,21 @@ fn closes_last_open(state: &Lexer, closing: u8) -> bool {
 }
 
 #[inline]
-fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError> {
+fn close(state: &mut Lexer, kind: TokenKind, closing: u8) -> Result<(), LexError>
+    total_if { ⊤ }
+    panics_only_if { 18446744073709551616 ≤ state.old.pos + 1 }
+    ensures effect { result ≡ Ok tt → state.new ≡ specs.closed state.old kind }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures position { result ≡ Ok tt → state.new.pos ≡ state.old.pos + 1 }
+    ensures nesting {
+        (specs.Closes state.old closing →
+            (result ≡ Ok tt) × (state.new.depth + 1 ≡ state.old.depth)) ×
+        (¬ specs.Closes state.old closing →
+            (result ≡ Err (types.UnmatchedBracket state.old.pos)) × (state.new ≡ state.old))
+    }
+{
     if !closes_last_open(state, closing) {
         return Err(LexError::UnmatchedBracket { offset: state.pos });
     }

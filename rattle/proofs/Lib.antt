@@ -9,6 +9,7 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
 from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.crate.needs use
+    lexer-open-returns-clause-nesting-goal,
     lexer-string-scan_prefix-loop-pos-init-goal, lexer-string-scan_prefix-loop-pos-preserved-goal,
     lexer-keywords-keyword-returns-then-not-matches-clause-classification-goal,
     lexer-keywords-keyword-returns-clause-classification-goal,
@@ -47,7 +48,7 @@ from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_ma
 from Rattle.seedbed_python.specs.Memo use initial_valid, write_preserves
 from Rattle.seedbed_python.specs.ParserInput use completed_end, completed_ready, start, kept, skipped, loopIdx
 from RattleGenerated.Prelude use inl, inr, Ok, Err
-from native.List use get_elem?-eq-none, take_of_length-le
+from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or-set_same, take_of_length-le
 from std.List use append-nil, append_assoc
 from std.Path use subst
 
@@ -143,6 +144,16 @@ check-scan_digits-loop-pos-init known = grind
 pub check-scan_digits-loop-pos-preserved {𝓁} : check-scan_digits-loop-pos-preserved-goal {𝓁}
 unfolding count
 check-scan_digits-loop-pos-preserved known = grind
+
+pub lexer-open-returns-clause-nesting {𝓁} : lexer-open-returns-clause-nesting-goal {𝓁}
+lexer-open-returns-clause-nesting known =
+    let old = known.args.state.old in
+    let new = known.args.state.new in
+    elim known.if-depth-len.branch [
+      | inl way ↦ grind (with_elements, get_elem?-eq-get_or new.brackets 0,
+          get_or-set_same old.brackets old.depth known.args.closing 0 (grind))
+      | inr way ↦ grind with_elements
+    ]
 
 pub lexer-string-scan_prefix-loop-pos-init {𝓁} : lexer-string-scan_prefix-loop-pos-init-goal {𝓁}
 unfolding mask

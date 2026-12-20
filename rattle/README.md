@@ -304,6 +304,14 @@ and success ends just after the matching one or three closing quotes.
 byte literals and uses the canonical UTF-8 decoder in text literals.
 A final backslash reports the opening quote.
 
+`operator` agrees with a longest-first search of the 38 spellings in
+`specs/Operators.antt`. A test checks the table against `Spec.Lexical.OP`
+after excluding brackets, colons and exclamation marks, which have
+separate handlers. The bracket contracts specify the exact token and
+state after a push or pop. A mismatch or an opening bracket at the
+depth limit leaves the state unchanged. A successful operation needs
+room for the next byte offset.
+
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
 ASCII digits and requires a nonzero digit. A number made of digits and

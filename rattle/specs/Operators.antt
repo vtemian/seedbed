@@ -1,0 +1,67 @@
+from Rattle.seedbed_python.types use
+    token-TokenKind as TokenKind, lexer-Lexer as Lexer,
+    DoubleStarEqual, DoubleSlashEqual, LeftShiftEqual, RightShiftEqual, Ellipsis, PlusEqual,
+    MinEqual, StarEqual, SlashEqual, PercentEqual, AmperEqual, VbarEqual, CircumflexEqual,
+    AtEqual, LeftShift, RightShift, LessEqual, GreaterEqual, EqEqual, Rarrow, DoubleStar,
+    DoubleSlash, Amper, Vbar, Circumflex, Tilde, Less, Greater, Comma, Semi, Equal, Plus, Minus,
+    Star, Slash, Percent, Dot, At
+from Rattle.seedbed_python.specs.Keywords use codes
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, cond, eqb, false, length, ltb, true, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌
+from std.List use [], ◌++◌, ◌∷◌
+from native.List use get_elem?, set
+
+abbrev pub symbols : List (List ℕ × TokenKind)
+symbols = [
+    (codes "**=", DoubleStarEqual), (codes "//=", DoubleSlashEqual), (codes "<<=", LeftShiftEqual),
+    (codes ">>=", RightShiftEqual), (codes "...", Ellipsis),
+    (codes "+=", PlusEqual), (codes "-=", MinEqual), (codes "*=", StarEqual),
+    (codes "/=", SlashEqual), (codes "%=", PercentEqual), (codes "&=", AmperEqual),
+    (codes "|=", VbarEqual), (codes "^=", CircumflexEqual), (codes "@=", AtEqual),
+    (codes "<<", LeftShift), (codes ">>", RightShift), (codes "<=", LessEqual),
+    (codes ">=", GreaterEqual), (codes "==", EqEqual), (codes "->", Rarrow),
+    (codes "**", DoubleStar), (codes "//", DoubleSlash),
+    (codes "&", Amper), (codes "|", Vbar), (codes "^", Circumflex),
+    (codes "~", Tilde), (codes "<", Less), (codes ">", Greater),
+    (codes ",", Comma), (codes ";", Semi), (codes "=", Equal),
+    (codes "+", Plus), (codes "-", Minus), (codes "*", Star),
+    (codes "/", Slash), (codes "%", Percent), (codes ".", Dot),
+    (codes "@", At)
+]
+
+abbrev begins : List ℕ → List ℕ → Bool
+begins [] _ = true
+begins (_ ∷ _) [] = false
+begins (a ∷ rest) (b ∷ xs) = eqb a b && begins rest xs
+
+abbrev lookup : List (List ℕ × TokenKind) → List ℕ → Option (TokenKind × ℕ)
+lookup [] _ = None
+lookup ((word, tag) ∷ rest) xs =
+    cond (begins word xs) (Some (tag, length word)) (lookup rest xs)
+
+abbrev pub symbol : ℕ → ℕ → ℕ → Option (TokenKind × ℕ)
+symbol first second third = lookup symbols [ first, second, third ]
+
+abbrev pub Closes : Lexer → ℕ → Type 0
+Closes state closing = 0 < state.depth ×
+    (get_elem? state.brackets (state.depth - 1) ≡ Some closing)
+
+abbrev emit : Lexer → TokenKind → Lexer
+emit old kind = record old {
+    pos = old.pos + 1; line_has_token = true;
+    tokens = old.tokens ++ [
+        record { kind = kind; range = record { start = old.pos; end = old.pos + 1 } }
+    ]
+}
+
+abbrev pub opened : Lexer → TokenKind → ℕ → Lexer
+opened old kind closing =
+    let xs = old.brackets in
+    let pushed = cond (ltb old.depth (length xs)) (set xs old.depth closing) (xs ++ [ closing ]) in
+    let next = emit old kind in
+    record next { depth = old.depth + 1; brackets = pushed }
+
+abbrev pub closed : Lexer → TokenKind → Lexer
+closed old kind =
+    let next = emit old kind in
+    record next { depth = old.depth - 1 }

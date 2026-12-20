@@ -18,3 +18,20 @@ class KeywordTables(unittest.TestCase):
         table = ", ".join(f'(codes "{word}", {kind})' for word, kind in words)
         self.assertEqual(re.sub(r"\s+", "", entries), f"[{expected}]".replace(" ", ""))
         self.assertEqual(" ".join(native.split()), f"[ {table} ]")
+
+
+class OperatorTables(unittest.TestCase):
+    def test_plain_symbols_in_longest_first_order(self):
+        lean = (ROOT / "lean/Spec/Lexical/Operators.lean").read_text()
+        antt = (ROOT / "rattle/specs/Operators.antt").read_text()
+        spellings = lean.split("def OP_outside_fields", 1)[0]
+        rows = re.findall(r'\("([^"]+)", \.([A-Za-z]+)\)', spellings)
+        special = {s for s, _ in rows if s[0] in "()[]{}:!"}
+        self.assertEqual(special, set("()[]{}:!") | {":=", "!="})
+        symbols = [(s, k) for s, k in rows if s not in special]
+        self.assertEqual(len(symbols), 38)
+        self.assertEqual(len({s for s, _ in symbols}), len(symbols))
+        symbols.sort(key=lambda pair: -len(pair[0]))
+        expected = ", ".join(f'(codes "{s}", {k})' for s, k in symbols)
+        native = antt.split("symbols = ", 1)[1].split("abbrev begins", 1)[0]
+        self.assertEqual(" ".join(native.split()), f"[ {expected} ]")
