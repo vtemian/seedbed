@@ -11,10 +11,12 @@ from Rattle.core.specs.Sequences.Search use HasAny
 from Rattle.core.specs.Sequences.Slice use between
 from Rattle.core.specs.Text.Str use IsAscii
 from Rattle.core.specs.Traits.Cmp use is_eq, nat_cmp
-from Rattle.seedbed_python.types use parser-Parser as Parser
+from Rattle.seedbed_python.types use parser-Parser as Parser, token-Token as Token
+from Rattle.seedbed_python.specs.Memo use Valid, empty_row, no_panic, row
+from Rattle.seedbed_python.specs.ParserInput use Started, started_valid
 from native.List use
     get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, get_or-drop, get_or-take, length,
-    lengths
+    lengths, length-replicate
 from std.Bool use Bool, true
 from std.List use List, IsPrefix, [], ◌∷◌
 from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
@@ -37,11 +39,35 @@ retained_prefix (x ∷ xs) (y ∷ ys) h =
 abbrev pub Preserves : Parser → Parser → Type 0
 Preserves old new =
     (new.tokens ≡ old.tokens) ×
+    (length new.memo.rows ≡ length old.memo.rows) ×
+    (Valid old.memo → Valid new.memo) ×
     Retained old.arena.nodes new.arena.nodes ×
     Retained old.arena.lists new.arena.lists ×
     Retained old.arena.cmp_operators new.arena.cmp_operators ×
     Retained old.arena.optional_lists new.arena.optional_lists ×
     Retained old.arena.identifiers new.arena.identifiers
+
+abbrev pub Grow : Parser → Parser → Type 0
+Grow old new =
+    (length new.memo.rows ≡ length old.memo.rows) ×
+    IsPrefix old.arena.nodes new.arena.nodes ×
+    IsPrefix old.arena.lists new.arena.lists ×
+    IsPrefix old.arena.cmp_operators new.arena.cmp_operators ×
+    IsPrefix old.arena.optional_lists new.arena.optional_lists ×
+    IsPrefix old.arena.identifiers new.arena.identifiers
+
+pub grows : (old new : Parser) → Preserves old new → Grow old new
+grows old new h =
+    (h.1, retained_prefix _ _ h.3, retained_prefix _ _ h.4, retained_prefix _ _ h.5,
+     retained_prefix _ _ h.6, retained_prefix _ _ h.7)
+
+pub memo_after_start : (xs : List Token) (old new : Parser) → Started xs old → Preserves old new →
+    (length new.memo.rows ≡ length new.tokens) × Valid new.memo ×
+    ((p : ℕ) → ¬ ((length new.memo.extra < (row new.memo p).extra) ⊎ (4294967295 < length new.memo.extra)))
+memo_after_start xs old new started h =
+    let valid = h.2 (started_valid xs old started) in
+    (grind only (started.2.0, length-replicate (length old.tokens) empty_row, h.0, h.1),
+     valid, λ p. no_panic new.memo p valid)
 
 abbrev pub ValidBlock : List ℕ → Type 0
 ValidBlock bytes = (length bytes ≡ 32) × IsAscii bytes × ¬ (HasAny (λ b. is_eq (nat_cmp b 0)) bytes)
