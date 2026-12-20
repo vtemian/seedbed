@@ -25,23 +25,23 @@ Missing object k p e =
     (t.start < t.offset → e ≡ record { code = code; offset = t.start }) ×
     (¬ (t.start < t.offset) → e ≡ issue t code)
 
-pub data Method (m : Mark) (k : ℕ) (async gen object : Bool) (a : Parser) : Parser → Step → Type 0 where
+pub data Method (m : Mark) (k : ℕ) (async gen object exported : Bool) (a : Parser) : Parser → Step → Type 0 where
     generic-error : {b : Parser} {e : Diagnostic} → Generics a b (Err e) →
-        Method m k async gen object a b (Err e)
+        Method m k async gen object exported a b (Err e)
     parameter-error : {q b : Parser} {e : Diagnostic} → Generics a q (Ok tt) →
-        Parameters false (context async gen q) b (Err e) → Method m k async gen object a b (Err e)
-    return-error : {b : Parser} {e : Diagnostic} → Header async gen a b (Err e) →
-        Method m k async gen object a b (Err e)
-    block-error : {x b : Parser} {e : Diagnostic} → Header async gen a x (Ok tt) →
+        Parameters false (context async gen q) b (Err e) → Method m k async gen object exported a b (Err e)
+    return-error : {b : Parser} {e : Diagnostic} → Header async gen exported a b (Err e) →
+        Method m k async gen object exported a b (Err e)
+    block-error : {x b : Parser} {e : Diagnostic} → Header async gen exported a x (Ok tt) →
         x.token.kind ≡ 19 → Derive block (context async gen x) b (Err e) →
-        Method m k async gen object a b (Err e)
-    missing : {x b : Parser} {e : Diagnostic} → Header async gen a x (Ok tt) →
+        Method m k async gen object exported a b (Err e)
+    missing : {x b : Parser} {e : Diagnostic} → Header async gen exported a x (Ok tt) →
         ¬ (x.token.kind ≡ 19) → ¬ (End k x) → b ≡ x × Missing object k x e →
-        Method m k async gen object a b (Err e)
-    complete : {x y b : Parser} → Header async gen a x (Ok tt) →
+        Method m k async gen object exported a b (Err e)
+    complete : {x y b : Parser} → Header async gen exported a x (Ok tt) →
         (x.token.kind ≡ 19 → Derive block (context async gen x) y (Ok tt)) →
         (¬ (x.token.kind ≡ 19) → End k x × Semicolon x y (Ok tt)) →
-        b ≡ close m k (restore a y) → Method m k async gen object a b (Ok tt)
+        b ≡ close m k (restore a y) → Method m k async gen object exported a b (Ok tt)
 
 abbrev pub FunctionStart : Parser → Bool → Parser → Type 0
 FunctionStart a gen p =
@@ -59,15 +59,15 @@ FunctionName expr defaulted p q =
     (Bindable p.token.kind → Emit 80 p q) ×
     (¬ (Bindable p.token.kind) → ((expr ≡ true) ⊎ (defaulted ≡ true)) × q ≡ p)
 
-pub data Function (m : Mark) (expr async defaulted : Bool) (a : Parser) : Parser → Step → Type 0 where
+pub data Function (m : Mark) (expr async defaulted exported : Bool) (a : Parser) : Parser → Step → Type 0 where
     missing-keyword : {b : Parser} {e : Diagnostic} → Expect 100 a b (Err e) →
-        Function m expr async defaulted a b (Err e)
+        Function m expr async defaulted exported a b (Err e)
     invalid-name : {gen : Bool} {p b : Parser} {e : Diagnostic} →
         FunctionStart a gen p → expr ≡ false → defaulted ≡ false → NameError p b e →
-        Function m expr async defaulted a b (Err e)
+        Function m expr async defaulted exported a b (Err e)
     function : {gen : Bool} {p q b : Parser} {r : Step} →
         FunctionStart a gen p → FunctionName expr defaulted p q →
-        Method m (cond expr 219 263) async gen false q b r → Function m expr async defaulted a b r
+        Method m (cond expr 219 263) async gen false exported q b r → Function m expr async defaulted exported a b r
 
 abbrev pub Prefix : Parser → Bool → ℕ → Parser → Type 0
 Prefix a async kind x =
@@ -102,12 +102,12 @@ pub data Property (a : Parser) : Parser → Step → Type 0 where
         Prefix a async k p → ¬ (k ≡ 175) → PropertyName p b (Err e) → Property a b (Err e)
     accessor : {p q x b : Parser} {async : Bool} {k : ℕ} {r : Step} →
         Prefix a async k p → ¬ (k ≡ 175) → PropertyName p q (Ok tt) →
-        Method (mark a) k false false true q x r → Exit a x b r → Property a b r
+        Method (mark a) k false false true false q x r → Exit a x b r → Property a b r
     name-error : {p b : Parser} {async gen : Bool} {e : Diagnostic} →
         Ordinary a async gen p → PropertyName p b (Err e) → Property a b (Err e)
     method : {p x b : Parser} {async gen short : Bool} {r : Step} →
         Key a async gen short p → Signature gen p →
-        Method (mark a) 175 async gen true p x r → Exit a x b r → Property a b r
+        Method (mark a) 175 async gen true false p x r → Exit a x b r → Property a b r
     shorthand : {p x b : Parser} {r : Step} →
         Field a true p → ¬ (p.token.kind ≡ 59) →
         (p.token.kind ≡ 64 → (q : Parser) × Take 64 p q × assign.Derive assign.assignment q x r) →

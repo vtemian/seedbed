@@ -66,13 +66,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
             p.finish(mark, VARIABLE_STATEMENT);
             Ok(())
         }
-        FUNCTION_KW => {
-            let outer = p.in_async;
-            p.in_async = outer || exported;
-            parse_function(p, mark, false, asynchronous, defaulted)?;
-            p.in_async = outer;
-            Ok(())
-        }
+        FUNCTION_KW => parse_function(p, mark, false, asynchronous, defaulted, exported),
         CLASS_KW => parse_class(p, mark, false),
         INTERFACE_KW | TYPE_KW => type_declaration(p, mark),
         ENUM_KW => enumeration(p, mark),
@@ -558,8 +552,8 @@ pub(super) fn parse_parameters(p: &mut Parser, bracket: bool) -> Step
 }
 
 #[total]
-pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool, asynchronous: bool, defaulted: bool) -> Step
-    ensures derivation { method.Function mark expression asynchronous defaulted p.old p.new result }
+pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool, asynchronous: bool, defaulted: bool, exported: bool) -> Step
+    ensures derivation { method.Function mark expression asynchronous defaulted exported p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (cond expression 219 263) p.new }
@@ -588,6 +582,7 @@ pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool, async
         asynchronous,
         generator,
         false,
+        exported,
     )
 }
 
@@ -607,8 +602,8 @@ fn missing_body(p: &Parser, kind: usize, object: bool) -> Diagnostic
 }
 
 #[total]
-pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize, asynchronous: bool, generator: bool, object: bool) -> Step
-    ensures derivation { method.Method mark kind asynchronous generator object p.old p.new result }
+pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize, asynchronous: bool, generator: bool, object: bool, exported: bool) -> Step
+    ensures derivation { method.Method mark kind asynchronous generator object exported p.old p.new result }
     ensures context { result ≡ Ok tt → p.new.in_async ≡ p.old.in_async × p.new.generator ≡ p.old.generator }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -620,7 +615,7 @@ pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize, asynchronous
     p.in_async = asynchronous;
     p.generator = generator;
     parse_parameters(p, false)?;
-    p.in_async = outer.0;
+    p.in_async = outer.0 || exported;
     p.generator = outer.1;
     parse_return_annotation(p)?;
     if p.at(OPEN_BRACE) {
@@ -730,7 +725,7 @@ fn class_member(p: &mut Parser) -> Step
     let method = method_kind(p, METHOD_DECLARATION);
     if method != METHOD_DECLARATION {
         parse_property_name(p)?;
-        return parse_method(p, mark, method, false, false, false);
+        return parse_method(p, mark, method, false, false, false, false);
     }
     let generator = p.take(ASTERISK);
     let kind = if !generator && p.at(CONSTRUCTOR_KW) && p.nth(1) == OPEN_PAREN {
@@ -742,7 +737,7 @@ fn class_member(p: &mut Parser) -> Step
         METHOD_DECLARATION
     };
     if generator || p.at(OPEN_PAREN) || p.at(LESS_THAN) {
-        parse_method(p, mark, kind, asynchronous, generator, false)?;
+        parse_method(p, mark, kind, asynchronous, generator, false, false)?;
     } else {
         p.take(EXCLAMATION);
         parse_annotation(p)?;

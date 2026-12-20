@@ -181,6 +181,23 @@ function generatedFixtures(test) {
         example('method-operand-' + i + '-' + j, head + ' { await(x); } };', 0)
       }
     })
+    const headers = [
+      'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
+      'export default async function f', 'export function* f', 'export default async function* f',
+      'x = function f', 'x = async function* f'
+    ]
+    headers.forEach((head, i) => {
+      for (const word of ['await', 'yield']) {
+        const active = Number(head.includes(word === 'await' ? 'async ' : 'function*'))
+        const exported = Number(head.startsWith('export ') && word === 'await')
+        const key = 'function-context-' + i + '-' + word
+        example(key + '-type', head + '<' + word + '>() {}', 0)
+        example(key + '-default', head + '(x = ' + word + '()) {}', active)
+        example(key + '-predicate', head + '(x: T): ' + word + ' is T {}', exported)
+        example(key + '-call', head + '() { ' + word + '(); }', active)
+        example(key + '-bare', head + '() { ' + word + '; }', word === 'await' ? active : 0)
+      }
+    })
     const functions = ['function', 'export default function', 'x = function']
     functions.forEach((head, mode) => {
       for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {

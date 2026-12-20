@@ -660,7 +660,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
     prove! { methods.Prefix args.p.old asynchronous method p.old };
     if method != METHOD_DECLARATION {
         parse_property_name(p)?;
-        parse_method(p, m, method, false, false, true)?;
+        parse_method(p, m, method, false, false, true, false)?;
         p.no_in = outer;
         return Ok(());
     }
@@ -672,7 +672,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
     p.take(EXCLAMATION);
     prove! { methods.Key args.p.old asynchronous generator shorthand p.old };
     if generator || matches!(p.kind(), OPEN_PAREN | LESS_THAN) {
-        parse_method(p, m, method, asynchronous, generator, true)?;
+        parse_method(p, m, method, asynchronous, generator, true, false)?;
     } else if shorthand && !p.at(COLON) {
         if p.take(EQUALS) {
             parse_expr(p)?;
@@ -761,7 +761,7 @@ pub(super) fn parse_primary(p: &mut Parser) -> Step
         }
         ASYNC_KW | FUNCTION_KW if p.at(FUNCTION_KW) || next == FUNCTION_KW => {
             let asynchronous = p.take(ASYNC_KW);
-            parse_function(p, m, true, asynchronous, false)?;
+            parse_function(p, m, true, asynchronous, false, false)?;
             return Ok(());
         }
         CLASS_KW => {

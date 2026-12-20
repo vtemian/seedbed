@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Expressions use Assignment, Group
 from Rattle.seedbed_typescript.specs.Atoms use LeftSide
 from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound, Modifier, Bindable
 from Rattle.seedbed_typescript.specs.Names use LiteralProperty
-from RattleGenerated.Prelude use length, Result, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use length, Result, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub context : Bool → Bool → Parser → Parser
 context async gen a = record a { in_async = async; generator = gen }
@@ -266,6 +266,7 @@ abbrev pub Generics : Parser → Parser → Step → Type 0
 Generics a b r = Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth) ×
     (¬ (a.token.kind ≡ 30) → b ≡ a × r ≡ Ok tt)
 
-abbrev pub Header : Bool → Bool → Parser → Parser → Step → Type 0
-Header async gen a x r = (q p : Parser) × Generics a q (Ok tt) ×
-    Parameters false (context async gen q) p (Ok tt) × Annotation true (restore a p) x r
+abbrev pub Header : Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Header async gen exported a x r = (q p : Parser) × Generics a q (Ok tt) ×
+    Parameters false (context async gen q) p (Ok tt) ×
+    Annotation true (context (a.in_async || exported) a.generator p) x r
