@@ -741,6 +741,15 @@ at every index below the table length. AnTT evaluates each comparison
 over all 256 bytes. The extracted postconditions supply the other half
 of each proof, including the actual returned Boolean.
 
+`linked/ByteCases.antt` handles functions with a single byte input by
+checking the extracted computation directly. For each of the 256 byte
+values, `tools/native_bytes.py` supplies a candidate result. AnTT checks
+both that the computation returns it and that it projects to the native
+answer. The proof covers blanks, UTF-8 continuation bytes, letters,
+braces, hexadecimal digits in the checker, radix prefixes, string prefix
+bits, literal kinds and interpolation modes. The last two include every
+invalid prefix and the exact raw flag for each interpolation mode.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

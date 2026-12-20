@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import native_bytes
 import native_check
 import native_file
 import native_guards
@@ -60,6 +61,29 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"lexer-{file}-{function}-returns-clause-model-goal", proof)
             name = f"lexer/{file}"
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+
+    def test_enumerates_every_byte_for_structured_and_boolean_results(self):
+        names = ("is_blank", "is_continuation", "is_letter", "is_brace", "is_hex_digit",
+                 "prefix_radix", "prefix_letter", "literal", "interpolation")
+        (self.root / "specs").mkdir()
+        (self.root / "src/lexer").mkdir()
+        sources = {}
+        for file in ("lexer/cursor", "lexer/name", "lexer/number", "lexer/string", "parser/string", "check"):
+            path = f"src/{file}.rt"
+            sources[file] = (native_model.link.RATTLE / path).read_text()
+            (self.root / path).write_text(sources[file])
+        native_bytes.attach(self.root, native_model.paths)
+        tables = (self.root / "specs/ByteResults.antt").read_text()
+        lib = self.lib.read_text()
+        for name in names:
+            body = tables.split(f"table-{name} =\n")[1].split("\n\npub exact-")[0]
+            self.assertEqual(body.count("refl, refl"), 256)
+            self.assertIn(f"-{name}-returns-clause-model-goal", lib)
+        for i in range(256):
+            self.assertIn(f"encode literal (strings.literal {i})", tables)
+        for file, source in sources.items():
+            linked = (self.root / f"src/{file}.rt").read_text()
+            self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
     def test_inserts_proof_only_in_named_function(self):
         source = "ghost { use Rattle.seedbed_python.specs as specs };\n\n"

@@ -8,9 +8,10 @@ import tempfile
 from pathlib import Path
 
 import link_rattle as link
+import native_bytes
 import native_cases
-import native_deps
 import native_check
+import native_deps
 import native_file
 import native_guards
 import native_lists
@@ -22,6 +23,11 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("SeedbedPython.FunsPart023", "is_continuation"),
+    ("SeedbedPython.FunsPart023", "interpolation"),
+    ("SeedbedPython.FunsPart023", "prefix_letter"),
+    ("SeedbedPython.FunsPart023", "prefix_radix"),
+    ("SeedbedPython.FunsPart023", "seedbed_python-lexer-string-literal"),
     ("Proofs.Lexical.Decode", "byte_at_get_d"),
     ("Proofs.Lexical.LineBlanks", "starts_gap_eq"),
     ("Proofs.Lexical.LineMoves", "is_line-end-eq"),
@@ -314,13 +320,13 @@ def prepare(folder, result, target):
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
-               "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests")
+               "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
-                      ("Projection", "Kinds", *modules, "Guards", "Cases", "ListActions"))
+                      ("Projection", "Kinds", *modules, "Guards", "Cases", "ListActions", "ByteResults"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -351,6 +357,7 @@ def prepare(folder, result, target):
     native_check.attach(target, paths)
     native_check.checked(target)
     byte_tests(target)
+    native_bytes.attach(target, paths)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 
