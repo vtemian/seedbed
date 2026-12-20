@@ -4,7 +4,7 @@ import Spec.TypeScript.Lexical.Line
 namespace Spec.TypeScript
 
 inductive Rule where
-  | line_terminator_sequence
+  | source_character | utf8_sequence | line_terminator_sequence
   | file | statement | variable_statement | annotation | type | type_arguments
   | expression | assignment_expression | arrow_function | conditional_expression
   | shift | multiplicative | left_hand_side | primary_expression
@@ -26,6 +26,8 @@ def group (owner : Nat) (modes : Modes) (labels : List String) : List Entry :=
   labels.map fun label => ⟨label, modes, owner⟩
 
 def Rule.alts : Rule → List Entry
+  | .source_character => group 7 .both ["scalar"]
+  | .utf8_sequence => group 7 .both ["ascii", "two_byte", "three_byte", "four_byte"]
   | .line_terminator_sequence => group 7 .both (lineTerminators.map Prod.fst)
   | .file => group 18 .both ["elements"]
   | .statement =>

@@ -1,4 +1,9 @@
 source	anchor	modes	owner	id
+ts_source_character	scanner.ts#codePointUnchecked	ts,tsx	7	source_character.scalar
+ts_utf8_ascii	sys.ts#readFile	ts,tsx	7	utf8_sequence.ascii
+ts_utf8_two_byte	sys.ts#readFile	ts,tsx	7	utf8_sequence.two_byte
+ts_utf8_three_byte	sys.ts#readFile	ts,tsx	7	utf8_sequence.three_byte
+ts_utf8_four_byte	sys.ts#readFile	ts,tsx	7	utf8_sequence.four_byte
 ts_line_feed	scanner.ts#computeLineStarts	ts,tsx	7	line_terminator_sequence.lf
 ts_carriage_return	scanner.ts#computeLineStarts	ts,tsx	7	line_terminator_sequence.cr
 ts_carriage_return_line_feed	scanner.ts#computeLineStarts	ts,tsx	7	line_terminator_sequence.crlf

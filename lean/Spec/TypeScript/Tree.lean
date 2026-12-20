@@ -56,7 +56,7 @@ abbrev Value : Rule → Type
   | .file => Items Node
   | .type_arguments | .type_parameters | .parameter_list => Delimited
   | .line_terminator_sequence => Nat
-  | .duplicate_jsx_attribute => Empty
+  | .source_character | .utf8_sequence | .duplicate_jsx_attribute => Empty
   | .type | .annotation | .type_parameter | .type_assertion
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative

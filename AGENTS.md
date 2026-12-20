@@ -133,8 +133,8 @@ the defining module and the allowed assumptions.
 The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 32 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 32.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
-three lists. Five line endings and the duplicate JSX attribute check bring the inventory
-to 41 alternatives. The inventory will grow as the rest of the language is specified.
+three lists. Five line endings, five UTF-8 alternatives and the duplicate JSX attribute
+check bring the inventory to 46 alternatives across 25 rules.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
 token trace including goals and leading trivia. Delimited lists have an outer range
@@ -162,6 +162,13 @@ decimal integers, simple regular expressions and the punctuation of the initial 
 An integer followed immediately by a dot is still unsupported.
 `Spec.TypeScript.lineTerminators` supplies the five line endings and their byte sequences.
 The longest match determines the exclusive end.
+`Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
+the executable Lean scanner specification. The kernel checks each sample against both.
+Lean defines `source_character.scalar` and the `utf8_sequence` alternatives `ascii`,
+`two_byte`, `three_byte` and `four_byte`. Rust byte validation and its proofs are pending.
+The compiler's `sys.ts#readFile` can replace malformed UTF-8 during decoding. Lean rejects
+it at the first malformed sequence. In-memory sources preserve the initial BOM for byte offsets.
+
 Keep rule and alternative IDs, dialects and batch owners in `Spec.TypeScript.Inventory`.
 The `ts` dialect includes declaration files, `.mts` and `.cts`. The `tsx` dialect enables JSX.
 In `crates/seedbed_typescript/grammar/`, `sources.tsv` independently maps compiler functions
