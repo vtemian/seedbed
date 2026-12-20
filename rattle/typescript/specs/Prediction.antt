@@ -360,3 +360,14 @@ TypeSpecifier p answer =
         (a ≡ 130 → (b : ℕ) × Nth p 2 b ×
             (¬ (b ≡ 130) → ((answer ≡ true) ↔ ¬ (ModuleName b))) ×
             (b ≡ 130 → (c : ℕ) × Nth p 3 c × ((answer ≡ true) ↔ ModuleName c))))
+
+abbrev pub ImportPhase : Parser → Bool → Type 0
+ImportPhase p answer =
+    let k = p.token.kind in
+    (¬ (k ≡ 166) → ¬ (k ≡ 156) → answer ≡ false) ×
+    (k ≡ 166 → (n : ℕ) × Nth p 1 n ×
+        (n ≡ 161 → (t : ℕ) × Nth p 2 t × ((answer ≡ true) ↔ ¬ (t ≡ 11))) ×
+        (¬ (n ≡ 161) → ((answer ≡ true) ↔ (¬ (n ≡ 28) × ¬ (n ≡ 64))))) ×
+    (k ≡ 156 → (n : ℕ) × Nth p 1 n ×
+        (n ≡ 161 → (t : ℕ) × Nth p 2 t × ((answer ≡ true) ↔ ((t ≡ 161) ⊎ (t ≡ 64)))) ×
+        (¬ (n ≡ 161) → ((answer ≡ true) ↔ (ContextName p n ⊎ (n ≡ 19) ⊎ (n ≡ 42)))))

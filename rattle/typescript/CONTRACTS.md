@@ -7,8 +7,8 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 262 |
-| Total only | 1 |
+| Total with postcondition | 263 |
+| Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
 | All | 263 |
@@ -79,9 +79,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/statement.rt](src/parser/statement.rt)
 
-**Total with postcondition** — `restricted`, `misplaced`, `parse_statement`, `contextual_declaration`, `expression_statement`, `name_error`, `declaration_step`, `starts_declaration`, `parse_block`, `starts_resource`, `starts_variables`, `missing_list`, `variable_start`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `required_body_error`, `required_statement`, `parse_for`, `clause_error`, `parse_switch`, `parse_try`, `parse_jump`, `module_name`, `module_name_kind`, `type_specifier`, `parse_specifier`, `parse_specifiers`, `parse_module_specifier`, `parse_module_source`, `attribute_name`, `parse_attribute_list`, `parse_alias`, `parse_import`, `parse_export`
-
-**Total only** — `import_phase`
+**Total with postcondition** — `restricted`, `misplaced`, `parse_statement`, `contextual_declaration`, `expression_statement`, `name_error`, `declaration_step`, `starts_declaration`, `parse_block`, `starts_resource`, `starts_variables`, `missing_list`, `variable_start`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `required_body_error`, `required_statement`, `parse_for`, `clause_error`, `parse_switch`, `parse_try`, `parse_jump`, `module_name`, `module_name_kind`, `type_specifier`, `parse_specifier`, `parse_specifiers`, `parse_module_specifier`, `parse_module_source`, `attribute_name`, `parse_attribute_list`, `parse_alias`, `import_phase`, `parse_import`, `parse_export`
 
 ## [src/parser/types.rt](src/parser/types.rt)
 

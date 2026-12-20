@@ -820,17 +820,23 @@ fn parse_alias(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
-fn import_phase(p: &Parser) -> bool {
-    if p.at(DEFER_KW) {
-        return p.nth(1) == ASTERISK;
-    }
-    if !p.at(TYPE_KW) {
+fn import_phase(p: &Parser) -> bool
+    ensures prediction { predict.ImportPhase p.now result }
+{
+    if !matches!(p.kind(), DEFER_KW | TYPE_KW) {
         return false;
     }
-    if p.nth(1) == FROM_KW {
-        return matches!(p.nth(2), FROM_KW | EQUALS | COMMA);
+    let next = p.nth(1);
+    if p.at(DEFER_KW) {
+        if next == FROM_KW {
+            return p.nth(2) != STRING_LITERAL;
+        }
+        return !matches!(next, COMMA | EQUALS);
     }
-    is_name(p.nth(1)) || matches!(p.nth(1), OPEN_BRACE | ASTERISK)
+    if next == FROM_KW {
+        return matches!(p.nth(2), FROM_KW | EQUALS);
+    }
+    context_name(p, next) || matches!(next, OPEN_BRACE | ASTERISK)
 }
 
 #[total]
@@ -841,15 +847,17 @@ pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.expect(IMPORT_KW)?;
-    if !p.at(STRING_LITERAL) {
-        let clause = p.mark();
-        if import_phase(p) {
-            p.bump();
-        }
-        let default = is_name(p.kind());
-        if default && p.nth(1) == EQUALS {
-            return parse_alias(p, mark);
-        }
+    let clause = p.mark();
+    let phase = import_phase(p);
+    let deferred = phase && p.at(DEFER_KW);
+    if phase {
+        p.bump();
+    }
+    let default = context_name(p, p.kind());
+    if default && !deferred && !matches!(p.nth(1), COMMA | FROM_KW) {
+        return parse_alias(p, mark);
+    }
+    if default || matches!(p.kind(), ASTERISK | OPEN_BRACE) {
         if default {
             p.ident()?;
         }

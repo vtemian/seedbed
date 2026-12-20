@@ -1210,6 +1210,22 @@ function generatedFixtures(test, recovery = false) {
         example('import-alias-' + i + '-' + j, head + value, Number(j >= valid.length))
       }
     }
+    for (const [i, role] of ['type', 'defer'].entries()) {
+      const both = ['from "m"', 'from from "m"', 'x from "m"', '{x} from "m"', '* as x from "m"',
+        ', {x} from "m"', 'x, {y} from "m"', 'as from "m"', '= require("m")', 'type from "m"', 'defer from "m"',
+        '/*p*/ from /*c*/ "m"', '\nfrom /*c*/ from "m"', '/*p*/ {type x} from "m"', 'yield from "m"', 'await from "m"']
+      const typeOnly = ['from = require("m")', 'x = require("m")', 'x = y', 'from x']
+      const deferred = ['"m"', 'from, {x} from "m"', 'class C{}', '() => x', 'true', 'true,false']
+      const neither = ['', 'from', 'class from "m"', 'x,', ', y from "m"', 'x from', 'x =', 'x, y']
+      const valid = both.concat(role === 'type' ? typeOnly : deferred)
+      const invalid = neither.concat(role === 'type' ? deferred : typeOnly)
+      for (const [j, tail] of valid.concat(invalid).entries()) {
+        example('import-phase-' + i + '-' + j, 'import ' + role + ' ' + tail + ';', Number(j >= valid.length))
+      }
+    }
+    for (const [i, tail] of ['true', 'true,false', 'default from "m"', 'x', 'class from "m"'].entries()) {
+      example('import-ordinary-' + i, 'import ' + tail + ';', Number(i >= 2))
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
