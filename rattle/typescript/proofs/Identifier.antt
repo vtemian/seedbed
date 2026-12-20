@@ -170,4 +170,10 @@ name-name-prove known =
     rule.letter {i = known.loop-i.i} {code = known.loop-i.code} {offset = known.loop-i.offset}
         {c = known.if-s-eq92.value-field-0} {w = known.if-s-eq92.value-field-1}
         {issue = known.if-s-eq92.value-field-2}
-        known.loop-i.invariant.2 (grind) (grind with_elements) (grind) (grind) (grind) (grind) (grind)
+        known.loop-i.invariant.2 (grind) (grind with_elements) (grind) (grind) (grind) (grind) (grind) (grind with_elements)
+
+pub name-name-returns-clause-trace :
+    needs.name-name-returns-clause-trace-goal
+name-name-returns-clause-trace known =
+    (grind, inr (known.after-loop-i.escape, grind with_elements, grind with_elements,
+        grind with_elements, grind with_elements))

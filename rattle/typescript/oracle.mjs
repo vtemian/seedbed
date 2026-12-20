@@ -1038,6 +1038,11 @@ function generatedFixtures(test, recovery = false) {
         example('escaped-name-' + i + '-' + j, frame.replace('~', '\\u' + text), Number(i >= (j === 1 ? 10 : 6)))
       }
     }
+    for (const [i, source] of ['if', 'constructor', 'namespace', 'x', 'identifier123', 'é', '#tag', 'a\\u0062'].entries()) {
+      for (const [j, tail] of ['\\', '\\u', '\\u0000', '\\u{20}', '\\u{110000}'].entries()) {
+        example('name-boundary-' + i + '-' + j, 'obj.' + source + tail, 1)
+      }
+    }
     const escapeEndings = ['', ' ', 'g', '}', 'g}', 'x', '\\u0061', '\n', ' + 1;', ';', '/*c*/;', '\\u{61']
     for (const [i, head] of ['let ', 'let v', 'a.', 'a.#', 'let x = '].entries()) {
       for (const [j, tail] of escapeEndings.entries()) {

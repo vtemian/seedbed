@@ -150,7 +150,6 @@ pub(crate) fn name(s: &[u8], start: usize) -> Token
     let mut offset = 0;
     while i < s.len() {
         let (c, width, problem) = if s[i] == b'\\' {
-            escape = true;
             escaped(s, i)
         } else {
             let (c, width) = decode(s, i);
@@ -159,17 +158,20 @@ pub(crate) fn name(s: &[u8], start: usize) -> Token
         if width == 0 || !allowed(c, i == first) {
             break;
         }
+        if s[i] == b'\\' {
+            escape = true;
+        }
         if code == 0 && problem != 0 {
             code = problem;
             offset = i + width;
         }
         i = scan_part(s, i + width);
-        prove! { identifier.NamePrefix s.now first i code offset };
+        prove! { identifier.NamePrefix s.now first i code offset escape };
         if i < s.len() && s[i] < 128 && s[i] != b'\\' {
             break;
         }
     }
-    prove! { identifier.NameRun s.now first i code offset };
+    prove! { identifier.NameRun s.now first i code offset escape };
     if first == i {
         let kind = if private { PRIVATE_IDENTIFIER } else { UNKNOWN };
         return Token::bad(kind, start, start + decode(s, start).1, 1127, start);

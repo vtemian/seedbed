@@ -1,4 +1,6 @@
-from RattleGenerated.Prelude use Bool, true, false, cond, eqb, ◌↔◌, List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌
+from Rattle.core.specs.Sequences.Slice use between
+from Rattle.seedbed_typescript.specs.Keywords use Classify
+from RattleGenerated.Prelude use Bool, true, false, ◌||◌, cond, eqb, ◌↔◌, List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌
 from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
 from Rattle.seedbed_typescript.specs.Ascii use start_char, part, End
 from Rattle.seedbed_typescript.types use lexer-Token as Token
@@ -107,13 +109,13 @@ Earliest code offset issue stop kept pos =
     (code ≡ 0 × ¬ (issue ≡ 0) → kept ≡ issue × pos ≡ stop) ×
     (¬ (code ≡ 0 × ¬ (issue ≡ 0)) → kept ≡ code × pos ≡ offset)
 
-pub data NamePrefix (s : List ℕ) (origin : ℕ) : ℕ → ℕ → ℕ → Type 0 where
-    empty-name : NamePrefix s origin origin 0 0
-    letter : {i code offset c w issue stop kept pos : ℕ} →
-        NamePrefix s origin i code offset → i < length s →
+pub data NamePrefix (s : List ℕ) (origin : ℕ) : ℕ → ℕ → ℕ → Bool → Type 0 where
+    empty-name : NamePrefix s origin origin 0 0 false
+    letter : {i code offset c w issue stop kept pos : ℕ} {seen flag : Bool} →
+        NamePrefix s origin i code offset seen → i < length s →
         Piece s i c w issue → 0 < w → i + w ≤ length s → Allowed c (eqb i origin) true →
         Earliest code offset issue (i + w) kept pos → End part s (i + w) stop →
-        NamePrefix s origin stop kept pos
+        flag ≡ (seen || eqb (get_or s i 0) 92) → NamePrefix s origin stop kept pos flag
 
 abbrev pub NameStop : List ℕ → ℕ → ℕ → Type 0
 NameStop s origin i =
@@ -121,18 +123,19 @@ NameStop s origin i =
         (origin < i × get_or s i 0 < 128 × ¬ (get_or s i 0 ≡ 92) × part (get_or s i 0) ≡ false) ⊎
         ((c w issue : ℕ) × Piece s i c w issue × ((w ≡ 0) ⊎ Allowed c (eqb i origin) false))
 
-abbrev pub NameRun : List ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
-NameRun s origin stop code pos =
-    origin ≤ stop × stop ≤ length s × NamePrefix s origin stop code pos × NameStop s origin stop
+abbrev pub NameRun : List ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+NameRun s origin stop code pos flag =
+    origin ≤ stop × stop ≤ length s × NamePrefix s origin stop code pos flag × NameStop s origin stop
 
 abbrev pub Name : List ℕ → ℕ → Token → Type 0
 Name s start t =
     let private = eqb (get_or s start 0) 35 in
     let origin = cond private (start + 1) start in
     t.start ≡ start ×
-    (((c w : ℕ) × NameRun s origin origin 0 0 × Decoded s start c w ×
+    (((c w : ℕ) × NameRun s origin origin 0 0 false × Decoded s start c w ×
         t.kind ≡ cond private 81 0 × t.end ≡ start + w × t.code ≡ 1127 × t.offset ≡ start) ⊎
-     (origin < t.end × NameRun s origin t.end t.code t.offset ×
+     ((flag : Bool) × origin < t.end × NameRun s origin t.end t.code t.offset flag ×
         (private ≡ true → t.kind ≡ 81) ×
         (private ≡ false → (¬ (t.code ≡ 0) → t.kind ≡ 80) ×
-            (80 ≤ t.kind × t.kind ≤ 166))))
+            (80 ≤ t.kind × t.kind ≤ 166) ×
+            (t.code ≡ 0 → flag ≡ false → Classify (between s start t.end) t.kind))))

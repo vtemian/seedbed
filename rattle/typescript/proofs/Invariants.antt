@@ -123,8 +123,8 @@ name-word = record {
 abbrev pub name-name {𝓁} : name-name-given {𝓁, _}
 name-name = record {
   loop-i = λ now. now.first ≤ now.i × now.i ≤ length now.s.now ×
-      NamePrefix now.s.now now.first now.i now.code now.offset ×
-      (now.first ≡ now.i → now.code ≡ 0 × now.offset ≡ 0);
+      NamePrefix now.s.now now.first now.i now.code now.offset now.escape ×
+      (now.first ≡ now.i → now.code ≡ 0 × now.offset ≡ 0 × now.escape ≡ false);
   loop-i-measure = λ now. length now.s - now.i;
 }
 
