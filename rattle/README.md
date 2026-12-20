@@ -730,6 +730,13 @@ advance by one on a match, with room in the index type. On a miss,
 `optional` stays in place and `forced` returns `InvalidSyntax` with
 the exact offset. Both cases include positions past the token list.
 
+`linked/Conditions.antt` proves how lookahead results combine under
+short-circuit evaluation, negation and budget checks. The generated
+proofs in `Guards.antt` use these rules for `followed_by_pattern_stop`,
+`ends_statements`, `can_try_primary`, `ends_expression`,
+`closing_delimiter` and `can_skip_comparison`. Each proof checks the
+Boolean returned by Rattle against the extracted computation.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

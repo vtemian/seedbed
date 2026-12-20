@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import native_guards
 import native_model
 import port_runtime
 
@@ -121,3 +122,36 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"lookahead.{name.capitalize()} state.now pos kind result", linked)
             self.assertIn(f"{name}_model known.args.state.now known.args.pos known.args.kind", self.lib.read_text())
         self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
+
+    def test_links_inline_predicates_with_and_without_existing_contracts(self):
+        source = self.root / "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
+        source.write_text(original)
+        for name, suffix, args in (
+            ("can_try_primary", ", budget: usize", ("state.now", "pos", "budget")),
+            ("ends_expression", "", ("state.now", "pos")),
+        ):
+            signature = f"fn {name}(state: &Parser, pos: usize{suffix}) -> bool"
+            native_model.paths(self.root, "parser/expression", name, signature, "Guards",
+                               f"Model-{name}", f"link-{name}", (), args)
+            self.assertIn(f"parser-expression-{name}-returns-clause-model-goal", self.lib.read_text())
+            self.assertIn(f"#[inline]\n#[total]\n{signature}\n", source.read_text())
+        linked = source.read_text()
+        self.assertEqual(linked.count("use Rattle.seedbed_python.specs.Guards as guards"), 1)
+        self.assertIn("guards.Model-ends_expression state.now pos result", linked)
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", linked).split())
+
+    def test_chains_short_circuit_lookahead_in_source_order(self):
+        labels = {"Dot": "dot", "Lpar": "left", "Equal": "eq"}
+        positive, choices = native_guards.chain(list(labels), labels, False)
+        self.assertEqual(positive.count(" ⊎ "), 2)
+        self.assertEqual(choices, "(either (probe s p model.dot) (either (probe s p model.left) (probe s p model.eq)))")
+        negative, gates = native_guards.chain(list(labels), labels, True)
+        self.assertEqual(negative.count("¬ Has"), 3)
+        self.assertIn("Dot) × ((¬ Has state.tokens pos rt.token-TokenKind.Lpar)", negative)
+        self.assertEqual(gates, "(unless (probe s p model.dot) (unless (probe s p model.left) (absent (probe s p model.eq))))")
+        proof = native_guards.proof("stop", "later.stop", 65, positive, choices)
+        self.assertIn("65 ≤ budget", proof)
+        self.assertIn("gated 65 (count d)", proof)
+        self.assertIn("(later.stop s p d)", proof)

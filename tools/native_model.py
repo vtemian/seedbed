@@ -10,6 +10,7 @@ from pathlib import Path
 import link_rattle as link
 import native_cases
 import native_deps
+import native_guards
 import native_types
 import port_chunks
 import port_proofs
@@ -103,6 +104,11 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     alias = specs.lower()
     start = f"ghost {{ use {module} as {alias} }};\n\n"
     text = source.read_text()
+    compact = f"#[total]\n{signature} {{\n"
+    if compact in text:
+        text = link.replace_once(text, compact, anchor + "{\n")
+    if "#[inline]\n" + anchor in text:
+        anchor = "#[inline]\n" + anchor
     text = link.replace_once(text, anchor, anchor if start in text else start + anchor)
     index = text.index("\n{\n", text.index(anchor))
     clause = f"\n    ensures model {{ {alias}.{model} {' '.join(args)} result }}"
@@ -112,7 +118,7 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}")
     inputs = " ".join(f"known.args.{arg}" for arg in args)
     for branch in (*branches, ""):
-        goal = f"{file}-{function}-returns{branch}-clause-model"
+        goal = f"{file.replace('/', '-')}-{function}-returns{branch}-clause-model"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
@@ -172,12 +178,12 @@ def prepare(folder, result, target):
     specs = target / "specs"
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
-    modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead")
+    modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead", "Conditions")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
-    imports = "".join(f"pub mod {module}\n" for module in ("Projection", "Kinds", *modules, "Cases"))
+    imports = "".join(f"pub mod {module}\n" for module in ("Projection", "Kinds", *modules, "Guards", "Cases"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -195,7 +201,10 @@ def prepare(folder, result, target):
     public_parsers(target)
     depth(target)
     lookahead(target)
-    native_cases.attach(target, types, rows, port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
+    initial = list(port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
+    later = port_chunks.rows(draft / "SeedbedPython.FunsPart022.jsonl")
+    native_guards.attach(target, types, rows, {"impl": initial, "later": later}, paths)
+    native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 
 
