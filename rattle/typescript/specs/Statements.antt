@@ -170,9 +170,28 @@ Clause a b k r =
 abbrev pub Discriminant : Parser → Parser → Type 0
 Discriminant a p = (x : Parser) × Skip a x × Condition x p (Ok tt)
 
+abbrev pub Evaluated : Parser → Parser → Type 0
+Evaluated a p =
+    (x : Parser) × Sequence true record a { no_in = false } x (Ok tt) ×
+        0 < length x.nodes × p ≡ record x { no_in = a.no_in }
+
+abbrev pub LabelHead : Parser → Type 0
+LabelHead p = (last p).kind ≡ 80 × p.token.kind ≡ 59
+
+abbrev pub UnterminatedName : Parser → Type 0
+UnterminatedName p =
+    let k = p.token.kind in
+    (last p).kind ≡ 80 × p.line ≡ false × ¬ (k ≡ 27) × ¬ (k ≡ 20) × ¬ (k ≡ 1) × ¬ (k ≡ 59)
+
+abbrev pub nameError : Parser → Diagnostic
+nameError a =
+    let k = a.token.kind in
+    record { code = cond (eqb k 121) 1440 (cond (eqb k 142) 1228 1434); offset = a.token.start }
+
 pub data Form : Type 0 where
     statement : Form
     required : Form
+    expression : Form
     prefix : Form
     block : Form
     flow : Mark → Form
@@ -211,6 +230,15 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
     missing-body : {a b : Parser} {e : Diagnostic} → Invalid a.token.kind →
         Reject (BodyError a.token.kind) a b e → Derive required a b (Err e)
     body : {a b : Parser} {r : Step} → ¬ (Invalid a.token.kind) → Derive statement a b r → Derive required a b r
+
+    expression-error : {a b : Parser} {e : Diagnostic} →
+        Sequence true record a { no_in = false } b (Err e) → Derive expression a b (Err e)
+    labeled : {a p q x b : Parser} {r : Step} → Evaluated a p → LabelHead p → Skip p q →
+        Derive required q x r → Finish (mark a) 257 x b r → Derive expression a b r
+    bad-name : {a b : Parser} {e : Diagnostic} → Evaluated a b → UnterminatedName b →
+        e ≡ nameError a → Derive expression a b (Err e)
+    bare : {a p x b : Parser} {r : Step} → Evaluated a p → ¬ (LabelHead p) → ¬ (UnterminatedName p) →
+        Semicolon p x r → Finish (mark a) 245 x b r → Derive expression a b r
 
     header-error : {m : Mark} {a q b : Parser} {e : Diagnostic} →
         Skip a q → ¬ (a.token.kind ≡ 92) → Condition q b (Err e) → Derive (flow m) a b (Err e)

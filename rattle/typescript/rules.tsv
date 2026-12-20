@@ -43,6 +43,7 @@ items	pending	-	Argument or element lists, spread and omissions
 parse_property	pending	-	Object members, methods, accessors and shorthand
 parse_primary	pending	-	Atoms, functions, classes, new, imports, regex, templates and JSX
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables	Other declarations, labels, expression statements and modules
+expression_statement	composition	derivation=Statements.Derive	Expression operands, identifier spelling suggestions and child statement dispatch
 parse_block	composition	derivation=Statements.Derive	Child statement dispatch
 parse_variables	composition	derivation=Declarations.Variables	Modified declaration head selection, initializer expressions and annotation types
 parse_variable	composition	derivation=Declarations.Variable	Child types, initializer expressions and caller permission for definite assignment

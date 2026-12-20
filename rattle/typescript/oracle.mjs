@@ -336,6 +336,27 @@ function generatedFixtures(test) {
     for (const [status, cases] of [switches, badSwitches].entries()) {
       cases.forEach((value, i) => example('switch-' + status + '-' + i, value, status))
     }
+    for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
+      if (k === kinds.ImportKeyword || k === kinds.ExportKeyword) continue
+      const stmt = ts.tokenToString(k) + ': ;'
+      const reserved = k <= kinds.LastReservedWord
+      example('label-script-' + k, stmt, Number(reserved))
+      example('label-body-' + k, 'if (a) ' + stmt, Number(reserved))
+      example('label-async-' + k, 'async function f(){' + stmt + '}', Number(reserved || k === kinds.AwaitKeyword))
+      example('label-generator-' + k, 'function* f(){' + stmt + '}', Number(reserved || k === kinds.YieldKeyword))
+    }
+    const labelGood = [
+      'x\n: ;', 'x: y: ;', 'outer: for(;;) break outer;', 'x: foo in obj;', 'x: (a, b);',
+      'for (const f = function(){ x: a in b; };;) {}', 'for (const f = function(){ a in b; };;) {}',
+      'name\n42;', 'name\n{}', 'name\n#x;', 'if (a) name\nelse next;'
+    ]
+    const labelBad = [
+      '(x): ;', 'x,y: ;', 'x.y: ;', 'is T;', 'name 1;', 'name #x;', 'name {}', 'name )',
+      'name() 1;', 'is "x";', 'x: try {}', 'x: y: .', 'x: a + ;', 'x: if (a) else b;'
+    ]
+    for (const [status, cases] of [labelGood, labelBad].entries()) {
+      cases.forEach((value, i) => example('label-expression-' + status + '-' + i, value, status))
+    }
     const mandatory = ['if (x)', 'if (x) f(); else', 'while (x)', 'do', 'with (obj)', 'label:']
     const misplaced = ['}', ')', ']', '.', '?.', '...', 'else', 'case', 'default', 'catch', 'finally']
     for (const [i, head] of mandatory.entries()) {

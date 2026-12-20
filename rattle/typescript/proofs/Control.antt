@@ -145,3 +145,37 @@ pub parser-statement-required_statement-returns-clause-derivation :
     needs.parser-statement-required_statement-returns-clause-derivation-goal
 parser-statement-required_statement-returns-clause-derivation known =
     rules.body (grind) (rules.checked (grind with_elements) (grind))
+
+pub parser-statement-expression_statement-returns-in_err-parse_sequence-clause-derivation :
+    needs.parser-statement-expression_statement-returns-in_err-parse_sequence-clause-derivation-goal
+parser-statement-expression_statement-returns-in_err-parse_sequence-clause-derivation known =
+    rules.expression-error (grind)
+
+pub parser-statement-expression_statement-returns-in_err-required_statement-clause-derivation :
+    needs.parser-statement-expression_statement-returns-in_err-required_statement-clause-derivation-goal
+parser-statement-expression_statement-returns-in_err-required_statement-clause-derivation known =
+    rules.labeled {p = record known.borrow-parse_sequence.new { no_in = known.args.p.old.no_in }}
+        {q = known.borrow-bump.new} {x = known.borrow-required_statement.new}
+        (grind with_elements) (grind with_elements) (grind) (grind) (grind)
+
+pub parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-derivation :
+    needs.parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-derivation-goal
+parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-derivation known =
+    rules.bad-name (grind with_elements) (grind with_elements) (grind)
+
+pub parser-statement-expression_statement-returns-in_err-semi-clause-derivation :
+    needs.parser-statement-expression_statement-returns-in_err-semi-clause-derivation-goal
+parser-statement-expression_statement-returns-in_err-semi-clause-derivation known =
+    rules.bare {p = record known.borrow-parse_sequence.new { no_in = known.args.p.old.no_in }} {x = known.borrow-semi.new}
+        (grind with_elements) (grind with_elements) (grind with_elements) (grind) (grind)
+
+pub parser-statement-expression_statement-returns-clause-derivation :
+    needs.parser-statement-expression_statement-returns-clause-derivation-goal
+parser-statement-expression_statement-returns-clause-derivation known =
+    elim known.after-if-name.branch [
+      | inl named ↦ rules.labeled {p = record known.borrow-parse_sequence.new { no_in = known.args.p.old.no_in }}
+        {q = named.borrow-bump.new} {x = named.borrow-required_statement.new}
+        (grind with_elements) (grind with_elements) (grind) (grind) (grind)
+      | inr ordinary ↦ rules.bare {p = record known.borrow-parse_sequence.new { no_in = known.args.p.old.no_in }} {x = ordinary.borrow-semi.new}
+        (grind with_elements) (grind with_elements) (grind with_elements) (grind) (grind)
+    ]

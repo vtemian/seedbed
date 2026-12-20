@@ -236,6 +236,9 @@ parser-expression-parse_primary-size p = (256 - p.old.depth) * 14 + 8
 abbrev pub parser-statement-parse_statement-size : MutValue Parser → Bool → ℕ
 parser-statement-parse_statement-size p _ = (256 - p.old.depth) * 14 + 0
 
+abbrev pub parser-statement-expression_statement-size : MutValue Parser → ℕ
+parser-statement-expression_statement-size p = (256 - p.old.depth) * 14 + 2
+
 abbrev pub parser-statement-parse_block-size : MutValue Parser → ℕ
 parser-statement-parse_block-size p = (256 - p.old.depth) * 14 + 1
 

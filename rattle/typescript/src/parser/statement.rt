@@ -61,30 +61,46 @@ pub(super) fn parse_statement(p: &mut Parser, file: bool) -> Step
         {
             parse_declaration(p)?
         }
-        k if is_name(k) && p.nth(1) == COLON => {
-            p.ident()?;
-            p.bump();
-            required_statement(p)?;
-            p.finish(mark, LABELED_STATEMENT);
-        }
-        _ => {
-            let head = p.kind();
-            parse_sequence(p)?;
-            if !p.line
-                && !matches!(p.kind(), SEMICOLON | CLOSE_BRACE | END_OF_FILE)
-                && (matches!(head, LET_KW | USING_KW) || is_name(p.kind()) || p.at(STRING_LITERAL))
-                && p.nodes.len() > mark.first
-                && p.nodes.len() - mark.first == 1
-                && p.nodes[mark.first].kind == IDENTIFIER
-            {
-                let code = if head == LET_KW { 1440 } else { 1434 };
-                return Err(Diagnostic { code, offset: mark.start });
-            }
-            p.semi()?;
-            p.finish(mark, EXPRESSION_STATEMENT);
-        }
+        _ => expression_statement(p)?,
     }
     p.leave();
+    Ok(())
+}
+
+#[total]
+fn expression_statement(p: &mut Parser) -> Step
+    ensures derivation { forms.Derive forms.expression p.old p.new result }
+    ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures root {
+        result ≡ Ok tt → forms.Span (grammar.mark p.old) p.new ×
+            (((forms.last p.new).kind ≡ 245) ⊎ ((forms.last p.new).kind ≡ 257))
+    }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    let head = p.kind();
+    let outer = p.no_in;
+    p.no_in = false;
+    parse_sequence(p)?;
+    p.no_in = outer;
+    let name = p.nodes[p.nodes.len() - 1].kind == IDENTIFIER;
+    if name && p.at(COLON) {
+        p.bump();
+        required_statement(p)?;
+        p.finish(mark, LABELED_STATEMENT);
+    } else {
+        if name && !p.at(SEMICOLON) && !insert_semicolon(p.kind(), p.line) {
+            let code = match head {
+                LET_KW => 1440,
+                IS_KW => 1228,
+                _ => 1434,
+            };
+            return Err(Diagnostic { code, offset: mark.start });
+        }
+        p.semi()?;
+        p.finish(mark, EXPRESSION_STATEMENT);
+    }
     Ok(())
 }
 
