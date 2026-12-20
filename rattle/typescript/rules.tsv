@@ -13,7 +13,7 @@ parse_declaration	pending	-	Modifiers, decorators and declaration dispatch
 type_declaration	pending	-	Type aliases and interfaces, parameters, heritage and bodies
 enumeration	pending	-	Enum members, initializers and commas
 module	pending	-	Dotted modules, ambient bodies and terminators
-decorator	composition	derivation=Signatures.Decorator	Left-hand-side expression and its errors
+decorator	composition	derivation=Signatures.Decorator	Primary bodies, argument lists and decorator context
 parse_modifiers	composition	derivation=Signatures.Modifiers	Decorator expression bodies and caller selection
 literal_property	terminal	transition=Grammar.Property	Significant scan
 parse_property_name	composition	derivation=Signatures.PropertyName	Assignment operands in computed names
@@ -27,13 +27,13 @@ parse_method	composition	derivation=Methods.Method	Type parameters, parameters, 
 heritage	pending	-	Extends and implements clauses
 parse_class	pending	-	Class name, parameters, heritage, body and member loop
 class_member	pending	-	Class member dispatch, signatures and static blocks
-parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run	Children of the assignment derivation, including left-hand sides and signatures
-parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	Context-sensitive yield and operand rules, left-hand-side and signature bodies
+parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run	Children of the assignment derivation, including collections and signatures
+parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	Context-sensitive yield and operand rules, collection and signature bodies
 arrow_start	composition	derivation=Arrows.Probe	Generic and annotation bodies, parameter defaults and full TSX ambiguity
 arrow_signature	composition	derivation=Arrows.Signature	Generic parameter and return type bodies, full TSX lookahead
 parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	Other statement forms and invalid statement starts
-parse_binary	composition	derivation=Binary.Chain,failure=Binary.Failure	Left-hand-side operands and types after as and satisfies
-parse_unary	composition	derivation=Unary.Derive	Left-hand-side operands and the type in angle assertions
+parse_binary	composition	derivation=Binary.Chain,failure=Binary.Failure	Primary and call bodies and types after as and satisfies
+parse_unary	composition	derivation=Unary.Derive	Primary and call bodies and the type in angle assertions
 parse_left	composition	derivation=Atoms.Chain	Primary and call argument bodies, group operands and optional chains
 parse_heritage	composition	derivation=Atoms.Chain	Primary and argument bodies and caller selection of heritage mode
 type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode

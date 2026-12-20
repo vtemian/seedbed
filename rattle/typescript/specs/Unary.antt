@@ -2,8 +2,8 @@ from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use
     ℕ, true, false, Ok, Err, cond, eqb, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, Frame, issue, Skip, Expect
-from Rattle.seedbed_typescript.specs.Roots use Builds, Left
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Step, issue, Skip, Expect
+from Rattle.seedbed_typescript.specs.Atoms use LeftSide
 from Rattle.seedbed_typescript.specs.Prediction use Operand
 from Rattle.seedbed_typescript.specs.Types use Entry
 
@@ -39,10 +39,10 @@ abbrev pub Power : Parser → Parser → Type 0
 Power a x = x.token.kind ≡ 43 × ¬ (Update a.token.kind)
 
 abbrev pub Base : Parser → Parser → Type 0
-Base a x = Choose a 0 × Frame a x × Builds Left a x × a.depth ≡ x.depth
+Base a x = Choose a 0 × LeftSide a x (Ok tt)
 
 pub data Derive : Parser → Parser → Step → Type 0 where
-    left-error : {a b : Parser} {e : Diagnostic} → Choose a 0 → Frame a b → Derive a b (Err e)
+    left-error : {a b : Parser} {e : Diagnostic} → Choose a 0 → LeftSide a b (Err e) → Derive a b (Err e)
     bare : {a b : Parser} → Base a b → ¬ (Postfix b) → Derive a b (Ok tt)
     postfix : {a x y b : Parser} → Base a x → Postfix x → Skip x y →
         b ≡ close (mark a) 226 y → Derive a b (Ok tt)

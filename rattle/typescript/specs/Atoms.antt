@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, issue, Skip, Take, Ident,
 use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.seedbed_typescript.specs.Prediction use Bindable, ContextName, Nth
 from Rattle.seedbed_typescript.specs.Types use SameLine, Speculate, Arguments
-from Rattle.seedbed_typescript.specs.Expressions use Group
+from Rattle.seedbed_typescript.specs.Expressions use Group, Builds, Left
 
 abbrev pub Peek : Parser → ℕ → Type 0
 Peek a n =
@@ -189,3 +189,6 @@ abbrev pub Extend : Bool → Bool → Parser → ℕ → Parser → Type 0
 Extend ctor heritage a before b =
     (p : Parser) × Chain ctor heritage a false p (Ok tt) × p.token.start ≡ before ×
     Suffix (mark a) ctor heritage p b (Ok tt)
+
+abbrev pub LeftSide : Parser → Parser → Step → Type 0
+LeftSide p x r = Chain false false p true x r × Body p x r × (r ≡ Ok tt → Builds Left p x)
