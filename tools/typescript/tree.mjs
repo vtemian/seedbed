@@ -14,6 +14,7 @@ const schema = {
   Identifier: 'escapedText',
   NumericLiteral: 'text numericLiteralFlags',
   BigIntLiteral: 'text',
+  StringLiteral: 'text singleQuote? hasExtendedUnicodeEscape',
   RegularExpressionLiteral: 'text',
   NumberKeyword: '',
   ThisKeyword: '',
@@ -61,19 +62,28 @@ export function projectTree(file) {
   assert.equal(file.parseDiagnostics.length, 0, 'Cannot project a recovered tree')
   const view = sourceView(file)
   const ambient = file.isDeclarationFile ? ts.NodeFlags.Ambient : 0
-  const numbers = ts.createScanner(file.languageVersion, false, file.languageVariant, file.text)
-  numbers.setScriptKind(file.scriptKind)
+  const literals = ts.createScanner(file.languageVersion, false, file.languageVariant, file.text)
+  literals.setScriptKind(file.scriptKind)
 
-  function checkNumber(node, spelling) {
-    numbers.setTextPos(node.getStart(file, false))
-    assert.equal(numbers.scan(), node.kind, spelling)
-    assert.equal(numbers.getTokenText(), spelling)
-    assert.equal(numbers.getTokenValue(), node.text, spelling)
+  function checkLiteral(node, kind, spelling) {
+    literals.setTextPos(node.getStart(file, false))
+    assert.equal(literals.scan(), node.kind, spelling)
+    assert.equal(literals.getTokenText(), spelling)
+    assert.equal(literals.getTokenValue(), node.text, `${kind} value`)
+    const flags = literals.getTokenFlags()
+    if (kind === 'StringLiteral') {
+      const { UnicodeEscape, ExtendedUnicodeEscape, HexEscape } = ts.TokenFlags
+      assert.equal(flags & ~(UnicodeEscape | ExtendedUnicodeEscape | HexEscape), 0, spelling)
+      assert.equal(node.singleQuote, undefined, 'StringLiteral singleQuote')
+      assert.equal(node.hasExtendedUnicodeEscape, Boolean(flags & ExtendedUnicodeEscape),
+        'StringLiteral hasExtendedUnicodeEscape')
+      return
+    }
     const { WithSpecifier, Scientific, ContainsSeparator } = ts.TokenFlags
     const supported = WithSpecifier | Scientific | ContainsSeparator
-    assert.equal(numbers.getTokenFlags() & ~supported, 0, spelling)
-    if (node.kind === ts.SyntaxKind.NumericLiteral) {
-      assert.equal(node.numericLiteralFlags, numbers.getNumericLiteralFlags(), 'NumericLiteral flags')
+    assert.equal(flags & ~supported, 0, spelling)
+    if (kind === 'NumericLiteral') {
+      assert.equal(node.numericLiteralFlags, literals.getNumericLiteralFlags(), 'NumericLiteral flags')
     }
   }
 
@@ -104,10 +114,14 @@ export function projectTree(file) {
           assert.equal(node.text, identifierValue(spelling), 'Identifier value')
           fields.push(['value', node.text])
           if (spelling.includes('\\u{')) flags |= ts.NodeFlags.IdentifierHasExtendedUnicodeEscape
+        } else if (kind === 'StringLiteral') {
+          assert.ok(!ts.isJsxAttribute(node.parent), 'Unsupported raw JSX attribute')
+          checkLiteral(node, kind, spelling)
+          fields.push(['value', Array.from({ length: value.length }, (_, i) => value.charCodeAt(i))])
         } else if (kind === 'NumericLiteral' || kind === 'BigIntLiteral') {
-          checkNumber(node, spelling)
+          checkLiteral(node, kind, spelling)
         } else assert.equal(node.text, spelling)
-      } else if (name === 'numericLiteralFlags') {
+      } else if (name === 'numericLiteralFlags' || name === 'hasExtendedUnicodeEscape') {
         fields.push([name, value])
       } else if (value === undefined) {
         assert.ok(specs[i].endsWith('?'), `Missing ${kind}.${name}`)

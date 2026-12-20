@@ -20,8 +20,20 @@ example : (replayNumber (ascii "0xAB_CD") ⟨0, 7⟩).map numericFlags = some 57
 example : replayNumber (ascii "42n") ⟨0, 3⟩ = none := by cbv
 example : replayNumber (ascii "1.e2") ⟨0, 1⟩ = none := by cbv
 
+example : (replayStringLiteral (ascii " '\\uD800';") ⟨1, 9⟩).map StringLiteral.value =
+    some [0xD800] := by cbv
+example : (replayStringLiteral (ascii "\"\\u{1F350}\"") ⟨0, 11⟩).map (fun s => (s.value, s.flags.braced)) =
+    some ([0xD83C, 0xDF50], true) := by cbv
+example : replayStringLiteral (ascii "'x';") ⟨0, 2⟩ = none := by cbv
+example : replayStringLiteral (ascii "'x';") ⟨0, 4⟩ = none := by cbv
+example : replayStringLiteral (ascii "'\\9'") ⟨0, 4⟩ = none := by cbv
+
+private def stringAt (src : Source) (span : Span) : IO StringLiteral := do
+  let some s := replayStringLiteral src span | throw (IO.userError "Invalid string literal span")
+  return s
+
 def fieldJson (src : Source) (span : Span) (visit : Node → IO Json) : Field Node → IO Json
-  | .child none | .children none => pure .null
+  | .child none | .children none | .absent => pure .null
   | .child (some node) => visit node
   | .children (some items) => do
     let values ← items.values.mapM visit
@@ -44,6 +56,8 @@ def fieldJson (src : Source) (span : Span) (visit : Node → IO Json) : Field No
   | .numericFlags => do
     let some n := replayNumber src span | throw (IO.userError "Invalid numeric literal span")
     return toJson (numericFlags n)
+  | .stringValue => do return toJson (← stringAt src span).value
+  | .hasExtendedUnicodeEscape => do return toJson (← stringAt src span).flags.braced
 
 def treeJson (src : Source) : Nat → Node → IO Json
   | 0, _ => throw (IO.userError "Tree projection exceeded its depth bound")

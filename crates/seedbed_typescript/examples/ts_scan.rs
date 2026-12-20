@@ -10,12 +10,12 @@ use seedbed_typescript::NameRole::{GenericType, Ordinary, Property};
 use seedbed_typescript::Radix::{Binary, Decimal, Hex, Octal};
 use seedbed_typescript::{
     DigitRun, EscapeForm, ExponentSign, Goal, IdentifierName, IdentifierUnit, LexError, MAX_DEPTH,
-    Mode, NumericLiteral, StringQuote, Token, TokenKind, TriviaKind, Utf16Units, WordClass,
-    WordHit, is_identifier_part, is_identifier_start, replay_string_unit, replay_unit, scan,
-    scan_bigint, scan_binary_integer, scan_contextual_word, scan_decimal_integer, scan_digits,
-    scan_exponent, scan_fraction, scan_hex_integer, scan_identifier_name, scan_identifier_part,
-    scan_identifier_start, scan_jsx_identifier, scan_keyword, scan_legacy_integer,
-    scan_line_terminator_sequence, scan_numeric_literal, scan_octal_integer,
+    Mode, NumericLiteral, StringLiteral, StringQuote, Token, TokenKind, TriviaKind, Utf16Units,
+    WordClass, WordHit, is_identifier_part, is_identifier_start, replay_string_unit, replay_unit,
+    scan, scan_bigint, scan_binary_integer, scan_contextual_word, scan_decimal_integer,
+    scan_digits, scan_exponent, scan_fraction, scan_hex_integer, scan_identifier_name,
+    scan_identifier_part, scan_identifier_start, scan_jsx_identifier, scan_keyword,
+    scan_legacy_integer, scan_line_terminator_sequence, scan_numeric_literal, scan_octal_integer,
     scan_private_identifier, scan_source_character, scan_string_literal, scan_unicode_escape,
     scan_utf8_sequence, validate_utf8,
 };
@@ -365,20 +365,18 @@ fn numbers_row(bytes: &[u8], pos: usize) -> String {
         .join("\t")
 }
 
-fn strings_row(bytes: &[u8], pos: usize) -> io::Result<String> {
-    let literal = match scan_string_literal(bytes, pos) {
-        Ok(Some(literal)) => literal,
-        Ok(None) => return Ok(String::from("none")),
-        Err(error) => return Ok(diagnostic(error)),
-    };
-    let start = literal.span.start;
-    let stop = literal.span.stop;
-    let quote = match literal.quote {
+fn quote_byte(quote: StringQuote) -> u8 {
+    match quote {
         StringQuote::Single => b'\'',
         StringQuote::Double => b'"',
-    };
-    if start != pos
-        || stop.saturating_sub(start) < 2
+    }
+}
+
+fn string_value(bytes: &[u8], literal: &StringLiteral) -> io::Result<String> {
+    let start = literal.span.start;
+    let stop = literal.span.stop;
+    let quote = quote_byte(literal.quote);
+    if stop.saturating_sub(start) < 2
         || stop > bytes.len()
         || bytes[start] != quote
         || bytes[stop - 1] != quote
@@ -405,11 +403,26 @@ fn strings_row(bytes: &[u8], pos: usize) -> io::Result<String> {
         }
         cursor = unit.next;
     }
+    Ok(values.join(","))
+}
+
+fn strings_row(bytes: &[u8], pos: usize) -> io::Result<String> {
+    let literal = match scan_string_literal(bytes, pos) {
+        Ok(Some(literal)) => literal,
+        Ok(None) => return Ok(String::from("none")),
+        Err(error) => return Ok(diagnostic(error)),
+    };
+    let start = literal.span.start;
+    if start != pos {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let stop = literal.span.stop;
+    let quote = quote_byte(literal.quote);
+    let value = string_value(bytes, &literal)?;
     let flags = literal.flags;
     let [fixed, braced, hex] = [flags.fixed, flags.braced, flags.hex].map(u8::from);
     Ok(format!(
-        "{start}:{stop}:{quote}:{fixed}:{braced}:{hex}:{}",
-        values.join(",")
+        "{start}:{stop}:{quote}:{fixed}:{braced}:{hex}:{value}"
     ))
 }
 
@@ -547,8 +560,50 @@ fn main() -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Goal, LexError, Mode, diagnostic, scan, scan_row};
-    use seedbed_typescript::TokenFlags;
+    use super::{
+        Goal, LexError, Mode, diagnostic, scan, scan_row, scan_string_literal, string_value,
+    };
+    use seedbed_typescript::{Span, StringQuote, TokenFlags};
+    use std::io::ErrorKind;
+
+    #[test]
+    fn string_value_preserves_utf16_units() {
+        for (src, expected) in [
+            ("x'';", ""),
+            ("x\"a\\\r\nb\";", "97,98"),
+            ("x'🍐';", "55356,57168"),
+            (r"x'\uD800';", "55296"),
+            (r"x'\u{DFFF}';", "57343"),
+        ] {
+            let bytes = src.as_bytes();
+            let Ok(Some(literal)) = scan_string_literal(bytes, 1) else {
+                panic!("expected a string literal in {src:?}");
+            };
+            assert_eq!(string_value(bytes, &literal).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn string_value_rejects_clipped_escapes_and_invalid_spans() {
+        let bytes = br"x'a\'b'";
+        let Ok(Some(mut literal)) = scan_string_literal(bytes, 1) else {
+            panic!("expected a string literal");
+        };
+        assert_eq!(string_value(bytes, &literal).unwrap(), "97,39,98");
+        for (start, stop) in [(1, 5), (1, 2), (1, 0), (1, 8), (0, 7), (1, 6)] {
+            literal.span = Span { start, stop };
+            assert_eq!(
+                string_value(bytes, &literal).unwrap_err().kind(),
+                ErrorKind::InvalidData
+            );
+        }
+        literal.span = Span { start: 1, stop: 7 };
+        literal.quote = StringQuote::Double;
+        assert_eq!(
+            string_value(bytes, &literal).unwrap_err().kind(),
+            ErrorKind::InvalidData
+        );
+    }
 
     #[test]
     fn numeric_diagnostics_preserve_names_and_byte_offsets() {

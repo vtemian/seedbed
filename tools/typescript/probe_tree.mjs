@@ -93,6 +93,32 @@ for (const [spelling, text, flags] of [
   }
 }
 
+for (const [spelling, units, extended] of [
+  ["''", [], false],
+  ['"🍐\\0"', [0xd83c, 0xdf50, 0], false],
+  ["'\\uD800\\x61'", [0xd800, 97], false],
+  ['"\\u{dfff}\\u{1f350}"', [0xdfff, 0xd83c, 0xdf50], true],
+  ['"\\\\u{61}"', [92, 117, 123, 54, 49, 125], false],
+]) {
+  const file = parse('string.ts', '/*🍐*/' + spelling + ';')
+  const node = file.statements[0].expression
+  const [statement] = Object.fromEntries(projectTree(file).fields).statements.values
+  const literal = Object.fromEntries(statement.fields).expression
+  const fields = [['spelling', spelling], ['value', units], ['singleQuote', null],
+    ['hasExtendedUnicodeEscape', extended]]
+  assert.deepEqual(literal, { kind: 'StringLiteral', span: [8, 8 + Buffer.byteLength(spelling)], fields })
+  node.hasExtendedUnicodeEscape = !extended
+  assert.throws(() => projectTree(file), /StringLiteral hasExtendedUnicodeEscape/)
+  node.hasExtendedUnicodeEscape = extended
+  node.singleQuote = false
+  assert.throws(() => projectTree(file), /StringLiteral singleQuote/)
+  node.singleQuote = undefined
+  node.text += '!'
+  assert.throws(() => projectTree(file), /StringLiteral value/)
+}
+projectTree(parse('string.tsx', '<A a={"\\u{61}"}/>;'))
+assert.throws(() => projectTree(parse('string.tsx', '<A a="abc"/>;')), /Unsupported raw JSX attribute/)
+
 const arrow = 'const id = <T,>(x: T) => x;'
 const bare = 'const id = <T>(x: T) => x;'
 const regex = 'if (ok) /x/g.test(s);'
