@@ -366,6 +366,22 @@ SignatureCalls (methods.signature-return _) = empty
 SignatureCalls (methods.signature-body {x} {y} {r} _ _ _ _) = one (block (context false false x) y r)
 SignatureCalls (methods.signature-end _ _ _) = empty
 
+abbrev pub TypeMemberCalls : {a b : Parser} {r : Step} → methods.TypeMember a b r → Calls
+TypeMemberCalls (methods.bad-start _ _) = empty
+TypeMemberCalls (methods.call-signature _ _ sig) = SignatureCalls sig
+TypeMemberCalls (methods.construct-signature _ _ _ _ _ sig) = SignatureCalls sig
+TypeMemberCalls (methods.index-signature _ _ _) = empty
+TypeMemberCalls (methods.bad-key {q} {b} {e} _ _) = one (property-name q b (Err e))
+TypeMemberCalls (methods.accessor-signature {q} {x} _ _ _ sig) =
+    both (one (property-name q x (Ok tt))) (SignatureCalls sig)
+TypeMemberCalls (methods.method-signature {q} {x} _ _ sig) =
+    both (one (property-name q x (Ok tt))) (SignatureCalls sig)
+TypeMemberCalls (methods.bad-annotation {q} {x} _ _) = one (property-name q x (Ok tt))
+TypeMemberCalls (methods.bad-initializer {q} {x} {z} {b} {e} _ _ _) =
+    both (one (property-name q x (Ok tt))) (one (initialize z b (Err e)))
+TypeMemberCalls (methods.property-signature {q} {x} {z} {t} _ _ _ _) =
+    both (one (property-name q x (Ok tt))) (one (initialize z t (Ok tt)))
+
 abbrev pub EnumItemCalls : Parser → Parser → Parser → Step → Calls
 EnumItemCalls p q x r = both (one (property-name p q (Ok tt))) (one (initialize q x r))
 
@@ -720,3 +736,10 @@ checked-module d calls = node d (supply (ModuleCalls d) calls)
 
 abbrev pub Signature : Mark → ℕ → Parser → Parser → Step → Type 0
 Signature m k a b r = (d : methods.TypeSignature m k a b r) × Satisfied (SignatureCalls d)
+
+abbrev pub TypeMember : Parser → Parser → Step → Type 0
+TypeMember a b r = (d : methods.TypeMember a b r) × Satisfied (TypeMemberCalls d)
+
+pub at-member : {m n : Mark} {k : ℕ} {a b : Parser} {r : Step} →
+    m ≡ n → Signature m k a b r → Signature n k a b r
+at-member h d = rw (← h) d

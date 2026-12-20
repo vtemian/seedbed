@@ -311,7 +311,3 @@ TypeStart a answer =
         (name → (u : Token) × (nl : Bool) × Look a.source.now t.end u nl ×
             ((answer ≡ true) ↔ TypeFollower u.kind nl)) ×
         (¬ (n ≡ 23) → ¬ name → ((answer ≡ true) ↔ (seen ≡ true × TypeFollower n line))))
-
-abbrev pub MemberGate : Parser → Parser → Step → Type 0
-MemberGate a b r = TypeStart a true ⊎
-    (TypeStart a false × elim r [ | Ok _ ↦ ⊥ | Err e ↦ Reject 1131 a b e ])

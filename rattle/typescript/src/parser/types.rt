@@ -7,6 +7,7 @@ ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
+ghost { use Rattle.seedbed_typescript.specs.Methods as method };
 
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser) -> Step
@@ -948,7 +949,7 @@ fn type_member_start(p: &Parser) -> bool
 
 #[total]
 fn parse_member(p: &mut Parser) -> Step
-    ensures start { predict.MemberGate p.old p.new result }
+    ensures derivation { links.TypeMember p.old p.new result }
     ensures form {
         (result ≡ Ok tt → expr.Builds ty.Member p.old p.new) ×
           ((p.old.token.kind ≡ 59) ⊎ (p.old.token.kind ≡ 58) →
@@ -961,29 +962,30 @@ fn parse_member(p: &mut Parser) -> Step
     if !type_member_start(p) {
         return Err(p.fail(1131));
     }
-    let mut kind = CALL_SIGNATURE;
+    if starts_signature(p.kind()) {
+        return parse_signature(p, mark, CALL_SIGNATURE);
+    }
     if p.at(NEW_KW) && starts_signature(p.nth(1)) {
         p.bump();
-        kind = CONSTRUCT_SIGNATURE;
-    } else if !starts_signature(p.kind()) {
-        signature_modifiers(p, true);
-        if is_index_signature(p) {
-            return parse_index_signature(p, mark);
-        }
-        kind = method_kind(p, METHOD_SIGNATURE);
-        parse_property_name(p)?;
-        if kind == METHOD_SIGNATURE {
-            p.take(QUESTION);
-        }
-        if kind == METHOD_SIGNATURE && !starts_signature(p.kind()) {
-            parse_annotation(p)?;
-            if p.eat(EQUALS) {
-                parse_expr(p)?;
-            }
-            return member_end(p, mark, PROPERTY_SIGNATURE);
-        }
+        return parse_signature(p, mark, CONSTRUCT_SIGNATURE);
     }
-    parse_signature(p, mark, kind)
+    signature_modifiers(p, true);
+    prove! { method.MemberHead args.p.old p.old };
+    if is_index_signature(p) {
+        return parse_index_signature(p, mark);
+    }
+    let kind = method_kind(p, METHOD_SIGNATURE);
+    parse_property_name(p)?;
+    if kind != METHOD_SIGNATURE {
+        return parse_signature(p, mark, kind);
+    }
+    p.take(QUESTION);
+    if starts_signature(p.kind()) {
+        return parse_signature(p, mark, METHOD_SIGNATURE);
+    }
+    parse_annotation(p)?;
+    initializer(p)?;
+    member_end(p, mark, PROPERTY_SIGNATURE)
 }
 
 #[total]

@@ -560,3 +560,73 @@ parser-types-parse_signature-returns-clause-derivation known =
     (method.signature-end {p = known.borrow-parse_parameters.new} {x = known.borrow-parse_return_annotation.new}
         ((known.borrow-parse_type_parameters.new, grind with_elements, grind with_elements), grind, grind)
         (grind) (grind), tt)
+
+pub parser-types-parse_member-returns-then-not-type_member_start-clause-derivation :
+    needs.parser-types-parse_member-returns-then-not-type_member_start-clause-derivation-goal
+parser-types-parse_member-returns-then-not-type_member_start-clause-derivation known =
+    (method.bad-start (grind) (grind), tt)
+
+pub parser-types-parse_member-returns-then-starts_signature-clause-derivation :
+    needs.parser-types-parse_member-returns-then-starts_signature-clause-derivation-goal
+parser-types-parse_member-returns-then-starts_signature-clause-derivation known =
+    let sig = links.at-member known.mark-mark.ensures.transition known.parse_signature.ensures.derivation in
+    (method.call-signature (grind) (grind) sig.0, sig.1)
+
+pub parser-types-parse_member-returns-then-starts_signature-2-clause-derivation :
+    needs.parser-types-parse_member-returns-then-starts_signature-2-clause-derivation-goal
+parser-types-parse_member-returns-then-starts_signature-2-clause-derivation known =
+    let sig = links.at-member known.mark-mark.ensures.transition known.parse_signature-then-starts_signature.ensures.derivation in
+    (method.construct-signature {n = known.nth.result} {p = known.borrow-bump.new}
+        (grind) (grind) (grind) (grind) (grind) sig.0, sig.1)
+
+pub parser-types-parse_member-returns-then-is_index_signature-clause-derivation :
+    needs.parser-types-parse_member-returns-then-is_index_signature-clause-derivation-goal
+parser-types-parse_member-returns-then-is_index_signature-clause-derivation known =
+    (method.index-signature {p = known.borrow-signature_modifiers.new} (known.prove) (grind) (grind), tt)
+
+pub parser-types-parse_member-returns-in_err-parse_property_name-clause-derivation :
+    needs.parser-types-parse_member-returns-in_err-parse_property_name-clause-derivation-goal
+parser-types-parse_member-returns-in_err-parse_property_name-clause-derivation known =
+    (method.bad-key {q = known.borrow-method_kind.new} {k = known.method_kind-kind.result}
+        (known.borrow-signature_modifiers.new, known.prove, grind, grind) (grind), grind)
+
+pub parser-types-parse_member-returns-then-kind-ne174-clause-derivation :
+    needs.parser-types-parse_member-returns-then-kind-ne174-clause-derivation-goal
+parser-types-parse_member-returns-then-kind-ne174-clause-derivation known =
+    let sig = links.at-member known.mark-mark.ensures.transition known.parse_signature-then-kind-ne174.ensures.derivation in
+    (method.accessor-signature {q = known.borrow-method_kind.new} {x = known.borrow-parse_property_name.new}
+        {k = known.method_kind-kind.result} (known.borrow-signature_modifiers.new, known.prove, grind, grind)
+        (grind) (grind) sig.0, (grind, sig.1))
+
+pub parser-types-parse_member-returns-then-starts_signature-3-clause-derivation :
+    needs.parser-types-parse_member-returns-then-starts_signature-3-clause-derivation-goal
+parser-types-parse_member-returns-then-starts_signature-3-clause-derivation known =
+    let sig = links.at-member known.mark-mark.ensures.transition known.parse_signature-then-starts_signature-2.ensures.derivation in
+    (method.method-signature {q = known.borrow-method_kind.new} {x = known.borrow-parse_property_name.new}
+        {y = known.borrow-take.new}
+        ((known.borrow-signature_modifiers.new, known.prove, grind, grind), grind, grind)
+        (grind) sig.0, (grind, sig.1))
+
+pub parser-types-parse_member-returns-in_err-parse_annotation-clause-derivation :
+    needs.parser-types-parse_member-returns-in_err-parse_annotation-clause-derivation-goal
+parser-types-parse_member-returns-in_err-parse_annotation-clause-derivation known =
+    (method.bad-annotation {q = known.borrow-method_kind.new} {x = known.borrow-parse_property_name.new}
+        {y = known.borrow-take.new}
+        (((known.borrow-signature_modifiers.new, known.prove, grind, grind), grind, grind), grind) (grind), grind)
+
+pub parser-types-parse_member-returns-in_err-initializer-clause-derivation :
+    needs.parser-types-parse_member-returns-in_err-initializer-clause-derivation-goal
+parser-types-parse_member-returns-in_err-initializer-clause-derivation known =
+    (method.bad-initializer {q = known.borrow-method_kind.new} {x = known.borrow-parse_property_name.new}
+        {y = known.borrow-take.new} {z = known.borrow-parse_annotation.new}
+        (((known.borrow-signature_modifiers.new, known.prove, grind, grind), grind, grind), grind)
+        (grind) (grind), grind)
+
+pub parser-types-parse_member-returns-clause-derivation :
+    needs.parser-types-parse_member-returns-clause-derivation-goal
+parser-types-parse_member-returns-clause-derivation known =
+    (method.property-signature {q = known.borrow-method_kind.new} {x = known.borrow-parse_property_name.new}
+        {y = known.borrow-take.new} {z = known.borrow-parse_annotation.new}
+        {t = known.borrow-initializer.new}
+        (((known.borrow-signature_modifiers.new, known.prove, grind, grind), grind, grind), grind)
+        (grind) (grind) (grind), grind)

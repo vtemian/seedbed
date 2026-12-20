@@ -1,11 +1,12 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Root, enter, Skip, Step, issue, Semicolon, close, mark, Expect, Take, Emit, Reject, MemberEnd
 from Rattle.seedbed_typescript.specs.Statements use Derive, block
-from Rattle.seedbed_typescript.specs.Signatures use context, restore, Header, Generics, Parameters, Modifiers, Modified, PropertyName, Initializer
+from Rattle.seedbed_typescript.specs.Signatures use context, restore, Header, Generics, Parameters, Modifiers, Modified, PropertyName, Initializer, Index
 from RattleGenerated.Prelude use Bool, ℕ, cond, eqb, ◌||◌, ◌<◌, ◌≤◌, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.specs.Prediction use Nth, ContextName, Bindable, Name
 from Rattle.seedbed_typescript.specs.Types use Annotation
 from Rattle.seedbed_typescript.specs.Atoms use Body
+use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Names as names
 
@@ -204,3 +205,41 @@ pub data TypeSignature (m : Mark) (k : ℕ) (a : Parser) : Parser → Step → T
         b ≡ elim r [ | Ok _ ↦ close m k (restore a y) | Err _ ↦ y ] → TypeSignature m k a b r
     signature-end : {p x b : Parser} {r : Step} → Annotated k a p x (Ok tt) →
         ¬ (AccessorKind k × x.token.kind ≡ 19) → MemberEnd m k x b r → TypeSignature m k a b r
+
+abbrev pub SignatureStart : ℕ → Type 0
+SignatureStart k = (k ≡ 21) ⊎ (k ≡ 30)
+
+abbrev pub MemberHead : Parser → Parser → Type 0
+MemberHead a p =
+    predict.TypeStart a true × ¬ (SignatureStart a.token.kind) ×
+    (a.token.kind ≡ 105 → (n : ℕ) × Nth a 1 n × ¬ (SignatureStart n)) × predict.Modifiers true a p
+
+abbrev pub MemberName : Parser → Parser → ℕ → Type 0
+MemberName a q k = (p : Parser) × MemberHead a p × predict.Index p false × Accessor 174 p q k
+
+abbrev pub MemberKey : Parser → Parser → Parser → Parser → Type 0
+MemberKey a q x y = MemberName a q 174 × PropertyName q x (Ok tt) × Take 58 x y
+
+abbrev pub PropertyKey : Parser → Parser → Parser → Parser → Type 0
+PropertyKey a q x y = MemberKey a q x y × ¬ (SignatureStart y.token.kind)
+
+pub data TypeMember (a : Parser) : Parser → Step → Type 0 where
+    bad-start : {b : Parser} {e : Diagnostic} → predict.TypeStart a false → Reject 1131 a b e → TypeMember a b (Err e)
+    call-signature : {b : Parser} {r : Step} → predict.TypeStart a true → SignatureStart a.token.kind →
+        TypeSignature (mark a) 180 a b r → TypeMember a b r
+    construct-signature : {n : ℕ} {p b : Parser} {r : Step} → predict.TypeStart a true → a.token.kind ≡ 105 →
+        Nth a 1 n → SignatureStart n → Skip a p → TypeSignature (mark a) 181 p b r → TypeMember a b r
+    index-signature : {p b : Parser} {r : Step} → MemberHead a p → predict.Index p true →
+        Index (mark a) p b r → TypeMember a b r
+    bad-key : {q b : Parser} {k : ℕ} {e : Diagnostic} → MemberName a q k →
+        PropertyName q b (Err e) → TypeMember a b (Err e)
+    accessor-signature : {q x b : Parser} {k : ℕ} {r : Step} → MemberName a q k → AccessorKind k →
+        PropertyName q x (Ok tt) → TypeSignature (mark a) k x b r → TypeMember a b r
+    method-signature : {q x y b : Parser} {r : Step} → MemberKey a q x y → SignatureStart y.token.kind →
+        TypeSignature (mark a) 174 y b r → TypeMember a b r
+    bad-annotation : {q x y b : Parser} {e : Diagnostic} → PropertyKey a q x y →
+        Annotation false y b (Err e) → TypeMember a b (Err e)
+    bad-initializer : {q x y z b : Parser} {e : Diagnostic} → PropertyKey a q x y →
+        Annotation false y z (Ok tt) → Initializer z b (Err e) → TypeMember a b (Err e)
+    property-signature : {q x y z t b : Parser} {r : Step} → PropertyKey a q x y →
+        Annotation false y z (Ok tt) → Initializer z t (Ok tt) → MemberEnd (mark a) 172 t b r → TypeMember a b r
