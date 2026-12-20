@@ -37,13 +37,13 @@ def instrument(source):
     return source[:-2] + REPORT
 
 
-def checked_profile(calls, paths, lines):
+def checked_profile(calls, paths, lines, repetitions=0):
     if not calls or not calls.endswith("\n") or any(
         not re.fullmatch(r"c [a-f0-9]{16} [a-f0-9]{16}", line) for line in calls.splitlines()
     ):
         raise ValueError("expected an inlining profile")
-    n = len(paths) + 3
-    check_training(paths, lines[:n])
+    n = len(paths) + 3 + repetitions
+    check_training(paths, lines[:n], repetitions)
     functions = lines[n:]
     found = False
     for line in functions:
@@ -57,7 +57,7 @@ def checked_profile(calls, paths, lines):
     return calls + "\n".join(functions) + "\n"
 
 
-def measure(work, tree, compiler, profile, paths):
+def measure(work, tree, compiler, profile, paths, repetitions=0):
     def step(crate, action, *args):
         subprocess.run(
             [compiler, action, "--library-crates", ",".join(LIBRARY), "--crate-name", crate,
@@ -85,19 +85,19 @@ def measure(work, tree, compiler, profile, paths):
     step("bench", "link", "--unproved", "bench.object")
     binary = work / "bench.link"
     binary.chmod(0o700)
-    run = subprocess.run([binary, "0"], cwd=work, input="\n".join(map(str, paths)),
+    run = subprocess.run([binary, str(repetitions)], cwd=work, input="\n".join(map(str, paths)),
                          stdout=subprocess.PIPE, text=True, check=True)
     return run.stdout.splitlines()
 
 
-def train(profile, tree, compiler):
+def train(profile, tree, compiler, repetitions=0):
     paths = sorted((ROOT / "tools").glob("*.py"))
     if not paths:
         raise ValueError("empty training corpus")
     calls = profile.read_text()
     with tempfile.TemporaryDirectory() as folder:
-        lines = measure(Path(folder), tree, compiler, profile, paths)
-    output = checked_profile(calls, paths, lines)
+        lines = measure(Path(folder), tree, compiler, profile, paths, repetitions)
+    output = checked_profile(calls, paths, lines, repetitions)
     profile.write_text(output)
     print(f"Added {len(output.splitlines()) - len(calls.splitlines())} function profiles on {len(paths)} files")
 
@@ -107,5 +107,7 @@ if __name__ == "__main__":
     parser.add_argument("profile", type=Path)
     parser.add_argument("tree", type=Path)
     parser.add_argument("compiler", type=Path)
+    parser.add_argument("--repetitions", type=int, choices=(0, 1), default=0,
+                        help="include one run of all benchmark stages after input selection")
     args = parser.parse_args()
-    train(args.profile.resolve(), args.tree.resolve(), args.compiler.resolve())
+    train(args.profile.resolve(), args.tree.resolve(), args.compiler.resolve(), args.repetitions)

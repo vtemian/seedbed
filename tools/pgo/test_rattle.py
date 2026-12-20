@@ -10,13 +10,14 @@ import rattle
 class Training(unittest.TestCase):
     def test_coverage(self):
         project = Path(__file__).resolve().parents[2] / "rattle"
-        inherited = {"COVERAGE", "MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES"}
+        inherited = {"COVERAGE", "TRAIN_REPETITIONS", "MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES"}
         env = {k: v for k, v in os.environ.items() if k not in inherited}
-        for tree, args, expected in [
-            ("", [], 70),
-            ("/counter", [], 98),
-            ("/counter", ["COVERAGE=95"], 95),
-            ("", ["COVERAGE=80"], 80),
+        for tree, args, expected, repetitions in [
+            ("", [], 70, 0),
+            ("/counter", [], 98, 0),
+            ("/counter", ["COVERAGE=95"], 95, 0),
+            ("/counter", ["TRAIN_REPETITIONS=1"], 98, 1),
+            ("", ["COVERAGE=80", "TRAIN_REPETITIONS=1"], 80, 1),
         ]:
             with self.subTest(tree=tree, args=args):
                 commands = subprocess.check_output(
@@ -24,6 +25,7 @@ class Training(unittest.TestCase):
                     text=True, env=env,
                 )
                 self.assertIn(f'--coverage "{expected}"', commands)
+                self.assertEqual(commands.count(f'--repetitions "{repetitions}"'), 2 if tree else 1)
                 self.assertEqual("rattle_blocks.py" in commands, bool(tree))
 
 
@@ -68,6 +70,17 @@ class CallProfile(unittest.TestCase):
         for bad in ([], valid[1:], valid[:-1], [*valid[:-1], "tokens\t0"], valid * 2):
             with self.assertRaises(ValueError):
                 rattle.check_training([path], bad)
+
+    def test_validate_all_four_stages_before_using_a_trace(self):
+        path = Path(__file__)
+        totals = [f"accepted\t{path}", "files\t1", f"bytes\t{path.stat().st_size}", "tokens\t4"]
+        row = "rep\t7\t5\t2\t14"
+        rattle.check_training([path], [*totals, row], 1)
+        for timings in ([], [row, row], [row + "\t1"], [row[:-3]], [row.replace("7", "0")], ["other"]):
+            with self.assertRaises(ValueError):
+                rattle.check_training([path], totals + timings, 1)
+        with self.assertRaises(ValueError):
+            rattle.check_training([path], [*totals, row])
 
     def test_selectable_coverage(self):
         counts = Counter({(self.caller, self.callee): 94, (self.callee, self.caller): 6})

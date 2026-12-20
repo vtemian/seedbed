@@ -20,6 +20,15 @@ class BlockProfile(unittest.TestCase):
         output = blocks.checked_profile(self.calls, [self.path], lines)
         self.assertEqual(output, self.calls + self.marked + "\n" + self.plain + "\n")
 
+    def test_validate_and_discard_the_timing_row_before_block_counts(self):
+        row = "rep\t123\t45\t1\t234"
+        lines = [*self.totals, row, self.marked]
+        self.assertEqual(blocks.checked_profile(self.calls, [self.path], lines, 1), self.calls + self.marked + "\n")
+        for bad in ([*self.totals, self.marked], [*self.totals, row, row, self.marked],
+                    [*self.totals, row, "unknown"], [*self.totals, "rep\t1", self.marked]):
+            with self.assertRaises(ValueError):
+                blocks.checked_profile(self.calls, [self.path], bad, 1)
+
     def test_reject_incomplete_or_unrelated_training(self):
         for report in (
             [], [self.plain], [self.marked[:-1]], [self.marked.replace("c01", "001")],

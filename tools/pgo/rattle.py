@@ -69,14 +69,18 @@ def profile(counts, coverage=70):
     return "".join(selected)
 
 
-def check_training(paths, lines):
+def check_training(paths, lines, repetitions=0):
     expected = [f"accepted\t{path}" for path in paths]
     expected.extend([f"files\t{len(paths)}", f"bytes\t{sum(p.stat().st_size for p in paths)}"])
-    if lines[:-1] != expected or not re.fullmatch(r"tokens\t[1-9][0-9]*", lines[-1]):
+    n = len(expected)
+    if lines[:n] != expected or len(lines) <= n or not re.fullmatch(r"tokens\t[1-9][0-9]*", lines[n]):
         raise ValueError("benchmark rejected training files or reported incomplete totals")
+    timings = lines[n + 1:]
+    if len(timings) != repetitions or any(not re.fullmatch(r"rep(\t[1-9][0-9]*){4}", row) for row in timings):
+        raise ValueError("benchmark reported incomplete training repetitions")
 
 
-def train(binary, paths, coverage=70):
+def train(binary, paths, coverage=70, repetitions=0):
     if not paths:
         raise ValueError("empty training corpus")
     offsets = symbols(subprocess.check_output(["nm", "-n", binary]).splitlines())
@@ -84,7 +88,7 @@ def train(binary, paths, coverage=70):
         for path in paths:
             inputs.write(f"{path}\n".encode())
         inputs.seek(0)
-        command = ["qemu-x86_64", "-d", "exec,nochain", binary, "0"]
+        command = ["qemu-x86_64", "-d", "exec,nochain", binary, str(repetitions)]
         with subprocess.Popen(command, stdin=inputs, stdout=result, stderr=subprocess.PIPE) as run:
             try:
                 counts = edges(run.stderr, offsets)
@@ -94,7 +98,7 @@ def train(binary, paths, coverage=70):
             if run.wait():
                 raise subprocess.CalledProcessError(run.returncode, command)
         result.seek(0)
-        check_training(paths, result.read().decode().splitlines())
+        check_training(paths, result.read().decode().splitlines(), repetitions)
     return profile(counts, coverage)
 
 
@@ -102,12 +106,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train Rattle's O3 inliner on the Rust PGO corpus")
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--repetitions", type=int, choices=(0, 1), default=0,
+                        help="include one run of all benchmark stages after input selection")
     parser.add_argument("--coverage", type=int, default=70, metavar="PERCENT",
                         help="cover this percentage of observed calls (1–100, default 70)")
     args = parser.parse_args()
     if not 1 <= args.coverage <= 100:
         parser.error("--coverage must be from 1 to 100")
     paths = sorted((ROOT / "tools").glob("*.py"))
-    text = train(args.binary.resolve(), paths, args.coverage)
+    text = train(args.binary.resolve(), paths, args.coverage, args.repetitions)
     args.output.write_text(text)
     print(f"Trained on {len(paths)} Python files, selected {len(text.splitlines())} hot calls")

@@ -8,6 +8,7 @@ PROOFS ?= ../.tools/rattle-verification
 JOBS ?= 1
 COUNTER_TREE ?=
 COVERAGE ?= $(if $(strip $(COUNTER_TREE)),98,70)
+TRAIN_REPETITIONS ?= 0
 COUNTER_BIN ?= $(COUNTER_TREE)/build/marks/rattle
 PORT = JOBS="$(JOBS)" $(PYTHON) ../tools/port_proofs.py --rattle "$(RATTLE)"
 
@@ -54,9 +55,9 @@ corpus: build
 
 train: generated
 	$(BAZEL) build $(BAZEL_FLAGS) :bench.whole
-	$(PYTHON) ../tools/pgo/rattle.py bazel-bin/bench.whole hot.txt --coverage "$(COVERAGE)"
+	$(PYTHON) ../tools/pgo/rattle.py bazel-bin/bench.whole hot.txt --coverage "$(COVERAGE)" --repetitions "$(TRAIN_REPETITIONS)"
 ifneq ($(strip $(COUNTER_TREE)),)
-	$(PYTHON) ../tools/pgo/rattle_blocks.py hot.txt "$(COUNTER_TREE)" "$(COUNTER_BIN)"
+	$(PYTHON) ../tools/pgo/rattle_blocks.py hot.txt "$(COUNTER_TREE)" "$(COUNTER_BIN)" --repetitions "$(TRAIN_REPETITIONS)"
 endif
 
 calls: train

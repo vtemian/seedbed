@@ -111,13 +111,19 @@ taskset -c "$CPU" python3.14 tools/bench_rattle.py \
     --rattle rattle/bazel-bin/bench.calls
 ```
 
+Set `TRAIN_REPETITIONS=1` to include one benchmark repetition after
+selecting files and counting tokens. This exercises the tokenizer,
+parser and checker separately and then the whole pipeline. The setting
+applies to both training passes. The default of zero trains on input
+selection and token counting alone.
+
 `tools/pgo/rattle_blocks.py` compiles the benchmark with the inlining
-hints, runs it on the training files and checks the accepted paths and
-totals. It appends function counts and block marks to `hot.txt` only
-after validating the report. The temporary counters stay in the training
-program. The ordinary compiler builds all three final programs with
-fallback disabled, then the fixture and corpus comparisons run as for
-call-only training.
+hints and runs it on the training files. Both passes check the accepted
+paths, totals and requested timing rows. Only the call hints, function
+counts and block marks go into `hot.txt`. The temporary counters stay
+in the training program. The ordinary compiler builds all three final
+programs with fallback disabled, then the fixture and corpus comparisons
+run as for call-only training.
 
 ### Measurements
 
@@ -230,6 +236,28 @@ noisier comparison. Six alternating rounds against Rust alone put it
 between 0.3% faster and 3.6% slower end to end. Parsing still took
 4.7% to 8.0% longer. The 98% binaries matched Rust on 141 token cases,
 2,765 tree cases and 1,870 standard library files.
+
+### Training on the timed stages
+
+On the 40 training files from `1de4d908`, adding one repetition to
+both passes at 98% coverage brought end-to-end times within 1% of
+the Rust PGO release on three CPUs. That result depended on the
+training set. With all 53 files from `88f623b8`, the extra repetition
+improved parsing on all three CPUs but slowed tokenization and checking.
+The table gives median milliseconds for `tokenize + parse_checked` on
+the same 655 standard library files. Each build ran eight rounds in
+rotating order with seven repetitions per round. The Rust control
+used one extra repetition during profile generation as well.
+
+| CPU | Rust PGO | Rust control | Rattle default | Rattle with one repetition |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 77.365 | 74.462 | 78.346 | 79.077 |
+| 4 | 76.845 | 74.076 | 79.552 | 79.229 |
+| 5 | 77.217 | 74.150 | 78.266 | 79.038 |
+
+Both Rattle profiles matched Rust on 141 token cases, 2,765 tree
+cases and all 655 files used for timing. The extra repetition build
+also matched all outputs and exit codes on the 1,870-file corpus.
 
 ## Verification
 
