@@ -1,0 +1,14 @@
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Statements use ModuleRoot
+from RattleGenerated.Prelude use List, Some, [], length, ℕ, ◌≡◌, ◌⊎◌
+from native.List use get_elem?
+
+abbrev pub Plain : rt.token-TokenKind → Type 0
+Plain k = (k ≡ rt.Comment) ⊎ (k ≡ rt.NonLogicalNewline) ⊎
+    (k ≡ rt.ByteOrderMark) ⊎ (k ≡ rt.EndOfFile)
+
+abbrev pub Quiet : List rt.token-Token → Type 0
+Quiet xs = (i : ℕ) (t : rt.token-Token) → get_elem? xs i ≡ Some t → Plain t.kind
+
+abbrev pub Empty : rt.tree-Tree → Type 0
+Empty arena = ModuleRoot arena arena.root × (length arena.nodes ≡ 1) × (arena.lists ≡ [])

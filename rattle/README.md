@@ -831,6 +831,14 @@ token streams with an initial end marker and later tokens. The separate
 startup rejection proof in `linked/Early.antt` also applies when the
 first token is absent or has a different kind.
 
+`linked/Quiet.antt` describes a token stream containing only comments,
+nonlogical newlines, byte order marks and end markers. For arbitrary
+source bytes, the native checker accepts such a stream if the tree has
+a single module node and an empty node ID list. The stream loop keeps
+both string flags and the pending conversion flag clear. The module
+body has length zero, and no node can be a pattern. This gives a
+success proof for each of the three calls in `check`.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.
