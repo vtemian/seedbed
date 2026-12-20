@@ -504,6 +504,7 @@ pub(super) fn starts_type(k: usize) -> bool
 #[total]
 fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures start { ty.Asserts mark p.old p.new result }
+    ensures grammar { links.ObjectType mark p.old p.new result }
     ensures form {
         mark ≡ grammar.mark p.old → result ≡ Ok tt → expr.Builds ty.Base p.old p.new ×
           ty.Lead p.old.token.kind (forms.last p.new).kind
@@ -543,11 +544,11 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
         OPEN_BRACKET => parse_tuple(p, mark)?,
         OPEN_BRACE => {
             if mapped(p) {
-                parse_mapped(p, mark)?;
-            } else {
-                parse_type_body(p)?;
-                p.finish(mark, TYPE_LITERAL);
+                return parse_mapped(p, mark);
             }
+            parse_type_body(p)?;
+            p.finish(mark, TYPE_LITERAL);
+            return Ok(());
         }
         THIS_KW => {
             p.emit(THIS_TYPE);
@@ -855,6 +856,8 @@ fn mapped_parameter(p: &mut Parser) -> Step
 
 #[total]
 fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
+    requires { p.old.token.kind ≡ 19 }
+    ensures derivation { links.Mapped mark p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root mark 201 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -863,11 +866,14 @@ fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
     mapped_modifier(p, READONLY_KW)?;
     p.expect(OPEN_BRACKET)?;
     mapped_parameter(p)?;
+    prove! { method.Mapping args.p.old p.old };
     if p.eat(AS_KW) {
         parse_type(p)?;
     }
+    prove! { method.MappedKey args.p.old p.old };
     p.expect(CLOSE_BRACKET)?;
     mapped_modifier(p, QUESTION)?;
+    prove! { method.MappedValue args.p.old p.old };
     parse_annotation(p)?;
     p.semi()?;
     parse_members(p)?;

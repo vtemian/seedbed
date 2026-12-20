@@ -80,7 +80,7 @@ function_type	composition	derivation=Prediction.Function	Binding pattern interna
 parse_type	composition	derivation=Types.Entry	Type expression body beyond dispatch
 type_expression	dispatch	start=Types.Dispatch	Signature, union, intersection and conditional bodies
 parse_operand	pending	-	Type operators, infer, array and indexed access chains
-parse_base	dispatch	start=Types.Asserts	Reference fallback and non-assertion alternatives
+parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType	Reference fallback and alternatives outside assertions and object types
 parse_jsdoc_function	pending	-	JSDoc-style function signatures
 parse_reference	pending	-	Qualified references, queries and import types
 parse_attributes	pending	-	Attribute entries, delimiters and values
@@ -89,7 +89,7 @@ parse_tuple	pending	-	Tuple list and separator rules
 parse_tuple_type	pending	-	Named, rest and optional element disambiguation
 mapped_modifier	terminal	transition=Types.MappedModifier	Caller chooses readonly or question mark
 mapped_parameter	composition	derivation=Types.MappedParameter	Constraint type body and enclosing mapped context
-parse_mapped	pending	-	Mapped modifiers, remapping and value type
+parse_mapped	composition	derivation=Links.Mapped	Constraint, remapping and value type bodies, nested member annotations
 parse_type_body	composition	derivation=Links.TypeBody	Members depend on parameter and type contracts, caller chooses enclosing node
 parse_members	composition	derivation=Links.Members	Per-member annotation and parameter children, incoming context
 parse_index_signature	composition	derivation=Signatures.Index	Parameter and result type bodies, caller selection

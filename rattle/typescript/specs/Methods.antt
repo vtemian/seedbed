@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Statements use Derive, block
 from Rattle.seedbed_typescript.specs.Signatures use context, restore, Header, Generics, Parameters, Modifiers, Modified, PropertyName, Initializer, Index
 from RattleGenerated.Prelude use Bool, ℕ, cond, eqb, ◌||◌, ◌<◌, ◌≤◌, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.specs.Prediction use Nth, ContextName, Bindable, Name
-from Rattle.seedbed_typescript.specs.Types use Annotation
+from Rattle.seedbed_typescript.specs.Types use Annotation, Entry, MappedParameter, MappedModifier
 from Rattle.seedbed_typescript.specs.Atoms use Body
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Assignments as assign
@@ -263,3 +263,34 @@ pub data Members (a : Parser) : Parser → Step → Type 0 where
 pub data TypeBody (a : Parser) : Parser → Step → Type 0 where
     missing-open : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → TypeBody a b (Err e)
     opened : {p b : Parser} {r : Step} → Expect 19 a p (Ok tt) → Members p b r → TypeBody a b r
+
+abbrev pub Mapping : Parser → Parser → Type 0
+Mapping a x = (p q t : Parser) × Expect 19 a p (Ok tt) × MappedModifier 148 p q (Ok tt) ×
+    Expect 23 q t (Ok tt) × MappedParameter t x (Ok tt)
+
+abbrev pub MappedKey : Parser → Parser → Type 0
+MappedKey a y = (x : Parser) × Mapping a x ×
+    (x.token.kind ≡ 130 → (p : Parser) × Skip x p × Entry p y (Ok tt)) ×
+    (¬ (x.token.kind ≡ 130) → y ≡ x)
+
+abbrev pub MappedValue : Parser → Parser → Type 0
+MappedValue a z = (y q : Parser) × MappedKey a y × Expect 24 y q (Ok tt) × MappedModifier 58 q z (Ok tt)
+
+pub data Mapped (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    bad-readonly : {p b : Parser} {e : Diagnostic} → Expect 19 a p (Ok tt) →
+        MappedModifier 148 p b (Err e) → Mapped m a b (Err e)
+    bad-left : {p q b : Parser} {e : Diagnostic} → Expect 19 a p (Ok tt) → MappedModifier 148 p q (Ok tt) →
+        Expect 23 q b (Err e) → Mapped m a b (Err e)
+    bad-parameter : {p q t b : Parser} {e : Diagnostic} → Expect 19 a p (Ok tt) → MappedModifier 148 p q (Ok tt) →
+        Expect 23 q t (Ok tt) → MappedParameter t b (Err e) → Mapped m a b (Err e)
+    bad-remap : {x p b : Parser} {e : Diagnostic} → Mapping a x → x.token.kind ≡ 130 → Skip x p →
+        Entry p b (Err e) → Mapped m a b (Err e)
+    bad-right : {y b : Parser} {e : Diagnostic} → MappedKey a y → Expect 24 y b (Err e) → Mapped m a b (Err e)
+    bad-optional : {y q b : Parser} {e : Diagnostic} → MappedKey a y → Expect 24 y q (Ok tt) →
+        MappedModifier 58 q b (Err e) → Mapped m a b (Err e)
+    bad-value : {z b : Parser} {e : Diagnostic} → MappedValue a z → Annotation false z b (Err e) → Mapped m a b (Err e)
+    bad-separator : {z p b : Parser} {e : Diagnostic} → MappedValue a z → Annotation false z p (Ok tt) →
+        Semicolon p b (Err e) → Mapped m a b (Err e)
+    mapped-members : {z p q x b : Parser} {r : Step} → MappedValue a z → Annotation false z p (Ok tt) →
+        Semicolon p q (Ok tt) → Members q x r →
+        b ≡ elim r [ | Ok _ ↦ close m 201 x | Err _ ↦ x ] → Mapped m a b r
