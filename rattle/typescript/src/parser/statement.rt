@@ -593,6 +593,7 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn parse_jump(p: &mut Parser, mark: Mark) -> Step
+    ensures run { links.Run (links.jump mark p.old p.new result) }
     ensures derivation { forms.Jump mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }

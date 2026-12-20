@@ -62,7 +62,7 @@ required_statement	composition	derivation=Statements.Derive,run=Links.Run	Contex
 parse_for	composition	derivation=Statements.Derive,run=Links.Run	Type annotations, expression lookahead and contextual token identity
 parse_switch	composition	derivation=Statements.Derive,run=Links.Run	Contextual rescanning, nested expression gaps and unclassified clause starts
 parse_try	composition	derivation=Statements.Derive,run=Links.Run	Catch binding, initializer and annotation semantics
-parse_jump	composition	derivation=Statements.Jump	Expression operands and incoming context
+parse_jump	composition	derivation=Statements.Jump,run=Links.Run	Contextual identifier flags, operand subrules and file-level module detection
 module_name	terminal	transition=Grammar.Module	Significant scan
 parse_specifier	composition	derivation=Modules.Specifier	Significant lookahead consistency and escaped contextual keywords
 parse_specifiers	composition	derivation=Modules.Specifiers	Child name scans, escaped keywords and declaration dispatch

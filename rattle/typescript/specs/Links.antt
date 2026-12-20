@@ -49,6 +49,7 @@ pub data Goal : Type 0 where
     expression : Parser → Parser → Step → Goal
     condition : Parser → Parser → Step → Goal
     iteration : Mark → Parser → Parser → Step → Goal
+    jump : Mark → Parser → Parser → Step → Goal
     selection : Mark → Parser → Parser → Step → Goal
     cases : Mark → Parser → Parser → Goal
     clause : Mark → Mark → ℕ → Parser → Parser → Goal
@@ -142,6 +143,7 @@ Local (operand a b r) = assign.Derive assign.assignment a b r
 Local (expression a b r) = forms.Derive forms.expression a b r
 Local (condition a b r) = forms.Condition a b r
 Local (iteration m a b r) = forms.Derive (forms.iteration m) a b r
+Local (jump m a b r) = forms.Jump m a b r
 Local (selection m a b r) = forms.Derive (forms.selection m) a b r
 Local (cases g a b) = forms.Derive (forms.cases g) a b (Ok tt)
 Local (clause g c k a b) = forms.Derive (forms.clause g c k) a b (Ok tt)
@@ -196,6 +198,7 @@ abbrev pub Call : {a b : Parser} {r : Step} → Branch a b r → Goal → Type 0
 Call {a} {b} {r} (inl (inl _)) g =
     (a.token.kind ≡ 19 × g ≡ block a b r) ⊎ (forms.Flow a.token.kind × g ≡ control (mark a) a b r) ⊎
     (a.token.kind ≡ 113 × g ≡ handler (mark a) a b r) ⊎ (a.token.kind ≡ 99 × g ≡ iteration (mark a) a b r) ⊎
+    (forms.JumpKind a.token.kind × g ≡ jump (mark a) a b r) ⊎
     (a.token.kind ≡ 109 × g ≡ selection (mark a) a b r)
 Call {a} {b} {r} (inl (inr (inl _))) g = g ≡ import-statement (mark a) a b r
 Call {a} {b} {r} (inl (inr (inr (inl _)))) g = g ≡ declaration a b r
@@ -399,6 +402,14 @@ IterationCalls (forms.for-error d) = LoopErrorCalls d
 IterationCalls (forms.for-close h _) = HeaderCalls h
 IterationCalls (forms.for-body {m} {k} {a} {x} {y} {z} {b} {r} h _ _ _) =
     both (HeaderCalls h) (one (required y z r))
+
+abbrev pub PayloadChild : ℕ → Parser → Parser → Step → Goal → Type 0
+PayloadChild k a b r g = forms.HasOperand k a × g ≡ seq true a b r
+
+abbrev pub JumpChild : {m : Mark} {a b : Parser} {r : Step} → forms.Jump m a b r → Goal → Type 0
+JumpChild {a = a} (forms.operand-error {q} {b} {e} _ _) = PayloadChild (forms.jump a.token.kind) q b (Err e)
+JumpChild {a = a} (forms.separator-error {q} {u} _ _ _) = PayloadChild (forms.jump a.token.kind) q u (Ok tt)
+JumpChild {a = a} (forms.jumped {q} {u} _ _ _ _) = PayloadChild (forms.jump a.token.kind) q u (Ok tt)
 
 abbrev pub SelectionCalls : {m : Mark} {a b : Parser} {r : Step} →
     forms.Derive (forms.selection m) a b r → Calls
@@ -883,6 +894,7 @@ Needs (arrow _ _ _ _ _) d g = Body d g
 Needs (expression _ _ _) d g = Evaluation d g
 Needs (condition _ _ _) d g = Need (TestCalls d) g
 Needs (iteration _ _ _ _) d g = Need (IterationCalls d) g
+Needs (jump _ _ _ _) d g = JumpChild d g
 Needs (selection _ _ _ _) d g = Need (SelectionCalls d) g
 Needs (cases _ _ _) d g = Need (CasesCalls d) g
 Needs (clause _ _ _ _ _) d g = Need (ClauseCalls d) g
@@ -1216,6 +1228,7 @@ BasicRuns a b r =
     (forms.Flow a.token.kind → Run (control (mark a) a b r)) ×
     (a.token.kind ≡ 113 → Run (handler (mark a) a b r)) ×
     (a.token.kind ≡ 99 → Run (iteration (mark a) a b r)) ×
+    (forms.JumpKind a.token.kind → Run (jump (mark a) a b r)) ×
     (a.token.kind ≡ 109 → Run (selection (mark a) a b r))
 
 abbrev pub Choice : Parser → Parser → Step → Type 0
@@ -1241,7 +1254,8 @@ satisfy (inl (inl basic)) g (inl h) = rw h.1 (basic.1.0 h.0)
 satisfy (inl (inl basic)) g (inr (inl h)) = rw h.1 (basic.1.1 h.0)
 satisfy (inl (inl basic)) g (inr (inr (inl h))) = rw h.1 (basic.1.2 h.0)
 satisfy (inl (inl basic)) g (inr (inr (inr (inl h)))) = rw h.1 (basic.1.3 h.0)
-satisfy (inl (inl basic)) g (inr (inr (inr (inr h)))) = rw h.1 (basic.1.4 h.0)
+satisfy (inl (inl basic)) g (inr (inr (inr (inr (inl h))))) = rw h.1 (basic.1.4 h.0)
+satisfy (inl (inl basic)) g (inr (inr (inr (inr (inr h))))) = rw h.1 (basic.1.5 h.0)
 satisfy (inl (inr (inl imp))) g eq = rw eq imp.1
 satisfy (inl (inr (inr (inl decl)))) g eq = rw eq decl.1
 satisfy (inl (inr (inr (inr vars)))) g eq = rw eq vars.1
@@ -1536,3 +1550,7 @@ LoopHeader a b k = (d : loops.Header a b k) × Satisfied (HeaderCalls d)
 pub checked-iteration : {m : Mark} {a b : Parser} {r : Step} →
     (d : forms.Derive (forms.iteration m) a b r) → Satisfied (IterationCalls d) → Run (iteration m a b r)
 checked-iteration d calls = node d (supply (IterationCalls d) calls)
+
+pub checked-jump : {m : Mark} {a b : Parser} {r : Step} →
+    (d : forms.Jump m a b r) → ((g : Goal) → JumpChild d g → Run g) → Run (jump m a b r)
+checked-jump d calls = node d calls

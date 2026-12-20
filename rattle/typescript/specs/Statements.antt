@@ -68,23 +68,30 @@ Start file a b r =
     (a.depth < 256 → Misplaced (enter a) false ⊎
         (Misplaced (enter a) true × r ≡ Err (issue a.token (ListError file k)) × b ≡ enter a))
 
+abbrev pub JumpKind : ℕ → Type 0
+JumpKind k = (k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107) ⊎ (k ≡ 111)
+
 abbrev pub Lead : ℕ → ℕ → Type 0
 Lead k root =
     (k ≡ 19 → root ≡ 242) × (k ≡ 27 → root ≡ 243) ×
     ((k ≡ 101) ⊎ (k ≡ 92) ⊎ (k ≡ 117) ⊎ (k ≡ 118) → root ≡ control k) ×
     (k ≡ 99 → 249 ≤ root × root ≤ 251) ×
     (k ≡ 109 → root ≡ 256) × (k ≡ 113 → root ≡ 259) ×
-    ((k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107) ⊎ (k ≡ 111) → root ≡ jump k)
+    (JumpKind k → root ≡ jump k)
 
 abbrev pub Produces : Parser → Parser → Type 0
 Produces a b = Span (mark a) b × Statement (last b).kind × Lead a.token.kind (last b).kind
 
+abbrev pub JumpTail : Parser → Type 0
+JumpTail a = a.line ≡ false × ¬ (a.token.kind ≡ 27) × ¬ (a.token.kind ≡ 20) × ¬ (a.token.kind ≡ 1)
+
+abbrev pub HasOperand : ℕ → Parser → Type 0
+HasOperand k a = (k ≡ 258 × a.line ≡ false) ⊎ (k ≡ 254 × JumpTail a)
+
 abbrev pub Payload : ℕ → Parser → Parser → Step → Type 0
 Payload k a b r =
-    let t = a.token.kind in
-    let more = a.line ≡ false × ¬ (t ≡ 27) × ¬ (t ≡ 20) × ¬ (t ≡ 1) in
-    let expr = (k ≡ 258 × a.line ≡ false) ⊎ (k ≡ 254 × more) in
-    let label = ((k ≡ 252) ⊎ (k ≡ 253)) × more in
+    let expr = HasOperand k a in
+    let label = ((k ≡ 252) ⊎ (k ≡ 253)) × JumpTail a in
     let missing = k ≡ 258 × a.line ≡ true in
     (expr → Sequence true a b r) ×
     (label → ContextIdentifier a b r) ×
@@ -105,7 +112,7 @@ child b result = elim result [ | Ok _ ↦ enter b | Err _ ↦ b ]
 abbrev pub Jumps : Parser → Parser → Step → Type 0
 Jumps a b r =
     let k = a.token.kind in
-    (k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107) ⊎ (k ≡ 111) →
+    JumpKind k →
     a.depth < 256 → Jump (mark a) (enter a) (child b r) r
 
 abbrev pub VariableStatement : Parser → Parser → Step → Type 0
@@ -203,7 +210,7 @@ nameError k start p =
 
 abbrev pub Fixed : ℕ → Type 0
 Fixed k = (k ≡ 19) ⊎ (k ≡ 27) ⊎ Flow k ⊎ (k ≡ 99) ⊎ (k ≡ 109) ⊎ (k ≡ 113) ⊎
-    (k ≡ 83) ⊎ (k ≡ 88) ⊎ (k ≡ 89) ⊎ (k ≡ 107) ⊎ (k ≡ 111)
+    JumpKind k
 
 abbrev pub AlwaysDecl : ℕ → Type 0
 AlwaysDecl k = (k ≡ 60) ⊎ (k ≡ 86) ⊎ (k ≡ 94) ⊎ (k ≡ 95) ⊎ (k ≡ 100)
