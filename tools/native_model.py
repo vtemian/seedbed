@@ -30,6 +30,8 @@ ROOTS = (
     ("Proofs.Parser.Entry", "memo_row_clone"),
     ("Proofs.Parser.Entry", "empty_tree"),
     ("Proofs.Parser.ListFile", "parse-file-eq"),
+    ("Proofs.Parser.ListFile", "module_means"),
+    ("Proofs.CheckedFileChain", "check_correct"),
     ("Proofs.Parser.LoopTryTotal", "parse-statements-eq_def"),
     ("Proofs.Parser.LoopTryTotal", "repeat-statement-eq_def"),
     ("SeedbedPython.FunsPart024", "repeat-statement-loop-eq_def"),
@@ -282,7 +284,7 @@ def prepare(folder, result, target):
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
-               "EmptyFile", "EmptyParse", "Quiet")
+               "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -316,7 +318,7 @@ def prepare(folder, result, target):
     native_lists.attach(target, paths)
     native_file.attach(target)
     native_file.public(target)
-    native_check.attach(target)
+    native_check.attach(target, paths)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 

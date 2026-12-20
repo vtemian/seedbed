@@ -297,13 +297,18 @@ class ImplementationLinks(unittest.TestCase):
         original = (native_model.link.RATTLE / "src/check.rt").read_text()
         source.write_text(original)
         proof.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
-        native_check.attach(self.root)
+        native_check.attach(self.root, native_model.paths)
         linked = source.read_text()
         self.assertEqual(linked.count("ensures quiet"), 9)
         self.assertIn("quiet.Quiet tokens.now → quiet.Empty arena.now → result ≡ Ok tt", linked)
         self.assertIn("body.len ≡ 0 → result ≡ Ok tt", linked)
         self.assertIn("quiet.Empty arena.now → result ≡ false", linked)
         self.assertIn("Quiet now.tokens.now → (now.run.open ≡ false)", proof.read_text())
+        self.assertIn("ensures model { checkempty.Check tokens.now arena.now result }", linked)
+        answers = self.lib.read_text()
+        for path in ("-in_err-check_tokens", "-in_err-check_future_imports", ""):
+            self.assertIn(f"check-check-returns{path}-clause-model-goal", answers)
+        self.assertEqual(answers.count("check_model known.args.tokens.now known.args.arena.now"), 3)
         self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", linked).split())
 
     def test_public_parse_links_both_failure_stages_and_the_final_root(self):

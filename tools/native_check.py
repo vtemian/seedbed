@@ -1,7 +1,7 @@
 import link_rattle as link
 
 
-def attach(target):
+def attach(target, paths):
     source = target / "src/check.rt"
     text = source.read_text()
     anchor = "ghost { use Rattle.seedbed_python.specs.IntDigits as digits };"
@@ -34,3 +34,7 @@ def attach(target):
       (Quiet now.tokens.now → (now.run.open ≡ false) ×
           (now.run.bytes ≡ false) × (now.bang.waiting ≡ false));"""
     proof.write_text(link.replace_once(text, before, after))
+    paths(target, "check", "check",
+          "pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>",
+          "CheckEmpty", "Check", "check_model", ("-in_err-check_tokens", "-in_err-check_future_imports"),
+          ("tokens.now", "arena.now"))

@@ -28,7 +28,7 @@ Tokens = LeanList model.Token
 abbrev pub view : Tokens → List rt.token-Token
 view = project.many project.token-Token
 
-abbrev filter : Tokens → Tokens
+abbrev pub filter : Tokens → Tokens
 filter = List-filter ⦃cα = model.Token-coded⦄ significant
 
 abbrev Commutes : Tokens → Type 0
@@ -49,7 +49,7 @@ cons k r xs ih =
     let t = project.token-Token (token k r) in
     filter_map-cons-some select t (view xs) {b = t} refl ∙ ap (λ rest. t ∷ rest) ih
 
-commutes : (xs : Tokens) → Commutes xs
+pub commutes : (xs : Tokens) → Commutes xs
 commutes List-nil-con = start
 commutes (List-cons-con t xs) = cons t.kind t.range xs (commutes xs)
 

@@ -839,6 +839,13 @@ both string flags and the pending conversion flag clear. The module
 body has length zero, and no node can be a pattern. This gives a
 success proof for each of the three calls in `check`.
 
+`linked/CheckEmpty.antt` links this success to the extracted `check`
+when filtering the token stream leaves exactly one end marker. The
+proof recovers the meaning of the empty module from its concrete arena,
+transfers token filtering to the specification and uses `check_correct`
+with the modeled 64-bit index width. It checks all three return paths
+of the native function, including the two early exits.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.
