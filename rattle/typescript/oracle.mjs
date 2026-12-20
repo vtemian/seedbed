@@ -346,6 +346,25 @@ function generatedFixtures(test) {
     unusualMembers.forEach((v, i) => example('class-modifier-' + i, 'class C { ' + v + ' }', 0))
     const missingMembers = ['@a ;', '@a', 'public ...x', '@a export @b export @c x;', 'public {', '@a  ;']
     missingMembers.forEach((v, i) => example('class-modifier-error-' + i, 'class C { ' + v + ' }', 1))
+    const fieldContexts = [
+      ['class C { ', ' }'], ['async function f(){ class C { ', ' } }'],
+      ['function* f(){ class C { ', ' } }'], ['async function* f(){ class C { ', ' } }'],
+      ['for (let C = class { ', ' }; ; ) {}']
+    ]
+    const fields = [
+      'x = await;', 'x = yield(x);', 'x = await(x);', 'x = a in b;', 'x: T = a in b;',
+      'x = await(x); [await(x)](){}', 'x = yield(x); [yield(x)](){}', 'x\n?: T;', 'x!: T;',
+      'x?: T;', 'x\n@d y;', 'x = 0\ny = 1', 'x!;', 'x: T\nfoo;', 'x\n= 2;', 'x = { y: a in b };'
+    ]
+    const badFields = [
+      'x?!: T;', 'x\n!: T;', 'x!() {}', 'x: T\n()', 'x: T foo;', 'x: T = 1 y;', 'x y',
+      'x @a y;', 'x: T @a y;', 'public @a x;', 'x! @a y;', '#x y;', 'x = 1 y;',
+      'x: T?!', 'x = ;', 'x: ;', 'x?: T z;', '[x] y;', 'x = 2 @d y;', 'x? @d y;'
+    ]
+    fieldContexts.forEach(([head, tail], i) => {
+      fields.forEach((v, j) => example('field-' + i + '-' + j, head + v + tail, 0))
+      badFields.forEach((v, j) => example('field-error-' + i + '-' + j, head + v + tail, 1))
+    })
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

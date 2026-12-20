@@ -465,3 +465,28 @@ pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-deriva
     needs.parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation-goal
 parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation known =
     rule.fallback {q = known.borrow-eat.new} (grind) (grind) (grind)
+
+pub parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation :
+    needs.parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation-goal
+parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation known =
+    method.field-type-error {p = known.after-if-not-optional.p} (grind) (grind)
+
+pub parser-declaration-parse_field-returns-in_err-initializer-clause-derivation :
+    needs.parser-declaration-parse_field-returns-in_err-initializer-clause-derivation-goal
+parser-declaration-parse_field-returns-in_err-initializer-clause-derivation known =
+    method.field-value-error {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
+        (grind) (grind) (grind)
+
+pub parser-declaration-parse_field-returns-in_err-field_end-clause-derivation :
+    needs.parser-declaration-parse_field-returns-in_err-field_end-clause-derivation-goal
+parser-declaration-parse_field-returns-in_err-field_end-clause-derivation known =
+    method.field-result {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
+        {y = known.borrow-initializer.new} {z = known.borrow-field_end.new}
+        (grind) (grind) (grind) (grind) (grind)
+
+pub parser-declaration-parse_field-returns-clause-derivation :
+    needs.parser-declaration-parse_field-returns-clause-derivation-goal
+parser-declaration-parse_field-returns-clause-derivation known =
+    method.field-result {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
+        {y = known.borrow-initializer.new} {z = known.borrow-field_end.new}
+        (grind) (grind) (grind) (grind) (grind)

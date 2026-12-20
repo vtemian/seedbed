@@ -150,6 +150,9 @@ parser-declaration-parse_class = record {
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
+abbrev pub parser-declaration-parse_field-size : MutValue Parser → Mark → ℕ → ℕ → Bool → ℕ
+parser-declaration-parse_field-size p _ _ _ _ = (256 - p.old.depth) * 14 + 3
+
 abbrev pub parser-declaration-class_member-size : MutValue Parser → ℕ
 parser-declaration-class_member-size p = (256 - p.old.depth) * 14 + 6
 

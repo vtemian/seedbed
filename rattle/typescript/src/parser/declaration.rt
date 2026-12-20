@@ -825,6 +825,59 @@ fn class_start(p: &Parser) -> bool
 }
 
 #[total]
+fn field_end(p: &mut Parser, name: usize, start: usize, typed: bool, value: bool) -> Step
+    ensures transition { method.FieldEnd name start typed value p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    if p.at(AT) && !p.line {
+        return Err(p.fail(1436));
+    }
+    if p.at(OPEN_PAREN) {
+        return Err(p.fail(1441));
+    }
+    if !value && !p.at(SEMICOLON) && !insert_semicolon(p.kind(), p.line) {
+        if typed {
+            return Err(p.fail(1442));
+        }
+        if is_name(name) {
+            let code = match name {
+                CONST_KW | LET_KW | VAR_KW => 1440,
+                IS_KW => 1228,
+                _ => 1434,
+            };
+            return Err(Diagnostic { code, offset: start });
+        }
+    }
+    p.semi()
+}
+
+#[total]
+fn parse_field(p: &mut Parser, mark: Mark, name: usize, start: usize, optional: bool) -> Step
+    ensures derivation { method.ClassField mark name start optional p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    if !optional && !p.line {
+        p.take(EXCLAMATION);
+    }
+    let typed = p.at(COLON);
+    parse_annotation(p)?;
+    let value = p.at(EQUALS);
+    let outer = (p.in_async, p.generator, p.no_in);
+    p.in_async = false;
+    p.generator = false;
+    p.no_in = false;
+    initializer(p)?;
+    p.in_async = outer.0;
+    p.generator = outer.1;
+    p.no_in = outer.2;
+    field_end(p, name, start, typed, value)?;
+    p.finish(mark, PROPERTY_DECLARATION);
+    Ok(())
+}
+
+#[total]
 fn class_member(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -859,22 +912,16 @@ fn class_member(p: &mut Parser) -> Step
         return parse_method(p, mark, method, false, false, false, false);
     }
     let generator = p.take(ASTERISK);
-    let kind = if !generator && p.at(CONSTRUCTOR_KW) && p.nth(1) == OPEN_PAREN {
+    if !generator && p.at(CONSTRUCTOR_KW) && p.nth(1) == OPEN_PAREN {
         p.bump();
-        CONSTRUCTOR
-    } else {
-        parse_property_name(p)?;
-        p.take(QUESTION);
-        METHOD_DECLARATION
-    };
-    if generator || p.at(OPEN_PAREN) || p.at(LESS_THAN) {
-        parse_method(p, mark, kind, asynchronous, generator, false, false)?;
-    } else {
-        p.take(EXCLAMATION);
-        parse_annotation(p)?;
-        initializer(p)?;
-        p.semi()?;
-        p.finish(mark, PROPERTY_DECLARATION);
+        return parse_method(p, mark, CONSTRUCTOR, asynchronous, false, false, false);
     }
-    Ok(())
+    let name = p.kind();
+    let start = p.token.start;
+    parse_property_name(p)?;
+    let optional = p.take(QUESTION);
+    if generator || p.at(OPEN_PAREN) || p.at(LESS_THAN) {
+        return parse_method(p, mark, METHOD_DECLARATION, asynchronous, generator, false, false);
+    }
+    parse_field(p, mark, name, start, optional)
 }
