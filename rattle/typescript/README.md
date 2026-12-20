@@ -927,6 +927,17 @@ the closing angle in `<>[]`. The implementation and TypeScript report
 number or a bigint. The name rule permits the keyword kind for `debugger`
 on the source `x`. Source-to-tree uniqueness remains open.
 
+[StatementRoots](specs/File.antt) partitions the returned node array
+before the EOF and source file nodes. Starting at zero, each statement
+occupies a nonempty interval ending in a statement node whose `first`
+is the start of that interval. The next interval starts immediately
+after that root. The empty file uses zero intervals. The
+[induction on the file prefix](proofs/Lib.antt) uses preservation of
+earlier nodes through the remaining statements and final two appends.
+Both `parse` and `parse_checked` guarantee this on success. Changing
+`first` to the exclusive end broke the induction step. A separate proof
+is still needed for the internal child structure of each interval.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)

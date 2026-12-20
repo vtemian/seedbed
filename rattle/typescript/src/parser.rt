@@ -594,6 +594,7 @@ fn context_identifier(p: &mut Parser) -> Step
 fn file(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures run { program.File p.old p.new result }
+    ensures roots { result ≡ Ok tt → program.Roots p.new.nodes (length p.old.nodes) }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
     ensures {
         result ≡ Ok tt → tree.Framed p.new.nodes (length p.old.nodes) p.old.token.start
@@ -613,6 +614,7 @@ fn file(p: &mut Parser) -> Step
 #[total]
 pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures run { program.Parse source.now tsx result }
+    ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {
         (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)
     }
