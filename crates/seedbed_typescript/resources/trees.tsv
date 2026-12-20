@@ -27,6 +27,8 @@ ast/jsx/jsx_self_closing_element__1.tsx	tsx	jsx_self_closing_element.tag	12:36	-
 ast/keyword/type__1.ts	ts	type.reference	18:29	-
 ast/number/primary_expression__1.ts	ts	primary_expression.bigint	13:20	-
 ast/number/primary_expression__2.tsx	tsx	primary_expression.bigint	29:47	-
+ast/number/primary_expression__3.ts	ts	primary_expression.integer	0:10	-
+ast/number/primary_expression__4.tsx	tsx	primary_expression.integer	34:38	-
 ast/regex/primary_expression__1.ts	ts	primary_expression.regex	7:12	-
 ast/space/file__1.ts	ts	file.elements	0:24	-
 ast/space/file__2.tsx	tsx	file.elements	0:24	-
@@ -56,6 +58,8 @@ reject/keyword/arrow_function__1.tsx	tsx	arrow_function.generic	syntaxError@8	12
 reject/keyword/left_hand_side__1.ts	ts	left_hand_side.call	syntaxError@2	1260
 reject/keyword/statement__1.ts	ts	statement.if	syntaxError@8	1260
 reject/keyword/variable_statement__1.tsx	tsx	variable_statement.const	syntaxError@0	1260
+reject/number/primary_expression__3.ts	ts	primary_expression.integer	identifierAfterNumber@14	1351
+reject/number/primary_expression__4.tsx	tsx	primary_expression.integer	digitExpected@23	1124
 reject/regex/primary_expression__2.ts	ts	primary_expression.regex	unterminatedRegex@8	1161
 reject/space/type_arguments__1.ts	ts	type_arguments.list	syntaxError@12	1109
 reject/space/type_arguments__2.tsx	tsx	type_arguments.list	syntaxError@12	17008
