@@ -868,7 +868,7 @@ BaseType a b r =
     let m = mark a in
     Frame a b × (r ≡ Ok tt → expr.Builds ty.Base a b × ty.Lead a.token.kind (forms.last b).kind × a.depth ≡ b.depth) ×
     ty.Asserts m a b r × modules.NamedBase Options m a b r × ObjectType m a b r ×
-    (a.token.kind ≡ 23 → ty.Tuple m a b r) × ty.Grouping m a b r × ty.Literals m a b r
+    (a.token.kind ≡ 23 → ty.Tuple m a b r) × ty.Grouping m a b r × ty.Literals m a b r × ty.Rescanned m a b r
 
 abbrev pub TypePrefix : Parser → Parser → Type 0
 TypePrefix = modules.Postfix BaseType

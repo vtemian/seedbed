@@ -647,6 +647,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures nested { p.old.token.kind ≡ 23 → ty.Tuple mark p.old p.new result }
     ensures transition { ty.Grouping mark p.old p.new result }
     ensures run { ty.Literals mark p.old p.new result }
+    ensures rescan { ty.Rescanned mark p.old p.new result }
     ensures form {
         mark ≡ grammar.mark p.old → result ≡ Ok tt → expr.Builds ty.Base p.old p.new ×
           ty.Lead p.old.token.kind (forms.last p.new).kind
@@ -655,7 +656,13 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     match p.kind() {
-        ASTERISK => p.emit(JSDOC_ALL_TYPE),
+        ASTERISK | ASTERISK_EQUALS => {
+            if p.at(ASTERISK_EQUALS) && p.token.start < p.token.end {
+                p.token.end = p.token.start + 1;
+            }
+            p.emit(JSDOC_ALL_TYPE);
+            return Ok(());
+        }
         QUESTION | QUESTION_QUESTION => {
             if p.token.start >= p.token.end {
                 return Err(p.fail(1110));
@@ -663,10 +670,11 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
             p.reset(p.token.start + 1);
             if matches!(p.kind(), COMMA | CLOSE_BRACE | CLOSE_PAREN | GREATER_THAN | BAR | EQUALS) {
                 p.finish(mark, JSDOC_UNKNOWN_TYPE);
-            } else {
-                parse_type(p, true)?;
-                p.finish(mark, JSDOC_NULLABLE_TYPE);
+                return Ok(());
             }
+            parse_type(p, true)?;
+            p.finish(mark, JSDOC_NULLABLE_TYPE);
+            return Ok(());
         }
         EXCLAMATION => {
             p.bump();

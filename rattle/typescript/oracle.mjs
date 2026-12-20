@@ -826,6 +826,24 @@ function generatedFixtures(test) {
         example('literal-type-' + i + '-' + j, frame.replace('$', body), Number(i >= 23))
       }
     }
+    const annotatedStars = ['let x:$1;', 'const x:$1;', 'class C { x:$1; }', 'function f(x:$1){}',
+      'type T = (x:$1) => R;', 'type T = new (x:$1) => R;', 'interface T { x:$1; }',
+      'type T = { x:$1; };', 'type T = function(...$);', 'type T = function(this:$);',
+      'type T = function(new:$);', 'type T = function(X,...$);']
+    for (const [i, frame] of annotatedStars.entries()) {
+      for (const [j, value] of ['*=', '* =', '*\n=', '*/*c*/='].entries()) {
+        example('star-type-' + i + '-' + j, frame.replace('$', value), 0)
+      }
+    }
+    const qFrames = ['type T = ($);', 'type T = [$ , number];', 'type T = T<$>;',
+      'type T = $ | B;', 'type T = { x: $ };', 'let x:$=0;', 'type T = $;']
+    for (const [i, frame] of qFrames.entries()) {
+      for (const [j, value] of ['?', '??', '? \n ?', '?X', '??X', '? (X)', '?*', '?@'].entries()) {
+        example('nullable-type-' + i + '-' + j, frame.replace('$', value), Number(j === 7 ||
+          ((i === 1 || i === 2) && (j === 1 || j === 4)) || (i === 5 && j === 1) ||
+          (i === 6 && j <= 2)))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

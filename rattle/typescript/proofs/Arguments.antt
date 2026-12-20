@@ -293,3 +293,25 @@ pub parser-types-parse_base-returns-in_41-clause-run :
 parser-types-parse_base-returns-in_41-clause-run known =
     (λ _. rule.negative {p = known.borrow-bump-in_41.new} {x = known.borrow-leaf.new}
         (grind) (grind) (grind) (grind), grind)
+
+pub parser-types-parse_base-returns-then-start-end-clause-rescan :
+    needs.parser-types-parse_base-returns-then-start-end-clause-rescan-goal
+parser-types-parse_base-returns-then-start-end-clause-rescan known =
+    (grind, λ _. rule.empty-question (grind) (grind))
+
+pub parser-types-parse_base-returns-then-matches-clause-rescan :
+    needs.parser-types-parse_base-returns-then-matches-clause-rescan-goal
+parser-types-parse_base-returns-then-matches-clause-rescan known =
+    (grind, λ _. rule.unknown-type {p = known.borrow-reset.new} (grind) (grind) (grind))
+
+pub parser-types-parse_base-returns-in_err-parse_type-clause-rescan :
+    needs.parser-types-parse_base-returns-in_err-parse_type-clause-rescan-goal
+parser-types-parse_base-returns-in_err-parse_type-clause-rescan known =
+    (grind, λ _. rule.nullable-type {p = known.borrow-reset.new} {x = known.borrow-parse_type.new}
+        (grind) (grind) (grind) (grind))
+
+pub parser-types-parse_base-returns-in_58-clause-rescan :
+    needs.parser-types-parse_base-returns-in_58-clause-rescan-goal
+parser-types-parse_base-returns-in_58-clause-rescan known =
+    (grind, λ _. rule.nullable-type {p = known.borrow-reset.new} {x = known.borrow-parse_type.new}
+        (grind) (grind) (grind) (grind))

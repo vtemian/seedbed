@@ -33,7 +33,7 @@ Member k = (k ≡ 172) ⊎ (k ≡ 174) ⊎ (178 ≤ k × k ≤ 182)
 
 abbrev pub Lead : ℕ → ℕ → Type 0
 Lead k root =
-    (k ≡ 42 → root ≡ 313) × ((k ≡ 58) ⊎ (k ≡ 61) → (root ≡ 314) ⊎ (root ≡ 315)) ×
+    ((k ≡ 42) ⊎ (k ≡ 67) → root ≡ 313) × ((k ≡ 58) ⊎ (k ≡ 61) → (root ≡ 314) ⊎ (root ≡ 315)) ×
     (k ≡ 54 → root ≡ 316) × (k ≡ 100 → (root ≡ 318) ⊎ (root ≡ 184)) ×
     (k ≡ 21 → root ≡ 197) × (k ≡ 23 → root ≡ 190) ×
     (k ≡ 19 → (root ≡ 188) ⊎ (root ≡ 201)) ×
@@ -314,3 +314,32 @@ Literals m a b r =
     let k = a.token.kind in
     (k ≡ 41 → Negative m a b r) ×
     (LiteralStart k → (p : Parser) × Emit k a p × b ≡ close m 202 p × r ≡ Ok tt)
+
+abbrev pub Star : Parser → Parser → Step → Type 0
+Star a b r =
+    let t = a.token in
+    let split = t.kind ≡ 67 × t.start < t.end in
+    ((t.kind ≡ 42) ⊎ (t.kind ≡ 67)) → r ≡ Ok tt ×
+    (split → Emit 313 (record a { token = record t { end = t.start + 1 } }) b) ×
+    (¬ split → Emit 313 a b)
+
+abbrev pub AfterQuestion : Parser → Parser → Type 0
+AfterQuestion a p =
+    let next = a.token.start + 1 in
+    a.token.start < a.token.end × Look a.source.now next p.token p.line ×
+    p ≡ record a { token = p.token; line = p.line; end = next }
+
+abbrev pub UnknownEnd : ℕ → Type 0
+UnknownEnd k = (k ≡ 28) ⊎ (k ≡ 20) ⊎ (k ≡ 22) ⊎ (k ≡ 32) ⊎ (k ≡ 52) ⊎ (k ≡ 64)
+
+pub data Nullable (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    empty-question : {b : Parser} {e : Diagnostic} → a.token.end ≤ a.token.start →
+        Reject 1110 a b e → Nullable m a b (Err e)
+    unknown-type : {p b : Parser} → AfterQuestion a p → UnknownEnd p.token.kind →
+        b ≡ close m 314 p → Nullable m a b (Ok tt)
+    nullable-type : {p x b : Parser} {r : Step} → AfterQuestion a p → ¬ (UnknownEnd p.token.kind) →
+        Entry p x r → b ≡ elim r [ | Ok _ ↦ close m 315 x | Err _ ↦ x ] → Nullable m a b r
+
+abbrev pub Rescanned : Mark → Parser → Parser → Step → Type 0
+Rescanned m a b r =
+    Star a b r × ((a.token.kind ≡ 58) ⊎ (a.token.kind ≡ 61) → Nullable m a b r)
