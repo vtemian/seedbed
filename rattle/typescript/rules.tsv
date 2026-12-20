@@ -10,7 +10,7 @@ jsx_ident	composition	derivation=Jsx.Identifier	Consistency of the initial name 
 tag_name	composition	derivation=Jsx.TagName	Agreement of identifier spelling with the raw scan and comparison against a closing tag
 jsx_expression	composition	derivation=Links.Container	Completeness of child sequence derivations and error recovery in malformed tags
 attributes	composition	derivation=Links.JsxAttributes	Full recursive derivation of direct JSX values, scanner consistency and recovery
-children	pending	-	Text, nested elements, closing tags and mismatch errors
+children	composition	derivation=Links.JsxChildren	Full recursive derivation of nested elements, merge conflict recovery and parent matching
 parse_jsx	pending	-	Fragments, tags, type arguments and self-closing forms
 parse_declaration	pending	-	Modifiers, decorators and declaration dispatch
 type_declaration	composition	derivation=Links.TypeDeclaration	Child type semantics, generic constraints and selection after modifiers

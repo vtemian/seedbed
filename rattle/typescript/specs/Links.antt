@@ -16,7 +16,8 @@ use Rattle.seedbed_typescript.specs.Declarations as decl
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
-from RattleGenerated.Prelude use ℕ, ⊤, Bool, ◌||◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from RattleGenerated.Prelude use ℕ, length, ⊤, Bool, ◌||◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
     template : Bool → Parser → Parser → Step → Goal
@@ -266,6 +267,23 @@ abbrev pub JsxListCalls : {a b : Parser} {r : Step} → jsx.Attributes a b r →
 JsxListCalls (jsx.failed pre _ item) = both (JsxPrefixCalls pre) (JsxItemCalls item)
 JsxListCalls (jsx.blocked pre _ item _ _) = both (JsxPrefixCalls pre) (JsxItemCalls item)
 JsxListCalls (jsx.done pre _ _) = JsxPrefixCalls pre
+
+abbrev pub ChildCalls : {a b : Parser} {r : Step} → jsx.Child a b r → Calls
+ChildCalls (jsx.nested _ _ _ _ _) = empty
+ChildCalls (jsx.interpolation _ _ d) = ContainerCalls d
+ChildCalls (jsx.content _ _ _ _ _ _) = empty
+
+abbrev pub ForestCalls : {a p : Parser} → jsx.Forest a p → Calls
+ForestCalls jsx.start = empty
+ForestCalls (jsx.more pre d _) = both (ForestCalls pre) (ChildCalls d)
+
+abbrev pub ChildrenCalls : {n : ℕ} {f : Bool} {a b : Parser} {r : Step} → jsx.Children n f a b r → Calls
+ChildrenCalls (jsx.eof pre _ _) = ForestCalls pre
+ChildrenCalls (jsx.close-tag pre _) = ForestCalls pre
+ChildrenCalls (jsx.child-error pre d _) = both (ForestCalls pre) (ChildCalls d)
+ChildrenCalls (jsx.text-eof pre _ _ _ _) = ForestCalls pre
+ChildrenCalls (jsx.text-error pre _ _ _ _) = ForestCalls pre
+ChildrenCalls (jsx.no-progress pre d _ _) = both (ForestCalls pre) (ChildCalls d)
 
 abbrev pub PrimaryCalls : Bool → {a b : Parser} {r : Step} → atoms.Primary a b r → Calls
 PrimaryCalls _ (atoms.literal _ _) = empty
@@ -670,6 +688,30 @@ jsx-failed pre h d = (jsx.failed pre.0 h d.0, (pre.1, d.1))
 pub jsx-blocked : {a b : Parser} {before : ℕ} {e : Diagnostic} → JsxAdded a before b →
     b.token.start ≤ before → e ≡ issue b.token 1128 → JsxAttributes a b (Err e)
 jsx-blocked d h err = (jsx.blocked d.1.0 d.3 d.4.0 (grind) err, (d.1.1, d.4.1))
+
+abbrev pub Forest : Parser → Parser → Type 0
+Forest a p = (d : jsx.Forest a p) × Satisfied (ForestCalls d)
+
+abbrev pub JsxChild : Parser → Parser → Step → Type 0
+JsxChild p b r = (d : jsx.Child p b r) × Satisfied (ChildCalls d)
+
+pub jsx-interpolation : {p b : Parser} {r : Step} → p.end < length p.source.now →
+    get_or p.source.now p.end 0 ≡ 123 → Container false false p b r → JsxChild p b r
+jsx-interpolation len brace d = (jsx.interpolation len brace d.0, d.1)
+
+abbrev pub JsxChildStep : Parser → ℕ → Parser → Type 0
+JsxChildStep a before b = (p : Parser) × Forest a p × before ≡ p.end × JsxChild p b (Ok tt)
+
+abbrev pub JsxChildren : ℕ → Bool → Parser → Parser → Step → Type 0
+JsxChildren n f a b r = (d : jsx.Children n f a b r) × Satisfied (ChildrenCalls d)
+
+pub jsx-child-error : {n : ℕ} {f : Bool} {a p b : Parser} {err e : Diagnostic} → Forest a p →
+    JsxChild p b (Err err) → jsx.ChildError b (jsx.unclosed n f) err e → JsxChildren n f a b (Err e)
+jsx-child-error pre child err = (jsx.child-error pre.0 child.0 err, (pre.1, child.1))
+
+pub jsx-stalled : {n before : ℕ} {f : Bool} {a b : Parser} {e : Diagnostic} → JsxChildStep a before b →
+    b.end ≤ before → e ≡ issue b.token 1128 → JsxChildren n f a b (Err e)
+jsx-stalled d h err = (jsx.no-progress d.1.0 d.3.0 (grind) err, (d.1.1, d.3.1))
 
 abbrev pub Primary : Bool → Parser → Parser → Step → Type 0
 Primary deco a b r = (d : atoms.Primary a b r) × Satisfied (PrimaryCalls deco d)

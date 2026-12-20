@@ -252,3 +252,67 @@ pub parser-context-text_end-loop-i-preserved :
 parser-context-text_end-loop-i-preserved known =
     (grind, grind, rw known.i.is
         (rule.extend known.loop-i.invariant.2 (grind) (grind with_elements) (grind with_elements)))
+
+pub parser-context-children-loop-start-init :
+    needs.parser-context-children-loop-start-init-goal
+parser-context-children-loop-start-init known =
+    (grind, grind with_elements, (rule.start, tt))
+
+pub parser-context-children-loop-start-preserved :
+    needs.parser-context-children-loop-start-preserved-goal
+parser-context-children-loop-start-preserved known =
+    (grind, grind with_elements,
+     (rule.more known.prove.1.0 known.prove.3.0 (grind), (known.prove.1.1, known.prove.3.1)))
+
+pub parser-context-children-prove :
+    needs.parser-context-children-prove-goal
+parser-context-children-prove known =
+    (known.loop-start.p, known.loop-start.invariant.2, grind,
+     elim known.if-source-eq60.branch [
+       | inl tag ↦ (rule.nested (grind) (grind with_elements) (grind) (grind) (grind), tt)
+       | inr rest ↦ elim rest.if-source-eq123.branch [
+           | inl expr ↦ links.jsx-interpolation (grind) (grind with_elements) (grind)
+           | inr raw ↦ (rule.content {end = raw.text_end-end.result.0} {pos = raw.text_start-start.result}
+               {x = raw.borrow-reset-else-source-eq123.new}
+               (grind with_elements) (grind) (grind) (grind) (grind) (grind), tt)
+         ]
+     ])
+
+pub parser-context-children-returns-then-start-len-clause-derivation :
+    needs.parser-context-children-returns-then-start-len-clause-derivation-goal
+parser-context-children-returns-then-start-len-clause-derivation known =
+    rw known.end-p (rule.eof known.loop-start.invariant.2.0 (grind) (grind), known.loop-start.invariant.2.1)
+
+pub parser-context-children-returns-then-byte_at-eq47-clause-derivation :
+    needs.parser-context-children-returns-then-byte_at-eq47-clause-derivation-goal
+parser-context-children-returns-then-byte_at-eq47-clause-derivation known =
+    rw known.end-p (rule.close-tag known.loop-start.invariant.2.0 (grind with_elements), known.loop-start.invariant.2.1)
+
+pub parser-context-children-returns-in-Err-clause-derivation :
+    needs.parser-context-children-returns-in-Err-clause-derivation-goal
+parser-context-children-returns-in-Err-clause-derivation known =
+    links.jsx-child-error {err = known.in-Err.field-0} known.loop-start.invariant.2
+        (rule.nested (grind) (grind with_elements) (grind) (grind) (grind), tt) (grind)
+
+pub parser-context-children-returns-in-Err-2-clause-derivation :
+    needs.parser-context-children-returns-in-Err-2-clause-derivation-goal
+parser-context-children-returns-in-Err-2-clause-derivation known =
+    links.jsx-child-error {err = known.in-Err-jsx_expression.field-0} known.loop-start.invariant.2
+        (links.jsx-interpolation (grind) (grind with_elements) (grind)) (grind)
+
+pub parser-context-children-returns-then-end-len-clause-derivation :
+    needs.parser-context-children-returns-then-end-len-clause-derivation-goal
+parser-context-children-returns-then-end-len-clause-derivation known =
+    (rule.text-eof {problem = known.text_end-end.result.1} known.loop-start.invariant.2.0
+        (grind with_elements) (grind) (grind) (grind), known.loop-start.invariant.2.1)
+
+pub parser-context-children-returns-in-Some-clause-derivation :
+    needs.parser-context-children-returns-in-Some-clause-derivation-goal
+parser-context-children-returns-in-Some-clause-derivation known =
+    (rule.text-error {end = known.text_end-end.result.0} known.loop-start.invariant.2.0
+        (grind with_elements) (grind) (grind) (grind), known.loop-start.invariant.2.1)
+
+pub parser-context-children-returns-then-end-start-clause-derivation :
+    needs.parser-context-children-returns-then-end-start-clause-derivation-goal
+parser-context-children-returns-then-end-start-clause-derivation known =
+    links.jsx-stalled {before = known.loop-start.p.end} (grind) (grind) (grind)

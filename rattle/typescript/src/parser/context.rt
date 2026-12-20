@@ -397,6 +397,8 @@ fn child_error(p: &Parser, missing: Diagnostic, error: Diagnostic) -> Diagnostic
 
 #[total]
 fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
+    ensures derivation { links.JsxChildren name fragment p.old p.new result }
+    ensures closing { result ≡ Ok tt → jsx.Closing p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -431,6 +433,7 @@ fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
             p.reset(end);
             p.finish(text, JSX_TEXT);
         }
+        prove! { links.JsxChildStep args.p.old start p.old };
         if p.end <= start {
             return Err(p.fail(1128));
         }

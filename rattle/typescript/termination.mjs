@@ -71,6 +71,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       invariant += ' × Frame now.args.p.old now.p.old'
       const form = { parse_chain: 'Left', parse_sequence: 'Expression', parse_binary: 'Binary' }[fn]
       if (form) invariant += ' × expr.Builds expr.' + form + ' now.args.p.old now.p.old'
+      if (fn === 'children') invariant += ' × links.Forest now.args.p.old now.p.old'
       if (fn === 'attributes') invariant += ' × links.JsxPrefix now.args.p.old now.p.old'
       if (fn === 'items') invariant += ' × links.ListPrefix now.close now.args.p.old now.p.old'
       if (fn === 'parse_chain') invariant += ' × links.ChainPrefix now.constructor now.heritage now.decorated now.args.p.old now.p.old'

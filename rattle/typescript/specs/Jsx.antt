@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject, Expect, Take, mark, close, issue, IdentifierName
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reset, Reject, Expect, Take, mark, close, issue, IdentifierName
 from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd, Marker
 
 abbrev pub Raw : Parser → ℕ → Type 0
@@ -203,3 +203,41 @@ abbrev pub ChildError : Parser → Diagnostic → Diagnostic → Diagnostic → 
 ChildError p absentTag error answer =
     let unclosed = ¬ (error.code ≡ 2321) × End p in
     (unclosed → answer ≡ absentTag) × (¬ unclosed → answer ≡ error)
+
+abbrev pub Closing : Parser → Type 0
+Closing p = p.end + 2 ≤ length p.source.now × get_or p.source.now p.end 0 ≡ 60 ×
+    get_or p.source.now (p.end + 1) 0 ≡ 47
+
+abbrev pub unclosed : ℕ → Bool → Diagnostic
+unclosed location fragment = record { code = cond fragment 17014 17008; offset = location }
+
+abbrev pub TextAt : Parser → Type 0
+TextAt a = a.end < length a.source.now × ¬ (Boundary (get_or a.source.now a.end 0))
+
+pub data Child (a : Parser) : Parser → Step → Type 0 where
+    nested : {b : Parser} {r : Step} → a.end < length a.source.now → get_or a.source.now a.end 0 ≡ 60 →
+        ¬ (get_or a.source.now (a.end + 1) 0 ≡ 47) → Body a b r → (r ≡ Ok tt → Builds Jsx a b) → Child a b r
+    interpolation : {b : Parser} {r : Step} → a.end < length a.source.now → get_or a.source.now a.end 0 ≡ 123 →
+        Container false false a b r → Child a b r
+    content : {end pos : ℕ} {x b : Parser} → TextAt a → TextEnd a.source.now a.end end None →
+        end < length a.source.now → TextStart a.source.now a.end end pos → Reset a end x →
+        b ≡ close (record (mark a) { start = pos }) 12 x → Child a b (Ok tt)
+
+pub data Forest (a : Parser) : Parser → Type 0 where
+    start : Forest a a
+    more : {p b : Parser} → Forest a p → Child p b (Ok tt) → p.end < b.end → Forest a b
+
+pub data Children (location : ℕ) (fragment : Bool) (a : Parser) : Parser → Step → Type 0 where
+    eof : {b : Parser} {e : Diagnostic} → Forest a b → length b.source.now ≤ b.end →
+        e ≡ unclosed location fragment → Children location fragment a b (Err e)
+    close-tag : {b : Parser} → Forest a b → Closing b → Children location fragment a b (Ok tt)
+    child-error : {p b : Parser} {err e : Diagnostic} → Forest a p → Child p b (Err err) →
+        ChildError b (unclosed location fragment) err e → Children location fragment a b (Err e)
+    text-eof : {p b : Parser} {problem : Option Diagnostic} {e : Diagnostic} → Forest a p → TextAt p →
+        TextEnd p.source.now p.end (length p.source.now) problem → Reset p (length p.source.now) b →
+        e ≡ unclosed location fragment → Children location fragment a b (Err e)
+    text-error : {p b : Parser} {end : ℕ} {e : Diagnostic} → Forest a p → TextAt p →
+        TextEnd p.source.now p.end end (Some e) → end < length p.source.now → b ≡ p →
+        Children location fragment a b (Err e)
+    no-progress : {p b : Parser} {e : Diagnostic} → Forest a p → Child p b (Ok tt) → b.end ≤ p.end →
+        e ≡ issue b.token 1128 → Children location fragment a b (Err e)
