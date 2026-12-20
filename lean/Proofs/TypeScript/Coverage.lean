@@ -3,6 +3,7 @@ import Proofs.TypeScript.Parser.Annotation
 import Proofs.TypeScript.Parser.ArrowHead
 import Proofs.TypeScript.Parser.CallHead
 import Proofs.TypeScript.Parser.Cut
+import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.Look
 import Proofs.TypeScript.Parser.ParameterList
 import Proofs.TypeScript.Parser.PrimaryAtom
@@ -218,6 +219,94 @@ theorem coverage.property_name : ∀ (src : Slice U8) (s : parser.Parser) (pos :
       parser.NodePost (specSource src) s r out (eval (specSource src) call ⟨specMode s.mode⟩ pos.val
         (Initial.propertyName (r := owner) (specGoal goal))) ⦄ :=
   @parser.atom.property_name_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_expression : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.expression.parse_expression src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .expression ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.expression.parse_expression_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_conditional_expression : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.expression.parse_conditional_expression src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .conditional_expression ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.expression.parse_conditional_expression_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_assignment_expression : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.expression.parse_assignment_expression src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .assignment_expression ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.expression.parse_assignment_expression_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_concise_body : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.expression.parse_concise_body src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .concise_body ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.expression.parse_concise_body_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_arrow_function : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.expression.parse_arrow_function src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .arrow_function ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.expression.parse_arrow_function_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_shift : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.binary.parse_shift src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .shift ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.binary.parse_shift_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_multiplicative : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.binary.parse_multiplicative src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .multiplicative ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.binary.parse_multiplicative_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_primary_expression : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.postfix.parse_primary_expression src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .primary_expression ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.postfix.parse_primary_expression_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_left_hand_side : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.postfix.parse_left_hand_side src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .left_hand_side ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.postfix.parse_left_hand_side_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_jsx_attribute : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.jsx.parse_jsx_attribute src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .jsx_attribute ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.jsx.parse_jsx_attribute_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_jsx_self_closing_element : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.jsx.parse_jsx_self_closing_element src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .jsx_self_closing_element ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.jsx.parse_jsx_self_closing_element_spec
 
 open Lean in
 run_cmd do
