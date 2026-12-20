@@ -246,6 +246,27 @@ ContainerCalls (jsx.absent _ _ _) = empty
 ContainerCalls (jsx.invalid {x} {b} {e} _ _ _) = one (seq true x b (Err e))
 ContainerCalls (jsx.populated {x} {y} _ _ _ _ _) = one (seq true x y (Ok tt))
 
+abbrev pub ValueCalls : {a b : Parser} {r : Step} → jsx.Value a b r → Calls
+ValueCalls (jsx.braces _ d) = ContainerCalls d
+ValueCalls (jsx.element _ _ _) = empty
+ValueCalls (jsx.text _ _) = empty
+ValueCalls (jsx.bad-value _ _ _ _ _) = empty
+
+abbrev pub JsxItemCalls : {a b : Parser} {r : Step} → jsx.Attribute a b r → Calls
+JsxItemCalls (jsx.spread _ d) = ContainerCalls d
+JsxItemCalls (jsx.bad-key _ _) = empty
+JsxItemCalls (jsx.bare _ _ _ _) = empty
+JsxItemCalls (jsx.initialized _ _ _ d _) = ValueCalls d
+
+abbrev pub JsxPrefixCalls : {a p : Parser} → jsx.Prefix a p → Calls
+JsxPrefixCalls jsx.empty = empty
+JsxPrefixCalls (jsx.append pre _ item _) = both (JsxPrefixCalls pre) (JsxItemCalls item)
+
+abbrev pub JsxListCalls : {a b : Parser} {r : Step} → jsx.Attributes a b r → Calls
+JsxListCalls (jsx.failed pre _ item) = both (JsxPrefixCalls pre) (JsxItemCalls item)
+JsxListCalls (jsx.blocked pre _ item _ _) = both (JsxPrefixCalls pre) (JsxItemCalls item)
+JsxListCalls (jsx.done pre _ _) = JsxPrefixCalls pre
+
 abbrev pub PrimaryCalls : Bool → {a b : Parser} {r : Step} → atoms.Primary a b r → Calls
 PrimaryCalls _ (atoms.literal _ _) = empty
 PrimaryCalls _ (atoms.super _ _ _) = empty
@@ -617,6 +638,38 @@ Group k a b r = (d : expr.Group k a b r) × Satisfied (GroupCalls d)
 
 abbrev pub Container : Bool → Bool → Parser → Parser → Step → Type 0
 Container attribute spread a b r = (d : jsx.Container attribute spread a b r) × Satisfied (ContainerCalls d)
+
+abbrev pub JsxPrefix : Parser → Parser → Type 0
+JsxPrefix a p = (d : jsx.Prefix a p) × Satisfied (JsxPrefixCalls d)
+
+abbrev pub JsxItem : Parser → Parser → Step → Type 0
+JsxItem p b r = (d : jsx.Attribute p b r) × Satisfied (JsxItemCalls d)
+
+pub jsx-spread : {p b : Parser} {r : Step} → p.token.kind ≡ 19 →
+    Container true true p b r → JsxItem p b r
+jsx-spread h d = (jsx.spread h d.0, d.1)
+
+pub jsx-braces : {a p q x b : Parser} {r : Step} → ¬ (a.token.kind ≡ 19) → jsx.TagName false a p (Ok tt) →
+    Expect 64 p q (Ok tt) → q.token.kind ≡ 19 → Container true false q x r →
+    b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close (mark a) 292 x ] → JsxItem a b r
+jsx-braces h name equals kind d end =
+    (jsx.initialized h name equals (jsx.braces kind d.0) end, d.1)
+
+abbrev pub JsxAdded : Parser → ℕ → Parser → Type 0
+JsxAdded a before b =
+    (p : Parser) × JsxPrefix a p × before ≡ p.token.start × ¬ (jsx.Stop p) ×
+    JsxItem p b (Ok tt)
+
+abbrev pub JsxAttributes : Parser → Parser → Step → Type 0
+JsxAttributes a b r = (d : jsx.Attributes a b r) × Satisfied (JsxListCalls d)
+
+pub jsx-failed : {a p b : Parser} {e : Diagnostic} → JsxPrefix a p → ¬ (jsx.Stop p) →
+    JsxItem p b (Err e) → JsxAttributes a b (Err e)
+jsx-failed pre h d = (jsx.failed pre.0 h d.0, (pre.1, d.1))
+
+pub jsx-blocked : {a b : Parser} {before : ℕ} {e : Diagnostic} → JsxAdded a before b →
+    b.token.start ≤ before → e ≡ issue b.token 1128 → JsxAttributes a b (Err e)
+jsx-blocked d h err = (jsx.blocked d.1.0 d.3 d.4.0 (grind) err, (d.1.1, d.4.1))
 
 abbrev pub Primary : Bool → Parser → Parser → Step → Type 0
 Primary deco a b r = (d : atoms.Primary a b r) × Satisfied (PrimaryCalls deco d)

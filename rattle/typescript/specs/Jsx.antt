@@ -1,10 +1,11 @@
-from RattleGenerated.Prelude use List, Option, Some, None, Bool, true, false, cond, ℕ, ◌⊎◌, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
-from Rattle.seedbed_typescript.specs.Expressions use Sequence
+from RattleGenerated.Prelude use List, Option, Some, None, Bool, true, false, cond, eqb, ◌||◌, ℕ, ◌⊎◌, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Expressions use Sequence, Builds, Jsx
+from Rattle.seedbed_typescript.specs.Atoms use Body
 from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed, Escape
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
 from native.List use get_or
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject, Expect, Take, mark, close, issue, IdentifierName
 from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd
 
@@ -119,3 +120,41 @@ pub data TagName (tag : Bool) (a : Parser) : Parser → Step → Type 0 where
     stalled : {p q x b : Parser} {e : Diagnostic} → tag ≡ true → Path a p → Property a p q x b →
         b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → TagName tag a b (Err e)
     tag-end : {b : Parser} → tag ≡ true → Path a b → ¬ (b.token.kind ≡ 25) → TagName tag a b (Ok tt)
+
+pub data Value (a : Parser) : Parser → Step → Type 0 where
+    braces : {b : Parser} {r : Step} → a.token.kind ≡ 19 → Container true false a b r → Value a b r
+    element : {b : Parser} {r : Step} → a.token.kind ≡ 30 → Body a b r →
+        (r ≡ Ok tt → Builds Jsx a b) → Value a b r
+    text : {b : Parser} {r : Step} → a.token.kind ≡ 11 → AttributeString a b r → Value a b r
+    bad-value : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 19) → ¬ (a.token.kind ≡ 30) →
+        ¬ (a.token.kind ≡ 11) → Priority a 1145 e → b ≡ a → Value a b (Err e)
+
+pub data Attribute (a : Parser) : Parser → Step → Type 0 where
+    spread : {b : Parser} {r : Step} → a.token.kind ≡ 19 → Container true true a b r → Attribute a b r
+    bad-key : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 19) → TagName false a b (Err e) →
+        Attribute a b (Err e)
+    bare : {p b : Parser} → ¬ (a.token.kind ≡ 19) → TagName false a p (Ok tt) → ¬ (p.token.kind ≡ 64) →
+        b ≡ close (mark a) 292 p → Attribute a b (Ok tt)
+    initialized : {p q x b : Parser} {r : Step} → ¬ (a.token.kind ≡ 19) → TagName false a p (Ok tt) →
+        Expect 64 p q (Ok tt) → Value q x r → b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close (mark a) 292 x ] →
+        Attribute a b r
+
+abbrev pub Stop : Parser → Type 0
+Stop a = (a.token.kind ≡ 44) ⊎ (a.token.kind ≡ 32) ⊎ (a.token.kind ≡ 1)
+
+abbrev pub list-mark : Parser → Mark
+list-mark a = record (mark a) {
+    start = cond (eqb a.token.kind 44 || eqb a.token.kind 32) a.end a.token.start
+}
+
+pub data Prefix (a : Parser) : Parser → Type 0 where
+    empty : Prefix a a
+    append : {p b : Parser} → Prefix a p → ¬ (Stop p) → Attribute p b (Ok tt) →
+        p.token.start < b.token.start → Prefix a b
+
+pub data Attributes (a : Parser) : Parser → Step → Type 0 where
+    failed : {p b : Parser} {e : Diagnostic} → Prefix a p → ¬ (Stop p) → Attribute p b (Err e) →
+        Attributes a b (Err e)
+    blocked : {p b : Parser} {e : Diagnostic} → Prefix a p → ¬ (Stop p) → Attribute p b (Ok tt) →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Attributes a b (Err e)
+    done : {p b : Parser} → Prefix a p → Stop p → b ≡ close (list-mark a) 293 p → Attributes a b (Ok tt)

@@ -303,6 +303,7 @@ fn jsx_expression(p: &mut Parser, attribute: bool, spread: bool) -> Step
 
 #[total]
 fn attributes(p: &mut Parser) -> Step
+    ensures derivation { links.JsxAttributes p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -330,6 +331,7 @@ fn attributes(p: &mut Parser) -> Step
             }
             p.finish(item, JSX_ATTRIBUTE);
         }
+        prove! { links.JsxAdded args.p.old before p.old };
         p.progress(before)?;
     }
     p.finish(m, JSX_ATTRIBUTES);

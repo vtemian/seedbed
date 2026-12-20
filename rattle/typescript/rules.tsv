@@ -9,7 +9,7 @@ parse_template	composition	derivation=Links.ExpressionTemplate	Completeness of c
 jsx_ident	composition	derivation=Jsx.Identifier	Consistency of the initial name token, escapes and scanner issue with the source
 tag_name	composition	derivation=Jsx.TagName	Agreement of identifier spelling with the raw scan and comparison against a closing tag
 jsx_expression	composition	derivation=Links.Container	Completeness of child sequence derivations and error recovery in malformed tags
-attributes	pending	-	JSX attribute and spread alternation, initializers
+attributes	composition	derivation=Links.JsxAttributes	Full recursive derivation of direct JSX values, scanner consistency and recovery
 children	pending	-	Text, nested elements, closing tags and mismatch errors
 parse_jsx	pending	-	Fragments, tags, type arguments and self-closing forms
 parse_declaration	pending	-	Modifiers, decorators and declaration dispatch
