@@ -638,6 +638,25 @@ of the library. It assumes adequate resources and the shared-source
 interpretation described above. It does not certify the CLI or establish
 a correspondence between Charon and Rattle's internal representations.
 
+### Projecting extracted values into native contracts
+
+After the implementation check, generate the AnTT definitions with
+
+```sh
+python3.14 tools/native_types.py \
+    .tools/implementation/implementation/SeedbedPython/Types.lean \
+    .tools/implementation-result/out/draft/SeedbedPython.Types.jsonl \
+    > .tools/Projection.antt
+```
+
+The Lean file distinguishes `tree.NodeId` from other 32-bit integers.
+The AnTT translation supplies the actual record fields and constructor
+names. The generator pairs them for all 123 data types, including the
+two single-variant enums translated as records. It maps vectors in order,
+preserves absent values and reconstructs the native node ID wrapper.
+These definitions let a contract compare whole values. They do not prove
+that a particular function returns the projected value.
+
 ## Comparing the two Rattle builds
 
 On the Linux host with the bootstrapped compiler, run
