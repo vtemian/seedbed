@@ -68,6 +68,8 @@ abbrev Value : Rule → Type
   | .hex_integer | .legacy_integer | .bigint | .numeric_literal => Empty
   | .line_continuation | .legacy_escape | .hex_escape | .escape_sequence
   | .string_character | .string_literal => Empty
+  | .punctuator | .optional_chain_punctuator | .division_punctuator
+  | .type_open | .type_close | .type_prefix => Empty
   | .type | .annotation | .type_parameter | .type_assertion
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative

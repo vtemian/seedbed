@@ -1,20 +1,25 @@
 import Spec.TypeScript.Inventory
 import Spec.TypeScript.Lexical.NumericLiteral
+import Spec.TypeScript.Lexical.Punctuator
 import Spec.TypeScript.Lexical.StringLiteral
 import Spec.TypeScript.Lexical.Trivia
 
 namespace Spec.TypeScript
 
-private def sampleLookahead : Rule → Source
-  | .conflict_marker => [32]
-  | _ => []
+private def punctuationBytes (label : String) : Source :=
+  (punctuatorRows.lookup label).getD []
+
+private def sampleLookahead : Rule → String → Source
+  | .conflict_marker, _ => [32]
+  | .type_open, label | .type_close, label | .type_prefix, label => (punctuationBytes label).drop 1
+  | _, _ => []
 
 structure LexicalBody where
   rule : Rule
   run : Source → Nat → Option (Alternative rule × Nat)
   samples : List (Alternative rule × Source)
   valid : samples.all (fun (label, src) =>
-    !src.isEmpty && run (src ++ sampleLookahead rule) 0 == some (label, src.length)) = true
+    !src.isEmpty && run (src ++ sampleLookahead rule label.val) 0 == some (label, src.length)) = true
 
 private def characterCase (src : Source) (pos : Nat) :
     Option (Alternative .source_character × Nat) :=
@@ -211,6 +216,18 @@ private def stringLiteralCase (src : Source) (pos : Nat) :
     | .double => ⟨"double", by decide⟩
   return (label, s.span.stop)
 
+private def punctuationSamples (r : Rule) : List (Alternative r × Source) :=
+  r.choices.map fun a =>
+    let bytes := punctuationBytes a.val
+    (a, if (sampleLookahead r a.val).isEmpty then bytes else bytes.take 1)
+
+private def punctuationCase {r : Rule} (read : Source → Nat → Option Nat) (src : Source)
+    (pos : Nat) : Option (Alternative r × Nat) := do
+  let stop ← read src pos
+  let (whole, _) ← punctuator src pos .tsx
+  let label ← r.choices.find? fun a => a.val == punctuatorLabel whole
+  return (label, stop)
+
 def lexicalBodies : List LexicalBody :=
   [⟨.source_character, characterCase, [(⟨"scalar", by decide⟩, [0xEF, 0xBB, 0xBF])],
       by decide +kernel⟩,
@@ -302,7 +319,18 @@ def lexicalBodies : List LexicalBody :=
       (⟨"continuation", by decide⟩, 92 :: Lexical.utf8 0x2028)], by decide +kernel⟩,
    ⟨.string_literal, stringLiteralCase,
      [(⟨"single", by decide⟩, Lexical.utf8_text "'a\\'b'"),
-      (⟨"double", by decide⟩, Lexical.utf8_text "\"\\uDFFF\"")], by decide +kernel⟩]
+      (⟨"double", by decide⟩, Lexical.utf8_text "\"\\uDFFF\"")], by decide +kernel⟩,
+   ⟨.punctuator, punctuationCase (fun src pos => (punctuator src pos .tsx).map Prod.snd),
+     punctuationSamples .punctuator, by decide +kernel⟩,
+   ⟨.optional_chain_punctuator, punctuationCase optionalChainPunctuator,
+     punctuationSamples .optional_chain_punctuator, by decide +kernel⟩,
+   ⟨.division_punctuator, punctuationCase (fun src pos => (divisionPunctuator src pos).map Prod.snd),
+     punctuationSamples .division_punctuator, by decide +kernel⟩,
+   ⟨.type_open, punctuationCase (fun src pos => typeOpen src pos .tsx),
+     punctuationSamples .type_open, by decide +kernel⟩,
+   ⟨.type_close, punctuationCase typeClose, punctuationSamples .type_close, by decide +kernel⟩,
+   ⟨.type_prefix, punctuationCase (fun src pos => (typePrefix src pos).map Prod.snd),
+     punctuationSamples .type_prefix, by decide +kernel⟩]
 
 def lexicalAlternatives : List (Rule × String) :=
   lexicalBodies.flatMap fun b => b.samples.map fun p => (b.rule, p.1.val)
@@ -315,7 +343,7 @@ example : (patternCase sequences lineTerminatorSequence [0, 13, 10] 1).map (fun 
     some ("crlf", 3) := by decide +kernel
 
 example : lexicalBodies.all (fun b => b.samples.all (fun (label, src) =>
-    let bytes := src ++ sampleLookahead b.rule ++ Lexical.utf8 0x2028
+    let bytes := src ++ sampleLookahead b.rule label.val ++ Lexical.utf8 0x2028
     let hit := b.run (0xFF :: bytes) 1
     if b.rule = .source_start ∨ (b.rule = .trivia ∧ label.val = "hashbang") then hit.isNone
     else if b.rule = .conflict_marker then hit.isNone && b.run (10 :: bytes) 1 == some (label, 8)

@@ -145,7 +145,7 @@ The parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 204 alternatives across 56 rules, including the lexical rules and the duplicate
+tracks 278 alternatives across 62 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -181,7 +181,9 @@ alternative produces a separate `BigIntLiteral` leaf and preserves the raw spell
 
 Lean groups ordinary punctuation by its first byte in `punctuatorTails`. Each group
 has at most six tails in decreasing order of length, with ties allowed.
-`punctuatorCollisions` lists the 45 proper prefix pairs. The compiler probes in
+`punctuatorCollisions` lists the 45 proper prefix pairs. The `type_open`, `type_close`
+and `type_prefix` alternatives name the full punctuation spelling before splitting.
+Each sample checks the consumed byte separately from its lookahead. The compiler probes in
 `tools/typescript/probe_punctuation.mjs` exercise all 61 fixed
 punctuation spellings. Ordinary scanning treats a backtick as a template opener and
 `#` as a private name prefix. Only TSX joins `</`, and the ordinary scanner leaves

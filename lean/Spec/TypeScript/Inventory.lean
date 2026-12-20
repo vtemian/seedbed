@@ -1,5 +1,7 @@
 import Lean.Elab.Tactic.Basic
 import Spec.TypeScript.Lexical.Keyword
+import Spec.TypeScript.Lexical.Projection
+import Spec.TypeScript.Lexical.Punctuators
 import Spec.TypeScript.Lexical.Space
 
 namespace Spec.TypeScript
@@ -12,6 +14,7 @@ inductive Rule where
   | digits | decimal_integer | fraction | exponent | binary_integer | octal_integer | hex_integer
   | legacy_integer | bigint | numeric_literal
   | line_continuation | legacy_escape | hex_escape | escape_sequence | string_character | string_literal
+  | punctuator | optional_chain_punctuator | division_punctuator | type_open | type_close | type_prefix
   | file | statement | variable_statement | annotation | type | type_arguments
   | expression | assignment_expression | arrow_function | conditional_expression
   | shift | multiplicative | left_hand_side | primary_expression
@@ -31,6 +34,12 @@ structure Entry where
 
 def group (owner : Nat) (modes : Modes) (labels : List String) : List Entry :=
   labels.map fun label => ⟨label, modes, owner⟩
+
+def punctuatorLabel (kind : TokenKind) : String :=
+  String.ofList (kind.name.toList.flatMap fun c => if c.isUpper then ['_', c.toLower] else [c])
+
+def punctuatorRows : List (String × Source) :=
+  ordinaryPunctuators.map fun (kind, bytes) => (punctuatorLabel kind, bytes)
 
 def Rule.alts : Rule → List Entry
   | .source_character => group 7 .both ["scalar"]
@@ -65,6 +74,15 @@ def Rule.alts : Rule → List Entry
   | .escape_sequence => group 10 .both ["simple", "identity", "hex", "fixed", "braced", "continuation"]
   | .string_character => group 10 .both ["raw", "escaped", "continuation"]
   | .string_literal => group 10 .both ["single", "double"]
+  | .punctuator => punctuatorRows.map fun (label, _) =>
+      ⟨label, if label = "less_slash" then .tsx else .both, 11⟩
+  | .optional_chain_punctuator => group 11 .both ["question_dot"]
+  | .division_punctuator => group 11 .both ["slash", "slash_assign"]
+  | .type_open => group 11 .both ["less", "left_shift"]
+  | .type_close => group 11 .both
+      ["greater", "greater_equal", "right_shift", "right_shift_assign", "unsigned_right_shift",
+       "unsigned_right_shift_assign"]
+  | .type_prefix => group 11 .both ["star", "star_assign", "question", "nullish"]
   | .file => group 18 .both ["elements"]
   | .statement =>
       group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]
@@ -92,7 +110,7 @@ def Rule.alts : Rule → List Entry
 
 theorem Rule.valid (r : Rule) :
     r.alts.isEmpty = false ∧ (r.alts.map Entry.label).Nodup := by
-  cases r <;> decide
+  cases r <;> decide +kernel
 
 abbrev Alternative (r : Rule) := {s : String // s ∈ r.alts.map Entry.label}
 
