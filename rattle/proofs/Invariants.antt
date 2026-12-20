@@ -652,7 +652,7 @@ parser-string-continuation_end = record {
 
 abbrev pub parser-string-enclosing_raw {𝓁} : parser_frames.parser-string-enclosing_raw-given {𝓁, _}
 parser-string-enclosing_raw = record {
-  loop-index = λ _. Unit {0};
+  loop-index = λ now. now.depth + now.index ≤ now.args.pos;
   loop-index-measure = λ now. now.index;
 }
 
@@ -676,19 +676,20 @@ parser-string-piece_count = record {
 
 abbrev pub parser-string-prefix_end {𝓁} : parser_frames.parser-string-prefix_end-given {𝓁, _}
 parser-string-prefix_end = record {
-  loop-index = λ _. Unit {0};
+  loop-index = λ now. now.args.range.start ≤ now.index ×
+      (now.args.range.start < now.index → now.index ≤ length now.source.now);
   loop-index-measure = λ now. now.range.end - now.index;
 }
 
 abbrev pub parser-string-prefix_has {𝓁} : parser_frames.parser-string-prefix_has-given {𝓁, _}
 parser-string-prefix_has = record {
-  loop-index = λ _. Unit {0};
+  loop-index = λ now. now.args.range.start ≤ now.index;
   loop-index-measure = λ now. now.end - now.index;
 }
 
 abbrev pub parser-string-run_end_loop {𝓁} : parser_frames.parser-string-run_end_loop-given {𝓁, _}
 parser-string-run_end_loop = record {
-  loop-end = λ now. now.args.from ≤ now.end;
+  loop-end = λ now. now.args.from ≤ now.end × now.end ≤ length now.items.now;
   loop-end-measure = λ now. length now.items - now.end;
 }
 

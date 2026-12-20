@@ -386,6 +386,14 @@ only the last retained token for EOF.
 
 On all inputs, `parse`, `parse_rule` and `parse_checked` cannot diverge.
 The contracts still allow a panic in the parser after successful setup.
+
+The string parser checks byte and token indices separately. Prefixes
+need no assumption about the supplied token range. Escape and brace
+steps advance within the specified end, and the next run of adjacent
+literals is nonempty and stays within the list. The contracts for
+`parse_string` and `parse_fstring_conversion` prove that a match consumes
+exactly one and two tokens, respectively. Neither rule can panic.
+
 Rattle checks a decreasing measure for
 each of the 63 parser loops and for calls within two mutually recursive
 groups. The 298 functions in one group use `11 * budget + rank` and the
