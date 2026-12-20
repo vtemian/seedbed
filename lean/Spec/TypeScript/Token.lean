@@ -75,6 +75,7 @@ inductive DiagnosticKind where
   | numericSeparator | consecutiveNumericSeparators
   | digitExpected | binaryDigitExpected | octalDigitExpected | hexDigitExpected
   | legacyOctal
+  | identifierAfterNumber | bigintExponent | bigintFraction
   deriving DecidableEq, Repr
 
 structure Diagnostic where
