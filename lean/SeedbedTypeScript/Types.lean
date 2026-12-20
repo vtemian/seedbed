@@ -530,6 +530,13 @@ inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
 
+/-- [seedbed_typescript::scanner::digits::DigitRun]
+    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 28:0-31:1
+    Visibility: public -/
+structure scanner.digits.DigitRun where
+  stop : Std.Usize
+  separated : Bool
+
 /-- [seedbed_typescript::scanner::digits::Radix]
     Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 6:0-11:1
     Visibility: public -/
@@ -540,12 +547,29 @@ inductive scanner.digits.Radix where
 | Decimal : scanner.digits.Radix
 | Hex : scanner.digits.Radix
 
-/-- [seedbed_typescript::scanner::digits::DigitRun]
-    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 28:0-31:1
+/-- [seedbed_typescript::scanner::decimal::ExponentSign]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 41:0-45:1
     Visibility: public -/
-structure scanner.digits.DigitRun where
+@[discriminant isize]
+inductive scanner.decimal.ExponentSign where
+| Unsigned : scanner.decimal.ExponentSign
+| Plus : scanner.decimal.ExponentSign
+| Minus : scanner.decimal.ExponentSign
+
+/-- [seedbed_typescript::scanner::decimal::Exponent]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 47:0-51:1
+    Visibility: public -/
+structure scanner.decimal.Exponent where
   stop : Std.Usize
   separated : Bool
+  sign : scanner.decimal.ExponentSign
+
+/-- [seedbed_typescript::scanner::decimal::LegacyInteger]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 82:0-85:1
+    Visibility: public -/
+structure scanner.decimal.LegacyInteger where
+  stop : Std.Usize
+  octal : Bool
 
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1

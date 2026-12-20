@@ -3,15 +3,6 @@ bigint.decimal
 bigint.hex
 bigint.octal
 concise_body.block
-decimal_integer.nonzero
-decimal_integer.zero
-exponent.minus
-exponent.plus
-exponent.unsigned
-fraction.digits
-fraction.dot
-legacy_integer.decimal
-legacy_integer.octal
 numeric_literal.bigint
 numeric_literal.binary
 numeric_literal.decimal

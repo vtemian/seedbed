@@ -9,12 +9,14 @@ use std::str::FromStr;
 use seedbed_typescript::NameRole::{GenericType, Ordinary, Property};
 use seedbed_typescript::Radix::{Binary, Decimal, Hex, Octal};
 use seedbed_typescript::{
-    DigitRun, EscapeForm, Goal, IdentifierName, IdentifierUnit, LexError, MAX_DEPTH, Mode, Token,
-    TokenKind, TriviaKind, WordClass, WordHit, is_identifier_part, is_identifier_start,
-    replay_unit, scan, scan_binary_integer, scan_contextual_word, scan_digits, scan_hex_integer,
+    DigitRun, EscapeForm, ExponentSign, Goal, IdentifierName, IdentifierUnit, LexError, MAX_DEPTH,
+    Mode, Token, TokenKind, TriviaKind, WordClass, WordHit, is_identifier_part,
+    is_identifier_start, replay_unit, scan, scan_binary_integer, scan_contextual_word,
+    scan_decimal_integer, scan_digits, scan_exponent, scan_fraction, scan_hex_integer,
     scan_identifier_name, scan_identifier_part, scan_identifier_start, scan_jsx_identifier,
-    scan_keyword, scan_line_terminator_sequence, scan_octal_integer, scan_private_identifier,
-    scan_source_character, scan_unicode_escape, scan_utf8_sequence, validate_utf8,
+    scan_keyword, scan_legacy_integer, scan_line_terminator_sequence, scan_octal_integer,
+    scan_private_identifier, scan_source_character, scan_unicode_escape, scan_utf8_sequence,
+    validate_utf8,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -296,6 +298,38 @@ fn prefixed_row(bytes: &[u8], pos: usize) -> String {
         .join("\t")
 }
 
+fn sign_field(sign: ExponentSign) -> &'static str {
+    match sign {
+        ExponentSign::Unsigned => "unsigned",
+        ExponentSign::Plus => "plus",
+        ExponentSign::Minus => "minus",
+    }
+}
+
+fn decimal_row(bytes: &[u8], pos: usize) -> String {
+    let exponent = match scan_exponent(bytes, pos) {
+        Ok(Some(e)) => format!(
+            "{}:{}:{}",
+            e.stop,
+            u8::from(e.separated),
+            sign_field(e.sign)
+        ),
+        Ok(None) => String::from("none"),
+        Err(error) => diagnostic(error),
+    };
+    let legacy = scan_legacy_integer(bytes, pos).map_or_else(
+        || String::from("none"),
+        |run| format!("{}:{}", run.stop, u8::from(run.octal)),
+    );
+    [
+        digit_field(&scan_decimal_integer(bytes, pos)),
+        digit_field(&scan_fraction(bytes, pos)),
+        exponent,
+        legacy,
+    ]
+    .join("\t")
+}
+
 fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String> {
     let token = match result {
         Ok(token) => token,
@@ -362,11 +396,13 @@ fn main() -> io::Result<()> {
     let names = env::args_os().skip(1).eq(["names"]);
     let digits = env::args_os().skip(1).eq(["digits"]);
     let prefixed = env::args_os().skip(1).eq(["prefixed"]);
+    let decimal_mode = env::args_os().skip(1).eq(["decimal"]);
     let line_mode = env::args_os().skip(1).eq(["line"]);
-    if !(scan_mode || rule || utf8 || unit || names || digits || prefixed || line_mode) {
+    let numeric = digits || prefixed || decimal_mode;
+    if !(scan_mode || rule || utf8 || unit || names || numeric || line_mode) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|scan|rule|depth",
+            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|decimal|scan|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -408,6 +444,8 @@ fn main() -> io::Result<()> {
             digits_row(&bytes, pos)
         } else if prefixed {
             prefixed_row(&bytes, pos)
+        } else if decimal_mode {
+            decimal_row(&bytes, pos)
         } else {
             scan_line_terminator_sequence(&bytes, pos)
                 .map_or_else(|| String::from("none"), |stop| stop.to_string())

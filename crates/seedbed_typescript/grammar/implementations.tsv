@@ -49,11 +49,18 @@ contextual_word.undefined	seedbed_typescript.scanner.keyword.scan_contextual_wor
 contextual_word.unique	seedbed_typescript.scanner.keyword.scan_contextual_word
 contextual_word.unknown	seedbed_typescript.scanner.keyword.scan_contextual_word
 contextual_word.using	seedbed_typescript.scanner.keyword.scan_contextual_word
+decimal_integer.nonzero	seedbed_typescript.scanner.decimal.scan_decimal_integer
+decimal_integer.zero	seedbed_typescript.scanner.decimal.scan_decimal_integer
 digits.plain	seedbed_typescript.scanner.digits.scan_digits
 digits.separated	seedbed_typescript.scanner.digits.scan_digits
 duplicate_jsx_attribute.repeated_name	seedbed_typescript.check.check_duplicate_jsx_attribute
+exponent.minus	seedbed_typescript.scanner.decimal.scan_exponent
+exponent.plus	seedbed_typescript.scanner.decimal.scan_exponent
+exponent.unsigned	seedbed_typescript.scanner.decimal.scan_exponent
 expression.assignment	seedbed_typescript.parser.expression.parse_expression
 file.elements	seedbed_typescript.parser.file.parse_file
+fraction.digits	seedbed_typescript.scanner.decimal.scan_fraction
+fraction.dot	seedbed_typescript.scanner.decimal.scan_fraction
 hex_integer.prefix	seedbed_typescript.scanner.number.scan_hex_integer
 identifier_name.sequence	seedbed_typescript.scanner.name.scan_identifier_name
 identifier_part.escaped	seedbed_typescript.scanner.identifier.scan_identifier_part
@@ -112,6 +119,8 @@ keyword.yield	seedbed_typescript.scanner.keyword.scan_keyword
 left_hand_side.call	seedbed_typescript.parser.postfix.parse_left_hand_side
 left_hand_side.primary	seedbed_typescript.parser.postfix.parse_left_hand_side
 left_hand_side.property	seedbed_typescript.parser.postfix.parse_left_hand_side
+legacy_integer.decimal	seedbed_typescript.scanner.decimal.scan_legacy_integer
+legacy_integer.octal	seedbed_typescript.scanner.decimal.scan_legacy_integer
 line_terminator.cr	seedbed_typescript.scanner.space.scan_line_terminator
 line_terminator.lf	seedbed_typescript.scanner.space.scan_line_terminator
 line_terminator.ls	seedbed_typescript.scanner.space.scan_line_terminator

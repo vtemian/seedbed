@@ -56,5 +56,5 @@ for (const text of ['', '_', '+1', '-1', 'π', '０', ' 0']) {
   rows.push({ label: JSON.stringify(text), input: [0, ...Buffer.from(text)].join(' '),
     expected: 'none\tnone\tnone\tnone' })
 }
-compareProbeRows('decimal', rows, { leanOnly: true })
+compareProbeRows('decimal', rows)
 console.log('Checked ' + rows.length + ' decimal component requests')

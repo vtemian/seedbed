@@ -36,6 +36,10 @@ pub use crate::parser::types::{
 pub use crate::parser::variable::parse_variable_statement;
 pub use crate::parser::{Delimited, Parsed, Parser, Terminal, look_same_line, terminal};
 pub use crate::scanner::conflict::scan_conflict_marker;
+pub use crate::scanner::decimal::{
+    Exponent, ExponentSign, LegacyInteger, scan_decimal_integer, scan_exponent, scan_fraction,
+    scan_legacy_integer,
+};
 pub use crate::scanner::digits::{DigitRun, Radix, scan_digits};
 pub use crate::scanner::escape::{EscapeForm, UnicodeEscape, scan_unicode_escape};
 pub use crate::scanner::identifier::{
