@@ -127,6 +127,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Lexical.Trivia, `seedbed_typescript.coverage.scan_trivia⟩,
    ⟨none, `seedbed_typescript.scanner.trivia.scan_leading_spec, `Proofs.TypeScript.Lexical.Leading,
     `seedbed_typescript.coverage.scan_leading⟩,
+   ⟨some (.whole .unicode_escape), `seedbed_typescript.scanner.escape.scan_unicode_escape_spec,
+    `Proofs.TypeScript.Lexical.Escape, `seedbed_typescript.coverage.scan_unicode_escape⟩,
    ⟨none, `seedbed_typescript.scanner.identifier.is_identifier_start_spec,
     `Proofs.TypeScript.Lexical.IdentifierClass, `seedbed_typescript.coverage.is_identifier_start⟩,
    ⟨none, `seedbed_typescript.scanner.identifier.is_identifier_part_spec,
