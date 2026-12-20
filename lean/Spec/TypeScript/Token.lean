@@ -74,6 +74,7 @@ inductive DiagnosticKind where
   | misplacedHashbang | conflictMarker | unexpectedEndOfText | unterminatedUnicodeEscape
   | numericSeparator | consecutiveNumericSeparators
   | digitExpected | binaryDigitExpected | octalDigitExpected | hexDigitExpected
+  | legacyOctal
   deriving DecidableEq, Repr
 
 structure Diagnostic where
