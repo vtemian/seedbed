@@ -14,10 +14,10 @@ pub parser-statement-parse_block-loop-p-preserved : needs.parser-statement-parse
 parser-statement-parse_block-loop-p-preserved known =
     (grind, grind with_elements,
       links.node (rules.append (links.project known.loop-p.invariant.2) (grind)
-          (rules.checked (grind with_elements) (grind)) (grind))
+          (links.checked (grind with_elements) (grind) (grind)) (grind))
         (λ g needed. elim needed [
           | inl previous ↦ rw previous known.loop-p.invariant.2
-          | inr child ↦ rw child (links.select (rules.checked (grind with_elements) (grind)) (grind))
+          | inr child ↦ rw child (links.select (grind with_elements) (grind) (grind))
         ]))
 
 pub parser-statement-parse_block-returns-clause-run :
@@ -45,10 +45,10 @@ parser-statement-parse_block-returns-in_err-expect-clause-derivation known =
 pub parser-statement-parse_block-returns-in_err-parse_statement-clause-run :
     needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-run-goal
 parser-statement-parse_block-returns-in_err-parse_statement-clause-run known =
-    links.node (rules.rejected (links.project known.loop-p.invariant.2) (grind) (rules.checked (grind with_elements) (grind)))
+    links.node (rules.rejected (links.project known.loop-p.invariant.2) (grind) (links.checked (grind with_elements) (grind) (grind)))
         (λ g needed. elim needed [
           | inl previous ↦ rw previous known.loop-p.invariant.2
-          | inr child ↦ rw child (links.select (rules.checked (grind with_elements) (grind)) (grind))
+          | inr child ↦ rw child (links.select (grind with_elements) (grind) (grind))
         ])
 
 pub parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation :
@@ -59,11 +59,11 @@ parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation kn
 pub parser-statement-parse_block-returns-in_err-progress-clause-run :
     needs.parser-statement-parse_block-returns-in_err-progress-clause-run-goal
 parser-statement-parse_block-returns-in_err-progress-clause-run known =
-    links.node (rules.stalled (links.project known.loop-p.invariant.2) (grind) (rules.checked (grind with_elements) (grind))
+    links.node (rules.stalled (links.project known.loop-p.invariant.2) (grind) (links.checked (grind with_elements) (grind) (grind))
         (grind) (grind))
         (λ g needed. elim needed [
           | inl previous ↦ rw previous known.loop-p.invariant.2
-          | inr child ↦ rw child (links.select (rules.checked (grind with_elements) (grind)) (grind))
+          | inr child ↦ rw child (links.select (grind with_elements) (grind) (grind))
         ])
 
 pub parser-statement-parse_block-returns-in_err-progress-clause-derivation :

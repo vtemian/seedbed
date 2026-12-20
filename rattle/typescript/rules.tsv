@@ -15,7 +15,7 @@ closing_name	composition	derivation=Jsx.ClosingName	Enclosing tag recovery and c
 parse_jsx	composition	derivation=Links.JsxElement	Type argument semantics, scanner agreement at raw boundaries and enclosing element recovery
 parse_declaration	composition	derivation=Links.Declaration	Decorator expressions, variable initializers and nested type semantics
 type_declaration	composition	derivation=Links.TypeDeclaration	Child type semantics, generic constraints and selection after modifiers
-enumeration	composition	derivation=Links.Enum	Declaration modifiers, nested declaration and type children, and lexical error priority
+enumeration	composition	derivation=Links.Enum	Nested declaration and type children and lexical error priority
 module	composition	derivation=Links.Module	Declaration lookahead, competing lexical errors and nested declarations outside the linked dispatch
 decorator	composition	derivation=Signatures.Decorator	Primary bodies and generic decorator diagnostics
 scan_modifiers	composition	derivation=Signatures.Summary	Decorator expression bodies and caller selection
@@ -51,7 +51,7 @@ items	composition	derivation=Links.Items	Computed property names, method paramet
 parse_property	composition	derivation=Links.Property	Computed names, method parameters, return types and control statements
 decorated_expression	composition	derivation=Links.Decorated	Decorator expressions and ordering of competing diagnostics
 parse_primary	dispatch	derivation=Links.Primary	Class decorators, function parameters, JSX expression boundaries, contextual dispatch differences
-parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Declaration and import bodies and nested operand links
+parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Required statement bodies, control flow and nested operand links
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, labeled child links, declaration bodies, class decorators and rescans
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	Assignment children and links through control and declaration bodies
 parse_variables	composition	derivation=Declarations.Variables	Modified declaration head selection, initializer expressions and annotation types
@@ -73,7 +73,7 @@ parse_attribute_list	composition	derivation=Links.AttributeList	Child expression
 parse_alias	composition	derivation=Links.Alias	Selection of type-only aliases, nested expression semantics and coherent lookahead
 import_bindings	composition	derivation=Modules.Bindings	Specifier scan agreement and selection by the import clause
 import_clause	composition	derivation=Modules.Clause	Default name prediction and selection of the opening mark
-parse_import	composition	derivation=Links.Import	Selection by the statement or declaration parser, spelling of phases and consistency of lookahead
+parse_import	composition	derivation=Links.Import	Spelling of phases and consistency of lookahead
 export_bindings	composition	derivation=Modules.ExportBindings	Specifier scan agreement and recovery after missing from clauses
 parse_export	composition	derivation=Links.Export	Declaration lookahead, nested expressions, malformed input recovery and contextual rescanning
 parse_annotation	composition	derivation=Types.AnnotationMode	Body of the ordinary type

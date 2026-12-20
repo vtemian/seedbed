@@ -5,6 +5,8 @@ use Rattle.seedbed_typescript.specs.Statements as rules
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr
+from RattleGenerated.Prelude use ◌≡◌, false
+from Rattle.seedbed_typescript.specs.Grammar use enter, mark
 
 pub parser-statement-condition-returns-in_err-expect-clause-derivation :
     needs.parser-statement-condition-returns-in_err-expect-clause-derivation-goal
@@ -145,7 +147,7 @@ parser-statement-required_statement-returns-then-error-ne0-clause-derivation kno
 pub parser-statement-required_statement-returns-clause-derivation :
     needs.parser-statement-required_statement-returns-clause-derivation-goal
 parser-statement-required_statement-returns-clause-derivation known =
-    rules.body (grind) (rules.checked (grind with_elements) (grind))
+    rules.body (grind) (links.checked (grind with_elements) (grind) (grind))
 
 pub parser-statement-expression_statement-returns-in_err-parse_sequence-clause-run :
     needs.parser-statement-expression_statement-returns-in_err-parse_sequence-clause-run-goal
@@ -237,14 +239,7 @@ parser-statement-expression_statement-returns-clause-derivation known =
 pub parser-statement-parse_statement-returns-clause-nested :
     needs.parser-statement-parse_statement-returns-clause-nested-goal
 parser-statement-parse_statement-returns-clause-nested known =
-    (grind, grind, grind, grind, grind, grind with_elements steps 8000000)
-
-pub parser-statement-parse_statement-returns-clause-run :
-    needs.parser-statement-parse_statement-returns-clause-run-goal
-parser-statement-parse_statement-returns-clause-run known = λ room.
-    let nested = parser-statement-parse_statement-returns-clause-nested known in
-    let selected = nested.5 room in
-    grind with_elements
+    (grind, grind, grind, grind, grind)
 
 pub parser-statement-required_statement-returns-in_err-enter-clause-derivation :
     needs.parser-statement-required_statement-returns-in_err-enter-clause-derivation-goal
@@ -263,3 +258,39 @@ pub parser-statement-required_statement-returns-then-restricted-clause-derivatio
 parser-statement-required_statement-returns-then-restricted-clause-derivation known =
     let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
     rules.restricted-body (grind only (invalid.0)) (grind) (grind) (grind)
+
+pub parser-statement-parse_statement-returns-clause-run :
+    needs.parser-statement-parse_statement-returns-clause-run-goal
+parser-statement-parse_statement-returns-clause-run known =
+    λ room.
+    let h : known.borrow-enter.new ≡ enter known.args.p.old × rules.Misplaced known.borrow-enter.new false ×
+        known.kind.result ≡ known.borrow-enter.new.token.kind × known.mark-mark.result ≡ mark known.borrow-enter.new ×
+        known.after-match-kind-2.p ≡ enter known.args.p.new = grind in
+    elim known.after-match-kind-2.branch [
+      | inl block ↦
+          inl (inl (grind only (h, block, with_elements), grind only (h, block)))
+      | inr (inl empty) ↦
+          inl (inl (grind only (h, empty, with_elements), grind only (h, empty)))
+      | inr (inr (inl loop)) ↦
+          inl (inl (grind only (h, loop, with_elements), grind only (h, loop)))
+      | inr (inr (inr (inl selection))) ↦
+          inl (inl (grind only (h, selection, with_elements), grind only (h, selection)))
+      | inr (inr (inr (inr (inl handler)))) ↦
+          inl (inl (grind only (h, handler, with_elements), grind only (h, handler)))
+      | inr (inr (inr (inr (inr (inl imported))))) ↦
+          inl (inr (inl (grind only (h, imported, with_elements), grind only (h, imported))))
+      | inr (inr (inr (inr (inr (inr (inl enumeration)))))) ↦
+          inl (inr (inr (grind only (h, enumeration, with_elements), grind only (h, enumeration))))
+      | inr (inr (inr (inr (inr (inr (inr (inl flow))))))) ↦
+          inl (inl (grind only (h, flow, with_elements), grind only (h, flow)))
+      | inr (inr (inr (inr (inr (inr (inr (inr (inl jump)))))))) ↦
+          inl (inl (grind only (h, jump, with_elements), grind only (h, jump)))
+      | inr (inr (inr (inr (inr (inr (inr (inr (inr (inl variables))))))))) ↦
+          inl (inl (grind only (h, variables, with_elements), grind only (h, variables)))
+      | inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl direct)))))))))) ↦
+          inl (inr (inr (grind only (h, direct, with_elements), grind only (h, direct))))
+      | inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl contextual))))))))))) ↦
+          inl (inr (inr (grind only (h, contextual, with_elements), grind only (h, contextual))))
+      | inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (expression)))))))))))) ↦
+          inr (grind only (h, expression), grind only (h, expression))
+    ]

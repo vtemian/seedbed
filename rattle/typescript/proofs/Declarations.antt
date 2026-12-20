@@ -375,14 +375,14 @@ pub parser-declaration-module-returns-in_err-parse_statement-clause-derivation :
 parser-declaration-module-returns-in_err-parse_statement-clause-derivation known =
     let head = known.loop-p.invariant.3 in
     links.checked-module (forms.module-error head.1 (links.project head.3) (grind)
-        (forms.checked (grind with_elements) (grind))) (head.3, links.select (forms.checked (grind with_elements) (grind)) (grind))
+        (links.checked (grind with_elements) (grind) (grind))) (head.3, links.select (grind with_elements) (grind) (grind))
 
 pub parser-declaration-module-returns-in_err-progress-clause-derivation :
     needs.parser-declaration-module-returns-in_err-progress-clause-derivation-goal
 parser-declaration-module-returns-in_err-progress-clause-derivation known =
     let head = known.loop-p.invariant.3 in
     links.checked-module (forms.module-stalled head.1 (links.project head.3) (grind)
-        (forms.checked (grind with_elements) (grind)) (grind) (grind)) (head.3, links.select (forms.checked (grind with_elements) (grind)) (grind))
+        (links.checked (grind with_elements) (grind) (grind)) (grind) (grind)) (head.3, links.select (grind with_elements) (grind) (grind))
 
 pub parser-declaration-module-returns-in_err-expect-2-clause-derivation :
     needs.parser-declaration-module-returns-in_err-expect-2-clause-derivation-goal
@@ -410,10 +410,10 @@ pub parser-declaration-module-loop-p-preserved :
 parser-declaration-module-loop-p-preserved known =
     let head = known.loop-p.invariant.3 in
     (grind, grind, grind with_elements, (head.0, head.1, head.2,
-        links.node (forms.append (links.project head.3) (grind) (forms.checked (grind with_elements) (grind)) (grind))
+        links.node (forms.append (links.project head.3) (grind) (links.checked (grind with_elements) (grind) (grind)) (grind))
             (λ g needed. elim needed [
               | inl previous ↦ rw previous head.3
-              | inr child ↦ rw child (links.select (forms.checked (grind with_elements) (grind)) (grind))
+              | inr child ↦ rw child (links.select (grind with_elements) (grind) (grind))
             ])))
 
 pub parser-declaration-parse_declaration-returns-in_err-flags-clause-derivation :

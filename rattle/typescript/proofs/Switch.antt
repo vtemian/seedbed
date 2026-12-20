@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Switch {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Statements as rules
+use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-statement-parse_switch-returns-in_err-condition-clause-derivation :
@@ -54,19 +55,19 @@ pub parser-statement-parse_switch-returns-in_err-parse_statement-clause-derivati
     needs.parser-statement-parse_switch-returns-in_err-parse_statement-clause-derivation-goal
 parser-statement-parse_switch-returns-in_err-parse_statement-clause-derivation known =
     rules.statement-error known.loop-p-2.invariant.2 (grind) (grind)
-        (rules.checked (grind with_elements) (grind))
+        (links.checked (grind with_elements) (grind) (grind))
 
 pub parser-statement-parse_switch-returns-in_err-progress-clause-derivation :
     needs.parser-statement-parse_switch-returns-in_err-progress-clause-derivation-goal
 parser-statement-parse_switch-returns-in_err-progress-clause-derivation known =
     rules.statement-stalled known.loop-p-2.invariant.2 (grind) (grind)
-        (rules.checked (grind with_elements) (grind)) (grind) (grind)
+        (links.checked (grind with_elements) (grind) (grind)) (grind) (grind)
 
 pub parser-statement-parse_switch-loop-p-2-preserved :
     needs.parser-statement-parse_switch-loop-p-2-preserved-goal
 parser-statement-parse_switch-loop-p-2-preserved known =
     (grind, grind with_elements, rules.clause-advance known.loop-p-2.invariant.2 (grind) (grind)
-        (rules.checked (grind with_elements) (grind)) (grind))
+        (links.checked (grind with_elements) (grind) (grind)) (grind))
 
 pub parser-statement-parse_switch-returns-in_err-progress-2-clause-derivation :
     needs.parser-statement-parse_switch-returns-in_err-progress-2-clause-derivation-goal

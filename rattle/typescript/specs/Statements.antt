@@ -219,15 +219,23 @@ abbrev pub Declared : (ℕ → Type 0) → Parser → Parser → Step → Type 0
 Declared category a b r =
     r ≡ Ok tt → Span (mark a) b × category (last b).kind × length a.nodes < length b.nodes × b.depth ≡ a.depth
 
-abbrev pub Specialized : Parser → Parser → Step → Type 0
-Specialized a b r =
-    let k = a.token.kind in
+abbrev pub Basic : Parser → Parser → Step → Type 0
+Basic a b r =
     Misplaced a true ⊎ (Misplaced a false ×
-        (Fixed k ⊎
-        (k ≡ 102 × ((n : ℕ) × Nth a 1 n × ¬ (Dynamic n)) × Declared Import a b r) ⊎
-        ((AlwaysDecl k ⊎ (ContextualDecl k × PredictDecl a true) ⊎ (k ≡ 87 × Nth a 1 94)) ×
-            Declared Declaration a b r) ⊎
-        (Head a × NonEnum a × Predicted false a true × VariableStatement a b r)))
+        (Fixed a.token.kind ⊎ (Head a × NonEnum a × Predicted false a true × VariableStatement a b r)))
+
+abbrev pub StaticImport : Parser → Parser → Step → Type 0
+StaticImport a b r =
+    Misplaced a false × a.token.kind ≡ 102 × ((n : ℕ) × Nth a 1 n × ¬ (Dynamic n)) × Declared Import a b r
+
+abbrev pub AtDeclaration : Parser → Parser → Step → Type 0
+AtDeclaration a b r =
+    let k = a.token.kind in
+    Misplaced a false × (AlwaysDecl k ⊎ (ContextualDecl k × PredictDecl a true) ⊎ (k ≡ 87 × Nth a 1 94)) ×
+        Declared Declaration a b r
+
+abbrev pub Specialized : Parser → Parser → Step → Type 0
+Specialized a b r = Basic a b r ⊎ StaticImport a b r ⊎ AtDeclaration a b r
 
 abbrev pub Ordinary : Parser → Type 0
 Ordinary a =
@@ -390,16 +398,7 @@ Nested a b r =
     (Flow a.token.kind → a.depth < 256 → Derive (flow (mark a)) (enter a) (child b r) r) ×
     (a.token.kind ≡ 113 → a.depth < 256 → Derive (handler (mark a)) (enter a) (child b r) r) ×
     (a.token.kind ≡ 99 → a.depth < 256 → Derive (iteration (mark a)) (enter a) (child b r) r) ×
-    (a.token.kind ≡ 109 → a.depth < 256 → Derive (selection (mark a)) (enter a) (child b r) r) ×
-    (a.depth < 256 → Specialized (enter a) (child b r) r ⊎
-        (Ordinary (enter a) × Derive expression (enter a) (child b r) r))
-
-pub checked : {a b : Parser} {r : Step} → Outcome false a b r → Nested a b r → Derive statement a b r
-checked outcome nested = dispatch outcome nested.0 nested.1 nested.2 nested.3 nested.4
-    (λ room. elim (nested.5 room) [
-        | inl other ↦ specialized other
-        | inr parsed ↦ ordinary parsed.0 parsed.1
-    ])
+    (a.token.kind ≡ 109 → a.depth < 256 → Derive (selection (mark a)) (enter a) (child b r) r)
 
 abbrev pub External : ℕ → Parser → Type 0
 External k a = k ≡ 144 × a.token.kind ≡ 11

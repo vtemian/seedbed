@@ -125,7 +125,7 @@ Local (function m expr async def exported a b r) = methods.Function m expr async
 Local (property a b r) = methods.Property a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
 Local (expression a b r) = forms.Derive forms.expression a b r
-Local (statement a b r) = forms.Derive forms.statement a b r ×
+Local (statement a b r) = forms.Outcome false a b r × forms.Nested a b r ×
     (a.depth < 256 → Branch (enter a) (forms.child b r) r)
 Local (prefix a b) = forms.Derive forms.prefix a b (Ok tt)
 Local (block a b r) = forms.Derive forms.block a b r
@@ -158,7 +158,9 @@ Evaluation (forms.bad-name {a} ev _ _ _) g = g ≡ seq true (record a { no_in = 
 Evaluation (forms.bare {a} ev _ _ _ _) g = g ≡ seq true (record a { no_in = false }) ev.0 (Ok tt)
 
 abbrev pub Call : {a b : Parser} {r : Step} → Branch a b r → Goal → Type 0
-Call {a} {b} {r} (inl _) g = a.token.kind ≡ 19 × g ≡ block a b r
+Call {a} {b} {r} (inl (inl _)) g = a.token.kind ≡ 19 × g ≡ block a b r
+Call {a} {b} {r} (inl (inr (inl _))) g = g ≡ import-statement (mark a) a b r
+Call {a} {b} {r} (inl (inr (inr _))) g = g ≡ declaration a b r
 Call {a} {b} {r} (inr _) g = g ≡ expression a b r
 
 abbrev pub Prefix : {a b : Parser} → forms.Derive forms.prefix a b (Ok tt) → Goal → Type 0
@@ -701,7 +703,7 @@ Needs (property _ _ _) d g = Need (PropertyCalls d) g
 Needs (operand _ _ _) d g = Need (Assignment d) g
 Needs (arrow _ _ _ _ _) d g = Body d g
 Needs (expression _ _ _) d g = Evaluation d g
-Needs (statement a _ _) d g = (room : a.depth < 256) × Call (d.1 room) g
+Needs (statement a _ _) d g = (room : a.depth < 256) × Call (d.2 room) g
 Needs (prefix _ _) d g = Prefix d g
 Needs (block _ _ _) d g = Block d g
 
@@ -1024,23 +1026,41 @@ project (node d _) = d
 
 abbrev pub Choice : Parser → Parser → Step → Type 0
 Choice a b r =
-    (forms.Specialized a b r × (a.token.kind ≡ 19 → Run (block a b r))) ⊎
+    ((forms.Basic a b r × (a.token.kind ≡ 19 → Run (block a b r))) ⊎
+        (forms.StaticImport a b r × Run (import-statement (mark a) a b r)) ⊎
+        (forms.AtDeclaration a b r × Run (declaration a b r))) ⊎
     (forms.Ordinary a × Run (expression a b r))
 
 abbrev pub Selected : Parser → Parser → Step → Type 0
 Selected a b r = a.depth < 256 → Choice (enter a) (forms.child b r) r
 
 abbrev pub branch : {a b : Parser} {r : Step} → Choice a b r → Branch a b r
-branch (inl special) = inl special.0
+branch (inl (inl basic)) = inl (inl basic.0)
+branch (inl (inr (inl imp))) = inl (inr (inl imp.0))
+branch (inl (inr (inr decl))) = inl (inr (inr decl.0))
 branch (inr ordinary) = inr ordinary.0
 
 pub satisfy : {a b : Parser} {r : Step} → (d : Choice a b r) → (g : Goal) → Call (branch d) g → Run g
-satisfy (inl special) g h = rw h.1 (special.1 h.0)
+satisfy (inl (inl basic)) g h = rw h.1 (basic.1 h.0)
+satisfy (inl (inr (inl imp))) g eq = rw eq imp.1
+satisfy (inl (inr (inr decl))) g eq = rw eq decl.1
 satisfy (inr ordinary) g eq = rw eq ordinary.1
 
+pub checked-choice : {a b : Parser} {r : Step} → Choice a b r → forms.Derive forms.choice a b r
+checked-choice (inl (inl basic)) = forms.specialized (inl basic.0)
+checked-choice (inl (inr (inl imp))) = forms.specialized (inr (inl imp.0))
+checked-choice (inl (inr (inr decl))) = forms.specialized (inr (inr decl.0))
+checked-choice (inr ordinary) = forms.ordinary ordinary.0 (project ordinary.1)
+
+pub checked : {a b : Parser} {r : Step} →
+    forms.Outcome false a b r → forms.Nested a b r → Selected a b r → forms.Derive forms.statement a b r
+checked d nested next = forms.dispatch d nested.0 nested.1 nested.2 nested.3 nested.4
+    (λ room. checked-choice (next room))
+
 pub select : {a b : Parser} {r : Step} →
-    forms.Derive forms.statement a b r → Selected a b r → Run (statement a b r)
-select d next = node (d, λ room. branch (next room)) (λ g h. satisfy (next h.0) g h.1)
+    forms.Outcome false a b r → forms.Nested a b r → Selected a b r → Run (statement a b r)
+select d nested next =
+    node (d, nested, λ room. branch (next room)) (λ g h. satisfy (next h.0) g h.1)
 
 abbrev pub Base : Parser → Parser → Step → Type 0
 Base a b r = (d : atoms.Base a b r) × Satisfied (BaseCalls d)
