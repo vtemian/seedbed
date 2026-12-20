@@ -37,12 +37,12 @@ parse_unary	composition	derivation=Unary.Derive	Primary and call bodies and the 
 parse_left	composition	derivation=Atoms.Chain	Primary bodies and call argument operands, group operands and optional chains
 parse_heritage	composition	derivation=Atoms.Chain	Primary and argument bodies and caller selection of heritage mode
 type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode
-parse_tail	composition	derivation=Atoms.Tail	Argument operands, template bodies and optional calls after instantiation
+parse_tail	composition	derivation=Links.Tail	Caller links through chains, template bodies and optional calls after instantiation
 parse_chain	composition	derivation=Atoms.Chain	Primary bodies and call argument operands, group operands and inherited optional chains
-grouped	composition	derivation=Expressions.Group	Assignment operands and caller selection of the delimiter
-items	composition	derivation=Links.Items	Caller links through primary and suffix parsing, and child expression and method bodies
+grouped	composition	derivation=Links.Group	Binary and primary expression children and caller selection of the delimiter
+items	composition	derivation=Links.Items	Caller links through chains, and child expression and method bodies
 parse_property	composition	derivation=Links.Property	Computed name operands, signatures, block statements and binary operands
-parse_primary	dispatch	derivation=Atoms.Primary	Child bodies for new, collections, functions, classes and rescans, and contextual dispatch differences
+parse_primary	dispatch	derivation=Links.Primary	Caller links through chains and child bodies for new, functions, classes and rescans, and contextual dispatch differences
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Declaration and import bodies and nested operand links
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Assignment children, spelling suggestions and child statement links
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	Assignment children and links through control and declaration bodies

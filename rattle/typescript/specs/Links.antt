@@ -1,11 +1,11 @@
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark, Skip, close
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
 use Rattle.seedbed_typescript.specs.Atoms as atoms
-from RattleGenerated.Prelude use ℕ, ⊤, Bool, Ok, Err, false, true, inl, inr, ◌<◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, ⊤, Bool, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
     seq : Bool → Parser → Parser → Step → Goal
@@ -133,6 +133,53 @@ ListCalls (atoms.final-item pre item _ _) = both (PrefixCalls pre) (ElementCalls
 ListCalls (atoms.failed-item pre item) = both (PrefixCalls pre) (ElementCalls item)
 ListCalls (atoms.stalled-item pre item _ _ _) = both (PrefixCalls pre) (ElementCalls item)
 
+abbrev pub GroupCalls : {k : ℕ} {a b : Parser} {r : Step} → expr.Group k a b r → Calls
+GroupCalls {a} (expr.bad-sequence {b} {e} _) = one (seq true (record a { no_in = false }) b (Err e))
+GroupCalls {a} (expr.grouped {x} _ _) = one (seq true (record a { no_in = false }) x (Ok tt))
+
+abbrev pub PrimaryCalls : {a b : Parser} {r : Step} → atoms.Primary a b r → Calls
+PrimaryCalls (atoms.literal _ _) = empty
+PrimaryCalls (atoms.super _ _ _) = empty
+PrimaryCalls (atoms.super-error _ _ _ _) = empty
+PrimaryCalls (atoms.meta _ _ _ _ _ _) = empty
+PrimaryCalls (atoms.dynamic _ _ _ _) = empty
+PrimaryCalls (atoms.depth _ _ _) = empty
+PrimaryCalls (atoms.construct _ _ _ _ _) = empty
+PrimaryCalls (atoms.group _ _ body _) = GroupCalls body
+PrimaryCalls (atoms.collection _ items _) = ListCalls items
+PrimaryCalls (atoms.function _ _ _ _) = empty
+PrimaryCalls (atoms.class _ _ _ _) = empty
+PrimaryCalls (atoms.rescan _ _) = empty
+PrimaryCalls (atoms.reserved _ _) = empty
+PrimaryCalls (atoms.name _ _) = empty
+PrimaryCalls (atoms.invalid _ _) = empty
+
+abbrev pub NewCalls : {a b : Parser} → (r : atoms.Continue) →
+    (a.token.kind ≡ 21 → elim r [
+        | Ok more ↦ more ≡ false × atoms.Items 22 a b (Ok tt)
+        | Err e ↦ atoms.Items 22 a b (Err e)
+    ]) → Calls
+NewCalls {a} (Ok _) items = guarded a.token.kind 21 (λ h. ListCalls (items h).1)
+NewCalls {a} (Err _) items = guarded a.token.kind 21 (λ h. ListCalls (items h))
+
+abbrev pub CallArguments : {m : Mark} {a b : Parser} → (r : atoms.Continue) →
+    atoms.Wrap (atoms.Items 22) m 214 a b r → Calls
+CallArguments (Ok _) wrap = ListCalls wrap.2
+CallArguments (Err _) items = ListCalls items
+
+abbrev pub TailCalls : {m : Mark} {ctor heritage optional : Bool} {a b : Parser} {r : atoms.Continue} →
+    atoms.Tail m ctor heritage optional a b r → Calls
+TailCalls (atoms.arguments-error _ _ _) = empty
+TailCalls (atoms.tagged _ _ _) = empty
+TailCalls (atoms.new-optional _ _ _ _) = empty
+TailCalls (atoms.new-property _ _ _ _) = empty
+TailCalls (atoms.constructor {p} {b} {r} _ _ _ _ _ _ items) = NewCalls {a = p} {b = b} r items
+TailCalls {m} (atoms.call {p} {b} {r} _ _ _ wrap) = CallArguments {m = m} {a = p} {b = b} r wrap
+TailCalls (atoms.missing _ _ _ _ _) = empty
+TailCalls (atoms.dot _ _ _ _ _ _ _) = empty
+TailCalls (atoms.instantiate _ _ _ _ _ _ _) = empty
+TailCalls (atoms.stop _ _ _ _ _) = empty
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (seq _ _ _ _) d g = Children d g
 Needs (property _ _ _) d g = Need (PropertyCalls d) g
@@ -179,6 +226,47 @@ added {p} pre start item = ((p, pre.0, start, item.0), (pre.1, item.1))
 
 abbrev pub Items : ℕ → Parser → Parser → Step → Type 0
 Items k a b r = (d : atoms.Items k a b r) × Satisfied (ListCalls d)
+
+abbrev pub Group : ℕ → Parser → Parser → Step → Type 0
+Group k a b r = (d : expr.Group k a b r) × Satisfied (GroupCalls d)
+
+abbrev pub Primary : Parser → Parser → Step → Type 0
+Primary a b r = (d : atoms.Primary a b r) × Satisfied (PrimaryCalls d)
+
+pub group : {a p x b : Parser} {r : Step} → a.token.kind ≡ 21 →
+    Skip a p → Group 22 p x r → atoms.End a 218 x b r → Primary a b r
+group start skip body end = (atoms.group start skip body.0 end, body.1)
+
+pub collection : {k : ℕ} {a x b : Parser} {r : Step} → atoms.Delimiters a.token.kind k →
+    Items (cond (eqb k 210) 24 20) a x r → atoms.End a k x b r → Primary a b r
+collection delim items end = (atoms.collection delim items.0 end, items.1)
+
+abbrev pub Tail : Mark → Bool → Bool → Bool → Parser → Parser → atoms.Continue → Type 0
+Tail m ctor heritage optional a b r = (d : atoms.Tail m ctor heritage optional a b r) × Satisfied (TailCalls d)
+
+pub invoked : {m : Mark} {ctor heritage optional args : Bool} {a p x b : Parser} →
+    atoms.TypeList heritage args a p → ctor ≡ false → p.token.kind ≡ 21 →
+    Items 22 p x (Ok tt) → b ≡ close m 214 x → Tail m ctor heritage optional a b (Ok true)
+invoked {x} types ordinary start items end =
+    (atoms.call types ordinary start (λ i. true, x, items.0, end), items.1)
+
+pub failed-call : {m : Mark} {ctor heritage optional args : Bool} {a p b : Parser} {e : Diagnostic} →
+    atoms.TypeList heritage args a p → ctor ≡ false → p.token.kind ≡ 21 →
+    Items 22 p b (Err e) → Tail m ctor heritage optional a b (Err e)
+failed-call types ordinary start items = (atoms.call types ordinary start items.0, items.1)
+
+pub constructor : {m : Mark} {ctor heritage optional args : Bool} {a p b : Parser} {r : atoms.Continue} →
+    atoms.TypeList heritage args a p → ¬ (atoms.Tag p) → ctor ≡ true → ¬ (p.token.kind ≡ 29) →
+    ¬ (args ≡ true × p.token.kind ≡ 25) → (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
+    (p.token.kind ≡ 21 → elim r [
+        | Ok more ↦ more ≡ false × Items 22 p b (Ok tt)
+        | Err e ↦ Items 22 p b (Err e)
+    ]) → Tail m ctor heritage optional a b r
+constructor {r = Ok _} types plain ctor dot generic bare lists =
+    (atoms.constructor types plain ctor dot generic bare (λ h. ((lists h).0, (lists h).1.0)),
+     λ h. (lists h).1.1)
+constructor {r = Err _} types plain ctor dot generic bare lists =
+    (atoms.constructor types plain ctor dot generic bare (λ h. (lists h).0), λ h. (lists h).1)
 
 pub project : {g : Goal} → Run g → Local g
 project (node d _) = d

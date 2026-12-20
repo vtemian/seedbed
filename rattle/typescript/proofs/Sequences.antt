@@ -78,9 +78,9 @@ parser-expression-parse_sequence-returns-in_err-progress-clause-derivation known
 pub parser-expression-grouped-returns-in_err-parse_sequence-clause-derivation :
     needs.parser-expression-grouped-returns-in_err-parse_sequence-clause-derivation-goal
 parser-expression-grouped-returns-in_err-parse_sequence-clause-derivation known =
-    rule.bad-sequence (grind)
+    (rule.bad-sequence (grind), grind)
 
 pub parser-expression-grouped-returns-clause-derivation :
     needs.parser-expression-grouped-returns-clause-derivation-goal
 parser-expression-grouped-returns-clause-derivation known =
-    rule.grouped {x = known.borrow-parse_sequence.new} (grind) known.expect.ensures.transition
+    (rule.grouped {x = known.borrow-parse_sequence.new} (grind) known.expect.ensures.transition, grind)
