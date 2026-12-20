@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Check.Attributes
+import Proofs.TypeScript.Check.Visibility
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
 import Proofs.TypeScript.Parser.ArrowHead
@@ -406,6 +406,19 @@ theorem coverage.check_duplicate_jsx_attribute : ∀ (src : Slice U8) {a : tree.
       ∃ offset, r = .Ok offset ∧ offset.map (·.val) =
         Initial.duplicateJsxAttribute (specSource src) v ⦄ :=
   @check.check_duplicate_jsx_attribute_spec
+
+open Spec.TypeScript in
+theorem coverage.check_correct : ∀ (src : Slice U8) (file : tree.Tree) {v : Initial.Node}
+    (_ : parser.Means (specSource src) file.arena file.root v),
+    check.check src file ⦃ r => check.CheckResult (Initial.check (specSource src) v) r ⦄ :=
+  @check.check_correct
+
+open Spec.TypeScript in
+theorem coverage.check_same_meaning : ∀ (src : Slice U8) (left right : tree.Tree) {v : Initial.Node}
+    (_ : parser.Means (specSource src) left.arena left.root v)
+    (_ : parser.Means (specSource src) right.arena right.root v),
+    check.check src left = check.check src right :=
+  @check.check_same_meaning
 
 open Lean in
 run_cmd do
