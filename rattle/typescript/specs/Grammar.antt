@@ -58,6 +58,9 @@ abbrev pub Next : Parser → Parser → Type 0
 Next a b =
     Significant (length a.source.now) a.token.end b.token × Following a.source.now a.token b.token b.line
 
+abbrev pub Reset : Parser → ℕ → Parser → Type 0
+Reset a i b = Look a.source.now i b.token b.line × b ≡ record a { token = b.token; line = b.line; end = i }
+
 abbrev pub Skip : Parser → Parser → Type 0
 Skip a b = Next a b × b ≡ advance a b.token b.line
 

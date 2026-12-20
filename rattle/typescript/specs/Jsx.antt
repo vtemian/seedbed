@@ -198,3 +198,8 @@ TextEnd s start end answer =
     (conflict →
         let problem = Some record { code = 1005; offset = start } in
         answer ≡ elim e [ | None ↦ problem | Some d ↦ cond (eqb d.offset start) (Some d) problem ])
+
+abbrev pub ChildError : Parser → Diagnostic → Diagnostic → Diagnostic → Type 0
+ChildError p absentTag error answer =
+    let unclosed = ¬ (error.code ≡ 2321) × End p in
+    (unclosed → answer ≡ absentTag) × (¬ unclosed → answer ≡ error)

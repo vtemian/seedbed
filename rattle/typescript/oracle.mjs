@@ -1096,6 +1096,13 @@ function generatedFixtures(test, recovery = false) {
         example('jsx-text-eof-' + i + '-' + j, 'const x = ' + head + text, 1, '.tsx')
       }
     }
+    for (const [i, head] of ['<A>', '<>', '<A.B>', '<A><B>', '<><B>', '<A><>'].entries()) {
+      for (const [j, body] of ['{', '{...', '{x', '{x+', '{x + 1', '{a,b', '{x,y + ', '{x /*c*/', '{x /*', '{//', '{/foo', '{"</A>"'].entries()) {
+        for (const [k, tail] of ['', ' ', ' \n'].entries()) {
+          example('jsx-child-eof-' + i + '-' + j + '-' + k, 'const x = ' + head + body + tail, 1, '.tsx')
+        }
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

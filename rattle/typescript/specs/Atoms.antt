@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ℕ, List, length, ◌+◌, Bool, eqb, ◌↔◌, Result, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue, Skip, Take, Ident, IdentifierName, Reject, Emit, mark, close, Frame, Root, enter, last
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue, Reset, Skip, Take, Ident, IdentifierName, Reject, Emit, mark, close, Frame, Root, enter, last
 from native.List use get_or
 from Rattle.seedbed_typescript.specs.Tokens use line
 from Rattle.seedbed_typescript.specs.Identifier use Suffix as FlagSuffix
@@ -70,7 +70,8 @@ pub data Regex (a : Parser) : Parser → Step → Type 0 where
         Regex a b (Err e)
     unterminated : {i : ℕ} {inside escaped : Bool} {b : Parser} {e : Diagnostic} →
         Pattern a.source.now a.token.start i inside escaped →
-        (length a.source.now ≤ i) ⊎ ¬ (line a.source.now i ≡ 0) → Reject 1161 a b e → Regex a b (Err e)
+        (i ≡ length a.source.now) ⊎ ¬ (line a.source.now i ≡ 0) → Reset a i b → e ≡ issue a.token 1161 →
+        Regex a b (Err e)
     closed : {i stop : ℕ} {b : Parser} → Pattern a.source.now a.token.start i false false →
         i < length a.source.now → get_or a.source.now i 0 ≡ 47 → FlagSuffix a.source.now (i + 1) false stop →
         Emit 14 (record a { token = record { kind = 14; start = a.token.start; end = stop; code = 0; offset = 0 } }) b →

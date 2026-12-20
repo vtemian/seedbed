@@ -565,4 +565,4 @@ parser-context-parse_regex-returns-then-not-set-clause-derivation known =
 pub parser-context-parse_regex-returns-clause-derivation :
     needs.parser-context-parse_regex-returns-clause-derivation-goal
 parser-context-parse_regex-returns-clause-derivation known =
-    rule.unterminated known.loop-i.invariant.1 (grind) (grind)
+    rule.unterminated known.loop-i.invariant.1 (grind) (grind) (grind)

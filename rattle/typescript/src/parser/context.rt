@@ -100,7 +100,9 @@ pub(super) fn parse_regex(p: &mut Parser) -> Step
             return Ok(());
         }
     }
-    Err(p.fail(1161))
+    let error = p.fail(1161);
+    p.reset(i);
+    Err(error)
 }
 
 #[total]
@@ -384,32 +386,42 @@ fn text_end(s: &[u8], start: usize) -> (usize, Option<Diagnostic>)
 }
 
 #[total]
+fn child_error(p: &Parser, missing: Diagnostic, error: Diagnostic) -> Diagnostic
+    ensures choice { jsx.ChildError p.now missing error result }
+{
+    if error.code != 2321 && matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
+        return missing;
+    }
+    error
+}
+
+#[total]
 fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
+    let missing = Diagnostic { code: if fragment { 17014 } else { 17008 }, offset: name };
     loop {
         let start = p.end;
         if start >= p.source.len() {
-            return Err(Diagnostic {
-                code: if fragment { 17014 } else { 17008 },
-                offset: name,
-            });
+            return Err(missing);
         }
         if p.source[start] == b'<' {
             if byte_at(p.source, start + 1) == b'/' {
                 return Ok(());
             }
-            parse_jsx(p)?;
+            if let Err(error) = parse_jsx(p) {
+                return Err(child_error(p, missing, error));
+            }
         } else if p.source[start] == b'{' {
-            jsx_expression(p, false, false)?;
+            if let Err(error) = jsx_expression(p, false, false) {
+                return Err(child_error(p, missing, error));
+            }
         } else {
             let (end, error) = text_end(p.source, start);
             if end == p.source.len() {
-                return Err(Diagnostic {
-                    code: if fragment { 17014 } else { 17008 },
-                    offset: name,
-                });
+                p.reset(end);
+                return Err(missing);
             }
             if let Some(problem) = error {
                 return Err(problem);
