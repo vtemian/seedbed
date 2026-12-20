@@ -81,6 +81,7 @@ fn slot(kind: &NodeKind, field: u8, i: usize) -> Slot {
         | NodeKind::ThisKeyword
         | NodeKind::NumericLiteral
         | NodeKind::BigIntLiteral
+        | NodeKind::StringLiteral
         | NodeKind::RegularExpressionLiteral
         | NodeKind::SlashToken
         | NodeKind::GreaterThanGreaterThanToken

@@ -9,7 +9,7 @@ use seedbed_typescript::{
     parse_jsx_self_closing_element, parse_left_hand_side, parse_multiplicative,
     parse_parameter_list, parse_primary_expression, parse_shift, parse_statement, parse_type,
     parse_type_arguments, parse_type_parameter, parse_type_parameters, parse_variable_statement,
-    replay_unit, scan_numeric_literal,
+    replay_unit, scan_numeric_literal, scan_string_literal,
 };
 
 fn quote(text: &str) -> io::Result<String> {
@@ -96,6 +96,21 @@ impl Fields<'_> {
         }
         let text = self.spelling(span)?;
         Ok(format!(r#"{text},["numericLiteralFlags",{flags}]"#))
+    }
+
+    fn string(&self, span: Span) -> io::Result<String> {
+        let Ok(Some(literal)) = scan_string_literal(self.src, span.start) else {
+            return Err(io::ErrorKind::InvalidData.into());
+        };
+        if literal.span.start != span.start || literal.span.stop != span.stop {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        let text = self.spelling(span)?;
+        let value = super::string_value(self.src, &literal)?;
+        let extended = literal.flags.braced;
+        Ok(format!(
+            r#"{text},["value",[{value}]],["singleQuote",null],["hasExtendedUnicodeEscape",{extended}]"#
+        ))
     }
 
     fn reference(&self, name: NodeId, arguments: Option<&Items>) -> io::Result<String> {
@@ -266,6 +281,7 @@ fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
         }
         NodeKind::NumericLiteral => ("NumericLiteral", view.number(node.span)?),
         NodeKind::BigIntLiteral => ("BigIntLiteral", view.spelling(node.span)?),
+        NodeKind::StringLiteral => ("StringLiteral", view.string(node.span)?),
         NodeKind::RegularExpressionLiteral => {
             ("RegularExpressionLiteral", view.spelling(node.span)?)
         }

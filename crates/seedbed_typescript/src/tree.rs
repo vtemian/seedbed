@@ -40,6 +40,7 @@ pub enum NodeKind {
     },
     NumericLiteral,
     BigIntLiteral,
+    StringLiteral,
     RegularExpressionLiteral,
     ParenthesizedExpression {
         value: NodeId,

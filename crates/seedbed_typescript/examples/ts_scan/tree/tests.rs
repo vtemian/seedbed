@@ -73,6 +73,61 @@ fn bigint_keeps_the_prefix_case_and_separators() {
 }
 
 #[test]
+fn strings_keep_spelling_utf16_units_and_extended_escapes() {
+    for (raw, spelling, units, extended) in [
+        ("'a'", r"\u0027\u0061\u0027", "97", false),
+        ("\"\"", r"\u0022\u0022", "", false),
+        (
+            r"'\uD800'",
+            r"\u0027\u005c\u0075\u0044\u0038\u0030\u0030\u0027",
+            "55296",
+            false,
+        ),
+        (
+            r"'\u{61}'",
+            r"\u0027\u005c\u0075\u007b\u0036\u0031\u007d\u0027",
+            "97",
+            true,
+        ),
+    ] {
+        let src = format!("={raw};");
+        let stop = 1 + raw.len();
+        let node = Node {
+            span: Span { start: 1, stop },
+            kind: NodeKind::StringLiteral,
+        };
+        let expected = format!(
+            r#"{{"kind":"StringLiteral","span":[1,{stop}],"fields":[["spelling","{spelling}"],["value",[{units}]],["singleQuote",null],["hasExtendedUnicodeEscape",{extended}]]}}"#
+        );
+        assert_eq!(
+            node_json(src.as_bytes(), &Arena::empty(), &node).unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn string_replay_rejects_malformed_literals_and_inexact_spans() {
+    for (text, start, stop) in [
+        (r"'\x0'", 0, 5),
+        ("'a", 0, 2),
+        (" 'a'", 0, 4),
+        ("='a'", 1, 3),
+        ("'a';", 0, 4),
+        ("'a'", 0, 4),
+    ] {
+        let node = Node {
+            span: Span { start, stop },
+            kind: NodeKind::StringLiteral,
+        };
+        assert!(
+            node_json(text.as_bytes(), &Arena::empty(), &node).is_err(),
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn numeric_replay_rejects_mismatched_spans_and_kinds() {
     let arena = Arena::empty();
     for (text, stop) in [("1.2", 1), ("1;", 2), ("1n", 2), ("1a", 1), ("x", 1)] {

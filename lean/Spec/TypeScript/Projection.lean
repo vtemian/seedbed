@@ -70,6 +70,9 @@ def Shape.project {α} : Shape α → String × List (String × Field α)
   | .numericLiteral =>
     ("NumericLiteral", [("spelling", .spelling), ("numericLiteralFlags", .numericFlags)])
   | .bigIntLiteral => ("BigIntLiteral", [("spelling", .spelling)])
+  | .stringLiteral =>
+    ("StringLiteral", [("spelling", .spelling), ("value", .stringValue),
+      ("singleQuote", .absent), ("hasExtendedUnicodeEscape", .hasExtendedUnicodeEscape)])
   | .regularExpressionLiteral => ("RegularExpressionLiteral", [("spelling", .spelling)])
   | .parenthesizedExpression e => ("ParenthesizedExpression", [("expression", .child (some e))])
   | .slashToken => ("SlashToken", [])

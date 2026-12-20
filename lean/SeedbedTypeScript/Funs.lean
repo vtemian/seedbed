@@ -60,7 +60,7 @@ def check.earlier
                 else ok b
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::node]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 137:4-143:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 138:4-144:5
     Visibility: public -/
 def tree.Arena.node
   (self : tree.Arena) (id : tree.NodeId) : Result (Option tree.Node) := do
@@ -92,6 +92,7 @@ def check.attribute_name
     | tree.NodeKind.Parameter _ _ => ok (core.result.Result.Ok none)
     | tree.NodeKind.NumericLiteral => ok (core.result.Result.Ok none)
     | tree.NodeKind.BigIntLiteral => ok (core.result.Result.Ok none)
+    | tree.NodeKind.StringLiteral => ok (core.result.Result.Ok none)
     | tree.NodeKind.RegularExpressionLiteral => ok (core.result.Result.Ok none)
     | tree.NodeKind.ParenthesizedExpression _ =>
       ok (core.result.Result.Ok none)
@@ -260,6 +261,7 @@ def check.check_duplicate_jsx_attribute
     | tree.NodeKind.Parameter _ _ => ok (core.result.Result.Ok none)
     | tree.NodeKind.NumericLiteral => ok (core.result.Result.Ok none)
     | tree.NodeKind.BigIntLiteral => ok (core.result.Result.Ok none)
+    | tree.NodeKind.StringLiteral => ok (core.result.Result.Ok none)
     | tree.NodeKind.RegularExpressionLiteral => ok (core.result.Result.Ok none)
     | tree.NodeKind.ParenthesizedExpression _ =>
       ok (core.result.Result.Ok none)
@@ -290,7 +292,7 @@ def check.check_duplicate_jsx_attribute
     | tree.NodeKind.IfStatement _ _ _ => ok (core.result.Result.Ok none)
 
 /-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::of]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 181:4-187:5
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 182:4-188:5
     Visibility: public -/
 def tree.children.Children.of
   (parent : tree.NodeId) : Result tree.children.Children := do
@@ -393,7 +395,7 @@ def tree.children.optional
   | some id1 => tree.children.one id1 index
 
 /-- [seedbed_typescript::tree::children::slot]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 77:0-177:1 -/
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 77:0-178:1 -/
 def tree.children.slot
   (kind : tree.NodeKind) (field : Std.U8) (i : Std.Usize) :
   Result tree.children.Slot
@@ -415,6 +417,7 @@ def tree.children.slot
     | _ => ok tree.children.Slot.End
   | tree.NodeKind.NumericLiteral => ok tree.children.Slot.End
   | tree.NodeKind.BigIntLiteral => ok tree.children.Slot.End
+  | tree.NodeKind.StringLiteral => ok tree.children.Slot.End
   | tree.NodeKind.RegularExpressionLiteral => ok tree.children.Slot.End
   | tree.NodeKind.ParenthesizedExpression value =>
     tree.children.single value field i
@@ -478,7 +481,7 @@ def tree.children.slot
     | _ => ok tree.children.Slot.End
 
 /-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::next]: loop 0:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 193:12-208:5
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 194:12-209:5
     Visibility: public -/
 @[rust_loop]
 def tree.children.Children.next_loop
@@ -503,7 +506,7 @@ def tree.children.Children.next_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::tree::children::{seedbed_typescript::tree::children::Children}::next]:
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 189:4-208:5
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 190:4-209:5
     Visibility: public -/
 def tree.children.Children.next
   (self : tree.children.Children) (arena : tree.Arena) :
@@ -624,7 +627,7 @@ def check.check
   check.check_loop file.arena src walk none
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::empty]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 123:4-125:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 124:4-126:5
     Visibility: public -/
 def tree.Arena.empty : Result tree.Arena := do
   ok { nodes := (alloc.vec.Vec.new tree.Node) }
@@ -877,7 +880,7 @@ def scanner.utf8.validate_utf8
   scanner.utf8.validate_utf8_loop pos bytes
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::push]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 127:4-134:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 128:4-135:5
     Visibility: public -/
 def tree.Arena.push
   (self : tree.Arena) (node : tree.Node) :
@@ -932,6 +935,7 @@ def parser.keyword.keyword_width
   | tree.NodeKind.Parameter _ _ => ok 0#usize
   | tree.NodeKind.NumericLiteral => ok 0#usize
   | tree.NodeKind.BigIntLiteral => ok 0#usize
+  | tree.NodeKind.StringLiteral => ok 0#usize
   | tree.NodeKind.RegularExpressionLiteral => ok 0#usize
   | tree.NodeKind.ParenthesizedExpression _ => ok 0#usize
   | tree.NodeKind.SlashToken => ok 0#usize
@@ -5112,6 +5116,7 @@ def parser.postfix.is_jsx
     | tree.NodeKind.Parameter _ _ => ok false
     | tree.NodeKind.NumericLiteral => ok false
     | tree.NodeKind.BigIntLiteral => ok false
+    | tree.NodeKind.StringLiteral => ok false
     | tree.NodeKind.RegularExpressionLiteral => ok false
     | tree.NodeKind.ParenthesizedExpression _ => ok false
     | tree.NodeKind.SlashToken => ok false

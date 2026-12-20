@@ -30,6 +30,7 @@ def decodeKind (src : Source) (t : Table) (k : tree.NodeKind) : Option (Initial.
     return .parameter (← one nameId) (← annotation.mapM one)
   | .NumericLiteral => some .numericLiteral
   | .BigIntLiteral => some .bigIntLiteral
+  | .StringLiteral => some .stringLiteral
   | .RegularExpressionLiteral => some .regularExpressionLiteral
   | .ParenthesizedExpression value => do return .parenthesizedExpression (← one value)
   | .SlashToken => some .slashToken
