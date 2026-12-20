@@ -93,7 +93,57 @@ check-check_int_digits = record {
 abbrev pub check-check_stream {𝓁} : check-check_stream-given {𝓁, _}
 check-check_stream = record {
   loop-index = λ now. now.index ≤ length now.tokens.now ×
-      DigitLimit now.source.now now.tokens.now now.index;
+      DigitLimit now.source.now now.tokens.now now.index × now.nest.depth ≤ now.index;
+  loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-string_prefix {𝓁} : parser_frames.check-string_prefix-given {𝓁, _}
+check-string_prefix = record {
+  loop-pos = λ _. Unit {0};
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-check_mixed_bytes {𝓁} : parser_frames.check-check_mixed_bytes-given {𝓁, _}
+check-check_mixed_bytes = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-all_ascii {𝓁} : parser_frames.check-all_ascii-given {𝓁, _}
+check-all_ascii = record {
+  loop-pos = λ _. Unit {0};
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-check_conversions {𝓁} : parser_frames.check-check_conversions-given {𝓁, _}
+check-check_conversions = record {
+  loop-index = λ _. Unit {0};
+  loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-hex_run {𝓁} : parser_frames.check-hex_run-given {𝓁, _}
+check-hex_run = record {
+  loop-offset = λ now. (now.pos ≡ now.args.from + now.offset) × now.offset ≤ now.args.count ×
+      (0 < now.offset → now.pos ≤ now.args.end);
+  loop-offset-measure = λ now. now.args.count - now.offset;
+}
+
+abbrev pub check-named_escape {𝓁} : parser_frames.check-named_escape-given {𝓁, _}
+check-named_escape = record {
+  loop-pos = λ _. Unit {0};
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-scan_escapes {𝓁} : parser_frames.check-scan_escapes-given {𝓁, _}
+check-scan_escapes = record {
+  loop-pos = λ _. Unit {0};
+  loop-pos-measure = λ now. now.args.end - now.pos;
+}
+
+abbrev pub check-check_escapes {𝓁} : parser_frames.check-check_escapes-given {𝓁, _}
+check-check_escapes = record {
+  loop-index = λ now. now.nest.depth ≤ now.index;
+  loop-index-measure = λ now. length now.tokens - now.index;
 }
 
 abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}

@@ -110,6 +110,7 @@ pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseE
     check_complex_parts(source, arena)
 }
 
+#[total]
 fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
 {
@@ -143,6 +144,7 @@ fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool
         )
 }
 
+#[total]
 fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     ensures digit_limit { result ≡ Ok tt → digits.Valid source.now tokens.now (length tokens.now) }
 {
@@ -184,6 +186,7 @@ fn refuse(offset: usize) -> ParseError
     ParseError::InvalidSyntax { offset }
 }
 
+#[total]
 fn byte_plus(source: &[u8], pos: usize, offset: usize) -> u8 {
     if offset < source.len() && pos < source.len() - offset {
         source[pos + offset]
@@ -192,6 +195,7 @@ fn byte_plus(source: &[u8], pos: usize, offset: usize) -> u8 {
     }
 }
 
+#[total]
 fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix {
     let mut pos = start;
     let mut raw = false;
@@ -213,18 +217,22 @@ fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix {
     }
 }
 
+#[total]
 fn is_string_start(kind: TokenKind) -> bool {
     kind == TokenKind::String || kind == TokenKind::FstringStart || kind == TokenKind::TstringStart
 }
 
+#[total]
 fn is_string_end(kind: TokenKind) -> bool {
     kind == TokenKind::String || kind == TokenKind::FstringEnd || kind == TokenKind::TstringEnd
 }
 
+#[total]
 fn is_bytes_literal(source: &[u8], tok: Token) -> bool {
     tok.kind == TokenKind::String && string_prefix(source, tok.range.start, tok.range.end).bytes
 }
 
+#[total]
 fn mixed_step(source: &[u8], tok: Token, run: Run) -> Result<Run, ParseError> {
     if !is_significant(tok.kind) {
         return Ok(run);
@@ -239,6 +247,7 @@ fn mixed_step(source: &[u8], tok: Token, run: Run) -> Result<Run, ParseError> {
     })
 }
 
+#[total]
 fn check_mixed_bytes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     let mut run = Run {
         open: false,
@@ -252,10 +261,12 @@ fn check_mixed_bytes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> 
     Ok(())
 }
 
+#[total]
 fn is_hex_digit(byte: u8) -> bool {
     matches!(byte, b'0'..=b'9' | b'a'..=b'f' | b'A'..=b'F')
 }
 
+#[total]
 fn all_ascii(source: &[u8], start: usize, end: usize) -> bool {
     let mut pos = start;
     while pos < end && pos < source.len() {
@@ -267,6 +278,7 @@ fn all_ascii(source: &[u8], start: usize, end: usize) -> bool {
     true
 }
 
+#[total]
 fn conversion_name_ok(source: &[u8], tok: Token) -> bool {
     let start = tok.range.start;
     if !all_ascii(source, start, tok.range.end) {
@@ -278,10 +290,12 @@ fn conversion_name_ok(source: &[u8], tok: Token) -> bool {
         && (letter == b's' || letter == b'r' || letter == b'a')
 }
 
+#[total]
 fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool {
     tok.kind == TokenKind::Name && tok.range.start == bang.stop && conversion_name_ok(source, tok)
 }
 
+#[total]
 fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseError> {
     if !is_significant(tok.kind) {
         return Ok(bang);
@@ -304,6 +318,7 @@ fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseE
     Ok(bang)
 }
 
+#[total]
 fn check_conversions(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     let mut bang = Bang {
         waiting: false,
@@ -320,7 +335,10 @@ fn check_conversions(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> 
     Ok(())
 }
 
-fn hex_run(source: &[u8], from: usize, end: usize, count: usize) -> bool {
+#[total]
+fn hex_run(source: &[u8], from: usize, end: usize, count: usize) -> bool
+    ensures { result ≡ true → 0 < count → from + count ≤ end }
+{
     let mut pos = from;
     let mut offset = 0;
     while offset < count {
@@ -333,6 +351,7 @@ fn hex_run(source: &[u8], from: usize, end: usize, count: usize) -> bool {
     true
 }
 
+#[total]
 fn unicode_range_ok(source: &[u8], from: usize) -> bool {
     let third = byte_plus(source, from, 2);
     byte_at(source, from) == b'0'
@@ -340,7 +359,10 @@ fn unicode_range_ok(source: &[u8], from: usize) -> bool {
         && (third == b'0' || (third == b'1' && byte_plus(source, from, 3) == b'0'))
 }
 
-fn named_escape(source: &[u8], from: usize, end: usize) -> Escape {
+#[total]
+fn named_escape(source: &[u8], from: usize, end: usize) -> Escape
+    ensures { (n : ℕ) → result ≡ types.Next n → from < n × n ≤ end }
+{
     if from >= end || byte_at(source, from) != b'{' {
         return Escape::Invalid;
     }
@@ -355,7 +377,11 @@ fn named_escape(source: &[u8], from: usize, end: usize) -> Escape {
     }
 }
 
-fn fixed_escape(ok: bool, from: usize, width: usize) -> Escape {
+#[total]
+fn fixed_escape(ok: bool, from: usize, width: usize) -> Escape
+    requires { ok ≡ true → from + width < 18446744073709551616 }
+    ensures { result ≡ cond ok (types.Next (from + width)) types.Invalid }
+{
     if ok {
         Escape::Next(from + width)
     } else {
@@ -363,12 +389,19 @@ fn fixed_escape(ok: bool, from: usize, width: usize) -> Escape {
     }
 }
 
-fn wide_escape(source: &[u8], from: usize, end: usize) -> Escape {
+#[total]
+fn wide_escape(source: &[u8], from: usize, end: usize) -> Escape
+    ensures { (n : ℕ) → result ≡ types.Next n → (n ≡ from + 8) × n ≤ end }
+{
     let ok = hex_run(source, from, end, 8) && unicode_range_ok(source, from);
     fixed_escape(ok, from, 8)
 }
 
-fn escape_step(source: &[u8], at: usize, end: usize, bytes: bool) -> Escape {
+#[total]
+fn escape_step(source: &[u8], at: usize, end: usize, bytes: bool) -> Escape
+    requires { at < end }
+    ensures { (n : ℕ) → result ≡ types.Next n → at < n × n ≤ end }
+{
     if end <= at || end - at == 1 {
         return Escape::Next(end);
     }
@@ -392,6 +425,7 @@ fn escape_step(source: &[u8], at: usize, end: usize, bytes: bool) -> Escape {
     Escape::Next(from)
 }
 
+#[total]
 fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan {
     let mut pos = start;
     while pos < end {
@@ -407,7 +441,10 @@ fn scan_escapes(source: &[u8], start: usize, end: usize, bytes: bool) -> Scan {
     Scan::Clean
 }
 
-fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize {
+#[total]
+fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize
+    ensures { quote_at < end → quote_at + result ≤ end }
+{
     let quote = byte_at(source, quote_at);
     if end >= 6
         && quote_at <= end - 6
@@ -420,6 +457,7 @@ fn quote_len(source: &[u8], quote_at: usize, end: usize) -> usize {
     }
 }
 
+#[total]
 fn scan_result(found: Scan) -> Result<(), ParseError> {
     match found {
         Scan::Clean => Ok(()),
@@ -427,6 +465,7 @@ fn scan_result(found: Scan) -> Result<(), ParseError> {
     }
 }
 
+#[total]
 fn string_escapes(source: &[u8], tok: Token) -> Result<(), ParseError> {
     let prefix = string_prefix(source, tok.range.start, tok.range.end);
     if prefix.raw {
@@ -445,7 +484,11 @@ fn string_escapes(source: &[u8], tok: Token) -> Result<(), ParseError> {
     scan_result(scan_escapes(source, start, end, prefix.bytes))
 }
 
-fn enter_string(source: &[u8], tok: Token, nest: &mut Nest) {
+#[total]
+fn enter_string(source: &[u8], tok: Token, nest: &mut Nest)
+    requires { nest.old.depth < 18446744073709551615 }
+    ensures { nest.new.depth ≤ nest.old.depth + 1 }
+{
     let raw = string_prefix(source, tok.range.start, tok.range.end).raw;
     if nest.depth < nest.raws.len() {
         nest.raws[nest.depth] = raw;
@@ -455,16 +498,21 @@ fn enter_string(source: &[u8], tok: Token, nest: &mut Nest) {
     nest.depth += 1;
 }
 
-fn leave_string(nest: &mut Nest) {
+#[total]
+fn leave_string(nest: &mut Nest)
+    ensures { nest.new.depth ≤ nest.old.depth }
+{
     if nest.depth > 0 {
         nest.depth -= 1;
     }
 }
 
+#[total]
 fn top_is_raw(nest: &Nest) -> bool {
     nest.depth > 0 && nest.depth <= nest.raws.len() && nest.raws[nest.depth - 1]
 }
 
+#[total]
 fn middle_escapes(source: &[u8], tok: Token, nest: &Nest) -> Result<(), ParseError> {
     if top_is_raw(nest) {
         return Ok(());
@@ -472,7 +520,11 @@ fn middle_escapes(source: &[u8], tok: Token, nest: &Nest) -> Result<(), ParseErr
     scan_result(scan_escapes(source, tok.range.start, tok.range.end, false))
 }
 
-fn escape_token(source: &[u8], tok: Token, nest: &mut Nest) -> Result<(), ParseError> {
+#[total]
+fn escape_token(source: &[u8], tok: Token, nest: &mut Nest) -> Result<(), ParseError>
+    requires { nest.old.depth < 18446744073709551615 }
+    ensures { nest.new.depth ≤ nest.old.depth + 1 }
+{
     let kind = tok.kind;
     if kind == TokenKind::String {
         return string_escapes(source, tok);
@@ -491,6 +543,7 @@ fn escape_token(source: &[u8], tok: Token, nest: &mut Nest) -> Result<(), ParseE
     Ok(())
 }
 
+#[total]
 fn check_escapes(source: &[u8], tokens: &[Token]) -> Result<(), ParseError> {
     let mut nest = Nest {
         raws: Vec::new(),

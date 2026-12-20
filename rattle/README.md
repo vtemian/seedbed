@@ -216,9 +216,14 @@ underscores is too long exactly when it has a nonzero digit and more than
 4,300 digits. On rejection the proof identifies the first such token and
 requires `InvalidSyntax` at its start. Both paths through `check_tokens`,
 including `check_stream`, establish that a successful `check` or
-`parse_checked` has no such token. The decimal scan is total. The latter
-contracts state what holds on success and leave termination of the rest
-of the checker open.
+`parse_checked` has no such token.
+
+The combined token scan and the four individual scans for mixed bytes,
+conversions, escapes and decimal digits all terminate without panicking,
+even on arbitrary token ranges. The string nesting depth is bounded by
+the number of tokens already visited. A successful escape step advances
+the byte position without crossing the end of the token. These safety
+properties do not specify which escapes must be accepted.
 
 The native parser checks its input before entering the grammar. The proof
 in `specs/ParserInput.antt` and `proofs/Lib.antt` covers the filter in

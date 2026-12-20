@@ -18,6 +18,7 @@ pub(crate) enum Literal {
     Bytes,
 }
 
+#[total]
 pub(crate) fn is_quote(byte: u8) -> bool {
     byte == b'\'' || byte == b'"'
 }
