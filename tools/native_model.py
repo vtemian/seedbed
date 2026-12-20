@@ -397,27 +397,53 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
-def token_errors(target):
-    module = "Rattle.seedbed_python.specs.TokenErrors"
+def token_startup(target):
+    module = "Rattle.seedbed_python.specs.TokenStartup"
     lexer = target / "src/lexer.rt"
     header = "#[total]\npub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError>\n"
     anchor = "\n{\n    check_text(source)?;"
-    clause = """
-    ensures text_model {
-        ¬ (source_text.Valid source.now 0 (length source.now)) → token_errors.Exact source.now result
-    }"""
-    text = link.replace_once(lexer.read_text(), header, f"ghost {{ use {module} as token_errors }};\n\n{header}")
+    clause = "\n    ensures startup_model { startup.Outcome source.now result }"
+    text = link.replace_once(lexer.read_text(), header, f"ghost {{ use {module} as startup }};\n\n{header}")
     lexer.write_text(link.replace_once(text, anchor, clause + anchor))
+    file = target / "proofs/Invariants.antt"
+    bound = "now.state.levels ≤ length now.state.outer_indents;"
+    stronger = bound[:-1] + " × Track now.source.now now.state;"
+    file.write_text(f"from {module} use Track\n" + link.replace_once(file.read_text(), bound, stronger))
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    goal = "lexer-tokenize-returns-in_err-check_text-clause-text_model"
-    text = link.replace_once(lib.read_text(), needs, f"from {module} use text_failure\n{needs}    {goal}-goal,\n")
-    lib.write_text(text + f"""
+    imports = f"from {module} use enter_loop, keep_entry, started, start_failure\n"
+    imports += "from Rattle.seedbed_python.specs.TokenErrors use text_failure\n"
+    text = link.replace_once(lib.read_text(), needs, imports + needs)
+    returns = "returns"
+    suffix = "-clause-startup_model"
+    started = "started known.args.source.now known.loop-state.state _ known.loop-state.invariant"
+    proofs = {
+        "loop-state-init": """enter_loop known.args.source.now known.in_ok-state.field-0
+      known.check_text.result known.start_state-state.result
+      known.check_text.ensures.model known.start_state-state.ensures.model
+      (grind only known.in_ok-check_text.is) (grind only known.in_ok-state.is)
+      (grind only (known.check_text.ensures.value, known.in_ok-check_text.is))
+      (grind only (known.start_state-state.ensures.value, known.in_ok-state.is))""",
+        "loop-state-preserved": """keep_entry known.args.source.now known.loop-state.state known.borrow-lex_step.new
+      known.loop-state.invariant (grind default_tactic) known.lex_step.ensures.levels""",
+        returns + "-in_err-check_text" + suffix: """inl (text_failure known.args.source.now known.in_err-check_text.field-0
+      known.check_text.result known.check_text.ensures.model (grind only known.in_err-check_text.is))""",
+        returns + "-in_err-state" + suffix: """inl (start_failure known.args.source.now known.in_err-state.field-0
+      known.check_text.result known.start_state-state.result
+      known.check_text.ensures.model known.start_state-state.ensures.model
+      (grind only known.in_ok-check_text.is) (grind only known.in_err-state.is))""",
+        returns + "-in_err-lex_step" + suffix: started,
+        returns + suffix: started,
+    }
+    for ending, proof in proofs.items():
+        goal = f"lexer-tokenize-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = λ _.
-    text_failure known.args.source.now known.in_err-check_text.field-0 known.check_text.result
-      known.check_text.ensures.model (grind only known.in_err-check_text.is)
-""")
+{goal} known =
+    {proof}
+"""
+    lib.write_text(text)
 
 
 def declaration_runs(target):
@@ -493,7 +519,7 @@ def prepare(folder, result, target):
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
-               "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart")
+               "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -534,7 +560,7 @@ def prepare(folder, result, target):
     utf8_bytes(target)
     decode_widths(target)
     source_text(target)
-    token_errors(target)
+    token_startup(target)
     declaration_runs(target)
     lexer_start(target)
     emission(target)

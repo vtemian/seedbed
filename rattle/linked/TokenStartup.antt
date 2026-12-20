@@ -1,0 +1,95 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Init.Prelude use PUnit, PUnit-coded
+from ml.SeedbedPython.FunsPart024 use check-text, seedbed_python-lexer-start_state as start, tokenize, tokenize-loop
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.TextCheck as checked
+use Rattle.seedbed_python.specs.LexerStart as init
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Declaration use Ready, Initial
+from Rattle.seedbed_python.specs.SourceText use Valid
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.TokenErrors use Native, Exact, code, propagate, residual, failed, proceed
+from RattleGenerated.Prelude use List, Ok, Err, length, inl, inr
+from std.Logic use ◌⊎◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+passed : (v : model.closed-71a32647a847) → Ok tt ≡ checked.view v → (u : PUnit {0}) × (v ≡ success u)
+passed (success u) eq = (u, refl)
+passed (failure _) eq = absurd (grind only eq)
+
+validated : (src : Bytes) (xs : List ℕ) (v : checked.Native) → xs ≡ source src → checked.Exact xs v → v ≡ Ok tt →
+    (u : PUnit {0}) × (check-text src ≡ returned ⦃cα = model.closed-1c7c9a184e81⦄ (success u))
+unfolding checked.Exact
+validated src xs v same check ok =
+    let a = check src same in
+    let x = passed a.0 (sym ok ∙ a.2) in
+    (x.0, a.1 ∙ ap (returned ⦃cα = model.closed-1c7c9a184e81⦄) x.1)
+
+rejected : (v : model.closed-a4868e96740f) (e : rt.error-LexError) → Err e ≡ init.view v →
+    (x : model.LexError) × (v ≡ failure x) × (e ≡ project.error-LexError x)
+rejected (success _) e eq = absurd (grind only eq)
+rejected (failure x) e eq = (x, refl, grind only eq)
+
+pub start_failure : (xs : List ℕ) (e : rt.error-LexError) (v : checked.Native) (r : init.Native) →
+    checked.Exact xs v → init.Start xs r → v ≡ Ok tt → r ≡ Err e → Exact xs (Err e)
+unfolding init.Start Exact
+start_failure xs e v r check setup ok err src same =
+    let t = validated src xs v same check ok in
+    let a = setup src same in
+    let x = rejected a.0 e (sym err ∙ a.2) in
+    let step = a.1 ∙ ap (returned ⦃cα = code model.Lexer-coded⦄) x.1 in
+    (failure x.0, proceed (PUnit-coded {0}) (check-text src) t.0 _ (failed x.0) t.1
+        (propagate model.Lexer-coded (start src) x.0 _ step (residual x.0)), ap Err x.2)
+
+created : (v : model.closed-a4868e96740f) (s : rt.lexer-Lexer) → Ok s ≡ init.view v →
+    (x : model.Lexer) × (v ≡ success x) × (s ≡ project.lexer-Lexer x)
+created (success x) s eq = (x, refl, grind only eq)
+created (failure _) s eq = absurd (grind only eq)
+
+unfoldable pub Reached : List ℕ → rt.lexer-Lexer → Type 0
+Reached xs s = (src : Bytes) → xs ≡ source src →
+    (x : model.Lexer) × (s ≡ project.lexer-Lexer x) × (tokenize src ≡ tokenize-loop src x)
+
+entry : (xs : List ℕ) (s : rt.lexer-Lexer) (v : checked.Native) (r : init.Native) →
+    checked.Exact xs v → init.Start xs r → v ≡ Ok tt → r ≡ Ok s → Reached xs s
+unfolding init.Start Reached
+entry xs s v r check setup ok ready src same =
+    let t = validated src xs v same check ok in
+    let a = setup src same in
+    let x = created a.0 s (sym ready ∙ a.2) in
+    let step = a.1 ∙ ap (returned ⦃cα = code model.Lexer-coded⦄) x.1 in
+    let loop = tokenize-loop src x.0 in
+    (x.0, x.2, proceed (PUnit-coded {0}) (check-text src) t.0 _ loop t.1
+        (proceed model.Lexer-coded (start src) x.0 _ loop step refl))
+
+abbrev pub Track : List ℕ → rt.lexer-Lexer → Type 0
+Track xs s = (t : rt.lexer-Lexer) × Initial xs t × Reached xs t × ((t.pos < length xs) ⊎ (s ≡ t))
+
+abbrev Loop : List ℕ → rt.lexer-Lexer → Type 0
+Loop xs s = Valid xs 0 (length xs) × Ready xs × s.levels ≤ length s.outer_indents × Track xs s
+
+pub enter_loop : (xs : List ℕ) (s : rt.lexer-Lexer) (v : checked.Native) (r : init.Native) →
+    checked.Exact xs v → init.Start xs r → v ≡ Ok tt → r ≡ Ok s →
+    Valid xs 0 (length xs) → Ready xs × Initial xs s → Loop xs s
+enter_loop xs s v r check setup ok ready valid h =
+    (valid, h.0, grind only (h.1.2), (s, h.1, entry xs s v r check setup ok ready, inr refl))
+
+pub keep_entry : (xs : List ℕ) (s t : rt.lexer-Lexer) → Loop xs s → s.pos < length xs →
+    t.levels ≤ length t.outer_indents → Loop xs t
+keep_entry xs s t h inside levels =
+    let a = h.3 in
+    (h.0, h.1, levels, (a.0, a.1, a.2, inl (grind only (a.3, inside))))
+
+abbrev pub Outcome : List ℕ → Native → Type 0
+Outcome xs r = Exact xs r ⊎ (Valid xs 0 (length xs) × Ready xs × (s : rt.lexer-Lexer) × Initial xs s × Reached xs s)
+
+pub started : (xs : List ℕ) (s : rt.lexer-Lexer) (r : Native) → Loop xs s → Outcome xs r
+started xs s r h = inr (h.0, h.1, h.3.0, h.3.1, h.3.2)
+
+pub early : (xs : List ℕ) (r : Native) → Outcome xs r → ¬ (Valid xs 0 (length xs) × Ready xs) → Exact xs r
+early xs r (inl done) bad = done
+early xs r (inr loop) bad = absurd (bad (loop.0, loop.1))

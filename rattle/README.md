@@ -810,8 +810,15 @@ and byte offset, on any source.
 `?` in `tokenize`. On every source containing a NUL or malformed UTF-8,
 the public tokenizer and the extracted computation return the same
 error at the same byte. This proof uses no token count or parser depth
-assumption. Valid, NUL-free text continues to the encoding declaration
-and lexer loop, which require separate proofs.
+assumption.
+
+`linked/TokenStartup.antt` follows the second `?` through `start_state`.
+The public tokenizer agrees with the extracted computation on every
+failure before the lexer loop, including unsupported encodings. On
+successful startup the loop invariant retains the exact initial state
+and an equality between the extracted tokenizer and the loop started
+in that state. If the initial cursor was already at EOF the current
+state is unchanged. This leaves the loop steps and finalization to prove.
 
 `linked/Runs.antt` compares the four byte predicates in `in_run` with
 the extracted predicates for leading blanks, spaces and tabs, encoding
