@@ -462,6 +462,7 @@ pub(crate) fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool
 #[total]
 fn at_soft_keyword(source: &[u8], state: &Parser, pos: usize, word: &[u8]) -> bool
     ensures { (result ≡ true) ↔ input.SoftKeyword source.now state.now.tokens pos word.now }
+    ensures bound { result ≡ true → pos < length state.now.tokens }
 {
     at(state, pos, TokenKind::Name) && same_text(source, state.tokens[pos].range, word)
 }

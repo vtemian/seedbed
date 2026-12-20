@@ -20,6 +20,8 @@ use crate::tree::{
     UnaryOperator,
 };
 
+ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+
 pub(super) fn parse_match_stmt(
     source: &[u8],
     state: &mut Parser,
@@ -434,6 +436,7 @@ fn match_singleton(state: &mut Parser, pos: usize, which: Singleton) -> Step<Nod
     )
 }
 
+#[total]
 fn signed_number_alone(
     source: &[u8],
     state: &mut Parser,
@@ -441,7 +444,10 @@ fn signed_number_alone(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            pos + 1 ≤ hit.end × hit.end ≤ pos + 2 × hit.end ≤ length state.old.tokens
+    }
 {
     let found = parse_signed_number(source, state, pos, budget)?;
     let Some(hit) = found else {
@@ -509,6 +515,7 @@ fn constant_singleton(state: &mut Parser, pos: usize, which: Singleton) -> Step<
     add_constant(state, singleton_kind(which), pos)
 }
 
+#[total]
 pub(super) fn parse_complex_number(
     source: &[u8],
     state: &mut Parser,
@@ -516,7 +523,10 @@ pub(super) fn parse_complex_number(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            pos + 3 ≤ hit.end × hit.end ≤ pos + 4 × hit.end ≤ length state.old.tokens
+    }
 {
     let budget = descend(state, pos, budget)?;
     let found = complex(source, state, pos, budget, Complex::Add)?;
@@ -526,6 +536,7 @@ pub(super) fn parse_complex_number(
     complex(source, state, pos, budget, Complex::Subtract)
 }
 
+#[total]
 fn complex(
     source: &[u8],
     state: &mut Parser,
@@ -534,7 +545,10 @@ fn complex(
     which: Complex,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            pos + 3 ≤ hit.end × hit.end ≤ pos + 4 × hit.end ≤ length state.old.tokens
+    }
 {
     let found = parse_signed_real_number(source, state, pos, budget)?;
     let Some(real) = found else {
@@ -555,6 +569,7 @@ fn complex(
     finish(state, kind, pos, imag.end)
 }
 
+#[total]
 pub(super) fn parse_signed_number(
     source: &[u8],
     state: &mut Parser,
@@ -562,7 +577,10 @@ pub(super) fn parse_signed_number(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            pos + 1 ≤ hit.end × hit.end ≤ pos + 2 × hit.end ≤ length state.old.tokens
+    }
 {
     descend(state, pos, budget)?;
     if at(state, pos, TokenKind::Number) {
@@ -574,6 +592,10 @@ pub(super) fn parse_signed_number(
 #[total]
 fn negated_number(source: &[u8], state: &mut Parser, pos: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens
+    }
 {
     if !at(state, pos, TokenKind::Minus) || !at(state, pos + 1, TokenKind::Number) {
         return no_match();
@@ -588,6 +610,10 @@ fn negated_number(source: &[u8], state: &mut Parser, pos: usize) -> Step<NodeId>
 #[total]
 fn negate(state: &mut Parser, pos: usize, operand: &Hit<NodeId>) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            hit.end ≡ operand.now.end
+    }
 {
     let kind = NodeKind::Expr(Expr::UnaryOp {
         op: UnaryOperator::USub,
@@ -596,6 +622,7 @@ fn negate(state: &mut Parser, pos: usize, operand: &Hit<NodeId>) -> Step<NodeId>
     finish(state, kind, pos, operand.end)
 }
 
+#[total]
 pub(super) fn parse_signed_real_number(
     source: &[u8],
     state: &mut Parser,
@@ -603,7 +630,10 @@ pub(super) fn parse_signed_real_number(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            pos + 1 ≤ hit.end × hit.end ≤ pos + 2 × hit.end ≤ length state.old.tokens
+    }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_real_number(source, state, pos, budget)?;
@@ -620,6 +650,7 @@ pub(super) fn parse_signed_real_number(
     negate(state, pos, &real)
 }
 
+#[total]
 pub(super) fn parse_real_number(
     source: &[u8],
     state: &mut Parser,
@@ -627,7 +658,10 @@ pub(super) fn parse_real_number(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 1) × hit.end ≤ length state.old.tokens
+    }
 {
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Number) {
@@ -636,6 +670,7 @@ pub(super) fn parse_real_number(
     add_number(source, state, pos)
 }
 
+#[total]
 pub(super) fn parse_imaginary_number(
     source: &[u8],
     state: &mut Parser,
@@ -643,7 +678,10 @@ pub(super) fn parse_imaginary_number(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 1) × hit.end ≤ length state.old.tokens
+    }
 {
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Number) {
@@ -652,6 +690,7 @@ pub(super) fn parse_imaginary_number(
     add_number(source, state, pos)
 }
 
+#[total]
 pub(super) fn parse_capture_pattern(
     source: &[u8],
     state: &mut Parser,
@@ -659,7 +698,10 @@ pub(super) fn parse_capture_pattern(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 1) × hit.end ≤ length state.old.tokens
+    }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_pattern_capture_target(source, state, pos, budget)?;
@@ -674,6 +716,7 @@ pub(super) fn parse_capture_pattern(
     finish(state, kind, pos, target.end)
 }
 
+#[total]
 pub(super) fn parse_pattern_capture_target(
     source: &[u8],
     state: &mut Parser,
@@ -681,7 +724,19 @@ pub(super) fn parse_pattern_capture_target(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 1) × hit.end ≤ length state.old.tokens
+    }
+    ensures guard {
+        let accepts = input.Has state.old.tokens pos types.token-TokenKind.Name ×
+            ¬ (input.SoftKeyword source.now state.old.tokens pos [ 95 ]) ×
+            ¬ (input.Has state.old.tokens (pos + 1) types.Dot ⊎
+                input.Has state.old.tokens (pos + 1) types.Lpar ⊎
+                input.Has state.old.tokens (pos + 1) types.Equal) in
+        (0 < budget → ((result ≡ Ok None) ↔ (¬ accepts))) ×
+        ((hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) → accepts)
+    }
 {
     descend(state, pos, budget)?;
     if at_soft_keyword(source, state, pos, b"_") || !at(state, pos, TokenKind::Name) {
@@ -695,12 +750,18 @@ pub(super) fn parse_pattern_capture_target(
 }
 
 #[total]
-fn followed_by_pattern_stop(state: &Parser, pos: usize) -> bool {
+fn followed_by_pattern_stop(state: &Parser, pos: usize) -> bool
+    ensures {
+        (result ≡ true) ↔ (input.Has state.now.tokens pos types.Dot ⊎
+            input.Has state.now.tokens pos types.Lpar ⊎ input.Has state.now.tokens pos types.Equal)
+    }
+{
     at(state, pos, TokenKind::Dot)
         || at(state, pos, TokenKind::Lpar)
         || at(state, pos, TokenKind::Equal)
 }
 
+#[total]
 pub(super) fn parse_wildcard_pattern(
     source: &[u8],
     state: &mut Parser,
@@ -708,7 +769,16 @@ pub(super) fn parse_wildcard_pattern(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 1) × hit.end ≤ length state.old.tokens
+    }
+    ensures guard {
+        let accepts = input.SoftKeyword source.now state.old.tokens pos [ 95 ] ×
+            ¬ (input.Has state.old.tokens (pos + 1) types.Equal) in
+        (0 < budget → ((result ≡ Ok None) ↔ (¬ accepts))) ×
+        ((hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) → accepts)
+    }
 {
     descend(state, pos, budget)?;
     if !at_soft_keyword(source, state, pos, b"_") || at(state, pos + 1, TokenKind::Equal) {
@@ -972,6 +1042,7 @@ pub(super) fn parse_maybe_star_pattern(
     parse_pattern(source, state, pos, budget)
 }
 
+#[total]
 pub(super) fn parse_star_pattern(
     source: &[u8],
     state: &mut Parser,
@@ -979,12 +1050,16 @@ pub(super) fn parse_star_pattern(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens
+    }
 {
     let budget = descend(state, pos, budget)?;
     star_pattern_raw(source, state, pos, budget)
 }
 
+#[total]
 pub(super) fn star_pattern_raw(
     source: &[u8],
     state: &mut Parser,
@@ -992,7 +1067,10 @@ pub(super) fn star_pattern_raw(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens
+    }
 {
     let found = star_capture(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -1001,9 +1079,13 @@ pub(super) fn star_pattern_raw(
     star_wildcard(source, state, pos, budget)
 }
 
+#[total]
 fn star_capture(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens
+    }
 {
     if !at(state, pos, TokenKind::Star) {
         return no_match();
@@ -1017,9 +1099,13 @@ fn star_capture(source: &[u8], state: &mut Parser, pos: usize, budget: usize) ->
     finish(state, kind, pos, target.end)
 }
 
+#[total]
 fn star_wildcard(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens
+    }
 {
     if !at(state, pos, TokenKind::Star) {
         return no_match();
@@ -1072,9 +1158,10 @@ fn empty_pairs() -> (Vec<Option<NodeId>>, Vec<NodeId>) {
     (Vec::new(), Vec::new())
 }
 
+#[total]
 fn mapping_rest_only(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    requires { pos < length state.old.tokens }
 {
     let found = parse_double_star_pattern(source, state, pos + 1, budget)?;
     let Some(rest) = found else {
@@ -1096,6 +1183,7 @@ fn mapping_items_rest(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    requires { pos < length state.old.tokens }
 {
     let found = parse_items_pattern(source, state, pos + 1, budget)?;
     let Some(items) = found else {
@@ -1124,6 +1212,7 @@ fn mapping_items_only(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    requires { pos < length state.old.tokens }
 {
     let found = parse_items_pattern(source, state, pos + 1, budget)?;
     let Some(items) = found else {
@@ -1296,6 +1385,7 @@ fn key_literal_or_attr(
     parse_attr(source, state, pos, budget)
 }
 
+#[total]
 pub(super) fn parse_double_star_pattern(
     source: &[u8],
     state: &mut Parser,
@@ -1303,7 +1393,10 @@ pub(super) fn parse_double_star_pattern(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ pos + 2) × hit.end ≤ length state.old.tokens
+    }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::DoubleStar) {

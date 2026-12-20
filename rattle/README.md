@@ -394,6 +394,14 @@ literals is nonempty and stays within the list. The contracts for
 `parse_string` and `parse_fstring_conversion` prove that a match consumes
 exactly one and two tokens, respectively. Neither rule can panic.
 
+With positive depth, a capture target misses exactly when the next
+token is not a name, spells `_`, or precedes `.`, `(` or `=`. A wildcard
+needs `_` without a following `=`. Both consume one token on success.
+Star patterns and double-star captures consume two, so looking back
+one token to recover a name stays in bounds. Signed numbers consume
+one or two tokens and complex numbers consume three or four. These
+bounds concern grammar matches before the later literal checks.
+
 Rattle checks a decreasing measure for
 each of the 63 parser loops and for calls within two mutually recursive
 groups. The 298 functions in one group use `11 * budget + rank` and the

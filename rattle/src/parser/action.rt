@@ -84,6 +84,10 @@ pub(super) fn add_number(source: &[u8], state: &mut Parser, pos: usize) -> Step<
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
     panics_only_if { length state.old.tokens ≤ pos }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            hit.end ≡ pos + 1
+    }
 {
     let range = node_range(state, pos, pos + 1);
     let kind = number_kind(source, range);
@@ -94,6 +98,10 @@ fn push_constant(state: &mut Parser, value: Literal, pos: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
     panics_only_if { length state.old.tokens ≤ pos }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            hit.end ≡ pos + 1
+    }
 {
     let range = value.range;
     let kind = NodeKind::Expr(Expr::Constant { value, kind: None });
@@ -199,6 +207,7 @@ pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usiz
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             (hit.end ≡ end) × statements.Last state.new.arena.nodes hit.value kind
     }
+    ensures found { ¬ (result ≡ Ok None) }
 {
     let node = add_node(state, kind, start, end)?;
     matched(node, end)
