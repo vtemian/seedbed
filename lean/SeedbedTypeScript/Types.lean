@@ -308,10 +308,9 @@ structure scanner.utf8.ScalarStep where
   next : Std.Usize
 
 /-- [seedbed_typescript::scanner::run::Run]
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-13:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-12:1 -/
 @[discriminant isize]
 inductive scanner.run.Run where
-| Space : scanner.run.Run
 | LineText : scanner.run.Run
 | BeforeBreak : scanner.run.Run
 | BeforeClose : scanner.run.Run

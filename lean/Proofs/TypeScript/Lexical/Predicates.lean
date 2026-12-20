@@ -47,7 +47,6 @@ theorem match_pair_spec (src : Slice U8) (pos : Usize) (a b : U8) :
     · simp
 
 def runP : Run → Continue
-  | .Space => fun b _ => Initial.space b
   | .LineText => beforeLine
   | .BeforeBreak => fun b bs => beforeClose b bs && beforeLine b bs
   | .BeforeClose => beforeClose
@@ -70,8 +69,6 @@ theorem keep_spec (src : Slice U8) (pos : Usize) (s : source.ByteStep) (run : Ru
     simp [beforeClose, ← hd, matchBytes_drop_none]
   unfold keep
   cases run <;> simp only [runP, hl, hc]
-  · split <;> simp_all [Initial.space, u8_eq_iff] <;> try decide
-    exact ⟨by assumption, by assumption, by assumption, by assumption⟩
   · step as ⟨x, hx⟩
     simp [← hx]
   · step as ⟨x, hx⟩

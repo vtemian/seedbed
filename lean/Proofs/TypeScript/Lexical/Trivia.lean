@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Lexical.Predicates
+import Proofs.TypeScript.Lexical.ScanSpace
 import Proofs.TypeScript.View
 open Aeneas Aeneas.Std Result
 
@@ -55,8 +56,7 @@ theorem scan_trivia_spec (src : Slice U8) (pos : Usize) :
     simp [specLex, ht, specTriviaKind]
   | none =>
     step as ⟨stop, hs⟩
-    simp only [runP] at hs
-    simp only [Option.map_none, ← hs]
+    simp only [Option.map_none, spaceCursor_eq, ← hs]
     split
     · step as ⟨t, ht⟩
       simp [specLex, ht, specTriviaKind, show pos.val < stop.val by scalar_tac]

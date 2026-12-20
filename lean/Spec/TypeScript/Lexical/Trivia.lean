@@ -1,5 +1,5 @@
 import Spec.TypeScript.Lexical.Run
-import Spec.TypeScript.Token
+import Spec.TypeScript.Lexical.Space
 
 namespace Spec.TypeScript
 
@@ -29,14 +29,6 @@ theorem matchBytes_progress {src : Source} {pos stop : Nat} {bs : List Nat}
     pos < stop ∧ stop ≤ src.length := by
   obtain ⟨hl, hb⟩ := matchBytes_bounds h
   exact ⟨hl.symm ▸ Nat.lt_add_of_pos_right (List.length_pos_iff.mpr hne), hb hne⟩
-
-theorem runEnd_le_length {src : Source} {pos : Nat} {keep : Continue}
-    (h : pos < runEnd keep src pos) : runEnd keep src pos ≤ src.length := by
-  by_cases hp : pos ≤ src.length
-  · exact (runEnd_bounds hp).2
-  have he : readByte src pos = none := by simp [readByte, List.getElem?_eq_none (Nat.le_of_not_ge hp)]
-  rw [runEnd_eof he] at h
-  exact False.elim (Nat.lt_irrefl _ h)
 
 theorem blockComment_progress {src : Source} {pos body : Nat} {t : Trivia}
     (hb : pos < body ∧ body ≤ src.length)
@@ -70,13 +62,11 @@ theorem comment_progress {src : Source} {pos : Nat} {t : Trivia}
 
 namespace Initial
 
-def space (b : Nat) : Bool := b == 9 || b == 11 || b == 12 || b == 32
-
 def triviaStep (src : Source) (pos : Nat) : Except Diagnostic (Option Trivia) :=
   match lineTerminatorSequence src pos with
   | some stop => .ok (some ⟨.lineTerminator, ⟨pos, stop⟩⟩)
   | none =>
-    let stop := runEnd (fun b _ => space b) src pos
+    let stop := spaceCursor src pos
     if pos < stop then .ok (some ⟨.space, ⟨pos, stop⟩⟩)
     else comment src pos
 
@@ -93,27 +83,31 @@ theorem triviaStep_progress {src : Source} {pos : Nat} {t : Trivia}
     split at h
     next hp =>
       cases h
-      exact ⟨rfl, hp, runEnd_le_length hp⟩
+      exact ⟨rfl, (spaceCursor_bounds src pos).resolve_left (Nat.ne_of_gt hp)⟩
     · exact comment_progress h
 
 example : triviaStep [120, 9, 11, 12, 32, 13] 1 =
-    .ok (some ⟨.space, ⟨1, 5⟩⟩) := by rfl
+    .ok (some ⟨.space, ⟨1, 5⟩⟩) := by with_unfolding_all rfl
+
+example : triviaStep ([120, 0x85, 32, 0x200B, 0xFEFF, 0x2028].flatMap Lexical.utf8) 1 =
+    .ok (some ⟨.space, ⟨1, 10⟩⟩) := by with_unfolding_all rfl
 
 example : triviaStep [13, 10, 32] 0 =
     .ok (some ⟨.lineTerminator, ⟨0, 2⟩⟩) := by rfl
 
 example : triviaStep [47, 47, 0, 226, 128, 169] 0 =
-    .ok (some ⟨.lineComment, ⟨0, 3⟩⟩) := by rfl
+    .ok (some ⟨.lineComment, ⟨0, 3⟩⟩) := by with_unfolding_all rfl
 
 example : triviaStep [47, 42, 42, 47, 10] 0 =
-    .ok (some ⟨.blockComment false, ⟨0, 4⟩⟩) := by rfl
+    .ok (some ⟨.blockComment false, ⟨0, 4⟩⟩) := by with_unfolding_all rfl
 
 example : triviaStep [47, 42, 226, 128, 168, 42, 47, 42, 47] 0 =
-    .ok (some ⟨.blockComment true, ⟨0, 7⟩⟩) := by rfl
+    .ok (some ⟨.blockComment true, ⟨0, 7⟩⟩) := by with_unfolding_all rfl
 
-example : triviaStep [47, 42, 47] 0 = .error ⟨.unterminatedComment, 3⟩ := by rfl
-example : triviaStep [47, 120, 47] 0 = .ok none := by rfl
-example : triviaStep [] 0 = .ok none := by rfl
+example : triviaStep [47, 42, 47] 0 = .error ⟨.unterminatedComment, 3⟩ := by
+  with_unfolding_all rfl
+example : triviaStep [47, 120, 47] 0 = .ok none := by with_unfolding_all rfl
+example : triviaStep [] 0 = .ok none := by with_unfolding_all rfl
 
 end Initial
 end Spec.TypeScript

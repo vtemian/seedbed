@@ -3,7 +3,6 @@ use crate::source::read_byte;
 
 #[derive(Clone, Copy)]
 pub(super) enum Run {
-    Space,
     LineText,
     BeforeBreak,
     BeforeClose,
@@ -48,7 +47,6 @@ pub(super) fn match_pair(bytes: &[u8], pos: usize, first: u8, second: u8) -> Opt
 
 fn keep(bytes: &[u8], pos: usize, byte: u8, run: Run) -> bool {
     match run {
-        Run::Space => matches!(byte, b'\t' | 11 | 12 | b' '),
         Run::LineText => scan_line_terminator_sequence(bytes, pos).is_none(),
         Run::BeforeBreak => {
             match_pair(bytes, pos, b'*', b'/').is_none()

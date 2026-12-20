@@ -2,6 +2,7 @@ use alloc::vec::Vec;
 
 use super::run::{Run, match_pair, scan_run};
 use super::scan_line_terminator_sequence;
+use super::space::space_run;
 use crate::error::LexError;
 use crate::text::Span;
 use crate::token::{Trivia, TriviaKind};
@@ -40,7 +41,7 @@ pub fn scan_trivia(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError>
     if let Some(stop) = scan_line_terminator_sequence(bytes, pos) {
         return Ok(Some(piece(TriviaKind::LineTerminator, pos, stop)));
     }
-    let stop = scan_run(bytes, pos, Run::Space);
+    let stop = space_run(bytes, pos);
     if pos < stop {
         return Ok(Some(piece(TriviaKind::Space, pos, stop)));
     }
@@ -82,6 +83,16 @@ mod tests {
         assert!(matches!(scanned(bytes, 5, 7), TriviaKind::LineTerminator));
         assert!(matches!(scanned(bytes, 7, 8), TriviaKind::Space));
         assert!(matches!(scan_trivia(bytes, 8), Ok(None)));
+    }
+
+    #[test]
+    fn unicode_and_ascii_spaces_share_one_span_until_a_line_or_invalid_byte() {
+        let bytes = "x\u{85} \u{200b}\u{feff}\u{2028}\u{a0}\t".as_bytes();
+        assert!(matches!(scanned(bytes, 1, 10), TriviaKind::Space));
+        assert!(matches!(scanned(bytes, 10, 13), TriviaKind::LineTerminator));
+        assert!(matches!(scanned(bytes, 13, 16), TriviaKind::Space));
+        assert!(matches!(scan_trivia(bytes, 2), Ok(None)));
+        assert!(matches!(scanned(b" \xe2\x80", 0, 1), TriviaKind::Space));
     }
 
     #[test]
