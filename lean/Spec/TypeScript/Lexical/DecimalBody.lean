@@ -88,7 +88,7 @@ theorem decimalTail_bounds (hb : part.stop ≤ src.length)
       (part := ⟨f.stop, part.separated || f.separated⟩) hh h
     exact ⟨Nat.le_trans (Nat.le_of_lt hl) hlo, hhi⟩
 
-private theorem body_some {r : Except Diagnostic DecimalBody}
+theorem decimalBody_map_some {r : Except Diagnostic DecimalBody}
     (h : r.map some = .ok (some body)) : r = .ok body := by
   cases r <;> simp [Except.map] at h ⊢
   exact h
@@ -106,7 +106,7 @@ theorem dotFraction_progress (h : dotFraction src pos = .ok (some body)) :
       · contradiction
       next r hr =>
         obtain ⟨hl, hh⟩ := requiredDigits_progress hr
-        obtain ⟨hlo, hhi⟩ := withExponent_bounds hh (body_some h)
+        obtain ⟨hlo, hhi⟩ := withExponent_bounds hh (decimalBody_map_some h)
         exact ⟨Nat.lt_of_lt_of_le (Nat.lt_trans hp hl) hlo, hhi⟩
     · cases h
 
@@ -120,7 +120,7 @@ theorem decimalBody_progress (h : decimalBody src pos = .ok (some body)) :
     · exact dotFraction_progress h
     next r hr =>
       obtain ⟨hl, hh⟩ := decimalInteger_progress hr
-      obtain ⟨hlo, hhi⟩ := decimalTail_bounds hh (body_some h)
+      obtain ⟨hlo, hhi⟩ := decimalTail_bounds hh (decimalBody_map_some h)
       exact ⟨Nat.lt_of_lt_of_le hl hlo, hhi⟩
 
 end Spec.TypeScript

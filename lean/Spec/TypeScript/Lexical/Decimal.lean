@@ -79,7 +79,7 @@ theorem fraction_progress (h : fraction src pos = .ok (some run)) :
       obtain ⟨hl, hh⟩ := digits_progress hr
       exact ⟨Nat.lt_trans hp hl, hh⟩
 
-private theorem exponentSign_le (src : Source) (pos : Nat) : pos ≤ (exponentSign src pos).2 := by
+theorem exponentSign_le (src : Source) (pos : Nat) : pos ≤ (exponentSign src pos).2 := by
   unfold exponentSign
   split
   · exact Nat.le_refl _
