@@ -1,0 +1,68 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, eqb, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Reject, close, mark
+from Rattle.seedbed_typescript.specs.Statements use Derive, block
+from Rattle.seedbed_typescript.specs.Signatures use Modifiers, context, restore, Index, PropertyName
+from Rattle.seedbed_typescript.specs.Methods use Accessor, Method, ClassField
+use Rattle.seedbed_typescript.specs.Prediction as predict
+
+abbrev pub Nonempty : Parser → Type 0
+Nonempty a = predict.ClassStart a true × ¬ (a.token.kind ≡ 27)
+
+abbrev pub Head : Parser → Bool → Parser → Type 0
+Head a async p = Nonempty a × Modifiers true a p (Ok async)
+
+abbrev pub Static : Parser → Bool → Type 0
+Static p answer =
+    (p.token.kind ≡ 126 → (n : ℕ) × predict.Nth p 1 n × ((answer ≡ true) ↔ (n ≡ 19))) ×
+    (¬ (p.token.kind ≡ 126) → answer ≡ false)
+
+abbrev pub Missing : Parser → Parser → Type 0
+Missing a p =
+    let k = p.token.kind in
+    ¬ (length p.nodes ≡ length a.nodes) ×
+    ¬ ((80 ≤ k) ⊎ (9 ≤ k × k ≤ 11) ⊎ (k ≡ 42) ⊎ (k ≡ 23))
+
+abbrev pub Ready : Parser → Bool → Parser → Type 0
+Ready a async p = Head a async p × Static p false × ¬ (Missing a p)
+
+abbrev pub Named : Parser → Bool → Parser → Parser → ℕ → Type 0
+Named a async p q k = Ready a async p × predict.Index p false × Accessor 175 p q k
+
+abbrev pub Ordinary : Parser → Bool → Parser → Bool → Parser → Type 0
+Ordinary a async p gen q =
+    Named a async p p 175 × gen ≡ eqb p.token.kind 42 × Take 42 p q
+
+abbrev pub Key : Bool → Parser → Parser → Bool → Parser → Type 0
+Key gen q x opt y =
+    ¬ (gen ≡ false × q.token.kind ≡ 137) × PropertyName q x (Ok tt) ×
+    opt ≡ eqb x.token.kind 58 × Take 58 x y
+
+abbrev pub Callable : Bool → Parser → Type 0
+Callable gen y = (gen ≡ true) ⊎ (y.token.kind ≡ 21) ⊎ (y.token.kind ≡ 30)
+
+pub data Member (a : Parser) : Parser → Step → Type 0 where
+    invalid : {b : Parser} {e : Diagnostic} → predict.ClassStart a false → Reject 1068 a b e → Member a b (Err e)
+    semicolon : {p b : Parser} → predict.ClassStart a true → a.token.kind ≡ 27 → Skip a p →
+        b ≡ close (mark a) 241 p → Member a b (Ok tt)
+    modifier-error : {b : Parser} {e : Diagnostic} → Nonempty a → Modifiers true a b (Err e) → Member a b (Err e)
+    static-block : {async : Bool} {p q x b : Parser} {r : Step} →
+        Head a async p → Static p true → Skip p q → Derive block (context true false q) x r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 176 (restore q x) | Err _ ↦ x ] → Member a b r
+    missing : {async : Bool} {b : Parser} {e : Diagnostic} → Head a async b → Static b false → Missing a b →
+        e ≡ record { code = 1146; offset = b.end } → Member a b (Err e)
+    index : {async : Bool} {p b : Parser} {r : Step} → Ready a async p → predict.Index p true →
+        Index (mark a) p b r → Member a b r
+    accessor-error : {async : Bool} {p q b : Parser} {k : ℕ} {e : Diagnostic} → Named a async p q k →
+        ¬ (k ≡ 175) → PropertyName q b (Err e) → Member a b (Err e)
+    accessor : {async : Bool} {p q x b : Parser} {k : ℕ} {r : Step} → Named a async p q k →
+        ¬ (k ≡ 175) → PropertyName q x (Ok tt) → Method (mark a) k false false false false x b r → Member a b r
+    constructor : {async : Bool} {p q x b : Parser} {r : Step} → Ordinary a async p false q →
+        q.token.kind ≡ 137 → Skip q x → Method (mark a) 177 false false false false x b r → Member a b r
+    name-error : {async gen : Bool} {p q b : Parser} {e : Diagnostic} → Ordinary a async p gen q →
+        ¬ (gen ≡ false × q.token.kind ≡ 137) → PropertyName q b (Err e) → Member a b (Err e)
+    method : {async gen opt : Bool} {p q x y b : Parser} {r : Step} → Ordinary a async p gen q →
+        Key gen q x opt y → Callable gen y → Method (mark a) 175 async gen false false y b r → Member a b r
+    field : {async gen opt : Bool} {p q x y b : Parser} {r : Step} → Ordinary a async p gen q →
+        Key gen q x opt y → ¬ (Callable gen y) →
+        ClassField (mark a) q.token.kind q.token.start opt y b r → Member a b r

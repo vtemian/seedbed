@@ -6,6 +6,7 @@ ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 ghost { use Rattle.seedbed_typescript.specs.Methods as method };
+ghost { use Rattle.seedbed_typescript.specs.Classes as classes };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 
@@ -879,6 +880,7 @@ fn parse_field(p: &mut Parser, mark: Mark, name: usize, start: usize, optional: 
 
 #[total]
 fn class_member(p: &mut Parser) -> Step
+    ensures derivation { classes.Member p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -893,7 +895,12 @@ fn class_member(p: &mut Parser) -> Step
     let asynchronous = parse_modifiers(p, true)?;
     if p.at(STATIC_KW) && p.nth(1) == OPEN_BRACE {
         p.bump();
+        let outer = (p.in_async, p.generator);
+        p.in_async = true;
+        p.generator = false;
         parse_block(p)?;
+        p.in_async = outer.0;
+        p.generator = outer.1;
         p.finish(mark, CLASS_STATIC_BLOCK_DECLARATION);
         return Ok(());
     }
@@ -912,9 +919,9 @@ fn class_member(p: &mut Parser) -> Step
         return parse_method(p, mark, method, false, false, false, false);
     }
     let generator = p.take(ASTERISK);
-    if !generator && p.at(CONSTRUCTOR_KW) && p.nth(1) == OPEN_PAREN {
+    if !generator && p.at(CONSTRUCTOR_KW) {
         p.bump();
-        return parse_method(p, mark, CONSTRUCTOR, asynchronous, false, false, false);
+        return parse_method(p, mark, CONSTRUCTOR, false, false, false, false);
     }
     let name = p.kind();
     let start = p.token.start;

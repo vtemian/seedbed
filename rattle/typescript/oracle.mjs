@@ -365,6 +365,30 @@ function generatedFixtures(test) {
       fields.forEach((v, j) => example('field-' + i + '-' + j, head + v + tail, 0))
       badFields.forEach((v, j) => example('field-error-' + i + '-' + j, head + v + tail, 1))
     })
+    const constructorForms = [
+      'constructor() {}', 'constructor<T>() {}', 'constructor<T>(v: T);', 'constructor() : T {}',
+      '*constructor() {}', 'constructor(public x: T) {}', 'async constructor() {await;}',
+      'async constructor(x = await()) {}', 'constructor<T extends X>(x: T) {}',
+      'async constructor<T>() {await(x)}', 'constructor\n<T>() {}', 'private constructor<T>() {}',
+      'static constructor() {}', 'get constructor() {}', 'set constructor(x) {}', '[constructor]() {}'
+    ]
+    const malformedConstructors = [
+      'constructor;', 'constructor', 'constructor: T;', 'constructor = 1;', 'constructor!;',
+      'constructor?() {}', 'constructor<T>;', 'constructor?;', 'private constructor: T;',
+      'constructor() x;', 'constructor<T>('
+    ]
+    for (const [i, head] of ['class C { ', 'x = class { ', 'class C { x; '].entries()) {
+      constructorForms.forEach((v, j) => example('constructor-ok-' + i + '-' + j, head + v + ' }', 0))
+      malformedConstructors.forEach((v, j) => example('constructor-bad-' + i + '-' + j, head + v + ' }', 1))
+    }
+    for (const [i, head] of ['function', 'async function', 'function*', 'async function*'].entries()) {
+      const prefix = head + ' f(){ class C { static { '
+      const after = ' [await(x)](){} [yield(x)](){} } }'
+      for (const [j, body] of ['await(x);', 'yield(x);', 'await x;', 'yield;', ''].entries()) {
+        example('static-block-' + i + '-' + j, prefix + body + ' }' + after, 0)
+      }
+      example('static-block-error-' + i, prefix + 'await; }' + after, 1)
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
