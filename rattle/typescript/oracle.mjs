@@ -1083,6 +1083,19 @@ function generatedFixtures(test, recovery = false) {
         example('jsx-text-space-' + cp + '-' + j, 'const x = <A>' + blank + word + '</A>;', 0, '.tsx')
       }
     }
+    const rawText = ['a', '\n', '   ', '//abc', '/*c*/tail', '\u2028#', '&gt; &rbrace; ', '😀', 'α/β ', 'a\u0085',
+      '\x60s\x60', '"', "'", ']', '[]', 'a>y}', '}y>', '>', '}', '/*>*/', '//}', 'a\n>>>>>>> theirs', 'a\n}   ',
+      '💡>\u2028}', 'a\n<<<<<<< head\n', '}\n<<<<<<< head\n', 't}\n<<<<<<< head\n']
+    for (const [i, body] of rawText.entries()) {
+      for (const [j, pair] of [['<A>', '</A>'], ['<>', '</>'], ['<A>{x}', '</A>'], ['<B><X/>', '{q}</B>']].entries()) {
+        example('jsx-text-' + i + '-' + j, 'const x = ' + pair[0] + body + pair[1] + ';', Number(i >= 15), '.tsx')
+      }
+    }
+    for (const [i, head] of ['<A>', '< A >', '<>', '< >', '<A.B>', '<a:b>', '<A>{x}', '<>{x}'].entries()) {
+      for (const [j, text] of ['', ' ', '\n', 'hello', 'a>y}', '}', '>', '/*', '//', '𐐷}', '\u2029 x >'].entries()) {
+        example('jsx-text-eof-' + i + '-' + j, 'const x = ' + head + text, 1, '.tsx')
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

@@ -1,6 +1,6 @@
 use super::*;
 use crate::ascii::byte_at;
-use crate::lexer::wide_space;
+use crate::lexer::{marker, wide_space};
 use crate::name::{allowed, decode, escaped};
 
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
@@ -356,6 +356,34 @@ fn text_start(s: &[u8], start: usize, stop: usize) -> usize
 }
 
 #[total]
+fn text_end(s: &[u8], start: usize) -> (usize, Option<Diagnostic>)
+    requires { start < length s.now }
+    ensures trace { jsx.TextEnd s.now start result.0 result.1 }
+    ensures { start ≤ result.0 × result.0 ≤ length s.now }
+{
+    let mut i = start;
+    let mut error = None;
+    while i < s.len() && !matches!(s[i], b'{' | b'<') {
+        if error.is_none() && matches!(s[i], b'>' | b'}') {
+            error = Some(Diagnostic {
+                code: if s[i] == b'}' { 1381 } else { 1382 },
+                offset: i,
+            });
+        }
+        i += 1;
+    }
+    if i < s.len() && s[i] == b'<' && marker(s, i) {
+        if let Some(first) = error {
+            if first.offset == start {
+                return (i, error);
+            }
+        }
+        return (i, Some(Diagnostic { code: 1005, offset: start }));
+    }
+    (i, error)
+}
+
+#[total]
 fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -376,15 +404,15 @@ fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
         } else if p.source[start] == b'{' {
             jsx_expression(p, false, false)?;
         } else {
-            let mut end = start;
-            while end < p.source.len() && !matches!(p.source[end], b'{' | b'<') {
-                if matches!(p.source[end], b'>' | b'}') {
-                    return Err(Diagnostic {
-                        code: if p.source[end] == b'}' { 1381 } else { 1382 },
-                        offset: end,
-                    });
-                }
-                end += 1;
+            let (end, error) = text_end(p.source, start);
+            if end == p.source.len() {
+                return Err(Diagnostic {
+                    code: if fragment { 17014 } else { 17008 },
+                    offset: name,
+                });
+            }
+            if let Some(problem) = error {
+                return Err(problem);
             }
             let mut text = p.mark();
             text.start = text_start(p.source, start, end);
@@ -405,6 +433,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
 {
     p.enter()?;
     let mark = p.mark();
+    let full_start = p.end;
     p.expect(LESS_THAN)?;
     let name = p.token.start;
     let fragment = p.at(GREATER_THAN);
@@ -439,7 +468,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
             JSX_OPENING_ELEMENT
         },
     );
-    children(p, name, fragment)?;
+    children(p, if fragment { full_start } else { name }, fragment)?;
     let close = p.mark();
     p.expect(LESS_THAN)?;
     p.expect(SLASH)?;

@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 252 |
+| Total with postcondition | 253 |
 | Total only | 2 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 254 |
+| All | 255 |
 
 ## Grammar obligations
 
@@ -59,7 +59,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/context.rt](src/parser/context.rt)
 
-**Total with postcondition** — `suffix`, `attribute_end`, `attribute_string`, `parse_regex`, `template_token`, `template_value`, `parse_template`, `plain_name`, `jsx_escape`, `jsx_ident`, `tag_name`, `jsx_error`, `jsx_expression`, `attributes`, `text_start`, `children`, `parse_jsx`
+**Total with postcondition** — `suffix`, `attribute_end`, `attribute_string`, `parse_regex`, `template_token`, `template_value`, `parse_template`, `plain_name`, `jsx_escape`, `jsx_ident`, `tag_name`, `jsx_error`, `jsx_expression`, `attributes`, `text_start`, `text_end`, `children`, `parse_jsx`
 
 ## [src/parser/declaration.rt](src/parser/declaration.rt)
 

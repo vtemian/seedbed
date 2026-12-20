@@ -8,7 +8,7 @@ from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject, Expect, Take, mark, close, issue, IdentifierName
-from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd
+from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd, Marker
 
 abbrev pub Raw : Parser → ℕ → Type 0
 Raw a i =
@@ -173,3 +173,28 @@ TextStart s start stop pos =
     Padding s start stop pos ×
     (pos < stop → pos < length s → (c : ℕ) × (w : ℕ) × Decoded s pos c w ×
         ¬ (pos + w ≤ stop × White c))
+
+abbrev pub Boundary : ℕ → Type 0
+Boundary c = (c ≡ 60) ⊎ (c ≡ 123)
+
+abbrev pub NextIssue : ℕ → ℕ → Option Diagnostic → Option Diagnostic
+NextIssue c i old =
+    elim old [
+      | Some e ↦ Some e
+      | None ↦ cond (eqb c 62 || eqb c 125)
+            (Some record { code = cond (eqb c 125) 1381 1382; offset = i }) None
+    ]
+
+pub data TextRun (s : List ℕ) (start : ℕ) : ℕ → Option Diagnostic → Type 0 where
+    initial : TextRun s start start None
+    extend : {i : ℕ} {e next : Option Diagnostic} → TextRun s start i e → i < length s →
+        ¬ (Boundary (get_or s i 0)) → next ≡ NextIssue (get_or s i 0) i e → TextRun s start (i + 1) next
+
+abbrev pub TextEnd : List ℕ → ℕ → ℕ → Option Diagnostic → Type 0
+TextEnd s start end answer =
+    let conflict = end < length s × get_or s end 0 ≡ 60 × Marker s end in
+    (e : Option Diagnostic) × TextRun s start end e × (end < length s → Boundary (get_or s end 0)) ×
+    (¬ conflict → answer ≡ e) ×
+    (conflict →
+        let problem = Some record { code = 1005; offset = start } in
+        answer ≡ elim e [ | None ↦ problem | Some d ↦ cond (eqb d.offset start) (Some d) problem ])

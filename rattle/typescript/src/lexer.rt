@@ -109,7 +109,7 @@ fn comment(s: &[u8], start: usize, kind: usize) -> Token
 }
 
 #[total]
-fn marker(s: &[u8], start: usize) -> bool
+pub(crate) fn marker(s: &[u8], start: usize) -> bool
     ensures { (result ≡ true) ↔ stream.Marker s.now start }
 {
     if start >= s.len() || s.len() - start <= 7 {
