@@ -8,12 +8,12 @@ namespace seedbed_typescript.scanner.digits
 
 open Spec.TypeScript
 
-private theorem read_empty {src : Source} {pos : Nat} (h : readByte src pos = none) :
+theorem read_empty {src : Source} {pos : Nat} (h : readByte src pos = none) :
     src.drop pos = [] := by
   apply List.drop_eq_nil_of_le
   simpa [readByte] using h
 
-private theorem read_step {src : Source} {pos : Nat} {s : source.ByteStep}
+theorem read_step {src : Source} {pos : Nat} {s : source.ByteStep}
     (h : readByte src pos = some (specByteStep s)) :
     src.drop pos = s.value.val :: src.drop s.next.val ∧ s.next.val = pos + 1 := by
   refine ⟨byte_suffix h, ?_⟩

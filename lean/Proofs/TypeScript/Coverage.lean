@@ -1,11 +1,14 @@
 import Proofs.TypeScript.Check.Preservation
 import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
+import Proofs.TypeScript.Lexical.Decimal
 import Proofs.TypeScript.Lexical.Digits
 import Proofs.TypeScript.Lexical.Escape
+import Proofs.TypeScript.Lexical.Exponent
 import Proofs.TypeScript.Lexical.IdentifierClass
 import Proofs.TypeScript.Lexical.IdentifierUnit
 import Proofs.TypeScript.Lexical.Keyword
+import Proofs.TypeScript.Lexical.LegacyInteger
 import Proofs.TypeScript.Lexical.Name
 import Proofs.TypeScript.Lexical.PrefixedInteger
 import Proofs.TypeScript.Lexical.Replay
@@ -172,6 +175,24 @@ theorem coverage.scan_digits : ∀ (src : Slice U8) (pos : Usize) (radix : scann
         Spec.TypeScript.digits (specSource src) pos.val (scanner.digits.specRadix radix) ⦄ :=
   @scanner.digits.scan_digits_spec
 
+theorem coverage.scan_decimal_integer : ∀ (src : Slice U8) (pos : Usize),
+    scanner.decimal.scan_decimal_integer src pos ⦃ r =>
+      specLex (Option.map scanner.digits.specRun) r =
+        Spec.TypeScript.decimalInteger (specSource src) pos.val ⦄ :=
+  @scanner.decimal.scan_decimal_integer_spec
+
+theorem coverage.scan_fraction : ∀ (src : Slice U8) (pos : Usize),
+    scanner.decimal.scan_fraction src pos ⦃ r =>
+      specLex (Option.map scanner.digits.specRun) r =
+        Spec.TypeScript.fraction (specSource src) pos.val ⦄ :=
+  @scanner.decimal.scan_fraction_spec
+
+theorem coverage.scan_exponent : ∀ (src : Slice U8) (pos : Usize),
+    scanner.decimal.scan_exponent src pos ⦃ r =>
+      specLex (Option.map scanner.decimal.specExponent) r =
+        Spec.TypeScript.exponent (specSource src) pos.val ⦄ :=
+  @scanner.decimal.scan_exponent_spec
+
 theorem coverage.scan_binary_integer : ∀ (src : Slice U8) (pos : Usize),
     scanner.number.scan_binary_integer src pos ⦃ r =>
       specLex (Option.map scanner.digits.specRun) r =
@@ -189,6 +210,11 @@ theorem coverage.scan_hex_integer : ∀ (src : Slice U8) (pos : Usize),
       specLex (Option.map scanner.digits.specRun) r =
         Spec.TypeScript.hexInteger (specSource src) pos.val ⦄ :=
   @scanner.number.scan_hex_integer_spec
+
+theorem coverage.scan_legacy_integer : ∀ (src : Slice U8) (pos : Usize),
+    scanner.decimal.scan_legacy_integer src pos ⦃ r => r.map scanner.decimal.specLegacy =
+      Spec.TypeScript.legacyInteger (specSource src) pos.val ⦄ :=
+  @scanner.decimal.scan_legacy_integer_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
