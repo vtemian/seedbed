@@ -15,7 +15,7 @@ from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.ParserInput use filtered
-from Rattle.seedbed_python.specs use BlockPrefix
+from Rattle.seedbed_python.specs use BlockPrefix, Preserves
 from native.List use length, take
 from std.List use List, ◌++◌
 from std.Path use ◌≡◌
@@ -120,185 +120,185 @@ lexer-tokenize = record {
 
 abbrev pub parser-argument-repeat_keywords {𝓁} : parser_frames.parser-argument-repeat_keywords-given {𝓁, _}
 parser-argument-repeat_keywords = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-compound-repeat_decorator {𝓁} : parser_frames.parser-compound-repeat_decorator-given {𝓁, _}
 parser-compound-repeat_decorator = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-compound-repeat_except_block {𝓁} : parser_frames.parser-compound-repeat_except_block-given {𝓁, _}
 parser-compound-repeat_except_block = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-compound-repeat_except_star_block {𝓁} : parser_frames.parser-compound-repeat_except_star_block-given {𝓁, _}
 parser-compound-repeat_except_star_block = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-comprehension-repeat_for_if_clause {𝓁} : parser_frames.parser-comprehension-repeat_for_if_clause-given {𝓁, _}
 parser-comprehension-repeat_for_if_clause = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-comprehension-repeat_if_condition {𝓁} : parser_frames.parser-comprehension-repeat_if_condition-given {𝓁, _}
 parser-comprehension-repeat_if_condition = record {
-  loop-state = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-display-repeat_pairs {𝓁} : parser_frames.parser-display-repeat_pairs-given {𝓁, _}
 parser-display-repeat_pairs = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-expression-binary_more {𝓁} : parser_frames.parser-expression-binary_more-given {𝓁, _}
 parser-expression-binary_more = record {
-  loop-state = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-expression-repeat_compare_pair {𝓁} : parser_frames.parser-expression-repeat_compare_pair-given {𝓁, _}
 parser-expression-repeat_compare_pair = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-expression-repeat_star_named_expression {𝓁} : parser_frames.parser-expression-repeat_star_named_expression-given {𝓁, _}
 parser-expression-repeat_star_named_expression = record {
-  loop-state = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-grow {𝓁} : parser_frames.parser-grow-given {𝓁, _}
 parser-grow = record {
-  loop-state = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-lambda-repeat_param_maybe_default {𝓁} : parser_frames.parser-lambda-repeat_param_maybe_default-given {𝓁, _}
 parser-lambda-repeat_param_maybe_default = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-lambda-repeat_param_no_default {𝓁} : parser_frames.parser-lambda-repeat_param_no_default-given {𝓁, _}
 parser-lambda-repeat_param_no_default = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-lambda-repeat_param_with_default {𝓁} : parser_frames.parser-lambda-repeat_param_with_default-given {𝓁, _}
 parser-lambda-repeat_param_with_default = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-parameter-repeat_param_maybe_default {𝓁} : parser_frames.parser-parameter-repeat_param_maybe_default-given {𝓁, _}
 parser-parameter-repeat_param_maybe_default = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-parameter-repeat_param_no_default {𝓁} : parser_frames.parser-parameter-repeat_param_no_default-given {𝓁, _}
 parser-parameter-repeat_param_no_default = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-parameter-repeat_param_with_default {𝓁} : parser_frames.parser-parameter-repeat_param_with_default-given {𝓁, _}
 parser-parameter-repeat_param_with_default = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-pattern-repeat_case_block {𝓁} : parser_frames.parser-pattern-repeat_case_block-given {𝓁, _}
 parser-pattern-repeat_case_block = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-pattern-repeat_maybe_star_pattern {𝓁} : parser_frames.parser-pattern-repeat_maybe_star_pattern-given {𝓁, _}
 parser-pattern-repeat_maybe_star_pattern = record {
-  loop-state = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-pattern-repeat_pair_item {𝓁} : parser_frames.parser-pattern-repeat_pair_item-given {𝓁, _}
 parser-pattern-repeat_pair_item = record {
-  loop-state = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-pattern-repeat_positional_pattern {𝓁} : parser_frames.parser-pattern-repeat_positional_pattern-given {𝓁, _}
 parser-pattern-repeat_positional_pattern = record {
-  loop-state = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-repeat_separated {𝓁} : parser_frames.parser-repeat_separated-given {𝓁, _}
 parser-repeat_separated = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-statement-repeat_assigned_target {𝓁} : parser_frames.parser-statement-repeat_assigned_target-given {𝓁, _}
 parser-statement-repeat_assigned_target = record {
-  loop-state = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-statement-repeat_statement {𝓁} : parser_frames.parser-statement-repeat_statement-given {𝓁, _}
 parser-statement-repeat_statement = record {
-  loop-state = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-string-fill_lists {𝓁} : parser_frames.parser-string-fill_lists-given {𝓁, _}
 parser-string-fill_lists = record {
-  loop-index = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-index = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-string-flatten_parts {𝓁} : parser_frames.parser-string-flatten_parts-given {𝓁, _}
 parser-string-flatten_parts = record {
-  loop-index = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-index = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-string-fold_items {𝓁} : parser_frames.parser-string-fold_items-given {𝓁, _}
 parser-string-fold_items = record {
-  loop-index = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-index = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-string-joined_values {𝓁} : parser_frames.parser-string-joined_values-given {𝓁, _}
 parser-string-joined_values = record {
-  loop-index = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-index = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-string-repeat_format_spec {𝓁} : parser_frames.parser-string-repeat_format_spec-given {𝓁, _}
 parser-string-repeat_format_spec = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-string-repeat_fstring_middle {𝓁} : parser_frames.parser-string-repeat_fstring_middle-given {𝓁, _}
 parser-string-repeat_fstring_middle = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-string-repeat_string_part {𝓁} : parser_frames.parser-string-repeat_string_part-given {𝓁, _}
 parser-string-repeat_string_part = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-string-repeat_tstring {𝓁} : parser_frames.parser-string-repeat_tstring-given {𝓁, _}
 parser-string-repeat_tstring = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-string-repeat_tstring_format_spec {𝓁} : parser_frames.parser-string-repeat_tstring_format_spec-given {𝓁, _}
 parser-string-repeat_tstring_format_spec = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-string-repeat_tstring_middle {𝓁} : parser_frames.parser-string-repeat_tstring_middle-given {𝓁, _}
 parser-string-repeat_tstring_middle = record {
-  loop-found = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-found = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-string-template_items {𝓁} : parser_frames.parser-string-template_items-given {𝓁, _}
 parser-string-template_items = record {
-  loop-index = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-index = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-target-repeat_del_target {𝓁} : parser_frames.parser-target-repeat_del_target-given {𝓁, _}
 parser-target-repeat_del_target = record {
-  loop-state = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
 }
 
 abbrev pub parser-target-repeat_star_target {𝓁} : parser_frames.parser-target-repeat_star_target-given {𝓁, _}
 parser-target-repeat_star_target = record {
-  loop-state = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-state = λ now. Preserves now.args.state.old now.state.old;
 }

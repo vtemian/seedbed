@@ -244,9 +244,12 @@ The file rule also proves that the token immediately before its returned
 position is EOF in the input after filtering. A caller can supply a list
 with more than one EOF.
 
-All 520 functions taking a mutable parser preserve its token list on
-every return, including errors. This lets callers reason about the same
-input across recursion, memoization and backtracking. The proof uses
+All 520 functions taking a mutable parser preserve its tokens and every
+existing entry in the five tree arrays on every return, including errors.
+The arrays can grow. In `specs/Lib.antt`, `retained_prefix` proves that
+the old array is a prefix of the new one, as in Lean's `View.Sub`.
+Successful calls to `add_node` and `finish` add exactly one node.
+The proof uses
 37 loop invariants in `proofs/Invariants.antt`. After adding a parser
 function, run `python3.14 tools/gen_parser_frames.py` from the repository
 root to add any missing clauses. The generator compares executable tokens

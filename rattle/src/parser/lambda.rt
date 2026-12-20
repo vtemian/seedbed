@@ -55,7 +55,7 @@ pub(super) fn parse_lambda_params(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     parse_lambda_parameters(source, state, pos, budget)
@@ -67,7 +67,7 @@ pub(super) fn parse_lambda_parameters(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = slash_no_default_parameters(source, state, pos, budget)?;
@@ -95,7 +95,7 @@ fn slash_no_default_parameters(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_lambda_slash_no_default(source, state, pos, budget)?;
     let Some(slash) = found else {
@@ -123,7 +123,7 @@ fn slash_with_default_parameters(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_lambda_slash_with_default(source, state, pos, budget)?;
     let Some(slash) = found else {
@@ -141,7 +141,7 @@ fn slash_with_default_parameters(
 }
 
 fn plain_parameters(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let empty = Sequence {
         items: Vec::new(),
@@ -168,7 +168,7 @@ fn defaulted_parameters(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let empty = PairSequence {
         items: Vec::new(),
@@ -190,7 +190,7 @@ fn defaulted_parameters(
 }
 
 fn star_parameters(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_lambda_star_etc(source, state, pos, budget)?;
     let Some(star) = found else {
@@ -207,7 +207,7 @@ fn finish_parameters(
     start: usize,
     end: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let node = make_arguments(state, parts, start, end)?;
     matched(node, end)
@@ -219,7 +219,7 @@ fn parameters_tail(
     pos: usize,
     budget: usize,
 ) -> Result<ParametersTail, ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let empty = PairSequence {
         items: Vec::new(),
@@ -240,7 +240,7 @@ fn optional_star_etc(
     pos: usize,
     budget: usize,
 ) -> Result<StarTail, ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_lambda_star_etc(source, state, pos, budget)?;
     match found {
@@ -261,7 +261,7 @@ fn repeat_param_no_default(
     budget: usize,
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let mut sequence = sequence;
     loop {
@@ -282,7 +282,7 @@ fn repeat_param_with_default(
     budget: usize,
     sequence: PairSequence,
 ) -> Result<PairSequence, ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let mut sequence = sequence;
     loop {
@@ -303,7 +303,7 @@ fn repeat_param_maybe_default(
     budget: usize,
     sequence: PairSequence,
 ) -> Result<PairSequence, ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let mut sequence = sequence;
     loop {
@@ -324,7 +324,7 @@ pub(super) fn parse_lambda_slash_no_default(
     pos: usize,
     budget: usize,
 ) -> Step<Vec<NodeId>>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = slash_no_default_then(source, state, pos, budget, Follow::Comma)?;
@@ -341,7 +341,7 @@ fn slash_no_default_then(
     budget: usize,
     follow: Follow,
 ) -> Step<Vec<NodeId>>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let empty = Sequence {
         items: Vec::new(),
@@ -363,7 +363,7 @@ pub(super) fn parse_lambda_slash_with_default(
     pos: usize,
     budget: usize,
 ) -> Step<SlashWithDefault>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = slash_with_default_then(source, state, pos, budget, Follow::Comma)?;
@@ -380,7 +380,7 @@ fn slash_with_default_then(
     budget: usize,
     follow: Follow,
 ) -> Step<SlashWithDefault>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let empty = Sequence {
         items: Vec::new(),
@@ -408,7 +408,7 @@ pub(super) fn parse_lambda_star_etc(
     pos: usize,
     budget: usize,
 ) -> Step<StarEtc>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = star_with_name(source, state, pos, budget)?;
@@ -427,7 +427,7 @@ pub(super) fn parse_lambda_star_etc(
 }
 
 fn star_with_name(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<StarEtc>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::Star) {
         return no_match();
@@ -452,7 +452,7 @@ fn star_without_name(
     pos: usize,
     budget: usize,
 ) -> Step<StarEtc>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::Star) || !at(state, pos + 1, TokenKind::Comma) {
         return no_match();
@@ -475,7 +475,7 @@ fn optional_kwds(
     pos: usize,
     budget: usize,
 ) -> Result<(Option<NodeId>, usize), ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_lambda_kwds(source, state, pos, budget)?;
     match found {
@@ -490,7 +490,7 @@ pub(super) fn parse_lambda_kwds(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::DoubleStar) {
@@ -505,7 +505,7 @@ pub(super) fn parse_lambda_param_no_default(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = param_then(source, state, pos, budget, Follow::Comma)?;
@@ -522,7 +522,7 @@ fn param_then(
     budget: usize,
     follow: Follow,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_lambda_param(source, state, pos, budget)?;
     let Some(param) = found else {
@@ -540,7 +540,7 @@ pub(super) fn parse_lambda_param_with_default(
     pos: usize,
     budget: usize,
 ) -> Step<NameDefaultPair>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = param_default_then(source, state, pos, budget, Follow::Comma)?;
@@ -557,7 +557,7 @@ fn param_default_then(
     budget: usize,
     follow: Follow,
 ) -> Step<NameDefaultPair>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_lambda_param(source, state, pos, budget)?;
     let Some(param) = found else {
@@ -580,7 +580,7 @@ pub(super) fn parse_lambda_param_maybe_default(
     pos: usize,
     budget: usize,
 ) -> Step<NameDefaultPair>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = param_maybe_default_then(source, state, pos, budget, Follow::Comma)?;
@@ -597,7 +597,7 @@ fn param_maybe_default_then(
     budget: usize,
     follow: Follow,
 ) -> Step<NameDefaultPair>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_lambda_param(source, state, pos, budget)?;
     let Some(param) = found else {
@@ -620,7 +620,7 @@ pub(super) fn parse_lambda_param(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Name) {

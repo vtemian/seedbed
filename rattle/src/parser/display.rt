@@ -17,7 +17,7 @@ pub(super) fn parse_slice(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = slice_range(source, state, pos, budget)?;
@@ -33,7 +33,7 @@ fn optional_expression(
     pos: usize,
     budget: usize,
 ) -> Result<(Option<NodeId>, usize), ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_expression(source, state, pos, budget)?;
     match found {
@@ -43,7 +43,7 @@ fn optional_expression(
 }
 
 fn slice_range(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let (lower, after_lower) = optional_expression(source, state, pos, budget)?;
     if !at(state, after_lower, TokenKind::Colon) {
@@ -61,7 +61,7 @@ fn slice_step(
     pos: usize,
     budget: usize,
 ) -> Result<(Option<NodeId>, usize), ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::Colon) {
         return Ok((None, pos));
@@ -75,7 +75,7 @@ pub(super) fn parse_double_starred_kvpairs(
     pos: usize,
     budget: usize,
 ) -> Step<(Vec<Option<NodeId>>, Vec<NodeId>)>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_double_starred_kvpair(source, state, pos, budget)?;
@@ -104,7 +104,7 @@ fn repeat_pairs(
     budget: usize,
     sequence: PairSequence,
 ) -> Result<PairSequence, ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let mut sequence = sequence;
     loop {
@@ -126,7 +126,7 @@ fn comma_pair(
     pos: usize,
     budget: usize,
 ) -> Step<(Option<NodeId>, NodeId)>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::Comma) {
         return no_match();
@@ -140,7 +140,7 @@ pub(super) fn parse_double_starred_kvpair(
     pos: usize,
     budget: usize,
 ) -> Step<(Option<NodeId>, NodeId)>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = unpacked_pair(source, state, pos, budget)?;
@@ -156,7 +156,7 @@ fn unpacked_pair(
     pos: usize,
     budget: usize,
 ) -> Step<(Option<NodeId>, NodeId)>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::DoubleStar) {
         return no_match();
@@ -174,7 +174,7 @@ pub(super) fn parse_kvpair(
     pos: usize,
     budget: usize,
 ) -> Step<(Option<NodeId>, NodeId)>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_expression(source, state, pos, budget)?;

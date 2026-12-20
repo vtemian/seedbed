@@ -46,7 +46,7 @@ pub(super) fn parse_function_def(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_decorators(source, state, pos, budget)?;
@@ -63,7 +63,7 @@ pub(super) fn parse_function_def_raw(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     function_with_decorators(source, state, pos, budget, &Vec::new())
@@ -76,7 +76,7 @@ fn function_with_decorators(
     budget: usize,
     decorators: &[NodeId],
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let is_async = at(state, pos, TokenKind::KwAsync);
     let def = if is_async { pos + 1 } else { pos };
@@ -108,7 +108,7 @@ fn function_parameters(
     decorators: &[NodeId],
     head: FunctionHead,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let lpar = head.next;
     if !at(state, lpar, TokenKind::Lpar) {
@@ -141,7 +141,7 @@ fn function_tail(
     decorators: &[NodeId],
     head: FunctionHead,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let pos = head.next;
     let found = function_returns(source, state, pos, budget)?;
@@ -179,7 +179,7 @@ fn function_tail(
 }
 
 fn function_returns(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::Rarrow) {
         return no_match();
@@ -194,7 +194,7 @@ fn finish_function(
     span: (usize, usize),
     empty_at: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let (start, end) = span;
     let args = match parts.params {
@@ -234,7 +234,7 @@ pub(super) fn parse_func_type_comment(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     descend(state, pos, budget)?;
     no_match()
@@ -246,7 +246,7 @@ pub(super) fn parse_class_def(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_decorators(source, state, pos, budget)?;
@@ -263,7 +263,7 @@ pub(super) fn parse_class_def_raw(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     class_with_decorators(source, state, pos, budget, &Vec::new())
@@ -276,7 +276,7 @@ fn class_with_decorators(
     budget: usize,
     decorators: &[NodeId],
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::KwClass) || !at(state, pos + 1, TokenKind::Name) {
         return no_match();
@@ -321,7 +321,7 @@ fn class_arguments(
     pos: usize,
     budget: usize,
 ) -> Step<ClassArguments>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -348,7 +348,7 @@ fn finish_class(
     decorators: &[NodeId],
     span: (usize, usize),
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let (start, end) = span;
     let bases = add_list(state, &parts.bases)?;

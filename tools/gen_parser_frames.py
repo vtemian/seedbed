@@ -5,7 +5,7 @@ from pathlib import Path
 import port_runtime as runtime
 
 ROOT = runtime.SOURCE.parent
-CLAUSE = "ensures tokens { state.new.tokens ≡ state.old.tokens }"
+CLAUSE = "ensures frame { specs.Preserves state.old state.new }"
 GIVEN = "use Rattle.seedbed_python.crate.given as parser_frames"
 CLAUSES = {"total_if", "panics_only_if", "ensures", "requires"}
 
@@ -84,7 +84,7 @@ def annotate(module, text):
 def invariant(name, loop):
     return f"""abbrev pub {name} {{𝓁}} : parser_frames.{name}-given {{𝓁, _}}
 {name} = record {{
-  loop-{loop} = λ now. now.state.old.tokens ≡ now.args.state.old.tokens;
+  loop-{loop} = λ now. Preserves now.args.state.old now.state.old;
 }}
 """
 
@@ -112,7 +112,7 @@ def generate(root):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="State token preservation on mutable parser functions.")
+    parser = argparse.ArgumentParser(description="State token and tree preservation on mutable parser functions.")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     outputs, count, loops = generate(ROOT)

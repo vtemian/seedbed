@@ -208,7 +208,7 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
 }
 
 fn refusal(source: &[u8], state: &mut Parser) -> Result<ParseError, ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = statement::parse_statements(source, state, 0, MAX_DEPTH)?;
     let consumed = match found {
@@ -642,7 +642,7 @@ fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo)
         (length state.old.memo.extra < (memo.row state.old.memo pos).extra) ⊎
         (4294967295 < length state.old.memo.extra)
     }
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let memo = &mut state.memo;
     if pos >= memo.rows.len() {
@@ -664,7 +664,7 @@ fn remember(
     rule: Memoized,
     found: Option<Hit<NodeId>>,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let Some(hit) = found else {
         memo_put(state, pos, rule, Memo::NoMatch);
@@ -694,7 +694,7 @@ fn memoized(
     budget: usize,
     rule: Memoized,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     match memo_get(state, pos, rule) {
         Memo::Unknown => {
@@ -713,7 +713,7 @@ fn left_recursive(
     budget: usize,
     rule: Memoized,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     match memo_get(state, pos, rule) {
         Memo::Unknown => grow(source, state, pos, budget, rule),
@@ -728,7 +728,7 @@ fn grow(
     budget: usize,
     rule: Memoized,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let mut best = Memo::NoMatch;
     let mut best_end = pos;
@@ -762,7 +762,7 @@ fn first_round(
     budget: usize,
     rule: Memoized,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     match rule {
         Memoized::Primary => expression::parse_atom(source, state, pos, budget),
@@ -816,7 +816,7 @@ fn memo_dispatch(
     budget: usize,
     rule: Memoized,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     match rule {
         Memoized::SimpleStmt => statement::simple_stmt_raw(source, state, pos, budget),
@@ -861,7 +861,7 @@ fn separated_item(
     budget: usize,
     which: Separated,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, separator(which)) {
         return no_match();
@@ -901,7 +901,7 @@ fn repeat_separated(
     which: Separated,
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let mut sequence = sequence;
     loop {

@@ -6,19 +6,42 @@ pub mod SourceText
 pub mod Statements
 pub mod Utf8
 
-from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use ℕ, suc, ◌+◌, ◌<◌, ◌≤◌
 from Rattle.core.specs.Sequences.Search use HasAny
 from Rattle.core.specs.Sequences.Slice use between
 from Rattle.core.specs.Text.Str use IsAscii
 from Rattle.core.specs.Traits.Cmp use is_eq, nat_cmp
+from Rattle.seedbed_python.types use parser-Parser as Parser
 from native.List use
     get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, get_or-drop, get_or-take, length,
     lengths
 from std.Bool use Bool, true
-from std.List use List
+from std.List use List, IsPrefix, [], ◌∷◌
 from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
 from std.Option use some
-from std.Path use ◌∙◌, ◌≡◌
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev pub Retained : {A : Type 0} → List A → List A → Type 0
+Retained old new =
+    length old ≤ length new × ((i : ℕ) → i < length old → get_elem? new i ≡ get_elem? old i)
+
+pub retained_prefix : {A : Type 0} → (old new : List A) → Retained old new → IsPrefix old new
+retained_prefix [] new _ = (new, refl)
+retained_prefix (x ∷ xs) [] h = absurd (grind)
+retained_prefix (x ∷ xs) (y ∷ ys) h =
+    let same = h.1 0 (grind) in
+    let eq : x ≡ y = grind only same in
+    let tail = retained_prefix xs ys (grind, λ i inside. h.1 (suc i) (grind)) in
+    (tail.0, λ i. eq i ∷ tail.1 i)
+
+abbrev pub Preserves : Parser → Parser → Type 0
+Preserves old new =
+    (new.tokens ≡ old.tokens) ×
+    Retained old.arena.nodes new.arena.nodes ×
+    Retained old.arena.lists new.arena.lists ×
+    Retained old.arena.cmp_operators new.arena.cmp_operators ×
+    Retained old.arena.optional_lists new.arena.optional_lists ×
+    Retained old.arena.identifiers new.arena.identifiers
 
 abbrev pub ValidBlock : List ℕ → Type 0
 ValidBlock bytes = (length bytes ≡ 32) × IsAscii bytes × ¬ (HasAny (λ b. is_eq (nat_cmp b 0)) bytes)

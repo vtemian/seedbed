@@ -54,7 +54,7 @@ pub(super) fn parse_file(
         (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
             0 < hit.end × input.Has state.new.tokens (hit.end - 1) types.EndOfFile
     }
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_statements(source, state, pos, budget)?;
@@ -81,7 +81,7 @@ pub(super) fn parse_statements(
     pos: usize,
     budget: usize,
 ) -> Step<Vec<NodeId>>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let empty = Sequence {
@@ -121,7 +121,7 @@ fn repeat_statement(
     budget: usize,
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let mut sequence = sequence;
     loop {
@@ -150,7 +150,7 @@ pub(super) fn parse_statement(
     pos: usize,
     budget: usize,
 ) -> Step<Vec<NodeId>>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     statement_list(statement_batch(source, state, pos, budget))
 }
@@ -161,7 +161,7 @@ fn statement_batch(
     pos: usize,
     budget: usize,
 ) -> Step<Statements>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_compound_stmt(source, state, pos, budget)?;
@@ -177,13 +177,13 @@ pub(super) fn parse_simple_stmts(
     pos: usize,
     budget: usize,
 ) -> Step<Vec<NodeId>>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     statement_list(simple_batch(source, state, pos, budget))
 }
 
 fn simple_batch(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Statements>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = simple_stmts_single(source, state, pos, budget)?;
@@ -203,7 +203,7 @@ fn simple_stmts_single(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_simple_stmt(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -221,7 +221,7 @@ fn simple_stmts_gathered(
     pos: usize,
     budget: usize,
 ) -> Step<Vec<NodeId>>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_simple_stmt(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -247,7 +247,7 @@ pub(super) fn parse_simple_stmt(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::SimpleStmt)
@@ -259,7 +259,7 @@ pub(super) fn simple_stmt_raw(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if super::cannot_start_expression(state, pos, budget) {
         return keyword_statements(source, state, pos, budget);
@@ -285,7 +285,7 @@ fn keyword_statements(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = keyword_statement(source, state, pos, budget, KeywordStatement::Return)?;
     if let Some(hit) = found {
@@ -336,7 +336,7 @@ fn type_alias_statement(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at_soft_keyword(source, state, pos, b"type") {
         return no_match();
@@ -350,7 +350,7 @@ fn expression_statement(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_star_expressions(source, state, pos, budget)?;
     let Some(value) = found else {
@@ -389,7 +389,7 @@ fn keyword_statement(
     budget: usize,
     which: KeywordStatement,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !starts_keyword_statement(state, pos, which) {
         return no_match();
@@ -412,7 +412,7 @@ fn keyword_statement(
 #[total]
 fn finish_keyword(state: &mut Parser, node: Node, stop: usize) -> Step<NodeId>
     ensures { statements.Append state.old state.new node stop result }
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let value = state.arena.push(node)?;
     Ok(Some(super::Hit { value, end: stop }))
@@ -429,7 +429,7 @@ pub(super) fn parse_pass_stmt(
         statements.Keyword types.KwPass (types.Stmt types.tree-Stmt.Pass)
             state.old state.new pos budget result
     }
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     descend(state, pos, budget)?;
     if pos >= state.tokens.len() {
@@ -452,7 +452,7 @@ pub(super) fn parse_compound_stmt(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = compound_function_def(source, state, pos, budget)?;
@@ -492,7 +492,7 @@ fn compound_function_def(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::KwDef)
         && !at(state, pos, TokenKind::At)
@@ -504,7 +504,7 @@ fn compound_function_def(
 }
 
 fn compound_if(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::KwIf) {
         return no_match();
@@ -518,7 +518,7 @@ fn compound_class_def(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::KwClass) && !at(state, pos, TokenKind::At) {
         return no_match();
@@ -527,7 +527,7 @@ fn compound_class_def(
 }
 
 fn compound_with(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::KwWith) && !at(state, pos, TokenKind::KwAsync) {
         return no_match();
@@ -536,7 +536,7 @@ fn compound_with(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -
 }
 
 fn compound_for(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::KwFor) && !at(state, pos, TokenKind::KwAsync) {
         return no_match();
@@ -545,7 +545,7 @@ fn compound_for(source: &[u8], state: &mut Parser, pos: usize, budget: usize) ->
 }
 
 fn compound_try(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::KwTry) {
         return no_match();
@@ -554,7 +554,7 @@ fn compound_try(source: &[u8], state: &mut Parser, pos: usize, budget: usize) ->
 }
 
 fn compound_while(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::KwWhile) {
         return no_match();
@@ -568,7 +568,7 @@ pub(super) fn parse_type_alias(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     if !at_soft_keyword(source, state, pos, b"type") || !at(state, pos + 1, TokenKind::Name) {
@@ -602,7 +602,7 @@ pub(super) fn parse_import_stmt(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_import_name(source, state, pos, budget)?;
@@ -618,7 +618,7 @@ pub(super) fn parse_raise_stmt(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = raise_with_exception(source, state, pos, budget)?;
@@ -641,7 +641,7 @@ fn raise_with_exception(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::KwRaise) {
         return no_match();
@@ -663,7 +663,7 @@ fn raise_with_exception(
 }
 
 fn raise_cause(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::KwFrom) {
         return no_match();
@@ -677,7 +677,7 @@ pub(super) fn parse_del_stmt(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwDel) {
@@ -703,7 +703,7 @@ pub(super) fn parse_yield_stmt(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_yield_expr(source, state, pos, budget)?;
@@ -724,7 +724,7 @@ pub(super) fn parse_assert_stmt(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwAssert) {
@@ -747,7 +747,7 @@ pub(super) fn parse_assert_stmt(
 }
 
 fn assert_message(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::Comma) {
         return no_match();
@@ -761,7 +761,7 @@ pub(super) fn parse_global_stmt(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwGlobal) {
@@ -780,7 +780,7 @@ pub(super) fn parse_nonlocal_stmt(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwNonlocal) {
@@ -804,7 +804,7 @@ struct GatheredNames {
 }
 
 fn gathered_names(state: &mut Parser, pos: usize) -> Result<Option<GatheredNames>, ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::Name) {
         return Ok(None);
@@ -842,7 +842,7 @@ pub(super) fn parse_annotated_rhs(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_yield_expr(source, state, pos, budget)?;
@@ -858,7 +858,7 @@ pub(super) fn parse_augassign(
     pos: usize,
     _budget: usize,
 ) -> Step<Operator>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if at(state, pos, TokenKind::PlusEqual) {
         return matched(Operator::Add, pos + 1);
@@ -950,7 +950,7 @@ pub(super) fn parse_assignment(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if no_assignment_marker(state, pos, budget) {
         return no_match();
@@ -959,7 +959,7 @@ pub(super) fn parse_assignment(
 }
 
 fn assignment_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     let found = annotated_name(source, state, pos, budget)?;
@@ -978,7 +978,7 @@ fn assignment_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize)
 }
 
 fn annotated_name(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::Name) || !at(state, pos + 1, TokenKind::Colon) {
         return no_match();
@@ -999,7 +999,7 @@ fn annotated_name(source: &[u8], state: &mut Parser, pos: usize, budget: usize) 
 }
 
 fn annotated_target(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parenthesized_single_target(source, state, pos, budget)?;
     let found = match found {
@@ -1032,7 +1032,7 @@ fn parenthesized_single_target(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -1053,7 +1053,7 @@ fn annotation_value(
     pos: usize,
     budget: usize,
 ) -> Result<(Option<NodeId>, usize), ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     if !at(state, pos, TokenKind::Equal) {
         return Ok((None, pos));
@@ -1071,7 +1071,7 @@ fn chained_assignment(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let empty = Sequence {
         items: Vec::new(),
@@ -1103,7 +1103,7 @@ fn repeat_assigned_target(
     budget: usize,
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let mut sequence = sequence;
     loop {
@@ -1128,7 +1128,7 @@ fn augmented_assignment(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let found = parse_single_target(source, state, pos, budget)?;
     let Some(target) = found else {
@@ -1156,7 +1156,7 @@ pub(super) fn parse_return_stmt(
     pos: usize,
     budget: usize,
 ) -> Step<NodeId>
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwReturn) {
@@ -1181,7 +1181,7 @@ pub(super) fn parse_break_stmt(
         statements.Keyword types.KwBreak (types.Stmt types.tree-Stmt.Break)
             state.old state.new pos budget result
     }
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     descend(state, pos, budget)?;
     if pos >= state.tokens.len() {
@@ -1209,7 +1209,7 @@ pub(super) fn parse_continue_stmt(
         statements.Keyword types.KwContinue (types.Stmt types.tree-Stmt.Continue)
             state.old state.new pos budget result
     }
-    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures frame { specs.Preserves state.old state.new }
 {
     descend(state, pos, budget)?;
     if pos >= state.tokens.len() {
