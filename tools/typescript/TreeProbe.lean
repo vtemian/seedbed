@@ -76,7 +76,8 @@ def replyJson (src : Source) (parsed : Reply Node) (checked : Option Json := non
     | .misplacedHashbang | .conflictMarker | .unexpectedEndOfText | .unterminatedUnicodeEscape
     | .numericSeparator | .consecutiveNumericSeparators | .legacyOctal
     | .digitExpected | .binaryDigitExpected | .octalDigitExpected | .hexDigitExpected
-    | .identifierAfterNumber | .bigintExponent | .bigintFraction =>
+    | .identifierAfterNumber | .bigintExponent | .bigintFraction
+    | .unterminatedString | .unicodeOutOfRange | .legacyOctalEscape | .nonOctalDecimalEscape =>
       return errorJson d.kind.name d.offset
     | .invalidPosition => throw (IO.userError "Invalid scanner position")
   | .fail _ => throw (IO.userError "Unexpected internal parser failure")

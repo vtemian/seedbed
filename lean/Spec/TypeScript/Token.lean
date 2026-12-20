@@ -76,6 +76,7 @@ inductive DiagnosticKind where
   | digitExpected | binaryDigitExpected | octalDigitExpected | hexDigitExpected
   | legacyOctal
   | identifierAfterNumber | bigintExponent | bigintFraction
+  | unterminatedString | unicodeOutOfRange | legacyOctalEscape | nonOctalDecimalEscape
   deriving DecidableEq, Repr
 
 structure Diagnostic where
