@@ -7,6 +7,8 @@ line_terminator_sequence	seedbed_typescript.scanner.scan_line_terminator_sequenc
 -	seedbed_typescript.tree.Arena.arena_empty_spec	Proofs.TypeScript.Parser.Arena	seedbed_typescript.coverage.arena_empty
 -	seedbed_typescript.tree.Arena.arena_push_spec	Proofs.TypeScript.Parser.Arena	seedbed_typescript.coverage.arena_push
 -	seedbed_typescript.tree.Arena.arena_node_spec	Proofs.TypeScript.Parser.Arena	seedbed_typescript.coverage.arena_node
+-	seedbed_typescript.tree.children.Children.children_of_spec	Proofs.TypeScript.Tree.Children	seedbed_typescript.coverage.children_of
+-	seedbed_typescript.tree.children.Children.children_next_spec	Proofs.TypeScript.Tree.Children	seedbed_typescript.coverage.children_next
 -	seedbed_typescript.trace.Trace.trace_empty_spec	Proofs.TypeScript.Parser.Trace	seedbed_typescript.coverage.trace_empty
 -	seedbed_typescript.trace.Trace.trace_checkpoint_spec	Proofs.TypeScript.Parser.Trace	seedbed_typescript.coverage.trace_checkpoint
 -	seedbed_typescript.trace.Trace.trace_token_spec	Proofs.TypeScript.Parser.Trace	seedbed_typescript.coverage.trace_token

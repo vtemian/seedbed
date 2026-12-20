@@ -16,6 +16,7 @@ import Proofs.TypeScript.Parser.TypeParameters
 import Proofs.TypeScript.Parser.Types
 import Proofs.TypeScript.Parser.Variable
 import Proofs.TypeScript.Parser.Whole
+import Proofs.TypeScript.Tree.Children
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -58,6 +59,18 @@ theorem coverage.arena_push : ∀ (a : tree.Arena) (n : tree.Node) (_ : U32.max 
 theorem coverage.arena_node : ∀ (a : tree.Arena) (id : tree.NodeId),
     tree.Arena.node a id ⦃ r => r = a.nodes.val[id.val]? ⦄ :=
   @tree.Arena.arena_node_spec
+
+open Spec.TypeScript tree.children in
+theorem coverage.children_of : ∀ {src : Source} {a : tree.Arena} {p : tree.NodeId} {v : Initial.Node}
+    (_ : parser.Means src a p v),
+    Children.of p ⦃ c => c.parent = p ∧ Children.Cursor src a c v.kind.children ⦄ :=
+  @Children.children_of_spec
+
+open Spec.TypeScript tree.children in
+theorem coverage.children_next : ∀ {src : Source} {a : tree.Arena} {c : Children} {xs : List Initial.Node}
+    (_ : Children.Cursor src a c xs),
+    Children.next c a ⦃ r out => Children.Advance src a c.parent xs r out ⦄ :=
+  @Children.children_next_spec
 
 open trace.Trace in
 theorem coverage.trace_empty : trace.Trace.empty ⦃ t => Valid t ∧ t.live.val = 0 ∧ tokens t = [] ⦄ :=
