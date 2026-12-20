@@ -67,6 +67,12 @@ for (const rule of ['literal', 'escape', 'class']) add(rule, [], 0, 1, 'none')
 for (const rule of ['body', 'flags']) add(rule, [], 0, 1, 'invalidPosition:1')
 add('body', [47], 0, 0, 0)
 add('flags', [], 0, 0, 0)
+add('literal', Buffer.from('α;/a/'), 0, 3, '3:5:6')
+for (const [unit, text] of [['class', 'α;/abc[/'], ['escape', 'α;/abc\\']]) {
+  for (const rule of ['body', unit]) {
+    add(rule, Buffer.from(text), 3, 7, 'unterminatedRegex:3', text)
+  }
+}
 for (const bad of [[0x80], [0xc0, 0x80], [0xc2], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80]]) {
   for (const [rule, before] of [['body', [97]], ['class', [91, 47]], ['escape', [92]], ['flags', [103]]]) {
     const bytes = [0, 47, ...(rule === 'flags' ? [97, 47] : []), ...before]
@@ -78,6 +84,6 @@ for (const bad of [[0x80], [0xc0, 0x80], [0xc2], [0xed, 0xa0, 0x80], [0xf4, 0x90
   }
 }
 
-compareProbeRows('regex', rows, { leanOnly: true })
+compareProbeRows('regex', rows)
 console.log('Compared ' + compared + ' regex requests with TS and TSX, plus ' +
   (rows.length - compared) + ' byte and offset cases')

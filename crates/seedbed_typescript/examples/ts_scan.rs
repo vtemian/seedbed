@@ -17,9 +17,10 @@ use seedbed_typescript::{
     scan_hex_integer, scan_identifier_name, scan_identifier_part, scan_identifier_start,
     scan_jsx_identifier, scan_keyword, scan_legacy_integer, scan_line_terminator_sequence,
     scan_numeric_literal, scan_octal_integer, scan_optional_chain_punctuator,
-    scan_private_identifier, scan_punctuator, scan_source_character, scan_string_literal,
-    scan_type_close, scan_type_open, scan_type_prefix, scan_unicode_escape, scan_utf8_sequence,
-    validate_utf8,
+    scan_private_identifier, scan_punctuator, scan_regexp_body, scan_regexp_class,
+    scan_regexp_escape, scan_regexp_flags, scan_regexp_literal, scan_source_character,
+    scan_string_literal, scan_type_close, scan_type_open, scan_type_prefix, scan_unicode_escape,
+    scan_utf8_sequence, validate_utf8,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -478,6 +479,37 @@ fn end_field(stop: Option<usize>) -> String {
     stop.map_or_else(|| String::from("none"), |end| end.to_string())
 }
 
+fn regex_row(bytes: &[u8], pos: usize, rule: &str, origin: usize) -> io::Result<String> {
+    let result = match rule {
+        "literal" => {
+            let literal = match scan_regexp_literal(bytes, pos) {
+                Ok(Some(literal)) => literal,
+                Ok(None) => return Ok(end_field(None)),
+                Err(error) => return Ok(diagnostic(error)),
+            };
+            let start = literal.span.start;
+            let close = literal.close;
+            let stop = literal.span.stop;
+            if start != pos
+                || close.saturating_sub(start) < 2
+                || close >= stop
+                || stop > bytes.len()
+                || bytes[start] != b'/'
+                || bytes[close] != b'/'
+            {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+            return Ok(format!("{start}:{close}:{stop}"));
+        }
+        "body" => scan_regexp_body(bytes, origin, pos).map(Some),
+        "flags" => scan_regexp_flags(bytes, pos).map(Some),
+        "class" => scan_regexp_class(bytes, origin, pos),
+        "escape" => scan_regexp_escape(bytes, origin, pos),
+        _ => return Err(io::ErrorKind::InvalidData.into()),
+    };
+    Ok(result.map_or_else(diagnostic, end_field))
+}
+
 fn punctuator_field(hit: Option<(TokenKind, usize)>) -> String {
     match hit {
         Some((kind, stop)) => format!("{}:{stop}", name(kind)),
@@ -578,12 +610,13 @@ fn main() -> io::Result<()> {
     let decimal_mode = env::args_os().skip(1).eq(["decimal"]);
     let numbers = env::args_os().skip(1).eq(["numbers"]);
     let strings = env::args_os().skip(1).eq(["strings"]);
+    let regex = env::args_os().skip(1).eq(["regex"]);
     let line_mode = env::args_os().skip(1).eq(["line"]);
     let numeric = digits || prefixed || decimal_mode || numbers;
-    if !(has_mode || utf8 || unit || names || numeric || strings || line_mode) {
+    if !(has_mode || utf8 || unit || names || numeric || strings || regex || line_mode) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|decimal|numbers|strings|scan|punct|rule|depth",
+            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|decimal|numbers|strings|regex|scan|punct|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -600,6 +633,13 @@ fn main() -> io::Result<()> {
         } else {
             None
         };
+        let regex_request = if regex {
+            let name = fields.next().ok_or(io::ErrorKind::InvalidData)?;
+            let origin = decimal(fields.next().ok_or(io::ErrorKind::InvalidData)?)?;
+            Some((name, origin))
+        } else {
+            None
+        };
         let pos = decimal(fields.next().ok_or(io::ErrorKind::InvalidData)?)?;
         let bytes = fields.map(decimal).collect::<io::Result<Vec<u8>>>()?;
         let row = if let Some((mode, name)) = request {
@@ -611,6 +651,8 @@ fn main() -> io::Result<()> {
                 let goal = parse_goal(name)?;
                 scan_row(scan(&bytes, pos, goal, mode).as_ref(), goal)?
             }
+        } else if let Some((name, origin)) = regex_request {
+            regex_row(&bytes, pos, name, origin)?
         } else if utf8 {
             utf8_row(&bytes, pos)
         } else if unit {

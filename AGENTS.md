@@ -225,8 +225,11 @@ Lean's `regexpLiteral` skips comment openers and records the closing slash separ
 from the end of the flags. `regexpLiteral_longest` bounds every run of body steps
 and flag characters. `regexpLiteral_rebuild` proves that the opening slash, body,
 closing slash and flag ranges reconstruct the original bytes.
-`make ts-regex` compares Lean's five readers with the compiler in both dialects.
-It also tests misses, invalid positions and malformed byte sequences directly.
+`regexp_literal_boundary` proves those same span, length and reconstruction
+properties for the translated Rust reader. `make ts-regex` compares the five
+Lean and Rust readers with the compiler in both dialects. It also tests misses,
+invalid positions, malformed byte sequences and errors deep inside a literal.
+The offset for an unterminated body, class or escape is the opening slash.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.

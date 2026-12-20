@@ -115,7 +115,7 @@ ts-lexical: tools
 ts-punct: ts-lexical ts-scan-driver
 	node tools/typescript/compare_punctuation.mjs
 
-ts-regex: ts-lexical
+ts-regex: ts-lexical ts-scan-driver
 	node tools/typescript/compare_regex.mjs
 
 ts-words: ts-lexical ts-scan-driver
