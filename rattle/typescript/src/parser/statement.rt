@@ -698,6 +698,7 @@ fn parse_specifier(p: &mut Parser, importing: bool) -> Step
 
 #[total]
 fn parse_specifiers(p: &mut Parser, importing: bool) -> Step
+    ensures derivation { modules.Specifiers importing p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) (cond importing 276 280) p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
@@ -712,6 +713,7 @@ fn parse_specifiers(p: &mut Parser, importing: bool) -> Step
         }
         p.progress(before)?;
     }
+    prove! { modules.EndSpecifiers importing args.p.old p.old };
     p.expect(CLOSE_BRACE)?;
     p.finish(
         list,

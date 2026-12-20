@@ -5,7 +5,7 @@ pub mod Termination
 pub from Rattle.seedbed_typescript.crate.invariants.Termination use *
 from Rattle.seedbed_typescript.crate.given use parser-statement-starts_declaration-given
 from Rattle.seedbed_typescript.crate.given use parser-types-entity_name-given
-from Rattle.seedbed_typescript.specs.Modules use EntityPrefix
+from Rattle.seedbed_typescript.specs.Modules use EntityPrefix, SpecifierPrefix
 from Rattle.seedbed_typescript.specs.Prediction use DeclPrefix
 from RattleGenerated.Prelude use ◌≡◌, cond, eqb
 from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌, ◌+◌
@@ -262,7 +262,8 @@ parser-context-tag_name = record {
 
 abbrev pub parser-statement-parse_specifiers {𝓁} : parser-statement-parse_specifiers-given {𝓁, _}
 parser-statement-parse_specifiers = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old ×
+    SpecifierPrefix now.args.importing now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

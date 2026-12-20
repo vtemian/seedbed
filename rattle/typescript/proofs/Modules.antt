@@ -368,3 +368,49 @@ pub parser-statement-parse_specifier-returns-clause-derivation :
     needs.parser-statement-parse_specifier-returns-clause-derivation-goal
 parser-statement-parse_specifier-returns-clause-derivation known =
     m.specifier {q = known.borrow-module_name-2.new} known.prove-2 (grind) (grind) (grind) (grind)
+
+pub parser-statement-parse_specifiers-loop-p-init :
+    needs.parser-statement-parse_specifiers-loop-p-init-goal
+parser-statement-parse_specifiers-loop-p-init known =
+    (grind, grind with_elements, m.left-brace (grind))
+
+pub parser-statement-parse_specifiers-loop-p-preserved :
+    needs.parser-statement-parse_specifiers-loop-p-preserved-goal
+parser-statement-parse_specifiers-loop-p-preserved known =
+    (grind, grind with_elements,
+      m.another {x = known.borrow-parse_specifier.new} known.loop-p.invariant.2
+        (grind) (grind) (grind) (grind))
+
+pub parser-statement-parse_specifiers-prove :
+    needs.parser-statement-parse_specifiers-prove-goal
+parser-statement-parse_specifiers-prove known =
+    elim known.after-loop-p.branch [
+      | inl last ↦ inr (known.loop-p.p, known.loop-p.invariant.2, grind, grind, grind)
+      | inr stop ↦ inl (grind, grind)
+    ]
+
+pub parser-statement-parse_specifiers-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_specifiers-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_specifiers-returns-in_err-expect-clause-derivation known =
+    m.no-brace (grind)
+
+pub parser-statement-parse_specifiers-returns-in_err-parse_specifier-clause-derivation :
+    needs.parser-statement-parse_specifiers-returns-in_err-parse_specifier-clause-derivation-goal
+parser-statement-parse_specifiers-returns-in_err-parse_specifier-clause-derivation known =
+    m.bad-specifier known.loop-p.invariant.2 (grind) (grind)
+
+pub parser-statement-parse_specifiers-returns-in_err-progress-clause-derivation :
+    needs.parser-statement-parse_specifiers-returns-in_err-progress-clause-derivation-goal
+parser-statement-parse_specifiers-returns-in_err-progress-clause-derivation known =
+    m.no-progress {x = known.borrow-parse_specifier.new} known.loop-p.invariant.2
+        (grind) (grind) (grind) (grind) (grind)
+
+pub parser-statement-parse_specifiers-returns-in_err-expect-2-clause-derivation :
+    needs.parser-statement-parse_specifiers-returns-in_err-expect-2-clause-derivation-goal
+parser-statement-parse_specifiers-returns-in_err-expect-2-clause-derivation known =
+    m.right-brace {q = known.borrow-expect-2.new} known.prove (grind) (grind)
+
+pub parser-statement-parse_specifiers-returns-clause-derivation :
+    needs.parser-statement-parse_specifiers-returns-clause-derivation-goal
+parser-statement-parse_specifiers-returns-clause-derivation known =
+    m.right-brace {q = known.borrow-expect-2.new} known.prove (grind) (grind)

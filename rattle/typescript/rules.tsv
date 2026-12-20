@@ -64,7 +64,7 @@ parse_try	composition	derivation=Statements.Derive	Statements inside the blocks 
 parse_jump	composition	derivation=Statements.Jump	Expression operands and incoming context
 module_name	terminal	transition=Grammar.Module	Significant scan
 parse_specifier	composition	derivation=Modules.Specifier	Significant lookahead consistency and escaped contextual keywords
-parse_specifiers	pending	-	Import and export lists, aliases and type-only markers
+parse_specifiers	composition	derivation=Modules.Specifiers	Child name scans, escaped keywords and declaration dispatch
 parse_module_source	pending	-	Module source, attribute keyword and list invocation
 attribute_name	terminal	transition=Modules.AttributeName	Significant scan
 parse_attribute_list	composition	derivation=Links.AttributeList	Child expression semantics and caller selection of the list mark

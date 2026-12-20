@@ -1168,6 +1168,14 @@ function generatedFixtures(test, recovery = false) {
         example('specifier-unfinished-' + i + '-' + j, form + ' { ' + body, 1)
       }
     }
+    for (const [i, head] of ['import', 'import type', 'import d,', 'export', 'export type'].entries()) {
+      const valid = ['', 'a,', 'a, b', 'a, b,', 'type #x, y as #z,', 'type as, type as as, type as as as',
+        '"s" as t, default as x', 'x as from, from as as, type as #x,', 'a, /*c*/ b,\n#q']
+      const invalid = [',', 'a b', 'a, b c', 'a,,b', 'a, type #x b', 'x as from, from "m"', 'a, x as', 'a, @']
+      for (const [j, body] of valid.concat(invalid).entries()) {
+        example('specifier-list-' + i + '-' + j, head + ' { ' + body + ' } from "m";', Number(j >= valid.length))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

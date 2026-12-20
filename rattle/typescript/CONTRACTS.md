@@ -23,10 +23,10 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | Scope | Functions |
 | --- | ---: |
 | terminal | 11 |
-| composition | 97 |
+| composition | 98 |
 | success | 0 |
 | dispatch | 2 |
-| pending | 6 |
+| pending | 5 |
 | All | 116 |
 
 ## [src/ascii.rt](src/ascii.rt)

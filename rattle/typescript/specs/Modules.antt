@@ -266,3 +266,25 @@ pub data Specifier (importing : Bool) (a : Parser) : Parser → Step → Type 0 
         ¬ (BadBinding importing p) → Module p q r →
         b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close (mark a) (cond importing 277 282) q ] →
         Specifier importing a b r
+
+pub data SpecifierPrefix (importing : Bool) (a : Parser) : Parser → Type 0 where
+    left-brace : {p : Parser} → Expect 19 a p (Ok tt) → SpecifierPrefix importing a p
+    another : {p x b : Parser} → SpecifierPrefix importing a p → Item p →
+        Specifier importing p x (Ok tt) → Expect 28 x b (Ok tt) → p.token.start < b.token.start →
+        SpecifierPrefix importing a b
+
+abbrev pub EndSpecifiers : Bool → Parser → Parser → Type 0
+EndSpecifiers importing a p =
+    (SpecifierPrefix importing a p × ¬ (Item p)) ⊎
+    ((x : Parser) × SpecifierPrefix importing a x × Item x × Specifier importing x p (Ok tt) × ¬ (p.token.kind ≡ 28))
+
+pub data Specifiers (importing : Bool) (a : Parser) : Parser → Step → Type 0 where
+    no-brace : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → Specifiers importing a b (Err e)
+    bad-specifier : {p b : Parser} {e : Diagnostic} → SpecifierPrefix importing a p → Item p →
+        Specifier importing p b (Err e) → Specifiers importing a b (Err e)
+    no-progress : {p x b : Parser} {e : Diagnostic} → SpecifierPrefix importing a p → Item p →
+        Specifier importing p x (Ok tt) → Expect 28 x b (Ok tt) → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Specifiers importing a b (Err e)
+    right-brace : {p q b : Parser} {r : Step} → EndSpecifiers importing a p → Expect 20 p q r →
+        b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close (mark a) (cond importing 276 280) q ] →
+        Specifiers importing a b r
