@@ -121,6 +121,7 @@ fn scan_run(source: &[u8], start: usize, run: Run) -> usize
 #[total]
 pub(crate) fn check_declaration(source: &[u8], start: usize, marked: bool) -> Result<(), LexError>
     requires { start ≤ length source.now }
+    ensures selection { encoding.Checked source.now start marked result }
     ensures {
         (e : types.error-LexError) → result ≡ Err e →
             (i j : ℕ) × (e ≡ types.UnsupportedEncoding i) × start ≤ i × i < j × j ≤ length source.now ×
@@ -141,6 +142,7 @@ pub(crate) fn check_declaration(source: &[u8], start: usize, marked: bool) -> Re
 #[total]
 fn second_line_name(source: &[u8], start: usize, first_end: usize) -> Option<(usize, usize)>
     requires { start ≤ first_end × first_end ≤ length source.now }
+    ensures selection { encoding.Second source.now start first_end result }
     ensures { (p : ℕ × ℕ) → result ≡ Some p → start ≤ p.0 × p.0 < p.1 × p.1 ≤ length source.now }
     ensures name { (p : ℕ × ℕ) → result ≡ Some p → encoding.Scanned source.now types.EncodingName p.0 p.1 }
 {
@@ -155,6 +157,7 @@ fn second_line_name(source: &[u8], start: usize, first_end: usize) -> Option<(us
 #[total]
 fn blank_or_comment(source: &[u8], start: usize) -> bool
     requires { start ≤ length source.now }
+    ensures { encoding.OnlyComment source.now start result }
 {
     let pos = scan_run(source, start, Run::LineBlank);
     let byte = byte_at(source, pos);
@@ -164,6 +167,7 @@ fn blank_or_comment(source: &[u8], start: usize) -> bool
 #[total]
 fn declared_name(source: &[u8], start: usize, end: usize) -> Option<(usize, usize)>
     requires { start ≤ end × end ≤ length source.now }
+    ensures selection { encoding.Line source.now start end result }
     ensures { (p : ℕ × ℕ) → result ≡ Some p → start ≤ p.0 × p.0 < p.1 × p.1 ≤ length source.now }
     ensures name { (p : ℕ × ℕ) → result ≡ Some p → encoding.Scanned source.now types.EncodingName p.0 p.1 }
 {

@@ -9,6 +9,7 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
 from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.crate.needs use
+    lexer-encoding-declared_name-loop-pos-preserved-goal,
     check-mark-returns-clause-keeps-goal,
     check-count_marked-loop-index-init-goal, check-count_marked-loop-index-preserved-goal,
     check-scan_marked-returns-in_err-visit_marked-clause-grows-goal,
@@ -31,6 +32,7 @@ from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.seedbed_python.specs.IntDigits use count
+from Rattle.seedbed_python.specs.Declaration use skipped_empty
 from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_marks
 from Rattle.seedbed_python.specs.Memo use write_preserves
 from Rattle.seedbed_python.specs.ParserInput use start, kept, skipped, loopIdx
@@ -140,6 +142,18 @@ lexer-encoding-check_text-returns-in_err-pos known =
     let bad = earlier known.args.source.now 0 known.loop-pos.pos known.in_err-pos.field-0
           known.loop-pos.invariant (grind only (known.check_window-pos.ensures.value, known.in_err-pos.is)) in
     ((λ eq. absurd (grind only eq), λ valid. absurd (no_error _ _ bad valid)), bad)
+
+pub lexer-encoding-declared_name-loop-pos-preserved {𝓁} :
+    lexer-encoding-declared_name-loop-pos-preserved-goal {𝓁}
+lexer-encoding-declared_name-loop-pos-preserved known =
+    elim known.if-at_coding.branch [
+      | inl way ↦
+          let empty = skipped_empty known.args.source.now known.loop-pos.pos
+              way.scan_run-begin.result way.scan_run-name_end.result
+              way.scan_run-begin.ensures.value way.scan_run-name_end.ensures.value way.if-name_end-begin.is in
+          grind empty
+      | inr way ↦ grind
+    ]
 
 pub lexer-encoding-check_text-loop-pos-preserved {𝓁} : lexer-encoding-check_text-loop-pos-preserved-goal {𝓁}
 lexer-encoding-check_text-loop-pos-preserved known =

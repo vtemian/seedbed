@@ -1,11 +1,13 @@
 from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use Some, None, Option, Result, Ok, Err
+from Rattle.seedbed_python.types use error-LexError as LexError, UnsupportedEncoding
 from Rattle.core.specs.Text.Char use is_ascii_alphanumeric
 from Rattle.seedbed_python.types use
     lexer-encoding-Run as Run, LineBlank, SpaceOrTab, EncodingName, LineText
 from native.List use get_or, length
 from std.Bool use Bool, false, true
 from std.List use List
-from std.Logic use ◌⊎◌
+from std.Logic use ◌⊎◌, ◌↔◌
 from std.Path use ◌≡◌
 
 abbrev pub Either : ℕ → ℕ → ℕ → Type 0
@@ -48,3 +50,63 @@ Coding source i =
     (get_or source (i + 2) 0 ≡ 100) × (get_or source (i + 3) 0 ≡ 105) ×
     (get_or source (i + 4) 0 ≡ 110) × (get_or source (i + 5) 0 ≡ 103) ×
     Either (get_or source (i + 6) 0) 58 61
+
+abbrev Found : Type 0
+Found = Option (ℕ × ℕ)
+
+abbrev pub Candidate : List ℕ → ℕ → ℕ → ℕ → Type 0
+Candidate s pos i j =
+    Coding s pos × Scanned s SpaceOrTab (pos + 7) i × Scanned s EncodingName i j × i < j
+
+abbrev pub Skipped : List ℕ → ℕ → ℕ → Type 0
+Skipped s hash stop =
+    (p i j : ℕ) → hash < p → p < stop → ¬ Candidate s p i j
+
+pub unique : (s : List ℕ) (r : Run) (start a b : ℕ) →
+    Scanned s r start a → Scanned s r start b → a ≡ b
+unique s r start a b left right =
+    grind only (left.0.0, left.0.1, right.0.0, right.0.1, left.1, right.1, left.0.2 b, right.0.2 a)
+
+pub skipped_empty : (s : List ℕ) (pos i j : ℕ) → Scanned s SpaceOrTab (pos + 7) i →
+    Scanned s EncodingName i j → j ≤ i → (a b : ℕ) → ¬ Candidate s pos a b
+skipped_empty s pos i j spaces name empty a b found =
+    let start = unique s SpaceOrTab (pos + 7) i a spaces found.1 in
+    let stop = unique s EncodingName i j b name (grind only (start, found.2)) in
+    grind only (start, stop, found.3, empty)
+
+abbrev pub Line : List ℕ → ℕ → ℕ → Found → Type 0
+Line s start end found =
+    (hash : ℕ) × Scanned s LineBlank start hash ×
+    (((end ≤ hash ⊎ ¬ (get_or s hash 0 ≡ 35)) × (found ≡ None)) ⊎
+     (hash < end × (get_or s hash 0 ≡ 35) × elim found [
+       | None ↦ Skipped s hash end
+       | Some pair ↦ (p : ℕ) × hash < p × p < end × Skipped s hash p × Candidate s p pair.0 pair.1
+     ]))
+
+abbrev pub OnlyComment : List ℕ → ℕ → Bool → Type 0
+OnlyComment s start empty =
+    (p : ℕ) × Scanned s LineBlank start p ×
+    ((empty ≡ true) ↔ (length s ≤ p ⊎ (get_or s p 0 ≡ 35) ⊎ Either (get_or s p 0) 13 10))
+
+abbrev pub Second : List ℕ → ℕ → ℕ → Found → Type 0
+Second s start end found =
+    (empty : Bool) × OnlyComment s start empty ×
+    ((((empty ≡ false) ⊎ length s ≤ end) × (found ≡ None)) ⊎
+     ((empty ≡ true) × end < length s × (stop : ℕ) ×
+      Scanned s LineText (end + 1) stop × Line s (end + 1) stop found))
+
+abbrev pub Selected : List ℕ → ℕ → Found → Type 0
+Selected s start found =
+    (end : ℕ) × Scanned s LineText start end ×
+    (((pair : ℕ × ℕ) × (found ≡ Some pair) × Line s start end (Some pair)) ⊎
+     (Line s start end None × Second s start end found))
+
+abbrev pub Checked : List ℕ → ℕ → Bool → Result (Unit {0}) LexError → Type 0
+Checked s start bom result =
+    (found : Found) × Selected s start found × elim found [
+      | None ↦ result ≡ Ok tt
+      | Some pair ↦ elim result [
+          | Ok _ ↦ Accepted s pair.0 pair.1 bom
+          | Err e ↦ ¬ Accepted s pair.0 pair.1 bom × (e ≡ UnsupportedEncoding pair.0)
+        ]
+    ]

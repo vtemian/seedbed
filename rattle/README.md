@@ -215,8 +215,11 @@ of bytes it scans, the lowercase `coding:` and `coding=` markers, and
 the case-insensitive UTF-8 spellings. Each scan consumes a maximal run.
 The short spelling `utf8` requires the absence of a byte order mark.
 An error is `UnsupportedEncoding` at the start of a nonempty encoding
-name that fails the spelling test. This contract leaves the selection
-between multiple declarations open.
+name that fails the spelling test. `Checked` requires the first nonempty
+match after the leading `#`, even when that name is unsupported. The
+second line is eligible only when the first ends with LF, contains no
+declaration and passes the blank-or-comment check. A carriage return
+as its first nonblank byte passes that check.
 
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts

@@ -13,7 +13,7 @@ from Rattle.seedbed_python.crate.given use
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
-from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix
+from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped
 from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
@@ -214,7 +214,7 @@ lexer-encoding-scan_run = record {
 
 abbrev pub lexer-encoding-declared_name {𝓁} : parser_frames.lexer-encoding-declared_name-given {𝓁, _}
 lexer-encoding-declared_name = record {
-  loop-pos = λ now. now.args.start ≤ now.pos;
+  loop-pos = λ now. now.hash < now.pos × now.pos ≤ now.args.end × Skipped now.source.now now.hash now.pos;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 
