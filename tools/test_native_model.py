@@ -106,6 +106,27 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"ensures model {{ {clause} result }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_multibyte_decoders_link_the_scalar_width_and_all_early_returns(self):
+        (self.root / "src/lexer").mkdir()
+        (self.root / "specs").mkdir()
+        (self.root / "specs/Widths.antt").touch()
+        path = "src/lexer/name.rt"
+        source = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(source)
+        self.lib.write_text("from RattleGenerated.Prelude use inl, inr\n"
+                            "from Rattle.core.specs.Lemmas.Auto use with_elements\n" + self.lib.read_text())
+        native_model.decode_widths(self.root)
+        proof = self.lib.read_text()
+        linked = (self.root / path).read_text()
+        for width, name in enumerate(("Two", "Three", "Four"), 2):
+            self.assertIn(f"widths.Decode{name} source.now pos first result", linked)
+            self.assertIn(f"(Some (known.code.result, {width})) known.requires", proof)
+            branches = ("is_continuation",) if width == 2 else ("second_in_range", "is_continuation")
+            for test in branches + (("is_continuation-2",) if width == 4 else ()):
+                self.assertIn(f"decode_{name.lower()}-returns-then-not-{test}-clause-model known =", proof)
+        self.assertEqual(proof.count("None known.requires"), 6)
+        self.assertEqual(port_runtime.erase("lexer/name", source).split(), port_runtime.erase("lexer/name", linked).split())
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()

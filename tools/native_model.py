@@ -23,6 +23,12 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-some"),
+    ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-none"),
+    ("Proofs.Lexical.Decode", "lt_of_get_d"),
+    ("Proofs.Lexical.Decode", "decode_two_eq"),
+    ("Proofs.Lexical.Decode", "decode_three_eq"),
+    ("Proofs.Lexical.Decode", "decode_four_eq"),
     ("Proofs.Lexical.NameClass", "continuation_class_eq"),
     ("Proofs.Name", "payload_spec"),
     ("Proofs.Lexical.Decode", "second_in_range_iff"),
@@ -337,6 +343,13 @@ def utf8_bytes(target):
           "Utf8Bytes", "Bom", "bom_model", (), ("source.now",))
 
 
+def decode_widths(target):
+    rows = [row for row in link.UTF8 if row[0] in link.EARLY_DECODER_RETURNS]
+    link.connect(target, "Widths", "name", rows, alias="widths")
+    lib = target / "proofs/Lib.antt"
+    lib.write_text(link.replace_once(lib.read_text(), "Prelude use inl, inr", "Prelude use inl, inr, Some, None"))
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -379,7 +392,7 @@ def prepare(folder, result, target):
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
-               "Comments", "Newlines", "Utf8Bytes")
+               "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -418,6 +431,7 @@ def prepare(folder, result, target):
     byte_tests(target)
     native_bytes.attach(target, paths)
     utf8_bytes(target)
+    decode_widths(target)
     emission(target)
     comments(target)
     newlines(target)

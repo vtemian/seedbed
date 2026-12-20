@@ -1,0 +1,122 @@
+from Prim.Native.Nat use ℕ, ◌≤◌
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation
+from ml.Aeneas.Std.WP use WP-Spec
+from ml.Base.Data use ℕ_coded, Prod-coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Base.NatLaws use ble_of_le
+from ml.Base.Prop use Ω
+use ml.Base.Notation as model
+from ml.Init.Data.List.BasicAux use List-get_d
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con, Option-some-con, Option-map,
+    inst_lt_nat, inst_le_nat, Nat-le_of_ble-eq_true
+from ml.Proofs.Lexical.Decode use decode_two_eq, decode_three_eq, decode_four_eq, lt_of_get_d
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use decode_two, decode_three, decode_four
+from ml.Spec.Lexical.SourceCharacter use Spec-decode
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, read, source
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Projection use optional
+from Rattle.seedbed_python.specs.Results use Word, word, Returns
+from Rattle.seedbed_python.specs.Spelling use Code, lift, decoded, suffix
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Utf8 use Decodes
+from RattleGenerated.Prelude use List, None, Some
+from native.List use get_or
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Answer : Type 0
+Answer = Maybe (Word × Count)
+
+abbrev pub code : Coded Answer
+code = Option-coded ⦃cα = Prod-coded Word ⦃cα = word_code⦄ Count ⦃cβ = index_code⦄⦄
+
+abbrev pub run : Type 0
+run = Computation Answer ⦃cα = code⦄
+
+abbrev pub project : Answer → Code
+project = optional (λ p. (word p.0, count p.1))
+
+abbrev observe : Answer → Maybe (ℕ × ℕ)
+observe = Option-map (λ p. (word p.0, count p.1))
+
+back : (r : Answer) → optional (λ p. p) (observe r) ≡ project r
+back Option-none-con = refl
+back (Option-some-con _) = refl
+
+embed : (r : Code) → optional (λ p. p) (lift r) ≡ r
+embed None = refl
+embed (Some _) = refl
+
+abbrev pub post : Bytes → Count → Answer → Ω
+post src p r = Eqᵖ (Maybe (ℕ × ℕ)) (observe r) (Spec-decode (suffix (spec_src src) (count p)))
+
+pub finish : (src : Bytes) (p : Count) (op : run) (v : Code) → 128 ≤ get_or (source src) (count p) 0 →
+    Decodes (source src) (count p) v → WP-Spec ⦃cα = code⦄ op (post src p) → Returns code project op v
+finish src p op v high h wp =
+    let r = complete code op (post src p) wp in
+    let pair = Prod-coded ℕ ⦃cα = ℕ_coded⦄ ℕ ⦃cβ = ℕ_coded⦄ in
+    let eq = ≡ᵖ_elim (Maybe (ℕ × ℕ)) (Option-coded ⦃cα = pair⦄)
+        (observe r.0) (Spec-decode (suffix (spec_src src) (count p))) r.2 in
+    let result = eq ∙ decoded (spec_src src) (count p) v high h in
+    (r.0, r.1, sym (embed v) ∙ sym (ap (optional (λ p. p)) result) ∙ back r.0)
+
+abbrev pub at : Bytes → Count → ℕ
+at src p = List-get_d ⦃cα = ℕ_coded⦄ (spec_src src) (count p) 0
+
+abbrev pub Inside : Bytes → Count → Type 0
+Inside src p = model.◌<◌ {α = ℕ} ⦃i = inst_lt_nat⦄ (count p) (Slice-length ⦃cα = byte_code⦄ src)
+
+abbrev pub Le : ℕ → ℕ → Type 0
+Le = model.◌≤◌ {α = ℕ} ⦃i = inst_le_nat⦄
+
+pub inside : (src : Bytes) (p : Count) → 128 ≤ get_or (source src) (count p) 0 → Inside src p
+inside src p high =
+    let h : 1 ≤ at src p = grind only (high, read (spec_src src) (count p)) in
+    lt_of_get_d src (count p) (record { out = (Nat-le_of_ble-eq_true 1 (at src p) (ble_of_le h)).out })
+
+mod _ (op : Bytes → Count → Byte → run) where
+  unfoldable pub Width : List ℕ → ℕ → ℕ → Code → Type 0
+  Width s i f v = (src : Bytes) (p : Count) (b : Byte) → s ≡ source src → i ≡ count p → f ≡ byte b →
+      Returns code project (op src p b) v
+
+  abbrev pub Proof : ℕ → ℕ → Type 0
+  Proof lo hi = (s : List ℕ) (i f : ℕ) (v : Code) →
+      ((f ≡ get_or s i 0) × lo ≤ f × f ≤ hi) → Decodes s i v → Width s i f v
+
+  pub link : (lo hi : ℕ) → 128 ≤ lo →
+      ((src : Bytes) (p : Count) (b : Byte) → Inside src p → byte b ≡ at src p →
+        Le lo (byte b) → Le (byte b) hi → WP-Spec ⦃cα = code⦄ (op src p b) (post src p)) → Proof lo hi
+  unfolding Width
+  link lo hi bound correct s i f v req h src p b same pos lead =
+      let equal = req.0 ∙ (λ j. get_or (same j) (pos j) 0) in
+      let first = sym lead ∙ equal ∙ read (spec_src src) (count p) in
+      let high : 128 ≤ get_or (source src) (count p) 0 = grind only (equal, bound, req.1) in
+      let valid = subst (λ arg. Decodes arg i v) same h in
+      let low : lo ≤ byte b = grind only (lead, req.1) in
+      let upper : byte b ≤ hi = grind only (lead, req.2) in
+      finish src p (op src p b) v high (subst (λ j. Decodes (source src) j v) pos valid)
+        (correct src p b (inside src p high) first (Nat-le_of_ble-eq_true lo (byte b) (ble_of_le low))
+          (Nat-le_of_ble-eq_true (byte b) hi (ble_of_le upper)))
+
+abbrev pub DecodeTwo : List ℕ → ℕ → ℕ → Code → Type 0
+DecodeTwo = Width decode_two
+
+abbrev pub DecodeThree : List ℕ → ℕ → ℕ → Code → Type 0
+DecodeThree = Width decode_three
+
+abbrev pub DecodeFour : List ℕ → ℕ → ℕ → Code → Type 0
+DecodeFour = Width decode_four
+
+pub two_model : Proof decode_two 194 223
+two_model = link decode_two 194 223 (grind) decode_two_eq
+
+pub three_model : Proof decode_three 224 239
+three_model = link decode_three 224 239 (grind) decode_three_eq
+
+pub four_model : Proof decode_four 240 244
+four_model = link decode_four 240 244 (grind) decode_four_eq

@@ -786,6 +786,13 @@ the four restrictions after E0, ED, F0 and F4 with the native lower
 and upper bounds. The byte order mark proof checks all three reads
 including the zero default on short input.
 
+`linked/Spelling.antt` proves that both scalar predicates and UTF-8
+encoders agree. A multibyte decoding succeeds exactly when the encoded
+scalar is a prefix of the remaining bytes. `linked/Widths.antt` uses
+that result for `decode_two`, `decode_three` and `decode_four` under
+their respective lead byte conditions. Each successful result includes
+the exact scalar and width. All six early returns agree on `None`.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.
