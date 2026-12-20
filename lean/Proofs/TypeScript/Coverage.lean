@@ -1,7 +1,7 @@
 import Proofs.TypeScript.Check.Preservation
 import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
-import Proofs.TypeScript.Lexical.Utf8
+import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
 import Proofs.TypeScript.Parser.ArrowHead
@@ -39,6 +39,16 @@ theorem coverage.scan_utf8_sequence : ∀ (src : Slice U8) (pos : Usize),
     scanner.utf8.scan_utf8_sequence src pos ⦃ r =>
       r.map (fun p => (p.1.val, p.2.val)) = Spec.TypeScript.utf8Sequence (specSource src) pos.val ⦄ :=
   @scanner.utf8.scan_utf8_sequence_spec
+
+theorem coverage.scan_source_character : ∀ (src : Slice U8) (pos : Usize),
+    scanner.utf8.scan_source_character src pos ⦃ r =>
+      scanner.utf8.specCharacter r = Spec.TypeScript.sourceCharacter (specSource src) pos.val ⦄ :=
+  @scanner.utf8.scan_source_character_spec
+
+theorem coverage.validate_utf8 : ∀ (src : Slice U8) (pos : Usize),
+    scanner.utf8.validate_utf8 src pos ⦃ r =>
+      scanner.utf8.specValidation r = Spec.TypeScript.validateUtf8 (specSource src) pos.val ⦄ :=
+  @scanner.utf8.validate_utf8_spec
 
 theorem coverage.scan_trivia : ∀ (src : Slice U8) (pos : Usize),
     scanner.trivia.scan_trivia src pos ⦃ r =>

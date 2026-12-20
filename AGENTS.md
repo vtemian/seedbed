@@ -166,7 +166,11 @@ The longest match determines the exclusive end.
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
 Lean defines `source_character.scalar` and the `utf8_sequence` alternatives `ascii`,
-`two_byte`, `three_byte` and `four_byte`. Rust byte validation and its proofs are pending.
+`two_byte`, `three_byte` and `four_byte`. The translated Rust `scan_utf8_sequence` returns the
+scalar and its width. `scan_source_character` returns the scalar and the next byte offset,
+with distinct results for EOF, an invalid offset and malformed UTF-8. `validate_utf8`
+checks the suffix from that offset. Its proof identifies the first malformed sequence
+after a valid prefix, including in comments.
 The compiler's `sys.ts#readFile` can replace malformed UTF-8 during decoding. Lean rejects
 it at the first malformed sequence. In-memory sources preserve the initial BOM for byte offsets.
 `make ts-utf8` feeds decimal bytes directly to Lean and uses Python's strict decoder to check
