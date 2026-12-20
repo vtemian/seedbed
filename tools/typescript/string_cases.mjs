@@ -30,6 +30,7 @@ export function stringCases() {
     }
     for (const body of ['', 'plain', other, '\\' + quote, '\\\\', '\\\\' + other,
       '\\x00', '\\x7F', '\\xFF', '\\u0000', '\\uD800', '\\uDFFF', '\\uFFFF',
+      '\\x41\\uD800', '\\uDFFF\\x42', '\\u{1f350}\\x00', '\\x7F\\\r\n\\u{D800}',
       '\\uD83C\\uDF50', '\\u{D83C}\\uDF50', '\\u0061b\\u{63}', '\\x61\\u0062\\u{63}',
       'use strict', 'use\\x20strict', 'use\\u0020strict', 'use\\u{20}strict', 'use \\\nstrict']) {
       tails(body, ['', quote, '0' + quote, 'F' + quote, quote + ';' + other + 'next' + other])

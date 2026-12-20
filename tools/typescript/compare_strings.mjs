@@ -21,6 +21,14 @@ for (const raw of stringCases()) {
 const count = rows.length
 const observed = new Set(rows.map(row => row.expected.split(':')[0]))
 for (const kind of Object.values(stringDiagnostics)) assert.ok(observed.has(kind), 'Missing diagnostic ' + kind)
+const flags = new Set(rows.filter(row => row.expected.startsWith(pos + ':'))
+  .map(row => row.expected.split(':').slice(2, 6).join(':')))
+for (const quote of [34, 39]) {
+  for (let bits = 0; bits < 8; bits++) {
+    const key = [quote, bits & 1, (bits >> 1) & 1, bits >> 2].join(':')
+    assert.ok(flags.has(key), 'Missing string flags ' + key)
+  }
+}
 for (const text of ['', 'a', '0', ' "x"', '/*"x"*/', '‘x’', '`x`', '\\x41', '\0']) {
   add(Buffer.from(text), 0, 'none', JSON.stringify(text))
 }
@@ -35,6 +43,6 @@ for (const quote of [34, 39]) {
   }
 }
 
-compareProbeRows('strings', rows, { leanOnly: true })
+compareProbeRows('strings', rows)
 console.log('Compared ' + count + ' string literals with TS and TSX, plus ' + misses +
   ' misses and ' + (rows.length - count - misses) + ' malformed byte inputs')

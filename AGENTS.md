@@ -45,7 +45,7 @@ make ts-utf8     # compare raw byte reads and suffix validation against strict U
 make ts-unicode  # compare identifier starts and continuations over all Unicode code points
 make ts-words    # compare names and keywords across Lean, Rust and TypeScript
 make ts-numbers  # compare numeric literals and BigInt suffixes in Lean, Rust and TypeScript
-make ts-strings  # compare string spans, flags, UTF-16 values and errors in Lean and TypeScript
+make ts-strings  # compare string spans, flags, UTF-16 values and errors in Lean, Rust and TypeScript
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -355,12 +355,16 @@ Lean defines 19 alternatives across six ordinary string rules. The two
 `escapeSequence` reports TS1487 for octal and TS1488 for a leading 8 or 9,
 both at the backslash. The escape `\0` is legal when no decimal digit follows.
 
-`make ts-strings` compares Lean's `stringLiteral` with the compiler in both dialects.
-Each successful read checks the byte range, delimiter, fixed and braced Unicode flags,
-hex escape flag and every decoded UTF-16 code unit. The Lean probe reconstructs the
-original spelling from both quotes and every character span. It also decodes the
-interior again with `replayString`. On failure the first diagnostic and its byte
-offset must agree. Malformed UTF-8 goes directly to the byte reader.
+`make ts-strings` compares Lean's `stringLiteral`, Rust's `scan_string_literal` and
+the compiler in both dialects. Each successful read checks the byte range, delimiter,
+fixed and braced Unicode flags, hex escape flag and every decoded UTF-16 code unit.
+The Lean probe reconstructs the original spelling from both quotes and every
+character span. It also decodes the interior again with `replayString`. Rust stores
+the span, delimiter and flags. The probe calls `replay_string_unit` until it reaches
+the closing quote. `scan_string_literal_spec` proves that these calls recover the
+entire value and that the spans reconstruct the raw bytes. On failure the first
+diagnostic and its byte offset must agree. Malformed UTF-8 goes directly to both
+byte readers.
 
 Keep raw spelling and decoded value available for directives. In the compiler probes
 in `tools/typescript/probe_directives.mjs`, `"use strict"; let eval = 1;` gets TS1100

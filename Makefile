@@ -118,7 +118,7 @@ ts-numbers: ts-lexical ts-scan-driver
 	node tools/typescript/compare_decimal.mjs
 	node tools/typescript/compare_numbers.mjs
 
-ts-strings: ts-lexical
+ts-strings: ts-lexical ts-scan-driver
 	node tools/typescript/compare_strings.mjs
 
 ts-unicode: ts-lexical ts-scan-driver

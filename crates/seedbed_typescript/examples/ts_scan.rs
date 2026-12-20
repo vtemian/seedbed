@@ -10,12 +10,13 @@ use seedbed_typescript::NameRole::{GenericType, Ordinary, Property};
 use seedbed_typescript::Radix::{Binary, Decimal, Hex, Octal};
 use seedbed_typescript::{
     DigitRun, EscapeForm, ExponentSign, Goal, IdentifierName, IdentifierUnit, LexError, MAX_DEPTH,
-    Mode, NumericLiteral, Token, TokenKind, TriviaKind, WordClass, WordHit, is_identifier_part,
-    is_identifier_start, replay_unit, scan, scan_bigint, scan_binary_integer, scan_contextual_word,
-    scan_decimal_integer, scan_digits, scan_exponent, scan_fraction, scan_hex_integer,
-    scan_identifier_name, scan_identifier_part, scan_identifier_start, scan_jsx_identifier,
-    scan_keyword, scan_legacy_integer, scan_line_terminator_sequence, scan_numeric_literal,
-    scan_octal_integer, scan_private_identifier, scan_source_character, scan_unicode_escape,
+    Mode, NumericLiteral, StringQuote, Token, TokenKind, TriviaKind, Utf16Units, WordClass,
+    WordHit, is_identifier_part, is_identifier_start, replay_string_unit, replay_unit, scan,
+    scan_bigint, scan_binary_integer, scan_contextual_word, scan_decimal_integer, scan_digits,
+    scan_exponent, scan_fraction, scan_hex_integer, scan_identifier_name, scan_identifier_part,
+    scan_identifier_start, scan_jsx_identifier, scan_keyword, scan_legacy_integer,
+    scan_line_terminator_sequence, scan_numeric_literal, scan_octal_integer,
+    scan_private_identifier, scan_source_character, scan_string_literal, scan_unicode_escape,
     scan_utf8_sequence, validate_utf8,
 };
 
@@ -363,6 +364,54 @@ fn numbers_row(bytes: &[u8], pos: usize) -> String {
         .join("\t")
 }
 
+fn strings_row(bytes: &[u8], pos: usize) -> io::Result<String> {
+    let literal = match scan_string_literal(bytes, pos) {
+        Ok(Some(literal)) => literal,
+        Ok(None) => return Ok(String::from("none")),
+        Err(error) => return Ok(diagnostic(error)),
+    };
+    let start = literal.span.start;
+    let stop = literal.span.stop;
+    let quote = match literal.quote {
+        StringQuote::Single => b'\'',
+        StringQuote::Double => b'"',
+    };
+    if start != pos
+        || stop.saturating_sub(start) < 2
+        || stop > bytes.len()
+        || bytes[start] != quote
+        || bytes[stop - 1] != quote
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    let mut values = Vec::new();
+    let mut cursor = start + 1;
+    while cursor < stop - 1 {
+        let unit = replay_string_unit(bytes, cursor, stop - 1, literal.quote)
+            .ok_or(io::ErrorKind::InvalidData)?;
+        if unit.next <= cursor || unit.next >= stop {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        match unit.units {
+            Utf16Units::Empty => {}
+            Utf16Units::Single(value @ 0..=0xFFFF) => values.push(value.to_string()),
+            Utf16Units::Pair(high @ 0xD800..=0xDBFF, low @ 0xDC00..=0xDFFF) => {
+                values.extend([high.to_string(), low.to_string()]);
+            }
+            Utf16Units::Single(_) | Utf16Units::Pair(..) => {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+        }
+        cursor = unit.next;
+    }
+    let flags = literal.flags;
+    let [fixed, braced, hex] = [flags.fixed, flags.braced, flags.hex].map(u8::from);
+    Ok(format!(
+        "{start}:{stop}:{quote}:{fixed}:{braced}:{hex}:{}",
+        values.join(",")
+    ))
+}
+
 fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String> {
     let token = match result {
         Ok(token) => token,
@@ -431,12 +480,13 @@ fn main() -> io::Result<()> {
     let prefixed = env::args_os().skip(1).eq(["prefixed"]);
     let decimal_mode = env::args_os().skip(1).eq(["decimal"]);
     let numbers = env::args_os().skip(1).eq(["numbers"]);
+    let strings = env::args_os().skip(1).eq(["strings"]);
     let line_mode = env::args_os().skip(1).eq(["line"]);
     let numeric = digits || prefixed || decimal_mode || numbers;
-    if !(scan_mode || rule || utf8 || unit || names || numeric || line_mode) {
+    if !(scan_mode || rule || utf8 || unit || names || numeric || strings || line_mode) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|decimal|numbers|scan|rule|depth",
+            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|decimal|numbers|strings|scan|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -482,6 +532,8 @@ fn main() -> io::Result<()> {
             decimal_row(&bytes, pos)
         } else if numbers {
             numbers_row(&bytes, pos)
+        } else if strings {
+            strings_row(&bytes, pos)?
         } else {
             scan_line_terminator_sequence(&bytes, pos)
                 .map_or_else(|| String::from("none"), |stop| stop.to_string())
