@@ -23,6 +23,9 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.DeclarationScan", "in_run-eq"),
+    ("Proofs.Lexical.DeclarationScan", "scan-run-eq"),
+    ("Proofs.Lexical.DeclarationScan", "spec_src-length"),
     ("SeedbedPython.FunsPart024", "tokenize"),
     ("Proofs.Lexical.SourceText", "check-text-eq"),
     ("Proofs.Lexical.SourceText", "lsc_nil"),
@@ -407,6 +410,13 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 """)
 
 
+def declaration_runs(target):
+    paths(target, "lexer/encoding", "in_run", "fn in_run(byte: u8, run: Run) -> bool",
+          "Runs", "Test", "in_run_model", (), ("byte", "run"))
+    paths(target, "lexer/encoding", "scan_run", "fn scan_run(source: &[u8], start: usize, run: Run) -> usize",
+          "Runs", "Scan", "scan_run_model", (), ("source.now", "start", "run"))
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -450,7 +460,7 @@ def prepare(folder, result, target):
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
-               "TokenErrors")
+               "TokenErrors", "Runs")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -492,6 +502,7 @@ def prepare(folder, result, target):
     decode_widths(target)
     source_text(target)
     token_errors(target)
+    declaration_runs(target)
     emission(target)
     comments(target)
     newlines(target)

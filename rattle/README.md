@@ -813,6 +813,12 @@ error at the same byte. This proof uses no token count or parser depth
 assumption. Valid, NUL-free text continues to the encoding declaration
 and lexer loop, which require separate proofs.
 
+`linked/Runs.antt` compares the four byte predicates in `in_run` with
+the extracted predicates for leading blanks, spaces and tabs, encoding
+names and line text. For every start through EOF, `scan_run` stops at
+the start plus the length of the longest matching prefix of the suffix.
+The proof uses the first nonmatching byte when the run ends before EOF.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.

@@ -161,6 +161,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.check_text.ensures.model (grind only known.in_err-check_text.is)", proof)
         self.assertEqual(port_runtime.erase("lexer", source).split(), port_runtime.erase("lexer", linked).split())
 
+    def test_declaration_scans_preserve_the_run_and_start(self):
+        (self.root / "src/lexer").mkdir()
+        path = "src/lexer/encoding.rt"
+        source = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(source)
+        native_model.declaration_runs(self.root)
+        linked = (self.root / path).read_text()
+        self.assertIn("ensures model { runs.Test byte run result }", linked)
+        self.assertIn("ensures model { runs.Scan source.now start run result }", linked)
+        self.assertEqual(linked.count("as runs"), 1)
+        proof = self.lib.read_text()
+        self.assertIn("in_run_model known.args.byte known.args.run _", proof)
+        self.assertIn("scan_run_model known.args.source.now known.args.start known.args.run _", proof)
+        self.assertEqual(port_runtime.erase("lexer/encoding", source).split(),
+                         port_runtime.erase("lexer/encoding", linked).split())
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()

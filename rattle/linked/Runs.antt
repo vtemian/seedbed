@@ -1,0 +1,127 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Slice use Slice-length
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-add, Nat-ble, Nat-beq
+from ml.Base.NatLaws use Nat-ble_native, Nat-beq_native, ble_of_le
+from ml.Init.Data.List.Basic use List-take_while
+from ml.Init.Data.List.TakeDrop use List-take_while-cons_of_pos, List-take_while-cons_of_neg
+from ml.Init.Data.Nat.Bitwise.Basic use Nat-bitwise
+from ml.Init.Prelude use Bool-and, Bool-or, Bool-not, List as LeanList, List-length, List-nil-con as nil,
+    List-cons-con as cons, Nat-le_of_ble-eq_true
+from ml.Proofs.Lexical.DeclarationScan use run_p, in_run-eq, scan-run-eq, spec_src-length
+from ml.Proofs.Parser.Bridge use spec_src
+from ml.SeedbedPython.FunsPart023 use scan-run, in_run
+from ml.SeedbedPython.Types use seedbed_python-lexer-encoding-Run as Run, Run-line_blank-con as blank,
+    Run-space_or_tab-con as space, Run-encoding_name-con as name, Run-line_text-con as line
+from Rattle.core.specs.Text.Char use is_ascii_alphanumeric, is_within
+from Rattle.seedbed_python.types use lexer-encoding-Run as Tag
+from Rattle.seedbed_python.specs.Arena use size
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, conjunction
+from Rattle.seedbed_python.specs.Comments use project_bytes as view, byte_code, either
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.Declaration use Matches, Scanned
+from Rattle.seedbed_python.specs.Lookahead use settle
+from Rattle.seedbed_python.specs.Projection use lexer-encoding-Run as tag
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Spelling use suffix, sum
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, eqb, length, ◌∷◌, ◌||◌, ◌&&◌
+from native.Bool use leb
+from std.Logic use ◌↔◌
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+pub both : {x y a b : Bool} → x ≡ a → y ≡ b → (x && y) ≡ Bool-and a b
+both {x} {y} f g = conjunction x y ∙ λ i. Bool-and (f i) (g i)
+
+pub union : {x y a b : Bool} → x ≡ a → y ≡ b → (x || y) ≡ Bool-or a b
+union {x} {y} f g = either x y ∙ λ i. Bool-or (f i) (g i)
+
+range : (a b n : ℕ) → is_within a b n ≡ Bool-and (Nat-ble a n) (Nat-ble n b)
+range a b n = both (sym (Nat-ble_native a n)) (sym (Nat-ble_native n b))
+
+abbrev classify : Run → ℕ → Bool
+classify space n = eqb n 32 || (eqb n 9 || false)
+classify blank n = (eqb n 32 || (eqb n 9 || false)) || eqb n 12
+classify name n = (is_ascii_alphanumeric n || eqb n 95) || (eqb n 45 || (eqb n 46 || false))
+classify line n = Bool-not (eqb n 10)
+
+test : (r : Run) (n : ℕ) → classify r n ≡ run_p r n
+unfolding Nat-bitwise
+test space n = union (sym (Nat-beq_native n 32)) (union (sym (Nat-beq_native n 9)) refl)
+test blank n = union (union (sym (Nat-beq_native n 32)) (union (sym (Nat-beq_native n 9)) refl))
+    (sym (Nat-beq_native n 12))
+test name n =
+    let alnum = union (union (range 97 122 n) (range 65 90 n)) (range 48 57 n) in
+    union (union alnum (sym (Nat-beq_native n 95)))
+        (union (sym (Nat-beq_native n 45)) (union (sym (Nat-beq_native n 46)) refl))
+test line n = ap Bool-not (sym (Nat-beq_native n 10))
+
+explain : (r : Run) (n : ℕ) → (classify r n ≡ true) ↔ Matches (tag r) n
+explain space n = grind
+explain blank n = grind
+explain name n = grind
+explain line n = grind
+
+pub matches : (r : Run) (n : ℕ) → (run_p r n ≡ true) ↔ Matches (tag r) n
+matches r n = subst (λ b. (b ≡ true) ↔ Matches (tag r) n) (test r n) (explain r n)
+
+unfoldable pub Test : ℕ → Tag → Bool → Type 0
+Test n t b = (x : Byte) (r : Run) → n ≡ byte x → t ≡ tag r →
+    Returns Bool-coded (λ a. a) (in_run x r) b
+
+pub in_run_model : (n : ℕ) (t : Tag) (b : Bool) → ((b ≡ true) ↔ Matches t n) → Test n t b
+unfolding Test
+in_run_model n t b h x r same kind =
+    let expected = run_p r (byte x) in
+    let a = complete Bool-coded (in_run x r) (λ v. Eqᵖ Bool v expected) (in_run-eq x r) in
+    let eq = ≡ᵖ_elim Bool Bool-coded a.0 expected a.2 in
+    let p = subst (λ v. (v ≡ true) ↔ Matches (tag r) (byte x)) (sym eq) (matches r (byte x)) in
+    settle (a.0, a.1, p) b (subst (λ P. (b ≡ true) ↔ P) (λ i. Matches (kind i) (same i)) h)
+
+abbrev pub skip : LeanList ℕ → Run → ℕ → ℕ
+skip xs r i = List-length (List-take_while ⦃cα = ℕ_coded⦄ (run_p r) (suffix xs i))
+
+tail : (x : ℕ) (xs : List ℕ) (t : Tag) (i j n : ℕ) → i ≤ suc j → j ≤ n →
+    Scanned (x ∷ xs) t i (suc n) → Scanned xs t j n
+tail x xs t i j n start small h =
+    ((small, grind only (h.0.1), λ k l r. h.0.2 (suc k) (grind only (l, start)) (grind only r)),
+     λ inside. h.1 (grind only inside))
+
+pub stop : (xs : LeanList ℕ) (r : Run) (i n : ℕ) → Scanned (view xs) (tag r) i n → n ≡ i + skip xs r i
+stop nil r zero n h = grind only (h.0.0, h.0.1)
+stop nil r (suc i) n h = absurd (grind only (h.0.0, h.0.1))
+stop (cons x xs) r zero zero h =
+    let eq = List-take_while-cons_of_neg ℕ ℕ_coded (run_p r) x xs
+        (λ bad. h.1 (grind) ((matches r x).0 bad)) in
+    sym (ap (λ ys. 0 + List-length ys) eq)
+stop (cons x xs) r zero (suc n) h =
+    let yes = (matches r x).1 (h.0.2 0 (grind) (grind)) in
+    let eq = List-take_while-cons_of_pos ℕ ℕ_coded (run_p r) x xs yes in
+    let next = stop xs r 0 n (tail x (view xs) (tag r) 0 0 n (grind) (grind) h) in
+    let len = ap List-length eq in
+    grind only (next, len)
+stop (cons x xs) r (suc i) zero h = absurd (grind only (h.0.0))
+stop (cons x xs) r (suc i) (suc n) h =
+    let next = stop xs r i n (tail x (view xs) (tag r) (suc i) i n (grind) (grind only (h.0.0)) h) in
+    grind only next
+
+unfoldable pub Scan : List ℕ → ℕ → Tag → ℕ → Type 0
+Scan xs i t n = (src : Bytes) (p : Count) (r : Run) → xs ≡ source src → i ≡ count p → t ≡ tag r →
+    Returns index_code count (scan-run src p r) n
+
+pub scan_run_model : (xs : List ℕ) (i : ℕ) (t : Tag) (n : ℕ) → Scanned xs t i n → Scan xs i t n
+unfolding Scan
+scan_run_model xs i t n h src p r same pos kind =
+    let s = spec_src src in
+    let k = count p in
+    let len = size (λ n. n) s ∙ spec_src-length src in
+    let room : k ≤ Slice-length ⦃cα = byte_code⦄ src = grind only (h.0.0, h.0.1, len, pos, same) in
+    let bound = Nat-le_of_ble-eq_true k (Slice-length ⦃cα = byte_code⦄ src) (ble_of_le room) in
+    let end = Nat-add k (skip s r k) in
+    let a = complete index_code (scan-run src p r) (λ v. Eqᵖ ℕ (count v) end) (scan-run-eq src p r bound) in
+    let w = subst (λ ys. Scanned ys t i n) same h in
+    let q = subst (λ z. Scanned (source src) z i n) kind w in
+    let e = stop s r k n (subst (λ j. Scanned (source src) (tag r) j n) pos q) in
+    (a.0, a.1, e ∙ sym (sum k (skip s r k)) ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count a.0) end a.2))
