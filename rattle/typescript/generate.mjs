@@ -5,11 +5,14 @@ import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code
 
 if (ts.version !== '5.9.3') throw Error('Expected TypeScript 5.9.3')
 
-function save(name, lines) {
-  const path = `src/${name}.rt`
-  const text = ['#![dialect(Rust)]', '', ...lines].join('\n') + '\n'
+function output(path, lines) {
+  const text = lines.join('\n') + '\n'
   if (!process.argv.includes('--check')) writeFileSync(path, text)
   else if (text !== readFileSync(path, 'utf8')) throw Error(`Stale ${path}`)
+}
+
+function save(name, lines) {
+  output(`src/${name}.rt`, ['#![dialect(Rust)]', '', ...lines])
 }
 
 const names = []
@@ -74,4 +77,25 @@ function table(name, points, oracle) {
 save('unicode', [
   ...table('START', idStart, ts.isIdentifierStart), '',
   ...table('PART', idContinue, ts.isIdentifierPart)
+])
+
+function compilerRanges(name, accepts) {
+  const rows = [`unfoldable pub ${name} : List (ℕ × ℕ)`, `${name} = [`]
+  const ranges = []
+  for (let i = 128; i <= 0x10ffff; i++) {
+    if (!accepts(i, ts.ScriptTarget.Latest)) continue
+    const start = i
+    while (i < 0x10ffff && accepts(i + 1, ts.ScriptTarget.Latest)) i++
+    ranges.push(`(${start}, ${i})`)
+  }
+  for (let i = 0; i < ranges.length; i += 6) {
+    rows.push('    ' + ranges.slice(i, i + 6).join(', ') + (i + 6 < ranges.length ? ',' : ''))
+  }
+  return [...rows, ']']
+}
+
+output('specs/Tables.antt', [
+  'from RattleGenerated.Prelude use List, ℕ, [], ◌∷◌', '',
+  ...compilerRanges('starts', ts.isIdentifierStart), '',
+  ...compilerRanges('parts', ts.isIdentifierPart)
 ])

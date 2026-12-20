@@ -4,6 +4,14 @@ use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Identifier as rule
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
+from RattleGenerated.Prelude use Bool, List, true, inl, inr, [], ◌∷◌, ◌&&◌
+from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
+from Prim.Native.Nat use ℕ, zero, suc, ◌≤◌
+from native.Bool use leb
+from native.List use get_elem?
+from std.Option use some
+from std.Path use refl
+
 pub name-decode-returns-then-b-le127-clause-decoded :
     needs.name-decode-returns-then-b-le127-clause-decoded-goal
 name-decode-returns-then-b-le127-clause-decoded known =
@@ -47,3 +55,40 @@ pub name-decode-returns-clause-decoded :
     needs.name-decode-returns-clause-decoded-goal
 name-decode-returns-clause-decoded known =
     rule.scalar {min = known.after-if-b-ge0.value-field-2} (grind) (grind)
+
+abbrev rising : ℕ × ℕ → List (ℕ × ℕ) → Bool
+rising _ [] = true
+rising x (y ∷ ys) = leb x.0 y.0 && leb x.1 y.1 && rising y ys
+
+above : (x : ℕ × ℕ) (xs : List (ℕ × ℕ)) (j : ℕ) (v : ℕ × ℕ) →
+    rising x xs ≡ true → get_elem? xs j ≡ some v → x.0 ≤ v.0 × x.1 ≤ v.1
+above x [] j v asc lookup = grind
+above x (y ∷ ys) zero v asc lookup = grind
+above x (y ∷ ys) (suc j) v asc lookup =
+    let next = above y ys j v (grind) lookup in grind
+
+sorted : (x : ℕ × ℕ) (xs : List (ℕ × ℕ)) → rising x xs ≡ true → rule.Sorted xs
+sorted x [] asc i j u v left right le = grind
+sorted x (y ∷ ys) asc zero zero u v left right le = grind
+sorted x (y ∷ ys) asc zero (suc j) u v h lookup _ =
+    let next = above y ys j v (grind) lookup in grind
+sorted x (y ∷ ys) asc (suc i) zero u v left right le = grind
+sorted x (y ∷ ys) asc (suc i) (suc j) u v left right le =
+    sorted y ys (grind) i j u v left right (grind)
+
+starts : rule.Sorted unicode-START
+unfolding unicode-START
+starts = sorted (0, 0) unicode-START refl
+
+parts : rule.Sorted unicode-PART
+unfolding unicode-PART
+parts = sorted (0, 0) unicode-PART refl
+
+pub name-allowed-returns-clause-classified :
+    needs.name-allowed-returns-clause-classified-goal
+unfolding unicode-START unicode-PART
+name-allowed-returns-clause-classified known =
+    (grind, λ high. elim known.if-first-2.branch [
+       | inl way ↦ rw way.if-first-2.is (rw way.value-is (way.contains.ensures.value starts))
+       | inr way ↦ rw way.if-first-2.is (rw way.value-is (way.contains-else-first.ensures.value parts))
+    ])

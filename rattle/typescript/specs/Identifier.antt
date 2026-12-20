@@ -1,4 +1,6 @@
-from RattleGenerated.Prelude use List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌
+from RattleGenerated.Prelude use Bool, true, cond, ◌↔◌, List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌
+from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
+from Rattle.seedbed_typescript.specs.Ascii use start_char, part
 from native.List use get_elem?, get_or
 from Prim.Native.Nat use ◌*◌
 from std.Option use some
@@ -18,6 +20,11 @@ Search ranges c lo hi =
     lo ≤ hi × hi ≤ length ranges ×
     (Sorted ranges → (i : ℕ) (u : ℕ × ℕ) → get_elem? ranges i ≡ some u →
         u.0 ≤ c → c ≤ u.1 → lo ≤ i × i < hi)
+
+abbrev pub Allowed : ℕ → Bool → Bool → Type 0
+Allowed c first answer =
+    (c < 128 → answer ≡ cond first (start_char c) (part c)) ×
+    (128 ≤ c → ((answer ≡ true) ↔ InTable (cond first unicode-START unicode-PART) c))
 
 abbrev pub Lead : ℕ → ℕ → ℕ → ℕ → Type 0
 Lead b w min value =

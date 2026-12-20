@@ -89,7 +89,9 @@ fn escaped(s: &[u8], i: usize) -> (u32, usize)
 }
 
 #[total]
-pub(crate) fn allowed(c: u32, first: bool) -> bool {
+pub(crate) fn allowed(c: u32, first: bool) -> bool
+    ensures classified { identifier.Allowed c first result }
+{
     if c < 128 {
         let Ok(b) = u8::try_from(c) else { return false; };
         return if first { is_start(b) } else { is_part(b) };
