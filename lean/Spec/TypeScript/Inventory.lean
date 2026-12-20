@@ -15,6 +15,7 @@ inductive Rule where
   | legacy_integer | bigint | numeric_literal
   | line_continuation | legacy_escape | hex_escape | escape_sequence | string_character | string_literal
   | punctuator | optional_chain_punctuator | division_punctuator | type_open | type_close | type_prefix
+  | regexp_escape | regexp_class | regexp_body | regexp_flags | regexp_literal
   | file | statement | variable_statement | annotation | type | type_arguments
   | expression | assignment_expression | arrow_function | conditional_expression
   | shift | multiplicative | left_hand_side | primary_expression
@@ -83,6 +84,11 @@ def Rule.alts : Rule → List Entry
       ["greater", "greater_equal", "right_shift", "right_shift_assign", "unsigned_right_shift",
        "unsigned_right_shift_assign"]
   | .type_prefix => group 11 .both ["star", "star_assign", "question", "nullish"]
+  | .regexp_escape => group 12 .both ["character"]
+  | .regexp_class => group 12 .both ["brackets"]
+  | .regexp_body => group 12 .both ["sequence"]
+  | .regexp_flags => group 12 .both ["identifier_parts"]
+  | .regexp_literal => group 12 .both ["bare", "flagged"]
   | .file => group 18 .both ["elements"]
   | .statement =>
       group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]

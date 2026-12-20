@@ -1,6 +1,7 @@
 import Spec.TypeScript.Inventory
 import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Punctuator
+import Spec.TypeScript.Lexical.RegexpLiteral
 import Spec.TypeScript.Lexical.StringLiteral
 import Spec.TypeScript.Lexical.Trivia
 
@@ -12,6 +13,7 @@ private def punctuationBytes (label : String) : Source :=
 private def sampleLookahead : Rule → String → Source
   | .conflict_marker, _ => [32]
   | .type_open, label | .type_close, label | .type_prefix, label => (punctuationBytes label).drop 1
+  | .regexp_body, _ => [47]
   | _, _ => []
 
 structure LexicalBody where
@@ -228,6 +230,18 @@ private def punctuationCase {r : Rule} (read : Source → Nat → Option Nat) (s
   let label ← r.choices.find? fun a => a.val == punctuatorLabel whole
   return (label, stop)
 
+private def regexpCase {r : Rule} (label : Alternative r) (read : Source → Nat → RegexpStepResult)
+    (src : Source) (pos : Nat) : Option (Alternative r × Nat) := do
+  let .ok (some stop) := read src pos | none
+  if pos < stop then some (label, stop) else none
+
+private def regexpLiteralCase (src : Source) (pos : Nat) :
+    Option (Alternative .regexp_literal × Nat) := do
+  let .ok (some lit) := regexpLiteral src pos | none
+  let label : Alternative .regexp_literal :=
+    if lit.span.stop = lit.close + 1 then ⟨"bare", by decide⟩ else ⟨"flagged", by decide⟩
+  return (label, lit.span.stop)
+
 def lexicalBodies : List LexicalBody :=
   [⟨.source_character, characterCase, [(⟨"scalar", by decide⟩, [0xEF, 0xBB, 0xBF])],
       by decide +kernel⟩,
@@ -330,7 +344,18 @@ def lexicalBodies : List LexicalBody :=
      punctuationSamples .type_open, by decide +kernel⟩,
    ⟨.type_close, punctuationCase typeClose, punctuationSamples .type_close, by decide +kernel⟩,
    ⟨.type_prefix, punctuationCase (fun src pos => (typePrefix src pos).map Prod.snd),
-     punctuationSamples .type_prefix, by decide +kernel⟩]
+     punctuationSamples .type_prefix, by decide +kernel⟩,
+   ⟨.regexp_escape, regexpCase ⟨"character", by decide⟩ (fun src pos => regexpEscape src pos pos),
+     [(⟨"character", by decide⟩, Lexical.utf8_text "\\🍐")], by decide +kernel⟩,
+   ⟨.regexp_class, regexpCase ⟨"brackets", by decide⟩ (fun src pos => regexpClass src pos pos),
+     [(⟨"brackets", by decide⟩, Lexical.utf8_text "[\\]/]")], by decide +kernel⟩,
+   ⟨.regexp_body, regexpCase ⟨"sequence", by decide⟩ (fun src pos => (regexpBody src pos pos).map some),
+     [(⟨"sequence", by decide⟩, Lexical.utf8_text "a[/]\\/")], by decide +kernel⟩,
+   ⟨.regexp_flags, regexpCase ⟨"identifier_parts", by decide⟩ (fun src pos => (regexpFlags src pos).map some),
+     [(⟨"identifier_parts", by decide⟩, Lexical.utf8_text "g0π")], by decide +kernel⟩,
+   ⟨.regexp_literal, regexpLiteralCase,
+     [(⟨"bare", by decide⟩, Lexical.utf8_text "/=x/"),
+      (⟨"flagged", by decide⟩, Lexical.utf8_text "/[/]/gi")], by decide +kernel⟩]
 
 def lexicalAlternatives : List (Rule × String) :=
   lexicalBodies.flatMap fun b => b.samples.map fun p => (b.rule, p.1.val)

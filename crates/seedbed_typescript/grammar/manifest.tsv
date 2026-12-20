@@ -230,6 +230,12 @@ punctuator.strict_not_equal	ts,tsx	11	lexical	-
 punctuator.tilde	ts,tsx	11	lexical	-
 punctuator.unsigned_right_shift	ts,tsx	11	lexical	-
 punctuator.unsigned_right_shift_assign	ts,tsx	11	lexical	-
+regexp_body.sequence	ts,tsx	12	lexical	-
+regexp_class.brackets	ts,tsx	12	lexical	-
+regexp_escape.character	ts,tsx	12	lexical	-
+regexp_flags.identifier_parts	ts,tsx	12	lexical	-
+regexp_literal.bare	ts,tsx	12	lexical	-
+regexp_literal.flagged	ts,tsx	12	lexical	-
 shift.operand	ts,tsx	30	initial	multiplicative
 shift.right	ts,tsx	30	initial	many:normal.rightShift,many:cut:multiplicative
 single_line_comment.slashes	ts,tsx	7	lexical	-

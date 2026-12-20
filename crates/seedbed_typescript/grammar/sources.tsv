@@ -238,6 +238,12 @@ ts_type_prefix_star	scanner.ts#scan	ts,tsx	11	type_prefix.star
 ts_type_prefix_star_assign	scanner.ts#reScanAsteriskEqualsToken	ts,tsx	11	type_prefix.star_assign
 ts_type_prefix_question	scanner.ts#scan	ts,tsx	11	type_prefix.question
 ts_type_prefix_nullish	scanner.ts#reScanQuestionToken	ts,tsx	11	type_prefix.nullish
+ts_regexp_escape_character	scanner.ts#reScanSlashToken	ts,tsx	12	regexp_escape.character
+ts_regexp_class_brackets	scanner.ts#reScanSlashToken	ts,tsx	12	regexp_class.brackets
+ts_regexp_body_sequence	scanner.ts#reScanSlashToken	ts,tsx	12	regexp_body.sequence
+ts_regexp_flags_identifier_parts	scanner.ts#reScanSlashToken	ts,tsx	12	regexp_flags.identifier_parts
+ts_regexp_literal_bare	scanner.ts#reScanSlashToken	ts,tsx	12	regexp_literal.bare
+ts_regexp_literal_flagged	scanner.ts#reScanSlashToken	ts,tsx	12	regexp_literal.flagged
 tsx_jsx_identifier_plain	scanner.ts#scanJsxIdentifier	tsx	14	jsx_identifier.plain
 tsx_jsx_identifier_hyphenated	scanner.ts#scanJsxIdentifier	tsx	14	jsx_identifier.hyphenated
 ts_source_file	parser.ts#parseSourceFileWorker	ts,tsx	18	file.elements

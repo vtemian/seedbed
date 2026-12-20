@@ -145,7 +145,7 @@ The parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 278 alternatives across 62 rules, including the lexical rules and the duplicate
+tracks 284 alternatives across 67 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -219,6 +219,11 @@ escape after the closing slash starts a new token. `tools/typescript/probe_regex
 checks those boundaries, including TS1161 at the opening slash on a line break or EOF.
 `probe_regex_checks.mjs` compares the same token before and after the compiler enables
 pattern and flag diagnostics. These later errors do not change the token's extent.
+
+Lean's `regexpLiteral` skips comment openers and records the closing slash separately
+from the end of the flags. `regexpLiteral_longest` bounds every run of body steps
+and flag characters. `regexpLiteral_rebuild` proves that the opening slash, body,
+closing slash and flag ranges reconstruct the original bytes.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.
