@@ -39,6 +39,7 @@ pub enum NodeKind {
         annotation: Option<NodeId>,
     },
     NumericLiteral,
+    BigIntLiteral,
     RegularExpressionLiteral,
     ParenthesizedExpression {
         value: NodeId,

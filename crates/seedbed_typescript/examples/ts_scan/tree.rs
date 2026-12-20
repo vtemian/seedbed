@@ -265,6 +265,7 @@ fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
             ("Parameter", view.parameter(*name, *annotation)?)
         }
         NodeKind::NumericLiteral => ("NumericLiteral", view.number(node.span)?),
+        NodeKind::BigIntLiteral => ("BigIntLiteral", view.spelling(node.span)?),
         NodeKind::RegularExpressionLiteral => {
             ("RegularExpressionLiteral", view.spelling(node.span)?)
         }

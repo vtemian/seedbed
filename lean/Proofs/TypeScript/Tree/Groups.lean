@@ -7,7 +7,7 @@ namespace seedbed_typescript.tree.children
 open Spec.TypeScript Spec.TypeScript.Initial seedbed_typescript.parser
 
 def groups : NodeKind → List (List NodeId)
-  | .Identifier | .ThisKeyword | .NumberKeyword | .NumericLiteral | .RegularExpressionLiteral
+  | .Identifier | .ThisKeyword | .NumberKeyword | .NumericLiteral | .BigIntLiteral | .RegularExpressionLiteral
   | .SlashToken | .GreaterThanGreaterThanToken | .EqualsGreaterThanToken | .EndOfFileToken => []
   | .TypeParameter x | .ParenthesizedExpression x | .JsxExpression x
   | .VariableStatement x | .ExpressionStatement x => [ [x] ]

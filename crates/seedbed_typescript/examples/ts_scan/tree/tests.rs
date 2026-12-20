@@ -57,6 +57,22 @@ fn numeric_flags_follow_the_complete_literal() {
 }
 
 #[test]
+fn bigint_keeps_the_prefix_case_and_separators() {
+    let node = Node {
+        span: Span { start: 1, stop: 9 },
+        kind: NodeKind::BigIntLiteral,
+    };
+    let expected = concat!(
+        r#"{"kind":"BigIntLiteral","span":[1,9],"fields":["#,
+        r#"["spelling","\u0030\u0058\u0061\u0042\u005f\u0043\u0064\u006e"]]}"#,
+    );
+    assert_eq!(
+        node_json(b"=0XaB_Cdn;", &Arena::empty(), &node).unwrap(),
+        expected
+    );
+}
+
+#[test]
 fn numeric_replay_rejects_mismatched_spans_and_kinds() {
     let arena = Arena::empty();
     for (text, stop) in [("1.2", 1), ("1;", 2), ("1n", 2), ("1a", 1), ("x", 1)] {

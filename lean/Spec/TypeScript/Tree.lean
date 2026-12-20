@@ -16,6 +16,7 @@ inductive Shape (α : Type) where
   | typeParameter (name : α)
   | parameter (name : α) (annotation : Option α)
   | numericLiteral
+  | bigIntLiteral
   | regularExpressionLiteral
   | parenthesizedExpression (value : α)
   | slashToken
