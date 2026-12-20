@@ -48,7 +48,7 @@ def replyJson (src : Source) (parsed : Reply Node) (checked : Option Json := non
   | .fail (.syntaxError pos) => return errorJson "syntaxError" pos
   | .fail (.lexical d) =>
     match d.kind with
-    | .unterminatedComment | .unterminatedRegex | .unexpectedByte | .leadingZero =>
+    | .invalidUtf8 | .unterminatedComment | .unterminatedRegex | .unexpectedByte | .leadingZero =>
       return errorJson d.kind.name d.offset
     | .invalidPosition => throw (IO.userError "Invalid scanner position")
   | .fail _ => throw (IO.userError "Unexpected internal parser failure")

@@ -26,6 +26,9 @@ def check_imports(root: Path) -> list[str]:
     if not files:
         return ["No Lean modules found for Spec.TypeScript"]
 
+    shared = root / "Spec" / "Lexical" / "SourceCharacter.lean"
+    if shared.is_file():
+        files.append(shared)
     modules = {".".join(path.relative_to(root).with_suffix("").parts) for path in files}
     lib = Path(subprocess.check_output(["lean", "--print-libdir"], cwd=LEAN, text=True).strip())
     paths = "".join(f"{path.absolute()}\n" for path in files)
@@ -36,7 +39,8 @@ def check_imports(root: Path) -> list[str]:
             findings.extend(report["errors"] or [f"{path}: missing Lean import header"])
             continue
         names = {item["module"] for item in report["result"]["imports"]}
-        for name in sorted(names - modules):
+        allowed = set() if path == shared else modules
+        for name in sorted(names - allowed):
             if not is_builtin(name, root, lib):
                 findings.append(f"{path.relative_to(root)}: forbidden TypeScript spec import {name}")
     return findings

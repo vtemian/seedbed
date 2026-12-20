@@ -8,6 +8,8 @@ from check_imports import check_imports
 
 
 class ImportTests(unittest.TestCase):
+    shared = "Spec/Lexical/SourceCharacter.lean"
+
     def setUp(self) -> None:
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
 
@@ -18,12 +20,40 @@ class ImportTests(unittest.TestCase):
 
     def test_requires_specification(self) -> None:
         self.assertTrue(check_imports(self.root))
+        self.write(self.shared, "import Init")
+        self.assertTrue(check_imports(self.root))
 
     def test_accepts_specification_and_builtin_modules(self) -> None:
         self.write("Spec/TypeScript.lean", "import Spec.TypeScript.Lexical.Token")
         self.write("Spec/TypeScript/Lexical/Token.lean", "import Spec.TypeScript.Source\nimport Init\nimport Std")
         self.write("Spec/TypeScript/Source.lean", "def size := 1")
         self.assertEqual(check_imports(self.root), [])
+
+    def test_only_shared_character_spec_is_allowed_and_must_exist(self) -> None:
+        self.write("Spec/TypeScript/Source.lean", "import Spec.Lexical.SourceCharacter")
+        self.assertIn("Spec.Lexical.SourceCharacter", check_imports(self.root)[0])
+        self.write(self.shared, "import Init\nimport Std.Data.HashMap")
+        self.assertEqual(check_imports(self.root), [])
+        self.write("Spec/Lexical/Other.lean", "import Init")
+        self.write("Spec/TypeScript/Source.lean", "import Spec.Lexical.Other")
+        self.assertIn("Spec.Lexical.Other", check_imports(self.root)[0])
+
+    def test_shared_character_spec_is_checked_even_when_unused(self) -> None:
+        self.write("Spec/TypeScript/Source.lean", "import Init")
+        imports = [
+            "Spec.TypeScript.Source", "Spec.Lexical.SourceCharacter", "Spec.Lexical.Other",
+            "Proofs.TypeScript.Source", "SeedbedTypeScript.Funs", "SeedbedPython.Types", "Aeneas",
+        ]
+        self.write(self.shared, "\n".join(f"import {name}" for name in imports))
+        findings = check_imports(self.root)
+        self.assertEqual(len(findings), len(imports))
+        for name in imports:
+            self.assertTrue(any(self.shared in issue and issue.endswith(name) for issue in findings))
+        self.write(self.shared, "import ")
+        self.assertIn("SourceCharacter.lean", check_imports(self.root)[0])
+        self.write(self.shared, "import Std.Data.HashMap")
+        self.write("Std/Data/HashMap.lean", "import Aeneas")
+        self.assertIn("Std.Data.HashMap", check_imports(self.root)[0])
 
     def test_rejects_indirect_dependencies_and_missing_modules(self) -> None:
         self.write("Spec/TypeScript/File.lean", "import Spec.TypeScript.Source")
