@@ -95,6 +95,8 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
+The last full verified run below is at `9d8c3eb2`.
+
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
 | Fixtures and generated cases | 6,569 | 5,263 | 11,832/11,832 | 11,832/11,832 |
@@ -351,6 +353,9 @@ constraint as a nullable suffix.
 The 66 sign cases vary the token before a legacy octal number and
 the intervening whitespace or comments, including multibyte spaces.
 A local smoke build at `56393b61` gave 33 wrong offsets.
+The 92 grouped and receiver cases cover parenthesized types, `this`
+predicates, missing children and closing delimiters across type aliases,
+variable annotations, tuples and type arguments.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -464,6 +469,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Parenthesized and receiver types](specs/Types.antt) | A parenthesized type needs a type entry and a closing parenthesis before its wrapper. A `this` type emits one leaf. Only a same-line `is` consumes a child type and wraps the result as a predicate. A failed child or delimiter retains its state and diagnostic |
 | [Type expression](specs/Unions.antt) | Type entry and the expression body have one recursive derivation. After the depth check an expression requires either a callable or an ordinary union derivation. A conditional requires the enabled mode, no intervening line break and `extends`. The bound needs a recursive body with conditionals disabled. After the question mark and colon both branches require recursive entries with conditionals enabled. Every failure follows the same prefix up to the failed child or delimiter. Success appends a ConditionalType over the entire check and branches. Signature children, index types and inferred bounds still use weaker type contracts |
 | [Union and intersection lists](specs/Unions.antt) | A union is a bar-separated list of intersections. An intersection is an ampersand-separated list of guarded operands. Both can take a leading separator. Each subsequent separator commits an element and requires progress. Success takes a final element and wraps the whole list exactly when a separator was present. Failure needs a failed element or a stalled step after a separator |
 | [Union and intersection constituents](specs/Unions.antt) | After a separator the grammar requires negative function and constructor lookahead before an operand. An unparenthesized signature gives 1385 or 1386 after a union separator and 1387 or 1388 after an intersection separator, at the end of the preceding token. Other cases require an operand derivation |
@@ -655,6 +661,8 @@ Allowing another conditional at the top level of the bound broke six
 recursive proofs, covering a failed bound through the successful node.
 Omitting byte 128 from the backward scan broke the proof of the previous
 character position.
+Reversing the newline test before `this is` broke the plain receiver
+proof and both predicate outcomes.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with

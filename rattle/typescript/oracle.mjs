@@ -810,6 +810,14 @@ function generatedFixtures(test) {
         example('sign-' + i + '-' + j, frame.replace('$', gap + '01'), 1)
       }
     }
+    const typeGroups = ['this', 'this is T', 'this is A | B', '(this is T)', 'this is (X extends A ? B : C)',
+      '(T)', '(T | U)[]', '(() => T)', '(X & Y)[K]', '(T extends U ? A : B)', '(X)!', '((T))', '(this) is T',
+      'this\nis T', 'this is', 'this is (', '(A', '(A]', '((Y)[]', '(A | )', '(U T)', '(|)', '(1,2)']
+    for (const [i, body] of typeGroups.entries()) {
+      for (const [j, frame] of ['type T = $;', 'let x: $;', 'type T = [$];', 'type T = A<$>;'].entries()) {
+        example('grouped-type-' + i + '-' + j, frame.replace('$', body), Number(i >= 12))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

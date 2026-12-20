@@ -89,7 +89,7 @@ parse_index_type	composition	derivation=Types.TypeIndex	Child type semantics bey
 infer_bound	composition	derivation=Modules.InferBound	Nonconditional constraint body beyond dispatch
 parse_infer	composition	derivation=Modules.Infer	Nonconditional constraint body beyond dispatch
 parse_operand	composition	derivation=Modules.OperandParse	Incomplete base alternatives, child types in indices and constraints, and lookahead determinism
-parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Types.Tuple	Literal, template and JSDoc branches, parenthesized types and this predicates
+parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Types.Tuple,transition=Types.Grouping	Literal, template and JSDoc branches, nested type bodies
 parse_jsdoc_function	pending	-	JSDoc-style function signatures
 entity_head	terminal	transition=Modules.EntityHead	Caller selection of contextual name mode and missing-name diagnostic
 entity_right	terminal	transition=Modules.EntityRight	Significant scan and same-line lookahead

@@ -247,3 +247,37 @@ pub parser-types-parse_index_type-returns-clause-derivation :
 parser-types-parse_index_type-returns-clause-derivation known =
     rule.array-type {p = known.borrow-bump.new} {x = known.borrow-expect-2.new}
         (grind) (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_base-returns-in_err-parse_type-2-clause-transition :
+    needs.parser-types-parse_base-returns-in_err-parse_type-2-clause-transition-goal
+parser-types-parse_base-returns-in_err-parse_type-2-clause-transition known =
+    (λ _. rule.missing-inner {p = known.borrow-bump-in_21.new} (grind) (grind), grind)
+
+pub parser-types-parse_base-returns-in_err-expect-clause-transition :
+    needs.parser-types-parse_base-returns-in_err-expect-clause-transition-goal
+parser-types-parse_base-returns-in_err-expect-clause-transition known =
+    (λ _. rule.grouped {p = known.borrow-bump-in_21.new} {x = known.borrow-parse_type-in_21.new}
+        {y = known.borrow-expect.new} (grind) (grind) (grind) (grind), grind)
+
+pub parser-types-parse_base-returns-in_21-clause-transition :
+    needs.parser-types-parse_base-returns-in_21-clause-transition-goal
+parser-types-parse_base-returns-in_21-clause-transition known =
+    (λ _. rule.grouped {p = known.borrow-bump-in_21.new} {x = known.borrow-parse_type-in_21.new}
+        {y = known.borrow-expect.new} (grind) (grind) (grind) (grind), grind)
+
+pub parser-types-parse_base-returns-in_err-parse_type-3-clause-transition :
+    needs.parser-types-parse_base-returns-in_err-parse_type-3-clause-transition-goal
+parser-types-parse_base-returns-in_err-parse_type-3-clause-transition known =
+    (grind, λ _. rule.narrowed {p = known.borrow-emit-in_110.new} {q = known.borrow-eat.new}
+        {x = known.borrow-parse_type-then-eat.new} (grind) (grind) (grind) (grind) (grind))
+
+pub parser-types-parse_base-returns-then-eat-clause-transition :
+    needs.parser-types-parse_base-returns-then-eat-clause-transition-goal
+parser-types-parse_base-returns-then-eat-clause-transition known =
+    (grind, λ _. rule.narrowed {p = known.borrow-emit-in_110.new} {q = known.borrow-eat.new}
+        {x = known.borrow-parse_type-then-eat.new} (grind) (grind) (grind) (grind) (grind))
+
+pub parser-types-parse_base-returns-in_110-clause-transition :
+    needs.parser-types-parse_base-returns-in_110-clause-transition-goal
+parser-types-parse_base-returns-in_110-clause-transition known =
+    (grind, λ _. rule.receiver (grind) (grind))

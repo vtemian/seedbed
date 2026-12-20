@@ -645,6 +645,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { modules.NamedBase links.Options mark p.old p.new result }
     ensures grammar { links.ObjectType mark p.old p.new result }
     ensures nested { p.old.token.kind ≡ 23 → ty.Tuple mark p.old p.new result }
+    ensures transition { ty.Grouping mark p.old p.new result }
     ensures form {
         mark ≡ grammar.mark p.old → result ≡ Ok tt → expr.Builds ty.Base p.old p.new ×
           ty.Lead p.old.token.kind (forms.last p.new).kind
@@ -687,6 +688,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
             parse_type(p, true)?;
             p.expect(CLOSE_PAREN)?;
             p.finish(mark, PARENTHESIZED_TYPE);
+            return Ok(());
         }
         OPEN_BRACKET => return parse_tuple(p, mark),
         OPEN_BRACE => {
@@ -702,7 +704,9 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
             if !p.line && p.eat(IS_KW) {
                 parse_type(p, true)?;
                 p.finish(mark, TYPE_PREDICATE);
+                return Ok(());
             }
+            return Ok(());
         }
         ASSERTS_KW => {
             if peek_same_line(p) >= IDENTIFIER {

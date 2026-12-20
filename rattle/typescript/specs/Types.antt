@@ -278,3 +278,21 @@ pub data TypeIndex (m : Mark) (a : Parser) : Parser → Step → Type 0 where
     indexed : {p q x b : Parser} {r : Step} → a.token.kind ≡ 23 → Skip a p → Start p true →
         Entry p q (Ok tt) → Expect 24 q x r →
         b ≡ elim r [ | Ok _ ↦ close m 200 x | Err _ ↦ x ] → TypeIndex m a b r
+
+pub data Parenthesized (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    missing-inner : {p b : Parser} {e : Diagnostic} → Skip a p → Entry p b (Err e) →
+        Parenthesized m a b (Err e)
+    grouped : {p x y b : Parser} {r : Step} → Skip a p → Entry p x (Ok tt) →
+        Expect 22 x y r → b ≡ elim r [ | Ok _ ↦ close m 197 y | Err _ ↦ y ] → Parenthesized m a b r
+
+abbrev pub ThisPredicate : Parser → Type 0
+ThisPredicate p = p.line ≡ false × p.token.kind ≡ 142
+
+pub data ThisType (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    receiver : {b : Parser} → Emit 198 a b → ¬ (ThisPredicate b) → ThisType m a b (Ok tt)
+    narrowed : {p q x b : Parser} {r : Step} → Emit 198 a p → ThisPredicate p → Skip p q →
+        Entry q x r → b ≡ elim r [ | Ok _ ↦ close m 183 x | Err _ ↦ x ] → ThisType m a b r
+
+abbrev pub Grouping : Mark → Parser → Parser → Step → Type 0
+Grouping m a b r =
+    (a.token.kind ≡ 21 → Parenthesized m a b r) × (a.token.kind ≡ 110 → ThisType m a b r)
