@@ -1,8 +1,10 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from Rattle.seedbed_python.crate.given use
+    tree-impl-Tree-push_list-given, tree-impl-Tree-push_identifiers-given,
+    tree-impl-Tree-push_optional_list-given, tree-impl-Tree-push_cmp_operators-given,
     parser-significant_tokens-given,
     lexer-tokenize-given, lexer-ascii-ascii_block-given,
     check-scan_digits-given, check-check_int_digits-given, check-check_stream-given,
@@ -14,7 +16,41 @@ from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.ParserInput use filtered
 from Rattle.seedbed_python.specs use BlockPrefix
 from native.List use length, take
+from std.List use List, ◌++◌
 from std.Path use ◌≡◌
+
+abbrev Copied : {A : Type 0} → List A → List A → List A → ℕ → Type 0
+Copied old items new i =
+    i ≤ length items × (length new ≡ length old + i) × length new ≤ 4294967296 ×
+    (new ≡ old ++ take i items)
+
+abbrev pub tree-impl-Tree-push_list {𝓁} : tree-impl-Tree-push_list-given {𝓁, _}
+tree-impl-Tree-push_list = record {
+  loop-index = λ now.
+      Copied now.args.self.old.lists now.items.now now.self.old.lists now.index;
+  loop-index-measure = λ now. length now.items - now.index;
+}
+
+abbrev pub tree-impl-Tree-push_identifiers {𝓁} : tree-impl-Tree-push_identifiers-given {𝓁, _}
+tree-impl-Tree-push_identifiers = record {
+  loop-index = λ now.
+      Copied now.args.self.old.identifiers now.items.now now.self.old.identifiers now.index;
+  loop-index-measure = λ now. length now.items - now.index;
+}
+
+abbrev pub tree-impl-Tree-push_optional_list {𝓁} : tree-impl-Tree-push_optional_list-given {𝓁, _}
+tree-impl-Tree-push_optional_list = record {
+  loop-index = λ now.
+      Copied now.args.self.old.optional_lists now.items.now now.self.old.optional_lists now.index;
+  loop-index-measure = λ now. length now.items - now.index;
+}
+
+abbrev pub tree-impl-Tree-push_cmp_operators {𝓁} : tree-impl-Tree-push_cmp_operators-given {𝓁, _}
+tree-impl-Tree-push_cmp_operators = record {
+  loop-index = λ now.
+      Copied now.args.self.old.cmp_operators now.items.now now.self.old.cmp_operators now.index;
+  loop-index-measure = λ now. length now.items - now.index;
+}
 
 abbrev pub parser-significant_tokens {𝓁} : parser-significant_tokens-given {𝓁, _}
 parser-significant_tokens = record {

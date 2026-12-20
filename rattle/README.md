@@ -242,6 +242,15 @@ The file rule also proves that the token immediately before its returned
 position is EOF in the resulting parser state. A caller can supply a list
 with more than one EOF.
 
+All four list append operations on `Tree` are total. Their generated
+contracts cover node IDs, optional node IDs, identifier ranges and
+comparison operators. Each successful call preserves the old prefix,
+appends the supplied items in order and returns their start and count.
+If the resulting length exceeds the largest 32-bit unsigned integer,
+the call returns `TooLarge`. The proof accounts for writes before the
+error, including the item at index 4,294,967,295. Other fields of the
+tree remain unchanged in both cases.
+
 The other contracts cover the initial token capacity, widening a 32-bit
 node index, and the parser's recursion budget and memo table. Each call to
 `descend` consumes one unit or returns `TooDeep` at the current token's

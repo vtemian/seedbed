@@ -11,7 +11,31 @@ import gen_xid
 ROOT = Path(__file__).resolve().parent.parent / "rattle"
 
 
+def list_contract(tree: str, method: str, field: str) -> str:
+    start = tree.index(f"    pub fn push_{method}(")
+    body = tree.index(" {", start)
+    return f"""{tree[:start]}    #[total]
+{tree[start:body]}
+        ensures {{
+            let n = length self.old.{field} in
+            elim result [
+              | Ok span ↦ (span.start ≡ n) × (span.len ≡ length items.now) ×
+                  (n + length items.now < 4294967296) ×
+                  (self.new ≡ record self.old {{ {field} = self.old.{field} ++ items.now }})
+              | Err e ↦ (e ≡ types.TooLarge) × (4294967296 ≤ n + length items.now) ×
+                  (self.new ≡ record self.old {{
+                      {field} = self.old.{field} ++ take (4294967296 - n) items.now
+                  }})
+            ]
+        }}
+    {{{tree[body + 2:]}"""
+
+
 def tree_contracts(tree: str) -> str:
+    tree = list_contract(tree, "list", "lists")
+    tree = list_contract(tree, "identifiers", "identifiers")
+    tree = list_contract(tree, "optional_list", "optional_lists")
+    tree = list_contract(tree, "cmp_operators", "cmp_operators")
     push = "    pub fn push(&mut self, node: Node) -> Result<NodeId, ParseError>"
     before, after = tree.split(push + " {")
     return f"""{before}    #[total]
