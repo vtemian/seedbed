@@ -4395,17 +4395,63 @@ def name_role.generic_type (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.RightParen => ok false
   | token.TokenKind.LeftBrace => ok false
   | token.TokenKind.RightBrace => ok false
-  | token.TokenKind.Less => ok false
-  | token.TokenKind.Greater => ok false
+  | token.TokenKind.LeftBracket => ok false
+  | token.TokenKind.RightBracket => ok false
   | token.TokenKind.Comma => ok false
   | token.TokenKind.Colon => ok false
   | token.TokenKind.Semicolon => ok false
   | token.TokenKind.Dot => ok false
-  | token.TokenKind.Equal => ok false
-  | token.TokenKind.Arrow => ok false
-  | token.TokenKind.Slash => ok false
-  | token.TokenKind.RightShift => ok false
+  | token.TokenKind.Ellipsis => ok false
+  | token.TokenKind.Question => ok false
+  | token.TokenKind.QuestionDot => ok false
+  | token.TokenKind.At => ok false
+  | token.TokenKind.Backtick => ok false
+  | token.TokenKind.Hash => ok false
+  | token.TokenKind.Less => ok false
   | token.TokenKind.LessSlash => ok false
+  | token.TokenKind.Greater => ok false
+  | token.TokenKind.LessEqual => ok false
+  | token.TokenKind.GreaterEqual => ok false
+  | token.TokenKind.EqualEqual => ok false
+  | token.TokenKind.NotEqual => ok false
+  | token.TokenKind.StrictEqual => ok false
+  | token.TokenKind.StrictNotEqual => ok false
+  | token.TokenKind.Arrow => ok false
+  | token.TokenKind.Plus => ok false
+  | token.TokenKind.Minus => ok false
+  | token.TokenKind.Star => ok false
+  | token.TokenKind.Power => ok false
+  | token.TokenKind.Slash => ok false
+  | token.TokenKind.Percent => ok false
+  | token.TokenKind.Increment => ok false
+  | token.TokenKind.Decrement => ok false
+  | token.TokenKind.LeftShift => ok false
+  | token.TokenKind.RightShift => ok false
+  | token.TokenKind.UnsignedRightShift => ok false
+  | token.TokenKind.Ampersand => ok false
+  | token.TokenKind.Bar => ok false
+  | token.TokenKind.Caret => ok false
+  | token.TokenKind.Bang => ok false
+  | token.TokenKind.Tilde => ok false
+  | token.TokenKind.LogicalAnd => ok false
+  | token.TokenKind.LogicalOr => ok false
+  | token.TokenKind.Nullish => ok false
+  | token.TokenKind.Equal => ok false
+  | token.TokenKind.PlusAssign => ok false
+  | token.TokenKind.MinusAssign => ok false
+  | token.TokenKind.StarAssign => ok false
+  | token.TokenKind.PowerAssign => ok false
+  | token.TokenKind.SlashAssign => ok false
+  | token.TokenKind.PercentAssign => ok false
+  | token.TokenKind.LeftShiftAssign => ok false
+  | token.TokenKind.RightShiftAssign => ok false
+  | token.TokenKind.UnsignedRightShiftAssign => ok false
+  | token.TokenKind.AmpersandAssign => ok false
+  | token.TokenKind.BarAssign => ok false
+  | token.TokenKind.CaretAssign => ok false
+  | token.TokenKind.LogicalAndAssign => ok false
+  | token.TokenKind.LogicalOrAssign => ok false
+  | token.TokenKind.NullishAssign => ok false
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::name_role::property]:
@@ -4506,17 +4552,63 @@ def name_role.property (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.RightParen => ok false
   | token.TokenKind.LeftBrace => ok false
   | token.TokenKind.RightBrace => ok false
-  | token.TokenKind.Less => ok false
-  | token.TokenKind.Greater => ok false
+  | token.TokenKind.LeftBracket => ok false
+  | token.TokenKind.RightBracket => ok false
   | token.TokenKind.Comma => ok false
   | token.TokenKind.Colon => ok false
   | token.TokenKind.Semicolon => ok false
   | token.TokenKind.Dot => ok false
-  | token.TokenKind.Equal => ok false
-  | token.TokenKind.Arrow => ok false
-  | token.TokenKind.Slash => ok false
-  | token.TokenKind.RightShift => ok false
+  | token.TokenKind.Ellipsis => ok false
+  | token.TokenKind.Question => ok false
+  | token.TokenKind.QuestionDot => ok false
+  | token.TokenKind.At => ok false
+  | token.TokenKind.Backtick => ok false
+  | token.TokenKind.Hash => ok false
+  | token.TokenKind.Less => ok false
   | token.TokenKind.LessSlash => ok false
+  | token.TokenKind.Greater => ok false
+  | token.TokenKind.LessEqual => ok false
+  | token.TokenKind.GreaterEqual => ok false
+  | token.TokenKind.EqualEqual => ok false
+  | token.TokenKind.NotEqual => ok false
+  | token.TokenKind.StrictEqual => ok false
+  | token.TokenKind.StrictNotEqual => ok false
+  | token.TokenKind.Arrow => ok false
+  | token.TokenKind.Plus => ok false
+  | token.TokenKind.Minus => ok false
+  | token.TokenKind.Star => ok false
+  | token.TokenKind.Power => ok false
+  | token.TokenKind.Slash => ok false
+  | token.TokenKind.Percent => ok false
+  | token.TokenKind.Increment => ok false
+  | token.TokenKind.Decrement => ok false
+  | token.TokenKind.LeftShift => ok false
+  | token.TokenKind.RightShift => ok false
+  | token.TokenKind.UnsignedRightShift => ok false
+  | token.TokenKind.Ampersand => ok false
+  | token.TokenKind.Bar => ok false
+  | token.TokenKind.Caret => ok false
+  | token.TokenKind.Bang => ok false
+  | token.TokenKind.Tilde => ok false
+  | token.TokenKind.LogicalAnd => ok false
+  | token.TokenKind.LogicalOr => ok false
+  | token.TokenKind.Nullish => ok false
+  | token.TokenKind.Equal => ok false
+  | token.TokenKind.PlusAssign => ok false
+  | token.TokenKind.MinusAssign => ok false
+  | token.TokenKind.StarAssign => ok false
+  | token.TokenKind.PowerAssign => ok false
+  | token.TokenKind.SlashAssign => ok false
+  | token.TokenKind.PercentAssign => ok false
+  | token.TokenKind.LeftShiftAssign => ok false
+  | token.TokenKind.RightShiftAssign => ok false
+  | token.TokenKind.UnsignedRightShiftAssign => ok false
+  | token.TokenKind.AmpersandAssign => ok false
+  | token.TokenKind.BarAssign => ok false
+  | token.TokenKind.CaretAssign => ok false
+  | token.TokenKind.LogicalAndAssign => ok false
+  | token.TokenKind.LogicalOrAssign => ok false
+  | token.TokenKind.NullishAssign => ok false
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::name_role::ordinary]:
@@ -4617,17 +4709,63 @@ def name_role.ordinary (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.RightParen => ok false
   | token.TokenKind.LeftBrace => ok false
   | token.TokenKind.RightBrace => ok false
-  | token.TokenKind.Less => ok false
-  | token.TokenKind.Greater => ok false
+  | token.TokenKind.LeftBracket => ok false
+  | token.TokenKind.RightBracket => ok false
   | token.TokenKind.Comma => ok false
   | token.TokenKind.Colon => ok false
   | token.TokenKind.Semicolon => ok false
   | token.TokenKind.Dot => ok false
-  | token.TokenKind.Equal => ok false
-  | token.TokenKind.Arrow => ok false
-  | token.TokenKind.Slash => ok false
-  | token.TokenKind.RightShift => ok false
+  | token.TokenKind.Ellipsis => ok false
+  | token.TokenKind.Question => ok false
+  | token.TokenKind.QuestionDot => ok false
+  | token.TokenKind.At => ok false
+  | token.TokenKind.Backtick => ok false
+  | token.TokenKind.Hash => ok false
+  | token.TokenKind.Less => ok false
   | token.TokenKind.LessSlash => ok false
+  | token.TokenKind.Greater => ok false
+  | token.TokenKind.LessEqual => ok false
+  | token.TokenKind.GreaterEqual => ok false
+  | token.TokenKind.EqualEqual => ok false
+  | token.TokenKind.NotEqual => ok false
+  | token.TokenKind.StrictEqual => ok false
+  | token.TokenKind.StrictNotEqual => ok false
+  | token.TokenKind.Arrow => ok false
+  | token.TokenKind.Plus => ok false
+  | token.TokenKind.Minus => ok false
+  | token.TokenKind.Star => ok false
+  | token.TokenKind.Power => ok false
+  | token.TokenKind.Slash => ok false
+  | token.TokenKind.Percent => ok false
+  | token.TokenKind.Increment => ok false
+  | token.TokenKind.Decrement => ok false
+  | token.TokenKind.LeftShift => ok false
+  | token.TokenKind.RightShift => ok false
+  | token.TokenKind.UnsignedRightShift => ok false
+  | token.TokenKind.Ampersand => ok false
+  | token.TokenKind.Bar => ok false
+  | token.TokenKind.Caret => ok false
+  | token.TokenKind.Bang => ok false
+  | token.TokenKind.Tilde => ok false
+  | token.TokenKind.LogicalAnd => ok false
+  | token.TokenKind.LogicalOr => ok false
+  | token.TokenKind.Nullish => ok false
+  | token.TokenKind.Equal => ok false
+  | token.TokenKind.PlusAssign => ok false
+  | token.TokenKind.MinusAssign => ok false
+  | token.TokenKind.StarAssign => ok false
+  | token.TokenKind.PowerAssign => ok false
+  | token.TokenKind.SlashAssign => ok false
+  | token.TokenKind.PercentAssign => ok false
+  | token.TokenKind.LeftShiftAssign => ok false
+  | token.TokenKind.RightShiftAssign => ok false
+  | token.TokenKind.UnsignedRightShiftAssign => ok false
+  | token.TokenKind.AmpersandAssign => ok false
+  | token.TokenKind.BarAssign => ok false
+  | token.TokenKind.CaretAssign => ok false
+  | token.TokenKind.LogicalAndAssign => ok false
+  | token.TokenKind.LogicalOrAssign => ok false
+  | token.TokenKind.NullishAssign => ok false
   | token.TokenKind.Eof => ok false
 
 /-- [seedbed_typescript::name_role::{seedbed_typescript::name_role::NameRole}::accepts]:
@@ -4733,7 +4871,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]: loop 0:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 162:8-174:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 208:8-220:5
     Visibility: public -/
 @[rust_loop]
 def token.Token.preceding_line_break_loop
@@ -4759,7 +4897,7 @@ def token.Token.preceding_line_break_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 160:4-174:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 206:4-220:5
     Visibility: public -/
 @[reducible]
 def token.Token.preceding_line_break (self : token.Token) : Result Bool := do
@@ -7632,14 +7770,14 @@ def token.TokenKind.Insts.CoreCmpEq : core.cmp.Eq token.TokenKind := {
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 144:9-144:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 190:9-190:14
     Visibility: public -/
 def token.TokenFlags.Insts.CoreCloneClone.clone
   (self : token.TokenFlags) : Result token.TokenFlags := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 144:9-144:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 190:9-190:14 -/
 @[reducible]
 def token.TokenFlags.Insts.CoreCloneClone : core.clone.Clone token.TokenFlags
   := {
@@ -7647,7 +7785,7 @@ def token.TokenFlags.Insts.CoreCloneClone : core.clone.Clone token.TokenFlags
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::TokenFlags}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 144:16-144:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 190:16-190:20 -/
 @[reducible]
 def token.TokenFlags.Insts.CoreMarkerCopy : core.marker.Copy token.TokenFlags
   := {

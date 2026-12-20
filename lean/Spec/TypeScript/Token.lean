@@ -46,8 +46,17 @@ inductive TokenKind where
   | kwNamespace | kwNever | kwOut | kwReadonly | kwRequire | kwNumber | kwObject | kwSatisfies
   | kwSet | kwString | kwSymbol | kwType | kwUndefined | kwUnique | kwUnknown | kwUsing | kwFrom
   | kwGlobal | kwBigint | kwOverride | kwOf | kwDefer
-  | leftParen | rightParen | leftBrace | rightBrace | less | greater
-  | comma | colon | semicolon | dot | equal | arrow | slash | rightShift | lessSlash | eof
+  | leftParen | rightParen | leftBrace | rightBrace | leftBracket | rightBracket
+  | comma | colon | semicolon | dot | ellipsis | question | questionDot | at | backtick | hash
+  | less | lessSlash | greater | lessEqual | greaterEqual
+  | equalEqual | notEqual | strictEqual | strictNotEqual | arrow
+  | plus | minus | star | power | slash | percent | increment | decrement
+  | leftShift | rightShift | unsignedRightShift | ampersand | bar | caret | bang | tilde
+  | logicalAnd | logicalOr | nullish
+  | equal | plusAssign | minusAssign | starAssign | powerAssign | slashAssign | percentAssign
+  | leftShiftAssign | rightShiftAssign | unsignedRightShiftAssign
+  | ampersandAssign | barAssign | caretAssign | logicalAndAssign | logicalOrAssign | nullishAssign
+  | eof
   deriving DecidableEq, Repr
 
 structure TokenFlags where

@@ -51,7 +51,7 @@ structure tree.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::token::TokenKind]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 35:0-142:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 35:0-188:1
     Visibility: public -/
 @[discriminant isize]
 inductive token.TokenKind where
@@ -149,17 +149,63 @@ inductive token.TokenKind where
 | RightParen : token.TokenKind
 | LeftBrace : token.TokenKind
 | RightBrace : token.TokenKind
-| Less : token.TokenKind
-| Greater : token.TokenKind
+| LeftBracket : token.TokenKind
+| RightBracket : token.TokenKind
 | Comma : token.TokenKind
 | Colon : token.TokenKind
 | Semicolon : token.TokenKind
 | Dot : token.TokenKind
-| Equal : token.TokenKind
-| Arrow : token.TokenKind
-| Slash : token.TokenKind
-| RightShift : token.TokenKind
+| Ellipsis : token.TokenKind
+| Question : token.TokenKind
+| QuestionDot : token.TokenKind
+| At : token.TokenKind
+| Backtick : token.TokenKind
+| Hash : token.TokenKind
+| Less : token.TokenKind
 | LessSlash : token.TokenKind
+| Greater : token.TokenKind
+| LessEqual : token.TokenKind
+| GreaterEqual : token.TokenKind
+| EqualEqual : token.TokenKind
+| NotEqual : token.TokenKind
+| StrictEqual : token.TokenKind
+| StrictNotEqual : token.TokenKind
+| Arrow : token.TokenKind
+| Plus : token.TokenKind
+| Minus : token.TokenKind
+| Star : token.TokenKind
+| Power : token.TokenKind
+| Slash : token.TokenKind
+| Percent : token.TokenKind
+| Increment : token.TokenKind
+| Decrement : token.TokenKind
+| LeftShift : token.TokenKind
+| RightShift : token.TokenKind
+| UnsignedRightShift : token.TokenKind
+| Ampersand : token.TokenKind
+| Bar : token.TokenKind
+| Caret : token.TokenKind
+| Bang : token.TokenKind
+| Tilde : token.TokenKind
+| LogicalAnd : token.TokenKind
+| LogicalOr : token.TokenKind
+| Nullish : token.TokenKind
+| Equal : token.TokenKind
+| PlusAssign : token.TokenKind
+| MinusAssign : token.TokenKind
+| StarAssign : token.TokenKind
+| PowerAssign : token.TokenKind
+| SlashAssign : token.TokenKind
+| PercentAssign : token.TokenKind
+| LeftShiftAssign : token.TokenKind
+| RightShiftAssign : token.TokenKind
+| UnsignedRightShiftAssign : token.TokenKind
+| AmpersandAssign : token.TokenKind
+| BarAssign : token.TokenKind
+| CaretAssign : token.TokenKind
+| LogicalAndAssign : token.TokenKind
+| LogicalOrAssign : token.TokenKind
+| NullishAssign : token.TokenKind
 | Eof : token.TokenKind
 
 /-- [seedbed_typescript::tree::NodeKind]
@@ -236,7 +282,7 @@ structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
 
 /-- [seedbed_typescript::token::TokenFlags]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 145:0-148:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 191:0-194:1
     Visibility: public -/
 structure token.TokenFlags where
   fixed : Bool
@@ -271,7 +317,7 @@ structure token.Trivia where
   span : text.Span
 
 /-- [seedbed_typescript::token::Token]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 150:0-156:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 196:0-202:1
     Visibility: public -/
 structure token.Token where
   kind : token.TokenKind
