@@ -26,6 +26,9 @@ ROOTS = (
     ("Proofs.Parser.Factor", "end_offset_range"),
     ("Proofs.Parser.Entry", "memo_row_clone"),
     ("Proofs.Parser.Entry", "empty_tree"),
+    ("Proofs.Parser.LoopTryTotal", "parse-statements-eq_def"),
+    ("Proofs.Parser.LoopTryTotal", "repeat-statement-eq_def"),
+    ("SeedbedPython.FunsPart024", "repeat-statement-loop-eq_def"),
     ("SeedbedPython.FunsPart023", "empty-memo"),
     ("SeedbedPython.FunsPart023", "max_tokens-eq_1"),
     ("SeedbedPython.FunsPart023", "start_parser"),
@@ -100,11 +103,13 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 
 
 def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",),
-          reuse=False, owner=None, witnesses=()):
+          reuse=False, owner=None, witnesses=(), recursive=False):
     module = f"Rattle.seedbed_python.specs.{specs}"
     source = target / f"src/{file}.rt"
     indent = "    " if owner else ""
-    anchor = f"{indent}#[total]\n{indent}{signature}\n"
+    anchor = f"{indent}{signature}\n"
+    if not recursive:
+        anchor = f"{indent}#[total]\n" + anchor
     alias = specs.lower()
     start = f"ghost {{ use {module} as {alias} }};\n\n"
     text = source.read_text()
@@ -119,7 +124,8 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     elif "#[inline]\n" + anchor in text:
         anchor = "#[inline]\n" + anchor
     text = link.replace_once(text, anchor, anchor if start in text else start + anchor)
-    index = text.index("\n" + indent + "{\n", text.index(anchor))
+    marker = "    total_if {" if recursive else "{\n"
+    index = text.index("\n" + indent + marker, text.index(anchor))
     clause = f"\n{indent}    ensures model {{ {alias}.{model} {' '.join(args)} result }}"
     source.write_text(text[:index] + clause + text[index:])
     lib = target / "proofs/Lib.antt"
@@ -200,6 +206,48 @@ def actions(target):
           witnesses=("add_node-node.result", "add_node-node.ensures.model"))
 
 
+def statements(target):
+    source = target / "src/parser/statement.rt"
+    repeat = """fn repeat_statement(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError>"""
+    parse = """pub(super) fn parse_statements(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+) -> Step<Vec<NodeId>>"""
+    for name, signature, args, model, proof, branches, condition, value in [
+        ("repeat_statement", repeat, ("budget", "sequence"), "Repeat", "repeat_model",
+         ("-then-ends_statements", "-in_err-found"), "Stops state.old sequence.end budget", "sequence"),
+        ("parse_statements", parse, ("pos", "budget"), "Statements", "statements_model",
+         ("-in_err-budget", "-in_err-sequence", "-then-end-pos"), "Front state.old pos budget", "None"),
+    ]:
+        paths(target, "parser/statement", name, signature, "Stopped", model, proof, branches,
+              ("state.old", "state.new", *args), recursive=True)
+        text = source.read_text()
+        start = text.index(signature)
+        end = text.index("\n{\n", start)
+        contract = text[start:end]
+        stop = f"stopped.{condition}"
+        clause = f"    ensures early {{ {stop} → (result ≡ Ok {value}) × (state.new ≡ state.old) }}"
+        extra = link.replace_once(contract, "    ensures model", clause + "\n    ensures model")
+        extra = link.replace_once(extra, "¬ (specs.ValidMemo state.old) }",
+                                  f"¬ (specs.ValidMemo state.old) × ¬ ({stop}) }}")
+        source.write_text(text[:start] + extra + text[end:])
+    file = target / "proofs/Invariants.antt"
+    anchor = """parser-statement-repeat_statement = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;"""
+    stronger = anchor[:-1] + """ ×
+      (Stops now.args.state.old now.args.sequence.end now.args.budget →
+        (now.state.old ≡ now.args.state.old) × (now.sequence ≡ now.args.sequence));"""
+    file.write_text("from Rattle.seedbed_python.specs.Stopped use Stops\n" +
+                    link.replace_once(file.read_text(), anchor, stronger))
+
+
 def check_program(source, target):
     def tokens(text):
         return [token for token, *_ in port_runtime.tokens(text)]
@@ -225,7 +273,7 @@ def prepare(folder, result, target):
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
-               "Conditions", "Spans", "Arena", "Actions")
+               "Conditions", "Spans", "Arena", "Actions", "Stopped")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -254,6 +302,7 @@ def prepare(folder, result, target):
     initial = list(port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
     later = port_chunks.rows(draft / "SeedbedPython.FunsPart022.jsonl")
     native_guards.attach(target, types, rows, {"impl": initial, "later": later}, paths)
+    statements(target)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 

@@ -783,6 +783,13 @@ returned ID or error and the entire parser state. The proof of
 `finish` follows that result through `?`. A match has the new ID and
 the requested end position. An error keeps its original value.
 
+`linked/Stopped.antt` follows the first iteration of the recursive
+statement loop. On a dedent or end marker with at least 65 units of
+budget, `repeat_statement` returns the input sequence and leaves the
+entire parser unchanged. The caller `parse_statements` spends one unit
+on entry, so the same boundary gives `Ok(None)` from budget 66 onward.
+This proof does not cover the iterations that consume statements.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

@@ -219,3 +219,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("parser-action-finish-returns-in_err-node-clause-model-goal", proof)
         self.assertEqual(port_runtime.erase("parser/action", original).split(),
                          port_runtime.erase("parser/action", linked).split())
+
+    def test_statement_loop_preserves_both_inputs_at_a_boundary(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        frames = self.root / "proofs/Invariants.antt"
+        frames.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.statements(self.root)
+        linked = source.read_text()
+        for condition in ("Stops state.old sequence.end budget", "Front state.old pos budget"):
+            self.assertIn(f"ensures early {{ stopped.{condition}", linked)
+            self.assertIn(f"¬ (specs.ValidMemo state.old) × ¬ (stopped.{condition})", linked)
+        self.assertIn("(now.state.old ≡ now.args.state.old) × (now.sequence ≡ now.args.sequence)", frames.read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("= repeat_model known.args.state.old"), 3)
+        self.assertEqual(proof.count("= statements_model known.args.state.old"), 4)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())

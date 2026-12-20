@@ -21,13 +21,13 @@ from Rattle.seedbed_python.specs.Storage use Count, count
 from RattleGenerated.Prelude use Result, Ok, Err, Option, Some
 from std.Path use refl, ◌∙◌, ◌≡◌
 
-abbrev state_code : {A : Type 0} (a : Coded A) → Coded (A × model.Parser)
+abbrev pub state_code : {A : Type 0} (a : Coded A) → Coded (A × model.Parser)
 state_code {A} a = Prod-coded A ⦃cα = a⦄ model.Parser ⦃cβ = model.Parser-coded⦄
 
-abbrev update : {A B : Type 0} → (A → B) → (A × model.Parser) → (B × rt.parser-Parser)
+abbrev pub update : {A B : Type 0} → (A → B) → (A × model.Parser) → (B × rt.parser-Parser)
 update f pair = (f pair.0, project.parser-Parser pair.1)
 
-follow : {A B : Type 0} (a : Coded A) (b : Coded B)
+pub follow : {A B : Type 0} (a : Coded A) (b : Coded B)
     (op : Computation A ⦃cα = a⦄) (x : A) (k : A → Computation B ⦃cα = b⦄) (y : B) →
     op ≡ returned ⦃cα = a⦄ x → k x ≡ returned ⦃cα = b⦄ y →
     bind ⦃cα = a⦄ ⦃cβ = b⦄ op k ≡ returned ⦃cα = b⦄ y
