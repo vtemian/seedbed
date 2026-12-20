@@ -1,0 +1,59 @@
+from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
+from Rattle.seedbed_python.types use
+    token-Token as Token, token-TokenKind as TokenKind,
+    Comment, NonLogicalNewline, ByteOrderMark, EndOfFile
+from RattleGenerated.Prelude use
+    Bool, List, Option, Some, None, true, false, cond, length, refl, ℕ, ◌+◌, ◌-◌, ◌≡◌
+from native.List use get_elem?, take
+from std.List use [], ◌∷◌, ◌++◌, append-nil, filter_map, filter_map-append, filter_map-cons-some, filter_map-cons-none
+from std.Path use ap, ◌∙◌
+from std.Logic use ◌↔◌
+
+abbrev pub significant : TokenKind → Bool
+significant Comment = false
+significant NonLogicalNewline = false
+significant ByteOrderMark = false
+significant _ = true
+
+abbrev pub select : Token → Option Token
+select t = cond (significant t.kind) (Some t) None
+
+abbrev pub filtered : List Token → List Token
+filtered xs = filter_map select xs
+
+abbrev pub Ends : List Token → Type 0
+Ends xs = elim (get_elem? xs (length xs - 1)) [
+  | Some t ↦ t.kind ≡ EndOfFile
+  | None ↦ ⊥
+]
+
+abbrev pub Significant : TokenKind → Type 0
+Significant k = ¬ (k ≡ Comment) × ¬ (k ≡ NonLogicalNewline) × ¬ (k ≡ ByteOrderMark)
+
+pub significant_iff : (k : TokenKind) → (significant k ≡ true) ↔ Significant k
+significant_iff Comment = grind
+significant_iff NonLogicalNewline = grind
+significant_iff ByteOrderMark = grind
+significant_iff _ = grind
+
+pub start : filtered [] ≡ []
+unfolding filter_map
+start = refl
+
+pub kept : (xs : List Token) (i : ℕ) (t : Token) → get_elem? xs i ≡ Some t →
+    significant t.kind ≡ true → filtered (take (i + 1) xs) ≡ filtered (take i xs) ++ [ t ]
+kept xs i t found keep =
+    let front = take i xs in
+    ap filtered (take_next xs i found) ∙ filter_map-append select front [ t ] ∙
+      ap (λ rest. filtered front ++ rest)
+        (filter_map-cons-some select t [] {b = t} (ap (λ (b : Bool). cond b (Some t) None) keep) ∙
+          ap (λ rest. t ∷ rest) start)
+
+pub skipped : (xs : List Token) (i : ℕ) (t : Token) → get_elem? xs i ≡ Some t →
+    significant t.kind ≡ false → filtered (take (i + 1) xs) ≡ filtered (take i xs)
+skipped xs i t found skip =
+    let front = take i xs in
+    ap filtered (take_next xs i found) ∙ filter_map-append select front [ t ] ∙
+      ap (λ rest. filtered front ++ rest)
+        (filter_map-cons-none select t [] (ap (λ (b : Bool). cond b (Some t) None) skip) ∙ start) ∙
+      append-nil (filtered front)

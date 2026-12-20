@@ -1,6 +1,7 @@
 pub mod IntDigits
 pub mod Lines
 pub mod Memo
+pub mod ParserInput
 pub mod SourceText
 pub mod Statements
 pub mod Utf8

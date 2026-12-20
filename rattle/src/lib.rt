@@ -8,6 +8,8 @@ mod text;
 mod token;
 mod tree;
 
+pub(crate) use std::cmp::{Eq, PartialEq};
+
 pub use check::{check, parse_checked};
 pub use error::{LexError, ParseError};
 pub use lexer::tokenize;

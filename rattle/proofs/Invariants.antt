@@ -3,6 +3,7 @@ mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Prim.Native.Nat use ◌-◌, ◌<◌, ◌≤◌
 from Rattle.seedbed_python.crate.given use
+    parser-significant_tokens-given,
     lexer-tokenize-given, lexer-ascii-ascii_block-given,
     check-scan_digits-given, check-check_int_digits-given, check-check_stream-given,
     lexer-cursor-scan_blanks-given, lexer-cursor-scan_comment-given,
@@ -10,8 +11,17 @@ from Rattle.seedbed_python.crate.given use
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 from Rattle.seedbed_python.specs.SourceText use Valid
+from Rattle.seedbed_python.specs.ParserInput use filtered
 from Rattle.seedbed_python.specs use BlockPrefix
-from native.List use length
+from native.List use length, take
+from std.Path use ◌≡◌
+
+abbrev pub parser-significant_tokens {𝓁} : parser-significant_tokens-given {𝓁, _}
+parser-significant_tokens = record {
+  loop-index = λ now. now.index ≤ length now.tokens.now × length now.kept ≤ now.index ×
+      (now.kept ≡ filtered (take now.index now.tokens.now));
+  loop-index-measure = λ now. length now.tokens - now.index;
+}
 
 abbrev pub check-scan_digits {𝓁} : check-scan_digits-given {𝓁, _}
 check-scan_digits = record {

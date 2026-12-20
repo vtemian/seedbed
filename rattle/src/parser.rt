@@ -17,6 +17,7 @@ mod string;
 mod target;
 mod type_param;
 
+use crate::PartialEq;
 use crate::error::ParseError;
 use crate::text::TextRange;
 use crate::token::{Token, TokenKind};
@@ -26,6 +27,7 @@ use dispatch::Rule;
 ghost { from native.List use get_elem? };
 ghost { use Rattle.seedbed_python.specs.Memo as memo };
 ghost { from Rattle.seedbed_python.specs.Memo use Located };
+ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 
 const MAX_DEPTH: usize = 800;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -297,18 +299,28 @@ fn from_star_parameters(step: Step<StarEtc>) -> Step<RuleValue> {
     }
 }
 
-pub(crate) fn is_significant(kind: TokenKind) -> bool {
-    kind != TokenKind::Comment
-        && kind != TokenKind::NonLogicalNewline
-        && kind != TokenKind::ByteOrderMark
+#[total]
+pub(crate) fn is_significant(kind: TokenKind) -> bool
+    ensures { result ≡ input.significant kind }
+{
+    PartialEq::ne(&kind, &TokenKind::Comment)
+        && PartialEq::ne(&kind, &TokenKind::NonLogicalNewline)
+        && PartialEq::ne(&kind, &TokenKind::ByteOrderMark)
 }
 
-fn ends_with_end_of_file(tokens: &[Token]) -> bool {
+#[total]
+fn ends_with_end_of_file(tokens: &[Token]) -> bool
+    ensures { (result ≡ true) ↔ input.Ends tokens.now }
+{
     let count = tokens.len();
-    count > 0 && tokens[count - 1].kind == TokenKind::EndOfFile
+    count > 0 && PartialEq::eq(&tokens[count - 1].kind, &TokenKind::EndOfFile)
 }
 
-fn significant_tokens(tokens: &[Token]) -> Vec<Token> {
+#[total]
+fn significant_tokens(tokens: &[Token]) -> Vec<Token>
+    ensures { result ≡ input.filtered tokens.now }
+    ensures size { length result ≤ length tokens.now }
+{
     let mut kept = Vec::with_capacity(tokens.len());
     let mut index = 0;
     while index < tokens.len() {
@@ -868,6 +880,7 @@ mod tests {
     use crate::error::ParseError;
     use crate::lexer::tokenize;
     use crate::text::TextRange;
+    use crate::token::{Token, TokenKind};
     use crate::tree::{
         BoolOperator, CmpOperator, CmpOperatorList, Expr, ExprContext, Literal, LiteralKind, Mod,
         NodeId, NodeKind, NodeList, Operator, Stmt, Tree, UnaryOperator,
@@ -2035,6 +2048,31 @@ mod tests {
             Err(ParseError::TooDeep { .. }) => "too deep",
             Err(ParseError::TooLarge) => "too large",
         }
+    }
+
+    #[test]
+    fn filtering_preserves_tokens_in_order_and_checks_the_last_kept_kind() {
+        let tokens = [
+            Token { kind: TokenKind::ByteOrderMark, range: TextRange { start: 0, end: 3 } },
+            Token { kind: TokenKind::Name, range: TextRange { start: 3, end: 5 } },
+            Token { kind: TokenKind::Comment, range: TextRange { start: 6, end: 9 } },
+            Token { kind: TokenKind::Newline, range: TextRange { start: 9, end: 11 } },
+            Token { kind: TokenKind::EndOfFile, range: TextRange { start: 11, end: 11 } },
+            Token { kind: TokenKind::NonLogicalNewline, range: TextRange { start: 11, end: 12 } },
+        ];
+        let Ok(state) = start_parser(&tokens) else {
+            panic!("expected a final significant EOF");
+        };
+        assert_eq!(state.tokens.len(), 3);
+        assert!(state.tokens[0].kind == TokenKind::Name);
+        assert_eq!(state.tokens[0].range.start, 3);
+        assert_eq!(state.tokens[0].range.end, 5);
+        assert!(state.tokens[1].kind == TokenKind::Newline);
+        assert!(state.tokens[2].kind == TokenKind::EndOfFile);
+        assert!(matches!(
+            start_parser(&tokens[..3]),
+            Err(ParseError::InvalidSyntax { offset: 0 })
+        ));
     }
 
     #[test]
