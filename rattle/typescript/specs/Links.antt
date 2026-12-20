@@ -34,6 +34,8 @@ pub data Goal : Type 0 where
     namespace-body : Mark → ℕ → Parser → Parser → Step → Goal
     class : Mark → Bool → Bool → Parser → Parser → Step → Goal
     decorated-class : Parser → Parser → Step → Goal
+    binding-variable : Bool → Parser → Parser → Step → Goal
+    variables : Bool → Parser → Parser → Step → Goal
     initialize : Parser → Parser → Step → Goal
     property-name : Parser → Parser → Step → Goal
     field : Mark → ℕ → ℕ → Bool → Parser → Parser → Step → Goal
@@ -123,6 +125,8 @@ Local (export-statement m a b r) = modules.Export m a b r
 Local (namespace-body m k a b r) = forms.Module m k a b r
 Local (class m expr exported a b r) = classes.Class m expr exported a b r
 Local (decorated-class a b r) = methods.Decorated a b r
+Local (binding-variable allow a b r) = decl.Variable allow a b r
+Local (variables loop a b r) = decl.Variables loop a b r
 Local (initialize a b r) = sigs.Initializer a b r
 Local (property-name a b r) = sigs.PropertyName a b r
 Local (field m k start opt a b r) = methods.ClassField m k start opt a b r
@@ -352,6 +356,30 @@ SelectionCalls (forms.statement-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _ _)
     both (one (clause g c k a p)) (one (statement p b (Ok tt)))
 SelectionCalls (forms.clause-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _) = one (clause g c k a p)
 SelectionCalls (forms.case-close {g} {m} {a} {p} _ _ _ _) = one (cases g a p)
+
+abbrev pub VariableCalls : {allow : Bool} {a b : Parser} {r : Step} → decl.Variable allow a b r → Calls
+VariableCalls (decl.private-name _ _) = empty
+VariableCalls (decl.name-error _ _) = empty
+VariableCalls (decl.annotation-error _ _) = empty
+VariableCalls (decl.initializer-error {q} {x} {b} {e} _ _ _) = one (initialize x b (Err e))
+VariableCalls (decl.declared {q} {x} {y} _ _ _ _) = one (initialize x y (Ok tt))
+
+abbrev pub VariableSteps : {loop : Bool} {a p : Parser} → decl.Prefix loop a p → Calls
+VariableSteps (decl.begin _ _ _) = empty
+VariableSteps {loop} (decl.append {p} {x} pre _ _ _) =
+    both (VariableSteps pre) (one (binding-variable (cond loop false true) p x (Ok tt)))
+
+abbrev pub ListVariables : {loop : Bool} {a b : Parser} {r : Step} → decl.Variables loop a b r → Calls
+ListVariables (decl.missing-using _ _ _ _) = empty
+ListVariables (decl.empty _ _ _) = empty
+ListVariables (decl.stopped pre _ _ _) = VariableSteps pre
+ListVariables {loop} (decl.last {p} {x} pre _ _ _) =
+    both (VariableSteps pre) (one (binding-variable (cond loop false true) p x (Ok tt)))
+ListVariables (decl.invalid pre _ _ _ _) = VariableSteps pre
+ListVariables {loop} (decl.item-error {p} {b} {e} pre _) =
+    both (VariableSteps pre) (one (binding-variable (cond loop false true) p b (Err e)))
+ListVariables {loop} (decl.stalled {p} {x} pre _ _ _ _) =
+    both (VariableSteps pre) (one (binding-variable (cond loop false true) p x (Ok tt)))
 
 abbrev pub InitCalls : {a b : Parser} {r : Step} → sigs.Initializer a b r → Calls
 InitCalls {a} {b} {r} d = guarded a.token.kind 64 (λ h. one (operand (d.1 h).0 b r))
@@ -763,8 +791,8 @@ DispatchCalls (decl-type _ _ d) = TypeDeclarationCalls d
 DispatchCalls (decl-enum _ _ d) = EnumCalls d
 DispatchCalls {a} (decl-module {p} {x} {b} {f} {r} _ _) = one (namespace-body (mark a) p.token.kind x b r)
 DispatchCalls (missing-module _ _ _ _ _ _) = empty
-DispatchCalls (bad-list _ _ _) = empty
-DispatchCalls (decl-list _ _ _ _ _) = empty
+DispatchCalls (bad-list {p} {b} {f} {e} _ _ _) = one (variables false p b (Err e))
+DispatchCalls (decl-list {p} {x} _ _ _ _ _) = one (variables false p x (Ok tt))
 DispatchCalls (missing-declaration _ _ _) = empty
 
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
@@ -781,6 +809,8 @@ Needs (export-statement _ _ _ _) d g = Need (ExportCalls d) g
 Needs (namespace-body _ _ _ _ _) d g = Need (ModuleCalls d) g
 Needs (class _ _ _ _ _ _) d g = Need (ClassCalls d) g
 Needs (decorated-class _ _ _) d g = Need (DecoratedCalls d) g
+Needs (binding-variable _ _ _ _) d g = Need (VariableCalls d) g
+Needs (variables _ _ _ _) d g = Need (ListVariables d) g
 Needs (initialize a b r) d g = Need (InitCalls {a = a} {b = b} {r = r} d) g
 Needs (property-name _ _ _) d g = Need (NameCalls d) g
 Needs (field _ _ _ _ _ _ _) d g = Need (FieldCalls d) g
@@ -1406,3 +1436,21 @@ checked-cases d calls = node d (supply (CasesCalls d) calls)
 pub checked-clause : {g c : Mark} {k : ℕ} {a b : Parser} →
     (d : forms.Derive (forms.clause g c k) a b (Ok tt)) → Satisfied (ClauseCalls d) → Run (clause g c k a b)
 checked-clause d calls = node d (supply (ClauseCalls d) calls)
+
+pub checked-variable : {allow : Bool} {a b : Parser} {r : Step} →
+    (d : decl.Variable allow a b r) → Satisfied (VariableCalls d) → Run (binding-variable allow a b r)
+checked-variable d calls = node d (supply (VariableCalls d) calls)
+
+abbrev pub VariablePrefix : Bool → Parser → Parser → Type 0
+VariablePrefix loop a b = (d : decl.Prefix loop a b) × Satisfied (VariableSteps d)
+
+pub checked-variables : {loop : Bool} {a b : Parser} {r : Step} →
+    (d : decl.Variables loop a b r) → Satisfied (ListVariables d) → Run (variables loop a b r)
+checked-variables d calls = node d (supply (ListVariables d) calls)
+
+pub invalid-variable : {loop : Bool} {a b : Parser} {e : Diagnostic} →
+    VariablePrefix loop a b → ¬ (decl.Start b) → ¬ (decl.End b) →
+    ((83 ≤ b.token.kind × b.token.kind ≤ 118) → e ≡ issue b.token 1389) →
+    (¬ (83 ≤ b.token.kind × b.token.kind ≤ 118) → e ≡ issue b.token 1134) →
+    Run (variables loop a b (Err e))
+invalid-variable d start end reserved other = checked-variables (decl.invalid d.0 start end reserved other) d.1

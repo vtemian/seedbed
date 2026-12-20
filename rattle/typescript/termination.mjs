@@ -39,7 +39,6 @@ const output = [
   'use Rattle.seedbed_typescript.specs.Types as ty',
   'use Rattle.seedbed_typescript.specs.Unions as joins',
   'use Rattle.seedbed_typescript.specs.Signatures as sigs',
-  'use Rattle.seedbed_typescript.specs.Declarations as decl',
   'from Rattle.seedbed_typescript.specs.Grammar use Frame, mark, TemplatePrefix',
   'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark',
   'use Rattle.seedbed_typescript.crate.given as given',
@@ -90,7 +89,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
         const rule = i === 0 ? 'cases now.block' : 'clause now.block now.clause now.kind'
         invariant += ' × links.Run (links.' + rule + ' now.args.p.old now.p.old)'
       }
-      if (fn === 'parse_variables') invariant += ' × decl.Prefix now.args.in_for now.args.p.old now.p.old'
+      if (fn === 'parse_variables') invariant += ' × links.VariablePrefix now.args.in_for now.args.p.old now.p.old'
       if (fn === 'parse_binding') invariant += ' × sigs.Binding sigs.items now.args.p.old now.p.old (Ok tt)'
       if (fn === 'scan_modifiers') invariant += ' × sigs.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen (sigs.flags now.asynchronous now.exported now.defaulted now.decorated)'
       if (fn === 'parse_parameters') invariant += ' × sigs.Prefix now.args.bracket now.args.conditional now.args.p.old now.p.old'
