@@ -1,5 +1,6 @@
 import Spec.TypeScript.Inventory
 import Spec.TypeScript.Lexical.NumericLiteral
+import Spec.TypeScript.Lexical.StringLiteral
 import Spec.TypeScript.Lexical.Trivia
 
 namespace Spec.TypeScript
@@ -52,18 +53,21 @@ private def spaceCase (src : Source) (pos : Nat) :
     if stop = pos + 1 then ⟨"ascii", by decide⟩ else ⟨"unicode", by decide⟩
   return (label, stop)
 
-private def patternsFor {α : Type} (r : Rule) (rows : List (String × α)) (bytes : α → Source)
-    (h : r.alts = group 7 .both (rows.map Prod.fst)) : List (Alternative r × Source) :=
+private def patternsFor {α : Type} (r : Rule) (owner : Nat) (rows : List (String × α))
+    (bytes : α → Source) (h : r.alts = group owner .both (rows.map Prod.fst)) :
+    List (Alternative r × Source) :=
   rows.attach.map fun p =>
     (⟨p.val.1, by
       simp only [h, group, List.map_map]
       exact List.mem_map.mpr ⟨p.val, p.property, rfl⟩⟩, bytes p.val.2)
 
-private def singles := patternsFor .line_terminator lineTerminatorCodes Lexical.utf8 rfl
+private def singles := patternsFor .line_terminator 7 lineTerminatorCodes Lexical.utf8 rfl
 
-private def sequences := patternsFor .line_terminator_sequence lineTerminators id rfl
+private def sequences := patternsFor .line_terminator_sequence 7 lineTerminators id rfl
 
-private def markers := patternsFor .conflict_marker
+private def continuations := patternsFor .line_continuation 10 lineTerminators (92 :: ·) rfl
+
+private def markers := patternsFor .conflict_marker 7
   [("start", 60), ("base", 124), ("separator", 61), ("end", 62)] (List.replicate 7) rfl
 
 private def patternCase {r : Rule} (patterns : List (Alternative r × Source))
@@ -165,6 +169,48 @@ private def numberCase {r : Rule} (read : Source → Nat → NumericResult) (src
   let label ← r.choices.find? fun a => a.val == kind
   return (label, n.stop)
 
+private def legacyEscapeCase (src : Source) (pos : Nat) :
+    Option (Alternative .legacy_escape × Nat) := do
+  let e ← legacyEscape src pos
+  let label : Alternative .legacy_escape := match e.kind with
+    | .octal => ⟨"octal", by decide⟩
+    | .nonOctalDecimal => ⟨"non_octal_decimal", by decide⟩
+  return (label, e.next)
+
+private def hexEscapeCase (src : Source) (pos : Nat) : Option (Alternative .hex_escape × Nat) := do
+  let .ok (some u) := hexEscape src pos | none
+  return (⟨"two_digits", by decide⟩, u.next)
+
+private def escapeSequenceCase (src : Source) (pos : Nat) :
+    Option (Alternative .escape_sequence × Nat) := do
+  let .ok (some u) := escapeSequence src pos | none
+  let label : Alternative .escape_sequence ← match u.kind with
+    | .raw => none
+    | .simple => some ⟨"simple", by decide⟩
+    | .identity => some ⟨"identity", by decide⟩
+    | .hex => some ⟨"hex", by decide⟩
+    | .fixed => some ⟨"fixed", by decide⟩
+    | .braced => some ⟨"braced", by decide⟩
+    | .continuation => some ⟨"continuation", by decide⟩
+  return (label, u.next)
+
+private def stringCharacterCase (src : Source) (pos : Nat) :
+    Option (Alternative .string_character × Nat) := do
+  let .ok (some u) := stringCharacter src pos .double | none
+  let label : Alternative .string_character := match u.kind with
+    | .raw => ⟨"raw", by decide⟩
+    | .continuation => ⟨"continuation", by decide⟩
+    | _ => ⟨"escaped", by decide⟩
+  return (label, u.next)
+
+private def stringLiteralCase (src : Source) (pos : Nat) :
+    Option (Alternative .string_literal × Nat) := do
+  let .ok (some s) := stringLiteral src pos | none
+  let label : Alternative .string_literal := match s.quote with
+    | .single => ⟨"single", by decide⟩
+    | .double => ⟨"double", by decide⟩
+  return (label, s.span.stop)
+
 def lexicalBodies : List LexicalBody :=
   [⟨.source_character, characterCase, [(⟨"scalar", by decide⟩, [0xEF, 0xBB, 0xBF])],
       by decide +kernel⟩,
@@ -236,7 +282,27 @@ def lexicalBodies : List LexicalBody :=
       (⟨"binary", by decide⟩, Lexical.utf8_text "0b10"),
       (⟨"octal", by decide⟩, Lexical.utf8_text "0o7"),
       (⟨"hex", by decide⟩, Lexical.utf8_text "0Xff"),
-      (⟨"bigint", by decide⟩, Lexical.utf8_text "0x10n")], by decide +kernel⟩]
+      (⟨"bigint", by decide⟩, Lexical.utf8_text "0x10n")], by decide +kernel⟩,
+   ⟨.line_continuation, patternCase continuations lineContinuation, continuations, by decide +kernel⟩,
+   ⟨.legacy_escape, legacyEscapeCase,
+     [(⟨"octal", by decide⟩, Lexical.utf8_text "\\377"),
+      (⟨"non_octal_decimal", by decide⟩, Lexical.utf8_text "\\8")], by decide +kernel⟩,
+   ⟨.hex_escape, hexEscapeCase, [(⟨"two_digits", by decide⟩, Lexical.utf8_text "\\xFF")],
+      by decide +kernel⟩,
+   ⟨.escape_sequence, escapeSequenceCase,
+     [(⟨"simple", by decide⟩, Lexical.utf8_text "\\0"),
+      (⟨"identity", by decide⟩, Lexical.utf8_text "\\q"),
+      (⟨"hex", by decide⟩, Lexical.utf8_text "\\x61"),
+      (⟨"fixed", by decide⟩, Lexical.utf8_text "\\uD800"),
+      (⟨"braced", by decide⟩, Lexical.utf8_text "\\u{1F350}"),
+      (⟨"continuation", by decide⟩, [92, 13, 10])], by decide +kernel⟩,
+   ⟨.string_character, stringCharacterCase,
+     [(⟨"raw", by decide⟩, [0]),
+      (⟨"escaped", by decide⟩, [92, 34]),
+      (⟨"continuation", by decide⟩, 92 :: Lexical.utf8 0x2028)], by decide +kernel⟩,
+   ⟨.string_literal, stringLiteralCase,
+     [(⟨"single", by decide⟩, Lexical.utf8_text "'a\\'b'"),
+      (⟨"double", by decide⟩, Lexical.utf8_text "\"\\uDFFF\"")], by decide +kernel⟩]
 
 def lexicalAlternatives : List (Rule × String) :=
   lexicalBodies.flatMap fun b => b.samples.map fun p => (b.rule, p.1.val)

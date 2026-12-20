@@ -144,7 +144,7 @@ The parser inventory tracks 36 alternatives across 21 rules. Lean defines 33 in
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 33.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 184 alternatives across 50 rules, including the lexical rules and the duplicate
+tracks 203 alternatives across 56 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -349,6 +349,11 @@ TS1353 and TS1352 respectively at byte zero. The probes check both answers.
 accepts isolated surrogate escapes such as `\uD800` and keeps the UTF-16 code unit.
 Raw LS and PS remain in the value. A backslash followed by a line terminator
 sequence contributes no units. A raw CR or LF ends an unterminated string.
+
+Lean defines 19 alternatives across six ordinary string rules. The two
+`legacy_escape` alternatives identify the exact extent of an invalid escape.
+`escapeSequence` reports TS1487 for octal and TS1488 for a leading 8 or 9,
+both at the backslash. The escape `\0` is legal when no decimal digit follows.
 
 `make ts-strings` compares Lean's `stringLiteral` with the compiler in both dialects.
 Each successful read checks the byte range, delimiter, fixed and braced Unicode flags,

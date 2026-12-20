@@ -65,6 +65,8 @@ abbrev Value : Rule → Type
   | .identifier_name | .private_identifier | .jsx_identifier | .keyword | .contextual_word => Empty
   | .digits | .decimal_integer | .fraction | .exponent | .binary_integer | .octal_integer
   | .hex_integer | .legacy_integer | .bigint | .numeric_literal => Empty
+  | .line_continuation | .legacy_escape | .hex_escape | .escape_sequence
+  | .string_character | .string_literal => Empty
   | .type | .annotation | .type_parameter | .type_assertion
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative

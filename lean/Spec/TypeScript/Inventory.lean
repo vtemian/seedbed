@@ -11,6 +11,7 @@ inductive Rule where
   | identifier_name | private_identifier | jsx_identifier | keyword | contextual_word
   | digits | decimal_integer | fraction | exponent | binary_integer | octal_integer | hex_integer
   | legacy_integer | bigint | numeric_literal
+  | line_continuation | legacy_escape | hex_escape | escape_sequence | string_character | string_literal
   | file | statement | variable_statement | annotation | type | type_arguments
   | expression | assignment_expression | arrow_function | conditional_expression
   | shift | multiplicative | left_hand_side | primary_expression
@@ -58,6 +59,12 @@ def Rule.alts : Rule → List Entry
   | .legacy_integer => group 9 .both ["octal", "decimal"]
   | .bigint => group 9 .both ["decimal", "binary", "octal", "hex"]
   | .numeric_literal => group 9 .both ["decimal", "leading_dot", "binary", "octal", "hex", "bigint"]
+  | .line_continuation => group 10 .both (lineTerminators.map Prod.fst)
+  | .legacy_escape => group 10 .both ["octal", "non_octal_decimal"]
+  | .hex_escape => group 10 .both ["two_digits"]
+  | .escape_sequence => group 10 .both ["simple", "identity", "hex", "fixed", "braced", "continuation"]
+  | .string_character => group 10 .both ["raw", "escaped", "continuation"]
+  | .string_literal => group 10 .both ["single", "double"]
   | .file => group 18 .both ["elements"]
   | .statement =>
       group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]
