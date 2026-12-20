@@ -1,6 +1,9 @@
-from RattleGenerated.Prelude use ℕ, Bool, eqb, ◌↔◌, Result, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, List, length, ◌+◌, Bool, eqb, ◌↔◌, Result, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue, Skip, Take, Ident, IdentifierName, Reject, Emit, mark, close, Frame, Root, enter, last
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Tokens use line
+from Rattle.seedbed_typescript.specs.Identifier use Suffix as FlagSuffix
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Names as names
 from Rattle.seedbed_typescript.specs.Operators use precedence
@@ -50,10 +53,34 @@ Delimiters t k = (t ≡ 23 × k ≡ 210) ⊎ (t ≡ 19 × k ≡ 211)
 abbrev pub Tag : Parser → Type 0
 Tag p = (p.token.kind ≡ 15) ⊎ (p.token.kind ≡ 16)
 
-abbrev pub Rescan : Parser → Type 0
-Rescan a =
-    let k = a.token.kind in
-    (k ≡ 44) ⊎ (k ≡ 69) ⊎ (k ≡ 30 × a.tsx ≡ true)
+abbrev pub RegexMove : ℕ → Bool → Bool → Bool → Bool → Type 0
+RegexMove byte inside escaped next escape =
+    (escaped ≡ true → next ≡ inside × escape ≡ false) ×
+    (escaped ≡ false → ¬ (byte ≡ 47 × inside ≡ false) × escape ≡ eqb byte 92 ×
+        next ≡ cond (eqb byte 91) true (cond (eqb byte 93) false inside))
+
+pub data Pattern (s : List ℕ) (start : ℕ) : ℕ → Bool → Bool → Type 0 where
+    slash : start < length s → Pattern s start (start + 1) false false
+    byte : {i : ℕ} {inside escaped next escape : Bool} → Pattern s start i inside escaped →
+        i < length s → line s i ≡ 0 → RegexMove (get_or s i 0) inside escaped next escape →
+        Pattern s start (i + 1) next escape
+
+pub data Regex (a : Parser) : Parser → Step → Type 0 where
+    outside : {b : Parser} {e : Diagnostic} → length a.source.now ≤ a.token.start → Reject 1161 a b e →
+        Regex a b (Err e)
+    unterminated : {i : ℕ} {inside escaped : Bool} {b : Parser} {e : Diagnostic} →
+        Pattern a.source.now a.token.start i inside escaped →
+        (length a.source.now ≤ i) ⊎ ¬ (line a.source.now i ≡ 0) → Reject 1161 a b e → Regex a b (Err e)
+    closed : {i stop : ℕ} {b : Parser} → Pattern a.source.now a.token.start i false false →
+        i < length a.source.now → get_or a.source.now i 0 ≡ 47 → FlagSuffix a.source.now (i + 1) false stop →
+        Emit 14 (record a { token = record { kind = 14; start = a.token.start; end = stop; code = 0; offset = 0 } }) b →
+        Regex a b (Ok tt)
+
+abbrev pub Slash : Parser → Type 0
+Slash a = (a.token.kind ≡ 44) ⊎ (a.token.kind ≡ 69)
+
+abbrev pub JsxStart : Parser → Type 0
+JsxStart a = a.token.kind ≡ 30 × a.tsx ≡ true
 
 abbrev pub ObjectStart : ℕ → Type 0
 ObjectStart k = names.LiteralProperty k ⊎ (k ≡ 23) ⊎ (k ≡ 42) ⊎ (k ≡ 26) ⊎ (k ≡ 25)
@@ -61,7 +88,7 @@ ObjectStart k = names.LiteralProperty k ⊎ (k ≡ 23) ⊎ (k ≡ 42) ⊎ (k ≡
 abbrev pub ExpressionStart : Parser → Type 0
 ExpressionStart p =
     let k = p.token.kind in
-    Leaf k ⊎ Bindable k ⊎ Tag p ⊎ Rescan p ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
+    Leaf k ⊎ Bindable k ⊎ Tag p ⊎ Slash p ⊎ JsxStart p ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
     (k ≡ 86) ⊎ (k ≡ 100) ⊎ (k ≡ 105) ⊎ (k ≡ 108) ⊎ (k ≡ 30) ⊎
     (k ≡ 46) ⊎ (k ≡ 47) ⊎ (k ≡ 54) ⊎ (k ≡ 55) ⊎ (k ≡ 60) ⊎
     (k ≡ 91) ⊎ (k ≡ 114) ⊎ (k ≡ 116) ⊎
@@ -148,7 +175,8 @@ pub data Primary (a : Parser) : Parser → Step → Type 0 where
         Body (enter a) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →
         (r ≡ Ok tt → Root (mark a) 232 b) → Primary a b r
     template : {b : Parser} {r : Step} → Tag a → Body a b r → Primary a b r
-    rescan : {b : Parser} {r : Step} → Rescan a → Body a b r → Primary a b r
+    regex : {b : Parser} {r : Step} → Slash a → Regex a b r → Primary a b r
+    jsx : {b : Parser} {r : Step} → JsxStart a → Body a b r → Primary a b r
     reserved : {b : Parser} {e : Diagnostic} →
         (a.token.kind ≡ 127 × a.generator ≡ true) ⊎ (a.token.kind ≡ 135 × a.in_async ≡ true) →
         Reject 1109 a b e → Primary a b (Err e)

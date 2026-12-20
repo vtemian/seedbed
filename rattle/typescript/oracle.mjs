@@ -980,6 +980,20 @@ function generatedFixtures(test, recovery = false) {
     for (const [i, text] of afterRegex.entries()) {
       example('regex-flags-' + i, 'const r = /ab/g' + text + ';', 1)
     }
+    const regexPatterns = ['a', '=', 'a\\/b', '[a/b]', '[\\]/]x', '[[a]', 'a\\\\', '(?:a|b)+', '(',
+      '\\p{Script=Greek}', '𐐷', '\u0085', '[a-z]{2}', '[]', 'a*?']
+    const regexFlags = ['', 'g', 'gguv9_$', 'x', 'Δ𝒜', '́', '\u200c\u200d', 'g42', '.test(s)', ' + v']
+    for (const [i, body] of regexPatterns.entries()) {
+      for (const [j, end] of regexFlags.entries()) {
+        example('regex-' + i + '-' + j, 'const r = /' + body + '/' + end + ';', 0)
+      }
+    }
+    const regexErrors = ['a', '=a', '[x/y', 'a\\', 'x\\/', '[\\]', '[a/b/', 'a\\\\']
+    for (const [i, body] of regexErrors.entries()) {
+      for (const [j, tail] of ['', '\n/;', '\r/;', '\r\n/g;', '\u2028/;', '\u2029/g;'].entries()) {
+        example('regex-stop-' + i + '-' + j, 'const r = /' + body + tail, 1)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

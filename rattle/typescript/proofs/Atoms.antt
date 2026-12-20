@@ -117,7 +117,7 @@ parser-expression-parse_primary-returns-in_86-clause-derivation known =
 pub parser-expression-parse_primary-returns-in_44-clause-derivation :
     needs.parser-expression-parse_primary-returns-in_44-clause-derivation-goal
 parser-expression-parse_primary-returns-in_44-clause-derivation known =
-    (rule.rescan (grind) (grind with_elements), tt)
+    (rule.regex (grind) (grind), tt)
 
 pub parser-expression-parse_primary-returns-in_15-clause-derivation :
     needs.parser-expression-parse_primary-returns-in_15-clause-derivation-goal
@@ -127,7 +127,7 @@ parser-expression-parse_primary-returns-in_15-clause-derivation known =
 pub parser-expression-parse_primary-returns-then-tsx-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-tsx-clause-derivation-goal
 parser-expression-parse_primary-returns-then-tsx-clause-derivation known =
-    (rule.rescan (grind) (grind with_elements), tt)
+    (rule.jsx (grind) (grind with_elements), tt)
 
 pub parser-expression-parse_primary-returns-then-in_async-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-in_async-clause-derivation-goal
@@ -539,3 +539,30 @@ parser-context-parse_template-returns-in_err-progress-clause-derivation known =
     links.checked-template (gram.template-stalled {x = known.borrow-template_value.new} pre.0 value.0
         (known.borrow-rescan_template.new, known.borrow-template_token-2.new, grind, grind, grind, grind, grind) (grind) (grind))
         (pre.1, value.1)
+
+pub parser-context-parse_regex-loop-i-init :
+    needs.parser-context-parse_regex-loop-i-init-goal
+parser-context-parse_regex-loop-i-init known =
+    (grind, rw known.i.is (rule.slash (grind)))
+
+pub parser-context-parse_regex-loop-i-preserved :
+    needs.parser-context-parse_regex-loop-i-preserved-goal
+parser-context-parse_regex-loop-i-preserved known =
+    (grind, rw known.i-2.is
+        (rule.byte known.loop-i.invariant.1 (grind) (grind) (grind with_elements)))
+
+pub parser-context-parse_regex-returns-then-start-len-clause-derivation :
+    needs.parser-context-parse_regex-returns-then-start-len-clause-derivation-goal
+parser-context-parse_regex-returns-then-start-len-clause-derivation known =
+    rule.outside (grind) (grind)
+
+pub parser-context-parse_regex-returns-then-not-set-clause-derivation :
+    needs.parser-context-parse_regex-returns-then-not-set-clause-derivation-goal
+parser-context-parse_regex-returns-then-not-set-clause-derivation known =
+    rule.closed {i = known.loop-i.i} {stop = known.suffix-i.result}
+        (grind) (grind) (grind with_elements) (grind) (grind)
+
+pub parser-context-parse_regex-returns-clause-derivation :
+    needs.parser-context-parse_regex-returns-clause-derivation-goal
+parser-context-parse_regex-returns-clause-derivation known =
+    rule.unterminated known.loop-i.invariant.1 (grind) (grind)

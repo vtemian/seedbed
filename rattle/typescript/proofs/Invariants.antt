@@ -22,6 +22,7 @@ from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-gi
 from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given, parser-types-type_parameter_head-given
 from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
+from Rattle.seedbed_typescript.specs.Atoms use Pattern
 from Rattle.seedbed_typescript.specs.Identifier use Search, Decoding, SuffixPrefix
 from Rattle.seedbed_typescript.specs.Quoted use HexRun, Fixed, Prefix as QuotedPrefix
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
@@ -213,7 +214,7 @@ lexer-conflict = record {
 
 abbrev pub parser-context-parse_regex {𝓁} : parser-context-parse_regex-given {𝓁, _}
 parser-context-parse_regex = record {
-  loop-i = λ now. now.i ≤ length now.s.now;
+  loop-i = λ now. now.i ≤ length now.s.now × Pattern now.s.now now.start now.i now.set now.escaped;
   loop-i-measure = λ now. length now.s - now.i;
 }
 

@@ -3,7 +3,7 @@ identifier_name	terminal	transition=Grammar.IdentifierName	Significant scan and 
 context_identifier	terminal	grammar=Prediction.ContextIdentifier	Significant scan and incoming async and generator flags
 file	composition	run=File.File	Statement bodies outside the covered dispatch cases
 attribute_string	composition	derivation=Jsx.AttributeString	Incoming quote token and trivia must agree with the source
-parse_regex	pending	-	Regular expression rescanning, classes, escapes and flags
+parse_regex	composition	derivation=Atoms.Regex	Source consistency of the opening slash and recovery after earlier syntax errors
 template_value	composition	derivation=Links.Substitution	Completeness of child sequence derivations
 parse_template	composition	derivation=Links.ExpressionTemplate	Completeness of child expressions and the opening token scan
 jsx_ident	pending	-	JSX names and hyphenated suffixes
@@ -48,7 +48,7 @@ grouped	composition	derivation=Links.Group	Caller selection of the delimiter, ne
 items	composition	derivation=Links.Items	Computed property names, method parameters and expression rescans
 parse_property	composition	derivation=Links.Property	Computed names, method parameters, return types and control statements
 decorated_expression	composition	derivation=Links.Decorated	Decorator expressions and ordering of competing diagnostics
-parse_primary	dispatch	derivation=Links.Primary	Class decorators, function parameters, regex and JSX bodies, contextual dispatch differences
+parse_primary	dispatch	derivation=Links.Primary	Class decorators, function parameters, JSX bodies, contextual dispatch differences
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Declaration and import bodies and nested operand links
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, labeled child links, declaration bodies, class decorators and rescans
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	Assignment children and links through control and declaration bodies

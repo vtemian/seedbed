@@ -8,6 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Jsx as jsx };
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
+ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 
 #[total]
@@ -63,6 +64,8 @@ fn attribute_string(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_regex(p: &mut Parser) -> Step
+    requires { atoms.Slash p.old }
+    ensures derivation { atoms.Regex p.old p.new result }
     ensures form {
         result ≡ Ok tt → forms.Root (grammar.mark p.old) 14 p.new ×
           length p.old.nodes < length p.new.nodes
