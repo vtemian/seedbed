@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from collections.abc import Iterator
@@ -60,17 +61,60 @@ def expected(src: bytes, pos: int) -> str:
     return f"{value}:{width}\t{value}:{pos + width}\t{status}"
 
 
-def compare(name: str, command: list[str], cwd: Path, cases: list[tuple[bytes, int]]) -> None:
+def run(name: str, command: list[str], cwd: Path, requests: list[str]) -> list[str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    data = "".join(" ".join(map(str, (pos, *src))) + "\n" for src, pos in cases)
+    data = "\n".join(requests) + "\n"
     output = subprocess.check_output(command, cwd=cwd, input=data, text=True, env=env, timeout=60)
     rows = output.splitlines()
-    if len(rows) != len(cases) or not output.endswith("\n"):
-        raise ValueError(f"{name} returned {len(rows)} rows, expected {len(cases)} newline-terminated rows")
+    if len(rows) != len(requests) or not output.endswith("\n"):
+        raise ValueError(f"{name} returned {len(rows)} rows, expected {len(requests)} newline-terminated rows")
+    return rows
+
+
+def compare(name: str, command: list[str], cwd: Path, cases: list[tuple[bytes, int]]) -> None:
+    rows = run(name, command, cwd, [" ".join(map(str, (pos, *src))) for src, pos in cases])
     for (src, pos), row in zip(cases, rows, strict=True):
         want = expected(src, pos)
         if row != want:
             raise ValueError(f"{name} at byte {pos} of {src!r} returned {row!r}, expected {want!r}")
+
+
+def malformed_files() -> Iterator[tuple[str, bytes, int]]:
+    deep = b"(" * 100 + b"x" + b")" * 100 + b";"
+    contexts = [
+        (b"", b""), (b"x;//", b"\n"), ("/*🍐\x00".encode(), b"*/\xff"),
+        (b"/x", b"/;"), (b") ", b""), (deep, b""),
+    ]
+    for bad in [
+        b"\x80", b"\xff", b"\xc2", b"\xe2\x82", b"\xf0\x90\x80", b"\xe2A\x80",
+        b"\xc0\x80", b"\xe0\x80\x80", b"\xf0\x80\x80\x80", b"\xed\xa0\x80", b"\xf4\x90\x80\x80",
+    ]:
+        for prefix, suffix in contexts:
+            src = prefix + bad + suffix
+            try:
+                src.decode("utf-8")
+            except UnicodeDecodeError as error:
+                for mode in ("ts", "tsx"):
+                    yield mode, src, error.start
+            else:
+                raise ValueError(f"Expected invalid UTF-8 in {src!r}")
+
+
+def compare_files(driver: Path) -> None:
+    files = list(malformed_files())
+    lean = ["lake", "env", "lean", "--run", "../tools/typescript/TreeProbe.lean"]
+    for rule, options in [("run_file", []), ("run_checks", ["--checks", "--depth", "0"])]:
+        for name, command, cwd, fields in [
+            ("Lean", lean + options, ROOT / "lean", []),
+            ("Rust", [str(driver), "rule"], ROOT, [rule, 0]),
+        ]:
+            requests = [" ".join(map(str, (mode, *fields, *src))) for mode, src, _ in files]
+            rows = run(name, command, cwd, requests)
+            for (mode, src, offset), row in zip(files, rows, strict=True):
+                want = {"error": "invalidUtf8", "offset": offset}
+                if json.loads(row) != want:
+                    raise ValueError(f"{name} {rule} {mode} on {src!r} returned {row!r}, expected {want}")
+    print(f"{len(files)} malformed files agree between Lean, Rust and Python before parsing and checks")
 
 
 if __name__ == "__main__":
@@ -80,3 +124,4 @@ if __name__ == "__main__":
     driver = ROOT / "target/debug/examples" / ("ts_scan.exe" if os.name == "nt" else "ts_scan")
     compare("Rust", [str(driver), "utf8"], ROOT, cases)
     print(f"{len(cases)} UTF-8 probes agree between Lean, Rust and Python")
+    compare_files(driver)

@@ -148,6 +148,9 @@ The token trace exposes only its live prefix. Rewinding never revives discarded 
 
 `parse(src, mode)` returns a tree through EOF or a parser error. `parse_checked(src, mode)`
 adds the source-local checks on reachable nodes and preserves the exact tree on success.
+Both validate the entire source as UTF-8 once before parsing. The first malformed sequence
+is a lexical error at its leading byte, even after invalid syntax or inside a comment.
+The low-level scanner and individual grammar rules work on byte ranges without this pass.
 `CheckedError::Parse` preserves parser failures, including resource limits.
 `CheckedError::Check` carries a later violation. The first check compares JSX attribute
 spellings within each tag and reports the smallest byte offset across the file.
@@ -175,6 +178,7 @@ The compiler's `sys.ts#readFile` can replace malformed UTF-8 during decoding. Le
 it at the first malformed sequence. In-memory sources preserve the initial BOM for byte offsets.
 `make ts-utf8` feeds decimal bytes directly to Lean and Rust and uses Python's strict decoder to check
 the first scalar, its byte width, the next offset and the first error in the whole suffix.
+It also tests malformed files in both modes through the raw and checked parsers.
 
 Keep rule and alternative IDs, dialects and batch owners in `Spec.TypeScript.Inventory`.
 The `ts` dialect includes declaration files, `.mts` and `.cts`. The `tsx` dialect enables JSX.

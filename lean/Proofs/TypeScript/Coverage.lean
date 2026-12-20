@@ -7,6 +7,7 @@ import Proofs.TypeScript.Parser.Annotation
 import Proofs.TypeScript.Parser.ArrowHead
 import Proofs.TypeScript.Parser.CallHead
 import Proofs.TypeScript.Parser.Cut
+import Proofs.TypeScript.Parser.Encoding
 import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.File
 import Proofs.TypeScript.Parser.Look
@@ -404,6 +405,14 @@ theorem coverage.trace_rebuilds_source : ∀ (src : Slice U8) (mode : token.Mode
     (_ : U32.max < Usize.max) (t : tree.Tree) (_ : parser.file.parse src mode = ok (.Ok t)),
     Spec.TypeScript.rebuild (specSource src) (t.log.tokens.map specToken) = specSource src :=
   @parser.file.trace_rebuilds_source
+
+theorem coverage.malformed_utf8 : ∀ (src : Slice U8) (mode : token.Mode) (pos : Nat),
+    Spec.TypeScript.Utf8Prefix (specSource src) 0 pos →
+    Spec.TypeScript.sourceCharacter (specSource src) pos = .error ⟨.invalidUtf8, pos⟩ →
+    ∃ p : Usize, p.val = pos ∧
+      parser.file.parse src mode = ok (.Err (.Lexical (.InvalidUtf8 p))) ∧
+      checked.parse_checked src mode = ok (.Err (.Parse (.Lexical (.InvalidUtf8 p)))) :=
+  @parser.file.malformed_utf8
 
 theorem coverage.parse_total : ∀ (src : Slice U8) (mode : token.Mode) (_ : U32.max < Usize.max),
     ∃ r, parser.file.parse src mode = ok r ∧ parser.file.ParsePost src mode r :=
