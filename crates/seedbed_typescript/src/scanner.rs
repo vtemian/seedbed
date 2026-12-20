@@ -1,7 +1,9 @@
 pub(crate) mod conflict;
+pub(crate) mod identifier;
 mod run;
 pub(crate) mod space;
 pub(crate) mod trivia;
+mod unicode;
 pub(crate) mod utf8;
 
 use self::run::{Run, digit, name_start, scan_run};

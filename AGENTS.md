@@ -39,7 +39,7 @@ make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library
 make ts-tools   # install the TypeScript compiler used by the comparison tools
 make ts-oracle  # exercise the compiler's parser and later diagnostic stages
 make ts-grammar # check specification imports, compiler sources, inventory and pending alternatives
-make ts-generate # regenerate the TypeScript manifest, implementations and theorem list from Lean
+make ts-generate # regenerate the TypeScript grammar lists and Unicode lookup tables from Lean
 make ts-line     # compare line endings across Lean, Rust and TypeScript
 make ts-utf8     # compare raw byte reads and suffix validation against strict UTF-8 decoding
 make ts-unicode  # compare identifier starts and continuations over all Unicode code points
@@ -220,6 +220,9 @@ the committed Lean lists and need no copy of the upstream file.
 `ID_Continue`, which already includes `_`, ZWNJ and ZWJ. Lean proves the ASCII branches
 give the same answers as these definitions. `make ts-unicode` checks both classes
 against the compiler's ordinary ESNext identifier predicates at every code point.
+Run `make ts-generate` to rewrite `crates/seedbed_typescript/src/scanner/unicode.rs`
+from Lean. The Rust lookup selects one slice of at most 100 ranges before searching
+it. This keeps the translated array length proofs within Lean's recursion limit.
 
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
