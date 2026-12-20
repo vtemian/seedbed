@@ -106,6 +106,8 @@ def obligations : List Obligation :=
     `seedbed_typescript.coverage.scan_leading⟩,
    ⟨none, `seedbed_typescript.scanner.scan_correct, `Proofs.TypeScript.Lexical.Scan,
     `seedbed_typescript.coverage.scan_correct⟩,
+   ⟨none, `seedbed_typescript.scanner.scan_line_break_iff, `Proofs.TypeScript.Lexical.ScanBreak,
+    `seedbed_typescript.coverage.scan_line_break_iff⟩,
    ⟨none, `seedbed_typescript.tree.Arena.arena_empty_spec, `Proofs.TypeScript.Parser.Arena,
     `seedbed_typescript.coverage.arena_empty⟩,
    ⟨none, `seedbed_typescript.tree.Arena.arena_push_spec, `Proofs.TypeScript.Parser.Arena,

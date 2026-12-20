@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Check.Preservation
 import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
+import Proofs.TypeScript.Lexical.ScanBreak
 import Proofs.TypeScript.Lexical.ScanSpace
 import Proofs.TypeScript.Lexical.ScanTerminator
 import Proofs.TypeScript.Lexical.Validate
@@ -82,6 +83,14 @@ theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token
     scanner.scan src pos goal mode ⦃ r =>
       specScan r = Spec.TypeScript.Initial.scan (specSource src) pos.val (specGoal goal) (specMode mode) ⦄ :=
   @scanner.scan_correct
+
+open Spec.TypeScript in
+theorem coverage.scan_line_break_iff :
+    ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
+    scanner.scan src pos goal mode ⦃ r => ∀ t, r = .Ok t →
+      t.preceding_line_break ⦃ flag => flag = true ↔ ∃ i n, pos.val ≤ i ∧ n ≤ t.span.start.val ∧
+        lineTerminatorSequence (specSource src) i = some n ⦄ ⦄ :=
+  @scanner.scan_line_break_iff
 
 theorem coverage.arena_empty : tree.Arena.empty ⦃ a => a.nodes.val = [] ⦄ :=
   tree.Arena.arena_empty_spec
