@@ -346,6 +346,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [File](specs/File.antt) | Every raw result has an initial state, a finite sequence of advancing statement transitions, an EOF or error exit, and a report that prioritizes pending lexical errors. Every checked result arises from such a raw result and the structural check. Both successful and failing statements carry the properties above, including block, control, for, switch, try, jump, variable, labeled and expression statement derivations. The expression branch at file level and in nested blocks additionally requires a linked sequence and all its assignment proofs, including arrows whose bodies return to statement parsing. For variable heads the statement must exhibit a `const enum` lookahead, a negative variable prediction or a positive prediction followed by a list in ordinary mode. On success it must also consume a semicolon or permit insertion and append the statement node. Failure must arise from the list or the terminator. Declaration bodies and many errors remain open |
 | [Greater](specs/Greater.antt) and [Operators](specs/Operators.antt) | Longest right-angle operator and bounds, precedence, right operand threshold and restrictions on continuing with `in`, `as` or `satisfies` |
 | [Parser contracts](src/parser.rt) | Checkpoint state and truncation, leaf and parent construction, EOF lookahead, retaining a pending lexical error on consumption, expectations, semicolon insertion and the depth-entry guard |
+| [Subtree copies](specs/Tree.antt) | Appending a separately built tree preserves every prior node. Each copied node retains its kind and span, with its first index increased by the original destination length. A forward reference stops the copy at the first such node, with the preceding nodes copied according to the same rule |
 | [Tree](specs/Tree.antt) | Raw parser success gives the final EOF and source-file construction. The total checker decides File, which constrains all node ranges, subtree indices, the final root and EOF positions, and local binary operand and operator layout. Every successful checked parse satisfies both properties |
 
 Five deliberately broken builds failed proof checking in isolated workspaces.
@@ -409,6 +410,7 @@ enable await in the return annotation broke four method proofs.
 Replacing 1139 with 1005 for an invalid start of a type parameter broke
 the proof for that branch. Using a Parameter node in place of TypeParameter
 broke the proofs for a final parameter, a comma and a stalled step.
+Assigning every copied node the same first index broke the copy invariant.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs

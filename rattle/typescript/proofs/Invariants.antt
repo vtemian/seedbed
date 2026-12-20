@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.crate.given use
 from Rattle.seedbed_typescript.specs.Ascii use Prefix, digit, part, space
 from native.List use length
 from Rattle.seedbed_typescript.crate.given use check-spans-given
-from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix
+from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix, Copied
 from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix
 from Rattle.seedbed_typescript.specs.Grammar use Frame
 from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, ModifiersTo
@@ -25,7 +25,7 @@ from Rattle.seedbed_typescript.specs.Lexeme use Body, Trail, Leading
 from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix
 from Rattle.seedbed_typescript.crate.given use lexer-marker-given, lexer-conflict-given
 from Rattle.seedbed_typescript.crate.given use parser-context-suffix-given, parser-context-attribute_end-given
-from Rattle.seedbed_typescript.crate.given use parser-file-given, parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
+from Rattle.seedbed_typescript.crate.given use parser-append_nodes-given, parser-file-given, parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
 from Rattle.seedbed_typescript.crate.given use
     name-decode-given, name-escaped-given, name-word-given, name-name-given
 from Rattle.seedbed_typescript.crate.given use
@@ -232,4 +232,10 @@ parser-types-type_parameter_head = record {
   loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old ×
       GenericPrefix now.args.p.old now.p.old now.seen;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-append_nodes {𝓁} : parser-append_nodes-given {𝓁, _}
+parser-append_nodes = record {
+  loop-i = λ now. now.base ≡ length now.args.out.old × Copied now.args.out.old now.src.now now.out.old now.i;
+  loop-i-measure = λ now. length now.src - now.i;
 }

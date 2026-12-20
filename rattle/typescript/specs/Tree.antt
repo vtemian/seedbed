@@ -1,6 +1,6 @@
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.types use parser-Node as Node
-from RattleGenerated.Prelude use List, [], ◌∷◌, ◌++◌, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌
+from RattleGenerated.Prelude use Bool, true, false, ◌+◌, List, [], ◌∷◌, ◌++◌, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌
 from native.List use get_elem?, get_or
 from std.Option use some
 from RattleGenerated.Prelude use ◌⊎◌
@@ -46,3 +46,21 @@ Framed nodes first start =
 
 abbrev pub Source : List Node → ℕ → Type 0
 Source nodes size = (start : ℕ) × start ≤ size × Framed nodes 0 start
+
+abbrev pub Preserves : List Node → List Node → Type 0
+Preserves before after =
+    length before ≤ length after ×
+    ((j : ℕ) (d : Node) → j < length before → get_or after j d ≡ get_or before j d)
+
+abbrev pub Copied : List Node → List Node → List Node → ℕ → Type 0
+Copied before src after i =
+    i ≤ length src × length after ≡ length before + i × Preserves before after ×
+    ((j : ℕ) (d : Node) → j < i →
+        let n = get_or src j d in
+        n.first ≤ j × get_or after (length before + j) d ≡ record n { first = n.first + length before })
+
+abbrev pub Appended : List Node → List Node → List Node → Bool → Type 0
+Appended before src after ok =
+    (ok ≡ true → Copied before src after (length src)) ×
+    (ok ≡ false → (i : ℕ) × (n : Node) × Copied before src after i ×
+        i < length src × get_elem? src i ≡ some n × i < n.first)

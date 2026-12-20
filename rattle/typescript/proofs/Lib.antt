@@ -33,7 +33,7 @@ from Rattle.seedbed_typescript.specs.Tokens use Run, at
 from RattleGenerated.Prelude use
     List, [], ◌∷◌, length, true, ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌++◌, inl, inr, ◌⊎◌
 
-from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-finish-returns-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-finish-returns-clause-frame-goal, parser-append_nodes-loop-i-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-contextual_operand-returns-clause-frame-goal
 use Rattle.seedbed_typescript.specs.Arrows as arrow
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-derivation-goal
@@ -348,3 +348,9 @@ parser-types-function_type-returns-clause-derivation known =
     predict.named {p = known.borrow-signature_modifiers.new}
         (known.borrow-bump.new, grind, grind, known.signature_modifiers.ensures.prediction)
         (grind) (grind)
+
+pub parser-append_nodes-loop-i-preserved {𝓁} : parser-append_nodes-loop-i-preserved-goal {𝓁}
+parser-append_nodes-loop-i-preserved known =
+    (grind, (grind, grind with_elements,
+     (grind with_elements, λ j d lt. grind arena),
+     λ j d lt. grind arena))
