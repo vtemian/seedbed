@@ -8,6 +8,8 @@ use crate::error::ParseError;
 use crate::token::TokenKind;
 use crate::tree::{Expr, ExprContext, NodeId, NodeKind};
 
+ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+
 pub(super) fn parse_star_targets(
     source: &[u8],
     state: &mut Parser,
@@ -309,6 +311,7 @@ fn subscript_target(
     finish(state, kind, pos, slice.end + 1)
 }
 
+#[total]
 fn followed_by_lookahead(
     source: &[u8],
     state: &mut Parser,
@@ -316,7 +319,11 @@ fn followed_by_lookahead(
     budget: usize,
 ) -> Result<bool, ParseError>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures {
+        let next = input.Has state.old.tokens pos types.Lpar ⊎
+            input.Has state.old.tokens pos types.Lsqb ⊎ input.Has state.old.tokens pos types.Dot in
+        0 < budget → (next → result ≡ Ok true) × (¬ next → result ≡ Ok false)
+    }
 {
     let found = parse_t_lookahead(source, state, pos, budget)?;
     Ok(found.is_some())
@@ -663,6 +670,7 @@ pub(super) fn t_primary_atom(
     Ok(Some(hit))
 }
 
+#[total]
 pub(super) fn parse_t_lookahead(
     _source: &[u8],
     state: &mut Parser,
@@ -670,7 +678,12 @@ pub(super) fn parse_t_lookahead(
     budget: usize,
 ) -> Step<()>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures {
+        let next = input.Has state.old.tokens pos types.Lpar ⊎
+            input.Has state.old.tokens pos types.Lsqb ⊎ input.Has state.old.tokens pos types.Dot in
+        0 < budget → (next → result ≡ Ok (Some record { value = tt; end = pos + 1 })) ×
+            (¬ next → result ≡ Ok None)
+    }
 {
     descend(state, pos, budget)?;
     if at(state, pos, TokenKind::Lpar)

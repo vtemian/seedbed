@@ -393,8 +393,9 @@ fn empty_memo(count: usize) -> MemoTable
     }
 }
 
+#[total]
 fn cannot_start_expression(state: &Parser, pos: usize, budget: usize) -> bool
-    total_if { ⊤ }
+    ensures { result ≡ true → 32 < budget × pos < length state.now.tokens }
 {
     if budget <= 32 || pos >= state.tokens.len() {
         return false;
@@ -647,6 +648,7 @@ fn decode_memo(slot: MemoSlot) -> Memo
 #[total]
 fn memo_get(state: &Parser, pos: usize, rule: Memoized) -> Memo
     ensures { memo.Reads state.now.memo pos rule result }
+    ensures outside { length state.now.memo.rows ≤ pos → result ≡ types.Unknown }
 {
     let memo = &state.memo;
     if pos >= memo.rows.len() {

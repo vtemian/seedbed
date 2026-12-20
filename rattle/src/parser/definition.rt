@@ -235,6 +235,7 @@ fn finish_function(
     finish_solid(state, kind, start, end)
 }
 
+#[total]
 pub(super) fn parse_func_type_comment(
     _source: &[u8],
     state: &mut Parser,
@@ -242,7 +243,7 @@ pub(super) fn parse_func_type_comment(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures { 0 < budget → result ≡ Ok None }
 {
     descend(state, pos, budget)?;
     no_match()

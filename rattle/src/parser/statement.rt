@@ -119,8 +119,12 @@ fn statement_list(found: Step<Statements>) -> Step<Vec<NodeId>> {
     matched(nodes, hit.end)
 }
 
+#[total]
 fn ends_statements(state: &Parser, pos: usize, budget: usize) -> bool
-    total_if { ⊤ }
+    ensures {
+        (result ≡ true) ↔ (64 < budget × (input.Has state.now.tokens pos types.Dedent ⊎
+            input.Has state.now.tokens pos types.EndOfFile))
+    }
 {
     budget > 64 && (at(state, pos, TokenKind::Dedent) || at(state, pos, TokenKind::EndOfFile))
 }
@@ -796,6 +800,7 @@ fn assert_message(source: &[u8], state: &mut Parser, pos: usize, budget: usize) 
     parse_expression(source, state, pos + 1, budget)
 }
 
+#[total]
 pub(super) fn parse_global_stmt(
     _source: &[u8],
     state: &mut Parser,
@@ -803,7 +808,10 @@ pub(super) fn parse_global_stmt(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures keyword {
+        (value : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some value) →
+            input.Has state.old.tokens pos types.KwGlobal
+    }
 {
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwGlobal) {
@@ -816,6 +824,7 @@ pub(super) fn parse_global_stmt(
     finish(state, kind, pos, names.end)
 }
 
+#[total]
 pub(super) fn parse_nonlocal_stmt(
     _source: &[u8],
     state: &mut Parser,
@@ -823,7 +832,10 @@ pub(super) fn parse_nonlocal_stmt(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures keyword {
+        (value : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some value) →
+            input.Has state.old.tokens pos types.KwNonlocal
+    }
 {
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwNonlocal) {

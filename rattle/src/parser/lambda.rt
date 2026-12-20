@@ -19,7 +19,9 @@ enum Follow {
 
 impl Follow {
     #[total]
-    fn width(self) -> usize {
+    fn width(self) -> usize
+        ensures { result ≤ 1 }
+    {
         match self {
             Self::Comma => 1,
             Self::Colon => 0,
@@ -28,7 +30,9 @@ impl Follow {
 }
 
 #[total]
-fn follows(state: &Parser, pos: usize, follow: Follow) -> bool {
+fn follows(state: &Parser, pos: usize, follow: Follow) -> bool
+    ensures bound { result ≡ true → pos < length state.now.tokens }
+{
     match follow {
         Follow::Comma => at(state, pos, TokenKind::Comma),
         Follow::Colon => at(state, pos, TokenKind::Colon),
@@ -644,6 +648,7 @@ fn param_maybe_default_then(
     matched(name_default_pair(param.value, value), end + follow.width())
 }
 
+#[total]
 pub(super) fn parse_lambda_param(
     _source: &[u8],
     state: &mut Parser,
@@ -651,7 +656,10 @@ pub(super) fn parse_lambda_param(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures name {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            pos < length state.old.tokens
+    }
 {
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Name) {

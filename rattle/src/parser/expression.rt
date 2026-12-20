@@ -163,8 +163,9 @@ fn ends_expression(state: &Parser, pos: usize) -> bool {
 }
 
 #[inline]
+#[total]
 fn closing_delimiter(state: &Parser, pos: usize, budget: usize) -> bool
-    total_if { ⊤ }
+    ensures { result ≡ true → 32 < budget × pos < length state.now.tokens }
 {
     budget > 32
         && (at(state, pos, TokenKind::Rpar)
@@ -505,8 +506,9 @@ pub(super) fn parse_comparison(
 }
 
 #[inline]
+#[total]
 fn can_skip_comparison(state: &Parser, pos: usize, budget: usize) -> bool
-    total_if { ⊤ }
+    ensures { result ≡ true → 1 < budget }
 {
     budget > 1
         && !at(state, pos, TokenKind::EqEqual)
@@ -730,7 +732,11 @@ enum BinaryLevel {
 
 #[inline]
 #[total]
-fn next_operator(state: &Parser, pos: usize, level: BinaryLevel) -> Option<Operator> {
+fn next_operator(state: &Parser, pos: usize, level: BinaryLevel) -> Option<Operator>
+    ensures {
+        (op : types.tree-Operator) → result ≡ Some op → pos < length state.now.tokens
+    }
+{
     match level {
         BinaryLevel::BitwiseOr => {
             if at(state, pos, TokenKind::Vbar) {
@@ -1157,8 +1163,12 @@ fn call_with_generator(
     finish(state, kind, pos, generator.end)
 }
 
+#[total]
 fn cached_argument(state: &Parser, pos: usize, budget: usize) -> Option<super::Hit<NodeId>>
-    total_if { ⊤ }
+    ensures {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Some hit →
+            32 < budget × hit.end < length state.now.tokens × pos < length state.now.memo.rows
+    }
 {
     if budget <= 32 || at(state, pos, TokenKind::Rpar) || at(state, pos, TokenKind::Star) {
         return None;

@@ -19,7 +19,9 @@ enum Follow {
 
 impl Follow {
     #[total]
-    fn width(self) -> usize {
+    fn width(self) -> usize
+        ensures { result ≤ 1 }
+    {
         match self {
             Self::Comma => 1,
             Self::Rpar => 0,
@@ -34,7 +36,9 @@ enum Annotation {
 }
 
 #[total]
-fn follows(state: &Parser, pos: usize, follow: Follow) -> bool {
+fn follows(state: &Parser, pos: usize, follow: Follow) -> bool
+    ensures bound { result ≡ true → pos < length state.now.tokens }
+{
     match follow {
         Follow::Comma => at(state, pos, TokenKind::Comma),
         Follow::Rpar => at(state, pos, TokenKind::Rpar),

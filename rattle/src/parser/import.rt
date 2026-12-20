@@ -242,6 +242,10 @@ pub(super) fn parse_import_from_as_names(
 #[total]
 fn alias_after(state: &mut Parser, name: TextRange, pos: usize, after: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ after) ⊎ ((hit.end ≡ after + 2) × hit.end ≤ length state.old.tokens)
+    }
 {
     if at(state, after, TokenKind::KwAs) && at(state, after + 1, TokenKind::Name) {
         let asname = Some(node_range(state, after + 1, after + 2));
@@ -260,6 +264,7 @@ fn alias_after(state: &mut Parser, name: TextRange, pos: usize, after: usize) ->
     )
 }
 
+#[total]
 pub(super) fn parse_import_from_as_name(
     _source: &[u8],
     state: &mut Parser,
@@ -267,7 +272,10 @@ pub(super) fn parse_import_from_as_name(
     budget: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
+    ensures progress {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            ((hit.end ≡ pos + 1) ⊎ (hit.end ≡ pos + 3)) × hit.end ≤ length state.old.tokens
+    }
 {
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Name) {
