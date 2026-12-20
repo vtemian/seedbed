@@ -125,64 +125,99 @@ pub parser-statement-parse_control-returns-clause-derivation :
 parser-statement-parse_control-returns-clause-derivation known =
     links.project (parser-statement-parse_control-returns-clause-run known)
 
+pub parser-statement-parse_try-returns-in_err-parse_block-clause-run :
+    needs.parser-statement-parse_try-returns-in_err-parse_block-clause-run-goal
+parser-statement-parse_try-returns-in_err-parse_block-clause-run known =
+    links.checked-handler (rules.try-error known.bump.ensures.transition (grind)) (grind)
+
 pub parser-statement-parse_try-returns-in_err-parse_block-clause-derivation :
     needs.parser-statement-parse_try-returns-in_err-parse_block-clause-derivation-goal
 parser-statement-parse_try-returns-in_err-parse_block-clause-derivation known =
-    rules.try-error known.bump.ensures.transition (grind)
+    links.project (parser-statement-parse_try-returns-in_err-parse_block-clause-run known)
 
 pub parser-statement-parse_try-prove :
     needs.parser-statement-parse_try-prove-goal
 parser-statement-parse_try-prove known =
-    rules.protected-body known.bump.ensures.transition (grind)
+    (rules.protected-body known.bump.ensures.transition (grind), grind)
+
+pub parser-statement-parse_try-returns-in_err-parse_variable-clause-run :
+    needs.parser-statement-parse_try-returns-in_err-parse_variable-clause-run-goal
+parser-statement-parse_try-returns-in_err-parse_variable-clause-run known =
+    links.checked-handler (rules.catch-error known.prove.0 (grind)) known.prove.1
 
 pub parser-statement-parse_try-returns-in_err-parse_variable-clause-derivation :
     needs.parser-statement-parse_try-returns-in_err-parse_variable-clause-derivation-goal
 parser-statement-parse_try-returns-in_err-parse_variable-clause-derivation known =
-    rules.catch-error known.prove (grind)
+    links.project (parser-statement-parse_try-returns-in_err-parse_variable-clause-run known)
+
+pub parser-statement-parse_try-returns-in_err-expect-clause-run :
+    needs.parser-statement-parse_try-returns-in_err-expect-clause-run-goal
+parser-statement-parse_try-returns-in_err-expect-clause-run known =
+    links.checked-handler (rules.catch-error known.prove.0 (grind)) known.prove.1
 
 pub parser-statement-parse_try-returns-in_err-expect-clause-derivation :
     needs.parser-statement-parse_try-returns-in_err-expect-clause-derivation-goal
 parser-statement-parse_try-returns-in_err-expect-clause-derivation known =
-    rules.catch-error known.prove (grind)
+    links.project (parser-statement-parse_try-returns-in_err-expect-clause-run known)
+
+pub parser-statement-parse_try-returns-in_err-parse_block-2-clause-run :
+    needs.parser-statement-parse_try-returns-in_err-parse_block-2-clause-run-goal
+parser-statement-parse_try-returns-in_err-parse_block-2-clause-run known =
+    links.checked-handler (rules.handler-error {x = known.if-eat-then-eat.p} known.prove.0 (grind) (grind)) (known.prove.1, grind)
 
 pub parser-statement-parse_try-returns-in_err-parse_block-2-clause-derivation :
     needs.parser-statement-parse_try-returns-in_err-parse_block-2-clause-derivation-goal
 parser-statement-parse_try-returns-in_err-parse_block-2-clause-derivation known =
-    rules.handler-error {x = known.if-eat-then-eat.p} known.prove (grind) (grind)
+    links.project (parser-statement-parse_try-returns-in_err-parse_block-2-clause-run known)
+
+pub parser-statement-parse_try-returns-then-not-at-clause-run :
+    needs.parser-statement-parse_try-returns-then-not-at-clause-run-goal
+parser-statement-parse_try-returns-then-not-at-clause-run known =
+    links.missing-handler (grind) (grind) (grind) (grind)
 
 pub parser-statement-parse_try-returns-then-not-at-clause-derivation :
     needs.parser-statement-parse_try-returns-then-not-at-clause-derivation-goal
 parser-statement-parse_try-returns-then-not-at-clause-derivation known =
-    rules.missing-handler (grind) (grind) (grind) (grind)
+    links.project (parser-statement-parse_try-returns-then-not-at-clause-run known)
 
 pub parser-statement-parse_try-prove-2 :
     needs.parser-statement-parse_try-prove-2-goal
 parser-statement-parse_try-prove-2 known =
     elim known.if-eat.branch [
-      | inl caught ↦ rules.caught {x = caught.if-eat-then-eat.p} {y = caught.borrow-parse_block-then-eat.new}
-          known.prove
+      | inl caught ↦ (rules.caught {x = caught.if-eat-then-eat.p} {y = caught.borrow-parse_block-then-eat.new}
+          known.prove.0
           (grind, (known.borrow-eat.new, grind, grind, λ bound.
             (caught.borrow-eat-then-eat.new, grind, inr (elim caught.if-eat-then-eat.branch [
               | inl parsed ↦ (parsed.borrow-parse_variable.new, grind, grind)
               | inr empty ↦ absurd grind
-            ])))) (grind) (grind)
-      | inr cleanup ↦ rules.uncaught (grind) (grind)
+            ])))) (grind) (grind), (known.prove.1, grind))
+      | inr cleanup ↦ links.uncaught (grind) (grind)
     ]
+
+pub parser-statement-parse_try-returns-in_err-parse_block-3-clause-run :
+    needs.parser-statement-parse_try-returns-in_err-parse_block-3-clause-run-goal
+parser-statement-parse_try-returns-in_err-parse_block-3-clause-run known =
+    links.checked-handler (rules.finalized {x = known.borrow-eat-2.new} {y = known.borrow-parse_block-then-eat-2.new}
+        known.prove-2.0 (grind) (grind) (grind)) (known.prove-2.1, grind)
 
 pub parser-statement-parse_try-returns-in_err-parse_block-3-clause-derivation :
     needs.parser-statement-parse_try-returns-in_err-parse_block-3-clause-derivation-goal
 parser-statement-parse_try-returns-in_err-parse_block-3-clause-derivation known =
-    rules.finalized {x = known.borrow-eat-2.new} {y = known.borrow-parse_block-then-eat-2.new}
-        known.prove-2 (grind) (grind) (grind)
+    links.project (parser-statement-parse_try-returns-in_err-parse_block-3-clause-run known)
+
+pub parser-statement-parse_try-returns-clause-run :
+    needs.parser-statement-parse_try-returns-clause-run-goal
+parser-statement-parse_try-returns-clause-run known =
+    elim known.if-eat-2.branch [
+      | inl cleanup ↦ links.checked-handler (rules.finalized {x = known.borrow-eat-2.new} {y = cleanup.borrow-parse_block-then-eat-2.new}
+          known.prove-2.0 (grind) (grind) (grind)) (known.prove-2.1, grind)
+      | inr done ↦ links.checked-handler (rules.no-finally known.prove-2.0 (grind) (grind)) known.prove-2.1
+    ]
 
 pub parser-statement-parse_try-returns-clause-derivation :
     needs.parser-statement-parse_try-returns-clause-derivation-goal
 parser-statement-parse_try-returns-clause-derivation known =
-    elim known.if-eat-2.branch [
-      | inl cleanup ↦ rules.finalized {x = known.borrow-eat-2.new} {y = cleanup.borrow-parse_block-then-eat-2.new}
-          known.prove-2 (grind) (grind) (grind)
-      | inr done ↦ rules.no-finally known.prove-2 (grind) (grind)
-    ]
+    links.project (parser-statement-parse_try-returns-clause-run known)
 
 pub parser-statement-required_statement-returns-then-error-ne0-clause-run :
     needs.parser-statement-required_statement-returns-then-error-ne0-clause-run-goal

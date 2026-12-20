@@ -44,6 +44,7 @@ pub data Goal : Type 0 where
     operand : Parser → Parser → Step → Goal
     expression : Parser → Parser → Step → Goal
     condition : Parser → Parser → Step → Goal
+    handler : Mark → Parser → Parser → Step → Goal
     control : Mark → Parser → Parser → Step → Goal
     required : Parser → Parser → Step → Goal
     statement : Parser → Parser → Step → Goal
@@ -129,6 +130,7 @@ Local (property a b r) = methods.Property a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
 Local (expression a b r) = forms.Derive forms.expression a b r
 Local (condition a b r) = forms.Condition a b r
+Local (handler m a b r) = forms.Derive (forms.handler m) a b r
 Local (control m a b r) = forms.Derive (forms.flow m) a b r
 Local (required a b r) = forms.Derive forms.required a b r
 Local (statement a b r) = forms.Outcome false a b r × forms.Nested a b r ×
@@ -172,7 +174,8 @@ Required (forms.body {a} {b} {r} _ _) g = g ≡ statement a b r
 
 abbrev pub Call : {a b : Parser} {r : Step} → Branch a b r → Goal → Type 0
 Call {a} {b} {r} (inl (inl _)) g =
-    (a.token.kind ≡ 19 × g ≡ block a b r) ⊎ (forms.Flow a.token.kind × g ≡ control (mark a) a b r)
+    (a.token.kind ≡ 19 × g ≡ block a b r) ⊎ (forms.Flow a.token.kind × g ≡ control (mark a) a b r) ⊎
+    (a.token.kind ≡ 113 × g ≡ handler (mark a) a b r)
 Call {a} {b} {r} (inl (inr (inl _))) g = g ≡ import-statement (mark a) a b r
 Call {a} {b} {r} (inl (inr (inr _))) g = g ≡ declaration a b r
 Call {a} {b} {r} (inr _) g = g ≡ expression a b r
@@ -296,6 +299,21 @@ ControlCalls (forms.condition-error {m} {a} {q} {x} {y} {b} {e} _ _ _ _ _) =
     both (one (required q x (Ok tt))) (one (condition y b (Err e)))
 ControlCalls (forms.post-test {m} {a} {q} {x} {y} {z} _ _ _ _ _ _ _) =
     both (one (required q x (Ok tt))) (one (condition y z (Ok tt)))
+
+abbrev pub ProtectedCalls : {a b : Parser} → forms.Derive forms.protected a b (Ok tt) → Calls
+ProtectedCalls (forms.protected-body {a} {q} {b} _ _) = one (block q b (Ok tt))
+
+abbrev pub HandledCalls : {a b : Parser} → forms.Derive forms.handled a b (Ok tt) → Calls
+HandledCalls (forms.caught {a} {q} {x} {y} d _ _ _) = both (ProtectedCalls d) (one (block x y (Ok tt)))
+HandledCalls (forms.uncaught d _) = ProtectedCalls d
+
+abbrev pub HandlerCalls : {m : Mark} {a b : Parser} {r : Step} → forms.Derive (forms.handler m) a b r → Calls
+HandlerCalls (forms.try-error {m} {a} {q} {b} {e} _ _) = one (block q b (Err e))
+HandlerCalls (forms.missing-handler d _ _ _) = ProtectedCalls d
+HandlerCalls (forms.catch-error d _) = ProtectedCalls d
+HandlerCalls (forms.handler-error {m} {a} {q} {x} {b} {e} d _ _) = both (ProtectedCalls d) (one (block x b (Err e)))
+HandlerCalls (forms.no-finally d _ _) = HandledCalls d
+HandlerCalls (forms.finalized {m} {a} {q} {x} {y} {b} {r} d _ _ _) = both (HandledCalls d) (one (block x y r))
 
 abbrev pub InitCalls : {a b : Parser} {r : Step} → sigs.Initializer a b r → Calls
 InitCalls {a} {b} {r} d = guarded a.token.kind 64 (λ h. one (operand (d.1 h).0 b r))
@@ -736,6 +754,7 @@ Needs (operand _ _ _) d g = Need (Assignment d) g
 Needs (arrow _ _ _ _ _) d g = Body d g
 Needs (expression _ _ _) d g = Evaluation d g
 Needs (condition _ _ _) d g = Need (TestCalls d) g
+Needs (handler _ _ _ _) d g = Need (HandlerCalls d) g
 Needs (control _ _ _ _) d g = Need (ControlCalls d) g
 Needs (required _ _ _) d g = Required d g
 Needs (statement a _ _) d g = (room : a.depth < 256) × Call (d.2 room) g
@@ -1062,7 +1081,8 @@ project (node d _) = d
 abbrev pub BasicRuns : Parser → Parser → Step → Type 0
 BasicRuns a b r =
     (a.token.kind ≡ 19 → Run (block a b r)) ×
-    (forms.Flow a.token.kind → Run (control (mark a) a b r))
+    (forms.Flow a.token.kind → Run (control (mark a) a b r)) ×
+    (a.token.kind ≡ 113 → Run (handler (mark a) a b r))
 
 abbrev pub Choice : Parser → Parser → Step → Type 0
 Choice a b r =
@@ -1082,7 +1102,8 @@ branch (inr ordinary) = inr ordinary.0
 
 pub satisfy : {a b : Parser} {r : Step} → (d : Choice a b r) → (g : Goal) → Call (branch d) g → Run g
 satisfy (inl (inl basic)) g (inl h) = rw h.1 (basic.1.0 h.0)
-satisfy (inl (inl basic)) g (inr h) = rw h.1 (basic.1.1 h.0)
+satisfy (inl (inl basic)) g (inr (inl h)) = rw h.1 (basic.1.1 h.0)
+satisfy (inl (inl basic)) g (inr (inr h)) = rw h.1 (basic.1.2 h.0)
 satisfy (inl (inr (inl imp))) g eq = rw eq imp.1
 satisfy (inl (inr (inr decl))) g eq = rw eq decl.1
 satisfy (inr ordinary) g eq = rw eq ordinary.1
@@ -1312,3 +1333,21 @@ checked-test d calls = node d (supply (TestCalls d) calls)
 pub checked-control : {m : Mark} {a b : Parser} {r : Step} →
     (d : forms.Derive (forms.flow m) a b r) → Satisfied (ControlCalls d) → Run (control m a b r)
 checked-control d calls = node d (supply (ControlCalls d) calls)
+
+abbrev pub Protected : Parser → Parser → Type 0
+Protected a b = (d : forms.Derive forms.protected a b (Ok tt)) × Satisfied (ProtectedCalls d)
+
+abbrev pub Handled : Parser → Parser → Type 0
+Handled a b = (d : forms.Derive forms.handled a b (Ok tt)) × Satisfied (HandledCalls d)
+
+pub checked-handler : {m : Mark} {a b : Parser} {r : Step} →
+    (d : forms.Derive (forms.handler m) a b r) → Satisfied (HandlerCalls d) → Run (handler m a b r)
+checked-handler d calls = node d (supply (HandlerCalls d) calls)
+
+pub uncaught : {a b : Parser} → Protected a b → b.token.kind ≡ 98 → Handled a b
+uncaught d h = (forms.uncaught d.0 h, d.1)
+
+pub missing-handler : {m : Mark} {a b : Parser} {e : Diagnostic} →
+    Protected a b → ¬ (b.token.kind ≡ 85) → ¬ (b.token.kind ≡ 98) →
+    e ≡ issue b.token 1472 → Run (handler m a b (Err e))
+missing-handler d h k eq = checked-handler (forms.missing-handler d.0 h k eq) d.1
