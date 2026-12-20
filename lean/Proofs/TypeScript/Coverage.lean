@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Check.Preservation
 import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
+import Proofs.TypeScript.Lexical.Utf8
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
 import Proofs.TypeScript.Parser.ArrowHead
@@ -33,6 +34,11 @@ theorem coverage.scan_line_terminator_sequence : ∀ (src : Slice U8) (pos : Usi
     scanner.scan_line_terminator_sequence src pos ⦃ r =>
       r.map (·.val) = Spec.TypeScript.lineTerminatorSequence (specSource src) pos.val ⦄ :=
   @scanner.scan_line_terminator_sequence_spec
+
+theorem coverage.scan_utf8_sequence : ∀ (src : Slice U8) (pos : Usize),
+    scanner.utf8.scan_utf8_sequence src pos ⦃ r =>
+      r.map (fun p => (p.1.val, p.2.val)) = Spec.TypeScript.utf8Sequence (specSource src) pos.val ⦄ :=
+  @scanner.utf8.scan_utf8_sequence_spec
 
 theorem coverage.scan_trivia : ∀ (src : Slice U8) (pos : Usize),
     scanner.trivia.scan_trivia src pos ⦃ r =>

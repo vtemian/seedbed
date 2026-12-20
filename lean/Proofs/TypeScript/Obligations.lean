@@ -81,6 +81,8 @@ def obligations : List Obligation :=
     `seedbed_typescript.coverage.read_byte⟩,
    ⟨some (.whole .line_terminator_sequence), `seedbed_typescript.scanner.scan_line_terminator_sequence_spec,
     `Proofs.TypeScript.Lexical.Line, `seedbed_typescript.coverage.scan_line_terminator_sequence⟩,
+   ⟨some (.whole .utf8_sequence), `seedbed_typescript.scanner.utf8.scan_utf8_sequence_spec,
+    `Proofs.TypeScript.Lexical.Utf8, `seedbed_typescript.coverage.scan_utf8_sequence⟩,
    ⟨none, `seedbed_typescript.scanner.trivia.scan_trivia_spec, `Proofs.TypeScript.Lexical.Trivia,
     `seedbed_typescript.coverage.scan_trivia⟩,
    ⟨none, `seedbed_typescript.scanner.trivia.scan_leading_spec, `Proofs.TypeScript.Lexical.Leading,
