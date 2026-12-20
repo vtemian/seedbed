@@ -91,12 +91,12 @@ parser-expression-parse_primary-returns-in_19-clause-derivation known =
 pub parser-expression-parse_primary-returns-in_err-parse_function-clause-derivation :
     needs.parser-expression-parse_primary-returns-in_err-parse_function-clause-derivation-goal
 parser-expression-parse_primary-returns-in_err-parse_function-clause-derivation known =
-    (rule.function {p = known.borrow-take.new} (grind) (grind) (grind with_elements) (grind), tt)
+    (rule.function {p = known.borrow-take.new} (grind) (grind) (grind with_elements) (grind), grind)
 
 pub parser-expression-parse_primary-returns-then-next-eq100-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-next-eq100-clause-derivation-goal
 parser-expression-parse_primary-returns-then-next-eq100-clause-derivation known =
-    (rule.function {p = known.borrow-take.new} (grind) (grind) (grind with_elements) (grind), tt)
+    (rule.function {p = known.borrow-take.new} (grind) (grind) (grind with_elements) (grind), grind)
 
 pub parser-expression-parse_primary-returns-in_err-enter-2-clause-derivation :
     needs.parser-expression-parse_primary-returns-in_err-enter-2-clause-derivation-goal

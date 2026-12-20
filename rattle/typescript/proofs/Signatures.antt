@@ -9,41 +9,41 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 pub parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation known =
-    method.generic-error (grind with_elements)
+    links.checked-method (method.generic-error (grind with_elements)) tt
 
 pub parser-declaration-parse_method-returns-in_err-parse_parameters-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_parameters-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_parameters-clause-derivation known =
-    method.parameter-error {q = known.borrow-parse_type_parameters.new}
-        (grind with_elements) (grind with_elements)
+    links.checked-method (method.parameter-error {q = known.borrow-parse_type_parameters.new}
+        (grind with_elements) (grind with_elements)) tt
 
 pub parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-derivation known =
-    method.return-error
+    links.checked-method (method.return-error
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
-         grind with_elements, grind with_elements, grind)
+         grind with_elements, grind with_elements, grind)) tt
 
 pub parser-declaration-parse_method-returns-in_err-parse_block-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_block-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_block-clause-derivation known =
-    method.block-error {x = known.borrow-parse_return_annotation.new}
+    links.checked-method (method.block-error {x = known.borrow-parse_return_annotation.new}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
-         grind with_elements, grind with_elements, grind) (grind) (grind)
+         grind with_elements, grind with_elements, grind) (grind) (grind)) (grind)
 
 pub parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivation :
     needs.parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivation-goal
 parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivation known =
-    method.missing {x = known.borrow-parse_return_annotation.new}
+    links.checked-method (method.missing {x = known.borrow-parse_return_annotation.new}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
-         grind with_elements, grind with_elements, grind) (grind) (grind) (grind)
+         grind with_elements, grind with_elements, grind) (grind) (grind) (grind)) tt
 
 pub parser-declaration-parse_method-returns-clause-derivation :
     needs.parser-declaration-parse_method-returns-clause-derivation-goal
 parser-declaration-parse_method-returns-clause-derivation known =
-    method.complete {x = known.borrow-parse_return_annotation.new} {y = known.if-at.p}
+    links.checked-method (method.complete {x = known.borrow-parse_return_annotation.new} {y = known.if-at.p}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
-         grind with_elements, grind with_elements, grind) (grind) (grind) (grind)
+         grind with_elements, grind with_elements, grind) (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation :
     needs.parser-declaration-parse_parameters-returns-in_err-expect-clause-derivation-goal
@@ -246,13 +246,13 @@ pub parser-expression-parse_property-returns-in_err-parse_method-clause-derivati
     needs.parser-expression-parse_property-returns-in_err-parse_method-clause-derivation-goal
 parser-expression-parse_property-returns-in_err-parse_method-clause-derivation known =
     links.member (method.accessor {q = known.borrow-parse_property_name.new} {x = known.borrow-parse_method.new}
-        known.prove (grind) (grind) (grind) (grind)) tt
+        known.prove (grind) (grind) (grind) (grind)) (grind)
 
 pub parser-expression-parse_property-returns-then-method-ne175-clause-derivation :
     needs.parser-expression-parse_property-returns-then-method-ne175-clause-derivation-goal
 parser-expression-parse_property-returns-then-method-ne175-clause-derivation known =
     links.member (method.accessor {q = known.borrow-parse_property_name.new} {x = known.borrow-parse_method.new}
-        known.prove (grind) (grind) (grind) (grind)) tt
+        known.prove (grind) (grind) (grind) (grind)) (grind)
 
 pub parser-expression-parse_property-returns-in_err-parse_property_name-2-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-parse_property_name-2-clause-derivation-goal
@@ -262,7 +262,7 @@ parser-expression-parse_property-returns-in_err-parse_property_name-2-clause-der
 pub parser-expression-parse_property-returns-in_err-parse_method-2-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-parse_method-2-clause-derivation-goal
 parser-expression-parse_property-returns-in_err-parse_method-2-clause-derivation known =
-    links.member (method.method {x = known.borrow-parse_method-then-matches.new} known.prove-3 (grind) (grind) (grind)) tt
+    links.member (method.method {x = known.borrow-parse_method-then-matches.new} known.prove-3 (grind) (grind) (grind)) (grind)
 
 pub parser-expression-parse_property-returns-in_err-parse_expr-2-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-parse_expr-2-clause-derivation-goal
@@ -289,7 +289,7 @@ pub parser-expression-parse_property-returns-clause-derivation :
 parser-expression-parse_property-returns-clause-derivation known =
     elim known.after-if-generator.branch [
       | inl fn ↦ links.member (method.method {x = fn.borrow-parse_method-then-matches.new}
-          known.prove-3 (grind) (grind) (grind)) tt
+          known.prove-3 (grind) (grind) (grind)) (grind)
       | inr field ↦ elim field.after-if-shorthand.branch [
           | inl name ↦ links.member (method.shorthand {p = known.borrow-take-3.new} {x = name.if-take.p}
               (known.in_ok-asynchronous.field-0, grind, grind) (grind)
@@ -305,20 +305,20 @@ parser-expression-parse_property-returns-clause-derivation known =
 pub parser-declaration-parse_function-returns-in_err-expect-clause-derivation :
     needs.parser-declaration-parse_function-returns-in_err-expect-clause-derivation-goal
 parser-declaration-parse_function-returns-in_err-expect-clause-derivation known =
-    method.missing-keyword (grind)
+    links.checked-function (method.missing-keyword (grind)) tt
 
 pub parser-declaration-parse_function-returns-then-not-defaulted-clause-derivation :
     needs.parser-declaration-parse_function-returns-then-not-defaulted-clause-derivation-goal
 parser-declaration-parse_function-returns-then-not-defaulted-clause-derivation known =
-    method.invalid-name {gen = known.take-generator.result} {p = known.borrow-take.new}
-        (known.borrow-expect.new, grind, grind, grind) (grind) (grind) (grind)
+    links.checked-function (method.invalid-name {gen = known.take-generator.result} {p = known.borrow-take.new}
+        (known.borrow-expect.new, grind, grind, grind) (grind) (grind) (grind)) tt
 
 pub parser-declaration-parse_function-returns-clause-derivation :
     needs.parser-declaration-parse_function-returns-clause-derivation-goal
 parser-declaration-parse_function-returns-clause-derivation known =
-    method.function {gen = known.take-generator.result} {p = known.borrow-take.new}
+    links.checked-function (method.function {gen = known.take-generator.result} {p = known.borrow-take.new}
         {q = known.if-binding_name.p}
-        (known.borrow-expect.new, grind, grind, grind) (grind) (grind)
+        (known.borrow-expect.new, grind, grind, grind) (grind) (grind)) (grind)
 
 pub parser-types-type_parameter_head-returns-then-not-context_name-clause-derivation :
     needs.parser-types-type_parameter_head-returns-then-not-context_name-clause-derivation-goal

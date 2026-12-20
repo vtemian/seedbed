@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
+from Rattle.seedbed_typescript.specs.Signatures use context
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
@@ -18,6 +19,8 @@ pub data Goal : Type 0 where
     unary-expression : Parser → Parser → Step → Goal
     chain : Bool → Bool → Bool → Parser → Parser → Step → Goal
     decorated-class : Parser → Parser → Step → Goal
+    method : Mark → ℕ → Bool → Bool → Bool → Bool → Parser → Parser → Step → Goal
+    function : Mark → Bool → Bool → Bool → Bool → Parser → Parser → Step → Goal
     property : Parser → Parser → Step → Goal
     operand : Parser → Parser → Step → Goal
     expression : Parser → Parser → Step → Goal
@@ -36,6 +39,8 @@ Local (rejected-infix min a b e) = binary.Failure min a b e
 Local (unary-expression a b r) = unary.Derive a b r
 Local (chain ctor heritage deco a b r) = atoms.Chain ctor heritage deco a true b r
 Local (decorated-class a b r) = methods.Decorated a b r
+Local (method m k async gen obj exported a b r) = methods.Method m k async gen obj exported a b r
+Local (function m expr async def exported a b r) = methods.Function m expr async def exported a b r
 Local (property a b r) = methods.Property a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
 Local (expression a b r) = forms.Derive forms.expression a b r
@@ -121,13 +126,33 @@ Assignment (assign.conditional {a} {p} {q} {x} {y} {z} {r} _ _ _ _ _ _) =
     both (one (precedence 1 (enter a) p))
         (both (one (operand (record q { no_in = false }) x (Ok tt))) (one (operand y z r)))
 
+abbrev pub MethodCalls : {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} →
+    methods.Method m k async gen obj exported a b r → Calls
+MethodCalls (methods.generic-error _) = empty
+MethodCalls (methods.parameter-error _ _) = empty
+MethodCalls (methods.return-error _) = empty
+MethodCalls {async} {gen} (methods.block-error {x} {b} {e} _ _ _) =
+    one (block (context async gen x) b (Err e))
+MethodCalls (methods.missing _ _ _ _) = empty
+MethodCalls {async} {gen} (methods.complete {x} {y} _ _ _ _) =
+    guarded x.token.kind 19 (λ _. one (block (context async gen x) y (Ok tt)))
+
+abbrev pub FunctionCalls : {m : Mark} {expr async def exported : Bool} {a b : Parser} {r : Step} →
+    methods.Function m expr async def exported a b r → Calls
+FunctionCalls (methods.missing-keyword _) = empty
+FunctionCalls (methods.invalid-name _ _ _ _) = empty
+FunctionCalls {m} {expr} {async} {exported} (methods.function {gen} {q} {b} {r} _ _ _) =
+    one (method m (cond expr 219 263) async gen false exported q b r)
+
 abbrev pub PropertyCalls : {a b : Parser} {r : Step} → methods.Property a b r → Calls
 PropertyCalls (methods.spread {p} {x} {r} _ _ _ _) = one (operand p x r)
 PropertyCalls (methods.modifier-error _ _) = empty
 PropertyCalls (methods.accessor-error _ _ _) = empty
-PropertyCalls (methods.accessor _ _ _ _ _) = empty
+PropertyCalls {a} (methods.accessor {q} {x} {k} {r} _ _ _ _ _) =
+    one (method (mark a) k false false true false q x r)
 PropertyCalls (methods.name-error _ _) = empty
-PropertyCalls (methods.method _ _ _ _) = empty
+PropertyCalls {a} (methods.method {p} {x} {async} {gen} {r} _ _ _ _) =
+    one (method (mark a) 175 async gen true false p x r)
 PropertyCalls (methods.shorthand {p} {x} {r} _ _ init _ _) =
     guarded p.token.kind 64 (λ h. one (operand (init h).0 x r))
 PropertyCalls (methods.missing-colon _ _) = empty
@@ -164,7 +189,8 @@ PrimaryCalls _ (atoms.depth _ _ _) = empty
 PrimaryCalls deco (atoms.construct {p} {x} {r} _ _ _ _ _) = one (chain true false deco p x r)
 PrimaryCalls _ (atoms.group _ _ body _) = GroupCalls body
 PrimaryCalls _ (atoms.collection _ items _) = ListCalls items
-PrimaryCalls _ (atoms.function _ _ _ _) = empty
+PrimaryCalls _ {a} (atoms.function {p} {b} {r} _ _ _ _) =
+    one (function (mark a) true (eqb a.token.kind 134) false false p b r)
 PrimaryCalls _ {a} (atoms.decorated {b} {r} _ _ _) = one (decorated-class a b r)
 PrimaryCalls _ (atoms.class _ _ _ _) = empty
 PrimaryCalls _ (atoms.rescan _ _) = empty
@@ -252,6 +278,8 @@ Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
 Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
 Needs (chain _ _ _ _ _ _) d g = Need (ChainCalls d) g
 Needs (decorated-class _ _ _) _ g = Need empty g
+Needs (method _ _ _ _ _ _ _ _ _) d g = Need (MethodCalls d) g
+Needs (function _ _ _ _ _ _ _ _) d g = Need (FunctionCalls d) g
 Needs (property _ _ _) d g = Need (PropertyCalls d) g
 Needs (operand _ _ _) d g = Need (Assignment d) g
 Needs (arrow _ _ _ _ _) d g = Body d g
@@ -279,6 +307,24 @@ supply (guarded _ _ f) d g h = supply (f h.0) (d h.0) g h.1
 pub assigned : {a b : Parser} {r : Step} → (d : assign.Derive assign.assignment a b r) →
     Satisfied (Assignment d) → Run (operand a b r)
 assigned d calls = node d (supply (Assignment d) calls)
+
+abbrev pub Method : Mark → ℕ → Bool → Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Method m k async gen obj exported a b r =
+    methods.Method m k async gen obj exported a b r × Run (method m k async gen obj exported a b r)
+
+pub checked-method : {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} {r : Step} →
+    (d : methods.Method m k async gen obj exported a b r) → Satisfied (MethodCalls d) →
+    Method m k async gen obj exported a b r
+checked-method d calls = (d, node d (supply (MethodCalls d) calls))
+
+abbrev pub Function : Mark → Bool → Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Function m expr async def exported a b r =
+    methods.Function m expr async def exported a b r × Run (function m expr async def exported a b r)
+
+pub checked-function : {m : Mark} {expr async def exported : Bool} {a b : Parser} {r : Step} →
+    (d : methods.Function m expr async def exported a b r) → Satisfied (FunctionCalls d) →
+    Function m expr async def exported a b r
+checked-function d calls = (d, node d (supply (FunctionCalls d) calls))
 
 abbrev pub Property : Parser → Parser → Step → Type 0
 Property a b r = Run (property a b r)
