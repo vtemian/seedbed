@@ -202,8 +202,11 @@ consumes that comment as leading trivia before trying punctuation.
 In a type, the compiler can take one byte of `<<`, `*=` or `??` and leave the rest
 for a fresh scan. The `*=` rescan reports `EqualsToken` for the raw `*` in
 `let x:*=1;`. The compiler's `getChildren()` can omit that byte and the first
-byte of the other two splits. Compare scanner ranges and the enclosing type nodes
-as in `tools/typescript/probe_type_splits.mjs`. Each type close in
+byte of the other two splits. `compareTrace` accepts a gap only at the corresponding
+type node or type argument list. The ordinary scan must straddle the gap's end
+with the exact two-byte spelling. The trace must still include the first byte
+under the type delimiter goal, with all its leading trivia. See
+`tools/typescript/probe_type_splits.mjs`. Each type close in
 `let x:A<B<C<T>>>=v;` consumes a single `>`. Expression lookahead can instead
 rescan a whole shift or comparison operator.
 `make ts-scan ONLY=punctuation` checks the same offsets under different goals,

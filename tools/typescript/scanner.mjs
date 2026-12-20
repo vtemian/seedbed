@@ -142,6 +142,22 @@ export function scannerOracle(file, view) {
   }
 }
 
+function splitKinds(owner, child, from) {
+  if (owner.kind === k.JSDocAllType && !child && from === owner.pos) {
+    return ['starAssign', 'star']
+  }
+  if (owner.kind === k.JSDocNullableType && !owner.postfix &&
+      child === owner.type && from === owner.pos) {
+    return ['nullish', 'question']
+  }
+  const args = owner.typeArguments
+  if (child?.kind === k.SyntaxList && args?.[0]?.kind === k.FunctionType &&
+      args.pos === child.pos && args.end === child.end && args[0].pos === child.pos) {
+    return ['leftShift', 'less']
+  }
+  assert.fail(`Unexplained gap in ${k[owner.kind]} at ${from}`)
+}
+
 export function compareTrace(file, trace) {
   assert.equal(file.parseDiagnostics.length, 0, 'Cannot compare a recovered tree')
   assert.ok(Array.isArray(trace), 'Missing scanner trace')
@@ -151,25 +167,48 @@ export function compareTrace(file, trace) {
   let index = 0
   let eof = false
 
-  function visit(node) {
-    if (!ts.isToken(node)) {
-      for (const child of node.getChildren(file)) visit(child)
-      return
-    }
+  function consume(fullStart, expectedKind, range, requiredGoal) {
     const label = `${file.fileName} token ${index} at byte ${pos}`
     assert.ok(!eof, `Unexpected leaf after EOF in ${label}`)
     const row = trace[index++]
     assert.ok(Array.isArray(row) && row.length === 2, `Missing or malformed trace entry in ${label}`)
     const [goal, expected] = row
-    assert.equal(view.offset(node.getFullStart()), pos, `Full start of ${label}`)
+    assert.equal(view.offset(fullStart), pos, `Full start of ${label}`)
+    if (requiredGoal) assert.equal(goal, requiredGoal, `Goal of ${label}`)
     const actual = scan(pos, goal)
     assert.equal(actual, expected, `${label} with goal ${goal}`)
     const [kind, start, end] = actual.split('\t')
-    const leaf = node.kind === k.Identifier ? ts.stringToToken(node.text) ?? k.Identifier : node.kind
-    assert.equal(kind, tokens[leaf], `Leaf kind of ${label}`)
-    assert.deepEqual([Number(start), Number(end)], view.span(node), `Leaf range of ${label}`)
+    assert.equal(kind, expectedKind, `Leaf kind of ${label}`)
+    assert.deepEqual([Number(start), Number(end)], range, `Leaf range of ${label}`)
     pos = Number(end)
-    eof = node.kind === k.EndOfFileToken
+    eof = kind === 'eof'
+  }
+
+  function gap(owner, from, child) {
+    const to = child ? child.pos : owner.end
+    if (from === to) return
+    assert.ok(from < to, `Overlapping children of ${k[owner.kind]}`)
+    const [whole, first] = splitKinds(owner, child, from)
+    const stop = view.offset(to)
+    const [kind, start, end] = scan(view.offset(from), 'normal').split('\t')
+    assert.deepEqual([kind, Number(start), Number(end)], [whole, stop - 1, stop + 1],
+      `Expected a split ${whole} at byte ${stop - 1}`)
+    consume(from, first, [stop - 1, stop], 'typeDelimiter')
+  }
+
+  function visit(node) {
+    if (ts.isToken(node)) {
+      const leaf = node.kind === k.Identifier ? ts.stringToToken(node.text) ?? k.Identifier : node.kind
+      consume(node.getFullStart(), tokens[leaf], view.span(node))
+      return
+    }
+    let from = node.pos
+    for (const child of node.getChildren(file)) {
+      gap(node, from, child)
+      visit(child)
+      from = child.end
+    }
+    gap(node, from)
   }
 
   visit(file)
