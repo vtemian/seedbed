@@ -518,6 +518,7 @@ pub(super) fn starts_type(k: usize) -> bool
 #[total]
 fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures start { ty.Asserts mark p.old p.new result }
+    ensures derivation { modules.NamedBase links.Options mark p.old p.new result }
     ensures grammar { links.ObjectType mark p.old p.new result }
     ensures form {
         mark ≡ grammar.mark p.old → result ≡ Ok tt → expr.Builds ty.Base p.old p.new ×
@@ -548,7 +549,14 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
             p.leave();
             p.finish(mark, JSDOC_NON_NULLABLE_TYPE);
         }
-        FUNCTION_KW if p.nth(1) == OPEN_PAREN => parse_jsdoc_function(p, mark)?,
+        FUNCTION_KW => {
+            if p.nth(1) == OPEN_PAREN {
+                return parse_jsdoc_function(p, mark);
+            }
+            p.emit(IDENTIFIER);
+            p.finish(mark, TYPE_REFERENCE);
+            return Ok(());
+        }
         OPEN_PAREN => {
             p.bump();
             parse_type(p)?;
@@ -599,10 +607,11 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
         | STRING_KW | SYMBOL_KW | UNDEFINED_KW | UNKNOWN_KW
             if p.nth(1) != DOT =>
         {
-            p.leaf()
+            p.leaf();
+            return Ok(());
         }
-        IMPORT_KW | TYPE_OF_KW | CONST_KW | FUNCTION_KW | IDENTIFIER => parse_reference(p, mark)?,
-        k if k >= IMPLEMENTS_KW && k <= DEFER_KW => parse_reference(p, mark)?,
+        k if k >= IDENTIFIER => return parse_reference(p, mark),
+        END_OF_FILE => return Err(Diagnostic { code: 1110, offset: p.end }),
         _ => return Err(p.fail(1110)),
     }
     Ok(())

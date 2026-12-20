@@ -1,8 +1,8 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Reject, Emit, mark, close, issue
 from Rattle.seedbed_typescript.specs.Assignments use Derive, assignment
-from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
-from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth
+from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion
 from RattleGenerated.Prelude use cond, ℕ, Bool, Ok, Err, true, false, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
 
 abbrev pub AttributeName : Parser → Parser → Step → Type 0
@@ -161,3 +161,20 @@ pub data Reference (opts : Parser → Parser → Step → Type 0) (m : Mark) (a 
     reference-end : {query imported : Bool} {p x b : Parser} → ReferenceBase opts a query imported p →
         ReferenceTail query imported p x → b ≡ close m (cond imported 206 (cond query 187 184)) x →
         Reference opts m a b (Ok tt)
+
+abbrev pub ReferenceWord : ℕ → Type 0
+ReferenceWord k = 80 ≤ k × ¬ (Primitive k) × ¬ (k ≡ 97) × ¬ (k ≡ 100) × ¬ (k ≡ 106) ×
+    ¬ (k ≡ 110) × ¬ (k ≡ 112) × ¬ (k ≡ 131)
+
+abbrev pub NamedBase : (Parser → Parser → Step → Type 0) → Mark → Parser → Parser → Step → Type 0
+NamedBase opts m a b r =
+    let k = a.token.kind in
+    let ref = Reference opts m a b r in
+    (ReferenceWord k → ref) ×
+    (k ≡ 116 → Emit 116 a b × r ≡ Ok tt) ×
+    (Primitive k → ¬ (k ≡ 116) → (n : ℕ) × Nth a 1 n ×
+        (n ≡ 25 → ref) × (¬ (n ≡ 25) → Emit k a b × r ≡ Ok tt)) ×
+    (k ≡ 131 → (n : ℕ) × SameLine a n × (80 ≤ n → Assertion m a b r) × (n < 80 → ref)) ×
+    (k ≡ 100 → (n : ℕ) × Nth a 1 n ×
+        (¬ (n ≡ 21) → (q : Parser) × Emit 80 a q × b ≡ close m 184 q × r ≡ Ok tt)) ×
+    (k ≡ 1 → b ≡ a × r ≡ Err record { code = 1110; offset = a.end })

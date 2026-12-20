@@ -43,7 +43,7 @@ from Rattle.seedbed_typescript.crate.needs use parser-expression-type_args-retur
 from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-returns-then-matches-2-clause-frame-goal, parser-types-function_type-returns-then-matches-2-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_operand-returns-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_tuple_type-returns-clause-frame-goal
-from Rattle.seedbed_typescript.crate.needs use parser-types-parse_base-returns-2-clause-form-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-parse_base-returns-clause-form-goal
 
 from Rattle.seedbed_typescript.crate.needs use
     parser-expression-parse_binary-loop-op-init-goal,
@@ -197,8 +197,8 @@ parser-expression-parse_binary-returns-clause-derivation known = λ _.
       (known.borrow-rescan_greater.new, known.rescan_greater.ensures.scan, grind, known.leave.ensures.transition))
       known.loop-op.invariant.4.1
 
-pub parser-types-parse_base-returns-2-clause-form {𝓁} : parser-types-parse_base-returns-2-clause-form-goal {𝓁}
-parser-types-parse_base-returns-2-clause-form known =
+pub parser-types-parse_base-returns-clause-form {𝓁} : parser-types-parse_base-returns-clause-form-goal {𝓁}
+parser-types-parse_base-returns-clause-form known =
     λ mark ok. (grind with_elements steps 8000000, grind with_elements steps 8000000)
 
 pub parser-impl-Parser-a-nth-loop-count-init {𝓁} : parser-impl-Parser-a-nth-loop-count-init-goal {𝓁}

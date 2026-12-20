@@ -684,6 +684,21 @@ function generatedFixtures(test) {
         example('import-type-' + op + '-' + i, 'type T = ' + op + tail + ';', Number(i >= 8))
       }
     }
+    const typeSlots = ['type X = $;', 'type X = A | $;', 'type X = keyof $;', 'type X = [x: $];',
+      'type X<T = $> = T;', 'let x: $;', 'function f(a: $) {}', 'type X = A & $;']
+    const words = ['class', 'if', 'switch', 'default', 'return', 'super', 'break', 'as', 'await', 'in',
+      'const', 'function', '#x', '#x.Y', 'new', 'object.member', 'function<T>', 'function.x', 'function.<T>']
+    for (const [i, slot] of typeSlots.entries()) {
+      for (const [j, word] of words.entries()) {
+        const bad = j >= 16 || word === 'new' && i !== 2
+        example('required-type-' + i + '-' + j, slot.replace('$', word), Number(bad))
+      }
+    }
+    for (const [i, lead] of ['type T =', 'type T = A |', 'type T = readonly', 'type T = !', 'type T = (', 'let x:', 'type T = A &'].entries()) {
+      for (const tail of ['', '   ', '\n', ' /* gap */']) {
+        example('required-eof-' + i + '-' + tail.length, lead + tail, 1)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
