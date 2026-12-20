@@ -353,6 +353,7 @@ fn parse_switch(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn parse_try(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { forms.Derive (forms.handler mark) p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 259 p.new }
@@ -360,6 +361,7 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
 {
     p.bump();
     parse_block(p)?;
+    prove! { forms.Derive forms.protected args.p.old p.old (Ok tt) };
     let clause = p.mark();
     if p.eat(CATCH_KW) {
         if p.eat(OPEN_PAREN) {
@@ -371,6 +373,7 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
     } else if !p.at(FINALLY_KW) {
         return Err(p.fail(1472));
     }
+    prove! { forms.Derive forms.handled args.p.old p.old (Ok tt) };
     if p.eat(FINALLY_KW) {
         parse_block(p)?;
     }
