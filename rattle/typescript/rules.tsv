@@ -60,7 +60,7 @@ condition	composition	derivation=Statements.Condition,run=Links.Run	Contextual r
 parse_control	composition	derivation=Statements.Derive,run=Links.Run	Recursive type, expression and nested statement gaps
 required_statement	composition	derivation=Statements.Derive,run=Links.Run	Contextual starts outside the invalid set and child dispatch gaps
 parse_for	composition	derivation=Statements.Derive	Initializer and test expression bodies, assignment operands and recursive statement dispatch
-parse_switch	composition	derivation=Statements.Derive	Discriminant and case expression operands, recursive statement dispatch and unclassified clause starts
+parse_switch	composition	derivation=Statements.Derive,run=Links.Run	Contextual rescanning, nested expression gaps and unclassified clause starts
 parse_try	composition	derivation=Statements.Derive,run=Links.Run	Catch binding, initializer and annotation semantics
 parse_jump	composition	derivation=Statements.Jump	Expression operands and incoming context
 module_name	terminal	transition=Grammar.Module	Significant scan

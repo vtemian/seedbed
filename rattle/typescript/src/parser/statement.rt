@@ -518,6 +518,7 @@ fn clause_error(p: &Parser) -> usize
 #[total]
 fn parse_switch(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { forms.Derive (forms.selection mark) p.old p.new result }
+    ensures run { links.Run (links.selection mark p.old p.new result) }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 256 p.new }

@@ -32,7 +32,6 @@ const output = [
   'from Prim.Native.Nat use ℕ, ◌-◌, ◌*◌, ◌+◌, ◌<◌',
   'from RattleOwnership.References use MutValue',
   'from native.List use length',
-  'use Rattle.seedbed_typescript.specs.Statements as forms',
   'from RattleGenerated.Prelude use Ok',
   'use Rattle.seedbed_typescript.specs.Expressions as expr',
   'use Rattle.seedbed_typescript.specs.Links as links',
@@ -89,7 +88,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       }
       if (fn === 'parse_switch') {
         const rule = i === 0 ? 'cases now.block' : 'clause now.block now.clause now.kind'
-        invariant += ' × forms.Derive (forms.' + rule + ') now.args.p.old now.p.old (Ok tt)'
+        invariant += ' × links.Run (links.' + rule + ' now.args.p.old now.p.old)'
       }
       if (fn === 'parse_variables') invariant += ' × decl.Prefix now.args.in_for now.args.p.old now.p.old'
       if (fn === 'parse_binding') invariant += ' × sigs.Binding sigs.items now.args.p.old now.p.old (Ok tt)'

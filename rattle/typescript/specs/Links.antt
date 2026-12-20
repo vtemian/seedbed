@@ -44,6 +44,9 @@ pub data Goal : Type 0 where
     operand : Parser → Parser → Step → Goal
     expression : Parser → Parser → Step → Goal
     condition : Parser → Parser → Step → Goal
+    selection : Mark → Parser → Parser → Step → Goal
+    cases : Mark → Parser → Parser → Goal
+    clause : Mark → Mark → ℕ → Parser → Parser → Goal
     handler : Mark → Parser → Parser → Step → Goal
     control : Mark → Parser → Parser → Step → Goal
     required : Parser → Parser → Step → Goal
@@ -130,6 +133,9 @@ Local (property a b r) = methods.Property a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
 Local (expression a b r) = forms.Derive forms.expression a b r
 Local (condition a b r) = forms.Condition a b r
+Local (selection m a b r) = forms.Derive (forms.selection m) a b r
+Local (cases g a b) = forms.Derive (forms.cases g) a b (Ok tt)
+Local (clause g c k a b) = forms.Derive (forms.clause g c k) a b (Ok tt)
 Local (handler m a b r) = forms.Derive (forms.handler m) a b r
 Local (control m a b r) = forms.Derive (forms.flow m) a b r
 Local (required a b r) = forms.Derive forms.required a b r
@@ -175,7 +181,7 @@ Required (forms.body {a} {b} {r} _ _) g = g ≡ statement a b r
 abbrev pub Call : {a b : Parser} {r : Step} → Branch a b r → Goal → Type 0
 Call {a} {b} {r} (inl (inl _)) g =
     (a.token.kind ≡ 19 × g ≡ block a b r) ⊎ (forms.Flow a.token.kind × g ≡ control (mark a) a b r) ⊎
-    (a.token.kind ≡ 113 × g ≡ handler (mark a) a b r)
+    (a.token.kind ≡ 113 × g ≡ handler (mark a) a b r) ⊎ (a.token.kind ≡ 109 × g ≡ selection (mark a) a b r)
 Call {a} {b} {r} (inl (inr (inl _))) g = g ≡ import-statement (mark a) a b r
 Call {a} {b} {r} (inl (inr (inr _))) g = g ≡ declaration a b r
 Call {a} {b} {r} (inr _) g = g ≡ expression a b r
@@ -314,6 +320,38 @@ HandlerCalls (forms.catch-error d _) = ProtectedCalls d
 HandlerCalls (forms.handler-error {m} {a} {q} {x} {b} {e} d _ _) = both (ProtectedCalls d) (one (block x b (Err e)))
 HandlerCalls (forms.no-finally d _ _) = HandledCalls d
 HandlerCalls (forms.finalized {m} {a} {q} {x} {y} {b} {r} d _ _ _) = both (HandledCalls d) (one (block x y r))
+
+abbrev pub LabelCalls : {a b : Parser} {k : ℕ} {r : Step} → forms.Clause a b k r → Calls
+LabelCalls d = elim d.2 [
+  | inl matched ↦ GroupCalls matched.2
+  | inr otherwise ↦ empty
+]
+
+abbrev pub CasesCalls : {g : Mark} {a b : Parser} → forms.Derive (forms.cases g) a b (Ok tt) → Calls
+CasesCalls (forms.case-open {g} {a} {x} d _ _) = one (condition d.0 x (Ok tt))
+CasesCalls (forms.case-advance {g} {c} {a} {p} {b} {k} _ _ _ _) = one (clause g c k a p)
+
+abbrev pub ClauseCalls : {g c : Mark} {k : ℕ} {a b : Parser} →
+    forms.Derive (forms.clause g c k) a b (Ok tt) → Calls
+ClauseCalls (forms.clause-start {g} {c} {a} {p} {b} {k} _ _ d) =
+    both (one (cases g a p)) (LabelCalls {a = p} {b = b} {k = k} {r = Ok tt} d)
+ClauseCalls (forms.clause-advance {g} {c} {a} {p} {b} {k} _ _ _ _ _) =
+    both (one (clause g c k a p)) (one (statement p b (Ok tt)))
+
+abbrev pub SelectionCalls : {m : Mark} {a b : Parser} {r : Step} →
+    forms.Derive (forms.selection m) a b r → Calls
+SelectionCalls (forms.discriminant-error {m} {a} {x} {b} {e} _ _) = one (condition x b (Err e))
+SelectionCalls (forms.case-open-error {m} {a} {x} d _) = one (condition d.0 x (Ok tt))
+SelectionCalls (forms.case-invalid {g} {m} {a} {b} _ _ _) = one (cases g a b)
+SelectionCalls (forms.clause-error {g} {m} {a} {p} {b} {k} {e} _ d) =
+    both (one (cases g a p)) (LabelCalls {a = p} {b = b} {k = k} {r = Err e} d)
+SelectionCalls (forms.invalid-in-clause {g} {c} {m} {a} {b} {k} _ _ _ _) = one (clause g c k a b)
+SelectionCalls (forms.statement-error {g} {c} {m} {a} {p} {b} {k} {e} _ _ _ _) =
+    both (one (clause g c k a p)) (one (statement p b (Err e)))
+SelectionCalls (forms.statement-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _ _) =
+    both (one (clause g c k a p)) (one (statement p b (Ok tt)))
+SelectionCalls (forms.clause-stalled {g} {c} {m} {a} {p} {b} {k} _ _ _ _ _) = one (clause g c k a p)
+SelectionCalls (forms.case-close {g} {m} {a} {p} _ _ _ _) = one (cases g a p)
 
 abbrev pub InitCalls : {a b : Parser} {r : Step} → sigs.Initializer a b r → Calls
 InitCalls {a} {b} {r} d = guarded a.token.kind 64 (λ h. one (operand (d.1 h).0 b r))
@@ -754,6 +792,9 @@ Needs (operand _ _ _) d g = Need (Assignment d) g
 Needs (arrow _ _ _ _ _) d g = Body d g
 Needs (expression _ _ _) d g = Evaluation d g
 Needs (condition _ _ _) d g = Need (TestCalls d) g
+Needs (selection _ _ _ _) d g = Need (SelectionCalls d) g
+Needs (cases _ _ _) d g = Need (CasesCalls d) g
+Needs (clause _ _ _ _ _) d g = Need (ClauseCalls d) g
 Needs (handler _ _ _ _) d g = Need (HandlerCalls d) g
 Needs (control _ _ _ _) d g = Need (ControlCalls d) g
 Needs (required _ _ _) d g = Required d g
@@ -1082,7 +1123,8 @@ abbrev pub BasicRuns : Parser → Parser → Step → Type 0
 BasicRuns a b r =
     (a.token.kind ≡ 19 → Run (block a b r)) ×
     (forms.Flow a.token.kind → Run (control (mark a) a b r)) ×
-    (a.token.kind ≡ 113 → Run (handler (mark a) a b r))
+    (a.token.kind ≡ 113 → Run (handler (mark a) a b r)) ×
+    (a.token.kind ≡ 109 → Run (selection (mark a) a b r))
 
 abbrev pub Choice : Parser → Parser → Step → Type 0
 Choice a b r =
@@ -1103,7 +1145,8 @@ branch (inr ordinary) = inr ordinary.0
 pub satisfy : {a b : Parser} {r : Step} → (d : Choice a b r) → (g : Goal) → Call (branch d) g → Run g
 satisfy (inl (inl basic)) g (inl h) = rw h.1 (basic.1.0 h.0)
 satisfy (inl (inl basic)) g (inr (inl h)) = rw h.1 (basic.1.1 h.0)
-satisfy (inl (inl basic)) g (inr (inr h)) = rw h.1 (basic.1.2 h.0)
+satisfy (inl (inl basic)) g (inr (inr (inl h))) = rw h.1 (basic.1.2 h.0)
+satisfy (inl (inl basic)) g (inr (inr (inr h))) = rw h.1 (basic.1.3 h.0)
 satisfy (inl (inr (inl imp))) g eq = rw eq imp.1
 satisfy (inl (inr (inr decl))) g eq = rw eq decl.1
 satisfy (inr ordinary) g eq = rw eq ordinary.1
@@ -1351,3 +1394,15 @@ pub missing-handler : {m : Mark} {a b : Parser} {e : Diagnostic} →
     Protected a b → ¬ (b.token.kind ≡ 85) → ¬ (b.token.kind ≡ 98) →
     e ≡ issue b.token 1472 → Run (handler m a b (Err e))
 missing-handler d h k eq = checked-handler (forms.missing-handler d.0 h k eq) d.1
+
+pub checked-selection : {m : Mark} {a b : Parser} {r : Step} →
+    (d : forms.Derive (forms.selection m) a b r) → Satisfied (SelectionCalls d) → Run (selection m a b r)
+checked-selection d calls = node d (supply (SelectionCalls d) calls)
+
+pub checked-cases : {g : Mark} {a b : Parser} →
+    (d : forms.Derive (forms.cases g) a b (Ok tt)) → Satisfied (CasesCalls d) → Run (cases g a b)
+checked-cases d calls = node d (supply (CasesCalls d) calls)
+
+pub checked-clause : {g c : Mark} {k : ℕ} {a b : Parser} →
+    (d : forms.Derive (forms.clause g c k) a b (Ok tt)) → Satisfied (ClauseCalls d) → Run (clause g c k a b)
+checked-clause d calls = node d (supply (ClauseCalls d) calls)
