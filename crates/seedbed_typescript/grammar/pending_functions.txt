@@ -1,9 +1,3 @@
 concise_body.block
-regexp_body.sequence
-regexp_class.brackets
-regexp_escape.character
-regexp_flags.identifier_parts
-regexp_literal.bare
-regexp_literal.flagged
 type_assertion.angle
 type_parameter.constrained

@@ -711,6 +711,13 @@ structure scanner.keyword.WordHit where
   kind : token.TokenKind
   category : scanner.keyword.WordClass
 
+/-- [seedbed_typescript::scanner::regexp::RegexpLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 7:0-10:1
+    Visibility: public -/
+structure scanner.regexp.RegexpLiteral where
+  span : text.Span
+  close : Std.Usize
+
 /-- [seedbed_typescript::scanner::string::Utf16Units]
     Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 106:0-110:1
     Visibility: public -/

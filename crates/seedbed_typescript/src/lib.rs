@@ -59,6 +59,10 @@ pub use crate::scanner::punctuator::{
     scan_contextual_punctuator, scan_division_punctuator, scan_optional_chain_punctuator,
     scan_punctuator, scan_type_close, scan_type_open, scan_type_prefix,
 };
+pub use crate::scanner::regexp::{
+    RegexpLiteral, scan_regexp_body, scan_regexp_class, scan_regexp_escape, scan_regexp_flags,
+    scan_regexp_literal,
+};
 pub use crate::scanner::space::{scan_line_terminator, scan_white_space, space_run};
 pub use crate::scanner::string::{
     DecodedUnit, StringFlags, StringLiteral, StringQuote, Utf16Units, replay_string_unit,

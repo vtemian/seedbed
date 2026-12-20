@@ -1069,7 +1069,7 @@ def trace.Trace.push
     ok (core.result.Result.Ok (), { slots := v, live := i1 })
 
 /-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 31:0-62:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 32:0-63:1
     Visibility: public -/
 def scanner.scan_line_terminator_sequence
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
@@ -1241,7 +1241,7 @@ def scanner.run.scan_run
   scanner.run.scan_run_loop pos bytes run
 
 /-- [seedbed_typescript::scanner::simple_regex]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 147:0-162:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 148:0-163:1 -/
 def scanner.simple_regex
   (bytes : Slice Std.U8) (pos : Std.Usize) (body : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -1639,7 +1639,7 @@ def scanner.punctuator.split_kind
               else ok none
 
 /-- [seedbed_typescript::scanner::match_byte]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 113:0-118:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 114:0-119:1 -/
 def scanner.match_byte
   (bytes : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
   Result (Option Std.Usize)
@@ -1778,7 +1778,7 @@ def scanner.punctuator.contextual_after
     | some kind => ok (some (kind, first.next))
 
 /-- [seedbed_typescript::scanner::symbol]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 164:0-172:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 165:0-173:1 -/
 def scanner.symbol
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep)
   (goal : token.Goal) (mode : token.Mode) :
@@ -3502,7 +3502,7 @@ def scanner.number.scan_numeric_literal
         error.LexError) residual
 
 /-- [seedbed_typescript::scanner::number_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 132:0-145:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 133:0-146:1 -/
 def scanner.number_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -3519,7 +3519,7 @@ def scanner.number_lexeme
   | core.result.Result.Err error => ok (core.result.Result.Err error)
 
 /-- [seedbed_typescript::scanner::number_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 122:0-130:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 123:0-131:1 -/
 def scanner.number_lead
   (bytes : Slice Std.U8) (first : source.ByteStep) : Result Bool := do
   if first.value = 46#u8
@@ -4022,7 +4022,7 @@ def scanner.string.scan_string_literal
       { fixed := false, braced := false, hex := false }
 
 /-- [seedbed_typescript::scanner::string_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 102:0-111:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 103:0-112:1 -/
 def scanner.string_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize × token.TokenFlags)
@@ -4044,7 +4044,7 @@ def scanner.string_lexeme
       error.LexError) residual
 
 /-- [seedbed_typescript::scanner::string_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 98:0-100:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 99:0-101:1 -/
 def scanner.string_lead (byte : Std.U8) : Result Bool := do
   if byte = 39#u8
   then ok true
@@ -4221,7 +4221,7 @@ def scanner.keyword.lookup_word
     scanner.keyword.lookup s key
 
 /-- [seedbed_typescript::scanner::name_kind]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 70:0-82:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 71:0-83:1 -/
 def scanner.name_kind
   (id : scanner.name.IdentifierName) (hash : Bool) (jsx : Bool) :
   Result token.TokenKind
@@ -4239,7 +4239,7 @@ def scanner.name_kind
                 ok kind
 
 /-- [seedbed_typescript::scanner::name_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 84:0-96:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 85:0-97:1 -/
 def scanner.name_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep)
   (jsx : Bool) :
@@ -4265,7 +4265,7 @@ def scanner.name_lexeme
       error.LexError) residual
 
 /-- [seedbed_typescript::scanner::name_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 66:0-68:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 67:0-69:1 -/
 def scanner.name_lead (byte : Std.U8) : Result Bool := do
   let b ← scanner.run.name_start byte
   if b
@@ -4278,7 +4278,7 @@ def scanner.name_lead (byte : Std.U8) : Result Bool := do
          else ok (byte >= 128#u8)
 
 /-- [seedbed_typescript::scanner::lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 174:0-194:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 175:0-195:1 -/
 def scanner.lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
   (mode : token.Mode) :
@@ -4670,7 +4670,7 @@ def scanner.trivia.scan_leading
   scanner.trivia.scan_leading_loop bytes pos (alloc.vec.Vec.new token.Trivia)
 
 /-- [seedbed_typescript::scanner::scan]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 196:0-209:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 197:0-210:1
     Visibility: public -/
 def scanner.scan
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
@@ -8119,6 +8119,279 @@ def scanner.punctuator.scan_type_prefix
       if b1
       then ok o
       else ok none
+
+/-- [seedbed_typescript::scanner::regexp::raw]:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 12:0-20:1 -/
+def scanner.regexp.raw
+  (bytes : Slice Std.U8) (origin : Std.Usize) (pos : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let r ← scanner.utf8.scan_source_character bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      ok (core.result.Result.Err (error.LexError.UnterminatedRegex origin))
+    | some step =>
+      let b ←
+        match step.value with
+        | 10#uscalar => ok true
+        | 13#uscalar => ok true
+        | 8232#uscalar => ok true
+        | 8233#uscalar => ok true
+        | _ => ok false
+      if b
+      then
+        ok (core.result.Result.Err (error.LexError.UnterminatedRegex origin))
+      else ok (core.result.Result.Ok step.next)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Std.Usize (core.convert.FromSame error.LexError) residual
+
+/-- [seedbed_typescript::scanner::regexp::scan_regexp_escape]:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 22:0-31:1
+    Visibility: public -/
+def scanner.regexp.scan_regexp_escape
+  (bytes : Slice Std.U8) (origin : Std.Usize) (pos : Std.Usize) :
+  Result (core.result.Result (Option Std.Usize) error.LexError)
+  := do
+  let o ← scanner.match_byte bytes pos 92#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some next =>
+    let r ← scanner.regexp.raw bytes origin next
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      ok (core.result.Result.Ok (some val))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option Std.Usize) (core.convert.FromSame error.LexError) residual
+
+/-- [seedbed_typescript::scanner::regexp::text]:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 33:0-38:1 -/
+def scanner.regexp.text
+  (bytes : Slice Std.U8) (origin : Std.Usize) (pos : Std.Usize) :
+  Result (core.result.Result (Option Std.Usize) error.LexError)
+  := do
+  let r ← scanner.regexp.scan_regexp_escape bytes origin pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let r1 ← scanner.regexp.raw bytes origin pos
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        ok (core.result.Result.Ok (some val1))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option Std.Usize) (core.convert.FromSame error.LexError) residual
+    | some _ => ok (core.result.Result.Ok val)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option Std.Usize) (core.convert.FromSame error.LexError) residual
+
+/-- [seedbed_typescript::scanner::regexp::class_step]:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 40:0-45:1 -/
+def scanner.regexp.class_step
+  (bytes : Slice Std.U8) (origin : Std.Usize) (pos : Std.Usize) :
+  Result (core.result.Result (Option Std.Usize) error.LexError)
+  := do
+  let o ← scanner.match_byte bytes pos 93#u8
+  let b := core.option.Option.is_some o
+  if b
+  then ok (core.result.Result.Ok none)
+  else scanner.regexp.text bytes origin pos
+
+/-- [seedbed_typescript::scanner::regexp::scan_regexp_class]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 55:4-59:1
+    Visibility: public -/
+@[rust_loop]
+def scanner.regexp.scan_regexp_class_loop
+  (bytes : Slice Std.U8) (origin : Std.Usize) (cursor : Std.Usize) :
+  Result (core.result.Result (Option Std.Usize) error.LexError)
+  := do
+  let r ← scanner.regexp.class_step bytes origin cursor
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => let i ← cursor + 1#usize
+              ok (core.result.Result.Ok (some i))
+    | some next => scanner.regexp.scan_regexp_class_loop bytes origin next
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option Std.Usize) (core.convert.FromSame error.LexError) residual
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::regexp::scan_regexp_class]:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 47:0-59:1
+    Visibility: public -/
+def scanner.regexp.scan_regexp_class
+  (bytes : Slice Std.U8) (origin : Std.Usize) (pos : Std.Usize) :
+  Result (core.result.Result (Option Std.Usize) error.LexError)
+  := do
+  let o ← scanner.match_byte bytes pos 91#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some cursor => scanner.regexp.scan_regexp_class_loop bytes origin cursor
+
+/-- [seedbed_typescript::scanner::regexp::body_step]:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 61:0-69:1 -/
+def scanner.regexp.body_step
+  (bytes : Slice Std.U8) (origin : Std.Usize) (pos : Std.Usize) :
+  Result (core.result.Result (Option Std.Usize) error.LexError)
+  := do
+  let o ← scanner.match_byte bytes pos 47#u8
+  let b := core.option.Option.is_some o
+  if b
+  then ok (core.result.Result.Ok none)
+  else
+    let r ← scanner.regexp.scan_regexp_class bytes origin pos
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      match val with
+      | none => scanner.regexp.text bytes origin pos
+      | some _ => ok (core.result.Result.Ok val)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option Std.Usize) (core.convert.FromSame error.LexError) residual
+
+/-- [seedbed_typescript::scanner::regexp::scan_regexp_body]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 72:4-76:1
+    Visibility: public -/
+@[rust_loop]
+def scanner.regexp.scan_regexp_body_loop
+  (bytes : Slice Std.U8) (origin : Std.Usize) (pos : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let r ← scanner.regexp.body_step bytes origin pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok pos)
+    | some next => scanner.regexp.scan_regexp_body_loop bytes origin next
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Std.Usize (core.convert.FromSame error.LexError) residual
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::regexp::scan_regexp_body]:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 71:0-76:1
+    Visibility: public -/
+@[reducible]
+def scanner.regexp.scan_regexp_body
+  (bytes : Slice Std.U8) (origin : Std.Usize) (pos : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  scanner.regexp.scan_regexp_body_loop bytes origin pos
+
+/-- [seedbed_typescript::scanner::regexp::flag_step]:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 78:0-86:1 -/
+def scanner.regexp.flag_step
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option Std.Usize) error.LexError)
+  := do
+  let r ← scanner.utf8.scan_source_character bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok none)
+    | some step =>
+      let b ← scanner.identifier.is_identifier_part step.value
+      if b
+      then ok (core.result.Result.Ok (some step.next))
+      else ok (core.result.Result.Ok none)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option Std.Usize) (core.convert.FromSame error.LexError) residual
+
+/-- [seedbed_typescript::scanner::regexp::scan_regexp_flags]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 89:4-93:1
+    Visibility: public -/
+@[rust_loop]
+def scanner.regexp.scan_regexp_flags_loop
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  let r ← scanner.regexp.flag_step bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok pos)
+    | some next => scanner.regexp.scan_regexp_flags_loop bytes next
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      Std.Usize (core.convert.FromSame error.LexError) residual
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::regexp::scan_regexp_flags]:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 88:0-93:1
+    Visibility: public -/
+@[reducible]
+def scanner.regexp.scan_regexp_flags
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result Std.Usize error.LexError)
+  := do
+  scanner.regexp.scan_regexp_flags_loop bytes pos
+
+/-- [seedbed_typescript::scanner::regexp::opening]:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 96:0-104:1 -/
+def scanner.regexp.opening
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let o ← scanner.match_byte bytes pos 47#u8
+  match o with
+  | none => ok none
+  | some start =>
+    let o1 ← scanner.match_byte bytes start 47#u8
+    let b := core.option.Option.is_some o1
+    if b
+    then ok none
+    else
+      let o2 ← scanner.match_byte bytes start 42#u8
+      let b1 := core.option.Option.is_some o2
+      if b1
+      then ok none
+      else ok o
+
+/-- [seedbed_typescript::scanner::regexp::scan_regexp_literal]:
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 106:0-116:1
+    Visibility: public -/
+def scanner.regexp.scan_regexp_literal
+  (bytes : Slice Std.U8) (start : Std.Usize) :
+  Result (core.result.Result (Option scanner.regexp.RegexpLiteral)
+    error.LexError)
+  := do
+  let o ← scanner.regexp.opening bytes start
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some body =>
+    let r ← scanner.regexp.scan_regexp_body bytes start body
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let i ← val + 1#usize
+      let r1 ← scanner.regexp.scan_regexp_flags bytes i
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        ok (core.result.Result.Ok (some
+          { span := { start, stop := val1 }, close := val }))
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (Option scanner.regexp.RegexpLiteral) (core.convert.FromSame
+          error.LexError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option scanner.regexp.RegexpLiteral) (core.convert.FromSame
+        error.LexError) residual
 
 /-- [seedbed_typescript::scanner::run::{impl core::clone::Clone for seedbed_typescript::scanner::run::Run}::clone]:
     Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 4:9-4:14

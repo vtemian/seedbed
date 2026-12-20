@@ -8,6 +8,7 @@ pub(crate) mod name;
 pub(crate) mod number;
 pub(crate) mod punctuator;
 mod punctuators;
+pub(crate) mod regexp;
 mod run;
 pub(crate) mod space;
 pub(crate) mod string;
