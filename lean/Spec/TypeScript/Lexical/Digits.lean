@@ -18,6 +18,10 @@ def Radix.accepts (radix : Radix) (b : Nat) : Bool :=
 
 theorem Radix.separator (radix : Radix) : radix.accepts 95 = false := by rfl
 
+theorem Radix.ne_separator {radix : Radix} {b : Nat} (h : radix.accepts b = true) : b ≠ 95 := by
+  rintro rfl
+  simp [Radix.separator] at h
+
 structure DigitRun where
   stop : Nat
   separated : Bool

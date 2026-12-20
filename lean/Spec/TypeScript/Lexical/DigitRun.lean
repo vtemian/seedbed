@@ -62,10 +62,6 @@ theorem digits_ok (h : digits src pos radix = .ok (some run)) :
           · simpa [List.contains_cons, Ne.symm hn] using hs
       · cases h
 
-private theorem ne_separator {b : Nat} (h : radix.accepts b = true) : b ≠ 95 := by
-  rintro rfl
-  simp [Radix.separator] at h
-
 private theorem DigitSteps.read {rest : Source} (h : DigitSteps radix bs)
     (hr : DigitBoundary radix rest) (pos : Nat) (sep : Bool) :
     digitTail radix pos sep (bs ++ rest) =
@@ -78,11 +74,11 @@ private theorem DigitSteps.read {rest : Source} (h : DigitSteps radix bs)
       rw [List.nil_append, digitTail.eq_def]
       simp [hr.1, hr.2]
   | @next b bs hd _ ih =>
-    have hn := ne_separator hd
+    have hn := Radix.ne_separator hd
     rw [List.cons_append, digitTail.eq_def]
     simp [hn, hd, ih, Nat.add_assoc, Nat.add_comm 1, hn.symm]
   | @separated b bs hd _ ih =>
-    have hn := ne_separator hd
+    have hn := Radix.ne_separator hd
     simp [digitTail, hn, hd, ih, Nat.add_assoc, Nat.add_comm 2]
 
 theorem DigitSequence.read {rest : Source} (h : DigitSequence radix bs)
@@ -90,7 +86,7 @@ theorem DigitSequence.read {rest : Source} (h : DigitSequence radix bs)
     digits src pos radix = .ok (some ⟨pos + bs.length, bs.contains 95⟩) := by
   cases h with
   | @first b bs hd ht =>
-    have hn := ne_separator hd
+    have hn := Radix.ne_separator hd
     simp [digits, he, hn, hd, ht.read hr, hn.symm, Except.map, Nat.add_assoc, Nat.add_comm 1]
 
 theorem digits_progress (h : digits src pos radix = .ok (some run)) :
