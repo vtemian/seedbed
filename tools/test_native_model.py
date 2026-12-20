@@ -125,6 +125,9 @@ class ImplementationLinks(unittest.TestCase):
             for test in branches + (("is_continuation-2",) if width == 4 else ()):
                 self.assertIn(f"decode_{name.lower()}-returns-then-not-{test}-clause-model known =", proof)
         self.assertEqual(proof.count("None known.requires"), 6)
+        self.assertIn("decode.Exact source.now pos result", linked)
+        self.assertIn("decode_model known.args.source.now known.args.pos _ known.byte_at-first.result "
+                      "known.byte_at-first.ensures.model (grind only known.after-if-first-ge194.branch)", proof)
         self.assertEqual(port_runtime.erase("lexer/name", source).split(), port_runtime.erase("lexer/name", linked).split())
 
     def test_token_emission_uses_the_state_returned_by_push(self):

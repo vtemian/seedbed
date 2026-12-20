@@ -23,6 +23,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("SeedbedPython.FunsPart023", "decode"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-some"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-none"),
     ("Proofs.Lexical.Decode", "lt_of_get_d"),
@@ -348,6 +349,10 @@ def decode_widths(target):
     link.connect(target, "Widths", "name", rows, alias="widths")
     lib = target / "proofs/Lib.antt"
     lib.write_text(link.replace_once(lib.read_text(), "Prelude use inl, inr", "Prelude use inl, inr, Some, None"))
+    paths(target, "lexer/name", "decode", "pub(crate) fn decode(source: &[u8], pos: usize) -> Option<(u32, usize)>",
+          "Decode", "Exact", "decode_model", (), ("source.now", "pos"),
+          witnesses=("byte_at-first.result", "byte_at-first.ensures.model"),
+          evidence="(grind only known.after-if-first-ge194.branch)")
 
 
 def emission(target):
@@ -392,7 +397,7 @@ def prepare(folder, result, target):
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
-               "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths")
+               "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

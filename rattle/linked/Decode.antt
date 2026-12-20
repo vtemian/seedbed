@@ -1,0 +1,91 @@
+from Prim.Native.Nat use ℕ, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Base.NatLaws use le_of_ble, ble_of_le
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option-none-con, ite, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
+from ml.SeedbedPython.FunsPart023 use decode, decode_two, decode_three, decode_four, byte_at
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, ByteAt, source
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Spelling use Code
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Widths use code, project, run, DecodeTwo, DecodeThree, DecodeFour, Width
+from RattleGenerated.Prelude use List, None
+from native.Decide use dec_le
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev Match : run → Code → Type 0
+Match = Returns code project
+
+carry : (x y : run) (v : Code) → x ≡ y → Match y v → Match x v
+carry x y v eq h = (h.0, eq ∙ h.1, h.2)
+
+abbrev branch : ℕ → ℕ → run → run → run
+branch a b x y = ite (Nat-Leᵖ a b) ⦃h = Nat-dec_le a b⦄ x y
+
+choose : (a b : ℕ) (x y : run) (v : Code) →
+    (a ≤ b → Match x v) → (¬ (a ≤ b) → Match y v) → Match (branch a b x y) v
+choose a b x y v hit miss =
+    let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+    elim (dec_le a b) [
+      | yes h ↦ carry (branch a b x y) x v
+          (ite-eq_left (Nat-Leᵖ a b) (Nat-dec_le a b) (Nat-le_of_ble-eq_true a b (ble_of_le h)).out run c x y)
+          (hit h)
+      | no bad ↦ carry (branch a b x y) y v
+          (ite-eq_right (Nat-Leᵖ a b) (Nat-dec_le a b)
+            (λ p. bad (le_of_ble a b (Nat-ble-eq_true_of_le a b (record { out = p })))) run c x y)
+          (miss bad)
+    ]
+
+abbrev within : ℕ → ℕ → ℕ → run → run → run
+within lo hi f op rest = branch lo f (branch f hi op rest) rest
+
+range : (lo hi f : ℕ) (op rest : run) (v : Code) →
+    (lo ≤ f → f ≤ hi → Match op v) → (¬ (lo ≤ f × f ≤ hi) → Match rest v) → Match (within lo hi f op rest) v
+range lo hi f op rest v hit miss =
+    choose lo f (branch f hi op rest) rest v
+        (λ left. choose f hi op rest v (hit left) (λ bad. miss (λ h. bad h.1)))
+        (λ bad. miss (λ h. bad h.0))
+
+abbrev missing : run
+missing = returned ⦃cα = code⦄ Option-none-con
+
+abbrev dispatch : Bytes → Count → Byte → run
+dispatch src p b = within 194 223 (byte b) (decode_two src p b)
+    (within 224 239 (byte b) (decode_three src p b) (within 240 244 (byte b) (decode_four src p b) missing))
+
+abbrev Cases : List ℕ → ℕ → ℕ → Code → Type 0
+Cases s i f v =
+    (194 ≤ f → f ≤ 223 → DecodeTwo s i f v) ×
+    (224 ≤ f → f ≤ 239 → DecodeThree s i f v) ×
+    (240 ≤ f → f ≤ 244 → DecodeFour s i f v) ×
+    (¬ (194 ≤ f × f ≤ 223) → ¬ (224 ≤ f × f ≤ 239) → ¬ (240 ≤ f × f ≤ 244) → v ≡ None)
+
+select : (s : List ℕ) (i f : ℕ) (v : Code) → Cases s i f v → (src : Bytes) (p : Count) (b : Byte) →
+    s ≡ source src → i ≡ count p → f ≡ byte b → Match (dispatch src p b) v
+unfolding Width
+select s i f v h src p b same pos lead =
+    let n = byte b in
+    let four = within 240 244 n (decode_four src p b) missing in
+    let three = within 224 239 n (decode_three src p b) four in
+    range 194 223 n (decode_two src p b) three v
+      (λ a z. h.0 (grind only (lead, a)) (grind only (lead, z)) src p b same pos lead)
+      (λ no2. range 224 239 n (decode_three src p b) four v
+        (λ a z. h.1 (grind only (lead, a)) (grind only (lead, z)) src p b same pos lead)
+        (λ no3. range 240 244 n (decode_four src p b) missing v
+          (λ a z. h.2 (grind only (lead, a)) (grind only (lead, z)) src p b same pos lead)
+          (λ no4. (Option-none-con, refl, h.3 (grind only (lead, no2))
+              (grind only (lead, no3)) (grind only (lead, no4))))))
+
+unfoldable pub Exact : List ℕ → ℕ → Code → Type 0
+Exact s i v = (src : Bytes) (p : Count) → s ≡ source src → i ≡ count p → Match (decode src p) v
+
+pub decode_model : (s : List ℕ) (i : ℕ) (v : Code) (f : ℕ) → ByteAt s i f → Cases s i f v → Exact s i v
+unfolding Exact ByteAt
+decode_model s i v f read h src p same pos =
+    let r = read src p same pos in
+    carry (decode src p) (dispatch src p r.0) v
+        (advance byte_code code (byte_at src p) r.0 (dispatch src p) r.1)
+        (select s i f v h src p r.0 same pos r.2)
