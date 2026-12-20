@@ -1,6 +1,5 @@
 import Lean.Data.Json
-import Spec.TypeScript.Checks
-import Spec.TypeScript.Fuel
+import Spec.TypeScript.Checked
 import Spec.TypeScript.Lexical.Projection
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Initial
@@ -37,17 +36,14 @@ def markJson (m : Mark) : Json :=
 def errorJson (kind : String) (pos : Nat) : Json :=
   .mkObj [("error", .str kind), ("offset", toJson pos)]
 
-def parseJson (src : Source) (mode : Mode) (checks : Bool) : IO Json := do
-  match parseFile src mode with
+def replyJson (src : Source) (parsed : Reply Node) (checked : Option Json := none) : IO Json := do
+  match parsed with
   | .hit tree _ trace =>
     let value ← treeJson src ((src.length + 1) * 20) tree
     let tokens := trace.tokens.map fun t => (t.goal.name, t.row)
     let fields := [("tree", value), ("marks", toJson (trace.marks.map markJson)),
       ("trace", toJson tokens)]
-    unless checks do return .mkObj fields
-    let checked := match check src tree with
-      | none => Json.null
-      | some (.duplicateJsxAttribute pos) => errorJson "duplicateJsxAttribute" pos
+    let some checked := checked | return .mkObj fields
     return .mkObj (("checked", checked) :: fields)
   | .fail (.syntaxError pos) => return errorJson "syntaxError" pos
   | .fail (.lexical d) =>
@@ -56,6 +52,16 @@ def parseJson (src : Source) (mode : Mode) (checks : Bool) : IO Json := do
       return errorJson d.kind.name d.offset
     | .invalidPosition => throw (IO.userError "Invalid scanner position")
   | .fail _ => throw (IO.userError "Unexpected internal parser failure")
+
+def parseJson (src : Source) (mode : Mode) (checks : Bool) : IO Json :=
+  let parsed := parseFile src mode
+  if checks then
+    match finishChecked src parsed with
+    | .hit tree next trace => replyJson src (.hit tree next trace) (some .null)
+    | .fail reason => replyJson src (.fail reason)
+    | .violation (.duplicateJsxAttribute pos) =>
+      replyJson src parsed (some (errorJson "duplicateJsxAttribute" pos))
+  else replyJson src parsed
 
 def byte (s : String) : Option Nat := do
   guard (s.all Char.isDigit)
