@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use List, Option, Some, None, Bool, true, false, cond, ℕ, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
+from RattleGenerated.Prelude use List, Option, Some, None, Bool, true, false, cond, ℕ, ◌⊎◌, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
 from Rattle.seedbed_typescript.specs.Expressions use Sequence
 from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed, Escape
 from Rattle.seedbed_typescript.specs.Prediction use Nth
@@ -31,15 +31,31 @@ Opened attribute spread a x =
     (spread ≡ false → ¬ (p.token.kind ≡ 20) ×
         (attribute ≡ true → x ≡ p) × (attribute ≡ false → Take 26 p x))
 
+abbrev pub Priority : Parser → ℕ → Diagnostic → Type 0
+Priority a code e =
+    let early = ¬ (a.token.kind ≡ 3) × a.token.start < a.token.offset in
+    (early → e ≡ record { code = code; offset = a.token.start }) × (¬ early → e ≡ issue a.token code)
+
+abbrev pub End : Parser → Type 0
+End p = (p.token.kind ≡ 1) ⊎ (p.token.kind ≡ 3)
+
+abbrev pub MissingDots : Parser → Diagnostic → Type 0
+MissingDots p e =
+    let blank = (p.token.kind ≡ 3) ⊎ (p.token.kind ≡ 1 × p.end < p.token.start) in
+    ¬ (p.token.kind ≡ 26) × (blank → e ≡ record { code = 1109; offset = p.end }) ×
+        (¬ blank → Priority p 1005 e)
+
 pub data Container (attribute spread : Bool) (a : Parser) : Parser → Step → Type 0 where
     opening : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → Container attribute spread a b (Err e)
     vacant : {p x b : Parser} → spread ≡ false → Expect 19 a p (Ok tt) → Expect 20 p x (Ok tt) →
         b ≡ close (mark a) 295 x → Container attribute spread a b (Ok tt)
-    ellipsis : {p b : Parser} {e : Diagnostic} → spread ≡ true → Expect 19 a p (Ok tt) →
-        Expect 26 p b (Err e) → Container attribute spread a b (Err e)
-    invalid : {x b : Parser} {e : Diagnostic} → Opened attribute spread a x → Sequence true x b (Err e) →
+    ellipsis : {b : Parser} {e : Diagnostic} → spread ≡ true → Expect 19 a b (Ok tt) →
+        MissingDots b e → Container attribute spread a b (Err e)
+    absent : {b : Parser} {e : Diagnostic} → Opened attribute spread a b → End b →
+        e ≡ record { code = 1109; offset = b.end } → Container attribute spread a b (Err e)
+    invalid : {x b : Parser} {e : Diagnostic} → Opened attribute spread a x → ¬ (End x) → Sequence true x b (Err e) →
         Container attribute spread a b (Err e)
-    populated : {x y z b : Parser} {r : Step} → Opened attribute spread a x → Sequence true x y (Ok tt) →
+    populated : {x y z b : Parser} {r : Step} → Opened attribute spread a x → ¬ (End x) → Sequence true x y (Ok tt) →
         Expect 20 y z r → b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ close (mark a) (cond spread 294 295) z ] →
         Container attribute spread a b r
 

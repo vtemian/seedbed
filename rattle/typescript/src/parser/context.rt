@@ -259,6 +259,16 @@ fn tag_name(p: &mut Parser, tag: bool) -> Step
 }
 
 #[total]
+fn jsx_error(p: &Parser, code: usize) -> Diagnostic
+    ensures priority { jsx.Priority p.now code result }
+{
+    if p.kind() != MULTI_LINE_COMMENT_TRIVIA && p.token.start < p.token.offset {
+        return Diagnostic { code, offset: p.token.start };
+    }
+    p.fail(code)
+}
+
+#[total]
 fn jsx_expression(p: &mut Parser, attribute: bool, spread: bool) -> Step
     ensures derivation { links.Container attribute spread p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
@@ -272,11 +282,19 @@ fn jsx_expression(p: &mut Parser, attribute: bool, spread: bool) -> Step
         return Ok(());
     }
     if spread {
-        p.expect(DOT_DOT_DOT)?;
+        if !p.eat(DOT_DOT_DOT) {
+            if p.at(MULTI_LINE_COMMENT_TRIVIA) || (p.at(END_OF_FILE) && p.end < p.token.start) {
+                return Err(Diagnostic { code: 1109, offset: p.end });
+            }
+            return Err(jsx_error(p, 1005));
+        }
     } else if !attribute {
         p.take(DOT_DOT_DOT);
     }
     prove! { jsx.Opened attribute spread args.p.old p.old };
+    if matches!(p.kind(), END_OF_FILE | MULTI_LINE_COMMENT_TRIVIA) {
+        return Err(Diagnostic { code: 1109, offset: p.end });
+    }
     parse_sequence(p)?;
     p.expect(CLOSE_BRACE)?;
     p.finish(m, if spread { JSX_SPREAD_ATTRIBUTE } else { JSX_EXPRESSION });
@@ -307,7 +325,7 @@ fn attributes(p: &mut Parser) -> Step
                 } else if p.at(STRING_LITERAL) {
                     attribute_string(p)?;
                 } else {
-                    return Err(p.fail(1145));
+                    return Err(jsx_error(p, 1145));
                 }
             }
             p.finish(item, JSX_ATTRIBUTE);

@@ -124,6 +124,11 @@ function generatedFixtures(test, recovery = false) {
     const attrErrors = ['{}', '{ x }', '{..x}', '{.x}', '{...}', '{...', '{...a', '{...a,b',
       'v={a', 'v={', 'v={b,c', 'v={...x}', 'v={.x}', 'v={a,b,}', 'v={a...b}']
     if (recovery === 'jsx-recovery') {
+      for (const [i, start] of ['<A>{', '<A>{...'].entries()) {
+        for (const [j, tail] of ['', ' ', '  /*', '/*c*/', '//x', ' \n', '   /*c*/\n'].entries()) {
+          example('jsx-recovery-empty-' + i + '-' + j, 'const x = ' + start + tail, 1, '.tsx')
+        }
+      }
       example('adjacent-after-spread', 'const a = <C x={...<C/>}/>;', 1, '.tsx')
       for (const [i, body] of attrErrors.entries()) {
         example('jsx-recovery-' + i, 'const a = <C ' + body + ' >x</C>;', 1, '.tsx')
@@ -1045,6 +1050,22 @@ function generatedFixtures(test, recovery = false) {
     for (const [i, id] of tagPaths.entries()) {
       for (const [j, end] of ['/>;', ' x={foo}/>;', ' {...x,y}/>;'].entries()) {
         example('jsx-path-' + i + '-' + j, 'const x = <' + id + end, Number((i >= 8 && i < 21) || (i === 21 && j === 1)), '.tsx')
+      }
+    }
+    const invalidAttrValues = ['foo', 'true', 'null', 'this', 'class', 'enum', '#x', '123', '1_2n', '0x', '1e', '1_', '1__0',
+      '0b2', '01', '00n', '1.0n', '(x)', '=>', '\x60lit\x60', '\x60bad', '/* bad', '/re/', '@x', '&foo;', '']
+    const attrValues = [...invalidAttrValues, '{}', '{x,y}', '{/*c*/}', '<B/>', '<B<X>/>', '<></>', '<B>{a}</B>', "'v'", '"text"']
+    for (const [i, value] of attrValues.entries()) {
+      for (const [j, key] of ['a=', 'a:b = ', 'a a {...x} y-z='].entries()) {
+        example('jsx-initializer-' + i + '-' + j, 'const x = <A ' + key + value + '/>;', Number(i < invalidAttrValues.length), '.tsx')
+      }
+    }
+    for (const [i, token] of [...invalidAttrValues, '{}'].entries()) {
+      example('jsx-ellipsis-' + i, 'const x = <A {' + token + '}/>;', 1, '.tsx')
+    }
+    for (const [i, start] of ['<A {', '<A {...', '<A x={'].entries()) {
+      for (const [j, tail] of ['', ' ', '  /*', '/*c*/', '//x', ' \n', '   /*c*/\n'].entries()) {
+        example('jsx-empty-' + i + '-' + j, 'const x = ' + start + tail, 1, '.tsx')
       }
     }
     const headers = [

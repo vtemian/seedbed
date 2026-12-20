@@ -242,8 +242,9 @@ abbrev pub ContainerCalls : {attribute spread : Bool} {a b : Parser} {r : Step} 
 ContainerCalls (jsx.opening _) = empty
 ContainerCalls (jsx.vacant _ _ _ _) = empty
 ContainerCalls (jsx.ellipsis _ _ _) = empty
-ContainerCalls (jsx.invalid {x} {b} {e} _ _) = one (seq true x b (Err e))
-ContainerCalls (jsx.populated {x} {y} _ _ _ _) = one (seq true x y (Ok tt))
+ContainerCalls (jsx.absent _ _ _) = empty
+ContainerCalls (jsx.invalid {x} {b} {e} _ _ _) = one (seq true x b (Err e))
+ContainerCalls (jsx.populated {x} {y} _ _ _ _ _) = one (seq true x y (Ok tt))
 
 abbrev pub PrimaryCalls : Bool → {a b : Parser} {r : Step} → atoms.Primary a b r → Calls
 PrimaryCalls _ (atoms.literal _ _) = empty

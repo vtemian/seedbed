@@ -35,27 +35,22 @@ parser-context-jsx_expression-returns-then-at-clause-derivation known =
     (rule.vacant {p = known.borrow-expect.new} {x = known.borrow-bump.new}
         (grind) (grind) (grind) (grind), tt)
 
-pub parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation :
-    needs.parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation-goal
-parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation known =
-    (rule.ellipsis {p = known.borrow-expect.new} (grind) (grind) (grind), tt)
-
 pub parser-context-jsx_expression-returns-in_err-parse_sequence-clause-derivation :
     needs.parser-context-jsx_expression-returns-in_err-parse_sequence-clause-derivation-goal
 parser-context-jsx_expression-returns-in_err-parse_sequence-clause-derivation known =
-    (rule.invalid known.prove (grind), grind)
+    (rule.invalid known.prove (grind) (grind), grind)
 
-pub parser-context-jsx_expression-returns-in_err-expect-3-clause-derivation :
-    needs.parser-context-jsx_expression-returns-in_err-expect-3-clause-derivation-goal
-parser-context-jsx_expression-returns-in_err-expect-3-clause-derivation known =
+pub parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation :
+    needs.parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation-goal
+parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation known =
     (rule.populated {y = known.borrow-parse_sequence.new} {z = known.borrow-expect-2.new}
-        known.prove (grind) (grind) (grind), grind)
+        known.prove (grind) (grind) (grind) (grind), grind)
 
 pub parser-context-jsx_expression-returns-clause-derivation :
     needs.parser-context-jsx_expression-returns-clause-derivation-goal
 parser-context-jsx_expression-returns-clause-derivation known =
     (rule.populated {y = known.borrow-parse_sequence.new} {z = known.borrow-expect-2.new}
-        known.prove (grind) (grind) (grind), grind)
+        known.prove (grind) (grind) (grind) (grind), grind)
 
 pub parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation :
     needs.parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation-goal
@@ -134,3 +129,18 @@ pub parser-context-tag_name-returns-clause-derivation :
     needs.parser-context-tag_name-returns-clause-derivation-goal
 parser-context-tag_name-returns-clause-derivation known =
     rule.tag-end (grind) (grind) (grind)
+
+pub parser-context-jsx_expression-returns-then-end-start-clause-derivation :
+    needs.parser-context-jsx_expression-returns-then-end-start-clause-derivation-goal
+parser-context-jsx_expression-returns-then-end-start-clause-derivation known =
+    (rule.ellipsis (grind) (grind) (grind), tt)
+
+pub parser-context-jsx_expression-returns-then-not-eat-clause-derivation :
+    needs.parser-context-jsx_expression-returns-then-not-eat-clause-derivation-goal
+parser-context-jsx_expression-returns-then-not-eat-clause-derivation known =
+    (rule.ellipsis (grind) (grind) (grind), tt)
+
+pub parser-context-jsx_expression-returns-then-matches-clause-derivation :
+    needs.parser-context-jsx_expression-returns-then-matches-clause-derivation-goal
+parser-context-jsx_expression-returns-then-matches-clause-derivation known =
+    (rule.absent (grind) (grind) (grind), tt)

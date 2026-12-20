@@ -775,7 +775,9 @@ it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `1e378285` matched 9 of 16. In particular TypeScript
+The verified build at `1e378285` matched 9 of the original 16. Adding
+14 unfinished child expressions at EOF gives 9 of 30 in a local
+smoke run. In particular TypeScript
 can report 17008 at the opening tag after a missing brace, while this
 parser stops at an expression error inside the attribute.
 
