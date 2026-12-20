@@ -41,8 +41,8 @@ pub data Decorator (a : Parser) : Parser → Step → Type 0 where
     too-deep : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 60 → 256 ≤ a.depth →
         Reject 2321 a b e → Decorator a b (Err e)
     operand-error : {p b : Parser} {e : Diagnostic} → At a p →
-        LeftSide p b (Err e) → Decorator a b (Err e)
-    decorated : {p x b : Parser} → At a p → LeftSide p x (Ok tt) →
+        LeftSide true p b (Err e) → Decorator a b (Err e)
+    decorated : {p x b : Parser} → At a p → LeftSide true p x (Ok tt) →
         enter b ≡ close (mark a) 171 x → Decorator a b (Ok tt)
 
 abbrev pub ModifierStep : Parser → ℕ → Bool → Parser → ℕ → Bool → Type 0

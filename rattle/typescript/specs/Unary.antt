@@ -39,10 +39,10 @@ abbrev pub Power : Parser → Parser → Type 0
 Power a x = x.token.kind ≡ 43 × ¬ (Update a.token.kind)
 
 abbrev pub Base : Parser → Parser → Type 0
-Base a x = Choose a 0 × LeftSide a x (Ok tt)
+Base a x = Choose a 0 × LeftSide false a x (Ok tt)
 
 pub data Derive : Parser → Parser → Step → Type 0 where
-    left-error : {a b : Parser} {e : Diagnostic} → Choose a 0 → LeftSide a b (Err e) → Derive a b (Err e)
+    left-error : {a b : Parser} {e : Diagnostic} → Choose a 0 → LeftSide false a b (Err e) → Derive a b (Err e)
     bare : {a b : Parser} → Base a b → ¬ (Postfix b) → Derive a b (Ok tt)
     postfix : {a x y b : Parser} → Base a x → Postfix x → Skip x y →
         b ≡ close (mark a) 226 y → Derive a b (Ok tt)

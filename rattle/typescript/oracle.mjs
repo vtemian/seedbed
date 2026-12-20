@@ -246,6 +246,18 @@ function generatedFixtures(test) {
         example('class-constraint-default-' + bad + '-' + i, 'type X<T extends ' + value + ' = G<U>> = T;', bad)
       })
     }
+    const decoratorChains = [
+      '@d', '@d()', '@d.x', '@d?.x', '@d?.[0]', '@a @b', '@(d[0])', '@d(a[0])',
+      '@d!', '@d<T>()', '@d`a`', '@d?.()'
+    ]
+    decoratorChains.forEach((decorator, i) => {
+      for (const [j, key] of ['[0]', ' [k]', '\n[key()]'].entries()) {
+        const name = 'decorator-index-' + i + '-' + j
+        example(name + '-method', 'class C { ' + decorator + key + '() {} }', 0)
+        example(name + '-field', 'class C { ' + decorator + key + ': T; }', 0)
+        example(name + '-class', 'x = ' + decorator + key + ' class {};', 1)
+      }
+    })
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

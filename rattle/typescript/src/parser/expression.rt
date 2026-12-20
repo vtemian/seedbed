@@ -324,7 +324,7 @@ fn parse_unary(p: &mut Parser) -> Step
         LESS_THAN if !p.tsx => TYPE_ASSERTION_EXPRESSION,
         PLUS | MINUS | EXCLAMATION | TILDE | PLUS_PLUS | MINUS_MINUS => PREFIX_UNARY_EXPRESSION,
         _ => {
-            parse_left(p)?;
+            parse_left(p, false)?;
             if !p.line && matches!(p.kind(), PLUS_PLUS | MINUS_MINUS) {
                 p.bump();
                 p.finish(m, POSTFIX_UNARY_EXPRESSION);
@@ -360,23 +360,23 @@ fn parse_unary(p: &mut Parser) -> Step
 }
 
 #[total]
-pub(super) fn parse_left(p: &mut Parser) -> Step
-    ensures derivation { links.Chain false false p.old p.new result }
+pub(super) fn parse_left(p: &mut Parser, decorated: bool) -> Step
+    ensures derivation { links.Chain false false decorated p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds expr.Left p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    parse_chain(p, false, false)
+    parse_chain(p, false, false, decorated)
 }
 
 #[total]
 pub(super) fn parse_heritage(p: &mut Parser) -> Step
-    ensures derivation { links.Chain false true p.old p.new result }
+    ensures derivation { links.Chain false true false p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root (grammar.mark p.old) 234 p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    parse_chain(p, false, true)
+    parse_chain(p, false, true, false)
 }
 
 #[total]
@@ -521,8 +521,19 @@ fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, option
 }
 
 #[total]
-fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step
-    ensures derivation { links.Chain constructor heritage p.old p.new result }
+fn eat_index(p: &mut Parser, decorated: bool, optional: bool) -> bool
+    ensures prediction { (result ≡ true) ↔ atoms.IndexStart decorated optional p.old }
+    ensures taken { result ≡ true → grammar.Skip p.old p.new }
+    ensures skipped { result ≡ false → p.new ≡ p.old }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    (optional || !decorated) && p.eat(OPEN_BRACKET)
+}
+
+#[total]
+fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: bool) -> Step
+    ensures derivation { links.Chain constructor heritage decorated p.old p.new result }
     ensures form {
         result ≡ Ok tt → (constructor ≡ false → expr.Builds expr.Left p.old p.new) ×
           (heritage ≡ true → forms.Root (grammar.mark p.old) 234 p.new)
@@ -544,7 +555,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step
         if (!optional && p.eat(DOT)) || (optional && is_name(p.kind())) {
             p.ident()?;
             p.finish(m, PROPERTY_ACCESS_EXPRESSION);
-        } else if p.eat(OPEN_BRACKET) {
+        } else if eat_index(p, decorated, optional) {
             if p.at(CLOSE_BRACKET) {
                 return Err(p.fail(1011));
             }
@@ -555,7 +566,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step
         } else if !parse_tail(p, m, constructor, heritage, optional)? {
             break;
         }
-        prove! { links.Extend constructor heritage args.p.old before p.old };
+        prove! { links.Extend constructor heritage decorated args.p.old before p.old };
         p.progress(before)?;
     }
     if heritage {
@@ -781,7 +792,7 @@ pub(super) fn parse_primary(p: &mut Parser) -> Step
         NEW_KW => {
             p.enter()?;
             p.bump();
-            parse_chain(p, true, false)?;
+            parse_chain(p, true, false, false)?;
             p.finish(m, NEW_EXPRESSION);
             p.leave();
             return Ok(());

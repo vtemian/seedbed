@@ -178,7 +178,7 @@ fn decorator(p: &mut Parser) -> Step
     p.enter()?;
     let mark = p.mark();
     p.bump();
-    parse_left(p)?;
+    parse_left(p, true)?;
     p.finish(mark, DECORATOR);
     p.leave();
     Ok(())

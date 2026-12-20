@@ -14,7 +14,7 @@ parse_declaration	pending	-	Modifiers, decorators and declaration dispatch
 type_declaration	pending	-	Type aliases and interfaces, parameters, heritage and bodies
 enumeration	pending	-	Enum members, initializers and commas
 module	pending	-	Dotted modules, ambient bodies and terminators
-decorator	composition	derivation=Signatures.Decorator	Primary bodies, argument lists and decorator context
+decorator	composition	derivation=Signatures.Decorator	Primary bodies and nested constructor context
 parse_modifiers	composition	derivation=Signatures.Modifiers	Decorator expression bodies and caller selection
 literal_property	terminal	transition=Grammar.Property	Significant scan
 parse_property_name	composition	derivation=Signatures.PropertyName	Assignment operands in computed names

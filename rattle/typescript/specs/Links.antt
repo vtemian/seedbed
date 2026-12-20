@@ -15,7 +15,7 @@ pub data Goal : Type 0 where
     precedence : ℕ → Parser → Parser → Goal
     rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
     unary-expression : Parser → Parser → Step → Goal
-    chain : Bool → Bool → Parser → Parser → Step → Goal
+    chain : Bool → Bool → Bool → Parser → Parser → Step → Goal
     decorated-class : Parser → Parser → Step → Goal
     property : Parser → Parser → Step → Goal
     operand : Parser → Parser → Step → Goal
@@ -33,7 +33,7 @@ Local (arrow m async a b r) = assign.Derive (assign.arrow m async) a b r
 Local (precedence min a b) = binary.Chain true min a b
 Local (rejected-infix min a b e) = binary.Failure min a b e
 Local (unary-expression a b r) = unary.Derive a b r
-Local (chain ctor heritage a b r) = atoms.Chain ctor heritage a true b r
+Local (chain ctor heritage deco a b r) = atoms.Chain ctor heritage deco a true b r
 Local (decorated-class a b r) = methods.Decorated a b r
 Local (property a b r) = methods.Property a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
@@ -160,7 +160,7 @@ PrimaryCalls (atoms.super-error _ _ _ _) = empty
 PrimaryCalls (atoms.meta _ _ _ _ _ _) = empty
 PrimaryCalls (atoms.dynamic _ _ _ _) = empty
 PrimaryCalls (atoms.depth _ _ _) = empty
-PrimaryCalls (atoms.construct {p} {x} {r} _ _ _ _ _) = one (chain true false p x r)
+PrimaryCalls (atoms.construct {p} {x} {r} _ _ _ _ _) = one (chain true false false p x r)
 PrimaryCalls (atoms.group _ _ body _) = GroupCalls body
 PrimaryCalls (atoms.collection _ items _) = ListCalls items
 PrimaryCalls (atoms.function _ _ _ _) = empty
@@ -197,8 +197,8 @@ TailCalls (atoms.dot _ _ _ _ _ _ _) = empty
 TailCalls (atoms.instantiate _ _ _ _ _ _ _) = empty
 TailCalls (atoms.stop _ _ _ _ _) = empty
 
-abbrev pub SuffixCalls : {m : Mark} {ctor heritage : Bool} {p b : Parser} {r : Step} →
-    atoms.Suffix m ctor heritage p b r → Calls
+abbrev pub SuffixCalls : {m : Mark} {ctor heritage deco : Bool} {p b : Parser} {r : Step} →
+    atoms.Suffix m ctor heritage deco p b r → Calls
 SuffixCalls (atoms.optional-new _ _ _) = empty
 SuffixCalls (atoms.private _ _ _) = empty
 SuffixCalls (atoms.property _ _ _ _ _ _) = empty
@@ -207,8 +207,8 @@ SuffixCalls (atoms.index _ _ _ body _) = GroupCalls body
 SuffixCalls (atoms.non-null _ _ _ _) = empty
 SuffixCalls (atoms.continued _ tail) = TailCalls tail
 
-abbrev pub ChainCalls : {ctor heritage : Bool} {a : Parser} {done : Bool} {b : Parser} {r : Step} →
-    atoms.Chain ctor heritage a done b r → Calls
+abbrev pub ChainCalls : {ctor heritage deco : Bool} {a : Parser} {done : Bool} {b : Parser} {r : Step} →
+    atoms.Chain ctor heritage deco a done b r → Calls
 ChainCalls (atoms.begin atom) = PrimaryCalls atom
 ChainCalls (atoms.more pre suffix _) = both (ChainCalls pre) (SuffixCalls suffix)
 ChainCalls (atoms.failed atom) = PrimaryCalls atom
@@ -217,9 +217,9 @@ ChainCalls (atoms.stalled pre suffix _ _) = both (ChainCalls pre) (SuffixCalls s
 ChainCalls (atoms.done pre _ tail _) = both (ChainCalls pre) (TailCalls tail)
 
 abbrev pub UnaryCalls : {a b : Parser} {r : Step} → unary.Derive a b r → Calls
-UnaryCalls (unary.left-error {a} {b} {e} _ _) = one (chain false false a b (Err e))
-UnaryCalls (unary.bare {a} {b} _ _) = one (chain false false a b (Ok tt))
-UnaryCalls (unary.postfix {a} {x} _ _ _ _) = one (chain false false a x (Ok tt))
+UnaryCalls (unary.left-error {a} {b} {e} _ _) = one (chain false false false a b (Err e))
+UnaryCalls (unary.bare {a} {b} _ _) = one (chain false false false a b (Ok tt))
+UnaryCalls (unary.postfix {a} {x} _ _ _ _) = one (chain false false false a x (Ok tt))
 UnaryCalls (unary.depth _ _ _ _ _) = empty
 UnaryCalls (unary.type-error _ _ _) = empty
 UnaryCalls (unary.greater-error _ _ _ _) = empty
@@ -249,7 +249,7 @@ Needs (seq _ _ _ _) d g = Children d g
 Needs (precedence _ _ _) d g = Need (InfixCalls d) g
 Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
 Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
-Needs (chain _ _ _ _ _) d g = Need (ChainCalls d) g
+Needs (chain _ _ _ _ _ _) d g = Need (ChainCalls d) g
 Needs (decorated-class _ _ _) _ g = Need empty g
 Needs (property _ _ _) d g = Need (PropertyCalls d) g
 Needs (operand _ _ _) d g = Need (Assignment d) g
@@ -344,30 +344,30 @@ constructor {r = Ok _} types plain ctor dot generic bare lists =
 constructor {r = Err _} types plain ctor dot generic bare lists =
     (atoms.constructor types plain ctor dot generic bare (λ h. (lists h).0), λ h. (lists h).1)
 
-abbrev pub Suffix : Mark → Bool → Bool → Parser → Parser → Step → Type 0
-Suffix m ctor heritage p b r = (d : atoms.Suffix m ctor heritage p b r) × Satisfied (SuffixCalls d)
+abbrev pub Suffix : Mark → Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Suffix m ctor heritage deco p b r = (d : atoms.Suffix m ctor heritage deco p b r) × Satisfied (SuffixCalls d)
 
-pub index : {m : Mark} {ctor heritage opt : Bool} {p q x y b : Parser} {r : Step} →
-    atoms.Ready ctor p opt q → atoms.Bracket opt q x → ¬ (x.token.kind ≡ 24) →
-    Group 24 x y r → atoms.Finish m 213 y b r → Suffix m ctor heritage p b r
+pub index : {m : Mark} {ctor heritage deco opt : Bool} {p q x y b : Parser} {r : Step} →
+    atoms.Ready ctor p opt q → atoms.Bracket deco opt q x → ¬ (x.token.kind ≡ 24) →
+    Group 24 x y r → atoms.Finish m 213 y b r → Suffix m ctor heritage deco p b r
 index question bracket valid body end = (atoms.index question bracket valid body.0 end, body.1)
 
-pub continued : {m : Mark} {ctor heritage opt : Bool} {p q b : Parser} {r : Step} →
-    atoms.Fallback ctor p opt q →
+pub continued : {m : Mark} {ctor heritage deco opt : Bool} {p q b : Parser} {r : Step} →
+    atoms.Fallback ctor deco p opt q →
     Tail m ctor heritage opt q b (elim r [ | Ok _ ↦ Ok true | Err e ↦ Err e ]) →
-    Suffix m ctor heritage p b r
+    Suffix m ctor heritage deco p b r
 continued start body = (atoms.continued start body.0, body.1)
 
-abbrev pub ChainPrefix : Bool → Bool → Parser → Parser → Type 0
-ChainPrefix ctor heritage a p =
-    (d : atoms.Chain ctor heritage a false p (Ok tt)) × Satisfied (ChainCalls d)
+abbrev pub ChainPrefix : Bool → Bool → Bool → Parser → Parser → Type 0
+ChainPrefix ctor heritage deco a p =
+    (d : atoms.Chain ctor heritage deco a false p (Ok tt)) × Satisfied (ChainCalls d)
 
-abbrev pub Extend : Bool → Bool → Parser → ℕ → Parser → Type 0
-Extend ctor heritage a before b = (d : atoms.Extend ctor heritage a before b) ×
+abbrev pub Extend : Bool → Bool → Bool → Parser → ℕ → Parser → Type 0
+Extend ctor heritage deco a before b = (d : atoms.Extend ctor heritage deco a before b) ×
     Satisfied (both (ChainCalls d.1) (SuffixCalls d.3))
 
-pub extended : {ctor heritage : Bool} {a p b : Parser} {before : ℕ} → ChainPrefix ctor heritage a p →
-    p.token.start ≡ before → Suffix (mark a) ctor heritage p b (Ok tt) → Extend ctor heritage a before b
+pub extended : {ctor heritage deco : Bool} {a p b : Parser} {before : ℕ} → ChainPrefix ctor heritage deco a p →
+    p.token.start ≡ before → Suffix (mark a) ctor heritage deco p b (Ok tt) → Extend ctor heritage deco a before b
 extended {p} pre start suffix = ((p, pre.0, start, suffix.0), (pre.1, suffix.1))
 
 abbrev pub InfixPrefix : ℕ → Parser → Parser → Type 0
@@ -394,28 +394,28 @@ pub checked-unary : {a b : Parser} {r : Step} → (d : unary.Derive a b r) →
     Satisfied (UnaryCalls d) → Unary a b r
 checked-unary d calls = (d, node d (supply (UnaryCalls d) calls))
 
-abbrev pub Chain : Bool → Bool → Parser → Parser → Step → Type 0
-Chain ctor heritage a b r = atoms.Chain ctor heritage a true b r × Run (chain ctor heritage a b r)
+abbrev pub Chain : Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Chain ctor heritage deco a b r = atoms.Chain ctor heritage deco a true b r × Run (chain ctor heritage deco a b r)
 
-pub checked-chain : {ctor heritage : Bool} {a b : Parser} {r : Step} →
-    (d : atoms.Chain ctor heritage a true b r) → Satisfied (ChainCalls d) → Chain ctor heritage a b r
+pub checked-chain : {ctor heritage deco : Bool} {a b : Parser} {r : Step} →
+    (d : atoms.Chain ctor heritage deco a true b r) → Satisfied (ChainCalls d) → Chain ctor heritage deco a b r
 checked-chain d calls = (d, node d (supply (ChainCalls d) calls))
 
-pub begin : {ctor heritage : Bool} {a b : Parser} → Primary a b (Ok tt) → ChainPrefix ctor heritage a b
+pub begin : {ctor heritage deco : Bool} {a b : Parser} → Primary a b (Ok tt) → ChainPrefix ctor heritage deco a b
 begin atom = (atoms.begin atom.0, atom.1)
 
-pub failed : {ctor heritage : Bool} {a b : Parser} {e : Diagnostic} →
-    Primary a b (Err e) → Chain ctor heritage a b (Err e)
+pub failed : {ctor heritage deco : Bool} {a b : Parser} {e : Diagnostic} →
+    Primary a b (Err e) → Chain ctor heritage deco a b (Err e)
 failed atom = checked-chain (atoms.failed atom.0) atom.1
 
-pub rejected : {ctor heritage : Bool} {a p b : Parser} {e : Diagnostic} →
-    ChainPrefix ctor heritage a p → Suffix (mark a) ctor heritage p b (Err e) → Chain ctor heritage a b (Err e)
+pub rejected : {ctor heritage deco : Bool} {a p b : Parser} {e : Diagnostic} →
+    ChainPrefix ctor heritage deco a p → Suffix (mark a) ctor heritage deco p b (Err e) → Chain ctor heritage deco a b (Err e)
 rejected pre suffix = checked-chain (atoms.rejected pre.0 suffix.0) (pre.1, suffix.1)
 
-pub done : {ctor heritage opt : Bool} {a p q x b : Parser} →
-    ChainPrefix ctor heritage a p → atoms.Fallback ctor p opt q →
+pub done : {ctor heritage deco opt : Bool} {a p q x b : Parser} →
+    ChainPrefix ctor heritage deco a p → atoms.Fallback ctor deco p opt q →
     Tail (mark a) ctor heritage opt q x (Ok false) →
-    b ≡ cond heritage (close (mark a) 234 x) x → Chain ctor heritage a b (Ok tt)
+    b ≡ cond heritage (close (mark a) 234 x) x → Chain ctor heritage deco a b (Ok tt)
 done pre start tail end = checked-chain (atoms.done pre.0 start tail.0 end) (pre.1, tail.1)
 
 pub project : {g : Goal} → Run g → Local g

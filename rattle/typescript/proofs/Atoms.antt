@@ -248,14 +248,14 @@ pub parser-expression-parse_chain-returns-then-at-3-clause-derivation :
 parser-expression-parse_chain-returns-then-at-3-clause-derivation known =
     links.rejected known.loop-constructor.invariant.3
         (rule.empty {opt = known.take-optional.result} {q = known.borrow-take.new}
-            {x = known.borrow-eat-else-optional.new} (grind) (grind) (grind) (grind), tt)
+            {x = known.borrow-eat_index.new} (grind) (grind) (grind) (grind), tt)
 
 pub parser-expression-parse_chain-returns-in_err-grouped-clause-derivation :
     needs.parser-expression-parse_chain-returns-in_err-grouped-clause-derivation-goal
 parser-expression-parse_chain-returns-in_err-grouped-clause-derivation known =
     links.rejected known.loop-constructor.invariant.3
         (links.index {opt = known.take-optional.result} {q = known.borrow-take.new}
-                {x = known.borrow-eat-else-optional.new} {y = known.borrow-grouped.new}
+                {x = known.borrow-eat_index.new} {y = known.borrow-grouped.new}
                 (grind) (grind) (grind) (grind) (grind))
 
 pub parser-expression-parse_chain-returns-in_err-parse_tail-clause-derivation :
@@ -272,11 +272,11 @@ parser-expression-parse_chain-prove known =
        | inl prop ↦ (rule.property {opt = known.take-optional.result} {q = known.borrow-take.new}
             {x = prop.after-if-not-optional-2.p} {y = prop.borrow-ident.new}
             (grind) (grind) (grind) (grind) (grind) (grind), tt)
-       | inr rest ↦ elim rest.if-eat-else-optional.branch [
+       | inr rest ↦ elim rest.if-eat_index.branch [
            | inl element ↦ links.index {opt = known.take-optional.result} {q = known.borrow-take.new}
-                {x = rest.borrow-eat-else-optional.new} {y = element.borrow-grouped.new}
+                {x = rest.borrow-eat_index.new} {y = element.borrow-grouped.new}
                 (grind) (grind) (grind) (grind) (grind)
-           | inr end ↦ elim end.after-if-not-optional-else-eat.branch [
+           | inr end ↦ elim end.after-if-not-optional-else-eat_index.branch [
                | inl bang ↦ (rule.non-null {q = known.borrow-take.new} {x = bang.borrow-eat-then-not-line.new}
                    (grind) (grind) (grind) (grind), tt)
                | inr tail ↦ links.continued {opt = known.take-optional.result} {q = known.borrow-take.new} (grind) (grind)

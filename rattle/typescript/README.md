@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 2,805 | 2,654 | 5,459/5,459 | 5,459/5,459 |
+| Fixtures and generated cases | 2,877 | 2,690 | 5,567/5,567 | 5,567/5,567 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 3,232 | 3,263 | 6,495/6,495 | 6,495/6,495 |
+| Total | 3,304 | 3,299 | 6,603/6,603 | 6,603/6,603 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -229,6 +229,9 @@ the remaining two. The 81 decorator cases, including those two, exercise
 assignment right operands and generic constraints with and without a
 default. They try nested decorators, multiple modifiers, class expressions
 and missing declarations. The binary at `ed54894a` disagreed on all 81.
+Another 108 cases exercise a following bracket after twelve decorator forms,
+with computed method names, fields and class expressions. The binary at
+`0bd7df4d` disagreed on all 108.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -330,7 +333,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Grouped expressions](proofs/Sequences.antt) | A group requires a recursive sequence run with `in` enabled, propagates sequence errors and restores the outer flag before checking the closing token. A property name is either a literal property or an opening bracket and a group ending in a closing bracket. Only a successful group produces the computed property parent |
 | [Decorated expressions](specs/Methods.antt) | A primary beginning with `@` requires a modifier derivation. A class after those modifiers enters with a depth check. On success the class expression spans the decorators. A missing class produces 1109 at the previous token end. The error rule prioritizes that position over a later 1003, 1005 or 1109 from the modifier list when no class follows. The class body still has a partial contract |
 | [Primary expressions](specs/Atoms.antt) | The first token and one shared lookahead select the primary alternative. An async function expression requires a same-line function keyword, including across comments. Direct literals must emit exactly one leaf of the given kind. Super has a restricted follower. Meta-properties skip two tokens and check the name. A parenthesized expression carries the group and its recursive sequence run. Unsupported starts, generator yield and async await in primary position require 1109 subject to scanner errors. Rescans, collection elements, constructor, function and class bodies still have partial contracts |
-| [Left-hand-side chains](proofs/Atoms.antt) | An ordinary chain and a heritage chain start with a primary derivation. Every iteration requires an advancing suffix. A dot or optional name requires the identifier transition, brackets require a nonempty group, and a non-null assertion requires a same-line exclamation mark. Other suffixes require the call and type argument rule. A final step must stop the chain, with an additional root for heritage mode. Failure records a primary, suffix or progress error. The loop retains sequence and argument runs at every step. A `new` primary requires a nested chain run in constructor mode with heritage mode disabled. The inherited optional-chain context and some constructor cases remain open |
+| [Left-hand-side chains](proofs/Atoms.antt) | Each chain starts with a primary derivation. A decorator chain can consume a bracket for indexing only directly after `?.`. Otherwise the bracket remains available for a computed member name. Unary operands and heritage chains admit ordinary brackets. Every iteration requires an advancing suffix. A dot or optional name requires the identifier transition, brackets require a nonempty group, and a non-null assertion requires a same-line exclamation mark. Other suffixes require the call and type argument rule. A final step must stop the chain, with an additional root for heritage mode. Failure records a primary, suffix or progress error. The loop retains sequence and argument runs at every step. A `new` primary requires a nested chain run in constructor mode with heritage mode disabled. The inherited optional-chain context and some constructor cases remain open |
 | [Item starts](specs/Atoms.antt) | Object properties, array elements and ordinary arguments have different start sets. The prediction tests whether `in` is allowed for a binary operator and inspects the token following `import`. An invalid start gives 1135, 1136 or 1137 according to the list kind, subject to scanner errors |
 | [Argument and collection lists](proofs/Atoms.antt) | The opening delimiter must match the requested closer. Calls allow `in` and arrays and objects keep the incoming flag. Each advancing iteration needs a valid item followed by a comma. A hole adds a zero-width node at the preceding end. A spread requires an assignment operand and adds a parent only on success. A last item may omit the comma. The list restores its incoming flag before checking the closing delimiter. Primary expressions, calls and constructors require these list derivations, including errors. The list proof also requires a recursive property run for each object member and an assignment run for each array or argument expression, including a failed last element. The primary and call proofs retain these runs, including the argument list of a constructor when present |
 | [Object properties](specs/Methods.antt) | Spreads consume an assignment with the incoming `in` flag. Other members allow `in` for their modifiers, name and body and restore the enclosing flag on success. A getter or setter requires a name and a method with both flags cleared. Ordinary members allow a generator star and optional question and exclamation marks. Method parameters and bodies inherit the selected async and generator flags. Only a contextual name without a colon qualifies as shorthand. A spread, default value or colon value requires an assignment derivation, including failures. The property proof requires recursive runs for these assignments. Signature and binary operand bodies have open obligations |
@@ -424,7 +427,8 @@ Assigning every copied node the same first index broke the copy invariant.
 Changing the precedence of the exponent in a constraint from 11 to 10
 broke both the successful and the failing expression proofs.
 Reporting a missing decorated class at the next token start instead of
-the previous token end broke both diagnostic proofs.
+the previous token end broke both diagnostic proofs. Parsing the operand
+of a decorator as an ordinary chain broke its success and failure proofs.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -495,8 +499,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 12.188 | 21.836 | 0.847 | 21.969 | 58.336 | 490.795 |
-| 2 | 12.819 | 21.741 | 0.861 | 23.675 | 56.135 | 470.328 |
+| 1 | 8.912 | 16.374 | 0.612 | 16.708 | 40.017 | 297.193 |
+| 2 | 8.941 | 16.425 | 0.610 | 16.730 | 38.646 | 280.018 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -521,9 +525,9 @@ A modifier can require further lookahead. For example, `export type;` passes
 the single-token start test. This parser then reports 1003 at byte 11,
 where TypeScript reports 1128 at byte 0.
 
-A decorator followed by an unparenthesized subscript still has an
-ambiguous end here. For example, the parser accepts
-`x = @d[0] class {};` where TypeScript reports 1109 at byte 6.
+Decorator context currently stops at a nested constructor. For example,
+the parser accepts `x = @new A[k] class {};` where TypeScript reports
+1109 at byte 10.
 
 The TSX arrow guard looks for `>` two tokens past the opening angle.
 It still accepts `const f = <const T>(x:T)=>x;` in TSX, where TypeScript
