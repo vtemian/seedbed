@@ -47,7 +47,11 @@ fn continuation(bytes: &[u8], pos: usize, jsx: bool) -> Result<Option<Identifier
     }
 }
 
-fn read_name(bytes: &[u8], start: usize, jsx: bool) -> Result<Option<IdentifierName>, LexError> {
+pub(super) fn read_name(
+    bytes: &[u8],
+    start: usize,
+    jsx: bool,
+) -> Result<Option<IdentifierName>, LexError> {
     let Some(mut unit) = scan_identifier_start(bytes, start)? else {
         return Ok(None);
     };

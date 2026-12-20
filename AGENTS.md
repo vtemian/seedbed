@@ -164,8 +164,9 @@ See the [first slice measurements and proof templates](plans/2026-12-20-typescri
 for the exact scope, stack measurements and cost of speculative parsing.
 
 The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
-and all four lexical goals. This covers leading trivia, ASCII names, three keywords,
-decimal integers, simple regular expressions and the punctuation of the initial grammar.
+and all four lexical goals. This covers leading trivia, Unicode names and escapes,
+all 84 words, private names, decimal integers, simple regular expressions and the
+punctuation of the initial grammar.
 An integer followed immediately by a dot is still unsupported.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
@@ -272,9 +273,15 @@ letter of every word. It compares all five readers on 456 inputs, including
 nonzero byte offsets, JSX hyphens, private names and near misses. The two
 mixed escape differences use the recorded decoded values. Malformed UTF-8
 and offsets beyond EOF go directly to Rust and Lean.
-Compiler probes check property names, bindings and TS1260
-when a production consumes an escaped word as a syntax keyword. The initial Rust
-parser still recognizes only `const`, `if` and `number` as keyword tokens.
+
+`Initial.nameLexeme` and Rust's `name_lexeme` carry the fixed and braced escape flags
+through `scan` and the token trace. The ordinary goal reads `#if-x` as the private
+identifier `#if`. The JSX tag goal reads all five bytes as one identifier. Both
+report `#1` at the hash. `make ts-scan-probes` checks all 84 words in both dialects
+after a comment and a line break, including both escape forms.
+Compiler probes check property names, bindings and TS1260 when a production
+consumes an escaped word as a syntax keyword. The initial parser still has
+productions for only three word tokens, `const`, `if` and `number`.
 
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.

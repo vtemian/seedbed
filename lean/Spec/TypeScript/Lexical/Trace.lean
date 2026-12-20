@@ -14,7 +14,7 @@ theorem scan_valid {src : Source} {pos : Nat} {goal : Goal} {t : Token} {mode : 
     next items start hl =>
       split at h
       · contradiction
-      next kind stop hk =>
+      next kind stop flags hk =>
         cases h
         obtain ⟨hc, hw, hs, _⟩ := leading_valid (Nat.le_of_not_gt hp) hl
         obtain ⟨ha, hb, hv⟩ := lexeme_valid hs hk

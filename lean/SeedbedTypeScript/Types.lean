@@ -413,6 +413,67 @@ inductive scanner.run.Run where
 | Name : Bool → scanner.run.Run
 | RegexBody : scanner.run.Run
 
+/-- [seedbed_typescript::scanner::name::NameInfo]
+    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 8:0-12:1
+    Visibility: public -/
+structure scanner.name.NameInfo where
+  key : Std.U64
+  fixed : Bool
+  braced : Bool
+
+/-- [seedbed_typescript::scanner::name::IdentifierName]
+    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 14:0-17:1
+    Visibility: public -/
+structure scanner.name.IdentifierName where
+  span : text.Span
+  info : scanner.name.NameInfo
+
+/-- [seedbed_typescript::scanner::keyword::WordClass]
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 7:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.keyword.WordClass where
+| Reserved : scanner.keyword.WordClass
+| FutureReserved : scanner.keyword.WordClass
+| Contextual : scanner.keyword.WordClass
+
+/-- [seedbed_typescript::scanner::identifier::Place]
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 50:0-53:1 -/
+@[discriminant isize]
+inductive scanner.identifier.Place where
+| Start : scanner.identifier.Place
+| Part : scanner.identifier.Place
+
+/-- [seedbed_typescript::scanner::escape::EscapeForm]
+    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 6:0-9:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.escape.EscapeForm where
+| Fixed : scanner.escape.EscapeForm
+| Braced : scanner.escape.EscapeForm
+
+/-- [seedbed_typescript::scanner::identifier::IdentifierUnit]
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 43:0-47:1
+    Visibility: public -/
+structure scanner.identifier.IdentifierUnit where
+  value : Std.U32
+  next : Std.Usize
+  escape : Option scanner.escape.EscapeForm
+
+/-- [seedbed_typescript::scanner::escape::HexRun]
+    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 17:0-20:1 -/
+structure scanner.escape.HexRun where
+  value : Std.U32
+  next : Std.Usize
+
+/-- [seedbed_typescript::scanner::escape::UnicodeEscape]
+    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 11:0-15:1
+    Visibility: public -/
+structure scanner.escape.UnicodeEscape where
+  value : Std.U32
+  next : Std.Usize
+  form : scanner.escape.EscapeForm
+
 /-- [seedbed_typescript::parser::Terminal]
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 22:0-25:1
     Visibility: public -/
@@ -448,67 +509,6 @@ structure parser.head.ArrowHead where
 inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
-
-/-- [seedbed_typescript::scanner::escape::EscapeForm]
-    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 6:0-9:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.escape.EscapeForm where
-| Fixed : scanner.escape.EscapeForm
-| Braced : scanner.escape.EscapeForm
-
-/-- [seedbed_typescript::scanner::escape::UnicodeEscape]
-    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 11:0-15:1
-    Visibility: public -/
-structure scanner.escape.UnicodeEscape where
-  value : Std.U32
-  next : Std.Usize
-  form : scanner.escape.EscapeForm
-
-/-- [seedbed_typescript::scanner::escape::HexRun]
-    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 17:0-20:1 -/
-structure scanner.escape.HexRun where
-  value : Std.U32
-  next : Std.Usize
-
-/-- [seedbed_typescript::scanner::identifier::IdentifierUnit]
-    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 43:0-47:1
-    Visibility: public -/
-structure scanner.identifier.IdentifierUnit where
-  value : Std.U32
-  next : Std.Usize
-  escape : Option scanner.escape.EscapeForm
-
-/-- [seedbed_typescript::scanner::identifier::Place]
-    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 50:0-53:1 -/
-@[discriminant isize]
-inductive scanner.identifier.Place where
-| Start : scanner.identifier.Place
-| Part : scanner.identifier.Place
-
-/-- [seedbed_typescript::scanner::keyword::WordClass]
-    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 7:0-11:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.keyword.WordClass where
-| Reserved : scanner.keyword.WordClass
-| FutureReserved : scanner.keyword.WordClass
-| Contextual : scanner.keyword.WordClass
-
-/-- [seedbed_typescript::scanner::name::NameInfo]
-    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 8:0-12:1
-    Visibility: public -/
-structure scanner.name.NameInfo where
-  key : Std.U64
-  fixed : Bool
-  braced : Bool
-
-/-- [seedbed_typescript::scanner::name::IdentifierName]
-    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 14:0-17:1
-    Visibility: public -/
-structure scanner.name.IdentifierName where
-  span : text.Span
-  info : scanner.name.NameInfo
 
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1

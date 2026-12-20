@@ -10,6 +10,8 @@ mod unicode;
 pub(crate) mod utf8;
 mod words;
 
+use self::keyword::lookup_word;
+use self::name::{IdentifierName, read_name};
 use self::run::{Run, digit, name_start, scan_run};
 use self::trivia::scan_leading;
 use crate::error::LexError;
@@ -52,30 +54,38 @@ pub fn scan_line_terminator_sequence(bytes: &[u8], pos: usize) -> Option<usize> 
     None
 }
 
-fn word_is(bytes: &[u8], start: usize, stop: usize, word: &[u8]) -> bool {
-    if stop - start != word.len() {
-        return false;
-    }
-    let mut index = 0;
-    while index < word.len() {
-        if bytes[start + index] != word[index] {
-            return false;
-        }
-        index += 1;
-    }
-    true
+type FlaggedLexeme = Result<(TokenKind, usize, TokenFlags), LexError>;
+
+fn name_lead(byte: u8) -> bool {
+    name_start(byte) || byte == b'#' || byte == b'\\' || byte >= 128
 }
 
-fn word_kind(bytes: &[u8], start: usize, stop: usize) -> TokenKind {
-    if word_is(bytes, start, stop, b"const") {
-        TokenKind::KwConst
-    } else if word_is(bytes, start, stop, b"if") {
-        TokenKind::KwIf
-    } else if word_is(bytes, start, stop, b"number") {
-        TokenKind::KwNumber
-    } else {
-        TokenKind::Identifier
+fn name_kind(id: &IdentifierName, hash: bool, jsx: bool) -> TokenKind {
+    if hash {
+        return if jsx {
+            TokenKind::Identifier
+        } else {
+            TokenKind::PrivateIdentifier
+        };
     }
+    match lookup_word(id.info.key) {
+        Some((kind, _)) => kind,
+        None => TokenKind::Identifier,
+    }
+}
+
+fn name_lexeme(bytes: &[u8], pos: usize, first: &ByteStep, jsx: bool) -> FlaggedLexeme {
+    let hash = first.value == b'#';
+    let start = if hash { first.next } else { pos };
+    let Some(id) = read_name(bytes, start, jsx)? else {
+        return Err(LexError::UnexpectedByte { offset: pos });
+    };
+    let kind = name_kind(&id, hash, jsx);
+    let flags = TokenFlags {
+        fixed: id.info.fixed,
+        braced: id.info.braced,
+    };
+    Ok((kind, id.span.stop, flags))
 }
 
 fn punctuation(byte: u8) -> Option<TokenKind> {
@@ -165,19 +175,23 @@ fn symbol(bytes: &[u8], pos: usize, first: &ByteStep, goal: Goal, mode: Mode) ->
     }
 }
 
-fn lexeme(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> Lexeme {
-    let Some(first) = read_byte(bytes, pos) else {
-        return Ok((TokenKind::Eof, pos));
+fn lexeme(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> FlaggedLexeme {
+    let plain = TokenFlags {
+        fixed: false,
+        braced: false,
     };
-    if name_start(first.value) {
-        let run = Run::Name(matches!(goal, Goal::JsxTag));
-        let stop = scan_run(bytes, first.next, run);
-        return Ok((word_kind(bytes, pos, stop), stop));
+    let Some(first) = read_byte(bytes, pos) else {
+        return Ok((TokenKind::Eof, pos, plain));
+    };
+    if name_lead(first.value) {
+        return name_lexeme(bytes, pos, &first, matches!(goal, Goal::JsxTag));
     }
-    if digit(first.value) {
-        return decimal_integer(bytes, pos, &first);
-    }
-    symbol(bytes, pos, &first, goal, mode)
+    let (kind, stop) = if digit(first.value) {
+        decimal_integer(bytes, pos, &first)
+    } else {
+        symbol(bytes, pos, &first, goal, mode)
+    }?;
+    Ok((kind, stop, plain))
 }
 
 pub fn scan(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> Result<Token, LexError> {
@@ -185,16 +199,13 @@ pub fn scan(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> Result<Token, L
         return Err(LexError::InvalidPosition { offset: pos });
     }
     let (leading, start) = scan_leading(bytes, pos)?;
-    let (kind, stop) = lexeme(bytes, start, goal, mode)?;
+    let (kind, stop, flags) = lexeme(bytes, start, goal, mode)?;
     Ok(Token {
         kind,
         span: Span { start, stop },
         leading,
         goal,
-        flags: TokenFlags {
-            fixed: false,
-            braced: false,
-        },
+        flags,
     })
 }
 
@@ -283,6 +294,37 @@ mod tests {
             check(word, 0, Normal, Ts, (TokenKind::Identifier, word.len()));
         }
         check(b"109;", 0, Normal, Ts, (TokenKind::Integer, 3));
+    }
+
+    #[test]
+    fn keyword_lookup_preserves_both_escape_forms_and_intervening_letters() {
+        for (src, kind, fixed, braced) in [
+            (r"\u0061\u{73}", TokenKind::KwAs, true, true),
+            (r"\u0069z\u{66}", TokenKind::Identifier, true, true),
+            (r"\u{69}f", TokenKind::KwIf, false, true),
+            (r"#\u0069f", TokenKind::PrivateIdentifier, true, false),
+        ] {
+            let Ok(token) = scan(src.as_bytes(), 0, Normal, Ts) else {
+                panic!("expected name in {src}");
+            };
+            assert!(token.kind == kind);
+            assert_eq!((token.span.start, token.span.stop), (0, src.len()));
+            assert_eq!((token.flags.fixed, token.flags.braced), (fixed, braced));
+        }
+    }
+
+    #[test]
+    fn hash_names_follow_the_goal_and_report_the_first_invalid_byte() {
+        check(b"#if-x", 0, Normal, Tsx, (TokenKind::PrivateIdentifier, 3));
+        check(b"#if-x", 0, JsxTag, Tsx, (TokenKind::Identifier, 5));
+        assert!(matches!(
+            scan(b" #1", 0, JsxTag, Tsx),
+            Err(LexError::UnexpectedByte { offset: 1 })
+        ));
+        assert!(matches!(
+            scan(b"#a\xff", 0, Normal, Ts),
+            Err(LexError::InvalidUtf8 { offset: 2 })
+        ));
     }
 
     #[test]

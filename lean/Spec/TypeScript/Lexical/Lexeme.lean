@@ -2,10 +2,6 @@ import Spec.TypeScript.Lexical.Scan
 
 namespace Spec.TypeScript.Initial
 
-theorem wordKind_ne_eof (word : Source) : wordKind word ≠ .eof := by
-  unfold wordKind
-  repeat first | split | decide
-
 theorem punctuation_ne_eof {b : Nat} {kind : TokenKind}
     (h : punctuation b = some kind) : kind ≠ .eof := by
   unfold punctuation at h
@@ -78,7 +74,8 @@ theorem symbol_valid {src : Source} {pos stop : Nat} {first : ByteStep} {goal : 
   · contradiction
 
 theorem lexeme_valid {src : Source} {start stop : Nat} {goal : Goal} {kind : TokenKind} {mode : Mode}
-    (hs : start ≤ src.length) (h : lexeme src start goal mode = .ok (kind, stop)) :
+    {flags : TokenFlags} (hs : start ≤ src.length)
+    (h : lexeme src start goal mode = .ok (kind, stop, flags)) :
     start ≤ stop ∧ stop ≤ src.length ∧
     (if kind = .eof then start = src.length ∧ stop = start else start < stop) := by
   unfold lexeme at h
@@ -91,12 +88,17 @@ theorem lexeme_valid {src : Source} {start stop : Nat} {goal : Goal} {kind : Tok
     obtain ⟨hp, hb⟩ := readByte_progress hfirst
     have hvalid : kind ≠ .eof ∧ start < stop ∧ stop ≤ src.length := by
       split at h
-      · cases h
-        exact ⟨wordKind_ne_eof _, Nat.lt_of_lt_of_le hp (runEnd_bounds hb).1, (runEnd_bounds hb).2⟩
+      · exact nameLexeme_valid hp h
+      unfold Except.map at h
       split at h
-      · obtain ⟨rfl, hl, hh, _⟩ := decimalInteger_valid hb h
-        exact ⟨by decide, Nat.lt_of_lt_of_le hp hl, hh⟩
-      exact symbol_valid hp hb h
+      · contradiction
+      next pair he =>
+        obtain ⟨_, _⟩ := pair
+        cases h
+        split at he
+        · obtain ⟨rfl, hl, hh, _⟩ := decimalInteger_valid hb he
+          exact ⟨by decide, Nat.lt_of_lt_of_le hp hl, hh⟩
+        exact symbol_valid hp hb he
     rw [ite_eq_right hvalid.1]
     exact ⟨Nat.le_of_lt hvalid.2.1, hvalid.2.2, hvalid.2.1⟩
 

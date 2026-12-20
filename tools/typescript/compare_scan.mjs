@@ -82,8 +82,35 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
     ...lines.map(line => [`/*🍐*/${line}${marker}`, 8,
       `error:conflictMarker@${8 + Buffer.byteLength(line)}`]),
   ])
+  const keywords = []
+  for (let id = ts.SyntaxKind.FirstKeyword; id <= ts.SyntaxKind.LastKeyword; id++) {
+    const word = ts.tokenToString(id)
+    const kind = 'kw' + word[0].toUpperCase() + word.slice(1)
+    const hex = word.charCodeAt(0).toString(16)
+    for (const first of [word[0], '\\u00' + hex, '\\u{' + hex + '}']) {
+      const raw = first + word.slice(1)
+      keywords.push([`x;/*🍐*/\n${raw};`, 2, `${kind}@11:${11 + raw.length}`])
+    }
+  }
+  assert.equal(keywords.length, 84 * 3)
   for (const suffix of ['ts', 'tsx']) {
     for (const [text, pos, target, goal = 'normal'] of [
+      ...keywords,
+      ['x; #if-x', 2, 'privateIdentifier@3:6'],
+      ['x; #if-x', 2, 'identifier@3:8', 'jsxTag'],
+      ['x; if-𐐀', 2, 'identifier@3:10', 'jsxTag'],
+      ['x; a--23', 2, 'identifier@3:8', 'jsxTag'],
+      ['x; x-\\u{61}', 2, 'identifier@3:11', 'jsxTag'],
+      ['x; #\\u0069f', 2, 'privateIdentifier@3:11', 'regex'],
+      ['x; \\u0061\\u{73}', 2, 'kwAs@3:15', 'typeDelimiter'],
+      ['x; 𐐀x𐐀', 2, 'identifier@3:12'],
+      ['x; if\u0301\u200c\u200d', 2, 'identifier@3:13'],
+      ['x; \u0301', 2, 'error:unexpectedByte@3'],
+      ['x; #1', 2, 'error:unexpectedByte@3'],
+      ['x; \\u{30', 2, 'error:unexpectedByte@3'],
+      ['x; #\\u{61', 2, 'error:unexpectedEndOfText@9'],
+      ['x; a\\u{30', 2, 'error:unexpectedEndOfText@9'],
+      ['x; 𐐀\\u{30x', 2, 'error:unterminatedUnicodeEscape@12'],
       ['#!', 0, 'eof@2:2'],
       ['#!\0\u0085body', 0, 'eof@9:9'],
       ['#!\0\u0085body\r\nx;', 0, 'identifier@11:12'],

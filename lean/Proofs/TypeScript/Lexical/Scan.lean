@@ -1,6 +1,6 @@
 import Proofs.TypeScript.Lexical.Leading
 import Proofs.TypeScript.Lexical.Symbol
-import Proofs.TypeScript.Lexical.Word
+import Proofs.TypeScript.Lexical.NameToken
 import Spec.TypeScript.Lexical.Trace
 open Aeneas Aeneas.Std Result
 
@@ -9,37 +9,41 @@ namespace seedbed_typescript.scanner
 open Spec.TypeScript
 
 @[step]
+theorem name_lead_spec (byte : U8) :
+    name_lead byte ⦃ r => r = Initial.nameLead byte.val ⦄ := by
+  unfold name_lead Initial.nameLead
+  step as ⟨b, hb⟩
+  rw [← hb]
+  cases b
+  · simp [u8_eq_iff]
+    split <;> simp_all
+    split <;> simp_all
+  · simp
+
+@[step]
 theorem lexeme_spec (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode) :
     lexeme src pos goal mode ⦃ r =>
-      specLex specLexeme r = Initial.lexeme (specSource src) pos.val (specGoal goal) (specMode mode) ⦄ := by
+      specLex specFlagged r = Initial.lexeme (specSource src) pos.val (specGoal goal) (specMode mode) ⦄ := by
   unfold lexeme Initial.lexeme
   step as ⟨byte, hb⟩
   rw [← hb]
   cases byte with
-  | none => simp [specLex, specLexeme, specTokenKind]
+  | none => simp [specLex, specFlagged, specTokenKind, specFlags, TokenFlags.plain]
   | some first =>
-    have hfirst : readByte (specSource src) pos.val = some (specByteStep first) := hb.symm
     step as ⟨isName, hn⟩
     simp only [Option.map_some, specByteStep, ← hn]
     split
-    · obtain ⟨hl, hh⟩ := readByte_progress hfirst
-      change pos.val < first.next.val at hl
-      change first.next.val ≤ (specSource src).length at hh
-      cases goal
-      all_goals
-        step as ⟨stop, hs⟩
-        have hbounds : first.next.val ≤ stop.val ∧ stop.val ≤ (specSource src).length := by
-          rw [hs]
-          exact runEnd_bounds hh
-        have h1 := Nat.le_trans (Nat.le_of_lt hl) hbounds.1
-        have h2 : stop.val ≤ src.length := by simpa [specSource] using hbounds.2
-        step with word_kind_spec src pos stop h1 h2 as ⟨kind, hk⟩
-        simp +ground [specLex, specLexeme, hk, hs, run.runP, specGoal]
+    · cases goal <;> simp only [Std.bind_ok] <;> apply name_lexeme_spec
     · step as ⟨d, hd⟩
       rw [← hd]
       split
-      · exact decimal_integer_spec src pos first
-      · exact symbol_spec src pos first goal mode
+      all_goals
+        step as ⟨pair, hp⟩
+        simp only [specByteStep] at hp
+        rw [← hp]
+        rcases pair with ⟨⟨kind, stop⟩⟩ | e <;> simp [core.result.Result.Insts.CoreOpsTry.branch,
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+          specLex, specFlagged, specLexeme, specFlags, TokenFlags.plain, Except.map]
 
 @[step]
 theorem scan_correct (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode) :
@@ -70,8 +74,8 @@ theorem scan_correct (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : 
       | Err e =>
         simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, specScan, specLex]
       | Ok pair =>
-        obtain ⟨kind, stop⟩ := pair
-        simp [specScan, specLex, specLexeme, specToken, specSpan, specFlags, TokenFlags.plain]
+        obtain ⟨kind, stop, flags⟩ := pair
+        simp [specScan, specLex, specFlagged, specToken, specSpan]
 
 theorem scan_valid (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode) :
     scan src pos goal mode ⦃ r => ∀ t, r = .Ok t →

@@ -1,15 +1,13 @@
 import Spec.TypeScript.Lexical.Ascii
 import Spec.TypeScript.Lexical.Leading
+import Spec.TypeScript.Lexical.NameToken
 
 namespace Spec.TypeScript.Initial
 
 def ascii (text : String) : Source := text.toList.map Char.toNat
 
-def wordKind (word : Source) : TokenKind :=
-  if word = ascii "const" then .kwConst
-  else if word = ascii "if" then .kwIf
-  else if word = ascii "number" then .kwNumber
-  else .identifier
+def nameLead (byte : Nat) : Bool :=
+  nameStart byte || byte == 35 || byte == 92 || 128 ≤ byte
 
 def punctuation : Nat → Option TokenKind
   | 40 => some .leftParen
@@ -56,15 +54,13 @@ def symbol (src : Source) (pos : Nat) (first : ByteStep) (goal : Goal) (mode : M
     | some kind => .ok (kind, first.next)
     | none => .error ⟨.unexpectedByte, pos⟩
 
-def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : Lexeme :=
+def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : FlaggedLexeme :=
   match readByte src pos with
-  | none => .ok (.eof, pos)
+  | none => .ok (.eof, pos, .plain)
   | some first =>
-    if nameStart first.value then
-      let stop := runEnd (fun b _ => namePart b || (goal == .jsxTag && b == 45)) src first.next
-      .ok (wordKind (Span.bytes ⟨pos, stop⟩ src), stop)
-    else if digit first.value then decimalInteger src pos first
-    else symbol src pos first goal mode
+    if nameLead first.value then nameLexeme src pos first (goal == .jsxTag)
+    else (if digit first.value then decimalInteger src pos first else symbol src pos first goal mode).map
+      fun (kind, stop) => (kind, stop, .plain)
 
 def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : ScanResult :=
   if src.length < pos then .error ⟨.invalidPosition, pos⟩
@@ -73,7 +69,7 @@ def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : ScanResult :=
     | .ok (items, start) =>
       match lexeme src start goal mode with
       | .error d => .error d
-      | .ok (kind, stop) => .ok ⟨kind, ⟨start, stop⟩, items, goal, .plain⟩
+      | .ok (kind, stop, flags) => .ok ⟨kind, ⟨start, stop⟩, items, goal, flags⟩
 
 example : scan (ascii "/x/g") 0 .normal .ts =
     .ok ⟨.slash, ⟨0, 1⟩, [], .normal, .plain⟩ := by with_unfolding_all rfl
