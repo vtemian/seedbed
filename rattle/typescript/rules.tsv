@@ -52,13 +52,13 @@ parse_property	composition	derivation=Links.Property	Computed names, method para
 decorated_expression	composition	derivation=Links.Decorated	Decorator expressions and ordering of competing diagnostics
 parse_primary	dispatch	derivation=Links.Primary	Class decorators, function parameters, JSX expression boundaries, contextual dispatch differences
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Required statement bodies, control flow and nested operand links
-expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, labeled child links, declaration bodies, class decorators and rescans
+expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, class decorators and rescans
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	Assignment children and links through control and declaration bodies
 parse_variables	composition	derivation=Declarations.Variables	Modified declaration head selection, initializer expressions and annotation types
 parse_variable	composition	derivation=Declarations.Variable	Child types, initializer expressions and caller permission for definite assignment
 condition	composition	derivation=Statements.Condition	Sequence operands
 parse_control	composition	derivation=Statements.Derive	Condition operands and recursive child statements
-required_statement	composition	derivation=Statements.Derive	Child statement dispatch and starts outside the invalid set
+required_statement	composition	derivation=Statements.Derive,run=Links.Run	Contextual starts outside the invalid set and child dispatch gaps
 parse_for	composition	derivation=Statements.Derive	Initializer and test expression bodies, assignment operands and recursive statement dispatch
 parse_switch	composition	derivation=Statements.Derive	Discriminant and case expression operands, recursive statement dispatch and unclassified clause starts
 parse_try	composition	derivation=Statements.Derive	Statements inside the blocks and catch type and initializer bodies

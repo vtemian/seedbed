@@ -429,6 +429,7 @@ fn required_body_error(p: &Parser) -> usize
 #[total]
 fn required_statement(p: &mut Parser) -> Step
     ensures derivation { forms.Derive forms.required p.old p.new result }
+    ensures run { links.Run (links.required p.old p.new result) }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

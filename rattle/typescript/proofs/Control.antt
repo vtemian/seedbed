@@ -138,16 +138,28 @@ parser-statement-parse_try-returns-clause-derivation known =
       | inr done ↦ rules.no-finally known.prove-2 (grind) (grind)
     ]
 
+pub parser-statement-required_statement-returns-then-error-ne0-clause-run :
+    needs.parser-statement-required_statement-returns-then-error-ne0-clause-run-goal
+parser-statement-required_statement-returns-then-error-ne0-clause-run known =
+    let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
+    links.node (rules.missing-body (grind only (invalid.0)) (grind) (grind))
+        (λ _ h. elim h [ ])
+
 pub parser-statement-required_statement-returns-then-error-ne0-clause-derivation :
     needs.parser-statement-required_statement-returns-then-error-ne0-clause-derivation-goal
 parser-statement-required_statement-returns-then-error-ne0-clause-derivation known =
-    let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
-    rules.missing-body (grind only (invalid.0)) (grind) (grind)
+    links.project (parser-statement-required_statement-returns-then-error-ne0-clause-run known)
+
+pub parser-statement-required_statement-returns-clause-run :
+    needs.parser-statement-required_statement-returns-clause-run-goal
+parser-statement-required_statement-returns-clause-run known =
+    links.node (rules.body (grind) (links.checked (grind with_elements) (grind) (grind)))
+        (λ g eq. rw eq (links.select (grind with_elements) (grind) (grind)))
 
 pub parser-statement-required_statement-returns-clause-derivation :
     needs.parser-statement-required_statement-returns-clause-derivation-goal
 parser-statement-required_statement-returns-clause-derivation known =
-    rules.body (grind) (links.checked (grind with_elements) (grind) (grind))
+    links.project (parser-statement-required_statement-returns-clause-run known)
 
 pub parser-statement-expression_statement-returns-in_err-parse_sequence-clause-run :
     needs.parser-statement-expression_statement-returns-in_err-parse_sequence-clause-run-goal
@@ -167,7 +179,10 @@ parser-statement-expression_statement-returns-in_err-required_statement-clause-r
         {q = known.borrow-bump.new} {x = known.borrow-required_statement.new}
         (known.borrow-parse_sequence.new, grind, grind with_elements, grind)
         (grind with_elements) (grind) (grind) (grind))
-        (λ g eq. rw eq (grind))
+        (λ g h. elim h [
+          | inl seq ↦ rw seq (grind)
+          | inr body ↦ rw body (grind)
+        ])
 
 pub parser-statement-expression_statement-returns-in_err-required_statement-clause-derivation :
     needs.parser-statement-expression_statement-returns-in_err-required_statement-clause-derivation-goal
@@ -222,7 +237,10 @@ parser-statement-expression_statement-returns-clause-run known =
         {q = named.borrow-bump.new} {x = named.borrow-required_statement.new}
         (known.borrow-parse_sequence.new, grind, grind with_elements, grind)
         (grind with_elements) (grind) (grind) (grind))
-        (λ g eq. rw eq (grind))
+        (λ g h. elim h [
+          | inl seq ↦ rw seq (grind)
+          | inr body ↦ rw body (grind)
+        ])
       | inr ordinary ↦ links.node
         (rules.bare {p = record known.borrow-parse_sequence.new { no_in = known.args.p.old.no_in }}
         {x = ordinary.borrow-semi.new}
@@ -241,23 +259,41 @@ pub parser-statement-parse_statement-returns-clause-nested :
 parser-statement-parse_statement-returns-clause-nested known =
     (grind, grind, grind, grind, grind)
 
+pub parser-statement-required_statement-returns-in_err-enter-clause-run :
+    needs.parser-statement-required_statement-returns-in_err-enter-clause-run-goal
+parser-statement-required_statement-returns-in_err-enter-clause-run known =
+    let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
+    links.node (rules.restricted-depth (grind only (invalid.0)) (grind) (grind) (grind))
+        (λ _ h. elim h [ ])
+
 pub parser-statement-required_statement-returns-in_err-enter-clause-derivation :
     needs.parser-statement-required_statement-returns-in_err-enter-clause-derivation-goal
 parser-statement-required_statement-returns-in_err-enter-clause-derivation known =
+    links.project (parser-statement-required_statement-returns-in_err-enter-clause-run known)
+
+pub parser-statement-required_statement-returns-in_err-expression_statement-clause-run :
+    needs.parser-statement-required_statement-returns-in_err-expression_statement-clause-run-goal
+parser-statement-required_statement-returns-in_err-expression_statement-clause-run known =
     let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
-    rules.restricted-depth (grind only (invalid.0)) (grind) (grind) (grind)
+    links.node (rules.restricted-body (grind only (invalid.0)) (grind) (grind) (grind))
+        (λ g eq. rw eq (grind))
 
 pub parser-statement-required_statement-returns-in_err-expression_statement-clause-derivation :
     needs.parser-statement-required_statement-returns-in_err-expression_statement-clause-derivation-goal
 parser-statement-required_statement-returns-in_err-expression_statement-clause-derivation known =
+    links.project (parser-statement-required_statement-returns-in_err-expression_statement-clause-run known)
+
+pub parser-statement-required_statement-returns-then-restricted-clause-run :
+    needs.parser-statement-required_statement-returns-then-restricted-clause-run-goal
+parser-statement-required_statement-returns-then-restricted-clause-run known =
     let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
-    rules.restricted-body (grind only (invalid.0)) (grind) (grind) (grind)
+    links.node (rules.restricted-body (grind only (invalid.0)) (grind) (grind) (grind))
+        (λ g eq. rw eq (grind))
 
 pub parser-statement-required_statement-returns-then-restricted-clause-derivation :
     needs.parser-statement-required_statement-returns-then-restricted-clause-derivation-goal
 parser-statement-required_statement-returns-then-restricted-clause-derivation known =
-    let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
-    rules.restricted-body (grind only (invalid.0)) (grind) (grind) (grind)
+    links.project (parser-statement-required_statement-returns-then-restricted-clause-run known)
 
 pub parser-statement-parse_statement-returns-clause-run :
     needs.parser-statement-parse_statement-returns-clause-run-goal
