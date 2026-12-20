@@ -406,15 +406,25 @@ fn cannot_start_expression(state: &Parser, pos: usize, budget: usize) -> bool {
 #[total]
 fn at(state: &Parser, pos: usize, kind: TokenKind) -> bool
     ensures { (result ≡ true) ↔ input.Has state.now.tokens pos kind }
+    ensures bound { result ≡ true → pos < length state.now.tokens }
 {
     pos < state.tokens.len() && PartialEq::eq(&state.tokens[pos].kind, &kind)
 }
 
-fn optional(state: &Parser, pos: usize, kind: TokenKind) -> usize {
+#[total]
+fn optional(state: &Parser, pos: usize, kind: TokenKind) -> usize
+    ensures {
+        (input.Has state.now.tokens pos kind → result ≡ pos + 1) ×
+        (¬ input.Has state.now.tokens pos kind → result ≡ pos)
+    }
+{
     if at(state, pos, kind) { pos + 1 } else { pos }
 }
 
-pub(crate) fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool {
+#[total]
+pub(crate) fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool
+    ensures { (result ≡ true) ↔ input.SameText source.now range word.now }
+{
     if range.end < range.start || range.end > source.len() || range.end - range.start != word.len()
     {
         return false;
@@ -429,7 +439,10 @@ pub(crate) fn same_text(source: &[u8], range: TextRange, word: &[u8]) -> bool {
     true
 }
 
-fn at_soft_keyword(source: &[u8], state: &Parser, pos: usize, word: &[u8]) -> bool {
+#[total]
+fn at_soft_keyword(source: &[u8], state: &Parser, pos: usize, word: &[u8]) -> bool
+    ensures { (result ≡ true) ↔ input.SoftKeyword source.now state.now.tokens pos word.now }
+{
     at(state, pos, TokenKind::Name) && same_text(source, state.tokens[pos].range, word)
 }
 
@@ -480,7 +493,16 @@ fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize {
     }
 }
 
-fn forced(state: &Parser, pos: usize, kind: TokenKind) -> Result<usize, ParseError> {
+#[total]
+fn forced(state: &Parser, pos: usize, kind: TokenKind) -> Result<usize, ParseError>
+    ensures {
+        (input.Has state.now.tokens pos kind → result ≡ Ok (pos + 1)) ×
+        (¬ input.Has state.now.tokens pos kind → elim (get_elem? state.now.tokens pos) [
+          | Some t ↦ result ≡ Err (types.InvalidSyntax t.range.start)
+          | None ↦ result ≡ Err (types.InvalidSyntax 0)
+        ])
+    }
+{
     if at(state, pos, kind) {
         Ok(pos + 1)
     } else {
@@ -921,7 +943,8 @@ mod tests {
     use super::action::widen;
     use super::dispatch::{ExpressionRule1, ExpressionRule2, Rule, StatementRule, TargetRule};
     use super::{
-        ExtraRow, MAX_DEPTH, MAX_TOKENS, Memo, MemoRow, MemoSlot, Memoized, end_offset, grow,
+        ExtraRow, MAX_DEPTH, MAX_TOKENS, Memo, MemoRow, MemoSlot, Memoized, at_soft_keyword,
+        end_offset, forced, grow, optional,
         decode_memo, descend, encode_memo, memo_get, memo_put, parse, parse_rule, same_text,
         start_parser,
     };
@@ -948,6 +971,33 @@ mod tests {
         assert!(!same_text(source, TextRange { start: 1, end: 7 }, b"match"));
         assert!(!same_text(source, TextRange { start: 1, end: 0 }, b""));
         assert!(!same_text(source, TextRange { start: 3, end: 8 }, b"match"));
+        assert!(same_text(source, TextRange { start: 7, end: 7 }, b""));
+        assert!(!same_text(source, TextRange { start: 1, end: 6 }, b"matcH"));
+    }
+
+    #[test]
+    fn token_lookups_handle_missing_and_wrong_kinds() {
+        let source = b"match case:\n";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("expected tokens");
+        };
+        let Ok(state) = start_parser(&tokens) else {
+            panic!("expected a parser");
+        };
+        assert!(at_soft_keyword(source, &state, 0, b"match"));
+        assert!(!at_soft_keyword(source, &state, 2, b":"));
+        assert!(!at_soft_keyword(source, &state, usize::MAX, b""));
+        assert_eq!(optional(&state, 2, TokenKind::Colon), 3);
+        assert_eq!(optional(&state, usize::MAX, TokenKind::Name), usize::MAX);
+        assert!(matches!(forced(&state, 2, TokenKind::Colon), Ok(3)));
+        assert!(matches!(
+            forced(&state, 1, TokenKind::Colon),
+            Err(ParseError::InvalidSyntax { offset: 6 })
+        ));
+        assert!(matches!(
+            forced(&state, usize::MAX, TokenKind::Colon),
+            Err(ParseError::InvalidSyntax { offset: 0 })
+        ));
     }
 
     #[test]

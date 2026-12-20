@@ -6,7 +6,7 @@ use Rattle.seedbed_python.crate.given as parser_frames
 from Rattle.seedbed_python.crate.given use
     tree-impl-Tree-push_list-given, tree-impl-Tree-push_identifiers-given,
     tree-impl-Tree-push_optional_list-given, tree-impl-Tree-push_cmp_operators-given,
-    parser-significant_tokens-given,
+    parser-significant_tokens-given, parser-same_text-given,
     lexer-tokenize-given, lexer-ascii-ascii_block-given,
     check-scan_digits-given, check-check_int_digits-given, check-check_stream-given,
     lexer-cursor-scan_blanks-given, lexer-cursor-scan_comment-given,
@@ -14,7 +14,7 @@ from Rattle.seedbed_python.crate.given use
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 from Rattle.seedbed_python.specs.SourceText use Valid
-from Rattle.seedbed_python.specs.ParserInput use filtered
+from Rattle.seedbed_python.specs.ParserInput use SamePrefix, filtered
 from Rattle.seedbed_python.specs use BlockPrefix, Preserves
 from native.List use length, take
 from std.List use List, ◌++◌
@@ -51,6 +51,13 @@ tree-impl-Tree-push_cmp_operators = record {
   loop-index = λ now.
       Copied now.args.self.old.cmp_operators now.items.now now.self.old.cmp_operators now.index;
   loop-index-measure = λ now. length now.items - now.index;
+}
+
+abbrev pub parser-same_text {𝓁} : parser-same_text-given {𝓁, _}
+parser-same_text = record {
+  loop-index = λ now. now.index ≤ length now.word.now ×
+      SamePrefix now.source.now now.range.start now.word.now now.index;
+  loop-index-measure = λ now. length now.word - now.index;
 }
 
 abbrev pub parser-significant_tokens {𝓁} : parser-significant_tokens-given {𝓁, _}

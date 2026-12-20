@@ -1,8 +1,8 @@
 from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
 from Rattle.seedbed_python.types use
     error-ParseError as ParseError, InvalidSyntax, TooLarge, parser-Parser as Parser,
-    token-Token as Token, token-TokenKind as TokenKind,
-    Comment, NonLogicalNewline, ByteOrderMark, EndOfFile
+    text-TextRange as TextRange, token-Token as Token, token-TokenKind as TokenKind,
+    Comment, NonLogicalNewline, ByteOrderMark, EndOfFile, Name
 from RattleGenerated.Prelude use
     Bool, List, Option, Some, None, Result, Ok, Err, true, false, cond, length, refl,
     ℕ, ◌+◌, ◌-◌, ◌≡◌, ◌<◌, ◌≤◌
@@ -32,6 +32,21 @@ Has xs i kind = elim (get_elem? xs i) [
 
 abbrev pub Ends : List Token → Type 0
 Ends xs = Has xs (length xs - 1) EndOfFile
+
+abbrev pub SamePrefix : List ℕ → ℕ → List ℕ → ℕ → Type 0
+SamePrefix source start word n =
+    (i : ℕ) → i < n → get_elem? source (start + i) ≡ get_elem? word i
+
+abbrev pub SameText : List ℕ → TextRange → List ℕ → Type 0
+SameText source range word =
+    range.start ≤ range.end × range.end ≤ length source ×
+    (range.end - range.start ≡ length word) × SamePrefix source range.start word (length word)
+
+abbrev pub SoftKeyword : List ℕ → List Token → ℕ → List ℕ → Type 0
+SoftKeyword source tokens pos word = elim (get_elem? tokens pos) [
+  | Some t ↦ (t.kind ≡ Name) × SameText source t.range word
+  | None ↦ ⊥
+]
 
 abbrev pub Ready : List Token → Type 0
 Ready xs = length (filtered xs) ≤ 1431655765 × Ends (filtered xs)
