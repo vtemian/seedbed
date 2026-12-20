@@ -35,6 +35,8 @@ shift.operand	seedbed_typescript.parser.binary.parse_shift
 shift.right	seedbed_typescript.parser.binary.parse_shift
 single_line_comment.slashes	seedbed_typescript.scanner.trivia.scan_single_line_comment
 source_character.scalar	seedbed_typescript.scanner.utf8.scan_source_character
+source_start.bom	seedbed_typescript.scanner.trivia.scan_source_start
+source_start.hashbang	seedbed_typescript.scanner.trivia.scan_source_start
 statement.expression	seedbed_typescript.parser.statement.parse_statement
 statement.if	seedbed_typescript.parser.statement.parse_statement
 statement.variable	seedbed_typescript.parser.statement.parse_statement

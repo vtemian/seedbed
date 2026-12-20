@@ -4,6 +4,7 @@ use super::run::{Run, match_pair, scan_run};
 use super::scan_line_terminator_sequence;
 use super::space::space_run;
 use crate::error::LexError;
+use crate::source::read_byte;
 use crate::text::Span;
 use crate::token::{Trivia, TriviaKind};
 
@@ -11,6 +12,38 @@ fn piece(kind: TriviaKind, start: usize, stop: usize) -> Trivia {
     Trivia {
         kind,
         span: Span { start, stop },
+    }
+}
+
+#[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
+fn bom_end(bytes: &[u8], pos: usize) -> Option<usize> {
+    let Some(pair) = match_pair(bytes, pos, 0xef, 0xbb) else {
+        return None;
+    };
+    let Some(last) = read_byte(bytes, pair) else {
+        return None;
+    };
+    if last.value == 0xbf {
+        Some(last.next)
+    } else {
+        None
+    }
+}
+
+pub fn scan_source_start(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
+    if let Some(body) = match_pair(bytes, pos, b'#', b'!') {
+        if pos != 0 {
+            return Err(LexError::MisplacedHashbang { offset: pos });
+        }
+        let stop = scan_run(bytes, body, Run::LineText);
+        return Ok(Some(piece(TriviaKind::Hashbang, pos, stop)));
+    }
+    if pos != 0 {
+        return Ok(None);
+    }
+    match bom_end(bytes, pos) {
+        Some(mark) => Ok(Some(piece(TriviaKind::Space, pos, space_run(bytes, mark)))),
+        None => Ok(None),
     }
 }
 
@@ -74,7 +107,7 @@ pub fn scan_leading(bytes: &[u8], mut pos: usize) -> Result<(Vec<Trivia>, usize)
 mod tests {
     use super::{
         LexError, TriviaKind, scan_leading, scan_multi_line_comment, scan_single_line_comment,
-        scan_trivia,
+        scan_source_start, scan_trivia,
     };
 
     fn scanned(bytes: &[u8], start: usize, stop: usize) -> TriviaKind {
@@ -90,6 +123,40 @@ mod tests {
             panic!("expected block comment in {bytes:?}");
         };
         has_line_break
+    }
+
+    #[test]
+    fn hashbang_body_excludes_only_line_terminators() {
+        for line in ["", "\n", "\r", "\r\n", "\u{2028}", "\u{2029}"] {
+            let text = alloc::format!("#!\0\u{85}🦊{line}");
+            let Ok(Some(item)) = scan_source_start(text.as_bytes(), 0) else {
+                panic!("expected hashbang");
+            };
+            assert!(matches!(item.kind, TriviaKind::Hashbang));
+            assert_eq!((item.span.start, item.span.stop), (0, 9));
+        }
+        for prefix in [" ", "\u{feff}", "/*🦊*/", "#!\n"] {
+            let text = alloc::format!("{prefix}#!");
+            assert!(matches!(
+                scan_source_start(text.as_bytes(), prefix.len()),
+                Err(LexError::MisplacedHashbang { offset }) if offset == prefix.len()
+            ));
+        }
+    }
+
+    #[test]
+    fn only_a_complete_initial_bom_starts_a_space_run() {
+        let bytes = "\u{feff}\u{feff}\u{85}\t\r".as_bytes();
+        let Ok(Some(item)) = scan_source_start(bytes, 0) else {
+            panic!("expected initial whitespace");
+        };
+        assert!(matches!(item.kind, TriviaKind::Space));
+        assert_eq!((item.span.start, item.span.stop), (0, 9));
+        assert!(matches!(scan_source_start(bytes, 3), Ok(None)));
+        for other in [&b""[..], b"#", b" ", b"\xef", b"\xef\xbb", b"\xef\xbb\xbe"] {
+            assert!(matches!(scan_source_start(other, 0), Ok(None)));
+        }
+        assert!(matches!(scan_source_start(bytes, usize::MAX), Ok(None)));
     }
 
     #[test]

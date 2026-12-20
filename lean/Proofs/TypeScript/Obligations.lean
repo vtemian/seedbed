@@ -18,6 +18,8 @@ def implementations : List Implementation :=
     `seedbed_typescript.scanner.utf8.scan_utf8_sequence⟩,
    ⟨.source_character, [⟨"scalar", by decide⟩],
     `seedbed_typescript.scanner.utf8.scan_source_character⟩,
+   ⟨.source_start, [⟨"bom", by decide⟩, ⟨"hashbang", by decide⟩],
+    `seedbed_typescript.scanner.trivia.scan_source_start⟩,
    ⟨.white_space, [⟨"ascii", by decide⟩, ⟨"unicode", by decide⟩],
     `seedbed_typescript.scanner.space.scan_white_space⟩,
    ⟨.line_terminator,
