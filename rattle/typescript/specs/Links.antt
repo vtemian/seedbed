@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark, Skip, close, issue
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark, Skip, close, issue, Expect
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
@@ -11,7 +11,7 @@ use Rattle.seedbed_typescript.specs.Classes as classes
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
-from RattleGenerated.Prelude use ℕ, ⊤, Bool, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, ⊤, Bool, ◌||◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
     seq : Bool → Parser → Parser → Step → Goal
@@ -20,6 +20,7 @@ pub data Goal : Type 0 where
     rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
     unary-expression : Parser → Parser → Step → Goal
     chain : Bool → Bool → Bool → Parser → Parser → Step → Goal
+    class : Mark → Bool → Bool → Parser → Parser → Step → Goal
     decorated-class : Parser → Parser → Step → Goal
     initialize : Parser → Parser → Step → Goal
     property-name : Parser → Parser → Step → Goal
@@ -44,6 +45,7 @@ Local (precedence min a b) = binary.Chain true min a b
 Local (rejected-infix min a b e) = binary.Failure min a b e
 Local (unary-expression a b r) = unary.Derive a b r
 Local (chain ctor heritage deco a b r) = atoms.Chain ctor heritage deco a true b r
+Local (class m expr exported a b r) = classes.Class m expr exported a b r
 Local (decorated-class a b r) = methods.Decorated a b r
 Local (initialize a b r) = sigs.Initializer a b r
 Local (property-name a b r) = sigs.PropertyName a b r
@@ -234,7 +236,7 @@ PrimaryCalls _ (atoms.collection _ items _) = ListCalls items
 PrimaryCalls _ {a} (atoms.function {p} {b} {r} _ _ _ _) =
     one (function (mark a) true (eqb a.token.kind 134) false false p b r)
 PrimaryCalls _ {a} (atoms.decorated {b} {r} _ _ _) = one (decorated-class a b r)
-PrimaryCalls _ (atoms.class _ _ _ _) = empty
+PrimaryCalls _ {a} (atoms.class {b} {r} _ _ _ _) = one (class (mark a) true false (enter a) (forms.child b r) r)
 PrimaryCalls _ (atoms.rescan _ _) = empty
 PrimaryCalls _ (atoms.reserved _ _) = empty
 PrimaryCalls _ (atoms.name _ _) = empty
@@ -313,13 +315,54 @@ FailureCalls (binary.cast-stalled pre _ _) = InfixCalls pre
 FailureCalls (binary.pair-stalled {next} {rhs} {stop} pre _ _ _ _) =
     both (InfixCalls pre) (one (precedence next rhs stop))
 
+abbrev pub BaseCalls : {a b : Parser} {r : Step} → atoms.Base a b r → Calls
+BaseCalls {a} {b} {r} (atoms.base-error _) = one (chain false false false a b r)
+BaseCalls {a} (atoms.base-chain {p} _ _) = one (chain false false false a p (Ok tt))
+
+abbrev pub HeritageCalls : {a : Parser} {phase : atoms.Phase} {b : Parser} {r : Step} →
+    atoms.Heritage a phase b r → Calls
+HeritageCalls atoms.initial = empty
+HeritageCalls (atoms.keyword pre _ _ _) = HeritageCalls pre
+HeritageCalls (atoms.next-base pre _ item _ _) = both (HeritageCalls pre) (BaseCalls item)
+HeritageCalls (atoms.next-clause pre _ _) = HeritageCalls pre
+HeritageCalls (atoms.bad-base pre _ item) = both (HeritageCalls pre) (BaseCalls item)
+HeritageCalls (atoms.base-stalled pre _ item _ _ _) = both (HeritageCalls pre) (BaseCalls item)
+HeritageCalls (atoms.bad-follower pre _ _ _) = HeritageCalls pre
+HeritageCalls (atoms.clause-stalled pre _ _ _) = HeritageCalls pre
+HeritageCalls (atoms.end-clauses pre _) = HeritageCalls pre
+
+abbrev pub ClassPrefixCalls : {exported : Bool} {a b : Parser} → classes.Prefix exported a b → Calls
+ClassPrefixCalls (classes.open-class parents _) = HeritageCalls parents.1
+ClassPrefixCalls (classes.another {p} {b} pre _ _ _) =
+    both (ClassPrefixCalls pre) (one (class-member p b (Ok tt)))
+
+abbrev pub ClassCalls : {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} →
+    classes.Class m expr exported a b r → Calls
+ClassCalls (classes.class-error _) = empty
+ClassCalls (classes.parameters-error _ _) = empty
+ClassCalls (classes.bases-error parents) = HeritageCalls parents.1
+ClassCalls (classes.open-error parents _) = HeritageCalls parents.1
+ClassCalls (classes.member-error {p} {b} {e} pre _ _) =
+    both (ClassPrefixCalls pre) (one (class-member p b (Err e)))
+ClassCalls (classes.stalled {p} {b} pre _ _ _ _) =
+    both (ClassPrefixCalls pre) (one (class-member p b (Ok tt)))
+ClassCalls (classes.end-class pre _ _ _) = ClassPrefixCalls pre
+
+abbrev pub DecoratedCalls : {a b : Parser} {r : Step} → methods.Decorated a b r → Calls
+DecoratedCalls (methods.modifiers-failed _ _ _ _) = empty
+DecoratedCalls (methods.absent-class _ _ _ _) = empty
+DecoratedCalls (methods.class-depth _ _ _) = empty
+DecoratedCalls {a} (methods.expression-class {p} {b} {r} _ _ _ _) =
+    one (class (mark a) true false (enter p) (forms.child b r) r)
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (seq _ _ _ _) d g = Children d g
 Needs (precedence _ _ _) d g = Need (InfixCalls d) g
 Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
 Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
 Needs (chain _ _ _ _ _ _) d g = Need (ChainCalls d) g
-Needs (decorated-class _ _ _) _ g = Need empty g
+Needs (class _ _ _ _ _ _) d g = Need (ClassCalls d) g
+Needs (decorated-class _ _ _) d g = Need (DecoratedCalls d) g
 Needs (initialize a b r) d g = Need (InitCalls {a = a} {b = b} {r = r} d) g
 Needs (property-name _ _ _) d g = Need (NameCalls d) g
 Needs (field _ _ _ _ _ _ _) d g = Need (FieldCalls d) g
@@ -427,8 +470,12 @@ Group k a b r = (d : expr.Group k a b r) × Satisfied (GroupCalls d)
 abbrev pub Primary : Bool → Parser → Parser → Step → Type 0
 Primary deco a b r = (d : atoms.Primary a b r) × Satisfied (PrimaryCalls deco d)
 
-pub decorated : {a b : Parser} {r : Step} → methods.Decorated a b r → Run (decorated-class a b r)
-decorated d = node d (supply empty tt)
+abbrev pub Decorated : Parser → Parser → Step → Type 0
+Decorated a b r = Run (decorated-class a b r)
+
+pub decorated : {a b : Parser} {r : Step} → (d : methods.Decorated a b r) →
+    Satisfied (DecoratedCalls d) → Decorated a b r
+decorated d calls = node d (supply (DecoratedCalls d) calls)
 
 pub group : {deco : Bool} {a p x b : Parser} {r : Step} → a.token.kind ≡ 21 →
     Skip a p → Group 22 p x r → atoms.End a 218 x b r → Primary deco a b r
@@ -562,24 +609,8 @@ pub select : {a b : Parser} {r : Step} →
     forms.Derive forms.statement a b r → Selected a b r → Run (statement a b r)
 select d next = node (d, λ room. branch (next room)) (λ g h. satisfy (next h.0) g h.1)
 
-abbrev pub BaseCalls : {a b : Parser} {r : Step} → atoms.Base a b r → Calls
-BaseCalls {a} {b} {r} (atoms.base-error _) = one (chain false false false a b r)
-BaseCalls {a} (atoms.base-chain {p} _ _) = one (chain false false false a p (Ok tt))
-
 abbrev pub Base : Parser → Parser → Step → Type 0
 Base a b r = (d : atoms.Base a b r) × Satisfied (BaseCalls d)
-
-abbrev pub HeritageCalls : {a : Parser} {phase : atoms.Phase} {b : Parser} {r : Step} →
-    atoms.Heritage a phase b r → Calls
-HeritageCalls atoms.initial = empty
-HeritageCalls (atoms.keyword pre _ _ _) = HeritageCalls pre
-HeritageCalls (atoms.next-base pre _ item _ _) = both (HeritageCalls pre) (BaseCalls item)
-HeritageCalls (atoms.next-clause pre _ _) = HeritageCalls pre
-HeritageCalls (atoms.bad-base pre _ item) = both (HeritageCalls pre) (BaseCalls item)
-HeritageCalls (atoms.base-stalled pre _ item _ _ _) = both (HeritageCalls pre) (BaseCalls item)
-HeritageCalls (atoms.bad-follower pre _ _ _) = HeritageCalls pre
-HeritageCalls (atoms.clause-stalled pre _ _ _) = HeritageCalls pre
-HeritageCalls (atoms.end-clauses pre _) = HeritageCalls pre
 
 abbrev pub Heritage : atoms.Phase → Parser → Parser → Step → Type 0
 Heritage phase a b r = (d : atoms.Heritage a phase b r) × Satisfied (HeritageCalls d)
@@ -601,3 +632,29 @@ pub bad-base : {m : Mark} {a p b : Parser} {e : Diagnostic} →
     Heritage (atoms.bases m true) a p (Ok tt) → predict.BaseStart p true → Base p b (Err e) →
     Heritage atoms.complete a b (Err e)
 bad-base pre guard item = (atoms.bad-base pre.0 guard item.0, (pre.1, item.1))
+
+abbrev pub ClassPrefix : Bool → Parser → Parser → Type 0
+ClassPrefix exported a b = (d : classes.Prefix exported a b) × Satisfied (ClassPrefixCalls d)
+
+abbrev pub Class : Mark → Bool → Bool → Parser → Parser → Step → Type 0
+Class m expr exported a b r = classes.Class m expr exported a b r × Run (class m expr exported a b r)
+
+pub checked-class : {m : Mark} {expr exported : Bool} {a b : Parser} {r : Step} →
+    (d : classes.Class m expr exported a b r) → Satisfied (ClassCalls d) → Class m expr exported a b r
+checked-class d calls = (d, node d (supply (ClassCalls d) calls))
+
+abbrev pub Parents : Bool → Parser → Parser → Parser → Step → Type 0
+Parents exported a x p r = classes.Parameters a x ×
+    Heritage atoms.complete (record x { in_async = a.in_async || exported }) p r
+
+pub bases-error : {m : Mark} {expr exported : Bool} {a x b : Parser} {e : Diagnostic} →
+    Parents exported a x b (Err e) → Class m expr exported a b (Err e)
+bases-error d = checked-class (classes.bases-error (d.0, d.1.0)) d.1.1
+
+pub open-error : {m : Mark} {expr exported : Bool} {a x p b : Parser} {e : Diagnostic} →
+    Parents exported a x p (Ok tt) → Expect 19 p b (Err e) → Class m expr exported a b (Err e)
+open-error d bad = checked-class (classes.open-error (d.0, d.1.0) bad) d.1.1
+
+pub open-class : {exported : Bool} {a x p b : Parser} →
+    Parents exported a x p (Ok tt) → Expect 19 p b (Ok tt) → ClassPrefix exported a b
+open-class d left = (classes.open-class (d.0, d.1.0) left, d.1.1)

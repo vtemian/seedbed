@@ -756,7 +756,7 @@ fn class_name(p: &Parser) -> bool
 
 #[total]
 pub(super) fn parse_class(p: &mut Parser, mark: Mark, expression: bool, exported: bool) -> Step
-    ensures derivation { classes.Class mark expression exported p.old p.new result }
+    ensures derivation { links.Class mark expression exported p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (cond expression 232 264) p.new }

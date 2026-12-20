@@ -10,7 +10,6 @@ from RattleGenerated.Prelude use Ok
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Atoms as atoms
-use Rattle.seedbed_typescript.specs.Classes as classes
 use Rattle.seedbed_typescript.specs.Types as ty
 use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Declarations as decl
@@ -147,7 +146,7 @@ parser-declaration-parse_class-size p _ _ _ = (256 - p.old.depth) * 14 + 12
 
 abbrev pub parser-declaration-parse_class {𝓁} : given.parser-declaration-parse_class-given {𝓁, _}
 parser-declaration-parse_class = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × classes.Prefix now.args.exported now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.ClassPrefix now.args.exported now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

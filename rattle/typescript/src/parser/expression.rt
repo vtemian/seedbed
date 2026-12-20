@@ -736,7 +736,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
 #[total]
 fn decorated_expression(p: &mut Parser) -> Step
     requires { p.old.token.kind ≡ 60 }
-    ensures derivation { methods.Decorated p.old p.new result }
+    ensures derivation { links.Decorated p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root (grammar.mark p.old) 232 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
