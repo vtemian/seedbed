@@ -45,3 +45,16 @@ class ImplementationLinks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "total definition"):
                 self.link()
             self.assertEqual(body, self.source.read_text())
+
+    def test_keeps_the_existing_return_proof_and_other_clauses(self):
+        body = WIDEN.replace("value }\n{", "value }\n    ensures bound { value ≤ result }\n{")
+        source = "ghost { use Rattle.seedbed_python.specs as specs };\n\n" + body
+        self.source.write_text(source)
+        native_model.contract(self.root, "parser/action", "widen", "value", "result ≡ value",
+                              "Widen", "widen", specs="Inputs", reuse=True)
+        linked = self.source.read_text()
+        self.assertIn("ensures { result ≡ value }", linked)
+        self.assertIn("ensures bound { value ≤ result }", linked)
+        self.assertIn("ensures model { inputs.Widen value result }", linked)
+        self.assertIn("(parser-action-widen-returns known)", self.lib.read_text())
+        self.assertEqual(port_runtime.erase("parser/action", source), port_runtime.erase("parser/action", linked))

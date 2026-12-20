@@ -685,6 +685,13 @@ divergence and effects. The native `is_layout` and `is_significant`
 contracts use this result with the ported parser theorems and check
 the projections on all 99 token kinds.
 
+`linked/Inputs.antt` proves that projecting a list commutes with the
+significant token filter. By induction on that list it drops comments,
+nonlogical newlines and the byte order mark. Each retained token keeps
+its kind, byte range and place in the sequence. The native
+`significant_tokens` loop and the extracted computation then give the
+same list for every input slice.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

@@ -1,0 +1,63 @@
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-val
+from ml.Aeneas.Std.SliceDef use Slice, Slice-val
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Init.Data.List.Basic use List-filter
+from ml.Init.Prelude use List as LeanList, List-coded, List-nil-con, List-cons-con
+from ml.Proofs.Parser.FileRust use significant, significant_tokens-eq
+from ml.SeedbedPython.FunsPart023 use significant_tokens
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use complete
+from Rattle.seedbed_python.specs.ParserInput use filtered, select, start
+from Rattle.seedbed_python.specs.Results use Agrees
+from std.List use List, ◌∷◌, filter_map-cons-some, filter_map-cons-none
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Tokens : Type 0
+Tokens = LeanList model.Token
+
+abbrev view : Tokens → List rt.token-Token
+view = project.many project.token-Token
+
+abbrev filter : Tokens → Tokens
+filter = List-filter ⦃cα = model.Token-coded⦄ significant
+
+abbrev Commutes : Tokens → Type 0
+Commutes xs = filtered (view xs) ≡ view (filter xs)
+
+abbrev token : model.TokenKind → model.TextRange → model.Token
+token k r = record { kind = k; range = r }
+
+cons : (k : model.TokenKind) (r : model.TextRange) (xs : Tokens) → Commutes xs →
+    Commutes (List-cons-con (token k r) xs)
+cons model.TokenKind-comment-con r xs ih =
+    filter_map-cons-none select (project.token-Token (token model.TokenKind-comment-con r)) (view xs) refl ∙ ih
+cons model.TokenKind-non_logical_newline-con r xs ih =
+    filter_map-cons-none select (project.token-Token (token model.TokenKind-non_logical_newline-con r)) (view xs) refl ∙ ih
+cons model.TokenKind-byte_order_mark-con r xs ih =
+    filter_map-cons-none select (project.token-Token (token model.TokenKind-byte_order_mark-con r)) (view xs) refl ∙ ih
+cons k r xs ih =
+    let t = project.token-Token (token k r) in
+    filter_map-cons-some select t (view xs) {b = t} refl ∙ ap (λ rest. t ∷ rest) ih
+
+commutes : (xs : Tokens) → Commutes xs
+commutes List-nil-con = start
+commutes (List-cons-con t xs) = cons t.kind t.range xs (commutes xs)
+
+abbrev values : Vec model.Token → Tokens
+values = Vec-val ⦃cα = model.Token-coded⦄
+
+abbrev source : Slice model.Token → Tokens
+source = Slice-val ⦃cα = model.Token-coded⦄
+
+abbrev pub Filtered : List rt.token-Token → List rt.token-Token → Type 0
+Filtered = Agrees (Vec-coded ⦃cα = model.Token-coded⦄) (λ s. view (source s)) (λ v. view (values v)) significant_tokens
+
+pub filtered_model : (xs ys : List rt.token-Token) → ys ≡ filtered xs → Filtered xs ys
+filtered_model xs ys eq m same =
+    let ts = source m in
+    let r = complete (Vec-coded ⦃cα = model.Token-coded⦄) (significant_tokens m)
+        (λ v. Eqᵖ Tokens (values v) (filter ts)) (significant_tokens-eq m) in
+    let exact = ≡ᵖ_elim Tokens (List-coded ⦃cα = model.Token-coded⦄) (values r.0) (filter ts) r.2 in
+    (r.0, r.1, eq ∙ ap filtered same ∙ commutes ts ∙ ap view (sym exact))

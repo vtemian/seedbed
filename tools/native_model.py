@@ -20,6 +20,7 @@ PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
     ("Proofs.Parser.Basic", "is_layout_spec"),
     ("Proofs.Parser.FileRust", "seedbed_python-parser-is_significant_eq"),
+    ("Proofs.Parser.FileRust", "significant_tokens-eq"),
 )
 
 
@@ -55,27 +56,32 @@ def library(result, target):
         link.library(base, target)
 
 
-def contract(target, file, function, arg, clause, model, proof):
-    module = "Rattle.seedbed_python.specs.Results"
+def contract(target, file, function, arg, clause, model, proof, *, specs="Results", reuse=False):
+    module = "Rattle.seedbed_python.specs." + specs
+    alias = "direct" if specs == "Results" else specs.lower()
     source = target / f"src/{file}.rt"
     signature = rf"(?m)^(#\[total\]\n[^\n]*\bfn {function}\([^\n]*\n)"
-    original = re.escape(f"    ensures {{ {clause} }}\n{{")
-    clauses = rf"\1    ensures value {{ {clause} }}\n    ensures model {{ direct.{model} {arg} result }}\n{{"
+    original = re.escape(f"    ensures {{ {clause} }}\n")
+    original += r"(?=(?:    ensures \w+ \{ [^\n]+ \}\n)*\{)"
+    label = "" if reuse else "value "
+    clauses = rf"\1    ensures {label}{{ {clause} }}\n    ensures model {{ {alias}.{model} {arg} result }}\n"
     text, count = re.subn(signature + original, clauses, source.read_text())
     if count != 1:
         raise ValueError(f"expected a total definition of {function} with its original contract")
-    ghost = f"ghost {{ use {module} as direct }};\n"
+    ghost = f"ghost {{ use {module} as {alias} }};\n"
     if ghost not in text:
         anchor = text.index("ghost {")
         text = text[:anchor] + ghost + text[anchor:]
     source.write_text(text)
     lib = target / "proofs/Lib.antt"
-    goal = f"{file.replace('/', '-')}-{function}-returns-clause-model"
+    returns = f"{file.replace('/', '-')}-{function}-returns"
+    goal = f"{returns}-clause-model"
+    evidence = f"{returns} known" if reuse else "grind default_tactic"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}    {goal}-goal,\n")
     lib.write_text(text + f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof} known.args.{arg} _ (grind default_tactic)
+{goal} known = {proof} known.args.{arg} _ ({evidence})
 """)
 
 
@@ -102,15 +108,20 @@ def prepare(folder, result, target):
     rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
     specs = target / "specs"
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
-    for file in ("Computation.antt", "Results.antt"):
+    modules = ("Computation", "Results", "Inputs")
+    for module in modules:
+        file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
-    root.write_text("pub mod Projection\npub mod Computation\npub mod Results\npub mod Cases\n" + root.read_text())
+    imports = "".join(f"pub mod {module}\n" for module in ("Projection", *modules, "Cases"))
+    root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
     contract(target, "parser", "is_layout", "kind", "result ≡ input.layout kind", "Layout", "layout_model")
     contract(target, "parser", "is_significant", "kind", "result ≡ input.significant kind",
              "Significant", "significant_model")
+    contract(target, "parser", "significant_tokens", "tokens.now", "result ≡ input.filtered tokens.now",
+             "Filtered", "filtered_model", specs="Inputs", reuse=True)
     native_cases.attach(target, types, rows, port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
     check_program(folder / "implementation/src", target / "src")
 
