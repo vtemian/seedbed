@@ -1,3 +1,5 @@
+import Proofs.TypeScript.Check.Preservation
+import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
@@ -391,6 +393,16 @@ theorem coverage.parse_total : ∀ (src : Slice U8) (mode : token.Mode) (_ : U32
     ∃ r, parser.file.parse src mode = ok r ∧ parser.file.ParsePost src mode r :=
   @parser.file.parse_total
 
+open Spec.TypeScript in
+theorem coverage.parse_file_limits : ∀ (src : Slice U8) (mode : token.Mode)
+    (_ : U32.max < Usize.max),
+    parser.file.parse src mode ⦃ r =>
+      (r = .Err .TooLarge → parser.file.CapacityLimit src mode) ∧
+      (r = .Err .Exhausted →
+        Initial.parse (specSource src) (specMode mode) parser.file.MAX_DEPTH.val = .fail .exhausted ∧
+        parser.file.MAX_DEPTH.val < Initial.fuel (specSource src)) ⦄ :=
+  @parser.file.parse_file_limits
+
 open Spec.TypeScript Spec.TypeScript.Initial in
 theorem coverage.parse_file_correct : ∀ (src : Slice U8) (mode : token.Mode)
     (_ : U32.max < Usize.max) (_ : parser.file.FileRoom src mode)
@@ -419,6 +431,25 @@ theorem coverage.check_same_meaning : ∀ (src : Slice U8) (left right : tree.Tr
     (_ : parser.Means (specSource src) right.arena right.root v),
     check.check src left = check.check src right :=
   @check.check_same_meaning
+
+theorem coverage.parse_checked_ok_iff : ∀ (src : Slice U8) (mode : token.Mode)
+    (_ : U32.max < Usize.max) (file : tree.Tree),
+    checked.parse_checked src mode = ok (.Ok file) ↔
+      parser.file.parse src mode = ok (.Ok file) ∧ check.check src file = ok (.Ok ()) :=
+  @checked.parse_checked_ok_iff
+
+open Spec.TypeScript in
+theorem coverage.parse_checked_correct : ∀ (src : Slice U8) (mode : token.Mode)
+    (_ : U32.max < Usize.max) (_ : parser.file.FileRoom src mode)
+    (_ : Initial.parse (specSource src) (specMode mode) parser.file.MAX_DEPTH.val ≠ .fail .exhausted),
+    checked.parse_checked src mode ⦃ r =>
+      checked.CheckedResult (specSource src) (Initial.parseChecked (specSource src) (specMode mode)) r ⦄ :=
+  @checked.parse_checked_correct
+
+theorem coverage.parse_checked_total : ∀ (src : Slice U8) (mode : token.Mode)
+    (_ : U32.max < Usize.max),
+    ∃ r, checked.parse_checked src mode = ok r ∧ checked.CheckedPost src mode r :=
+  @checked.parse_checked_total
 
 open Lean in
 run_cmd do

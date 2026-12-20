@@ -188,6 +188,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Parser.Parse, `seedbed_typescript.coverage.trace_rebuilds_source⟩,
    ⟨none, `seedbed_typescript.parser.file.parse_total,
     `Proofs.TypeScript.Parser.ParseCorrect, `seedbed_typescript.coverage.parse_total⟩,
+   ⟨none, `seedbed_typescript.parser.file.parse_file_limits,
+    `Proofs.TypeScript.Parser.ParseCorrect, `seedbed_typescript.coverage.parse_file_limits⟩,
    ⟨none, `seedbed_typescript.parser.file.parse_file_correct,
     `Proofs.TypeScript.Parser.ParseCorrect, `seedbed_typescript.coverage.parse_file_correct⟩,
    ⟨some (.whole .duplicate_jsx_attribute), `seedbed_typescript.check.check_duplicate_jsx_attribute_spec,
@@ -195,7 +197,13 @@ def obligations : List Obligation :=
    ⟨none, `seedbed_typescript.check.check_correct,
     `Proofs.TypeScript.Check.Correct, `seedbed_typescript.coverage.check_correct⟩,
    ⟨none, `seedbed_typescript.check.check_same_meaning,
-    `Proofs.TypeScript.Check.Visibility, `seedbed_typescript.coverage.check_same_meaning⟩]
+    `Proofs.TypeScript.Check.Visibility, `seedbed_typescript.coverage.check_same_meaning⟩,
+   ⟨none, `seedbed_typescript.checked.parse_checked_ok_iff,
+    `Proofs.TypeScript.Check.Preservation, `seedbed_typescript.coverage.parse_checked_ok_iff⟩,
+   ⟨none, `seedbed_typescript.checked.parse_checked_correct,
+    `Proofs.TypeScript.Check.Checked, `seedbed_typescript.coverage.parse_checked_correct⟩,
+   ⟨none, `seedbed_typescript.checked.parse_checked_total,
+    `Proofs.TypeScript.Check.Total, `seedbed_typescript.coverage.parse_checked_total⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧
