@@ -8,6 +8,7 @@ pub(crate) mod name;
 pub(crate) mod number;
 mod run;
 pub(crate) mod space;
+pub(crate) mod string_escape;
 pub(crate) mod trivia;
 mod unicode;
 pub(crate) mod utf8;

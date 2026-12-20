@@ -603,4 +603,19 @@ structure scanner.keyword.WordHit where
   kind : token.TokenKind
   category : scanner.keyword.WordClass
 
+/-- [seedbed_typescript::scanner::string_escape::LegacyEscapeKind]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 13:0-16:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.string_escape.LegacyEscapeKind where
+| Octal : scanner.string_escape.LegacyEscapeKind
+| NonOctalDecimal : scanner.string_escape.LegacyEscapeKind
+
+/-- [seedbed_typescript::scanner::string_escape::LegacyEscape]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 18:0-21:1
+    Visibility: public -/
+structure scanner.string_escape.LegacyEscape where
+  kind : scanner.string_escape.LegacyEscapeKind
+  next : Std.Usize
+
 end seedbed_typescript

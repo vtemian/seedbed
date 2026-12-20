@@ -6,13 +6,6 @@ escape_sequence.hex
 escape_sequence.identity
 escape_sequence.simple
 hex_escape.two_digits
-legacy_escape.non_octal_decimal
-legacy_escape.octal
-line_continuation.cr
-line_continuation.crlf
-line_continuation.lf
-line_continuation.ls
-line_continuation.ps
 string_character.continuation
 string_character.escaped
 string_character.raw

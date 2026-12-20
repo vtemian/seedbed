@@ -89,6 +89,10 @@ def implementations : List Implementation :=
    ⟨.numeric_literal, namedChoices
       ["decimal", "leading_dot", "binary", "octal", "hex", "bigint"] (by decide +kernel),
     `seedbed_typescript.scanner.number.scan_numeric_literal⟩,
+   ⟨.line_continuation, namedChoices ["lf", "cr", "crlf", "ls", "ps"] (by decide +kernel),
+    `seedbed_typescript.scanner.string_escape.scan_line_continuation⟩,
+   ⟨.legacy_escape, namedChoices ["octal", "non_octal_decimal"] (by decide +kernel),
+    `seedbed_typescript.scanner.string_escape.scan_legacy_escape⟩,
    ⟨.type_parameter, [⟨"plain", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameter⟩,
    ⟨.type_parameters, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameters⟩,
    ⟨.type, [⟨"number", by decide⟩, ⟨"reference", by decide⟩], `seedbed_typescript.parser.types.parse_type⟩,
