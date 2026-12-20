@@ -2,6 +2,7 @@ import Spec.TypeScript.Lexical.Ascii
 import Spec.TypeScript.Lexical.Leading
 import Spec.TypeScript.Lexical.NameToken
 import Spec.TypeScript.Lexical.NumericLiteral
+import Spec.TypeScript.Lexical.StringToken
 
 namespace Spec.TypeScript.Initial
 
@@ -61,6 +62,7 @@ def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : FlaggedLexem
   | none => .ok (.eof, pos, .plain)
   | some first =>
     if nameLead first.value then nameLexeme src pos first (goal == .jsxTag)
+    else if stringLead first.value then stringLexeme src pos
     else (if numberLead first.value then numberOrDot src pos first.next else symbol src pos first goal mode).map
       fun (kind, stop) => (kind, stop, .plain)
 
@@ -105,6 +107,15 @@ example : scan (ascii "0xAB_CDn") 0 .jsxTag .tsx =
     .ok ⟨.bigIntLiteral, ⟨0, 8⟩, [], .jsxTag, .plain⟩ := by decide +kernel
 example : scan (ascii "0 .f()") 0 .normal .ts =
     .ok ⟨.numericLiteral, ⟨0, 1⟩, [], .normal, .plain⟩ := by decide +kernel
+
+example : scan (ascii "/*a*/'\\u0041';") 0 .normal .ts =
+    .ok ⟨.stringLiteral, ⟨5, 13⟩, [⟨.blockComment false, ⟨0, 5⟩⟩], .normal, ⟨true, false⟩⟩ := by decide +kernel
+example : scan (ascii "\n\"\\u{62}\"") 0 .regex .tsx =
+    .ok ⟨.stringLiteral, ⟨1, 9⟩, [⟨.lineTerminator, ⟨0, 1⟩⟩], .regex, ⟨false, true⟩⟩ := by decide +kernel
+example : scan (ascii "x='a'/>") 2 .jsxTag .tsx =
+    .ok ⟨.stringLiteral, ⟨2, 5⟩, [], .jsxTag, .plain⟩ := by decide +kernel
+example : scan (ascii " '\\x0'") 0 .typeDelimiter .ts = .error ⟨.hexDigitExpected, 5⟩ := by decide +kernel
+example : scan (ascii "/*a*/\"x\r") 0 .normal .tsx = .error ⟨.unterminatedString, 7⟩ := by decide +kernel
 
 example : scan (ascii "<//x\nT>") 0 .typeDelimiter .ts =
     .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter, .plain⟩ := by decide +kernel

@@ -104,6 +104,8 @@ theorem lexeme_valid {src : Source} {start stop : Nat} {goal : Goal} {kind : Tok
     have hvalid : kind ≠ .eof ∧ start < stop ∧ stop ≤ src.length := by
       split at h
       · exact nameLexeme_valid hp h
+      split at h
+      · exact stringLexeme_valid h
       unfold Except.map at h
       split at h
       · contradiction

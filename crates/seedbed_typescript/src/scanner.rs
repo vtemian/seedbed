@@ -93,6 +93,21 @@ fn name_lexeme(bytes: &[u8], pos: usize, first: &ByteStep, jsx: bool) -> Flagged
     Ok((kind, id.span.stop, flags))
 }
 
+fn string_lead(byte: u8) -> bool {
+    byte == b'\'' || byte == b'"'
+}
+
+fn string_lexeme(bytes: &[u8], pos: usize) -> FlaggedLexeme {
+    let Some(literal) = string::scan_string_literal(bytes, pos)? else {
+        return Err(LexError::UnexpectedByte { offset: pos });
+    };
+    let flags = TokenFlags {
+        fixed: literal.flags.fixed,
+        braced: literal.flags.braced,
+    };
+    Ok((TokenKind::StringLiteral, literal.span.stop, flags))
+}
+
 fn punctuation(byte: u8) -> Option<TokenKind> {
     Some(match byte {
         b'(' => TokenKind::LeftParen,
@@ -197,6 +212,9 @@ fn lexeme(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> FlaggedLexeme {
     };
     if name_lead(first.value) {
         return name_lexeme(bytes, pos, &first, matches!(goal, Goal::JsxTag));
+    }
+    if string_lead(first.value) {
+        return string_lexeme(bytes, pos);
     }
     let (kind, stop) = if number_lead(first.value) {
         number_or_dot(bytes, pos, first.next)
@@ -322,6 +340,25 @@ mod tests {
             (TokenKind::BigIntLiteral, 4),
         );
         check(b"0xAB_CDn", 0, JsxTag, Tsx, (TokenKind::BigIntLiteral, 8));
+    }
+
+    #[test]
+    fn strings_keep_line_breaks_inside_the_token_out_of_leading_trivia() {
+        let src = "x; '\\uD800\\\r\n🍐\\u{10ffff}';";
+        for goal in [Normal, Regex, TypeDelimiter, JsxTag] {
+            let Ok(token) = scan(src.as_bytes(), 2, goal, Tsx) else {
+                panic!("expected string token");
+            };
+            assert!(matches!(token.kind, TokenKind::StringLiteral));
+            assert_eq!((token.span.start, token.span.stop), (3, src.len() - 1));
+            assert!(token.flags.fixed && token.flags.braced);
+            assert!(!token.preceding_line_break());
+        }
+        check(b"\"\0\";", 0, Normal, Ts, (TokenKind::StringLiteral, 3));
+        assert!(matches!(
+            scan(b" '\xED\xA0\x80'", 0, Normal, Ts),
+            Err(LexError::InvalidUtf8 { offset: 2 })
+        ));
     }
 
     #[test]

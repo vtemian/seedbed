@@ -172,8 +172,9 @@ for the exact scope, stack measurements and cost of speculative parsing.
 
 The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
 and all four lexical goals. This covers leading trivia, Unicode names and escapes,
-all 84 words, private names, numeric literals, BigInts, simple regular expressions
-and the punctuation of the initial grammar. The parser accepts `NumericLiteral` tokens
+all 84 words, private names, numeric literals, BigInts, ordinary quoted strings,
+simple regular expressions and the punctuation of the initial grammar.
+The parser accepts `NumericLiteral` tokens
 under its original `primary_expression.integer` ID. The `primary_expression.bigint`
 alternative produces a separate `BigIntLiteral` leaf and preserves the raw spelling.
 
@@ -213,8 +214,8 @@ The compiler accepts NUL in strings, comments and JSX text. An ordinary source N
 is `unexpectedByte` (TS1127). In both modes the scanner reads `<!--` as `<`, `!`, `--`
 and `-->` as `--`, `>`. At statement start `<!--x` gets TS1110 in TS and TS1109 in
 TSX. Both modes accept `x<!--y;` and `x-->y;` as expressions. JSX child text keeps
-spaces and comment spellings verbatim. These string, punctuation and JSX text cases
-are compiler probes in `tools/typescript/probe_trivia.mjs` until those productions land.
+spaces and comment spellings verbatim. The punctuation and JSX text cases remain
+compiler probes in `tools/typescript/probe_trivia.mjs` until those productions land.
 
 The independent identifier data in `Spec.TypeScript.Lexical.UnicodeData` comes from
 [Unicode 15.1.0 DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt)
@@ -365,6 +366,11 @@ the closing quote. `scan_string_literal_spec` proves that these calls recover th
 entire value and that the spans reconstruct the raw bytes. On failure the first
 diagnostic and its byte offset must agree. Malformed UTF-8 goes directly to both
 byte readers.
+
+All four scanner goals read ordinary strings at a quote. A `StringLiteral` token
+keeps the fixed and braced Unicode escape flags. The full literal reader also
+reports hex escapes. A continued line inside a string does not count as a line
+break in its leading trivia. Quoted JSX attribute text needs its own scanner goal.
 
 Keep raw spelling and decoded value available for directives. In the compiler probes
 in `tools/typescript/probe_directives.mjs`, `"use strict"; let eval = 1;` gets TS1100

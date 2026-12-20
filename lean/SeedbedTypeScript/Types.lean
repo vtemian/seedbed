@@ -542,6 +542,66 @@ structure scanner.decimal.LegacyInteger where
   stop : Std.Usize
   octal : Bool
 
+/-- [seedbed_typescript::scanner::string_escape::StringUnitKind]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 77:0-85:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.string_escape.StringUnitKind where
+| Raw : scanner.string_escape.StringUnitKind
+| Simple : scanner.string_escape.StringUnitKind
+| Identity : scanner.string_escape.StringUnitKind
+| Hex : scanner.string_escape.StringUnitKind
+| Fixed : scanner.string_escape.StringUnitKind
+| Braced : scanner.string_escape.StringUnitKind
+| Continuation : scanner.string_escape.StringUnitKind
+
+/-- [seedbed_typescript::scanner::string_escape::StringUnit]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 87:0-91:1
+    Visibility: public -/
+structure scanner.string_escape.StringUnit where
+  value : Option Std.U32
+  next : Std.Usize
+  kind : scanner.string_escape.StringUnitKind
+
+/-- [seedbed_typescript::scanner::string::StringFlags]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 50:0-54:1
+    Visibility: public -/
+structure scanner.string.StringFlags where
+  fixed : Bool
+  braced : Bool
+  hex : Bool
+
+/-- [seedbed_typescript::scanner::string::StringQuote]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 8:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.string.StringQuote where
+| Single : scanner.string.StringQuote
+| Double : scanner.string.StringQuote
+
+/-- [seedbed_typescript::scanner::string::StringLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 56:0-60:1
+    Visibility: public -/
+structure scanner.string.StringLiteral where
+  span : text.Span
+  quote : scanner.string.StringQuote
+  flags : scanner.string.StringFlags
+
+/-- [seedbed_typescript::scanner::string_escape::LegacyEscapeKind]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 17:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.string_escape.LegacyEscapeKind where
+| Octal : scanner.string_escape.LegacyEscapeKind
+| NonOctalDecimal : scanner.string_escape.LegacyEscapeKind
+
+/-- [seedbed_typescript::scanner::string_escape::LegacyEscape]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 22:0-25:1
+    Visibility: public -/
+structure scanner.string_escape.LegacyEscape where
+  kind : scanner.string_escape.LegacyEscapeKind
+  next : Std.Usize
+
 /-- [seedbed_typescript::scanner::keyword::WordClass]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 7:0-11:1
     Visibility: public -/
@@ -603,66 +663,6 @@ structure scanner.keyword.WordHit where
   identifier : scanner.name.IdentifierName
   kind : token.TokenKind
   category : scanner.keyword.WordClass
-
-/-- [seedbed_typescript::scanner::string::StringQuote]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 8:0-11:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.string.StringQuote where
-| Single : scanner.string.StringQuote
-| Double : scanner.string.StringQuote
-
-/-- [seedbed_typescript::scanner::string_escape::StringUnitKind]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 77:0-85:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.string_escape.StringUnitKind where
-| Raw : scanner.string_escape.StringUnitKind
-| Simple : scanner.string_escape.StringUnitKind
-| Identity : scanner.string_escape.StringUnitKind
-| Hex : scanner.string_escape.StringUnitKind
-| Fixed : scanner.string_escape.StringUnitKind
-| Braced : scanner.string_escape.StringUnitKind
-| Continuation : scanner.string_escape.StringUnitKind
-
-/-- [seedbed_typescript::scanner::string_escape::StringUnit]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 87:0-91:1
-    Visibility: public -/
-structure scanner.string_escape.StringUnit where
-  value : Option Std.U32
-  next : Std.Usize
-  kind : scanner.string_escape.StringUnitKind
-
-/-- [seedbed_typescript::scanner::string_escape::LegacyEscapeKind]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 17:0-20:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.string_escape.LegacyEscapeKind where
-| Octal : scanner.string_escape.LegacyEscapeKind
-| NonOctalDecimal : scanner.string_escape.LegacyEscapeKind
-
-/-- [seedbed_typescript::scanner::string_escape::LegacyEscape]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 22:0-25:1
-    Visibility: public -/
-structure scanner.string_escape.LegacyEscape where
-  kind : scanner.string_escape.LegacyEscapeKind
-  next : Std.Usize
-
-/-- [seedbed_typescript::scanner::string::StringFlags]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 50:0-54:1
-    Visibility: public -/
-structure scanner.string.StringFlags where
-  fixed : Bool
-  braced : Bool
-  hex : Bool
-
-/-- [seedbed_typescript::scanner::string::StringLiteral]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 56:0-60:1
-    Visibility: public -/
-structure scanner.string.StringLiteral where
-  span : text.Span
-  quote : scanner.string.StringQuote
-  flags : scanner.string.StringFlags
 
 /-- [seedbed_typescript::scanner::string::Utf16Units]
     Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 106:0-110:1

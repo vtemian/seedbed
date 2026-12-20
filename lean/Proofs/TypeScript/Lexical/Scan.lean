@@ -2,6 +2,7 @@ import Proofs.TypeScript.Lexical.Leading
 import Proofs.TypeScript.Lexical.Symbol
 import Proofs.TypeScript.Lexical.NameToken
 import Proofs.TypeScript.Lexical.NumericLiteral
+import Proofs.TypeScript.Lexical.StringLiteral
 import Spec.TypeScript.Lexical.Trace
 open Aeneas Aeneas.Std Result
 
@@ -20,6 +21,42 @@ theorem name_lead_spec (byte : U8) :
     split <;> simp_all
     split <;> simp_all
   · simp
+
+@[step]
+theorem string_lead_spec (byte : U8) :
+    string_lead byte ⦃ r => r = Initial.stringLead byte.val ⦄ := by
+  unfold string_lead Initial.stringLead
+  split <;> simp_all [u8_eq_iff]
+  exact Bool.eq_iff_iff.mpr (by simp_all)
+
+@[step]
+theorem string_lexeme_spec (src : Slice U8) (pos : Usize) :
+    string_lexeme src pos ⦃ r =>
+      specLex specFlagged r = Initial.stringLexeme (specSource src) pos.val ⦄ := by
+  unfold string_lexeme Initial.stringLexeme
+  step with string.read_string_spec src pos as ⟨entry, he⟩
+  cases hs : stringLiteral (specSource src) pos.val with
+  | error d =>
+    rw [hs] at he
+    cases entry <;> simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      specLex, Except.map] at he ⊢
+    exact he
+  | ok opt =>
+    rw [hs] at he
+    cases entry with
+    | Err => simp [specLex, Except.map] at he
+    | Ok out =>
+      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+      cases out <;> cases opt <;> simp [specLex, Except.map, specLexError] at he ⊢
+      rename_i actual s
+      have hstop : actual.span.stop.val = s.span.stop :=
+        congrArg (fun t : string.Summary => t.1.stop) he
+      have hf : actual.flags.fixed = s.flags.fixed :=
+        congrArg (fun t : string.Summary => t.2.2.fixed) he
+      have hb : actual.flags.braced = s.flags.braced :=
+        congrArg (fun t : string.Summary => t.2.2.braced) he
+      simp [specFlagged, specTokenKind, specFlags, hstop, hf, hb]
 
 @[step]
 theorem number_lead_spec (byte : U8) :
@@ -54,7 +91,11 @@ theorem lexeme_spec (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : t
     simp only [Option.map_some, specByteStep, ← hn]
     split
     · cases goal <;> simp only [Std.bind_ok] <;> apply name_lexeme_spec
-    · step as ⟨d, hd⟩
+    · step as ⟨isString, hs⟩
+      rw [← hs]
+      split
+      · exact string_lexeme_spec src pos
+      step as ⟨d, hd⟩
       rw [← hd]
       split
       all_goals
