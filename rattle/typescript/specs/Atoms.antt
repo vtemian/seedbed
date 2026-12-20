@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ℕ, Bool, eqb, ◌↔◌, Result, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue, Skip, Take, Ident, Reject, Emit, mark, close, Frame, Root, enter, last
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue, Skip, Take, Ident, IdentifierName, Reject, Emit, mark, close, Frame, Root, enter, last
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Names as names
 from Rattle.seedbed_typescript.specs.Operators use precedence
@@ -125,7 +125,7 @@ pub data Primary (a : Parser) : Parser → Step → Type 0 where
     super-error : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 108 → Emit 108 a b →
         ¬ (Super b.token.kind) → Reject 1034 b b e → Primary a b (Err e)
     meta : {p q x b : Parser} {r : Step} → (a.token.kind ≡ 102) ⊎ (a.token.kind ≡ 105) →
-        Nth a 1 25 → Skip a p → Skip p q → Ident q x r → End a 237 x b r → Primary a b r
+        Nth a 1 25 → Skip a p → Skip p q → IdentifierName q x r → End a 237 x b r → Primary a b r
     dynamic : {n : ℕ} {b : Parser} → a.token.kind ≡ 102 → Nth a 1 n → Import n →
         Emit 102 a b → Primary a b (Ok tt)
     depth : {b : Parser} {e : Diagnostic} → Constructor a ⊎ (a.token.kind ≡ 86) →

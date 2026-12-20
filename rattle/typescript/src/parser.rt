@@ -530,6 +530,22 @@ impl<'a> Parser<'a> {
 }
 
 #[total]
+fn identifier_name(p: &mut Parser) -> Step
+    ensures transition { grammar.IdentifierName p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    if p.kind() >= IDENTIFIER {
+        p.emit(IDENTIFIER);
+        return Ok(());
+    }
+    if p.at(END_OF_FILE) {
+        return Err(Diagnostic { code: 1003, offset: p.end });
+    }
+    Err(p.fail(1003))
+}
+
+#[total]
 fn context_identifier(p: &mut Parser) -> Step
     ensures grammar { predict.ContextIdentifier p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }

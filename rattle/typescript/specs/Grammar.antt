@@ -83,6 +83,15 @@ Ident a b result =
       | Err e ↦ ¬ (Identifier k) × Reject 1003 a b e
     ]
 
+abbrev pub IdentifierName : Parser → Parser → Step → Type 0
+IdentifierName a b r =
+    let k = a.token.kind in
+    elim r [
+      | Ok _ ↦ 80 ≤ k × Emit 80 a b
+      | Err e ↦ k < 80 × b ≡ a ×
+          (k ≡ 1 → e ≡ record { code = 1003; offset = a.end }) × (¬ (k ≡ 1) → e ≡ issue a.token 1003)
+    ]
+
 abbrev pub Property : Parser → Parser → Step → Type 0
 Property a b result =
     let k = a.token.kind in

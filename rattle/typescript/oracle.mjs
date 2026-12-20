@@ -437,6 +437,16 @@ function generatedFixtures(test) {
         example('enum-context-' + i + '-' + j, prefix + members + word + '(y); }', 0)
       }
     }
+    for (const [i, head] of ['new.', 'import.', 'x = new.', 'x = import.'].entries()) {
+      for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
+        example('meta-word-' + i + '-' + k, head + ts.tokenToString(k) + ';', 0)
+      }
+      const names = ['#p', ' #private', '#x.y', '#f()', ' /*a*/ #y', ' #π', 'target', 'meta', 'defer("a")']
+      names.forEach((v, j) => example('meta-name-' + i + '-' + j, head + v + ';', 0))
+      const missing = ['', '  ', ' /* name */', '\n', '   // done\n', ';', ' "a"', ' 1', ' [x]', '(']
+      missing.forEach((v, j) => example('meta-missing-' + i + '-' + j, head + v, 1))
+    }
+    example('private-after-meta', 'x = import.meta.#p; y = new.target.#p;', 0)
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

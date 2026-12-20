@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 210 |
+| Total with postcondition | 211 |
 | Total only | 4 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 214 |
+| All | 215 |
 
 ## Grammar obligations
 
@@ -22,12 +22,12 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 | Scope | Functions |
 | --- | ---: |
-| terminal | 5 |
+| terminal | 6 |
 | composition | 56 |
 | success | 0 |
 | dispatch | 4 |
 | pending | 28 |
-| All | 93 |
+| All | 94 |
 
 ## [src/ascii.rt](src/ascii.rt)
 
@@ -59,7 +59,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser.rt](src/parser.rt)
 
-**Total with postcondition** — `append_nodes`, `is_name`, `single_line`, `significant`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `rescan_template`, `progress`, `split_less`, `context_identifier`, `file`, `parse`
+**Total with postcondition** — `append_nodes`, `is_name`, `single_line`, `significant`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `parse`
 
 ## [src/parser/context.rt](src/parser/context.rt)
 

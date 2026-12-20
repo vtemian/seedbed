@@ -1,4 +1,5 @@
 function	scope	clauses	remaining
+identifier_name	terminal	transition=Grammar.IdentifierName	Significant scan and rescanning invalid identifiers
 context_identifier	terminal	grammar=Prediction.ContextIdentifier	Significant scan and incoming async and generator flags
 file	composition	run=File.File	Statement bodies outside the covered dispatch cases
 attribute_string	pending	-	JSX quote consumption and diagnostics

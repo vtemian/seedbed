@@ -797,7 +797,7 @@ pub(super) fn parse_primary(p: &mut Parser, decorated: bool) -> Step
         IMPORT_KW | NEW_KW if next == DOT => {
             p.bump();
             p.bump();
-            p.ident()?;
+            identifier_name(p)?;
             p.finish(m, META_PROPERTY);
             return Ok(());
         }

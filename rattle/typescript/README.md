@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 3,919 | 3,477 | 7,396/7,396 | 7,396/7,396 |
+| Fixtures and generated cases | 4,292 | 3,517 | 7,809/7,809 | 7,809/7,809 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 4,346 | 4,086 | 8,432/8,432 | 8,432/8,432 |
+| Total | 4,719 | 4,126 | 8,845/8,845 | 8,845/8,845 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -265,6 +265,9 @@ disagreed on 153.
 The 480 enum cases cover every keyword as a possible name, computed and
 literal keys, bad separators, truncated lists and member expressions inside
 async functions and generators. The binary at `9810ec58` disagreed on 220.
+The 413 meta-property cases exercise all keywords, private names,
+missing names and ordinary private property access after a meta-property.
+The binary at `50f288aa` disagreed on 40.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -365,7 +368,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Sequence derivations](proofs/Sequences.antt) | Success starts with one assignment expression, emits each comma leaf and appends a left-associated binary parent after each right operand. Failure propagates an operand diagnostic or a progress failure. The loop carries a linked derivation for the prefix, including the assignment proof for every successful or failed operand |
 | [Grouped expressions](proofs/Sequences.antt) | A group requires a recursive sequence run with `in` enabled, propagates sequence errors and restores the outer flag before checking the closing token. A property name is either a literal property or an opening bracket and a group ending in a closing bracket. Only a successful group produces the computed property parent |
 | [Decorated expressions](specs/Methods.antt) | A primary beginning with `@` requires a modifier derivation. A class after those modifiers enters with a depth check. On success the class expression spans the decorators. A missing class produces 1109 at the previous token end. The error rule prioritizes that position over a later 1003, 1005 or 1109 from the modifier list when no class follows. The decorated expression requires a recursive class run at the original mark. Decorator operands still have partial contracts |
-| [Primary expressions](specs/Atoms.antt) | The first token and one shared lookahead select the primary alternative. An async function expression requires a same-line function keyword, including across comments. Direct literals must emit exactly one leaf of the given kind. Super has a restricted follower. Meta-properties skip two tokens and check the name. A parenthesized expression carries the group and its recursive sequence run. Unsupported starts, generator yield and async await in primary position require 1109 subject to scanner errors. Rescans, collection elements, constructor, function and class bodies still have partial contracts |
+| [Primary expressions](specs/Atoms.antt) | The first token and one shared lookahead select the primary alternative. An async function expression requires a same-line function keyword, including across comments. Direct literals must emit exactly one leaf of the given kind. Super has a restricted follower. Meta-properties skip the keyword and dot and require an IdentifierName. A private spelling in this position emits an identifier node. A missing name at EOF gives 1003 at the end of the dot, even before trailing trivia. Invalid identifier rescanning remains open. A parenthesized expression carries the group and its recursive sequence run. Unsupported starts, generator yield and async await in primary position require 1109 subject to scanner errors. Rescans, collection elements, constructor, function and class bodies still have partial contracts |
 | [Left-hand-side chains](proofs/Atoms.antt) | Each chain starts with a primary derivation. A decorator chain can consume a bracket for indexing only directly after `?.`. Otherwise the bracket remains available for a computed member name. Unary operands and heritage chains admit ordinary brackets. Every iteration requires an advancing suffix. A dot or optional name requires the identifier transition, brackets require a nonempty group, and a non-null assertion requires a same-line exclamation mark. Other suffixes require the call and type argument rule. A final step must stop the chain. Failure records a primary, suffix or progress error. The loop retains sequence and argument runs at every step. A `new` primary requires a nested chain run in constructor mode with heritage mode disabled and the enclosing decorator mode preserved. The inherited optional-chain context and some constructor cases remain open |
 | [Item starts](specs/Atoms.antt) | Object properties, array elements and ordinary arguments have different start sets. The prediction tests whether `in` is allowed for a binary operator and inspects the token following `import`. An invalid start gives 1135, 1136 or 1137 according to the list kind, subject to scanner errors |
 | [Argument and collection lists](proofs/Atoms.antt) | The opening delimiter must match the requested closer. Calls allow `in` and arrays and objects keep the incoming flag. Each advancing iteration needs a valid item followed by a comma. A hole adds a zero-width node at the preceding end. A spread requires an assignment operand and adds a parent only on success. A last item may omit the comma. The list restores its incoming flag before checking the closing delimiter. Primary expressions, calls and constructors require these list derivations, including errors. The list proof also requires a recursive property run for each object member and an assignment run for each array or argument expression, including a failed last element. The primary and call proofs retain these runs, including the argument list of a constructor when present |
@@ -492,7 +495,8 @@ for a rejected expression and a successful initializer. Reversing the
 member input and output in the recursive call specification broke
 loop preservation and the member error and progress error proofs.
 Starting an enum member at the declaration mark broke preservation and
-the two error proofs that require a completed member.
+the two error proofs that require a completed member. Emitting the
+original token kind for a meta-property name broke its transition proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -570,8 +574,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 13.935 | 23.369 | 0.731 | 23.980 | 58.523 | 438.588 |
-| 2 | 13.898 | 23.366 | 0.709 | 23.756 | 60.226 | 467.875 |
+| 1 | 13.882 | 23.107 | 0.737 | 22.720 | 47.113 | 378.018 |
+| 2 | 13.801 | 23.510 | 0.725 | 24.041 | 58.672 | 442.305 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

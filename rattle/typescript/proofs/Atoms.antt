@@ -22,17 +22,17 @@ pub parser-expression-parse_primary-returns-in_108-clause-derivation :
 parser-expression-parse_primary-returns-in_108-clause-derivation known =
     (rule.super (grind) (grind) (grind), tt)
 
-pub parser-expression-parse_primary-returns-in_err-ident-clause-derivation :
-    needs.parser-expression-parse_primary-returns-in_err-ident-clause-derivation-goal
-parser-expression-parse_primary-returns-in_err-ident-clause-derivation known =
+pub parser-expression-parse_primary-returns-in_err-identifier_name-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_err-identifier_name-clause-derivation-goal
+parser-expression-parse_primary-returns-in_err-identifier_name-clause-derivation known =
     (rule.meta {p = known.borrow-bump.new} {q = known.borrow-bump-then-next-eq25.new}
-        {x = known.borrow-ident.new} (grind) (grind) (grind) (grind) (grind) (grind), tt)
+        {x = known.borrow-identifier_name.new} (grind) (grind) (grind) (grind) (grind) (grind), tt)
 
 pub parser-expression-parse_primary-returns-then-next-eq25-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-next-eq25-clause-derivation-goal
 parser-expression-parse_primary-returns-then-next-eq25-clause-derivation known =
     (rule.meta {p = known.borrow-bump.new} {q = known.borrow-bump-then-next-eq25.new}
-        {x = known.borrow-ident.new} (grind) (grind) (grind) (grind) (grind) (grind), tt)
+        {x = known.borrow-identifier_name.new} (grind) (grind) (grind) (grind) (grind) (grind), tt)
 
 pub parser-expression-parse_primary-returns-then-matches-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-matches-clause-derivation-goal
