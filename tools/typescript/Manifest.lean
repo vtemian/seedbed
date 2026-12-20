@@ -28,6 +28,7 @@ def inspect {r} (owner : Option String) (path : List String) :
     {α : Type} → Body r α → Except String EntryInfo
   | _, .here => .ok {}
   | _, .tok goal kind => edge owner path (terminal goal kind)
+  | _, .name goal role => edge owner path s!"{goal.name}.{role.label}"
   | _, .ref callee => edge owner path (ruleName callee)
   | _, .seq a b | _, .choice a b => do
     let left ← inspect owner path a
@@ -52,6 +53,8 @@ private def tagged : Body .annotation Node := .tag ⟨"colon", by decide⟩ unta
 example : (inspect none [] untagged).toOption.isSome = false := by decide
 example : (inspect none [] tagged.look).toOption.isSome = false := by decide
 example : (inspect none [] tagged).toOption.isSome = true := by decide
+example : ((inspect (r := .jsx_attribute) (some "expression") [] (.name .jsxTag .property)).toOption.map
+    EntryInfo.edges) = some [("expression", "jsxTag.propertyName")] := by decide +kernel
 
 def describe (rule : Rule) : IO EntryInfo := do
   let some body := grammar rule | return {}

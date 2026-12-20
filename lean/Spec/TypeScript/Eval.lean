@@ -28,6 +28,12 @@ def eval {Out} {owner : Rule} (src : Source) (call : Call Out) (ctx : Context) (
     | .ok t =>
       if t.kind = kind ∧ t.kind ≠ .eof then .hit t t.span.stop { tokens := [t] }
       else .fail .miss
+  | _, .name goal role =>
+    match scan src pos goal ctx.mode with
+    | .error d => .fail (.lexical d)
+    | .ok t =>
+      if role.accepts t.kind ∧ t.kind ≠ .eof then .hit t t.span.stop { tokens := [t] }
+      else .fail .miss
   | _, .ref r => call r ctx pos
   | _, .seq a b =>
     match eval src call ctx pos a with

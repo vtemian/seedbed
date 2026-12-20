@@ -27,7 +27,57 @@ function scanner(name, text) {
   }
 }
 
+function keywordRoles(name) {
+  let bare = 0
+  let applied = 0
+  function statement(text) {
+    const file = parse(name, text)
+    if (file.parseDiagnostics.length) return undefined
+    assert.equal(file.statements.length, 1, text)
+    return file.statements[0]
+  }
+  for (let id = k.FirstKeyword; id <= k.LastKeyword; id++) {
+    const word = ts.tokenToString(id)
+    const ordinary = id > k.LastReservedWord ? k.Identifier : undefined
+    function check(node, kind) {
+      assert.equal(node?.kind, kind, word)
+      if (kind === k.Identifier) assert.equal(node.text, word)
+    }
+    const binding = statement(`const ${word} = x;`)
+    check(binding?.declarationList.declarations[0].name, ordinary)
+    const reference = statement(`const x = ${word};`)
+    const keywordValue = [k.FalseKeyword, k.NullKeyword, k.TrueKeyword, k.ThisKeyword].includes(id)
+    check(reference?.declarationList.declarations[0].initializer, keywordValue ? id : ordinary)
+    const arrow = statement(`<${word},>(x) => x;`)
+    check(arrow?.expression.typeParameters[0].name, ordinary)
+    check(statement(`obj.${word};`).expression.name, k.Identifier)
+    if (name.endsWith('.tsx')) {
+      const tag = statement(`<${word}/>;`).expression.tagName
+      check(tag, id === k.ThisKeyword ? id : k.Identifier)
+      check(statement(`<x ${word}={a}/>;`).expression.attributes.properties[0].name, k.Identifier)
+    }
+
+    const type = statement(`const x: ${word} = a;`)?.declarationList.declarations[0].type
+    const generic = statement(`const x: ${word}<T> = a;`)?.declarationList.declarations[0].type
+    const named = type?.kind === k.TypeReference
+    if (id === k.FunctionKeyword) assert.ok(named)
+    assert.equal(Boolean(generic), named && id !== k.FunctionKeyword, word)
+    if (named) {
+      check(type.typeName, k.Identifier)
+      bare++
+    }
+    if (generic) {
+      assert.equal(generic.kind, k.TypeReference, word)
+      check(generic.typeName, k.Identifier)
+      assert.equal(generic.typeArguments[0].typeName.text, 'T')
+      applied++
+    }
+  }
+  assert.deepEqual([bare, applied], [62, 61])
+}
+
 for (const name of ['identifier.ts', 'identifier.tsx']) {
+  keywordRoles(name)
   function oracle(text, goal = 'normal') {
     const source = parse(name, '/*🍐*/' + text)
     return scannerOracle(source, sourceView(source))(8, goal)

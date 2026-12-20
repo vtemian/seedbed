@@ -46,6 +46,36 @@ example : probe "x" (.choice (.attempt (afterName (.cut name))) name) = parsed :
 
 example : probe "" (.tok .normal .eof) = .fail .miss := by decide +kernel
 
+private def matched (t : Token) : Reply Token := .hit t t.span.stop ⟨[t], []⟩
+
+example : probe " \\u0069\\u{66}(" (.name .normal .property) =
+    matched ⟨.kwIf, ⟨1, 13⟩, [⟨.space, ⟨0, 1⟩⟩], .normal, ⟨true, true⟩⟩ := by decide +kernel
+
+example : probe "\\u0069f" (.name .normal .ordinary) = .fail .miss := by decide +kernel
+
+example : probe "yield" (.name .normal .ordinary) =
+    matched ⟨.kwYield, ⟨0, 5⟩, [], .normal, .plain⟩ := by decide +kernel
+
+example : probe "\\u{61}s" (.name .normal .ordinary) =
+    matched ⟨.kwAs, ⟨0, 7⟩, [], .normal, ⟨false, true⟩⟩ := by decide +kernel
+
+example : probe "#if-x/" (.name .jsxTag .property) .tsx =
+    matched ⟨.identifier, ⟨0, 5⟩, [], .jsxTag, .plain⟩ := by decide +kernel
+
+example : probe "#if" (.name .normal .property) = .fail .miss := by decide +kernel
+
+example : probe "Box<T>" (.name .normal .genericType) =
+    matched ⟨.identifier, ⟨0, 3⟩, [], .normal, .plain⟩ := by decide +kernel
+
+example : probe "if<T>" (.name .normal .genericType) =
+    matched ⟨.kwIf, ⟨0, 2⟩, [], .normal, .plain⟩ := by decide +kernel
+
+example : probe "number" (.name .normal .genericType) = .fail .miss := by decide +kernel
+
+example : probe "function" (.name .normal .genericType) = .fail .miss := by decide +kernel
+
+example : probe "" (.name .normal .ordinary) = .fail .miss := by decide +kernel
+
 example : probe "x" (.many name) =
     .hit [x] 1 ⟨[x], [⟨.primary_expression, "name", 0, 1⟩]⟩ := by decide +kernel
 

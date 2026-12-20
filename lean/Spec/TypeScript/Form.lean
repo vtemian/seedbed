@@ -1,5 +1,5 @@
 import Spec.TypeScript.Inventory
-import Spec.TypeScript.Token
+import Spec.TypeScript.NameRole
 
 namespace Spec.TypeScript.Initial
 
@@ -15,6 +15,7 @@ def enabled (r : Rule) (a : Alternative r) (ctx : Context) : Bool :=
 inductive Form (Out : Rule → Type) (owner : Rule) : Type → Type 1 where
   | here : Form Out owner Nat
   | tok (goal : Goal) (kind : TokenKind) : Form Out owner Token
+  | name (goal : Goal) (role : NameRole) : Form Out owner Token
   | ref (r : Rule) : Form Out owner (Out r)
   | seq {α β} (a : Form Out owner α) (b : Form Out owner β) : Form Out owner (α × β)
   | map {α β} (f : α → β) (a : Form Out owner α) : Form Out owner β
