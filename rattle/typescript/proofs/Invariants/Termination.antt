@@ -329,8 +329,6 @@ abbrev pub parser-types-parse_type_parameters {𝓁} : given.parser-types-parse_
 parser-types-parse_type_parameters = record {
   loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
-  loop-p-2 = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
-  loop-p-2-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
 abbrev pub parser-types-parse_type_arguments-size : MutValue Parser → ℕ

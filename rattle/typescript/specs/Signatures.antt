@@ -1,9 +1,9 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Root, enter, close, Expect, mark, MemberEnd, issue, Skip, Take, Ident, Emit, Property
-from Rattle.seedbed_typescript.specs.Types use Annotation, Separator
+from Rattle.seedbed_typescript.specs.Types use Annotation, Separator, SameLine
 from Rattle.seedbed_typescript.specs.Expressions use Assignment, Group
 from Rattle.seedbed_typescript.specs.Atoms use LeftSide
-from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound, Modifier, Bindable
+from Rattle.seedbed_typescript.specs.Prediction use Pattern, Bound, Modifier, Bindable, Target as ModifierTarget, ContextIdentifier, ContextName
 from Rattle.seedbed_typescript.specs.Names use LiteralProperty
 from RattleGenerated.Prelude use length, Result, Bool, ℕ, cond, true, false, Ok, Err, eqb, ◌↔◌, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
@@ -261,6 +261,39 @@ pub data Index (m : Mark) (a : Parser) : Parser → Step → Type 0 where
         Annotation false q b (Err e) → Index m a b (Err e)
     signature : {q x b : Parser} {r : Step} → Parameters true a q (Ok tt) →
         Annotation false q x (Ok tt) → MemberEnd m 182 x b r → Index m a b r
+
+abbrev pub ModifierWithConst : Parser → Bool → Type 0
+ModifierWithConst a result =
+    (a.token.kind ≡ 87 → (n : ℕ) × SameLine a n × ((result ≡ true) ↔ ModifierTarget n)) ×
+    (¬ (a.token.kind ≡ 87) → Modifier a result)
+
+abbrev pub GenericStart : Parser → Type 0
+GenericStart a = (a.token.kind ≡ 103) ⊎ (a.token.kind ≡ 87) ⊎ ContextName a a.token.kind
+
+abbrev pub GenericStop : ℕ → Type 0
+GenericStop k = (k ≡ 1) ⊎ (k ≡ 21) ⊎ (k ≡ 19) ⊎ (k ≡ 96)
+
+abbrev pub GenericStep : Parser → Bool → Parser → Type 0
+GenericStep p seen q =
+    ModifierWithConst p true × ¬ (seen ≡ true × p.token.kind ≡ 126) × Emit p.token.kind p q
+
+pub data GenericPrefix (a : Parser) : Parser → Bool → Type 0 where
+    start-generic : GenericStart a → GenericPrefix a a false
+    add-modifier : {p q : Parser} {seen next : Bool} →
+        GenericPrefix a p seen → GenericStep p seen q →
+        ((next ≡ true) ↔ ((seen ≡ true) ⊎ (p.token.kind ≡ 126))) →
+        p.token.start < q.token.start → GenericPrefix a q next
+
+pub data TypeParameterHead (a : Parser) : Parser → Step → Type 0 where
+    invalid-generic : {b : Parser} {e : Diagnostic} → ¬ (GenericStart a) →
+        (GenericStop a.token.kind → Reject 1005 a b e) →
+        (¬ (GenericStop a.token.kind) → Reject 1139 a b e) → TypeParameterHead a b (Err e)
+    stalled-generic : {p b : Parser} {seen : Bool} {e : Diagnostic} →
+        GenericPrefix a p seen → GenericStep p seen b → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → TypeParameterHead a b (Err e)
+    generic-name : {p b : Parser} {seen : Bool} {r : Step} →
+        GenericPrefix a p seen → ModifierWithConst p false ⊎ (seen ≡ true × p.token.kind ≡ 126) →
+        ContextIdentifier p b r → TypeParameterHead a b r
 
 abbrev pub Generics : Parser → Parser → Step → Type 0
 Generics a b r = Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth) ×

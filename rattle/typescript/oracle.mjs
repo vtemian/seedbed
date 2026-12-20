@@ -181,6 +181,33 @@ function generatedFixtures(test) {
         example('method-operand-' + i + '-' + j, head + ' { await(x); } };', 0)
       }
     })
+    const genericPrefixes = ['type X<', 'type X<T, ']
+    genericPrefixes.forEach((head, mode) => {
+      for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
+        example('type-parameter-word-' + mode + '-' + k, head + ts.tokenToString(k) + '> = T;',
+          Number(k <= kinds.LastReservedWord))
+      }
+      const accepted = [
+        '', 'U,', 'U,V', 'const U', 'in out U', 'out in U', 'readonly U', 'private readonly U',
+        'async U', 'abstract U', 'override U', 'static\nU', 'const const U', 'declare U', 'accessor U',
+        'in /* hi */ U', 'public async U', 'out out U', 'U = A', 'U extends A', 'in U extends A = B'
+      ]
+      const rejected = [
+        '#x', '0', '"x"', '...', '(', '{', 'const\nU', 'in\nU', 'out\nU', 'const class', 'const #x',
+        'const 0', 'readonly extends U', 'static static U', 'const enum U', 'export U', 'default U',
+        '...U', 'const this', '@d U', 'U in V', 'this U', 'export default class C'
+      ]
+      for (const [bad, list] of [accepted, rejected].entries()) {
+        list.forEach((x, i) => example('type-parameter-start-' + mode + '-' + bad + '-' + i, head + x + '> = T;', bad))
+      }
+      example('type-parameter-eof-' + mode, head.trimEnd(), 1)
+      for (const [prefix, word] of [['async function f()', 'await'], ['function* f()', 'yield']]) {
+        for (const [i, mod] of ['', 'const ', 'out ', 'readonly '].entries()) {
+          example('type-parameter-active-' + mode + '-' + word + '-' + i,
+            prefix + '{ ' + head + mod + word + '> = T; }', 1)
+        }
+      }
+    })
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

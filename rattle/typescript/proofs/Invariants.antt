@@ -14,7 +14,8 @@ from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix
 from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix
 from Rattle.seedbed_typescript.specs.Grammar use Frame
 from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, ModifiersTo
-from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given
+from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given, parser-types-type_parameter_head-given
+from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Identifier use Search
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
@@ -224,4 +225,11 @@ parser-types-signature_modifiers = record {
       now.p.old.tsx ≡ now.args.p.old.tsx × now.p.old.depth ≡ now.args.p.old.depth ×
       ModifiersTo now.args.p.old now.p.old now.seen;
   loop-p-measure = λ now. cond (eqb now.p.token.kind 1) 0 (18446744073709551616 - now.p.token.end);
+}
+
+abbrev pub parser-types-type_parameter_head {𝓁} : parser-types-type_parameter_head-given {𝓁, _}
+parser-types-type_parameter_head = record {
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old ×
+      GenericPrefix now.args.p.old now.p.old now.seen;
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }

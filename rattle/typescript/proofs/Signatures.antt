@@ -319,3 +319,28 @@ parser-declaration-parse_function-returns-clause-derivation known =
     method.function {gen = known.take-generator.result} {p = known.borrow-take.new}
         {q = known.if-binding_name.p}
         (known.borrow-expect.new, grind, grind, grind) (grind) (grind)
+
+pub parser-types-type_parameter_head-returns-then-not-context_name-clause-derivation :
+    needs.parser-types-type_parameter_head-returns-then-not-context_name-clause-derivation-goal
+parser-types-type_parameter_head-returns-then-not-context_name-clause-derivation known =
+    rule.invalid-generic (grind) (grind) (grind)
+
+pub parser-types-type_parameter_head-loop-p-init :
+    needs.parser-types-type_parameter_head-loop-p-init-goal
+parser-types-type_parameter_head-loop-p-init known =
+    (grind, grind with_elements, rule.start-generic (grind))
+
+pub parser-types-type_parameter_head-loop-p-preserved :
+    needs.parser-types-type_parameter_head-loop-p-preserved-goal
+parser-types-type_parameter_head-loop-p-preserved known =
+    (grind, grind with_elements, rule.add-modifier known.loop-p.invariant.2 (grind) (grind) (grind))
+
+pub parser-types-type_parameter_head-returns-in_err-progress-clause-derivation :
+    needs.parser-types-type_parameter_head-returns-in_err-progress-clause-derivation-goal
+parser-types-type_parameter_head-returns-in_err-progress-clause-derivation known =
+    rule.stalled-generic known.loop-p.invariant.2 (grind) (grind) (grind)
+
+pub parser-types-type_parameter_head-returns-clause-derivation :
+    needs.parser-types-type_parameter_head-returns-clause-derivation-goal
+parser-types-type_parameter_head-returns-clause-derivation known =
+    rule.generic-name known.loop-p.invariant.2 (grind) (grind)

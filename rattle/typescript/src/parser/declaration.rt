@@ -267,6 +267,17 @@ pub(super) fn modifier(p: &Parser) -> bool
 }
 
 #[total]
+pub(super) fn modifier_with_const(p: &Parser) -> bool
+    ensures prediction { sigs.ModifierWithConst p.now result }
+{
+    if p.at(CONST_KW) {
+        let next = peek_same_line(p);
+        return modifier_target(next);
+    }
+    modifier(p)
+}
+
+#[total]
 pub(super) fn parse_modifiers(p: &mut Parser) -> Result<bool, Diagnostic>
     ensures derivation { sigs.Modifiers p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }

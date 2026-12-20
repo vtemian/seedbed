@@ -93,6 +93,33 @@ fn parse_assertion(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
+fn type_parameter_head(p: &mut Parser) -> Step
+    ensures derivation { sigs.TypeParameterHead p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let k = p.kind();
+    if !matches!(k, IN_KW | CONST_KW) && !context_name(p, k) {
+        let code = match k {
+            END_OF_FILE | OPEN_PAREN | OPEN_BRACE | EXTENDS_KW => 1005,
+            _ => 1139,
+        };
+        return Err(p.fail(code));
+    }
+    let mut seen = false;
+    while modifier_with_const(p) {
+        if seen && p.at(STATIC_KW) {
+            break;
+        }
+        let before = p.token.start;
+        seen = seen || p.at(STATIC_KW);
+        p.leaf();
+        p.progress(before)?;
+    }
+    context_identifier(p)
+}
+
+#[total]
 pub(super) fn parse_type_parameters(p: &mut Parser) -> Step
     ensures form { ¬ (p.old.token.kind ≡ 30) → result ≡ Ok tt × p.new ≡ p.old }
     ensures frame { grammar.Frame p.old p.new }
@@ -103,19 +130,8 @@ pub(super) fn parse_type_parameters(p: &mut Parser) -> Step
     }
     while !p.at(GREATER_THAN) {
         let before = p.token.start;
-        if p.at(COMMA) {
-            return Err(p.fail(1139));
-        }
-        if p.at(EXTENDS_KW) {
-            return Err(p.fail(1005));
-        }
         let mark = p.mark();
-        while matches!(p.kind(), CONST_KW | IN_KW | OUT_KW) && is_name(p.nth(1)) {
-            let before = p.token.start;
-            p.leaf();
-            p.progress(before)?;
-        }
-        p.ident()?;
+        type_parameter_head(p)?;
         if p.eat(EXTENDS_KW) {
             parse_type(p)?;
         }
