@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { kindInfo, projectKind } from './kinds.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
+import './probe_conflict.mjs'
 import './probe_nodes.mjs'
 import './probe_source.mjs'
 import './probe_trivia.mjs'
