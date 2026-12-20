@@ -56,8 +56,8 @@ expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spel
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	Assignment children and links through control and declaration bodies
 parse_variables	composition	derivation=Declarations.Variables	Modified declaration head selection, initializer expressions and annotation types
 parse_variable	composition	derivation=Declarations.Variable	Child types, initializer expressions and caller permission for definite assignment
-condition	composition	derivation=Statements.Condition	Sequence operands
-parse_control	composition	derivation=Statements.Derive	Condition operands and recursive child statements
+condition	composition	derivation=Statements.Condition,run=Links.Run	Contextual rescans and nested expression gaps
+parse_control	composition	derivation=Statements.Derive,run=Links.Run	Recursive type, expression and nested statement gaps
 required_statement	composition	derivation=Statements.Derive,run=Links.Run	Contextual starts outside the invalid set and child dispatch gaps
 parse_for	composition	derivation=Statements.Derive	Initializer and test expression bodies, assignment operands and recursive statement dispatch
 parse_switch	composition	derivation=Statements.Derive	Discriminant and case expression operands, recursive statement dispatch and unclassified clause starts

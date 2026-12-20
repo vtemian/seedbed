@@ -8,76 +8,122 @@ from RattleGenerated.Prelude use inl, inr
 from RattleGenerated.Prelude use ◌≡◌, false
 from Rattle.seedbed_typescript.specs.Grammar use enter, mark
 
+pub parser-statement-condition-returns-in_err-expect-clause-run :
+    needs.parser-statement-condition-returns-in_err-expect-clause-run-goal
+parser-statement-condition-returns-in_err-expect-clause-run known =
+    links.checked-test (rules.left-error (grind)) tt
+
 pub parser-statement-condition-returns-in_err-expect-clause-derivation :
     needs.parser-statement-condition-returns-in_err-expect-clause-derivation-goal
 parser-statement-condition-returns-in_err-expect-clause-derivation known =
-    rules.left-error (grind)
+    links.project (parser-statement-condition-returns-in_err-expect-clause-run known)
+
+pub parser-statement-condition-returns-clause-run :
+    needs.parser-statement-condition-returns-clause-run-goal
+parser-statement-condition-returns-clause-run known =
+    let grouped = known.grouped.ensures.derivation in
+    links.checked-test (rules.tested {q = known.borrow-expect.new} (grind) grouped.0) grouped.1
 
 pub parser-statement-condition-returns-clause-derivation :
     needs.parser-statement-condition-returns-clause-derivation-goal
 parser-statement-condition-returns-clause-derivation known =
-    rules.tested {q = known.borrow-expect.new} (grind) (grind)
+    links.project (parser-statement-condition-returns-clause-run known)
+
+pub parser-statement-parse_control-returns-in_err-required_statement-clause-run :
+    needs.parser-statement-parse_control-returns-in_err-required_statement-clause-run-goal
+parser-statement-parse_control-returns-in_err-required_statement-clause-run known =
+    links.checked-control (rules.body-error {q = known.borrow-bump.new} {u = known.borrow-bump.new} (grind)
+        (grind)) (grind, grind)
 
 pub parser-statement-parse_control-returns-in_err-required_statement-clause-derivation :
     needs.parser-statement-parse_control-returns-in_err-required_statement-clause-derivation-goal
 parser-statement-parse_control-returns-in_err-required_statement-clause-derivation known =
-    rules.body-error {q = known.borrow-bump.new} {u = known.borrow-bump.new} (grind)
-        (grind)
+    links.project (parser-statement-parse_control-returns-in_err-required_statement-clause-run known)
+
+pub parser-statement-parse_control-returns-in_err-expect-clause-run :
+    needs.parser-statement-parse_control-returns-in_err-expect-clause-run-goal
+parser-statement-parse_control-returns-in_err-expect-clause-run known =
+    links.checked-control (rules.while-error {x = known.borrow-required_statement.new} (grind) known.bump.ensures.transition
+        (grind) (grind)) (grind)
 
 pub parser-statement-parse_control-returns-in_err-expect-clause-derivation :
     needs.parser-statement-parse_control-returns-in_err-expect-clause-derivation-goal
 parser-statement-parse_control-returns-in_err-expect-clause-derivation known =
-    rules.while-error {x = known.borrow-required_statement.new} (grind) known.bump.ensures.transition
-        (grind) (grind)
+    links.project (parser-statement-parse_control-returns-in_err-expect-clause-run known)
+
+pub parser-statement-parse_control-returns-in_err-condition-clause-run :
+    needs.parser-statement-parse_control-returns-in_err-condition-clause-run-goal
+parser-statement-parse_control-returns-in_err-condition-clause-run known =
+    links.checked-control (rules.condition-error {x = known.borrow-required_statement.new} {y = known.borrow-expect.new}
+        (grind) known.bump.ensures.transition (grind)
+        (grind) (grind)) (grind, grind)
 
 pub parser-statement-parse_control-returns-in_err-condition-clause-derivation :
     needs.parser-statement-parse_control-returns-in_err-condition-clause-derivation-goal
 parser-statement-parse_control-returns-in_err-condition-clause-derivation known =
-    rules.condition-error {x = known.borrow-required_statement.new} {y = known.borrow-expect.new}
-        (grind) known.bump.ensures.transition (grind)
-        (grind) (grind)
+    links.project (parser-statement-parse_control-returns-in_err-condition-clause-run known)
+
+pub parser-statement-parse_control-returns-in_err-condition-2-clause-run :
+    needs.parser-statement-parse_control-returns-in_err-condition-2-clause-run-goal
+parser-statement-parse_control-returns-in_err-condition-2-clause-run known =
+    links.checked-control (rules.header-error known.bump.ensures.transition (grind) (grind)) (grind)
 
 pub parser-statement-parse_control-returns-in_err-condition-2-clause-derivation :
     needs.parser-statement-parse_control-returns-in_err-condition-2-clause-derivation-goal
 parser-statement-parse_control-returns-in_err-condition-2-clause-derivation known =
-    rules.header-error known.bump.ensures.transition (grind) (grind)
+    links.project (parser-statement-parse_control-returns-in_err-condition-2-clause-run known)
+
+pub parser-statement-parse_control-returns-in_err-required_statement-2-clause-run :
+    needs.parser-statement-parse_control-returns-in_err-required_statement-2-clause-run-goal
+parser-statement-parse_control-returns-in_err-required_statement-2-clause-run known =
+    links.checked-control (rules.body-error {q = known.borrow-bump.new} {u = known.borrow-condition-else-kind-eq247.new}
+        (grind) (grind)) (grind, grind)
 
 pub parser-statement-parse_control-returns-in_err-required_statement-2-clause-derivation :
     needs.parser-statement-parse_control-returns-in_err-required_statement-2-clause-derivation-goal
 parser-statement-parse_control-returns-in_err-required_statement-2-clause-derivation known =
-    rules.body-error {q = known.borrow-bump.new} {u = known.borrow-condition-else-kind-eq247.new}
-        (grind) (grind)
+    links.project (parser-statement-parse_control-returns-in_err-required_statement-2-clause-run known)
+
+pub parser-statement-parse_control-returns-in_err-required_statement-3-clause-run :
+    needs.parser-statement-parse_control-returns-in_err-required_statement-3-clause-run-goal
+parser-statement-parse_control-returns-in_err-required_statement-3-clause-run known =
+    links.checked-control (rules.alternative {q = known.borrow-bump.new} {u = known.borrow-condition-else-kind-eq247.new}
+        {x = known.borrow-required_statement-else-kind-eq247.new} {y = known.borrow-eat-then-kind-eq246.new}
+        {z = known.borrow-required_statement-then-eat.new}
+        (grind) (grind) (grind) (grind)
+        (grind) (grind)) (grind, (grind, grind))
 
 pub parser-statement-parse_control-returns-in_err-required_statement-3-clause-derivation :
     needs.parser-statement-parse_control-returns-in_err-required_statement-3-clause-derivation-goal
 parser-statement-parse_control-returns-in_err-required_statement-3-clause-derivation known =
-    rules.alternative {q = known.borrow-bump.new} {u = known.borrow-condition-else-kind-eq247.new}
-        {x = known.borrow-required_statement-else-kind-eq247.new} {y = known.borrow-eat-then-kind-eq246.new}
-        {z = known.borrow-required_statement-then-eat.new}
-        (grind) (grind) (grind) (grind)
-        (grind) (grind)
+    links.project (parser-statement-parse_control-returns-in_err-required_statement-3-clause-run known)
 
-pub parser-statement-parse_control-returns-clause-derivation :
-    needs.parser-statement-parse_control-returns-clause-derivation-goal
-parser-statement-parse_control-returns-clause-derivation known =
+pub parser-statement-parse_control-returns-clause-run :
+    needs.parser-statement-parse_control-returns-clause-run-goal
+parser-statement-parse_control-returns-clause-run known =
     elim known.if-kind-eq247.branch [
-      | inl loop ↦ rules.post-test {x = loop.borrow-required_statement.new} {y = loop.borrow-expect.new}
+      | inl loop ↦ links.checked-control (rules.post-test {x = loop.borrow-required_statement.new} {y = loop.borrow-expect.new}
           {z = loop.borrow-condition.new} {u = loop.borrow-eat.new}
           (grind) known.bump.ensures.transition (grind)
-          (grind) (grind) (grind) (grind)
+          (grind) (grind) (grind) (grind)) (grind, grind)
       | inr test ↦
           let q = known.borrow-bump.new in
           let u = test.borrow-condition-else-kind-eq247.new in
           let x = test.borrow-required_statement-else-kind-eq247.new in
           elim test.after-if-kind-eq246.branch [
-            | inl alt ↦ rules.alternative {q = q} {u = u} {x = x}
+            | inl alt ↦ links.checked-control (rules.alternative {q = q} {u = u} {x = x}
                 {y = alt.borrow-eat-then-kind-eq246.new} {z = alt.borrow-required_statement-then-eat.new}
                 (grind) (grind) (grind) (grind)
-                (grind) (grind)
-            | inr plain ↦ rules.plain {q = q} {u = u} {x = x}
-                (grind) (grind) (grind) (grind) (grind)
+                (grind) (grind)) (grind, (grind, grind))
+            | inr plain ↦ links.checked-control (rules.plain {q = q} {u = u} {x = x}
+                (grind) (grind) (grind) (grind) (grind)) (grind, grind)
           ]
     ]
+
+pub parser-statement-parse_control-returns-clause-derivation :
+    needs.parser-statement-parse_control-returns-clause-derivation-goal
+parser-statement-parse_control-returns-clause-derivation known =
+    links.project (parser-statement-parse_control-returns-clause-run known)
 
 pub parser-statement-parse_try-returns-in_err-parse_block-clause-derivation :
     needs.parser-statement-parse_try-returns-in_err-parse_block-clause-derivation-goal
