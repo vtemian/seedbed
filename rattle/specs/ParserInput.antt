@@ -1,9 +1,12 @@
 from Rattle.core.specs.Lemmas.Unsafe.Elements use take_next
 from Rattle.seedbed_python.types use
+    error-ParseError as ParseError, InvalidSyntax, TooLarge, parser-Parser as Parser,
     token-Token as Token, token-TokenKind as TokenKind,
     Comment, NonLogicalNewline, ByteOrderMark, EndOfFile
 from RattleGenerated.Prelude use
-    Bool, List, Option, Some, None, true, false, cond, length, refl, ℕ, ◌+◌, ◌-◌, ◌≡◌
+    Bool, List, Option, Some, None, Result, Ok, Err, true, false, cond, length, refl,
+    ℕ, ◌+◌, ◌-◌, ◌≡◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_python.specs.Memo use Initial, Valid, initial_valid
 from native.List use get_elem?, take
 from std.List use [], ◌∷◌, ◌++◌, append-nil, filter_map, filter_map-append, filter_map-cons-some, filter_map-cons-none
 from std.Path use ap, ◌∙◌
@@ -25,6 +28,32 @@ abbrev pub Ends : List Token → Type 0
 Ends xs = elim (get_elem? xs (length xs - 1)) [
   | Some t ↦ t.kind ≡ EndOfFile
   | None ↦ ⊥
+]
+
+abbrev pub Ready : List Token → Type 0
+Ready xs = length (filtered xs) ≤ 1431655765 × Ends (filtered xs)
+
+abbrev pub Rejected : List Token → ParseError → Type 0
+Rejected xs e =
+    let n = length (filtered xs) in
+    (1431655765 < n → e ≡ TooLarge) ×
+    (n ≤ 1431655765 → ¬ Ends (filtered xs) × (e ≡ InvalidSyntax 0))
+
+abbrev pub Started : List Token → Parser → Type 0
+Started xs state =
+    Ready xs × (state.tokens ≡ filtered xs) × Initial (length state.tokens) state.memo ×
+    (state.arena ≡ record {
+        nodes = []; lists = []; identifiers = []; optional_lists = []; cmp_operators = [];
+        root = record { field-0 = 0 }
+    })
+
+pub started_valid : (xs : List Token) (state : Parser) → Started xs state → Valid state.memo
+started_valid xs state started = initial_valid (length state.tokens) state.memo (grind) started.2
+
+abbrev pub Entry : {A : Type 0} → List Token → Result A ParseError → Type 0
+Entry xs result = elim result [
+  | Ok _ ↦ Ready xs
+  | Err e ↦ ¬ Ready xs → Rejected xs e
 ]
 
 abbrev pub Significant : TokenKind → Type 0

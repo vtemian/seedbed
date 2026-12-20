@@ -220,6 +220,21 @@ including `check_stream`, establish that a successful `check` or
 contracts state what holds on success and leave termination of the rest
 of the checker open.
 
+The native parser checks its input before entering the grammar. The proof
+in `specs/ParserInput.antt` and `proofs/Lib.antt` covers the filter in
+`significant_tokens`. It removes comments, non-logical newlines and the
+byte order mark. Every other token keeps its kind, byte range and order.
+The filter and `start_parser` terminate on every input. Successful setup
+gives an empty tree and a valid initial memo table with one row per
+retained token.
+
+The contracts for `parse`, `parse_rule` and `parse_checked` guarantee
+termination with `TooLarge` above 1,431,655,765 retained tokens. Within
+that limit, an empty list or a last retained token other than EOF
+guarantees termination with `InvalidSyntax` at offset zero. Setup checks
+only the last retained token for EOF. These contracts leave termination
+on other token lists open.
+
 The other contracts cover the initial token capacity, widening a 32-bit
 node index, and the parser's recursion budget and memo table. Each call to
 `descend` consumes one unit or returns `TooDeep` at the current token's
