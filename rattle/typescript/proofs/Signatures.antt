@@ -2,44 +2,45 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
+use Rattle.seedbed_typescript.specs.Methods as method
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_type_parameters-clause-derivation known =
-    rule.generic-error (grind with_elements)
+    method.generic-error (grind with_elements)
 
 pub parser-declaration-parse_method-returns-in_err-parse_parameters-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_parameters-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_parameters-clause-derivation known =
-    rule.parameter-error {q = known.borrow-parse_type_parameters.new}
+    method.parameter-error {q = known.borrow-parse_type_parameters.new}
         (grind with_elements) (grind with_elements)
 
 pub parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_return_annotation-clause-derivation known =
-    rule.return-error
+    method.return-error
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
          grind with_elements, grind with_elements, grind)
 
 pub parser-declaration-parse_method-returns-in_err-parse_block-clause-derivation :
     needs.parser-declaration-parse_method-returns-in_err-parse_block-clause-derivation-goal
 parser-declaration-parse_method-returns-in_err-parse_block-clause-derivation known =
-    rule.block-error {x = known.borrow-parse_return_annotation.new}
+    method.block-error {x = known.borrow-parse_return_annotation.new}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
          grind with_elements, grind with_elements, grind) (grind) (grind)
 
 pub parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivation :
     needs.parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivation-goal
 parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivation known =
-    rule.missing {x = known.borrow-parse_return_annotation.new}
+    method.missing {x = known.borrow-parse_return_annotation.new}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
          grind with_elements, grind with_elements, grind) (grind) (grind) (grind)
 
 pub parser-declaration-parse_method-returns-clause-derivation :
     needs.parser-declaration-parse_method-returns-clause-derivation-goal
 parser-declaration-parse_method-returns-clause-derivation known =
-    rule.complete {x = known.borrow-parse_return_annotation.new} {y = known.after-if-at.p}
+    method.complete {x = known.borrow-parse_return_annotation.new} {y = known.after-if-at.p}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
          grind with_elements, grind with_elements, grind) (grind) (grind) (grind)
 

@@ -119,3 +119,9 @@ Split a b =
 
 abbrev pub Take : ℕ → Parser → Parser → Type 0
 Take k a b = (a.token.kind ≡ k → Emit k a b) × (¬ (a.token.kind ≡ k) → b ≡ a)
+
+abbrev pub Root : Mark → ℕ → Parser → Type 0
+Root m k p = Span m p × (last p).kind ≡ k
+
+abbrev pub enter : Parser → Parser
+enter a = record a { depth = a.depth + 1 }

@@ -16,3 +16,4 @@ pub mod Types
 pub mod Binary
 pub mod Signatures
 pub mod Declarations
+pub mod Methods

@@ -23,7 +23,7 @@ binding_element	composition	start=Signatures.ElementHead,derivation=Signatures.B
 parse_parameter	composition	derivation=Signatures.ParameterRun	Modifiers, binding patterns, child types and initializer expressions
 parse_parameters	composition	derivation=Signatures.Parameters	Individual parameters and their failure conditions
 parse_function	pending	-	Generator, signature, function body and context restoration
-parse_method	composition	derivation=Signatures.Method	Type parameters, parameters, block children, caller flags and kind
+parse_method	composition	derivation=Methods.Method	Type parameters, parameters, block children, caller flags and kind
 heritage	pending	-	Extends and implements clauses
 parse_class	pending	-	Class name, parameters, heritage, body and member loop
 class_member	pending	-	Class member dispatch, signatures and static blocks
