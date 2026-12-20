@@ -37,6 +37,7 @@ parse_unary	composition	derivation=Unary.Derive	Left-hand-side operands and the 
 parse_left	pending	-	Left-hand-side chain entry
 parse_heritage	pending	-	Heritage expression chain entry
 type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode
+parse_tail	composition	derivation=Atoms.Tail	Argument list and template bodies, post-instantiation member checks
 parse_chain	pending	-	Member access, optional chains, calls and tagged templates
 grouped	composition	derivation=Expressions.Group	Assignment operands and caller selection of the delimiter
 items	pending	-	Argument or element lists, spread and omissions

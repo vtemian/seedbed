@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 186 |
+| Total with postcondition | 187 |
 | Total only | 4 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 190 |
+| All | 191 |
 
 ## Grammar obligations
 
@@ -23,11 +23,11 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | Scope | Functions |
 | --- | ---: |
 | terminal | 4 |
-| composition | 38 |
+| composition | 39 |
 | success | 0 |
 | dispatch | 4 |
 | pending | 39 |
-| All | 85 |
+| All | 86 |
 
 ## [src/ascii.rt](src/ascii.rt)
 
@@ -71,7 +71,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/expression.rt](src/parser/expression.rt)
 
-**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `definite_arrow`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `parse_chain`, `grouped`, `items`, `parse_property`, `parse_primary`
+**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `definite_arrow`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `parse_tail`, `parse_chain`, `grouped`, `items`, `parse_property`, `parse_primary`
 
 ## [src/parser/greater.rt](src/parser/greater.rt)
 

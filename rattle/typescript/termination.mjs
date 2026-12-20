@@ -9,7 +9,7 @@ const ranks = [
   'arrow_signature parse_for parse_index_signature parse_method',
   'arrow_start class_member parse_function parse_member parse_property',
   'items parse_members',
-  'parse_mapped parse_primary parse_type_body',
+  'parse_mapped parse_primary parse_tail parse_type_body',
   'parse_base parse_chain',
   'parse_heritage parse_left parse_operand',
   'heritage parse_unary',

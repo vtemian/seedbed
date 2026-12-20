@@ -427,6 +427,59 @@ fn follows_instantiation(p: &Parser) -> bool
 }
 
 #[total]
+fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, optional: bool) -> Result<bool, Diagnostic>
+    ensures derivation { atoms.Tail m constructor heritage optional p.old p.new result }
+    ensures form {
+        result ≡ Ok true → grammar.Span m p.new × expr.Left (grammar.last p.new).kind ×
+          length p.old.nodes < length p.new.nodes
+    }
+    ensures stop {
+        result ≡ Ok false → constructor ≡ false → heritage ≡ false → optional ≡ false × p.new ≡ p.old
+    }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { (more : Bool) → result ≡ Ok more → p.new.depth ≡ p.old.depth }
+{
+    let angle = p.token.start;
+    let applied = if heritage && p.at(LESS_THAN) {
+        parse_type_arguments(p)?;
+        true
+    } else {
+        type_args(p, heritage)
+    };
+    prove! { atoms.TypeList heritage applied args.p.old p.old };
+    if matches!(p.kind(), TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL) {
+        parse_template(p, true)?;
+        p.finish(m, TAGGED_TEMPLATE_EXPRESSION);
+        return Ok(true);
+    }
+    if constructor {
+        if p.at(OPEN_PAREN) {
+            items(p, CLOSE_PAREN)?;
+        }
+        return Ok(false);
+    }
+    if p.at(OPEN_PAREN) {
+        items(p, CLOSE_PAREN)?;
+        p.finish(m, CALL_EXPRESSION);
+        return Ok(true);
+    }
+    if optional {
+        return Err(p.fail(if applied { 1005 } else { 1003 }));
+    }
+    if applied && !heritage {
+        if p.at(DOT) {
+            return Err(Diagnostic {
+                code: 1477,
+                offset: angle,
+            });
+        }
+        p.finish(m, EXPRESSION_WITH_TYPE_ARGUMENTS);
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+#[total]
 fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step
     ensures form {
         result ≡ Ok tt → (constructor ≡ false → expr.Builds expr.Left p.old p.new) ×
@@ -457,38 +510,8 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step
             p.finish(m, ELEMENT_ACCESS_EXPRESSION);
         } else if !optional && !p.line && p.eat(EXCLAMATION) {
             p.finish(m, NON_NULL_EXPRESSION);
-        } else {
-            let angle = p.token.start;
-            let args = if heritage && p.at(LESS_THAN) {
-                parse_type_arguments(p)?;
-                true
-            } else {
-                type_args(p, heritage)
-            };
-            if matches!(p.kind(), TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL) {
-                parse_template(p, true)?;
-                p.finish(m, TAGGED_TEMPLATE_EXPRESSION);
-            } else if constructor {
-                if p.at(OPEN_PAREN) {
-                    items(p, CLOSE_PAREN)?;
-                }
-                break;
-            } else if p.at(OPEN_PAREN) {
-                items(p, CLOSE_PAREN)?;
-                p.finish(m, CALL_EXPRESSION);
-            } else if optional {
-                return Err(p.fail(if args { 1005 } else { 1003 }));
-            } else if args && !heritage {
-                if p.at(DOT) {
-                    return Err(Diagnostic {
-                        code: 1477,
-                        offset: angle,
-                    });
-                }
-                p.finish(m, EXPRESSION_WITH_TYPE_ARGUMENTS);
-            } else {
-                break;
-            }
+        } else if !parse_tail(p, m, constructor, heritage, optional)? {
+            break;
         }
         p.progress(before)?;
     }

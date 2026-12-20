@@ -145,3 +145,58 @@ pub parser-expression-parse_primary-returns-else-kind-ge119-clause-derivation :
     needs.parser-expression-parse_primary-returns-else-kind-ge119-clause-derivation-goal
 parser-expression-parse_primary-returns-else-kind-ge119-clause-derivation known =
     rule.invalid {n = known.if-matches.next} (grind) (grind)
+
+pub parser-expression-parse_tail-returns-in_err-parse_type_arguments-clause-derivation :
+    needs.parser-expression-parse_tail-returns-in_err-parse_type_arguments-clause-derivation-goal
+parser-expression-parse_tail-returns-in_err-parse_type_arguments-clause-derivation known =
+    rule.arguments-error (grind) (grind) (grind)
+
+pub parser-expression-parse_tail-returns-in_err-parse_template-clause-derivation :
+    needs.parser-expression-parse_tail-returns-in_err-parse_template-clause-derivation-goal
+parser-expression-parse_tail-returns-in_err-parse_template-clause-derivation known =
+    rule.tagged known.prove (grind) (grind with_elements)
+
+pub parser-expression-parse_tail-returns-then-matches-clause-derivation :
+    needs.parser-expression-parse_tail-returns-then-matches-clause-derivation-goal
+parser-expression-parse_tail-returns-then-matches-clause-derivation known =
+    rule.tagged known.prove (grind) (grind, known.borrow-parse_template.new, grind with_elements, grind)
+
+pub parser-expression-parse_tail-returns-in_err-items-clause-derivation :
+    needs.parser-expression-parse_tail-returns-in_err-items-clause-derivation-goal
+parser-expression-parse_tail-returns-in_err-items-clause-derivation known =
+    rule.constructor known.prove (grind) (grind) (grind) (grind with_elements)
+
+pub parser-expression-parse_tail-returns-then-constructor-clause-derivation :
+    needs.parser-expression-parse_tail-returns-then-constructor-clause-derivation-goal
+parser-expression-parse_tail-returns-then-constructor-clause-derivation known =
+    rule.constructor known.prove (grind) (grind) (grind) (grind with_elements)
+
+pub parser-expression-parse_tail-returns-in_err-items-2-clause-derivation :
+    needs.parser-expression-parse_tail-returns-in_err-items-2-clause-derivation-goal
+parser-expression-parse_tail-returns-in_err-items-2-clause-derivation known =
+    rule.call known.prove (grind) (grind) (grind with_elements)
+
+pub parser-expression-parse_tail-returns-then-at-clause-derivation :
+    needs.parser-expression-parse_tail-returns-then-at-clause-derivation-goal
+parser-expression-parse_tail-returns-then-at-clause-derivation known =
+    rule.call known.prove (grind) (grind) (grind, known.borrow-items-then-at.new, grind with_elements, grind)
+
+pub parser-expression-parse_tail-returns-then-optional-clause-derivation :
+    needs.parser-expression-parse_tail-returns-then-optional-clause-derivation-goal
+parser-expression-parse_tail-returns-then-optional-clause-derivation known =
+    rule.missing known.prove (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_tail-returns-then-at-2-clause-derivation :
+    needs.parser-expression-parse_tail-returns-then-at-2-clause-derivation-goal
+parser-expression-parse_tail-returns-then-at-2-clause-derivation known =
+    rule.dot (grind) (grind) (grind) (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_tail-returns-then-not-heritage-clause-derivation :
+    needs.parser-expression-parse_tail-returns-then-not-heritage-clause-derivation-goal
+parser-expression-parse_tail-returns-then-not-heritage-clause-derivation known =
+    rule.instantiate {p = known.after-if-heritage.p} (grind) (grind) (grind) (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_tail-returns-clause-derivation :
+    needs.parser-expression-parse_tail-returns-clause-derivation-goal
+parser-expression-parse_tail-returns-clause-derivation known =
+    rule.stop {args = known.after-if-heritage.applied} (grind) (grind) (grind) (grind) (grind)

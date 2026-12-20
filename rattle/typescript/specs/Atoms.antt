@@ -1,8 +1,8 @@
-from RattleGenerated.Prelude use ℕ, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from RattleGenerated.Prelude use ℕ, Bool, Result, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Ident, Reject, Emit, mark, close, Frame, Root, enter
 from Rattle.seedbed_typescript.specs.Prediction use Bindable, ContextName, Nth
-from Rattle.seedbed_typescript.specs.Types use SameLine
+from Rattle.seedbed_typescript.specs.Types use SameLine, Speculate, Arguments
 from Rattle.seedbed_typescript.specs.Expressions use Group
 
 abbrev pub Peek : Parser → ℕ → Type 0
@@ -78,3 +78,50 @@ pub data Primary (a : Parser) : Parser → Step → Type 0 where
         Reject 1109 a b e → Primary a b (Err e)
     name : {b : Parser} {r : Step} {n : ℕ} → Name a n → Ident a b r → Primary a b r
     invalid : {b : Parser} {e : Diagnostic} {n : ℕ} → Unsupported a n → Reject 1109 a b e → Primary a b (Err e)
+
+abbrev pub TypeList : Bool → Bool → Parser → Parser → Type 0
+TypeList heritage applied a p =
+    let forced = heritage ≡ true × a.token.kind ≡ 30 in
+    (forced → applied ≡ true × Arguments a p (Ok tt)) ×
+    (¬ forced → Speculate heritage a p applied)
+
+abbrev pub Tag : Parser → Type 0
+Tag p = (p.token.kind ≡ 15) ⊎ (p.token.kind ≡ 16)
+
+abbrev pub Later : Parser → Type 0
+Later p = ¬ (Tag p) × ¬ (p.token.kind ≡ 21)
+
+abbrev pub Continue : Type 0
+Continue = Result Bool Diagnostic
+
+abbrev pub Wrap : Mark → ℕ → Parser → Parser → Continue → Type 0
+Wrap m k a b answer = elim answer [
+    | Ok more ↦ more ≡ true × (x : Parser) × Body a x (Ok tt) × b ≡ close m k x
+    | Err e ↦ Body a b (Err e)
+  ]
+
+pub data Tail (m : Mark) (ctor heritage optional : Bool) (a : Parser) : Parser → Continue → Type 0 where
+    arguments-error : {b : Parser} {e : Diagnostic} → heritage ≡ true → a.token.kind ≡ 30 →
+        Arguments a b (Err e) → Tail m ctor heritage optional a b (Err e)
+    tagged : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
+        Tag p → Wrap m 216 p b r → Tail m ctor heritage optional a b r
+    constructor : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
+        ¬ (Tag p) → ctor ≡ true →
+        (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
+        (p.token.kind ≡ 21 → elim r [
+            | Ok more ↦ more ≡ false × Body p b (Ok tt)
+            | Err e ↦ Body p b (Err e)
+        ]) → Tail m ctor heritage optional a b r
+    call : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →
+        ctor ≡ false → p.token.kind ≡ 21 → Wrap m 214 p b r → Tail m ctor heritage optional a b r
+    missing : {p b : Parser} {args : Bool} {e : Diagnostic} → TypeList heritage args a p →
+        ctor ≡ false → Later p → optional ≡ true →
+        Reject (cond args 1005 1003) p b e → Tail m ctor heritage optional a b (Err e)
+    dot : {b : Parser} {e : Diagnostic} → TypeList heritage true a b → Later b →
+        ctor ≡ false → optional ≡ false → heritage ≡ false → b.token.kind ≡ 25 →
+        e ≡ record { code = 1477; offset = a.token.start } → Tail m ctor heritage optional a b (Err e)
+    instantiate : {p b : Parser} → TypeList heritage true a p → Later p → ctor ≡ false →
+        optional ≡ false → heritage ≡ false → ¬ (p.token.kind ≡ 25) →
+        b ≡ close m 234 p → Tail m ctor heritage optional a b (Ok true)
+    stop : {b : Parser} {args : Bool} → TypeList heritage args a b → Later b → ctor ≡ false →
+        optional ≡ false → ¬ (args ≡ true × heritage ≡ false) → Tail m ctor heritage optional a b (Ok false)

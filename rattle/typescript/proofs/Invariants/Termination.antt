@@ -207,6 +207,9 @@ parser-expression-parse_heritage-size p = (256 - p.old.depth) * 14 + 10
 abbrev pub parser-expression-type_args-size : MutValue Parser → Bool → ℕ
 parser-expression-type_args-size p _ = (256 - p.old.depth) * 14 + 3
 
+abbrev pub parser-expression-parse_tail-size : MutValue Parser → Mark → Bool → Bool → Bool → ℕ
+parser-expression-parse_tail-size p _ _ _ _ = (256 - p.old.depth) * 14 + 8
+
 abbrev pub parser-expression-parse_chain-size : MutValue Parser → Bool → Bool → ℕ
 parser-expression-parse_chain-size p _ _ = (256 - p.old.depth) * 14 + 9
 
