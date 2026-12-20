@@ -82,10 +82,10 @@ function_type	composition	derivation=Prediction.Function	Binding pattern interna
 alias_type	composition	derivation=Types.AliasType	Ordinary type body and enclosing declaration
 parse_type	composition	derivation=Types.Entry	Type expression body beyond dispatch
 type_expression	dispatch	start=Types.Dispatch	Signature, union, intersection and conditional bodies
-parse_index_type	composition	derivation=Types.TypeIndex	Child type semantics and suffix iteration
+parse_index_type	composition	derivation=Types.TypeIndex	Child type semantics beyond entry and dispatch
 infer_bound	composition	derivation=Modules.InferBound	Nonconditional constraint body beyond dispatch
-parse_infer	composition	derivation=Modules.Infer	Recursive constraint semantics and dispatch from type operands
-parse_operand	pending	-	Type operators, infer, array and indexed access chains
+parse_infer	composition	derivation=Modules.Infer	Nonconditional constraint body beyond dispatch
+parse_operand	composition	derivation=Modules.OperandParse	Incomplete base alternatives, child types in indices and constraints, and lookahead determinism
 parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Types.Tuple	Literal, template and JSDoc branches, parenthesized types and this predicates
 parse_jsdoc_function	pending	-	JSDoc-style function signatures
 entity_head	terminal	transition=Modules.EntityHead	Caller selection of contextual name mode and missing-name diagnostic

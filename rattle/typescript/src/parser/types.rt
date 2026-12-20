@@ -455,6 +455,7 @@ fn type_start(p: &Parser) -> bool
 #[total]
 fn type_suffix(p: &mut Parser) -> usize
     ensures prediction { ty.Suffix p.old result }
+    ensures range { (result ≡ 0) ⊎ (result ≡ 23) ⊎ (result ≡ 54) ⊎ (result ≡ 58) }
     ensures rollback { p.new ≡ p.old }
     ensures kind { result ≡ 23 → p.old.token.kind ≡ 23 }
 {
@@ -537,6 +538,7 @@ fn parse_infer(p: &mut Parser, conditional: bool) -> Step
 
 #[total]
 fn parse_operand(p: &mut Parser, conditional: bool) -> Step
+    ensures derivation { modules.OperandParse links.BaseType conditional p.old p.new result }
     ensures form {
         result ≡ Ok tt → expr.Builds ty.Operand p.old p.new ×
           (p.old.token.kind ≡ 140 → (forms.last p.new).kind ≡ 196) ×
@@ -552,6 +554,7 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step
         parse_operand(p, conditional)?;
         p.leave();
         p.finish(mark, TYPE_OPERATOR);
+        return Ok(());
     } else if p.at(INFER_KW) {
         return parse_infer(p, conditional);
     } else {
@@ -570,6 +573,7 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step
                 OPEN_BRACKET => parse_index_type(p, mark)?,
                 _ => break,
             }
+            prove! { modules.Extended links.BaseType args.p.old before p.old };
             p.progress(before)?;
         }
     }

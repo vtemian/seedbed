@@ -381,7 +381,7 @@ parser-types-parse_operand-size p _ = (256 - p.old.depth) * 14 + 10
 
 abbrev pub parser-types-parse_operand {𝓁} : given.parser-types-parse_operand-given {𝓁, _}
 parser-types-parse_operand = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × expr.Builds ty.Operand now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × expr.Builds ty.Operand now.args.p.old now.p.old × links.TypePrefix now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

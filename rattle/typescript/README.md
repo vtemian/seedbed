@@ -95,15 +95,13 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `2a60c9bf`.
-
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 6,233 | 4,846 | 11,079/11,079 | 11,079/11,079 |
+| Fixtures and generated cases | 6,337 | 4,964 | 11,301/11,301 | 11,301/11,301 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 6,660 | 5,455 | 12,115/12,115 | 12,115/12,115 |
+| Total | 6,764 | 5,573 | 12,337/12,337 | 12,337/12,337 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -445,6 +443,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Type operands](specs/Modules.antt) | A leading `keyof`, `unique` or `readonly` takes one level of depth and requires a recursive operand in the same conditional mode. A leading `infer` requires the inference rule. Every other start requires the base contracts in [Links](specs/Links.antt) followed by a finite sequence of advancing suffixes. Each suffix wraps the whole operand. A failed index, a stalled suffix or a failing child accounts for failure. Success requires a stopping lookahead. Some base contracts still specify only the root, span and frame |
 | [Inferred types](specs/Modules.antt) | After `infer` a contextual identifier is required. With `extends`, the trial parses a nonconditional type. A successful trial followed by a question mark in conditional mode restores the complete pre-constraint state, including the node arena. Otherwise it keeps the constraint. Success closes the parameter and then the inferred type. A failed trial propagates its diagnostic |
 | [Postfix type lookahead](specs/Types.antt) | A line break stops postfix parsing. Otherwise an exclamation mark and opening bracket continue the type. A question mark continues it only when the next token cannot start a type. The lookahead restores the entire parser. Within brackets the same type-start test chooses between an array and an index type. Both require a closing bracket. Only the indexed branch consumes a nested type |
 | [Tuples](proofs/Arguments.antt) | A base type starting with an opening bracket requires a tuple derivation. Every member before a comma carries a matching member proof and makes progress. The list ends with an optional last member and requires a closing bracket. A successful close appends node 190. Failures cover a child, stalled progress and a missing closing bracket |
@@ -615,6 +614,8 @@ Changing the tuple separator to a semicolon broke three list proofs.
 Clearing a pending error after the question-mark lookahead broke its
 state restoration proof. Reversing the conditional mode in the
 `infer` constraint test broke both the commit and rollback proofs.
+Wrapping an exclamation suffix in a nullable node broke the proof of
+the operand loop step even though both node kinds have valid type spans.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with
@@ -698,8 +699,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.756 | 17.388 | 0.599 | 17.651 | 38.833 | 294.304 |
-| 2 | 8.803 | 17.450 | 0.592 | 17.805 | 40.286 | 287.465 |
+| 1 | 8.994 | 17.936 | 0.612 | 18.046 | 39.664 | 308.937 |
+| 2 | 9.000 | 17.748 | 0.616 | 18.111 | 39.938 | 291.831 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

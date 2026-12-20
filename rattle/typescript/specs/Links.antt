@@ -1,11 +1,12 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark, Skip, close, issue, Expect
+from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, enter, mark, Skip, close, issue, Expect
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
 use Rattle.seedbed_typescript.specs.Modules as modules
+use Rattle.seedbed_typescript.specs.Types as ty
 from Rattle.seedbed_typescript.specs.Signatures use context
 use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Classes as classes
@@ -861,3 +862,13 @@ pub options-close : {a x y z b : Parser} {more : Bool} {r : Step} →
     modules.OptionsHead a x → AttributeList (mark x) x y (Ok tt) →
     modules.Delimiter y more z → Expect 20 z b r → Options a b r
 options-close head attrs comma right = (modules.options-close head attrs.0 comma right, attrs.1)
+
+abbrev pub BaseType : Parser → Parser → Step → Type 0
+BaseType a b r =
+    let m = mark a in
+    Frame a b × (r ≡ Ok tt → expr.Builds ty.Base a b × ty.Lead a.token.kind (forms.last b).kind × a.depth ≡ b.depth) ×
+    ty.Asserts m a b r × modules.NamedBase Options m a b r × ObjectType m a b r ×
+    (a.token.kind ≡ 23 → ty.Tuple m a b r)
+
+abbrev pub TypePrefix : Parser → Parser → Type 0
+TypePrefix = modules.Postfix BaseType

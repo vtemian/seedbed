@@ -97,7 +97,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (fn === 'parse_type_parameters') invariant += ' × sigs.GenericListPrefix now.args.p.old now.p.old'
       if (fn === 'parse_tuple') invariant += ' × ty.TuplePrefix now.args.p.old now.p.old'
       if (fn === 'parse_type_arguments') invariant += ' × ty.Prefix now.args.p.old now.p.old'
-      if (fn === 'parse_operand') invariant += ' × expr.Builds ty.Operand now.args.p.old now.p.old'
+      if (fn === 'parse_operand') invariant += ' × expr.Builds ty.Operand now.args.p.old now.p.old × links.TypePrefix now.args.p.old now.p.old'
       if (fn === 'type_expression') {
         invariant += i === 0
           ? ' × (now.union ≡ false → mark now.p.old ≡ mark now.args.p.old)'
