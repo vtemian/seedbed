@@ -24,7 +24,7 @@ const trivia = {
   [k.SingleLineCommentTrivia]: 'lineComment', [k.MultiLineCommentTrivia]: 'blockComment',
   [k.ShebangTrivia]: 'hashbang',
 }
-const errors = {
+export const scannerDiagnostics = {
   ...numericDiagnostics,
   1010: 'unterminatedComment', 1127: 'unexpectedByte', 1161: 'unterminatedRegex',
   1185: 'conflictMarker', 18026: 'misplacedHashbang',
@@ -77,8 +77,8 @@ export function scannerOracle(file, view) {
     let error
     s.setOnError(({ code }) => {
       if (error) return
-      assert.ok(errors[code], `Unexpected scanner diagnostic TS${code}`)
-      error = `error\t${errors[code]}\t${offset(s.getTextPos())}`
+      assert.ok(scannerDiagnostics[code], `Unexpected scanner diagnostic TS${code}`)
+      error = `error\t${scannerDiagnostics[code]}\t${offset(s.getTextPos())}`
     })
     let kind = s.scan()
     if (goal === 'normal') kind = s.reScanGreaterToken()

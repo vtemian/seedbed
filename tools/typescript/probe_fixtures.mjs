@@ -56,13 +56,19 @@ const read = (input, only) => treeCases(input, sources, alternatives, only)
 assert.deepEqual(read(trees).map(x => [x.path, x.code]), [[ast, null], [reject, 1161]])
 assert.equal(read(trees, 'expr/primary_expression__1').length, 1)
 assert.deepEqual(read(trees, 'jsx').map(x => x.path), [reject])
-for (const [error, code] of [
+const lexical = [
   ['unexpectedByte', 1127], ['unexpectedEndOfText', 1126], ['unterminatedUnicodeEscape', 1199],
-]) {
+  ['unterminatedRegex', 1161], ['unterminatedComment', 1010], ['conflictMarker', 1185],
+  ['misplacedHashbang', 18026], ['legacyOctal', 1121], ['leadingZero', 1489],
+  ['digitExpected', 1124], ['binaryDigitExpected', 1177], ['octalDigitExpected', 1178],
+  ['hexDigitExpected', 1125], ['identifierAfterNumber', 1351], ['bigintExponent', 1352],
+  ['bigintFraction', 1353], ['numericSeparator', 6188], ['consecutiveNumericSeparators', 6189],
+]
+for (const [error, code] of lexical) {
   const input = trees.replace('unterminatedRegex', error)
   const [entry] = read(input.replace('1161', code), 'jsx')
   assert.deepEqual([entry.expected, entry.code], [`${error}@0`, code])
-  for (const other of [1127, 1126, 1199]) {
+  for (const [, other] of lexical) {
     if (other !== code) assert.throws(() => read(input.replace('1161', other), 'jsx'))
   }
 }

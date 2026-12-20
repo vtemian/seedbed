@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
+import { scannerDiagnostics } from './scanner.mjs'
 
 const root = resolve(import.meta.dirname, '../../crates/seedbed_typescript')
 const fixture = /^([a-z][a-z0-9_]*)\/([a-z][a-z0-9_]*)__([1-9][0-9]*)\.(tsx?|[mc]ts|d\.[mc]?ts|d\.[a-z0-9_-]+\.ts)$/
@@ -85,12 +86,6 @@ function offset(text, bytes) {
   return pos
 }
 
-const identifierDiagnostics = new Map([
-  ['unexpectedByte', 1127],
-  ['unexpectedEndOfText', 1126],
-  ['unterminatedUnicodeEscape', 1199],
-])
-
 export function treeCases(table, sources, alternatives, only = '') {
   const lines = table.split('\n')
   assert.equal(lines.shift(), 'path\tmode\talternative\texpected\tdiagnostic')
@@ -126,9 +121,7 @@ export function treeCases(table, sources, alternatives, only = '') {
       assert.match(diagnostic, /^[1-9][0-9]*$/)
       code = Number(diagnostic)
       assert.ok(Number.isSafeInteger(code), line)
-      if (identifierDiagnostics.has(error)) assert.equal(code, identifierDiagnostics.get(error), line)
-      else assert.ok(['syntaxError', 'unterminatedRegex', 'unterminatedComment', 'leadingZero',
-        'misplacedHashbang', 'conflictMarker'].includes(error), line)
+      if (error !== 'syntaxError') assert.equal(scannerDiagnostics[code], error, line)
     }
     if (include) files.push({ path, mode, alternative, expected, code, bytes })
   }

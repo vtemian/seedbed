@@ -85,11 +85,12 @@ export function checkTree(fixture, result, alternatives) {
     }
     const escapedName = code === 1260 || code === 17021
     const incompleteEscape = error === 'unexpectedEndOfText' || error === 'unterminatedUnicodeEscape'
-    if (escapedName || incompleteEscape || error === 'unexpectedByte') {
-      const [start, stop] = sourceView(file).diagnostic(first)
+    if (escapedName || error !== 'syntaxError') {
+      const view = sourceView(file)
+      const start = code === 1351 ? view.offset(first.start) : view.diagnostic(first)[0]
       assert.equal(start, result.offset, `First TS${code} diagnostic byte offset`)
       if (escapedName) assert.equal(error, 'syntaxError')
-      if (incompleteEscape) assert.equal(stop, start, 'Expected an empty escape diagnostic')
+      if (incompleteEscape) assert.equal(first.length, 0, 'Expected an empty escape diagnostic')
     }
     return
   }

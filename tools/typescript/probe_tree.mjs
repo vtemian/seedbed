@@ -35,12 +35,31 @@ checkConflict(13)
 assert.throws(() => checkConflict(23), /First TS1185/)
 assert.throws(() => checkConflict(13, 1002), /Expected TS1185/)
 
+const incompleteExponent = '08e+;'
+assert.deepEqual(parse('number.tsx', incompleteExponent).parseDiagnostics.map(d => d.code), [1124, 1489])
+const splitSuffix = parse('number.tsx', 'const name = 1𐐀\\u{61};')
+assert.throws(() => sourceView(splitSuffix).diagnostic(splitSuffix.parseDiagnostics[0]),
+  /Invalid UTF-16 boundary 15/)
+
 for (const [source, error, offset, code, wrong = offset - 1] of [
   ['/*🍐*/\\u0063onst x: numbe\\u{72} = 1;', 'syntaxError', 8, 1260, 22],
   ['<π  x-\\u{61}={1}/>;', 'syntaxError', 5, 17021, 7],
   ['α;#1;', 'unexpectedByte', 3, 1127],
   ['𐐀\\u{30', 'unexpectedEndOfText', 9, 1126],
   ['𐐀\\u{30x', 'unterminatedUnicodeEscape', 9, 1199],
+  ['/*🍐*/07;', 'legacyOctal', 8, 1121],
+  [incompleteExponent, 'digitExpected', 4, 1124, 0],
+  ['0x;', 'hexDigitExpected', 2, 1125],
+  ['1a\\u{30', 'unexpectedEndOfText', 7, 1126],
+  ['0b2;', 'binaryDigitExpected', 2, 1177],
+  ['0o8;', 'octalDigitExpected', 2, 1178],
+  ['1a\\u{30;', 'unterminatedUnicodeEscape', 7, 1199],
+  [splitSuffix.text, 'identifierAfterNumber', 14, 1351],
+  ['/*🍐*/1e2n;', 'bigintExponent', 8, 1352],
+  ['<π n={1.0n}/>;', 'bigintFraction', 7, 1353],
+  [' 08;', 'leadingZero', 1, 1489],
+  ['<A n={1_}/>;', 'numericSeparator', 7, 6188],
+  ['1__2;', 'consecutiveNumericSeparators', 2, 6189],
 ]) {
   function check(position) {
     const fixture = { ...fixtures[2], code, bytes: Buffer.from(source), alternative: shared,

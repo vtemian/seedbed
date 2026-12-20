@@ -109,6 +109,10 @@ range must occur in Lean's committed derivation. That range starts before leadin
 Unfiltered `make ts-ast` requires all 63 initial pairs of alternative and dialect across the
 accepting files. A rejection must match the recorded Lean error and byte offset and
 include the specified compiler parse diagnostic, even if the compiler returns a tree.
+For lexical errors the fixture must pair the scanner's error name with its compiler
+code and the first diagnostic of that code must start at the recorded byte. For TS1351
+convert only its start. The compiler can measure an identifier in decoded UTF-16 units
+and end inside the surrogate pair of the first character in `1𐐀\u{61}`.
 Test later syntax restrictions separately on isolated inputs. Unresolved names and
 type mismatches alone do not make a file syntactically invalid.
 
