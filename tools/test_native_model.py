@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 import native_guards
+import native_lists
 import native_model
 import port_runtime
 
@@ -219,6 +220,28 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("parser-action-finish-returns-in_err-node-clause-model-goal", proof)
         self.assertEqual(port_runtime.erase("parser/action", original).split(),
                          port_runtime.erase("parser/action", linked).split())
+
+    def test_links_the_loop_and_three_failed_conversions_for_each_list(self):
+        source = self.root / "src/tree.rt"
+        original = (native_model.link.RATTLE / "src/tree.rt").read_text()
+        source.write_text(original)
+        specs = self.root / "specs"
+        specs.mkdir()
+        native_model.arena(self.root)
+        native_lists.attach(self.root, native_model.paths)
+        linked = source.read_text()
+        models = (specs / "ListActions.antt").read_text()
+        proof = self.lib.read_text()
+        for stem, field, equation in [
+            ("list", "lists", "nodes"), ("identifiers", "identifiers", "identifiers"),
+            ("optional_list", "optional_lists", "optional"), ("cmp_operators", "cmp_operators", "comparisons"),
+        ]:
+            self.assertIn(f"listactions.Model-push_{stem} self.old self.new items.now result", linked)
+            self.assertIn(f"impl.Tree-push-{stem.replace('_', '-')}-loop\n        t t.{field}", models)
+            self.assertIn(f"loops.{equation}", models)
+            self.assertEqual(proof.count(f"= push_{stem}_model known.args.self.old"), 4)
+            self.assertEqual(f"known.push_{stem}.ensures.value, known.end-state" in proof, stem != "identifiers")
+        self.assertEqual(port_runtime.erase("tree", original).split(), port_runtime.erase("tree", linked).split())
 
     def test_statement_loop_preserves_both_inputs_at_a_boundary(self):
         source = self.root / "src/parser/statement.rt"

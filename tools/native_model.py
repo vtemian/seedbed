@@ -11,6 +11,7 @@ import link_rattle as link
 import native_cases
 import native_deps
 import native_guards
+import native_lists
 import native_types
 import port_chunks
 import port_proofs
@@ -277,12 +278,13 @@ def prepare(folder, result, target):
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
-               "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies")
+               "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
-    imports = "".join(f"pub mod {module}\n" for module in ("Projection", "Kinds", *modules, "Guards", "Cases"))
+    imports = "".join(f"pub mod {module}\n" for module in
+                      ("Projection", "Kinds", *modules, "Guards", "Cases", "ListActions"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -307,6 +309,7 @@ def prepare(folder, result, target):
     later = port_chunks.rows(draft / "SeedbedPython.FunsPart022.jsonl")
     native_guards.attach(target, types, rows, {"impl": initial, "later": later}, paths)
     statements(target)
+    native_lists.attach(target, paths)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 

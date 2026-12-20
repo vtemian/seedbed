@@ -785,6 +785,12 @@ length also has to fit in 32 bits. Starting from a representable length
 `n`, overflow leaves the first `2^32 - n` items appended, even when the
 last append succeeded and the final length check failed.
 
+`linked/Lists.antt` lifts this result to a whole tree. If the starting
+length already exceeds the 32-bit limit, the method returns `TooLarge`
+without writing any items. Otherwise only the selected vector changes.
+`tools/native_lists.py` checks the four methods against their respective
+extracted loops on every return path.
+
 `linked/Actions.antt` combines the range and insertion proofs at
 the calls made by `add_node`. Its conclusion relates both the
 returned ID or error and the entire parser state. The proof of
