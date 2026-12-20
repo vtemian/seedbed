@@ -129,7 +129,7 @@ ts-limits: ts-projection ts-grammar ts-scan-driver
 ts-line: ts-lexical ts-scan-driver
 	node tools/typescript/compare_line.mjs
 
-ts-utf8: ts-lexical
+ts-utf8: ts-lexical ts-scan-driver
 	$(PYTHON) tools/typescript/compare_utf8.py
 
 translate: translate-python translate-ts

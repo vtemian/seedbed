@@ -8,7 +8,7 @@ use std::str::FromStr;
 
 use seedbed_typescript::{
     Goal, LexError, MAX_DEPTH, Mode, Token, TokenKind, TriviaKind, scan,
-    scan_line_terminator_sequence,
+    scan_line_terminator_sequence, scan_source_character, scan_utf8_sequence, validate_utf8,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -56,6 +56,28 @@ fn lex_error(error: LexError) -> (&'static str, usize) {
     }
 }
 
+fn utf8_error(error: LexError) -> String {
+    let (kind, offset) = lex_error(error);
+    format!("{kind}:{offset}")
+}
+
+fn utf8_row(bytes: &[u8], pos: usize) -> String {
+    let sequence = match scan_utf8_sequence(bytes, pos) {
+        Some((value, width)) => format!("{value}:{width}"),
+        None => String::from("none"),
+    };
+    let character = match scan_source_character(bytes, pos) {
+        Ok(Some(step)) => format!("{}:{}", step.value, step.next),
+        Ok(None) => String::from("eof"),
+        Err(error) => utf8_error(error),
+    };
+    let validation = match validate_utf8(bytes, pos) {
+        Ok(()) => String::from("ok"),
+        Err(error) => utf8_error(error),
+    };
+    format!("{sequence}\t{character}\t{validation}")
+}
+
 fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String> {
     let token = match result {
         Ok(token) => token,
@@ -101,10 +123,11 @@ fn main() -> io::Result<()> {
     }
     let scan_mode = env::args_os().skip(1).eq(["scan"]);
     let rule = env::args_os().skip(1).eq(["rule"]);
-    if !scan_mode && !rule && env::args_os().skip(1).ne(["line"]) {
+    let utf8 = env::args_os().skip(1).eq(["utf8"]);
+    if !scan_mode && !rule && !utf8 && env::args_os().skip(1).ne(["line"]) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|scan|rule|depth",
+            "usage: ts_scan line|utf8|scan|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -136,6 +159,8 @@ fn main() -> io::Result<()> {
                 };
                 scan_row(scan(&bytes, pos, goal, mode).as_ref(), goal)?
             }
+        } else if utf8 {
+            utf8_row(&bytes, pos)
         } else {
             scan_line_terminator_sequence(&bytes, pos)
                 .map_or_else(|| String::from("none"), |stop| stop.to_string())

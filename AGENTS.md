@@ -173,7 +173,7 @@ checks the suffix from that offset. Its proof identifies the first malformed seq
 after a valid prefix, including in comments.
 The compiler's `sys.ts#readFile` can replace malformed UTF-8 during decoding. Lean rejects
 it at the first malformed sequence. In-memory sources preserve the initial BOM for byte offsets.
-`make ts-utf8` feeds decimal bytes directly to Lean and uses Python's strict decoder to check
+`make ts-utf8` feeds decimal bytes directly to Lean and Rust and uses Python's strict decoder to check
 the first scalar, its byte width, the next offset and the first error in the whole suffix.
 
 Keep rule and alternative IDs, dialects and batch owners in `Spec.TypeScript.Inventory`.

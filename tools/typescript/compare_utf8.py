@@ -34,6 +34,11 @@ def probes() -> Iterator[tuple[bytes, int]]:
     ]:
         for pos in range(len(src) + 2):
             yield src, pos
+    mixed = "é中🍐a".encode()
+    yield mixed, 0
+    yield b"\xff" + mixed, 1
+    yield mixed * 64 + b"\xe2\x82", 0
+    yield b"x" + mixed * 64 + b"\x80" + mixed, 1
 
 
 def expected(src: bytes, pos: int) -> str:
@@ -72,4 +77,6 @@ if __name__ == "__main__":
     cases = list(dict.fromkeys(probes()))
     lean = ["lake", "env", "lean", "--run", "../tools/typescript/ScanProbe.lean", "utf8"]
     compare("Lean", lean, ROOT / "lean", cases)
-    print(f"{len(cases)} UTF-8 probes agree between Lean and Python")
+    driver = ROOT / "target/debug/examples" / ("ts_scan.exe" if os.name == "nt" else "ts_scan")
+    compare("Rust", [str(driver), "utf8"], ROOT, cases)
+    print(f"{len(cases)} UTF-8 probes agree between Lean, Rust and Python")
