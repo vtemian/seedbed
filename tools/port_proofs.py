@@ -90,7 +90,8 @@ def proof_sources(root):
         "lean/lean-toolchain", "lean/lakefile.lean", "lean/lake-manifest.json",
         "lean/SeedbedPython/*.lean", "lean/Spec/**/*.lean", "lean/Proofs/**/*.lean",
         "rattle/reference/*.lean", "rattle/reference/*.lean.in", "rattle/reference/*.antt",
-        "tools/port_*.py", "tools/link_rattle.py", "tools/check_grammar.py", "tools/aeneas.sha256",
+        "tools/port_*.py", "tools/compare_*.py", "tools/link_rattle.py", "tools/check_grammar.py",
+        "tools/aeneas.sha256",
     )
     return {
         path.relative_to(root).as_posix(): digest(path)
@@ -432,6 +433,8 @@ def check(args, tools):
     if not (folder / "roots.txt").stat().st_size:
         raise SystemExit("no declarations from Proofs or Spec")
     names = manifest["theorems"]
+    if args.against and "implementation" not in manifest:
+        raise SystemExit("--against requires a Rattle implementation dump")
     if args.link and (names or manifest["modules"] not in LINKABLE or manifest["grammar"]):
         raise SystemExit("--link requires --native or a prefix of its modules in order")
     scope = names or manifest["modules"] or list(PREFIXES)
@@ -473,6 +476,10 @@ def check(args, tools):
         port_chunks.split(draft)
         env.setdefault("BATCH_MB", "24")
     check_draft(draft, names, manifest["modules"], manifest["grammar"])
+    if args.against:
+        import compare_witnesses
+
+        compare_witnesses.attach(args.against, draft)
     subprocess.run(
         [sys.executable, tools / "check.py", work, antt, *(names or ["--all"])], env=env, check=True
     )
@@ -510,6 +517,7 @@ def main():
     verify.set_defaults(run=check)
     verify.add_argument("folder", type=Path)
     verify.add_argument("output", type=Path)
+    verify.add_argument("--against", type=Path, help="check each proof against the Rust AnTT result")
     verify.add_argument("--link", action="store_true", help="prove Rattle's byte operations match Rust")
     args = parser.parse_args()
     if sys.platform == "linux":

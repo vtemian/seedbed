@@ -91,7 +91,7 @@ class SpecializedProofs(unittest.TestCase):
             manifest = dict(grammar=True, modules=[], theorems=[], sha256=port.hashes(folder),
                             implementation={"model": "before"})
             (folder / "manifest.json").write_text(json.dumps(manifest))
-            args = Namespace(folder=folder, link=False)
+            args = Namespace(folder=folder, link=False, against=None)
             with patch.object(port, "implementation_hashes", return_value={"model": "after"}):
                 with self.assertRaisesRegex(SystemExit, "changed since extraction"):
                     port.check(args, folder)

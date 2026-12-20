@@ -75,10 +75,9 @@ def check_text_helpers(draft, reference):
         raise ValueError(f"unexpected text helper definitions in {draft}")
 
 
-def statements(draft, reference, expected, required):
-    results = {}
+def proofs(draft, expected):
     seen = set()
-    for path in draft.glob("*.jsonl"):
+    for path in sorted(draft.glob("*.jsonl")):
         if path.stem.split(".")[0] not in port_proofs.PREFIXES:
             continue
         for row in port_chunks.rows(path):
@@ -90,9 +89,13 @@ def statements(draft, reference, expected, required):
             if path.stem not in expected[name] or row["kind"] != "thm" or not row["term"] or not row["sig"]:
                 raise ValueError(f"expected a proof of {name} in {sorted(expected[name])}")
             seen.add(name)
-            if name in required:
-                results[name] = statement(row, reference)
+            yield row, "ml." + path.stem
     port_proofs.check_coverage(seen, expected)
+
+
+def statements(draft, reference, expected, required):
+    results = {row["lean"]: statement(row, reference) for row, _ in proofs(draft, expected)
+               if row["lean"] in required}
     port_proofs.check_coverage(results.keys(), required)
     return results
 

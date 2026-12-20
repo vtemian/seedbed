@@ -14,10 +14,11 @@ check: generated test fixtures
 
 verify:
 	mkdir "$(PROOFS)"
-	$(PORT) dump "$(PROOFS)/implementation" --implementation
-	$(PORT) check "$(PROOFS)/implementation" "$(PROOFS)/implementation-result"
 	$(PORT) dump "$(PROOFS)/reference"
 	$(PORT) check "$(PROOFS)/reference" "$(PROOFS)/reference-result"
+	$(PORT) dump "$(PROOFS)/implementation" --implementation
+	$(PORT) check "$(PROOFS)/implementation" "$(PROOFS)/implementation-result" \
+		--against "$(PROOFS)/reference-result"
 	$(PORT) dump "$(PROOFS)/shared" --module TextEq --module Transport
 	$(PORT) check "$(PROOFS)/shared" "$(PROOFS)/shared-result"
 	$(PYTHON) ../tools/compare_lean.py "$(PROOFS)/reference" "$(PROOFS)/implementation"

@@ -326,6 +326,16 @@ To preserve both proofs, the exporter marks one declaration in each
 pair private in the temporary Lean sources. It checks that both proof
 terms reach AnTT and that the two declarations have the same type.
 
+The full target also checks every Rattle proof against the Rust AnTT
+statement. To run that step separately, add `--against .tools/all-result`
+to the implementation `check` command, after checking the Rust reference.
+The driver generates `Parity.jsonl` in the implementation draft. Each
+declaration takes its type from the Rust translation and its proof from
+the Rattle translation. It resolves the generated function imports using
+their Lean names and the helper and bound mappings below. Both kernels
+check the declarations with the rest of the implementation. This permits
+different binder names and let bindings without relaxing the type check.
+
 The first comparison reads the theorem types in the pinned translator's
 `LNDUMP1` format. It compares elaborated expressions structurally, using
 bound variable indices and fully qualified constant names. The two
