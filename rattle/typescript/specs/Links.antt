@@ -1136,3 +1136,24 @@ ImportCalls (modules.imported _ d _ _) = SourceCalls d
 
 abbrev pub Import : Mark → Parser → Parser → Step → Type 0
 Import m a b r = (d : modules.Import m a b r) × Satisfied (ImportCalls d)
+
+abbrev pub ExportHeadCalls : {a : Parser} {k : ℕ} {b : Parser} → modules.ExportHead a k b → Calls
+ExportHeadCalls (modules.assigned {x} {b} _ _) = one (operand (modules.awaiting x) b (Ok tt))
+ExportHeadCalls (modules.global-name _ _ _) = empty
+ExportHeadCalls (modules.local-list _ _ _) = empty
+ExportHeadCalls (modules.remote-list _ d) = SourceCalls d
+
+abbrev pub ExportCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Export m a b r → Calls
+ExportCalls (modules.missing-export _) = empty
+ExportCalls (modules.bad-assignment {x} {b} {e} _ _) = one (operand (modules.awaiting x) b (Err e))
+ExportCalls (modules.bad-namespace _ _) = empty
+ExportCalls (modules.bad-global _ _ _) = empty
+ExportCalls (modules.bad-list _ _) = empty
+ExportCalls (modules.bad-reexport _ d) = SourceCalls d
+ExportCalls (modules.exported h _ _) = ExportHeadCalls h
+
+abbrev pub ExportHead : Parser → ℕ → Parser → Type 0
+ExportHead a k b = (h : modules.ExportHead a k b) × Satisfied (ExportHeadCalls h)
+
+abbrev pub Export : Mark → Parser → Parser → Step → Type 0
+Export m a b r = (d : modules.Export m a b r) × Satisfied (ExportCalls d)

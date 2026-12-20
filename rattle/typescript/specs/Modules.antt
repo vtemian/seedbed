@@ -413,3 +413,41 @@ pub data ExportBindings (a : Parser) : Parser → Step → Type 0 where
     missing-from : {b : Parser} {e : Diagnostic} → StarExport a b → ¬ (b.token.kind ≡ 161) →
         e ≡ issue b.token 1005 → ExportBindings a b (Err e)
     reexport : {b : Parser} → StarExport a b → b.token.kind ≡ 161 → ExportBindings a b (Ok tt)
+
+abbrev pub awaiting : Parser → Parser
+awaiting p = record p { in_async = true }
+
+abbrev pub ExportValue : Parser → Parser → Type 0
+ExportValue a x =
+    (p : Parser) × Expect 95 a p (Ok tt) × ((p.token.kind ≡ 90) ⊎ (p.token.kind ≡ 64)) × Skip p x
+
+abbrev pub ExportAs : Parser → Parser → Type 0
+ExportAs a x = (p : Parser) × Expect 95 a p (Ok tt) × Expect 130 p x (Ok tt)
+
+abbrev pub ExportList : Parser → Parser → Type 0
+ExportList a p =
+    Expect 95 a p (Ok tt) × ¬ (p.token.kind ≡ 90) × ¬ (p.token.kind ≡ 64) × ¬ (p.token.kind ≡ 130)
+
+abbrev pub Reexport : Parser → Parser → Type 0
+Reexport a x = (p q : Parser) × ExportList a p × ExportBindings (awaiting p) q (Ok tt) × Expect 161 q x (Ok tt)
+
+pub data ExportHead (a : Parser) : ℕ → Parser → Type 0 where
+    assigned : {x b : Parser} → ExportValue a x → Derive assignment (awaiting x) b (Ok tt) → ExportHead a 278 b
+    global-name : {p x b : Parser} → ExportAs a p → Expect 145 p x (Ok tt) → EntityHead true 1003 x b (Ok tt) →
+        ExportHead a 271 b
+    local-list : {p b : Parser} → ExportList a p → ExportBindings (awaiting p) b (Ok tt) →
+        ¬ (b.token.kind ≡ 161) → ExportHead a 279 b
+    remote-list : {x b : Parser} → Reexport a x → ModuleSource x b (Ok tt) → ExportHead a 279 b
+
+pub data Export (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    missing-export : {b : Parser} {e : Diagnostic} → Expect 95 a b (Err e) → Export m a b (Err e)
+    bad-assignment : {x b : Parser} {e : Diagnostic} → ExportValue a x →
+        Derive assignment (awaiting x) b (Err e) → Export m a b (Err e)
+    bad-namespace : {x b : Parser} {e : Diagnostic} → ExportAs a x → Expect 145 x b (Err e) → Export m a b (Err e)
+    bad-global : {p x b : Parser} {e : Diagnostic} → ExportAs a p → Expect 145 p x (Ok tt) →
+        EntityHead true 1003 x b (Err e) → Export m a b (Err e)
+    bad-list : {p b : Parser} {e : Diagnostic} → ExportList a p → ExportBindings (awaiting p) b (Err e) →
+        Export m a b (Err e)
+    bad-reexport : {x b : Parser} {e : Diagnostic} → Reexport a x → ModuleSource x b (Err e) → Export m a b (Err e)
+    exported : {k : ℕ} {x y b : Parser} {r : Step} → ExportHead a k x → Semicolon x y r →
+        b ≡ elim r [ | Err _ ↦ y | Ok _ ↦ close m k (record y { in_async = a.in_async }) ] → Export m a b r

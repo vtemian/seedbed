@@ -1262,6 +1262,27 @@ function generatedFixtures(test, recovery = false) {
         example('export-ns-eof-' + i + '-' + j, head + tail, 1)
       }
     }
+    for (const [i, head] of ['export default ', 'export = ', 'export * from ', 'export type * from ', 'export {x} from ',
+      'export type {x} from ', 'export * as n from '].entries()) {
+      const positive = ['await(x)', 'await x', 'await (x + y)', 'await await x', 'foo(await (1))', '() => await(x)']
+      const negative = ['await', 'await +', 'await .x', '(await)', 'x ? await : z']
+      for (const [j, value] of positive.concat(negative).entries()) {
+        example('export-async-' + i + '-' + j, head + value + ';', Number(j >= positive.length))
+      }
+    }
+    for (const [i, head] of ['export * from "m"', 'export {x} from x'].entries()) {
+      for (const [j, value] of ['await(x)', 'f(await x)', 'await', 'await+'].entries()) {
+        example('export-attribute-await-' + i + '-' + j, head + ' with { x: ' + value + ' };', Number(j >= 2))
+      }
+    }
+    for (const [i, head] of ['export ', 'export type '].entries()) {
+      const positive = ['{x}', '{type x}', '{x} from "m"', '* from "m"', '* as "k" from "m"', '{x} from m,n',
+        '* from "m"\nfoo()', '{x} from "m" with {type:"json"}']
+      const negative = ['*', '* foo', '* as ns', '* as ns "m"', '* from', '{x} "m"', '{x} from', '{x} from "m" x']
+      for (const [j, value] of positive.concat(negative).entries()) {
+        example('export-form-' + i + '-' + j, head + value + ';', Number(j >= positive.length))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
