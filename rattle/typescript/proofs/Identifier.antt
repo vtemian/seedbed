@@ -1,0 +1,49 @@
+from RattleGenerated.Prelude use ThisTarget, ◌≡◌, ◌+◌
+mod Identifier {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Identifier as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub name-decode-returns-then-b-le127-clause-decoded :
+    needs.name-decode-returns-then-b-le127-clause-decoded-goal
+name-decode-returns-then-b-le127-clause-decoded known =
+    rule.ascii (grind) (grind)
+
+pub name-decode-returns-else-b-ge240-clause-decoded :
+    needs.name-decode-returns-else-b-ge240-clause-decoded-goal
+name-decode-returns-else-b-ge240-clause-decoded known =
+    rule.invalid (grind) (grind)
+
+pub name-decode-returns-then-sub-width-clause-decoded :
+    needs.name-decode-returns-then-sub-width-clause-decoded-goal
+name-decode-returns-then-sub-width-clause-decoded known =
+    rule.short {w = known.after-if-b-ge0.value-field-0} {min = known.after-if-b-ge0.value-field-2}
+        {v = known.after-if-b-ge0.value-field-1} (grind) (grind)
+
+pub name-decode-loop-j-init :
+    needs.name-decode-loop-j-init-goal
+name-decode-loop-j-init known =
+    (grind, grind, grind, grind, grind, rule.first (grind) (grind))
+
+pub name-decode-returns-then-not-matches-clause-decoded :
+    needs.name-decode-returns-then-not-matches-clause-decoded-goal
+name-decode-returns-then-not-matches-clause-decoded known =
+    rule.broken known.loop-j.invariant.5 (grind) (grind with_elements)
+
+pub name-decode-loop-j-preserved :
+    needs.name-decode-loop-j-preserved-goal
+name-decode-loop-j-preserved known =
+    let step : known.j.result ≡ known.loop-j.j + 1 = grind in
+    (grind, grind, grind, grind, grind,
+     rw step (rule.next known.loop-j.invariant.5 (grind) (grind with_elements) (grind with_elements)))
+
+pub name-decode-returns-then-matches-clause-decoded :
+    needs.name-decode-returns-then-matches-clause-decoded-goal
+name-decode-returns-then-matches-clause-decoded known =
+    rule.overlong-or-invalid {w = known.after-if-b-ge0.value-field-0} {min = known.after-if-b-ge0.value-field-2}
+        {v = known.loop-j.value} (grind) (grind)
+
+pub name-decode-returns-clause-decoded :
+    needs.name-decode-returns-clause-decoded-goal
+name-decode-returns-clause-decoded known =
+    rule.scalar {min = known.after-if-b-ge0.value-field-2} (grind) (grind)

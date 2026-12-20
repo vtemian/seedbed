@@ -22,7 +22,7 @@ from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-gi
 from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given, parser-types-type_parameter_head-given
 from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
-from Rattle.seedbed_typescript.specs.Identifier use Search
+from Rattle.seedbed_typescript.specs.Identifier use Search, Decoding
 from Rattle.seedbed_typescript.specs.Quoted use HexRun, Fixed, Prefix as QuotedPrefix
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
 from native.List use get_or
@@ -98,7 +98,8 @@ name-decode = record {
   loop-j = λ now. 1 ≤ now.j × now.j ≤ now.width ×
       (now.j ≤ 1 → now.value < 32) ×
       (now.j ≤ 2 → now.value < 2048) ×
-      (now.j ≤ 3 → now.value < 131072);
+      (now.j ≤ 3 → now.value < 131072) ×
+      Decoding now.s.now now.args.i now.width now.min now.j now.value;
   loop-j-measure = λ now. now.width - now.j;
 }
 
