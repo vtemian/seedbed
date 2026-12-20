@@ -13,6 +13,7 @@ const schema = {
   IfStatement: 'expression thenStatement elseStatement?',
   Identifier: 'escapedText',
   NumericLiteral: 'text numericLiteralFlags',
+  BigIntLiteral: 'text',
   RegularExpressionLiteral: 'text',
   NumberKeyword: '',
   ThisKeyword: '',
@@ -60,6 +61,21 @@ export function projectTree(file) {
   assert.equal(file.parseDiagnostics.length, 0, 'Cannot project a recovered tree')
   const view = sourceView(file)
   const ambient = file.isDeclarationFile ? ts.NodeFlags.Ambient : 0
+  const numbers = ts.createScanner(file.languageVersion, false, file.languageVariant, file.text)
+  numbers.setScriptKind(file.scriptKind)
+
+  function checkNumber(node, spelling) {
+    numbers.setTextPos(node.getStart(file, false))
+    assert.equal(numbers.scan(), node.kind, spelling)
+    assert.equal(numbers.getTokenText(), spelling)
+    assert.equal(numbers.getTokenValue(), node.text, spelling)
+    const { WithSpecifier, Scientific, ContainsSeparator } = ts.TokenFlags
+    const supported = WithSpecifier | Scientific | ContainsSeparator
+    assert.equal(numbers.getTokenFlags() & ~supported, 0, spelling)
+    if (node.kind === ts.SyntaxKind.NumericLiteral) {
+      assert.equal(node.numericLiteralFlags, numbers.getNumericLiteralFlags(), 'NumericLiteral flags')
+    }
+  }
 
   function list(xs) {
     assert.ok(Array.isArray(xs) && xs.pos <= xs.end, 'Invalid syntax list')
@@ -88,9 +104,10 @@ export function projectTree(file) {
           assert.equal(node.text, identifierValue(spelling), 'Identifier value')
           fields.push(['value', node.text])
           if (spelling.includes('\\u{')) flags |= ts.NodeFlags.IdentifierHasExtendedUnicodeEscape
-        } else if (kind !== 'NumericLiteral') assert.equal(node.text, spelling)
+        } else if (kind === 'NumericLiteral' || kind === 'BigIntLiteral') {
+          checkNumber(node, spelling)
+        } else assert.equal(node.text, spelling)
       } else if (name === 'numericLiteralFlags') {
-        assert.equal(value, 0)
         fields.push([name, value])
       } else if (value === undefined) {
         assert.ok(specs[i].endsWith('?'), `Missing ${kind}.${name}`)

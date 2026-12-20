@@ -3,13 +3,13 @@ use std::io;
 
 use seedbed_typescript::{
     Arena, CheckError, CheckedError, Delimited, Goal, Items, MAX_DEPTH, Mode, Node, NodeId,
-    NodeKind, ParseError, Parsed, Parser, Span, TokenKind, Trace, parse_annotation,
+    NodeKind, ParseError, Parsed, Parser, Radix, Span, TokenKind, Trace, parse_annotation,
     parse_arrow_function, parse_assignment_expression, parse_concise_body,
     parse_conditional_expression, parse_expression, parse_file, parse_jsx_attribute,
     parse_jsx_self_closing_element, parse_left_hand_side, parse_multiplicative,
     parse_parameter_list, parse_primary_expression, parse_shift, parse_statement, parse_type,
     parse_type_arguments, parse_type_parameter, parse_type_parameters, parse_variable_statement,
-    replay_unit,
+    replay_unit, scan_numeric_literal,
 };
 
 fn quote(text: &str) -> io::Result<String> {
@@ -76,8 +76,26 @@ impl Fields<'_> {
     }
 
     fn number(&self, span: Span) -> io::Result<String> {
+        let Ok(Some(number)) = scan_numeric_literal(self.src, span.start) else {
+            return Err(io::ErrorKind::InvalidData.into());
+        };
+        if number.bigint || number.stop != span.stop {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        let mut flags = match number.radix {
+            Radix::Decimal => 0,
+            Radix::Hex => 64,
+            Radix::Binary => 128,
+            Radix::Octal => 256,
+        };
+        if number.exponent.is_some() {
+            flags |= 16;
+        }
+        if number.separated {
+            flags |= 512;
+        }
         let text = self.spelling(span)?;
-        Ok(format!(r#"{text},["numericLiteralFlags",0]"#))
+        Ok(format!(r#"{text},["numericLiteralFlags",{flags}]"#))
     }
 
     fn reference(&self, name: NodeId, arguments: Option<&Items>) -> io::Result<String> {

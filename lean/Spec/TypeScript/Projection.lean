@@ -1,6 +1,23 @@
+import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Tree
 
 namespace Spec.TypeScript.Initial
+
+def replayNumber (src : Source) (span : Span) : Option NumericLiteral :=
+  match numericLiteral src span.start with
+  | .ok (some n) => if n.stop = span.stop ∧ n.bigint = false then some n else none
+  | _ => none
+
+theorem replayNumber_iff {src : Source} {span : Span} {n : NumericLiteral} :
+    replayNumber src span = some n ↔
+      numericLiteral src span.start = .ok (some n) ∧ n.stop = span.stop ∧ n.bigint = false := by
+  unfold replayNumber
+  cases numericLiteral src span.start with
+  | error => simp
+  | ok r =>
+    cases r with
+    | none => simp
+    | some m => split <;> simp_all <;> grind
 
 inductive Field (α : Type) where
   | child (node : Option α)
@@ -8,7 +25,7 @@ inductive Field (α : Type) where
   | spelling
   | identifierValue
   | keyword (token : TokenKind)
-  | count (n : Nat)
+  | numericFlags
 
 def Shape.project {α} : Shape α → String × List (String × Field α)
   | .identifier => ("Identifier", [("spelling", .spelling), ("value", .identifierValue)])
@@ -24,7 +41,7 @@ def Shape.project {α} : Shape α → String × List (String × Field α)
       ("name", .child (some name)), ("questionToken", .child none), ("type", .child annot),
       ("initializer", .child none)])
   | .numericLiteral =>
-    ("NumericLiteral", [("spelling", .spelling), ("numericLiteralFlags", .count 0)])
+    ("NumericLiteral", [("spelling", .spelling), ("numericLiteralFlags", .numericFlags)])
   | .regularExpressionLiteral => ("RegularExpressionLiteral", [("spelling", .spelling)])
   | .parenthesizedExpression e => ("ParenthesizedExpression", [("expression", .child (some e))])
   | .slashToken => ("SlashToken", [])

@@ -7,6 +7,19 @@ open Spec.TypeScript Spec.TypeScript.Initial
 
 def rangeJson (span : Span) : Json := toJson (span.start, span.stop)
 
+def numericFlags (n : NumericLiteral) : Nat :=
+  let base := match n.radix with
+    | .decimal => 0
+    | .hex => 64
+    | .binary => 128
+    | .octal => 256
+  base + (if n.exponent.isSome then 16 else 0) + (if n.separated then 512 else 0)
+
+example : (replayNumber (ascii " 1_2.3e-4;") ⟨1, 9⟩).map numericFlags = some 528 := by cbv
+example : (replayNumber (ascii "0xAB_CD") ⟨0, 7⟩).map numericFlags = some 576 := by cbv
+example : replayNumber (ascii "42n") ⟨0, 3⟩ = none := by cbv
+example : replayNumber (ascii "1.e2") ⟨0, 1⟩ = none := by cbv
+
 def fieldJson (src : Source) (span : Span) (visit : Node → IO Json) : Field Node → IO Json
   | .child none | .children none => pure .null
   | .child (some node) => visit node
@@ -28,7 +41,9 @@ def fieldJson (src : Source) (span : Span) (visit : Node → IO Json) : Field No
     return .str (String.ofList chars)
   | .keyword .kwConst => pure (.str "const")
   | .keyword _ => throw (IO.userError "Unexpected declaration keyword")
-  | .count n => pure (toJson n)
+  | .numericFlags => do
+    let some n := replayNumber src span | throw (IO.userError "Invalid numeric literal span")
+    return toJson (numericFlags n)
 
 def treeJson (src : Source) : Nat → Node → IO Json
   | 0, _ => throw (IO.userError "Tree projection exceeded its depth bound")

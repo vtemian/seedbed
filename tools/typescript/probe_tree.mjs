@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { checkCoverage, checkTree, fileRow, leanTrees } from './compare_tree.mjs'
 import { ruleInvocations } from './invocations.mjs'
-import { parse } from './oracle.mjs'
+import { parse, ts } from './oracle.mjs'
 import { checkRule, ruleRows } from './rules.mjs'
 import { compareTrace } from './scanner.mjs'
 import { sourceView } from './source.mjs'
@@ -49,6 +49,29 @@ for (const [source, error, offset, code, wrong = offset - 1] of [
   }
   check(offset)
   assert.throws(() => check(wrong), new RegExp(`First TS${code} diagnostic byte offset`))
+}
+
+const { Scientific, ContainsSeparator, HexSpecifier, BinarySpecifier, OctalSpecifier } = ts.TokenFlags
+for (const [spelling, text, flags] of [
+  ['.5', '0.5', 0], ['9007199254740993', '9007199254740992', 0],
+  ['1.e2', '100', Scientific], ['1_2.5e+1', '125', Scientific | ContainsSeparator],
+  ['0XFa_bE', '64190', HexSpecifier | ContainsSeparator],
+  ['0b101', '5', BinarySpecifier], ['0o77', '63', OctalSpecifier],
+  ['1_2n', '12n'], ['0B10_01n', '9n'], ['0XFa_BEn', '0xfaben'],
+]) {
+  const file = parse('number.ts', '/*🍐*/' + spelling + ';')
+  const node = file.statements[0].expression
+  assert.equal(node.text, text, spelling)
+  const [statement] = Object.fromEntries(projectTree(file).fields).statements.values
+  const literal = Object.fromEntries(statement.fields).expression
+  const kind = flags === undefined ? 'BigIntLiteral' : 'NumericLiteral'
+  const fields = [['spelling', spelling]]
+  if (flags !== undefined) fields.push(['numericLiteralFlags', flags])
+  assert.deepEqual(literal, { kind, span: [8, 8 + spelling.length], fields })
+  if (flags !== undefined) {
+    node.numericLiteralFlags ^= ContainsSeparator
+    assert.throws(() => projectTree(file), /NumericLiteral flags/)
+  }
 }
 
 const arrow = 'const id = <T,>(x: T) => x;'

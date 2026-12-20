@@ -32,6 +32,43 @@ fn identifier_rejects_truncated_escapes_and_surrogates() {
 }
 
 #[test]
+fn numeric_flags_follow_the_complete_literal() {
+    let arena = Arena::empty();
+    for (raw, flags) in [
+        (".5", 0),
+        ("1.e2", 16),
+        ("1_2.3E-4", 528),
+        ("0xAB_CD", 576),
+        ("0b10", 128),
+        ("0o77", 256),
+    ] {
+        let text = format!("={raw};");
+        let fields = Fields {
+            src: text.as_bytes(),
+            arena: &arena,
+        };
+        let span = Span {
+            start: 1,
+            stop: 1 + raw.len(),
+        };
+        let row = fields.number(span).unwrap();
+        assert!(row.ends_with(&format!(r#"["numericLiteralFlags",{flags}]"#)));
+    }
+}
+
+#[test]
+fn numeric_replay_rejects_mismatched_spans_and_kinds() {
+    let arena = Arena::empty();
+    for (text, stop) in [("1.2", 1), ("1;", 2), ("1n", 2), ("1a", 1), ("x", 1)] {
+        let fields = Fields {
+            src: text.as_bytes(),
+            arena: &arena,
+        };
+        assert!(fields.number(Span { start: 0, stop }).is_err(), "{text}");
+    }
+}
+
+#[test]
 fn whole_file_errors_distinguish_exhaustion_from_syntax_without_a_trace() {
     let nested = format!("{}x;", "if(x)".repeat(MAX_DEPTH));
     for rule in ["run_file", "run_checks"] {
