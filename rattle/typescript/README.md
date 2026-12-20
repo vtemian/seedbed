@@ -315,7 +315,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Calls and type arguments](specs/Atoms.antt) | A single opening angle in heritage mode requires the type argument list. Other positions use the speculative rule. The resulting token determines whether to require a tagged template, complete a constructor, consume call arguments, reject a missing optional call or build an instantiation. The ordinary stop case restores the input state. A property access after instantiation fails with 1477 at the opening angle, including an optional access followed by a name. An optional chain directly after constructor type arguments fails with 1209 at the question dot, subject to lexical error priority. Template and argument bodies still have partial contracts |
 | [Expression roots](specs/Roots.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
-| [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. Right operands have their own derivations at the specified threshold. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
+| [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
 | [Type entry](specs/Types.antt) | Type arguments, assertions and casts require the child to enter with async and generator flags cleared and return with the original flags. Depth exhaustion produces 2321 unless a lexical issue takes priority. With depth available, `new`, `abstract new` and the function-type prediction select constructor, function or ordinary type parsing. Successful roots agree with that selection. Failures inside each selected body remain partial |
 | [Predicates](proofs/Arguments.antt) | A return predicate starts with an identifier allowed by the current context and a same-line `is`. Otherwise the parser enters an ordinary type. At a primary type starting with `asserts`, same-line lookahead selects an assertion or a reference. An assertion emits its subject as an identifier or a this type and accepts an optional `is` clause. The derivations require the type entry rule for child types, propagate their errors and distinguish invalid subjects. Callers still have to supply the right context |
@@ -384,7 +384,8 @@ Reversing the states of the property requested by an object list failed
 the proof for both a successful property and a rejected one. Asking for a
 sequence run with `in` disabled inside a group broke the closing proof.
 Disabling constructor mode after `new` broke both primary proofs for that
-branch.
+branch. Reversing the states of a rejected binary right operand broke
+the proof for failed precedence recursion.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -431,8 +432,8 @@ still allows an unexplained failure. The linked proof needs to extend
 through control and declaration bodies and into grouped operands. For example,
 the ordinary expression statement proof now requires a primary derivation
 through binary, unary and chain parsing, including exact literal emission.
-The unary proof retains chain, sequence and list runs. The precedence
-parser still needs to preserve these runs across binary operators.
+Binary runs retain unary, chain, sequence and list runs. The assignment
+proof still needs to require a run for its binary operand.
 A raw scan of a digit can still choose either a number or a bigint,
 so source-to-tree uniqueness remains open.
 

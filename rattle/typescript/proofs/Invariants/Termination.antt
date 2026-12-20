@@ -12,7 +12,6 @@ use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Types as ty
 use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Declarations as decl
-use Rattle.seedbed_typescript.specs.Binary as binary
 from Rattle.seedbed_typescript.specs.Grammar use Frame, mark
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 use Rattle.seedbed_typescript.crate.given as given
@@ -191,7 +190,7 @@ parser-expression-parse_binary-size p _ = (256 - p.old.depth) * 14 + 0
 
 abbrev pub parser-expression-parse_binary {𝓁} : given.parser-expression-parse_binary-given {𝓁, _}
 parser-expression-parse_binary = record {
-  loop-op = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × expr.Builds expr.Binary now.args.p.old now.p.old × binary.Chain false now.min now.args.p.old now.p.old;
+  loop-op = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × expr.Builds expr.Binary now.args.p.old now.p.old × links.InfixPrefix now.min now.args.p.old now.p.old;
   loop-op-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

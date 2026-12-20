@@ -249,8 +249,8 @@ fn rescan_greater(p: &mut Parser)
 
 #[total]
 fn parse_binary(p: &mut Parser, min: usize) -> Step
-    ensures derivation { result ≡ Ok tt → binary.Chain true min p.old p.new }
-    ensures failure { elim result [ | Ok _ ↦ ⊤ | Err e ↦ binary.Failure min p.old p.new e ] }
+    ensures derivation { result ≡ Ok tt → links.Binary min p.old p.new }
+    ensures failure { elim result [ | Ok _ ↦ ⊤ | Err e ↦ links.Failure min p.old p.new e ] }
     ensures form { result ≡ Ok tt → expr.Builds expr.Binary p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

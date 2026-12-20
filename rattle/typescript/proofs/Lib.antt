@@ -54,6 +54,7 @@ from Rattle.seedbed_typescript.crate.needs use
     parser-expression-parse_binary-loop-op-preserved-goal,
     parser-expression-parse_binary-returns-clause-derivation-goal
 use Rattle.seedbed_typescript.specs.Binary as binary
+use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Types as types
 from Rattle.seedbed_typescript.crate.needs use
     parser-expression-type_args-returns-then-not-matches-clause-derivation-goal,
@@ -185,7 +186,7 @@ parser-types-parse_mapped-returns-in_err-parse_members-clause-frame known =
 
 pub parser-expression-parse_binary-loop-op-init {𝓁} : parser-expression-parse_binary-loop-op-init-goal {𝓁}
 parser-expression-parse_binary-loop-op-init known =
-    (grind, grind, grind arena, grind with_elements, binary.first (grind arena))
+    (grind, grind, grind arena, grind with_elements, (binary.first (grind arena), grind))
 
 pub parser-expression-parse_binary-loop-op-preserved {𝓁} : parser-expression-parse_binary-loop-op-preserved-goal {𝓁}
 parser-expression-parse_binary-loop-op-preserved known =
@@ -193,18 +194,19 @@ parser-expression-parse_binary-loop-op-preserved known =
     let op = known.borrow-rescan_greater.new in
     (grind, grind, grind arena, grind with_elements,
       elim known.after-if-op-eq130.branch [
-        | inl cast ↦ binary.cast prefix
-            (op, cast.borrow-bump.new, cast.borrow-parse_type.new, grind arena) (grind)
+        | inl cast ↦ (binary.cast prefix.0
+            (op, cast.borrow-bump.new, cast.borrow-parse_type.new, grind arena) (grind), prefix.1)
         | inr pair ↦
             let right = pair.parse_binary.ensures.derivation pair.in_ok-parse_binary.is in
-            binary.pair prefix (op, grind arena) right (grind) (grind)
+            (binary.pair prefix.0 (op, grind arena) right.0 (grind) (grind), (prefix.1, right.1))
       ])
 
 pub parser-expression-parse_binary-returns-clause-derivation {𝓁} :
     parser-expression-parse_binary-returns-clause-derivation-goal {𝓁}
 parser-expression-parse_binary-returns-clause-derivation known = λ _.
-    binary.done known.loop-op.invariant.4
-      (known.borrow-rescan_greater.new, known.rescan_greater.ensures.scan, grind, known.leave.ensures.transition)
+    links.finished (binary.done known.loop-op.invariant.4.0
+      (known.borrow-rescan_greater.new, known.rescan_greater.ensures.scan, grind, known.leave.ensures.transition))
+      known.loop-op.invariant.4.1
 
 pub parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame-goal {𝓁}
 parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame known =

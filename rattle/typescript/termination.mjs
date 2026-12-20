@@ -40,7 +40,6 @@ const output = [
   'use Rattle.seedbed_typescript.specs.Types as ty',
   'use Rattle.seedbed_typescript.specs.Signatures as sigs',
   'use Rattle.seedbed_typescript.specs.Declarations as decl',
-  'use Rattle.seedbed_typescript.specs.Binary as binary',
   'from Rattle.seedbed_typescript.specs.Grammar use Frame, mark',
   'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark',
   'use Rattle.seedbed_typescript.crate.given as given',
@@ -73,7 +72,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (form) invariant += ' × expr.Builds expr.' + form + ' now.args.p.old now.p.old'
       if (fn === 'items') invariant += ' × links.ListPrefix now.close now.args.p.old now.p.old'
       if (fn === 'parse_chain') invariant += ' × links.ChainPrefix now.constructor now.heritage now.args.p.old now.p.old'
-      if (fn === 'parse_binary') invariant += ' × binary.Chain false now.min now.args.p.old now.p.old'
+      if (fn === 'parse_binary') invariant += ' × links.InfixPrefix now.min now.args.p.old now.p.old'
       if (fn === 'parse_sequence') invariant += ' × links.Run (links.seq false now.args.p.old now.p.old (Ok tt))'
       if (fn === 'parse_block') invariant += ' × links.Run (links.prefix now.args.p.old now.p.old)'
       if (fn === 'parse_switch') {

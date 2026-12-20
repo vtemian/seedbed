@@ -6,11 +6,14 @@ use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
+use Rattle.seedbed_typescript.specs.Binary as binary
 from RattleGenerated.Prelude use ℕ, ⊤, Bool, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
     seq : Bool → Parser → Parser → Step → Goal
     arrow : Mark → Bool → Parser → Parser → Step → Goal
+    precedence : ℕ → Parser → Parser → Goal
+    rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
     unary-expression : Parser → Parser → Step → Goal
     chain : Bool → Bool → Parser → Parser → Step → Goal
     property : Parser → Parser → Step → Goal
@@ -26,6 +29,8 @@ Branch a b r = forms.Specialized a b r ⊎ forms.Ordinary a
 abbrev pub Local : Goal → Type 0
 Local (seq done a b r) = expr.Sequence done a b r
 Local (arrow m async a b r) = assign.Derive (assign.arrow m async) a b r
+Local (precedence min a b) = binary.Chain true min a b
+Local (rejected-infix min a b e) = binary.Failure min a b e
 Local (unary-expression a b r) = unary.Derive a b r
 Local (chain ctor heritage a b r) = atoms.Chain ctor heritage a true b r
 Local (property a b r) = methods.Property a b r
@@ -215,8 +220,27 @@ UnaryCalls (unary.operand-error {u} {b} {e} _ _) = one (unary-expression u b (Er
 UnaryCalls (unary.exponent {u} {b} _ _ _ _) = one (unary-expression u b (Ok tt))
 UnaryCalls (unary.prefix {u} {x} _ _ _ _) = one (unary-expression u x (Ok tt))
 
+abbrev pub InfixCalls : {done : Bool} {min : ℕ} {a b : Parser} → binary.Chain done min a b → Calls
+InfixCalls (binary.first {a} {b} _) = one (unary-expression (enter a) b (Ok tt))
+InfixCalls (binary.cast pre _ _) = InfixCalls pre
+InfixCalls (binary.pair {next} {rhs} {stop} pre _ _ _ _) =
+    both (InfixCalls pre) (one (precedence next rhs stop))
+InfixCalls (binary.done pre _) = InfixCalls pre
+
+abbrev pub FailureCalls : {min : ℕ} {a b : Parser} {e : Diagnostic} → binary.Failure min a b e → Calls
+FailureCalls (binary.depth _ _ _) = empty
+FailureCalls (binary.unary {a} {b} {e} _ _) = one (unary-expression (enter a) b (Err e))
+FailureCalls (binary.type-error pre _ _ _ _ _) = InfixCalls pre
+FailureCalls (binary.operand {next} {rhs} {c} {e} pre _ _) =
+    both (InfixCalls pre) (one (rejected-infix next rhs c e))
+FailureCalls (binary.cast-stalled pre _ _) = InfixCalls pre
+FailureCalls (binary.pair-stalled {next} {rhs} {stop} pre _ _ _ _) =
+    both (InfixCalls pre) (one (precedence next rhs stop))
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (seq _ _ _ _) d g = Children d g
+Needs (precedence _ _ _) d g = Need (InfixCalls d) g
+Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
 Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
 Needs (chain _ _ _ _ _) d g = Need (ChainCalls d) g
 Needs (property _ _ _) d g = Need (PropertyCalls d) g
@@ -330,6 +354,23 @@ Extend ctor heritage a before b = (d : atoms.Extend ctor heritage a before b) ×
 pub extended : {ctor heritage : Bool} {a p b : Parser} {before : ℕ} → ChainPrefix ctor heritage a p →
     p.token.start ≡ before → Suffix (mark a) ctor heritage p b (Ok tt) → Extend ctor heritage a before b
 extended {p} pre start suffix = ((p, pre.0, start, suffix.0), (pre.1, suffix.1))
+
+abbrev pub InfixPrefix : ℕ → Parser → Parser → Type 0
+InfixPrefix min a b = (d : binary.Chain false min a b) × Satisfied (InfixCalls d)
+
+abbrev pub Binary : ℕ → Parser → Parser → Type 0
+Binary min a b = binary.Chain true min a b × Run (precedence min a b)
+
+pub finished : {min : ℕ} {a b : Parser} → (d : binary.Chain true min a b) →
+    Satisfied (InfixCalls d) → Binary min a b
+finished d calls = (d, node d (supply (InfixCalls d) calls))
+
+abbrev pub Failure : ℕ → Parser → Parser → Diagnostic → Type 0
+Failure min a b e = binary.Failure min a b e × Run (rejected-infix min a b e)
+
+pub failure : {min : ℕ} {a b : Parser} {e : Diagnostic} → (d : binary.Failure min a b e) →
+    Satisfied (FailureCalls d) → Failure min a b e
+failure d calls = (d, node d (supply (FailureCalls d) calls))
 
 abbrev pub Unary : Parser → Parser → Step → Type 0
 Unary a b r = unary.Derive a b r × Run (unary-expression a b r)
