@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
+use crate::name_role::NameRole;
 use crate::parser::{Delimited, Parsed, Parser, Terminal, look_same_line};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
@@ -40,7 +41,7 @@ pub fn parse_type(
         Err(ParseError::Miss) => {}
         Err(e) => return Err(e),
     }
-    let name = state.ident(src, pos)?;
+    let name = state.ident_as(src, pos, NameRole::GenericType)?;
     let (stop, arguments) = attached_arguments(src, state, name.span.stop, depth - 1)?;
     let span = Span {
         start: name.span.start,

@@ -13,7 +13,8 @@ def attachedReply (src : Source) (ctx : Context) (depth pos : Nat) :
 
 def referenceReply (src : Source) (ctx : Context) (depth pos : Nat) : Reply Node :=
   markReply .type "reference" pos
-    (bindReply (eval (owner := .type) src (run grammar src depth) ctx pos Initial.ident) fun name start =>
+    (bindReply (eval (owner := .type) src (run grammar src depth) ctx pos
+       (Initial.identAs .genericType)) fun name start =>
      bindReply (attachedReply src ctx depth start) fun args stop =>
      .hit (.mk ⟨name.span.start, stop⟩ (.typeReference name (args.map Initial.Delimited.items))) stop {})
 
@@ -37,7 +38,7 @@ theorem run_type (src : Source) (ctx : Context) (depth pos : Nat) :
       (.tag ⟨"reference", by decide⟩
         (.map (fun (name, args, stop) =>
           Node.mk ⟨name.span.start, stop⟩ (.typeReference name (args.map Initial.Delimited.items)))
-          (Initial.ident ⋄ opt (.map Prod.snd
+          (Initial.identAs .genericType ⋄ opt (.map Prod.snd
             (.look (.guard (fun _ t => !t.precedingLineBreak) (.tok .typeDelimiter .less)) ⋄
              .ref .type_arguments)) ⋄ .here)))) = _
   rw [eval, eval_tag, ite_eq_left (by rfl), eval_tag, ite_eq_left (by rfl)]

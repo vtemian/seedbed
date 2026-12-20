@@ -69,7 +69,8 @@ theorem type_step (src : Slice U8) (depth : Usize) (h32 : U32.max < Usize.max)
       | Miss =>
         obtain ⟨rfl, he⟩ := hr
         simp [he, referenceReply]
-        step with Parser.parser_ident_spec s src pos h h32 .type call as ⟨r, t, hi⟩
+        step with Parser.parser_ident_as_spec s src pos .GenericType h h32 .type call as ⟨r, t, hi⟩
+        simp only [specNameRole] at hi
         obtain ⟨hm, vt, ha, hl, hr⟩ := hi.toNode
         cases r with
         | Err e =>

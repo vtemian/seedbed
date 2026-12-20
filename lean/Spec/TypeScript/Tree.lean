@@ -77,7 +77,9 @@ def tok {r} (kind : TokenKind) : Body r Token := .tok .normal kind
 def opt {r α} (a : Body r α) : Body r (Option α) :=
   .choice (.map some a) (.map (fun _ => none) .here)
 
-def ident {r} : Body r Node :=
-  .map (fun t => ⟨t.span, .identifier⟩) (.choice (tok .identifier) (tok .kwNumber))
+def identAs {r} (role : NameRole) : Body r Node :=
+  .map (fun t => ⟨t.span, .identifier⟩) (.name .normal role)
+
+def ident {r} : Body r Node := identAs .ordinary
 
 end Spec.TypeScript.Initial

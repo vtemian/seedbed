@@ -17,7 +17,7 @@ private def typeRule : Body .type Node :=
     (.tag ⟨"reference", by decide⟩
       (.map (fun (name, args, stop) =>
         .mk ⟨name.span.start, stop⟩ (.typeReference name (args.map Delimited.items)))
-        (ident ⋄ opt attachedArguments ⋄ .here)))
+        (identAs .genericType ⋄ opt attachedArguments ⋄ .here)))
 
 private def typeArguments : Body .type_arguments Delimited :=
   .tag ⟨"list", by decide⟩

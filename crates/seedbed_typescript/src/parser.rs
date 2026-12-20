@@ -12,6 +12,7 @@ pub(crate) mod variable;
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
+use crate::name_role::NameRole;
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
@@ -125,20 +126,21 @@ impl Parser {
         terminal(src, &mut self.log, pos, self.mode, Terminal { goal, kind })
     }
 
-    pub fn ident(&mut self, src: &[u8], pos: usize) -> Result<Parsed, ParseError> {
-        let word = Terminal {
-            goal: Goal::Normal,
-            kind: TokenKind::Identifier,
+    fn ident_as(&mut self, src: &[u8], pos: usize, role: NameRole) -> Result<Parsed, ParseError> {
+        let item = match scan(src, pos, Goal::Normal, self.mode) {
+            Ok(item) => item,
+            Err(e) => return Err(ParseError::Lexical(e)),
         };
-        let mut result = terminal(src, &mut self.log, pos, self.mode, word);
-        if matches!(result, Err(ParseError::Miss)) {
-            let number = Terminal {
-                goal: Goal::Normal,
-                kind: TokenKind::KwNumber,
-            };
-            result = terminal(src, &mut self.log, pos, self.mode, number);
+        if !role.accepts(item.kind) {
+            return Err(ParseError::Miss);
         }
-        self.node(result?, NodeKind::Identifier)
+        let span = item.span;
+        self.log.push(item)?;
+        self.node(span, NodeKind::Identifier)
+    }
+
+    pub fn ident(&mut self, src: &[u8], pos: usize) -> Result<Parsed, ParseError> {
+        self.ident_as(src, pos, NameRole::Ordinary)
     }
 
     fn finish<T>(&mut self, saved: usize, result: Result<T, ParseError>) -> Result<T, ParseError> {
