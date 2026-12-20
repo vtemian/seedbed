@@ -391,7 +391,7 @@ fn literal_property(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_property_name(p: &mut Parser) -> Step
-    ensures derivation { sigs.PropertyName p.old p.new result }
+    ensures derivation { links.PropertyName p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -406,7 +406,7 @@ pub(super) fn parse_property_name(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn initializer(p: &mut Parser) -> Step
-    ensures derivation { sigs.Initializer p.old p.new result }
+    ensures derivation { links.Initializer p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -870,7 +870,7 @@ fn field_end(p: &mut Parser, name: usize, start: usize, typed: bool, value: bool
 
 #[total]
 fn parse_field(p: &mut Parser, mark: Mark, name: usize, start: usize, optional: bool) -> Step
-    ensures derivation { method.ClassField mark name start optional p.old p.new result }
+    ensures derivation { links.ClassField mark name start optional p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -895,7 +895,7 @@ fn parse_field(p: &mut Parser, mark: Mark, name: usize, start: usize, optional: 
 
 #[total]
 fn class_member(p: &mut Parser) -> Step
-    ensures derivation { classes.Member p.old p.new result }
+    ensures derivation { links.Member p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

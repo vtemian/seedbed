@@ -3,6 +3,7 @@ mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Declarations as rule
 use Rattle.seedbed_typescript.specs.Classes as classes
+use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
@@ -112,87 +113,87 @@ parser-declaration-class_start-loop-token-preserved known =
 pub parser-declaration-class_member-returns-then-not-class_start-clause-derivation :
     needs.parser-declaration-class_member-returns-then-not-class_start-clause-derivation-goal
 parser-declaration-class_member-returns-then-not-class_start-clause-derivation known =
-    classes.invalid (grind) (grind)
+    links.checked-class-member (classes.invalid (grind) (grind)) tt
 
 pub parser-declaration-class_member-returns-then-eat-clause-derivation :
     needs.parser-declaration-class_member-returns-then-eat-clause-derivation-goal
 parser-declaration-class_member-returns-then-eat-clause-derivation known =
-    classes.semicolon {p = known.borrow-eat.new} (grind) (grind) (grind) (grind)
+    links.checked-class-member (classes.semicolon {p = known.borrow-eat.new} (grind) (grind) (grind) (grind)) tt
 
 pub parser-declaration-class_member-returns-in_err-asynchronous-clause-derivation :
     needs.parser-declaration-class_member-returns-in_err-asynchronous-clause-derivation-goal
 parser-declaration-class_member-returns-in_err-asynchronous-clause-derivation known =
-    classes.modifier-error (grind) (grind)
+    links.checked-class-member (classes.modifier-error (grind) (grind)) tt
 
 pub parser-declaration-class_member-returns-in_err-parse_block-clause-derivation :
     needs.parser-declaration-class_member-returns-in_err-parse_block-clause-derivation-goal
 parser-declaration-class_member-returns-in_err-parse_block-clause-derivation known =
-    classes.static-block {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
+    links.checked-class-member (classes.static-block {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
         {q = known.borrow-bump.new} {x = known.borrow-parse_block.new}
-        (grind) (grind) (grind) (grind) (grind)
+        (grind) (grind) (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-class_member-returns-then-nth-eq19-clause-derivation :
     needs.parser-declaration-class_member-returns-then-nth-eq19-clause-derivation-goal
 parser-declaration-class_member-returns-then-nth-eq19-clause-derivation known =
-    classes.static-block {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
+    links.checked-class-member (classes.static-block {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
         {q = known.borrow-bump.new} {x = known.borrow-parse_block.new}
-        (grind) (grind) (grind) (grind) (grind)
+        (grind) (grind) (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-class_member-returns-then-not-matches-clause-derivation :
     needs.parser-declaration-class_member-returns-then-not-matches-clause-derivation-goal
 parser-declaration-class_member-returns-then-not-matches-clause-derivation known =
-    classes.missing {async = known.in_ok-asynchronous.field-0} (grind) (grind) (grind) (grind)
+    links.checked-class-member (classes.missing {async = known.in_ok-asynchronous.field-0} (grind) (grind) (grind) (grind)) tt
 
 pub parser-declaration-class_member-returns-then-is_index_signature-clause-derivation :
     needs.parser-declaration-class_member-returns-then-is_index_signature-clause-derivation-goal
 parser-declaration-class_member-returns-then-is_index_signature-clause-derivation known =
-    classes.index {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
-        (grind) (grind) (grind)
+    links.checked-class-member (classes.index {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
+        (grind) (grind) (grind)) tt
 
 pub parser-declaration-class_member-returns-in_err-parse_property_name-clause-derivation :
     needs.parser-declaration-class_member-returns-in_err-parse_property_name-clause-derivation-goal
 parser-declaration-class_member-returns-in_err-parse_property_name-clause-derivation known =
-    classes.accessor-error {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
+    links.checked-class-member (classes.accessor-error {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
         {q = known.borrow-method_kind.new} {k = known.method_kind-method.result}
-        (grind) (grind) (grind)
+        (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-class_member-returns-then-method-ne175-clause-derivation :
     needs.parser-declaration-class_member-returns-then-method-ne175-clause-derivation-goal
 parser-declaration-class_member-returns-then-method-ne175-clause-derivation known =
-    classes.accessor {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
+    links.checked-class-member (classes.accessor {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
         {q = known.borrow-method_kind.new}
         {x = known.borrow-parse_property_name.new} {k = known.method_kind-method.result}
-        (grind) (grind) (grind) (grind)
+        (grind) (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-class_member-returns-then-at-clause-derivation :
     needs.parser-declaration-class_member-returns-then-at-clause-derivation-goal
 parser-declaration-class_member-returns-then-at-clause-derivation known =
-    classes.constructor {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
+    links.checked-class-member (classes.constructor {async = known.in_ok-asynchronous.field-0} {p = known.borrow-parse_modifiers.new}
         {q = known.borrow-take.new} {x = known.borrow-bump-then-at.new}
-        (grind) (grind) (grind) (grind)
+        (grind) (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-class_member-returns-in_err-parse_property_name-2-clause-derivation :
     needs.parser-declaration-class_member-returns-in_err-parse_property_name-2-clause-derivation-goal
 parser-declaration-class_member-returns-in_err-parse_property_name-2-clause-derivation known =
-    classes.name-error {async = known.in_ok-asynchronous.field-0} {gen = known.take-generator.result}
+    links.checked-class-member (classes.name-error {async = known.in_ok-asynchronous.field-0} {gen = known.take-generator.result}
         {p = known.borrow-parse_modifiers.new} {q = known.borrow-take.new}
-        (grind) (grind) (grind)
+        (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-class_member-returns-then-at-2-clause-derivation :
     needs.parser-declaration-class_member-returns-then-at-2-clause-derivation-goal
 parser-declaration-class_member-returns-then-at-2-clause-derivation known =
-    classes.method {async = known.in_ok-asynchronous.field-0} {gen = known.take-generator.result}
+    links.checked-class-member (classes.method {async = known.in_ok-asynchronous.field-0} {gen = known.take-generator.result}
         {opt = known.take-optional.result} {p = known.borrow-parse_modifiers.new}
         {q = known.borrow-take.new} {x = known.borrow-parse_property_name-2.new}
-        {y = known.borrow-take-2.new} (grind) (grind) (grind) (grind)
+        {y = known.borrow-take-2.new} (grind) (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-class_member-returns-clause-derivation :
     needs.parser-declaration-class_member-returns-clause-derivation-goal
 parser-declaration-class_member-returns-clause-derivation known =
-    classes.field {async = known.in_ok-asynchronous.field-0} {gen = known.take-generator.result}
+    links.checked-class-member (classes.field {async = known.in_ok-asynchronous.field-0} {gen = known.take-generator.result}
         {opt = known.take-optional.result} {p = known.borrow-parse_modifiers.new}
         {q = known.borrow-take.new} {x = known.borrow-parse_property_name-2.new}
-        {y = known.borrow-take-2.new} (grind) (grind) (grind) (grind)
+        {y = known.borrow-take-2.new} (grind) (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-parse_class-returns-in_err-expect-clause-derivation :
     needs.parser-declaration-parse_class-returns-in_err-expect-clause-derivation-goal

@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget, inl, inr
+from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
@@ -208,17 +208,19 @@ parser-declaration-decorator-returns-clause-derivation known =
 pub parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation :
     needs.parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation-goal
 parser-declaration-parse_property_name-returns-then-not-eat-clause-derivation known =
-    rule.literal (grind) (grind)
+    links.checked-property-name (rule.literal (grind) (grind)) tt
 
 pub parser-declaration-parse_property_name-returns-in_err-grouped-clause-derivation :
     needs.parser-declaration-parse_property_name-returns-in_err-grouped-clause-derivation-goal
 parser-declaration-parse_property_name-returns-in_err-grouped-clause-derivation known =
-    rule.computed-error {q = known.borrow-eat.new} (grind) (grind)
+    let group : links.Group 24 known.borrow-eat.new known.args.p.new (Err known.in_err-grouped.field-0) = grind in
+    links.checked-property-name (rule.computed-error (grind) group.0) group.1
 
 pub parser-declaration-parse_property_name-returns-clause-derivation :
     needs.parser-declaration-parse_property_name-returns-clause-derivation-goal
 parser-declaration-parse_property_name-returns-clause-derivation known =
-    rule.computed {q = known.borrow-eat.new} {x = known.borrow-grouped.new} (grind) (grind) (grind)
+    let group : links.Group 24 known.borrow-eat.new known.borrow-grouped.new (Ok tt) = grind in
+    links.checked-property-name (rule.computed (grind) group.0 (grind)) group.1
 
 pub parser-expression-parse_property-returns-in_err-parse_expr-clause-derivation :
     needs.parser-expression-parse_property-returns-in_err-parse_expr-clause-derivation-goal
@@ -469,24 +471,34 @@ parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation
 pub parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation :
     needs.parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation-goal
 parser-declaration-parse_field-returns-in_err-parse_annotation-clause-derivation known =
-    method.field-type-error {p = known.after-if-not-optional.p} (grind) (grind)
+    links.checked-field (method.field-type-error {p = known.after-if-not-optional.p} (grind) (grind)) tt
 
 pub parser-declaration-parse_field-returns-in_err-initializer-clause-derivation :
     needs.parser-declaration-parse_field-returns-in_err-initializer-clause-derivation-goal
 parser-declaration-parse_field-returns-in_err-initializer-clause-derivation known =
-    method.field-value-error {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
-        (grind) (grind) (grind)
+    links.checked-field (method.field-value-error {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
+        (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-parse_field-returns-in_err-field_end-clause-derivation :
     needs.parser-declaration-parse_field-returns-in_err-field_end-clause-derivation-goal
 parser-declaration-parse_field-returns-in_err-field_end-clause-derivation known =
-    method.field-result {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
+    links.checked-field (method.field-result {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
         {y = known.borrow-initializer.new} {z = known.borrow-field_end.new}
-        (grind) (grind) (grind) (grind) (grind)
+        (grind) (grind) (grind) (grind) (grind)) (grind)
 
 pub parser-declaration-parse_field-returns-clause-derivation :
     needs.parser-declaration-parse_field-returns-clause-derivation-goal
 parser-declaration-parse_field-returns-clause-derivation known =
-    method.field-result {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
+    links.checked-field (method.field-result {p = known.after-if-not-optional.p} {x = known.borrow-parse_annotation.new}
         {y = known.borrow-initializer.new} {z = known.borrow-field_end.new}
         (grind) (grind) (grind) (grind) (grind)
+) (grind)
+pub parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation :
+    needs.parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation-goal
+parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation known =
+    links.checked-initialize (grind, λ equals. (known.borrow-eat.new, grind, grind)) (λ equals. grind)
+
+pub parser-declaration-initializer-returns-clause-derivation :
+    needs.parser-declaration-initializer-returns-clause-derivation-goal
+parser-declaration-initializer-returns-clause-derivation known =
+    links.checked-initialize (grind, λ equals. (known.borrow-eat.new, grind, grind)) (λ equals. grind)

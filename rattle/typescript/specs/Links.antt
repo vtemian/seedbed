@@ -6,6 +6,8 @@ use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
 from Rattle.seedbed_typescript.specs.Signatures use context
+use Rattle.seedbed_typescript.specs.Signatures as sigs
+use Rattle.seedbed_typescript.specs.Classes as classes
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
@@ -19,6 +21,10 @@ pub data Goal : Type 0 where
     unary-expression : Parser → Parser → Step → Goal
     chain : Bool → Bool → Bool → Parser → Parser → Step → Goal
     decorated-class : Parser → Parser → Step → Goal
+    initialize : Parser → Parser → Step → Goal
+    property-name : Parser → Parser → Step → Goal
+    field : Mark → ℕ → ℕ → Bool → Parser → Parser → Step → Goal
+    class-member : Parser → Parser → Step → Goal
     method : Mark → ℕ → Bool → Bool → Bool → Bool → Parser → Parser → Step → Goal
     function : Mark → Bool → Bool → Bool → Bool → Parser → Parser → Step → Goal
     property : Parser → Parser → Step → Goal
@@ -39,6 +45,10 @@ Local (rejected-infix min a b e) = binary.Failure min a b e
 Local (unary-expression a b r) = unary.Derive a b r
 Local (chain ctor heritage deco a b r) = atoms.Chain ctor heritage deco a true b r
 Local (decorated-class a b r) = methods.Decorated a b r
+Local (initialize a b r) = sigs.Initializer a b r
+Local (property-name a b r) = sigs.PropertyName a b r
+Local (field m k start opt a b r) = methods.ClassField m k start opt a b r
+Local (class-member a b r) = classes.Member a b r
 Local (method m k async gen obj exported a b r) = methods.Method m k async gen obj exported a b r
 Local (function m expr async def exported a b r) = methods.Function m expr async def exported a b r
 Local (property a b r) = methods.Property a b r
@@ -179,6 +189,38 @@ abbrev pub GroupCalls : {k : ℕ} {a b : Parser} {r : Step} → expr.Group k a b
 GroupCalls {a} (expr.bad-sequence {b} {e} _) = one (seq true (record a { no_in = false }) b (Err e))
 GroupCalls {a} (expr.grouped {x} _ _) = one (seq true (record a { no_in = false }) x (Ok tt))
 
+abbrev pub InitCalls : {a b : Parser} {r : Step} → sigs.Initializer a b r → Calls
+InitCalls {a} {b} {r} d = guarded a.token.kind 64 (λ h. one (operand (d.1 h).0 b r))
+
+abbrev pub NameCalls : {a b : Parser} {r : Step} → sigs.PropertyName a b r → Calls
+NameCalls (sigs.literal _ _) = empty
+NameCalls (sigs.computed-error _ group) = GroupCalls group
+NameCalls (sigs.computed _ group _) = GroupCalls group
+
+abbrev pub FieldCalls : {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
+    methods.ClassField m k start opt a b r → Calls
+FieldCalls (methods.field-type-error _ _) = empty
+FieldCalls (methods.field-value-error {x} {b} {e} _ _ _) = one (initialize (methods.fieldContext x) b (Err e))
+FieldCalls (methods.field-result {x} {y} _ _ _ _ _) = one (initialize (methods.fieldContext x) y (Ok tt))
+
+abbrev pub MemberCalls : {a b : Parser} {r : Step} → classes.Member a b r → Calls
+MemberCalls (classes.invalid _ _) = empty
+MemberCalls (classes.semicolon _ _ _ _) = empty
+MemberCalls (classes.modifier-error _ _) = empty
+MemberCalls (classes.static-block {q} {x} {r} _ _ _ _ _) = one (block (context true false q) x r)
+MemberCalls (classes.missing _ _ _ _) = empty
+MemberCalls (classes.index _ _ _) = empty
+MemberCalls (classes.accessor-error {q} {b} {e} _ _ _) = one (property-name q b (Err e))
+MemberCalls {a} (classes.accessor {q} {x} {b} {k} {r} _ _ _ _) =
+    both (one (property-name q x (Ok tt))) (one (method (mark a) k false false false false x b r))
+MemberCalls {a} (classes.constructor {x} {b} {r} _ _ _ _) =
+    one (method (mark a) 177 false false false false x b r)
+MemberCalls (classes.name-error {q} {b} {e} _ _ _) = one (property-name q b (Err e))
+MemberCalls {a} (classes.method {async} {gen} {q} {x} {y} {b} {r} _ _ _ _) =
+    both (one (property-name q x (Ok tt))) (one (method (mark a) 175 async gen false false y b r))
+MemberCalls {a} (classes.field {opt} {q} {x} {y} {b} {r} _ _ _ _) =
+    both (one (property-name q x (Ok tt))) (one (field (mark a) q.token.kind q.token.start opt y b r))
+
 abbrev pub PrimaryCalls : Bool → {a b : Parser} {r : Step} → atoms.Primary a b r → Calls
 PrimaryCalls _ (atoms.literal _ _) = empty
 PrimaryCalls _ (atoms.super _ _ _) = empty
@@ -278,6 +320,10 @@ Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
 Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
 Needs (chain _ _ _ _ _ _) d g = Need (ChainCalls d) g
 Needs (decorated-class _ _ _) _ g = Need empty g
+Needs (initialize a b r) d g = Need (InitCalls {a = a} {b = b} {r = r} d) g
+Needs (property-name _ _ _) d g = Need (NameCalls d) g
+Needs (field _ _ _ _ _ _ _) d g = Need (FieldCalls d) g
+Needs (class-member _ _ _) d g = Need (MemberCalls d) g
 Needs (method _ _ _ _ _ _ _ _ _) d g = Need (MethodCalls d) g
 Needs (function _ _ _ _ _ _ _ _) d g = Need (FunctionCalls d) g
 Needs (property _ _ _) d g = Need (PropertyCalls d) g
@@ -307,6 +353,34 @@ supply (guarded _ _ f) d g h = supply (f h.0) (d h.0) g h.1
 pub assigned : {a b : Parser} {r : Step} → (d : assign.Derive assign.assignment a b r) →
     Satisfied (Assignment d) → Run (operand a b r)
 assigned d calls = node d (supply (Assignment d) calls)
+
+abbrev pub Initializer : Parser → Parser → Step → Type 0
+Initializer a b r = sigs.Initializer a b r × Run (initialize a b r)
+
+pub checked-initialize : {a b : Parser} {r : Step} →
+    (d : sigs.Initializer a b r) → Satisfied (InitCalls {a = a} {b = b} {r = r} d) → Initializer a b r
+checked-initialize {a} {b} {r} d calls = (d, node d (supply (InitCalls {a = a} {b = b} {r = r} d) calls))
+
+abbrev pub PropertyName : Parser → Parser → Step → Type 0
+PropertyName a b r = sigs.PropertyName a b r × Run (property-name a b r)
+
+pub checked-property-name : {a b : Parser} {r : Step} →
+    (d : sigs.PropertyName a b r) → Satisfied (NameCalls d) → PropertyName a b r
+checked-property-name d calls = (d, node d (supply (NameCalls d) calls))
+
+abbrev pub ClassField : Mark → ℕ → ℕ → Bool → Parser → Parser → Step → Type 0
+ClassField m k start opt a b r = methods.ClassField m k start opt a b r × Run (field m k start opt a b r)
+
+pub checked-field : {m : Mark} {k start : ℕ} {opt : Bool} {a b : Parser} {r : Step} →
+    (d : methods.ClassField m k start opt a b r) → Satisfied (FieldCalls d) → ClassField m k start opt a b r
+checked-field d calls = (d, node d (supply (FieldCalls d) calls))
+
+abbrev pub Member : Parser → Parser → Step → Type 0
+Member a b r = classes.Member a b r × Run (class-member a b r)
+
+pub checked-class-member : {a b : Parser} {r : Step} →
+    (d : classes.Member a b r) → Satisfied (MemberCalls d) → Member a b r
+checked-class-member d calls = (d, node d (supply (MemberCalls d) calls))
 
 abbrev pub Method : Mark → ℕ → Bool → Bool → Bool → Bool → Parser → Parser → Step → Type 0
 Method m k async gen obj exported a b r =
