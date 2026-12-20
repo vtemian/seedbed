@@ -294,6 +294,25 @@ function generatedFixtures(test) {
     }
     example('heritage-no-yield', 'function* f(){ class C extends yield {} }', 1)
     example('heritage-no-await', 'async function f(){ class C extends await {} }', 1)
+    const genericBases = [
+      'A<T>', 'A<T>\n', 'A<T>/*n*/', 'A<T>(x).B<U>', 'A<T>(x).B', 'A<T>\n[x]',
+      'A<T>?.[x]', 'A<T>?.(x)', 'A < <T>()=>U>', 'A<<T>()=>U>\n', 'A?.<T>(x)',
+      'A<>', 'A<T,>', 'A<B<C>>', '(A<T>).x',
+      'new A<T>', 'new A<T>\n', 'new A<T>,', 'A<T>, B<T>', 'A<T> implements B',
+      'A<T> extends B', 'A<T>\nimplements B', 'A<T>\n, B<U>', 'A<{}>', 'A<T>`x`'
+    ]
+    const badGenericBases = [
+      'A<T>.B', 'A<T>?.x', 'A<T>[x]', 'A<T>!', 'A<<T>()=>U>', 'A?.<T>', 'A?.<T>\n',
+      'A<,>', 'A<+>', 'A<T U>', 'A<T>;', 'A<T>\n!', 'A<T>\n!()', 'A<T> 1', 'A<T> new T', 'A<T>this',
+      'A<T> class {}', 'A<T>, B.', 'A<T>?.x()', 'A<T>.<U>', 'A<T>?.', 'A<T>.#x',
+      'A<T>\n.B', 'A<T>.B<U>', 'A<T><U>', 'A?.<T>.x', 'new A<T>.x', 'new A<T>?.x'
+    ]
+    for (const [i, head] of ['class C extends ', 'class C implements ', 'interface I extends '].entries()) {
+      const prefix = 'generic-base-' + i + '-'
+      genericBases.forEach((value, j) => example(prefix + 'base-' + j, head + value + ' {}', 0))
+      badGenericBases.forEach((value, j) => example(prefix + 'invalid-' + j, head + value + ' {}', 1))
+      example(prefix + 'no-body', head + 'A<T>', 1)
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

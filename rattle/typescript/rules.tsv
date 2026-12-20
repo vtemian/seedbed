@@ -36,7 +36,7 @@ parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	Other statem
 parse_binary	composition	derivation=Links.Binary,failure=Links.Failure	Types after as and satisfies and nested primary bodies
 parse_unary	composition	derivation=Links.Unary	Types in angle assertions and nested primary bodies
 parse_left	composition	derivation=Links.Chain	Rescans, function and class bodies and inherited optional chains
-parse_heritage	composition	derivation=Links.Chain	Caller selection of heritage mode and linked argument type and template bodies
+parse_heritage	composition	derivation=Links.Base	Linked argument type and template bodies and competing diagnostics on malformed types
 type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode
 parse_tail	composition	derivation=Links.Tail	Template bodies, child types and optional calls after instantiation
 parse_chain	composition	derivation=Links.Chain	Rescans, function and class bodies and inherited optional chains

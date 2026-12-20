@@ -440,3 +440,10 @@ satisfy (inr ordinary) g eq = rw eq ordinary.1
 pub select : {a b : Parser} {r : Step} →
     forms.Derive forms.statement a b r → Selected a b r → Run (statement a b r)
 select d next = node (d, λ room. branch (next room)) (λ g h. satisfy (next h.0) g h.1)
+
+abbrev pub BaseCalls : {a b : Parser} {r : Step} → atoms.Base a b r → Calls
+BaseCalls {a} {b} {r} (atoms.base-error _) = one (chain false false false a b r)
+BaseCalls {a} (atoms.base-chain {p} _ _) = one (chain false false false a p (Ok tt))
+
+abbrev pub Base : Parser → Parser → Step → Type 0
+Base a b r = (d : atoms.Base a b r) × Satisfied (BaseCalls d)

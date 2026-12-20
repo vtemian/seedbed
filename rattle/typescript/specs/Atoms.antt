@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ℕ, Bool, eqb, ◌↔◌, Result, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue, Skip, Take, Ident, Reject, Emit, mark, close, Frame, Root, enter
+from Rattle.seedbed_typescript.specs.Grammar use Step, Expect, issue, Skip, Take, Ident, Reject, Emit, mark, close, Frame, Root, enter, last
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Names as names
 from Rattle.seedbed_typescript.specs.Operators use precedence
@@ -276,3 +276,16 @@ Extend ctor heritage deco a before b =
 
 abbrev pub LeftSide : Bool → Parser → Parser → Step → Type 0
 LeftSide deco p x r = Chain false false deco p true x r × Body p x r × (r ≡ Ok tt → Builds Left p x)
+
+abbrev pub BaseEnd : Parser → Parser → Parser → Step → Type 0
+BaseEnd a p b r =
+    let existing = (last p).kind ≡ 234 in
+    let angle = p.token.kind ≡ 30 in
+    (existing → b ≡ p × r ≡ Ok tt) ×
+    (¬ existing → ¬ angle → b ≡ close (mark a) 234 p × r ≡ Ok tt) ×
+    (¬ existing → angle → (x : Parser) × Arguments p x r × Finish (mark a) 234 x b r)
+
+pub data Base (a : Parser) : Parser → Step → Type 0 where
+    base-error : {b : Parser} {e : Diagnostic} → Chain false false false a true b (Err e) → Base a b (Err e)
+    base-chain : {p b : Parser} {r : Step} →
+        Chain false false false a true p (Ok tt) → BaseEnd a p b r → Base a b r
