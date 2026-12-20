@@ -95,15 +95,13 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `9b0c3fb8`.
-
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 5,807 | 4,665 | 10,472/10,472 | 10,472/10,472 |
+| Fixtures and generated cases | 6,233 | 4,846 | 11,079/11,079 | 11,079/11,079 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 6,234 | 5,274 | 11,508/11,508 | 11,508/11,508 |
+| Total | 6,660 | 5,455 | 12,115/12,115 | 12,115/12,115 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -439,6 +437,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Tuples](proofs/Arguments.antt) | A base type starting with an opening bracket requires a tuple derivation. Every member before a comma carries a matching member proof and makes progress. The list ends with an optional last member and requires a closing bracket. A successful close appends node 190. Failures cover a child, stalled progress and a missing closing bracket |
 | [Tuple members](specs/Types.antt) | Only a type argument start can introduce a tuple member. The label test looks past an optional ellipsis for an identifier name and a colon, with an optional question mark before the colon. This permits a private name after ellipsis, while a leading private name fails before the label test. A labeled member consumes these tokens and a tuple value, then appends node 203. An unlabeled one returns the tuple value directly |
 | [Tuple values](specs/Types.antt) | A leading ellipsis wraps the whole child in a rest node. An ordinary value changes only the last node’s kind to 191 when the child root is a nullable type and the first token was neither `?` nor `??`. Every other ordinary result keeps the child state. Both branches require a type entry proof, including on failure |
 | [Required type names](specs/Modules.antt) | When a base type is required, remaining identifier names including reserved words and private names must have a reference derivation. Primitive keywords other than `void` do so only before a dot. The `asserts` alternative depends on a same-line name. Bare `function` without parentheses builds a single identifier reference. Missing types at EOF report 1110 at the preceding end. These rules apply after type selection, which has separate lookahead |
@@ -602,6 +601,7 @@ Allowing a shift token to start type arguments in a plain query broke
 the reference proof on both successful and failing argument lists.
 Retagging a nullable tuple element as rest instead of optional passed
 the root category check but failed the exact node update proof.
+Changing the tuple separator to a semicolon broke three list proofs.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -679,8 +679,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.873 | 17.370 | 0.611 | 17.758 | 38.347 | 293.607 |
-| 2 | 8.831 | 17.340 | 0.601 | 17.676 | 38.590 | 298.787 |
+| 1 | 8.756 | 17.388 | 0.599 | 17.651 | 38.833 | 294.304 |
+| 2 | 8.803 | 17.450 | 0.592 | 17.805 | 40.286 | 287.465 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

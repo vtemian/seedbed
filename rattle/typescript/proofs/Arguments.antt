@@ -165,3 +165,44 @@ pub parser-types-parse_tuple_member-returns-clause-derivation :
     needs.parser-types-parse_tuple_member-returns-clause-derivation-goal
 parser-types-parse_tuple_member-returns-clause-derivation known =
     rule.named {y = known.borrow-parse_tuple_type-2.new} known.prove (grind) (grind)
+
+pub parser-types-parse_tuple-loop-p-init :
+    needs.parser-types-parse_tuple-loop-p-init-goal
+parser-types-parse_tuple-loop-p-init known =
+    (grind, grind with_elements, rule.tuple-open (grind) (grind))
+
+pub parser-types-parse_tuple-loop-p-preserved :
+    needs.parser-types-parse_tuple-loop-p-preserved-goal
+parser-types-parse_tuple-loop-p-preserved known =
+    (grind, grind with_elements,
+        rule.tuple-more {x = known.borrow-parse_tuple_member.new} known.loop-p.invariant.2
+            (grind) (grind) (grind) (grind))
+
+pub parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-derivation :
+    needs.parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-derivation-goal
+parser-types-parse_tuple-returns-in_err-parse_tuple_member-clause-derivation known =
+    rule.tuple-error known.loop-p.invariant.2 (grind) (grind)
+
+pub parser-types-parse_tuple-returns-in_err-progress-clause-derivation :
+    needs.parser-types-parse_tuple-returns-in_err-progress-clause-derivation-goal
+parser-types-parse_tuple-returns-in_err-progress-clause-derivation known =
+    rule.tuple-stalled {x = known.borrow-parse_tuple_member.new} known.loop-p.invariant.2
+        (grind) (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_tuple-returns-in_err-expect-clause-derivation :
+    needs.parser-types-parse_tuple-returns-in_err-expect-clause-derivation-goal
+parser-types-parse_tuple-returns-in_err-expect-clause-derivation known =
+    elim known.after-loop-p.branch [
+      | inl done ↦ rule.tuple-final {x = known.after-loop-p.p} known.loop-p.invariant.2
+          (grind) (grind) (grind) (known.borrow-expect.new, grind, grind)
+      | inr empty ↦ rule.tuple-end known.loop-p.invariant.2 (grind) (known.borrow-expect.new, grind, grind)
+    ]
+
+pub parser-types-parse_tuple-returns-clause-derivation :
+    needs.parser-types-parse_tuple-returns-clause-derivation-goal
+parser-types-parse_tuple-returns-clause-derivation known =
+    elim known.after-loop-p.branch [
+      | inl done ↦ rule.tuple-final {x = known.after-loop-p.p} known.loop-p.invariant.2
+          (grind) (grind) (grind) (known.borrow-expect.new, grind, grind)
+      | inr empty ↦ rule.tuple-end known.loop-p.invariant.2 (grind) (known.borrow-expect.new, grind, grind)
+    ]

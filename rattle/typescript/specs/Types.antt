@@ -228,3 +228,26 @@ pub data TupleMember (a : Parser) : Parser → Step → Type 0 where
         Take 58 q y → Expect 59 y b (Err e) → TupleMember a b (Err e)
     named : {x y b : Parser} {r : Step} → TupleHeading a x → TupleValue x y r →
         b ≡ elim r [ | Ok _ ↦ close (mark a) 203 y | Err _ ↦ y ] → TupleMember a b r
+
+abbrev pub TupleEnd : Parser → Type 0
+TupleEnd p = (p.token.kind ≡ 24) ⊎ (p.token.kind ≡ 1)
+
+pub data TuplePrefix (a : Parser) : Parser → Type 0 where
+    tuple-open : {p : Parser} → a.token.kind ≡ 23 → Skip a p → TuplePrefix a p
+    tuple-more : {p x b : Parser} → TuplePrefix a p → ¬ (TupleEnd p) → TupleMember p x (Ok tt) →
+        Separator x b → p.token.start < b.token.start → TuplePrefix a b
+
+abbrev pub TupleClose : Mark → Parser → Parser → Step → Type 0
+TupleClose m p b r = (q : Parser) × Expect 24 p q r ×
+    b ≡ elim r [ | Ok _ ↦ close m 190 q | Err _ ↦ q ]
+
+pub data Tuple (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    tuple-error : {p b : Parser} {e : Diagnostic} → TuplePrefix a p → ¬ (TupleEnd p) →
+        TupleMember p b (Err e) → Tuple m a b (Err e)
+    tuple-stalled : {p x b : Parser} {e : Diagnostic} → TuplePrefix a p → ¬ (TupleEnd p) →
+        TupleMember p x (Ok tt) → Separator x b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
+        Tuple m a b (Err e)
+    tuple-end : {p b : Parser} {r : Step} → TuplePrefix a p → TupleEnd p →
+        TupleClose m p b r → Tuple m a b r
+    tuple-final : {p x b : Parser} {r : Step} → TuplePrefix a p → ¬ (TupleEnd p) → TupleMember p x (Ok tt) →
+        ¬ (x.token.kind ≡ 28) → TupleClose m x b r → Tuple m a b r

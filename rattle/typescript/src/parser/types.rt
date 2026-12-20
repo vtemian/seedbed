@@ -520,6 +520,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures start { ty.Asserts mark p.old p.new result }
     ensures derivation { modules.NamedBase links.Options mark p.old p.new result }
     ensures grammar { links.ObjectType mark p.old p.new result }
+    ensures nested { p.old.token.kind ≡ 23 → ty.Tuple mark p.old p.new result }
     ensures form {
         mark ≡ grammar.mark p.old → result ≡ Ok tt → expr.Builds ty.Base p.old p.new ×
           ty.Lead p.old.token.kind (forms.last p.new).kind
@@ -563,7 +564,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
             p.expect(CLOSE_PAREN)?;
             p.finish(mark, PARENTHESIZED_TYPE);
         }
-        OPEN_BRACKET => parse_tuple(p, mark)?,
+        OPEN_BRACKET => return parse_tuple(p, mark),
         OPEN_BRACE => {
             if mapped(p) {
                 return parse_mapped(p, mark);
@@ -810,6 +811,8 @@ fn parse_template_type(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn parse_tuple(p: &mut Parser, mark: Mark) -> Step
+    requires { p.old.token.kind ≡ 23 }
+    ensures derivation { ty.Tuple mark p.old p.new result }
     ensures form { result ≡ Ok tt → forms.Root mark 190 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

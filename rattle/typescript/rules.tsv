@@ -83,7 +83,7 @@ alias_type	composition	derivation=Types.AliasType	Ordinary type body and enclosi
 parse_type	composition	derivation=Types.Entry	Type expression body beyond dispatch
 type_expression	dispatch	start=Types.Dispatch	Signature, union, intersection and conditional bodies
 parse_operand	pending	-	Type operators, infer, array and indexed access chains
-parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase	Literal, tuple, template and JSDoc branches, parenthesized types and this predicates
+parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Types.Tuple	Literal, template and JSDoc branches, parenthesized types and this predicates
 parse_jsdoc_function	pending	-	JSDoc-style function signatures
 entity_head	terminal	transition=Modules.EntityHead	Caller selection of contextual name mode and missing-name diagnostic
 entity_right	terminal	transition=Modules.EntityRight	Significant scan and same-line lookahead
@@ -91,9 +91,9 @@ entity_name	composition	derivation=Modules.Entity	Caller selection of entity mod
 parse_reference	composition	derivation=Modules.Reference	Recursive type child semantics and dispatch to the reference fallback
 parse_attributes	composition	derivation=Links.Options	Type qualifier selection and nested attribute expression semantics
 parse_template_type	pending	-	Template literal types and nested type spans
-parse_tuple	pending	-	Tuple list and separator rules
-parse_tuple_member	composition	derivation=Types.TupleMember	Child type semantics, lookahead determinism and surrounding list
-parse_tuple_type	composition	derivation=Types.TupleValue	Child types, including how nullable roots arise, and caller label lookahead
+parse_tuple	composition	derivation=Types.Tuple	Lookahead determinism and recursive types within members
+parse_tuple_member	composition	derivation=Types.TupleMember	Child type semantics and lookahead determinism
+parse_tuple_type	composition	derivation=Types.TupleValue	Child types, including how nullable roots arise
 mapped_modifier	terminal	transition=Types.MappedModifier	Caller chooses readonly or question mark
 mapped_parameter	composition	derivation=Types.MappedParameter	Constraint type body and enclosing mapped context
 parse_mapped	composition	derivation=Links.Mapped	Constraint, remapping and value type bodies, nested member annotations
