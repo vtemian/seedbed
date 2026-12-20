@@ -17,25 +17,6 @@ theorem match_byte_spec (src : Slice U8) (pos : Usize) (byte : U8) :
   split <;> simp
 
 @[step]
-theorem decimal_integer_spec (src : Slice U8) (pos : Usize) (first : source.ByteStep) :
-    decimal_integer src pos first ⦃ r =>
-      specLex specLexeme r = Initial.decimalInteger (specSource src) pos.val (specByteStep first) ⦄ := by
-  unfold decimal_integer Initial.decimalInteger
-  step as ⟨stop, hs⟩
-  simp only [run.runP] at hs
-  simp [specByteStep, ← hs, u8_eq_iff]
-  split
-  case' isTrue hz =>
-    split
-    next hlt => simp [hz, hlt, specLex, specLexError]
-    rename_i hle
-    rw [ite_eq_right (fun h => hle h.2)]
-  case' isFalse hn => rw [ite_eq_right (fun h => hn h.1)]
-  all_goals
-    step as ⟨dot, hd⟩
-    cases dot <;> simp [← hd, specLex, specLexError, specLexeme, specTokenKind]
-
-@[step]
 theorem simple_regex_spec (src : Slice U8) (pos body : Usize) :
     simple_regex src pos body ⦃ r =>
       specLex specLexeme r = Initial.simpleRegex (specSource src) pos.val body.val ⦄ := by

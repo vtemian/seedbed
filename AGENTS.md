@@ -166,9 +166,9 @@ for the exact scope, stack measurements and cost of speculative parsing.
 
 The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
 and all four lexical goals. This covers leading trivia, Unicode names and escapes,
-all 84 words, private names, decimal integers, simple regular expressions and the
-punctuation of the initial grammar.
-An integer followed immediately by a dot is still unsupported.
+all 84 words, private names, numeric literals, BigInts, simple regular expressions
+and the punctuation of the initial grammar. The parser accepts `NumericLiteral` tokens
+under its original `primary_expression.integer` ID. A `BigIntLiteral` is a distinct token.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.
@@ -315,10 +315,16 @@ the same byte can reach farther. `numericLiteral_error` and the component theore
 identify the first failing part. `digits_error` characterizes each separator error
 by the valid digits before it and the bytes at the first malformed separator.
 
+`scan_numeric_literal_spec` and `scan_bigint_spec` prove agreement on every input and
+byte offset. All four scanner goals use the same numeric rule. In `1..x` the first dot
+belongs to the number and the second starts property access. A dot followed by a
+decimal digit starts a fraction. Tree projection reads the original span to recover
+the radix, separator and exponent flags, preserving the spelling even if the compiler
+rounds the value.
+
 `make ts-numbers` compares Lean's `numericLiteral` and `bigint`, Rust's `scan_numeric_literal`
-and `scan_bigint`, and a fresh compiler scan at the requested byte. These readers are
-independent of the main scanner's initial integer rule. The comparison checks the end,
-radix, separators, fraction, exponent sign, BigInt suffix and first error.
+and `scan_bigint`, and a fresh compiler scan at the requested byte. The comparison checks
+the end, radix, separators, fraction, exponent sign, BigInt suffix and first error.
 A leading sign belongs to the parser. After a minus the
 compiler can move TS1121 back one UTF-16 unit, even into trivia. The fresh scan starts
 at the zero. A leading zero followed by octal digits gives TS1121. A run containing

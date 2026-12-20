@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { numericDiagnostics } from './number.mjs'
 import { ts } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
@@ -24,9 +25,9 @@ const trivia = {
   [k.ShebangTrivia]: 'hashbang',
 }
 const errors = {
-  1010: 'unterminatedComment', 1121: 'leadingZero', 1126: 'unexpectedEndOfText',
-  1127: 'unexpectedByte', 1161: 'unterminatedRegex', 1185: 'conflictMarker',
-  1199: 'unterminatedUnicodeEscape', 1489: 'leadingZero', 18026: 'misplacedHashbang',
+  ...numericDiagnostics,
+  1010: 'unterminatedComment', 1127: 'unexpectedByte', 1161: 'unterminatedRegex',
+  1185: 'conflictMarker', 18026: 'misplacedHashbang',
 }
 
 function scanner(file, skipTrivia) {
@@ -86,7 +87,6 @@ export function scannerOracle(file, view) {
     else assert.equal(goal, 'typeDelimiter', `Unknown lexical goal ${goal}`)
     if (error) return error
     assert.ok(tokens[kind], `Unsupported scanner token ${kind}`)
-    if (kind === k.NumericLiteral) assert.match(s.getTokenText(), /^[0-9]+$/)
     const start = s.getTokenStart()
     const line = Number(s.hasPrecedingLineBreak())
     const row = [tokens[kind], offset(start), offset(s.getTokenEnd()), line,

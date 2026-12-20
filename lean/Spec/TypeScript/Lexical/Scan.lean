@@ -1,6 +1,7 @@
 import Spec.TypeScript.Lexical.Ascii
 import Spec.TypeScript.Lexical.Leading
 import Spec.TypeScript.Lexical.NameToken
+import Spec.TypeScript.Lexical.NumericLiteral
 
 namespace Spec.TypeScript.Initial
 
@@ -19,18 +20,19 @@ def punctuation : Nat → Option TokenKind
   | 44 => some .comma
   | 58 => some .colon
   | 59 => some .semicolon
-  | 46 => some .dot
   | 61 => some .equal
   | 47 => some .slash
   | _ => none
 
 abbrev Lexeme := Except Diagnostic (TokenKind × Nat)
 
-def decimalInteger (src : Source) (pos : Nat) (first : ByteStep) : Lexeme :=
-  let stop := runEnd (fun b _ => digit b) src first.next
-  if first.value = 48 ∧ first.next < stop then .error ⟨.leadingZero, pos⟩
-  else if (matchBytes src stop [46]).isSome then .error ⟨.unexpectedByte, stop⟩
-  else .ok (.numericLiteral, stop)
+def numberLead (byte : Nat) : Bool := digit byte || byte == 46
+
+def numberOrDot (src : Source) (pos next : Nat) : Lexeme :=
+  match numericLiteral src pos with
+  | .error d => .error d
+  | .ok none => .ok (.dot, next)
+  | .ok (some n) => .ok (if n.bigint then .bigIntLiteral else .numericLiteral, n.stop)
 
 def simpleRegex (src : Source) (pos body : Nat) : Lexeme :=
   let stop := runEnd (fun b bs => b != 47 && b != 92 && b != 91 && beforeLine b bs) src body
@@ -59,7 +61,7 @@ def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : FlaggedLexem
   | none => .ok (.eof, pos, .plain)
   | some first =>
     if nameLead first.value then nameLexeme src pos first (goal == .jsxTag)
-    else (if digit first.value then decimalInteger src pos first else symbol src pos first goal mode).map
+    else (if numberLead first.value then numberOrDot src pos first.next else symbol src pos first goal mode).map
       fun (kind, stop) => (kind, stop, .plain)
 
 def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : ScanResult :=
@@ -87,15 +89,20 @@ example : scan (ascii "=>") 0 .normal .ts =
 example : scan (ascii "if2") 0 .normal .ts =
     .ok ⟨.identifier, ⟨0, 3⟩, [], .normal, .plain⟩ := by with_unfolding_all rfl
 example : scan (ascii "/*a*/12") 0 .normal .ts =
-    .ok ⟨.numericLiteral, ⟨5, 7⟩, [⟨.blockComment false, ⟨0, 5⟩⟩], .normal, .plain⟩ := by with_unfolding_all rfl
+    .ok ⟨.numericLiteral, ⟨5, 7⟩, [⟨.blockComment false, ⟨0, 5⟩⟩], .normal, .plain⟩ := by decide +kernel
 example : scan (ascii "//x\n") 0 .normal .ts =
     .ok ⟨.eof, ⟨4, 4⟩, [⟨.lineComment, ⟨0, 3⟩⟩, ⟨.lineTerminator, ⟨3, 4⟩⟩], .normal, .plain⟩ := by with_unfolding_all rfl
 example : scan [] 1 .normal .ts = .error ⟨.invalidPosition, 1⟩ := by with_unfolding_all rfl
 
-example : scan (ascii " 00") 0 .normal .ts = .error ⟨.leadingZero, 1⟩ := by decide +kernel
+example : scan (ascii " 00") 0 .normal .ts = .error ⟨.legacyOctal, 1⟩ := by decide +kernel
 example : scan (ascii "x=08") 2 .normal .tsx = .error ⟨.leadingZero, 2⟩ := by decide +kernel
-example : scan (ascii "1.f()") 0 .normal .ts = .error ⟨.unexpectedByte, 1⟩ := by decide +kernel
-example : scan (ascii "10.5") 0 .normal .tsx = .error ⟨.unexpectedByte, 2⟩ := by decide +kernel
+example : scan (ascii "1.f()") 0 .normal .ts = .error ⟨.identifierAfterNumber, 2⟩ := by decide +kernel
+example : scan (ascii "10.5") 0 .normal .tsx =
+    .ok ⟨.numericLiteral, ⟨0, 4⟩, [], .normal, .plain⟩ := by decide +kernel
+example : scan (ascii "1..f()") 2 .normal .ts =
+    .ok ⟨.dot, ⟨2, 3⟩, [], .normal, .plain⟩ := by decide +kernel
+example : scan (ascii "0xAB_CDn") 0 .jsxTag .tsx =
+    .ok ⟨.bigIntLiteral, ⟨0, 8⟩, [], .jsxTag, .plain⟩ := by decide +kernel
 example : scan (ascii "0 .f()") 0 .normal .ts =
     .ok ⟨.numericLiteral, ⟨0, 1⟩, [], .normal, .plain⟩ := by decide +kernel
 

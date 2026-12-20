@@ -100,7 +100,6 @@ fn punctuation(byte: u8) -> Option<TokenKind> {
         b',' => TokenKind::Comma,
         b':' => TokenKind::Colon,
         b';' => TokenKind::Semicolon,
-        b'.' => TokenKind::Dot,
         _ => return None,
     })
 }
@@ -114,15 +113,23 @@ fn match_byte(bytes: &[u8], pos: usize, byte: u8) -> Option<usize> {
 
 type Lexeme = Result<(TokenKind, usize), LexError>;
 
-fn decimal_integer(bytes: &[u8], pos: usize, first: &ByteStep) -> Lexeme {
-    let stop = scan_run(bytes, first.next, Run::Digits);
-    if first.value == b'0' && first.next < stop {
-        return Err(LexError::LeadingZero { offset: pos });
+fn number_lead(byte: u8) -> bool {
+    digit(byte) || byte == b'.'
+}
+
+fn number_or_dot(bytes: &[u8], pos: usize, next: usize) -> Lexeme {
+    match number::scan_numeric_literal(bytes, pos) {
+        Err(error) => Err(error),
+        Ok(None) => Ok((TokenKind::Dot, next)),
+        Ok(Some(n)) => {
+            let kind = if n.bigint {
+                TokenKind::BigIntLiteral
+            } else {
+                TokenKind::NumericLiteral
+            };
+            Ok((kind, n.stop))
+        }
     }
-    if match_byte(bytes, stop, b'.').is_some() {
-        return Err(LexError::UnexpectedByte { offset: stop });
-    }
-    Ok((TokenKind::NumericLiteral, stop))
 }
 
 fn simple_regex(bytes: &[u8], pos: usize, body: usize) -> Lexeme {
@@ -189,8 +196,8 @@ fn lexeme(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> FlaggedLexeme {
     if name_lead(first.value) {
         return name_lexeme(bytes, pos, &first, matches!(goal, Goal::JsxTag));
     }
-    let (kind, stop) = if digit(first.value) {
-        decimal_integer(bytes, pos, &first)
+    let (kind, stop) = if number_lead(first.value) {
+        number_or_dot(bytes, pos, first.next)
     } else {
         symbol(bytes, pos, &first, goal, mode)
     }?;
@@ -296,7 +303,23 @@ mod tests {
         for word in [&b"const$"[..], b"if2", b"number_"] {
             check(word, 0, Normal, Ts, (TokenKind::Identifier, word.len()));
         }
+    }
+
+    #[test]
+    fn numbers_distinguish_a_fraction_from_a_property_dot() {
         check(b"109;", 0, Normal, Ts, (TokenKind::NumericLiteral, 3));
+        check(b"x=.5", 2, Normal, Tsx, (TokenKind::NumericLiteral, 4));
+        check(b"1..f()", 0, Normal, Ts, (TokenKind::NumericLiteral, 2));
+        check(b"1..f()", 2, Normal, Ts, (TokenKind::Dot, 3));
+        check(b"1.e+2", 0, Regex, Ts, (TokenKind::NumericLiteral, 5));
+        check(
+            b"1_0n;",
+            0,
+            TypeDelimiter,
+            Ts,
+            (TokenKind::BigIntLiteral, 4),
+        );
+        check(b"0xAB_CDn", 0, JsxTag, Tsx, (TokenKind::BigIntLiteral, 8));
     }
 
     #[test]
@@ -360,7 +383,19 @@ mod tests {
         ));
         assert!(matches!(
             scan(b"1.f()", 0, Normal, Ts),
-            Err(LexError::UnexpectedByte { offset: 1 })
+            Err(LexError::IdentifierAfterNumber { offset: 2 })
+        ));
+        assert!(matches!(
+            scan(b" 00", 0, Normal, Ts),
+            Err(LexError::LegacyOctal { offset: 1 })
+        ));
+        assert!(matches!(
+            scan(b"x= .5e+", 2, Normal, Tsx),
+            Err(LexError::DigitExpected { offset: 7 })
+        ));
+        assert!(matches!(
+            scan(b" 1.0n", 0, Normal, Ts),
+            Err(LexError::BigintFraction { offset: 1 })
         ));
     }
 }

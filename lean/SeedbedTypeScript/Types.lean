@@ -415,39 +415,14 @@ structure scanner.utf8.ScalarStep where
   next : Std.Usize
 
 /-- [seedbed_typescript::scanner::run::Run]
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-12:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-11:1 -/
 @[discriminant isize]
 inductive scanner.run.Run where
 | LineText : scanner.run.Run
 | BeforeBreak : scanner.run.Run
 | BeforeClose : scanner.run.Run
-| Digits : scanner.run.Run
 | Name : Bool → scanner.run.Run
 | RegexBody : scanner.run.Run
-
-/-- [seedbed_typescript::scanner::name::NameInfo]
-    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 8:0-12:1
-    Visibility: public -/
-structure scanner.name.NameInfo where
-  key : Std.U64
-  fixed : Bool
-  braced : Bool
-
-/-- [seedbed_typescript::scanner::name::IdentifierName]
-    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 14:0-17:1
-    Visibility: public -/
-structure scanner.name.IdentifierName where
-  span : text.Span
-  info : scanner.name.NameInfo
-
-/-- [seedbed_typescript::scanner::keyword::WordClass]
-    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 7:0-11:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.keyword.WordClass where
-| Reserved : scanner.keyword.WordClass
-| FutureReserved : scanner.keyword.WordClass
-| Contextual : scanner.keyword.WordClass
 
 /-- [seedbed_typescript::scanner::identifier::Place]
     Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 50:0-53:1 -/
@@ -485,6 +460,90 @@ structure scanner.escape.UnicodeEscape where
   value : Std.U32
   next : Std.Usize
   form : scanner.escape.EscapeForm
+
+/-- [seedbed_typescript::scanner::name::NameInfo]
+    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 8:0-12:1
+    Visibility: public -/
+structure scanner.name.NameInfo where
+  key : Std.U64
+  fixed : Bool
+  braced : Bool
+
+/-- [seedbed_typescript::scanner::name::IdentifierName]
+    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 14:0-17:1
+    Visibility: public -/
+structure scanner.name.IdentifierName where
+  span : text.Span
+  info : scanner.name.NameInfo
+
+/-- [seedbed_typescript::scanner::digits::Radix]
+    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 6:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.digits.Radix where
+| Binary : scanner.digits.Radix
+| Octal : scanner.digits.Radix
+| Decimal : scanner.digits.Radix
+| Hex : scanner.digits.Radix
+
+/-- [seedbed_typescript::scanner::decimal::ExponentSign]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 41:0-45:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.decimal.ExponentSign where
+| Unsigned : scanner.decimal.ExponentSign
+| Plus : scanner.decimal.ExponentSign
+| Minus : scanner.decimal.ExponentSign
+
+/-- [seedbed_typescript::scanner::number::NumericLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 71:0-78:1
+    Visibility: public -/
+structure scanner.number.NumericLiteral where
+  stop : Std.Usize
+  radix : scanner.digits.Radix
+  separated : Bool
+  fraction : Bool
+  exponent : Option scanner.decimal.ExponentSign
+  bigint : Bool
+
+/-- [seedbed_typescript::scanner::decimal::DecimalBody]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 114:0-119:1 -/
+structure scanner.decimal.DecimalBody where
+  stop : Std.Usize
+  separated : Bool
+  fraction : Bool
+  exponent : Option scanner.decimal.ExponentSign
+
+/-- [seedbed_typescript::scanner::digits::DigitRun]
+    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 28:0-31:1
+    Visibility: public -/
+structure scanner.digits.DigitRun where
+  stop : Std.Usize
+  separated : Bool
+
+/-- [seedbed_typescript::scanner::decimal::Exponent]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 47:0-51:1
+    Visibility: public -/
+structure scanner.decimal.Exponent where
+  stop : Std.Usize
+  separated : Bool
+  sign : scanner.decimal.ExponentSign
+
+/-- [seedbed_typescript::scanner::decimal::LegacyInteger]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 82:0-85:1
+    Visibility: public -/
+structure scanner.decimal.LegacyInteger where
+  stop : Std.Usize
+  octal : Bool
+
+/-- [seedbed_typescript::scanner::keyword::WordClass]
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 7:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.keyword.WordClass where
+| Reserved : scanner.keyword.WordClass
+| FutureReserved : scanner.keyword.WordClass
+| Contextual : scanner.keyword.WordClass
 
 /-- [seedbed_typescript::parser::Terminal]
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:0-27:1
@@ -531,55 +590,6 @@ inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
 
-/-- [seedbed_typescript::scanner::digits::DigitRun]
-    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 28:0-31:1
-    Visibility: public -/
-structure scanner.digits.DigitRun where
-  stop : Std.Usize
-  separated : Bool
-
-/-- [seedbed_typescript::scanner::digits::Radix]
-    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 6:0-11:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.digits.Radix where
-| Binary : scanner.digits.Radix
-| Octal : scanner.digits.Radix
-| Decimal : scanner.digits.Radix
-| Hex : scanner.digits.Radix
-
-/-- [seedbed_typescript::scanner::decimal::ExponentSign]
-    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 41:0-45:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.decimal.ExponentSign where
-| Unsigned : scanner.decimal.ExponentSign
-| Plus : scanner.decimal.ExponentSign
-| Minus : scanner.decimal.ExponentSign
-
-/-- [seedbed_typescript::scanner::decimal::Exponent]
-    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 47:0-51:1
-    Visibility: public -/
-structure scanner.decimal.Exponent where
-  stop : Std.Usize
-  separated : Bool
-  sign : scanner.decimal.ExponentSign
-
-/-- [seedbed_typescript::scanner::decimal::LegacyInteger]
-    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 82:0-85:1
-    Visibility: public -/
-structure scanner.decimal.LegacyInteger where
-  stop : Std.Usize
-  octal : Bool
-
-/-- [seedbed_typescript::scanner::decimal::DecimalBody]
-    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 114:0-119:1 -/
-structure scanner.decimal.DecimalBody where
-  stop : Std.Usize
-  separated : Bool
-  fraction : Bool
-  exponent : Option scanner.decimal.ExponentSign
-
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1
     Visibility: public -/
@@ -587,16 +597,5 @@ structure scanner.keyword.WordHit where
   identifier : scanner.name.IdentifierName
   kind : token.TokenKind
   category : scanner.keyword.WordClass
-
-/-- [seedbed_typescript::scanner::number::NumericLiteral]
-    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 71:0-78:1
-    Visibility: public -/
-structure scanner.number.NumericLiteral where
-  stop : Std.Usize
-  radix : scanner.digits.Radix
-  separated : Bool
-  fraction : Bool
-  exponent : Option scanner.decimal.ExponentSign
-  bigint : Bool
 
 end seedbed_typescript

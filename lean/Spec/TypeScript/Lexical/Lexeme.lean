@@ -1,3 +1,4 @@
+import Spec.TypeScript.Lexical.NumericStart
 import Spec.TypeScript.Lexical.Scan
 
 namespace Spec.TypeScript.Initial
@@ -7,23 +8,37 @@ theorem punctuation_ne_eof {b : Nat} {kind : TokenKind}
   unfold punctuation at h
   split at h <;> cases h <;> decide
 
-theorem decimalInteger_valid {src : Source} {pos stop : Nat} {first : ByteStep} {kind : TokenKind}
-    (hb : first.next ≤ src.length) (h : decimalInteger src pos first = .ok (kind, stop)) :
-    kind = .numericLiteral ∧ first.next ≤ stop ∧ stop ≤ src.length ∧
-      (first.value = 48 → stop = first.next) ∧ matchBytes src stop [46] = none := by
-  unfold decimalInteger at h
-  dsimp only at h
+theorem numberOrDot_dot_iff {src : Source} {pos : Nat} {first : ByteStep}
+    (hb : readByte src pos = some first) (hl : numberLead first.value = true) :
+    numberOrDot src pos first.next = .ok (.dot, first.next) ↔
+      first.value = 46 ∧ src[first.next]?.any Radix.decimal.accepts = false := by
+  have hm : numberOrDot src pos first.next = .ok (.dot, first.next) ↔
+      numericLiteral src pos = .ok none := by
+    unfold numberOrDot
+    split
+    · simp_all
+    · simp_all
+    · split <;> simp_all
+  rw [hm, numericLiteral_none_iff]
+  obtain ⟨b, he, rfl⟩ := Option.map_eq_some_iff.mp hb
+  by_cases hd : b = 46
+  · have hn : Radix.decimal.accepts 46 = false := rfl
+    simp [he, hd, hn]
+  · have hv : 48 ≤ b ∧ b ≤ 57 := by simpa [numberLead, digit, hd] using hl
+    have hn : b - 48 < 10 := Nat.lt_of_le_of_lt (Nat.sub_le_sub_right hv.2 48) (by decide)
+    simp [he, hd, Radix.accepts, Radix.base, hexDigit, hv, hn]
+
+theorem numberOrDot_valid {src : Source} {pos next stop : Nat} {kind : TokenKind}
+    (hp : pos < next) (hb : next ≤ src.length)
+    (h : numberOrDot src pos next = .ok (kind, stop)) :
+    kind ≠ .eof ∧ pos < stop ∧ stop ≤ src.length := by
+  unfold numberOrDot at h
   split at h
   · contradiction
-  next hz =>
-    split at h
-    · contradiction
-    next hd =>
-      cases h
-      obtain ⟨hl, hh⟩ := runEnd_bounds (keep := fun b _ => digit b) hb
-      exact ⟨rfl, hl, hh, fun he =>
-        Nat.le_antisymm (Nat.le_of_not_gt (fun lt => hz ⟨he, lt⟩)) hl,
-        Option.not_isSome_iff_eq_none.mp hd⟩
+  · cases h; exact ⟨by decide, hp, hb⟩
+  next n hn =>
+    cases h
+    exact ⟨by split <;> decide, numericLiteral_progress hn⟩
 
 theorem simpleRegex_valid {src : Source} {pos body stop : Nat} {kind : TokenKind}
     (hp : pos < body) (hb : body ≤ src.length)
@@ -96,8 +111,7 @@ theorem lexeme_valid {src : Source} {start stop : Nat} {goal : Goal} {kind : Tok
         obtain ⟨_, _⟩ := pair
         cases h
         split at he
-        · obtain ⟨rfl, hl, hh, _⟩ := decimalInteger_valid hb he
-          exact ⟨by decide, Nat.lt_of_lt_of_le hp hl, hh⟩
+        · exact numberOrDot_valid hp hb he
         exact symbol_valid hp hb he
     rw [ite_eq_right hvalid.1]
     exact ⟨Nat.le_of_lt hvalid.2.1, hvalid.2.2, hvalid.2.1⟩

@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Lexical.Leading
 import Proofs.TypeScript.Lexical.Symbol
 import Proofs.TypeScript.Lexical.NameToken
+import Proofs.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Trace
 open Aeneas Aeneas.Std Result
 
@@ -21,6 +22,25 @@ theorem name_lead_spec (byte : U8) :
   · simp
 
 @[step]
+theorem number_lead_spec (byte : U8) :
+    number_lead byte ⦃ r => r = Initial.numberLead byte.val ⦄ := by
+  unfold number_lead Initial.numberLead
+  step as ⟨d, hd⟩
+  cases d <;> simp [← hd, u8_eq_iff]
+  exact Bool.eq_iff_iff.mpr (by simp)
+
+@[step]
+theorem number_or_dot_spec (src : Slice U8) (pos next : Usize) :
+    number_or_dot src pos next ⦃ r =>
+      specLex specLexeme r = Initial.numberOrDot (specSource src) pos.val next.val ⦄ := by
+  unfold number_or_dot Initial.numberOrDot
+  step as ⟨hit, hh⟩
+  rw [← hh]
+  rcases hit with (_ | n) | err <;>
+    simp [specLex, specLexeme, specTokenKind, number.specNumber]
+  split <;> simp_all
+
+@[step]
 theorem lexeme_spec (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode) :
     lexeme src pos goal mode ⦃ r =>
       specLex specFlagged r = Initial.lexeme (specSource src) pos.val (specGoal goal) (specMode mode) ⦄ := by
@@ -39,8 +59,7 @@ theorem lexeme_spec (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : t
       split
       all_goals
         step as ⟨pair, hp⟩
-        simp only [specByteStep] at hp
-        rw [← hp]
+        erw [← hp]
         rcases pair with ⟨⟨kind, stop⟩⟩ | e <;> simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
           specLex, specFlagged, specLexeme, specFlags, TokenFlags.plain, Except.map]

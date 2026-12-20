@@ -6,7 +6,6 @@ pub(super) enum Run {
     LineText,
     BeforeBreak,
     BeforeClose,
-    Digits,
     Name(bool),
     RegexBody,
 }
@@ -53,7 +52,6 @@ fn keep(bytes: &[u8], pos: usize, byte: u8, run: Run) -> bool {
                 && scan_line_terminator_sequence(bytes, pos).is_none()
         }
         Run::BeforeClose => match_pair(bytes, pos, b'*', b'/').is_none(),
-        Run::Digits => digit(byte),
         Run::Name(jsx) => name_part(byte) || (jsx && byte == b'-'),
         Run::RegexBody => {
             !matches!(byte, b'/' | b'\\' | b'[')

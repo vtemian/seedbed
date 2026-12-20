@@ -60,7 +60,6 @@ def runP : Run → Continue
   | .LineText => beforeLine
   | .BeforeBreak => fun b bs => beforeClose b bs && beforeLine b bs
   | .BeforeClose => beforeClose
-  | .Digits => fun b _ => Initial.digit b
   | .Name jsx => fun b _ => Initial.namePart b || (jsx && b == 45)
   | .RegexBody => fun b bs => b != 47 && b != 92 && b != 91 && beforeLine b bs
 
@@ -90,7 +89,6 @@ theorem keep_spec (src : Slice U8) (pos : Usize) (s : source.ByteStep) (run : Ru
     · simp_all
   · step as ⟨x, hx⟩
     simp [← hx]
-  · exact digit_spec s.value
   · step as ⟨b, hb⟩
     rw [← hb]
     split_ifs <;> simp_all [u8_eq_iff]
