@@ -22,10 +22,10 @@ from std.List use List, ◌∷◌, filter_map-cons-some, filter_map-cons-none
 from std.Logic use ◌↔◌
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
-abbrev Tokens : Type 0
+abbrev pub Tokens : Type 0
 Tokens = LeanList model.Token
 
-abbrev view : Tokens → List rt.token-Token
+abbrev pub view : Tokens → List rt.token-Token
 view = project.many project.token-Token
 
 abbrev filter : Tokens → Tokens
@@ -53,10 +53,10 @@ commutes : (xs : Tokens) → Commutes xs
 commutes List-nil-con = start
 commutes (List-cons-con t xs) = cons t.kind t.range xs (commutes xs)
 
-abbrev values : Vec model.Token → Tokens
+abbrev pub values : Vec model.Token → Tokens
 values = Vec-val ⦃cα = model.Token-coded⦄
 
-abbrev source : Slice model.Token → Tokens
+abbrev pub source : Slice model.Token → Tokens
 source = Slice-val ⦃cα = model.Token-coded⦄
 
 abbrev pub Filtered : List rt.token-Token → List rt.token-Token → Type 0

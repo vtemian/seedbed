@@ -40,13 +40,13 @@ empty =
 pub row_model : (x : rt.parser-MemoRow) → x ≡ memo.empty_row → Row x
 row_model x eq = (row, refl, eq ∙ empty)
 
-abbrev Count : Type 0
+abbrev pub Count : Type 0
 Count = UScalar UScalarTy-Usize-con
 
-abbrev count : Count → ℕ
+abbrev pub count : Count → ℕ
 count = UScalar-val {ty = UScalarTy-Usize-con}
 
-abbrev index_code : Coded Count
+abbrev pub index_code : Coded Count
 index_code = UScalar-coded {ty = UScalarTy-Usize-con}
 
 abbrev rows_code : Coded (Vec model.MemoRow)

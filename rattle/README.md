@@ -702,6 +702,14 @@ of the same row and an empty overflow vector. The proof uses the
 extracted clone theorem and composes successful calls, including the
 division by four used to reserve space.
 
+`linked/Setup.antt` combines these results for `start_parser` on every
+input slice. Above 1,431,655,765 significant tokens it returns
+`TooLarge`. At or below that limit, a missing end marker gives
+`InvalidSyntax` at byte zero. Otherwise the proof identifies the
+entire initial state, including the filtered tokens, empty arena and
+memo table. The count limit also bounds the allocation calculation
+`count + count / 8` on both modeled word sizes.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

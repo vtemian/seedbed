@@ -70,3 +70,16 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("empty_model _ (grind default_tactic)", self.lib.read_text())
         self.assertNotIn("known.args", self.lib.read_text())
         self.assertEqual(port_runtime.erase("parser/action", source), port_runtime.erase("parser/action", linked))
+
+    def test_links_each_return_path_of_parser_setup(self):
+        source = self.root / "src/parser.rt"
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        source.write_text(original)
+        native_model.start_parser(self.root)
+        linked = source.read_text()
+        self.assertIn("ensures model { setup.Start tokens.now result }", linked)
+        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("start_model known.args.tokens.now"), 3)
+        self.assertIn("returns-then-len-gt1431655765-clause-model-goal", proof)
+        self.assertIn("returns-then-not-ends_with_end_of_file-clause-model-goal", proof)
