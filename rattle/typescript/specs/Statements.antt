@@ -162,13 +162,12 @@ OptionalSemi a b = (a.token.kind ≡ 27 → Skip a b) × (¬ (a.token.kind ≡ 2
 abbrev pub Finish : Mark → ℕ → Parser → Parser → Step → Type 0
 Finish m k a b r = elim r [ | Ok _ ↦ b ≡ close m k a | Err _ ↦ b ≡ a ]
 
-abbrev pub Catch : Parser → Parser → Step → Type 0
-Catch a b r =
-    a.token.kind ≡ 85 × ((p : Parser) × Skip a p ×
-        (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok tt) ×
-        (p.token.kind ≡ 21 → (q : Parser) × Skip p q ×
-            (((e : Diagnostic) × Variable false q b (Err e) × r ≡ Err e)
-             ⊎ ((x : Parser) × Variable false q x (Ok tt) × Expect 22 x b r))))
+pub data Catch (a : Parser) : Parser → Step → Type 0 where
+    unbound : {b : Parser} → Expect 85 a b (Ok tt) → ¬ (b.token.kind ≡ 21) → Catch a b (Ok tt)
+    bad-binding : {p q b : Parser} {e : Diagnostic} → Expect 85 a p (Ok tt) → Expect 21 p q (Ok tt) →
+        Variable false q b (Err e) → Catch a b (Err e)
+    bound : {p q x b : Parser} {r : Step} → Expect 85 a p (Ok tt) → Expect 21 p q (Ok tt) →
+        Variable false q x (Ok tt) → Expect 22 x b r → Catch a b r
 
 abbrev pub CaseError : ℕ → ℕ
 CaseError k = misplaced k 1129

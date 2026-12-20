@@ -328,15 +328,22 @@ ControlCalls (forms.post-test {m} {a} {q} {x} {y} {z} _ _ _ _ _ _ _) =
 abbrev pub ProtectedCalls : {a b : Parser} → forms.Derive forms.protected a b (Ok tt) → Calls
 ProtectedCalls (forms.protected-body {a} {q} {b} _ _) = one (block q b (Ok tt))
 
+abbrev pub CatchCalls : {a b : Parser} {r : Step} → forms.Catch a b r → Calls
+CatchCalls (forms.unbound _ _) = empty
+CatchCalls (forms.bad-binding {p} {q} {b} {e} _ _ _) = one (binding-variable false q b (Err e))
+CatchCalls (forms.bound {p} {q} {x} _ _ _ _) = one (binding-variable false q x (Ok tt))
+
 abbrev pub HandledCalls : {a b : Parser} → forms.Derive forms.handled a b (Ok tt) → Calls
-HandledCalls (forms.caught {a} {q} {x} {y} d _ _ _) = both (ProtectedCalls d) (one (block x y (Ok tt)))
+HandledCalls (forms.caught {a} {q} {x} {y} d h _ _) =
+    both (ProtectedCalls d) (both (CatchCalls h) (one (block x y (Ok tt))))
 HandledCalls (forms.uncaught d _) = ProtectedCalls d
 
 abbrev pub HandlerCalls : {m : Mark} {a b : Parser} {r : Step} → forms.Derive (forms.handler m) a b r → Calls
 HandlerCalls (forms.try-error {m} {a} {q} {b} {e} _ _) = one (block q b (Err e))
 HandlerCalls (forms.missing-handler d _ _ _) = ProtectedCalls d
-HandlerCalls (forms.catch-error d _) = ProtectedCalls d
-HandlerCalls (forms.handler-error {m} {a} {q} {x} {b} {e} d _ _) = both (ProtectedCalls d) (one (block x b (Err e)))
+HandlerCalls (forms.catch-error d h) = both (ProtectedCalls d) (CatchCalls h)
+HandlerCalls (forms.handler-error {m} {a} {q} {x} {b} {e} d h _) =
+    both (ProtectedCalls d) (both (CatchCalls h) (one (block x b (Err e))))
 HandlerCalls (forms.no-finally d _ _) = HandledCalls d
 HandlerCalls (forms.finalized {m} {a} {q} {x} {y} {b} {r} d _ _ _) = both (HandledCalls d) (one (block x y r))
 
@@ -1490,6 +1497,10 @@ checked-control d calls = node d (supply (ControlCalls d) calls)
 
 abbrev pub Protected : Parser → Parser → Type 0
 Protected a b = (d : forms.Derive forms.protected a b (Ok tt)) × Satisfied (ProtectedCalls d)
+
+abbrev pub Handling : Mark → Parser → Parser → Type 0
+Handling m a x =
+    (q : Parser) × Protected a q × (h : forms.Catch q x (Ok tt)) × Satisfied (CatchCalls h) × m ≡ mark q
 
 abbrev pub Handled : Parser → Parser → Type 0
 Handled a b = (d : forms.Derive forms.handled a b (Ok tt)) × Satisfied (HandledCalls d)

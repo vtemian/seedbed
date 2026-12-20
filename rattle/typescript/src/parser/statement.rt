@@ -578,6 +578,7 @@ fn parse_try(p: &mut Parser, mark: Mark) -> Step
             parse_variable(p, false)?;
             p.expect(CLOSE_PAREN)?;
         }
+        prove! { links.Handling clause args.p.old p.old };
         parse_block(p)?;
         p.finish(clause, CATCH_CLAUSE);
     } else if !p.at(FINALLY_KW) {
