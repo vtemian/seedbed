@@ -17,7 +17,7 @@ mod tests {
             assert!(matches!(parser.ident(input, x.span.stop), Err(Miss)));
             assert_eq!(parser.log.checkpoint(), 2);
         }
-        let bad = parser.ident(b"/*x*/number x @", x.span.stop);
+        let bad = parser.ident(b"/*x*/number x \0", x.span.stop);
         assert!(matches!(bad, Err(Lexical(UnexpectedByte { offset: 14 }))));
         assert_eq!(parser.log.checkpoint(), 2);
         assert!(parser.log.token(2).is_none());

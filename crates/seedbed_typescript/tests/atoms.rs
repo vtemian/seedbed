@@ -129,7 +129,7 @@ mod tests {
             regex,
             Err(Lexical(UnterminatedRegex { offset: 3 }))
         ));
-        let name = property_name(b"x @", &mut parser, 1, Normal);
+        let name = property_name(b"x \0", &mut parser, 1, Normal);
         assert!(matches!(name, Err(Lexical(UnexpectedByte { offset: 2 }))));
         assert_eq!(parser.log.checkpoint(), 1);
         assert!(parser.log.token(1).is_none());

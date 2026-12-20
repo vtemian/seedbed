@@ -225,7 +225,7 @@ mod tests {
             assert!(!look_same_line(b" /*a*/", 0, mode, want(Normal, Eof)));
             assert!(!look_same_line(b"<", usize::MAX, mode, left));
             assert!(!look_same_line(b" /*<", 0, mode, left));
-            assert!(!look_same_line(b"@", 0, mode, left));
+            assert!(!look_same_line(b"\0", 0, mode, left));
             assert!(!look_same_line(b"/x", 0, mode, want(Goal::Regex, Regex)));
         }
     }

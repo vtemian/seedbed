@@ -317,11 +317,11 @@ mod tests {
     fn budget_is_checked_before_scanning() {
         let mut state = Parser::empty(Mode::Ts);
         assert!(matches!(
-            parse_type_parameter(b"@", &mut state, 0, 0),
+            parse_type_parameter(b"\0", &mut state, 0, 0),
             Err(ParseError::Exhausted)
         ));
         assert!(matches!(
-            parse_type_parameter(b"@", &mut state, 0, 1),
+            parse_type_parameter(b"\0", &mut state, 0, 1),
             Err(ParseError::Lexical(LexError::UnexpectedByte { offset: 0 }))
         ));
         assert_eq!(state.log.checkpoint(), 0);
@@ -375,7 +375,7 @@ mod tests {
 
     #[test]
     fn list_propagates_lexical_errors_and_exhaustion_without_rewinding() {
-        for src in [&b"<@"[..], b"<T@", b"<T,@"] {
+        for src in [&b"<\0"[..], b"<T\0", b"<T,\0"] {
             let mut state = Parser::empty(Mode::Tsx);
             assert!(matches!(
                 parse_type_parameters(src, &mut state, 0, 2),
@@ -386,7 +386,7 @@ mod tests {
         for depth in [0, 1] {
             let mut state = Parser::empty(Mode::Tsx);
             assert!(matches!(
-                parse_type_parameters(b"<@", &mut state, 0, depth),
+                parse_type_parameters(b"<\0", &mut state, 0, depth),
                 Err(ParseError::Exhausted)
             ));
             assert_eq!(state.log.checkpoint(), depth);
@@ -447,7 +447,7 @@ mod tests {
 
     #[test]
     fn failed_argument_lookahead_and_malformed_lists_leave_only_the_name() {
-        for src in [&b"Pair/*\n*/<B>"[..], b"Pair<A,,B>", b"Pair@", b"Pair/*"] {
+        for src in [&b"Pair/*\n*/<B>"[..], b"Pair<A,,B>", b"Pair\0", b"Pair/*"] {
             let mut state = Parser::empty(Mode::Ts);
             let ty = parse_type(src, &mut state, 0, 3).ok().unwrap();
             assert_eq!(ty.span.stop, 4);
@@ -472,7 +472,7 @@ mod tests {
     fn lexical_errors_inside_arguments_propagate() {
         let mut state = Parser::empty(Mode::Ts);
         assert!(matches!(
-            parse_type(b"Pair<A, @>", &mut state, 0, 3),
+            parse_type(b"Pair<A, \0>", &mut state, 0, 3),
             Err(ParseError::Lexical(LexError::UnexpectedByte { offset: 8 }))
         ));
     }
@@ -536,12 +536,12 @@ mod tests {
     fn annotation_checks_depth_before_reading_the_type() {
         let mut state = Parser::empty(Mode::Ts);
         assert!(matches!(
-            parse_annotation(b":@", &mut state, 0, 1),
+            parse_annotation(b":\0", &mut state, 0, 1),
             Err(ParseError::Exhausted)
         ));
         let mut state = Parser::empty(Mode::Ts);
         assert!(matches!(
-            parse_annotation(b":@", &mut state, 0, 2),
+            parse_annotation(b":\0", &mut state, 0, 2),
             Err(ParseError::Lexical(LexError::UnexpectedByte { offset: 1 }))
         ));
     }

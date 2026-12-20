@@ -62,7 +62,7 @@ example : (match parse .type "Pair<A,,B>" with
 example : failure (parse .type_arguments "<A,B<C>>" 3) = some .exhausted := by decide +kernel
 example : failure (parse .type_arguments "<A,B<C>>" 4) = none := by decide +kernel
 
-example : failure (parse .type_arguments "<A, @>") =
+example : failure (parse .type_arguments "<A, \x00>") =
     some (.lexical ⟨.unexpectedByte, 4⟩) := by decide +kernel
 
 example : failure (parse .type "Pair<A, /*") =
