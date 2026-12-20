@@ -6,6 +6,7 @@ ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
+ghost { use Rattle.seedbed_typescript.specs.Links as links };
 
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser) -> Step
@@ -979,11 +980,34 @@ fn parse_member(p: &mut Parser) -> Step
             return member_end(p, mark, PROPERTY_SIGNATURE);
         }
     }
+    parse_signature(p, mark, kind)
+}
+
+#[total]
+fn parse_signature(p: &mut Parser, mark: Mark, kind: usize) -> Step
+    ensures derivation { links.Signature mark kind p.old p.new result }
+    ensures form { result ≡ Ok tt → forms.Root mark kind p.new × length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let outer = (p.in_async, p.generator);
+    let accessor = matches!(kind, GET_ACCESSOR | SET_ACCESSOR);
     parse_type_parameters(p)?;
+    p.in_async = false;
+    p.generator = false;
     parse_parameters(p, false)?;
+    p.in_async = outer.0;
+    p.generator = outer.1;
+    if !accessor && p.at(EQUALS_GREATER_THAN) {
+        return Err(p.fail(1005));
+    }
     parse_return_annotation(p)?;
-    if matches!(kind, GET_ACCESSOR | SET_ACCESSOR) && p.at(OPEN_BRACE) {
+    if accessor && p.at(OPEN_BRACE) {
+        p.in_async = false;
+        p.generator = false;
         parse_block(p)?;
+        p.in_async = outer.0;
+        p.generator = outer.1;
         p.finish(mark, kind);
         return Ok(());
     }

@@ -491,6 +491,27 @@ function generatedFixtures(test) {
       starts.forEach((v, j) => example('type-member-ok-' + i + '-' + j, head + v + ' }', 0))
       errors.forEach((v, j) => example('type-member-bad-' + i + '-' + j, head + v + ' }', 1))
     }
+    for (const [i, fn] of ['function', 'async function', 'function*', 'async function*'].entries()) {
+      const prefix = fn + ' f(){ interface I { '
+      const suffix = ' } await(y); yield(y); }'
+      for (const [j, head] of ['', 'new', 'm', 'm?', '<T>', 'new<T>', 'm<T>', 'get x', 'set x'].entries()) {
+        for (const [k, word] of ['await', 'yield'].entries()) {
+          const method = head + '(x = ' + word + '()): T,'
+          example('signature-default-' + i + '-' + j + '-' + k, prefix + method + suffix, 0)
+          if (j >= 7) {
+            const body = head + '(x = ' + word + '()) { ' + word + '(); }'
+            example('signature-body-' + i + '-' + j + '-' + k, prefix + body + suffix, 0)
+          }
+        }
+        example('signature-arrow-' + i + '-' + j, prefix + head + '()\n=> T' + suffix, 1)
+        example('signature-result-' + i + '-' + j, prefix + head + '(): ' + suffix, 1)
+      }
+      for (const [j, word] of ['await', 'yield'].entries()) {
+        const active = j === 0 ? fn.startsWith('async') : fn.endsWith('*')
+        example('signature-index-' + i + '-' + j, prefix + '[k: T = ' + word + '()]: T;' + suffix, Number(active))
+        example('signature-after-' + i + '-' + j, prefix + 'm(): T; [' + word + '()](): T;' + suffix, Number(active))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

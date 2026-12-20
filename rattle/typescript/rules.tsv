@@ -92,4 +92,5 @@ parse_type_body	pending	-	Braces and member list
 parse_members	pending	-	Signature repetition and progress guard
 parse_index_signature	composition	derivation=Signatures.Index	Parameter and result type bodies, caller selection
 parse_member	dispatch	start=Prediction.MemberGate	Property and method tails, call, construct and index signature bodies
+parse_signature	composition	derivation=Links.Signature	Parameter defaults, type children and caller selection of kind
 member_end	terminal	transition=Grammar.MemberEnd	Significant scan and caller-supplied member mark

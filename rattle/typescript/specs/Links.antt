@@ -358,6 +358,14 @@ DecoratedCalls (methods.class-depth _ _ _) = empty
 DecoratedCalls {a} (methods.expression-class {p} {b} {r} _ _ _ _) =
     one (class (mark a) true false (enter p) (forms.child b r) r)
 
+abbrev pub SignatureCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → methods.TypeSignature m k a b r → Calls
+SignatureCalls (methods.signature-generic _) = empty
+SignatureCalls (methods.signature-parameter _ _) = empty
+SignatureCalls (methods.signature-arrow _ _ _ _) = empty
+SignatureCalls (methods.signature-return _) = empty
+SignatureCalls (methods.signature-body {x} {y} {r} _ _ _ _) = one (block (context false false x) y r)
+SignatureCalls (methods.signature-end _ _ _) = empty
+
 abbrev pub EnumItemCalls : Parser → Parser → Parser → Step → Calls
 EnumItemCalls p q x r = both (one (property-name p q (Ok tt))) (one (initialize q x r))
 
@@ -709,3 +717,6 @@ Module m k a b r = Run (namespace-body m k a b r)
 pub checked-module : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} →
     (d : forms.Module m k a b r) → Satisfied (ModuleCalls d) → Module m k a b r
 checked-module d calls = node d (supply (ModuleCalls d) calls)
+
+abbrev pub Signature : Mark → ℕ → Parser → Parser → Step → Type 0
+Signature m k a b r = (d : methods.TypeSignature m k a b r) × Satisfied (SignatureCalls d)

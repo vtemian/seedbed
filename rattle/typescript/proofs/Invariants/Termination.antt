@@ -449,3 +449,6 @@ parser-types-parse_index_signature-size p _ = (256 - p.old.depth) * 14 + 5
 
 abbrev pub parser-types-parse_member-size : MutValue Parser → ℕ
 parser-types-parse_member-size p = (256 - p.old.depth) * 14 + 6
+
+abbrev pub parser-types-parse_signature-size : MutValue Parser → Mark → ℕ → ℕ
+parser-types-parse_signature-size p _ _ = (256 - p.old.depth) * 14 + 5

@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Root, enter, Skip, Step, issue, Semicolon, close, mark, Expect, Take, Emit, Reject
+from Rattle.seedbed_typescript.specs.Grammar use Root, enter, Skip, Step, issue, Semicolon, close, mark, Expect, Take, Emit, Reject, MemberEnd
 from Rattle.seedbed_typescript.specs.Statements use Derive, block
 from Rattle.seedbed_typescript.specs.Signatures use context, restore, Header, Generics, Parameters, Modifiers, Modified, PropertyName, Initializer
 from RattleGenerated.Prelude use Bool, ℕ, cond, eqb, ◌||◌, ◌<◌, ◌≤◌, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌↔◌
@@ -181,3 +181,26 @@ pub data ClassField (m : Mark) (name start : ℕ) (optional : Bool) (a : Parser)
         Annotation false p x (Ok tt) → Initializer (fieldContext x) y (Ok tt) →
         FieldEnd name start (eqb p.token.kind 59) (eqb x.token.kind 64) (afterValue x y) z r →
         b ≡ elim r [ | Ok _ ↦ close m 173 z | Err _ ↦ z ] → ClassField m name start optional a b r
+
+abbrev pub AccessorKind : ℕ → Type 0
+AccessorKind k = (k ≡ 178) ⊎ (k ≡ 179)
+
+abbrev pub Params : Parser → Parser → Type 0
+Params a p = (q : Parser) × Generics a q (Ok tt) × Parameters false (context false false q) p (Ok tt)
+
+abbrev pub Annotated : ℕ → Parser → Parser → Parser → Step → Type 0
+Annotated k a p x r = Params a p × ¬ (¬ (AccessorKind k) × p.token.kind ≡ 39) ×
+    Annotation true (restore a p) x r
+
+pub data TypeSignature (m : Mark) (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    signature-generic : {b : Parser} {e : Diagnostic} → Generics a b (Err e) → TypeSignature m k a b (Err e)
+    signature-parameter : {q b : Parser} {e : Diagnostic} → Generics a q (Ok tt) →
+        Parameters false (context false false q) b (Err e) → TypeSignature m k a b (Err e)
+    signature-arrow : {p b : Parser} {e : Diagnostic} → Params a p → ¬ (AccessorKind k) →
+        p.token.kind ≡ 39 → Reject 1005 (restore a p) b e → TypeSignature m k a b (Err e)
+    signature-return : {p b : Parser} {e : Diagnostic} → Annotated k a p b (Err e) → TypeSignature m k a b (Err e)
+    signature-body : {p x y b : Parser} {r : Step} → Annotated k a p x (Ok tt) →
+        AccessorKind k × x.token.kind ≡ 19 → Derive block (context false false x) y r →
+        b ≡ elim r [ | Ok _ ↦ close m k (restore a y) | Err _ ↦ y ] → TypeSignature m k a b r
+    signature-end : {p x b : Parser} {r : Step} → Annotated k a p x (Ok tt) →
+        ¬ (AccessorKind k × x.token.kind ≡ 19) → MemberEnd m k x b r → TypeSignature m k a b r
