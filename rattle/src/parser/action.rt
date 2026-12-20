@@ -9,6 +9,8 @@ use crate::tree::{
     NodeId, NodeKind, NodeList, OptionalNodeList,
 };
 
+ghost { use Rattle.seedbed_python.specs.Statements as statements };
+
 pub(super) fn node_range(state: &Parser, start: usize, end: usize) -> TextRange {
     TextRange {
         start: start_offset(state, start),
@@ -21,7 +23,12 @@ pub(super) fn add_node(
     kind: NodeKind,
     start: usize,
     end: usize,
-) -> Result<NodeId, ParseError> {
+) -> Result<NodeId, ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures {
+        (id : types.tree-NodeId) → result ≡ Ok id → statements.Last state.new.arena.nodes id kind
+    }
+{
     let range = node_range(state, start, end);
     state.arena.push(Node { kind, range })
 }
@@ -61,7 +68,9 @@ fn push_constant(state: &mut Parser, value: Literal, pos: usize) -> Step<NodeId>
     matched(node, pos + 1)
 }
 
-pub(super) fn add_list(state: &mut Parser, items: &[NodeId]) -> Result<NodeList, ParseError> {
+pub(super) fn add_list(state: &mut Parser, items: &[NodeId]) -> Result<NodeList, ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     state.arena.push_list(items)
 }
 
@@ -117,7 +126,13 @@ fn has_float_mark(source: &[u8], start: usize, end: usize) -> bool {
     false
 }
 
-pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usize) -> Step<NodeId> {
+pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+    ensures {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            (hit.end ≡ end) × statements.Last state.new.arena.nodes hit.value kind
+    }
+{
     let node = add_node(state, kind, start, end)?;
     matched(node, end)
 }

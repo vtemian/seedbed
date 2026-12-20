@@ -13,6 +13,7 @@ use crate::tree::{
 
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+ghost { use Rattle.seedbed_python.specs.Statements as statements };
 
 const MAX_INT_DIGITS: usize = 4300;
 
@@ -85,6 +86,9 @@ pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError
     total_if { ¬ input.Ready tokens.now }
     panics_only_if { input.Ready tokens.now }
     ensures entry { input.Entry tokens.now result }
+    ensures root {
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena.nodes arena.root
+    }
     ensures digit_limit {
         (arena : types.tree-Tree) → result ≡ Ok arena →
             digits.Valid source.now tokens.now (length tokens.now)

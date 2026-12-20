@@ -235,6 +235,13 @@ guarantees termination with `InvalidSyntax` at offset zero. Setup checks
 only the last retained token for EOF. These contracts leave termination
 on other token lists open.
 
+On success, `parse` and `parse_checked` return a tree whose root is its
+last node and whose root kind is `Mod::Module`. The proof follows the
+node returned by `Tree::push` through `add_node`, `finish` and `parse_file`.
+The file rule also proves that the token immediately before its returned
+position is EOF in the resulting parser state. A caller can supply a list
+with more than one EOF.
+
 The other contracts cover the initial token capacity, widening a 32-bit
 node index, and the parser's recursion budget and memo table. Each call to
 `descend` consumes one unit or returns `TooDeep` at the current token's

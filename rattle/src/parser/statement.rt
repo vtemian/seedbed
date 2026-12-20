@@ -23,6 +23,7 @@ use crate::token::TokenKind;
 use crate::tree::{IdentifierList, Mod, Node, NodeId, NodeKind, Operator, Stmt};
 
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
+ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 
 #[derive(Clone, Copy)]
 enum KeywordStatement {
@@ -44,7 +45,16 @@ pub(super) fn parse_file(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures root {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            statements.ModuleRoot state.new.arena.nodes hit.value
+    }
+    ensures eof {
+        (hit : types.parser-Hit types.tree-NodeId) → result ≡ Ok (Some hit) →
+            0 < hit.end × input.Has state.new.tokens (hit.end - 1) types.EndOfFile
+    }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_statements(source, state, pos, budget)?;
     let (body, after) = match found {

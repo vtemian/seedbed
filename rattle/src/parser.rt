@@ -28,6 +28,7 @@ ghost { from native.List use get_elem? };
 ghost { use Rattle.seedbed_python.specs.Memo as memo };
 ghost { from Rattle.seedbed_python.specs.Memo use Located };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
+ghost { use Rattle.seedbed_python.specs.Statements as statements };
 
 const MAX_DEPTH: usize = 800;
 const MAX_TOKENS: usize = 1_431_655_765;
@@ -190,6 +191,9 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
     total_if { ¬ input.Ready tokens.now }
     panics_only_if { input.Ready tokens.now }
     ensures entry { input.Entry tokens.now result }
+    ensures root {
+        (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena.nodes arena.root
+    }
 {
     let mut state = start_parser(tokens)?;
     let found = statement::parse_file(source, &mut state, 0, MAX_DEPTH)?;
@@ -397,8 +401,11 @@ fn cannot_start_expression(state: &Parser, pos: usize, budget: usize) -> bool {
     )
 }
 
-fn at(state: &Parser, pos: usize, kind: TokenKind) -> bool {
-    pos < state.tokens.len() && state.tokens[pos].kind == kind
+#[total]
+fn at(state: &Parser, pos: usize, kind: TokenKind) -> bool
+    ensures { (result ≡ true) ↔ input.Has state.now.tokens pos kind }
+{
+    pos < state.tokens.len() && PartialEq::eq(&state.tokens[pos].kind, &kind)
 }
 
 fn optional(state: &Parser, pos: usize, kind: TokenKind) -> usize {
@@ -502,11 +509,17 @@ fn descend(state: &Parser, pos: usize, budget: usize) -> Result<usize, ParseErro
     }
 }
 
-fn no_match<T>() -> Step<T> {
+#[total]
+fn no_match<T>() -> Step<T>
+    ensures { result ≡ Ok None }
+{
     Ok(None)
 }
 
-fn matched<T>(value: T, end: usize) -> Step<T> {
+#[total]
+fn matched<T>(value: T, end: usize) -> Step<T>
+    ensures { result ≡ Ok (Some record { value = value; end = end }) }
+{
     Ok(Some(Hit { value, end }))
 }
 
@@ -2137,6 +2150,24 @@ mod tests {
     #[test]
     fn refusal_of_an_unusable_token_list_names_offset_zero() {
         assert_eq!(truncated_offset("x\n", 2), Some(0));
+    }
+
+    #[test]
+    fn checked_file_returns_its_last_node_as_the_module_root() {
+        let source = b"def f(x):\n    return x\n\nf(1)\n";
+        let Ok(tokens) = tokenize(source) else {
+            panic!("expected tokens");
+        };
+        let Ok(tree) = crate::parse_checked(source, &tokens) else {
+            panic!("expected a checked module");
+        };
+        let root = widen(tree.root.0);
+        assert_eq!(root + 1, tree.nodes.len());
+        let NodeKind::Mod(Mod::Module { body, type_ignores }) = &tree.nodes[root].kind else {
+            panic!("expected a module");
+        };
+        assert_eq!(body.len, 2);
+        assert_eq!(type_ignores.len, 0);
     }
 
     #[test]

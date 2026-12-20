@@ -1,13 +1,28 @@
+use Rattle.seedbed_python.types as types
 from Rattle.seedbed_python.types use
     error-ParseError as ParseError, TooDeep, TooLarge,
     parser-Hit as Hit, parser-Parser as Parser, token-TokenKind as TokenKind,
     tree-Node as Node, tree-NodeId as NodeId, tree-NodeKind as NodeKind
 from RattleGenerated.Prelude use
-    Err, None, Ok, Option, Result, Some, [], length, ℕ, ◌++◌, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+    Err, None, Ok, Option, Result, Some, List, [], length, ℕ, ⊤, ◌++◌, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
 from native.List use get_elem?
 
 abbrev pub Step : Type 0
 Step = Result (Option (Hit NodeId)) ParseError
+
+abbrev pub Last : List Node → NodeId → NodeKind → Type 0
+Last nodes id kind =
+    (id.field-0 + 1 ≡ length nodes) ×
+    ((n : Node) → get_elem? nodes id.field-0 ≡ Some n → n.kind ≡ kind)
+
+abbrev pub ModuleKind : NodeKind → Type 0
+ModuleKind (types.Mod (types.tree-Mod.Module _ _)) = ⊤
+ModuleKind _ = ⊥
+
+abbrev pub ModuleRoot : List Node → NodeId → Type 0
+ModuleRoot nodes id =
+    (id.field-0 + 1 ≡ length nodes) ×
+    ((n : Node) → get_elem? nodes id.field-0 ≡ Some n → ModuleKind n.kind)
 
 abbrev pub Append : Parser → Parser → Node → ℕ → Step → Type 0
 Append old new node stop result =

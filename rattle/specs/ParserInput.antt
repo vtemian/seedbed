@@ -24,11 +24,14 @@ select t = cond (significant t.kind) (Some t) None
 abbrev pub filtered : List Token → List Token
 filtered xs = filter_map select xs
 
-abbrev pub Ends : List Token → Type 0
-Ends xs = elim (get_elem? xs (length xs - 1)) [
-  | Some t ↦ t.kind ≡ EndOfFile
+abbrev pub Has : List Token → ℕ → TokenKind → Type 0
+Has xs i kind = elim (get_elem? xs i) [
+  | Some t ↦ t.kind ≡ kind
   | None ↦ ⊥
 ]
+
+abbrev pub Ends : List Token → Type 0
+Ends xs = Has xs (length xs - 1) EndOfFile
 
 abbrev pub Ready : List Token → Type 0
 Ready xs = length (filtered xs) ≤ 1431655765 × Ends (filtered xs)
