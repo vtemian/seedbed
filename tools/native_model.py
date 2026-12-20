@@ -19,6 +19,7 @@ LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "St
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
     ("Proofs.Parser.Basic", "is_layout_spec"),
+    ("Proofs.Parser.Basic", "start_offset_val"),
     ("Proofs.Parser.Entry", "memo_row_clone"),
     ("Proofs.Parser.Entry", "empty_tree"),
     ("SeedbedPython.FunsPart023", "empty-memo"),
@@ -94,25 +95,27 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 """)
 
 
-def paths(target, file, function, signature, specs, model, proof, branches):
+def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",)):
     module = f"Rattle.seedbed_python.specs.{specs}"
     source = target / f"src/{file}.rt"
     anchor = f"#[total]\n{signature}\n"
     alias = specs.lower()
     start = f"ghost {{ use {module} as {alias} }};\n\n"
-    text = link.replace_once(source.read_text(), anchor, start + anchor)
+    text = source.read_text()
+    text = link.replace_once(text, anchor, anchor if start in text else start + anchor)
     index = text.index("\n{\n", text.index(anchor))
-    clause = f"\n    ensures model {{ {alias}.{model} tokens.now result }}"
+    clause = f"\n    ensures model {{ {alias}.{model} {' '.join(args)} result }}"
     source.write_text(text[:index] + clause + text[index:])
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
     for branch in (*branches, ""):
         goal = f"{file}-{function}-returns{branch}-clause-model"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof} known.args.tokens.now _ (grind default_tactic)
+{goal} known = {proof} {inputs} _ (grind default_tactic)
 """
     lib.write_text(text)
 
@@ -128,6 +131,13 @@ def public_parsers(target):
           ("-in_err-state", "-in_err-found", "-in_err-refusal"))
     paths(target, "check", "parse_checked", "pub fn parse_checked" + args, "Early", "Checked", "checked_model",
           ("-in_err-arena", "-in_err-check"))
+
+
+def depth(target):
+    paths(target, "parser", "start_offset", "fn start_offset(state: &Parser, pos: usize) -> usize",
+          "Depth", "Offset", "offset_model", (), ("state.now", "pos"))
+    paths(target, "parser", "descend", "fn descend(state: &Parser, pos: usize, budget: usize) -> Result<usize, ParseError>",
+          "Depth", "Descend", "descend_model", (), ("state.now", "pos", "budget"))
 
 
 def check_program(source, target):
@@ -153,7 +163,7 @@ def prepare(folder, result, target):
     rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
     specs = target / "specs"
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
-    modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early")
+    modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -174,6 +184,7 @@ def prepare(folder, result, target):
              "Table", "table_model", specs="Storage", reuse=True)
     start_parser(target)
     public_parsers(target)
+    depth(target)
     native_cases.attach(target, types, rows, port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
     check_program(folder / "implementation/src", target / "src")
 

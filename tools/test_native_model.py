@@ -97,3 +97,15 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(proof.count(f"{kind.lower()}_model known.args.tokens.now"), paths)
             self.assertEqual(port_runtime.erase(name, (original / f"{name}.rt").read_text()).split(),
                              port_runtime.erase(name, linked).split())
+
+    def test_links_the_full_parser_state_and_budget(self):
+        source = self.root / "src/parser.rt"
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        source.write_text(original)
+        native_model.depth(self.root)
+        linked = source.read_text()
+        self.assertEqual(linked.count("use Rattle.seedbed_python.specs.Depth as depth"), 1)
+        self.assertIn("depth.Offset state.now pos result", linked)
+        self.assertIn("depth.Descend state.now pos budget result", linked)
+        self.assertIn("descend_model known.args.state.now known.args.pos known.args.budget", self.lib.read_text())
+        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())

@@ -717,6 +717,11 @@ functions return the same error as their extracted computations.
 This proof covers the error propagation through `?`. It leaves the
 recursive grammar and subsequent checks on eligible inputs open.
 
+`linked/Depth.antt` proves that `start_offset` and `descend` agree
+with their extracted computations for every parser state, token
+position and budget. A positive budget decreases by one. At zero,
+`TooDeep` carries the token's start offset, or zero past the end.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.
