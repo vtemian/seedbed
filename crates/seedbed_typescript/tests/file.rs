@@ -2,7 +2,9 @@
 mod tests {
     use seedbed_typescript::CheckError::DuplicateJsxAttribute;
     use seedbed_typescript::CheckedError::{Check, Parse};
-    use seedbed_typescript::LexError::{InvalidPosition, UnterminatedComment};
+    use seedbed_typescript::LexError::{
+        InvalidPosition, InvalidUtf8, UnexpectedByte, UnterminatedComment,
+    };
     use seedbed_typescript::Mode::{Ts, Tsx};
     use seedbed_typescript::NodeKind::{EndOfFileToken, ExpressionStatement, SourceFile};
     use seedbed_typescript::ParseError::{Exhausted, Lexical, SyntaxError};
@@ -142,6 +144,48 @@ mod tests {
             parse_checked(src.as_bytes(), Ts),
             Err(Parse(Exhausted))
         ));
+    }
+
+    #[test]
+    fn malformed_utf8_precedes_syntax_and_depth_errors() {
+        let mut deep = format!("{}x{};", "(".repeat(100), ")".repeat(100)).into_bytes();
+        deep.push(0xff);
+        let cases = [
+            (b"/*\xf0\x9f\x8d\x90\xe2\x82*/\xff".as_slice(), 6),
+            (b"x;//\xed\xa0\x80\n", 4),
+            (b"/x\xc0\x80/;", 2),
+            (b") /*\x80*/", 4),
+            (deep.as_slice(), deep.len() - 1),
+        ];
+        for mode in [Ts, Tsx] {
+            for (src, expected) in cases {
+                assert!(matches!(
+                    parse(src, mode),
+                    Err(Lexical(InvalidUtf8 { offset })) if offset == expected
+                ));
+                assert!(matches!(
+                    parse_checked(src, mode),
+                    Err(Parse(Lexical(InvalidUtf8 { offset }))) if offset == expected
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn nul_is_valid_utf8_but_not_an_ordinary_token() {
+        for mode in [Ts, Tsx] {
+            let src = b"/*\0*/x;//\0";
+            assert!(parse(src, mode).is_ok());
+            assert!(parse_checked(src, mode).is_ok());
+            assert!(matches!(
+                parse(b"x;\0", mode),
+                Err(Lexical(UnexpectedByte { offset: 2 }))
+            ));
+            assert!(matches!(
+                parse_checked(b"x;\0", mode),
+                Err(Parse(Lexical(UnexpectedByte { offset: 2 })))
+            ));
+        }
     }
 
     #[test]

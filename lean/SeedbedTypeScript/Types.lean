@@ -300,6 +300,13 @@ structure source.ByteStep where
   value : Std.U8
   next : Std.Usize
 
+/-- [seedbed_typescript::scanner::utf8::ScalarStep]
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 4:0-7:1
+    Visibility: public -/
+structure scanner.utf8.ScalarStep where
+  value : Std.U32
+  next : Std.Usize
+
 /-- [seedbed_typescript::scanner::run::Run]
     Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-13:1 -/
 @[discriminant isize]
@@ -347,12 +354,5 @@ structure parser.head.ArrowHead where
 inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
-
-/-- [seedbed_typescript::scanner::utf8::ScalarStep]
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 4:0-7:1
-    Visibility: public -/
-structure scanner.utf8.ScalarStep where
-  value : Std.U32
-  next : Std.Usize
 
 end seedbed_typescript

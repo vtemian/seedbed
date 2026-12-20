@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Parser.EndOfFile
 import Proofs.TypeScript.Parser.File
 open Aeneas Aeneas.Std Result
@@ -19,6 +20,12 @@ theorem run_file_spec (src : Slice U8) (s : Parser) (depth : Usize)
     exact parse_ne_miss _ _ _ hp.2.2.2.2.2
   rw [parse_eq]
   unfold run_file
+  step as ⟨validation, hv⟩
+  change scanner.utf8.specValidation validation = validateUtf8 (specSource src) 0 at hv
+  rw [← hv]
+  cases validation
+  case Err => simp [scanner.utf8.specValidation, NodeBodyPost, Post, h]
+  simp only [scanner.utf8.specValidation]
   apply Post.bindCut 0#usize (parse_file_spec src s 0#usize depth h h32)
   · intro e t
     cases e <;> simp [error.cut, cutError, core.result.Result.Insts.CoreOpsTry.branch,

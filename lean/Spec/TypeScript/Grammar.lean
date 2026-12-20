@@ -1,6 +1,7 @@
 import Spec.TypeScript.Rules.Expressions
 import Spec.TypeScript.EvalDepth
 import Spec.TypeScript.EvalTrace
+import Spec.TypeScript.Lexical.Utf8
 
 namespace Spec.TypeScript.Initial
 
@@ -40,11 +41,14 @@ def grammar : Grammar Value
   | r => expressionGrammar r
 
 def parse (src : Source) (mode : Mode) (depth : Nat) : Reply Node :=
-  match runFile grammar src ⟨mode⟩ depth with
-  | .fail reason => .fail reason
-  | .hit (statements, eof) next trace =>
-    let file := Node.mk ⟨0, next⟩ (.sourceFile statements (.mk eof.span .endOfFileToken))
-    .hit file next trace
+  match validateUtf8 src 0 with
+  | some d => .fail (.lexical d)
+  | none =>
+    match runFile grammar src ⟨mode⟩ depth with
+    | .fail reason => .fail reason
+    | .hit (statements, eof) next trace =>
+      let file := Node.mk ⟨0, next⟩ (.sourceFile statements (.mk eof.span .endOfFileToken))
+      .hit file next trace
 
 variable {src : Source} {mode : Mode} {depth : Nat} {tree : Node} {next : Nat} {trace : Derivation}
 
@@ -52,6 +56,8 @@ theorem parse_trace (h : parse src mode depth = .hit tree next trace) :
     next = src.length ∧ tree.span = ⟨0, src.length⟩ ∧
     replay src 0 (trace.tokens.map Token.goal) mode = some trace.tokens := by
   rw [parse] at h
+  split at h
+  · contradiction
   split at h
   · contradiction
   next statements eof stop logged hr =>
@@ -65,9 +71,12 @@ theorem parse_rebuild (h : parse src mode depth = .hit tree next trace) :
 
 theorem parse_mono {more : Nat} (hd : depth ≤ more) (h : parse src mode depth ≠ .fail .exhausted) :
     parse src mode more = parse src mode depth := by
-  have hn : runFile grammar src ⟨mode⟩ depth ≠ .fail .exhausted := by
-    intro he
-    exact h (by rw [parse, he])
-  rw [parse, parse, runFile_mono hd hn]
+  cases hv : validateUtf8 src 0 with
+  | some => simp [parse, hv]
+  | none =>
+    have hn : runFile grammar src ⟨mode⟩ depth ≠ .fail .exhausted := by
+      intro he
+      exact h (by simp only [parse, hv, he])
+    simp only [parse, hv, runFile_mono hd hn]
 
 end Spec.TypeScript.Initial

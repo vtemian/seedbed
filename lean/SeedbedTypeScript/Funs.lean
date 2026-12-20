@@ -637,6 +637,239 @@ def parser.Parser.empty (mode : token.Mode) : Result parser.Parser := do
   let a ← tree.Arena.empty
   ok { mode, log := t, arena := a }
 
+/-- [seedbed_typescript::source::read_byte]:
+    Source: 'crates/seedbed_typescript/src/source.rs', lines 7:0-16:1
+    Visibility: public -/
+def source.read_byte
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option source.ByteStep)
+  := do
+  let i := Slice.len bytes
+  if pos < i
+  then
+    let i1 ← Slice.index_usize bytes pos
+    let i2 ← pos + 1#usize
+    ok (some { value := i1, next := i2 })
+  else ok none
+
+/-- [seedbed_typescript::scanner::utf8::payload]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 78:0-80:1 -/
+def scanner.utf8.payload (byte : Std.U8) : Result Std.U32 := do
+  let i ← lift (core.convert.num.FromU32U8.from byte)
+  i - 128#u32
+
+/-- [seedbed_typescript::scanner::utf8::is_continuation]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 64:0-66:1 -/
+def scanner.utf8.is_continuation (byte : Std.U8) : Result Bool := do
+  if 128#u8 <= byte
+  then if byte <= 191#u8
+       then ok true
+       else ok false
+  else ok false
+
+/-- [seedbed_typescript::scanner::utf8::second_in_range]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 68:0-76:1 -/
+def scanner.utf8.second_in_range
+  (first : Std.U8) (second : Std.U8) : Result Bool := do
+  match first with
+  | 224#uscalar =>
+    if 160#u8 <= second
+    then if second <= 191#u8
+         then ok true
+         else ok false
+    else ok false
+  | 237#uscalar =>
+    if 128#u8 <= second
+    then if second <= 159#u8
+         then ok true
+         else ok false
+    else ok false
+  | 240#uscalar =>
+    if 144#u8 <= second
+    then if second <= 191#u8
+         then ok true
+         else ok false
+    else ok false
+  | 244#uscalar =>
+    if 128#u8 <= second
+    then if second <= 143#u8
+         then ok true
+         else ok false
+    else ok false
+  | _ => scanner.utf8.is_continuation second
+
+/-- [seedbed_typescript::scanner::utf8::tail_byte]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 57:0-62:1 -/
+def scanner.utf8.tail_byte
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok 0#u8
+  | some step => ok step.value
+
+/-- [seedbed_typescript::scanner::utf8::decode_four]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 104:0-122:1 -/
+def scanner.utf8.decode_four
+  (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
+  Result (Option (Std.U32 × Std.Usize))
+  := do
+  let i ← pos + 1#usize
+  let second ← scanner.utf8.tail_byte bytes i
+  let b ← scanner.utf8.second_in_range first second
+  if b
+  then
+    let i1 ← pos + 2#usize
+    let third ← scanner.utf8.tail_byte bytes i1
+    let b1 ← scanner.utf8.is_continuation third
+    if b1
+    then
+      let i2 ← pos + 3#usize
+      let fourth ← scanner.utf8.tail_byte bytes i2
+      let b2 ← scanner.utf8.is_continuation fourth
+      if b2
+      then
+        let i3 ← lift (core.convert.num.FromU32U8.from first)
+        let i4 ← i3 - 240#u32
+        let i5 ← i4 * 262144#u32
+        let i6 ← scanner.utf8.payload second
+        let i7 ← i6 * 4096#u32
+        let i8 ← i5 + i7
+        let i9 ← scanner.utf8.payload third
+        let i10 ← i9 * 64#u32
+        let i11 ← i8 + i10
+        let i12 ← scanner.utf8.payload fourth
+        let code ← i11 + i12
+        ok (some (code, 4#usize))
+      else ok none
+    else ok none
+  else ok none
+
+/-- [seedbed_typescript::scanner::utf8::decode_three]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 91:0-102:1 -/
+def scanner.utf8.decode_three
+  (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
+  Result (Option (Std.U32 × Std.Usize))
+  := do
+  let i ← pos + 1#usize
+  let second ← scanner.utf8.tail_byte bytes i
+  let b ← scanner.utf8.second_in_range first second
+  if b
+  then
+    let i1 ← pos + 2#usize
+    let third ← scanner.utf8.tail_byte bytes i1
+    let b1 ← scanner.utf8.is_continuation third
+    if b1
+    then
+      let i2 ← lift (core.convert.num.FromU32U8.from first)
+      let i3 ← i2 - 224#u32
+      let i4 ← i3 * 4096#u32
+      let i5 ← scanner.utf8.payload second
+      let i6 ← i5 * 64#u32
+      let i7 ← i4 + i6
+      let i8 ← scanner.utf8.payload third
+      let code ← i7 + i8
+      ok (some (code, 3#usize))
+    else ok none
+  else ok none
+
+/-- [seedbed_typescript::scanner::utf8::decode_two]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 82:0-89:1 -/
+def scanner.utf8.decode_two
+  (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
+  Result (Option (Std.U32 × Std.Usize))
+  := do
+  let i ← pos + 1#usize
+  let second ← scanner.utf8.tail_byte bytes i
+  let b ← scanner.utf8.is_continuation second
+  if b
+  then
+    let i1 ← lift (core.convert.num.FromU32U8.from first)
+    let i2 ← i1 - 192#u32
+    let i3 ← i2 * 64#u32
+    let i4 ← scanner.utf8.payload second
+    let code ← i3 + i4
+    ok (some (code, 2#usize))
+  else ok none
+
+/-- [seedbed_typescript::scanner::utf8::scan_utf8_sequence]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 37:0-55:1
+    Visibility: public -/
+def scanner.utf8.scan_utf8_sequence
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (Std.U32 × Std.Usize))
+  := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok none
+  | some first =>
+    if first.value < 128#u8
+    then
+      let i ← lift (core.convert.num.FromU32U8.from first.value)
+      ok (some (i, 1#usize))
+    else
+      if first.value < 194#u8
+      then ok none
+      else
+        if first.value < 224#u8
+        then scanner.utf8.decode_two bytes pos first.value
+        else
+          if first.value < 240#u8
+          then scanner.utf8.decode_three bytes pos first.value
+          else
+            if first.value <= 244#u8
+            then scanner.utf8.decode_four bytes pos first.value
+            else ok none
+
+/-- [seedbed_typescript::scanner::utf8::scan_source_character]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 9:0-23:1
+    Visibility: public -/
+def scanner.utf8.scan_source_character
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.utf8.ScalarStep) error.LexError)
+  := do
+  let i := Slice.len bytes
+  if i < pos
+  then ok (core.result.Result.Err (error.LexError.InvalidPosition pos))
+  else
+    let i1 := Slice.len bytes
+    if pos = i1
+    then ok (core.result.Result.Ok none)
+    else
+      let o ← scanner.utf8.scan_utf8_sequence bytes pos
+      match o with
+      | none => ok (core.result.Result.Err (error.LexError.InvalidUtf8 pos))
+      | some p =>
+        let (value, width) := p
+        let i2 ← pos + width
+        ok (core.result.Result.Ok (some { value, next := i2 }))
+
+/-- [seedbed_typescript::scanner::utf8::validate_utf8]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 26:4-33:1
+    Visibility: public -/
+@[rust_loop]
+def scanner.utf8.validate_utf8_loop
+  (pos : Std.Usize) (bytes : Slice Std.U8) :
+  Result (core.result.Result Unit error.LexError)
+  := do
+  let r ← scanner.utf8.scan_source_character bytes pos
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok (core.result.Result.Ok ())
+    | some step => scanner.utf8.validate_utf8_loop step.next bytes
+  | core.result.Result.Err error => ok (core.result.Result.Err error)
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::utf8::validate_utf8]:
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 25:0-33:1
+    Visibility: public -/
+@[reducible]
+def scanner.utf8.validate_utf8
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result Unit error.LexError)
+  := do
+  scanner.utf8.validate_utf8_loop pos bytes
+
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::push]:
     Source: 'crates/seedbed_typescript/src/tree.rs', lines 125:4-132:5
     Visibility: public -/
@@ -702,21 +935,6 @@ def token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
   let self1 := read_discriminant self
   let other1 := read_discriminant other
   ok (self1 = other1)
-
-/-- [seedbed_typescript::source::read_byte]:
-    Source: 'crates/seedbed_typescript/src/source.rs', lines 7:0-16:1
-    Visibility: public -/
-def source.read_byte
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (Option source.ByteStep)
-  := do
-  let i := Slice.len bytes
-  if pos < i
-  then
-    let i1 ← Slice.index_usize bytes pos
-    let i2 ← pos + 1#usize
-    ok (some { value := i1, next := i2 })
-  else ok none
 
 /-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
     Source: 'crates/seedbed_typescript/src/scanner.rs', lines 14:0-45:1
@@ -3310,7 +3528,7 @@ partial_fixpoint
 end
 
 /-- [seedbed_typescript::parser::file::parse_file]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 63:4-78:5
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 67:4-82:5
     Visibility: public -/
 @[rust_loop]
 def parser.file.parse_file_loop
@@ -3329,7 +3547,7 @@ def parser.file.parse_file_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::file::parse_file]:
-    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 51:0-79:1
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 55:0-83:1
     Visibility: public -/
 def parser.file.parse_file
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -3366,7 +3584,7 @@ impl_def token.TokenKind.Insts.CoreCmpPartialEqTokenKind : core.cmp.PartialEq
 }
 
 /-- [seedbed_typescript::parser::file::end_of_file]:
-    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 38:0-49:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 42:0-53:1 -/
 def parser.file.end_of_file
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize) :
   Result ((core.result.Result parser.Parsed error.ParseError) × parser.Parser)
@@ -3398,40 +3616,45 @@ def parser.file.end_of_file
     ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::file::run_file]:
-    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 23:0-36:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 24:0-40:1 -/
 def parser.file.run_file
   (src : Slice Std.U8) (state : parser.Parser) (depth : Std.Usize) :
   Result ((core.result.Result parser.Parsed error.ParseError) × parser.Parser)
   := do
-  let (r, state1) ← parser.file.parse_file src state 0#usize depth
-  let r1 ← error.cut r 0#usize
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r1
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let (r2, state2) ← parser.file.end_of_file src state1 val.span.stop
-    let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r2
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue val1 =>
-      parser.Parser.node state2 { val1.span with start := 0#usize }
-        (tree.NodeKind.SourceFile val val1.id)
+  let r ← scanner.utf8.validate_utf8 src 0#usize
+  match r with
+  | core.result.Result.Ok _ =>
+    let (r1, state1) ← parser.file.parse_file src state 0#usize depth
+    let r2 ← error.cut r1 0#usize
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r2
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (r3, state2) ← parser.file.end_of_file src state1 val.span.stop
+      let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r3
+      match cf1 with
+      | core.ops.control_flow.ControlFlow.Continue val1 =>
+        parser.Parser.node state2 { val1.span with start := 0#usize }
+          (tree.NodeKind.SourceFile val val1.id)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r4 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            parser.Parsed (core.convert.FromSame error.ParseError) residual
+        ok (r4, state2)
     | core.ops.control_flow.ControlFlow.Break residual =>
       let r3 ←
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
           parser.Parsed (core.convert.FromSame error.ParseError) residual
-      ok (r3, state2)
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    let r2 ←
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-        parser.Parsed (core.convert.FromSame error.ParseError) residual
-    ok (r2, state1)
+      ok (r3, state1)
+  | core.result.Result.Err e =>
+    ok (core.result.Result.Err (error.ParseError.Lexical e), state)
 
 /-- [seedbed_typescript::parser::file::MAX_DEPTH]
-    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 11:0-11:32
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 12:0-12:32
     Visibility: public -/
 @[global_simps, irreducible] def parser.file.MAX_DEPTH : Std.Usize := 64#usize
 
 /-- [seedbed_typescript::parser::file::parse]:
-    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 13:0-21:1
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 14:0-22:1
     Visibility: public -/
 def parser.file.parse
   (src : Slice Std.U8) (mode : token.Mode) :
@@ -3599,224 +3822,6 @@ def scanner.run.Run.Insts.CoreMarkerCopy : core.marker.Copy scanner.run.Run
   := {
   cloneInst := scanner.run.Run.Insts.CoreCloneClone
 }
-
-/-- [seedbed_typescript::scanner::utf8::payload]:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 78:0-80:1 -/
-def scanner.utf8.payload (byte : Std.U8) : Result Std.U32 := do
-  let i ← lift (core.convert.num.FromU32U8.from byte)
-  i - 128#u32
-
-/-- [seedbed_typescript::scanner::utf8::is_continuation]:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 64:0-66:1 -/
-def scanner.utf8.is_continuation (byte : Std.U8) : Result Bool := do
-  if 128#u8 <= byte
-  then if byte <= 191#u8
-       then ok true
-       else ok false
-  else ok false
-
-/-- [seedbed_typescript::scanner::utf8::second_in_range]:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 68:0-76:1 -/
-def scanner.utf8.second_in_range
-  (first : Std.U8) (second : Std.U8) : Result Bool := do
-  match first with
-  | 224#uscalar =>
-    if 160#u8 <= second
-    then if second <= 191#u8
-         then ok true
-         else ok false
-    else ok false
-  | 237#uscalar =>
-    if 128#u8 <= second
-    then if second <= 159#u8
-         then ok true
-         else ok false
-    else ok false
-  | 240#uscalar =>
-    if 144#u8 <= second
-    then if second <= 191#u8
-         then ok true
-         else ok false
-    else ok false
-  | 244#uscalar =>
-    if 128#u8 <= second
-    then if second <= 143#u8
-         then ok true
-         else ok false
-    else ok false
-  | _ => scanner.utf8.is_continuation second
-
-/-- [seedbed_typescript::scanner::utf8::tail_byte]:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 57:0-62:1 -/
-def scanner.utf8.tail_byte
-  (bytes : Slice Std.U8) (pos : Std.Usize) : Result Std.U8 := do
-  let o ← source.read_byte bytes pos
-  match o with
-  | none => ok 0#u8
-  | some step => ok step.value
-
-/-- [seedbed_typescript::scanner::utf8::decode_four]:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 104:0-122:1 -/
-def scanner.utf8.decode_four
-  (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
-  Result (Option (Std.U32 × Std.Usize))
-  := do
-  let i ← pos + 1#usize
-  let second ← scanner.utf8.tail_byte bytes i
-  let b ← scanner.utf8.second_in_range first second
-  if b
-  then
-    let i1 ← pos + 2#usize
-    let third ← scanner.utf8.tail_byte bytes i1
-    let b1 ← scanner.utf8.is_continuation third
-    if b1
-    then
-      let i2 ← pos + 3#usize
-      let fourth ← scanner.utf8.tail_byte bytes i2
-      let b2 ← scanner.utf8.is_continuation fourth
-      if b2
-      then
-        let i3 ← lift (core.convert.num.FromU32U8.from first)
-        let i4 ← i3 - 240#u32
-        let i5 ← i4 * 262144#u32
-        let i6 ← scanner.utf8.payload second
-        let i7 ← i6 * 4096#u32
-        let i8 ← i5 + i7
-        let i9 ← scanner.utf8.payload third
-        let i10 ← i9 * 64#u32
-        let i11 ← i8 + i10
-        let i12 ← scanner.utf8.payload fourth
-        let code ← i11 + i12
-        ok (some (code, 4#usize))
-      else ok none
-    else ok none
-  else ok none
-
-/-- [seedbed_typescript::scanner::utf8::decode_three]:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 91:0-102:1 -/
-def scanner.utf8.decode_three
-  (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
-  Result (Option (Std.U32 × Std.Usize))
-  := do
-  let i ← pos + 1#usize
-  let second ← scanner.utf8.tail_byte bytes i
-  let b ← scanner.utf8.second_in_range first second
-  if b
-  then
-    let i1 ← pos + 2#usize
-    let third ← scanner.utf8.tail_byte bytes i1
-    let b1 ← scanner.utf8.is_continuation third
-    if b1
-    then
-      let i2 ← lift (core.convert.num.FromU32U8.from first)
-      let i3 ← i2 - 224#u32
-      let i4 ← i3 * 4096#u32
-      let i5 ← scanner.utf8.payload second
-      let i6 ← i5 * 64#u32
-      let i7 ← i4 + i6
-      let i8 ← scanner.utf8.payload third
-      let code ← i7 + i8
-      ok (some (code, 3#usize))
-    else ok none
-  else ok none
-
-/-- [seedbed_typescript::scanner::utf8::decode_two]:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 82:0-89:1 -/
-def scanner.utf8.decode_two
-  (bytes : Slice Std.U8) (pos : Std.Usize) (first : Std.U8) :
-  Result (Option (Std.U32 × Std.Usize))
-  := do
-  let i ← pos + 1#usize
-  let second ← scanner.utf8.tail_byte bytes i
-  let b ← scanner.utf8.is_continuation second
-  if b
-  then
-    let i1 ← lift (core.convert.num.FromU32U8.from first)
-    let i2 ← i1 - 192#u32
-    let i3 ← i2 * 64#u32
-    let i4 ← scanner.utf8.payload second
-    let code ← i3 + i4
-    ok (some (code, 2#usize))
-  else ok none
-
-/-- [seedbed_typescript::scanner::utf8::scan_utf8_sequence]:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 37:0-55:1
-    Visibility: public -/
-def scanner.utf8.scan_utf8_sequence
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (Option (Std.U32 × Std.Usize))
-  := do
-  let o ← source.read_byte bytes pos
-  match o with
-  | none => ok none
-  | some first =>
-    if first.value < 128#u8
-    then
-      let i ← lift (core.convert.num.FromU32U8.from first.value)
-      ok (some (i, 1#usize))
-    else
-      if first.value < 194#u8
-      then ok none
-      else
-        if first.value < 224#u8
-        then scanner.utf8.decode_two bytes pos first.value
-        else
-          if first.value < 240#u8
-          then scanner.utf8.decode_three bytes pos first.value
-          else
-            if first.value <= 244#u8
-            then scanner.utf8.decode_four bytes pos first.value
-            else ok none
-
-/-- [seedbed_typescript::scanner::utf8::scan_source_character]:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 9:0-23:1
-    Visibility: public -/
-def scanner.utf8.scan_source_character
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (core.result.Result (Option scanner.utf8.ScalarStep) error.LexError)
-  := do
-  let i := Slice.len bytes
-  if i < pos
-  then ok (core.result.Result.Err (error.LexError.InvalidPosition pos))
-  else
-    let i1 := Slice.len bytes
-    if pos = i1
-    then ok (core.result.Result.Ok none)
-    else
-      let o ← scanner.utf8.scan_utf8_sequence bytes pos
-      match o with
-      | none => ok (core.result.Result.Err (error.LexError.InvalidUtf8 pos))
-      | some p =>
-        let (value, width) := p
-        let i2 ← pos + width
-        ok (core.result.Result.Ok (some { value, next := i2 }))
-
-/-- [seedbed_typescript::scanner::utf8::validate_utf8]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 26:4-33:1
-    Visibility: public -/
-@[rust_loop]
-def scanner.utf8.validate_utf8_loop
-  (pos : Std.Usize) (bytes : Slice Std.U8) :
-  Result (core.result.Result Unit error.LexError)
-  := do
-  let r ← scanner.utf8.scan_source_character bytes pos
-  match r with
-  | core.result.Result.Ok o =>
-    match o with
-    | none => ok (core.result.Result.Ok ())
-    | some step => scanner.utf8.validate_utf8_loop step.next bytes
-  | core.result.Result.Err error => ok (core.result.Result.Err error)
-partial_fixpoint
-
-/-- [seedbed_typescript::scanner::utf8::validate_utf8]:
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 25:0-33:1
-    Visibility: public -/
-@[reducible]
-def scanner.utf8.validate_utf8
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (core.result.Result Unit error.LexError)
-  := do
-  scanner.utf8.validate_utf8_loop pos bytes
 
 /-- [seedbed_typescript::text::{impl core::clone::Clone for seedbed_typescript::text::Span}::clone]:
     Source: 'crates/seedbed_typescript/src/text.rs', lines 1:9-1:14

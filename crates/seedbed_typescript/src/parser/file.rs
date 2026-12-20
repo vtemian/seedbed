@@ -4,6 +4,7 @@ use crate::error::{ParseError, cut};
 use crate::parser::statement::parse_statement;
 use crate::parser::{Parsed, Parser};
 use crate::scanner::scan;
+use crate::scanner::utf8::validate_utf8;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 use crate::tree::{Items, NodeKind, Tree};
@@ -21,6 +22,9 @@ pub fn parse(src: &[u8], mode: Mode) -> Result<Tree, ParseError> {
 }
 
 fn run_file(src: &[u8], state: &mut Parser, depth: usize) -> Result<Parsed, ParseError> {
+    if let Err(e) = validate_utf8(src, 0) {
+        return Err(ParseError::Lexical(e));
+    }
     let statements = cut(parse_file(src, state, 0, depth), 0)?;
     let eof = end_of_file(src, state, statements.span.stop)?;
     state.node(

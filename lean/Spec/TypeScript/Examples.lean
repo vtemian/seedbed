@@ -14,6 +14,7 @@ private def emptyFile (text : String) : Bool :=
 
 example : emptyFile "" = true := by decide +kernel
 example : emptyFile " //x\n" = true := by decide +kernel
+example : emptyFile "/*\x00*/" = true := by decide +kernel
 
 example : (match file "if (ok) /x/g.test(s);" with
     | .hit (.mk _ (.sourceFile ⟨_, [.mk s (.ifStatement cond
@@ -56,6 +57,13 @@ example : failure (file "<A />;" .ts) = some (.syntaxError 0) := by decide +kern
 example : failure (file "const v = <A x={a />;" .tsx) = some (.syntaxError 19) := by decide +kernel
 example : failure (file "if (ok) /x;") = some (.lexical ⟨.unterminatedRegex, 8⟩) := by decide +kernel
 example : failure (file "f<T" .ts 9) = some .exhausted := by decide +kernel
+
+example : failure (parse (ascii "x; //" ++ [0xE2, 0x82]) .ts 32) =
+    some (.lexical ⟨.invalidUtf8, 5⟩) := by decide +kernel
+example : failure (parse (ascii ") /*" ++ [0x80] ++ ascii "*/") .tsx 32) =
+    some (.lexical ⟨.invalidUtf8, 4⟩) := by decide +kernel
+example : failure (parse (ascii "x;" ++ [0xFF]) .tsx 0) =
+    some (.lexical ⟨.invalidUtf8, 2⟩) := by decide +kernel
 
 private def commits (text : String) (mode : Mode) (rule : Rule) : Bool :=
   match file text mode with

@@ -14,10 +14,14 @@ def eofReply (src : Source) (mode : Mode) (pos : Nat) : Reply Node :=
 
 theorem parse_eq (src : Source) (mode : Mode) (depth : Nat) :
     Initial.parse src mode depth =
-      bindReply (cutReply 0 (run grammar src depth .file ⟨mode⟩ 0)) fun stmts q =>
-      bindReply (eofReply src mode q) fun eof stop =>
-      .hit (.mk ⟨0, stop⟩ (.sourceFile stmts eof)) stop {} := by
+      match validateUtf8 src 0 with
+      | some d => .fail (.lexical d)
+      | none =>
+        bindReply (cutReply 0 (run grammar src depth .file ⟨mode⟩ 0)) fun stmts q =>
+        bindReply (eofReply src mode q) fun eof stop =>
+        .hit (.mk ⟨0, stop⟩ (.sourceFile stmts eof)) stop {} := by
   unfold Initial.parse runFile
+  cases validateUtf8 src 0 <;> try rfl
   cases run grammar src depth .file ⟨mode⟩ 0 with
   | fail reason => cases reason <;> rfl
   | hit stmts q tr =>
@@ -30,6 +34,8 @@ theorem parse_eq (src : Source) (mode : Mode) (depth : Nat) :
 theorem parse_ne_miss (src : Source) (mode : Mode) (depth : Nat) :
     Initial.parse src mode depth ≠ .fail .miss := by
   rw [parse_eq]
+  split
+  · simp
   apply bindReply_ne_miss (cut_ne_miss _ _)
   intro stmts q
   apply bindReply_ne_miss
