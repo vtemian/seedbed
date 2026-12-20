@@ -5328,6 +5328,366 @@ def error.ParseError.Insts.CoreMarkerCopy : core.marker.Copy error.ParseError
   cloneInst := error.ParseError.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::name_role::ordinary]:
+    Source: 'crates/seedbed_typescript/src/name_role.rs', lines 3:0-56:1 -/
+def name_role.ordinary (kind : token.TokenKind) : Result Bool := do
+  match kind with
+  | token.TokenKind.Identifier => ok true
+  | token.TokenKind.PrivateIdentifier => ok false
+  | token.TokenKind.Integer => ok false
+  | token.TokenKind.Regex => ok false
+  | token.TokenKind.KwBreak => ok false
+  | token.TokenKind.KwCase => ok false
+  | token.TokenKind.KwCatch => ok false
+  | token.TokenKind.KwClass => ok false
+  | token.TokenKind.KwConst => ok false
+  | token.TokenKind.KwContinue => ok false
+  | token.TokenKind.KwDebugger => ok false
+  | token.TokenKind.KwDefault => ok false
+  | token.TokenKind.KwDelete => ok false
+  | token.TokenKind.KwDo => ok false
+  | token.TokenKind.KwElse => ok false
+  | token.TokenKind.KwEnum => ok false
+  | token.TokenKind.KwExport => ok false
+  | token.TokenKind.KwExtends => ok false
+  | token.TokenKind.KwFalse => ok false
+  | token.TokenKind.KwFinally => ok false
+  | token.TokenKind.KwFor => ok false
+  | token.TokenKind.KwFunction => ok false
+  | token.TokenKind.KwIf => ok false
+  | token.TokenKind.KwImport => ok false
+  | token.TokenKind.KwIn => ok false
+  | token.TokenKind.KwInstanceof => ok false
+  | token.TokenKind.KwNew => ok false
+  | token.TokenKind.KwNull => ok false
+  | token.TokenKind.KwReturn => ok false
+  | token.TokenKind.KwSuper => ok false
+  | token.TokenKind.KwSwitch => ok false
+  | token.TokenKind.KwThis => ok false
+  | token.TokenKind.KwThrow => ok false
+  | token.TokenKind.KwTrue => ok false
+  | token.TokenKind.KwTry => ok false
+  | token.TokenKind.KwTypeof => ok false
+  | token.TokenKind.KwVar => ok false
+  | token.TokenKind.KwVoid => ok false
+  | token.TokenKind.KwWhile => ok false
+  | token.TokenKind.KwWith => ok false
+  | token.TokenKind.KwImplements => ok true
+  | token.TokenKind.KwInterface => ok true
+  | token.TokenKind.KwLet => ok true
+  | token.TokenKind.KwPackage => ok true
+  | token.TokenKind.KwPrivate => ok true
+  | token.TokenKind.KwProtected => ok true
+  | token.TokenKind.KwPublic => ok true
+  | token.TokenKind.KwStatic => ok true
+  | token.TokenKind.KwYield => ok true
+  | token.TokenKind.KwAbstract => ok true
+  | token.TokenKind.KwAccessor => ok true
+  | token.TokenKind.KwAs => ok true
+  | token.TokenKind.KwAsserts => ok true
+  | token.TokenKind.KwAssert => ok true
+  | token.TokenKind.KwAny => ok true
+  | token.TokenKind.KwAsync => ok true
+  | token.TokenKind.KwAwait => ok true
+  | token.TokenKind.KwBoolean => ok true
+  | token.TokenKind.KwConstructor => ok true
+  | token.TokenKind.KwDeclare => ok true
+  | token.TokenKind.KwGet => ok true
+  | token.TokenKind.KwInfer => ok true
+  | token.TokenKind.KwIntrinsic => ok true
+  | token.TokenKind.KwIs => ok true
+  | token.TokenKind.KwKeyof => ok true
+  | token.TokenKind.KwModule => ok true
+  | token.TokenKind.KwNamespace => ok true
+  | token.TokenKind.KwNever => ok true
+  | token.TokenKind.KwOut => ok true
+  | token.TokenKind.KwReadonly => ok true
+  | token.TokenKind.KwRequire => ok true
+  | token.TokenKind.KwNumber => ok true
+  | token.TokenKind.KwObject => ok true
+  | token.TokenKind.KwSatisfies => ok true
+  | token.TokenKind.KwSet => ok true
+  | token.TokenKind.KwString => ok true
+  | token.TokenKind.KwSymbol => ok true
+  | token.TokenKind.KwType => ok true
+  | token.TokenKind.KwUndefined => ok true
+  | token.TokenKind.KwUnique => ok true
+  | token.TokenKind.KwUnknown => ok true
+  | token.TokenKind.KwUsing => ok true
+  | token.TokenKind.KwFrom => ok true
+  | token.TokenKind.KwGlobal => ok true
+  | token.TokenKind.KwBigint => ok true
+  | token.TokenKind.KwOverride => ok true
+  | token.TokenKind.KwOf => ok true
+  | token.TokenKind.KwDefer => ok true
+  | token.TokenKind.LeftParen => ok false
+  | token.TokenKind.RightParen => ok false
+  | token.TokenKind.LeftBrace => ok false
+  | token.TokenKind.RightBrace => ok false
+  | token.TokenKind.Less => ok false
+  | token.TokenKind.Greater => ok false
+  | token.TokenKind.Comma => ok false
+  | token.TokenKind.Colon => ok false
+  | token.TokenKind.Semicolon => ok false
+  | token.TokenKind.Dot => ok false
+  | token.TokenKind.Equal => ok false
+  | token.TokenKind.Arrow => ok false
+  | token.TokenKind.Slash => ok false
+  | token.TokenKind.RightShift => ok false
+  | token.TokenKind.LessSlash => ok false
+  | token.TokenKind.Eof => ok false
+
+/-- [seedbed_typescript::name_role::property]:
+    Source: 'crates/seedbed_typescript/src/name_role.rs', lines 58:0-147:1 -/
+def name_role.property (kind : token.TokenKind) : Result Bool := do
+  match kind with
+  | token.TokenKind.Identifier => ok true
+  | token.TokenKind.PrivateIdentifier => ok false
+  | token.TokenKind.Integer => ok false
+  | token.TokenKind.Regex => ok false
+  | token.TokenKind.KwBreak => ok true
+  | token.TokenKind.KwCase => ok true
+  | token.TokenKind.KwCatch => ok true
+  | token.TokenKind.KwClass => ok true
+  | token.TokenKind.KwConst => ok true
+  | token.TokenKind.KwContinue => ok true
+  | token.TokenKind.KwDebugger => ok true
+  | token.TokenKind.KwDefault => ok true
+  | token.TokenKind.KwDelete => ok true
+  | token.TokenKind.KwDo => ok true
+  | token.TokenKind.KwElse => ok true
+  | token.TokenKind.KwEnum => ok true
+  | token.TokenKind.KwExport => ok true
+  | token.TokenKind.KwExtends => ok true
+  | token.TokenKind.KwFalse => ok true
+  | token.TokenKind.KwFinally => ok true
+  | token.TokenKind.KwFor => ok true
+  | token.TokenKind.KwFunction => ok true
+  | token.TokenKind.KwIf => ok true
+  | token.TokenKind.KwImport => ok true
+  | token.TokenKind.KwIn => ok true
+  | token.TokenKind.KwInstanceof => ok true
+  | token.TokenKind.KwNew => ok true
+  | token.TokenKind.KwNull => ok true
+  | token.TokenKind.KwReturn => ok true
+  | token.TokenKind.KwSuper => ok true
+  | token.TokenKind.KwSwitch => ok true
+  | token.TokenKind.KwThis => ok true
+  | token.TokenKind.KwThrow => ok true
+  | token.TokenKind.KwTrue => ok true
+  | token.TokenKind.KwTry => ok true
+  | token.TokenKind.KwTypeof => ok true
+  | token.TokenKind.KwVar => ok true
+  | token.TokenKind.KwVoid => ok true
+  | token.TokenKind.KwWhile => ok true
+  | token.TokenKind.KwWith => ok true
+  | token.TokenKind.KwImplements => ok true
+  | token.TokenKind.KwInterface => ok true
+  | token.TokenKind.KwLet => ok true
+  | token.TokenKind.KwPackage => ok true
+  | token.TokenKind.KwPrivate => ok true
+  | token.TokenKind.KwProtected => ok true
+  | token.TokenKind.KwPublic => ok true
+  | token.TokenKind.KwStatic => ok true
+  | token.TokenKind.KwYield => ok true
+  | token.TokenKind.KwAbstract => ok true
+  | token.TokenKind.KwAccessor => ok true
+  | token.TokenKind.KwAs => ok true
+  | token.TokenKind.KwAsserts => ok true
+  | token.TokenKind.KwAssert => ok true
+  | token.TokenKind.KwAny => ok true
+  | token.TokenKind.KwAsync => ok true
+  | token.TokenKind.KwAwait => ok true
+  | token.TokenKind.KwBoolean => ok true
+  | token.TokenKind.KwConstructor => ok true
+  | token.TokenKind.KwDeclare => ok true
+  | token.TokenKind.KwGet => ok true
+  | token.TokenKind.KwInfer => ok true
+  | token.TokenKind.KwIntrinsic => ok true
+  | token.TokenKind.KwIs => ok true
+  | token.TokenKind.KwKeyof => ok true
+  | token.TokenKind.KwModule => ok true
+  | token.TokenKind.KwNamespace => ok true
+  | token.TokenKind.KwNever => ok true
+  | token.TokenKind.KwOut => ok true
+  | token.TokenKind.KwReadonly => ok true
+  | token.TokenKind.KwRequire => ok true
+  | token.TokenKind.KwNumber => ok true
+  | token.TokenKind.KwObject => ok true
+  | token.TokenKind.KwSatisfies => ok true
+  | token.TokenKind.KwSet => ok true
+  | token.TokenKind.KwString => ok true
+  | token.TokenKind.KwSymbol => ok true
+  | token.TokenKind.KwType => ok true
+  | token.TokenKind.KwUndefined => ok true
+  | token.TokenKind.KwUnique => ok true
+  | token.TokenKind.KwUnknown => ok true
+  | token.TokenKind.KwUsing => ok true
+  | token.TokenKind.KwFrom => ok true
+  | token.TokenKind.KwGlobal => ok true
+  | token.TokenKind.KwBigint => ok true
+  | token.TokenKind.KwOverride => ok true
+  | token.TokenKind.KwOf => ok true
+  | token.TokenKind.KwDefer => ok true
+  | token.TokenKind.LeftParen => ok false
+  | token.TokenKind.RightParen => ok false
+  | token.TokenKind.LeftBrace => ok false
+  | token.TokenKind.RightBrace => ok false
+  | token.TokenKind.Less => ok false
+  | token.TokenKind.Greater => ok false
+  | token.TokenKind.Comma => ok false
+  | token.TokenKind.Colon => ok false
+  | token.TokenKind.Semicolon => ok false
+  | token.TokenKind.Dot => ok false
+  | token.TokenKind.Equal => ok false
+  | token.TokenKind.Arrow => ok false
+  | token.TokenKind.Slash => ok false
+  | token.TokenKind.RightShift => ok false
+  | token.TokenKind.LessSlash => ok false
+  | token.TokenKind.Eof => ok false
+
+/-- [seedbed_typescript::name_role::generic_type]:
+    Source: 'crates/seedbed_typescript/src/name_role.rs', lines 149:0-215:1 -/
+def name_role.generic_type (kind : token.TokenKind) : Result Bool := do
+  match kind with
+  | token.TokenKind.Identifier => ok true
+  | token.TokenKind.PrivateIdentifier => ok false
+  | token.TokenKind.Integer => ok false
+  | token.TokenKind.Regex => ok false
+  | token.TokenKind.KwBreak => ok true
+  | token.TokenKind.KwCase => ok true
+  | token.TokenKind.KwCatch => ok true
+  | token.TokenKind.KwClass => ok true
+  | token.TokenKind.KwConst => ok true
+  | token.TokenKind.KwContinue => ok true
+  | token.TokenKind.KwDebugger => ok true
+  | token.TokenKind.KwDefault => ok true
+  | token.TokenKind.KwDelete => ok true
+  | token.TokenKind.KwDo => ok true
+  | token.TokenKind.KwElse => ok true
+  | token.TokenKind.KwEnum => ok true
+  | token.TokenKind.KwExport => ok true
+  | token.TokenKind.KwExtends => ok true
+  | token.TokenKind.KwFalse => ok false
+  | token.TokenKind.KwFinally => ok true
+  | token.TokenKind.KwFor => ok true
+  | token.TokenKind.KwFunction => ok false
+  | token.TokenKind.KwIf => ok true
+  | token.TokenKind.KwImport => ok false
+  | token.TokenKind.KwIn => ok true
+  | token.TokenKind.KwInstanceof => ok true
+  | token.TokenKind.KwNew => ok false
+  | token.TokenKind.KwNull => ok false
+  | token.TokenKind.KwReturn => ok true
+  | token.TokenKind.KwSuper => ok true
+  | token.TokenKind.KwSwitch => ok true
+  | token.TokenKind.KwThis => ok false
+  | token.TokenKind.KwThrow => ok true
+  | token.TokenKind.KwTrue => ok false
+  | token.TokenKind.KwTry => ok true
+  | token.TokenKind.KwTypeof => ok false
+  | token.TokenKind.KwVar => ok true
+  | token.TokenKind.KwVoid => ok false
+  | token.TokenKind.KwWhile => ok true
+  | token.TokenKind.KwWith => ok true
+  | token.TokenKind.KwImplements => ok true
+  | token.TokenKind.KwInterface => ok true
+  | token.TokenKind.KwLet => ok true
+  | token.TokenKind.KwPackage => ok true
+  | token.TokenKind.KwPrivate => ok true
+  | token.TokenKind.KwProtected => ok true
+  | token.TokenKind.KwPublic => ok true
+  | token.TokenKind.KwStatic => ok true
+  | token.TokenKind.KwYield => ok true
+  | token.TokenKind.KwAbstract => ok true
+  | token.TokenKind.KwAccessor => ok true
+  | token.TokenKind.KwAs => ok true
+  | token.TokenKind.KwAsserts => ok true
+  | token.TokenKind.KwAssert => ok true
+  | token.TokenKind.KwAny => ok false
+  | token.TokenKind.KwAsync => ok true
+  | token.TokenKind.KwAwait => ok true
+  | token.TokenKind.KwBoolean => ok false
+  | token.TokenKind.KwConstructor => ok true
+  | token.TokenKind.KwDeclare => ok true
+  | token.TokenKind.KwGet => ok true
+  | token.TokenKind.KwInfer => ok false
+  | token.TokenKind.KwIntrinsic => ok true
+  | token.TokenKind.KwIs => ok true
+  | token.TokenKind.KwKeyof => ok false
+  | token.TokenKind.KwModule => ok true
+  | token.TokenKind.KwNamespace => ok true
+  | token.TokenKind.KwNever => ok false
+  | token.TokenKind.KwOut => ok true
+  | token.TokenKind.KwReadonly => ok false
+  | token.TokenKind.KwRequire => ok true
+  | token.TokenKind.KwNumber => ok false
+  | token.TokenKind.KwObject => ok false
+  | token.TokenKind.KwSatisfies => ok true
+  | token.TokenKind.KwSet => ok true
+  | token.TokenKind.KwString => ok false
+  | token.TokenKind.KwSymbol => ok false
+  | token.TokenKind.KwType => ok true
+  | token.TokenKind.KwUndefined => ok false
+  | token.TokenKind.KwUnique => ok false
+  | token.TokenKind.KwUnknown => ok false
+  | token.TokenKind.KwUsing => ok true
+  | token.TokenKind.KwFrom => ok true
+  | token.TokenKind.KwGlobal => ok true
+  | token.TokenKind.KwBigint => ok false
+  | token.TokenKind.KwOverride => ok true
+  | token.TokenKind.KwOf => ok true
+  | token.TokenKind.KwDefer => ok true
+  | token.TokenKind.LeftParen => ok false
+  | token.TokenKind.RightParen => ok false
+  | token.TokenKind.LeftBrace => ok false
+  | token.TokenKind.RightBrace => ok false
+  | token.TokenKind.Less => ok false
+  | token.TokenKind.Greater => ok false
+  | token.TokenKind.Comma => ok false
+  | token.TokenKind.Colon => ok false
+  | token.TokenKind.Semicolon => ok false
+  | token.TokenKind.Dot => ok false
+  | token.TokenKind.Equal => ok false
+  | token.TokenKind.Arrow => ok false
+  | token.TokenKind.Slash => ok false
+  | token.TokenKind.RightShift => ok false
+  | token.TokenKind.LessSlash => ok false
+  | token.TokenKind.Eof => ok false
+
+/-- [seedbed_typescript::name_role::{impl core::clone::Clone for seedbed_typescript::name_role::NameRole}::clone]:
+    Source: 'crates/seedbed_typescript/src/name_role.rs', lines 217:9-217:14
+    Visibility: public -/
+def name_role.NameRole.Insts.CoreCloneClone.clone
+  (self : name_role.NameRole) : Result name_role.NameRole := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::name_role::{impl core::clone::Clone for seedbed_typescript::name_role::NameRole}]
+    Source: 'crates/seedbed_typescript/src/name_role.rs', lines 217:9-217:14 -/
+@[reducible]
+def name_role.NameRole.Insts.CoreCloneClone : core.clone.Clone
+  name_role.NameRole := {
+  clone := name_role.NameRole.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::name_role::{impl core::marker::Copy for seedbed_typescript::name_role::NameRole}]
+    Source: 'crates/seedbed_typescript/src/name_role.rs', lines 217:16-217:20 -/
+@[reducible]
+def name_role.NameRole.Insts.CoreMarkerCopy : core.marker.Copy
+  name_role.NameRole := {
+  cloneInst := name_role.NameRole.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::name_role::{seedbed_typescript::name_role::NameRole}::accepts]:
+    Source: 'crates/seedbed_typescript/src/name_role.rs', lines 226:4-232:5
+    Visibility: public -/
+def name_role.NameRole.accepts
+  (self : name_role.NameRole) (kind : token.TokenKind) : Result Bool := do
+  match self with
+  | name_role.NameRole.Ordinary => name_role.ordinary kind
+  | name_role.NameRole.Property => name_role.property kind
+  | name_role.NameRole.GenericType => name_role.generic_type kind
+
 /-- [seedbed_typescript::parser::binary::{impl core::clone::Clone for seedbed_typescript::parser::binary::Level}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/binary.rs', lines 8:9-8:14
     Visibility: public -/

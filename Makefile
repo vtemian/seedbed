@@ -7,7 +7,7 @@ AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv sources.tsv implementations.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
 TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
-                crates/seedbed_typescript/src/scanner/words.rs \
+                crates/seedbed_typescript/src/scanner/words.rs crates/seedbed_typescript/src/name_role.rs \
                 crates/seedbed_typescript/src/token.rs crates/seedbed_typescript/examples/ts_scan.rs
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
@@ -106,7 +106,7 @@ ts-grammar: ts-inventory
 	test -s lean/Proofs/TypeScript/Coverage.lean
 
 ts-lexical: tools
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.Lexical.KeywordToken Spec.TypeScript.Lexical.WordKey
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.NameRole Spec.TypeScript.Lexical.WordKey
 
 ts-words: ts-lexical ts-scan-driver
 	node tools/typescript/compare_words.mjs

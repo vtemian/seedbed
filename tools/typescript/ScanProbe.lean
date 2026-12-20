@@ -3,6 +3,7 @@ import Spec.TypeScript.Lexical.KeywordToken
 import Spec.TypeScript.Lexical.Projection
 import Spec.TypeScript.Lexical.Scan
 import Spec.TypeScript.Lexical.Utf8
+import Spec.TypeScript.NameRole
 open Spec.TypeScript
 
 def parseMode : String → Option Mode
@@ -82,7 +83,10 @@ private def wordField (hit : WordHit) : String :=
     | .reserved => "reserved"
     | .futureReserved => "futureReserved"
     | .contextual => "contextual"
-  s!"{hit.word.kind.name}:{category}:{nameField hit.identifier}"
+  let kind := hit.word.kind
+  let bit (role : Initial.NameRole) := (role.accepts kind).toNat
+  let roles := s!"{bit .ordinary}{bit .property}{bit .genericType}"
+  s!"{kind.name}:{category}:{roles}:{nameField hit.identifier}"
 
 def namesQuery (fields : List String) : IO String := do
   let (pos, src) ← positionAndBytes fields

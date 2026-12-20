@@ -510,6 +510,15 @@ inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
 
+/-- [seedbed_typescript::name_role::NameRole]
+    Source: 'crates/seedbed_typescript/src/name_role.rs', lines 218:0-222:1
+    Visibility: public -/
+@[discriminant isize]
+inductive name_role.NameRole where
+| Ordinary : name_role.NameRole
+| Property : name_role.NameRole
+| GenericType : name_role.NameRole
+
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1
     Visibility: public -/

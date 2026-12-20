@@ -1,6 +1,9 @@
 import Lean.Data.Json
-import Spec.TypeScript.Lexical.Projection
+import Spec.TypeScript.NameRole
 
-open Lean Spec.TypeScript
+open Lean Spec.TypeScript Spec.TypeScript.Initial
 
-def main : IO Unit := IO.println (toJson (tokenKinds.map TokenKind.name)).compress
+def main : IO Unit := do
+  let roles : List NameRole := [.ordinary, .property, .genericType]
+  let rows := tokenKinds.map fun kind => (kind.name, roles.map (·.accepts kind))
+  IO.println (toJson rows).compress

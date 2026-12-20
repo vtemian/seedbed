@@ -6,6 +6,7 @@ use std::io::{self, Write};
 use std::mem::discriminant;
 use std::str::FromStr;
 
+use seedbed_typescript::NameRole::{GenericType, Ordinary, Property};
 use seedbed_typescript::{
     EscapeForm, Goal, IdentifierName, IdentifierUnit, LexError, MAX_DEPTH, Mode, Token, TokenKind,
     TriviaKind, WordClass, WordHit, is_identifier_part, is_identifier_start, replay_unit, scan,
@@ -241,8 +242,13 @@ fn word_field(bytes: &[u8], result: &Result<Option<WordHit>, LexError>) -> io::R
         WordClass::FutureReserved => "futureReserved",
         WordClass::Contextual => "contextual",
     };
+    let kind = name(hit.kind);
+    let [ordinary, property, generic] =
+        [Ordinary, Property, GenericType].map(|role| u8::from(role.accepts(hit.kind)));
     let value = name_value(bytes, &hit.identifier)?;
-    Ok(format!("{}:{category}:{value}", name(hit.kind)))
+    Ok(format!(
+        "{kind}:{category}:{ordinary}{property}{generic}:{value}"
+    ))
 }
 
 fn names_row(bytes: &[u8], pos: usize) -> io::Result<String> {

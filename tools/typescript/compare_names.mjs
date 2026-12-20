@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { compareProbeRows } from './compare_scan.mjs'
-import { ts } from './oracle.mjs'
+import { parse, ts } from './oracle.mjs'
 import { mixedIdentifiers } from './probe_mixed.mjs'
 
 const k = ts.SyntaxKind
@@ -12,6 +12,23 @@ function nameField(start, stop, flags, value) {
   const braced = Number(Boolean(flags & f.ExtendedUnicodeEscape))
   const codes = [...value].map(c => c.codePointAt(0)).join(',')
   return [start, stop, fixed, braced, codes].join(':')
+}
+
+function roleBits(word, scriptKind) {
+  const name = scriptKind === ts.ScriptKind.TSX ? 'word.tsx' : 'word.ts'
+  function statement(text) {
+    const file = parse(name, text)
+    if (file.parseDiagnostics.length) return undefined
+    assert.equal(file.statements.length, 1, text)
+    return file.statements[0]
+  }
+  const matches = node => node?.kind === k.Identifier && node.text === word
+  const binding = statement(`const ${word} = x;`)?.declarationList.declarations[0].name
+  const property = statement(`obj.${word};`)?.expression.name
+  const type = statement(`const x: ${word}<T> = a;`)?.declarationList.declarations[0].type
+  const generic = type?.kind === k.TypeReference && matches(type.typeName) &&
+    type.typeArguments?.length === 1 && type.typeArguments[0].typeName?.text === 'T'
+  return [matches(binding), matches(property), generic].map(Number).join('')
 }
 
 function expected(prefix, raw, scriptKind) {
@@ -43,8 +60,9 @@ function expected(prefix, raw, scriptKind) {
     const value = ts.tokenToString(kind)
     assert.equal(s.getTokenValue(), value, raw)
     const token = 'kw' + value[0].toUpperCase() + value.slice(1)
-    if (kind >= k.FirstContextualKeyword) contextual = [token, 'contextual', ordinary].join(':')
-    else keyword = [token, kind <= k.LastReservedWord ? 'reserved' : 'futureReserved', ordinary].join(':')
+    const roles = roleBits(value, scriptKind)
+    if (kind >= k.FirstContextualKeyword) contextual = [token, 'contextual', roles, ordinary].join(':')
+    else keyword = [token, kind <= k.LastReservedWord ? 'reserved' : 'futureReserved', roles, ordinary].join(':')
   }
   s.scanJsxIdentifier()
   return [ordinary, field(), none, keyword, contextual]
