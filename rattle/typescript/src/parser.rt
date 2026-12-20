@@ -579,7 +579,7 @@ fn identifier_name(p: &mut Parser) -> Step
 fn context_identifier(p: &mut Parser) -> Step
     ensures grammar { predict.ContextIdentifier p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
-    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+    ensures depth { p.new.depth ≡ p.old.depth }
 {
     match p.kind() {
         BREAK_KW..=WITH_KW => Err(p.fail(1359)),

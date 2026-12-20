@@ -1,8 +1,10 @@
 from RattleGenerated.Prelude use Bool, true, false, cond, ℕ, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
 from Rattle.seedbed_typescript.specs.Expressions use Sequence
+from Rattle.seedbed_typescript.specs.Identifier use Suffix
+from Rattle.seedbed_typescript.specs.Prediction use Nth
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject, Expect, Take, mark, close
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject, Expect, Take, mark, close, IdentifierName
 from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd
 
 abbrev pub Raw : Parser → ℕ → Type 0
@@ -39,3 +41,15 @@ pub data Container (attribute spread : Bool) (a : Parser) : Parser → Step → 
     populated : {x y z b : Parser} {r : Step} → Opened attribute spread a x → Sequence true x y (Ok tt) →
         Expect 20 y z r → b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ close (mark a) (cond spread 294 295) z ] →
         Container attribute spread a b r
+
+abbrev pub Extended : Parser → ℕ → Parser
+Extended a stop = record a { token = record a.token { end = stop } }
+
+pub data Identifier (tag : Bool) (a : Parser) : Parser → Step → Type 0 where
+    missing : {b : Parser} {r : Step} → a.token.kind < 80 → IdentifierName a b r → Identifier tag a b r
+    receiver : {b : Parser} {next : ℕ} → tag ≡ true → a.token.kind ≡ 110 →
+        Suffix a.source.now a.token.end true a.token.end → Nth a 1 next → ¬ (next ≡ 59) →
+        Emit 110 a b → Identifier tag a b (Ok tt)
+    name : {b : Parser} {stop : ℕ} → 80 ≤ a.token.kind → Suffix a.source.now a.token.end true stop →
+        (tag ≡ true → a.token.kind ≡ 110 → stop ≡ a.token.end → Nth a 1 59) →
+        Emit 80 (Extended a stop) b → Identifier tag a b (Ok tt)

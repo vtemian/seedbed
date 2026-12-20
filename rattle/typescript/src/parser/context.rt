@@ -167,15 +167,22 @@ pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
 }
 
 #[total]
-fn jsx_ident(p: &mut Parser) -> Step
+fn jsx_ident(p: &mut Parser, tag: bool) -> Step
+    ensures derivation { jsx.Identifier tag p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
-    if !is_name(p.kind()) {
-        return Err(p.fail(1003));
+    if p.kind() < IDENTIFIER {
+        return identifier_name(p);
     }
-    p.token.end = suffix(p.source, p.token.end, true);
-    p.ident()
+    let end = suffix(p.source, p.token.end, true);
+    if tag && p.at(THIS_KW) && end == p.token.end && p.nth(1) != COLON {
+        p.leaf();
+        return Ok(());
+    }
+    p.token.end = end;
+    p.emit(IDENTIFIER);
+    Ok(())
 }
 
 #[total]
@@ -184,19 +191,15 @@ fn tag_name(p: &mut Parser, tag: bool) -> Step
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     let m = p.mark();
-    if tag && p.at(THIS_KW) {
-        p.leaf();
-    } else {
-        jsx_ident(p)?;
-    }
+    jsx_ident(p, tag)?;
     if p.eat(COLON) {
-        jsx_ident(p)?;
+        jsx_ident(p, false)?;
         p.finish(m, JSX_NAMESPACED_NAME);
     } else if tag {
         while p.at(DOT) {
             let before = p.token.start;
             p.bump();
-            jsx_ident(p)?;
+            entity_right(p, false)?;
             p.finish(m, PROPERTY_ACCESS_EXPRESSION);
             p.progress(before)?;
         }

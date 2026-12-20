@@ -994,6 +994,22 @@ function generatedFixtures(test, recovery = false) {
         example('regex-stop-' + i + '-' + j, 'const r = /' + body + tail, 1)
       }
     }
+    const jsxIdentifiers = ['C', 'this', 'this-x', 'this-', 'data-id', 'a--b', 'δ-𝒜', 'A-7', 'x-́', 'a-$',
+      'class', 'enum', 'import', 'return', 'await', 'default', 'new', 'if', '#x', '#x-y', '#𝒜', '#x-7']
+    for (const [i, id] of jsxIdentifiers.entries()) {
+      for (const [j, frame] of ['<~/>', '<~></~>', '<a ~/>', '<~:v/>', '<a:~/>', '<a ~:v/>',
+        '<a x:~={v}/>', '<~.X/>', '<~<T>/>'].entries()) {
+        example('jsx-name-' + i + '-' + j, 'const x = ' + frame.replaceAll('~', id) + ';', 0, '.tsx')
+      }
+    }
+    const dotNames = ['a', 'this', 'A.B', 'class.if', 'this.foo', 'δ.𝒜', 'new.return', '\nnext',
+      ' A', 'default', 'namespace', '/*c*/x', '#x', 'a.#x', 'a-b', 'x-', 'a.b-c', 'a:foo', '', '.a',
+      '   ', '\nb c', '\nclass if', '9', '#x-y']
+    for (const [i, id] of dotNames.entries()) {
+      for (const [j, head] of ['this', 'Ab', 'a-b', '#x'].entries()) {
+        example('jsx-dot-' + i + '-' + j, 'const x = <' + head + '.' + id + '/>;', Number(i >= 12), '.tsx')
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

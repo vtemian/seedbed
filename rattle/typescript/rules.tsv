@@ -6,7 +6,7 @@ attribute_string	composition	derivation=Jsx.AttributeString	Incoming quote token
 parse_regex	composition	derivation=Atoms.Regex	Source consistency of the opening slash and recovery after earlier syntax errors
 template_value	composition	derivation=Links.Substitution	Completeness of child sequence derivations
 parse_template	composition	derivation=Links.ExpressionTemplate	Completeness of child expressions and the opening token scan
-jsx_ident	pending	-	JSX names and hyphenated suffixes
+jsx_ident	composition	derivation=Jsx.Identifier	Escaped identifiers and consistency of the initial token with the source
 tag_name	pending	-	Qualified and namespaced tag names
 jsx_expression	composition	derivation=Links.Container	Completeness of child sequence derivations and error recovery in malformed tags
 attributes	pending	-	JSX attribute and spread alternation, initializers

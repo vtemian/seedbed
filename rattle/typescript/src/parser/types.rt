@@ -884,7 +884,7 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
 fn entity_head(p: &mut Parser, strict: bool, missing: usize) -> Step
     ensures transition { modules.EntityHead strict missing p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
-    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+    ensures depth { p.new.depth ≡ p.old.depth }
 {
     if p.at(END_OF_FILE) {
         return Err(Diagnostic { code: missing, offset: p.end });
@@ -900,10 +900,10 @@ fn entity_head(p: &mut Parser, strict: bool, missing: usize) -> Step
 }
 
 #[total]
-fn entity_right(p: &mut Parser, strict: bool) -> Step
+pub(super) fn entity_right(p: &mut Parser, strict: bool) -> Step
     ensures transition { modules.EntityRight strict p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
-    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+    ensures depth { p.new.depth ≡ p.old.depth }
 {
     if p.line && p.kind() >= IDENTIFIER && peek_same_line(p) >= IDENTIFIER {
         return Err(Diagnostic { code: 1003, offset: p.end });
