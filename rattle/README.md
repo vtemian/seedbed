@@ -315,6 +315,7 @@ the two full exports from this revision.
 ```sh
 python3.14 tools/port_proofs.py dump .tools/shared --module TextEq --module Transport
 python3.14 tools/port_proofs.py check .tools/shared .tools/shared-result
+python3.14 tools/compare_lean.py .tools/all-proofs .tools/implementation
 python3.14 tools/compare_proofs.py .tools/all-result/out/draft .tools/implementation-result/out/draft
 ```
 
@@ -322,6 +323,15 @@ The comparison requires proof terms in the expected modules for all
 5,909 distinct theorem names and 472 examples in `Proofs` and `Spec`.
 This includes private theorems. Three theorem names occur twice in the
 sources. The combined Lean environment keeps one proof under each name.
+
+The first comparison reads the theorem types in the pinned translator's
+`LNDUMP1` format. It compares elaborated expressions structurally, using
+bound variable indices and fully qualified constant names. The two
+exports may use different local binder names and share subterms differently.
+It maps the 14 helper names listed in `tools/compare_lean.py` to their new
+locations. Lean also assigns a different name to the proof that 256 fits
+in a machine word in `continuation_table`. The comparison checks that both
+constants are theorems with identical types before accepting that change.
 
 The comparison also checks the 263 required statements and their imports.
 It ignores the partition number of generated function modules and changes

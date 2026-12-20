@@ -20,6 +20,7 @@ verify:
 	$(PORT) check "$(PROOFS)/reference" "$(PROOFS)/reference-result"
 	$(PORT) dump "$(PROOFS)/shared" --module TextEq --module Transport
 	$(PORT) check "$(PROOFS)/shared" "$(PROOFS)/shared-result"
+	$(PYTHON) ../tools/compare_lean.py "$(PROOFS)/reference" "$(PROOFS)/implementation"
 	$(PYTHON) ../tools/compare_proofs.py "$(PROOFS)/reference-result/out/draft" \
 		"$(PROOFS)/implementation-result/out/draft"
 	$(PORT) dump "$(PROOFS)/native" --native
