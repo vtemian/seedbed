@@ -1,0 +1,21 @@
+from RattleGenerated.Prelude use ℕ, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject
+from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd
+
+abbrev pub Raw : Parser → ℕ → Type 0
+Raw a i =
+    let s = a.source.now in
+    let start = a.token.start in
+    start ≡ a.end × start < length s × AttributeEnd s (start + 1) (get_or s start 0) i
+
+pub data AttributeString (a : Parser) : Parser → Step → Type 0 where
+    trivia : {b : Parser} → ¬ (a.token.start ≡ a.end) → Emit 11 a b → AttributeString a b (Ok tt)
+    outside : {b : Parser} {e : Diagnostic} → a.token.start ≡ a.end → length a.source.now ≤ a.token.start →
+        Reject 1002 a b e → AttributeString a b (Err e)
+    unterminated : {b : Parser} {e : Diagnostic} → Raw a (length a.source.now) → b ≡ a →
+        e ≡ record { code = 1002; offset = length a.source.now } → AttributeString a b (Err e)
+    quoted : {i : ℕ} {b : Parser} → Raw a i → i < length a.source.now →
+        Emit 11 (record a { token = record { kind = 11; start = a.token.start; end = i + 1; code = 0; offset = 0 } }) b →
+        AttributeString a b (Ok tt)

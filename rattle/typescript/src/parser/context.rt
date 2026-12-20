@@ -6,6 +6,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
+ghost { use Rattle.seedbed_typescript.specs.Jsx as jsx };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 
 #[total]
@@ -36,10 +37,16 @@ fn attribute_end(s: &[u8], start: usize, quote: u8) -> usize
 
 #[total]
 fn attribute_string(p: &mut Parser) -> Step
+    requires { p.old.token.kind ≡ 11 }
+    ensures derivation { jsx.AttributeString p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     let start = p.token.start;
+    if start != p.end {
+        p.leaf();
+        return Ok(());
+    }
     if start >= p.source.len() {
         return Err(p.fail(1002));
     }

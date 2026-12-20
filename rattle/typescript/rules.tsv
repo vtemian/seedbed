@@ -2,7 +2,7 @@ function	scope	clauses	remaining
 identifier_name	terminal	transition=Grammar.IdentifierName	Significant scan and rescanning invalid identifiers
 context_identifier	terminal	grammar=Prediction.ContextIdentifier	Significant scan and incoming async and generator flags
 file	composition	run=File.File	Statement bodies outside the covered dispatch cases
-attribute_string	pending	-	JSX quote consumption and diagnostics
+attribute_string	composition	derivation=Jsx.AttributeString	Incoming quote token and trivia must agree with the source
 parse_regex	pending	-	Regular expression rescanning, classes, escapes and flags
 template_value	composition	derivation=Links.Substitution	Completeness of child sequence derivations
 parse_template	composition	derivation=Links.ExpressionTemplate	Completeness of child expressions and the opening token scan

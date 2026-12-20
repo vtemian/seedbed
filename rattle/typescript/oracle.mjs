@@ -935,6 +935,23 @@ function generatedFixtures(test, recovery = false) {
         }
       }
     }
+    const attrText = ['', 'plain', '<>{}', '&quot;&#19;', 'é𐐷', '\r', '\n', '\r\n', '\u2028', '\u2029',
+      '\\', '\\u', '\\9', '\\xg', '\\u{FFFFFF}', '\u0000', '/*', '//']
+    for (const [i, body] of attrText.entries()) {
+      for (const [j, q] of ["'", '"'].entries()) {
+        for (const [k, end] of [q + '/>;', q + ' y="a"/>;', '', ' />;', '\\'].entries()) {
+          example('jsx-string-' + i + '-' + j + '-' + k, 'const a = <C x=' + q + body + end, Number(k >= 2), '.tsx')
+        }
+      }
+    }
+    const attrSpaced = ['plain', 'a\nb', '\\u', '\\9', '\\xg', '\\u{FFFFFF}', '\\n', '\\', '\\\n', '\u2028', '\u2029', 'é𐐷', 'abc\\', '\\u00E9']
+    for (const [i, body] of attrSpaced.entries()) {
+      for (const [j, q] of ["'", '"'].entries()) {
+        for (const [k, gap] of [' ', '\n', '/*c*/', '//x\n'].entries()) {
+          example('jsx-spaced-' + i + '-' + j + '-' + k, 'const a = <C x=' + gap + q + body + q + '/>;', Number([1, 2, 3, 4, 5, 7, 12].includes(i)), '.tsx')
+        }
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
