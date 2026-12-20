@@ -307,6 +307,29 @@ function generatedFixtures(test) {
         example('grouped-test-' + i + '-' + j, 'for (const f = function(){ ' + inner + ' };;) {}', Number(j === 5))
       }
     }
+    const clauseTokens = [')', ']', '.', '...', ',', '?.', '=>', '?', ':', 'else', 'catch', 'finally']
+    for (let k = kinds.FirstAssignment; k <= kinds.LastAssignment; k++) {
+      if (![kinds.SlashEqualsToken, kinds.GreaterThanGreaterThanEqualsToken,
+        kinds.GreaterThanGreaterThanGreaterThanEqualsToken].includes(k)) clauseTokens.push(ts.tokenToString(k))
+    }
+    for (const [mode, prefix] of ['', 'case 1: ', 'default: ; '].entries()) {
+      clauseTokens.forEach((token, i) =>
+        example('clause-invalid-' + mode + '-' + i, 'switch(a) { ' + prefix + token + ' }', 1))
+    }
+    const switches = [
+      'switch (x) {}', 'switch (x,y) {case a,b: case c: f(); break; default: default:}',
+      'switch (x) {case 1: try {} catch {} case 2: for (;;) break; default: { let x = 1; }}',
+      'switch (x) {default: switch(y) {case a: case b: break;} case z: debugger;}',
+      'for (const f = function(){switch(x) {case a in b: case c in d, e: break;}};;) {}'
+    ]
+    const badSwitches = [
+      'switch {}', 'switch() {}', 'switch (x {', 'switch(x) case 1:', 'switch(x) {', 'switch(x) {x;}',
+      'switch(x) {case }', 'switch(x) {case a + :}', 'switch(x) {case a }', 'switch(x) {default}',
+      'switch(x) {case a: try {}}', 'switch(a) {default: let #p;}', 'switch(x) {default: break;'
+    ]
+    for (const [status, cases] of [switches, badSwitches].entries()) {
+      cases.forEach((value, i) => example('switch-' + status + '-' + i, value, status))
+    }
     const starters = [
       'let in x;', 'let instanceof T;', 'let\nclass A {}', 'using in x;', 'using instanceof T;',
       'using\nclass A {}', 'using\n[x] = y;', 'using[x] = y;', 'using {x} = y;', 'let\n[x] = y;',

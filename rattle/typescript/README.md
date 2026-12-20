@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 1,487 | 1,014 | 2,501/2,501 | 2,501/2,501 |
+| Fixtures and generated cases | 1,492 | 1,102 | 2,594/2,594 | 2,594/2,594 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 1,914 | 1,623 | 3,537/3,537 | 3,537/3,537 |
+| Total | 1,919 | 1,711 | 3,630/3,630 | 3,630/3,630 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -163,6 +163,10 @@ disagreed on 60 of them.
 The 30 tests for control conditions inside an outer loop initializer use
 membership tests, sequences, groups, conditional expressions and missing
 operands. The binary at `2db0ab14` disagreed on 25 of them.
+The 93 switch cases compare empty and nested clauses, comma and membership
+expressions, fallthrough, malformed headers, missing delimiters, and the
+first error before or inside a clause. The binary at `cecaef03` disagreed
+on 51 of them.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -243,6 +247,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and eleven invalid starts have full transitions given lookahead. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
 | [For statements](specs/Loops.antt) | Initializers disallow `in` and require the declaration prediction followed by a variable list, expression sequence or empty clause. After the initializer, `in` is enabled. Classic loops need two semicolons. The `in` form requires a sequence and the `of` form requires an assignment operand. An await token forces `of`. Before the closing parenthesis the parser restores the outer flag. Invalid body starts have their own diagnostics. Other bodies require a recursive statement derivation. Expression operands still have partial contracts |
+| [Switch statements](proofs/Switch.antt) | After the discriminant and opening brace, two loop invariants require an advancing prefix of clauses and an advancing prefix of recursive statements in each clause. A case expression allows `in` and ends at a colon. A default header requires the colon immediately. Both loops can fail on a rejected child or stalled iteration. The clause grammar distinguishes selected invalid statement starts from a missing clause header. Other clause starts still depend on the partial statement grammar |
 | [Try statements](proofs/Control.antt) | Every try consumes a block and requires catch or finally. An optional parenthesized catch binding must derive a variable with definite assignment disabled. A catch clause appends its own node after its block. An optional final block follows. Failure includes a missing handler, a binding or delimiter error or a failed nested block. All three blocks require the recursive statement relation |
 | [Control statements](proofs/Control.antt) | If, while and with have a parenthesized sequence followed by a recursive statement. An if consumes an else exactly when present after its first child. A do statement takes the child first, then while, a condition and an optional semicolon. All conditions, including the switch discriminant, allow `in` and restore the enclosing flag before checking the closing parenthesis. Failures cover each condition, delimiter and child |
 | [Jump derivations](proofs/Jumps.antt) | Break, continue, debugger, return and throw use the label, sequence or empty operand selected by the keyword and lookahead. A line break after throw emits a zero-width identifier. Both success and failure include operand handling, and a successful operand requires the semicolon rule before the parent can be emitted |
@@ -262,7 +267,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Parameters](specs/Signatures.antt) | A `this` parameter cannot take modifiers, a question mark or an initializer. Other parameters parse an optional rest token, binding, optional question mark, annotation and default. Reserved and private names have distinct diagnostics. An equals sign requires an assignment operand. Decorator expressions, assignment operands and child types have weaker contracts |
 | [Signatures](specs/Signatures.antt) | With no colon, an annotation leaves the state unchanged. A colon requires an ordinary type or a return predicate or type, according to the caller. Method parsing supplies its async and generator flags to the parameter list and block, restores the outer flags for the return annotation and restores them again before finishing. A required block or opening brace invokes the block grammar. Otherwise the method needs a semicolon, explicit or implicit, or it fails with 1144 unless a lexical issue takes priority. Generic parameters, parts of individual parameters and the caller's choice of flags remain open |
 | [Types](specs/Types.antt) | Successful type expressions, operands, tuple items, references, mapped types and signature members produce roots in the specified categories with their input marks. Entry to `parse_type` clears the async and generator flags for the child and restores them on both outcomes. The nonconditional mode excludes conditional roots. The proofs also cover absent annotations and type parameters and invalid type members starting with a colon or question mark |
-| [File](specs/File.antt) | Every raw result has an initial state, a finite sequence of advancing statement transitions, an EOF or error exit, and a report that prioritizes pending lexical errors. Every checked result arises from such a raw result and the structural check. Both successful and failing statements carry the properties above, including block, control, for, try, jump and direct variable statement derivations. For variable heads the statement must exhibit a `const enum` lookahead, a negative variable prediction or a positive prediction followed by a list in ordinary mode. On success it must also consume a semicolon or permit insertion and append the statement node. Failure must arise from the list or the terminator. Other statement bodies and many errors remain open |
+| [File](specs/File.antt) | Every raw result has an initial state, a finite sequence of advancing statement transitions, an EOF or error exit, and a report that prioritizes pending lexical errors. Every checked result arises from such a raw result and the structural check. Both successful and failing statements carry the properties above, including block, control, for, switch, try, jump and direct variable statement derivations. For variable heads the statement must exhibit a `const enum` lookahead, a negative variable prediction or a positive prediction followed by a list in ordinary mode. On success it must also consume a semicolon or permit insertion and append the statement node. Failure must arise from the list or the terminator. Other statement bodies and many errors remain open |
 | [Greater](specs/Greater.antt) and [Operators](specs/Operators.antt) | Longest right-angle operator and bounds, precedence, right operand threshold and restrictions on continuing with `in`, `as` or `satisfies` |
 | [Parser contracts](src/parser.rt) | Checkpoint state and truncation, leaf and parent construction, EOF lookahead, retaining a pending lexical error on consumption, expectations, semicolon insertion and the depth-entry guard |
 | [Tree](specs/Tree.antt) | Raw parser success gives the final EOF and source-file construction. The total checker decides File, which constrains all node ranges, subtree indices, the final root and EOF positions, and local binary operand and operator layout. Every successful checked parse satisfies both properties |
@@ -349,8 +354,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.775 | 16.092 | 0.594 | 16.434 | 38.570 | 299.131 |
-| 2 | 8.772 | 16.121 | 0.604 | 16.449 | 38.455 | 288.552 |
+| 1 | 8.808 | 16.194 | 0.600 | 16.461 | 38.766 | 290.116 |
+| 2 | 8.829 | 16.180 | 0.601 | 16.470 | 38.665 | 291.299 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

@@ -148,6 +148,26 @@ Catch a b r =
             (((e : Diagnostic) × Variable false q b (Err e) × r ≡ Err e)
              ⊎ ((x : Parser) × Variable false q x (Ok tt) × Expect 22 x b r))))
 
+abbrev pub InvalidCase : ℕ → Type 0
+InvalidCase k =
+    (k ≡ 22) ⊎ (24 ≤ k × k ≤ 26) ⊎ (28 ≤ k × k ≤ 29) ⊎ (k ≡ 39) ⊎
+    (58 ≤ k × k ≤ 59) ⊎ (64 ≤ k × k ≤ 68) ⊎ (70 ≤ k × k ≤ 79) ⊎ (k ≡ 85) ⊎ (k ≡ 93) ⊎ (k ≡ 98)
+
+abbrev pub CaseError : ℕ → ℕ
+CaseError k = cond (eqb k 85) 1005 (cond (eqb k 98) 1005 1129)
+
+abbrev pub InClause : Parser → Type 0
+InClause p = More p × ¬ (p.token.kind ≡ 84) × ¬ (p.token.kind ≡ 90)
+
+abbrev pub Clause : Parser → Parser → ℕ → Step → Type 0
+Clause a b k r =
+    (p : Parser) × Skip a p ×
+    ((a.token.kind ≡ 84 × k ≡ 297 × Group 59 p b r) ⊎
+     (a.token.kind ≡ 90 × k ≡ 298 × Expect 59 p b r))
+
+abbrev pub Discriminant : Parser → Parser → Type 0
+Discriminant a p = (x : Parser) × Skip a x × Condition x p (Ok tt)
+
 pub data Form : Type 0 where
     statement : Form
     prefix : Form
@@ -157,6 +177,9 @@ pub data Form : Type 0 where
     handled : Form
     handler : Mark → Form
     iteration : Mark → Form
+    selection : Mark → Form
+    cases : Mark → Form
+    clause : Mark → Mark → ℕ → Form
 
 pub data Derive : Form → Parser → Parser → Step → Type 0 where
     dispatch : {a b : Parser} {r : Step} →
@@ -165,6 +188,7 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         (Flow a.token.kind → a.depth < 256 → Derive (flow (mark a)) (enter a) (child b r) r) →
         (a.token.kind ≡ 113 → a.depth < 256 → Derive (handler (mark a)) (enter a) (child b r) r) →
         (a.token.kind ≡ 99 → a.depth < 256 → Derive (iteration (mark a)) (enter a) (child b r) r) →
+        (a.token.kind ≡ 109 → a.depth < 256 → Derive (selection (mark a)) (enter a) (child b r) r) →
         Derive statement a b r
     opening : {a b : Parser} → Expect 19 a b (Ok tt) → Derive prefix a b (Ok tt)
     append : {a b c : Parser} → Derive prefix a b (Ok tt) → More b →
@@ -235,12 +259,48 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         loops.Header a x k → loops.Close a x y (Ok tt) → ¬ (Invalid y.token.kind) → Derive statement y z r →
         Finish m k z b r → Derive (iteration m) a b r
 
+    discriminant-error : {m : Mark} {a x b : Parser} {e : Diagnostic} →
+        Skip a x → Condition x b (Err e) → Derive (selection m) a b (Err e)
+    case-open-error : {m : Mark} {a x b : Parser} {e : Diagnostic} →
+        Discriminant a x → Expect 19 x b (Err e) → Derive (selection m) a b (Err e)
+    case-open : {g : Mark} {a x b : Parser} → Discriminant a x → g ≡ mark x →
+        Expect 19 x b (Ok tt) → Derive (cases g) a b (Ok tt)
+    case-invalid : {g m : Mark} {a b : Parser} {e : Diagnostic} →
+        Derive (cases g) a b (Ok tt) → InClause b → e ≡ issue b.token 1130 → Derive (selection m) a b (Err e)
+    clause-error : {g m : Mark} {a p b : Parser} {k : ℕ} {e : Diagnostic} →
+        Derive (cases g) a p (Ok tt) → Clause p b k (Err e) → Derive (selection m) a b (Err e)
+    clause-start : {g c : Mark} {a p b : Parser} {k : ℕ} →
+        Derive (cases g) a p (Ok tt) → c ≡ mark p → Clause p b k (Ok tt) → Derive (clause g c k) a b (Ok tt)
+    invalid-in-clause : {g c m : Mark} {a b : Parser} {k : ℕ} {e : Diagnostic} →
+        Derive (clause g c k) a b (Ok tt) → InClause b → InvalidCase b.token.kind →
+        e ≡ issue b.token (CaseError b.token.kind) → Derive (selection m) a b (Err e)
+    statement-error : {g c m : Mark} {a p b : Parser} {k : ℕ} {e : Diagnostic} →
+        Derive (clause g c k) a p (Ok tt) → InClause p → ¬ (InvalidCase p.token.kind) →
+        Derive statement p b (Err e) → Derive (selection m) a b (Err e)
+    clause-advance : {g c : Mark} {a p b : Parser} {k : ℕ} →
+        Derive (clause g c k) a p (Ok tt) → InClause p → ¬ (InvalidCase p.token.kind) →
+        Derive statement p b (Ok tt) → p.token.start < b.token.start → Derive (clause g c k) a b (Ok tt)
+    statement-stalled : {g c m : Mark} {a p b : Parser} {k : ℕ} {e : Diagnostic} →
+        Derive (clause g c k) a p (Ok tt) → InClause p → ¬ (InvalidCase p.token.kind) →
+        Derive statement p b (Ok tt) → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
+        Derive (selection m) a b (Err e)
+    case-advance : {g c : Mark} {a p b : Parser} {k : ℕ} →
+        Derive (clause g c k) a p (Ok tt) → ¬ (InClause p) → b ≡ close c k p →
+        c.start < b.token.start → Derive (cases g) a b (Ok tt)
+    clause-stalled : {g c m : Mark} {a p b : Parser} {k : ℕ} {e : Diagnostic} →
+        Derive (clause g c k) a p (Ok tt) → ¬ (InClause p) → b ≡ close c k p →
+        b.token.start ≤ c.start → e ≡ issue b.token 1128 → Derive (selection m) a b (Err e)
+    case-close : {g m : Mark} {a p x b : Parser} {r : Step} →
+        Derive (cases g) a p (Ok tt) → ¬ (More p) → Expect 20 p x r →
+        Finish m 256 (elim r [ | Ok _ ↦ close g 270 x | Err _ ↦ x ]) b r → Derive (selection m) a b r
+
 abbrev pub Nested : Parser → Parser → Step → Type 0
 Nested a b r =
     (a.token.kind ≡ 19 → a.depth < 256 → Derive block (enter a) (child b r) r) ×
     (Flow a.token.kind → a.depth < 256 → Derive (flow (mark a)) (enter a) (child b r) r) ×
     (a.token.kind ≡ 113 → a.depth < 256 → Derive (handler (mark a)) (enter a) (child b r) r) ×
-    (a.token.kind ≡ 99 → a.depth < 256 → Derive (iteration (mark a)) (enter a) (child b r) r)
+    (a.token.kind ≡ 99 → a.depth < 256 → Derive (iteration (mark a)) (enter a) (child b r) r) ×
+    (a.token.kind ≡ 109 → a.depth < 256 → Derive (selection (mark a)) (enter a) (child b r) r)
 
 pub checked : {a b : Parser} {r : Step} → Outcome a b r → Nested a b r → Derive statement a b r
-checked outcome nested = dispatch outcome nested.0 nested.1 nested.2 nested.3
+checked outcome nested = dispatch outcome nested.0 nested.1 nested.2 nested.3 nested.4

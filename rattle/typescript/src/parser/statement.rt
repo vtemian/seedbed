@@ -342,7 +342,23 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
+fn clause_error(kind: usize) -> usize
+    ensures prediction {
+        (¬ (result ≡ 0) → forms.InvalidCase kind × result ≡ forms.CaseError kind) ×
+        (result ≡ 0 → ¬ (forms.InvalidCase kind))
+    }
+{
+    match kind {
+        CATCH_KW | FINALLY_KW => 1005,
+        CLOSE_PAREN | CLOSE_BRACKET | DOT | DOT_DOT_DOT | COMMA | QUESTION_DOT | EQUALS_GREATER_THAN
+        | QUESTION | COLON | ELSE_KW | EQUALS..=ASTERISK_ASTERISK_EQUALS | PERCENT_EQUALS..=CARET_EQUALS => 1129,
+        _ => 0,
+    }
+}
+
+#[total]
 fn parse_switch(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { forms.Derive (forms.selection mark) p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 256 p.new }
@@ -356,16 +372,20 @@ fn parse_switch(p: &mut Parser, mark: Mark) -> Step
         let before = p.token.start;
         let clause = p.mark();
         let kind = if p.eat(CASE_KW) {
-            parse_sequence(p)?;
+            grouped(p, COLON)?;
             CASE_CLAUSE
         } else if p.eat(DEFAULT_KW) {
+            p.expect(COLON)?;
             DEFAULT_CLAUSE
         } else {
             return Err(p.fail(1130));
         };
-        p.expect(COLON)?;
         while !matches!(p.kind(), CASE_KW | DEFAULT_KW | CLOSE_BRACE | END_OF_FILE) {
             let before = p.token.start;
+            let code = clause_error(p.kind());
+            if code != 0 {
+                return Err(p.fail(code));
+            }
             parse_statement(p)?;
             p.progress(before)?;
         }

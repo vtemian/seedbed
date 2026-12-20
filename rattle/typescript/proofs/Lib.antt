@@ -11,6 +11,7 @@ pub mod Jumps
 pub mod Loops
 pub mod Sequences
 pub mod Signatures
+pub mod Switch
 pub mod Unary
 
 from Rattle.core.specs.Lemmas.Auto use with_elements

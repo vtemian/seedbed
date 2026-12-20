@@ -42,14 +42,14 @@ grouped	composition	derivation=Expressions.Group	Assignment operands and caller 
 items	pending	-	Argument or element lists, spread and omissions
 parse_property	pending	-	Object members, methods, accessors and shorthand
 parse_primary	pending	-	Atoms, functions, classes, new, imports, regex, templates and JSX
-parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables	Other declarations, labels, expression statements, switch and modules
+parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables	Other declarations, labels, expression statements and modules
 parse_block	composition	derivation=Statements.Derive	Child statement dispatch
 parse_variables	composition	derivation=Declarations.Variables	Modified declaration head selection, initializer expressions and annotation types
 parse_variable	composition	derivation=Declarations.Variable	Child types, initializer expressions and caller permission for definite assignment
 condition	composition	derivation=Statements.Condition	Sequence operands
 parse_control	composition	derivation=Statements.Derive	Condition operands and recursive child statements
 parse_for	composition	derivation=Statements.Derive	Initializer and test expression bodies, assignment operands and recursive statement dispatch
-parse_switch	pending	-	Discriminant and case block grammar
+parse_switch	composition	derivation=Statements.Derive	Discriminant and case expression operands, recursive statement dispatch and unclassified clause starts
 parse_try	composition	derivation=Statements.Derive	Statements inside the blocks and catch type and initializer bodies
 jump_label	terminal	grammar=Statements.Label	Significant scan and incoming async and generator flags
 parse_jump	composition	derivation=Statements.Jump	Expression operands and incoming context

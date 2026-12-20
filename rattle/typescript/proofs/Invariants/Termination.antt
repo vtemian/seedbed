@@ -271,9 +271,9 @@ parser-statement-parse_switch-size p _ = (256 - p.old.depth) * 14 + 4
 
 abbrev pub parser-statement-parse_switch {𝓁} : given.parser-statement-parse_switch-given {𝓁, _}
 parser-statement-parse_switch = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × forms.Derive (forms.cases now.block) now.args.p.old now.p.old (Ok tt);
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
-  loop-p-2 = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p-2 = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × forms.Derive (forms.clause now.block now.clause now.kind) now.args.p.old now.p.old (Ok tt);
   loop-p-2-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
