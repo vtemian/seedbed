@@ -530,6 +530,7 @@ fn jsx_type_error(p: &Parser, name: usize, error: Diagnostic) -> Diagnostic
 
 #[total]
 pub(super) fn parse_jsx(p: &mut Parser) -> Step
+    ensures derivation { links.JsxElement p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds expr.Jsx p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -550,6 +551,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
                 return Err(jsx_type_error(p, name, error));
             }
         }
+        prove! { jsx.Named args.p.old first last name p.old };
         attributes(p)?;
         if p.eat(SLASH) {
             p.expect(GREATER_THAN)?;
@@ -558,6 +560,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
             return Ok(());
         }
     }
+    prove! { links.JsxHead args.p.old fragment first last name p.old };
     p.expect(GREATER_THAN)?;
     p.finish(
         mark,

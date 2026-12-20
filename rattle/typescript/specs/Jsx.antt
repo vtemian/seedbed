@@ -3,12 +3,13 @@ from Rattle.seedbed_typescript.specs.Expressions use Sequence, Builds, Jsx
 from Rattle.seedbed_typescript.specs.Atoms use Body
 from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed, Escape, Decoded
 from Rattle.seedbed_typescript.specs.Lexeme use Wide
+from Rattle.seedbed_typescript.specs.Types use Arguments
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
 from native.List use get_or
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reset, Reject, Expect, Take, mark, close, issue, IdentifierName
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, Emit, Reset, Reject, Expect, Take, mark, close, issue, IdentifierName
 from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd, Marker
 
 abbrev pub Raw : Parser → ℕ → Type 0
@@ -291,3 +292,52 @@ ArgumentError loc p err answer =
     (probe → (t : ℕ) × Nth p 1 t × (¬ (t ≡ 32) → answer ≡ err) ×
         (t ≡ 32 → (i : ℕ) × AttributeEnd p.source.now p.token.end 60 i ×
             answer ≡ cond (eqb i (length p.source.now)) (unclosed loc false) err))
+
+abbrev pub Start : Parser → Parser → Type 0
+Start a p = a.depth < 256 × Expect 30 (enter a) p (Ok tt)
+
+abbrev pub Named : Parser → ℕ → ℕ → ℕ → Parser → Type 0
+Named a first last loc x =
+    (p y : Parser) × Start a p × ¬ (p.token.kind ≡ 32) × first ≡ length p.nodes × loc ≡ p.token.start ×
+    TagName true p y (Ok tt) × last ≡ length y.nodes ×
+    (y.token.kind ≡ 30 → Arguments y x (Ok tt)) × (¬ (y.token.kind ≡ 30) → x ≡ y)
+
+pub data Head (a : Parser) (f : Bool) (first last loc : ℕ) : Parser → Type 0 where
+    fragment : {p : Parser} → Start a p → p.token.kind ≡ 32 → f ≡ true →
+        first ≡ length p.nodes → last ≡ first → loc ≡ p.token.start → Head a f first last loc p
+    named : {x q : Parser} → Named a first last loc x → f ≡ false →
+        Attributes x q (Ok tt) → ¬ (q.token.kind ≡ 44) → Head a f first last loc q
+
+abbrev pub leave : Parser → Parser
+leave p = record p { depth = p.depth - 1 }
+
+abbrev pub complete : Parser → Bool → Parser → Parser → Parser
+complete a f y w =
+    let ending = close (record { first = length y.nodes; start = y.end }) (cond f 291 288) w in
+    leave (close (mark a) (cond f 289 285) ending)
+
+pub data Finish (a : Parser) (f : Bool) (first last : ℕ) (y : Parser) : Step → Parser → Step → Type 0 where
+    child-failed : {e : Diagnostic} → Finish a f first last y (Err e) y (Err e)
+    close-failed : {b : Parser} {e : Diagnostic} → ClosingName f first last y b (Err e) →
+        Finish a f first last y (Ok tt) b (Err e)
+    closing : {z w b : Parser} {r : Step} → ClosingName f first last y z (Ok tt) → Expect 32 z w r →
+        b ≡ elim r [ | Err _ ↦ w | Ok _ ↦ complete a f y w ] → Finish a f first last y (Ok tt) b r
+
+pub data Element (a : Parser) : Parser → Step → Type 0 where
+    depth : {b : Parser} {e : Diagnostic} → 256 ≤ a.depth → Reject 2321 a b e → Element a b (Err e)
+    angle : {b : Parser} {e : Diagnostic} → a.depth < 256 → Expect 30 (enter a) b (Err e) → Element a b (Err e)
+    bad-tag : {p b : Parser} {e : Diagnostic} → Start a p → ¬ (p.token.kind ≡ 32) → TagName true p b (Err e) →
+        Element a b (Err e)
+    bad-types : {p x b : Parser} {err e : Diagnostic} → Start a p → ¬ (p.token.kind ≡ 32) →
+        TagName true p x (Ok tt) → x.token.kind ≡ 30 → Arguments x b (Err err) → ArgumentError p.token.start b err e →
+        Element a b (Err e)
+    bad-attributes : {i j loc : ℕ} {x b : Parser} {e : Diagnostic} → Named a i j loc x →
+        Attributes x b (Err e) → Element a b (Err e)
+    self-closing : {i j loc : ℕ} {x p q z b : Parser} {r : Step} → Named a i j loc x →
+        Attributes x p (Ok tt) → Expect 44 p q (Ok tt) → Expect 32 q z r →
+        b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ leave (close (mark a) 286 z) ] → Element a b r
+    bad-head : {i j loc : ℕ} {f : Bool} {q b : Parser} {e : Diagnostic} → Head a f i j loc q →
+        Expect 32 q b (Err e) → Element a b (Err e)
+    paired-element : {i j loc : ℕ} {f : Bool} {q x p y b : Parser} {u r : Step} → Head a f i j loc q →
+        Expect 32 q x (Ok tt) → p ≡ close (mark a) (cond f 290 287) x →
+        Children (cond f a.end loc) f p y u → Finish a f i j y u b r → Element a b r

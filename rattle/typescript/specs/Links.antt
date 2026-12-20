@@ -20,6 +20,7 @@ from native.List use get_or
 from RattleGenerated.Prelude use ℕ, length, ⊤, Bool, ◌||◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
+    jsx-element : Parser → Parser → Step → Goal
     template : Bool → Parser → Parser → Step → Goal
     seq : Bool → Parser → Parser → Step → Goal
     arrow : Mark → Bool → Parser → Parser → Step → Goal
@@ -51,6 +52,7 @@ abbrev pub Branch : Parser → Parser → Step → Type 0
 Branch a b r = forms.Specialized a b r ⊎ forms.Ordinary a
 
 abbrev pub Local : Goal → Type 0
+Local (jsx-element a b r) = jsx.Element a b r
 Local (template tagged a b r) = Template Substituted 240 tagged 229 (mark a) a b r
 Local (seq done a b r) = expr.Sequence done a b r
 Local (arrow m async a b r) = assign.Derive (assign.arrow m async) a b r
@@ -249,7 +251,7 @@ ContainerCalls (jsx.populated {x} {y} _ _ _ _ _) = one (seq true x y (Ok tt))
 
 abbrev pub ValueCalls : {a b : Parser} {r : Step} → jsx.Value a b r → Calls
 ValueCalls (jsx.braces _ d) = ContainerCalls d
-ValueCalls (jsx.element _ _ _) = empty
+ValueCalls {a} {b} {r} (jsx.element _ _ _) = one (jsx-element a b r)
 ValueCalls (jsx.text _ _) = empty
 ValueCalls (jsx.bad-value _ _ _ _ _) = empty
 
@@ -269,7 +271,7 @@ JsxListCalls (jsx.blocked pre _ item _ _) = both (JsxPrefixCalls pre) (JsxItemCa
 JsxListCalls (jsx.done pre _ _) = JsxPrefixCalls pre
 
 abbrev pub ChildCalls : {a b : Parser} {r : Step} → jsx.Child a b r → Calls
-ChildCalls (jsx.nested _ _ _ _ _) = empty
+ChildCalls {a} {b} {r} (jsx.nested _ _ _ _ _) = one (jsx-element a b r)
 ChildCalls (jsx.interpolation _ _ d) = ContainerCalls d
 ChildCalls (jsx.content _ _ _ _ _ _) = empty
 
@@ -284,6 +286,20 @@ ChildrenCalls (jsx.child-error pre d _) = both (ForestCalls pre) (ChildCalls d)
 ChildrenCalls (jsx.text-eof pre _ _ _ _) = ForestCalls pre
 ChildrenCalls (jsx.text-error pre _ _ _ _) = ForestCalls pre
 ChildrenCalls (jsx.no-progress pre d _ _) = both (ForestCalls pre) (ChildCalls d)
+
+abbrev pub HeadCalls : {a : Parser} {f : Bool} {i j loc : ℕ} {p : Parser} → jsx.Head a f i j loc p → Calls
+HeadCalls (jsx.fragment _ _ _ _ _ _) = empty
+HeadCalls (jsx.named _ _ attrs _) = JsxListCalls attrs
+
+abbrev pub JsxElementCalls : {a b : Parser} {r : Step} → jsx.Element a b r → Calls
+JsxElementCalls (jsx.depth _ _) = empty
+JsxElementCalls (jsx.angle _ _) = empty
+JsxElementCalls (jsx.bad-tag _ _ _) = empty
+JsxElementCalls (jsx.bad-types _ _ _ _ _ _) = empty
+JsxElementCalls (jsx.bad-attributes _ attrs) = JsxListCalls attrs
+JsxElementCalls (jsx.self-closing _ attrs _ _ _) = JsxListCalls attrs
+JsxElementCalls (jsx.bad-head h _) = HeadCalls h
+JsxElementCalls (jsx.paired-element h _ _ kids _) = both (HeadCalls h) (ChildrenCalls kids)
 
 abbrev pub PrimaryCalls : Bool → {a b : Parser} {r : Step} → atoms.Primary a b r → Calls
 PrimaryCalls _ (atoms.literal _ _) = empty
@@ -301,7 +317,7 @@ PrimaryCalls _ {a} (atoms.decorated {b} {r} _ _ _) = one (decorated-class a b r)
 PrimaryCalls _ {a} (atoms.class {b} {r} _ _ _ _) = one (class (mark a) true false (enter a) (forms.child b r) r)
 PrimaryCalls _ {a} (atoms.template {b} {r} _ _) = one (template false a b r)
 PrimaryCalls _ (atoms.regex _ _) = empty
-PrimaryCalls _ (atoms.jsx _ _) = empty
+PrimaryCalls _ {a} (atoms.jsx {b} {r} _ _) = one (jsx-element a b r)
 PrimaryCalls _ (atoms.reserved _ _) = empty
 PrimaryCalls _ (atoms.name _ _) = empty
 PrimaryCalls _ (atoms.invalid _ _) = empty
@@ -524,6 +540,7 @@ TemplateCalls (gram.template-tail {p} {x} pre d _ _) =
     both (SpanCalls pre) (SubstitutionCalls {a = p} {b = x} {r = Ok tt} d)
 
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
+Needs (jsx-element _ _ _) d g = Need (JsxElementCalls d) g
 Needs (template _ _ _ _) d g = Need (TemplateCalls d) g
 Needs (seq _ _ _ _) d g = Children d g
 Needs (precedence _ _ _) d g = Need (InfixCalls d) g
@@ -704,6 +721,33 @@ JsxChildStep a before b = (p : Parser) × Forest a p × before ≡ p.end × JsxC
 
 abbrev pub JsxChildren : ℕ → Bool → Parser → Parser → Step → Type 0
 JsxChildren n f a b r = (d : jsx.Children n f a b r) × Satisfied (ChildrenCalls d)
+
+abbrev pub JsxElement : Parser → Parser → Step → Type 0
+JsxElement a b r = Run (jsx-element a b r)
+
+pub checked-jsx : {a b : Parser} {r : Step} →
+    (d : jsx.Element a b r) → Satisfied (JsxElementCalls d) → JsxElement a b r
+checked-jsx d calls = node d (supply (JsxElementCalls d) calls)
+
+abbrev pub JsxHead : Parser → Bool → ℕ → ℕ → ℕ → Parser → Type 0
+JsxHead a f i j loc q = (h : jsx.Head a f i j loc q) × Satisfied (HeadCalls h)
+
+pub attrs-result : {a b : Parser} {r s : Step} → JsxAttributes a b r → r ≡ s → JsxAttributes a b s
+attrs-result d h = rw (← h) d
+
+pub jsx-named : {a x p q : Parser} {f : Bool} {i j loc : ℕ} → jsx.Named a i j loc x →
+    f ≡ false → JsxAttributes x p (Ok tt) → ¬ (p.token.kind ≡ 44) → q ≡ p → JsxHead a f i j loc q
+jsx-named h test attrs stop eq = rw eq (jsx.named h test attrs.0 stop, attrs.1)
+
+pub kids-result : {n loc : ℕ} {f : Bool} {a b : Parser} {r s : Step} → JsxChildren n f a b r →
+    n ≡ loc → r ≡ s → JsxChildren loc f a b s
+kids-result d eq h = rw (← h) (rw (← eq) d)
+
+pub jsx-paired : {a : Parser} {i j loc : ℕ} {f : Bool} {q x p y b : Parser} {u r : Step} →
+    JsxHead a f i j loc q → Expect 32 q x (Ok tt) → p ≡ close (mark a) (cond f 290 287) x →
+    JsxChildren (cond f a.end loc) f p y u → jsx.Finish a f i j y u b r → JsxElement a b r
+jsx-paired h angle start kids finish =
+    checked-jsx (jsx.paired-element h.0 angle start kids.0 finish) (h.1, kids.1)
 
 pub jsx-child-error : {n : ℕ} {f : Bool} {a p b : Parser} {err e : Diagnostic} → Forest a p →
     JsxChild p b (Err err) → jsx.ChildError b (jsx.unclosed n f) err e → JsxChildren n f a b (Err e)
