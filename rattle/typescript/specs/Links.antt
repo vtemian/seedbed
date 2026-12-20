@@ -5,11 +5,13 @@ use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
 use Rattle.seedbed_typescript.specs.Atoms as atoms
+use Rattle.seedbed_typescript.specs.Unary as unary
 from RattleGenerated.Prelude use ℕ, ⊤, Bool, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
     seq : Bool → Parser → Parser → Step → Goal
     arrow : Mark → Bool → Parser → Parser → Step → Goal
+    unary-expression : Parser → Parser → Step → Goal
     chain : Bool → Bool → Parser → Parser → Step → Goal
     property : Parser → Parser → Step → Goal
     operand : Parser → Parser → Step → Goal
@@ -24,6 +26,7 @@ Branch a b r = forms.Specialized a b r ⊎ forms.Ordinary a
 abbrev pub Local : Goal → Type 0
 Local (seq done a b r) = expr.Sequence done a b r
 Local (arrow m async a b r) = assign.Derive (assign.arrow m async) a b r
+Local (unary-expression a b r) = unary.Derive a b r
 Local (chain ctor heritage a b r) = atoms.Chain ctor heritage a true b r
 Local (property a b r) = methods.Property a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
@@ -201,8 +204,20 @@ ChainCalls (atoms.rejected pre suffix) = both (ChainCalls pre) (SuffixCalls suff
 ChainCalls (atoms.stalled pre suffix _ _) = both (ChainCalls pre) (SuffixCalls suffix)
 ChainCalls (atoms.done pre _ tail _) = both (ChainCalls pre) (TailCalls tail)
 
+abbrev pub UnaryCalls : {a b : Parser} {r : Step} → unary.Derive a b r → Calls
+UnaryCalls (unary.left-error {a} {b} {e} _ _) = one (chain false false a b (Err e))
+UnaryCalls (unary.bare {a} {b} _ _) = one (chain false false a b (Ok tt))
+UnaryCalls (unary.postfix {a} {x} _ _ _ _) = one (chain false false a x (Ok tt))
+UnaryCalls (unary.depth _ _ _ _ _) = empty
+UnaryCalls (unary.type-error _ _ _) = empty
+UnaryCalls (unary.greater-error _ _ _ _) = empty
+UnaryCalls (unary.operand-error {u} {b} {e} _ _) = one (unary-expression u b (Err e))
+UnaryCalls (unary.exponent {u} {b} _ _ _ _) = one (unary-expression u b (Ok tt))
+UnaryCalls (unary.prefix {u} {x} _ _ _ _) = one (unary-expression u x (Ok tt))
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (seq _ _ _ _) d g = Children d g
+Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
 Needs (chain _ _ _ _ _) d g = Need (ChainCalls d) g
 Needs (property _ _ _) d g = Need (PropertyCalls d) g
 Needs (operand _ _ _) d g = Assignment d g
@@ -315,6 +330,13 @@ Extend ctor heritage a before b = (d : atoms.Extend ctor heritage a before b) ×
 pub extended : {ctor heritage : Bool} {a p b : Parser} {before : ℕ} → ChainPrefix ctor heritage a p →
     p.token.start ≡ before → Suffix (mark a) ctor heritage p b (Ok tt) → Extend ctor heritage a before b
 extended {p} pre start suffix = ((p, pre.0, start, suffix.0), (pre.1, suffix.1))
+
+abbrev pub Unary : Parser → Parser → Step → Type 0
+Unary a b r = unary.Derive a b r × Run (unary-expression a b r)
+
+pub checked-unary : {a b : Parser} {r : Step} → (d : unary.Derive a b r) →
+    Satisfied (UnaryCalls d) → Unary a b r
+checked-unary d calls = (d, node d (supply (UnaryCalls d) calls))
 
 abbrev pub Chain : Bool → Bool → Parser → Parser → Step → Type 0
 Chain ctor heritage a b r = atoms.Chain ctor heritage a true b r × Run (chain ctor heritage a b r)

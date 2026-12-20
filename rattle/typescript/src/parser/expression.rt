@@ -290,7 +290,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
 
 #[total]
 fn parse_unary(p: &mut Parser) -> Step
-    ensures derivation { unary.Derive p.old p.new result }
+    ensures derivation { links.Unary p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds expr.Unary p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
