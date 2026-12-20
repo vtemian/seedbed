@@ -5,6 +5,8 @@ import './probe_conflict.mjs'
 import './probe_identifier.mjs'
 import './probe_mixed.mjs'
 import './probe_nodes.mjs'
+import './probe_number.mjs'
+import './probe_number_suffix.mjs'
 import './probe_source.mjs'
 import './probe_trivia.mjs'
 
