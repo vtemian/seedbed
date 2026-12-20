@@ -19,6 +19,8 @@ LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "St
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
     ("Proofs.Parser.Basic", "is_layout_spec"),
+    ("Proofs.Parser.Entry", "memo_row_clone"),
+    ("SeedbedPython.FunsPart023", "empty-memo"),
     ("Proofs.Parser.FileRust", "seedbed_python-parser-is_significant_eq"),
     ("Proofs.Parser.FileRust", "significant_tokens-eq"),
     ("Proofs.Parser.FileRust", "ends_with_eq"),
@@ -65,7 +67,8 @@ def contract(target, file, function, arg, clause, model, proof, *, specs="Result
     original = re.escape(f"    ensures {{ {clause} }}\n")
     original += r"(?=(?:    ensures \w+ \{ [^\n]+ \}\n)*\{)"
     label = "" if reuse else "value "
-    clauses = rf"\1    ensures {label}{{ {clause} }}\n    ensures model {{ {alias}.{model} {arg} result }}\n"
+    args = f"{arg} " if arg else ""
+    clauses = rf"\1    ensures {label}{{ {clause} }}\n    ensures model {{ {alias}.{model} {args}result }}\n"
     text, count = re.subn(signature + original, clauses, source.read_text())
     if count != 1:
         raise ValueError(f"expected a total definition of {function} with its original contract")
@@ -78,11 +81,12 @@ def contract(target, file, function, arg, clause, model, proof, *, specs="Result
     returns = f"{file.replace('/', '-')}-{function}-returns"
     goal = f"{returns}-clause-model"
     evidence = f"{returns} known" if reuse else "grind default_tactic"
+    inputs = f"known.args.{arg} " if arg else ""
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}    {goal}-goal,\n")
     lib.write_text(text + f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof} known.args.{arg} _ ({evidence})
+{goal} known = {proof} {inputs}_ ({evidence})
 """)
 
 
@@ -109,7 +113,7 @@ def prepare(folder, result, target):
     rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
     specs = target / "specs"
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
-    modules = ("Computation", "Results", "Inputs")
+    modules = ("Computation", "Results", "Inputs", "Storage")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -125,6 +129,9 @@ def prepare(folder, result, target):
              "Filtered", "filtered_model", specs="Inputs", reuse=True)
     contract(target, "parser", "ends_with_end_of_file", "tokens.now", "(result ≡ true) ↔ input.Ends tokens.now",
              "EndsModel", "ends_model", specs="Inputs")
+    contract(target, "parser", "empty_row", "", "result ≡ memo.empty_row", "Row", "row_model", specs="Storage")
+    contract(target, "parser", "empty_memo", "count", "memo.Initial count result",
+             "Table", "table_model", specs="Storage", reuse=True)
     native_cases.attach(target, types, rows, port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
     check_program(folder / "implementation/src", target / "src")
 

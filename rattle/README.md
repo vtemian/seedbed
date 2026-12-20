@@ -695,6 +695,13 @@ compares the native last-index test with the specification's last
 element. The empty slice returns false. On a nonempty slice the
 answer depends only on the last token's kind.
 
+`linked/Storage.antt` proves that `empty_row` initializes both slots
+with the reserved 32-bit values and sets the extra index to zero.
+For every representable count, `empty_memo` returns that many copies
+of the same row and an empty overflow vector. The proof uses the
+extracted clone theorem and composes successful calls, including the
+division by four used to reserve space.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

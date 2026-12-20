@@ -58,3 +58,15 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("ensures model { inputs.Widen value result }", linked)
         self.assertIn("(parser-action-widen-returns known)", self.lib.read_text())
         self.assertEqual(port_runtime.erase("parser/action", source), port_runtime.erase("parser/action", linked))
+
+    def test_constant_has_no_argument_projection(self):
+        body = WIDEN.replace("widen(value: u32)", "empty()").replace("≡ value", "≡ 0").replace("value as usize", "0")
+        source = "ghost { use Rattle.seedbed_python.specs as specs };\n\n" + body
+        self.source.write_text(source)
+        native_model.contract(self.root, "parser/action", "empty", "", "result ≡ 0",
+                              "Empty", "empty_model", specs="Storage")
+        linked = self.source.read_text()
+        self.assertIn("ensures model { storage.Empty result }", linked)
+        self.assertIn("empty_model _ (grind default_tactic)", self.lib.read_text())
+        self.assertNotIn("known.args", self.lib.read_text())
+        self.assertEqual(port_runtime.erase("parser/action", source), port_runtime.erase("parser/action", linked))
