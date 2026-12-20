@@ -6875,14 +6875,14 @@ def scanner.run.Run.Insts.CoreMarkerCopy : core.marker.Copy scanner.run.Run
 }
 
 /-- [seedbed_typescript::scanner::string::{impl core::clone::Clone for seedbed_typescript::scanner::string::StringQuote}::clone]:
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 6:9-6:14
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 7:9-7:14
     Visibility: public -/
 def scanner.string.StringQuote.Insts.CoreCloneClone.clone
   (self : scanner.string.StringQuote) : Result scanner.string.StringQuote := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::scanner::string::{impl core::clone::Clone for seedbed_typescript::scanner::string::StringQuote}]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 6:9-6:14 -/
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 7:9-7:14 -/
 @[reducible]
 def scanner.string.StringQuote.Insts.CoreCloneClone : core.clone.Clone
   scanner.string.StringQuote := {
@@ -6890,7 +6890,7 @@ def scanner.string.StringQuote.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::scanner::string::{impl core::marker::Copy for seedbed_typescript::scanner::string::StringQuote}]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 6:16-6:20 -/
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 7:16-7:20 -/
 @[reducible]
 def scanner.string.StringQuote.Insts.CoreMarkerCopy : core.marker.Copy
   scanner.string.StringQuote := {
@@ -6898,7 +6898,7 @@ def scanner.string.StringQuote.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::scanner::string::{seedbed_typescript::scanner::string::StringQuote}::byte]:
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 13:4-18:5 -/
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 14:4-19:5 -/
 def scanner.string.StringQuote.byte
   (self : scanner.string.StringQuote) : Result Std.U8 := do
   match self with
@@ -6906,7 +6906,7 @@ def scanner.string.StringQuote.byte
   | scanner.string.StringQuote.Double => ok 34#u8
 
 /-- [seedbed_typescript::scanner::string::raw_string_character]:
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 21:0-33:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 22:0-34:1 -/
 def scanner.string.raw_string_character
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (Option scanner.string_escape.StringUnit)
@@ -7231,7 +7231,7 @@ def scanner.string_escape.scan_escape_sequence
         }))
 
 /-- [seedbed_typescript::scanner::string::scan_string_character]:
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 35:0-47:1
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 36:0-48:1
     Visibility: public -/
 def scanner.string.scan_string_character
   (bytes : Slice Std.U8) (pos : Std.Usize) (quote : scanner.string.StringQuote)
@@ -7257,8 +7257,139 @@ def scanner.string.scan_string_character
         (Option scanner.string_escape.StringUnit) (core.convert.FromSame
         error.LexError) residual
 
+/-- [seedbed_typescript::scanner::string::string_start]:
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 63:0-71:1 -/
+def scanner.string.string_start
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (Option (scanner.string.StringQuote × Std.Usize))
+  := do
+  let o ← scanner.match_byte bytes pos 39#u8
+  match o with
+  | none =>
+    let o1 ← scanner.match_byte bytes pos 34#u8
+    match o1 with
+    | none => ok none
+    | some first => ok (some (scanner.string.StringQuote.Double, first))
+  | some first => ok (some (scanner.string.StringQuote.Single, first))
+
+/-- [seedbed_typescript::scanner::string::add]:
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 73:0-79:1 -/
+def scanner.string.add
+  (flags : scanner.string.StringFlags)
+  (unit : scanner.string_escape.StringUnit) :
+  Result scanner.string.StringFlags
+  := do
+  let (unit1, b) ←
+    if flags.fixed
+    then ok (unit, true)
+    else
+      do
+      let (suk, b1) ←
+        match unit.kind with
+        | scanner.string_escape.StringUnitKind.Raw =>
+          ok (scanner.string_escape.StringUnitKind.Raw, false)
+        | scanner.string_escape.StringUnitKind.Simple =>
+          ok (scanner.string_escape.StringUnitKind.Simple, false)
+        | scanner.string_escape.StringUnitKind.Identity =>
+          ok (scanner.string_escape.StringUnitKind.Identity, false)
+        | scanner.string_escape.StringUnitKind.Hex =>
+          ok (scanner.string_escape.StringUnitKind.Hex, false)
+        | scanner.string_escape.StringUnitKind.Fixed =>
+          ok (scanner.string_escape.StringUnitKind.Fixed, true)
+        | scanner.string_escape.StringUnitKind.Braced =>
+          ok (scanner.string_escape.StringUnitKind.Braced, false)
+        | scanner.string_escape.StringUnitKind.Continuation =>
+          ok (scanner.string_escape.StringUnitKind.Continuation, false)
+      ok ({ unit with kind := suk }, b1)
+  let (unit2, b1) ←
+    if flags.braced
+    then ok (unit1, true)
+    else
+      do
+      let (suk, b2) ←
+        match unit1.kind with
+        | scanner.string_escape.StringUnitKind.Raw =>
+          ok (scanner.string_escape.StringUnitKind.Raw, false)
+        | scanner.string_escape.StringUnitKind.Simple =>
+          ok (scanner.string_escape.StringUnitKind.Simple, false)
+        | scanner.string_escape.StringUnitKind.Identity =>
+          ok (scanner.string_escape.StringUnitKind.Identity, false)
+        | scanner.string_escape.StringUnitKind.Hex =>
+          ok (scanner.string_escape.StringUnitKind.Hex, false)
+        | scanner.string_escape.StringUnitKind.Fixed =>
+          ok (scanner.string_escape.StringUnitKind.Fixed, false)
+        | scanner.string_escape.StringUnitKind.Braced =>
+          ok (scanner.string_escape.StringUnitKind.Braced, true)
+        | scanner.string_escape.StringUnitKind.Continuation =>
+          ok (scanner.string_escape.StringUnitKind.Continuation, false)
+      ok ({ unit1 with kind := suk }, b2)
+  if flags.hex
+  then ok { fixed := b, braced := b1, hex := true }
+  else
+    match unit2.kind with
+    | scanner.string_escape.StringUnitKind.Raw =>
+      ok { fixed := b, braced := b1, hex := false }
+    | scanner.string_escape.StringUnitKind.Simple =>
+      ok { fixed := b, braced := b1, hex := false }
+    | scanner.string_escape.StringUnitKind.Identity =>
+      ok { fixed := b, braced := b1, hex := false }
+    | scanner.string_escape.StringUnitKind.Hex =>
+      ok { fixed := b, braced := b1, hex := true }
+    | scanner.string_escape.StringUnitKind.Fixed =>
+      ok { fixed := b, braced := b1, hex := false }
+    | scanner.string_escape.StringUnitKind.Braced =>
+      ok { fixed := b, braced := b1, hex := false }
+    | scanner.string_escape.StringUnitKind.Continuation =>
+      ok { fixed := b, braced := b1, hex := false }
+
+/-- [seedbed_typescript::scanner::string::scan_string_literal]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 90:4-103:5
+    Visibility: public -/
+@[rust_loop]
+def scanner.string.scan_string_literal_loop
+  (bytes : Slice Std.U8) (start : Std.Usize)
+  (quote : scanner.string.StringQuote) (pos : Std.Usize)
+  (flags : scanner.string.StringFlags) :
+  Result (core.result.Result (Option scanner.string.StringLiteral)
+    error.LexError)
+  := do
+  let r ← scanner.string.scan_string_character bytes pos quote
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      let i ← pos + 1#usize
+      ok (core.result.Result.Ok (some
+        { span := { start, stop := i }, quote, flags }))
+    | some unit =>
+      let flags1 ← scanner.string.add flags unit
+      scanner.string.scan_string_literal_loop bytes start quote unit.next
+        flags1
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option scanner.string.StringLiteral) (core.convert.FromSame
+      error.LexError) residual
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::string::scan_string_literal]:
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 81:0-104:1
+    Visibility: public -/
+def scanner.string.scan_string_literal
+  (bytes : Slice Std.U8) (start : Std.Usize) :
+  Result (core.result.Result (Option scanner.string.StringLiteral)
+    error.LexError)
+  := do
+  let o ← scanner.string.string_start bytes start
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some p =>
+    let (quote, pos) := p
+    scanner.string.scan_string_literal_loop bytes start quote pos
+      { fixed := false, braced := false, hex := false }
+
 /-- [seedbed_typescript::scanner::string::utf16]:
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 60:0-66:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 117:0-123:1 -/
 def scanner.string.utf16
   (value : Std.U32) : Result scanner.string.Utf16Units := do
   if value < 65536#u32
@@ -7272,7 +7403,7 @@ def scanner.string.utf16
     ok (scanner.string.Utf16Units.Pair i1 i3)
 
 /-- [seedbed_typescript::scanner::string::replay_string_unit]:
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 69:0-92:1
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 126:0-149:1
     Visibility: public -/
 def scanner.string.replay_string_unit
   (bytes : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)

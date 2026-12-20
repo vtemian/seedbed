@@ -178,6 +178,8 @@ statement.variable	seedbed_typescript.parser.statement.parse_statement
 string_character.continuation	seedbed_typescript.scanner.string.scan_string_character
 string_character.escaped	seedbed_typescript.scanner.string.scan_string_character
 string_character.raw	seedbed_typescript.scanner.string.scan_string_character
+string_literal.double	seedbed_typescript.scanner.string.scan_string_literal
+string_literal.single	seedbed_typescript.scanner.string.scan_string_literal
 trivia.hashbang	seedbed_typescript.scanner.trivia.scan_trivia
 trivia.line_terminator	seedbed_typescript.scanner.trivia.scan_trivia
 trivia.multi_line_comment	seedbed_typescript.scanner.trivia.scan_trivia

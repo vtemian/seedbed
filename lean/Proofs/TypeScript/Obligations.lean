@@ -100,6 +100,8 @@ def implementations : List Implementation :=
     `seedbed_typescript.scanner.string_escape.scan_escape_sequence⟩,
    ⟨.string_character, namedChoices ["raw", "escaped", "continuation"] (by decide +kernel),
     `seedbed_typescript.scanner.string.scan_string_character⟩,
+   ⟨.string_literal, namedChoices ["single", "double"] (by decide +kernel),
+    `seedbed_typescript.scanner.string.scan_string_literal⟩,
    ⟨.type_parameter, [⟨"plain", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameter⟩,
    ⟨.type_parameters, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameters⟩,
    ⟨.type, [⟨"number", by decide⟩, ⟨"reference", by decide⟩], `seedbed_typescript.parser.types.parse_type⟩,

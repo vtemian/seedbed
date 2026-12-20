@@ -604,7 +604,7 @@ structure scanner.keyword.WordHit where
   category : scanner.keyword.WordClass
 
 /-- [seedbed_typescript::scanner::string::StringQuote]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 7:0-10:1
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 8:0-11:1
     Visibility: public -/
 @[discriminant isize]
 inductive scanner.string.StringQuote where
@@ -647,8 +647,24 @@ structure scanner.string_escape.LegacyEscape where
   kind : scanner.string_escape.LegacyEscapeKind
   next : Std.Usize
 
+/-- [seedbed_typescript::scanner::string::StringFlags]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 50:0-54:1
+    Visibility: public -/
+structure scanner.string.StringFlags where
+  fixed : Bool
+  braced : Bool
+  hex : Bool
+
+/-- [seedbed_typescript::scanner::string::StringLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 56:0-60:1
+    Visibility: public -/
+structure scanner.string.StringLiteral where
+  span : text.Span
+  quote : scanner.string.StringQuote
+  flags : scanner.string.StringFlags
+
 /-- [seedbed_typescript::scanner::string::Utf16Units]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 49:0-53:1
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 106:0-110:1
     Visibility: public -/
 @[discriminant isize]
 inductive scanner.string.Utf16Units where
@@ -657,7 +673,7 @@ inductive scanner.string.Utf16Units where
 | Pair : Std.U32 → Std.U32 → scanner.string.Utf16Units
 
 /-- [seedbed_typescript::scanner::string::DecodedUnit]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 55:0-58:1
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 112:0-115:1
     Visibility: public -/
 structure scanner.string.DecodedUnit where
   units : scanner.string.Utf16Units

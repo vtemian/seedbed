@@ -2,6 +2,7 @@ use super::match_byte;
 use super::string_escape::{StringUnit, StringUnitKind, scan_escape_sequence};
 use super::utf8::scan_source_character;
 use crate::error::LexError;
+use crate::text::Span;
 
 #[derive(Clone, Copy)]
 pub enum StringQuote {
@@ -43,6 +44,62 @@ pub fn scan_string_character(
     match scan_escape_sequence(bytes, pos)? {
         Some(unit) => Ok(Some(unit)),
         None => raw_string_character(bytes, pos),
+    }
+}
+
+pub struct StringFlags {
+    pub fixed: bool,
+    pub braced: bool,
+    pub hex: bool,
+}
+
+pub struct StringLiteral {
+    pub span: Span,
+    pub quote: StringQuote,
+    pub flags: StringFlags,
+}
+
+#[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
+fn string_start(bytes: &[u8], pos: usize) -> Option<(StringQuote, usize)> {
+    if let Some(first) = match_byte(bytes, pos, b'\'') {
+        return Some((StringQuote::Single, first));
+    }
+    let Some(first) = match_byte(bytes, pos, b'"') else {
+        return None;
+    };
+    Some((StringQuote::Double, first))
+}
+
+fn add(flags: &StringFlags, unit: &StringUnit) -> StringFlags {
+    StringFlags {
+        fixed: flags.fixed || matches!(unit.kind, StringUnitKind::Fixed),
+        braced: flags.braced || matches!(unit.kind, StringUnitKind::Braced),
+        hex: flags.hex || matches!(unit.kind, StringUnitKind::Hex),
+    }
+}
+
+pub fn scan_string_literal(bytes: &[u8], start: usize) -> Result<Option<StringLiteral>, LexError> {
+    let Some((quote, mut pos)) = string_start(bytes, start) else {
+        return Ok(None);
+    };
+    let mut flags = StringFlags {
+        fixed: false,
+        braced: false,
+        hex: false,
+    };
+    loop {
+        let Some(unit) = scan_string_character(bytes, pos, quote)? else {
+            return Ok(Some(StringLiteral {
+                span: Span {
+                    start,
+                    stop: pos + 1,
+                },
+                quote,
+                flags,
+            }));
+        };
+        flags = add(&flags, &unit);
+        pos = unit.next;
     }
 }
 
@@ -97,11 +154,71 @@ mod tests {
     use super::StringUnitKind::{Braced, Continuation, Fixed, Raw, Simple};
     use super::Utf16Units::{Empty, Pair, Single as Unit};
     use super::{
-        StringQuote, StringUnitKind, Utf16Units, replay_string_unit, scan_string_character, utf16,
+        StringQuote, StringUnitKind, Utf16Units, replay_string_unit, scan_string_character,
+        scan_string_literal, utf16,
     };
     use crate::error::LexError::{
-        HexDigitExpected, InvalidPosition, InvalidUtf8, UnterminatedString,
+        HexDigitExpected, InvalidPosition, InvalidUtf8, LegacyOctalEscape, UnexpectedEndOfText,
+        UnterminatedString,
     };
+
+    #[test]
+    fn literals_include_both_quotes_and_accumulate_escape_flags() {
+        for (src, expected) in [
+            ("x'';", (false, false, false)),
+            ("x\"\0🍐'\\\"\\\r\n\";", (false, false, false)),
+            (r"x'\uD800';", (true, false, false)),
+            (r#"x"\u{1F350}";"#, (false, true, false)),
+            (r"x'\x41\n\q';", (false, false, true)),
+            (r"x'\u0061b\u{63}\x64e';", (true, true, true)),
+        ] {
+            let Ok(Some(literal)) = scan_string_literal(src.as_bytes(), 1) else {
+                panic!("expected a string literal in {src:?}");
+            };
+            assert_eq!(literal.quote.byte(), src.as_bytes()[1]);
+            assert_eq!((literal.span.start, literal.span.stop), (1, src.len() - 1));
+            let flags = literal.flags;
+            assert_eq!((flags.fixed, flags.braced, flags.hex), expected);
+        }
+    }
+
+    #[test]
+    fn literals_only_inspect_bytes_from_opening_to_closing_quote() {
+        let src = b" `\xff''\xff";
+        for pos in [0, 1, 2, src.len(), usize::MAX] {
+            assert!(matches!(scan_string_literal(src, pos), Ok(None)));
+        }
+        assert!(matches!(
+            scan_string_literal(src, 3),
+            Ok(Some(s)) if s.span.start == 3 && s.span.stop == 5
+        ));
+    }
+
+    #[test]
+    fn literals_report_the_first_failure_at_its_byte_offset() {
+        for (src, end) in [("x'a\"", 4), ("x'a\r\n'", 3), ("x'a\n\\x'", 3)] {
+            assert!(matches!(
+                scan_string_literal(src.as_bytes(), 1),
+                Err(UnterminatedString { offset }) if offset == end
+            ));
+        }
+        assert!(matches!(
+            scan_string_literal(b"x'\xed\xa0\x80\\8'", 1),
+            Err(InvalidUtf8 { offset: 2 })
+        ));
+        assert!(matches!(
+            scan_string_literal(br"x'\08\9'", 1),
+            Err(LegacyOctalEscape { offset: 2 })
+        ));
+        assert!(matches!(
+            scan_string_literal(br"x'\x0\8'", 1),
+            Err(HexDigitExpected { offset: 5 })
+        ));
+        assert!(matches!(
+            scan_string_literal(b"x'\\", 1),
+            Err(UnexpectedEndOfText { offset: 3 })
+        ));
+    }
 
     fn read(src: &str, quote: StringQuote) -> (StringUnitKind, Option<u32>, usize) {
         let Ok(Some(unit)) = scan_string_character(src.as_bytes(), 1, quote) else {
