@@ -95,7 +95,7 @@ memo_found = transport step_code project.parser-Memo step impl.memo_found (λ x.
 abbrev pub Layout : rt.token-TokenKind → Bool → Type 0
 Layout = Agrees Bool-coded project.token-TokenKind (λ b. b) impl.is_layout
 
-layout_kind : (m : model.TokenKind) → layout (project.token-TokenKind m) ≡ Spec-is_layout_kind m
+pub layout_kind : (m : model.TokenKind) → layout (project.token-TokenKind m) ≡ Spec-is_layout_kind m
 layout_kind model.TokenKind-end_of_file-con = refl
 layout_kind model.TokenKind-newline-con = refl
 layout_kind model.TokenKind-indent-con = refl

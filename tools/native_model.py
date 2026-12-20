@@ -22,6 +22,8 @@ ROOTS = (
     ("Proofs.Parser.Assign", "at_kind_spec"),
     ("Proofs.Parser.Basic", "is_layout_spec"),
     ("Proofs.Parser.Basic", "start_offset_val"),
+    ("Proofs.Parser.Basic", "last_solid_end_exact"),
+    ("Proofs.Parser.Factor", "end_offset_range"),
     ("Proofs.Parser.Entry", "memo_row_clone"),
     ("Proofs.Parser.Entry", "empty_tree"),
     ("SeedbedPython.FunsPart023", "empty-memo"),
@@ -97,7 +99,7 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 """)
 
 
-def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",)):
+def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",), reuse=False):
     module = f"Rattle.seedbed_python.specs.{specs}"
     source = target / f"src/{file}.rt"
     anchor = f"#[total]\n{signature}\n"
@@ -118,11 +120,13 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}")
     inputs = " ".join(f"known.args.{arg}" for arg in args)
     for branch in (*branches, ""):
-        goal = f"{file.replace('/', '-')}-{function}-returns{branch}-clause-model"
+        returns = f"{file.replace('/', '-')}-{function}-returns{branch}"
+        goal = f"{returns}-clause-model"
+        evidence = f"{returns} known" if reuse else "grind default_tactic"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof} {inputs} _ (grind default_tactic)
+{goal} known = {proof} {inputs} _ ({evidence})
 """
     lib.write_text(text)
 
@@ -154,6 +158,16 @@ def lookahead(target):
               (), ("state.now", "pos", "kind"))
 
 
+def spans(target):
+    paths(target, "parser", "last_solid_end", "fn last_solid_end(state: &Parser, end: usize, start: usize) -> usize",
+          "Spans", "Last", "last_model", (), ("state.now", "end", "start"), reuse=True)
+    paths(target, "parser", "end_offset", "fn end_offset(state: &Parser, start: usize, end: usize) -> usize",
+          "Spans", "End", "end_model", (), ("state.now", "start", "end"))
+    signature = "pub(super) fn node_range(state: &Parser, start: usize, end: usize) -> TextRange"
+    paths(target, "parser/action", "node_range", signature, "Spans", "Range", "range_model", (),
+          ("state.now", "start", "end"))
+
+
 def check_program(source, target):
     def tokens(text):
         return [token for token, *_ in port_runtime.tokens(text)]
@@ -178,7 +192,8 @@ def prepare(folder, result, target):
     specs = target / "specs"
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
-    modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead", "Conditions")
+    modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
+               "Conditions", "Spans")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -201,6 +216,7 @@ def prepare(folder, result, target):
     public_parsers(target)
     depth(target)
     lookahead(target)
+    spans(target)
     initial = list(port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
     later = port_chunks.rows(draft / "SeedbedPython.FunsPart022.jsonl")
     native_guards.attach(target, types, rows, {"impl": initial, "later": later}, paths)

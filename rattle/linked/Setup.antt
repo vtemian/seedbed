@@ -59,23 +59,23 @@ output = result project.parser-Parser project.error-ParseError
 unfoldable pub Start : List rt.token-Token → Native → Type 0
 Start = Agrees code (λ s. view (source s)) output start_parser
 
-abbrev len : Vec model.Token → Count
+abbrev pub len : Vec model.Token → Count
 len = Vec-len ⦃cα = model.Token-coded⦄
 
-size : (ts : Tokens) → length (view ts) ≡ List-length ts
+pub size : (ts : Tokens) → length (view ts) ≡ List-length ts
 size List-nil-con = refl
 size (List-cons-con t ts) = ap suc (size ts)
 
-size_vec : (v : Vec model.Token) → length (view (values v)) ≡ count (len v)
+pub size_vec : (v : Vec model.Token) → length (view (values v)) ≡ count (len v)
 size_vec v = size (values v) ∙ sym (Vec-len_val model.Token model.Token-coded v)
 
 limit : count max_tokens ≡ 1431655765
 limit = ap count max_tokens-eq_1
 
-to_lt : (x y : ℕ) → x < y → El (Nat-Ltᵖ x y)
+pub to_lt : (x y : ℕ) → x < y → El (Nat-Ltᵖ x y)
 to_lt x y p = (Nat-le_of_ble-eq_true (suc x) y (ble_of_le p)).out
 
-from_lt : (x y : ℕ) → El (Nat-Ltᵖ x y) → x < y
+pub from_lt : (x y : ℕ) → El (Nat-Ltᵖ x y) → x < y
 from_lt x y p = le_of_ble (suc x) y (Nat-ble-eq_true_of_le (suc x) y (record { out = p }))
 
 room : 4294967295 ≤ Usize-max

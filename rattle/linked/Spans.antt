@@ -1,0 +1,203 @@
+from Prim.Native.Nat use ℕ, zero, suc, min, ◌-◌, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result as Computation, Aeneas-Std-Result-coded,
+    Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Base.Cases use ex_recᵖ
+from ml.Base.Data use Bool, true, false, ℕ_coded
+from ml.Base.Explicit use El, Eqᵖ, Existsᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-sub
+from ml.Base.NatLaws use le_of_ble, ble_of_le, Nat-sub_native
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.GetElem use List-get?internal, List-get_elem?-eq-get_elem
+from ml.Init.Prelude use Option-none-con, Option-some-con, Option-get_d, Option-map, List-nil-con,
+    List-cons-con, List-length, Nat-Leᵖ, Nat-Ltᵖ, Nat-dec_le, Nat-dec_lt, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le,
+    ite, inst_decidable_eq_bool, inst_decidable_eq_nat, inst_min_nat
+from ml.Proofs.Parser.Basic use loop_idx, solid_stop, last_solid_end_exact
+from ml.Proofs.Parser.Factor use end_offset_range
+from ml.SeedbedPython.FunsPart001 use start_offset, last_solid_end, end_offset, node-range
+from ml.Spec.Actions use Spec-is_layout_kind
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from Rattle.seedbed_python.specs.Depth use Offset, offset_model, offset, range
+from Rattle.seedbed_python.specs.Inputs use Tokens, values, view
+from Rattle.seedbed_python.specs.ParserInput use begin, stop, layout, loopIdx, Solid, EndOffset
+from Rattle.seedbed_python.specs.Results use Returns, layout_kind
+from Rattle.seedbed_python.specs.Setup use len, size, size_vec, to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use cond, Some, None
+from native.Decide use dec_le, dec_lt
+from native.List use get_elem?, length
+from native.Nat use min-eq_left, min-eq_right, le_of_lt, lt_of_not-le, zero-lt-suc, ℕ_set
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev next : Tokens → ℕ → ℕ → ℕ → ℕ
+next xs n p q = elim (get_elem? (view xs) n) [
+  | Some t ↦ cond (layout t.kind) p q
+  | None ↦ p
+]
+
+abbrev select : Bool → ℕ → ℕ → ℕ
+select b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
+
+abbrev step : Tokens → ℕ → ℕ → ℕ → ℕ
+step xs n p q = elim (List-get?internal ⦃cα = model.Token-coded⦄ xs n) [
+  | Option-none-con ↦ p
+  | Option-some-con t ↦ select (Spec-is_layout_kind t.kind) p q
+]
+
+choose : (b : Bool) (p q : ℕ) → cond b p q ≡ select b p q
+choose true p q = refl
+choose false p q = refl
+
+agree : (xs : Tokens) (n p q : ℕ) → next xs n p q ≡ step xs n p q
+agree List-nil-con n p q = refl
+agree (List-cons-con t xs) zero p q =
+    ap (λ b. cond b p q) (layout_kind t.kind) ∙ choose (Spec-is_layout_kind t.kind) p q
+agree (List-cons-con t xs) (suc n) p q = agree xs n p q
+
+loop : (xs : Tokens) (n : ℕ) → loopIdx (view xs) n ≡ loop_idx xs n
+unfolding loopIdx
+loop xs zero = refl
+loop xs (suc zero) = refl
+loop xs (suc (suc n)) =
+    ap (λ p. next xs (suc n) p (suc (suc n))) (loop xs (suc n)) ∙
+    agree xs (suc n) (loop_idx xs (suc n)) (suc (suc n))
+
+from_le : (x y : ℕ) → El (Nat-Leᵖ x y) → x ≤ y
+from_le x y p = le_of_ble x y (Nat-ble-eq_true_of_le x y (record { out = p }))
+
+minimum : (n m : ℕ) → min n m ≡ (inst_min_nat).min n m
+minimum n m = elim (dec_le n m) [
+  | yes h ↦ min-eq_left h ∙ sym (ite-eq_left (Nat-Leᵖ n m) (Nat-dec_le n m)
+        (Nat-le_of_ble-eq_true n m (ble_of_le h)).out ℕ ℕ_coded n m)
+  | no bad ↦ min-eq_right (le_of_lt (lt_of_not-le bad)) ∙ sym (ite-eq_right (Nat-Leᵖ n m) (Nat-dec_le n m)
+        (λ p. bad (from_le n m p)) ℕ ℕ_coded n m)
+]
+
+abbrev readEnd : Tokens → ℕ → ℕ
+readEnd xs n = Option-get_d (Option-map (λ t. count t.range.end)
+    (List-get?internal ⦃cα = model.Token-coded⦄ xs n)) 0
+
+abbrev endAt : Tokens → ℕ → ℕ
+endAt xs n = elim (get_elem? (view xs) n) [ Some t ↦ t.range.end | None ↦ 0 ]
+
+read : (xs : Tokens) (n : ℕ) → endAt xs n ≡ readEnd xs n
+read List-nil-con n = refl
+read (List-cons-con t xs) zero = refl
+read (List-cons-con t xs) (suc n) = read xs n
+
+abbrev finish : Tokens → ℕ → ℕ → ℕ
+finish xs p i = ite (Eqᵖ ℕ i 0) ⦃h = inst_decidable_eq_nat i 0⦄ (offset xs p) (readEnd xs (Nat-sub i 1))
+
+stop_eq : (xs : Tokens) (i : ℕ) → stop (view xs) i ≡ readEnd xs (Nat-sub i 1)
+stop_eq xs i = read xs (i - 1) ∙ ap (readEnd xs) (sym (Nat-sub_native i 1))
+
+result : (xs : Tokens) (p n i : ℕ) → (i ≡ 0 → n ≡ begin (view xs) p) →
+    (0 < i → n ≡ stop (view xs) i) → n ≡ finish xs p i
+result xs p n zero a b = a refl ∙ range xs p
+result xs p n (suc j) a b = b (zero-lt-suc j) ∙ stop_eq xs (suc j)
+
+solid : (xs : Tokens) (p e n : ℕ) → Solid (view xs) p e n → n ≡ solid_stop xs e p
+solid xs p e n h =
+    let i = min e (length (view xs)) in
+    result xs p n (loopIdx (view xs) i) h.0 h.1 ∙ ap (finish xs p)
+        (loop xs i ∙ ap (loop_idx xs) (ap (min e) (size xs) ∙ minimum e (List-length xs)))
+
+unfoldable pub Last : rt.parser-Parser → ℕ → ℕ → ℕ → Type 0
+Last state end start n = (s : model.Parser) (e p : Count) → state ≡ project.parser-Parser s →
+    end ≡ count e → start ≡ count p → Returns index_code count (last_solid_end s e p) n
+
+pub last_model : (state : rt.parser-Parser) (end start n : ℕ) →
+    Solid state.tokens start end n → Last state end start n
+unfolding Last
+last_model state end start n h s e p same j i =
+    let xs = values s.tokens in
+    let eq = solid xs (count p) (count e) n (subst (λ P. P) (λ t. Solid (same t).tokens (i t) (j t) n) h) in
+    let value = solid_stop xs (count e) (count p) in
+    let r = complete index_code (last_solid_end s e p) (λ v. Eqᵖ ℕ (count v) value) (last_solid_end_exact s e p) in
+    (r.0, r.1, eq ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count r.0) value r.2))
+
+abbrev Run : Type 0
+Run = Computation Count ⦃cα = index_code⦄
+
+abbrev select_end : ℕ → ℕ → ℕ → Run → Run → Run
+select_end p e size direct fallback =
+    ite (Nat-Ltᵖ p e) ⦃h = Nat-dec_lt p e⦄
+        (ite (Nat-Leᵖ e size) ⦃h = Nat-dec_le e size⦄ direct fallback) fallback
+
+outside : (p e size : ℕ) (direct fallback : Run) → ¬ (p < e × e ≤ size) →
+    select_end p e size direct fallback ≡ fallback
+outside p e size direct fallback bad =
+    let c = Aeneas-Std-Result-coded ⦃cα = index_code⦄ in
+    let inner = ite (Nat-Leᵖ e size) ⦃h = Nat-dec_le e size⦄ direct fallback in
+    elim (dec_lt p e) [
+      | yes h ↦ ite-eq_left (Nat-Ltᵖ p e) (Nat-dec_lt p e) (to_lt p e h) Run c inner fallback ∙
+          ite-eq_right (Nat-Leᵖ e size) (Nat-dec_le e size) (λ q. bad (h, from_le e size q)) Run c direct fallback
+      | no fail ↦ ite-eq_right (Nat-Ltᵖ p e) (Nat-dec_lt p e) (λ q. fail (from_lt p e q)) Run c inner fallback
+    ]
+
+abbrev Answer : model.Parser → Count → Count → ℕ → Type 0
+Answer s p e n = Returns index_code count (end_offset s p e) n
+
+direct : (s : model.Parser) (p e : Count) (n : ℕ) → count p < count e →
+    count e ≤ length (view (values s.tokens)) → n ≡ stop (view (values s.tokens)) (count e) → Answer s p e n
+direct s p e n inside bound eq =
+    let xs = values s.tokens in
+    let i = Nat-sub (count e) 1 in
+    let B = El (Nat-Ltᵖ i (List-length xs)) in
+    let last = λ (h : B). (model.closed-dc562156cfaa xs i h).range.end in
+    let Q = λ (v : Count) (h : B). Eqᵖ Count v (last h) in
+    let le = subst (λ len. count e ≤ len) (size xs) bound in
+    let r = complete index_code (end_offset s p e) (λ v. Existsᵖ B (Q v))
+        (end_offset_range s p e (record { out = to_lt (count p) (count e) inside })
+            (Nat-le_of_ble-eq_true (count e) (List-length xs) (ble_of_le le))) in
+    (r.0, r.1, ex_recᵖ B (Q r.0) (n ≡ count r.0) (ℕ_set n (count r.0)) r.2 (λ h same.
+        let at = List-get_elem?-eq-get_elem model.Token model.Token-coded xs i (record { out = h }) in
+        eq ∙ stop_eq xs (count e) ∙ ap (λ o. Option-get_d (Option-map (λ t. count t.range.end) o) 0) at ∙
+            ap count (sym (≡ᵖ_elim Count index_code r.0 (last h) same))))
+
+indirect : (s : model.Parser) (p e : Count) (n : ℕ) →
+    ¬ (count p < count e × count e ≤ length (view (values s.tokens))) →
+    Solid (view (values s.tokens)) (count p) (count e) n → Answer s p e n
+unfolding Last
+indirect s p e n bad h =
+    let r = last_model (project.parser-Parser s) (count e) (count p) n h s e p refl refl refl in
+    let fail = subst (λ m. ¬ (count p < count e × count e ≤ m)) (size_vec s.tokens) bad in
+    let path : end_offset s p e ≡ last_solid_end s e p =
+        outside (count p) (count e) (count (len s.tokens)) _ (last_solid_end s e p) fail in
+    (r.0, path ∙ r.1, r.2)
+
+unfoldable pub End : rt.parser-Parser → ℕ → ℕ → ℕ → Type 0
+End state start end n = (s : model.Parser) (p e : Count) → state ≡ project.parser-Parser s →
+    start ≡ count p → end ≡ count e → Answer s p e n
+
+pub end_model : (state : rt.parser-Parser) (start end n : ℕ) → EndOffset state.tokens start end n → End state start end n
+unfolding End
+end_model state start end n h s p e same i j =
+    let facts = subst (λ P. P) (λ t. EndOffset (same t).tokens (i t) (j t) n) h in
+    elim (dec_lt (count p) (count e)) [
+      | no bad ↦ indirect s p e n (λ pair. bad pair.0) (facts.1 (λ pair. bad pair.0))
+      | yes lt ↦ elim (dec_le (count e) (length (view (values s.tokens)))) [
+          | no bad ↦ indirect s p e n (λ pair. bad pair.1) (facts.1 (λ pair. bad pair.1))
+          | yes le ↦ direct s p e n lt le (facts.0 (lt, le))
+        ]
+    ]
+
+unfoldable pub Range : rt.parser-Parser → ℕ → ℕ → rt.text-TextRange → Type 0
+Range state start end r = (s : model.Parser) (p e : Count) → state ≡ project.parser-Parser s →
+    start ≡ count p → end ≡ count e → Returns model.TextRange-coded project.text-TextRange (node-range s p e) r
+
+pub range_model : (state : rt.parser-Parser) (start end : ℕ) (r : rt.text-TextRange) →
+    (r.start ≡ begin state.tokens start) × EndOffset state.tokens start end r.end → Range state start end r
+unfolding Range Offset End
+range_model state start end r h s p e same i j =
+    let a = offset_model state start r.start h.0 s p same i in
+    let b = end_model state start end r.end h.1 s p e same i j in
+    let c = model.TextRange-coded in
+    let done = λ (x y : Count). returned ⦃cα = c⦄ (record { start = x; end = y }) in
+    let finish = λ (x : Count). bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (end_offset s p e) (done x) in
+    (record { start = a.0; end = b.0 },
+        advance index_code c (start_offset s p) a.0 finish a.1 ∙
+        advance index_code c (end_offset s p e) b.0 (done a.0) b.1,
+        λ t. record { start = a.2 t; end = b.2 t })

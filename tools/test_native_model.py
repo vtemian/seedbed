@@ -176,3 +176,18 @@ class ImplementationLinks(unittest.TestCase):
         proof = native_guards.selector("statement", "starts", "impl.starts", "KeywordStatement", types, labels)
         self.assertIn("model.ret = (probe s p model.r)", proof)
         self.assertIn("model.imp = (either (probe s p model.i) (probe s p model.f))", proof)
+
+    def test_links_the_full_range_and_the_reverse_scan_with_its_own_argument_order(self):
+        source = self.root / "src/parser.rt"
+        for path in (source, self.source):
+            path.write_text((native_model.link.RATTLE / path.relative_to(self.root)).read_text())
+        native_model.spans(self.root)
+        self.assertIn("spans.Last state.now end start result", source.read_text())
+        self.assertIn("spans.End state.now start end result", source.read_text())
+        self.assertIn("spans.Range state.now start end result", self.source.read_text())
+        self.assertIn("last_model known.args.state.now known.args.end known.args.start _ "
+                      "(parser-last_solid_end-returns known)", self.lib.read_text())
+        for path in (source, self.source):
+            file = str(path.relative_to(self.root / "src").with_suffix(""))
+            original = (native_model.link.RATTLE / path.relative_to(self.root)).read_text()
+            self.assertEqual(port_runtime.erase(file, original).split(), port_runtime.erase(file, path.read_text()).split())

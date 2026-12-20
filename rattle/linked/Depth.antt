@@ -27,11 +27,11 @@ from Rattle.seedbed_python.specs.Results use Returns, result
 from RattleGenerated.Prelude use Result, Ok, Err
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
-abbrev offset : Tokens → ℕ → ℕ
+abbrev pub offset : Tokens → ℕ → ℕ
 offset xs n = Option-get_d (Option-map (λ t. count t.range.start)
     (List-get?internal ⦃cα = model.Token-coded⦄ xs n)) 0
 
-range : (xs : Tokens) (n : ℕ) → begin (view xs) n ≡ offset xs n
+pub range : (xs : Tokens) (n : ℕ) → begin (view xs) n ≡ offset xs n
 range List-nil-con n = refl
 range (List-cons-con t xs) zero = refl
 range (List-cons-con t xs) (suc n) = range xs n

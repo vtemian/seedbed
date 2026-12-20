@@ -741,6 +741,13 @@ and `starts_keyword_statement`. A lambda parameter can be followed
 by a colon, a function parameter by a closing parenthesis, and
 either by a comma. The import arm accepts both `import` and `from`.
 
+`linked/Spans.antt` proves both endpoints of `node_range` for all
+parser states and token positions. For a nonempty interval inside
+the list, `end_offset` takes the end of the last token, even when
+that token is layout. Otherwise `last_solid_end` clamps the index
+to the list length and skips trailing layout while the index is
+above one. At zero it uses the start offset instead.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.
