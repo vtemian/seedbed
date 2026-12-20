@@ -1,13 +1,3 @@
-bigint.binary
-bigint.decimal
-bigint.hex
-bigint.octal
 concise_body.block
-numeric_literal.bigint
-numeric_literal.binary
-numeric_literal.decimal
-numeric_literal.hex
-numeric_literal.leading_dot
-numeric_literal.octal
 type_assertion.angle
 type_parameter.constrained

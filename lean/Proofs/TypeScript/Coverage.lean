@@ -10,6 +10,7 @@ import Proofs.TypeScript.Lexical.IdentifierUnit
 import Proofs.TypeScript.Lexical.Keyword
 import Proofs.TypeScript.Lexical.LegacyInteger
 import Proofs.TypeScript.Lexical.Name
+import Proofs.TypeScript.Lexical.NumericLiteral
 import Proofs.TypeScript.Lexical.PrefixedInteger
 import Proofs.TypeScript.Lexical.Replay
 import Proofs.TypeScript.Lexical.ScanBreak
@@ -215,6 +216,18 @@ theorem coverage.scan_legacy_integer : ∀ (src : Slice U8) (pos : Usize),
     scanner.decimal.scan_legacy_integer src pos ⦃ r => r.map scanner.decimal.specLegacy =
       Spec.TypeScript.legacyInteger (specSource src) pos.val ⦄ :=
   @scanner.decimal.scan_legacy_integer_spec
+
+theorem coverage.scan_bigint : ∀ (src : Slice U8) (pos : Usize),
+    scanner.number.scan_bigint src pos ⦃ r =>
+      specLex (Option.map scanner.number.specNumber) r =
+        Spec.TypeScript.bigint (specSource src) pos.val ⦄ :=
+  @scanner.number.scan_bigint_spec
+
+theorem coverage.scan_numeric_literal : ∀ (src : Slice U8) (pos : Usize),
+    scanner.number.scan_numeric_literal src pos ⦃ r =>
+      specLex (Option.map scanner.number.specNumber) r =
+        Spec.TypeScript.numericLiteral (specSource src) pos.val ⦄ :=
+  @scanner.number.scan_numeric_literal_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
