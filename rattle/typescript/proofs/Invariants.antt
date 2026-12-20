@@ -21,6 +21,7 @@ from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, Modifier
 from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-given, parser-types-type_member_start-given
 from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given, parser-types-type_parameter_head-given
 from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
+from Rattle.seedbed_typescript.specs.Identifier use NamePrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Atoms use Pattern
 from Rattle.seedbed_typescript.specs.Jsx use Plain, Path as JsxPath, Padding, TextRun, Bytes, Parts
@@ -121,7 +122,9 @@ name-word = record {
 
 abbrev pub name-name {𝓁} : name-name-given {𝓁, _}
 name-name = record {
-  loop-i = λ now. now.first ≤ now.i × now.i ≤ length now.s.now;
+  loop-i = λ now. now.first ≤ now.i × now.i ≤ length now.s.now ×
+      NamePrefix now.s.now now.first now.i now.code now.offset ×
+      (now.first ≡ now.i → now.code ≡ 0 × now.offset ≡ 0);
   loop-i-measure = λ now. length now.s - now.i;
 }
 

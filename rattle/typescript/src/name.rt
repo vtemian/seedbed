@@ -138,6 +138,7 @@ fn word(s: &[u8], start: usize, end: usize) -> usize
 #[total]
 pub(crate) fn name(s: &[u8], start: usize) -> Token
     requires { start < length s.now }
+    ensures trace { identifier.Name s.now start result }
     ensures category { (result.kind ≡ 0) ⊎ (80 ≤ result.kind × result.kind ≤ 166) }
     ensures { result.start ≡ start × start < result.end × result.end ≤ length s.now × ¬ (result.kind ≡ 1) }
 {
@@ -163,10 +164,12 @@ pub(crate) fn name(s: &[u8], start: usize) -> Token
             offset = i + width;
         }
         i = scan_part(s, i + width);
+        prove! { identifier.NamePrefix s.now first i code offset };
         if i < s.len() && s[i] < 128 && s[i] != b'\\' {
             break;
         }
     }
+    prove! { identifier.NameRun s.now first i code offset };
     if first == i {
         let kind = if private { PRIVATE_IDENTIFIER } else { UNKNOWN };
         return Token::bad(kind, start, start + decode(s, start).1, 1127, start);
