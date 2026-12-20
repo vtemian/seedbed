@@ -398,6 +398,7 @@ pub(super) fn parse_heritage(p: &mut Parser) -> Step
 #[total]
 fn type_args(p: &mut Parser, heritage: bool) -> Result<bool, Diagnostic>
     ensures derivation { ty.Speculate heritage p.old p.new result }
+    ensures run { links.Run (links.probe heritage p.old p.new result) }
     ensures rollback { result ≡ Ok false → p.new ≡ p.old }
     ensures form {
         result ≡ Ok false → p.new.end ≡ p.old.end ×
@@ -505,7 +506,7 @@ fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, option
     } else {
         type_args(p, heritage)?
     };
-    prove! { atoms.TypeList heritage applied args.p.old p.old };
+    prove! { links.TypeList heritage applied args.p.old p.old };
     if matches!(p.kind(), TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL) {
         parse_template(p, true)?;
         p.finish(m, TAGGED_TEMPLATE_EXPRESSION);

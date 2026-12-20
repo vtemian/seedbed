@@ -43,8 +43,8 @@ parse_binary	composition	derivation=Links.Binary,failure=Links.Failure	Nested ty
 parse_unary	composition	derivation=Links.Unary	Nested types in assertions and nested primary bodies
 parse_left	composition	derivation=Links.Chain	Rescans, class decorators, nested declarations and inherited optional chains
 parse_heritage	composition	derivation=Links.Base	Linked argument type and template bodies and competing diagnostics on malformed types
-type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode
-parse_tail	composition	derivation=Links.Tail	Child types and optional calls after instantiation
+type_args	composition	derivation=Types.Speculate,run=Links.Run	Nested types in speculative arguments and instantiation lookahead consistency
+parse_tail	composition	derivation=Links.Tail	Nested type and expression children and optional calls after instantiation
 parse_chain	composition	derivation=Links.Chain	Rescans, class decorators, nested declarations and inherited optional chains
 grouped	composition	derivation=Links.Group	Caller selection of the delimiter, nested declarations and rescans
 items	composition	derivation=Links.Items	Computed property names, method parameters and expression rescans

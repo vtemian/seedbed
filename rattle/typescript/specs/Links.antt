@@ -19,9 +19,10 @@ use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
-from RattleGenerated.Prelude use ℕ, length, ⊤, Bool, ◌||◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, length, ⊤, Bool, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
+    probe : Bool → Parser → Parser → atoms.Continue → Goal
     type-arguments : Parser → Parser → Step → Goal
     typed : Bool → Parser → Parser → Step → Goal
     jsx-element : Parser → Parser → Step → Goal
@@ -149,6 +150,7 @@ abbrev pub BaseSyntax : TypeClause
 BaseSyntax a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang Atomic (mark a) a b r)
 
 abbrev pub Local : Goal → Type 0
+Local (probe heritage a b r) = ty.Speculate heritage a b r
 Local (type-arguments a b r) = ty.Arguments a b r
 Local (typed mode a b r) = joins.Derive BaseSyntax (joins.entry mode) a b r
 Local (jsx-element a b r) = jsx.Element a b r
@@ -625,19 +627,32 @@ abbrev pub TaggedCalls : {m : Mark} {a b : Parser} → (r : atoms.Continue) →
 TaggedCalls {m} {a} (Ok _) wrap = one (template true a wrap.1 (Ok tt))
 TaggedCalls {m} {a} {b} (Err e) _ = one (template true a b (Err e))
 
+abbrev pub ProbeCalls : {heritage : Bool} {a b : Parser} {r : atoms.Continue} →
+    ty.Speculate heritage a b r → Calls
+ProbeCalls (ty.exhausted {q} {b} {e} _ _ _ _) = one (type-arguments q b (Err e))
+ProbeCalls (ty.absent _ _) = empty
+ProbeCalls (ty.attempt {q} {x} {r} _ _ _ _ _ _) = one (type-arguments q x r)
+
+abbrev pub TypeCall : Bool → Bool → Parser → Parser → Goal
+TypeCall heritage applied a p =
+    cond (heritage && eqb a.token.kind 30) (type-arguments a p (Ok tt)) (probe heritage a p (Ok applied))
+
 abbrev pub TailCalls : {m : Mark} {ctor heritage optional : Bool} {a b : Parser} {r : atoms.Continue} →
     atoms.Tail m ctor heritage optional a b r → Calls
-TailCalls (atoms.probe-error _ _) = empty
-TailCalls (atoms.arguments-error _ _ _) = empty
-TailCalls {m} (atoms.tagged {p} {b} {r} _ _ wrap) = TaggedCalls {m = m} {a = p} {b = b} r wrap
-TailCalls (atoms.new-optional _ _ _ _) = empty
-TailCalls (atoms.new-property _ _ _ _) = empty
-TailCalls (atoms.constructor {p} {b} {r} _ _ _ _ _ _ items) = NewCalls {a = p} {b = b} r items
-TailCalls {m} (atoms.call {p} {b} {r} _ _ _ wrap) = CallArguments {m = m} {a = p} {b = b} r wrap
-TailCalls (atoms.missing _ _ _ _ _) = empty
-TailCalls (atoms.dot _ _ _ _ _ _ _) = empty
-TailCalls (atoms.instantiate _ _ _ _ _ _ _) = empty
-TailCalls (atoms.stop _ _ _ _ _) = empty
+TailCalls {heritage} {a} (atoms.probe-error {b} {e} _ _) = one (probe heritage a b (Err e))
+TailCalls {a} (atoms.arguments-error {b} {e} _ _ _) = one (type-arguments a b (Err e))
+TailCalls {m} {heritage} {a} (atoms.tagged {p} {b} {args} {r} _ _ wrap) =
+    both (one (TypeCall heritage args a p)) (TaggedCalls {m = m} {a = p} {b = b} r wrap)
+TailCalls {heritage} {a} (atoms.new-optional {b} {args} _ _ _ _) = one (TypeCall heritage args a b)
+TailCalls {heritage} {a} (atoms.new-property {b} _ _ _ _) = one (TypeCall heritage true a b)
+TailCalls {heritage} {a} (atoms.constructor {p} {b} {args} {r} _ _ _ _ _ _ items) =
+    both (one (TypeCall heritage args a p)) (NewCalls {a = p} {b = b} r items)
+TailCalls {m} {heritage} {a} (atoms.call {p} {b} {args} {r} _ _ _ wrap) =
+    both (one (TypeCall heritage args a p)) (CallArguments {m = m} {a = p} {b = b} r wrap)
+TailCalls {heritage} {a} (atoms.missing {p} {args} _ _ _ _ _) = one (TypeCall heritage args a p)
+TailCalls {heritage} {a} (atoms.dot {b} _ _ _ _ _ _ _) = one (TypeCall heritage true a b)
+TailCalls {heritage} {a} (atoms.instantiate {p} _ _ _ _ _ _ _) = one (TypeCall heritage true a p)
+TailCalls {heritage} {a} (atoms.stop {b} {args} _ _ _ _ _) = one (TypeCall heritage args a b)
 
 abbrev pub SuffixCalls : {m : Mark} {ctor heritage deco : Bool} {p b : Parser} {r : Step} →
     atoms.Suffix m ctor heritage deco p b r → Calls
@@ -928,6 +943,7 @@ DispatchCalls (decl-list {p} {x} _ _ _ _ _) = one (variables false p x (Ok tt))
 DispatchCalls (missing-declaration _ _ _) = empty
 
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
+Needs (probe _ _ _ _) d g = Need (ProbeCalls d) g
 Needs (type-arguments _ _ _) d g = Need (TypeArgumentCalls d) g
 Needs (typed _ _ _ _) d g = ⊥
 Needs (jsx-element _ _ _) d g = Need (JsxElementCalls d) g
@@ -1185,29 +1201,36 @@ collection delim items end = (atoms.collection delim items.0 end, items.1)
 abbrev pub Tail : Mark → Bool → Bool → Bool → Parser → Parser → atoms.Continue → Type 0
 Tail m ctor heritage optional a b r = (d : atoms.Tail m ctor heritage optional a b r) × Satisfied (TailCalls d)
 
+pub checked-probe : {heritage : Bool} {a b : Parser} {r : atoms.Continue} →
+    (d : ty.Speculate heritage a b r) → Satisfied (ProbeCalls d) → Run (probe heritage a b r)
+checked-probe d calls = node d (supply (ProbeCalls d) calls)
+
+abbrev pub TypeList : Bool → Bool → Parser → Parser → Type 0
+TypeList heritage applied a p = atoms.TypeList heritage applied a p × Run (TypeCall heritage applied a p)
+
 pub invoked : {m : Mark} {ctor heritage optional args : Bool} {a p x b : Parser} →
-    atoms.TypeList heritage args a p → ctor ≡ false → p.token.kind ≡ 21 →
+    TypeList heritage args a p → ctor ≡ false → p.token.kind ≡ 21 →
     Items 22 p x (Ok tt) → b ≡ close m 214 x → Tail m ctor heritage optional a b (Ok true)
 invoked {x} types ordinary start items end =
-    (atoms.call types ordinary start (λ i. true, x, items.0, end), items.1)
+    (atoms.call types.0 ordinary start (λ i. true, x, items.0, end), (types.1, items.1))
 
 pub failed-call : {m : Mark} {ctor heritage optional args : Bool} {a p b : Parser} {e : Diagnostic} →
-    atoms.TypeList heritage args a p → ctor ≡ false → p.token.kind ≡ 21 →
+    TypeList heritage args a p → ctor ≡ false → p.token.kind ≡ 21 →
     Items 22 p b (Err e) → Tail m ctor heritage optional a b (Err e)
-failed-call types ordinary start items = (atoms.call types ordinary start items.0, items.1)
+failed-call types ordinary start items = (atoms.call types.0 ordinary start items.0, (types.1, items.1))
 
 pub constructor : {m : Mark} {ctor heritage optional args : Bool} {a p b : Parser} {r : atoms.Continue} →
-    atoms.TypeList heritage args a p → ¬ (atoms.Tag p) → ctor ≡ true → ¬ (p.token.kind ≡ 29) →
+    TypeList heritage args a p → ¬ (atoms.Tag p) → ctor ≡ true → ¬ (p.token.kind ≡ 29) →
     ¬ (args ≡ true × p.token.kind ≡ 25) → (¬ (p.token.kind ≡ 21) → b ≡ p × r ≡ Ok false) →
     (p.token.kind ≡ 21 → elim r [
         | Ok more ↦ more ≡ false × Items 22 p b (Ok tt)
         | Err e ↦ Items 22 p b (Err e)
     ]) → Tail m ctor heritage optional a b r
 constructor {r = Ok _} types plain ctor dot generic bare lists =
-    (atoms.constructor types plain ctor dot generic bare (λ h. ((lists h).0, (lists h).1.0)),
-     λ h. (lists h).1.1)
+    (atoms.constructor types.0 plain ctor dot generic bare (λ h. ((lists h).0, (lists h).1.0)),
+     (types.1, λ h. (lists h).1.1))
 constructor {r = Err _} types plain ctor dot generic bare lists =
-    (atoms.constructor types plain ctor dot generic bare (λ h. (lists h).0), λ h. (lists h).1)
+    (atoms.constructor types.0 plain ctor dot generic bare (λ h. (lists h).0), (types.1, λ h. (lists h).1))
 
 abbrev pub Suffix : Mark → Bool → Bool → Bool → Parser → Parser → Step → Type 0
 Suffix m ctor heritage deco p b r = (d : atoms.Suffix m ctor heritage deco p b r) × Satisfied (SuffixCalls d)
