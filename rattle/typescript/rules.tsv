@@ -69,7 +69,7 @@ parse_module_specifier	composition	derivation=Modules.ModuleSpecifier,run=Links.
 parse_module_source	composition	derivation=Links.ModuleSource	Expression alternatives, malformed option recovery and context flags supplied by callers
 attribute_name	terminal	transition=Modules.AttributeName	Significant scan
 parse_attribute_list	composition	derivation=Links.AttributeList	Child expression semantics and caller selection of the list mark
-parse_alias	pending	-	Import equals and qualified external module references
+parse_alias	composition	derivation=Links.Alias	Selection of type-only aliases, nested expression semantics and coherent lookahead
 parse_import	pending	-	Import clauses, deferred imports and side effects
 parse_export	pending	-	Re-exports, default, namespace and assignment alternatives
 parse_annotation	composition	derivation=Types.AnnotationMode	Body of the ordinary type

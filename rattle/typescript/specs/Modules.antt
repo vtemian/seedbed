@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, enter, Skip, Expect, Reject, Emit, mark, close, issue, Module
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, Skip, Expect, Reject, Emit, mark, close, issue, Module, Ident, Semicolon
 from Rattle.seedbed_typescript.specs.Expressions use Sequence
 from Rattle.seedbed_typescript.specs.Assignments use Derive, assignment
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName, TypeSpecifier
@@ -303,3 +303,34 @@ pub data ModuleSource (a : Parser) : Parser → Step → Type 0 where
     standalone : {b : Parser} → ModuleSpecifier a b (Ok tt) → ¬ (WithAttributes b) → ModuleSource a b (Ok tt)
     attributed : {p x b : Parser} {m : Mark} {r : Step} → ModuleSpecifier a p (Ok tt) → WithAttributes p →
         m ≡ mark p → Skip p x → AttributeList m x b r → ModuleSource a b r
+
+abbrev pub AliasStart : Parser → Parser → Type 0
+AliasStart a p = (n : Parser) × Ident a n (Ok tt) × Expect 64 n p (Ok tt)
+
+abbrev pub Internal : Parser → Type 0
+Internal p = p.token.kind ≡ 149 → (n : ℕ) × Nth p 1 n × ¬ (n ≡ 21)
+
+abbrev pub Require : Parser → Parser → Type 0
+Require p x = Nth p 1 21 × Expect 149 p x (Ok tt)
+
+abbrev pub External : Parser → Parser → Type 0
+External p x = (y : Parser) × Require p y × Expect 21 y x (Ok tt)
+
+pub data AliasHead (a : Parser) : Parser → Type 0 where
+    local-name : {p b : Parser} → AliasStart a p → Internal p → Entity true 1003 p b (Ok tt) → AliasHead a b
+    loaded : {p x y z b : Parser} → AliasStart a p → External p x → ModuleSpecifier x y (Ok tt) →
+        Expect 22 y z (Ok tt) → b ≡ close (mark p) 284 z → AliasHead a b
+
+pub data Alias (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    no-local : {b : Parser} {e : Diagnostic} → Ident a b (Err e) → Alias m a b (Err e)
+    no-equals : {p b : Parser} {e : Diagnostic} → Ident a p (Ok tt) → Expect 64 p b (Err e) → Alias m a b (Err e)
+    entity-error : {p b : Parser} {e : Diagnostic} → AliasStart a p → Internal p →
+        Entity true 1003 p b (Err e) → Alias m a b (Err e)
+    no-paren : {p x b : Parser} {e : Diagnostic} → AliasStart a p → Require p x →
+        Expect 21 x b (Err e) → Alias m a b (Err e)
+    load-error : {p x b : Parser} {e : Diagnostic} → AliasStart a p → External p x →
+        ModuleSpecifier x b (Err e) → Alias m a b (Err e)
+    close-error : {p x y b : Parser} {e : Diagnostic} → AliasStart a p → External p x →
+        ModuleSpecifier x y (Ok tt) → Expect 22 y b (Err e) → Alias m a b (Err e)
+    terminate : {p q b : Parser} {r : Step} → AliasHead a p → Semicolon p q r →
+        b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close m 272 q ] → Alias m a b r

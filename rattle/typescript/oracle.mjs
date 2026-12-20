@@ -1203,6 +1203,13 @@ function generatedFixtures(test, recovery = false) {
         }
       }
     }
+    for (const [i, head] of ['import X = ', 'import type X = ', 'export import X = '].entries()) {
+      const valid = ['require("m");', 'require(a,b);', 'require;', 'require.foo;', 'require.foo.bar;', 'x.y;', 'z', 'type.from;', 'x\ny;']
+      const invalid = ['', 'require(', 'require(x', 'require(y) foo', 'require(,);', 'require("") foo;', 'require("m"+s);', 'x.;', 'x. #z;', 'x.<T>;', 'if;', '#x;', 'x.default;', 'require.class;', 'require\n(1,);']
+      for (const [j, value] of valid.concat(invalid).entries()) {
+        example('import-alias-' + i + '-' + j, head + value, Number(j >= valid.length))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

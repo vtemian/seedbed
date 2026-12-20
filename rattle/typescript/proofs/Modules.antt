@@ -431,3 +431,55 @@ parser-statement-parse_module_source-returns-clause-derivation known =
     let attrs = known.parse_attribute_list.ensures.derivation in
     (m.attributed {p = known.borrow-parse_module_specifier.new} (grind) (grind)
         known.mark-list.ensures.transition (grind) attrs.0, (grind, attrs.1))
+
+pub parser-statement-parse_alias-prove :
+    needs.parser-statement-parse_alias-prove-goal
+parser-statement-parse_alias-prove known =
+    elim known.after-if-at.branch [
+      | inl ext ↦ (m.loaded {p = known.borrow-expect.new} {x = ext.borrow-expect-then-nth-eq21.new}
+            {y = ext.borrow-parse_module_specifier.new} {z = ext.borrow-expect-then-nth-eq21-2.new}
+            (grind) (grind) (grind) (grind) (grind), grind)
+      | inr local ↦ (m.local-name {p = known.borrow-expect.new} (grind) (grind) (grind), tt)
+    ]
+
+pub parser-statement-parse_alias-returns-in_err-ident-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-ident-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-ident-clause-derivation known =
+    (m.no-local (grind), tt)
+
+pub parser-statement-parse_alias-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-expect-clause-derivation known =
+    (m.no-equals {p = known.borrow-ident.new} (grind) (grind), tt)
+
+pub parser-statement-parse_alias-returns-in_err-expect-2-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-expect-2-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-expect-2-clause-derivation known =
+    (m.no-paren {p = known.borrow-expect.new} {x = known.borrow-bump.new} (grind) (grind) (grind), tt)
+
+pub parser-statement-parse_alias-returns-in_err-parse_module_specifier-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-parse_module_specifier-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-parse_module_specifier-clause-derivation known =
+    (m.load-error {p = known.borrow-expect.new} {x = known.borrow-expect-then-nth-eq21.new}
+        (grind) (grind) (grind), grind)
+
+pub parser-statement-parse_alias-returns-in_err-expect-3-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-expect-3-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-expect-3-clause-derivation known =
+    (m.close-error {p = known.borrow-expect.new} {x = known.borrow-expect-then-nth-eq21.new}
+        {y = known.borrow-parse_module_specifier.new} (grind) (grind) (grind) (grind), grind)
+
+pub parser-statement-parse_alias-returns-in_err-entity_name-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-entity_name-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-entity_name-clause-derivation known =
+    (m.entity-error {p = known.borrow-expect.new} (grind) (grind) (grind), tt)
+
+pub parser-statement-parse_alias-returns-in_err-semi-clause-derivation :
+    needs.parser-statement-parse_alias-returns-in_err-semi-clause-derivation-goal
+parser-statement-parse_alias-returns-in_err-semi-clause-derivation known =
+    (m.terminate {q = known.borrow-semi.new} known.prove.0 (grind) (grind), known.prove.1)
+
+pub parser-statement-parse_alias-returns-clause-derivation :
+    needs.parser-statement-parse_alias-returns-clause-derivation-goal
+parser-statement-parse_alias-returns-clause-derivation known =
+    (m.terminate {q = known.borrow-semi.new} known.prove.0 (grind) (grind), known.prove.1)

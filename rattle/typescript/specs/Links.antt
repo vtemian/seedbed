@@ -1104,3 +1104,22 @@ BaseType a b r = CoreType a b r × (a.token.kind ≡ 54 → NonNull (mark a) a b
 
 abbrev pub TypePrefix : Parser → Parser → Type 0
 TypePrefix = modules.Postfix BaseType
+
+abbrev pub AliasHeadCalls : {a b : Parser} → modules.AliasHead a b → Calls
+AliasHeadCalls (modules.local-name _ _ _) = empty
+AliasHeadCalls (modules.loaded {p} {x} {y} _ _ _ _ _) = SourceExpression x y (Ok tt)
+
+abbrev pub AliasCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Alias m a b r → Calls
+AliasCalls (modules.no-local _) = empty
+AliasCalls (modules.no-equals _ _) = empty
+AliasCalls (modules.entity-error _ _ _) = empty
+AliasCalls (modules.no-paren _ _ _) = empty
+AliasCalls (modules.load-error {p} {x} {b} {e} _ _ _) = SourceExpression x b (Err e)
+AliasCalls (modules.close-error {p} {x} {y} _ _ _ _) = SourceExpression x y (Ok tt)
+AliasCalls (modules.terminate h _ _) = AliasHeadCalls h
+
+abbrev pub AliasHead : Parser → Parser → Type 0
+AliasHead a b = (h : modules.AliasHead a b) × Satisfied (AliasHeadCalls h)
+
+abbrev pub Alias : Mark → Parser → Parser → Step → Type 0
+Alias m a b r = (d : modules.Alias m a b r) × Satisfied (AliasCalls d)

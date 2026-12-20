@@ -795,6 +795,7 @@ pub(super) fn parse_attribute_list(p: &mut Parser, list: Mark) -> Step
 
 #[total]
 fn parse_alias(p: &mut Parser, mark: Mark) -> Step
+    ensures derivation { links.Alias mark p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark 272 p.new }
@@ -805,13 +806,14 @@ fn parse_alias(p: &mut Parser, mark: Mark) -> Step
     let module = p.mark();
     if p.at(REQUIRE_KW) && p.nth(1) == OPEN_PAREN {
         p.bump();
-        p.bump();
+        p.expect(OPEN_PAREN)?;
         parse_module_specifier(p)?;
         p.expect(CLOSE_PAREN)?;
         p.finish(module, EXTERNAL_MODULE_REFERENCE);
     } else {
         entity_name(p, true, 1003)?;
     }
+    prove! { links.AliasHead args.p.old p.old };
     p.semi()?;
     p.finish(mark, IMPORT_EQUALS_DECLARATION);
     Ok(())
