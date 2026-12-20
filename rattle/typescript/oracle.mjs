@@ -1176,6 +1176,22 @@ function generatedFixtures(test, recovery = false) {
         example('specifier-list-' + i + '-' + j, head + ' { ' + body + ' } from "m";', Number(j >= valid.length))
       }
     }
+    for (const [i, head] of ['import x from ', 'import * as y from ', 'import {x} from ',
+      'export * from ', 'export * as n from ', 'export {x} from '].entries()) {
+      const valid = ['"m"', 'x', 'm,n', 'f(x,y),z', '(m,n)', 'm + s', 'x ? y : z', '`m`',
+        '"m" with {type:"json"}', 'm,n with {type:"json"}', 'm,n assert { x: f(1) }', 'm\nassert(x)']
+      const invalid = ['', '"m"+s', '"m",n', 'x,', 'm,n,', 'x ? y', 'm with', 'x assert { y }', 'm with {type:}']
+      for (const [j, body] of valid.concat(invalid).entries()) {
+        example('module-source-' + i + '-' + j, head + body + ';', Number(j >= valid.length))
+      }
+    }
+    for (const [i, head] of ['import a = require(', 'import type b = require('].entries()) {
+      const valid = ['"m"', 'x', 'm,n', 'f(x,y),z', '(m,n)', 'm + s', 'x ? y : z', '`m`', 'm, n, x', '(m + s)', '("m", s)']
+      const invalid = ['', '"m"+s', '"m",n', 'x,', 'm,n,', 'x ? y', 'm with', 'x assert { y }', 'm with {type:}']
+      for (const [j, body] of valid.concat(invalid).entries()) {
+        example('require-source-' + i + '-' + j, head + body + ');', Number(j >= valid.length))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

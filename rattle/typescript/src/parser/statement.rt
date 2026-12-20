@@ -727,13 +727,24 @@ fn parse_specifiers(p: &mut Parser, importing: bool) -> Step
 }
 
 #[total]
+fn parse_module_specifier(p: &mut Parser) -> Step
+    ensures derivation { modules.ModuleSpecifier p.old p.new result }
+    ensures run { ¬ (p.old.token.kind ≡ 11) → links.Run (links.seq true p.old p.new result) }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    if p.take(STRING_LITERAL) {
+        return Ok(());
+    }
+    parse_sequence(p)
+}
+
+#[total]
 fn parse_module_source(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    if !p.take(STRING_LITERAL) {
-        parse_expr(p)?;
-    }
+    parse_module_specifier(p)?;
     if p.line || !matches!(p.kind(), WITH_KW | ASSERT_KW) {
         return Ok(());
     }
@@ -794,7 +805,7 @@ fn parse_alias(p: &mut Parser, mark: Mark) -> Step
     if p.at(REQUIRE_KW) && p.nth(1) == OPEN_PAREN {
         p.bump();
         p.bump();
-        parse_expr(p)?;
+        parse_module_specifier(p)?;
         p.expect(CLOSE_PAREN)?;
         p.finish(module, EXTERNAL_MODULE_REFERENCE);
     } else {

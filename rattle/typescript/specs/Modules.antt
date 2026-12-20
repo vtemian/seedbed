@@ -1,5 +1,6 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter, Skip, Expect, Reject, Emit, mark, close, issue, Module
+from Rattle.seedbed_typescript.specs.Expressions use Sequence
 from Rattle.seedbed_typescript.specs.Assignments use Derive, assignment
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName, TypeSpecifier
 from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion, Body, Suffix, TypeIndex, DocFunction
@@ -288,3 +289,8 @@ pub data Specifiers (importing : Bool) (a : Parser) : Parser → Step → Type 0
     right-brace : {p q b : Parser} {r : Step} → EndSpecifiers importing a p → Expect 20 p q r →
         b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close (mark a) (cond importing 276 280) q ] →
         Specifiers importing a b r
+
+abbrev pub ModuleSpecifier : Parser → Parser → Step → Type 0
+ModuleSpecifier a b r =
+    (a.token.kind ≡ 11 → Emit 11 a b × r ≡ Ok tt) ×
+    (¬ (a.token.kind ≡ 11) → Sequence true a b r)
