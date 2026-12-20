@@ -31,24 +31,31 @@ function scanner(file, skipTrivia) {
 function leading(raw, offset, pos, start) {
   raw.setTextPos(pos)
   const parts = []
+  function append(kind, from, to) {
+    const last = parts.at(-1)
+    if (kind === k.WhitespaceTrivia && last?.kind === kind && last.to === from) {
+      last.to = to
+      return
+    }
+    const flag = kind === k.MultiLineCommentTrivia
+      ? `:${Number(ts.computeLineStarts(raw.getTokenText()).length > 1)}` : ''
+    parts.push({ kind, from, to, flag })
+  }
   while (raw.getTextPos() < start) {
     const kind = raw.scan()
     const p = raw.getTokenStart()
     const q = raw.getTokenEnd()
     for (let i = raw.getTokenFullStart(); i < p; i++) {
       const ch = raw.getText().charCodeAt(i)
-      assert.ok(ch === 0x2028 || ch === 0x2029, `Unexpected trivia gap at ${i}`)
-      parts.push(`lineTerminator@${offset(i)}:${offset(i + 1)}`)
+      assert.ok(ch === 0x85 || ch === 0x2028 || ch === 0x2029, `Unexpected trivia gap at ${i}`)
+      append(ch === 0x85 ? k.WhitespaceTrivia : k.NewLineTrivia, i, i + 1)
     }
     if (p === start) break
     assert.ok(trivia[kind] && p < q && q <= start, `Unexpected trivia ${kind} at ${p}`)
-    let part = `${trivia[kind]}@${offset(p)}:${offset(q)}`
-    if (kind === k.MultiLineCommentTrivia) {
-      part += `:${Number(ts.computeLineStarts(raw.getTokenText()).length > 1)}`
-    }
-    parts.push(part)
+    append(kind, p, q)
   }
-  return parts.join(',')
+  return parts.map(({ kind, from, to, flag }) =>
+    `${trivia[kind]}@${offset(from)}:${offset(to)}${flag}`).join(',')
 }
 
 export function scannerOracle(file, view) {

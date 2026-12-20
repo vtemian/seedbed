@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { parse, ts } from './oracle.mjs'
+import { scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
 export const lineCases = []
@@ -44,6 +45,23 @@ const prefix = '/*α🦊*/'
 const breaks = [['\n', 1], ['\r', 1], ['\r\n', 2], ['\u2028', 3], ['\u2029', 3]]
 const spaces = [9, 11, 12, 32, 0x85, 0xa0, 0x1680, ...Array.from({ length: 12 }, (_, i) => 0x2000 + i),
   0x202f, 0x205f, 0x3000, 0xfeff]
+
+for (const name of ['gap.ts', 'gap.tsx']) {
+  for (const [text, pos, row] of [
+    ['\u0085\u0085', 0, 'eof\t4\t4\t0\tspace@0:4'],
+    ['\u0085\u00a0\u0085\u200bx', 0, 'identifier\t9\t10\t0\tspace@0:9'],
+    [' \u0085\u200bx', 0, 'identifier\t6\t7\t0\tspace@0:6'],
+    ['\u0085/**/\u0085x', 0, 'identifier\t8\t9\t0\tspace@0:2,blockComment@2:6:0,space@6:8'],
+    ['\u2028\u0085\u2029x', 0,
+      'identifier\t8\t9\t1\tlineTerminator@0:3,space@3:5,lineTerminator@5:8'],
+    ['/*α*/\u0085\r\n\u0085\u0085x', 6,
+      'identifier\t14\t15\t1\tspace@6:8,lineTerminator@8:10,space@10:14'],
+  ]) {
+    const file = parse(name, text)
+    assert.equal(scannerOracle(file, sourceView(file))(pos, 'normal'), row, name)
+  }
+}
+
 assert.deepEqual(members(ts.isWhiteSpaceSingleLine), spaces)
 assert.deepEqual(members(ts.isLineBreak), [10, 13, 0x2028, 0x2029])
 for (const start of ['', prefix]) {
