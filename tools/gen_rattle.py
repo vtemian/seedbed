@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import gen_dispatch
+import gen_parser_frames
 import gen_tree
 import gen_xid
 
@@ -61,7 +62,7 @@ def outputs() -> dict[Path, str]:
         ROOT / "src/lexer/xid.rt": gen_xid.render(),
         ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
-        dispatch: gen_dispatch.generate(dispatch),
+        dispatch: gen_parser_frames.annotate("parser/dispatch", gen_dispatch.generate(dispatch))[0],
     }
 
 

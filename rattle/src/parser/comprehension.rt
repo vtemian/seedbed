@@ -11,7 +11,9 @@ pub(super) fn parse_for_if_clauses(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<Vec<NodeId>> {
+) -> Step<Vec<NodeId>>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let empty = Sequence {
         items: Vec::new(),
@@ -29,7 +31,9 @@ fn repeat_for_if_clause(
     state: &mut Parser,
     budget: usize,
     sequence: Sequence,
-) -> Result<Sequence, ParseError> {
+) -> Result<Sequence, ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let mut sequence = sequence;
     loop {
         let found = parse_for_if_clause(source, state, sequence.end, budget)?;
@@ -48,7 +52,9 @@ pub(super) fn parse_for_if_clause(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if at(state, pos, TokenKind::KwAsync) {
         if !at(state, pos + 1, TokenKind::KwFor) {
@@ -68,7 +74,9 @@ fn clause_after_for(
     pos: usize,
     budget: usize,
     is_async: u32,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let target_pos = if is_async == 1 { pos + 2 } else { pos + 1 };
     let found = parse_star_targets(source, state, target_pos, budget)?;
     let Some(target) = found else {
@@ -101,7 +109,9 @@ fn repeat_if_condition(
     state: &mut Parser,
     budget: usize,
     sequence: Sequence,
-) -> Result<Sequence, ParseError> {
+) -> Result<Sequence, ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let mut sequence = sequence;
     loop {
         if !at(state, sequence.end, TokenKind::KwIf) {

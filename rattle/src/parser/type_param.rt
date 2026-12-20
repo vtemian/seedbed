@@ -11,7 +11,9 @@ pub(super) fn parse_type_params(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<Vec<NodeId>> {
+) -> Step<Vec<NodeId>>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lsqb) {
         return no_match();
@@ -31,7 +33,9 @@ pub(super) fn parse_type_param_seq(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<Vec<NodeId>> {
+) -> Step<Vec<NodeId>>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_type_param(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -48,7 +52,9 @@ pub(super) fn parse_type_param(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = type_var(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -61,7 +67,9 @@ pub(super) fn parse_type_param(
     param_spec(source, state, pos, budget)
 }
 
-fn type_var(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn type_var(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::Name) {
         return no_match();
     }
@@ -83,7 +91,9 @@ fn type_var(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Ste
     finish(state, kind, pos, end)
 }
 
-fn type_var_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn type_var_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::Star) || !at(state, pos + 1, TokenKind::Name) {
         return no_match();
     }
@@ -99,7 +109,9 @@ fn type_var_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) 
     finish(state, kind, pos, end)
 }
 
-fn param_spec(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn param_spec(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::DoubleStar) || !at(state, pos + 1, TokenKind::Name) {
         return no_match();
     }
@@ -120,7 +132,9 @@ pub(super) fn parse_type_param_bound(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Colon) {
         return no_match();
@@ -133,7 +147,9 @@ pub(super) fn parse_type_param_default(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Equal) {
         return no_match();
@@ -146,7 +162,9 @@ pub(super) fn parse_type_param_starred_default(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Equal) {
         return no_match();

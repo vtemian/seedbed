@@ -241,8 +241,17 @@ final slice of the node ID list. The type-ignore slice is empty and
 starts immediately after the body. The proof follows the
 node returned by `Tree::push` through `add_node`, `finish` and `parse_file`.
 The file rule also proves that the token immediately before its returned
-position is EOF in the resulting parser state. A caller can supply a list
+position is EOF in the input after filtering. A caller can supply a list
 with more than one EOF.
+
+All 520 functions taking a mutable parser preserve its token list on
+every return, including errors. This lets callers reason about the same
+input across recursion, memoization and backtracking. The proof uses
+37 loop invariants in `proofs/Invariants.antt`. After adding a parser
+function, run `python3.14 tools/gen_parser_frames.py` from the repository
+root to add any missing clauses. The generator compares executable tokens
+before and after each change. `make generated` checks the clauses and the
+Rattle build proves them.
 
 All four list append operations on `Tree` are total. Their generated
 contracts cover node IDs, optional node IDs, identifier ranges and

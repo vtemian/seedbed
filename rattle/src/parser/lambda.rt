@@ -54,7 +54,9 @@ pub(super) fn parse_lambda_params(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     parse_lambda_parameters(source, state, pos, budget)
 }
@@ -64,7 +66,9 @@ pub(super) fn parse_lambda_parameters(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = slash_no_default_parameters(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -90,7 +94,9 @@ fn slash_no_default_parameters(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_lambda_slash_no_default(source, state, pos, budget)?;
     let Some(slash) = found else {
         return no_match();
@@ -116,7 +122,9 @@ fn slash_with_default_parameters(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_lambda_slash_with_default(source, state, pos, budget)?;
     let Some(slash) = found else {
         return no_match();
@@ -132,7 +140,9 @@ fn slash_with_default_parameters(
     finish_parameters(state, parts, pos, tail.end)
 }
 
-fn plain_parameters(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn plain_parameters(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let empty = Sequence {
         items: Vec::new(),
         end: pos,
@@ -157,7 +167,9 @@ fn defaulted_parameters(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let empty = PairSequence {
         items: Vec::new(),
         end: pos,
@@ -177,7 +189,9 @@ fn defaulted_parameters(
     finish_parameters(state, parts, pos, star.end)
 }
 
-fn star_parameters(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn star_parameters(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_lambda_star_etc(source, state, pos, budget)?;
     let Some(star) = found else {
         return no_match();
@@ -192,7 +206,9 @@ fn finish_parameters(
     parts: ArgumentParts,
     start: usize,
     end: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let node = make_arguments(state, parts, start, end)?;
     matched(node, end)
 }
@@ -202,7 +218,9 @@ fn parameters_tail(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Result<ParametersTail, ParseError> {
+) -> Result<ParametersTail, ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let empty = PairSequence {
         items: Vec::new(),
         end: pos,
@@ -221,7 +239,9 @@ fn optional_star_etc(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Result<StarTail, ParseError> {
+) -> Result<StarTail, ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_lambda_star_etc(source, state, pos, budget)?;
     match found {
         Some(hit) => Ok(StarTail {
@@ -240,7 +260,9 @@ fn repeat_param_no_default(
     state: &mut Parser,
     budget: usize,
     sequence: Sequence,
-) -> Result<Sequence, ParseError> {
+) -> Result<Sequence, ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let mut sequence = sequence;
     loop {
         let found = parse_lambda_param_no_default(source, state, sequence.end, budget)?;
@@ -259,7 +281,9 @@ fn repeat_param_with_default(
     state: &mut Parser,
     budget: usize,
     sequence: PairSequence,
-) -> Result<PairSequence, ParseError> {
+) -> Result<PairSequence, ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let mut sequence = sequence;
     loop {
         let found = parse_lambda_param_with_default(source, state, sequence.end, budget)?;
@@ -278,7 +302,9 @@ fn repeat_param_maybe_default(
     state: &mut Parser,
     budget: usize,
     sequence: PairSequence,
-) -> Result<PairSequence, ParseError> {
+) -> Result<PairSequence, ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let mut sequence = sequence;
     loop {
         let found = parse_lambda_param_maybe_default(source, state, sequence.end, budget)?;
@@ -297,7 +323,9 @@ pub(super) fn parse_lambda_slash_no_default(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<Vec<NodeId>> {
+) -> Step<Vec<NodeId>>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = slash_no_default_then(source, state, pos, budget, Follow::Comma)?;
     if let Some(hit) = found {
@@ -312,7 +340,9 @@ fn slash_no_default_then(
     pos: usize,
     budget: usize,
     follow: Follow,
-) -> Step<Vec<NodeId>> {
+) -> Step<Vec<NodeId>>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let empty = Sequence {
         items: Vec::new(),
         end: pos,
@@ -332,7 +362,9 @@ pub(super) fn parse_lambda_slash_with_default(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<SlashWithDefault> {
+) -> Step<SlashWithDefault>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = slash_with_default_then(source, state, pos, budget, Follow::Comma)?;
     if let Some(hit) = found {
@@ -347,7 +379,9 @@ fn slash_with_default_then(
     pos: usize,
     budget: usize,
     follow: Follow,
-) -> Step<SlashWithDefault> {
+) -> Step<SlashWithDefault>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let empty = Sequence {
         items: Vec::new(),
         end: pos,
@@ -373,7 +407,9 @@ pub(super) fn parse_lambda_star_etc(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<StarEtc> {
+) -> Step<StarEtc>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = star_with_name(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -390,7 +426,9 @@ pub(super) fn parse_lambda_star_etc(
     matched(star_etc(None, Vec::new(), Some(kwds.value)), kwds.end)
 }
 
-fn star_with_name(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<StarEtc> {
+fn star_with_name(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<StarEtc>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::Star) {
         return no_match();
     }
@@ -413,7 +451,9 @@ fn star_without_name(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<StarEtc> {
+) -> Step<StarEtc>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::Star) || !at(state, pos + 1, TokenKind::Comma) {
         return no_match();
     }
@@ -434,7 +474,9 @@ fn optional_kwds(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Result<(Option<NodeId>, usize), ParseError> {
+) -> Result<(Option<NodeId>, usize), ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_lambda_kwds(source, state, pos, budget)?;
     match found {
         Some(hit) => Ok((Some(hit.value), hit.end)),
@@ -447,7 +489,9 @@ pub(super) fn parse_lambda_kwds(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::DoubleStar) {
         return no_match();
@@ -460,7 +504,9 @@ pub(super) fn parse_lambda_param_no_default(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = param_then(source, state, pos, budget, Follow::Comma)?;
     if let Some(hit) = found {
@@ -475,7 +521,9 @@ fn param_then(
     pos: usize,
     budget: usize,
     follow: Follow,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_lambda_param(source, state, pos, budget)?;
     let Some(param) = found else {
         return no_match();
@@ -491,7 +539,9 @@ pub(super) fn parse_lambda_param_with_default(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NameDefaultPair> {
+) -> Step<NameDefaultPair>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = param_default_then(source, state, pos, budget, Follow::Comma)?;
     if let Some(hit) = found {
@@ -506,7 +556,9 @@ fn param_default_then(
     pos: usize,
     budget: usize,
     follow: Follow,
-) -> Step<NameDefaultPair> {
+) -> Step<NameDefaultPair>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_lambda_param(source, state, pos, budget)?;
     let Some(param) = found else {
         return no_match();
@@ -527,7 +579,9 @@ pub(super) fn parse_lambda_param_maybe_default(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NameDefaultPair> {
+) -> Step<NameDefaultPair>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = param_maybe_default_then(source, state, pos, budget, Follow::Comma)?;
     if let Some(hit) = found {
@@ -542,7 +596,9 @@ fn param_maybe_default_then(
     pos: usize,
     budget: usize,
     follow: Follow,
-) -> Step<NameDefaultPair> {
+) -> Step<NameDefaultPair>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_lambda_param(source, state, pos, budget)?;
     let Some(param) = found else {
         return no_match();
@@ -563,7 +619,9 @@ pub(super) fn parse_lambda_param(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Name) {
         return no_match();

@@ -45,7 +45,9 @@ pub(super) fn parse_function_def(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_decorators(source, state, pos, budget)?;
     let Some(decorators) = found else {
@@ -60,7 +62,9 @@ pub(super) fn parse_function_def_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     function_with_decorators(source, state, pos, budget, &Vec::new())
 }
@@ -71,7 +75,9 @@ fn function_with_decorators(
     pos: usize,
     budget: usize,
     decorators: &[NodeId],
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let is_async = at(state, pos, TokenKind::KwAsync);
     let def = if is_async { pos + 1 } else { pos };
     if !at(state, def, TokenKind::KwDef) || !at(state, def + 1, TokenKind::Name) {
@@ -101,7 +107,9 @@ fn function_parameters(
     budget: usize,
     decorators: &[NodeId],
     head: FunctionHead,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let lpar = head.next;
     if !at(state, lpar, TokenKind::Lpar) {
         return no_match();
@@ -132,7 +140,9 @@ fn function_tail(
     budget: usize,
     decorators: &[NodeId],
     head: FunctionHead,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let pos = head.next;
     let found = function_returns(source, state, pos, budget)?;
     let (returns, colon) = match found {
@@ -168,7 +178,9 @@ fn function_tail(
     )
 }
 
-fn function_returns(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn function_returns(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::Rarrow) {
         return no_match();
     }
@@ -181,7 +193,9 @@ fn finish_function(
     decorators: &[NodeId],
     span: (usize, usize),
     empty_at: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let (start, end) = span;
     let args = match parts.params {
         Some(args) => args,
@@ -219,7 +233,9 @@ pub(super) fn parse_func_type_comment(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     descend(state, pos, budget)?;
     no_match()
 }
@@ -229,7 +245,9 @@ pub(super) fn parse_class_def(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_decorators(source, state, pos, budget)?;
     let Some(decorators) = found else {
@@ -244,7 +262,9 @@ pub(super) fn parse_class_def_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     class_with_decorators(source, state, pos, budget, &Vec::new())
 }
@@ -255,7 +275,9 @@ fn class_with_decorators(
     pos: usize,
     budget: usize,
     decorators: &[NodeId],
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::KwClass) || !at(state, pos + 1, TokenKind::Name) {
         return no_match();
     }
@@ -298,7 +320,9 @@ fn class_arguments(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<ClassArguments> {
+) -> Step<ClassArguments>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
     }
@@ -323,7 +347,9 @@ fn finish_class(
     parts: &ClassParts,
     decorators: &[NodeId],
     span: (usize, usize),
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let (start, end) = span;
     let bases = add_list(state, &parts.bases)?;
     let keywords = add_list(state, &parts.keywords)?;

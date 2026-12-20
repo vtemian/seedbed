@@ -37,7 +37,9 @@ pub(super) fn parse_star_expressions(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     star_expressions_body(source, state, pos, budget)
 }
@@ -47,7 +49,9 @@ fn star_expressions_body(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let Some(first) = parse_star_expression(source, state, pos, budget)? else {
         return no_match();
     };
@@ -72,7 +76,9 @@ pub(super) fn parse_star_expression(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::StarExpression)
 }
@@ -82,7 +88,9 @@ pub(super) fn star_expression_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = starred(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -90,7 +98,9 @@ pub(super) fn star_expression_raw(
     parse_expression(source, state, pos, budget)
 }
 
-fn starred(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn starred(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::Star) {
         return no_match();
     }
@@ -115,7 +125,9 @@ pub(super) fn parse_expression(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::Expression)
 }
@@ -153,7 +165,9 @@ pub(super) fn expression_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if closing_delimiter(state, pos, budget) {
         return no_match();
     }
@@ -168,7 +182,9 @@ pub(super) fn expression_raw(
     expression_full(source, state, pos, budget)
 }
 
-fn expression_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn expression_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = conditional(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -176,12 +192,16 @@ fn expression_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize)
     parse_lambdef(source, state, pos, budget)
 }
 
-fn conditional_body(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn conditional_body(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     disjunction_raw(source, state, pos, budget)
 }
 
-fn conditional(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn conditional(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = conditional_body(source, state, pos, budget)?;
     let Some(body) = found else {
@@ -214,7 +234,9 @@ pub(super) fn parse_named_expression(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_assignment_expression(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -228,7 +250,9 @@ fn expression_without_walrus(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_expression(source, state, pos, budget)?;
     let Some(hit) = found else {
         return no_match();
@@ -244,7 +268,9 @@ pub(super) fn parse_assignment_expression(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Name) || !at(state, pos + 1, TokenKind::ColonEqual) {
         return no_match();
@@ -266,7 +292,9 @@ pub(super) fn parse_disjunction(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::Disjunction)
 }
@@ -276,7 +304,9 @@ pub(super) fn disjunction_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     bool_op(source, state, pos, budget, BoolOperator::Or)
 }
 
@@ -285,7 +315,9 @@ pub(super) fn parse_conjunction(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     conjunction_raw(source, state, pos, budget)
 }
@@ -295,7 +327,9 @@ pub(super) fn conjunction_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     bool_op(source, state, pos, budget, BoolOperator::And)
 }
 
@@ -305,7 +339,9 @@ fn bool_operand(
     pos: usize,
     budget: usize,
     op: BoolOperator,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     match op {
         BoolOperator::And => parse_inversion(source, state, pos, budget),
         BoolOperator::Or => parse_conjunction(source, state, pos, budget),
@@ -325,7 +361,9 @@ fn bool_op(
     pos: usize,
     budget: usize,
     op: BoolOperator,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = bool_operand(source, state, pos, budget, op)?;
     let Some(first) = found else {
         return no_match();
@@ -354,7 +392,9 @@ pub(super) fn parse_inversion(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     inversion_raw(source, state, pos, budget)
 }
@@ -364,7 +404,9 @@ pub(super) fn inversion_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = unary(source, state, pos, budget, Unary::Not)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -397,7 +439,9 @@ fn unary(
     pos: usize,
     budget: usize,
     which: Unary,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, unary_token(which)) {
         return no_match();
@@ -421,7 +465,9 @@ pub(super) fn parse_comparison(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     compare(source, state, pos, budget)
 }
@@ -440,7 +486,9 @@ fn can_skip_comparison(state: &Parser, pos: usize, budget: usize) -> bool {
         && !at(state, pos, TokenKind::KwIs)
 }
 
-fn compare(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn compare(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_bitwise_or(source, state, pos, budget)?;
     let Some(left) = found else {
         return no_match();
@@ -457,7 +505,9 @@ fn compare_tail(
     pos: usize,
     budget: usize,
     left: super::Hit<NodeId>,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let Some(first) = parse_compare_op_bitwise_or_pair(source, state, left.end, budget)? else {
         return Ok(Some(left));
     };
@@ -499,7 +549,9 @@ fn finish_compare(
     ops: &[CmpOperator],
     comparators: &[NodeId],
     span: (usize, usize),
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let ops = add_cmp_operators(state, ops)?;
     let comparators = add_list(state, comparators)?;
     let kind = NodeKind::Expr(Expr::Compare {
@@ -515,7 +567,9 @@ fn repeat_compare_pair(
     state: &mut Parser,
     budget: usize,
     pairs: Comparisons,
-) -> Result<Comparisons, ParseError> {
+) -> Result<Comparisons, ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let mut pairs = pairs;
     loop {
         let found = parse_compare_op_bitwise_or_pair(source, state, pairs.end, budget)?;
@@ -602,7 +656,9 @@ fn compare_pair(
     pos: usize,
     budget: usize,
     which: Compare,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, compare_first_token(which)) {
         return no_match();
@@ -694,7 +750,9 @@ fn binary_right(
     pos: usize,
     budget: usize,
     level: BinaryLevel,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     match level {
         BinaryLevel::BitwiseOr => parse_bitwise_xor(source, state, pos, budget),
         BinaryLevel::BitwiseXor => parse_bitwise_and(source, state, pos, budget),
@@ -712,7 +770,9 @@ fn binary_more(
     start: (usize, Option<super::Hit<NodeId>>),
     budget: usize,
     level: BinaryLevel,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let (pos, first) = start;
     let Some(mut left) = first else {
         return no_match();
@@ -744,7 +804,9 @@ pub(super) fn parse_bitwise_or(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::BitwiseOr)
 }
@@ -754,7 +816,9 @@ pub(super) fn bitwise_or_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let first = parse_bitwise_xor(source, state, pos, budget)?;
     binary_more(source, state, (pos, first), budget, BinaryLevel::BitwiseOr)
 }
@@ -765,7 +829,9 @@ pub(super) fn parse_bitwise_xor(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let first = parse_bitwise_and(source, state, pos, budget)?;
     binary_more(source, state, (pos, first), budget, BinaryLevel::BitwiseXor)
@@ -777,7 +843,9 @@ pub(super) fn parse_bitwise_and(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let first = parse_shift_expr(source, state, pos, budget)?;
     binary_more(source, state, (pos, first), budget, BinaryLevel::BitwiseAnd)
@@ -789,7 +857,9 @@ pub(super) fn parse_shift_expr(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let first = parse_sum(source, state, pos, budget)?;
     binary_more(source, state, (pos, first), budget, BinaryLevel::ShiftExpr)
@@ -801,7 +871,9 @@ pub(super) fn parse_sum(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let first = parse_term(source, state, pos, budget)?;
     binary_more(source, state, (pos, first), budget, BinaryLevel::Sum)
@@ -813,7 +885,9 @@ pub(super) fn parse_term(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let first = parse_factor(source, state, pos, budget)?;
     binary_more(source, state, (pos, first), budget, BinaryLevel::Term)
@@ -824,7 +898,9 @@ pub(super) fn parse_factor(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     factor_raw(source, state, pos, budget)
 }
@@ -834,7 +910,9 @@ pub(super) fn factor_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = unary(source, state, pos, budget, Unary::Plus)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -855,12 +933,16 @@ pub(super) fn parse_power(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     power_operator(source, state, pos, budget)
 }
 
-fn power_operator(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn power_operator(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_await_primary(source, state, pos, budget)?;
     let Some(left) = found else {
         return no_match();
@@ -885,7 +967,9 @@ pub(super) fn parse_await_primary(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     await_primary_raw(source, state, pos, budget)
 }
@@ -895,7 +979,9 @@ pub(super) fn await_primary_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = awaited(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -903,7 +989,9 @@ pub(super) fn await_primary_raw(
     parse_primary(source, state, pos, budget)
 }
 
-fn awaited(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn awaited(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::KwAwait) {
         return no_match();
     }
@@ -924,7 +1012,9 @@ pub(super) fn parse_primary(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     left_recursive(source, state, pos, budget, Memoized::Primary)
 }
@@ -934,7 +1024,9 @@ pub(super) fn primary_raw(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = attribute(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -954,7 +1046,9 @@ pub(super) fn primary_raw(
     parse_atom(source, state, pos, budget)
 }
 
-fn attribute(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn attribute(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_primary(source, state, pos, budget)?;
     let Some(value) = found else {
         return no_match();
@@ -976,7 +1070,9 @@ fn call_with_generator(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_primary(source, state, pos, budget)?;
     let Some(func) = found else {
         return no_match();
@@ -1009,7 +1105,9 @@ fn cached_argument(state: &Parser, pos: usize, budget: usize) -> Option<super::H
     Some(super::Hit { value: node, end })
 }
 
-fn call(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn call(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_primary(source, state, pos, budget)?;
     let Some(func) = found else {
         return no_match();
@@ -1046,7 +1144,9 @@ fn call(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<No
     finish(state, kind, pos, after + 1)
 }
 
-fn subscript(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn subscript(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_primary(source, state, pos, budget)?;
     let Some(value) = found else {
         return no_match();
@@ -1074,7 +1174,9 @@ pub(super) fn parse_atom(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if at(state, pos, TokenKind::Name) {
         let node = add_name(state, ExprContext::Load, pos)?;
@@ -1114,7 +1216,9 @@ pub(super) fn parse_atom(
     no_match()
 }
 
-fn atom_strings(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn atom_strings(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::String)
         && !at(state, pos, TokenKind::FstringStart)
         && !at(state, pos, TokenKind::TstringStart)
@@ -1129,7 +1233,9 @@ fn atom_parenthesized(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
     }
@@ -1144,7 +1250,9 @@ fn atom_parenthesized(
     parse_genexp(source, state, pos, budget)
 }
 
-fn atom_bracketed(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn atom_bracketed(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::Lsqb) {
         return no_match();
     }
@@ -1155,7 +1263,9 @@ fn atom_bracketed(source: &[u8], state: &mut Parser, pos: usize, budget: usize) 
     parse_listcomp(source, state, pos, budget)
 }
 
-fn atom_braced(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn atom_braced(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::Lbrace) {
         return no_match();
     }
@@ -1179,7 +1289,9 @@ pub(super) fn parse_group(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -1194,7 +1306,9 @@ pub(super) fn parse_group(
     matched(inner.value, inner.end + 1)
 }
 
-fn group_inner(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn group_inner(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_yield_expr(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -1207,7 +1321,9 @@ pub(super) fn parse_lambdef(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwLambda) {
         return no_match();
@@ -1240,7 +1356,9 @@ pub(super) fn parse_compare_op_bitwise_or_pair(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_eq_bitwise_or(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -1286,7 +1404,9 @@ pub(super) fn parse_tuple(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -1309,7 +1429,9 @@ pub(super) fn parse_tuple(
     )
 }
 
-fn tuple_items(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Vec<NodeId>> {
+fn tuple_items(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Vec<NodeId>>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_star_named_expression(source, state, pos, budget)?;
     let Some(first) = found else {
         return no_match();
@@ -1329,7 +1451,9 @@ pub(super) fn parse_list(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lsqb) {
         return no_match();
@@ -1357,7 +1481,9 @@ pub(super) fn parse_set(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lbrace) {
         return no_match();
@@ -1383,7 +1509,9 @@ pub(super) fn parse_slices(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = single_slice(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -1392,7 +1520,9 @@ pub(super) fn parse_slices(
     slices_tuple(source, state, pos, budget)
 }
 
-fn single_slice(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn single_slice(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_slice(source, state, pos, budget)?;
     let Some(hit) = found else {
         return no_match();
@@ -1403,7 +1533,9 @@ fn single_slice(source: &[u8], state: &mut Parser, pos: usize, budget: usize) ->
     Ok(Some(hit))
 }
 
-fn slices_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn slices_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = slice_or_starred(source, state, pos, budget)?;
     let Some(first) = found else {
         return no_match();
@@ -1426,7 +1558,9 @@ pub(super) fn slice_or_starred(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_slice(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -1439,7 +1573,9 @@ pub(super) fn parse_genexp(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -1463,7 +1599,9 @@ pub(super) fn parse_genexp(
     finish(state, kind, pos, clauses.end + 1)
 }
 
-fn genexp_element(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn genexp_element(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_assignment_expression(source, state, pos, budget)?;
     if let Some(hit) = found {
         return Ok(Some(hit));
@@ -1476,7 +1614,9 @@ pub(super) fn parse_listcomp(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lsqb) {
         return no_match();
@@ -1505,7 +1645,9 @@ pub(super) fn parse_dict(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lbrace) {
         return no_match();
@@ -1533,7 +1675,9 @@ pub(super) fn parse_dictcomp(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lbrace) {
         return no_match();
@@ -1566,7 +1710,9 @@ pub(super) fn parse_setcomp(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lbrace) {
         return no_match();
@@ -1595,7 +1741,9 @@ pub(super) fn parse_arguments(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(Vec<NodeId>, Vec<NodeId>)> {
+) -> Step<(Vec<NodeId>, Vec<NodeId>)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if budget > 32 && at(state, pos, TokenKind::Rpar) {
         return no_match();
     }
@@ -1616,7 +1764,9 @@ pub(super) fn parse_yield_expr(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = yield_from(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -1625,7 +1775,9 @@ pub(super) fn parse_yield_expr(
     yield_value(source, state, pos, budget)
 }
 
-fn yield_from(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn yield_from(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::KwYield) || !at(state, pos + 1, TokenKind::KwFrom) {
         return no_match();
     }
@@ -1637,7 +1789,9 @@ fn yield_from(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> S
     finish(state, kind, pos, value.end)
 }
 
-fn yield_value(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn yield_value(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     if !at(state, pos, TokenKind::KwYield) {
         return no_match();
     }
@@ -1654,7 +1808,9 @@ pub(super) fn parse_eq_bitwise_or(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     compare_pair(source, state, pos, budget, Compare::Eq)
 }
 
@@ -1663,7 +1819,9 @@ pub(super) fn parse_noteq_bitwise_or(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     compare_pair(source, state, pos, budget, Compare::NotEq)
 }
 
@@ -1672,7 +1830,9 @@ pub(super) fn parse_lte_bitwise_or(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     compare_pair(source, state, pos, budget, Compare::LtE)
 }
 
@@ -1681,7 +1841,9 @@ pub(super) fn parse_lt_bitwise_or(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     compare_pair(source, state, pos, budget, Compare::Lt)
 }
 
@@ -1690,7 +1852,9 @@ pub(super) fn parse_gte_bitwise_or(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     compare_pair(source, state, pos, budget, Compare::GtE)
 }
 
@@ -1699,7 +1863,9 @@ pub(super) fn parse_gt_bitwise_or(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     compare_pair(source, state, pos, budget, Compare::Gt)
 }
 
@@ -1708,7 +1874,9 @@ pub(super) fn parse_notin_bitwise_or(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     compare_pair(source, state, pos, budget, Compare::NotIn)
 }
 
@@ -1717,7 +1885,9 @@ pub(super) fn parse_in_bitwise_or(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     compare_pair(source, state, pos, budget, Compare::In)
 }
 
@@ -1726,7 +1896,9 @@ pub(super) fn parse_isnot_bitwise_or(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     compare_pair(source, state, pos, budget, Compare::IsNot)
 }
 
@@ -1735,7 +1907,9 @@ pub(super) fn parse_is_bitwise_or(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<(CmpOperator, NodeId)> {
+) -> Step<(CmpOperator, NodeId)>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     compare_pair(source, state, pos, budget, Compare::Is)
 }
 
@@ -1744,7 +1918,9 @@ pub(super) fn parse_expressions(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = expressions_tuple(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -1757,7 +1933,9 @@ pub(super) fn parse_expressions(
     parse_expression(source, state, pos, budget)
 }
 
-fn expressions_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId> {
+fn expressions_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_expression(source, state, pos, budget)?;
     let Some(first) = found else {
         return no_match();
@@ -1784,7 +1962,9 @@ fn expressions_single(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let found = parse_expression(source, state, pos, budget)?;
     let Some(first) = found else {
         return no_match();
@@ -1807,7 +1987,9 @@ pub(super) fn parse_star_named_expressions(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<Vec<NodeId>> {
+) -> Step<Vec<NodeId>>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = parse_star_named_expression(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -1824,7 +2006,9 @@ fn repeat_star_named_expression(
     state: &mut Parser,
     budget: usize,
     sequence: Sequence,
-) -> Result<Sequence, ParseError> {
+) -> Result<Sequence, ParseError>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let mut sequence = sequence;
     loop {
         if !at(state, sequence.end, TokenKind::Comma) {
@@ -1846,7 +2030,9 @@ pub(super) fn parse_star_named_expression(
     state: &mut Parser,
     pos: usize,
     budget: usize,
-) -> Step<NodeId> {
+) -> Step<NodeId>
+    ensures tokens { state.new.tokens ≡ state.old.tokens }
+{
     let budget = descend(state, pos, budget)?;
     let found = starred(source, state, pos, budget)?;
     if let Some(hit) = found {

@@ -43,6 +43,7 @@ generate:
 	$(PYTHON) tools/gen_rattle.py
 
 generated: generate
+	$(PYTHON) tools/gen_parser_frames.py --check
 	git diff --exit-code -- $(GENERATED)
 	git ls-files --error-unmatch -- $(GENERATED)
 
