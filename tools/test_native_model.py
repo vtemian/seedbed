@@ -227,7 +227,10 @@ class ImplementationLinks(unittest.TestCase):
         source.write_text(original)
         specs = self.root / "specs"
         specs.mkdir()
+        actions = (native_model.link.RATTLE / "src/parser/action.rt").read_text()
+        self.source.write_text(actions)
         native_model.arena(self.root)
+        native_model.actions(self.root)
         native_lists.attach(self.root, native_model.paths)
         linked = source.read_text()
         models = (specs / "ListActions.antt").read_text()
@@ -241,7 +244,15 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"loops.{equation}", models)
             self.assertEqual(proof.count(f"= push_{stem}_model known.args.self.old"), 4)
             self.assertEqual(f"known.push_{stem}.ensures.value, known.end-state" in proof, stem != "identifiers")
+            chain = f"known.borrow-push_{stem}.new known.push_{stem}.ensures.model"
+            self.assertEqual(chain in proof, stem != "identifiers")
+            self.assertEqual(f"impl.add-{stem.replace('_', '-')}" in models, stem != "identifiers")
+        for path in ("-in_err-kwd_patterns", ""):
+            self.assertIn(f"parser-pattern-class_node-returns{path}-clause-frame-goal", proof)
+        self.assertIn("parser-statement-parse_file-returns-clause-root-goal", proof)
         self.assertEqual(port_runtime.erase("tree", original).split(), port_runtime.erase("tree", linked).split())
+        self.assertEqual(port_runtime.erase("parser/action", actions).split(),
+                         port_runtime.erase("parser/action", self.source.read_text()).split())
 
     def test_statement_loop_preserves_both_inputs_at_a_boundary(self):
         source = self.root / "src/parser/statement.rt"

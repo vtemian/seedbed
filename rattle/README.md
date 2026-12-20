@@ -790,6 +790,11 @@ length already exceeds the 32-bit limit, the method returns `TooLarge`
 without writing any items. Otherwise only the selected vector changes.
 `tools/native_lists.py` checks the four methods against their respective
 extracted loops on every return path.
+The three parser actions `add_list`, `add_optional_list` and
+`add_cmp_operators` pass the result and updated arena back to the
+caller, including the prefix copied before an error. They leave the
+parser's tokens and memo table unchanged. Identifier lists use the
+tree method directly.
 
 `linked/Actions.antt` combines the range and insertion proofs at
 the calls made by `add_node`. Its conclusion relates both the

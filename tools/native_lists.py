@@ -19,9 +19,9 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.Copies as loops
 from Rattle.seedbed_python.specs.Arena use word_code
-from Rattle.seedbed_python.specs.Lists use Facts, Push, lift
+from Rattle.seedbed_python.specs.Lists use Facts, Push, lift, Add, add
 from RattleGenerated.Prelude use Result, List, Option
-from std.Path use refl, subst
+from std.Path use refl, subst, ◌≡◌
 """
 
 
@@ -30,7 +30,7 @@ def tree(stem, field, equation, item, span, code, project):
     op = f"impl.Tree-push-{stem.replace('_', '-')}"
     element = {"NodeId": "rt.tree-NodeId", "TextRange": "rt.text-TextRange",
                "Option<NodeId>": "(Option rt.tree-NodeId)", "CmpOperator": "rt.tree-CmpOperator"}[item]
-    return f"""
+    push = f"""
 abbrev pub Model-{name} : rt.tree-Tree → rt.tree-Tree → List {element} →
     Result rt.tree-{span} rt.error-ParseError → Type 0
 Model-{name} = Push {code} model.{span}-coded {project} project.tree-{span} {op}
@@ -48,6 +48,19 @@ unfolding Push
         (subst (λ P. P) (λ i. Facts span (same i).{field} (eq i)
             (λ ys. record (same i) {{ {field} = ys }}) new r) h)
 """
+    if stem == "identifiers":
+        return push
+    args = f"{code} model.{span}-coded {project} project.tree-{span}"
+    return push + f"""
+abbrev pub Model-add_{stem} : rt.parser-Parser → rt.parser-Parser → List {element} →
+    Result rt.tree-{span} rt.error-ParseError → Type 0
+Model-add_{stem} = Add {args} impl.add-{stem.replace('_', '-')}
+
+pub add_{stem}_model : (old new : rt.parser-Parser) (items : List {element}) (r : Result rt.tree-{span} rt.error-ParseError)
+    (tree : rt.tree-Tree) → Model-{name} old.arena tree items r → new ≡ record old {{ arena = tree }} →
+    Model-add_{stem} old new items r
+add_{stem}_model = add {args} {op}
+"""
 
 
 def attach(target, paths):
@@ -64,9 +77,42 @@ def attach(target, paths):
               ("-else-try_from", "-else-try_from-2", "-else-try_from-3"),
               ("self.old", "self.new", "items.now"), owner="Tree")
         if stem != "identifiers":
+            args = f"state: &mut Parser, items: &[{item}]"
+            if stem != "list":
+                args = f"\n    state: &mut Parser,\n    items: &[{item}],\n"
+            signature = f"pub(super) fn add_{stem}({args}) -> Result<{span}, ParseError>"
+            paths(target, "parser/action", f"add_{stem}", signature, "ListActions", f"Model-add_{stem}",
+                  f"add_{stem}_model", (), ("state.old", "state.new", "items.now"),
+                  witnesses=(f"borrow-{name}.new", f"{name}.ensures.model"))
             goal = f"parser-action-add_{stem}-returns-clause-frame"
             proof = link.replace_once(lib.read_text(), needs, f"{needs}    {goal}-goal,\n")
             lib.write_text(proof + f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 {goal} known = grind only (with_elements, at_front, known.{name}.ensures.value, known.end-state)
 """)
+    callers(lib, needs)
+
+
+def callers(lib, needs):
+    text = lib.read_text()
+    common = """with_elements, at_front, known.add_list-patterns.ensures.frame,
+        known.push_identifiers-kwd_attrs.ensures.value, known.in_ok-kwd_attrs.is,
+        known.add_list-kwd_patterns.ensures.frame"""
+    proofs = {
+        "parser-pattern-class_node-returns-in_err-kwd_patterns-clause-frame":
+            f"grind only ({common}, known.end-state)",
+        "parser-pattern-class_node-returns-clause-frame":
+            f"grind only ({common}, known.finish.ensures.frame)",
+        "parser-statement-parse_file-returns-clause-root": """λ hit ok.
+    grind only (with_elements, known.finish.ensures.unnamed-5 hit ok, known.finish.ensures.lists,
+        known.add_list-body.ensures.unnamed-2, known.in_ok-body.is,
+        known.add_list-type_ignores.ensures.unnamed-2, known.in_ok-type_ignores.is,
+        known.new-2.ensures.value, known.deref-2.ensures.value)""",
+    }
+    for goal, proof in proofs.items():
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)

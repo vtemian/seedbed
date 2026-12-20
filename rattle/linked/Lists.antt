@@ -11,10 +11,10 @@ from ml.Base.Iter use Coded
 from ml.Init.Prelude use Unit-unit
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
 from ml.SeedbedPython.Types use seedbed_python-tree-Tree as Tree, seedbed_python-tree-Tree-coded as Tree-coded,
-    ParseError, ParseError-too_large-con
+    ParseError, ParseError-too_large-con, Parser
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
-from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Actions use follow, state_code, update as state_update
 from Rattle.seedbed_python.specs.Arena use limit, max32, fits, over, cast, conversion, vector, vector_size
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Copies use Answer, Loop, Equation, pair_code, run
@@ -99,3 +99,29 @@ mod _ {A S : Type 0} (a : Coded A) (s : Coded S) (loop : Loop a s)
             ((q.0.0, put q.0.1), follow conversion (tree_code s) _ (success (cast n)) _ _ c.0
                 (advance (pair_code a s) (tree_code s) _ q.0 _ q.1), λ i. ((q.2 i).0, final i))
       ]
+
+abbrev Store : {S : Type 0} → Coded S → Type 0
+Store {S} s = Computation (Returned S ParseError × Parser) ⦃cα = state_code (code s)⦄
+
+unfoldable pub Add : {A S B N : Type 0} (a : Coded A) (s : Coded S) → (A → B) → (S → N) →
+    (Parser → Slice A → Store s) → rt.parser-Parser → rt.parser-Parser → List B → Result N rt.error-ParseError →
+    Type 0
+Add {A} a s f view op old new items r =
+    (p : Parser) (xs : Slice A) → old ≡ project.parser-Parser p → items ≡ slice a f xs →
+    Returns (state_code (code s)) (state_update (result view project.error-ParseError)) (op p xs) (r, new)
+
+abbrev store : {A S : Type 0} (s : Coded S) → (Tree → Slice A → Run s) → Parser → Slice A → Store s
+store s op p xs = bind ⦃cα = tree_code s⦄ ⦃cβ = state_code (code s)⦄ (op p.arena xs)
+    (λ z. returned ⦃cα = state_code (code s)⦄ (z.0, record p { arena = z.1 }))
+
+pub add : {A S B N : Type 0} (a : Coded A) (s : Coded S) (f : A → B) (view : S → N)
+    (op : Tree → Slice A → Run s) (old new : rt.parser-Parser) (items : List B) (r : Result N rt.error-ParseError)
+    (tree : rt.tree-Tree) → Push a s f view op old.arena tree items r → new ≡ record old { arena = tree } →
+    Add a s f view (store s op) old new items r
+unfolding Push Add
+add a s f view op old new items r tree push eq p xs same input =
+    let q = push p.arena xs (λ i. (same i).arena) input in
+    let final = eq ∙ (λ i. record (same i) { arena = (q.2 i).1 }) in
+    ((q.0.0, record p { arena = q.0.1 }),
+        advance (tree_code s) (state_code (code s)) (op p.arena xs) q.0 _ q.1,
+        λ i. ((q.2 i).0, final i))
