@@ -30,6 +30,8 @@ ast/number/primary_expression__2.tsx	tsx	primary_expression.bigint	29:47	-
 ast/number/primary_expression__3.ts	ts	primary_expression.integer	0:10	-
 ast/number/primary_expression__4.tsx	tsx	primary_expression.integer	34:38	-
 ast/regex/primary_expression__1.ts	ts	primary_expression.regex	7:12	-
+ast/regex/primary_expression__3.ts	ts	primary_expression.regex	9:25	-
+ast/regex/primary_expression__4.tsx	tsx	primary_expression.regex	24:36	-
 ast/space/file__1.ts	ts	file.elements	0:24	-
 ast/space/file__2.tsx	tsx	file.elements	0:24	-
 ast/start/file__1.tsx	tsx	file.elements	0:16	-
@@ -63,6 +65,8 @@ reject/keyword/variable_statement__1.tsx	tsx	variable_statement.const	syntaxErro
 reject/number/primary_expression__3.ts	ts	primary_expression.integer	identifierAfterNumber@14	1351
 reject/number/primary_expression__4.tsx	tsx	primary_expression.integer	digitExpected@23	1124
 reject/regex/primary_expression__2.ts	ts	primary_expression.regex	unterminatedRegex@8	1161
+reject/regex/primary_expression__3.ts	ts	primary_expression.regex	unterminatedRegex@19	1161
+reject/regex/primary_expression__4.tsx	tsx	primary_expression.regex	unterminatedRegex@6	1161
 reject/space/type_arguments__1.ts	ts	type_arguments.list	syntaxError@12	1109
 reject/space/type_arguments__2.tsx	tsx	type_arguments.list	syntaxError@12	17008
 reject/start/file__1.ts	ts	file.elements	misplacedHashbang@3	18026
