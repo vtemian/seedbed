@@ -797,6 +797,15 @@ dispatch. It uses those three contracts on their respective ranges.
 The multibyte decoder returns `None` on all other first bytes, including
 ASCII and the zero returned at and beyond EOF.
 
+`linked/TextStatus.antt` proves that skipping a valid, NUL-free prefix
+shifts the first error by the byte length of its UTF-8 encoding.
+At the first error, the byte is either a NUL or the start of a suffix
+without a valid first scalar. Reaching EOF after a valid prefix means
+success.
+`linked/TextCheck.antt` uses the extracted `check-text-eq` theorem to
+compare the entire result of `check_text`, including the error kind
+and byte offset, on any source.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.

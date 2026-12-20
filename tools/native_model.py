@@ -23,6 +23,14 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.SourceText", "check-text-eq"),
+    ("Proofs.Lexical.SourceText", "lsc_nil"),
+    ("Proofs.Lexical.SourceText", "lsc_none"),
+    ("Proofs.Lexical.SourceText", "lsc_decode"),
+    ("Proofs.Lexical.SourceText", "shift_err-add"),
+    ("Proofs.Lexical.SourceText", "shift_err-zero"),
+    ("Proofs.Lexical.SourceCharacter", "Spec-decode_of_prefix"),
+    ("Proofs.Lexical.SourceCharacter", "Spec-decode-ascii"),
     ("SeedbedPython.FunsPart023", "decode"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-some"),
     ("Proofs.Lexical.SourceCharacter", "Spec-decode-eq-none"),
@@ -355,6 +363,26 @@ def decode_widths(target):
           evidence="(grind only known.after-if-first-ge194.branch)")
 
 
+def source_text(target):
+    module = link.attach(target, "TextCheck", "encoding", [("check_text", "Exact", "check_text_model", "source.now")],
+                         "textcheck")
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use check_text_model\n{needs}")
+    check = "lexer-encoding-check_text-returns"
+    for branch, result, witness in (
+        ("", "(Ok tt)", "grind with_elements"),
+        ("-in_err-pos", "(Err known.in_err-pos.field-0)", f"({check}-in_err-pos known).1"),
+    ):
+        goal = f"{check}{branch}-clause-model"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = check_text_model known.args.source.now {result} ({witness})
+"""
+    lib.write_text(text)
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -397,7 +425,7 @@ def prepare(folder, result, target):
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
-               "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode")
+               "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -437,6 +465,7 @@ def prepare(folder, result, target):
     native_bytes.attach(target, paths)
     utf8_bytes(target)
     decode_widths(target)
+    source_text(target)
     emission(target)
     comments(target)
     newlines(target)

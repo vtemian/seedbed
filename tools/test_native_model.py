@@ -130,6 +130,23 @@ class ImplementationLinks(unittest.TestCase):
                       "known.byte_at-first.ensures.model (grind only known.after-if-first-ge194.branch)", proof)
         self.assertEqual(port_runtime.erase("lexer/name", source).split(), port_runtime.erase("lexer/name", linked).split())
 
+    def test_text_validation_uses_the_first_window_error_unchanged(self):
+        (self.root / "src/lexer").mkdir()
+        (self.root / "specs").mkdir()
+        (self.root / "specs/TextCheck.antt").touch()
+        path = "src/lexer/encoding.rt"
+        source = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(source)
+        native_model.source_text(self.root)
+        linked = (self.root / path).read_text()
+        self.assertIn("ensures model { textcheck.Exact source.now result }", linked)
+        proof = self.lib.read_text()
+        self.assertIn("check_text_model known.args.source.now (Ok tt)", proof)
+        self.assertIn("check_text_model known.args.source.now (Err known.in_err-pos.field-0)", proof)
+        self.assertIn("(lexer-encoding-check_text-returns-in_err-pos known).1", proof)
+        self.assertEqual(port_runtime.erase("lexer/encoding", source).split(),
+                         port_runtime.erase("lexer/encoding", linked).split())
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
