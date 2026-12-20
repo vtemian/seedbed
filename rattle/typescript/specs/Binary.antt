@@ -3,7 +3,7 @@ from RattleGenerated.Prelude use
     ℕ, Bool, true, false, Ok, Err, ◌≤◌, cond, eqb, ◌+◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Frame, Emit, Skip, mark, close, issue
-from Rattle.seedbed_typescript.specs.Expressions use Builds, Unary
+from Rattle.seedbed_typescript.specs.Roots use Builds, Unary
 from Rattle.seedbed_typescript.specs.Unary use Derive, Enter
 from Rattle.seedbed_typescript.specs.Operators use precedence, Continues
 from Rattle.seedbed_typescript.specs.Greater use longest
