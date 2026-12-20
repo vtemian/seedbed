@@ -56,6 +56,10 @@ const cases = [
   ['ts', 'const x = 01;', 'leadingZero', 10, 1121],
   ['tsx', 'const x = /*🍐*/ 08;', 'leadingZero', 19, 1489],
   ['ts', 'if (ok) /x', 'unterminatedRegex', 8, 1161],
+  ['ts', 'x;//\0\u0085\u2028y;'],
+  ['tsx', '<A x={/*\0\u0085*/y}/>;'],
+  ['ts', 'x;/*🐱*/\u0085\0z', 'unexpectedByte', 12, 1127],
+  ['tsx', 'x;//\0\u2029\0', 'unexpectedByte', 8, 1127],
 ]
 const results = leanTrees(cases.map(([mode, text]) => ({ mode, bytes: Buffer.from(text) })))
 const depthProbe = ['x;', 'x; )', '(x);'].map(text => ({ mode: 'ts', bytes: Buffer.from(text) }))

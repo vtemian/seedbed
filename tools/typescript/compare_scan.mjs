@@ -81,6 +81,8 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
       ['x;/**//*x*///\0', 2, 'eof@14:14'],
       ['x;/*/**/x*/', 2, 'identifier@8:9'],
       ['x;/*/', 2, 'error:unterminatedComment@5'],
+      ['\0', 0, 'error:unexpectedByte@0'],
+      ['x;/*🐱*/\u0085\0z', 2, 'error:unexpectedByte@12'],
       ...spaces.map(space => [`x;${space}x`, 2]),
       ['x;\u0085\u00a0\u0085\u200bx', 2, 'identifier@11:12'],
       ['x;\u0085/**/\u0085\u2028\u0085\t\u2029x', 2, 'identifier@19:20'],

@@ -181,6 +181,13 @@ Both allow NUL in their bodies. `scan_line_break_iff` proves that a scanned toke
 preceding-line-break flag exactly detects a complete line terminator in its leading
 trivia, including inside a block comment.
 
+The compiler accepts NUL in strings, comments and JSX text. An ordinary source NUL
+is `unexpectedByte` (TS1127). In both modes the scanner reads `<!--` as `<`, `!`, `--`
+and `-->` as `--`, `>`. At statement start `<!--x` gets TS1110 in TS and TS1109 in
+TSX. Both modes accept `x<!--y;` and `x-->y;` as expressions. JSX child text keeps
+spaces and comment spellings verbatim. These string, punctuation and JSX text cases
+are compiler probes in `tools/typescript/probe_trivia.mjs` until those productions land.
+
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
 Lean defines `source_character.scalar` and the `utf8_sequence` alternatives `ascii`,

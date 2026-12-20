@@ -3,6 +3,7 @@ import { kindInfo, projectKind } from './kinds.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
 import './probe_nodes.mjs'
 import './probe_source.mjs'
+import './probe_trivia.mjs'
 
 function locations(diagnostics) {
   return diagnostics

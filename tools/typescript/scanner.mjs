@@ -18,7 +18,8 @@ const trivia = {
   [k.SingleLineCommentTrivia]: 'lineComment', [k.MultiLineCommentTrivia]: 'blockComment',
 }
 const errors = {
-  1010: 'unterminatedComment', 1121: 'leadingZero', 1161: 'unterminatedRegex', 1489: 'leadingZero',
+  1010: 'unterminatedComment', 1121: 'leadingZero', 1127: 'unexpectedByte',
+  1161: 'unterminatedRegex', 1489: 'leadingZero',
 }
 
 function scanner(file, skipTrivia) {
