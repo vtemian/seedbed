@@ -328,6 +328,24 @@ function generatedFixtures(test) {
       rejectedMembers.forEach((v, j) => example('class-start-invalid-' + i + '-' + j, head + v + ' }', 1))
       acceptedMembers.forEach((v, j) => example('class-start-valid-' + i + '-' + j, head + v + ' }', 0))
     }
+    const classPrefixes = [
+      '', 'const ', 'static ', 'const static ', 'public const ', 'const readonly ', 'async const ',
+      'public static ', '@d const ', '@d public const ', '@a export @b const ', 'declare const ',
+      'const const ', '@a @b const ', 'const\n', 'static\n', 'static\nconst ', 'const/**/'
+    ]
+    classPrefixes.forEach((prefix, i) => {
+      for (const [j, value] of ['m() {}', 'x: T;', 'get x() {}', '[k]() {}', 'static {}'].entries()) {
+        example('class-prefix-' + i + '-' + j, 'class C { ' + prefix + value + ' }', 0)
+      }
+    })
+    const unusualMembers = [
+      'const *gen(){}', 'const\nenum(){}', 'static static\nx;', 'static\n{}', 'static static {}',
+      'public\n@a x;', '@a export @b x;', 'const const static {}', 'get const() {}', 'set const(x) {}',
+      'const: T;', 'const() {}', 'static() {}'
+    ]
+    unusualMembers.forEach((v, i) => example('class-modifier-' + i, 'class C { ' + v + ' }', 0))
+    const missingMembers = ['@a ;', '@a', 'public ...x', '@a export @b export @c x;', 'public {', '@a  ;']
+    missingMembers.forEach((v, i) => example('class-modifier-error-' + i, 'class C { ' + v + ' }', 1))
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

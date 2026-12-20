@@ -925,7 +925,7 @@ fn parse_member(p: &mut Parser) -> Step
         p.bump();
         kind = CONSTRUCT_SIGNATURE;
     } else if !starts_signature(p.kind()) {
-        parse_modifiers(p)?;
+        parse_modifiers(p, false)?;
         if is_index_signature(p) {
             return parse_index_signature(p, mark);
         }

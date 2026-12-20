@@ -85,12 +85,12 @@ parser-declaration-module = record {
 abbrev pub parser-declaration-decorator-size : MutValue Parser → ℕ
 parser-declaration-decorator-size p = (256 - p.old.depth) * 14 + 0
 
-abbrev pub parser-declaration-parse_modifiers-size : MutValue Parser → ℕ
-parser-declaration-parse_modifiers-size p = (256 - p.old.depth) * 14 + 1
+abbrev pub parser-declaration-parse_modifiers-size : MutValue Parser → Bool → ℕ
+parser-declaration-parse_modifiers-size p _ = (256 - p.old.depth) * 14 + 1
 
 abbrev pub parser-declaration-parse_modifiers {𝓁} : given.parser-declaration-parse_modifiers-given {𝓁, _}
 parser-declaration-parse_modifiers = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × sigs.ModifierPrefix now.args.p.old now.p.old now.phase now.seen now.asynchronous;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × sigs.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen now.asynchronous;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
@@ -152,12 +152,6 @@ parser-declaration-parse_class = record {
 
 abbrev pub parser-declaration-class_member-size : MutValue Parser → ℕ
 parser-declaration-class_member-size p = (256 - p.old.depth) * 14 + 6
-
-abbrev pub parser-declaration-class_member {𝓁} : given.parser-declaration-class_member-given {𝓁, _}
-parser-declaration-class_member = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
-  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
-}
 
 abbrev pub parser-expression-parse_sequence-size : MutValue Parser → ℕ
 parser-expression-parse_sequence-size p = (256 - p.old.depth) * 14 + 1

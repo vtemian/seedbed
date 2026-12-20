@@ -86,7 +86,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       }
       if (fn === 'parse_variables') invariant += ' × decl.Prefix now.args.in_for now.args.p.old now.p.old'
       if (fn === 'parse_binding') invariant += ' × sigs.Binding sigs.items now.args.p.old now.p.old (Ok tt)'
-      if (fn === 'parse_modifiers') invariant += ' × sigs.ModifierPrefix now.args.p.old now.p.old now.phase now.seen now.asynchronous'
+      if (fn === 'parse_modifiers') invariant += ' × sigs.ModifierPrefix now.args.member now.args.p.old now.p.old now.phase now.seen now.asynchronous'
       if (fn === 'parse_parameters') invariant += ' × sigs.Prefix now.args.bracket now.args.p.old now.p.old'
       if (fn === 'parse_type_parameters') invariant += ' × sigs.GenericListPrefix now.args.p.old now.p.old'
       if (fn === 'parse_type_arguments') invariant += ' × ty.Prefix now.args.p.old now.p.old'

@@ -701,7 +701,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
     }
     let outer = p.no_in;
     p.no_in = false;
-    let asynchronous = parse_modifiers(p)?;
+    let asynchronous = parse_modifiers(p, false)?;
     let method = method_kind(p, METHOD_DECLARATION);
     prove! { methods.Prefix args.p.old asynchronous method p.old };
     if method != METHOD_DECLARATION {
@@ -742,7 +742,7 @@ fn decorated_expression(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
-    if let Err(error) = parse_modifiers(p) {
+    if let Err(error) = parse_modifiers(p, false) {
         if p.end < error.offset && matches!(error.code, 1003 | 1005 | 1109) && !p.at(CLASS_KW) {
             return Err(Diagnostic { code: 1109, offset: p.end });
         }

@@ -3,7 +3,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Root, ente
 from Rattle.seedbed_typescript.specs.Types use Annotation, Separator, SameLine, Entry
 from Rattle.seedbed_typescript.specs.Expressions use Assignment, Group
 from Rattle.seedbed_typescript.specs.Atoms use LeftSide
-from Rattle.seedbed_typescript.specs.Prediction use Argument, Pattern, Bound, Modifier, Bindable, Target as ModifierTarget, ContextIdentifier, ContextName
+from Rattle.seedbed_typescript.specs.Prediction use Argument, Pattern, Bound, Modifier, Bindable, Target as ModifierTarget, Nth, ContextIdentifier, ContextName
 from Rattle.seedbed_typescript.specs.Names use LiteralProperty
 from Rattle.seedbed_typescript.specs.Tree use Appended
 from Rattle.seedbed_typescript.specs.Binary use Chain, Failure, Begin
@@ -45,38 +45,50 @@ pub data Decorator (a : Parser) : Parser → Step → Type 0 where
     decorated : {p x b : Parser} → At a p → LeftSide true p x (Ok tt) →
         enter b ≡ close (mark a) 171 x → Decorator a b (Ok tt)
 
-abbrev pub ModifierStep : Parser → ℕ → Bool → Parser → ℕ → Bool → Type 0
-ModifierStep p phase seen q next static =
+abbrev pub ModifierWithConst : Parser → Bool → Type 0
+ModifierWithConst a result =
+    (a.token.kind ≡ 87 → (n : ℕ) × SameLine a n × ((result ≡ true) ↔ ModifierTarget n)) ×
+    (¬ (a.token.kind ≡ 87) → Modifier a result)
+
+abbrev pub InMode : Bool → Parser → Bool → Type 0
+InMode member p answer =
+    (member ≡ false → Modifier p answer) ×
+    (member ≡ true → ¬ (p.token.kind ≡ 126) → ModifierWithConst p answer) ×
+    (member ≡ true → p.token.kind ≡ 126 → (n : ℕ) × Nth p 1 n ×
+        (n ≡ 19 → answer ≡ false) × (¬ (n ≡ 19) → ModifierWithConst p answer))
+
+abbrev pub ModifierStep : Bool → Parser → ℕ → Bool → Parser → ℕ → Bool → Type 0
+ModifierStep member p phase seen q next static =
     let k = p.token.kind in
     (k ≡ 60 → ¬ (phase ≡ 3) × Decorator p q (Ok tt) × static ≡ seen ×
         next ≡ cond (eqb phase 1) 2 phase) ×
-    (¬ (k ≡ 60) → Modifier p true × ¬ (seen ≡ true × k ≡ 126) × Emit k p q ×
+    (¬ (k ≡ 60) → InMode member p true × ¬ (seen ≡ true × k ≡ 126) × Emit k p q ×
         ((static ≡ true) ↔ ((seen ≡ true) ⊎ (k ≡ 126))) ×
         (phase < 2 → next ≡ 1) × (2 ≤ phase → next ≡ 3))
 
-pub data ModifierPrefix (a : Parser) : Parser → ℕ → Bool → Bool → Type 0 where
-    begin : ModifierPrefix a a 0 false false
+pub data ModifierPrefix (member : Bool) (a : Parser) : Parser → ℕ → Bool → Bool → Type 0 where
+    begin : ModifierPrefix member a a 0 false false
     applied : {p q : Parser} {phase next : ℕ} {seen static async found : Bool} →
-        ModifierPrefix a p phase seen async → ModifierStep p phase seen q next static →
+        ModifierPrefix member a p phase seen async → ModifierStep member p phase seen q next static →
         ((found ≡ true) ↔ ((async ≡ true) ⊎ (p.token.kind ≡ 134))) →
-        p.token.start < q.token.start → ModifierPrefix a q next static found
+        p.token.start < q.token.start → ModifierPrefix member a q next static found
 
-abbrev pub EndModifiers : Parser → ℕ → Bool → Type 0
-EndModifiers p phase seen =
-    (Modifier p false × ¬ (p.token.kind ≡ 60)) ⊎
+abbrev pub EndModifiers : Bool → Parser → ℕ → Bool → Type 0
+EndModifiers member p phase seen =
+    (InMode member p false × ¬ (p.token.kind ≡ 60)) ⊎
     (p.token.kind ≡ 126 × seen ≡ true) ⊎ (p.token.kind ≡ 60 × phase ≡ 3)
 
-pub data Modifiers (a : Parser) : Parser → Result Bool Diagnostic → Type 0 where
+pub data Modifiers (member : Bool) (a : Parser) : Parser → Result Bool Diagnostic → Type 0 where
     exhausted : {b : Parser} {phase : ℕ} {seen async : Bool} →
-        ModifierPrefix a b phase seen async → EndModifiers b phase seen → Modifiers a b (Ok async)
+        ModifierPrefix member a b phase seen async → EndModifiers member b phase seen → Modifiers member a b (Ok async)
     decorator-error : {p b : Parser} {e : Diagnostic} {phase : ℕ} {seen async : Bool} →
-        ModifierPrefix a p phase seen async → ¬ (phase ≡ 3) → Decorator p b (Err e) → Modifiers a b (Err e)
+        ModifierPrefix member a p phase seen async → ¬ (phase ≡ 3) → Decorator p b (Err e) → Modifiers member a b (Err e)
     stalled-modifier : {p b : Parser} {e : Diagnostic} {phase next : ℕ} {seen static async : Bool} →
-        ModifierPrefix a p phase seen async → ModifierStep p phase seen b next static →
-        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Modifiers a b (Err e)
+        ModifierPrefix member a p phase seen async → ModifierStep member p phase seen b next static →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Modifiers member a b (Err e)
 
 abbrev pub Modified : Parser → Parser → Type 0
-Modified a q = (async : Bool) × Modifiers a q (Ok async)
+Modified a q = (async : Bool) × Modifiers false a q (Ok async)
 
 abbrev pub Receiver : Parser → Parser → Type 0
 Receiver a q = Modified a q × q.token.kind ≡ 110
@@ -212,7 +224,7 @@ abbrev pub Named : Parser → Parser → Type 0
 Named a y = (p x : Parser) × Rest a p × Target p x (Ok tt) × Take 58 x y
 
 pub data ParameterRun (a : Parser) : Parser → Step → Type 0 where
-    modifier-error : {b : Parser} {e : Diagnostic} → Modifiers a b (Err e) → ParameterRun a b (Err e)
+    modifier-error : {b : Parser} {e : Diagnostic} → Modifiers false a b (Err e) → ParameterRun a b (Err e)
     modified-this : {b : Parser} {e : Diagnostic} → Receiver a b → ¬ (length a.nodes ≡ length b.nodes) →
         e ≡ record { code = 1433; offset = a.end } → ParameterRun a b (Err e)
     this-error : {q x b : Parser} {e : Diagnostic} → Receiver a q → length a.nodes ≡ length q.nodes →
@@ -265,11 +277,6 @@ pub data Index (m : Mark) (a : Parser) : Parser → Step → Type 0 where
         Annotation false q b (Err e) → Index m a b (Err e)
     signature : {q x b : Parser} {r : Step} → Parameters true a q (Ok tt) →
         Annotation false q x (Ok tt) → MemberEnd m 182 x b r → Index m a b r
-
-abbrev pub ModifierWithConst : Parser → Bool → Type 0
-ModifierWithConst a result =
-    (a.token.kind ≡ 87 → (n : ℕ) × SameLine a n × ((result ≡ true) ↔ ModifierTarget n)) ×
-    (¬ (a.token.kind ≡ 87) → Modifier a result)
 
 abbrev pub GenericStart : Parser → Type 0
 GenericStart a = (a.token.kind ≡ 103) ⊎ (a.token.kind ≡ 87) ⊎ ContextName a a.token.kind

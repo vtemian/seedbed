@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 3,224 | 2,958 | 6,182/6,182 | 6,182/6,182 |
+| Fixtures and generated cases | 3,327 | 2,964 | 6,291/6,291 | 6,291/6,291 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 3,651 | 3,567 | 7,218/7,218 | 7,218/7,218 |
+| Total | 3,754 | 3,573 | 7,327/7,327 | 7,327/7,327 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -248,6 +248,9 @@ The 174 class member lookahead cases compare class declarations,
 class expressions and classes with a preceding field. They cover
 keywords as names, modifiers, line breaks, generators and invalid
 member starts. The binary at `3b479288` disagreed on 78.
+Another 109 cases exercise class modifiers, including repeated `static`,
+same-line `const`, computed names, decorators and missing declarations.
+The binary at `a7aeb265` disagreed on 75.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -326,8 +329,8 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
 | [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Private names on the same line can start contextual await and yield operands. Each result follows the corresponding token and line tests, including when `let` is a declaration and which followers make `of` a binding after plain `using` in a loop header. The instantiation follow rule specifies the decision after a closing angle, including adjacent equals signs, binary operators, newlines and import lookahead. The type argument prediction follows a finite sequence of opening parentheses and tests the resulting token, including lookahead for a numeric literal after a minus and contextual restrictions on bare `await` and `yield` |
-| [Modifier prediction](specs/Prediction.antt) | A single modifier requires the appropriate following token and line flag. Separate conditions cover static, const enum, export type, export default, abstract class and async function. The class and declaration loops still need proofs |
-| [Modifier lists](proofs/Signatures.antt) | Each parameter requires a modifier derivation. The loop admits leading decorators, modifiers, trailing decorators and a final modifier group. It stops before a second static or another decorator after the final group. The result records whether any consumed modifier was async, including one after another modifier. Each modifier emits its token and each decorator requires a depth check, an at sign and an ordinary chain derivation for its operand. A failed decorator or stalled step aborts the list. The operand contract still permits some invalid expressions |
+| [Modifier prediction](specs/Prediction.antt) | A single modifier requires the appropriate following token and line flag. Separate conditions cover static, const enum, export type, export default, abstract class and async function. Declaration modifier selection still needs a proof |
+| [Modifier lists](proofs/Signatures.antt) | Class members use the shared list parser with two extra rules. A same-line target allows `const` and `static` before an opening brace stays available to start a block. Parameters and object literals use ordinary mode. The loop admits leading decorators, modifiers, trailing decorators and a final modifier group. It stops before a second static or another decorator after the final group. The result records whether any consumed modifier was async, including one after another modifier. Each modifier emits its token and each decorator requires a depth check, an at sign and a decorator chain derivation for its operand. A failed decorator or stalled step aborts the list. The operand contract still permits some invalid expressions |
 | [Index prediction](specs/Prediction.antt) | Up to three significant tokens after an opening bracket distinguish an index signature from a computed property. The rule covers empty lists, rest parameters, modifier and name pairs, colons, commas and optional parameters, including context restrictions on `await` and `yield` |
 | [Grammar](specs/Grammar.antt) | Whole-state transitions for skipping, emitting, finishing, expectations, semicolon insertion, identifiers, literal property and module names, and type member separators. The initial token and each ordinary advance have a Lexeme.Look derivation for the next token and newline flag |
 | [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and 31 invalid starts have full transitions given lookahead. The file proof selects the file context, which requires a different diagnostic for a misplaced `default` than a block does. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
@@ -456,6 +459,8 @@ initial expression parse broke all four heritage element proofs.
 Consuming a semicolon between bases broke preservation of the list
 invariant and the stalled-step proof. Substituting `class` for `get` in
 the member name exception broke two branches of the lookahead proof.
+Stopping the class modifier list at `static }` in place of `static {`
+broke both the stop and continuation proofs.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -526,8 +531,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.813 | 16.280 | 0.597 | 16.523 | 38.801 | 283.201 |
-| 2 | 8.839 | 16.256 | 0.599 | 16.594 | 38.875 | 289.731 |
+| 1 | 9.026 | 16.581 | 0.611 | 16.854 | 39.353 | 319.650 |
+| 2 | 8.834 | 16.325 | 0.607 | 16.510 | 38.757 | 302.403 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

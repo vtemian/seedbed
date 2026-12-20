@@ -73,7 +73,7 @@ pub data Function (m : Mark) (expr async defaulted exported : Bool) (a : Parser)
 abbrev pub Prefix : Parser → Bool → ℕ → Parser → Type 0
 Prefix a async kind x =
     ¬ (a.token.kind ≡ 26) × (p : Parser) ×
-    Modifiers (record a { no_in = false }) p (Ok async) × Accessor 175 p x kind
+    Modifiers false (record a { no_in = false }) p (Ok async) × Accessor 175 p x kind
 
 abbrev pub Ordinary : Parser → Bool → Bool → Parser → Type 0
 Ordinary a async gen q =
@@ -98,7 +98,7 @@ pub data Property (a : Parser) : Parser → Step → Type 0 where
         a.token.kind ≡ 26 → Skip a p → assign.Derive assign.assignment p x r →
         (elim r [ | Ok _ ↦ b ≡ close (mark a) 306 x | Err _ ↦ b ≡ x ]) → Property a b r
     modifier-error : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 26) →
-        Modifiers (record a { no_in = false }) b (Err e) → Property a b (Err e)
+        Modifiers false (record a { no_in = false }) b (Err e) → Property a b (Err e)
     accessor-error : {p b : Parser} {async : Bool} {k : ℕ} {e : Diagnostic} →
         Prefix a async k p → ¬ (k ≡ 175) → PropertyName p b (Err e) → Property a b (Err e)
     accessor : {p q x b : Parser} {async : Bool} {k : ℕ} {r : Step} →
@@ -132,7 +132,7 @@ ClassStart a p = a.token.kind ≡ 60 × Modified a p × p.token.kind ≡ 86
 
 pub data Decorated (a : Parser) : Parser → Step → Type 0 where
     modifiers-failed : {b : Parser} {e d : Diagnostic} →
-        a.token.kind ≡ 60 → Modifiers a b (Err d) →
+        a.token.kind ≡ 60 → Modifiers false a b (Err d) →
         (Earlier b d → MissingClass b e) → (¬ (Earlier b d) → e ≡ d) → Decorated a b (Err e)
     absent-class : {b : Parser} {e : Diagnostic} →
         a.token.kind ≡ 60 → Modified a b → ¬ (b.token.kind ≡ 86) → MissingClass b e → Decorated a b (Err e)

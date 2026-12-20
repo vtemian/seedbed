@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 206 |
+| Total with postcondition | 207 |
 | Total only | 4 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 210 |
+| All | 211 |
 
 ## Grammar obligations
 
@@ -67,7 +67,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/declaration.rt](src/parser/declaration.rt)
 
-**Total with postcondition** — `parse_declaration`, `type_declaration`, `enumeration`, `module`, `decorator`, `default_modifier`, `modifier_target`, `export_target`, `modifier_kind`, `modifier`, `modifier_with_const`, `parse_modifiers`, `accessor`, `method_kind`, `literal_property`, `parse_property_name`, `initializer`, `parse_binding`, `binding_name`, `element_start`, `binding_element`, `parse_parameter`, `parameter_start`, `parse_parameters`, `parse_function`, `missing_body`, `parse_method`, `import_follower`, `base_start`, `base_end`, `heritage`, `parse_class`, `class_modifier`, `class_follower`, `class_start`, `class_member`
+**Total with postcondition** — `parse_declaration`, `type_declaration`, `enumeration`, `module`, `decorator`, `default_modifier`, `modifier_target`, `export_target`, `modifier_kind`, `modifier`, `modifier_with_const`, `modifier_in`, `parse_modifiers`, `accessor`, `method_kind`, `literal_property`, `parse_property_name`, `initializer`, `parse_binding`, `binding_name`, `element_start`, `binding_element`, `parse_parameter`, `parameter_start`, `parse_parameters`, `parse_function`, `missing_body`, `parse_method`, `import_follower`, `base_start`, `base_end`, `heritage`, `parse_class`, `class_modifier`, `class_follower`, `class_start`, `class_member`
 
 ## [src/parser/expression.rt](src/parser/expression.rt)
 

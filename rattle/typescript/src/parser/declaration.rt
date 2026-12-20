@@ -280,15 +280,28 @@ pub(super) fn modifier_with_const(p: &Parser) -> bool
 }
 
 #[total]
-pub(super) fn parse_modifiers(p: &mut Parser) -> Result<bool, Diagnostic>
-    ensures derivation { sigs.Modifiers p.old p.new result }
+fn modifier_in(p: &Parser, member: bool) -> bool
+    ensures prediction { sigs.InMode member p.now result }
+{
+    if !member {
+        return modifier(p);
+    }
+    if p.at(STATIC_KW) && p.nth(1) == OPEN_BRACE {
+        return false;
+    }
+    modifier_with_const(p)
+}
+
+#[total]
+pub(super) fn parse_modifiers(p: &mut Parser, member: bool) -> Result<bool, Diagnostic>
+    ensures derivation { sigs.Modifiers member p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
 {
     let mut phase: usize = 0;
     let mut seen = false;
     let mut asynchronous = false;
-    while modifier(p) || p.at(AT) {
+    while modifier_in(p, member) || p.at(AT) {
         let before = p.token.start;
         if p.at(AT) {
             if phase == 3 {
@@ -510,7 +523,7 @@ fn parse_parameter(p: &mut Parser) -> Step
 {
     let mark = p.mark();
     let start = p.end;
-    parse_modifiers(p)?;
+    parse_modifiers(p, false)?;
     if p.at(THIS_KW) {
         if p.nodes.len() != mark.first {
             return Err(Diagnostic { code: 1433, offset: start });
@@ -824,22 +837,18 @@ fn class_member(p: &mut Parser) -> Step
         p.finish(mark, SEMICOLON_CLASS_ELEMENT);
         return Ok(());
     }
-    let mut asynchronous = false;
-    while modifier(p) || p.at(AT) {
-        let before = p.token.start;
-        if p.at(STATIC_KW) && p.nth(1) == OPEN_BRACE {
-            p.bump();
-            parse_block(p)?;
-            p.finish(mark, CLASS_STATIC_BLOCK_DECLARATION);
-            return Ok(());
-        }
-        if p.at(AT) {
-            decorator(p)?;
-        } else {
-            asynchronous = asynchronous || p.at(ASYNC_KW);
-            p.leaf();
-        }
-        p.progress(before)?;
+    let asynchronous = parse_modifiers(p, true)?;
+    if p.at(STATIC_KW) && p.nth(1) == OPEN_BRACE {
+        p.bump();
+        parse_block(p)?;
+        p.finish(mark, CLASS_STATIC_BLOCK_DECLARATION);
+        return Ok(());
+    }
+    if p.nodes.len() != mark.first
+        && p.kind() < IDENTIFIER
+        && !matches!(p.kind(), NUMERIC_LITERAL..=STRING_LITERAL | ASTERISK | OPEN_BRACKET)
+    {
+        return Err(Diagnostic { code: 1146, offset: p.end });
     }
     if is_index_signature(p) {
         return parse_index_signature(p, mark);
