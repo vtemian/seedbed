@@ -174,7 +174,9 @@ for the exact scope, stack measurements and cost of speculative parsing.
 The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
 and all four lexical goals. This covers leading trivia, Unicode names and escapes,
 all 84 words, private names, numeric literals, BigInts, ordinary quoted strings,
-simple regular expressions and the punctuation of the initial grammar.
+simple regular expressions and all ordinary punctuation. The number scanner takes
+a leading dot only when the next byte is an ASCII digit. `numberLead_iff` proves
+that this dispatch test and the numeric grammar agree.
 The parser accepts `NumericLiteral` tokens
 under its original `primary_expression.integer` ID. The `primary_expression.bigint`
 alternative produces a separate `BigIntLiteral` leaf and preserves the raw spelling.
@@ -204,6 +206,8 @@ byte of the other two splits. Compare scanner ranges and the enclosing type node
 as in `tools/typescript/probe_type_splits.mjs`. Each type close in
 `let x:A<B<C<T>>>=v;` consumes a single `>`. Expression lookahead can instead
 rescan a whole shift or comparison operator.
+`make ts-scan ONLY=punctuation` checks the same offsets under different goals,
+including the bytes that follow a split, JSX tag boundaries and division assignment.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.

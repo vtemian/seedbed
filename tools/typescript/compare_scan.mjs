@@ -94,6 +94,12 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
   }
   assert.equal(keywords.length, 84 * 3)
   for (const suffix of ['ts', 'tsx']) {
+    for (let id = ts.SyntaxKind.FirstPunctuation; id <= ts.SyntaxKind.LastPunctuation; id++) {
+      if (id === ts.SyntaxKind.HashToken || id === ts.SyntaxKind.BacktickToken) continue
+      const bytes = Buffer.from(`x; /*🍐*/\n${ts.tokenToString(id)}`)
+      const requests = ['normal', 'typeDelimiter', 'jsxTag', 'regex'].map(goal => [2, goal])
+      files.push({ path: `probe${files.length}.${suffix}`, bytes, requests })
+    }
     for (const [text, pos, target, goal = 'normal'] of [
       ...keywords,
       ['x; #if-x', 2, 'privateIdentifier@3:6'],
