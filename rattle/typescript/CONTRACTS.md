@@ -7,8 +7,8 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 243 |
-| Total only | 4 |
+| Total with postcondition | 244 |
+| Total only | 3 |
 | Postcondition only | 0 |
 | Neither | 0 |
 | All | 247 |
@@ -47,9 +47,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/literal.rt](src/literal.rt)
 
-**Total with postcondition** — `flag`, `digit`, `digits`, `prefixed`, `number`, `quoted`
-
-**Total only** — `escape`
+**Total with postcondition** — `flag`, `digit`, `digits`, `prefixed`, `number`, `escape`, `quoted`
 
 ## [src/name.rt](src/name.rt)
 

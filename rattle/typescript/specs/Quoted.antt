@@ -1,0 +1,57 @@
+from RattleGenerated.Prelude use ℕ, List, length, cond, eqb, ◌+◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use ◌*◌
+from native.List use get_or
+
+abbrev pub Decimal : ℕ → Type 0
+Decimal b = 48 ≤ b × b ≤ 57
+
+abbrev pub Valid : ℕ → Type 0
+Valid b = Decimal b ⊎ (65 ≤ b × b ≤ 70) ⊎ (97 ≤ b × b ≤ 102)
+
+abbrev pub Hex : ℕ → ℕ → Type 0
+Hex b d =
+    (Decimal b × d + 48 ≡ b) ⊎ (65 ≤ b × b ≤ 70 × d + 55 ≡ b) ⊎
+    (97 ≤ b × b ≤ 102 × d + 87 ≡ b) ⊎ (¬ (Valid b) × d ≡ 16)
+
+pub data HexRun (s : List ℕ) (start : ℕ) : ℕ → ℕ → Type 0 where
+    zero : HexRun s start start 0
+    append : {i v w d : ℕ} → HexRun s start i v → i < length s →
+        Hex (get_or s i 0) d → d < 16 →
+        (v ≤ 1114111 → w ≡ v * 16 + d) → (1114111 < v → w ≡ v) →
+        HexRun s start (i + 1) w
+
+abbrev pub Fixed : List ℕ → ℕ → ℕ → Type 0
+Fixed s start j = start ≤ j × ((k : ℕ) → start ≤ k → k < j → Valid (get_or s k 0))
+
+abbrev pub Notice : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Notice c at code pos d i = d ≡ cond (eqb c 0) code c × i ≡ cond (eqb c 0) pos at
+
+abbrev pub Braced : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Braced s start c at d i =
+    (stop : ℕ) × (value : ℕ) × HexRun s start stop value × start ≤ stop × stop ≤ length s ×
+    (stop < length s → ¬ (Valid (get_or s stop 0))) ×
+    (stop ≡ start → Notice c at 1125 start d i) ×
+    (start < stop → 1114111 < value → Notice c at 1198 start d i) ×
+    (start < stop → value ≤ 1114111 →
+        (get_or s stop 0 ≡ 125 → d ≡ c × i ≡ at) ×
+        (¬ (get_or s stop 0 ≡ 125) → Notice c at (cond (eqb stop (length s)) 1126 1199) stop d i))
+
+abbrev pub Short : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Short s start end c at d i =
+    (j : ℕ) × Fixed s start j × j ≤ end ×
+    (j ≡ end → d ≡ c × i ≡ at) ×
+    (j < end → ¬ (Valid (get_or s j 0)) × Notice c at 1125 j d i)
+
+abbrev pub Escape : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+Escape s slash c at d i =
+    let b = get_or s (slash + 1) 0 in
+    let x = get_or s (slash + 2) 0 in
+    let high = (b ≡ 56) ⊎ (b ≡ 57) in
+    let octal = Decimal b × (¬ (b ≡ 48) ⊎ Decimal x) in
+    let brace = b ≡ 117 × x ≡ 123 in
+    let fixed = (b ≡ 120) ⊎ (b ≡ 117) in
+    (high → Notice c at 1488 slash d i) ×
+    (¬ high → octal → Notice c at 1487 slash d i) ×
+    (brace → Braced s (slash + 3) c at d i) ×
+    (¬ brace → fixed → Short s (slash + 2) (slash + 2 + cond (eqb b 120) 2 4) c at d i) ×
+    (¬ octal → ¬ fixed → d ≡ c × i ≡ at)

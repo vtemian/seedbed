@@ -13,6 +13,7 @@ pub mod Declarations
 pub mod Jumps
 pub mod Loops
 pub mod Modules
+pub mod Quoted
 pub mod Sequences
 pub mod Signatures
 pub mod Switch

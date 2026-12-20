@@ -884,6 +884,15 @@ function generatedFixtures(test) {
     for (const [i, suffix] of ['!!', '![]', '![A]', '![A]!', '![A]?', '! | B'].entries()) {
       example('non-null-suffix-' + i, 'type N = !A' + suffix + ';', 0)
     }
+    const escapeCases = ['0', 'a', 't', 'x0a', 'xAF', 'uAa09', 'u{F}', 'u{10ffff}', 'u{0000000}',
+      '1', '00', '09', '8', '9', 'x', 'xZ', 'x1z', 'u', 'uAb', 'u{}', 'u{Z}', 'u{abc',
+      'u{110000}', 'u{ffffffffffff}', '1\\u', 'xZ\\9', 'u{110000}\\x']
+    for (const [i, escape] of escapeCases.entries()) {
+      for (const [j, frame] of ["const a = '~';", 'const a = "~";', 'const a = `~`;',
+        'const a = `~${X}`;', 'const a = `${X}~`;', 'type T = "~";'].entries()) {
+        example('escape-byte-' + i + '-' + j, frame.replace('~', '\\' + escape), Number(i >= 9))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

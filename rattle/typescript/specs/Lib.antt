@@ -4,6 +4,7 @@ pub mod Greater
 pub mod Tree
 pub mod Identifier
 pub mod Tokens
+pub mod Quoted
 pub mod Lexeme
 pub mod Names
 pub mod Grammar

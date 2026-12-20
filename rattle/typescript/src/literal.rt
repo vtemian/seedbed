@@ -5,6 +5,8 @@ use crate::kind::*;
 use crate::name::name;
 use crate::Token;
 
+ghost { use Rattle.seedbed_typescript.specs.Quoted as rule };
+
 struct Issue {
     code: usize,
     offset: usize,
@@ -25,6 +27,7 @@ fn flag(t: &mut Issue, code: usize, offset: usize)
 
 #[total]
 fn digit(b: u8) -> u8
+    ensures value { rule.Hex b result }
     ensures { result ≤ 16 × ((result < 10) ↔ (48 ≤ b × b ≤ 57)) }
 {
     match b {
@@ -146,6 +149,7 @@ pub(crate) fn number(s: &[u8], start: usize) -> Token
 #[total]
 fn escape(s: &[u8], slash: usize, t: &mut Issue)
     requires { slash + 1 < length s.now }
+    ensures trace { rule.Escape s.now slash t.old.code t.old.offset t.new.code t.new.offset }
 {
     let b = s[slash + 1];
     let mut i = slash + 2;
@@ -170,6 +174,7 @@ fn escape(s: &[u8], slash: usize, t: &mut Issue)
         } else if byte_at(s, i) != b'}' {
             flag(t, if i == s.len() { 1126 } else { 1199 }, i);
         }
+        return;
     } else if b == b'x' || b == b'u' {
         let end = i + if b == b'x' { 2 } else { 4 };
         let mut j = i;
@@ -179,6 +184,7 @@ fn escape(s: &[u8], slash: usize, t: &mut Issue)
         if j < end {
             flag(t, 1125, j);
         }
+        return;
     }
 }
 

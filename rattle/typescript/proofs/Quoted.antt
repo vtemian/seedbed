@@ -1,0 +1,19 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Quoted {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Quoted as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use ◌≡◌, ◌+◌
+
+pub literal-escape-loop-i-init :
+    needs.literal-escape-loop-i-init-goal
+literal-escape-loop-i-init known =
+    let start : known.i-2.result ≡ known.args.slash + 3 = grind in
+    (grind, grind with_elements, rw start rule.zero)
+
+pub literal-escape-loop-i-preserved :
+    needs.literal-escape-loop-i-preserved-goal
+literal-escape-loop-i-preserved known =
+    (grind, grind, rw known.i-3.is
+      (rule.append {d = known.digit.result} known.loop-i.invariant.2
+        (grind) (grind with_elements) (grind) (grind with_elements) (grind)))

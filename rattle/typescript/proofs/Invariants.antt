@@ -23,6 +23,7 @@ from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-give
 from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Identifier use Search
+from Rattle.seedbed_typescript.specs.Quoted use HexRun, Fixed
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
 from native.List use get_or
 from RattleGenerated.Prelude use true, false, ◌⊎◌
@@ -133,9 +134,10 @@ literal-number = record {
 
 abbrev pub literal-escape {𝓁} : literal-escape-given {𝓁, _}
 literal-escape = record {
-  loop-i = λ now. now.i ≤ length now.s.now;
+  loop-i = λ now. now.args.slash + 3 ≤ now.i × now.i ≤ length now.s.now ×
+      HexRun now.s.now (now.args.slash + 3) now.i now.value;
   loop-i-measure = λ now. length now.s - now.i;
-  loop-j = λ now. now.j ≤ now.end;
+  loop-j = λ now. now.j ≤ now.end × Fixed now.s.now (now.args.slash + 2) now.j;
   loop-j-measure = λ now. now.end - now.j;
 }
 
