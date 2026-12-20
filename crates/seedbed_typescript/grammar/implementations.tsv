@@ -13,6 +13,10 @@ jsx_self_closing_element.tag	seedbed_typescript.parser.jsx.parse_jsx_self_closin
 left_hand_side.call	seedbed_typescript.parser.postfix.parse_left_hand_side
 left_hand_side.primary	seedbed_typescript.parser.postfix.parse_left_hand_side
 left_hand_side.property	seedbed_typescript.parser.postfix.parse_left_hand_side
+line_terminator.cr	seedbed_typescript.scanner.space.scan_line_terminator
+line_terminator.lf	seedbed_typescript.scanner.space.scan_line_terminator
+line_terminator.ls	seedbed_typescript.scanner.space.scan_line_terminator
+line_terminator.ps	seedbed_typescript.scanner.space.scan_line_terminator
 line_terminator_sequence.cr	seedbed_typescript.scanner.scan_line_terminator_sequence
 line_terminator_sequence.crlf	seedbed_typescript.scanner.scan_line_terminator_sequence
 line_terminator_sequence.lf	seedbed_typescript.scanner.scan_line_terminator_sequence
@@ -42,3 +46,5 @@ utf8_sequence.four_byte	seedbed_typescript.scanner.utf8.scan_utf8_sequence
 utf8_sequence.three_byte	seedbed_typescript.scanner.utf8.scan_utf8_sequence
 utf8_sequence.two_byte	seedbed_typescript.scanner.utf8.scan_utf8_sequence
 variable_statement.const	seedbed_typescript.parser.variable.parse_variable_statement
+white_space.ascii	seedbed_typescript.scanner.space.scan_white_space
+white_space.unicode	seedbed_typescript.scanner.space.scan_white_space

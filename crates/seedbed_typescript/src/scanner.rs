@@ -1,4 +1,5 @@
 mod run;
+pub(crate) mod space;
 pub(crate) mod trivia;
 pub(crate) mod utf8;
 
