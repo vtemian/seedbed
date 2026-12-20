@@ -44,6 +44,7 @@ from Rattle.seedbed_typescript.crate.needs use parser-types-parse_tuple_type-ret
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-semi-clause-frame-goal
+from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-expect-5-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_base-returns-2-clause-form-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-parse_members-clause-frame-goal
 
@@ -147,39 +148,39 @@ parser-file-returns-in_err-progress-clause-run known =
 
 pub parser-impl-Parser-a-finish-returns-clause-frame {𝓁} : parser-impl-Parser-a-finish-returns-clause-frame-goal {𝓁}
 parser-impl-Parser-a-finish-returns-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena)
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
 pub parser-expression-contextual_operand-returns-clause-frame {𝓁} : parser-expression-contextual_operand-returns-clause-frame-goal {𝓁}
 parser-expression-contextual_operand-returns-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena)
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
 pub parser-expression-arrow_start-returns-clause-frame {𝓁} : parser-expression-arrow_start-returns-clause-frame-goal {𝓁}
 parser-expression-arrow_start-returns-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena)
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
 pub parser-expression-type_args-returns-clause-frame {𝓁} : parser-expression-type_args-returns-clause-frame-goal {𝓁}
 parser-expression-type_args-returns-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena)
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
 pub parser-types-function_type-returns-then-matches-2-clause-frame {𝓁} : parser-types-function_type-returns-then-matches-2-clause-frame-goal {𝓁}
 parser-types-function_type-returns-then-matches-2-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena)
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
 pub parser-types-parse_operand-returns-clause-frame {𝓁} : parser-types-parse_operand-returns-clause-frame-goal {𝓁}
 parser-types-parse_operand-returns-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena)
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
 pub parser-types-parse_tuple_type-returns-clause-frame {𝓁} : parser-types-parse_tuple_type-returns-clause-frame-goal {𝓁}
 parser-types-parse_tuple_type-returns-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena)
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
 pub parser-types-parse_mapped-returns-clause-frame {𝓁} : parser-types-parse_mapped-returns-clause-frame-goal {𝓁}
 parser-types-parse_mapped-returns-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena steps 6000000)
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena steps 6000000)
 
 pub parser-types-parse_mapped-returns-in_err-parse_members-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-parse_members-clause-frame-goal {𝓁}
 parser-types-parse_mapped-returns-in_err-parse_members-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena)
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena steps 6000000)
 
 pub parser-expression-parse_binary-loop-op-init {𝓁} : parser-expression-parse_binary-loop-op-init-goal {𝓁}
 parser-expression-parse_binary-loop-op-init known =
@@ -206,11 +207,15 @@ parser-expression-parse_binary-returns-clause-derivation known = λ _.
 
 pub parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame-goal {𝓁}
 parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena steps 6000000)
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena steps 6000000)
 
 pub parser-types-parse_mapped-returns-in_err-semi-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-semi-clause-frame-goal {𝓁}
 parser-types-parse_mapped-returns-in_err-semi-clause-frame known =
-    (grind, grind, grind with_elements, λ i d lt. grind arena steps 6000000)
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena steps 6000000)
+
+pub parser-types-parse_mapped-returns-in_err-expect-5-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-expect-5-clause-frame-goal {𝓁}
+parser-types-parse_mapped-returns-in_err-expect-5-clause-frame known =
+    (grind, grind, grind with_elements, grind, λ i d lt. grind arena steps 6000000)
 
 pub parser-types-parse_base-returns-2-clause-form {𝓁} : parser-types-parse_base-returns-2-clause-form-goal {𝓁}
 parser-types-parse_base-returns-2-clause-form known =
@@ -257,7 +262,7 @@ parser-statement-starts_variables-returns-clause-prediction known =
 preserved : (a b : Parser) → Frame a b → length b.nodes ≡ length a.nodes → b.nodes ≡ a.nodes
 preserved a b frame size =
     let d : Node = record { kind = 0; start = 0; end = 0; first = 0 } in
-    ext_get_or d b.nodes a.nodes size (λ i lt. frame.3 i d (grind))
+    ext_get_or d b.nodes a.nodes size (λ i lt. frame.4 i d (grind))
 
 pub parser-expression-arrow_start-returns-clause-rollback {𝓁} : parser-expression-arrow_start-returns-clause-rollback-goal {𝓁}
 parser-expression-arrow_start-returns-clause-rollback known = λ _.

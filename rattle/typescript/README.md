@@ -228,7 +228,11 @@ token end with measure zero at EOF. A guard failure returns an error. Terminatio
 alone gives no guarantee that a valid file avoids those errors.
 
 Every recursive production satisfies `Grammar.Frame` on both success and
-failure. The source and TSX mode are unchanged. The arena cannot shrink and
+failure. The source and TSX mode are unchanged. If a lexical diagnostic
+is pending at entry, its exact code and offset survive the call. A failed
+probe still restores the original error slot, including an empty one.
+The full conditions for introducing a new diagnostic remain open.
+The arena cannot shrink and
 all nodes that existed at entry retain their values. A successful statement
 strictly grows the arena. Speculative paths may truncate back to a checkpoint
 inside the call. The tuple-type correction may replace the kind of a node
@@ -334,6 +338,8 @@ and output states in the first sequence child obligation broke just the
 corresponding assignment link in the loop initialization proof.
 Requiring an arrow block to disable `in` in the linked proof broke both
 the successful arrow proof and the one for a failed block.
+Clearing the pending scanner error on entry to `parse_left` broke its
+frame proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
