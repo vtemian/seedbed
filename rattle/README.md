@@ -225,6 +225,15 @@ the number of tokens already visited. A successful escape step advances
 the byte position without crossing the end of the token. These safety
 properties do not specify which escapes must be accepted.
 
+The future-import and complex-key scans are also total. The contracts
+give the exact kind, source range, starting offset and list element
+lookups, including their results outside the tree. `specs/Future.antt`
+follows `Spec.Check` for the ten feature names, the non-ASCII exception
+and the spelling of `__future__` at level zero. The imaginary-number
+test checks the bounds and the final `j` or `J`. These proofs cover the
+predicates used by the scans. They leave the choice of which statements
+and patterns to visit open.
+
 The native parser checks its input before entering the grammar. The proof
 in `specs/ParserInput.antt` and `proofs/Lib.antt` covers the filter in
 `significant_tokens`. It removes comments, non-logical newlines and the

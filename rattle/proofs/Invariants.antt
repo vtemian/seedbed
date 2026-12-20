@@ -13,10 +13,12 @@ from Rattle.seedbed_python.crate.given use
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
+from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
 from Rattle.seedbed_python.specs.ParserInput use SamePrefix, filtered, loopIdx
 from Rattle.seedbed_python.specs use BlockPrefix, Preserves
 from native.List use length, take
+from std.Bool use cond
 from std.List use List, ◌++◌
 from std.Path use ◌≡◌
 
@@ -111,7 +113,7 @@ check-check_mixed_bytes = record {
 
 abbrev pub check-all_ascii {𝓁} : parser_frames.check-all_ascii-given {𝓁, _}
 check-all_ascii = record {
-  loop-pos = λ _. Unit {0};
+  loop-pos = λ now. now.args.start ≤ now.pos × AsciiSpan now.source.now now.args.start now.pos;
   loop-pos-measure = λ now. now.args.end - now.pos;
 }
 
@@ -144,6 +146,24 @@ abbrev pub check-check_escapes {𝓁} : parser_frames.check-check_escapes-given 
 check-check_escapes = record {
   loop-index = λ now. now.nest.depth ≤ now.index;
   loop-index-measure = λ now. length now.tokens - now.index;
+}
+
+abbrev pub check-check_aliases {𝓁} : parser_frames.check-check_aliases-given {𝓁, _}
+check-check_aliases = record {
+  loop-offset = λ _. Unit {0};
+  loop-offset-measure = λ now. now.args.names.len - now.offset;
+}
+
+abbrev pub check-scan_future_imports {𝓁} : parser_frames.check-scan_future_imports-given {𝓁, _}
+check-scan_future_imports = record {
+  loop-more = λ _. Unit {0};
+  loop-more-measure = λ now. cond now.more (now.args.body.len - now.index + 1) 0;
+}
+
+abbrev pub check-check_complex_keys {𝓁} : parser_frames.check-check_complex_keys-given {𝓁, _}
+check-check_complex_keys = record {
+  loop-offset = λ _. Unit {0};
+  loop-offset-measure = λ now. now.args.keys.len - now.offset;
 }
 
 abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}

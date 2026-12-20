@@ -11,6 +11,8 @@ use crate::tree::{
     Operator, Pattern, Stmt, Tree, UnaryOperator,
 };
 
+ghost { from native.List use get_elem? };
+ghost { use Rattle.seedbed_python.specs.Future as future };
 ghost { use Rattle.seedbed_python.specs.IntDigits as digits };
 ghost { use Rattle.seedbed_python.specs.ParserInput as input };
 ghost { use Rattle.seedbed_python.specs.Statements as statements };
@@ -267,7 +269,9 @@ fn is_hex_digit(byte: u8) -> bool {
 }
 
 #[total]
-fn all_ascii(source: &[u8], start: usize, end: usize) -> bool {
+fn all_ascii(source: &[u8], start: usize, end: usize) -> bool
+    ensures { (result ≡ true) ↔ future.AsciiSpan source.now start end }
+{
     let mut pos = start;
     while pos < end && pos < source.len() {
         if byte_at(source, pos) >= 0x80 {
@@ -619,7 +623,15 @@ fn check_int_digits(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>
     Ok(())
 }
 
-fn kind_at_index(arena: &Tree, index: usize) -> Option<&NodeKind> {
+#[total]
+fn kind_at_index(arena: &Tree, index: usize) -> Option<&NodeKind>
+    ensures {
+        elim (get_elem? arena.now.nodes index) [
+          | Some node ↦ result ≡ Some (record { now = node.kind })
+          | None ↦ result ≡ None
+        ]
+    }
+{
     if index < arena.nodes.len() {
         Some(&arena.nodes[index].kind)
     } else {
@@ -627,11 +639,27 @@ fn kind_at_index(arena: &Tree, index: usize) -> Option<&NodeKind> {
     }
 }
 
-fn kind_at(arena: &Tree, id: NodeId) -> Option<&NodeKind> {
+#[total]
+fn kind_at(arena: &Tree, id: NodeId) -> Option<&NodeKind>
+    ensures {
+        elim (get_elem? arena.now.nodes id.field-0) [
+          | Some node ↦ result ≡ Some (record { now = node.kind })
+          | None ↦ result ≡ None
+        ]
+    }
+{
     kind_at_index(arena, widen(id.0))
 }
 
-fn start_at(arena: &Tree, id: NodeId) -> usize {
+#[total]
+fn start_at(arena: &Tree, id: NodeId) -> usize
+    ensures {
+        elim (get_elem? arena.now.nodes id.field-0) [
+          | Some node ↦ result ≡ node.range.start
+          | None ↦ result ≡ 0
+        ]
+    }
+{
     let index = widen(id.0);
     if index < arena.nodes.len() {
         arena.nodes[index].range.start
@@ -640,7 +668,15 @@ fn start_at(arena: &Tree, id: NodeId) -> usize {
     }
 }
 
-fn range_at(arena: &Tree, id: NodeId) -> TextRange {
+#[total]
+fn range_at(arena: &Tree, id: NodeId) -> TextRange
+    ensures {
+        elim (get_elem? arena.now.nodes id.field-0) [
+          | Some node ↦ result ≡ node.range
+          | None ↦ result ≡ record { start = 0; end = 0 }
+        ]
+    }
+{
     let index = widen(id.0);
     if index < arena.nodes.len() {
         arena.nodes[index].range
@@ -649,7 +685,13 @@ fn range_at(arena: &Tree, id: NodeId) -> TextRange {
     }
 }
 
-fn list_item(arena: &Tree, list: NodeList, offset: usize) -> Option<NodeId> {
+#[total]
+fn list_item(arena: &Tree, list: NodeList, offset: usize) -> Option<NodeId>
+    ensures {
+        (list.len ≤ offset → result ≡ None) ×
+        (offset < list.len → result ≡ get_elem? arena.now.lists (list.start + offset))
+    }
+{
     if offset >= widen(list.len) {
         return None;
     }
@@ -661,7 +703,10 @@ fn list_item(arena: &Tree, list: NodeList, offset: usize) -> Option<NodeId> {
     }
 }
 
-fn is_future_feature(source: &[u8], name: TextRange) -> bool {
+#[total]
+fn is_future_feature(source: &[u8], name: TextRange) -> bool
+    ensures { (result ≡ true) ↔ future.Feature source.now name }
+{
     same_text(source, name, b"nested_scopes")
         || same_text(source, name, b"generators")
         || same_text(source, name, b"division")
@@ -674,10 +719,14 @@ fn is_future_feature(source: &[u8], name: TextRange) -> bool {
         || same_text(source, name, b"annotations")
 }
 
-fn feature_name_ok(source: &[u8], name: TextRange) -> bool {
+#[total]
+fn feature_name_ok(source: &[u8], name: TextRange) -> bool
+    ensures { (result ≡ true) ↔ future.Allowed source.now name }
+{
     !all_ascii(source, name.start, name.end) || is_future_feature(source, name)
 }
 
+#[total]
 fn module_body(arena: &Tree) -> Option<NodeList> {
     match kind_at(arena, arena.root) {
         Some(NodeKind::Mod(Mod::Module { body, .. })) => Some(*body),
@@ -703,6 +752,7 @@ fn module_body(arena: &Tree) -> Option<NodeList> {
     }
 }
 
+#[total]
 fn stmt_view_of(stmt: &Stmt) -> StmtView {
     match stmt {
         Stmt::Expr { value } => StmtView::Expression(*value),
@@ -744,6 +794,7 @@ fn stmt_view_of(stmt: &Stmt) -> StmtView {
     }
 }
 
+#[total]
 fn stmt_view(arena: &Tree, id: NodeId) -> StmtView {
     match kind_at(arena, id) {
         Some(NodeKind::Stmt(stmt)) => stmt_view_of(stmt),
@@ -766,6 +817,7 @@ fn stmt_view(arena: &Tree, id: NodeId) -> StmtView {
     }
 }
 
+#[total]
 fn is_add_or_subtract(op: Operator) -> bool {
     match op {
         Operator::Add | Operator::Sub => true,
@@ -783,6 +835,7 @@ fn is_add_or_subtract(op: Operator) -> bool {
     }
 }
 
+#[total]
 fn is_negation(op: UnaryOperator) -> bool {
     match op {
         UnaryOperator::USub => true,
@@ -790,6 +843,7 @@ fn is_negation(op: UnaryOperator) -> bool {
     }
 }
 
+#[total]
 fn is_string_kind(kind: LiteralKind) -> bool {
     match kind {
         LiteralKind::Str => true,
@@ -804,6 +858,7 @@ fn is_string_kind(kind: LiteralKind) -> bool {
     }
 }
 
+#[total]
 fn is_number_kind(kind: LiteralKind) -> bool {
     match kind {
         LiteralKind::Int | LiteralKind::Float | LiteralKind::Complex => true,
@@ -816,6 +871,7 @@ fn is_number_kind(kind: LiteralKind) -> bool {
     }
 }
 
+#[total]
 fn expr_view_of(expr: &Expr, start: usize) -> ExprView {
     match expr {
         Expr::Constant { value, .. } => ExprView::Constant(*value),
@@ -866,6 +922,7 @@ fn expr_view_of(expr: &Expr, start: usize) -> ExprView {
     }
 }
 
+#[total]
 fn expr_view(arena: &Tree, id: NodeId) -> ExprView {
     match kind_at(arena, id) {
         Some(NodeKind::Expr(expr)) => expr_view_of(expr, start_at(arena, id)),
@@ -888,6 +945,7 @@ fn expr_view(arena: &Tree, id: NodeId) -> ExprView {
     }
 }
 
+#[total]
 fn is_docstring(arena: &Tree, id: NodeId) -> bool {
     match stmt_view(arena, id) {
         StmtView::Expression(value) => match expr_view(arena, value) {
@@ -898,13 +956,22 @@ fn is_docstring(arena: &Tree, id: NodeId) -> bool {
     }
 }
 
-fn is_future_module(source: &[u8], module: Option<TextRange>, level: Option<u32>) -> bool {
+#[total]
+fn is_future_module(source: &[u8], module: Option<TextRange>, level: Option<u32>) -> bool
+    ensures {
+        (result ≡ true) ↔ ((level ≡ Some 0) × elim «module» [
+          | Some name ↦ future.ModuleName source.now name
+          | None ↦ ⊥
+        ])
+    }
+{
     match (module, level) {
         (Some(name), Some(0)) => same_text(source, name, b"__future__"),
         (Some(..) | None, Some(..) | None) => false,
     }
 }
 
+#[total]
 fn alias_name(arena: &Tree, id: NodeId) -> Option<TextRange> {
     match kind_at(arena, id) {
         Some(NodeKind::Alias(alias)) => Some(alias.name),
@@ -927,6 +994,7 @@ fn alias_name(arena: &Tree, id: NodeId) -> Option<TextRange> {
     }
 }
 
+#[total]
 fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError> {
     match alias_name(arena, id) {
         Some(name) => {
@@ -940,6 +1008,7 @@ fn check_alias(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError
     }
 }
 
+#[total]
 fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), ParseError> {
     let mut offset = 0;
     while offset < widen(names.len) {
@@ -951,6 +1020,7 @@ fn check_aliases(source: &[u8], arena: &Tree, names: NodeList) -> Result<(), Par
     Ok(())
 }
 
+#[total]
 fn future_import_step(source: &[u8], arena: &Tree, id: NodeId) -> Result<bool, ParseError> {
     match stmt_view(arena, id) {
         StmtView::FromImport {
@@ -968,6 +1038,7 @@ fn future_import_step(source: &[u8], arena: &Tree, id: NodeId) -> Result<bool, P
     }
 }
 
+#[total]
 fn future_prefix_start(arena: &Tree, body: NodeList) -> usize {
     match list_item(arena, body, 0) {
         Some(id) if is_docstring(arena, id) => 1,
@@ -975,6 +1046,7 @@ fn future_prefix_start(arena: &Tree, body: NodeList) -> usize {
     }
 }
 
+#[total]
 fn scan_future_imports(
     source: &[u8],
     arena: &Tree,
@@ -995,6 +1067,7 @@ fn scan_future_imports(
     Ok(())
 }
 
+#[total]
 fn check_future_imports(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
     match module_body(arena) {
         Some(body) => scan_future_imports(source, arena, body, future_prefix_start(arena, body)),
@@ -1002,12 +1075,20 @@ fn check_future_imports(source: &[u8], arena: &Tree) -> Result<(), ParseError> {
     }
 }
 
-fn is_imaginary(source: &[u8], range: TextRange) -> bool {
+#[total]
+fn is_imaginary(source: &[u8], range: TextRange) -> bool
+    ensures {
+        (result ≡ true) ↔ (range.start < range.end × range.end ≤ length source.now ×
+            ((get_elem? source.now (range.end - 1) ≡ Some 106) ⊎
+             (get_elem? source.now (range.end - 1) ≡ Some 74)))
+    }
+{
     range.end > range.start
         && range.end <= source.len()
         && (source[range.end - 1] == b'j' || source[range.end - 1] == b'J')
 }
 
+#[total]
 fn is_number_with(source: &[u8], arena: &Tree, id: NodeId, imaginary: bool) -> bool {
     match expr_view(arena, id) {
         ExprView::Constant(literal) => {
@@ -1017,6 +1098,7 @@ fn is_number_with(source: &[u8], arena: &Tree, id: NodeId, imaginary: bool) -> b
     }
 }
 
+#[total]
 fn is_real_part(source: &[u8], arena: &Tree, id: NodeId) -> bool {
     match expr_view(arena, id) {
         ExprView::Negated(operand) => is_number_with(source, arena, operand, false),
@@ -1025,6 +1107,7 @@ fn is_real_part(source: &[u8], arena: &Tree, id: NodeId) -> bool {
     }
 }
 
+#[total]
 fn check_complex_value(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), ParseError> {
     match expr_view(arena, id) {
         ExprView::Sum { left, right, start } => {
@@ -1038,6 +1121,7 @@ fn check_complex_value(source: &[u8], arena: &Tree, id: NodeId) -> Result<(), Pa
     }
 }
 
+#[total]
 fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(), ParseError> {
     let mut offset = 0;
     while offset < widen(keys.len) {
