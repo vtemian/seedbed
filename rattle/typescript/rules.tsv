@@ -26,7 +26,7 @@ parse_parameters	composition	derivation=Signatures.Parameters	Individual paramet
 parse_function	composition	derivation=Methods.Function	Caller selection of modifiers and context, generic parameters and block children
 parse_method	composition	derivation=Methods.Method	Type parameters, parameters, block children, caller flags and kind
 heritage	composition	derivation=Links.Heritage	Argument types, template bodies and class or interface caller linkage
-parse_class	pending	-	Class name, parameters, heritage, body and member loop
+parse_class	composition	derivation=Classes.Class	Escaped keywords, module reparse and recursive links to expressions and declarations
 field_end	terminal	transition=Methods.FieldEnd	Scanner lookahead, spelling suggestions and special keyword diagnostics
 parse_field	composition	derivation=Methods.ClassField	Initializer expression, type children and caller-supplied name and optional marker
 class_member	composition	derivation=Classes.Member	Quoted constructors and recursive links for blocks, methods, decorators, fields and names

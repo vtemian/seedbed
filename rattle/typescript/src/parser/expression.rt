@@ -752,7 +752,7 @@ fn decorated_expression(p: &mut Parser) -> Step
         return Err(Diagnostic { code: 1109, offset: p.end });
     }
     p.enter()?;
-    parse_class(p, mark, true)?;
+    parse_class(p, mark, true, false)?;
     p.leave();
     Ok(())
 }
@@ -837,7 +837,7 @@ pub(super) fn parse_primary(p: &mut Parser, decorated: bool) -> Step
         AT => return decorated_expression(p),
         CLASS_KW => {
             p.enter()?;
-            parse_class(p, m, true)?;
+            parse_class(p, m, true, false)?;
             p.leave();
             return Ok(());
         }

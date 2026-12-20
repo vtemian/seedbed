@@ -193,3 +193,56 @@ parser-declaration-class_member-returns-clause-derivation known =
         {opt = known.take-optional.result} {p = known.borrow-parse_modifiers.new}
         {q = known.borrow-take.new} {x = known.borrow-parse_property_name-2.new}
         {y = known.borrow-take-2.new} (grind) (grind) (grind) (grind)
+
+pub parser-declaration-parse_class-returns-in_err-expect-clause-derivation :
+    needs.parser-declaration-parse_class-returns-in_err-expect-clause-derivation-goal
+parser-declaration-parse_class-returns-in_err-expect-clause-derivation known =
+    classes.class-error (grind)
+
+pub parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-derivation :
+    needs.parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-derivation-goal
+parser-declaration-parse_class-returns-in_err-parse_type_parameters-clause-derivation known =
+    classes.parameters-error {q = known.if-class_name.p} (grind) (grind)
+
+pub parser-declaration-parse_class-returns-in_err-heritage-clause-derivation :
+    needs.parser-declaration-parse_class-returns-in_err-heritage-clause-derivation-goal
+parser-declaration-parse_class-returns-in_err-heritage-clause-derivation known =
+    classes.bases-error {x = known.borrow-parse_type_parameters.new}
+        ((known.if-class_name.p, grind, grind), grind)
+
+pub parser-declaration-parse_class-returns-in_err-expect-2-clause-derivation :
+    needs.parser-declaration-parse_class-returns-in_err-expect-2-clause-derivation-goal
+parser-declaration-parse_class-returns-in_err-expect-2-clause-derivation known =
+    classes.open-error {x = known.borrow-parse_type_parameters.new} {p = known.borrow-heritage.new}
+        ((known.if-class_name.p, grind, grind), grind) (grind)
+
+pub parser-declaration-parse_class-returns-in_err-class_member-clause-derivation :
+    needs.parser-declaration-parse_class-returns-in_err-class_member-clause-derivation-goal
+parser-declaration-parse_class-returns-in_err-class_member-clause-derivation known =
+    classes.member-error known.loop-p.invariant.2 (grind) (grind)
+
+pub parser-declaration-parse_class-returns-in_err-progress-clause-derivation :
+    needs.parser-declaration-parse_class-returns-in_err-progress-clause-derivation-goal
+parser-declaration-parse_class-returns-in_err-progress-clause-derivation known =
+    classes.stalled known.loop-p.invariant.2 (grind) (grind) (grind) (grind)
+
+pub parser-declaration-parse_class-returns-in_err-expect-3-clause-derivation :
+    needs.parser-declaration-parse_class-returns-in_err-expect-3-clause-derivation-goal
+parser-declaration-parse_class-returns-in_err-expect-3-clause-derivation known =
+    classes.end-class {q = known.borrow-expect-3.new} known.loop-p.invariant.2 (grind) (grind) (grind)
+
+pub parser-declaration-parse_class-returns-clause-derivation :
+    needs.parser-declaration-parse_class-returns-clause-derivation-goal
+parser-declaration-parse_class-returns-clause-derivation known =
+    classes.end-class {q = known.borrow-expect-3.new} known.loop-p.invariant.2 (grind) (grind) (grind)
+
+pub parser-declaration-parse_class-loop-p-init :
+    needs.parser-declaration-parse_class-loop-p-init-goal
+parser-declaration-parse_class-loop-p-init known =
+    (grind, grind with_elements, classes.open-class {x = known.borrow-parse_type_parameters.new} {p = known.borrow-heritage.new}
+        ((known.if-class_name.p, grind, grind), grind) (grind))
+
+pub parser-declaration-parse_class-loop-p-preserved :
+    needs.parser-declaration-parse_class-loop-p-preserved-goal
+parser-declaration-parse_class-loop-p-preserved known =
+    (grind, grind with_elements, classes.another known.loop-p.invariant.2 (grind) (grind) (grind))

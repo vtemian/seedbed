@@ -389,6 +389,31 @@ function generatedFixtures(test) {
       }
       example('static-block-error-' + i, prefix + 'await; }' + after, 1)
     }
+    for (const [i, head] of ['class ', 'const C = class ', 'export default class '].entries()) {
+      for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
+        const reserved = k <= kinds.LastReservedWord && k !== kinds.ExtendsKeyword
+        example('class-name-' + i + '-' + k, head + ts.tokenToString(k) + ' {}', Number(reserved))
+      }
+      const named = [
+        'implements<T>', 'implements A', 'implements extends A', 'implements /*a*/ I<T>',
+        'implements\n', 'implements implements I', 'implements<T> extends A<T>', '<T>', 'await<T>'
+      ]
+      named.forEach((v, j) => example('class-implements-' + i + '-' + j, head + v + ' {}', 0))
+      const bad = ['implements [X]', 'implements (X)', 'true<T>', 'return', 'class', 'new<T>']
+      bad.forEach((v, j) => example('class-bad-name-' + i + '-' + j, head + v + ' {}', 1))
+    }
+    for (const [i, head] of ['class ', 'export class ', 'export default class ', 'export abstract class '].entries()) {
+      const both = [
+        'C { [await(x)](){} }', 'C extends (await(x)) {}', 'C { x = await(); }', 'C { m(){ await(); } }',
+        'C { static {} [await(x)](){} }', 'C<T = await> {}', 'C {} function f(){ class D { @await m(){} } }'
+      ]
+      both.forEach((v, j) => example('class-await-' + i + '-' + j, head + v, 0))
+      const plain = ['C { @await f(){} }', 'C { [await](): R; }', 'C { [await()](){} }']
+      plain.forEach((v, j) => example('class-export-' + i + '-' + j, head + v, Number(i !== 0)))
+    }
+    example('class-await-outer', 'async function f(){ class await {} await(x); }', 0)
+    example('class-yield-outer', 'function* f(){ class yield {} yield(x); }', 0)
+    example('class-export-restore', 'function f(){ export class C {} class D { @await m(){} } }', 0)
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 3,475 | 3,101 | 6,576/6,576 | 6,576/6,576 |
+| Fixtures and generated cases | 3,683 | 3,233 | 6,916/6,916 | 6,916/6,916 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 3,902 | 3,710 | 7,612/7,612 | 7,612/7,612 |
+| Total | 4,110 | 3,842 | 7,952/7,952 | 7,952/7,952 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -258,6 +258,10 @@ The 105 constructor and static block cases cover generic parameters,
 malformed constructors, generator methods and the scope of `await`
 and `yield` inside and after static blocks. The binary at `2f21cf5d`
 disagreed on 56.
+The 340 class header cases include every keyword as a possible name,
+the ambiguous `implements` prefix, anonymous generics, and computed
+names and decorators inside exported classes. The binary at `905c987f`
+disagreed on 153.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -381,6 +385,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Heritage clauses](proofs/Atoms.antt) | Each clause starts with `extends` or `implements`. Both loop invariants retain the expression runs of all preceding bases and any failure. A comma determines whether another element is possible. Invalid followers require 1109 when an element could start and 1005 when a separator was missing, subject to lexical error priority. A clause node includes its last comma. A stalled item or clause requires a failed progress check |
 | [Class fields](specs/Methods.antt) | Only a nonoptional field can take a same-line definite assignment marker. The annotation precedes an initializer with the async, generator and no-in flags cleared. A successful initializer restores all three flags. The terminator checks misplaced decorators, calls, missing separators and insertion. Only success appends the property node. The initializer still needs its linked expression proof. Spelling suggestions and some keyword-specific diagnostics differ from the compiler |
 | [Class member prediction](specs/Prediction.antt) | A finite lookahead skips modifiers until a definite class modifier or a different token appears. The rule tests the next name and its follower, including the line break that permits semicolon insertion. It handles decorators, empty members, generators, computed names, getters and setters. This establishes the lookahead decision |
+| [Classes](specs/Classes.antt) | A class requires the keyword, optional binding name, generic parameters, heritage clauses, opening brace, an advancing list of member derivations and closing brace. An `implements` followed by an identifier, private name or keyword starts a clause. Export enables await after the type parameters. Success restores the incoming await flag and closes a declaration or expression at the caller's mark. Failure records the stage and corresponding error. Escaped keywords and module reparsing remain open |
 | [Class member dispatch](specs/Classes.antt) | Invalid starts give 1068, subject to scanner errors. Empty members consume a semicolon. Other members need a modifier list and the selected rule for a static block, index signature, accessor, constructor, method or field, or a failure along that path. Static blocks enable await and clear the generator flag. Constructors clear both flags for parameters and bodies. In `class C { "constructor"() {} }` the parser still emits a method where TypeScript emits a constructor. Recursive calls still need to be linked to the file proof |
 | [Heritage elements](specs/Atoms.antt) | Every element requires a linked ordinary left-hand side, including on failure. If its root is already ExpressionWithTypeArguments, the entire state is retained. Otherwise a single opening angle requires the type argument grammar. Success appends one wrapper over the full base. Failure preserves the exact state and error of the failed child |
 | [Heritage lookahead](specs/Prediction.antt) | At the first base and after each comma, an empty object counts as a base only before a comma, opening brace or clause keyword. The rule distinguishes dynamic imports and checks the expression after `implements` to decide whether it starts another clause. Ordinary names respect the surrounding async and generator flags. The terminators are EOF, an opening brace or a clause keyword |
@@ -473,6 +478,9 @@ broke both the stop and continuation proofs. Disallowing `in` inside
 a field initializer broke three proofs, covering a failed initializer,
 a failed terminator and a completed field. Disabling await in static
 blocks broke the dispatch proofs for both a failed and a completed block.
+Requiring both an enclosing await context and an export to enable await
+broke the class proofs for a failed heritage clause, a missing opening
+brace and initialization of the member loop.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -543,8 +551,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.962 | 16.575 | 0.628 | 16.731 | 38.993 | 296.088 |
-| 2 | 8.799 | 16.241 | 0.594 | 16.508 | 38.964 | 291.936 |
+| 1 | 13.744 | 22.314 | 0.705 | 23.537 | 59.207 | 468.732 |
+| 2 | 13.815 | 22.517 | 0.661 | 23.368 | 60.213 | 454.293 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
