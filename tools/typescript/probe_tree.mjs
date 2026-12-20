@@ -4,6 +4,7 @@ import { ruleInvocations } from './invocations.mjs'
 import { parse } from './oracle.mjs'
 import { checkRule, ruleRows } from './rules.mjs'
 import { compareTrace } from './scanner.mjs'
+import { sourceView } from './source.mjs'
 import { projectTree } from './tree.mjs'
 
 const shared = 'primary_expression.name'
@@ -52,6 +53,7 @@ const bare = 'const id = <T>(x: T) => x;'
 const regex = 'if (ok) /x/g.test(s);'
 const nested = 'f /*a*/ .x(g(h).k) / n >> b / c >> d;'
 const escaped = 'const \\u0061 = obj.\\u0069\\u{66};'
+const thisTag = '<this this={1}/>;'
 const trivia = ' //x\r\n/*🍐*/ '
 const multiple = '/*🍐*/ const n = (1); f(); <A />; //α'
 const cases = [
@@ -62,6 +64,7 @@ const cases = [
   ['ts', 'if (ok) /*α\u2029β*/ /x/g.test(s); //🌱\r\n'],
   ['ts', 'const number: number = number;'],
   ['ts', escaped],
+  ['ts', 'obj.\\u0069f.default.this;'],
   ['ts', 'const __\\u{10400} = 𐐀x\u0301;'],
   ['tsx', 'const id = <\\u0054,>(x: \\u0054) => x;'],
   ['tsx', '<#if-x #a={\\u0061} />;'],
@@ -77,9 +80,14 @@ const cases = [
   ['tsx', 'const id = < T , >( x : T ) => x;'],
   ['tsx', 'const view = <Box<T> x={id<T>(a)} />;'],
   ['tsx', '<if const={number} />;'],
+  ['tsx', thisTag],
+  ['tsx', '<this-x this={obj.\\u{69}f}/>;'],
+  ['tsx', '<class private={1} using={2} data-π={3}/>;'],
   ['tsx', '<a-b data-id={x} />;'],
   ['tsx', multiple],
   ['tsx', bare, 'syntaxError', 10, 1382],
+  ['tsx', '<th\\u0069s/>;', 'syntaxError', 1, 17021],
+  ['tsx', '<π  x-\\u{61}={1}/>;', 'syntaxError', 5, 17021],
   ['ts', 'const x = 1; )', 'syntaxError', 13, 1128],
   ['ts', 'const x = 01;', 'leadingZero', 10, 1121],
   ['tsx', 'const x = /*🍐*/ 08;', 'leadingZero', 19, 1489],
@@ -257,7 +265,9 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
   const file = parse(`probe${i}.${mode}`, text)
   const result = results[i]
   if (error) {
-    assert.ok(file.parseDiagnostics.some(d => d.code === code), text)
+    const diagnostic = file.parseDiagnostics.find(d => d.code === code)
+    assert.ok(diagnostic, text)
+    if (code === 17021) assert.equal(sourceView(file).diagnostic(diagnostic)[0], offset, text)
     assert.throws(() => projectTree(file), /Cannot project a recovered tree/)
     assert.deepEqual(result, { error, offset }, text)
     const row = fileRow({ path: file.fileName, mode, bytes: Buffer.from(text) }, result)
@@ -286,6 +296,11 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
   if (text === nested) checkInvocations(result)
   if (text === regex) checkMutations(file, result.trace)
   if (text === escaped) checkNames(file, result)
+  if (text === thisTag) {
+    assert.deepEqual(result.trace.slice(1, 3), [
+      ['jsxTag', 'kwThis\t1\t5\t0\t'], ['jsxTag', 'kwThis\t6\t10\t0\tspace@5:6'],
+    ])
+  }
   if (text === arrow && mode === 'tsx') checkMarks(result)
   visit(result.tree)
   if (text === arrow || text === bare) {
@@ -293,7 +308,7 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
       [['arrow_function.generic', 10, text.length - 1]], text)
   }
 }
-assert.equal(kinds.size, 26, 'Missing tree kind')
+assert.equal(kinds.size, 27, 'Missing tree kind')
 const changed = parse('changed.ts', 'const x = 1;')
 changed.statements[0].newField = undefined
 assert.throws(() => projectTree(changed), /VariableStatement fields/)

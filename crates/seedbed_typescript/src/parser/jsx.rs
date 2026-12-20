@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
-use crate::parser::atom::property_name;
+use crate::parser::atom::{property_name, property_word};
 use crate::parser::expression::parse_expression;
 use crate::parser::head::optional_arguments;
 use crate::parser::{Parsed, Parser};
@@ -99,7 +99,7 @@ fn jsx_self_closing_element_body(
     depth: usize,
 ) -> Result<Parsed, ParseError> {
     let left = state.take(src, pos, Goal::JsxTag, TokenKind::Less)?;
-    let name = property_name(src, state, left.stop, Goal::JsxTag)?;
+    let name = property_word(src, state, left.stop, Goal::JsxTag, true)?;
     let (stop, types) = optional_arguments(src, state, name.span.stop, depth)?;
     let attrs = jsx_attributes(src, state, stop, depth)?;
     let slash = state.take(src, attrs.span.stop, Goal::JsxTag, TokenKind::Slash)?;

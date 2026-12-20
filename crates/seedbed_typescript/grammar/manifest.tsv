@@ -57,10 +57,10 @@ identifier_part.escaped	ts,tsx	8	lexical	-
 identifier_part.raw	ts,tsx	8	lexical	-
 identifier_start.escaped	ts,tsx	8	lexical	-
 identifier_start.raw	ts,tsx	8	lexical	-
-jsx_attribute.expression	tsx	62	initial	jsxTag.identifier,jsxTag.kwNumber,jsxTag.kwConst,jsxTag.kwIf,jsxTag.equal,jsxTag.leftBrace,expression,normal.rightBrace
+jsx_attribute.expression	tsx	62	initial	jsxTag.propertyName,jsxTag.equal,jsxTag.leftBrace,expression,normal.rightBrace
 jsx_identifier.hyphenated	tsx	14	lexical	-
 jsx_identifier.plain	tsx	14	lexical	-
-jsx_self_closing_element.tag	tsx	61	initial	jsxTag.less,jsxTag.identifier,jsxTag.kwNumber,jsxTag.kwConst,jsxTag.kwIf,type_arguments,many:jsx_attribute,jsxTag.slash,jsxTag.greater
+jsx_self_closing_element.tag	tsx	61	initial	jsxTag.less,jsxTag.propertyName,type_arguments,many:jsx_attribute,jsxTag.slash,jsxTag.greater
 keyword.break	ts,tsx	8	lexical	-
 keyword.case	ts,tsx	8	lexical	-
 keyword.catch	ts,tsx	8	lexical	-
@@ -108,7 +108,7 @@ keyword.with	ts,tsx	8	lexical	-
 keyword.yield	ts,tsx	8	lexical	-
 left_hand_side.call	ts,tsx	26	initial	guard:many:attempt:type_arguments,guard:many:attempt:normal.leftParen,guard:many:expression,guard:many:cut:normal.rightParen
 left_hand_side.primary	ts,tsx	27	initial	guard:primary_expression
-left_hand_side.property	ts,tsx	26	initial	guard:many:normal.dot,guard:many:normal.identifier,guard:many:normal.kwNumber,guard:many:normal.kwConst,guard:many:normal.kwIf
+left_hand_side.property	ts,tsx	26	initial	guard:many:normal.dot,guard:many:normal.propertyName
 line_terminator.cr	ts,tsx	7	lexical	-
 line_terminator.lf	ts,tsx	7	lexical	-
 line_terminator.ls	ts,tsx	7	lexical	-

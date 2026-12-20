@@ -15,6 +15,7 @@ const schema = {
   NumericLiteral: 'text numericLiteralFlags',
   RegularExpressionLiteral: 'text',
   NumberKeyword: '',
+  ThisKeyword: '',
   TypeReference: 'typeName typeArguments?',
   TypeParameter: 'modifiers? name constraint? default? expression?',
   Parameter: 'modifiers? dotDotDotToken? name questionToken? type? initializer?',

@@ -2,10 +2,9 @@ import Spec.TypeScript.Rules.Types
 
 namespace Spec.TypeScript.Initial
 
-def propertyName {r} (goal : Goal) : Body r Node :=
-  .map (fun t => ⟨t.span, .identifier⟩)
-    (.choice (.choice (.tok goal .identifier) (.tok goal .kwNumber))
-      (.choice (.tok goal .kwConst) (.tok goal .kwIf)))
+def propertyName {r} (goal : Goal) (tag : Bool := false) : Body r Node :=
+  .map (fun t => ⟨t.span, if tag ∧ t.kind = .kwThis then .thisKeyword else .identifier⟩)
+    (.name goal .property)
 
 private def jsxAttribute : Body .jsx_attribute Node :=
   .tag ⟨"expression", by decide⟩
@@ -21,7 +20,7 @@ private def jsxElement : Body .jsx_self_closing_element Node :=
       let start := (attrs.head?.map fun a => a.span.start).getD p
       let props := Node.mk ⟨start, q⟩ (.jsxAttributes ⟨⟨p, q⟩, attrs, false⟩)
       .mk ⟨l.span.start, r.span.stop⟩ (.jsxSelfClosingElement name (types.map Delimited.items) props))
-      (.tok .jsxTag .less ⋄ propertyName .jsxTag ⋄ opt (.ref .type_arguments) ⋄ .here ⋄
+      (.tok .jsxTag .less ⋄ propertyName .jsxTag true ⋄ opt (.ref .type_arguments) ⋄ .here ⋄
        .many (.ref .jsx_attribute) ⋄ .here ⋄ .tok .jsxTag .slash ⋄ .tok .jsxTag .greater))
 
 def primaryAtom : Body .primary_expression Node :=

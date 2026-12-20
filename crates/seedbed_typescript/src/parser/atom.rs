@@ -1,8 +1,44 @@
 use crate::error::ParseError;
+use crate::name_role::NameRole;
 use crate::parser::{Parsed, Parser, Terminal};
 use crate::scanner::scan;
-use crate::token::{Goal, TokenKind};
+use crate::token::{Goal, TokenFlags, TokenKind};
 use crate::tree::NodeKind;
+
+fn jsx_escape(goal: Goal, flags: TokenFlags) -> bool {
+    matches!(goal, Goal::JsxTag) && (flags.fixed || flags.braced)
+}
+
+fn property_kind(tag: bool, kind: TokenKind) -> NodeKind {
+    if tag && kind == TokenKind::KwThis {
+        NodeKind::ThisKeyword
+    } else {
+        NodeKind::Identifier
+    }
+}
+
+pub(super) fn property_word(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    goal: Goal,
+    tag: bool,
+) -> Result<Parsed, ParseError> {
+    let item = match scan(src, pos, goal, state.mode) {
+        Ok(item) => item,
+        Err(e) => return Err(ParseError::Lexical(e)),
+    };
+    if !NameRole::Property.accepts(item.kind) {
+        return Err(ParseError::Miss);
+    }
+    let span = item.span;
+    if jsx_escape(goal, item.flags) {
+        return Err(ParseError::SyntaxError { offset: span.start });
+    }
+    let kind = property_kind(tag, item.kind);
+    state.log.push(item)?;
+    state.node(span, kind)
+}
 
 pub fn property_name(
     src: &[u8],
@@ -10,19 +46,7 @@ pub fn property_name(
     pos: usize,
     goal: Goal,
 ) -> Result<Parsed, ParseError> {
-    let item = match scan(src, pos, goal, state.mode) {
-        Ok(item) => item,
-        Err(e) => return Err(ParseError::Lexical(e)),
-    };
-    if !matches!(
-        item.kind,
-        TokenKind::Identifier | TokenKind::KwNumber | TokenKind::KwConst | TokenKind::KwIf
-    ) {
-        return Err(ParseError::Miss);
-    }
-    let span = item.span;
-    state.log.push(item)?;
-    state.node(span, NodeKind::Identifier)
+    property_word(src, state, pos, goal, false)
 }
 
 fn literal(

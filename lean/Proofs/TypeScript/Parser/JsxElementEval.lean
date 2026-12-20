@@ -8,8 +8,8 @@ def elementReply (src : Source) (ctx : Context) (depth pos : Nat) : Reply Node :
   let call := run grammar src depth
   bindReply (eval (owner := .jsx_self_closing_element) src call ctx pos (.tok .jsxTag .less))
     fun l p =>
-  bindReply (eval (owner := .jsx_self_closing_element) src call ctx p (Initial.propertyName .jsxTag))
-    fun tagName q =>
+  bindReply (eval (owner := .jsx_self_closing_element) src call ctx p
+    (Initial.propertyName .jsxTag true)) fun tagName q =>
   bindReply (optReply q (call .type_arguments ctx q)) fun types afterTypes =>
   bindReply (attributesReply src ctx depth afterTypes) fun props u =>
   bindReply (eval (owner := .jsx_self_closing_element) src call ctx u (.tok .jsxTag .slash))
@@ -30,7 +30,7 @@ theorem run_element (src : Source) (ctx : Context) (depth pos : Nat) :
         Node.mk ⟨l.span.start, r.span.stop⟩
           (.jsxSelfClosingElement tagName (types.map Initial.Delimited.items)
             (attributesNode p attrs q)))
-        (.tok .jsxTag .less ⋄ Initial.propertyName .jsxTag ⋄ opt (.ref .type_arguments) ⋄ .here ⋄
+        (.tok .jsxTag .less ⋄ Initial.propertyName .jsxTag true ⋄ opt (.ref .type_arguments) ⋄ .here ⋄
           .many (.ref .jsx_attribute) ⋄ .here ⋄ .tok .jsxTag .slash ⋄ .tok .jsxTag .greater))) = _
   rw [eval_tag]
   simp only [elementReply, attributesReply, gatherReply, eval_map, eval_seq, eval_ref, eval_opt,

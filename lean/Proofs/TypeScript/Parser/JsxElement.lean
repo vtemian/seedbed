@@ -33,7 +33,7 @@ private theorem element_body_spec (src : Slice U8) (s : Parser) (pos depth : Usi
   rintro left t l _ ht vt _ hleft ⟨hl, _, h1⟩
   have hstart := (tok_bounds hleft).1.le
   simp [core.result.Result.Insts.CoreOpsTry.branch, ← ht]
-  apply Post.bind (atom.property_name_spec src t left.stop .JsxTag vt h32
+  apply Post.bind (atom.property_word_spec src t left.stop .JsxTag true vt h32
     .jsx_self_closing_element call)
   · intro e u
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
