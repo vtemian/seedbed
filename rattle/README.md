@@ -245,6 +245,15 @@ Rattle proves that grouping by the first byte preserves this search,
 that the comparison consumes the exact byte range, and that lengths
 outside 2 through 8 cannot match. An invalid range returns `Name`.
 
+The name scanner terminates and stays within the source when started
+on a byte. A successful `lex_name` consumes at least one byte. Its only
+error is `UnexpectedByte` at the starting offset. The contract checks
+the continuation table for all 256 byte values. For any table with
+nondecreasing lower and upper endpoints, `in_ranges` returns true exactly
+when some inclusive range contains the code point. The loop invariant
+in `specs/Names.antt` keeps every possible match inside the search window.
+The search proof assumes the ordering of the selected XID table.
+
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
 ASCII digits and requires a nonzero digit. A number made of digits and

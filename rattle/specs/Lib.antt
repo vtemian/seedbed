@@ -5,6 +5,7 @@ pub mod Keywords
 pub mod Lines
 pub mod Marks
 pub mod Memo
+pub mod Names
 pub mod ParserInput
 pub mod SourceText
 pub mod Statements

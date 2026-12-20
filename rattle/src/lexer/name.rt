@@ -2,15 +2,24 @@ use crate::error::LexError;
 use crate::lexer::cursor::{byte_at, is_name_continue, is_name_start};
 use crate::lexer::xid::{xid_continue, xid_start};
 
+ghost { use Rattle.seedbed_python.specs.Names as names };
 ghost { from native.List use get_or };
 ghost { from Rattle.core.specs.Text.Str use lowest_after, highest_after };
 ghost { from Rattle.seedbed_python.specs.Utf8 use Decodes };
 
-pub(crate) fn starts_name(byte: u8) -> bool {
+#[total]
+pub(crate) fn starts_name(byte: u8) -> bool
+    ensures { result ≡ names.starts byte }
+{
     byte >= 0x80 || is_name_start(byte)
 }
 
-pub(crate) fn lex_name(source: &[u8], start: usize) -> Result<usize, LexError> {
+#[total]
+pub(crate) fn lex_name(source: &[u8], start: usize) -> Result<usize, LexError>
+    requires { start < length source.now }
+    ensures progress { (end : ℕ) → result ≡ Ok end → start < end × end ≤ length source.now }
+    ensures error { (e : types.error-LexError) → result ≡ Err e → e ≡ types.UnexpectedByte start }
+{
     let width = start_width(source, start);
     if width == 0 {
         return Err(LexError::UnexpectedByte { offset: start });
@@ -30,11 +39,17 @@ const CONTINUATION_CLASS: [u8; 256] = [
 ];
 
 #[inline]
-fn continuation_class(byte: u8) -> u8 {
+#[total]
+fn continuation_class(byte: u8) -> u8
+    ensures { result ≡ names.continuation byte }
+{
     CONTINUATION_CLASS[usize::from(byte)]
 }
 
-pub(crate) fn scan_name(source: &[u8], start: usize) -> usize {
+#[total]
+pub(crate) fn scan_name(source: &[u8], start: usize) -> usize
+    ensures { start ≤ result × (start ≤ length source.now → result ≤ length source.now) }
+{
     let mut pos = start;
     while pos < source.len() {
         let class = continuation_class(source[pos]);
@@ -54,7 +69,11 @@ pub(crate) fn scan_name(source: &[u8], start: usize) -> usize {
     pos
 }
 
-fn start_width(source: &[u8], pos: usize) -> usize {
+#[total]
+fn start_width(source: &[u8], pos: usize) -> usize
+    requires { pos < length source.now }
+    ensures { pos + result ≤ length source.now }
+{
     let byte = source[pos];
     if byte < 0x80 {
         return usize::from(is_name_start(byte));
@@ -69,7 +88,11 @@ fn start_width(source: &[u8], pos: usize) -> usize {
     }
 }
 
-fn continue_width(source: &[u8], pos: usize) -> usize {
+#[total]
+fn continue_width(source: &[u8], pos: usize) -> usize
+    requires { pos < length source.now }
+    ensures { pos + result ≤ length source.now }
+{
     let byte = source[pos];
     if byte < 0x80 {
         return usize::from(is_name_continue(byte));
@@ -84,7 +107,10 @@ fn continue_width(source: &[u8], pos: usize) -> usize {
     }
 }
 
-fn in_ranges(ranges: &[(u32, u32)], code: u32) -> bool {
+#[total]
+fn in_ranges(ranges: &[(u32, u32)], code: u32) -> bool
+    ensures membership { names.Sorted ranges.now → ((result ≡ true) ↔ names.Contains ranges.now code) }
+{
     let mut low = 0;
     let mut high = ranges.len();
     while low < high {

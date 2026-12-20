@@ -60,7 +60,7 @@ def outputs() -> dict[Path, str]:
     dispatch = ROOT / "src/parser/dispatch.rt"
     dispatch_text, _, _ = gen_parser_frames.annotate("parser/dispatch", gen_dispatch.generate(dispatch))
     return {
-        ROOT / "src/lexer/xid.rt": gen_xid.render(),
+        ROOT / "src/lexer/xid.rt": gen_xid.render().replace("pub(super) fn ", "#[total]\npub(super) fn "),
         ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
         dispatch: dispatch_text.replace(

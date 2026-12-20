@@ -11,6 +11,7 @@ from Rattle.seedbed_python.crate.given use
     check-scan_digits-given, check-check_int_digits-given, check-check_stream-given,
     lexer-cursor-scan_blanks-given, lexer-cursor-scan_comment-given,
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
+from Rattle.seedbed_python.specs.Names use Window
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
 from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready
@@ -239,6 +240,19 @@ lexer-keywords-word_is = record {
   loop-index = λ now. now.index ≤ length now.word.now ×
       SamePrefix now.source.now now.args.start now.word.now now.index;
   loop-index-measure = λ now. length now.word - now.index;
+}
+
+abbrev pub lexer-name-scan_name {𝓁} : parser_frames.lexer-name-scan_name-given {𝓁, _}
+lexer-name-scan_name = record {
+  loop-pos = λ now. now.args.start ≤ now.pos ×
+      (now.args.start ≤ length now.source.now → now.pos ≤ length now.source.now);
+  loop-pos-measure = λ now. length now.source - now.pos;
+}
+
+abbrev pub lexer-name-in_ranges {𝓁} : parser_frames.lexer-name-in_ranges-given {𝓁, _}
+lexer-name-in_ranges = record {
+  loop-low = λ now. Window now.ranges.now now.args.code now.low now.high;
+  loop-low-measure = λ now. now.high - now.low;
 }
 
 abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}
