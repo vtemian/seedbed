@@ -10,6 +10,7 @@ from RattleGenerated.Prelude use ℕ, ⊤, Bool, cond, eqb, Ok, Err, false, true
 pub data Goal : Type 0 where
     seq : Bool → Parser → Parser → Step → Goal
     arrow : Mark → Bool → Parser → Parser → Step → Goal
+    chain : Bool → Bool → Parser → Parser → Step → Goal
     property : Parser → Parser → Step → Goal
     operand : Parser → Parser → Step → Goal
     expression : Parser → Parser → Step → Goal
@@ -23,6 +24,7 @@ Branch a b r = forms.Specialized a b r ⊎ forms.Ordinary a
 abbrev pub Local : Goal → Type 0
 Local (seq done a b r) = expr.Sequence done a b r
 Local (arrow m async a b r) = assign.Derive (assign.arrow m async) a b r
+Local (chain ctor heritage a b r) = atoms.Chain ctor heritage a true b r
 Local (property a b r) = methods.Property a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
 Local (expression a b r) = forms.Derive forms.expression a b r
@@ -144,7 +146,7 @@ PrimaryCalls (atoms.super-error _ _ _ _) = empty
 PrimaryCalls (atoms.meta _ _ _ _ _ _) = empty
 PrimaryCalls (atoms.dynamic _ _ _ _) = empty
 PrimaryCalls (atoms.depth _ _ _) = empty
-PrimaryCalls (atoms.construct _ _ _ _ _) = empty
+PrimaryCalls (atoms.construct {p} {x} {r} _ _ _ _ _) = one (chain true false p x r)
 PrimaryCalls (atoms.group _ _ body _) = GroupCalls body
 PrimaryCalls (atoms.collection _ items _) = ListCalls items
 PrimaryCalls (atoms.function _ _ _ _) = empty
@@ -180,8 +182,28 @@ TailCalls (atoms.dot _ _ _ _ _ _ _) = empty
 TailCalls (atoms.instantiate _ _ _ _ _ _ _) = empty
 TailCalls (atoms.stop _ _ _ _ _) = empty
 
+abbrev pub SuffixCalls : {m : Mark} {ctor heritage : Bool} {p b : Parser} {r : Step} →
+    atoms.Suffix m ctor heritage p b r → Calls
+SuffixCalls (atoms.optional-new _ _ _) = empty
+SuffixCalls (atoms.private _ _ _) = empty
+SuffixCalls (atoms.property _ _ _ _ _ _) = empty
+SuffixCalls (atoms.empty _ _ _ _) = empty
+SuffixCalls (atoms.index _ _ _ body _) = GroupCalls body
+SuffixCalls (atoms.non-null _ _ _ _) = empty
+SuffixCalls (atoms.continued _ tail) = TailCalls tail
+
+abbrev pub ChainCalls : {ctor heritage : Bool} {a : Parser} {done : Bool} {b : Parser} {r : Step} →
+    atoms.Chain ctor heritage a done b r → Calls
+ChainCalls (atoms.begin atom) = PrimaryCalls atom
+ChainCalls (atoms.more pre suffix _) = both (ChainCalls pre) (SuffixCalls suffix)
+ChainCalls (atoms.failed atom) = PrimaryCalls atom
+ChainCalls (atoms.rejected pre suffix) = both (ChainCalls pre) (SuffixCalls suffix)
+ChainCalls (atoms.stalled pre suffix _ _) = both (ChainCalls pre) (SuffixCalls suffix)
+ChainCalls (atoms.done pre _ tail _) = both (ChainCalls pre) (TailCalls tail)
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (seq _ _ _ _) d g = Children d g
+Needs (chain _ _ _ _ _) d g = Need (ChainCalls d) g
 Needs (property _ _ _) d g = Need (PropertyCalls d) g
 Needs (operand _ _ _) d g = Assignment d g
 Needs (arrow _ _ _ _ _) d g = Body d g
@@ -267,6 +289,56 @@ constructor {r = Ok _} types plain ctor dot generic bare lists =
      λ h. (lists h).1.1)
 constructor {r = Err _} types plain ctor dot generic bare lists =
     (atoms.constructor types plain ctor dot generic bare (λ h. (lists h).0), λ h. (lists h).1)
+
+abbrev pub Suffix : Mark → Bool → Bool → Parser → Parser → Step → Type 0
+Suffix m ctor heritage p b r = (d : atoms.Suffix m ctor heritage p b r) × Satisfied (SuffixCalls d)
+
+pub index : {m : Mark} {ctor heritage opt : Bool} {p q x y b : Parser} {r : Step} →
+    atoms.Ready ctor p opt q → atoms.Bracket opt q x → ¬ (x.token.kind ≡ 24) →
+    Group 24 x y r → atoms.Finish m 213 y b r → Suffix m ctor heritage p b r
+index question bracket valid body end = (atoms.index question bracket valid body.0 end, body.1)
+
+pub continued : {m : Mark} {ctor heritage opt : Bool} {p q b : Parser} {r : Step} →
+    atoms.Fallback ctor p opt q →
+    Tail m ctor heritage opt q b (elim r [ | Ok _ ↦ Ok true | Err e ↦ Err e ]) →
+    Suffix m ctor heritage p b r
+continued start body = (atoms.continued start body.0, body.1)
+
+abbrev pub ChainPrefix : Bool → Bool → Parser → Parser → Type 0
+ChainPrefix ctor heritage a p =
+    (d : atoms.Chain ctor heritage a false p (Ok tt)) × Satisfied (ChainCalls d)
+
+abbrev pub Extend : Bool → Bool → Parser → ℕ → Parser → Type 0
+Extend ctor heritage a before b = (d : atoms.Extend ctor heritage a before b) ×
+    Satisfied (both (ChainCalls d.1) (SuffixCalls d.3))
+
+pub extended : {ctor heritage : Bool} {a p b : Parser} {before : ℕ} → ChainPrefix ctor heritage a p →
+    p.token.start ≡ before → Suffix (mark a) ctor heritage p b (Ok tt) → Extend ctor heritage a before b
+extended {p} pre start suffix = ((p, pre.0, start, suffix.0), (pre.1, suffix.1))
+
+abbrev pub Chain : Bool → Bool → Parser → Parser → Step → Type 0
+Chain ctor heritage a b r = atoms.Chain ctor heritage a true b r × Run (chain ctor heritage a b r)
+
+pub checked-chain : {ctor heritage : Bool} {a b : Parser} {r : Step} →
+    (d : atoms.Chain ctor heritage a true b r) → Satisfied (ChainCalls d) → Chain ctor heritage a b r
+checked-chain d calls = (d, node d (supply (ChainCalls d) calls))
+
+pub begin : {ctor heritage : Bool} {a b : Parser} → Primary a b (Ok tt) → ChainPrefix ctor heritage a b
+begin atom = (atoms.begin atom.0, atom.1)
+
+pub failed : {ctor heritage : Bool} {a b : Parser} {e : Diagnostic} →
+    Primary a b (Err e) → Chain ctor heritage a b (Err e)
+failed atom = checked-chain (atoms.failed atom.0) atom.1
+
+pub rejected : {ctor heritage : Bool} {a p b : Parser} {e : Diagnostic} →
+    ChainPrefix ctor heritage a p → Suffix (mark a) ctor heritage p b (Err e) → Chain ctor heritage a b (Err e)
+rejected pre suffix = checked-chain (atoms.rejected pre.0 suffix.0) (pre.1, suffix.1)
+
+pub done : {ctor heritage opt : Bool} {a p q x b : Parser} →
+    ChainPrefix ctor heritage a p → atoms.Fallback ctor p opt q →
+    Tail (mark a) ctor heritage opt q x (Ok false) →
+    b ≡ cond heritage (close (mark a) 234 x) x → Chain ctor heritage a b (Ok tt)
+done pre start tail end = checked-chain (atoms.done pre.0 start tail.0 end) (pre.1, tail.1)
 
 pub project : {g : Goal} → Run g → Local g
 project (node d _) = d
