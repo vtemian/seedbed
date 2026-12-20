@@ -23,6 +23,8 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.DeclarationCheck", "second_line-name-eq"),
+    ("Spec.Lexical.Encoding", "Spec-declaration_at"),
     ("Proofs.Lexical.DeclarationLoop", "declared-name-eq"),
     ("Proofs.Lexical.DeclarationLoop", "coding_f"),
     ("Proofs.Lexical.DeclarationLoop", "coding_at_of_head"),
@@ -426,6 +428,11 @@ def declaration_runs(target):
     signature = "fn declared_name(source: &[u8], start: usize, end: usize) -> Option<(usize, usize)>"
     paths(target, "lexer/encoding", "declared_name", signature, "First", "Declared", "declared_model",
           ("-then-name_end-begin", "-then-source-ne35"), ("source.now", "start", "end"))
+    paths(target, "lexer/encoding", "blank_or_comment", "fn blank_or_comment(source: &[u8], start: usize) -> bool",
+          "Second", "Blank", "blank_model", (), ("source.now", "start"))
+    signature = "fn second_line_name(source: &[u8], start: usize, first_end: usize) -> Option<(usize, usize)>"
+    paths(target, "lexer/encoding", "second_line_name", signature, "Second", "Next", "second_line_model",
+          ("-then-first_end-len",), ("source.now", "start", "first_end"))
 
 
 def emission(target):
@@ -471,7 +478,7 @@ def prepare(folder, result, target):
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
-               "TokenErrors", "Runs", "Marker", "First")
+               "TokenErrors", "Runs", "Marker", "First", "Second")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

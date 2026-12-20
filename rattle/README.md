@@ -832,6 +832,13 @@ by the loop invariant, and returns both bounds of the first matching
 name. It also covers missing markers, empty names and lines whose first
 nonblank byte is not a comment marker.
 
+`linked/Second.antt` compares `blank_or_comment` and `second_line_name`
+with their extracted counterparts. A lone CR counts as a line break
+for the blank-line test. Only LF ends the search for a declaration.
+The `selected` theorem proves the first line takes precedence and
+the second is eligible only after a blank or comment line with an LF.
+It preserves both offsets of the selected name or the absence of one.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.
