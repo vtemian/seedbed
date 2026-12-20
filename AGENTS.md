@@ -279,9 +279,11 @@ through `scan` and the token trace. The ordinary goal reads `#if-x` as the priva
 identifier `#if`. The JSX tag goal reads all five bytes as one identifier. Both
 report `#1` at the hash. `make ts-scan-probes` checks all 84 words in both dialects
 after a comment and a line break, including both escape forms.
-Compiler probes check property names, bindings and TS1260 when a production
-consumes an escaped word as a syntax keyword. The initial parser still has
-productions for only three word tokens, `const`, `if` and `number`.
+Compiler probes check bindings and TS1260 when a production consumes an escaped
+word as a syntax keyword. Dotted properties allow escaped keywords. A JSX tag or
+attribute name containing an escape is a syntax error at the name's first byte
+(TS17021). In `<this this={1}/>` the tag is a `ThisKeyword` node and the
+attribute name is an `Identifier`. Both tokens keep the `kwThis` kind.
 
 `Initial.NameRole.accepts` distinguishes ordinary names, property names and
 generic type references. All three accept identifiers. They also accept 48,
@@ -289,6 +291,8 @@ generic type references. All three accept identifiers. They also accept 48,
 original kind and flags. Run `make ts-generate` to update `src/name_role.rs`.
 `NameRole.accepts_spec` proves agreement for every translated role and token
 kind. `make ts-words` compares the roles with compiler parses of each word.
+The Rust generator and the tree comparison tools read the same role flags from
+`tools/typescript/Tokens.lean`.
 
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.

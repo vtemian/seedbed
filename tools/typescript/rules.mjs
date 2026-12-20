@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { chainTree, expressionTree } from './chains.mjs'
 import { chainHeads, ruleInvocations, suffixes } from './invocations.mjs'
+import { checkNameToken } from './token_roles.mjs'
 import { identifierValue } from './tree.mjs'
 
 function nodeInRange(kind, nodes, tokens, label) {
@@ -16,9 +17,8 @@ function nodeInRange(kind, nodes, tokens, label) {
 
 function typeParameter(nodes, tokens, bytes, label) {
   assert.equal(tokens.length, 1, `${label} token count`)
-  const [{ goal, kind, start, end }] = tokens
-  assert.equal(goal, 'normal', label)
-  assert.ok(kind === 'identifier' || kind === 'kwNumber', label)
+  checkNameToken(tokens[0], 'Ordinary', label)
+  const [{ start, end }] = tokens
   const parent = nodeInRange('TypeParameter', nodes, tokens, label)
   const child = parent.fields.find(([name]) => name === 'name')?.[1]
   const spelling = bytes.subarray(start, end).toString('utf8')
@@ -85,17 +85,27 @@ const rules = new Map([
   ['arrow_function.generic', exact('ArrowFunction')],
   ['concise_body.expression', expression],
   ['conditional_expression.binary', conditional],
-  ['primary_expression.name', exact('Identifier')],
+  ['primary_expression.name', (nodes, tokens, _, label) => {
+    assert.equal(tokens.length, 1, label)
+    checkNameToken(tokens[0], 'Ordinary', label)
+    return nodeInRange('Identifier', nodes, tokens, label)
+  }],
   ['primary_expression.integer', exact('NumericLiteral')],
   ['primary_expression.regex', exact('RegularExpressionLiteral')],
   ['primary_expression.group', exact('ParenthesizedExpression')],
   ['primary_expression.jsx', exact('JsxSelfClosingElement')],
-  ['jsx_self_closing_element.tag', exact('JsxSelfClosingElement')],
-  ['jsx_attribute.expression', exact('JsxAttribute')],
+  ['jsx_self_closing_element.tag', (nodes, tokens, _, label) => {
+    checkNameToken(tokens[1], 'Property', label, 'jsxTag')
+    return nodeInRange('JsxSelfClosingElement', nodes, tokens, label)
+  }],
+  ['jsx_attribute.expression', (nodes, tokens, _, label) => {
+    checkNameToken(tokens[0], 'Property', label, 'jsxTag')
+    return nodeInRange('JsxAttribute', nodes, tokens, label)
+  }],
   ['type_parameter.plain', typeParameter],
   ['type_parameters.list', typeParameters],
   ['type.reference', (nodes, tokens, _, label) => {
-    assert.deepEqual([tokens[0].goal, tokens[0].kind], ['normal', 'identifier'], label)
+    checkNameToken(tokens[0], 'GenericType', label)
     return nodeInRange('TypeReference', nodes, tokens, label)
   }],
   ['type.number', (nodes, tokens, _, label) => {

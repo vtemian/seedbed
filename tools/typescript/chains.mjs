@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkNameToken } from './token_roles.mjs'
 
 const primary = new Set(['Identifier', 'NumericLiteral', 'RegularExpressionLiteral',
   'ParenthesizedExpression', 'JsxSelfClosingElement'])
@@ -54,7 +55,10 @@ export function chainTree(nodes, tokens, parts, label) {
       if (id === 'left_hand_side.property') {
         assert.equal(node.kind, 'PropertyAccessExpression', label)
         assert.equal(first.kind, 'dot', label)
-        assert.deepEqual(fields.name?.span, [tokens[j + 1].start, to], label)
+        const name = tokens[j + 1]
+        checkNameToken(name, 'Property', label)
+        assert.equal(name.end, to, label)
+        assert.deepEqual(fields.name?.span, [name.start, to], label)
       } else {
         assert.equal(id, 'left_hand_side.call', label)
         assert.equal(node.kind, 'CallExpression', label)

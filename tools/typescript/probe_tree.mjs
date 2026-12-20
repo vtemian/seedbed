@@ -5,6 +5,7 @@ import { parse } from './oracle.mjs'
 import { checkRule, ruleRows } from './rules.mjs'
 import { compareTrace } from './scanner.mjs'
 import { sourceView } from './source.mjs'
+import { acceptsName } from './token_roles.mjs'
 import { projectTree } from './tree.mjs'
 
 const shared = 'primary_expression.name'
@@ -133,6 +134,9 @@ function checkNames(file, result) {
   const i = result.trace.findIndex(([, row]) => row.startsWith('kwIf\t'))
   const [goal, row] = result.trace[i]
   assert.ok(row.endsWith('\t1\t1'))
+  const fixture = { path: file.fileName, mode: 'ts', bytes: Buffer.from(file.text) }
+  const trace = result.trace.with(i, [goal, row.replace('kwIf', 'integer')])
+  assert.throws(() => ruleRows(fixture, { ...result, trace }), /invalid Property name integer/)
   for (const flags of ['\t0\t1', '\t1\t0', '']) {
     const changed = result.trace.with(i, [goal, row.slice(0, -4) + flags])
     assert.throws(() => compareTrace(file, changed), assert.AssertionError)
@@ -222,6 +226,20 @@ function checkMarks(result) {
   const rows = ruleRows(fixture, result)
   const row = rows.find(r => r.id === 'type_parameter.plain')
   const list = rows.find(r => r.id === 'type_parameters.list')
+  assert.ok(acceptsName('kwNumber', 'Ordinary'))
+  assert.ok(acceptsName('kwIf', 'GenericType'))
+  assert.ok(acceptsName('kwFunction', 'Property'))
+  for (const [pos, kind, error] of [
+    [12, 'kwIf', /invalid Ordinary name kwIf/],
+    [19, 'kwNumber', /invalid GenericType name kwNumber/],
+    [25, 'kwDefault', /invalid Ordinary name kwDefault/],
+  ]) {
+    const i = result.trace.findIndex(([, text]) => text.startsWith(`identifier\t${pos}\t`))
+    assert.ok(i >= 0)
+    const [goal, text] = result.trace[i]
+    const trace = result.trace.with(i, [goal, text.replace('identifier', kind)])
+    assert.throws(() => ruleRows(fixture, { ...result, trace }), error)
+  }
   assert.deepEqual(list.tree, { span: [11, 15],
     items: { span: [12, 14], values: [row.tree], trailingComma: true } })
   const output = [JSON.stringify(list.tree), ...list.trace.map(pair => pair.join('\t'))].join('\x1f')
@@ -300,6 +318,12 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
     assert.deepEqual(result.trace.slice(1, 3), [
       ['jsxTag', 'kwThis\t1\t5\t0\t'], ['jsxTag', 'kwThis\t6\t10\t0\tspace@5:6'],
     ])
+    const fixture = { path: file.fileName, mode, bytes: Buffer.from(text) }
+    for (const index of [1, 2]) {
+      const [goal, token] = result.trace[index]
+      const trace = result.trace.with(index, [goal, token.replace('kwThis', 'privateIdentifier')])
+      assert.throws(() => ruleRows(fixture, { ...result, trace }), /invalid Property name/)
+    }
   }
   if (text === arrow && mode === 'tsx') checkMarks(result)
   visit(result.tree)

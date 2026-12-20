@@ -1,16 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { roles, rows } from './token_roles.mjs'
 
-const output = execFileSync('env', [
-  '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
-  'lake', 'env', 'lean', '--run', '../tools/typescript/Tokens.lean',
-], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8' })
-const rows = JSON.parse(output)
-assert.ok(Array.isArray(rows) && rows.length, 'Missing Lean token kinds')
 const tokens = rows.map(([token]) => token)
-assert.equal(new Set(tokens).size, tokens.length, 'Duplicate Lean token kind')
-for (const token of tokens) assert.match(token, /^[a-z][a-zA-Z0-9]*$/)
 
 function variant(token) {
   return token[0].toUpperCase() + token.slice(1)
@@ -42,11 +35,6 @@ for (const { file, source, result } of [kinds, names]) {
   if (result !== source) writeFileSync(file, result)
 }
 
-const roles = ['Ordinary', 'Property', 'GenericType']
-for (const [token, flags] of rows) {
-  assert.equal(flags.length, roles.length, token)
-  assert.ok(flags.every(value => typeof value === 'boolean'), token)
-}
 const source = ['use crate::token::TokenKind;', '']
 const predicates = ['ordinary', 'property', 'generic_type']
 for (const [index, predicate] of predicates.entries()) {
