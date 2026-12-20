@@ -37,6 +37,7 @@ pub enum TokenKind {
     PrivateIdentifier,
     NumericLiteral,
     BigIntLiteral,
+    StringLiteral,
     Regex,
     KwBreak,
     KwCase,

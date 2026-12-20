@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { parse, ts } from './oracle.mjs'
+import { scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 import { scanString } from './string.mjs'
 
@@ -37,7 +38,16 @@ for (const name of ['literal.ts', 'literal.tsx']) {
       assert.equal(node.kind, ts.SyntaxKind.StringLiteral, raw)
       assert.equal(node.text, value, raw)
       assert.equal(node.hasExtendedUnicodeEscape, Boolean(flags & ExtendedUnicodeEscape), raw)
-      assert.deepEqual(sourceView(file).span(node), [start, stop], raw)
+      const view = sourceView(file)
+      assert.deepEqual(view.span(node), [start, stop], raw)
+      const scan = scannerOracle(file, view)
+      const row = ['stringLiteral', start, stop, 0, `blockComment@0:${start}:0`]
+      const fixed = Number(Boolean(flags & UnicodeEscape))
+      const braced = Number(Boolean(flags & ExtendedUnicodeEscape))
+      if (fixed || braced) row.push(fixed, braced)
+      for (const goal of ['normal', 'regex', 'typeDelimiter', 'jsxTag']) {
+        assert.equal(scan(0, goal), row.join('\t'), `${name} ${goal} ${raw}`)
+      }
     }
   }
 }

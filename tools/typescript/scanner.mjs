@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { numericDiagnostics } from './number.mjs'
 import { ts } from './oracle.mjs'
 import { sourceView } from './source.mjs'
+import { stringDiagnostics } from './string.mjs'
 
 const k = ts.SyntaxKind
 const tokens = {
   [k.Identifier]: 'identifier', [k.PrivateIdentifier]: 'privateIdentifier',
   [k.NumericLiteral]: 'numericLiteral', [k.BigIntLiteral]: 'bigIntLiteral',
-  [k.RegularExpressionLiteral]: 'regex',
+  [k.StringLiteral]: 'stringLiteral', [k.RegularExpressionLiteral]: 'regex',
   [k.OpenParenToken]: 'leftParen', [k.CloseParenToken]: 'rightParen',
   [k.OpenBraceToken]: 'leftBrace', [k.CloseBraceToken]: 'rightBrace',
   [k.LessThanToken]: 'less', [k.LessThanSlashToken]: 'lessSlash', [k.GreaterThanToken]: 'greater',
@@ -26,6 +27,7 @@ const trivia = {
 }
 export const scannerDiagnostics = {
   ...numericDiagnostics,
+  ...stringDiagnostics,
   1010: 'unterminatedComment', 1127: 'unexpectedByte', 1161: 'unterminatedRegex',
   1185: 'conflictMarker', 18026: 'misplacedHashbang',
 }

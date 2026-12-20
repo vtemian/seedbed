@@ -34,6 +34,7 @@ fn name(kind: TokenKind) -> &'static str {
         TokenKind::PrivateIdentifier => "privateIdentifier",
         TokenKind::NumericLiteral => "numericLiteral",
         TokenKind::BigIntLiteral => "bigIntLiteral",
+        TokenKind::StringLiteral => "stringLiteral",
         TokenKind::Regex => "regex",
         TokenKind::KwBreak => "kwBreak",
         TokenKind::KwCase => "kwCase",

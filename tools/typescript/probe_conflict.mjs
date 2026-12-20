@@ -55,13 +55,14 @@ for (const name of ['conflict.ts', 'conflict.tsx']) {
   }
   for (const [tail, goal] of [
     ['>>>>>>> b\n/*', 'normal'], ['/unfinished', 'regex'], ['09', 'typeDelimiter'],
-    ['a-b', 'jsxTag'], ['"oops', 'normal'],
+    ['a-b', 'jsxTag'], ['"oops', 'normal'], ['`oops', 'normal'],
   ]) {
     const file = parse(name, '/*🍐*/\u2028<<<<<<< a\n' + tail)
     const oracle = scannerOracle(file, sourceView(file))
     assert.equal(oracle(8, goal), 'error\tconflictMarker\t11')
-    if (tail === '"oops') {
-      assert.throws(() => oracle(21, goal), /Unexpected scanner diagnostic TS1002/)
+    if (tail === '"oops') assert.equal(oracle(21, goal), 'error\tunterminatedString\t26')
+    if (tail === '`oops') {
+      assert.throws(() => oracle(21, goal), /Unexpected scanner diagnostic TS1160/)
       assert.throws(() => oracle(8, 'invalid'), /Unknown lexical goal/)
     }
   }

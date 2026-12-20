@@ -3777,6 +3777,7 @@ def name_role.generic_type (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.PrivateIdentifier => ok false
   | token.TokenKind.NumericLiteral => ok false
   | token.TokenKind.BigIntLiteral => ok false
+  | token.TokenKind.StringLiteral => ok false
   | token.TokenKind.Regex => ok false
   | token.TokenKind.KwBreak => ok true
   | token.TokenKind.KwCase => ok true
@@ -3887,6 +3888,7 @@ def name_role.property (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.PrivateIdentifier => ok false
   | token.TokenKind.NumericLiteral => ok false
   | token.TokenKind.BigIntLiteral => ok false
+  | token.TokenKind.StringLiteral => ok false
   | token.TokenKind.Regex => ok false
   | token.TokenKind.KwBreak => ok true
   | token.TokenKind.KwCase => ok true
@@ -3997,6 +3999,7 @@ def name_role.ordinary (kind : token.TokenKind) : Result Bool := do
   | token.TokenKind.PrivateIdentifier => ok false
   | token.TokenKind.NumericLiteral => ok false
   | token.TokenKind.BigIntLiteral => ok false
+  | token.TokenKind.StringLiteral => ok false
   | token.TokenKind.Regex => ok false
   | token.TokenKind.KwBreak => ok false
   | token.TokenKind.KwCase => ok false
@@ -4202,7 +4205,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]: loop 0:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 161:8-173:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 162:8-174:5
     Visibility: public -/
 @[rust_loop]
 def token.Token.preceding_line_break_loop
@@ -4228,7 +4231,7 @@ def token.Token.preceding_line_break_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 159:4-173:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 160:4-174:5
     Visibility: public -/
 @[reducible]
 def token.Token.preceding_line_break (self : token.Token) : Result Bool := do
@@ -7576,14 +7579,14 @@ def token.TokenKind.Insts.CoreCmpEq : core.cmp.Eq token.TokenKind := {
 }
 
 /-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}::clone]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 143:9-143:14
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 144:9-144:14
     Visibility: public -/
 def token.TokenFlags.Insts.CoreCloneClone.clone
   (self : token.TokenFlags) : Result token.TokenFlags := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 143:9-143:14 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 144:9-144:14 -/
 @[reducible]
 def token.TokenFlags.Insts.CoreCloneClone : core.clone.Clone token.TokenFlags
   := {
@@ -7591,7 +7594,7 @@ def token.TokenFlags.Insts.CoreCloneClone : core.clone.Clone token.TokenFlags
 }
 
 /-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::TokenFlags}]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 143:16-143:20 -/
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 144:16-144:20 -/
 @[reducible]
 def token.TokenFlags.Insts.CoreMarkerCopy : core.marker.Copy token.TokenFlags
   := {
