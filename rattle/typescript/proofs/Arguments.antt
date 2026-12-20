@@ -9,42 +9,65 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use take-length
 from RattleGenerated.Prelude use inl, inr
 
-pub parser-types-parse_type_arguments-returns-in_err-expect-clause-derivation :
-    needs.parser-types-parse_type_arguments-returns-in_err-expect-clause-derivation-goal
-parser-types-parse_type_arguments-returns-in_err-expect-clause-derivation known =
-    rule.left-error {q = known.if-at.p} known.prove (grind)
+pub parser-types-parse_type_arguments-returns-in_err-expect-clause-run :
+    needs.parser-types-parse_type_arguments-returns-in_err-expect-clause-run-goal
+parser-types-parse_type_arguments-returns-in_err-expect-clause-run known =
+    links.checked-arguments (rule.left-error {q = known.if-at.p} known.prove (grind)) tt
 
 pub parser-types-parse_type_arguments-loop-p-init :
     needs.parser-types-parse_type_arguments-loop-p-init-goal
 parser-types-parse_type_arguments-loop-p-init known =
-    (grind, grind with_elements, rule.angle {q = known.if-at.p} known.prove (grind))
+    (grind, grind with_elements, (rule.angle {q = known.if-at.p} known.prove (grind), tt))
 
-pub parser-types-parse_type_arguments-returns-in_err-parse_type-clause-derivation :
-    needs.parser-types-parse_type_arguments-returns-in_err-parse_type-clause-derivation-goal
-parser-types-parse_type_arguments-returns-in_err-parse_type-clause-derivation known =
-    rule.type-error known.loop-p.invariant.2 (grind) (grind with_elements)
+pub parser-types-parse_type_arguments-returns-in_err-parse_type-clause-run :
+    needs.parser-types-parse_type_arguments-returns-in_err-parse_type-clause-run-goal
+parser-types-parse_type_arguments-returns-in_err-parse_type-clause-run known =
+    links.checked-arguments (rule.type-error known.loop-p.invariant.2.0 (grind) (grind with_elements))
+        (known.loop-p.invariant.2.1, grind)
 
-pub parser-types-parse_type_arguments-returns-in_err-progress-clause-derivation :
-    needs.parser-types-parse_type_arguments-returns-in_err-progress-clause-derivation-goal
-parser-types-parse_type_arguments-returns-in_err-progress-clause-derivation known =
-    rule.stalled {x = known.borrow-parse_type.new} known.loop-p.invariant.2
-        (grind) (grind with_elements) (grind) (grind) (grind)
+pub parser-types-parse_type_arguments-returns-in_err-progress-clause-run :
+    needs.parser-types-parse_type_arguments-returns-in_err-progress-clause-run-goal
+parser-types-parse_type_arguments-returns-in_err-progress-clause-run known =
+    links.checked-arguments (rule.stalled {x = known.borrow-parse_type.new} known.loop-p.invariant.2.0
+        (grind) (grind with_elements) (grind) (grind) (grind)) (known.loop-p.invariant.2.1, grind)
 
 pub parser-types-parse_type_arguments-loop-p-preserved :
     needs.parser-types-parse_type_arguments-loop-p-preserved-goal
 parser-types-parse_type_arguments-loop-p-preserved known =
     (grind, grind with_elements,
-      rule.item {x = known.borrow-parse_type.new} known.loop-p.invariant.2
-          (grind) (grind with_elements) (grind) (grind))
+      (rule.item {x = known.borrow-parse_type.new} known.loop-p.invariant.2.0
+          (grind) (grind with_elements) (grind) (grind), (known.loop-p.invariant.2.1, grind)))
+
+pub parser-types-parse_type_arguments-returns-clause-run :
+    needs.parser-types-parse_type_arguments-returns-clause-run-goal
+parser-types-parse_type_arguments-returns-clause-run known =
+    elim known.after-loop-p.branch [
+      | inl done ↦ links.checked-arguments (rule.final {x = known.after-loop-p.p} known.loop-p.invariant.2.0
+            (grind) (grind with_elements) (grind) known.expect-2.ensures.transition)
+            (known.loop-p.invariant.2.1, grind)
+      | inr empty ↦ links.checked-arguments (rule.stop known.loop-p.invariant.2.0 (grind) (grind))
+            known.loop-p.invariant.2.1
+    ]
+
+pub parser-types-parse_type_arguments-returns-in_err-expect-clause-derivation :
+    needs.parser-types-parse_type_arguments-returns-in_err-expect-clause-derivation-goal
+parser-types-parse_type_arguments-returns-in_err-expect-clause-derivation known =
+    links.project (parser-types-parse_type_arguments-returns-in_err-expect-clause-run known)
+
+pub parser-types-parse_type_arguments-returns-in_err-parse_type-clause-derivation :
+    needs.parser-types-parse_type_arguments-returns-in_err-parse_type-clause-derivation-goal
+parser-types-parse_type_arguments-returns-in_err-parse_type-clause-derivation known =
+    links.project (parser-types-parse_type_arguments-returns-in_err-parse_type-clause-run known)
+
+pub parser-types-parse_type_arguments-returns-in_err-progress-clause-derivation :
+    needs.parser-types-parse_type_arguments-returns-in_err-progress-clause-derivation-goal
+parser-types-parse_type_arguments-returns-in_err-progress-clause-derivation known =
+    links.project (parser-types-parse_type_arguments-returns-in_err-progress-clause-run known)
 
 pub parser-types-parse_type_arguments-returns-clause-derivation :
     needs.parser-types-parse_type_arguments-returns-clause-derivation-goal
 parser-types-parse_type_arguments-returns-clause-derivation known =
-    elim known.after-loop-p.branch [
-      | inl done ↦ rule.final {x = known.after-loop-p.p} known.loop-p.invariant.2
-            (grind) (grind with_elements) (grind) known.expect-2.ensures.transition
-      | inr empty ↦ rule.stop known.loop-p.invariant.2 (grind) (grind)
-    ]
+    links.project (parser-types-parse_type_arguments-returns-clause-run known)
 
 pub parser-types-parse_type-returns-clause-derivation :
     needs.parser-types-parse_type-returns-clause-derivation-goal

@@ -22,6 +22,7 @@ from native.List use get_or
 from RattleGenerated.Prelude use ℕ, length, ⊤, Bool, ◌||◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
+    type-arguments : Parser → Parser → Step → Goal
     typed : Bool → Parser → Parser → Step → Goal
     jsx-element : Parser → Parser → Step → Goal
     template : Bool → Parser → Parser → Step → Goal
@@ -148,6 +149,7 @@ abbrev pub BaseSyntax : TypeClause
 BaseSyntax a b r = Atomic a b r × (a.token.kind ≡ 54 → Bang Atomic (mark a) a b r)
 
 abbrev pub Local : Goal → Type 0
+Local (type-arguments a b r) = ty.Arguments a b r
 Local (typed mode a b r) = joins.Derive BaseSyntax (joins.entry mode) a b r
 Local (jsx-element a b r) = jsx.Element a b r
 Local (template tagged a b r) = Template Substituted 240 tagged 229 (mark a) a b r
@@ -656,6 +658,17 @@ ChainCalls (atoms.rejected pre suffix) = both (ChainCalls pre) (SuffixCalls suff
 ChainCalls (atoms.stalled pre suffix _ _) = both (ChainCalls pre) (SuffixCalls suffix)
 ChainCalls (atoms.done pre _ tail _) = both (ChainCalls pre) (TailCalls tail)
 
+abbrev pub TypeItemCalls : {a b : Parser} → ty.Prefix a b → Calls
+TypeItemCalls (ty.angle _ _) = empty
+TypeItemCalls (ty.item {p} {x} pre _ _ _ _) = both (TypeItemCalls pre) (one (typed true p x (Ok tt)))
+
+abbrev pub TypeArgumentCalls : {a b : Parser} {r : Step} → ty.Arguments a b r → Calls
+TypeArgumentCalls (ty.left-error _ _) = empty
+TypeArgumentCalls (ty.type-error {p} {b} {e} pre _ _) = both (TypeItemCalls pre) (one (typed true p b (Err e)))
+TypeArgumentCalls (ty.stalled {p} {x} pre _ _ _ _ _) = both (TypeItemCalls pre) (one (typed true p x (Ok tt)))
+TypeArgumentCalls (ty.stop pre _ _) = TypeItemCalls pre
+TypeArgumentCalls (ty.final {p} {x} pre _ _ _ _) = both (TypeItemCalls pre) (one (typed true p x (Ok tt)))
+
 abbrev pub UnaryHeadCalls : {a b : Parser} {k : ℕ} → unary.Head a k b → Calls
 UnaryHeadCalls (unary.operator _ _ _) = empty
 UnaryHeadCalls (unary.assertion {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
@@ -915,6 +928,7 @@ DispatchCalls (decl-list {p} {x} _ _ _ _ _) = one (variables false p x (Ok tt))
 DispatchCalls (missing-declaration _ _ _) = empty
 
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
+Needs (type-arguments _ _ _) d g = Need (TypeArgumentCalls d) g
 Needs (typed _ _ _ _) d g = ⊥
 Needs (jsx-element _ _ _) d g = Need (JsxElementCalls d) g
 Needs (template _ _ _ _) d g = Need (TemplateCalls d) g
@@ -1237,6 +1251,13 @@ Failure min a b e = binary.Failure min a b e × Run (rejected-infix min a b e)
 pub failure : {min : ℕ} {a b : Parser} {e : Diagnostic} → (d : binary.Failure min a b e) →
     Satisfied (FailureCalls d) → Failure min a b e
 failure d calls = (d, node d (supply (FailureCalls d) calls))
+
+abbrev pub TypeItems : Parser → Parser → Type 0
+TypeItems a b = (d : ty.Prefix a b) × Satisfied (TypeItemCalls d)
+
+pub checked-arguments : {a b : Parser} {r : Step} → (d : ty.Arguments a b r) →
+    Satisfied (TypeArgumentCalls d) → Run (type-arguments a b r)
+checked-arguments d calls = node d (supply (TypeArgumentCalls d) calls)
 
 abbrev pub UnaryHead : Parser → ℕ → Parser → Type 0
 UnaryHead a k b = (d : unary.Head a k b) × Satisfied (UnaryHeadCalls d)

@@ -85,7 +85,7 @@ constraint_value	composition	derivation=Signatures.ConstraintValue	Recursive run
 expression_constraint	composition	derivation=Signatures.ExpressionConstraint	Type body and absence of forward references in the expression
 type_parameter_tail	composition	derivation=Signatures.GenericTail	Lookahead determinism and child type semantics
 parse_type_parameters	composition	derivation=Signatures.GenericList	Child type and constraint expression semantics
-parse_type_arguments	composition	derivation=Types.Arguments	Child type parses, including the reasons for their failure
+parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	Nested types within each argument, lookahead and closing-angle consistency
 function_type	composition	derivation=Prediction.Function	Binding pattern internals and reasons for rejection
 alias_type	composition	derivation=Types.AliasType	Ordinary type body and enclosing declaration
 parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	Child derivations in base types and signatures and expression runs inside the projected grammar
