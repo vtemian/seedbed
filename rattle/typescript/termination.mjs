@@ -78,6 +78,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (fn === 'parse_block') invariant += ' × links.Run (links.prefix now.args.p.old now.p.old)'
       if (fn === 'module') invariant += ' × links.ModulePrefix now.args.kind now.args.p.old now.body now.p.old'
       if (fn === 'enumeration') invariant += ' × links.EnumPrefix now.args.p.old now.p.old'
+      if (fn === 'parse_members') invariant += ' × links.MemberPrefix now.args.p.old now.p.old'
       if (fn === 'parse_class') invariant += ' × links.ClassPrefix now.args.exported now.args.p.old now.p.old'
       if (fn === 'heritage') {
         const phase = i === 0 ? 'atoms.clauses' : '(atoms.bases now.mark now.separated)'

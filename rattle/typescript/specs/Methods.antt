@@ -243,3 +243,23 @@ pub data TypeMember (a : Parser) : Parser → Step → Type 0 where
         Annotation false y z (Ok tt) → Initializer z b (Err e) → TypeMember a b (Err e)
     property-signature : {q x y z t b : Parser} {r : Step} → PropertyKey a q x y →
         Annotation false y z (Ok tt) → Initializer z t (Ok tt) → MemberEnd (mark a) 172 t b r → TypeMember a b r
+
+abbrev pub EndMembers : Parser → Type 0
+EndMembers p = (p.token.kind ≡ 20) ⊎ (p.token.kind ≡ 1)
+
+pub data MemberPrefix (a : Parser) : Parser → Type 0 where
+    no-members : MemberPrefix a a
+    next-member : {p b : Parser} → MemberPrefix a p → ¬ (EndMembers p) →
+        TypeMember p b (Ok tt) → p.token.start < b.token.start → MemberPrefix a b
+
+pub data Members (a : Parser) : Parser → Step → Type 0 where
+    rejected-member : {p b : Parser} {e : Diagnostic} → MemberPrefix a p → ¬ (EndMembers p) →
+        TypeMember p b (Err e) → Members a b (Err e)
+    stalled-member : {p b : Parser} {e : Diagnostic} → MemberPrefix a p → ¬ (EndMembers p) →
+        TypeMember p b (Ok tt) → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Members a b (Err e)
+    close-members : {p b : Parser} {r : Step} → MemberPrefix a p → EndMembers p →
+        Expect 20 p b r → Members a b r
+
+pub data TypeBody (a : Parser) : Parser → Step → Type 0 where
+    missing-open : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → TypeBody a b (Err e)
+    opened : {p b : Parser} {r : Step} → Expect 19 a p (Ok tt) → Members p b r → TypeBody a b r

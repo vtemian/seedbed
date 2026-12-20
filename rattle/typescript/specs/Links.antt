@@ -382,6 +382,19 @@ TypeMemberCalls (methods.bad-initializer {q} {x} {z} {b} {e} _ _ _) =
 TypeMemberCalls (methods.property-signature {q} {x} {z} {t} _ _ _ _) =
     both (one (property-name q x (Ok tt))) (one (initialize z t (Ok tt)))
 
+abbrev pub MemberPrefixCalls : {a b : Parser} → methods.MemberPrefix a b → Calls
+MemberPrefixCalls methods.no-members = empty
+MemberPrefixCalls (methods.next-member pre _ member _) = both (MemberPrefixCalls pre) (TypeMemberCalls member)
+
+abbrev pub MembersCalls : {a b : Parser} {r : Step} → methods.Members a b r → Calls
+MembersCalls (methods.rejected-member pre _ member) = both (MemberPrefixCalls pre) (TypeMemberCalls member)
+MembersCalls (methods.stalled-member pre _ member _ _) = both (MemberPrefixCalls pre) (TypeMemberCalls member)
+MembersCalls (methods.close-members pre _ _) = MemberPrefixCalls pre
+
+abbrev pub TypeBodyCalls : {a b : Parser} {r : Step} → methods.TypeBody a b r → Calls
+TypeBodyCalls (methods.missing-open _) = empty
+TypeBodyCalls (methods.opened _ members) = MembersCalls members
+
 abbrev pub EnumItemCalls : Parser → Parser → Parser → Step → Calls
 EnumItemCalls p q x r = both (one (property-name p q (Ok tt))) (one (initialize q x r))
 
@@ -743,3 +756,15 @@ TypeMember a b r = (d : methods.TypeMember a b r) × Satisfied (TypeMemberCalls 
 pub at-member : {m n : Mark} {k : ℕ} {a b : Parser} {r : Step} →
     m ≡ n → Signature m k a b r → Signature n k a b r
 at-member h d = rw (← h) d
+
+pub member-result : {a b : Parser} {r s : Step} → TypeMember a b r → r ≡ s → TypeMember a b s
+member-result d h = rw (← h) d
+
+abbrev pub MemberPrefix : Parser → Parser → Type 0
+MemberPrefix a b = (d : methods.MemberPrefix a b) × Satisfied (MemberPrefixCalls d)
+
+abbrev pub Members : Parser → Parser → Step → Type 0
+Members a b r = (d : methods.Members a b r) × Satisfied (MembersCalls d)
+
+abbrev pub TypeBody : Parser → Parser → Step → Type 0
+TypeBody a b r = (d : methods.TypeBody a b r) × Satisfied (TypeBodyCalls d)

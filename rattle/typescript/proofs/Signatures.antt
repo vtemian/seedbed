@@ -630,3 +630,46 @@ parser-types-parse_member-returns-clause-derivation known =
         {t = known.borrow-initializer.new}
         (((known.borrow-signature_modifiers.new, known.prove, grind, grind), grind, grind), grind)
         (grind) (grind) (grind), grind)
+
+pub parser-types-parse_members-loop-p-init :
+    needs.parser-types-parse_members-loop-p-init-goal
+parser-types-parse_members-loop-p-init known =
+    (grind, grind with_elements, (method.no-members, tt))
+
+pub parser-types-parse_members-loop-p-preserved :
+    needs.parser-types-parse_members-loop-p-preserved-goal
+parser-types-parse_members-loop-p-preserved known =
+    let member = links.member-result known.parse_member.ensures.derivation known.in_ok-parse_member.is in
+    (grind, grind with_elements,
+        (method.next-member known.loop-p.invariant.2.0 (grind) member.0 (grind),
+            (known.loop-p.invariant.2.1, member.1)))
+
+pub parser-types-parse_members-returns-in_err-parse_member-clause-derivation :
+    needs.parser-types-parse_members-returns-in_err-parse_member-clause-derivation-goal
+parser-types-parse_members-returns-in_err-parse_member-clause-derivation known =
+    let member = links.member-result known.parse_member.ensures.derivation known.in_err-parse_member.is in
+    rw known.end-p (method.rejected-member known.loop-p.invariant.2.0 (grind) member.0,
+        (known.loop-p.invariant.2.1, member.1))
+
+pub parser-types-parse_members-returns-in_err-progress-clause-derivation :
+    needs.parser-types-parse_members-returns-in_err-progress-clause-derivation-goal
+parser-types-parse_members-returns-in_err-progress-clause-derivation known =
+    let member = links.member-result known.parse_member.ensures.derivation known.in_ok-parse_member.is in
+    rw known.end-p (method.stalled-member known.loop-p.invariant.2.0 (grind) member.0 (grind) (grind),
+        (known.loop-p.invariant.2.1, member.1))
+
+pub parser-types-parse_members-returns-clause-derivation :
+    needs.parser-types-parse_members-returns-clause-derivation-goal
+parser-types-parse_members-returns-clause-derivation known =
+    (method.close-members known.loop-p.invariant.2.0 (grind) (grind), known.loop-p.invariant.2.1)
+
+pub parser-types-parse_type_body-returns-in_err-expect-clause-derivation :
+    needs.parser-types-parse_type_body-returns-in_err-expect-clause-derivation-goal
+parser-types-parse_type_body-returns-in_err-expect-clause-derivation known =
+    (method.missing-open (grind), tt)
+
+pub parser-types-parse_type_body-returns-clause-derivation :
+    needs.parser-types-parse_type_body-returns-clause-derivation-goal
+parser-types-parse_type_body-returns-clause-derivation known =
+    (method.opened {p = known.borrow-expect.new} (grind) known.parse_members.ensures.derivation.0,
+        known.parse_members.ensures.derivation.1)

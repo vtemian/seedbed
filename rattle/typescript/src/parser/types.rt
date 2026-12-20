@@ -847,6 +847,7 @@ fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 pub(super) fn parse_type_body(p: &mut Parser) -> Step
+    ensures derivation { links.TypeBody p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -856,6 +857,7 @@ pub(super) fn parse_type_body(p: &mut Parser) -> Step
 
 #[total]
 fn parse_members(p: &mut Parser) -> Step
+    ensures derivation { links.Members p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

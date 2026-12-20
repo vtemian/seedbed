@@ -440,7 +440,7 @@ parser-types-parse_members-size p = (256 - p.old.depth) * 14 + 7
 
 abbrev pub parser-types-parse_members {𝓁} : given.parser-types-parse_members-given {𝓁, _}
 parser-types-parse_members = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.MemberPrefix now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
