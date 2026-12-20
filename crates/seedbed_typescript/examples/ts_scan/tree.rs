@@ -6,8 +6,8 @@ use seedbed_typescript::{
     Trace, parse_annotation, parse_arrow_function, parse_assignment_expression, parse_concise_body,
     parse_conditional_expression, parse_expression, parse_jsx_attribute,
     parse_jsx_self_closing_element, parse_left_hand_side, parse_multiplicative,
-    parse_parameter_list, parse_primary_expression, parse_shift, parse_type, parse_type_arguments,
-    parse_type_parameter, parse_type_parameters,
+    parse_parameter_list, parse_primary_expression, parse_shift, parse_statement, parse_type,
+    parse_type_arguments, parse_type_parameter, parse_type_parameters, parse_variable_statement,
 };
 
 fn spelling(src: &[u8], span: Span) -> io::Result<String> {
@@ -387,6 +387,8 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Re
         }
         _ => {
             let parse: fn(&[u8], &mut Parser, usize, usize) -> _ = match rule {
+                "statement" => parse_statement,
+                "variable_statement" => parse_variable_statement,
                 "expression" => parse_expression,
                 "assignment_expression" => parse_assignment_expression,
                 "arrow_function" => parse_arrow_function,

@@ -26,8 +26,12 @@ primary_expression.name	seedbed_typescript.parser.postfix.parse_primary_expressi
 primary_expression.regex	seedbed_typescript.parser.postfix.parse_primary_expression
 shift.operand	seedbed_typescript.parser.binary.parse_shift
 shift.right	seedbed_typescript.parser.binary.parse_shift
+statement.expression	seedbed_typescript.parser.statement.parse_statement
+statement.if	seedbed_typescript.parser.statement.parse_statement
+statement.variable	seedbed_typescript.parser.statement.parse_statement
 type.number	seedbed_typescript.parser.types.parse_type
 type.reference	seedbed_typescript.parser.types.parse_type
 type_arguments.list	seedbed_typescript.parser.types.parse_type_arguments
 type_parameter.plain	seedbed_typescript.parser.types.parse_type_parameter
 type_parameters.list	seedbed_typescript.parser.types.parse_type_parameters
+variable_statement.const	seedbed_typescript.parser.variable.parse_variable_statement

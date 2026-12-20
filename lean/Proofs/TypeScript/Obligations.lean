@@ -41,7 +41,11 @@ def implementations : List Implementation :=
    ⟨.jsx_attribute, [⟨"expression", by decide⟩],
     `seedbed_typescript.parser.jsx.parse_jsx_attribute⟩,
    ⟨.jsx_self_closing_element, [⟨"tag", by decide⟩],
-    `seedbed_typescript.parser.jsx.parse_jsx_self_closing_element⟩]
+    `seedbed_typescript.parser.jsx.parse_jsx_self_closing_element⟩,
+   ⟨.variable_statement, [⟨"const", by decide⟩],
+    `seedbed_typescript.parser.variable.parse_variable_statement⟩,
+   ⟨.statement, [⟨"expression", by decide⟩, ⟨"if", by decide⟩, ⟨"variable", by decide⟩],
+    `seedbed_typescript.parser.statement.parse_statement⟩]
 
 theorem implementations_valid :
     (implementations.all fun i => !i.choices.isEmpty) = true ∧

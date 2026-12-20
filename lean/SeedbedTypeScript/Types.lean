@@ -232,7 +232,7 @@ structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
 
 /-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 94:0-98:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 96:0-100:1
     Visibility: public -/
 structure parser.Parser where
   mode : token.Mode
@@ -240,14 +240,14 @@ structure parser.Parser where
   arena : tree.Arena
 
 /-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 59:0-62:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 61:0-64:1
     Visibility: public -/
 structure parser.Parsed where
   id : tree.NodeId
   span : text.Span
 
 /-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 19:0-22:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 21:0-24:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
@@ -261,7 +261,7 @@ inductive parser.binary.Level where
 | Multiplicative : parser.binary.Level
 
 /-- [seedbed_typescript::parser::Delimited]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 64:0-67:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 66:0-69:1
     Visibility: public -/
 structure parser.Delimited where
   span : text.Span

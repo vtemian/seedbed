@@ -21,10 +21,12 @@ pub use crate::parser::expression::{
 pub use crate::parser::head::{ArrowHead, CallHead, arrow_head, call_head};
 pub use crate::parser::jsx::{parse_jsx_attribute, parse_jsx_self_closing_element};
 pub use crate::parser::postfix::{parse_left_hand_side, parse_primary_expression};
+pub use crate::parser::statement::parse_statement;
 pub use crate::parser::types::{
     parse_annotation, parse_parameter_list, parse_type, parse_type_arguments, parse_type_parameter,
     parse_type_parameters,
 };
+pub use crate::parser::variable::parse_variable_statement;
 pub use crate::parser::{Delimited, Parsed, Parser, Terminal, look_same_line, terminal};
 pub use crate::scanner::trivia::{scan_leading, scan_trivia};
 pub use crate::scanner::{scan, scan_line_terminator_sequence};

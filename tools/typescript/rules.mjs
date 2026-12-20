@@ -65,6 +65,10 @@ function conditional(nodes, tokens, _, label) {
 }
 
 const rules = new Map([
+  ['statement.variable', exact('VariableStatement')],
+  ['statement.if', exact('IfStatement')],
+  ['statement.expression', exact('ExpressionStatement')],
+  ['variable_statement.const', exact('VariableStatement')],
   ['expression.assignment', expression],
   ['assignment_expression.arrow', exact('ArrowFunction')],
   ['assignment_expression.conditional', conditional],

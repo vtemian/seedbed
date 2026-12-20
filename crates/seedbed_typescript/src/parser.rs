@@ -4,7 +4,9 @@ pub(crate) mod expression;
 pub(crate) mod head;
 pub(crate) mod jsx;
 pub(crate) mod postfix;
+pub(crate) mod statement;
 pub(crate) mod types;
+pub(crate) mod variable;
 
 use alloc::vec::Vec;
 

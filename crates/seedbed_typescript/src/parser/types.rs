@@ -153,7 +153,7 @@ pub fn parse_annotation(
     state.finish(saved, result)
 }
 
-fn optional_annotation(
+pub(super) fn optional_annotation(
     src: &[u8],
     state: &mut Parser,
     pos: usize,

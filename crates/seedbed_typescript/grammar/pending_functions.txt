@@ -1,8 +1,4 @@
 concise_body.block
 file.elements
-statement.expression
-statement.if
-statement.variable
 type_assertion.angle
 type_parameter.constrained
-variable_statement.const
