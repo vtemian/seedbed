@@ -1192,6 +1192,17 @@ function generatedFixtures(test, recovery = false) {
         example('require-source-' + i + '-' + j, head + body + ');', Number(j >= valid.length))
       }
     }
+    for (const [i, head] of ['import "m"', 'import x from f(), y', 'export * from "m"', 'export {x} from y'].entries()) {
+      for (const [j, key] of ['with', 'assert'].entries()) {
+        for (const [k, suffix] of [' {}', ' {x: f(1)}', ' {type: "json", "k": [1],}', ' {k: <A>v}', ' {k:}', ' {x}', ' {', ' {x: f(1),'].entries()) {
+          example('module-options-' + [i, j, k].join('-'), head + ' /*c*/ ' + key + suffix + ';', Number(k >= 4))
+        }
+        for (const [k, gap] of ['\n', '\r\n', '/*\n*/', '\u2028', '\u2029'].entries()) {
+          const body = key === 'assert' ? '(1);' : '(x) {}'
+          example('module-break-' + [i, j, k].join('-'), head + gap + key + body, 0)
+        }
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

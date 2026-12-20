@@ -294,3 +294,12 @@ abbrev pub ModuleSpecifier : Parser → Parser → Step → Type 0
 ModuleSpecifier a b r =
     (a.token.kind ≡ 11 → Emit 11 a b × r ≡ Ok tt) ×
     (¬ (a.token.kind ≡ 11) → Sequence true a b r)
+
+abbrev pub WithAttributes : Parser → Type 0
+WithAttributes p = p.line ≡ false × ((p.token.kind ≡ 118) ⊎ (p.token.kind ≡ 132))
+
+pub data ModuleSource (a : Parser) : Parser → Step → Type 0 where
+    source-error : {b : Parser} {e : Diagnostic} → ModuleSpecifier a b (Err e) → ModuleSource a b (Err e)
+    standalone : {b : Parser} → ModuleSpecifier a b (Ok tt) → ¬ (WithAttributes b) → ModuleSource a b (Ok tt)
+    attributed : {p x b : Parser} {m : Mark} {r : Step} → ModuleSpecifier a p (Ok tt) → WithAttributes p →
+        m ≡ mark p → Skip p x → AttributeList m x b r → ModuleSource a b r

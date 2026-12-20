@@ -414,3 +414,20 @@ pub parser-statement-parse_specifiers-returns-clause-derivation :
     needs.parser-statement-parse_specifiers-returns-clause-derivation-goal
 parser-statement-parse_specifiers-returns-clause-derivation known =
     m.right-brace {q = known.borrow-expect-2.new} known.prove (grind) (grind)
+
+pub parser-statement-parse_module_source-returns-in_err-parse_module_specifier-clause-derivation :
+    needs.parser-statement-parse_module_source-returns-in_err-parse_module_specifier-clause-derivation-goal
+parser-statement-parse_module_source-returns-in_err-parse_module_specifier-clause-derivation known =
+    (m.source-error (grind), grind)
+
+pub parser-statement-parse_module_source-returns-then-not-matches-clause-derivation :
+    needs.parser-statement-parse_module_source-returns-then-not-matches-clause-derivation-goal
+parser-statement-parse_module_source-returns-then-not-matches-clause-derivation known =
+    (m.standalone (grind) (grind), grind)
+
+pub parser-statement-parse_module_source-returns-clause-derivation :
+    needs.parser-statement-parse_module_source-returns-clause-derivation-goal
+parser-statement-parse_module_source-returns-clause-derivation known =
+    let attrs = known.parse_attribute_list.ensures.derivation in
+    (m.attributed {p = known.borrow-parse_module_specifier.new} (grind) (grind)
+        known.mark-list.ensures.transition (grind) attrs.0, (grind, attrs.1))

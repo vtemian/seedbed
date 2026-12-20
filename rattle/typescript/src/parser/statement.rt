@@ -741,6 +741,7 @@ fn parse_module_specifier(p: &mut Parser) -> Step
 
 #[total]
 fn parse_module_source(p: &mut Parser) -> Step
+    ensures derivation { links.ModuleSource p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

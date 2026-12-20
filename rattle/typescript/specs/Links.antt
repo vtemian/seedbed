@@ -127,12 +127,14 @@ pub data Calls : Type 0 where
     one : Goal → Calls
     both : Calls → Calls → Calls
     guarded : (k n : ℕ) → (k ≡ n → Calls) → Calls
+    unless : ℕ → ℕ → Calls → Calls
 
 abbrev pub Need : Calls → Goal → Type 0
 Need empty _ = ⊥
 Need (one child) g = g ≡ child
 Need (both x y) g = Need x g ⊎ Need y g
 Need (guarded k n f) g = (h : k ≡ n) × Need (f h) g
+Need (unless k n child) g = ¬ (k ≡ n) × Need child g
 
 abbrev pub Assignment : {a b : Parser} {r : Step} →
     assign.Derive assign.assignment a b r → Calls
@@ -572,6 +574,7 @@ Satisfied empty = ⊤
 Satisfied (one g) = Run g
 Satisfied (both x y) = Satisfied x × Satisfied y
 Satisfied (guarded k n f) = (h : k ≡ n) → Satisfied (f h)
+Satisfied (unless k n child) = ¬ (k ≡ n) → Satisfied child
 
 pub supply : (calls : Calls) → Satisfied calls → (g : Goal) → Need calls g → Run g
 supply empty _ _ impossible = elim impossible [ ]
@@ -579,6 +582,7 @@ supply (one _) run _ eq = rw eq run
 supply (both x y) d g (inl left) = supply x d.0 g left
 supply (both x y) d g (inr right) = supply y d.1 g right
 supply (guarded _ _ f) d g h = supply (f h.0) (d h.0) g h.1
+supply (unless _ _ child) d g h = supply child (d h.0) g h.1
 
 pub assigned : {a b : Parser} {r : Step} → (d : assign.Derive assign.assignment a b r) →
     Satisfied (Assignment d) → Run (operand a b r)
@@ -1037,6 +1041,18 @@ AttributeCalls (modules.colon pre _ _ _) = AttributeSteps pre
 AttributeCalls (modules.value {p} {q} {b} {e} pre _ _) = both (AttributeSteps pre) (one (operand q b (Err e)))
 AttributeCalls (modules.stalled {p} {q} {x} pre _ _ _) = both (AttributeSteps pre) (one (operand q x (Ok tt)))
 AttributeCalls (modules.closing pre _ _ _) = AttributeSteps pre
+
+abbrev pub SourceExpression : Parser → Parser → Step → Calls
+SourceExpression a b r = unless a.token.kind 11 (one (seq true a b r))
+
+abbrev pub SourceCalls : {a b : Parser} {r : Step} → modules.ModuleSource a b r → Calls
+SourceCalls {a} (modules.source-error {b} {e} _) = SourceExpression a b (Err e)
+SourceCalls {a} (modules.standalone {b} _ _) = SourceExpression a b (Ok tt)
+SourceCalls {a} (modules.attributed {p} _ _ _ _ attrs) =
+    both (SourceExpression a p (Ok tt)) (AttributeCalls attrs)
+
+abbrev pub ModuleSource : Parser → Parser → Step → Type 0
+ModuleSource a b r = (d : modules.ModuleSource a b r) × Satisfied (SourceCalls d)
 
 abbrev pub AttributePrefix : Parser → Bool → Parser → Type 0
 AttributePrefix a more b = (d : modules.Prefix a more b) × Satisfied (AttributeSteps d)
