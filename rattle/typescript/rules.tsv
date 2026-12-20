@@ -67,7 +67,8 @@ parse_return_annotation	composition	derivation=Types.Annotation	Body of the retu
 parse_return_type	composition	derivation=Types.Return	Predicated type and ordinary type body
 parse_assertion	composition	derivation=Types.Assertion	Body of the asserted type
 type_parameter_head	composition	derivation=Signatures.TypeParameterHead	Caller selection of generic context and closing delimiter
-parse_type_parameters	pending	-	Parameter repetition, constraints, defaults and delimiters
+type_parameter_tail	composition	derivation=Signatures.GenericTail	Type expression body and expression fallback for a constraint
+parse_type_parameters	composition	derivation=Signatures.GenericList	Constraint selection and child type semantics
 parse_type_arguments	composition	derivation=Types.Arguments	Child type parses, including the reasons for their failure
 function_type	composition	derivation=Prediction.Function	Binding pattern internals and reasons for rejection
 parse_type	composition	derivation=Types.Entry	Type expression body beyond dispatch

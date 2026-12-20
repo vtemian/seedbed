@@ -344,3 +344,67 @@ pub parser-types-type_parameter_head-returns-clause-derivation :
     needs.parser-types-type_parameter_head-returns-clause-derivation-goal
 parser-types-type_parameter_head-returns-clause-derivation known =
     rule.generic-name known.loop-p.invariant.2 (grind) (grind)
+
+pub parser-types-type_parameter_tail-returns-in_err-parse_type-clause-derivation :
+    needs.parser-types-type_parameter_tail-returns-in_err-parse_type-clause-derivation-goal
+parser-types-type_parameter_tail-returns-in_err-parse_type-clause-derivation known =
+    rule.bound-error (grind, λ bound. (known.borrow-eat.new, grind, grind))
+
+pub parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-derivation :
+    needs.parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-derivation-goal
+parser-types-type_parameter_tail-returns-in_err-parse_type-2-clause-derivation known =
+    rule.default-type {q = known.if-eat.p}
+        (grind, λ bound. (known.borrow-eat.new, grind, grind))
+        (grind, λ defaulted. (known.borrow-eat-2.new, grind, grind))
+
+pub parser-types-type_parameter_tail-returns-clause-derivation :
+    needs.parser-types-type_parameter_tail-returns-clause-derivation-goal
+parser-types-type_parameter_tail-returns-clause-derivation known =
+    rule.default-type {q = known.if-eat.p}
+        (grind, λ bound. (known.borrow-eat.new, grind, grind))
+        (grind, λ defaulted. (known.borrow-eat-2.new, grind, grind))
+
+pub parser-types-parse_type_parameters-returns-then-not-eat-clause-derivation :
+    needs.parser-types-parse_type_parameters-returns-then-not-eat-clause-derivation-goal
+parser-types-parse_type_parameters-returns-then-not-eat-clause-derivation known =
+    rule.no-angles (grind) (grind)
+
+pub parser-types-parse_type_parameters-loop-p-init :
+    needs.parser-types-parse_type_parameters-loop-p-init-goal
+parser-types-parse_type_parameters-loop-p-init known =
+    (grind, grind with_elements, rule.open-list (grind))
+
+pub parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-derivation :
+    needs.parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-derivation-goal
+parser-types-parse_type_parameters-returns-in_err-type_parameter_head-clause-derivation known =
+    rule.head-error known.loop-p.invariant.2 (grind) (grind)
+
+pub parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-derivation :
+    needs.parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-derivation-goal
+parser-types-parse_type_parameters-returns-in_err-type_parameter_tail-clause-derivation known =
+    rule.tail-error {q = known.borrow-type_parameter_head.new} known.loop-p.invariant.2 (grind) (grind) (grind)
+
+pub parser-types-parse_type_parameters-returns-in_err-progress-clause-derivation :
+    needs.parser-types-parse_type_parameters-returns-in_err-progress-clause-derivation-goal
+parser-types-parse_type_parameters-returns-in_err-progress-clause-derivation known =
+    rule.stalled-list {x = known.borrow-finish.new} known.loop-p.invariant.2
+        (known.borrow-type_parameter_head.new, known.borrow-type_parameter_tail.new, grind, grind, grind, grind)
+        (grind) (grind) (grind)
+
+pub parser-types-parse_type_parameters-loop-p-preserved :
+    needs.parser-types-parse_type_parameters-loop-p-preserved-goal
+parser-types-parse_type_parameters-loop-p-preserved known =
+    (grind, grind with_elements,
+     rule.next-parameter {x = known.borrow-finish.new} known.loop-p.invariant.2
+        (known.borrow-type_parameter_head.new, known.borrow-type_parameter_tail.new, grind, grind, grind, grind)
+        (grind) (grind))
+
+pub parser-types-parse_type_parameters-returns-clause-derivation :
+    needs.parser-types-parse_type_parameters-returns-clause-derivation-goal
+parser-types-parse_type_parameters-returns-clause-derivation known =
+    elim known.after-loop-p.branch [
+      | inl last ↦ rule.last-parameter {x = known.after-loop-p.p} known.loop-p.invariant.2
+          (last.borrow-type_parameter_head.new, last.borrow-type_parameter_tail.new, grind, grind, grind, grind)
+          (grind) (grind)
+      | inr end ↦ rule.closed-list known.loop-p.invariant.2 (grind) (grind)
+    ]

@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 const ranks = [
   'decorator module parse_binary parse_binding parse_expr parse_jsx parse_statement type_expression',
   'function_type initializer parse_alias parse_attributes parse_block parse_modifiers parse_module_source parse_sequence parse_type required_statement',
-  'expression_statement grouped jsx_expression parse_annotation parse_arrow parse_assertion parse_export parse_import parse_jump parse_return_type parse_template parse_template_type parse_tuple_type parse_type_arguments parse_type_parameters',
-  'attributes children condition parse_jsdoc_function parse_parameter parse_property_name parse_reference parse_return_annotation parse_tuple parse_variable type_args',
+  'expression_statement grouped jsx_expression parse_annotation parse_arrow parse_assertion parse_export parse_import parse_jump parse_return_type parse_template parse_template_type parse_tuple_type parse_type_arguments type_parameter_tail',
+  'attributes children condition parse_jsdoc_function parse_parameter parse_property_name parse_reference parse_return_annotation parse_tuple parse_type_parameters parse_variable type_args',
   'binding_element enumeration parse_control parse_parameters parse_switch parse_try parse_variables',
   'arrow_signature parse_for parse_index_signature parse_method',
   'arrow_start class_member parse_function parse_member parse_property',
@@ -83,6 +83,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (fn === 'parse_binding') invariant += ' × sigs.Binding sigs.items now.args.p.old now.p.old (Ok tt)'
       if (fn === 'parse_modifiers') invariant += ' × sigs.ModifierPrefix now.args.p.old now.p.old now.phase now.seen now.asynchronous'
       if (fn === 'parse_parameters') invariant += ' × sigs.Prefix now.args.bracket now.args.p.old now.p.old'
+      if (fn === 'parse_type_parameters') invariant += ' × sigs.GenericListPrefix now.args.p.old now.p.old'
       if (fn === 'parse_type_arguments') invariant += ' × ty.Prefix now.args.p.old now.p.old'
       if (fn === 'parse_operand') invariant += ' × expr.Builds ty.Operand now.args.p.old now.p.old'
       if (fn === 'type_expression') {

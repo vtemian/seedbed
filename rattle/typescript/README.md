@@ -248,7 +248,7 @@ The IO drivers are outside this termination claim.
 
 [Invariants.antt](proofs/Invariants.antt) and the generated
 [recursive measures](proofs/Invariants/Termination.antt) give loop invariants
-and measures. Regenerate the latter with `node termination.mjs`. For the 76
+and measures. Regenerate the latter with `node termination.mjs`. For the 77
 mutually recursive productions the measure is `14 * (256 - depth) + rank` in
 natural numbers, with subtraction truncated at zero. A successful entry
 consumes one unit of the depth budget. Other calls in the cycle must decrease
@@ -340,7 +340,8 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Parameters](specs/Signatures.antt) | A `this` parameter cannot take modifiers, a question mark or an initializer. Other parameters parse an optional rest token, binding, optional question mark, annotation and default. Reserved and private names have distinct diagnostics. An equals sign requires an assignment operand. Decorator expressions, assignment operands and child types have weaker contracts |
 | [Functions](specs/Methods.antt) | The function keyword and optional generator star precede a binding identifier. A name can be absent in an expression or a default export. Other declarations distinguish a reserved word (1359), a private name (18016) and a missing identifier (1003), subject to scanner errors. The method rule checks the corresponding declaration or expression kind and flags. The declaration parser still needs to justify its supplied flags |
 | [Type parameter heads](specs/Signatures.antt) | A contextual identifier, `in` or `const` starts a parameter. Each modifier consumes a leaf and advances, or the parser reports a stalled step. The lookahead for `const` requires a modifier target on the same line. A second `static` ends the modifier list. The name uses the enclosing async and generator flags. Invalid starts distinguish 1005 and 1139 subject to scanner errors |
-| [Signatures](specs/Signatures.antt) | With no colon, an annotation leaves the state unchanged. A colon requires an ordinary type or a return predicate or type, according to the caller. Method parsing starts type parameters in the incoming context. The parameter list and block use the function's async and generator flags. Return annotations use the outer flags with await enabled for exported functions. Success restores the incoming flags before finishing. The accessor predictor checks the token after `get` or `set` against the property-name starts and consumes the keyword only for an accessor. An opening brace requires the block grammar. A function expression needs a block. Other methods allow a semicolon, explicit or implicit. A missing body or terminator gives 1005 for function expressions, object members and accessors, or 1144 for ordinary class methods, constructors and function declarations. A scanner error later within the next token cannot hide the earlier missing body. Generic constraints and defaults, parts of individual parameters and the caller's choice of flags remain open |
+| [Type parameter lists](proofs/Signatures.antt) | With no opening angle the parser leaves its state unchanged. Each parameter requires a head, an optional `extends` constraint, an optional default and a TypeParameter node over the whole parameter. A comma extends the proved prefix only with forward progress. Empty lists, trailing commas and final parameters require a closing angle. Methods and arrow signatures require this derivation on success and failure. Both constraints and defaults currently use the type entry rule |
+| [Signatures](specs/Signatures.antt) | With no colon, an annotation leaves the state unchanged. A colon requires an ordinary type or a return predicate or type, according to the caller. Method parsing starts type parameters in the incoming context. The parameter list and block use the function's async and generator flags. Return annotations use the outer flags with await enabled for exported functions. Success restores the incoming flags before finishing. The accessor predictor checks the token after `get` or `set` against the property-name starts and consumes the keyword only for an accessor. An opening brace requires the block grammar. A function expression needs a block. Other methods allow a semicolon, explicit or implicit. A missing body or terminator gives 1005 for function expressions, object members and accessors, or 1144 for ordinary class methods, constructors and function declarations. A scanner error later within the next token cannot hide the earlier missing body. Parts of individual parameters and the caller's choice of flags remain open |
 | [Types](specs/Types.antt) | Successful type expressions, operands, tuple items, references, mapped types and signature members produce roots in the specified categories with their input marks. Entry to `parse_type` clears the async and generator flags for the child and restores them on both outcomes. The nonconditional mode excludes conditional roots. The proofs also cover absent annotations and type parameters and invalid type members starting with a colon or question mark |
 | [File](specs/File.antt) | Every raw result has an initial state, a finite sequence of advancing statement transitions, an EOF or error exit, and a report that prioritizes pending lexical errors. Every checked result arises from such a raw result and the structural check. Both successful and failing statements carry the properties above, including block, control, for, switch, try, jump, variable, labeled and expression statement derivations. The expression branch at file level and in nested blocks additionally requires a linked sequence and all its assignment proofs, including arrows whose bodies return to statement parsing. For variable heads the statement must exhibit a `const enum` lookahead, a negative variable prediction or a positive prediction followed by a list in ordinary mode. On success it must also consume a semicolon or permit insertion and append the statement node. Failure must arise from the list or the terminator. Declaration bodies and many errors remain open |
 | [Greater](specs/Greater.antt) and [Operators](specs/Operators.antt) | Longest right-angle operator and bounds, precedence, right operand threshold and restrictions on continuing with `in`, `as` or `satisfies` |
@@ -406,7 +407,8 @@ from 1 to 2 for a plain operand failed its assignment proof. Reporting
 name proof. Requiring both an outer await context and an export to
 enable await in the return annotation broke four method proofs.
 Replacing 1139 with 1005 for an invalid start of a type parameter broke
-the proof for that branch.
+the proof for that branch. Using a Parameter node in place of TypeParameter
+broke the proofs for a final parameter, a comma and a stalled step.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -502,6 +504,10 @@ reports 1003 at byte 6.
 A modifier can require further lookahead. For example, `export type;` passes
 the single-token start test. This parser then reports 1003 at byte 11,
 where TypeScript reports 1128 at byte 0.
+
+The compiler accepts some expressions as type parameter constraints. For
+example, `type X<T extends +1> = T;` succeeds with a unary expression as
+a child of the type parameter. The parser reports 1110 at byte 17.
 
 The TSX arrow guard looks for `>` two tokens past the opening angle.
 It still accepts `const f = <const T>(x:T)=>x;` in TSX, where TypeScript
