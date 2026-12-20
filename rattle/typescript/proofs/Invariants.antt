@@ -22,7 +22,7 @@ from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-gi
 from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given, parser-types-type_parameter_head-given
 from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
-from Rattle.seedbed_typescript.specs.Identifier use Search, Decoding
+from Rattle.seedbed_typescript.specs.Identifier use Search, Decoding, SuffixPrefix
 from Rattle.seedbed_typescript.specs.Quoted use HexRun, Fixed, Prefix as QuotedPrefix
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
 from native.List use get_or
@@ -181,7 +181,8 @@ parser-impl-Parser-a-nth = record {
 
 abbrev pub parser-context-suffix {𝓁} : parser-context-suffix-given {𝓁, _}
 parser-context-suffix = record {
-  loop-i = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ length now.s.now);
+  loop-i = λ now. now.args.start ≤ now.i × (now.args.start < now.i → now.i ≤ length now.s.now) ×
+      SuffixPrefix now.s.now now.args.start now.args.jsx now.i;
   loop-i-measure = λ now. length now.s - now.i;
 }
 

@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use Bool, true, cond, ◌↔◌, List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌
+from RattleGenerated.Prelude use Bool, true, false, cond, ◌↔◌, List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌
 from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
 from Rattle.seedbed_typescript.specs.Ascii use start_char, part
 from native.List use get_elem?, get_or
@@ -53,3 +53,14 @@ pub data Decoded (s : List ℕ) (i : ℕ) : ℕ → ℕ → Type 0 where
         ¬ (Continuation (get_or s (i + j) 0)) → Decoded s i 65533 1
     overlong-or-invalid : {w min v : ℕ} → Decoding s i w min w v → ¬ (Scalar min v) → Decoded s i 65533 1
     scalar : {w min v : ℕ} → Decoding s i w min w v → Scalar min v → Decoded s i v w
+
+pub data SuffixPrefix (s : List ℕ) (start : ℕ) (jsx : Bool) : ℕ → Type 0 where
+    begin : SuffixPrefix s start jsx start
+    extend : {i c w : ℕ} → SuffixPrefix s start jsx i → i < length s → Decoded s i c w →
+        (jsx ≡ true × c ≡ 45) ⊎ Allowed c false true → SuffixPrefix s start jsx (i + w)
+
+abbrev pub Suffix : List ℕ → ℕ → Bool → ℕ → Type 0
+Suffix s start jsx stop =
+    SuffixPrefix s start jsx stop ×
+    (stop < length s → (c : ℕ) × (w : ℕ) × Decoded s stop c w ×
+        ¬ (jsx ≡ true × c ≡ 45) × Allowed c false false)

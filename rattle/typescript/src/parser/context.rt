@@ -7,17 +7,19 @@ ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Jsx as jsx };
+ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 
 #[total]
 fn suffix(s: &[u8], start: usize, jsx: bool) -> usize
+    ensures trace { identifier.Suffix s.now start jsx result }
     ensures { start ≤ result × (start < result → result ≤ length s.now) }
 {
     let mut i = start;
     while i < s.len() {
         let (c, width) = decode(s, i);
         if !(jsx && c == 45) && !allowed(c, false) {
-            break;
+            return i;
         }
         i += width;
     }

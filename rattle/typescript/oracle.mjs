@@ -976,6 +976,10 @@ function generatedFixtures(test, recovery = false) {
         example('jsx-incomplete-' + i + '-' + j, 'const a = <C ' + body + end, 1, '.tsx')
       }
     }
+    const afterRegex = ['\\u0067', '\\u{67}', '🌀', '€', '🥕', '\\x67', '#a', ' @', ' 9', ' x', '=>', '~']
+    for (const [i, text] of afterRegex.entries()) {
+      example('regex-flags-' + i, 'const r = /ab/g' + text + ';', 1)
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

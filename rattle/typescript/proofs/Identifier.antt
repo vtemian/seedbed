@@ -92,3 +92,14 @@ name-allowed-returns-clause-classified known =
        | inl way ↦ rw way.if-first-2.is (rw way.value-is (way.contains.ensures.value starts))
        | inr way ↦ rw way.if-first-2.is (rw way.value-is (way.contains-else-first.ensures.value parts))
     ])
+
+pub parser-context-suffix-loop-i-init :
+    needs.parser-context-suffix-loop-i-init-goal
+parser-context-suffix-loop-i-init known =
+    (grind, grind, rule.begin)
+
+pub parser-context-suffix-loop-i-preserved :
+    needs.parser-context-suffix-loop-i-preserved-goal
+parser-context-suffix-loop-i-preserved known =
+    (grind, grind, rw known.i.is
+        (rule.extend known.loop-i.invariant.2 (grind) known.decode-c.ensures.decoded (grind)))
