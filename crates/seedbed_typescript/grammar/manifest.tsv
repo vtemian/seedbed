@@ -6,6 +6,10 @@ assignment_expression.conditional	ts,tsx	31	initial	conditional_expression
 concise_body.block	ts,tsx	33	pending	-
 concise_body.expression	ts,tsx	33	initial	assignment_expression
 conditional_expression.binary	ts,tsx	31	initial	shift
+conflict_marker.base	ts,tsx	7	lexical	-
+conflict_marker.end	ts,tsx	7	lexical	-
+conflict_marker.separator	ts,tsx	7	lexical	-
+conflict_marker.start	ts,tsx	7	lexical	-
 duplicate_jsx_attribute.repeated_name	tsx	70	check	-
 expression.assignment	ts,tsx	31	initial	assignment_expression
 file.elements	ts,tsx	18	initial	many:statement

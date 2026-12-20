@@ -1,3 +1,7 @@
 concise_body.block
+conflict_marker.base
+conflict_marker.end
+conflict_marker.separator
+conflict_marker.start
 type_assertion.angle
 type_parameter.constrained

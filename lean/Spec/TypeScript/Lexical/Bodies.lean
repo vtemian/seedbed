@@ -1,14 +1,19 @@
 import Spec.TypeScript.Inventory
+import Spec.TypeScript.Lexical.Conflict
 import Spec.TypeScript.Lexical.Start
 
 namespace Spec.TypeScript
+
+private def sampleLookahead : Rule → Source
+  | .conflict_marker => [32]
+  | _ => []
 
 structure LexicalBody where
   rule : Rule
   run : Source → Nat → Option (Alternative rule × Nat)
   samples : List (Alternative rule × Source)
   valid : samples.all (fun (label, src) =>
-    !src.isEmpty && run src 0 == some (label, src.length)) = true
+    !src.isEmpty && run (src ++ sampleLookahead rule) 0 == some (label, src.length)) = true
 
 private def characterCase (src : Source) (pos : Nat) :
     Option (Alternative .source_character × Nat) :=
@@ -47,18 +52,21 @@ private def spaceCase (src : Source) (pos : Nat) :
     if stop = pos + 1 then ⟨"ascii", by decide⟩ else ⟨"unicode", by decide⟩
   return (label, stop)
 
-private def linePatterns {α : Type} (r : Rule) (rows : List (String × α)) (bytes : α → Source)
+private def patternsFor {α : Type} (r : Rule) (rows : List (String × α)) (bytes : α → Source)
     (h : r.alts = group 7 .both (rows.map Prod.fst)) : List (Alternative r × Source) :=
   rows.attach.map fun p =>
     (⟨p.val.1, by
       simp only [h, group, List.map_map]
       exact List.mem_map.mpr ⟨p.val, p.property, rfl⟩⟩, bytes p.val.2)
 
-private def singles := linePatterns .line_terminator lineTerminatorCodes Lexical.utf8 rfl
+private def singles := patternsFor .line_terminator lineTerminatorCodes Lexical.utf8 rfl
 
-private def sequences := linePatterns .line_terminator_sequence lineTerminators id rfl
+private def sequences := patternsFor .line_terminator_sequence lineTerminators id rfl
 
-private def lineCase {r : Rule} (patterns : List (Alternative r × Source))
+private def markers := patternsFor .conflict_marker
+  [("start", 60), ("base", 124), ("separator", 61), ("end", 62)] (List.replicate 7) rfl
+
+private def patternCase {r : Rule} (patterns : List (Alternative r × Source))
     (read : Source → Nat → Option Nat) (src : Source) (pos : Nat) :
     Option (Alternative r × Nat) := do
   let stop ← read src pos
@@ -84,8 +92,9 @@ def lexicalBodies : List LexicalBody :=
       (⟨"hashbang", by decide⟩, [35, 33, 0xC2, 0x85, 120])], by decide +kernel⟩,
    ⟨.white_space, spaceCase,
      [(⟨"ascii", by decide⟩, [9]), (⟨"unicode", by decide⟩, Lexical.utf8 0x200B)], by decide +kernel⟩,
-   ⟨.line_terminator, lineCase singles lineTerminator, singles, by decide +kernel⟩,
-   ⟨.line_terminator_sequence, lineCase sequences lineTerminatorSequence, sequences, by decide +kernel⟩,
+   ⟨.line_terminator, patternCase singles lineTerminator, singles, by decide +kernel⟩,
+   ⟨.line_terminator_sequence, patternCase sequences lineTerminatorSequence, sequences, by decide +kernel⟩,
+   ⟨.conflict_marker, patternCase markers conflictMarker, markers, by decide +kernel⟩,
    ⟨.single_line_comment, singleLineCase,
      [(⟨"slashes", by decide⟩, [47, 47, 0, 0xC2, 0x85, 120])], by decide +kernel⟩,
    ⟨.multi_line_comment, multiLineCase,
@@ -96,14 +105,17 @@ def lexicalAlternatives : List (Rule × String) :=
 
 theorem lexicalAlternatives_unique : lexicalAlternatives.Nodup := by decide +kernel
 
-example : (lineCase singles lineTerminator [0, 13, 10] 1).map (fun p => (p.1.val, p.2)) =
+example : (patternCase singles lineTerminator [0, 13, 10] 1).map (fun p => (p.1.val, p.2)) =
     some ("cr", 2) := by decide +kernel
-example : (lineCase sequences lineTerminatorSequence [0, 13, 10] 1).map (fun p => (p.1.val, p.2)) =
+example : (patternCase sequences lineTerminatorSequence [0, 13, 10] 1).map (fun p => (p.1.val, p.2)) =
     some ("crlf", 3) := by decide +kernel
 
 example : lexicalBodies.all (fun b => b.samples.all (fun (label, src) =>
-    let hit := b.run (0xFF :: src ++ Lexical.utf8 0x2028) 1
-    if b.rule = .source_start then hit.isNone else hit == some (label, 1 + src.length))) = true :=
+    let bytes := src ++ sampleLookahead b.rule ++ Lexical.utf8 0x2028
+    let hit := b.run (0xFF :: bytes) 1
+    if b.rule = .source_start then hit.isNone
+    else if b.rule = .conflict_marker then hit.isNone && b.run (10 :: bytes) 1 == some (label, 8)
+    else hit == some (label, 1 + src.length))) = true :=
   by decide +kernel
 
 example : startCase [32] 0 = none ∧ startCase [0xEF, 0xBB, 0xBF, 35, 33] 3 = none :=

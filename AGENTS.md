@@ -135,7 +135,7 @@ The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 32.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 56 alternatives across 30 rules, including the lexical rules and the duplicate
+tracks 60 alternatives across 31 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -179,6 +179,11 @@ Lean's `sourceStart` handles an initial UTF-8 BOM as the start of a whitespace r
 A hashbang (`#!`) must start at byte zero. Its span ends before the first terminator
 or at EOF. After a BOM the hashbang is misplaced at byte 3, matching the compiler
 when the input text preserves the BOM.
+
+Lean's `conflictMarker` recognizes seven identical `<`, `|`, `=` or `>` bytes at the
+start of a line. A following byte is required and must be an ASCII space except
+after `=`. The diagnostic spans the seven marker bytes. Indentation, a BOM or U+0085
+immediately before a marker prevents a match. JSX text has its own scanning rules.
 
 `singleLineComment` stops before a line terminator or at EOF. `multiLineComment`
 includes the first closing pair and reports an unterminated comment at EOF.
