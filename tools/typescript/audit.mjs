@@ -3,6 +3,10 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { compilerAnchors } from './anchors.mjs'
 
+const compilerPhases = new Map([
+  ['scanner.ts', 'lexical'], ['sys.ts', 'lexical'], ['parser.ts', 'initial'], ['checker.ts', 'check'],
+])
+
 function rows(text, header) {
   const lines = text.split('\n')
   assert.equal(lines.shift(), header)
@@ -53,7 +57,6 @@ export function audit(manifest, sources, anchors) {
     alternatives.set(id, { modes, owner, body })
     const [rule] = id.split('.')
     if (!rules.has(rule)) rules.set(rule, new Set())
-    assert.equal(body === 'lexical', rule === 'line_terminator_sequence', `Invalid lexical status for ${id}`)
     if (body === 'initial') {
       for (const mode of modes.split(',')) rules.get(rule).add(mode)
     } else {
@@ -77,7 +80,7 @@ export function audit(manifest, sources, anchors) {
     assert.equal(modes, entry.modes, source)
     assert.equal(owner, entry.owner, source)
     if (entry.body !== 'pending') {
-      assert.equal(anchor.startsWith('checker.ts#'), entry.body === 'check', `Wrong phase for ${source}`)
+      assert.equal(compilerPhases.get(anchor.split('#')[0]), entry.body, `Wrong phase for ${source}`)
     }
     missing.delete(id)
   }

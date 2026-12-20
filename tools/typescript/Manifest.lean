@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Obligations
 import Spec.TypeScript.Checks
 import Spec.TypeScript.Grammar
+import Spec.TypeScript.Lexical.Bodies
 import Spec.TypeScript.Lexical.Projection
 open Spec.TypeScript Spec.TypeScript.Initial
 
@@ -69,11 +70,13 @@ def main : IO Unit := do
       let edges := info.edges.filterMap fun (label, target) =>
         if label == a.label then some target else none
       let checked := nodeChecks.any fun c => decide (c.rule = rule) && c.alternative.val == a.label
-      if checked && (info.labels.contains a.label || decide (rule = .line_terminator_sequence)) then
+      let lexical := decide ((rule, a.label) ∈ lexicalAlternatives)
+      let parsed := info.labels.contains a.label
+      if checked && (parsed || lexical) || parsed && lexical then
         throw (IO.userError s!"Multiple phases for {key}.{a.label}")
       let status := if checked then "check"
-        else if rule = .line_terminator_sequence then "lexical"
-        else if a.label ∈ info.labels then "initial" else "pending"
+        else if lexical then "lexical"
+        else if parsed then "initial" else "pending"
       let calls := if edges.isEmpty then "-" else String.intercalate "," edges
       rows := s!"{key}.{a.label}\t{modesText a.modes}\t{a.owner}\t{status}\t{calls}" :: rows
   IO.println "id\tmodes\towner\tbody\tedges"

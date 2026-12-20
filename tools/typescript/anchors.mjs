@@ -32,6 +32,7 @@ export function compilerAnchors() {
   const version = bundle.match(/^var version = "([^"]+)";$/m)
   assert.equal(version?.[1], ts.version, 'Unexpected TypeScript bundle version')
   const anchors = new Set()
+  collect(anchors, 'sys.ts', section(bundle, 'sys.ts', 'path.ts'))
   collect(anchors, 'parser.ts', section(bundle, 'parser.ts', 'commandLineParser.ts'))
   collect(anchors, 'scanner.ts', section(bundle, 'scanner.ts', 'utilitiesPublic.ts'))
   collect(anchors, 'checker.ts', section(bundle, 'checker.ts', 'visitorPublic.ts'))

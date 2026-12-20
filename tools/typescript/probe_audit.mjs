@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
+import { compilerAnchors } from './anchors.mjs'
 import { audit } from './audit.mjs'
 
 const manifest = 'id\tmodes\towner\tbody\tedges\nfile.elements\tts,tsx\t18\tpending\t-\n'
 const header = 'source\tanchor\tmodes\towner\tid\n'
 const row = 'ts_file\tparser.ts#parseSourceFileWorker\tts,tsx\t18\tfile.elements\n'
-const anchors = new Set(['parser.ts#parseSourceFileWorker', 'checker.ts#checkGrammarJsxElement'])
+const anchors = compilerAnchors()
 const check = (entries, body) => audit(entries, header + body, anchors)
 
 assert.deepEqual(check(manifest, row), { rules: 1, alternatives: 1 })
@@ -12,15 +13,14 @@ assert.throws(() => check(manifest, row + row), /Duplicate entry/)
 assert.throws(() => check(manifest + manifest.split('\n')[1] + '\n', row), /Duplicate entry/)
 assert.throws(() => check(manifest + 'statement.if\tts,tsx\t36\tpending\t-\n', row), /Missing source/)
 assert.throws(() => check(manifest, row.replace('elements', 'other')), /Unknown Lean/)
-assert.throws(() => check(manifest, row.replace('Worker', '')), /Unknown compiler/)
+assert.throws(() => check(manifest, row.replace('Worker', 'Missing')), /Unknown compiler/)
 assert.throws(() => check(manifest, row.replace('ts,tsx', 'ts')), /ts_file/)
 assert.throws(() => check(manifest, row.replace('18', '34')), /ts_file/)
 
 const lexical = manifest.replace('file.elements', 'line_terminator_sequence.lf').replace('pending', 'lexical')
 const lineSource = row.replace('file.elements', 'line_terminator_sequence.lf')
+  .replace('parser.ts#parseSourceFileWorker', 'scanner.ts#computeLineStarts')
 assert.deepEqual(check(lexical, lineSource), { rules: 1, alternatives: 1 })
-assert.throws(() => check(lexical.replace('lexical', 'pending'), lineSource), /Invalid lexical/)
-assert.throws(() => check(manifest.replace('pending', 'lexical'), row), /Invalid lexical/)
 assert.throws(() => check(manifest.replace('pending', 'other'), row), /Invalid body/)
 assert.throws(() => check(manifest.replace('-', 'normal.identifier'), row), /Unexpected edges/)
 assert.throws(() => check(lexical.replace('-', 'normal.identifier'), lineSource), /Unexpected edges/)
@@ -32,9 +32,20 @@ const checked = manifest.split('\n')[0] + '\n' + checkRow
 const checker = `ts_duplicate\tchecker.ts#checkGrammarJsxElement\ttsx\t70\t${checkId}\n`
 assert.deepEqual(check(checked, checker), { rules: 1, alternatives: 1 })
 assert.throws(() => check(checked.replace('-', 'normal.identifier'), checker), /Unexpected edges/)
-assert.throws(() => check(manifest.replace('pending', 'check'), row), /Wrong phase/)
-assert.throws(() => check(checked.replace('check\t-', 'initial\tnormal.identifier'), checker),
-  /Wrong phase/)
+for (const [anchor, expected, id] of [
+  ['sys.ts#readFile', 'lexical', 'utf8_sequence.ascii'],
+  ['scanner.ts#codePointUnchecked', 'lexical', 'source_character.scalar'],
+  ['parser.ts#parseSourceFileWorker', 'initial', 'file.elements'],
+  ['checker.ts#checkGrammarJsxElement', 'check', checkId],
+]) {
+  const source = row.replace('parser.ts#parseSourceFileWorker', anchor).replace('file.elements', id)
+  for (const phase of ['pending', 'lexical', 'initial', 'check']) {
+    const body = phase === 'initial' ? initial('normal.identifier') : manifest.replace('pending', phase)
+    const run = () => check(body.replace('file.elements', id), source)
+    if (phase === 'pending' || phase === expected) assert.deepEqual(run(), { rules: 1, alternatives: 1 })
+    else assert.throws(run, /Wrong phase/)
+  }
+}
 assert.throws(() => check(checked + initial('duplicate_jsx_attribute').split('\n')[1] + '\n', row + checker),
   /Missing ts body/)
 assert.throws(() => check(initial('normal.identifier') + 'file.restriction\tts,tsx\t70\tcheck\t-\n', row),
