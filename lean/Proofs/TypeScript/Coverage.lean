@@ -10,6 +10,7 @@ import Proofs.TypeScript.Parser.PrimaryAtom
 import Proofs.TypeScript.Parser.PropertyName
 import Proofs.TypeScript.Parser.TypeParameters
 import Proofs.TypeScript.Parser.Types
+import Proofs.TypeScript.Parser.Variable
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -307,6 +308,14 @@ theorem coverage.parse_jsx_self_closing_element : ∀ (src : Slice U8) (s : pars
       parser.NodePost (specSource src) s r out
         (run grammar (specSource src) depth.val .jsx_self_closing_element ⟨specMode s.mode⟩ pos.val) ⦄ :=
   @parser.jsx.parse_jsx_self_closing_element_spec
+
+open Spec.TypeScript Spec.TypeScript.Initial in
+theorem coverage.parse_variable_statement : ∀ (src : Slice U8) (s : parser.Parser) (pos depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.«variable».parse_variable_statement src s pos depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (run grammar (specSource src) depth.val .variable_statement ⟨specMode s.mode⟩ pos.val) ⦄ :=
+  @parser.«variable».parse_variable_statement_spec
 
 open Lean in
 run_cmd do

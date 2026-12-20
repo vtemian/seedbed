@@ -5,4 +5,3 @@ statement.if
 statement.variable
 type_assertion.angle
 type_parameter.constrained
-variable_statement.const

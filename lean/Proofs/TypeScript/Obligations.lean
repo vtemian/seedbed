@@ -159,7 +159,10 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_jsx_attribute⟩,
    ⟨some (.whole .jsx_self_closing_element),
     `seedbed_typescript.parser.jsx.parse_jsx_self_closing_element_spec,
-    `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_jsx_self_closing_element⟩]
+    `Proofs.TypeScript.Parser.Expressions, `seedbed_typescript.coverage.parse_jsx_self_closing_element⟩,
+   ⟨some (.whole .variable_statement),
+    `seedbed_typescript.parser.«variable».parse_variable_statement_spec,
+    `Proofs.TypeScript.Parser.Variable, `seedbed_typescript.coverage.parse_variable_statement⟩]
 
 theorem obligations_unique :
     (obligations.map Obligation.proofName).Nodup ∧
