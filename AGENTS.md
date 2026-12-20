@@ -45,6 +45,7 @@ make ts-utf8     # compare raw byte reads and suffix validation against strict U
 make ts-unicode  # compare identifier starts and continuations over all Unicode code points
 make ts-words    # compare names and keywords across Lean, Rust and TypeScript
 make ts-numbers  # compare numeric literals and BigInt suffixes in Lean, Rust and TypeScript
+make ts-strings  # compare string spans, flags, UTF-16 values and errors in Lean and TypeScript
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -96,7 +97,8 @@ is a test oracle. Use Node 26.13.1 and run `make ts-tools` before the first `mak
 after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
-`make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-words`, `ts-numbers`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
+`make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-words`, `ts-numbers`, `ts-strings`,
+`ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
 `ts-checks` and `ts-limits`.
 Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
 `make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
@@ -347,6 +349,13 @@ TS1353 and TS1352 respectively at byte zero. The probes check both answers.
 accepts isolated surrogate escapes such as `\uD800` and keeps the UTF-16 code unit.
 Raw LS and PS remain in the value. A backslash followed by a line terminator
 sequence contributes no units. A raw CR or LF ends an unterminated string.
+
+`make ts-strings` compares Lean's `stringLiteral` with the compiler in both dialects.
+Each successful read checks the byte range, delimiter, fixed and braced Unicode flags,
+hex escape flag and every decoded UTF-16 code unit. The Lean probe reconstructs the
+original spelling from both quotes and every character span. It also decodes the
+interior again with `replayString`. On failure the first diagnostic and its byte
+offset must agree. Malformed UTF-8 goes directly to the byte reader.
 
 Keep raw spelling and decoded value available for directives. In the compiler probes
 in `tools/typescript/probe_directives.mjs`, `"use strict"; let eval = 1;` gets TS1100

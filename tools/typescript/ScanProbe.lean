@@ -3,6 +3,9 @@ import Spec.TypeScript.Lexical.KeywordToken
 import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Projection
 import Spec.TypeScript.Lexical.Scan
+import Spec.TypeScript.Lexical.StringFlags
+import Spec.TypeScript.Lexical.StringReplay
+import Spec.TypeScript.Lexical.StringSpans
 import Spec.TypeScript.Lexical.Utf8
 import Spec.TypeScript.NameRole
 open Spec.TypeScript
@@ -142,6 +145,22 @@ def numbersQuery (fields : List String) : IO String := do
     readerField numberField (numericLiteral src pos),
     readerField numberField (bigint src pos)]
 
+def stringsQuery (fields : List String) : IO String := do
+  let (pos, src) ← positionAndBytes fields
+  match stringLiteral src pos with
+  | .ok none => return "none"
+  | .error d => return diagnostic d
+  | .ok (some s) =>
+    let value := s.value
+    unless replayString src (s.span.start + 1) (s.span.stop - 1) s.quote == some value do
+      throw (IO.userError "String replay changed the decoded value")
+    unless s.spans.flatMap (·.bytes src) == s.span.bytes src do
+      throw (IO.userError "String spans did not rebuild the literal")
+    let flags := s.flags
+    let units := String.intercalate "," (value.map toString)
+    return s!"{s.span.start}:{s.span.stop}:{s.quote.byte}:" ++
+      s!"{flags.fixed.toNat}:{flags.braced.toNat}:{flags.hex.toNat}:{units}"
+
 def scanQuery (fields : List String) : IO String := do
   let dialect :: tag :: rest := fields | throw (IO.userError "Missing mode or lexical goal")
   let some mode := parseMode dialect | throw (IO.userError s!"Unknown mode {dialect}")
@@ -160,7 +179,8 @@ def main (args : List String) : IO Unit := do
     | ["prefixed"] => pure prefixedQuery
     | ["decimal"] => pure decimalQuery
     | ["numbers"] => pure numbersQuery
+    | ["strings"] => pure stringsQuery
     | _ => throw (IO.userError
-        "Expected line, scan, utf8, unit, names, digits, prefixed, decimal or numbers")
+        "Expected line, scan, utf8, unit, names, digits, prefixed, decimal, numbers or strings")
   for line in ← (← IO.getStdin).lines do
     IO.println (← query (line.splitOn " "))

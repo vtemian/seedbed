@@ -28,7 +28,7 @@ export function compareScan(files) {
   console.log(`${rows.length} scanner requests agree between Lean, Rust and TypeScript`)
 }
 
-export function compareProbeRows(action, rows) {
+export function compareProbeRows(action, rows, { leanOnly = false } = {}) {
   assert.ok(rows.length, 'Empty scanner selection')
   const env = { ...process.env }
   for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE']) delete env[key]
@@ -44,6 +44,10 @@ export function compareProbeRows(action, rows) {
   }
   const args = ['env', 'lean', '--run', '../tools/typescript/ScanProbe.lean', action]
   const lean = results('Lean', `lake${suffix}`, args, resolve(root, 'lean'))
+  if (leanOnly) {
+    for (const [i, row] of rows.entries()) assert.equal(lean[i], row.expected, row.label)
+    return
+  }
   const rust = results('Rust', resolve(root, `target/debug/examples/ts_scan${suffix}`), [action], root)
   for (const [i, row] of rows.entries()) {
     if (lean[i] !== row.expected || rust[i] !== row.expected) {
