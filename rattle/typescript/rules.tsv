@@ -68,7 +68,7 @@ parse_attribute_list	composition	derivation=Links.AttributeList	Child expression
 parse_alias	pending	-	Import equals and qualified external module references
 parse_import	pending	-	Import clauses, deferred imports and side effects
 parse_export	pending	-	Re-exports, default, namespace and assignment alternatives
-parse_annotation	composition	derivation=Types.Annotation	Body of the ordinary type
+parse_annotation	composition	derivation=Types.AnnotationMode	Body of the ordinary type
 parse_return_annotation	composition	derivation=Types.Annotation	Body of the return type and caller context
 parse_return_type	composition	derivation=Types.Return	Predicated type and ordinary type body
 parse_assertion	composition	derivation=Types.Assertion	Body of the asserted type
@@ -80,7 +80,7 @@ parse_type_parameters	composition	derivation=Signatures.GenericList	Child type a
 parse_type_arguments	composition	derivation=Types.Arguments	Child type parses, including the reasons for their failure
 function_type	composition	derivation=Prediction.Function	Binding pattern internals and reasons for rejection
 alias_type	composition	derivation=Types.AliasType	Ordinary type body and enclosing declaration
-parse_type	composition	derivation=Types.Entry	Type expression body beyond dispatch
+parse_type	composition	derivation=Types.EntryMode	Type expression body beyond dispatch
 type_expression	dispatch	start=Types.Dispatch	Signature, union, intersection and conditional bodies
 parse_index_type	composition	derivation=Types.TypeIndex	Child type semantics beyond entry and dispatch
 infer_bound	composition	derivation=Modules.InferBound	Nonconditional constraint body beyond dispatch

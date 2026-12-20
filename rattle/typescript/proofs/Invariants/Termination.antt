@@ -311,8 +311,8 @@ parser-statement-parse_import-size p _ = (256 - p.old.depth) * 14 + 3
 abbrev pub parser-statement-parse_export-size : MutValue Parser → Mark → ℕ
 parser-statement-parse_export-size p _ = (256 - p.old.depth) * 14 + 3
 
-abbrev pub parser-types-parse_annotation-size : MutValue Parser → ℕ
-parser-types-parse_annotation-size p = (256 - p.old.depth) * 14 + 2
+abbrev pub parser-types-parse_annotation-size : MutValue Parser → Bool → ℕ
+parser-types-parse_annotation-size p _ = (256 - p.old.depth) * 14 + 2
 
 abbrev pub parser-types-parse_return_annotation-size : MutValue Parser → ℕ
 parser-types-parse_return_annotation-size p = (256 - p.old.depth) * 14 + 3
@@ -353,8 +353,8 @@ parser-types-function_type-size p = (256 - p.old.depth) * 14 + 1
 abbrev pub parser-types-alias_type-size : MutValue Parser → ℕ
 parser-types-alias_type-size p = (256 - p.old.depth) * 14 + 2
 
-abbrev pub parser-types-parse_type-size : MutValue Parser → ℕ
-parser-types-parse_type-size p = (256 - p.old.depth) * 14 + 1
+abbrev pub parser-types-parse_type-size : MutValue Parser → Bool → ℕ
+parser-types-parse_type-size p _ = (256 - p.old.depth) * 14 + 1
 
 abbrev pub parser-types-type_expression-size : MutValue Parser → Bool → ℕ
 parser-types-type_expression-size p _ = (256 - p.old.depth) * 14 + 0

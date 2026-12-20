@@ -69,10 +69,13 @@ Body conditional a b r =
     Dispatch a b r × Frame a b ×
     (r ≡ Ok tt → Parsed a b × (conditional ≡ false → ¬ ((last b).kind ≡ 195)))
 
-pub data Entry (a : Parser) : Parser → Step → Type 0 where
+pub data EntryMode (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
     enter : {x b : Parser} {r : Step} →
-        Body true (record a { in_async = false; generator = false }) x r →
-        b ≡ record x { in_async = a.in_async; generator = a.generator } → Entry a b r
+        Body conditional (record a { in_async = false; generator = false }) x r →
+        b ≡ record x { in_async = a.in_async; generator = a.generator } → EntryMode conditional a b r
+
+abbrev pub Entry : Parser → Parser → Step → Type 0
+Entry = EntryMode true
 
 abbrev pub AliasType : Parser → Parser → Step → Type 0
 AliasType a b r =
@@ -168,12 +171,15 @@ Asserts m a b r =
     a.token.kind ≡ 131 → (n : ℕ) × SameLine a n ×
         (80 ≤ n → Assertion m a b r) × (n < 80 → r ≡ Ok tt → (last b).kind ≡ 184)
 
-abbrev pub Annotation : Bool → Parser → Parser → Step → Type 0
-Annotation returned a b r =
+abbrev pub AnnotationMode : Bool → Bool → Parser → Parser → Step → Type 0
+AnnotationMode conditional returned a b r =
     let colon = a.token.kind ≡ 59 in
     (¬ colon → b ≡ a × r ≡ Ok tt) ×
     (colon → (q : Parser) × Skip a q ×
-        (returned ≡ true → Return q b r) × (returned ≡ false → Entry q b r))
+        (returned ≡ true → Return q b r) × (returned ≡ false → EntryMode conditional q b r))
+
+abbrev pub Annotation : Bool → Parser → Parser → Step → Type 0
+Annotation = AnnotationMode true
 
 abbrev pub MappedModifier : ℕ → Parser → Parser → Step → Type 0
 MappedModifier k a b r =

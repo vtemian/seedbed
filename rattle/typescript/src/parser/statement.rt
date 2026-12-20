@@ -358,7 +358,7 @@ pub(super) fn parse_variable(p: &mut Parser, allow: bool) -> Step
     if allow && !pattern && !p.line {
         p.take(EXCLAMATION);
     }
-    parse_annotation(p)?;
+    parse_annotation(p, true)?;
     initializer(p)?;
     p.finish(mark, VARIABLE_DECLARATION);
     Ok(())

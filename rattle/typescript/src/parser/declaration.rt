@@ -573,7 +573,7 @@ fn parse_parameter(p: &mut Parser) -> Step
             return Err(Diagnostic { code: 1433, offset: start });
         }
         p.emit(IDENTIFIER);
-        parse_annotation(p)?;
+        parse_annotation(p, true)?;
         p.finish(mark, PARAMETER);
         return Ok(());
     }
@@ -584,7 +584,7 @@ fn parse_parameter(p: &mut Parser) -> Step
     }
     parse_binding(p)?;
     p.take(QUESTION);
-    parse_annotation(p)?;
+    parse_annotation(p, true)?;
     initializer(p)?;
     p.finish(mark, PARAMETER);
     Ok(())
@@ -921,7 +921,7 @@ fn parse_field(p: &mut Parser, mark: Mark, name: usize, start: usize, optional: 
         p.take(EXCLAMATION);
     }
     let typed = p.at(COLON);
-    parse_annotation(p)?;
+    parse_annotation(p, true)?;
     let value = p.at(EQUALS);
     let outer = (p.in_async, p.generator, p.no_in);
     p.in_async = false;

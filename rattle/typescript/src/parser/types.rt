@@ -11,14 +11,14 @@ ghost { use Rattle.seedbed_typescript.specs.Methods as method };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
 
 #[total]
-pub(super) fn parse_annotation(p: &mut Parser) -> Step
-    ensures derivation { ty.Annotation false p.old p.new result }
+pub(super) fn parse_annotation(p: &mut Parser, conditional: bool) -> Step
+    ensures derivation { ty.AnnotationMode conditional false p.old p.new result }
     ensures form { ¬ (p.old.token.kind ≡ 59) → result ≡ Ok tt × p.new ≡ p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     if p.eat(COLON) {
-        parse_type(p)?;
+        parse_type(p, conditional)?;
     }
     Ok(())
 }
@@ -59,12 +59,12 @@ fn parse_return_type(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     if !predicate_prefix(p) {
-        return parse_type(p);
+        return parse_type(p, true);
     }
     let mark = p.mark();
     p.emit(IDENTIFIER);
     p.expect(IS_KW)?;
-    parse_type(p)?;
+    parse_type(p, true)?;
     p.finish(mark, TYPE_PREDICATE);
     Ok(())
 }
@@ -89,7 +89,7 @@ fn parse_assertion(p: &mut Parser, mark: Mark) -> Step
     }
     p.emit(if k == THIS_KW { THIS_TYPE } else { IDENTIFIER });
     if p.eat(IS_KW) {
-        parse_type(p)?;
+        parse_type(p, true)?;
     }
     p.finish(mark, TYPE_PREDICATE);
     Ok(())
@@ -166,7 +166,7 @@ fn expression_constraint(p: &mut Parser) -> Step
     p.in_async = value.in_async;
     parsed?;
     if p.eat(EQUALS) {
-        parse_type(p)?;
+        parse_type(p, true)?;
     }
     if !append_nodes(&mut p.nodes, &value.nodes) {
         return Err(p.fail(0));
@@ -184,10 +184,10 @@ fn type_parameter_tail(p: &mut Parser) -> Step
         if expression_bound(p) {
             return expression_constraint(p);
         }
-        parse_type(p)?;
+        parse_type(p, true)?;
     }
     if p.eat(EQUALS) {
-        parse_type(p)?;
+        parse_type(p, true)?;
     }
     Ok(())
 }
@@ -229,7 +229,7 @@ pub(super) fn parse_type_arguments(p: &mut Parser) -> Step
     p.expect(LESS_THAN)?;
     while starts_argument(p) {
         let before = p.token.start;
-        parse_type(p)?;
+        parse_type(p, true)?;
         if !p.eat(COMMA) {
             break;
         }
@@ -338,12 +338,12 @@ pub(super) fn alias_type(p: &mut Parser) -> Step
         p.leaf();
         return Ok(());
     }
-    parse_type(p)
+    parse_type(p, true)
 }
 
 #[total]
-pub(super) fn parse_type(p: &mut Parser) -> Step
-    ensures derivation { ty.Entry p.old p.new result }
+pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
+    ensures derivation { ty.EntryMode conditional p.old p.new result }
     ensures context { p.new.generator ≡ p.old.generator × p.new.in_async ≡ p.old.in_async }
     ensures form { result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -353,7 +353,7 @@ pub(super) fn parse_type(p: &mut Parser) -> Step
     p.in_async = false;
     p.generator = false;
     prove! { p.old ≡ record args.p.old { in_async = false; generator = false } };
-    let parsed = type_expression(p, true);
+    let parsed = type_expression(p, conditional);
     p.in_async = outer.0;
     p.generator = outer.1;
     parsed
@@ -435,9 +435,9 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
         if conditional && !p.line && p.eat(EXTENDS_KW) {
             type_expression(p, false)?;
             p.expect(QUESTION)?;
-            parse_type(p)?;
+            parse_type(p, true)?;
             p.expect(COLON)?;
-            parse_type(p)?;
+            parse_type(p, true)?;
             p.finish(mark, CONDITIONAL_TYPE);
         }
     }
@@ -488,7 +488,7 @@ fn parse_index_type(p: &mut Parser, mark: Mark) -> Step
 {
     p.bump();
     if type_start(p) {
-        parse_type(p)?;
+        parse_type(p, true)?;
         p.expect(CLOSE_BRACKET)?;
         p.finish(mark, INDEXED_ACCESS_TYPE);
         return Ok(());
@@ -617,7 +617,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
             if matches!(p.kind(), COMMA | CLOSE_BRACE | CLOSE_PAREN | GREATER_THAN | BAR | EQUALS) {
                 p.finish(mark, JSDOC_UNKNOWN_TYPE);
             } else {
-                parse_type(p)?;
+                parse_type(p, true)?;
                 p.finish(mark, JSDOC_NULLABLE_TYPE);
             }
         }
@@ -639,7 +639,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
         }
         OPEN_PAREN => {
             p.bump();
-            parse_type(p)?;
+            parse_type(p, true)?;
             p.expect(CLOSE_PAREN)?;
             p.finish(mark, PARENTHESIZED_TYPE);
         }
@@ -655,7 +655,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
         THIS_KW => {
             p.emit(THIS_TYPE);
             if !p.line && p.eat(IS_KW) {
-                parse_type(p)?;
+                parse_type(p, true)?;
                 p.finish(mark, TYPE_PREDICATE);
             }
         }
@@ -722,7 +722,7 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
             p.finish(ty, JSDOC_NAMEPATH_TYPE);
         } else {
             let variadic = p.eat(DOT_DOT_DOT);
-            parse_type(p)?;
+            parse_type(p, true)?;
             if variadic {
                 p.finish(ty, JSDOC_VARIADIC_TYPE);
             }
@@ -737,7 +737,7 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
         p.progress(before)?;
     }
     p.expect(CLOSE_PAREN)?;
-    parse_annotation(p)?;
+    parse_annotation(p, true)?;
     p.finish(mark, JSDOC_FUNCTION_TYPE);
     Ok(())
 }
@@ -815,7 +815,7 @@ fn parse_reference(p: &mut Parser, mark: Mark) -> Step
     prove! { modules.ReferenceStart args.p.old query imported p.old };
     if imported {
         p.expect(OPEN_PAREN)?;
-        parse_type(p)?;
+        parse_type(p, true)?;
         prove! { modules.ImportArgument args.p.old query p.old };
         if p.eat(COMMA) {
             parse_attributes(p)?;
@@ -871,7 +871,7 @@ fn parse_template_type(p: &mut Parser, mark: Mark) -> Step
     loop {
         let before = p.token.start;
         let span = p.mark();
-        parse_type(p)?;
+        parse_type(p, true)?;
         if !p.at(CLOSE_BRACE) {
             return Err(p.fail(1005));
         }
@@ -954,13 +954,13 @@ fn parse_tuple_type(p: &mut Parser) -> Step
 {
     let item = p.mark();
     if p.eat(DOT_DOT_DOT) {
-        parse_type(p)?;
+        parse_type(p, true)?;
         p.finish(item, REST_TYPE);
         return Ok(());
     }
     let prefix = p.at(QUESTION) || p.at(QUESTION_QUESTION);
     let first = p.nodes.len();
-    parse_type(p)?;
+    parse_type(p, true)?;
     let end = p.nodes.len();
     if !prefix && end > first && p.nodes[end - 1].kind == JSDOC_NULLABLE_TYPE {
         p.nodes[end - 1].kind = OPTIONAL_TYPE;
@@ -1019,7 +1019,7 @@ fn mapped_parameter(p: &mut Parser) -> Step
     let param = p.mark();
     identifier_name(p)?;
     p.expect(IN_KW)?;
-    parse_type(p)?;
+    parse_type(p, true)?;
     p.finish(param, TYPE_PARAMETER);
     Ok(())
 }
@@ -1038,13 +1038,13 @@ fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
     mapped_parameter(p)?;
     prove! { method.Mapping args.p.old p.old };
     if p.eat(AS_KW) {
-        parse_type(p)?;
+        parse_type(p, true)?;
     }
     prove! { method.MappedKey args.p.old p.old };
     p.expect(CLOSE_BRACKET)?;
     mapped_modifier(p, QUESTION)?;
     prove! { method.MappedValue args.p.old p.old };
-    parse_annotation(p)?;
+    parse_annotation(p, true)?;
     p.semi()?;
     parse_members(p)?;
     p.finish(mark, MAPPED_TYPE);
@@ -1115,7 +1115,7 @@ pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     parse_parameters(p, true)?;
-    parse_annotation(p)?;
+    parse_annotation(p, true)?;
     member_end(p, mark, INDEX_SIGNATURE)
 }
 
@@ -1191,7 +1191,7 @@ fn parse_member(p: &mut Parser) -> Step
     if starts_signature(p.kind()) {
         return parse_signature(p, mark, METHOD_SIGNATURE);
     }
-    parse_annotation(p)?;
+    parse_annotation(p, true)?;
     initializer(p)?;
     member_end(p, mark, PROPERTY_SIGNATURE)
 }

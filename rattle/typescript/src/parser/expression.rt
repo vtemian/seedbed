@@ -269,7 +269,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
         }
         if op == AS_KW || op == SATISFIES_KW {
             p.bump();
-            parse_type(p)?;
+            parse_type(p, true)?;
             p.finish(
                 m,
                 if op == AS_KW {
@@ -336,7 +336,7 @@ fn parse_unary(p: &mut Parser) -> Step
     p.enter()?;
     if kind == TYPE_ASSERTION_EXPRESSION {
         p.expect(LESS_THAN)?;
-        parse_type(p)?;
+        parse_type(p, true)?;
         p.expect(GREATER_THAN)?;
     } else {
         p.bump();
