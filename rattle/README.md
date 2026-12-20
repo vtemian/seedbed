@@ -318,12 +318,17 @@ python3.14 tools/port_proofs.py check .tools/shared .tools/shared-result
 python3.14 tools/compare_proofs.py .tools/all-result/out/draft .tools/implementation-result/out/draft
 ```
 
-The comparison checks the required statements and the symbols they import.
+The comparison requires proof terms in the expected modules for all
+5,909 distinct theorem names and 472 examples in `Proofs` and `Spec`.
+This includes private theorems. Three theorem names occur twice in the
+sources. The combined Lean environment keeps one proof under each name.
+
+The comparison also checks the 263 required statements and their imports.
 It ignores the partition number of generated function modules and changes
 one call in `seedbed_python.checkpass.text_is_eq` according to the equality
-above. It can detect drift in the exported statements. It does not check the
-proof terms or compare the bodies of all imported definitions. Run both
-full kernel checks separately.
+above. It can detect drift in the exported statements. It does not compare
+the bodies of all imported definitions. Run both full kernel checks
+separately to validate the proof terms.
 
 ## Checking the Lean reference in AnTT
 

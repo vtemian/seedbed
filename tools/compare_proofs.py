@@ -3,12 +3,46 @@ import re
 from pathlib import Path
 
 import port_chunks
+import port_examples
 import port_proofs
 
 TEXT = "seedbed_python.checkpass.text_is_eq"
 OLD = "text_is"
 NEW = "same_text"
 FUNS = port_chunks.HOME
+
+
+def declared(module, text):
+    namespaces = []
+    for line in text.splitlines():
+        if line.startswith("namespace "):
+            namespaces.append(line.split()[1])
+        elif line.startswith("end ") and namespaces and line.split()[1] == namespaces[-1]:
+            namespaces.pop()
+        elif re.search(r"\b(theorem|lemma)\b", line):
+            match = re.fullmatch(r"(?:@\[[^]]+\] )?(private )?(?:theorem|lemma) +(\S+).*", line)
+            if not match:
+                raise ValueError(f"unrecognized theorem in {module}: {line}")
+            name = ".".join([*namespaces, match[2]])
+            yield f"_private.{module}.0.{name}" if match[1] else name
+
+
+def inventory(lean):
+    result = {}
+    for prefix in port_proofs.PREFIXES:
+        for path in sorted((lean / prefix).rglob("*.lean")):
+            module = ".".join(path.relative_to(lean).with_suffix("").parts)
+            for name in declared(module, path.read_text()):
+                modules = result.setdefault(name, set())
+                if module in modules:
+                    raise ValueError(f"duplicate declaration of {name} in {module}")
+                modules.add(module)
+    for module, names in port_examples.inventory(lean).items():
+        for name in names:
+            if name in result:
+                raise ValueError(f"example shadows {name}")
+            result[name] = {module}
+    return result
 
 
 def statement(row, reference):
@@ -42,29 +76,36 @@ def check_text_helpers(draft, reference):
         raise ValueError(f"unexpected text helper definitions in {draft}")
 
 
-def statements(draft, reference):
-    check_text_helpers(draft, reference)
-    names = port_proofs.required_proofs()
+def statements(draft, reference, expected, required):
     results = {}
+    seen = set()
     for path in draft.glob("*.jsonl"):
         if path.stem.split(".")[0] not in port_proofs.PREFIXES:
             continue
         for row in port_chunks.rows(path):
-            if row["kind"] != "thm":
-                continue
             name = row["lean"]
-            if name not in names:
+            if name not in expected:
                 continue
-            if name in results:
+            if name in seen:
                 raise ValueError(f"duplicate theorem {name}")
-            results[name] = statement(row, reference)
-    port_proofs.check_coverage(results.keys(), names)
+            if path.stem not in expected[name] or row["kind"] != "thm" or not row["term"] or not row["sig"]:
+                raise ValueError(f"expected a proof of {name} in {sorted(expected[name])}")
+            seen.add(name)
+            if name in required:
+                results[name] = statement(row, reference)
+    port_proofs.check_coverage(seen, expected)
+    port_proofs.check_coverage(results.keys(), required)
     return results
 
 
 def compare(reference, implementation):
-    left = statements(reference, True)
-    right = statements(implementation, False)
+    expected = inventory(port_proofs.LEAN)
+    required = port_proofs.required_proofs()
+    check_text_helpers(reference, True)
+    check_text_helpers(implementation, False)
+    left = statements(reference, True, expected, required)
+    right = statements(implementation, False, expected, required)
+    print(f"Both AnTT exports contain proof terms for all {len(expected)} distinct theorems and examples")
     changed = sorted(name for name in left.keys() | right.keys() if left.get(name) != right.get(name))
     if changed:
         raise SystemExit("different AnTT statements or imports: " + ", ".join(changed))
