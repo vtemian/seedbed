@@ -55,6 +55,9 @@ retained_prefix (x ∷ xs) (y ∷ ys) h =
     let tail = retained_prefix xs ys (grind, λ i inside. h.1 (suc i) (grind)) in
     (tail.0, λ i. eq i ∷ tail.1 i)
 
+abbrev pub ValidMemo : Parser → Type 0
+ValidMemo state = Valid state.memo
+
 abbrev pub Preserves : Parser → Parser → Type 0
 Preserves old new =
     (new.tokens ≡ old.tokens) ×

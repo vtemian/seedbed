@@ -476,7 +476,16 @@ and both slot widths. `initial_valid` establishes this invariant for a
 fresh table of at most 4,294,967,295 rows. `room` proves that a row with
 no extra reference can acquire one. `updated` proves that an in-range
 write preserves the invariant. `no_panic` excludes both panic conditions
-for every valid table. Rattle's stack and heap limits still apply.
+for every valid table. The `start_parser` contract establishes validity
+on every successful return. Both `memo_put` and `remember` require an
+invalid table for a panic to be possible. Rattle's stack and heap
+limits still apply.
+
+`remember` returns the supplied match or miss and records it using
+the same write contract as `memo_put`. For a valid table, an in-range
+position and a representable match end, `read_remembered` proves that
+`memo_get` followed by `memo_found` recovers the original result. This
+includes a cached miss.
 
 `write_preserves` proves that writes leave the tokens, arena and row
 count unchanged and preserve the layout invariant. For a position in the

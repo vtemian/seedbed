@@ -166,6 +166,9 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>
           | Err e ↦ input.Rejected tokens.now e
         ]
     }
+    ensures valid {
+        (state : types.parser-Parser) → result ≡ Ok state → specs.ValidMemo state
+    }
 {
     let significant = significant_tokens(tokens);
     if significant.len() > MAX_TOKENS {
@@ -693,8 +696,8 @@ fn memo_put(state: &mut Parser, pos: usize, rule: Memoized, entry: Memo)
     ensures { memo.Writes state.old state.new pos rule entry }
     total_if { ⊤ }
     panics_only_if {
-        (length state.old.memo.extra < (memo.row state.old.memo pos).extra) ⊎
-        (4294967295 < length state.old.memo.extra)
+        ((length state.old.memo.extra < (memo.row state.old.memo pos).extra) ⊎
+            (4294967295 < length state.old.memo.extra)) × ¬ (specs.ValidMemo state.old)
     }
     ensures frame { specs.Preserves state.old state.new }
 {
@@ -719,10 +722,12 @@ fn remember(
     found: Option<Hit<NodeId>>,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    ensures result_hit { result ≡ Ok found }
+    ensures write { memo.Writes state.old state.new pos rule (memo.recorded found) }
     total_if { ⊤ }
     panics_only_if {
-        (length state.old.memo.extra < (memo.row state.old.memo pos).extra) ⊎
-        (4294967295 < length state.old.memo.extra)
+        ((length state.old.memo.extra < (memo.row state.old.memo pos).extra) ⊎
+            (4294967295 < length state.old.memo.extra)) × ¬ (specs.ValidMemo state.old)
     }
 {
     let Some(hit) = found else {
@@ -739,7 +744,9 @@ fn remember(
 
 #[inline]
 #[total]
-fn memo_found(entry: Memo) -> Step<NodeId> {
+fn memo_found(entry: Memo) -> Step<NodeId>
+    ensures { result ≡ Ok (memo.found entry) }
+{
     match entry {
         Memo::Matched { node, end } => matched(node, end),
         Memo::NoMatch | Memo::Unknown => no_match(),

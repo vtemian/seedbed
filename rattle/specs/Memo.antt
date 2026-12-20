@@ -1,4 +1,5 @@
 from Rattle.seedbed_python.types use
+    parser-Hit as Hit, tree-NodeId as NodeId,
     parser-ExtraRow as Extra, parser-Parser as Parser, parser-Memo as Memo, parser-Memoized as Rule, parser-MemoSlot as Slot,
     parser-MemoRow as Row, parser-MemoTable as Table, Matched, NoMatch, Unknown,
     Primary, Expression, Disjunction, BitwiseOr, Strings, SimpleStmt, StarExpression,
@@ -41,6 +42,19 @@ empty_row = record { slots = replicate 2 empty_slot; extra = 0 }
 
 abbrev pub Initial : ℕ → Table → Type 0
 Initial count table = (table.rows ≡ replicate count empty_row) × (table.extra ≡ [])
+
+abbrev pub recorded : Option (Hit NodeId) → Memo
+recorded None = NoMatch
+recorded (Some hit) = Matched hit.value hit.end
+
+abbrev pub found : Memo → Option (Hit NodeId)
+found Unknown = None
+found NoMatch = None
+found (Matched node end) = Some record { value = node; end = end }
+
+pub found_recorded : (result : Option (Hit NodeId)) → found (recorded result) ≡ result
+found_recorded None = refl
+found_recorded (Some hit) = refl
 
 abbrev pub Decodes : Slot → Memo → Type 0
 Decodes slot result = elim result [
@@ -440,6 +454,13 @@ read_after_write a b p r entry result valid inside ok write read =
     let decoded = selected b.memo p r result after.valid (grind only (after.size, inside)) read in
     same_decoding (encode entry) result entry (subst (λ s. Decodes s result) after.set_at decoded)
         (roundtrip entry ok)
+
+pub read_remembered : (a b : Parser) (p : ℕ) (r : Rule) (value : Option (Hit NodeId)) (result : Memo)
+    → Valid a.memo → p < length a.memo.rows → Storable (recorded value)
+    → Writes a b p r (recorded value) → Reads b.memo p r result → found result ≡ value
+read_remembered a b p r value result valid inside ok write read =
+    ap found (read_after_write a b p r (recorded value) result valid inside ok write read) ∙
+        found_recorded value
 
 abbrev unindex : ℕ → Rule
 unindex n = get_or [ Primary, Expression, Disjunction, BitwiseOr, Strings, SimpleStmt, StarExpression, StarTarget, TargetWithStarAtom, TPrimary, DelTarget, DottedName, ClosedPattern, Attr ] n Primary

@@ -16,6 +16,8 @@ from Rattle.seedbed_python.crate.needs use
     lexer-keywords-word_is-returns-then-source-word-goal, lexer-keywords-word_is-returns-goal,
     parser-start_parser-returns-then-not-ends_with_end_of_file-clause-completed-goal,
     parser-start_parser-returns-clause-completed-goal,
+    parser-start_parser-returns-clause-valid-goal,
+    parser-memo_put-extra_index-allowed-goal,
     lexer-tokenize-returns-in_err-state-clause-declaration-goal,
     lexer-tokenize-returns-in_err-lex_step-clause-declaration-goal, lexer-tokenize-returns-clause-declaration-goal,
     lexer-encoding-declared_name-loop-pos-preserved-goal,
@@ -45,7 +47,7 @@ from Rattle.seedbed_python.specs.IntDigits use count
 from Rattle.seedbed_python.specs.Keywords use matches_iff, dispatch, outside
 from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty
 from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_marks
-from Rattle.seedbed_python.specs.Memo use initial_valid, write_preserves
+from Rattle.seedbed_python.specs.Memo use initial_valid, no_panic, write_preserves
 from Rattle.seedbed_python.specs.ParserInput use completed_end, completed_ready, start, kept, skipped, loopIdx
 from RattleGenerated.Prelude use inl, inr, Ok, Err
 from native.List use get_elem?-eq-none, get_elem?-eq-get_or, get_or-set_same, take_of_length-le
@@ -65,6 +67,16 @@ parser-start_parser-returns-clause-completed known = λ end done.
     (initial_valid known.len-count.result known.empty_memo-memo.result (grind)
         known.empty_memo-memo.ensures.value,
      grind only (known.significant_tokens-significant.ensures.value, completed_end known.args.tokens.now end done))
+
+pub parser-start_parser-returns-clause-valid {𝓁} : parser-start_parser-returns-clause-valid-goal {𝓁}
+parser-start_parser-returns-clause-valid known = λ state ok.
+    let valid = initial_valid known.len-count.result known.empty_memo-memo.result (grind)
+        known.empty_memo-memo.ensures.value in
+    grind only (valid, ok)
+
+pub parser-memo_put-extra_index-allowed {𝓁} : parser-memo_put-extra_index-allowed-goal {𝓁}
+parser-memo_put-extra_index-allowed known = λ overflow.
+    (inr overflow, λ valid. no_panic known.args.state.old.memo known.args.pos valid (inr overflow))
 
 pub parser-memo_put-returns-clause-frame {𝓁} : parser-memo_put-returns-clause-frame-goal {𝓁}
 parser-memo_put-returns-clause-frame known =
