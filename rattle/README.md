@@ -183,6 +183,31 @@ At 97% Rattle took 4.2% to 8.0% longer end to end. Tokenization took
 and the check pass was 9.8% to 12.0% faster. Times varied on this shared
 host, including for the same Rust binary. Compare within each pair.
 
+### Vectorizing the ASCII check
+
+The 32-byte loop in `src/lexer/ascii.rt` combines Boolean tests with
+`&`. The checked x86-64 build compares two groups of 16 bytes at once.
+The native loop invariant is unchanged. The replay in `tools/port_replay.py`
+proves that the new accumulator is true exactly when the previous one
+was true and the next byte is in `1..=127`.
+
+The comparison below uses the same training files and workload. Both
+Rattle builds used 97% coverage, with fresh block counts for the new
+loop. Each CPU ran all six orders of Rust, the previous Rattle build
+and the new build. Each cell gives the median of the six best-of-seven
+times in milliseconds. The last three columns include all three stages.
+
+| CPU | Lexer Rust | Lexer before | Lexer after | Total Rust | Total before | Total after |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 32.678 | 35.429 | 33.639 | 89.877 | 100.687 | 94.573 |
+| 4 | 32.128 | 35.198 | 32.974 | 87.566 | 93.730 | 88.334 |
+| 5 | 32.514 | 35.326 | 33.424 | 95.494 | 93.791 | 98.948 |
+
+Tokenization took 5.1% to 6.3% less time than before. The whole pipeline
+improved on two CPUs and regressed on one. It took 0.9% to 5.2% longer
+than Rust. Separate two-program runs against Rust varied from 2.1%
+faster to 6.6% slower on the shared host.
+
 ## Verification
 
 Run `make -C rattle verify` from the repository root for the full proof
@@ -222,6 +247,12 @@ The second row includes 6,384 additional declarations in
 `tree/src/Proofs/CheckedFileTokenize.antt`. It covers the extracted model
 under the assumptions in [Checking the Rattle source in AnTT](#checking-the-rattle-source-in-antt).
 The direct Rattle contracts cover a smaller part of the library.
+
+After vectorizing the ASCII check, both kernels accepted the same
+Rust export and all 94,895 declarations in the updated Rattle export.
+Each kernel checked 188,584 items on the Rattle side. The 6,384 statement
+checks still passed. For each of the three drivers, erasing the proof
+annotations preserved the quoted MIR and the O3 executable byte for byte.
 
 ### Native contracts
 

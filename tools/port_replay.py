@@ -109,6 +109,13 @@ def rewrite(name, text):
         )
     if name == "Proofs.Encoding":
         text = text.replace(
+            "    step with ascii_valid_spec byte valid as ⟨v, hv⟩",
+            """    let v := (valid && (byte != 0#u8)) && (byte < 128#u8)
+    have hv : v = true ↔ valid = true ∧ byte.val ≠ 0 ∧ byte.val < 128 := by
+      simp only [v, Bool.and_eq_true, bne_iff_ne, decide_eq_true_eq, and_assoc]
+      scalar_tac""",
+        )
+        text = text.replace(
             "  unfold ascii_block\n",
             "  unfold ascii_block\n  simp only [show ¬ pos > source.len by scalar_tac, ↓reduceIte]\n",
         )

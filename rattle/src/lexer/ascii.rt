@@ -51,9 +51,7 @@ pub(super) fn ascii_block(source: &[u8], pos: usize) -> bool
     let mut valid = true;
     while index < ASCII_BLOCK_WIDTH {
         let byte = source[pos + index];
-        if byte == 0 || byte >= 0x80 {
-            valid = false;
-        }
+        valid = valid & (byte != 0) & (byte < 128);
         index += 1;
     }
     valid
