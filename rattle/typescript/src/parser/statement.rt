@@ -774,14 +774,7 @@ fn parse_alias(p: &mut Parser, mark: Mark) -> Step
         p.expect(CLOSE_PAREN)?;
         p.finish(module, EXTERNAL_MODULE_REFERENCE);
     } else {
-        p.ident()?;
-        while p.at(DOT) {
-            let before = p.token.start;
-            p.bump();
-            p.ident()?;
-            p.finish(module, QUALIFIED_NAME);
-            p.progress(before)?;
-        }
+        entity_name(p, true, 1003)?;
     }
     p.semi()?;
     p.finish(mark, IMPORT_EQUALS_DECLARATION);

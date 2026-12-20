@@ -85,6 +85,9 @@ type_expression	dispatch	start=Types.Dispatch	Signature, union, intersection and
 parse_operand	pending	-	Type operators, infer, array and indexed access chains
 parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType	Reference fallback and alternatives outside assertions and object types
 parse_jsdoc_function	pending	-	JSDoc-style function signatures
+entity_head	terminal	transition=Modules.EntityHead	Caller selection of contextual name mode and missing-name diagnostic
+entity_right	terminal	transition=Modules.EntityRight	Significant scan and same-line lookahead
+entity_name	composition	derivation=Modules.Entity	Caller selection of entity mode and consumption of type arguments
 parse_reference	pending	-	Qualified references, queries and import types
 parse_attributes	composition	derivation=Links.Options	Type qualifier selection and nested attribute expression semantics
 parse_template_type	pending	-	Template literal types and nested type spans

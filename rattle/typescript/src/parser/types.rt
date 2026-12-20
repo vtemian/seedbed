@@ -654,6 +654,61 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
+fn entity_head(p: &mut Parser, strict: bool, missing: usize) -> Step
+    ensures transition { modules.EntityHead strict missing p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    if p.at(END_OF_FILE) {
+        return Err(Diagnostic { code: missing, offset: p.end });
+    }
+    if strict {
+        return context_identifier(p);
+    }
+    if p.kind() < IDENTIFIER {
+        return Err(p.fail(missing));
+    }
+    p.emit(IDENTIFIER);
+    Ok(())
+}
+
+#[total]
+fn entity_right(p: &mut Parser, strict: bool) -> Step
+    ensures transition { modules.EntityRight strict p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    if p.line && p.kind() >= IDENTIFIER && peek_same_line(p) >= IDENTIFIER {
+        return Err(Diagnostic { code: 1003, offset: p.end });
+    }
+    if p.at(PRIVATE_IDENTIFIER) {
+        return Err(Diagnostic { code: 1003, offset: p.token.end });
+    }
+    entity_head(p, strict, 1003)
+}
+
+#[total]
+pub(super) fn entity_name(p: &mut Parser, strict: bool, missing: usize) -> Step
+    ensures derivation { modules.Entity strict missing p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let name = p.mark();
+    entity_head(p, strict, missing)?;
+    while p.at(DOT) {
+        let before = p.token.start;
+        p.bump();
+        if p.at(LESS_THAN) {
+            return Ok(());
+        }
+        entity_right(p, strict)?;
+        p.finish(name, QUALIFIED_NAME);
+        p.progress(before)?;
+    }
+    Ok(())
+}
+
+#[total]
 fn parse_reference(p: &mut Parser, mark: Mark) -> Step
     ensures form {
         result ≡ Ok tt → forms.Span mark p.new × length p.old.nodes < length p.new.nodes ×
@@ -676,15 +731,7 @@ fn parse_reference(p: &mut Parser, mark: Mark) -> Step
         p.expect(CLOSE_PAREN)?;
     }
     if !imported || p.eat(DOT) {
-        let name = p.mark();
-        p.ident()?;
-        while p.at(DOT) {
-            let before = p.token.start;
-            p.bump();
-            p.ident()?;
-            p.finish(name, QUALIFIED_NAME);
-            p.progress(before)?;
-        }
+        entity_name(p, false, if imported || !query { 1110 } else { 1003 })?;
     }
     if !p.line && matches!(p.kind(), LESS_THAN | LESS_THAN_LESS_THAN) {
         parse_type_arguments(p)?;

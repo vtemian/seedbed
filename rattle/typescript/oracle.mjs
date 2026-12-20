@@ -648,6 +648,26 @@ function generatedFixtures(test) {
         example('attribute-options-' + op + '-' + i, 'type T = ' + op + '("m", ' + attrs + ').T;', Number(i >= 4))
       }
     }
+    const entities = [
+      ['type T = ', 'X'], ['type T = typeof ', 'Y'], ['type T = import("m").', 'Z'],
+      ['type T = typeof import("m").', 'W'], ['import Alias = ', 'A']
+    ]
+    for (const [i, [lead, name]] of entities.entries()) {
+      const strict = i === 4
+      const cases = ['Q', 'Q.X', 'Q.await', 'Q.this', 'Q.default', 'Q.\\u0061', 'Q.\nkey', 'Q.<T>', 'Q.Z.<T>',
+        'Q.', 'Q.0', 'Q.  .X', 'Q.#p', 'Q.#p   ', 'Q.#p.X', 'Q.\n#p x', 'Q.\nlet x', 'Q.\nclass C', 'Q.\n#p']
+      for (const [j, path] of cases.entries()) {
+        const bad = j >= 9 || (strict && [3, 4, 7, 8].includes(j))
+        example('qualified-' + i + '-' + j, lead + name + '.' + path + ';', Number(bad))
+      }
+      if (!i) continue
+      for (const [j, first] of ['X', 'X.Y', 'type', '#p', '#p.X', 'default', 'return.x', 'class', '', '0', '<T>', '[x]', '"Q"'].entries()) {
+        example('qualified-head-' + i + '-' + j, lead + first + ';', Number(j >= 8 || (strict && j >= 3)))
+      }
+      for (const [j, tail] of ['', '  ', ' X.  ', 'X.\n'].entries()) {
+        example('qualified-eof-' + i + '-' + j, lead + tail, 1)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

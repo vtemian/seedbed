@@ -95,15 +95,13 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `3847698a`.
-
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 5,591 | 4,332 | 9,923/9,923 | 9,923/9,923 |
+| Fixtures and generated cases | 5,807 | 4,665 | 10,472/10,472 | 10,472/10,472 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 6,018 | 4,941 | 10,959/10,959 | 10,959/10,959 |
+| Total | 6,234 | 5,274 | 11,508/11,508 | 11,508/11,508 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -314,6 +312,9 @@ re-exports, import types and queries. A local smoke build at
 `c7b1aaef` disagreed on 104, including the node kind for private keys
 in type imports and the diagnostic for invalid keys. Another 34 cases
 test the options object around the list, with and without `typeof`.
+The 163 qualified-name cases cover ordinary references, type queries,
+import type qualifiers and import aliases. A local smoke build at
+`bc43cab0` disagreed on 82.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -426,6 +427,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Qualified names](specs/Modules.antt) | The first token is a contextual identifier for import aliases or an identifier name for types. A missing first name at EOF reports the previous token end. Every dotted suffix appends kind 167 with the first name’s mark. After a dot, a newline followed by two names reports the dot end. A private suffix reports its own end. A dot before a single `<` ends the name without adding a suffix node. Callers still select the name mode and any following type arguments |
 | [Import type options](proofs/Modules.antt) | When the caller requests options, they require a brace, `assert` or `with`, a colon and an attribute list marked at its own opening brace. Only an optional comma may precede the outer closing brace. Derivations preserve failures and expression runs inside the list |
 | [Import attribute lists](specs/Modules.antt) | Every item starts with a string or identifier name, requires a colon and an assignment expression, then appends node 302. A comma permits another item. The closing brace appends node 301 with the caller’s mark. Failure covers either delimiter, an invalid name, a missing colon, a child error or stalled progress. Both success and failure require recursive expression runs. The caller still chooses the starting mark and keyword |
 | [Type declarations](specs/Methods.antt) | After the keyword, EOF reports a missing name at the keyword end. Otherwise an alias rejects a line break before the name. Both forms require a contextual identifier and generic parameters when present. An alias consumes equals, a value and a terminator. An interface requires heritage and a type body, including their recursive expression and block obligations. Only successful parses append the declaration with the original mark. Type expression semantics and the caller’s modifier choice are incomplete |
@@ -578,6 +580,8 @@ the modifier step. Reporting 1003 instead of 1142 after a line break
 in an alias head broke the diagnostic equality in the declaration proof.
 Replacing the attribute separator with a semicolon stopped both the
 loop preservation and stalled progress proofs at the tactic’s case limit.
+Changing the private suffix error offset from its own end to the end of
+the preceding dot broke the proof of the right side of a qualified name.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -655,8 +659,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.799 | 17.158 | 0.595 | 17.496 | 38.875 | 300.785 |
-| 2 | 8.793 | 17.163 | 0.599 | 17.466 | 38.916 | 274.052 |
+| 1 | 8.873 | 17.370 | 0.611 | 17.758 | 38.347 | 293.607 |
+| 2 | 8.831 | 17.340 | 0.601 | 17.676 | 38.590 | 298.787 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

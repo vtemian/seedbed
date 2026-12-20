@@ -87,3 +87,40 @@ parser-types-parse_attributes-returns-clause-derivation known =
     links.options-close {y = known.borrow-parse_attribute_list.new} {z = known.borrow-eat-2.new}
         {more = known.eat-2.result} known.prove-2 (grind with_elements)
         (grind only (known.eat-2.ensures.unnamed-4, known.eat-2.ensures.transition)) (grind)
+
+pub parser-types-entity_name-returns-in_err-entity_head-clause-derivation :
+    needs.parser-types-entity_name-returns-in_err-entity_head-clause-derivation-goal
+parser-types-entity_name-returns-in_err-entity_head-clause-derivation known =
+    m.head-error (grind)
+
+pub parser-types-entity_name-returns-then-at-clause-derivation :
+    needs.parser-types-entity_name-returns-then-at-clause-derivation-goal
+parser-types-entity_name-returns-then-at-clause-derivation known =
+    m.dot-angle known.loop-p.invariant.2 (grind) (grind)
+
+pub parser-types-entity_name-returns-in_err-entity_right-clause-derivation :
+    needs.parser-types-entity_name-returns-in_err-entity_right-clause-derivation-goal
+parser-types-entity_name-returns-in_err-entity_right-clause-derivation known =
+    m.right-error {q = known.borrow-bump.new} known.loop-p.invariant.2 (grind) (grind) (grind)
+
+pub parser-types-entity_name-returns-in_err-progress-clause-derivation :
+    needs.parser-types-entity_name-returns-in_err-progress-clause-derivation-goal
+parser-types-entity_name-returns-in_err-progress-clause-derivation known =
+    m.entity-stalled {q = known.borrow-bump.new} {x = known.borrow-entity_right.new}
+        known.loop-p.invariant.2 (grind) (grind) (grind) (grind)
+
+pub parser-types-entity_name-returns-clause-derivation :
+    needs.parser-types-entity_name-returns-clause-derivation-goal
+parser-types-entity_name-returns-clause-derivation known =
+    m.entity-end (grind) (grind)
+
+pub parser-types-entity_name-loop-p-init :
+    needs.parser-types-entity_name-loop-p-init-goal
+parser-types-entity_name-loop-p-init known =
+    (grind, grind with_elements, m.simple (grind))
+
+pub parser-types-entity_name-loop-p-preserved :
+    needs.parser-types-entity_name-loop-p-preserved-goal
+parser-types-entity_name-loop-p-preserved known =
+    (grind, grind with_elements, m.qualified {q = known.borrow-bump.new} {x = known.borrow-entity_right.new}
+        known.loop-p.invariant.2 (grind) (grind) (grind))
