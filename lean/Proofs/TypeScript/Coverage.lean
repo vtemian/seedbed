@@ -20,6 +20,8 @@ import Proofs.TypeScript.Lexical.ScanConflict
 import Proofs.TypeScript.Lexical.ScanSpace
 import Proofs.TypeScript.Lexical.ScanTerminator
 import Proofs.TypeScript.Lexical.Start
+import Proofs.TypeScript.Lexical.StringEscape
+import Proofs.TypeScript.Lexical.StringHex
 import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
@@ -241,6 +243,18 @@ theorem coverage.scan_legacy_escape : ∀ (src : Slice U8) (pos : Usize),
       r.map scanner.string_escape.specLegacyEscape =
         Spec.TypeScript.legacyEscape (specSource src) pos.val ⦄ :=
   @scanner.string_escape.scan_legacy_escape_spec
+
+theorem coverage.scan_hex_escape : ∀ (src : Slice U8) (pos : Usize),
+    scanner.string_escape.scan_hex_escape src pos ⦃ r =>
+      specLex (Option.map scanner.string_escape.specUnit) r =
+        Spec.TypeScript.hexEscape (specSource src) pos.val ⦄ :=
+  @scanner.string_escape.scan_hex_escape_spec
+
+theorem coverage.scan_escape_sequence : ∀ (src : Slice U8) (pos : Usize),
+    scanner.string_escape.scan_escape_sequence src pos ⦃ r =>
+      specLex (Option.map scanner.string_escape.specUnit) r =
+        Spec.TypeScript.escapeSequence (specSource src) pos.val ⦄ :=
+  @scanner.string_escape.scan_escape_sequence_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>

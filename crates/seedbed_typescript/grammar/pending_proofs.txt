@@ -1,11 +1,4 @@
 concise_body.block
-escape_sequence.braced
-escape_sequence.continuation
-escape_sequence.fixed
-escape_sequence.hex
-escape_sequence.identity
-escape_sequence.simple
-hex_escape.two_digits
 string_character.continuation
 string_character.escaped
 string_character.raw
