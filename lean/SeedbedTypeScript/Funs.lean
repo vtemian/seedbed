@@ -1349,7 +1349,7 @@ def scanner.lexeme
       else scanner.symbol bytes pos first goal mode
 
 /-- [seedbed_typescript::scanner::trivia::piece]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 11:0-16:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 12:0-17:1 -/
 def scanner.trivia.piece
   (kind : token.TriviaKind) (start : Std.Usize) (stop : Std.Usize) :
   Result token.Trivia
@@ -1357,7 +1357,7 @@ def scanner.trivia.piece
   ok { kind, span := { start, stop } }
 
 /-- [seedbed_typescript::scanner::trivia::block_comment]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 50:0-60:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 51:0-61:1 -/
 def scanner.trivia.block_comment
   (bytes : Slice Std.U8) (pos : Std.Usize) (body : Std.Usize) :
   Result (core.result.Result (Option token.Trivia) error.LexError)
@@ -1375,7 +1375,7 @@ def scanner.trivia.block_comment
     ok (core.result.Result.Ok (some t))
 
 /-- [seedbed_typescript::scanner::trivia::scan_multi_line_comment]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 72:0-77:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 73:0-78:1 -/
 def scanner.trivia.scan_multi_line_comment
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (Option token.Trivia) error.LexError)
@@ -1386,7 +1386,7 @@ def scanner.trivia.scan_multi_line_comment
   | some body => scanner.trivia.block_comment bytes pos body
 
 /-- [seedbed_typescript::scanner::trivia::scan_single_line_comment]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 62:0-70:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 63:0-71:1 -/
 def scanner.trivia.scan_single_line_comment
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option token.Trivia) := do
   let o ← scanner.run.match_pair bytes pos 47#u8 47#u8
@@ -1398,7 +1398,7 @@ def scanner.trivia.scan_single_line_comment
     ok (some t)
 
 /-- [seedbed_typescript::scanner::trivia::comment]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 79:0-84:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 80:0-85:1 -/
 def scanner.trivia.comment
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (Option token.Trivia) error.LexError)
@@ -1467,27 +1467,139 @@ def scanner.space.space_run
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   scanner.space.space_run_loop pos bytes
 
+/-- [seedbed_typescript::scanner::conflict::remaining_six]:
+    Source: 'crates/seedbed_typescript/src/scanner/conflict.rs', lines 27:0-35:1 -/
+def scanner.conflict.remaining_six
+  (bytes : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
+  Result (Option Std.Usize)
+  := do
+  let o ← scanner.run.match_pair bytes pos byte byte
+  match o with
+  | none => ok none
+  | some second =>
+    let o1 ← scanner.run.match_pair bytes second byte byte
+    match o1 with
+    | none => ok none
+    | some fourth => scanner.run.match_pair bytes fourth byte byte
+
+/-- [seedbed_typescript::scanner::conflict::marker_byte]:
+    Source: 'crates/seedbed_typescript/src/scanner/conflict.rs', lines 22:0-24:1 -/
+def scanner.conflict.marker_byte (byte : Std.U8) : Result Bool := do
+  match byte with
+  | 60#uscalar => ok true
+  | 124#uscalar => ok true
+  | 61#uscalar => ok true
+  | 62#uscalar => ok true
+  | _ => ok false
+
+/-- [seedbed_typescript::scanner::space::scan_line_terminator]:
+    Source: 'crates/seedbed_typescript/src/scanner/space.rs', lines 23:0-32:1
+    Visibility: public -/
+def scanner.space.scan_line_terminator
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let r ← scanner.utf8.scan_source_character bytes pos
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok none
+    | some step =>
+      let b ←
+        match step.value with
+        | 10#uscalar => ok true
+        | 13#uscalar => ok true
+        | 8232#uscalar => ok true
+        | 8233#uscalar => ok true
+        | _ => ok false
+      if b
+      then ok (some step.next)
+      else ok none
+  | core.result.Result.Err _ => ok none
+
+/-- [seedbed_typescript::scanner::conflict::ending_at]:
+    Source: 'crates/seedbed_typescript/src/scanner/conflict.rs', lines 5:0-10:1 -/
+def scanner.conflict.ending_at
+  (bytes : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
+  Result Bool
+  := do
+  let o ← scanner.space.scan_line_terminator bytes start
+  match o with
+  | none => ok false
+  | some next => ok (next = stop)
+
+/-- [seedbed_typescript::scanner::conflict::at_line_start]:
+    Source: 'crates/seedbed_typescript/src/scanner/conflict.rs', lines 12:0-20:1 -/
+def scanner.conflict.at_line_start
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
+  if pos = 0#usize
+  then ok true
+  else
+    let i ← pos - 1#usize
+    let b ← scanner.conflict.ending_at bytes i pos
+    if b
+    then ok true
+    else
+      if pos >= 3#usize
+      then let i1 ← pos - 3#usize
+           scanner.conflict.ending_at bytes i1 pos
+      else ok false
+
+/-- [seedbed_typescript::scanner::conflict::scan_conflict_marker]:
+    Source: 'crates/seedbed_typescript/src/scanner/conflict.rs', lines 39:0-57:1
+    Visibility: public -/
+def scanner.conflict.scan_conflict_marker
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok none
+  | some first =>
+    let b ← scanner.conflict.marker_byte first.value
+    if b
+    then
+      let b1 ← scanner.conflict.at_line_start bytes pos
+      if b1
+      then
+        let o1 ← scanner.conflict.remaining_six bytes first.next first.value
+        match o1 with
+        | none => ok none
+        | some stop =>
+          let o2 ← source.read_byte bytes stop
+          match o2 with
+          | none => ok none
+          | some next =>
+            if first.value = 61#u8
+            then ok o1
+            else if next.value = 32#u8
+                 then ok o1
+                 else ok none
+      else ok none
+    else ok none
+
 /-- [seedbed_typescript::scanner::trivia::ordinary_trivia]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 86:0-95:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 87:0-99:1 -/
 def scanner.trivia.ordinary_trivia
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (Option token.Trivia) error.LexError)
   := do
-  let o ← scanner.scan_line_terminator_sequence bytes pos
-  match o with
-  | none =>
-    let stop ← scanner.space.space_run bytes pos
-    if pos < stop
-    then
-      let t ← scanner.trivia.piece token.TriviaKind.Space pos stop
+  let o ← scanner.conflict.scan_conflict_marker bytes pos
+  let b := core.option.Option.is_some o
+  if b
+  then ok (core.result.Result.Err (error.LexError.ConflictMarker pos))
+  else
+    let o1 ← scanner.scan_line_terminator_sequence bytes pos
+    match o1 with
+    | none =>
+      let stop ← scanner.space.space_run bytes pos
+      if pos < stop
+      then
+        let t ← scanner.trivia.piece token.TriviaKind.Space pos stop
+        ok (core.result.Result.Ok (some t))
+      else scanner.trivia.comment bytes pos
+    | some stop =>
+      let t ← scanner.trivia.piece token.TriviaKind.LineTerminator pos stop
       ok (core.result.Result.Ok (some t))
-    else scanner.trivia.comment bytes pos
-  | some stop =>
-    let t ← scanner.trivia.piece token.TriviaKind.LineTerminator pos stop
-    ok (core.result.Result.Ok (some t))
 
 /-- [seedbed_typescript::scanner::trivia::bom_end]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 19:0-31:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 20:0-32:1 -/
 def scanner.trivia.bom_end
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
   let o ← scanner.run.match_pair bytes pos 239#u8 187#u8
@@ -1502,7 +1614,7 @@ def scanner.trivia.bom_end
                    else ok none
 
 /-- [seedbed_typescript::scanner::trivia::scan_source_start]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 33:0-48:1
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 34:0-49:1
     Visibility: public -/
 def scanner.trivia.scan_source_start
   (bytes : Slice Std.U8) (pos : Std.Usize) :
@@ -1530,7 +1642,7 @@ def scanner.trivia.scan_source_start
       ok (core.result.Result.Ok (some t))
 
 /-- [seedbed_typescript::scanner::trivia::scan_trivia]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 97:0-102:1
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 101:0-106:1
     Visibility: public -/
 def scanner.trivia.scan_trivia
   (bytes : Slice Std.U8) (pos : Std.Usize) :
@@ -1548,7 +1660,7 @@ def scanner.trivia.scan_trivia
       (Option token.Trivia) (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_typescript::scanner::trivia::scan_leading]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 106:4-111:1
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 110:4-115:1
     Visibility: public -/
 @[rust_loop]
 def scanner.trivia.scan_leading_loop
@@ -1573,7 +1685,7 @@ def scanner.trivia.scan_leading_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::scanner::trivia::scan_leading]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 104:0-111:1
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 108:0-115:1
     Visibility: public -/
 @[reducible]
 def scanner.trivia.scan_leading
@@ -3928,113 +4040,6 @@ def parser.Parsed.Insts.CoreCloneClone : core.clone.Clone parser.Parsed := {
 def parser.Parsed.Insts.CoreMarkerCopy : core.marker.Copy parser.Parsed := {
   cloneInst := parser.Parsed.Insts.CoreCloneClone
 }
-
-/-- [seedbed_typescript::scanner::space::scan_line_terminator]:
-    Source: 'crates/seedbed_typescript/src/scanner/space.rs', lines 23:0-32:1
-    Visibility: public -/
-def scanner.space.scan_line_terminator
-  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
-  let r ← scanner.utf8.scan_source_character bytes pos
-  match r with
-  | core.result.Result.Ok o =>
-    match o with
-    | none => ok none
-    | some step =>
-      let b ←
-        match step.value with
-        | 10#uscalar => ok true
-        | 13#uscalar => ok true
-        | 8232#uscalar => ok true
-        | 8233#uscalar => ok true
-        | _ => ok false
-      if b
-      then ok (some step.next)
-      else ok none
-  | core.result.Result.Err _ => ok none
-
-/-- [seedbed_typescript::scanner::conflict::ending_at]:
-    Source: 'crates/seedbed_typescript/src/scanner/conflict.rs', lines 5:0-10:1 -/
-def scanner.conflict.ending_at
-  (bytes : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
-  Result Bool
-  := do
-  let o ← scanner.space.scan_line_terminator bytes start
-  match o with
-  | none => ok false
-  | some next => ok (next = stop)
-
-/-- [seedbed_typescript::scanner::conflict::at_line_start]:
-    Source: 'crates/seedbed_typescript/src/scanner/conflict.rs', lines 12:0-20:1 -/
-def scanner.conflict.at_line_start
-  (bytes : Slice Std.U8) (pos : Std.Usize) : Result Bool := do
-  if pos = 0#usize
-  then ok true
-  else
-    let i ← pos - 1#usize
-    let b ← scanner.conflict.ending_at bytes i pos
-    if b
-    then ok true
-    else
-      if pos >= 3#usize
-      then let i1 ← pos - 3#usize
-           scanner.conflict.ending_at bytes i1 pos
-      else ok false
-
-/-- [seedbed_typescript::scanner::conflict::marker_byte]:
-    Source: 'crates/seedbed_typescript/src/scanner/conflict.rs', lines 22:0-24:1 -/
-def scanner.conflict.marker_byte (byte : Std.U8) : Result Bool := do
-  match byte with
-  | 60#uscalar => ok true
-  | 124#uscalar => ok true
-  | 61#uscalar => ok true
-  | 62#uscalar => ok true
-  | _ => ok false
-
-/-- [seedbed_typescript::scanner::conflict::remaining_six]:
-    Source: 'crates/seedbed_typescript/src/scanner/conflict.rs', lines 27:0-35:1 -/
-def scanner.conflict.remaining_six
-  (bytes : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
-  Result (Option Std.Usize)
-  := do
-  let o ← scanner.run.match_pair bytes pos byte byte
-  match o with
-  | none => ok none
-  | some second =>
-    let o1 ← scanner.run.match_pair bytes second byte byte
-    match o1 with
-    | none => ok none
-    | some fourth => scanner.run.match_pair bytes fourth byte byte
-
-/-- [seedbed_typescript::scanner::conflict::scan_conflict_marker]:
-    Source: 'crates/seedbed_typescript/src/scanner/conflict.rs', lines 39:0-57:1
-    Visibility: public -/
-def scanner.conflict.scan_conflict_marker
-  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
-  let o ← source.read_byte bytes pos
-  match o with
-  | none => ok none
-  | some first =>
-    let b ← scanner.conflict.marker_byte first.value
-    if b
-    then
-      let b1 ← scanner.conflict.at_line_start bytes pos
-      if b1
-      then
-        let o1 ← scanner.conflict.remaining_six bytes first.next first.value
-        match o1 with
-        | none => ok none
-        | some stop =>
-          let o2 ← source.read_byte bytes stop
-          match o2 with
-          | none => ok none
-          | some next =>
-            if first.value = 61#u8
-            then ok o1
-            else if next.value = 32#u8
-                 then ok o1
-                 else ok none
-      else ok none
-    else ok none
 
 /-- [seedbed_typescript::scanner::run::{impl core::clone::Clone for seedbed_typescript::scanner::run::Run}::clone]:
     Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 4:9-4:14

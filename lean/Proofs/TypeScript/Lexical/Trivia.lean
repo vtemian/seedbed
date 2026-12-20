@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Lexical.ScanConflict
 import Proofs.TypeScript.Lexical.Start
 open Aeneas Aeneas.Std Result
 
@@ -63,6 +64,11 @@ theorem ordinary_trivia_spec (src : Slice U8) (pos : Usize) :
     ordinary_trivia src pos ⦃ r =>
       specLex (Option.map specTrivia) r = Initial.ordinaryTrivia (specSource src) pos.val ⦄ := by
   unfold ordinary_trivia Initial.ordinaryTrivia
+  step as ⟨marker, hm⟩
+  rw [← hm]
+  cases marker
+  case some => simp [specLex, specLexError]
+  simp
   step as ⟨line, hl⟩
   rw [← hl]
   cases line with
@@ -74,9 +80,8 @@ theorem ordinary_trivia_spec (src : Slice U8) (pos : Usize) :
     simp only [Option.map_none, spaceCursor_eq, ← hs]
     split
     · step as ⟨t, ht⟩
-      simp [specLex, ht, specTriviaKind, show pos.val < stop.val by scalar_tac]
-    · rw [ite_eq_right (show ¬ pos.val < stop.val by scalar_tac)]
-      exact comment_spec src pos
+      simp [specLex, ht, specTriviaKind]
+    · exact comment_spec src pos
 
 @[step]
 theorem scan_trivia_spec (src : Slice U8) (pos : Usize) :

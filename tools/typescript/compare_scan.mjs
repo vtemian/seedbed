@@ -73,6 +73,11 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
     [`x;/*\0\u0085${line}\u0085*/\u0085y;`, 2],
     [`x;/*\0\u0085${line}\u0085`, 2, `error:unterminatedComment@${9 + Buffer.byteLength(line)}`],
   ])
+  const conflicts = ['<<<<<<< a', '||||||| b', '=======x', '>>>>>>> c'].flatMap(marker => [
+    [marker, 0, 'error:conflictMarker@0'],
+    ...lines.map(line => [`/*🍐*/${line}${marker}`, 8,
+      `error:conflictMarker@${8 + Buffer.byteLength(line)}`]),
+  ])
   for (const suffix of ['ts', 'tsx']) {
     for (const [text, pos, target, goal = 'normal'] of [
       ['#!', 0, 'eof@2:2'],
@@ -85,6 +90,11 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
       ['#!foo\n#!bar', 0, 'error:misplacedHashbang@6'],
       ['/*🍐*/#!x', 8, 'error:misplacedHashbang@8'],
       ['/*🍐*/\uFEFF\uFEFF#!x', 8, 'error:misplacedHashbang@14', 'typeDelimiter'],
+      ...conflicts,
+      ['/*🍐*/\u2028<<<<<<< a\n"oops', 8, 'error:conflictMarker@11', 'jsxTag'],
+      ['x;\n>>>>>>> b\n/unfinished', 2, 'error:conflictMarker@3', 'regex'],
+      ['/*\n<<<<<<< a\n*/x', 0, 'identifier@15:16'],
+      ['//>>>>>>> b\nx', 0, 'identifier@12:13'],
       ...comments,
       ['x;//\0\u0085x', 2, 'eof@8:8'],
       ['x;/*\0\u0085*/y;', 2, 'identifier@9:10'],

@@ -1,3 +1,4 @@
+import Spec.TypeScript.Lexical.Conflict
 import Spec.TypeScript.Lexical.Start
 
 namespace Spec.TypeScript
@@ -5,17 +6,21 @@ namespace Spec.TypeScript
 namespace Initial
 
 def ordinaryTrivia (src : Source) (pos : Nat) : Except Diagnostic (Option Trivia) :=
-  match lineTerminatorSequence src pos with
-  | some stop => .ok (some ⟨.lineTerminator, ⟨pos, stop⟩⟩)
-  | none =>
-    let stop := spaceCursor src pos
-    if pos < stop then .ok (some ⟨.space, ⟨pos, stop⟩⟩)
-    else comment src pos
+  if (conflictMarker src pos).isSome then .error ⟨.conflictMarker, pos⟩
+  else
+    match lineTerminatorSequence src pos with
+    | some stop => .ok (some ⟨.lineTerminator, ⟨pos, stop⟩⟩)
+    | none =>
+      let stop := spaceCursor src pos
+      if pos < stop then .ok (some ⟨.space, ⟨pos, stop⟩⟩)
+      else comment src pos
 
 theorem ordinaryTrivia_progress {src : Source} {pos : Nat} {t : Trivia}
     (h : ordinaryTrivia src pos = .ok (some t)) :
     t.span.start = pos ∧ pos < t.span.stop ∧ t.span.stop ≤ src.length := by
   unfold ordinaryTrivia at h
+  split at h
+  · contradiction
   split at h
   next stop hs =>
     cases h
@@ -50,6 +55,14 @@ example : triviaStep [35, 33, 47, 47, 13, 10] 0 =
 
 example : triviaStep [47, 42, 42, 47, 35, 33] 4 =
     .error ⟨.misplacedHashbang, 4⟩ := by rfl
+
+example : triviaStep (Lexical.utf8 0x2028 ++ List.replicate 7 60 ++ [32, 120]) 3 =
+    .error ⟨.conflictMarker, 3⟩ := by with_unfolding_all rfl
+
+example : triviaStep (List.replicate 7 61) 0 = .ok none := by with_unfolding_all rfl
+
+example : triviaStep (List.replicate 7 61 ++ [0]) 0 =
+    .error ⟨.conflictMarker, 0⟩ := by with_unfolding_all rfl
 
 example : triviaStep [120, 9, 11, 12, 32, 13] 1 =
     .ok (some ⟨.space, ⟨1, 5⟩⟩) := by with_unfolding_all rfl

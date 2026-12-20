@@ -1,5 +1,6 @@
 use alloc::vec::Vec;
 
+use super::conflict::scan_conflict_marker;
 use super::run::{Run, match_pair, scan_run};
 use super::scan_line_terminator_sequence;
 use super::space::space_run;
@@ -84,6 +85,9 @@ fn comment(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
 }
 
 fn ordinary_trivia(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
+    if scan_conflict_marker(bytes, pos).is_some() {
+        return Err(LexError::ConflictMarker { offset: pos });
+    }
     if let Some(stop) = scan_line_terminator_sequence(bytes, pos) {
         return Ok(Some(piece(TriviaKind::LineTerminator, pos, stop)));
     }
@@ -183,6 +187,35 @@ mod tests {
                 scan_leading(src.as_bytes(), 0),
                 Err(LexError::MisplacedHashbang { offset }) if offset == pos
             ));
+        }
+    }
+
+    #[test]
+    fn leading_reports_the_first_marker_after_comments_and_line_breaks() {
+        for marker in ["<<<<<<< a", "||||||| base", "=======\0", ">>>>>>> b"] {
+            let text = alloc::format!("/*🍐*/\u{2028}{marker}\n>>>>>>> next\n/*");
+            for start in [0, 8, 11] {
+                assert!(matches!(
+                    scan_leading(text.as_bytes(), start),
+                    Err(LexError::ConflictMarker { offset: 11 })
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn marker_text_does_not_interrupt_comments_or_start_after_indentation() {
+        for text in ["/*\n<<<<<<< a\n*/", "//======= b\n", "#!>>>>>>> c\n"] {
+            let Ok((_, stop)) = scan_leading(text.as_bytes(), 0) else {
+                panic!("expected trivia");
+            };
+            assert_eq!(stop, text.len());
+        }
+        for text in ["\n <<<<<<< a", "\u{85}======= b", "/*x*/>>>>>>> c"] {
+            let Ok((_, stop)) = scan_leading(text.as_bytes(), 0) else {
+                panic!("expected punctuation");
+            };
+            assert_eq!(stop, text.len() - 9);
         }
     }
 

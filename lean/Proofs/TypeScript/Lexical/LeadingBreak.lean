@@ -37,6 +37,8 @@ theorem ordinaryTrivia_break {src : Source} {pos : Nat} {t : Trivia}
     (h : ordinaryTrivia src pos = .ok (some t)) : BreakFlag src pos t.span.stop t.hasLineBreak := by
   unfold ordinaryTrivia at h
   split at h
+  · contradiction
+  split at h
   next stop hs =>
     cases h
     exact ⟨fun _ => ⟨pos, stop, le_rfl, le_rfl, hs⟩, by simp [Trivia.hasLineBreak]⟩
