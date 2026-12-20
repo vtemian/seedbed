@@ -95,7 +95,7 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `4c85080e`.
+The last full verified run below is at `01527b03`. All 22 Rattle unit tests passed.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
@@ -464,8 +464,12 @@ mutually recursive productions the measure is `14 * (256 - depth) + rank` in
 natural numbers, with subtraction truncated at zero. A successful entry
 consumes one unit of the depth budget. Other calls in the cycle must decrease
 the rank, which ranges from 0 to 13. The compiler checks every decrease.
-The contracts preserve depth on success. A failed speculative parse may
-leave a deeper state, so the lookahead paths restore their saved checkpoint.
+The contracts preserve depth on success. Declining a speculative parse
+restores the checkpoint. Error 2321 propagates out of speculative type
+arguments, ambiguous arrow signatures and function-type binding lookahead.
+The binding probe also restores the checkpoint on this exit. This proves
+how the three probes handle an incoming depth error. Stability under a
+larger depth budget remains open.
 Repetitions require forward movement of the token offset or JSX text cursor.
 Their measures subtract the cursor from 2^64. Bounded scans instead count
 the bytes remaining. When predicting a type argument, each opening
@@ -489,11 +493,11 @@ The rollback proofs for speculative arrow and type argument parsing use the
 prefix theorem and list extensionality. Declining an arrow or type argument
 list restores every field, including every saved node. The
 [speculation proof](specs/Types.antt) also requires an opening `<` or `<<` to
-attempt a list. A failed list rolls back. The expression parser commits a successful list
+attempt a list. A syntax failure rolls back. The expression parser commits a successful list
 exactly when the instantiation follow rule succeeds. Base expressions
 now use this same rule. The older unconditional mode is still present in
 the internal helper and has no callers. Function-type lookahead preserves the complete parser on
-both Boolean results. The [prediction rules](specs/Prediction.antt) cover
+both Boolean results and exhaustion. The [prediction rules](specs/Prediction.antt) cover
 the opening token, immediate decision for an empty list or a rest parameter,
 a finite sequence of advancing modifier scans that stops at a second static,
 and the name or binding pattern and its following tokens. A failed binding
@@ -526,7 +530,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Contextual declarations](specs/Prediction.antt) | Unmodified type aliases and interfaces require a same-line contextual name, and modules and namespaces also allow strings. Global tests for a brace, an ordinary identifier or export even across a newline. If no declaration starts, the parser tries an expression and label before diagnosing a missing or invalid name at the following token. Spelling suggestions remain incomplete |
 | [Module keyword lookahead](specs/Statements.antt) | Lookahead past `import` and `export` uses a trace of significant tokens. If the follower cannot begin a declaration or an import expression, the keyword triggers 1128 in a statement list, 1109 in a required body and 1129 within a switch clause. Export lookahead uses declaration prediction. The static import branch requires the import derivation below. The declaration branch can reach an export after modifier parsing |
 | [Required statement bodies](specs/Statements.antt) | When a control or loop body is required, 31 invalid starts give 1005 for `catch`, `finally` or an arrow and 1109 for the other 28, subject to lexical error priority. Invalid module starts also give 1109. Other starts require the recursive statement relation. A label uses the same helper after its colon |
-| [For statements](specs/Loops.antt) | Initializers disallow `in` and require the declaration prediction followed by a variable list, expression sequence or empty clause. After the initializer, `in` is enabled. Classic loops need two semicolons. The `in` form requires a sequence and the `of` form requires an assignment operand. An await token forces `of`. Before the closing parenthesis the parser restores the outer flag. Invalid body starts have their own diagnostics. Other bodies require a recursive statement derivation. Expression operands still have partial contracts |
+| [For statements](specs/Loops.antt) | Initializers disallow `in` and require the declaration prediction followed by a variable list, expression sequence or empty clause. After the initializer, `in` is enabled. Classic loops need two semicolons. The `in` form requires a sequence and the `of` form requires an assignment operand. An await token forces `of`. Before the closing parenthesis the parser restores the outer flag. Invalid body starts have their own diagnostics. Header runs include a variable list or expression initializer when present, each test and increment, and the right operand of `in` or `of`. A completed header and closing parenthesis require a body run, including on failure |
 | [Switch statements](proofs/Switch.antt) | After the discriminant and opening brace, two loop invariants require an advancing prefix of clauses and an advancing prefix of recursive statements in each clause. A case expression allows `in` and ends at a colon. A default header requires the colon immediately. Both loops can fail on a rejected child or stalled iteration. The clause grammar distinguishes selected invalid statement starts from a missing clause header. Other clause starts still depend on the partial statement grammar |
 | [Try statements](proofs/Control.antt) | Every try consumes a block and requires catch or finally. An optional parenthesized catch binding must derive a variable with definite assignment disabled. A catch clause appends its own node after its block. An optional final block follows. Failure includes a missing handler, a binding or delimiter error or a failed nested block. All three blocks require the recursive statement relation |
 | [Control statements](proofs/Control.antt) | If, while and with have a parenthesized sequence followed by a recursive statement. An if consumes an else exactly when present after its first child. A do statement takes the child first, then while, a condition and an optional semicolon. All conditions, including the switch discriminant, allow `in` and restore the enclosing flag before checking the closing parenthesis. Failures cover each condition, delimiter and child |
@@ -534,7 +538,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Arrow lookahead](specs/Arrows.antt) | A trace accounts for the head token, optional async modifier and line break, a simple parameter or a signature attempt, and whether a missing arrow must be reported. A definite parenthesized head commits to a signature, including its errors. After a successful signature, a following block also forces an error if the arrow is missing. Success requires emitting the arrow token. A declined attempt restores the entire input state. A compound signature checks the TSX angle guard, generic parameters, a parenthesized parameter list and return annotation. The generic parameter contract and the disambiguation rules remain incomplete |
 | [Assignment derivations](specs/Assignments.antt) | Every `parse_expr` call must exhibit a depth error, a yield, an arrow probe error, an arrow function or a binary parse at minimum precedence 1 with its continuation. Conditionals derive both arms recursively, allow `in` in the middle and restore the flag before the colon. An assignment checks the left root, emits the operator and parses the right operand recursively. Each outcome explains the enclosing node or propagates a specific error. Left-hand-side semantics remain partial |
 | [Arrow bodies](proofs/Assignments.antt) | The probe must commit before `parse_expr` can choose an arrow. Its body sets the chosen async flag and clears the generator flag. It rejects four statement keywords, parses a block with `in` enabled or requires another assignment derivation. Success restores all three flags and appends the arrow root. The full set of invalid starts is still open |
-| [Links](specs/Links.antt) | A run is an inductive tree with a local derivation and a smaller run for each required child. Its root determines each child's input, output and outcome. Each expression statement needs a sequence run for the state before restoring its enclosing `in` flag. Each additional operand needs the previous sequence prefix and the recursive assignment derivation for that operand. A block requires a run for each statement, including a failed last statement. A nested block recursively carries the same proof. Assignment links descend through a yielded value, a right operand, both branches of a conditional, and either form of arrow body. An arrow block in turn requires each nested statement. A binary operand starts at minimum precedence 1 after the depth check and arrow probe. The proof follows its unary and chain runs through grouping, index expressions, nested constructors, collections, calls and assignment operands of object properties. Control bodies and variable initializers still use local contracts |
+| [Links](specs/Links.antt) | A run is an inductive tree with a local derivation and a smaller run for each required child. Its root determines each child's input, output and outcome. Each expression statement needs a sequence run for the state before restoring its enclosing `in` flag. Each additional operand needs the previous sequence prefix and the recursive assignment derivation for that operand. A block requires a run for each statement, including a failed last statement. A nested block recursively carries the same proof. Assignment links descend through a yielded value, a right operand, both branches of a conditional, and either form of arrow body. An arrow block in turn requires each nested statement. A binary operand starts at minimum precedence 1 after the depth check and arrow probe. The proof follows its unary and chain runs through grouping, index expressions, nested constructors, collections, calls and assignment operands of object properties. Control conditions and bodies, switch clauses, variable lists and their initializers also require runs |
 | [Sequence derivations](proofs/Sequences.antt) | Success starts with one assignment expression, emits each comma leaf and appends a left-associated binary parent after each right operand. Failure propagates an operand diagnostic or a progress failure. The loop carries a linked derivation for the prefix, including the assignment proof for every successful or failed operand |
 | [Grouped expressions](proofs/Sequences.antt) | A group requires a recursive sequence run with `in` enabled, propagates sequence errors and restores the outer flag before checking the closing token. A property name is either a literal property or an opening bracket and a group ending in a closing bracket. Only a successful group produces the computed property parent |
 | [Decorated expressions](specs/Methods.antt) | A primary beginning with `@` requires a modifier derivation. A class after those modifiers enters with a depth check. On success the class expression spans the decorators. A missing class produces 1109 at the previous token end. The error rule prioritizes that position over a later 1003, 1005 or 1109 from the modifier list when no class follows. The decorated expression requires a recursive class run at the original mark. Decorator operands still have partial contracts |
@@ -617,7 +621,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Type bodies](specs/Methods.antt) | An opening brace starts a finite list of type members. Only EOF and a closing brace end the list, and a closing brace is required there. The proof carries the recursive obligations for each member through the loop, a member failure, the progress guard and the final expectation. A nonadvancing successful member gives 1128 subject to lexical error priority |
 | [Type signatures](specs/Methods.antt) | Call, construct, method and accessor signatures parse type parameters in the enclosing context. Parameter defaults and accessor blocks clear the async and generator flags. Return annotations restore the enclosing context. A stray arrow before a return annotation gives 1005 for calls, constructors and methods even after a newline. An accessor block requires a recursive block derivation through failure or success. All other endings require a member separator or semicolon insertion. Parameter and type children still have partial contracts |
 | [Types](specs/Types.antt) | Successful type expressions, operands, tuple items, references, mapped types and signature members produce roots in the specified categories with their input marks. Entry to `parse_type` clears the async and generator flags for the child and restores them on both outcomes. The nonconditional mode excludes conditional roots. The proofs also cover absent annotations and type parameters and invalid type members starting with a colon or question mark |
-| [File](specs/File.antt) | Every raw result has an initial state, a finite sequence of advancing statement transitions, an EOF or error exit, and a report that prioritizes pending lexical errors. Every checked result arises from such a raw result and the structural check. Both successful and failing statements carry the properties above, including block, control, for, switch, try, jump, variable, labeled and expression statement derivations. The expression branch at file level and in nested blocks additionally requires a linked sequence and all its assignment proofs, including arrows whose bodies return to statement parsing. For variable heads the statement must exhibit a `const enum` lookahead, a negative variable prediction or a positive prediction followed by a list in ordinary mode. On success it must also consume a semicolon or permit insertion and append the statement node. Failure must arise from the list or the terminator. A declaration branch now requires its dispatch derivation. Nested types, variable initializers and many errors remain open |
+| [File](specs/File.antt) | Every raw result has an initial state, a finite sequence of advancing statement transitions, an EOF or error exit, and a report that prioritizes pending lexical errors. Every checked result arises from such a raw result and the structural check. Both successful and failing statements carry the properties above, including block, control, for, switch, try, jump, variable, labeled and expression statement derivations. The expression branch at file level and in nested blocks additionally requires a linked sequence and all its assignment proofs, including arrows whose bodies return to statement parsing. For variable heads the statement must exhibit a `const enum` lookahead, a negative variable prediction or a positive prediction followed by a list in ordinary mode. On success it must also consume a semicolon or permit insertion and append the statement node. Failure must arise from the list or the terminator. A declaration branch now requires its dispatch derivation. Nested types, speculative binding details and many errors remain open |
 | [Greater](specs/Greater.antt) and [Operators](specs/Operators.antt) | Longest right-angle operator and bounds, precedence, right operand threshold and restrictions on continuing with `in`, `as` or `satisfies` |
 | [Parser contracts](src/parser.rt) | Checkpoint state and truncation, leaf and parent construction, EOF lookahead, retaining a pending lexical error on consumption, expectations, semicolon insertion and the depth-entry guard |
 | [Subtree copies](specs/Tree.antt) | Appending a separately built tree preserves every prior node. Each copied node retains its kind and span, with its first index increased by the original destination length. A forward reference stops the copy at the first such node, with the preceding nodes copied according to the same rule |
@@ -648,8 +652,12 @@ the required colon in an object binding alias with a comma broke three
 obligations in the recursive binding derivation. When a closing brace
 replaced a closing parenthesis in the contextual `of` lookahead, the
 proof tactic reached its case split limit on the positive prediction.
-Passing loop mode for a direct variable statement broke all three dispatch
-proofs, for a failed list, missing terminator and successful statement.
+Passing loop mode for an ordinary variable statement broke the recursive
+proofs for a failed list, missing terminator and successful statement.
+Allowing `in` in the loop initializer broke two proofs. Starting the else
+body before consuming `else` broke both body outcomes. Using the switch start for a statement
+inside a clause broke the inner loop invariant. Changing the specification to allow rollback only on
+2321 broke the proof at each of the three speculative probes.
 Routing `import.meta` to an import declaration broke both the successful
 statement proof and the proof for failed imports. Disallowing `in` in the
 middle operand of a conditional broke four assignment proofs, including
@@ -827,14 +835,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `4c85080e` matched 10 of 18, outside the table above.
+The verified build at `01527b03` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `4c85080e` matched 23 of 30, including all
+The verified build at `01527b03` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -844,7 +852,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `4c85080e` matched 212 of 224 first diagnostics.
+The verified build at `01527b03` matched 212 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -864,10 +872,9 @@ verdicts cannot substitute for these missing specifications.
 [rules.tsv](rules.tsv) tracks the implementation one production at a time.
 Each row names the function, scope, checked clauses and remaining work.
 The scope records what the statement of a local contract covers.
-The verified library at `4c85080e` has 267 total functions, each with a
+The verified library at `01527b03` has 267 total functions, each with a
 postcondition. All 121 tracked rules have grammar clauses. Two still
-cover selected alternatives only. The statement and label proof changes
-through `d1a0aaf4` passed focused AnTT checks after that full build.
+cover selected alternatives only.
 
 - `terminal` gives the token choice, diagnostic and state transition for
   both outcomes, relative to the input parser and the lookahead relation.
@@ -902,12 +909,18 @@ ending in a semicolon has no such block obligation.
 In `(class extends f() { [g()] = h(); static { i() } });` the
 proof requires all four calls. The class prefix carries the base run,
 then adds the field's computed name and initializer, then the static block.
-The initializer function itself requires a recursive operand run.
-The variable declaration still retains only the weaker
-`Expressions.Assignment` property, which allows an unexplained failure.
-Control bodies, nested types and context-sensitive rescans remain open.
-A raw scan of a digit can still choose either a number or a bigint,
-so source-to-tree uniqueness remains open.
+In `for (let a = f(), b = g(); h(); i()) if (j()) k(); else l();`
+the required runs include all seven calls. The loop disables `in` for
+the variable list, enables it for the test and increment and restores
+the enclosing mode before the closing parenthesis. A failed initializer
+requires the preceding list prefix and the failed operand run.
+
+Nested types and context-sensitive rescans remain open. For example, the
+type entry relation allows an assertion to take a zero-width type before
+the closing angle in `<>[]`. The implementation and TypeScript report
+1110 at the closing angle. A raw scan of a digit can still choose either a
+number or a bigint. The name rule permits the keyword kind for `debugger`
+on the source `x`. Source-to-tree uniqueness remains open.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
@@ -929,11 +942,11 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.713 | 18.601 | 0.620 | 18.833 | 40.969 | 342.413 |
-| 2 | 8.408 | 18.323 | 0.600 | 18.523 | 39.467 | 290.091 |
+| 1 | 8.416 | 18.040 | 0.595 | 18.356 | 38.999 | 287.252 |
+| 2 | 8.452 | 18.194 | 0.582 | 18.429 | 38.718 | 299.845 |
 
-On this shared host the first run varied from 262 to 378 ms for
-TypeScript and 18.56 to 25.11 ms for Rattle checked parsing.
+On this shared host the first run varied from 268.83 to 318.87 ms for
+TypeScript and 18.29 to 18.47 ms for Rattle checked parsing.
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -948,6 +961,18 @@ JSDoc. Type checking, binding, subsequent diagnostics and recovery trees are
 outside the comparison. The recursion budget is 256 guarded entries. A concrete
 difference is 500 unary `!` operators followed by `x` and a newline. TypeScript
 accepts that file and this parser reports 2321 at byte 253.
+
+The [depth tests](src/parser.rt) also cover speculative parsing. With
+252 repetitions of `keyof` followed by a newline between `f<` and
+`A>(x);`, the result is one call. With 253, the verified binary at
+`4c85080e` silently produced 254 statements. It now reports 2321 at byte 1520.
+TypeScript accepts both inputs as one call. For an ambiguous arrow
+signature and a destructured function type, the tests similarly check
+the last successful depth and the next step. The earlier binary reported
+1005 at bytes 5 and 13 respectively. At `01527b03` the diagnostics are
+2321 at bytes 1531 and 266 respectively. For malformed union and
+intersection constituents the same boundary separates 1385 or 1387 from
+2321. These resource tests are separate from the comparison table.
 
 The label proof uses the current generator and async flags. The parser
 does not yet revisit earlier statements in a file later identified as a
