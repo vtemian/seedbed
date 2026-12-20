@@ -330,6 +330,9 @@ disagreed on 49.
 The 138 suffix cases test array types, indexed access, nullable suffixes
 and the question mark in a conditional type. A local smoke build at
 `2a60c9bf` disagreed on 38.
+The 84 inference cases cover contextual, reserved, private and missing
+names and ambiguous constraints. A local smoke build at `280e2e13`
+disagreed on 47.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -357,7 +360,7 @@ The IO drivers are outside this termination claim.
 
 [Invariants.antt](proofs/Invariants.antt) and the generated
 [recursive measures](proofs/Invariants/Termination.antt) give loop invariants
-and measures. Regenerate the latter with `node termination.mjs`. For the 87
+and measures. Regenerate the latter with `node termination.mjs`. For the 89
 mutually recursive productions the measure is `14 * (256 - depth) + rank` in
 natural numbers, with subtraction truncated at zero. A successful entry
 consumes one unit of the depth budget. Other calls in the cycle must decrease
@@ -442,6 +445,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Inferred types](specs/Modules.antt) | After `infer` a contextual identifier is required. With `extends`, the trial parses a nonconditional type. A successful trial followed by a question mark in conditional mode restores the complete pre-constraint state, including the node arena. Otherwise it keeps the constraint. Success closes the parameter and then the inferred type. A failed trial propagates its diagnostic |
 | [Postfix type lookahead](specs/Types.antt) | A line break stops postfix parsing. Otherwise an exclamation mark and opening bracket continue the type. A question mark continues it only when the next token cannot start a type. The lookahead restores the entire parser. Within brackets the same type-start test chooses between an array and an index type. Both require a closing bracket. Only the indexed branch consumes a nested type |
 | [Tuples](proofs/Arguments.antt) | A base type starting with an opening bracket requires a tuple derivation. Every member before a comma carries a matching member proof and makes progress. The list ends with an optional last member and requires a closing bracket. A successful close appends node 190. Failures cover a child, stalled progress and a missing closing bracket |
 | [Tuple members](specs/Types.antt) | Only a type argument start can introduce a tuple member. The label test looks past an optional ellipsis for an identifier name and a colon, with an optional question mark before the colon. This permits a private name after ellipsis, while a leading private name fails before the label test. A labeled member consumes these tokens and a tuple value, then appends node 203. An unlabeled one returns the tuple value directly |
@@ -609,10 +613,17 @@ Retagging a nullable tuple element as rest instead of optional passed
 the root category check but failed the exact node update proof.
 Changing the tuple separator to a semicolon broke three list proofs.
 Clearing a pending error after the question-mark lookahead broke its
-state restoration proof.
+state restoration proof. Reversing the conditional mode in the
+`infer` constraint test broke both the commit and rollback proofs.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
-result or lexical error. The parser lacks a complete grammar relation, proofs
+result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with
+a newline before `extends`, TypeScript rolls back after recovering from
+the missing name and reports 1128 at byte 17. This parser stops at
+1003 at byte 28. It also accepts a conditional annotation in
+`type T = T extends (x: A extends B ? Y : N) => T ? X : Y;`, where
+TypeScript reports 1005 at byte 25.
+The parser lacks a complete grammar relation, proofs
 of the full semantics of recursive productions, equivalence
 of acceptance and rejection, and general correctness of contextual rescans,
 diagnostics and tree construction. Structural checks alone permit trees that

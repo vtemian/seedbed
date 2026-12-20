@@ -41,7 +41,9 @@ from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-ret
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-frame-goal, parser-expression-arrow_start-returns-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-type_args-returns-clause-frame-goal, parser-expression-type_args-returns-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-returns-then-matches-2-clause-frame-goal, parser-types-function_type-returns-then-matches-2-clause-rollback-goal
-from Rattle.seedbed_typescript.crate.needs use parser-types-parse_operand-returns-clause-frame-goal
+use Rattle.seedbed_typescript.specs.Modules as modules
+from Rattle.seedbed_typescript.crate.needs use parser-types-infer_bound-returns-then-at-clause-frame-goal,
+    parser-types-infer_bound-returns-then-at-clause-derivation-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_tuple_type-returns-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_base-returns-clause-form-goal
 
@@ -166,8 +168,8 @@ pub parser-types-function_type-returns-then-matches-2-clause-frame {𝓁} : pars
 parser-types-function_type-returns-then-matches-2-clause-frame known =
     (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
-pub parser-types-parse_operand-returns-clause-frame {𝓁} : parser-types-parse_operand-returns-clause-frame-goal {𝓁}
-parser-types-parse_operand-returns-clause-frame known =
+pub parser-types-infer_bound-returns-then-at-clause-frame {𝓁} : parser-types-infer_bound-returns-then-at-clause-frame-goal {𝓁}
+parser-types-infer_bound-returns-then-at-clause-frame known =
     (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
 pub parser-types-parse_tuple_type-returns-clause-frame {𝓁} : parser-types-parse_tuple_type-returns-clause-frame-goal {𝓁}
@@ -239,6 +241,14 @@ preserved : (a b : Parser) → Frame a b → length b.nodes ≡ length a.nodes �
 preserved a b frame size =
     let d : Node = record { kind = 0; start = 0; end = 0; first = 0 } in
     ext_get_or d b.nodes a.nodes size (λ i lt. frame.4 i d (grind))
+
+pub parser-types-infer_bound-returns-then-at-clause-derivation {𝓁} :
+    parser-types-infer_bound-returns-then-at-clause-derivation-goal {𝓁}
+parser-types-infer_bound-returns-then-at-clause-derivation known =
+    let nodes = preserved known.args.p.old known.args.p.new
+        (parser-types-infer_bound-returns-then-at-clause-frame known) (grind with_elements) in
+    modules.ambiguous {p = known.borrow-eat.new} {x = known.borrow-type_expression.new}
+        (grind) (grind) (grind with_elements) (grind) (grind) (grind with_elements)
 
 pub parser-expression-arrow_start-returns-clause-rollback {𝓁} : parser-expression-arrow_start-returns-clause-rollback-goal {𝓁}
 parser-expression-arrow_start-returns-clause-rollback known = λ _.

@@ -370,6 +370,12 @@ parser-types-type_expression = record {
 abbrev pub parser-types-parse_index_type-size : MutValue Parser → Mark → ℕ
 parser-types-parse_index_type-size p _ = (256 - p.old.depth) * 14 + 2
 
+abbrev pub parser-types-infer_bound-size : MutValue Parser → Bool → ℕ
+parser-types-infer_bound-size p _ = (256 - p.old.depth) * 14 + 1
+
+abbrev pub parser-types-parse_infer-size : MutValue Parser → Bool → ℕ
+parser-types-parse_infer-size p _ = (256 - p.old.depth) * 14 + 2
+
 abbrev pub parser-types-parse_operand-size : MutValue Parser → Bool → ℕ
 parser-types-parse_operand-size p _ = (256 - p.old.depth) * 14 + 10
 

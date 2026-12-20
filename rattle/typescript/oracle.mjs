@@ -735,6 +735,16 @@ function generatedFixtures(test) {
     for (const [i, inner] of ['X', 'X?', 'X!', 'X[]', 'X[][B]', 'X[]!', 'X[A]?', 'X[A][B]?', 'X?[]', 'X!?'].entries()) {
       example('postfix-chain-' + i, 'type T = ' + inner + ';', Number(i === 8))
     }
+    const namesOfInfer = ['X', 'T extends A', 'T extends A ? B : C', 'yield', 'await', 'type', 'extends', 'if',
+      'class', 'for', 'in', 'return', 'default', 'const', 'this', 'new', '#x', '1', '[]', '']
+    for (const [i, name] of namesOfInfer.entries()) {
+      for (const [j, frame] of ['infer $', 'keyof infer $', '[infer $]', 'U extends infer $ ? X : Y'].entries()) {
+        example('infer-name-' + i + '-' + j, 'type T = ' + frame.replace('$', name) + ';', Number(i >= 6 || i === 2 && j === 3))
+      }
+    }
+    for (const [i, tail] of ['', '  ', ' /* gap */', '\n'].entries()) {
+      example('infer-eof-' + i, 'type T = infer' + tail, 1)
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

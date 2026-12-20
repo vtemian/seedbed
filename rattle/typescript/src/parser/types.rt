@@ -498,6 +498,44 @@ fn parse_index_type(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
+fn infer_bound(p: &mut Parser, conditional: bool) -> Step
+    ensures derivation { modules.InferBound conditional p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let save = p.save();
+    if !p.eat(EXTENDS_KW) {
+        return Ok(());
+    }
+    type_expression(p, false)?;
+    if conditional && p.at(QUESTION) {
+        p.restore(save);
+        return Ok(());
+    }
+    Ok(())
+}
+
+#[total]
+fn parse_infer(p: &mut Parser, conditional: bool) -> Step
+    requires { p.old.token.kind ≡ 140 }
+    ensures derivation { modules.Infer conditional p.old p.new result }
+    ensures form {
+        result ≡ Ok tt → grammar.Root (grammar.mark p.old) 196 p.new × length p.old.nodes < length p.new.nodes
+    }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    p.bump();
+    let param = p.mark();
+    entity_head(p, true, 1003)?;
+    infer_bound(p, conditional)?;
+    p.finish(param, TYPE_PARAMETER);
+    p.finish(mark, INFER_TYPE);
+    Ok(())
+}
+
+#[total]
 fn parse_operand(p: &mut Parser, conditional: bool) -> Step
     ensures form {
         result ≡ Ok tt → expr.Builds ty.Operand p.old p.new ×
@@ -514,18 +552,8 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step
         parse_operand(p, conditional)?;
         p.leave();
         p.finish(mark, TYPE_OPERATOR);
-    } else if p.eat(INFER_KW) {
-        let param = p.mark();
-        p.ident()?;
-        let save = p.save();
-        if p.eat(EXTENDS_KW) {
-            type_expression(p, false)?;
-            if conditional && p.at(QUESTION) {
-                p.restore(save);
-            }
-        }
-        p.finish(param, TYPE_PARAMETER);
-        p.finish(mark, INFER_TYPE);
+    } else if p.at(INFER_KW) {
+        return parse_infer(p, conditional);
     } else {
         parse_base(p, mark)?;
         loop {

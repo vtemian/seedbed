@@ -2,7 +2,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Reject, Emit, mark, close, issue
 from Rattle.seedbed_typescript.specs.Assignments use Derive, assignment
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth
-from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion
+from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion, Body
 from RattleGenerated.Prelude use cond, ℕ, Bool, Ok, Err, true, false, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
 
 abbrev pub AttributeName : Parser → Parser → Step → Type 0
@@ -178,3 +178,21 @@ NamedBase opts m a b r =
     (k ≡ 100 → (n : ℕ) × Nth a 1 n ×
         (¬ (n ≡ 21) → (q : Parser) × Emit 80 a q × b ≡ close m 184 q × r ≡ Ok tt)) ×
     (k ≡ 1 → b ≡ a × r ≡ Err record { code = 1110; offset = a.end })
+
+pub data InferBound (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    unbounded : {b : Parser} → ¬ (a.token.kind ≡ 96) → b ≡ a → InferBound conditional a b (Ok tt)
+    failed-bound : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 96 → Skip a p →
+        Body false p b (Err e) → InferBound conditional a b (Err e)
+    constraint : {p b : Parser} → a.token.kind ≡ 96 → Skip a p → Body false p b (Ok tt) →
+        ¬ (conditional ≡ true × b.token.kind ≡ 58) → InferBound conditional a b (Ok tt)
+    ambiguous : {p x b : Parser} → a.token.kind ≡ 96 → Skip a p → Body false p x (Ok tt) →
+        conditional ≡ true → x.token.kind ≡ 58 → b ≡ a → InferBound conditional a b (Ok tt)
+
+pub data Infer (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    infer-name : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 140 → Skip a p →
+        EntityHead true 1003 p b (Err e) → Infer conditional a b (Err e)
+    infer-constraint : {p q b : Parser} {e : Diagnostic} → a.token.kind ≡ 140 → Skip a p →
+        EntityHead true 1003 p q (Ok tt) → InferBound conditional q b (Err e) → Infer conditional a b (Err e)
+    infer-finish : {p q x b : Parser} → a.token.kind ≡ 140 → Skip a p → EntityHead true 1003 p q (Ok tt) →
+        InferBound conditional q x (Ok tt) → b ≡ close (mark a) 196 (close (mark p) 169 x) →
+        Infer conditional a b (Ok tt)

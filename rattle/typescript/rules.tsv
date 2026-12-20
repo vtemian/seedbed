@@ -83,6 +83,8 @@ alias_type	composition	derivation=Types.AliasType	Ordinary type body and enclosi
 parse_type	composition	derivation=Types.Entry	Type expression body beyond dispatch
 type_expression	dispatch	start=Types.Dispatch	Signature, union, intersection and conditional bodies
 parse_index_type	composition	derivation=Types.TypeIndex	Child type semantics and suffix iteration
+infer_bound	composition	derivation=Modules.InferBound	Nonconditional constraint body beyond dispatch
+parse_infer	composition	derivation=Modules.Infer	Recursive constraint semantics and dispatch from type operands
 parse_operand	pending	-	Type operators, infer, array and indexed access chains
 parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Types.Tuple	Literal, template and JSDoc branches, parenthesized types and this predicates
 parse_jsdoc_function	pending	-	JSDoc-style function signatures
