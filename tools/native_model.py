@@ -18,6 +18,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Parser.Assign", "at_kind_spec"),
     ("Proofs.Parser.Basic", "is_layout_spec"),
     ("Proofs.Parser.Basic", "start_offset_val"),
     ("Proofs.Parser.Entry", "memo_row_clone"),
@@ -140,6 +141,13 @@ def depth(target):
           "Depth", "Descend", "descend_model", (), ("state.now", "pos", "budget"))
 
 
+def lookahead(target):
+    for name, result in (("at", "bool"), ("optional", "usize"), ("forced", "Result<usize, ParseError>")):
+        signature = f"fn {name}(state: &Parser, pos: usize, kind: TokenKind) -> {result}"
+        paths(target, "parser", name, signature, "Lookahead", name.capitalize(), f"{name}_model",
+              (), ("state.now", "pos", "kind"))
+
+
 def check_program(source, target):
     def tokens(text):
         return [token for token, *_ in port_runtime.tokens(text)]
@@ -163,12 +171,13 @@ def prepare(folder, result, target):
     rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
     specs = target / "specs"
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
-    modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth")
+    (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
+    modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
-    imports = "".join(f"pub mod {module}\n" for module in ("Projection", *modules, "Cases"))
+    imports = "".join(f"pub mod {module}\n" for module in ("Projection", "Kinds", *modules, "Cases"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -185,6 +194,7 @@ def prepare(folder, result, target):
     start_parser(target)
     public_parsers(target)
     depth(target)
+    lookahead(target)
     native_cases.attach(target, types, rows, port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
     check_program(folder / "implementation/src", target / "src")
 

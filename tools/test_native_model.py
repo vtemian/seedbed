@@ -109,3 +109,15 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("depth.Descend state.now pos budget result", linked)
         self.assertIn("descend_model known.args.state.now known.args.pos known.args.budget", self.lib.read_text())
         self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
+
+    def test_links_lookahead_and_optional_consumption(self):
+        source = self.root / "src/parser.rt"
+        original = (native_model.link.RATTLE / "src/parser.rt").read_text()
+        source.write_text(original)
+        native_model.lookahead(self.root)
+        linked = source.read_text()
+        self.assertEqual(linked.count("use Rattle.seedbed_python.specs.Lookahead as lookahead"), 1)
+        for name in ("at", "optional", "forced"):
+            self.assertIn(f"lookahead.{name.capitalize()} state.now pos kind result", linked)
+            self.assertIn(f"{name}_model known.args.state.now known.args.pos known.args.kind", self.lib.read_text())
+        self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())

@@ -50,16 +50,16 @@ offset_model state pos n eq m p same index =
         λ i. begin (same i).tokens (index i) in
     (r.0, r.1, eq ∙ token_path ∙ range (values m.tokens) (count p) ∙ sym exact)
 
-abbrev Native : Type 0
+abbrev pub Native : Type 0
 Native = Result ℕ rt.error-ParseError
 
 abbrev Budget : Type 0
 Budget = Returned Count model.ParseError
 
-abbrev code : Coded Budget
+abbrev pub code : Coded Budget
 code = Returned-coded ⦃cT = index_code⦄ ⦃cE = model.ParseError-coded⦄
 
-abbrev Run : Type 0
+abbrev pub Run : Type 0
 Run = Computation Budget ⦃cα = code⦄
 
 abbrev spent : Count → Run

@@ -722,6 +722,14 @@ with their extracted computations for every parser state, token
 position and budget. A positive budget decreases by one. At zero,
 `TooDeep` carries the token's start offset, or zero past the end.
 
+`linked/Lookahead.antt` connects `at` to `at_kind_spec` for all 99
+token kinds. The generated `Kinds.antt` proves that each numeric tag
+identifies its constructor and that projecting a kind preserves its
+identity. The same lookup proof shows that `optional` and `forced`
+advance by one on a match, with room in the index type. On a miss,
+`optional` stays in place and `forced` returns `InvalidSyntax` with
+the exact offset. Both cases include positions past the token list.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

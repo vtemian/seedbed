@@ -39,6 +39,35 @@ def enums(lean, records):
     return result
 
 
+def token_kinds(lean, records):
+    (_, _, names), = enums(lean, records)["TokenKind"]
+    body, = (r["body"] for r in records if r["name"] == "TokenKind-read_discriminant")
+    arms = re.findall(r"(TokenKind-\S+-con)\s+↦\s+Isize-of_int\s+\(ℤ\.of_nat\s+(\d+)\)\s+([\w-]+)", body)
+    if [(name, int(i)) for name, i, _ in arms] != [(name, i) for i, name in enumerate(names.values())]:
+        raise ValueError("unexpected token discriminants")
+    lines = ["""from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Scalar.Core use IScalar, IScalarTy-Isize-con, IScalar-val, IScalar-of_int_val_eq, IScalar-bound_suffices
+from ml.Base.Int use ℤ
+from ml.Init.Data.Int.Basic use Int-to_nat
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from std.Path use ap, refl, ◌≡◌
+
+abbrev pub number : IScalar IScalarTy-Isize-con → ℕ
+number d = Int-to_nat (IScalar-val {ty = IScalarTy-Isize-con} d)
+
+pub index : (k : model.TokenKind) → number (model.TokenKind-read_discriminant k) ≡ model.TokenKind-ctor_idx k"""]
+    for name, i, bound in arms:
+        lines.append(f"index model.{name} = ap Int-to_nat (IScalar-of_int_val_eq (ℤ.of_nat {i}) IScalarTy-Isize-con "
+                     f"(IScalar-bound_suffices IScalarTy-Isize-con (ℤ.of_nat {i}) model.{bound}))")
+    lines.append("\nabbrev pub unproject : rt.token-TokenKind → model.TokenKind")
+    lines.extend(f"unproject rt.token-TokenKind.{name} = model.{tag}" for name, tag in names.items())
+    lines.append("\npub undo : (k : model.TokenKind) → unproject (project.token-TokenKind k) ≡ k")
+    lines.extend(f"undo model.{tag} = refl" for tag in names.values())
+    return "\n".join(lines) + "\n"
+
+
 def mapping(body, source, inputs, target, outputs, optional):
     cases = {}
     for arm in body.strip().removesuffix(",").split(","):

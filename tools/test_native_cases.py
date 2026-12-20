@@ -69,6 +69,27 @@ class CaseLinks(unittest.TestCase):
             self.assertEqual(cases.count("Option-some-con model.Output-X-con, refl, refl"), 2)
             self.assertIn("model.Input-C-con = (Option-none-con, refl, refl)", cases)
 
+    def test_inverts_each_token_constructor_and_checks_its_numeric_tag(self):
+        lean = """def tree.NodeId := Std.U32
+
+inductive token.TokenKind where
+| A : token.TokenKind
+| B : token.TokenKind
+"""
+        record = data("token.TokenKind", "AB")
+        disc = {"name": "TokenKind-read_discriminant", "kind": "def", "body": """
+           TokenKind-A-con ↦ Isize-of_int (ℤ.of_nat 0) Foo-proof_1 |
+           TokenKind-B-con ↦ Isize-of_int
+             (ℤ.of_nat 1) TokenKind-read_discriminant-proof_2 ]"""}
+        text = native_cases.token_kinds(lean, [record, disc])
+        self.assertIn("unproject rt.token-TokenKind.B = model.TokenKind-B-con", text)
+        self.assertIn("undo model.TokenKind-A-con = refl", text)
+        self.assertIn("(ℤ.of_nat 1) model.TokenKind-read_discriminant-proof_2", text)
+        for tag in ("0", "7", "?"):
+            disc2 = dict(disc, body=disc["body"].replace("of_nat 1", f"of_nat {tag}"))
+            with self.subTest(tag=tag), self.assertRaisesRegex(ValueError, "discriminants"):
+                native_cases.token_kinds(lean, [record, disc2])
+
     def test_rejects_missing_repeated_or_unknown_variants(self):
         for body in [
             "I::A => O::X,",
