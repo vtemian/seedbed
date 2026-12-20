@@ -66,5 +66,5 @@ for (const [name, raw, code] of [
   assert.deepEqual(file.parseDiagnostics.map(d => [d.code, ...view.diagnostic(d)]), [[code, 0, 4]])
   add(file.text, 0, ['identifierAfterNumber:3', 'identifierAfterNumber:3'])
 }
-compareProbeRows('numbers', rows, { leanOnly: true })
+compareProbeRows('numbers', rows)
 console.log('Compared ' + count + ' numeric literal scans with TS and TSX, plus 10 misses and 2 diagnostic differences')

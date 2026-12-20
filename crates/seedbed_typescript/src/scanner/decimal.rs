@@ -111,6 +111,85 @@ pub fn scan_legacy_integer(bytes: &[u8], pos: usize) -> Option<LegacyInteger> {
     Some(LegacyInteger { stop, octal })
 }
 
+pub(super) struct DecimalBody {
+    pub(super) stop: usize,
+    pub(super) separated: bool,
+    pub(super) fraction: bool,
+    pub(super) exponent: Option<ExponentSign>,
+}
+
+fn with_exponent(
+    bytes: &[u8],
+    DigitRun { stop, separated }: DigitRun,
+    fraction: bool,
+) -> Result<DecimalBody, LexError> {
+    match scan_exponent(bytes, stop)? {
+        None => Ok(DecimalBody {
+            stop,
+            separated,
+            fraction,
+            exponent: None,
+        }),
+        Some(e) => Ok(DecimalBody {
+            stop: e.stop,
+            separated: separated || e.separated,
+            fraction,
+            exponent: Some(e.sign),
+        }),
+    }
+}
+
+fn decimal_tail(bytes: &[u8], whole: DigitRun) -> Result<DecimalBody, LexError> {
+    match scan_fraction(bytes, whole.stop)? {
+        None => with_exponent(bytes, whole, false),
+        Some(f) => {
+            let part = DigitRun {
+                stop: f.stop,
+                separated: whole.separated || f.separated,
+            };
+            with_exponent(bytes, part, true)
+        }
+    }
+}
+
+fn dot_fraction(bytes: &[u8], pos: usize) -> Result<Option<DecimalBody>, LexError> {
+    let Some(start) = match_byte(bytes, pos, b'.') else {
+        return Ok(None);
+    };
+    let Some(first) = read_byte(bytes, start) else {
+        return Ok(None);
+    };
+    if !Radix::Decimal.accepts(first.value) {
+        return Ok(None);
+    }
+    let part = required_digits(bytes, start, Radix::Decimal)?;
+    Ok(Some(with_exponent(bytes, part, true)?))
+}
+
+fn legacy_error(bytes: &[u8], pos: usize, legacy: &LegacyInteger) -> LexError {
+    if legacy.octal {
+        return LexError::LegacyOctal { offset: pos };
+    }
+    let whole = DigitRun {
+        stop: legacy.stop,
+        separated: false,
+    };
+    match decimal_tail(bytes, whole) {
+        Err(e) => e,
+        Ok(_) => LexError::LeadingZero { offset: pos },
+    }
+}
+
+pub(super) fn decimal_body(bytes: &[u8], pos: usize) -> Result<Option<DecimalBody>, LexError> {
+    if let Some(legacy) = scan_legacy_integer(bytes, pos) {
+        return Err(legacy_error(bytes, pos, &legacy));
+    }
+    match scan_decimal_integer(bytes, pos)? {
+        None => dot_fraction(bytes, pos),
+        Some(whole) => Ok(Some(decimal_tail(bytes, whole)?)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{

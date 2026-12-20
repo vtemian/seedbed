@@ -571,6 +571,14 @@ structure scanner.decimal.LegacyInteger where
   stop : Std.Usize
   octal : Bool
 
+/-- [seedbed_typescript::scanner::decimal::DecimalBody]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 114:0-119:1 -/
+structure scanner.decimal.DecimalBody where
+  stop : Std.Usize
+  separated : Bool
+  fraction : Bool
+  exponent : Option scanner.decimal.ExponentSign
+
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1
     Visibility: public -/
@@ -578,5 +586,16 @@ structure scanner.keyword.WordHit where
   identifier : scanner.name.IdentifierName
   kind : token.TokenKind
   category : scanner.keyword.WordClass
+
+/-- [seedbed_typescript::scanner::number::NumericLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 71:0-78:1
+    Visibility: public -/
+structure scanner.number.NumericLiteral where
+  stop : Std.Usize
+  radix : scanner.digits.Radix
+  separated : Bool
+  fraction : Bool
+  exponent : Option scanner.decimal.ExponentSign
+  bigint : Bool
 
 end seedbed_typescript

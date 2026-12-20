@@ -84,6 +84,11 @@ def implementations : List Implementation :=
     `seedbed_typescript.scanner.number.scan_hex_integer⟩,
    ⟨.legacy_integer, [⟨"octal", by decide⟩, ⟨"decimal", by decide⟩],
     `seedbed_typescript.scanner.decimal.scan_legacy_integer⟩,
+   ⟨.bigint, namedChoices ["decimal", "binary", "octal", "hex"] (by decide +kernel),
+    `seedbed_typescript.scanner.number.scan_bigint⟩,
+   ⟨.numeric_literal, namedChoices
+      ["decimal", "leading_dot", "binary", "octal", "hex", "bigint"] (by decide +kernel),
+    `seedbed_typescript.scanner.number.scan_numeric_literal⟩,
    ⟨.type_parameter, [⟨"plain", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameter⟩,
    ⟨.type_parameters, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameters⟩,
    ⟨.type, [⟨"number", by decide⟩, ⟨"reference", by decide⟩], `seedbed_typescript.parser.types.parse_type⟩,

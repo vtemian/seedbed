@@ -1,4 +1,7 @@
+use super::decimal::{DecimalBody, ExponentSign, decimal_body};
 use super::digits::{DigitRun, Radix, scan_digits};
+use super::match_byte;
+use super::name::scan_identifier_name;
 use crate::error::LexError;
 use crate::source::read_byte;
 
@@ -65,9 +68,139 @@ pub fn scan_hex_integer(bytes: &[u8], pos: usize) -> Result<Option<DigitRun>, Le
     Ok(Some(required_digits(bytes, start, Radix::Hex)?))
 }
 
+pub struct NumericLiteral {
+    pub stop: usize,
+    pub radix: Radix,
+    pub separated: bool,
+    pub fraction: bool,
+    pub exponent: Option<ExponentSign>,
+    pub bigint: bool,
+}
+
+fn bigint_suffix(bytes: &[u8], pos: usize) -> (usize, bool) {
+    match match_byte(bytes, pos, b'n') {
+        Some(stop) => (stop, true),
+        None => (pos, false),
+    }
+}
+
+fn prefixed_number(bytes: &[u8], radix: Radix, run: &DigitRun) -> NumericLiteral {
+    let (stop, bigint) = bigint_suffix(bytes, run.stop);
+    NumericLiteral {
+        stop,
+        radix,
+        separated: run.separated,
+        fraction: false,
+        exponent: None,
+        bigint,
+    }
+}
+
+fn decimal_number(bytes: &[u8], body: &DecimalBody) -> NumericLiteral {
+    let (stop, bigint) = if body.fraction || body.exponent.is_some() {
+        (body.stop, false)
+    } else {
+        bigint_suffix(bytes, body.stop)
+    };
+    NumericLiteral {
+        stop,
+        radix: Radix::Decimal,
+        separated: body.separated,
+        fraction: body.fraction,
+        exponent: body.exponent,
+        bigint,
+    }
+}
+
+#[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
+fn numeric_boundary(bytes: &[u8], pos: usize, stop: usize, scientific: bool) -> Option<LexError> {
+    let Some(first) = read_byte(bytes, stop) else {
+        return None;
+    };
+    if first.value == b'\\' {
+        return None;
+    }
+    let name = match scan_identifier_name(bytes, stop) {
+        Ok(Some(name)) => name,
+        Ok(None) => return None,
+        Err(error) => return Some(error),
+    };
+    if first.value == b'n' && name.span.stop == first.next {
+        if scientific {
+            return Some(LexError::BigintExponent { offset: pos });
+        }
+        return Some(LexError::BigintFraction { offset: pos });
+    }
+    Some(LexError::IdentifierAfterNumber { offset: stop })
+}
+
+pub fn scan_numeric_literal(bytes: &[u8], pos: usize) -> Result<Option<NumericLiteral>, LexError> {
+    if let Some((radix, start)) = integer_prefix(bytes, pos) {
+        let run = required_digits(bytes, start, radix)?;
+        return Ok(Some(prefixed_number(bytes, radix, &run)));
+    }
+    let Some(body) = decimal_body(bytes, pos)? else {
+        return Ok(None);
+    };
+    let scientific = !body.fraction && body.exponent.is_some();
+    let number = decimal_number(bytes, &body);
+    match numeric_boundary(bytes, pos, number.stop, scientific) {
+        Some(error) => Err(error),
+        None => Ok(Some(number)),
+    }
+}
+
+pub fn scan_bigint(bytes: &[u8], pos: usize) -> Result<Option<NumericLiteral>, LexError> {
+    match scan_numeric_literal(bytes, pos)? {
+        Some(n) if n.bigint => Ok(Some(n)),
+        _ => Ok(None),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{DigitRun, LexError, scan_binary_integer, scan_hex_integer, scan_octal_integer};
+    use super::{
+        DigitRun, LexError, scan_bigint, scan_binary_integer, scan_hex_integer,
+        scan_numeric_literal, scan_octal_integer,
+    };
+
+    #[test]
+    fn legacy_diagnostics_respect_fraction_and_exponent_precedence() {
+        assert!(matches!(
+            scan_numeric_literal(b"x07e+", 1),
+            Err(LexError::LegacyOctal { offset: 1 })
+        ));
+        assert!(matches!(
+            scan_numeric_literal(b"x08e+", 1),
+            Err(LexError::DigitExpected { offset: 5 })
+        ));
+        assert!(matches!(
+            scan_numeric_literal(b"x08.3_", 1),
+            Err(LexError::NumericSeparator { offset: 5 })
+        ));
+        assert!(matches!(
+            scan_numeric_literal(b"x08e3", 1),
+            Err(LexError::LeadingZero { offset: 1 })
+        ));
+    }
+
+    #[test]
+    fn bigint_preserves_the_decimal_boundary_error() {
+        assert!(matches!(
+            scan_bigint(b"1e2n", 0),
+            Err(LexError::BigintExponent { offset: 0 })
+        ));
+        assert!(matches!(
+            scan_bigint(b"1.e2n", 0),
+            Err(LexError::BigintFraction { offset: 0 })
+        ));
+        assert!(matches!(
+            scan_bigint(br"1.0n\u{61}", 0),
+            Err(LexError::IdentifierAfterNumber { offset: 3 })
+        ));
+        assert!(matches!(scan_bigint(b"1.0", 0), Ok(None)));
+        assert!(matches!(scan_bigint(b"0x1name", 0), Ok(Some(n)) if n.stop == 4 && n.bigint));
+    }
 
     #[test]
     fn only_a_matching_prefix_with_a_third_byte_commits() {

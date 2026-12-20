@@ -44,7 +44,7 @@ make ts-line     # compare line endings across Lean, Rust and TypeScript
 make ts-utf8     # compare raw byte reads and suffix validation against strict UTF-8 decoding
 make ts-unicode  # compare identifier starts and continuations over all Unicode code points
 make ts-words    # compare names and keywords across Lean, Rust and TypeScript
-make ts-numbers  # compare numeric literals and BigInt suffixes in Lean and TypeScript
+make ts-numbers  # compare numeric literals and BigInt suffixes in Lean, Rust and TypeScript
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -315,17 +315,19 @@ the same byte can reach farther. `numericLiteral_error` and the component theore
 identify the first failing part. `digits_error` characterizes each separator error
 by the valid digits before it and the bytes at the first malformed separator.
 
-`make ts-numbers` compares Lean's `numericLiteral` and `bigint` with a fresh compiler
-scan at the requested byte. It checks the end, radix, separators, fraction, exponent sign,
-BigInt suffix and first error. A leading sign belongs to the parser. After a minus the
+`make ts-numbers` compares Lean's `numericLiteral` and `bigint`, Rust's `scan_numeric_literal`
+and `scan_bigint`, and a fresh compiler scan at the requested byte. These readers are
+independent of the main scanner's initial integer rule. The comparison checks the end,
+radix, separators, fraction, exponent sign, BigInt suffix and first error.
+A leading sign belongs to the parser. After a minus the
 compiler can move TS1121 back one UTF-16 unit, even into trivia. The fresh scan starts
 at the zero. A leading zero followed by octal digits gives TS1121. A run containing
 8 or 9 gives TS1489 unless a malformed fraction or exponent reports an error first.
 At EOF `0x` gets TS1351 at the x. With a third byte in `0x;` the prefix commits and
 the missing digit gets TS1125 at the semicolon.
 
-Both scanners reject the files in `resources/differences/number`. In `1.0n\u{61}`
-and `1e0n\u{61}` Lean retains the full following identifier `na` and reports
+All three scanners reject the files in `resources/differences/number`. In `1.0n\u{61}`
+and `1e0n\u{61}` Lean and Rust retain the full following identifier `na` and report
 `identifierAfterNumber` at byte 3. TypeScript 6.0.3 drops the initial n while
 decoding the name and treats the one-unit result as a BigInt suffix. It reports
 TS1353 and TS1352 respectively at byte zero. The probes check both answers.

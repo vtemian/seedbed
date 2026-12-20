@@ -6029,7 +6029,7 @@ def scanner.decimal.exponent_sign
       else ok (scanner.decimal.ExponentSign.Unsigned, pos)
 
 /-- [seedbed_typescript::scanner::number::missing_digit]:
-    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 5:0-12:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 8:0-15:1 -/
 def scanner.number.missing_digit
   (radix : scanner.digits.Radix) (offset : Std.Usize) :
   Result error.LexError
@@ -6042,7 +6042,7 @@ def scanner.number.missing_digit
   | scanner.digits.Radix.Hex => ok (error.LexError.HexDigitExpected offset)
 
 /-- [seedbed_typescript::scanner::number::required_digits]:
-    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 14:0-23:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 17:0-26:1 -/
 def scanner.number.required_digits
   (bytes : Slice Std.U8) (pos : Std.Usize) (radix : scanner.digits.Radix) :
   Result (core.result.Result scanner.digits.DigitRun error.LexError)
@@ -6147,6 +6147,161 @@ def scanner.decimal.scan_legacy_integer
             scanner.decimal.scan_legacy_integer_loop second.next bytes octal
           ok (some { stop, octal := octal1 })
         else ok none
+
+/-- [seedbed_typescript::scanner::decimal::with_exponent]:
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 121:0-140:1 -/
+def scanner.decimal.with_exponent
+  (bytes : Slice Std.U8) (dr : scanner.digits.DigitRun) (fraction : Bool) :
+  Result (core.result.Result scanner.decimal.DecimalBody error.LexError)
+  := do
+  let r ← scanner.decimal.scan_exponent bytes dr.stop
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      ok (core.result.Result.Ok
+        {
+          stop := dr.stop,
+          separated := dr.separated,
+          fraction,
+          exponent := none
+        })
+    | some e =>
+      if dr.separated
+      then
+        ok (core.result.Result.Ok
+          {
+            stop := e.stop,
+            separated := true,
+            fraction,
+            exponent := (some e.sign)
+          })
+      else
+        ok (core.result.Result.Ok
+          {
+            stop := e.stop,
+            separated := e.separated,
+            fraction,
+            exponent := (some e.sign)
+          })
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      scanner.decimal.DecimalBody (core.convert.FromSame error.LexError)
+      residual
+
+/-- [seedbed_typescript::scanner::decimal::decimal_tail]:
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 142:0-153:1 -/
+def scanner.decimal.decimal_tail
+  (bytes : Slice Std.U8) (whole : scanner.digits.DigitRun) :
+  Result (core.result.Result scanner.decimal.DecimalBody error.LexError)
+  := do
+  let r ← scanner.decimal.scan_fraction bytes whole.stop
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => scanner.decimal.with_exponent bytes whole false
+    | some f =>
+      let b ← if whole.separated
+                then ok true
+                else ok f.separated
+      scanner.decimal.with_exponent bytes { f with separated := b } true
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      scanner.decimal.DecimalBody (core.convert.FromSame error.LexError)
+      residual
+
+/-- [seedbed_typescript::scanner::decimal::dot_fraction]:
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 155:0-167:1 -/
+def scanner.decimal.dot_fraction
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.decimal.DecimalBody)
+    error.LexError)
+  := do
+  let o ← scanner.match_byte bytes pos 46#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some start =>
+    let o1 ← source.read_byte bytes start
+    match o1 with
+    | none => ok (core.result.Result.Ok none)
+    | some first =>
+      let b ←
+        scanner.digits.Radix.accepts scanner.digits.Radix.Decimal first.value
+      if b
+      then
+        let r ←
+          scanner.number.required_digits bytes start
+            scanner.digits.Radix.Decimal
+        let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+        match cf with
+        | core.ops.control_flow.ControlFlow.Continue val =>
+          let r1 ← scanner.decimal.with_exponent bytes val true
+          let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+          match cf1 with
+          | core.ops.control_flow.ControlFlow.Continue val1 =>
+            ok (core.result.Result.Ok (some val1))
+          | core.ops.control_flow.ControlFlow.Break residual =>
+            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+              (Option scanner.decimal.DecimalBody) (core.convert.FromSame
+              error.LexError) residual
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option scanner.decimal.DecimalBody) (core.convert.FromSame
+            error.LexError) residual
+      else ok (core.result.Result.Ok none)
+
+/-- [seedbed_typescript::scanner::decimal::legacy_error]:
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 169:0-181:1 -/
+def scanner.decimal.legacy_error
+  (bytes : Slice Std.U8) (pos : Std.Usize)
+  (legacy : scanner.decimal.LegacyInteger) :
+  Result error.LexError
+  := do
+  if legacy.octal
+  then ok (error.LexError.LegacyOctal pos)
+  else
+    let r ←
+      scanner.decimal.decimal_tail bytes
+        { stop := legacy.stop, separated := false }
+    match r with
+    | core.result.Result.Ok _ => ok (error.LexError.LeadingZero pos)
+    | core.result.Result.Err e => ok e
+
+/-- [seedbed_typescript::scanner::decimal::decimal_body]:
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 183:0-191:1 -/
+def scanner.decimal.decimal_body
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.decimal.DecimalBody)
+    error.LexError)
+  := do
+  let o ← scanner.decimal.scan_legacy_integer bytes pos
+  match o with
+  | none =>
+    let r ← scanner.decimal.scan_decimal_integer bytes pos
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      match val with
+      | none => scanner.decimal.dot_fraction bytes pos
+      | some whole =>
+        let r1 ← scanner.decimal.decimal_tail bytes whole
+        let cf1 ← core.result.Result.Insts.CoreOpsTry.branch r1
+        match cf1 with
+        | core.ops.control_flow.ControlFlow.Continue val1 =>
+          ok (core.result.Result.Ok (some val1))
+        | core.ops.control_flow.ControlFlow.Break residual =>
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option scanner.decimal.DecimalBody) (core.convert.FromSame
+            error.LexError) residual
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option scanner.decimal.DecimalBody) (core.convert.FromSame
+        error.LexError) residual
+  | some legacy =>
+    let le ← scanner.decimal.legacy_error bytes pos legacy
+    ok (core.result.Result.Err le)
 
 /-- [seedbed_typescript::scanner::digits::{impl core::clone::Clone for seedbed_typescript::scanner::digits::Radix}::clone]:
     Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 5:9-5:14
@@ -6393,7 +6548,7 @@ def scanner.name.replay_unit
                    else ok none
 
 /-- [seedbed_typescript::scanner::number::integer_prefix]:
-    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 26:0-45:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 29:0-48:1 -/
 def scanner.number.integer_prefix
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (Option (scanner.digits.Radix × Std.Usize))
@@ -6423,7 +6578,7 @@ def scanner.number.integer_prefix
           | _ => ok none
 
 /-- [seedbed_typescript::scanner::number::scan_binary_integer]:
-    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 47:0-52:1
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 50:0-55:1
     Visibility: public -/
 def scanner.number.scan_binary_integer
   (bytes : Slice Std.U8) (pos : Std.Usize) :
@@ -6451,7 +6606,7 @@ def scanner.number.scan_binary_integer
     | scanner.digits.Radix.Hex => ok (core.result.Result.Ok none)
 
 /-- [seedbed_typescript::scanner::number::scan_octal_integer]:
-    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 54:0-59:1
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 57:0-62:1
     Visibility: public -/
 def scanner.number.scan_octal_integer
   (bytes : Slice Std.U8) (pos : Std.Usize) :
@@ -6479,7 +6634,7 @@ def scanner.number.scan_octal_integer
     | scanner.digits.Radix.Hex => ok (core.result.Result.Ok none)
 
 /-- [seedbed_typescript::scanner::number::scan_hex_integer]:
-    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 61:0-66:1
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 64:0-69:1
     Visibility: public -/
 def scanner.number.scan_hex_integer
   (bytes : Slice Std.U8) (pos : Std.Usize) :
@@ -6505,6 +6660,174 @@ def scanner.number.scan_hex_integer
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
           (Option scanner.digits.DigitRun) (core.convert.FromSame
           error.LexError) residual
+
+/-- [seedbed_typescript::scanner::number::bigint_suffix]:
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 80:0-85:1 -/
+def scanner.number.bigint_suffix
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Std.Usize × Bool) := do
+  let o ← scanner.match_byte bytes pos 110#u8
+  match o with
+  | none => ok (pos, false)
+  | some stop => ok (stop, true)
+
+/-- [seedbed_typescript::scanner::number::prefixed_number]:
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 87:0-97:1 -/
+def scanner.number.prefixed_number
+  (bytes : Slice Std.U8) (radix : scanner.digits.Radix)
+  (run : scanner.digits.DigitRun) :
+  Result scanner.number.NumericLiteral
+  := do
+  let (stop, bigint) ← scanner.number.bigint_suffix bytes run.stop
+  ok
+    {
+      stop,
+      radix,
+      separated := run.separated,
+      fraction := false,
+      exponent := none,
+      bigint
+    }
+
+/-- [seedbed_typescript::scanner::number::decimal_number]:
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 99:0-113:1 -/
+def scanner.number.decimal_number
+  (bytes : Slice Std.U8) (body : scanner.decimal.DecimalBody) :
+  Result scanner.number.NumericLiteral
+  := do
+  if body.fraction
+  then
+    ok
+      {
+        stop := body.stop,
+        radix := scanner.digits.Radix.Decimal,
+        separated := body.separated,
+        fraction := body.fraction,
+        exponent := body.exponent,
+        bigint := false
+      }
+  else
+    let b := core.option.Option.is_some body.exponent
+    if b
+    then
+      ok
+        {
+          stop := body.stop,
+          radix := scanner.digits.Radix.Decimal,
+          separated := body.separated,
+          fraction := body.fraction,
+          exponent := body.exponent,
+          bigint := false
+        }
+    else
+      let (stop, bigint) ← scanner.number.bigint_suffix bytes body.stop
+      ok
+        {
+          stop,
+          radix := scanner.digits.Radix.Decimal,
+          separated := body.separated,
+          fraction := body.fraction,
+          exponent := body.exponent,
+          bigint
+        }
+
+/-- [seedbed_typescript::scanner::number::numeric_boundary]:
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 116:0-135:1 -/
+def scanner.number.numeric_boundary
+  (bytes : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (scientific : Bool) :
+  Result (Option error.LexError)
+  := do
+  let o ← source.read_byte bytes stop
+  match o with
+  | none => ok none
+  | some first =>
+    if first.value = 92#u8
+    then ok none
+    else
+      let r ← scanner.name.scan_identifier_name bytes stop
+      match r with
+      | core.result.Result.Ok o1 =>
+        match o1 with
+        | none => ok none
+        | some «name» =>
+          if first.value = 110#u8
+          then
+            if «name».span.stop = first.next
+            then
+              if scientific
+              then ok (some (error.LexError.BigintExponent pos))
+              else ok (some (error.LexError.BigintFraction pos))
+            else ok (some (error.LexError.IdentifierAfterNumber stop))
+          else ok (some (error.LexError.IdentifierAfterNumber stop))
+      | core.result.Result.Err error => ok (some error)
+
+/-- [seedbed_typescript::scanner::number::scan_numeric_literal]:
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 137:0-151:1
+    Visibility: public -/
+def scanner.number.scan_numeric_literal
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.number.NumericLiteral)
+    error.LexError)
+  := do
+  let o ← scanner.number.integer_prefix bytes pos
+  match o with
+  | none =>
+    let r ← scanner.decimal.decimal_body bytes pos
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      match val with
+      | none => ok (core.result.Result.Ok none)
+      | some body =>
+        let scientific ←
+          if body.fraction
+          then ok false
+          else ok (core.option.Option.is_some body.exponent)
+        let number ← scanner.number.decimal_number bytes body
+        let o1 ←
+          scanner.number.numeric_boundary bytes pos number.stop scientific
+        match o1 with
+        | none => ok (core.result.Result.Ok (some number))
+        | some error => ok (core.result.Result.Err error)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option scanner.number.NumericLiteral) (core.convert.FromSame
+        error.LexError) residual
+  | some p =>
+    let (radix, start) := p
+    let r ← scanner.number.required_digits bytes start radix
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let nl ← scanner.number.prefixed_number bytes radix val
+      ok (core.result.Result.Ok (some nl))
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option scanner.number.NumericLiteral) (core.convert.FromSame
+        error.LexError) residual
+
+/-- [seedbed_typescript::scanner::number::scan_bigint]:
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 153:0-158:1
+    Visibility: public -/
+def scanner.number.scan_bigint
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.number.NumericLiteral)
+    error.LexError)
+  := do
+  let r ← scanner.number.scan_numeric_literal bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok none)
+    | some n =>
+      if n.bigint
+      then ok (core.result.Result.Ok val)
+      else ok (core.result.Result.Ok none)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option scanner.number.NumericLiteral) (core.convert.FromSame
+      error.LexError) residual
 
 /-- [seedbed_typescript::scanner::run::{impl core::clone::Clone for seedbed_typescript::scanner::run::Run}::clone]:
     Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 4:9-4:14
