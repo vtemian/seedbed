@@ -69,6 +69,7 @@ pub fn check(nodes: &[Node], size: usize) -> bool
 #[total]
 pub fn parse_checked(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures run { program.Checked source.now tsx result }
+    ensures verdict { program.Verdict source.now tsx result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {
         (nodes : List types.parser-Node) → result ≡ Ok nodes →

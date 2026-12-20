@@ -938,6 +938,19 @@ Both `parse` and `parse_checked` guarantee this on success. Changing
 `first` to the exclusive end broke the induction step. A separate proof
 is still needed for the internal child structure of each interval.
 
+[Verdict](specs/File.antt) distinguishes the public outcomes of
+`parse_checked`. Success requires a complete file derivation ending at
+EOF with no pending diagnostic, the returned nodes, the statement
+partition and a successful structural check. On failure, a raw parser
+refusal either returns a pending diagnostic from a file run or exhibits
+a failed file derivation with no pending diagnostic. A structural
+refusal requires a complete raw parse and evidence that the structural
+predicate fails on those same nodes. Its code is zero and its offset
+is the source length. Changing that code to 1128 in the specification
+broke the public result proof. The theorem still permits structural
+refusal. It does not show that the parser can never construct an
+invalid tree.
+
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
 The [checked parser theorem](../../lean/Proofs/CheckedFile.lean)

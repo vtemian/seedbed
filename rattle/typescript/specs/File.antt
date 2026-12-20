@@ -1,7 +1,7 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Node as Node
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Tokens use Significant
-from Rattle.seedbed_typescript.specs.Tree use File as Valid
+from Rattle.seedbed_typescript.specs.Tree use File as Valid, Source
 from Rattle.seedbed_typescript.specs.Statements use Statement
 from Prim.Native.Nat use ◌-◌
 from native.List use get_or
@@ -80,3 +80,28 @@ Checked source tsx result =
           (Valid nodes (length source) → result ≡ Ok nodes) ×
           (¬ (Valid nodes (length source)) → result ≡ Err record { code = 0; offset = length source })
     ]
+
+abbrev pub Complete : List ℕ → Bool → List Node → Type 0
+Complete source tsx nodes =
+    (a b : Parser) × Initial source tsx a × File a b (Ok tt) × b.error ≡ None ×
+    nodes ≡ b.nodes × Roots nodes 0 × Source nodes (length source)
+
+abbrev pub Refusal : List ℕ → Bool → Diagnostic → Type 0
+Refusal source tsx e =
+    (a b : Parser) × Initial source tsx a ×
+    (((status : Step) × File a b status × b.error ≡ Some e) ⊎
+        (File a b (Err e) × b.error ≡ None))
+
+abbrev pub Reading : List ℕ → Bool → Output → Type 0
+Reading source tsx result = elim result [
+    | Ok nodes ↦ Complete source tsx nodes
+    | Err e ↦ Refusal source tsx e
+  ]
+
+abbrev pub Verdict : List ℕ → Bool → Output → Type 0
+Verdict source tsx result = elim result [
+    | Ok nodes ↦ Complete source tsx nodes × Valid nodes (length source)
+    | Err e ↦ Refusal source tsx e ⊎
+        ((nodes : List Node) × Complete source tsx nodes × ¬ (Valid nodes (length source)) ×
+            e ≡ record { code = 0; offset = length source })
+  ]
