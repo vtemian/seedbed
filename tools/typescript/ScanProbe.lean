@@ -1,5 +1,6 @@
 import Spec.TypeScript.Lexical.IdentifierUnit
 import Spec.TypeScript.Lexical.KeywordToken
+import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Projection
 import Spec.TypeScript.Lexical.Scan
 import Spec.TypeScript.Lexical.Utf8
@@ -97,6 +98,20 @@ def namesQuery (fields : List String) : IO String := do
     readerField wordField (keyword src pos),
     readerField wordField (contextualWord src pos)]
 
+private def numberField (n : NumericLiteral) : String :=
+  let sign := match n.exponent with
+    | none => "none"
+    | some .unsigned => "unsigned"
+    | some .plus => "plus"
+    | some .minus => "minus"
+  s!"{n.stop}:{n.radix.base}:{n.separated.toNat}:{n.fraction.toNat}:{sign}:{n.bigint.toNat}"
+
+def numbersQuery (fields : List String) : IO String := do
+  let (pos, src) ← positionAndBytes fields
+  return String.intercalate "\t" [
+    readerField numberField (numericLiteral src pos),
+    readerField numberField (bigint src pos)]
+
 def scanQuery (fields : List String) : IO String := do
   let dialect :: tag :: rest := fields | throw (IO.userError "Missing mode or lexical goal")
   let some mode := parseMode dialect | throw (IO.userError s!"Unknown mode {dialect}")
@@ -111,6 +126,7 @@ def main (args : List String) : IO Unit := do
     | ["utf8"] => pure utf8Query
     | ["unit"] => pure unitQuery
     | ["names"] => pure namesQuery
-    | _ => throw (IO.userError "Expected line, scan, utf8, unit or names")
+    | ["numbers"] => pure numbersQuery
+    | _ => throw (IO.userError "Expected line, scan, utf8, unit, names or numbers")
   for line in ← (← IO.getStdin).lines do
     IO.println (← query (line.splitOn " "))

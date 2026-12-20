@@ -44,6 +44,7 @@ make ts-line     # compare line endings across Lean, Rust and TypeScript
 make ts-utf8     # compare raw byte reads and suffix validation against strict UTF-8 decoding
 make ts-unicode  # compare identifier starts and continuations over all Unicode code points
 make ts-words    # compare names and keywords across Lean, Rust and TypeScript
+make ts-numbers  # compare numeric literals and BigInt suffixes in Lean and TypeScript
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -95,7 +96,7 @@ is a test oracle. Use Node 26.13.1 and run `make ts-tools` before the first `mak
 after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
-`make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-words`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
+`make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-words`, `ts-numbers`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
 `ts-checks` and `ts-limits`.
 Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
 `make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
@@ -306,6 +307,21 @@ offset as Lean's `firstKeywordEscape`. For a successful Rust parse,
 `syntax_keywords_plain` proves that when an identifier at a reachable node's
 start spells its syntax keyword, both escape flags are false.
 Run `make ts-ast ONLY=keyword` for the keyword escape fixtures.
+
+`make ts-numbers` compares Lean's `numericLiteral` and `bigint` with a fresh compiler
+scan at the requested byte. It checks the end, radix, separators, fraction, exponent sign,
+BigInt suffix and first error. A leading sign belongs to the parser. After a minus the
+compiler can move TS1121 back one UTF-16 unit, even into trivia. The fresh scan starts
+at the zero. A leading zero followed by octal digits gives TS1121. A run containing
+8 or 9 gives TS1489 unless a malformed fraction or exponent reports an error first.
+At EOF `0x` gets TS1351 at the x. With a third byte in `0x;` the prefix commits and
+the missing digit gets TS1125 at the semicolon.
+
+Both scanners reject the files in `resources/differences/number`. In `1.0n\u{61}`
+and `1e0n\u{61}` Lean retains the full following identifier `na` and reports
+`identifierAfterNumber` at byte 3. TypeScript 6.0.3 drops the initial n while
+decoding the name and treats the one-unit result as a BigInt suffix. It reports
+TS1353 and TS1352 respectively at byte zero. The probes check both answers.
 
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
