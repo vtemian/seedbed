@@ -5,7 +5,7 @@ import re
 import subprocess
 import sys
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -22,6 +22,7 @@ FILES = (
     *(f"pending_{stage}.txt" for stage in STAGES),
 )
 PREFIXES = {"scanner": "scan_", "parser": "parse_", "check": "check_"}
+MODULES = {"lexical": "scanner", "initial": "parser", "check": "check"}
 
 
 @dataclass
@@ -30,12 +31,13 @@ class Snapshot:
     sources: dict[str, str]
     pending: dict[str, list[str]]
     theorems: frozenset[str] = frozenset()
-    specified: frozenset[str] = frozenset()
+    specified: dict[str, str] = field(default_factory=dict)
 
 
 def snapshot(files: dict[str, str]) -> Snapshot:
     manifest = list(csv.DictReader(files["manifest.tsv"].splitlines(), delimiter="\t"))
     modes = {row["id"]: set(row["modes"].split(",")) for row in manifest}
+    specified = {row["id"]: MODULES[row["body"]] for row in manifest if row.get("body") in MODULES}
     sources = csv.DictReader(files["sources.tsv"].splitlines(), delimiter="\t")
     return Snapshot(
         modes,
@@ -45,12 +47,20 @@ def snapshot(files: dict[str, str]) -> Snapshot:
             for stage in STAGES
             if f"pending_{stage}.txt" in files
         },
-        theorem_rows(modes, files["theorems.txt"]) if "theorems.txt" in files else frozenset(),
-        frozenset(row["id"] for row in manifest if row.get("body") in {"initial", "lexical"}),
+        theorem_rows(modes, files["theorems.txt"], specified) if "theorems.txt" in files else frozenset(),
+        specified,
     )
 
 
-def theorem_rows(modes: dict[str, set[str]], ledger: str) -> frozenset[str]:
+def require_phase(key: str, function: str, specified: dict[str, str] | None) -> None:
+    if specified and (module := specified.get(key)):
+        name = PREFIXES[module] + key.partition(".")[0]
+        if not function.startswith(f"seedbed_typescript.{module}.") or function.rsplit(".", 1)[-1] != name:
+            raise ValueError(f"Wrong phase for {key}: expected {module}.{name}, got {function}")
+
+
+def theorem_rows(modes: dict[str, set[str]], ledger: str,
+                 specified: dict[str, str] | None = None) -> frozenset[str]:
     header, *rows = ledger.splitlines()
     if header != "rule\tproof\tmodule\twitness" or not rows:
         raise ValueError("Invalid theorem ledger")
@@ -86,13 +96,16 @@ def theorem_rows(modes: dict[str, set[str]], ledger: str) -> frozenset[str]:
             ids = set(listed)
             if len(ids) != len(listed) or not ids <= choices[rule]:
                 raise ValueError(f"Invalid or duplicate alternatives for {rule}: {scope}")
-        required.update(f"{key}\t{proof}\t{module}\t{witness}" for key in ids)
+        for key in ids:
+            require_phase(key, proof.removesuffix("_spec"), specified)
+            required.add(f"{key}\t{proof}\t{module}\t{witness}")
         rules.add(rule)
     return frozenset(required)
 
 
-def certified(modes: dict[str, set[str]], ledger: str) -> set[str]:
-    return {row.partition("\t")[0] for row in theorem_rows(modes, ledger) if not row.startswith("-\t")}
+def certified(modes: dict[str, set[str]], ledger: str, specified: dict[str, str] | None = None) -> set[str]:
+    rows = theorem_rows(modes, ledger, specified)
+    return {row.partition("\t")[0] for row in rows if not row.startswith("-\t")}
 
 
 def rust_functions(files: dict[str, str]) -> set[str]:
@@ -126,7 +139,8 @@ def rust_functions(files: dict[str, str]) -> set[str]:
     return found
 
 
-def implemented(ledger: str, functions: set[str], rules: set[str] | None = None) -> set[str]:
+def implemented(ledger: str, functions: set[str], rules: set[str] | None = None,
+                specified: dict[str, str] | None = None) -> set[str]:
     header, *rows = ledger.splitlines()
     if header != "id\tfunction" or not rows:
         raise ValueError("Invalid implementation ledger")
@@ -142,6 +156,7 @@ def implemented(ledger: str, functions: set[str], rules: set[str] | None = None)
             raise ValueError(f"Invalid implementation path {function}")
         if parts[-1] != PREFIXES[parts[1]] + rule or by_rule.setdefault(rule, function) != function:
             raise ValueError(f"Mismatched function for {key}")
+        require_phase(key, function, specified)
         if function not in functions:
             raise ValueError(f"Missing Rust function {function} for {key}")
         alternatives.add(key)
@@ -155,7 +170,8 @@ def implemented(ledger: str, functions: set[str], rules: set[str] | None = None)
 
 
 def completed(current: Snapshot, ledger: str, functions: set[str]) -> dict[str, set[str]]:
-    return {"spec": set(current.specified), "functions": functions, "proofs": certified(current.modes, ledger)}
+    proofs = certified(current.modes, ledger, current.specified)
+    return {"spec": set(current.specified), "functions": functions, "proofs": proofs}
 
 
 def baseline(root: Path, ref: str = "HEAD") -> Snapshot | None:
@@ -218,7 +234,7 @@ def main() -> int:
         for path in tracked.split("\0") if path.endswith(".rs")
     }
     rules = {key.split(".")[0] for key in current.modes}
-    functions = implemented(files["implementations.tsv"], rust_functions(sources), rules)
+    functions = implemented(files["implementations.tsv"], rust_functions(sources), rules, current.specified)
     errors = check(current, completed(current, files["theorems.txt"], functions), baseline(ROOT))
     for error in errors:
         print(error, file=sys.stderr)

@@ -57,12 +57,12 @@ function suitePaths(directory) {
   return paths
 }
 
-function inventory(initialOnly) {
+function inventory(...bodies) {
   const catalog = readFileSync(join(root, 'grammar/manifest.tsv'), 'utf8')
   const alternatives = new Map()
   for (const row of catalog.trimEnd().split('\n').slice(1)) {
     const [id, modes, , body] = row.split('\t')
-    if (!initialOnly || body === 'initial') alternatives.set(id, modes.split(','))
+    if (bodies.includes(body)) alternatives.set(id, modes.split(','))
   }
   return alternatives
 }
@@ -70,7 +70,8 @@ function inventory(initialOnly) {
 export function scannerFixtures(only) {
   const directory = join(root, 'resources/scan')
   const paths = suitePaths(directory).filter(path => path !== 'cases.tsv')
-  const cases = scanCases(readFileSync(join(directory, 'cases.tsv'), 'utf8'), paths, inventory(false), only)
+  const alternatives = inventory('lexical', 'initial', 'pending')
+  const cases = scanCases(readFileSync(join(directory, 'cases.tsv'), 'utf8'), paths, alternatives, only)
   return Array.from(cases, ([path, requests]) => ({
     path, bytes: readFileSync(join(directory, path)), requests,
   }))
@@ -134,7 +135,7 @@ export function treeFixtures(only) {
     const folder = join(directory, suite)
     for (const path of suitePaths(folder)) sources.set(`${suite}/${path}`, readFileSync(join(folder, path)))
   }
-  const alternatives = inventory(true)
+  const alternatives = inventory('initial')
   const files = treeCases(readFileSync(join(directory, 'trees.tsv'), 'utf8'), sources, alternatives, only)
   return { files, alternatives }
 }
@@ -182,7 +183,7 @@ export function checkFixtures(only) {
   for (const path of suitePaths(directory)) {
     if (path !== 'cases.tsv') sources.set(path, readFileSync(join(directory, path)))
   }
-  const alternatives = inventory(true)
+  const alternatives = inventory('initial')
   const files = checkCases(readFileSync(join(directory, 'cases.tsv'), 'utf8'), sources, alternatives, only)
   return { files, alternatives }
 }

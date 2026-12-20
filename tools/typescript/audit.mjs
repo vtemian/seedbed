@@ -41,6 +41,7 @@ function checkEdges(id, modes, edges, rules) {
 export function audit(manifest, sources, anchors) {
   const alternatives = new Map()
   const rules = new Map()
+  const phases = new Map()
   const entries = rows(manifest, 'id\tmodes\towner\tbody\tedges')
   let previous = ''
   for (const [id, modes, owner, body, edges] of entries) {
@@ -49,15 +50,19 @@ export function audit(manifest, sources, anchors) {
     previous = id
     assert.ok(['ts', 'tsx', 'ts,tsx'].includes(modes), id)
     assert.match(owner, /^(?:[1-9]|[1-7][0-9]|80)$/)
-    alternatives.set(id, { modes, owner })
+    alternatives.set(id, { modes, owner, body })
     const [rule] = id.split('.')
     if (!rules.has(rule)) rules.set(rule, new Set())
     assert.equal(body === 'lexical', rule === 'line_terminator_sequence', `Invalid lexical status for ${id}`)
     if (body === 'initial') {
       for (const mode of modes.split(',')) rules.get(rule).add(mode)
     } else {
-      assert.ok(body === 'pending' || body === 'lexical', `Invalid body for ${id}`)
+      assert.ok(['pending', 'lexical', 'check'].includes(body), `Invalid body for ${id}`)
       assert.equal(edges, '-', `Unexpected edges for ${id}`)
+    }
+    if (body !== 'pending') {
+      if (!phases.has(rule)) phases.set(rule, body)
+      assert.equal(phases.get(rule), body, `Mixed phases for ${rule}`)
     }
   }
   for (const [id, modes, , body, edges] of entries) {
@@ -68,7 +73,12 @@ export function audit(manifest, sources, anchors) {
     assert.match(source, /^[a-z][a-z0-9_]*$/)
     assert.ok(anchors.has(anchor), `Unknown compiler anchor ${anchor}`)
     assert.ok(alternatives.has(id), `Unknown Lean alternative ${id}`)
-    assert.deepEqual({ modes, owner }, alternatives.get(id), source)
+    const entry = alternatives.get(id)
+    assert.equal(modes, entry.modes, source)
+    assert.equal(owner, entry.owner, source)
+    if (entry.body !== 'pending') {
+      assert.equal(anchor.startsWith('checker.ts#'), entry.body === 'check', `Wrong phase for ${source}`)
+    }
     missing.delete(id)
   }
   assert.equal(missing.size, 0, `Missing source entries for ${[...missing].join(', ')}`)

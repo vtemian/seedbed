@@ -135,6 +135,42 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(done["proofs"], {self.line})
         self.assertEqual(check(current, done), [])
 
+    def test_check_stages_advance_independently(self) -> None:
+        key = "duplicate_jsx_attribute.repeated_name"
+        function = "seedbed_typescript.check.check_duplicate_jsx_attribute"
+        current = snapshot({
+            **self.files, "manifest.tsv": self.files["manifest.tsv"] + f"{key}\ttsx\t70\tcheck\t-\n",
+        })
+        for stage in ("functions", "proofs"):
+            current.pending[stage].append(key)
+        done = completed(current, self.ledger, {self.line})
+        self.assertIn(key, done["spec"])
+        self.assertEqual(check(current, done), [])
+        registry = f"id\tfunction\n{key}\t{function}\n"
+        functions = implemented(registry, {function}, specified=current.specified)
+        current.pending["functions"].remove(key)
+        self.assertEqual(check(current, completed(current, self.ledger, functions | {self.line})), [])
+        proof = f"duplicate_jsx_attribute\t{function}_spec\tProofs.TypeScript.Check\t"
+        ledger = self.ledger + proof + "seedbed_typescript.coverage.check_duplicate_jsx_attribute\n"
+        current.pending["proofs"].remove(key)
+        self.assertEqual(check(current, completed(current, ledger, functions | {self.line})), [])
+
+    def test_wrong_phase_cannot_claim_implementation_or_proof(self) -> None:
+        for body, module, prefix in [
+            ("check", "parser", "parse"), ("check", "scanner", "scan"),
+            ("initial", "check", "check"), ("lexical", "check", "check"),
+        ]:
+            manifest = f"id\tmodes\towner\tbody\tedges\nlabels.name\ttsx\t70\t{body}\t-\n"
+            files = {"manifest.tsv": manifest, "sources.tsv": "source\tid\n"}
+            function = f"seedbed_typescript.{module}.{prefix}_labels"
+            registry = f"id\tfunction\nlabels.name\t{function}\n"
+            proof = f"labels\t{function}_spec\tProofs.TypeScript.Labels\t"
+            proof += f"seedbed_typescript.coverage.{prefix}_labels\n"
+            with self.subTest(body=body, module=module), self.assertRaisesRegex(ValueError, "Wrong phase"):
+                implemented(registry, {function}, specified=snapshot(files).specified)
+            with self.subTest(body=body, module=module), self.assertRaisesRegex(ValueError, "Wrong phase"):
+                snapshot({**files, "theorems.txt": CertificateTests.header + proof})
+
     def test_new_sibling_stays_pending(self) -> None:
         prior = snapshot({
             name: "".join(row for row in text.splitlines(keepends=True) if JSX not in row)

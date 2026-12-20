@@ -34,5 +34,6 @@ export function compilerAnchors() {
   const anchors = new Set()
   collect(anchors, 'parser.ts', section(bundle, 'parser.ts', 'commandLineParser.ts'))
   collect(anchors, 'scanner.ts', section(bundle, 'scanner.ts', 'utilitiesPublic.ts'))
+  collect(anchors, 'checker.ts', section(bundle, 'checker.ts', 'visitorPublic.ts'))
   return anchors
 }

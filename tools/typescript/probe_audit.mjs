@@ -4,7 +4,7 @@ import { audit } from './audit.mjs'
 const manifest = 'id\tmodes\towner\tbody\tedges\nfile.elements\tts,tsx\t18\tpending\t-\n'
 const header = 'source\tanchor\tmodes\towner\tid\n'
 const row = 'ts_file\tparser.ts#parseSourceFileWorker\tts,tsx\t18\tfile.elements\n'
-const anchors = new Set(['parser.ts#parseSourceFileWorker'])
+const anchors = new Set(['parser.ts#parseSourceFileWorker', 'checker.ts#checkGrammarJsxElement'])
 const check = (entries, body) => audit(entries, header + body, anchors)
 
 assert.deepEqual(check(manifest, row), { rules: 1, alternatives: 1 })
@@ -26,6 +26,20 @@ assert.throws(() => check(manifest.replace('-', 'normal.identifier'), row), /Une
 assert.throws(() => check(lexical.replace('-', 'normal.identifier'), lineSource), /Unexpected edges/)
 
 const initial = edges => manifest.replace('pending\t-', `initial\t${edges}`)
+const checkId = 'duplicate_jsx_attribute.repeated_name'
+const checkRow = `${checkId}\ttsx\t70\tcheck\t-\n`
+const checked = manifest.split('\n')[0] + '\n' + checkRow
+const checker = `ts_duplicate\tchecker.ts#checkGrammarJsxElement\ttsx\t70\t${checkId}\n`
+assert.deepEqual(check(checked, checker), { rules: 1, alternatives: 1 })
+assert.throws(() => check(checked.replace('-', 'normal.identifier'), checker), /Unexpected edges/)
+assert.throws(() => check(manifest.replace('pending', 'check'), row), /Wrong phase/)
+assert.throws(() => check(checked.replace('check\t-', 'initial\tnormal.identifier'), checker),
+  /Wrong phase/)
+assert.throws(() => check(checked + initial('duplicate_jsx_attribute').split('\n')[1] + '\n', row + checker),
+  /Missing ts body/)
+assert.throws(() => check(initial('normal.identifier') + 'file.restriction\tts,tsx\t70\tcheck\t-\n', row),
+  /Mixed phases/)
+
 const calls = initial('look:guard:typeDelimiter.less,attempt:cut:many:statement,statement')
 const targets = 'statement.a\tts\t34\tinitial\tnormal.kwNumber,regex.regex\n' +
   'statement.b\ttsx\t34\tinitial\tjsxTag.identifier\n'
