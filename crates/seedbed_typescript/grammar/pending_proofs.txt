@@ -1,5 +1,3 @@
 concise_body.block
-multi_line_comment.block
-single_line_comment.slashes
 type_assertion.angle
 type_parameter.constrained

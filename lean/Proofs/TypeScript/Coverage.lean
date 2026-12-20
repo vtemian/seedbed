@@ -69,6 +69,16 @@ theorem coverage.scan_line_terminator : ∀ (src : Slice U8) (pos : Usize),
       r.map (·.val) = Spec.TypeScript.lineTerminator (specSource src) pos.val ⦄ :=
   @scanner.space.scan_line_terminator_spec
 
+theorem coverage.scan_single_line_comment : ∀ (src : Slice U8) (pos : Usize),
+    scanner.trivia.scan_single_line_comment src pos ⦃ r =>
+      r.map specTrivia = Spec.TypeScript.singleLineComment (specSource src) pos.val ⦄ :=
+  @scanner.trivia.scan_single_line_comment_spec
+
+theorem coverage.scan_multi_line_comment : ∀ (src : Slice U8) (pos : Usize),
+    scanner.trivia.scan_multi_line_comment src pos ⦃ r =>
+      specLex (Option.map specTrivia) r = Spec.TypeScript.multiLineComment (specSource src) pos.val ⦄ :=
+  @scanner.trivia.scan_multi_line_comment_spec
+
 theorem coverage.scan_trivia : ∀ (src : Slice U8) (pos : Usize),
     scanner.trivia.scan_trivia src pos ⦃ r =>
       specLex (Option.map specTrivia) r = Spec.TypeScript.Initial.triviaStep (specSource src) pos.val ⦄ :=

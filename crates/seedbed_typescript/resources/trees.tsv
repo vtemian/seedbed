@@ -10,6 +10,7 @@ ast/binary/left_hand_side__1.ts	ts	left_hand_side.call	3:16	-
 ast/binary/multiplicative__1.ts	ts	multiplicative.divide	9:13	-
 ast/binary/shift__1.ts	ts	shift.right	11:16	-
 ast/binary/shift__2.tsx	tsx	shift.right	24:55	-
+ast/comment/file__1.tsx	tsx	file.elements	0:38	-
 ast/file/file__1.ts	ts	file.elements	0:0	-
 ast/file/file__2.tsx	tsx	file.elements	0:0	-
 ast/file/file__4.tsx	tsx	file.elements	0:162	-
@@ -27,6 +28,7 @@ ast/types/type_arguments__4.tsx	tsx	type_arguments.list	17:45	-
 reject/arrow/annotation__1.tsx	tsx	annotation.colon	syntaxError@10	1110
 reject/arrow/arrow_function__1.tsx	tsx	arrow_function.generic	syntaxError@10	1382
 reject/binary/left_hand_side__1.tsx	tsx	left_hand_side.call	syntaxError@8	1005
+reject/comment/file__1.ts	ts	file.elements	unterminatedComment@26	1010
 reject/file/file__3.ts	ts	file.elements	syntaxError@13	1128
 reject/jsx/jsx_attribute__1.tsx	tsx	jsx_attribute.expression	syntaxError@12	1005
 reject/regex/primary_expression__2.ts	ts	primary_expression.regex	unterminatedRegex@8	1161

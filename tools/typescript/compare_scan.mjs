@@ -67,8 +67,20 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
     if (ts.isWhiteSpaceSingleLine(cp)) spaces.push(String.fromCodePoint(cp))
   }
   assert.equal(spaces.length, 23)
+  const lines = ['\n', '\r', '\r\n', '\u2028', '\u2029']
+  const comments = lines.flatMap(line => [
+    [`x;//\0\u0085${line}\u0085y;`, 2],
+    [`x;/*\0\u0085${line}\u0085*/\u0085y;`, 2],
+    [`x;/*\0\u0085${line}\u0085`, 2, `error:unterminatedComment@${9 + Buffer.byteLength(line)}`],
+  ])
   for (const suffix of ['ts', 'tsx']) {
     for (const [text, pos, target] of [
+      ...comments,
+      ['x;//\0\u0085x', 2, 'eof@8:8'],
+      ['x;/*\0\u0085*/y;', 2, 'identifier@9:10'],
+      ['x;/**//*x*///\0', 2, 'eof@14:14'],
+      ['x;/*/**/x*/', 2, 'identifier@8:9'],
+      ['x;/*/', 2, 'error:unterminatedComment@5'],
       ...spaces.map(space => [`x;${space}x`, 2]),
       ['x;\u0085\u00a0\u0085\u200bx', 2, 'identifier@11:12'],
       ['x;\u0085/**/\u0085\u2028\u0085\t\u2029x', 2, 'identifier@19:20'],
@@ -100,7 +112,7 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
   }
   probe('/*α*/ /x\r\n', [0, 'regex'])
   probe('x; /*missing', [2, 'normal'])
-  for (const line of ['\n', '\r', '\r\n', '\u2028', '\u2029']) {
+  for (const line of lines) {
     probe(`//🦊${line}/*a*/ x`, [0, 'normal'])
     probe(`/*${line}*/ /x/g`, [0, 'regex'])
     probe(` //x${line}`, [0, 'normal'])
