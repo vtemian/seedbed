@@ -282,3 +282,12 @@ pub data ClosingName (fragment : Bool) (first last : ℕ) (a : Parser) : Parser 
         ¬ (Equivalent b first last (length p.nodes)) → Mismatch p e → ClosingName fragment first last a b (Err e)
     paired : {p b : Parser} → fragment ≡ false → Slash a p → TagName true p b (Ok tt) →
         Equivalent b first last (length p.nodes) → ClosingName fragment first last a b (Ok tt)
+
+abbrev pub ArgumentError : ℕ → Parser → Diagnostic → Diagnostic → Type 0
+ArgumentError loc p err answer =
+    let k = p.token.kind in
+    let probe = err.code ≡ 1005 × ((k ≡ 80) ⊎ (83 ≤ k × k ≤ 166)) in
+    (¬ probe → answer ≡ err) ×
+    (probe → (t : ℕ) × Nth p 1 t × (¬ (t ≡ 32) → answer ≡ err) ×
+        (t ≡ 32 → (i : ℕ) × AttributeEnd p.source.now p.token.end 60 i ×
+            answer ≡ cond (eqb i (length p.source.now)) (unclosed loc false) err))

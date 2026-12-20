@@ -513,6 +513,22 @@ fn closing_name(p: &mut Parser, fragment: bool, first: usize, last: usize) -> St
 }
 
 #[total]
+fn jsx_type_error(p: &Parser, name: usize, error: Diagnostic) -> Diagnostic
+    ensures choice { jsx.ArgumentError name p.now error result }
+{
+    if error.code != 1005 || !is_name(p.kind()) {
+        return error;
+    }
+    if p.nth(1) != GREATER_THAN {
+        return error;
+    }
+    if attribute_end(p.source, p.token.end, b'<') == p.source.len() {
+        return Diagnostic { code: 17008, offset: name };
+    }
+    error
+}
+
+#[total]
 pub(super) fn parse_jsx(p: &mut Parser) -> Step
     ensures form { result ≡ Ok tt → expr.Builds expr.Jsx p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -531,12 +547,7 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
         last = p.nodes.len();
         if p.at(LESS_THAN) {
             if let Err(error) = parse_type_arguments(p) {
-                if error.code == 1005 && is_name(p.kind()) && p.nth(1) == GREATER_THAN
-                    && attribute_end(p.source, p.token.end, b'<') == p.source.len()
-                {
-                    return Err(Diagnostic { code: 17008, offset: name });
-                }
-                return Err(error);
+                return Err(jsx_type_error(p, name, error));
             }
         }
         attributes(p)?;

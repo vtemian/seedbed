@@ -121,6 +121,22 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (!recovery || recovery === 'jsx-generic-recovery') {
+      const lists = ['', '<>', '<T>', '<T,>', '<T, U>', '<K<X>>', '<{y:T}>', '< (X) => Y >']
+      const incomplete = ['<T U>', '<T, U V>', '<T +>', '<,>', '<+>', '<T', '<T,', '<X Y']
+      for (const [i, head] of ['<A', '<A.B', '<ns:b', '<x-y'].entries()) {
+        const endings = ['/>;', ' x={1}/>;', '></' + head.slice(1) + '>;']
+        for (const [j, args] of lists.concat(incomplete).entries()) {
+          for (const [k, rest] of endings.concat(['>', '']).entries()) {
+            const invalid = k >= endings.length || j >= lists.length
+            if (invalid === Boolean(recovery)) {
+              example('jsx-generic-' + i + '-' + j + '-' + k, 'const x = ' + head + args + rest, Number(invalid), '.tsx')
+            }
+          }
+        }
+      }
+      if (recovery) return
+    }
     const attrErrors = ['{}', '{ x }', '{..x}', '{.x}', '{...}', '{...', '{...a', '{...a,b',
       'v={a', 'v={', 'v={b,c', 'v={...x}', 'v={.x}', 'v={a,b,}', 'v={a...b}']
     if (recovery === 'jsx-recovery') {
@@ -1705,7 +1721,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (group === 'template-recovery' || group === 'jsx-recovery') {
+  } else if (['template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
