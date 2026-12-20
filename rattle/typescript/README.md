@@ -277,7 +277,8 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Arrow lookahead](specs/Arrows.antt) | A trace accounts for the head token, optional async modifier and line break, a simple parameter or a signature attempt, and whether a missing arrow must be reported. A definite parenthesized head commits to a signature, including its errors. After a successful signature, a following block also forces an error if the arrow is missing. Success requires emitting the arrow token. A declined attempt restores the entire input state. A compound signature checks the TSX angle guard, generic parameters, a parenthesized parameter list and return annotation. The generic parameter contract and the disambiguation rules remain incomplete |
 | [Assignment derivations](specs/Assignments.antt) | Every `parse_expr` call must exhibit a depth error, a yield, an arrow probe error, an arrow function or a binary parse at minimum precedence 1 with its continuation. Conditionals derive both arms recursively, allow `in` in the middle and restore the flag before the colon. An assignment checks the left root, emits the operator and parses the right operand recursively. Each outcome explains the enclosing node or propagates a specific error. Left-hand-side semantics remain partial |
 | [Arrow bodies](proofs/Assignments.antt) | The probe must commit before `parse_expr` can choose an arrow. Its body sets the chosen async flag and clears the generator flag. It rejects four statement keywords, parses a block with `in` enabled or requires another assignment derivation. Success restores all three flags and appends the arrow root. The full set of invalid starts is still open |
-| [Sequence derivations](proofs/Sequences.antt) | Success starts with one assignment expression, emits each comma leaf and appends a left-associated binary parent after each right operand. Failure propagates an operand diagnostic or a progress failure. This caller still uses the root, span, depth and frame constraints for each operand. The stronger assignment proof is local to the assignment and arrow functions |
+| [Links](specs/Links.antt) | A run is an inductive tree with a local derivation and a smaller run for each required child. Its root determines each child's input, output and outcome. This links each sequence prefix to its previous prefix and the exact recursive assignment derivation for the next operand. At present the assignment derivation is the boundary of this tree. Its own children still have their local contracts |
+| [Sequence derivations](proofs/Sequences.antt) | Success starts with one assignment expression, emits each comma leaf and appends a left-associated binary parent after each right operand. Failure propagates an operand diagnostic or a progress failure. The loop carries a linked derivation for the prefix, including the assignment proof for every successful or failed operand |
 | [Grouped expressions](proofs/Sequences.antt) | A group allows `in` in its sequence, propagates sequence errors and restores the outer flag before checking the closing token. A property name is either a literal property or an opening bracket and a group ending in a closing bracket. Only a successful group produces the computed property parent |
 | [Expression roots](specs/Roots.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. The rules rely on the current left-hand-side and type contracts |
@@ -328,7 +329,9 @@ proofs, for a failed list, missing terminator and successful statement.
 Routing `import.meta` to an import declaration broke both the successful
 statement proof and the proof for failed imports. Disallowing `in` in the
 middle operand of a conditional broke four assignment proofs, including
-the proof that propagates a failure in that operand.
+the proof that propagates a failure in that operand. Reversing the input
+and output states in the first sequence child obligation broke just the
+corresponding assignment link in the loop initialization proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -363,9 +366,10 @@ checks references in both directions between this inventory and those
 functions. Rattle checks the referenced contracts. For example, an identifier
 now requires a sequence derivation in statement position, but its assignment
 operand can still fail without a grammatical reason under `Expressions.Assignment`.
-The local `Assignments.Derive` proof rules out such an unexplained
-failure at this level. Linking that proof through expression sequences,
-initializers and recursive arrow bodies is still necessary for the file theorem.
+The `parse_sequence` contract now also proves a linked run with
+`Assignments.Derive` for each of those operands. The file proof still
+uses the weaker sequence property. Linking the stronger result through
+statements, initializers and recursive arrow bodies remains open.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.

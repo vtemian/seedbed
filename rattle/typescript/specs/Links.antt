@@ -1,0 +1,38 @@
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+use Rattle.seedbed_typescript.specs.Expressions as expr
+use Rattle.seedbed_typescript.specs.Assignments as assign
+from RattleGenerated.Prelude use Bool, Ok, Err, false, true, ◌≡◌, ◌⊎◌
+
+pub data Goal : Type 0 where
+    seq : Bool → Parser → Parser → Step → Goal
+    operand : Parser → Parser → Step → Goal
+
+abbrev pub Local : Goal → Type 0
+Local (seq done a b r) = expr.Sequence done a b r
+Local (operand a b r) = assign.Derive assign.assignment a b r
+
+abbrev pub Children : {done : Bool} {a b : Parser} {r : Step} → expr.Sequence done a b r → Goal → Type 0
+Children (expr.first {a} {b} _) g = g ≡ operand a b (Ok tt)
+Children (expr.pair {a} {b} {rhs} {stop} _ _ _ _ _) g =
+    (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs stop (Ok tt))
+Children (expr.done {a} {b} _ _) g = g ≡ seq false a b (Ok tt)
+Children (expr.missing {a} {b} {e} _) g = g ≡ operand a b (Err e)
+Children (expr.rejected {a} {b} {rhs} {c} {e} _ _ _) g =
+    (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs c (Err e))
+Children (expr.stalled {a} {b} {rhs} {stop} _ _ _ _ _ _) g =
+    (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs stop (Ok tt))
+
+abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
+Needs (seq _ _ _ _) d g = Children d g
+Needs (operand _ _ _) _ _ = ⊥
+
+pub data Run : Goal → Type 0 where
+    node : {g : Goal} → (d : Local g) → ((c : Goal) → Needs g d c → Run c) → Run g
+
+pub project : {g : Goal} → Run g → Local g
+project (node d _) = d
+
+pub leaf : {a b : Parser} {r : Step} →
+    assign.Derive assign.assignment a b r → Run (operand a b r)
+leaf d = node d (λ _ impossible. elim impossible [ ])

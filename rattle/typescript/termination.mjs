@@ -36,6 +36,7 @@ const output = [
   'use Rattle.seedbed_typescript.specs.Statements as forms',
   'from RattleGenerated.Prelude use Ok',
   'use Rattle.seedbed_typescript.specs.Expressions as expr',
+  'use Rattle.seedbed_typescript.specs.Links as links',
   'use Rattle.seedbed_typescript.specs.Types as ty',
   'use Rattle.seedbed_typescript.specs.Signatures as sigs',
   'use Rattle.seedbed_typescript.specs.Declarations as decl',
@@ -71,7 +72,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       const form = { parse_chain: 'Left', parse_sequence: 'Expression', parse_binary: 'Binary' }[fn]
       if (form) invariant += ' × expr.Builds expr.' + form + ' now.args.p.old now.p.old'
       if (fn === 'parse_binary') invariant += ' × binary.Chain false now.min now.args.p.old now.p.old'
-      if (fn === 'parse_sequence') invariant += ' × expr.Sequence false now.args.p.old now.p.old (Ok tt)'
+      if (fn === 'parse_sequence') invariant += ' × links.Run (links.seq false now.args.p.old now.p.old (Ok tt))'
       if (fn === 'parse_block') invariant += ' × forms.Derive forms.prefix now.args.p.old now.p.old (Ok tt)'
       if (fn === 'parse_switch') {
         const rule = i === 0 ? 'cases now.block' : 'clause now.block now.clause now.kind'
