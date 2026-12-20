@@ -38,3 +38,55 @@ def attach(target, paths):
           "pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>",
           "CheckEmpty", "Check", "check_model", ("-in_err-check_tokens", "-in_err-check_future_imports"),
           ("tokens.now", "arena.now"))
+
+
+def checked(target):
+    source = target / "src/parser/action.rt"
+    text = source.read_text()
+    for model in ("Add", "Finish"):
+        start = text.index("    ensures model { actions." + model + " ")
+        text = text[:start] + """    ensures space {
+        (e : types.error-ParseError) → result ≡ Err e → 4294967296 ≤ length state.old.arena.nodes
+    }
+""" + text[start:]
+    source.write_text(text)
+
+    source = target / "src/parser/statement.rt"
+    anchor = "    ensures present { file.Marker state.old pos budget → ¬ (result ≡ Ok None) }"
+    source.write_text(link.replace_once(source.read_text(), anchor, anchor + """
+    ensures singleton {
+        file.Marker state.old pos budget → state.old.arena.nodes ≡ [] → state.old.arena.lists ≡ [] →
+        (length state.new.arena.nodes ≡ 1) × (state.new.arena.lists ≡ []) ×
+            ((e : types.error-ParseError) → result ≡ Err e → ⊥)
+    }"""))
+
+    module = "Rattle.seedbed_python.specs.CheckedEmpty"
+    for name, anchor, clause in (
+        ("parser", "    ensures empty { emptyparse.Empty tokens.now result }", "formed { single.Formed tokens.now result }"),
+        ("check", "    ensures model { early.Checked tokens.now result }", "empty { single.Checked tokens.now result }"),
+    ):
+        source = target / f"src/{name}.rt"
+        header = "ghost { use Rattle.seedbed_python.specs.Early as early };"
+        text = link.replace_once(source.read_text(), header, f"ghost {{ use {module} as single }};\n{header}")
+        source.write_text(link.replace_once(text, anchor, anchor + "\n    ensures " + clause))
+
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use no_error as no_parse_error, checked\n{needs}")
+    args = "known.args.tokens.now _ known.parse-arena.result"
+    formed = "known.parse-arena.ensures.formed"
+    run = f"""checked {args} known.in_ok-arena.field-0 known.check.result
+    {formed} known.parse-arena.ensures.empty known.in_ok-arena.is known.check.ensures.model"""
+    proofs = {
+        "-in_err-arena": f"no_parse_error {args} known.in_err-arena.field-0 {formed} known.in_err-arena.is",
+        "-in_err-check": run + " (grind only known.in_err-check.is)",
+        "": run + " (λ _. refl)",
+    }
+    for branch, proof in proofs.items():
+        goal = f"check-parse_checked-returns{branch}-clause-empty"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)

@@ -846,6 +846,15 @@ transfers token filtering to the specification and uses `check_correct`
 with the modeled 64-bit index width. It checks all three return paths
 of the native function, including the two early exits.
 
+`linked/CheckedEmpty.antt` proves that public `parse_checked` succeeds
+whenever filtering leaves exactly one end marker. The tokens can include
+arbitrary comments, byte order marks and nonlogical newlines. The proof
+derives the checker preconditions from this one test and the concrete
+parser result. It rules out allocation failure for the two empty lists
+and the first node, then identifies the returned tree with the projection
+of the extracted result. This theorem takes a supplied token stream.
+Connecting source bytes to that stream requires the tokenizer proof.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

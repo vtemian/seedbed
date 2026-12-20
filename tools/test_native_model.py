@@ -329,3 +329,26 @@ class ImplementationLinks(unittest.TestCase):
             initial = port_runtime.erase(module, (native_model.link.RATTLE / path).read_text())
             actual = port_runtime.erase(module, (self.root / path).read_text())
             self.assertEqual(initial.split(), actual.split())
+
+    def test_checked_empty_module_requires_a_successful_parse_and_check(self):
+        modules = ("parser", "check", "parser/statement", "parser/action")
+        for module in modules:
+            path = f"src/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.public_parsers(self.root)
+        native_model.actions(self.root)
+        native_file.attach(self.root)
+        native_file.public(self.root)
+        native_check.checked(self.root)
+        self.assertEqual(self.source.read_text().count("ensures space"), 2)
+        self.assertIn("ensures singleton", (self.root / "src/parser/statement.rt").read_text())
+        self.assertIn("single.Formed tokens.now result", (self.root / "src/parser.rt").read_text())
+        self.assertIn("single.Checked tokens.now result", (self.root / "src/check.rt").read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse-arena.ensures.formed"), 3)
+        self.assertEqual(proof.count("known.check.ensures.model"), 2)
+        for module in modules:
+            path = f"src/{module}.rt"
+            initial = port_runtime.erase(module, (native_model.link.RATTLE / path).read_text())
+            actual = port_runtime.erase(module, (self.root / path).read_text())
+            self.assertEqual(initial.split(), actual.split())
