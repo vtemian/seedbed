@@ -35,17 +35,31 @@ theorem SpacePrefix.no_line {src : Source} {pos stop i : Nat} (h : SpacePrefix s
       exact no_line_of_prefix (space_excludes_lines c hc) hp lo hq
     · exact ih hq hi
 
-theorem delimiter_no_line {src : Source} {pos stop i a b : Nat}
-    (ha : a = 47 ∨ a = 42) (hb : b = 47 ∨ b = 42)
-    (hm : matchBytes src pos [a, b] = some stop) (lo : pos ≤ i) (hi : i < stop) :
-    lineTerminatorSequence src i = none := by
-  have hs : ExcludesLines [a, b] := by
-    unfold ExcludesLines
-    rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> decide +kernel
-  have hp : [a, b] <+: src.drop pos := by
+private theorem no_line_of_match {src bytes : Source} {pos stop i : Nat}
+    (hs : ExcludesLines bytes) (hm : matchBytes src pos bytes = some stop)
+    (lo : pos ≤ i) (hi : i < stop) : lineTerminatorSequence src i = none := by
+  have hp : bytes <+: src.drop pos := by
     rw [← List.isPrefixOf_iff_prefix, ← matchBytes_suffix, hm]
     rfl
   rw [(matchBytes_bounds hm).1] at hi
   exact no_line_of_prefix hs hp lo hi
+
+theorem delimiter_no_line {src : Source} {pos stop i a b : Nat}
+    (ha : a = 47 ∨ a = 42) (hb : b = 47 ∨ b = 42)
+    (hm : matchBytes src pos [a, b] = some stop) (lo : pos ≤ i) (hi : i < stop) :
+    lineTerminatorSequence src i = none := by
+  refine no_line_of_match ?_ hm lo hi
+  unfold ExcludesLines
+  rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> decide +kernel
+
+theorem hashbang_no_line {src : Source} {pos stop i : Nat}
+    (hm : matchBytes src pos [35, 33] = some stop) (lo : pos ≤ i) (hi : i < stop) :
+    lineTerminatorSequence src i = none :=
+  no_line_of_match (by unfold ExcludesLines; decide +kernel) hm lo hi
+
+theorem bom_no_line {src : Source} {pos stop i : Nat}
+    (hm : matchBytes src pos [239, 187, 191] = some stop) (lo : pos ≤ i) (hi : i < stop) :
+    lineTerminatorSequence src i = none :=
+  no_line_of_match (by unfold ExcludesLines; decide +kernel) hm lo hi
 
 end Spec.TypeScript

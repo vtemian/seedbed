@@ -23,6 +23,7 @@ def Trivia.row (a : Trivia) : String :=
   | .space => "space" ++ loc
   | .lineTerminator => "lineTerminator" ++ loc
   | .lineComment => "lineComment" ++ loc
+  | .hashbang => "hashbang" ++ loc
   | .blockComment b => s!"blockComment{loc}:{b.toNat}"
 
 def Token.row (t : Token) : String :=

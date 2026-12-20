@@ -11,7 +11,7 @@ def Span.bytes (s : Span) (src : Source) : Source :=
   (src.drop s.start).take (s.stop - s.start)
 
 inductive TriviaKind where
-  | space | lineTerminator | lineComment | blockComment (hasLineBreak : Bool)
+  | space | lineTerminator | lineComment | blockComment (hasLineBreak : Bool) | hashbang
   deriving DecidableEq, Repr
 
 structure Trivia where
@@ -23,7 +23,7 @@ def Trivia.hasLineBreak (t : Trivia) : Bool :=
   match t.kind with
   | .lineTerminator => true
   | .blockComment b => b
-  | .space | .lineComment => false
+  | .space | .lineComment | .hashbang => false
 
 inductive Mode where
   | ts | tsx
@@ -52,6 +52,7 @@ def Token.spans (t : Token) : List Span := t.leading.map Trivia.span ++ [t.span]
 
 inductive DiagnosticKind where
   | invalidPosition | invalidUtf8 | unexpectedByte | unterminatedComment | unterminatedRegex | leadingZero
+  | misplacedHashbang
   deriving DecidableEq, Repr
 
 structure Diagnostic where
