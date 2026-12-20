@@ -8,9 +8,11 @@ import tempfile
 from pathlib import Path
 
 import link_rattle as link
+import native_cases
 import native_types
 import port_chunks
 import port_proofs
+import port_runtime
 
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "SeedbedPython", "Std")
 PARTS = ("Types", "FunsPart001")
@@ -74,21 +76,44 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 """)
 
 
+def check_program(source, target):
+    def tokens(text):
+        return [token for token, *_ in port_runtime.tokens(text)]
+
+    for path in source.rglob("*.rs"):
+        name = path.relative_to(source).with_suffix("").as_posix()
+        linked = port_runtime.erase(name, (target / f"{name}.rt").read_text())
+        original = path.read_text()
+        if original != linked and tokens(original) != tokens(linked):
+            raise ValueError(f"the contracts changed the executable source of {name}")
+
+
 def prepare(folder, result, target):
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
         shutil.copytree(link.RATTLE / name, target / name)
     library(result / "tree", target)
     link.build_file(target)
-    types = folder / "implementation/SeedbedPython/Types.lean"
-    rows = port_chunks.rows(result / "out/draft/SeedbedPython.Types.jsonl")
+    types = (folder / "implementation/SeedbedPython/Types.lean").read_text()
+    draft = result / "out/draft"
+    rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
     specs = target / "specs"
-    (specs / "Projection.antt").write_text(native_types.projections(types.read_text(), rows))
+    (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     shutil.copyfile(link.RATTLE / "linked/Results.antt", specs / "Results.antt")
     root = specs / "Lib.antt"
-    root.write_text("pub mod Projection\npub mod Results\n" + root.read_text())
+    root.write_text("pub mod Projection\npub mod Results\npub mod Cases\n" + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
+    native_cases.attach(target, types, rows, port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
+    check_program(folder / "implementation/src", target / "src")
+
+
+def quoted(build):
+    cache = build / "bench.verdict.cache"
+    files = {path.name: path.read_bytes() for path in cache.glob("Quoted*.oantt")}
+    if not files.get("Quoted-seedbed_python.oantt") or not all(files.values()):
+        raise ValueError(f"missing quoted MIR in {cache}")
+    return files
 
 
 def verify(folder, result, rattle, jobs):
@@ -106,10 +131,13 @@ def verify(folder, result, rattle, jobs):
         verdict = peer / "bench.verdict.axioms"
         if re.findall(r"^axiom (\S+),", verdict.read_text(), re.M) != link.AXIOMS:
             raise SystemExit("unexpected axioms in the implementation link")
+        original = quoted(builds)
+        if original != quoted(peer):
+            raise SystemExit("the implementation link changed the quoted MIR")
         if not filecmp.cmp(builds / "bench", peer / "bench", shallow=False):
             raise SystemExit("the implementation link changed the benchmark")
         shutil.copyfile(verdict, result / "implementation.verdict.axioms")
-        print("Native implementation contracts checked with identical O3 output")
+        print(f"Native implementation contracts checked with {len(original)} identical MIR files and identical O3 output")
 
 
 if __name__ == "__main__":

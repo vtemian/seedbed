@@ -669,11 +669,20 @@ that projects to the native argument. It requires the extracted computation
 to return a value whose projection equals the actual native output.
 The outer return is separate from the parser's own success or error.
 
-The first links cover `widen` and `memo_found`. They preserve the entire
+The links for `widen` and `memo_found` preserve the entire
 32-bit index and both fields of a cached match. Unknown and failed entries
-both yield a successful lookup with no match. The build rechecks the
-imported AnTT definitions and compares the linked and ordinary benchmarks
-byte for byte. It saves the axiom list as `implementation.verdict.axioms`.
+both yield a successful lookup with no match.
+
+`tools/native_cases.py` generates 62 cases for 11 functions that select
+separators, operators, comparison tokens and literal kinds. For each
+constructor AnTT checks that the extracted computation returns the
+specified value. Rattle proves that the native match produces its
+projection. This includes the absence of a second comparison token.
+
+The build rechecks the imported AnTT definitions, compares the executable
+tokens with the extraction inputs and checks that all quoted MIR modules
+and the optimized benchmark are byte-identical between the linked and
+ordinary builds. It saves the axiom list as `implementation.verdict.axioms`.
 These links cover individual calls. A whole-file native result proof
 still requires the intervening functions.
 
