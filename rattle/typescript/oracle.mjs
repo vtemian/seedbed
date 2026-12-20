@@ -1077,6 +1077,12 @@ function generatedFixtures(test, recovery = false) {
         example('scanner-space-' + cp + '-' + i, 'var' + body + 'x = 0;', 0)
       }
     }
+    for (const cp of spacePoints) {
+      const blank = String.fromCodePoint(cp)
+      for (const [j, word] of ['//hi', '/*c*/tail', '//a\n  b', '/*', '𐐷', '', '  \t ', '\u0085 /*c*/'].entries()) {
+        example('jsx-text-space-' + cp + '-' + j, 'const x = <A>' + blank + word + '</A>;', 0, '.tsx')
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

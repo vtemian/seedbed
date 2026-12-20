@@ -1,5 +1,6 @@
 use super::*;
 use crate::ascii::byte_at;
+use crate::lexer::wide_space;
 use crate::name::{allowed, decode, escaped};
 
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
@@ -339,6 +340,22 @@ fn attributes(p: &mut Parser) -> Step
 }
 
 #[total]
+fn text_start(s: &[u8], start: usize, stop: usize) -> usize
+    ensures trace { jsx.TextStart s.now start stop result }
+    ensures { start ≤ result × (start ≤ stop → result ≤ stop) }
+{
+    let mut i = start;
+    while i < stop && i < s.len() {
+        let (c, width) = decode(s, i);
+        if i + width > stop || !(matches!(c, 9..=13 | 32 | 8232 | 8233) || wide_space(c)) {
+            return i;
+        }
+        i += width;
+    }
+    i
+}
+
+#[total]
 fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -370,9 +387,7 @@ fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
                 end += 1;
             }
             let mut text = p.mark();
-            if text.start > end {
-                text.start = end;
-            }
+            text.start = text_start(p.source, start, end);
             p.reset(end);
             p.finish(text, JSX_TEXT);
         }

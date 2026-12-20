@@ -230,3 +230,14 @@ pub parser-context-attributes-returns-clause-derivation :
     needs.parser-context-attributes-returns-clause-derivation-goal
 parser-context-attributes-returns-clause-derivation known =
     (rule.done known.loop-p.invariant.2.0 (grind) (grind with_elements), known.loop-p.invariant.2.1)
+
+pub parser-context-text_start-loop-i-init :
+    needs.parser-context-text_start-loop-i-init-goal
+parser-context-text_start-loop-i-init known =
+    (grind, grind, rule.begin)
+
+pub parser-context-text_start-loop-i-preserved :
+    needs.parser-context-text_start-loop-i-preserved-goal
+parser-context-text_start-loop-i-preserved known =
+    (grind, grind, rw known.i.is
+        (rule.skip known.loop-i.invariant.2 (grind) known.decode-c.ensures.decoded (grind) (grind)))

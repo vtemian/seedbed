@@ -1,7 +1,8 @@
 from RattleGenerated.Prelude use List, Option, Some, None, Bool, true, false, cond, eqb, ◌||◌, ℕ, ◌⊎◌, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
 from Rattle.seedbed_typescript.specs.Expressions use Sequence, Builds, Jsx
 from Rattle.seedbed_typescript.specs.Atoms use Body
-from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed, Escape
+from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed, Escape, Decoded
+from Rattle.seedbed_typescript.specs.Lexeme use Wide
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
 from native.List use get_or
@@ -158,3 +159,17 @@ pub data Attributes (a : Parser) : Parser → Step → Type 0 where
     blocked : {p b : Parser} {e : Diagnostic} → Prefix a p → ¬ (Stop p) → Attribute p b (Ok tt) →
         b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Attributes a b (Err e)
     done : {p b : Parser} → Prefix a p → Stop p → b ≡ close (list-mark a) 293 p → Attributes a b (Ok tt)
+
+abbrev pub White : ℕ → Type 0
+White c = (9 ≤ c × c ≤ 13) ⊎ (c ≡ 32) ⊎ (c ≡ 8232) ⊎ (c ≡ 8233) ⊎ Wide c
+
+pub data Padding (s : List ℕ) (start stop : ℕ) : ℕ → Type 0 where
+    begin : Padding s start stop start
+    skip : {i c w : ℕ} → Padding s start stop i → i < length s → Decoded s i c w →
+        i + w ≤ stop → White c → Padding s start stop (i + w)
+
+abbrev pub TextStart : List ℕ → ℕ → ℕ → ℕ → Type 0
+TextStart s start stop pos =
+    Padding s start stop pos ×
+    (pos < stop → pos < length s → (c : ℕ) × (w : ℕ) × Decoded s pos c w ×
+        ¬ (pos + w ≤ stop × White c))
