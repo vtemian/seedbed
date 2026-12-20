@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Grammar use Frame, Span, mark, last, Step, Split, Skip, Expect, issue, Emit, close, Reject, Take, IdentifierName, TemplateToken
+from Rattle.seedbed_typescript.specs.Grammar use enter as entered, Frame, Span, mark, last, Step, Split, Skip, Expect, issue, Emit, close, Reject, Take, IdentifierName, TemplateToken
 from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation, Function, BindingDepth, Nth, ContextName
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from native.List use set, get_or
@@ -66,10 +66,25 @@ Dispatch a b r =
              (Function p false × (r ≡ Ok tt → ¬ (k ≡ 185) × ¬ (k ≡ 186))) ⊎
              ((e : Diagnostic) × BindingDepth p e × b ≡ p × r ≡ Err e))))
 
+abbrev pub BaseStart : ℕ → Type 0
+BaseStart k =
+    (k ≡ 1) ⊎ (9 ≤ k × k ≤ 11) ⊎ (k ≡ 15) ⊎ (k ≡ 16) ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
+    (k ≡ 41) ⊎ (k ≡ 42) ⊎ (k ≡ 54) ⊎ (k ≡ 58) ⊎ (k ≡ 61) ⊎ (k ≡ 67) ⊎ (80 ≤ k)
+
+abbrev pub Missing : ℕ → Type 0
+Missing k = (k ≡ 1) ⊎ (¬ (BaseStart k) × ¬ (k ≡ 30) × ¬ (k ≡ 51) × ¬ (k ≡ 52))
+
+abbrev pub Rejected : Parser → Parser → Step → Type 0
+Rejected a b r =
+    b ≡ a × r ≡ Err (cond (eqb a.token.kind 1) record { code = 1110; offset = a.end } (issue a.token 1110))
+
+abbrev pub MissingResult : Parser → Parser → Step → Type 0
+MissingResult a b r = a.depth < 256 → Missing a.token.kind → Rejected (entered a) b r
+
 abbrev pub Body : Bool → Parser → Parser → Step → Type 0
 Body conditional a b r =
     Dispatch a b r × Frame a b ×
-    (r ≡ Ok tt → Parsed a b × (conditional ≡ false → ¬ ((last b).kind ≡ 195)))
+    (r ≡ Ok tt → Parsed a b × (conditional ≡ false → ¬ ((last b).kind ≡ 195))) × MissingResult a b r
 
 pub data EntryMode (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
     enter : {x b : Parser} {r : Step} →
@@ -434,11 +449,6 @@ pub data DocFunction (m : Mark) (a : Parser) : Parser → Step → Type 0 where
     doc-no-close : {p b : Parser} {e : Diagnostic} → DocList a p → Expect 22 p b (Err e) → DocFunction m a b (Err e)
     doc-result : {p q x b : Parser} {r : Step} → DocList a p → Expect 22 p q (Ok tt) →
         Annotation true q x r → b ≡ elim r [ | Ok _ ↦ close m 318 x | Err _ ↦ x ] → DocFunction m a b r
-
-abbrev pub BaseStart : ℕ → Type 0
-BaseStart k =
-    (k ≡ 1) ⊎ (9 ≤ k × k ≤ 11) ⊎ (k ≡ 15) ⊎ (k ≡ 16) ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
-    (k ≡ 41) ⊎ (k ≡ 42) ⊎ (k ≡ 54) ⊎ (k ≡ 58) ⊎ (k ≡ 61) ⊎ (k ≡ 67) ⊎ (80 ≤ k)
 
 abbrev pub InvalidBase : Parser → Parser → Step → Type 0
 InvalidBase a b r = ¬ (BaseStart a.token.kind) → b ≡ a × r ≡ Err (issue a.token 1110)

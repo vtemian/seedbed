@@ -607,6 +607,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Import attribute lists](specs/Modules.antt) | Every item starts with a string or identifier name, requires a colon and an assignment expression, then appends node 302. A comma permits another item. The closing brace appends node 301 with the caller’s mark. Failure covers either delimiter, an invalid name, a missing colon, a child error or stalled progress. Both success and failure require recursive expression runs. The caller still chooses the starting mark and keyword |
 | [Type declarations](specs/Methods.antt) | After the keyword, EOF reports a missing name at the keyword end. Otherwise an alias rejects a line break before the name. Both forms require a contextual identifier and generic parameters when present. An alias consumes equals, a value and a terminator. An interface requires heritage and a type body, including their recursive expression and block obligations. Only successful parses append the declaration with the original mark. Type expression semantics and the caller’s modifier choice are incomplete |
 | [Alias values](specs/Types.antt) | At the start of an alias value, `intrinsic` emits one keyword token unless followed by a dot. All other cases require a type entry derivation. Ordinary base types beginning with `intrinsic` must produce a type reference on success |
+| [Missing types](specs/TypeStart.antt) | When the next token is EOF or cannot start a base type, generic signature, union or intersection, a type entry cannot succeed. With depth available it stops in the entered state. EOF reports 1110 at the previous token end. Other impossible starts report 1110 at the token unless a lexical issue takes priority. The proof excludes signatures and inducts over each separated list to show even the first constituent must fail. Changing the invalid-base code to 1005 broke this proof |
 | [Type entry](specs/Types.antt) | Type arguments, assertions and casts require the child to enter with async and generator flags cleared and return with the original flags. Depth exhaustion produces 2321 unless a lexical issue takes priority. With depth available, `new`, `abstract new` and the function-type prediction select constructor, function or ordinary type parsing. Successful roots agree with that selection. Failures inside each selected body remain partial |
 | [Predicates](proofs/Arguments.antt) | A return predicate starts with an identifier allowed by the current context and a same-line `is`. Otherwise the parser enters an ordinary type. At a primary type starting with `asserts`, same-line lookahead selects an assertion or a reference. An assertion emits its subject as an identifier or a this type and accepts an optional `is` clause. The derivations require the type entry rule for child types, propagate their errors and distinguish invalid subjects. Callers still have to supply the right context |
 | [Parameter lists](proofs/Signatures.antt) | After an opening parenthesis or bracket, the list consists of zero or more advancing comma-terminated parameters and an optional final parameter, then the matching closing delimiter. Invalid starts produce 1390 for a keyword or 1138 otherwise, subject to lexical error priority. A parameter failure or stalled step aborts the list. Index signatures require a bracketed list, an optional type annotation and a member terminator. Method headers require a parenthesized list. Each element needs an individual parameter derivation. Its annotation uses the conditional mode passed to the entire list |
@@ -938,11 +939,13 @@ the variable list, enables it for the test and increment and restores
 the enclosing mode before the closing parenthesis. A failed initializer
 requires the preceding list prefix and the failed operand run.
 
-Nested types and context-sensitive rescans remain open. For example, the
-type entry relation allows an assertion to take a zero-width type before
-the closing angle in `<>[]`. The implementation and TypeScript report
-1110 at the closing angle. A raw scan of a digit can still choose either a
-number or a bigint. Source-to-tree uniqueness remains open.
+The [type entry proof](specs/TypeStart.antt) excludes the empty type
+before the closing angle in `<>[]`. Both parsers report 1110 at that angle.
+Valid starts still need stronger results. For example the entry relation
+alone can refuse an ordinary type name with no lexical issue. The raw
+scan of a digit can still choose either a number or a bigint.
+Nested type derivations, context-sensitive rescans and source-to-tree
+uniqueness remain open.
 
 [StatementRoots](specs/File.antt) partitions the returned node array
 before the EOF and source file nodes. Starting at zero, each statement

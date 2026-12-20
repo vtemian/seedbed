@@ -66,6 +66,7 @@ from Rattle.seedbed_typescript.crate.needs use
     parser-expression-parse_binary-returns-clause-derivation-goal
 use Rattle.seedbed_typescript.specs.Binary as binary
 use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.seedbed_typescript.specs.TypeStart use missing-result
 use Rattle.seedbed_typescript.specs.Types as types
 from Rattle.seedbed_typescript.crate.needs use
     parser-expression-type_args-returns-then-code-eq2321-clause-derivation-goal,
@@ -311,6 +312,7 @@ pub parser-types-infer_bound-returns-then-at-clause-derivation {𝓁} :
 parser-types-infer_bound-returns-then-at-clause-derivation known =
     let nodes = preserved known.args.p.old known.args.p.new
         (parser-types-infer_bound-returns-then-at-clause-frame known) (grind with_elements) in
+    let reject = missing-result known.type_expression.ensures.derivation in
     modules.ambiguous {p = known.borrow-eat.new} {x = known.borrow-type_expression.new}
         (grind) (grind) (grind with_elements) (grind) (grind) (grind with_elements)
 

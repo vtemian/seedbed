@@ -4,6 +4,7 @@ use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Types as rule
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.seedbed_typescript.specs.TypeStart use missing-result
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use take-length
 from RattleGenerated.Prelude use inl, inr
@@ -50,7 +51,7 @@ pub parser-types-parse_type-returns-clause-derivation :
 parser-types-parse_type-returns-clause-derivation known =
     rule.enter {x = known.borrow-type_expression.new}
         (known.type_expression-parsed.ensures.start, known.type_expression-parsed.ensures.frame,
-         grind with_elements) known.end-p
+         grind with_elements, missing-result known.type_expression-parsed.ensures.derivation) known.end-p
 
 pub parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-derivation :
     needs.parser-types-parse_return_type-returns-then-not-predicate_prefix-clause-derivation-goal

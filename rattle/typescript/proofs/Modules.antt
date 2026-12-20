@@ -4,6 +4,7 @@ use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Modules as m
 use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.seedbed_typescript.specs.TypeStart use missing-result
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-statement-parse_attribute_list-returns-in_err-expect-clause-derivation :
@@ -188,11 +189,13 @@ parser-types-infer_bound-returns-then-not-eat-clause-derivation known =
 pub parser-types-infer_bound-returns-in_err-type_expression-clause-derivation :
     needs.parser-types-infer_bound-returns-in_err-type_expression-clause-derivation-goal
 parser-types-infer_bound-returns-in_err-type_expression-clause-derivation known =
+    let reject = missing-result known.type_expression.ensures.derivation in
     m.failed-bound {p = known.borrow-eat.new} (grind) (grind) (grind with_elements)
 
 pub parser-types-infer_bound-returns-clause-derivation :
     needs.parser-types-infer_bound-returns-clause-derivation-goal
 parser-types-infer_bound-returns-clause-derivation known =
+    let reject = missing-result known.type_expression.ensures.derivation in
     m.constraint {p = known.borrow-eat.new} (grind) (grind) (grind with_elements) (grind)
 
 pub parser-types-parse_infer-returns-in_err-entity_head-clause-derivation :
