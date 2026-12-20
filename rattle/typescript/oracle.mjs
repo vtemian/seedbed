@@ -925,6 +925,16 @@ function generatedFixtures(test, recovery = false) {
         example('template-close-' + i + '-' + j, start + body, 1)
       }
     }
+    const inHoles = ['a in b', 'a + b in c', 'a in b, c', 'a, b in c', 'a in b ? x : y',
+      'a in b && c in d', 'a in b in c', 'x = a in b', 'a in', 'in b', 'a in b,', 'a in b ?']
+    for (const [i, body] of inHoles.entries()) {
+      for (const [j, value] of ['`${~}`', 'tag`${~}`', '`${a}b${~}`', '`${~}${x in y}`'].entries()) {
+        for (const [k, frame] of ['for (const x = #;;) {}', 'for (#;;) {}', 'for (let x = # in src) {}',
+          'for (const x = # of src) {}', 'const x = #;'].entries()) {
+          example('template-in-' + i + '-' + j + '-' + k, frame.replace('#', value.replace('~', body)), Number(i >= 8))
+        }
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

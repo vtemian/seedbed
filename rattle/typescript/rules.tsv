@@ -4,6 +4,7 @@ context_identifier	terminal	grammar=Prediction.ContextIdentifier	Significant sca
 file	composition	run=File.File	Statement bodies outside the covered dispatch cases
 attribute_string	pending	-	JSX quote consumption and diagnostics
 parse_regex	pending	-	Regular expression rescanning, classes, escapes and flags
+template_value	composition	derivation=Links.Substitution	Completeness of child sequence derivations
 parse_template	pending	-	Template substitution boundaries, tagged escapes and spans
 jsx_ident	pending	-	JSX names and hyphenated suffixes
 tag_name	pending	-	Qualified and namespaced tag names

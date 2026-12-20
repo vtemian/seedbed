@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 245 |
+| Total with postcondition | 246 |
 | Total only | 3 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 248 |
+| All | 249 |
 
 ## Grammar obligations
 
@@ -23,11 +23,11 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | Scope | Functions |
 | --- | ---: |
 | terminal | 11 |
-| composition | 85 |
+| composition | 86 |
 | success | 0 |
 | dispatch | 2 |
 | pending | 15 |
-| All | 113 |
+| All | 114 |
 
 ## [src/ascii.rt](src/ascii.rt)
 
@@ -61,7 +61,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/context.rt](src/parser/context.rt)
 
-**Total with postcondition** — `suffix`, `attribute_end`, `attribute_string`, `parse_regex`, `template_token`, `parse_template`, `jsx_ident`, `tag_name`, `jsx_expression`, `attributes`, `children`, `parse_jsx`
+**Total with postcondition** — `suffix`, `attribute_end`, `attribute_string`, `parse_regex`, `template_token`, `template_value`, `parse_template`, `jsx_ident`, `tag_name`, `jsx_expression`, `attributes`, `children`, `parse_jsx`
 
 ## [src/parser/declaration.rt](src/parser/declaration.rt)
 

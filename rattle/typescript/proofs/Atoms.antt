@@ -482,3 +482,8 @@ pub parser-declaration-heritage-returns-clause-derivation :
     needs.parser-declaration-heritage-returns-clause-derivation-goal
 parser-declaration-heritage-returns-clause-derivation known =
     rw known.end-p (rule.end-clauses known.loop-p.invariant.2.0 (grind), known.loop-p.invariant.2.1)
+
+pub parser-context-template_value-returns-clause-derivation :
+    needs.parser-context-template_value-returns-clause-derivation-goal
+parser-context-template_value-returns-clause-derivation known =
+    ((known.borrow-parse_sequence.new, grind, grind), grind)

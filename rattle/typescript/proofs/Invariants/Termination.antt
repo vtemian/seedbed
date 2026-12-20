@@ -18,8 +18,11 @@ from Rattle.seedbed_typescript.specs.Grammar use Frame, mark, TemplatePrefix
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 use Rattle.seedbed_typescript.crate.given as given
 
+abbrev pub parser-context-template_value-size : MutValue Parser → ℕ
+parser-context-template_value-size p = (256 - p.old.depth) * 14 + 2
+
 abbrev pub parser-context-parse_template-size : MutValue Parser → Bool → ℕ
-parser-context-parse_template-size p _ = (256 - p.old.depth) * 14 + 2
+parser-context-parse_template-size p _ = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-context-parse_template {𝓁} : given.parser-context-parse_template-given {𝓁, _}
 parser-context-parse_template = record {

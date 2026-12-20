@@ -5,6 +5,7 @@ use crate::name::{allowed, decode};
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 
 #[total]
@@ -105,6 +106,19 @@ pub(super) fn template_token(p: &mut Parser, tagged: bool)
 }
 
 #[total]
+fn template_value(p: &mut Parser) -> Step
+    ensures derivation { links.Substitution p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let outer = p.no_in;
+    p.no_in = false;
+    let value = parse_sequence(p);
+    p.no_in = outer;
+    value
+}
+
+#[total]
 pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
     ensures form {
         result ≡ Ok tt → forms.Root (grammar.mark p.old) (cond (eqb p.old.token.kind 15) 15 229) p.new ×
@@ -122,7 +136,7 @@ pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
     loop {
         let before = p.token.start;
         let span = p.mark();
-        parse_sequence(p)?;
+        template_value(p)?;
         if !p.at(CLOSE_BRACE) {
             return Err(p.missing_template_brace());
         }

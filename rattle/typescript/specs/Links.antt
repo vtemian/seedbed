@@ -39,6 +39,10 @@ pub data Goal : Type 0 where
     prefix : Parser → Parser → Goal
     block : Parser → Parser → Step → Goal
 
+abbrev pub Substituted : Parser → Parser → Step → Type 0
+Substituted a b r =
+    (x : Parser) × expr.Sequence true (record a { no_in = false }) x r × b ≡ record x { no_in = a.no_in }
+
 abbrev pub Branch : Parser → Parser → Step → Type 0
 Branch a b r = forms.Specialized a b r ⊎ forms.Ordinary a
 
@@ -440,6 +444,9 @@ ModuleCalls (forms.module-stalled {p} {x} {b} _ _ _ _ _ _) =
     both (one (prefix p x)) (one (statement x b (Ok tt)))
 ModuleCalls (forms.module-close {p} {x} _ _ _ _ _) = one (prefix p x)
 
+abbrev pub SubstitutionCalls : {a b : Parser} {r : Step} → Substituted a b r → Calls
+SubstitutionCalls {a} {b} {r} d = one (seq true (record a { no_in = false }) d.0 r)
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (seq _ _ _ _) d g = Children d g
 Needs (precedence _ _ _) d g = Need (InfixCalls d) g
@@ -482,6 +489,9 @@ supply (guarded _ _ f) d g h = supply (f h.0) (d h.0) g h.1
 pub assigned : {a b : Parser} {r : Step} → (d : assign.Derive assign.assignment a b r) →
     Satisfied (Assignment d) → Run (operand a b r)
 assigned d calls = node d (supply (Assignment d) calls)
+
+abbrev pub Substitution : Parser → Parser → Step → Type 0
+Substitution a b r = (d : Substituted a b r) × Satisfied (SubstitutionCalls {a = a} {b = b} {r = r} d)
 
 abbrev pub Initializer : Parser → Parser → Step → Type 0
 Initializer a b r = sigs.Initializer a b r × Run (initialize a b r)
