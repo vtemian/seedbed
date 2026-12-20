@@ -87,6 +87,8 @@ parse_attributes	pending	-	Attribute entries, delimiters and values
 parse_template_type	pending	-	Template literal types and nested type spans
 parse_tuple	pending	-	Tuple list and separator rules
 parse_tuple_type	pending	-	Named, rest and optional element disambiguation
+mapped_modifier	terminal	transition=Types.MappedModifier	Caller chooses readonly or question mark
+mapped_parameter	composition	derivation=Types.MappedParameter	Constraint type body and enclosing mapped context
 parse_mapped	pending	-	Mapped modifiers, remapping and value type
 parse_type_body	composition	derivation=Links.TypeBody	Members depend on parameter and type contracts, caller chooses enclosing node
 parse_members	composition	derivation=Links.Members	Per-member annotation and parameter children, incoming context

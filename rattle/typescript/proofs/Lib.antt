@@ -42,12 +42,7 @@ from Rattle.seedbed_typescript.crate.needs use parser-expression-type_args-retur
 from Rattle.seedbed_typescript.crate.needs use parser-types-function_type-returns-then-matches-2-clause-frame-goal, parser-types-function_type-returns-then-matches-2-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_operand-returns-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_tuple_type-returns-clause-frame-goal
-from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-clause-frame-goal
-from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame-goal
-from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-semi-clause-frame-goal
-from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-expect-5-clause-frame-goal
 from Rattle.seedbed_typescript.crate.needs use parser-types-parse_base-returns-2-clause-form-goal
-from Rattle.seedbed_typescript.crate.needs use parser-types-parse_mapped-returns-in_err-parse_members-clause-frame-goal
 
 from Rattle.seedbed_typescript.crate.needs use
     parser-expression-parse_binary-loop-op-init-goal,
@@ -176,14 +171,6 @@ pub parser-types-parse_tuple_type-returns-clause-frame {𝓁} : parser-types-par
 parser-types-parse_tuple_type-returns-clause-frame known =
     (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
-pub parser-types-parse_mapped-returns-clause-frame {𝓁} : parser-types-parse_mapped-returns-clause-frame-goal {𝓁}
-parser-types-parse_mapped-returns-clause-frame known =
-    (grind, grind, grind with_elements, grind, λ i d lt. grind arena steps 6000000)
-
-pub parser-types-parse_mapped-returns-in_err-parse_members-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-parse_members-clause-frame-goal {𝓁}
-parser-types-parse_mapped-returns-in_err-parse_members-clause-frame known =
-    (grind, grind, grind with_elements, grind, λ i d lt. grind arena steps 6000000)
-
 pub parser-expression-parse_binary-loop-op-init {𝓁} : parser-expression-parse_binary-loop-op-init-goal {𝓁}
 parser-expression-parse_binary-loop-op-init known =
     (grind, grind, grind arena, grind with_elements, (binary.first (grind arena), grind))
@@ -207,18 +194,6 @@ parser-expression-parse_binary-returns-clause-derivation known = λ _.
     links.finished (binary.done known.loop-op.invariant.4.0
       (known.borrow-rescan_greater.new, known.rescan_greater.ensures.scan, grind, known.leave.ensures.transition))
       known.loop-op.invariant.4.1
-
-pub parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame-goal {𝓁}
-parser-types-parse_mapped-returns-in_err-parse_annotation-clause-frame known =
-    (grind, grind, grind with_elements, grind, λ i d lt. grind arena steps 6000000)
-
-pub parser-types-parse_mapped-returns-in_err-semi-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-semi-clause-frame-goal {𝓁}
-parser-types-parse_mapped-returns-in_err-semi-clause-frame known =
-    (grind, grind, grind with_elements, grind, λ i d lt. grind arena steps 6000000)
-
-pub parser-types-parse_mapped-returns-in_err-expect-5-clause-frame {𝓁} : parser-types-parse_mapped-returns-in_err-expect-5-clause-frame-goal {𝓁}
-parser-types-parse_mapped-returns-in_err-expect-5-clause-frame known =
-    (grind, grind, grind with_elements, grind, λ i d lt. grind arena steps 6000000)
 
 pub parser-types-parse_base-returns-2-clause-form {𝓁} : parser-types-parse_base-returns-2-clause-form-goal {𝓁}
 parser-types-parse_base-returns-2-clause-form known =

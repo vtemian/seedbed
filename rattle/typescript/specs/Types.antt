@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Grammar use Frame, Span, mark, last, Step, Split, Skip, Expect, issue, Emit, close, Reject
+from Rattle.seedbed_typescript.specs.Grammar use Frame, Span, mark, last, Step, Split, Skip, Expect, issue, Emit, close, Reject, Take, IdentifierName
 from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation, Function, Nth, ContextName
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from RattleGenerated.Prelude use ℕ, cond, eqb, Bool, true, false, Ok, Err, length, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
@@ -166,3 +166,16 @@ Annotation returned a b r =
     (¬ colon → b ≡ a × r ≡ Ok tt) ×
     (colon → (q : Parser) × Skip a q ×
         (returned ≡ true → Return q b r) × (returned ≡ false → Entry q b r))
+
+abbrev pub MappedModifier : ℕ → Parser → Parser → Step → Type 0
+MappedModifier k a b r =
+    let sign = (a.token.kind ≡ 40) ⊎ (a.token.kind ≡ 41) in
+    (sign → (p : Parser) × Emit a.token.kind a p × Expect k p b r) ×
+    (¬ sign → Take k a b × r ≡ Ok tt)
+
+pub data MappedParameter (a : Parser) : Parser → Step → Type 0 where
+    bad-name : {b : Parser} {e : Diagnostic} → IdentifierName a b (Err e) → MappedParameter a b (Err e)
+    missing-in : {p b : Parser} {e : Diagnostic} → IdentifierName a p (Ok tt) →
+        Expect 103 p b (Err e) → MappedParameter a b (Err e)
+    constraint : {p q x b : Parser} {r : Step} → IdentifierName a p (Ok tt) → Expect 103 p q (Ok tt) →
+        Entry q x r → b ≡ elim r [ | Ok _ ↦ close (mark a) 169 x | Err _ ↦ x ] → MappedParameter a b r

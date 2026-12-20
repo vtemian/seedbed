@@ -92,3 +92,25 @@ parser-types-parse_assertion-returns-clause-derivation known =
       | inr bare ↦ rule.bare {p = known.borrow-emit.new}
             (known.borrow-leaf.new, grind, grind, grind) (grind) (grind)
     ]
+
+pub parser-types-mapped_parameter-returns-in_err-identifier_name-clause-derivation :
+    needs.parser-types-mapped_parameter-returns-in_err-identifier_name-clause-derivation-goal
+parser-types-mapped_parameter-returns-in_err-identifier_name-clause-derivation known =
+    rule.bad-name (grind)
+
+pub parser-types-mapped_parameter-returns-in_err-expect-clause-derivation :
+    needs.parser-types-mapped_parameter-returns-in_err-expect-clause-derivation-goal
+parser-types-mapped_parameter-returns-in_err-expect-clause-derivation known =
+    rule.missing-in {p = known.borrow-identifier_name.new} (grind) (grind)
+
+pub parser-types-mapped_parameter-returns-in_err-parse_type-clause-derivation :
+    needs.parser-types-mapped_parameter-returns-in_err-parse_type-clause-derivation-goal
+parser-types-mapped_parameter-returns-in_err-parse_type-clause-derivation known =
+    rule.constraint {p = known.borrow-identifier_name.new} {q = known.borrow-expect.new}
+        {x = known.borrow-parse_type.new} (grind) (grind) (grind) (grind)
+
+pub parser-types-mapped_parameter-returns-clause-derivation :
+    needs.parser-types-mapped_parameter-returns-clause-derivation-goal
+parser-types-mapped_parameter-returns-clause-derivation known =
+    rule.constraint {p = known.borrow-identifier_name.new} {q = known.borrow-expect.new}
+        {x = known.borrow-parse_type.new} (grind) (grind) (grind) (grind)

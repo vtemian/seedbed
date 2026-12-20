@@ -429,6 +429,9 @@ parser-types-parse_tuple = record {
 abbrev pub parser-types-parse_tuple_type-size : MutValue Parser → ℕ
 parser-types-parse_tuple_type-size p = (256 - p.old.depth) * 14 + 2
 
+abbrev pub parser-types-mapped_parameter-size : MutValue Parser → ℕ
+parser-types-mapped_parameter-size p = (256 - p.old.depth) * 14 + 2
+
 abbrev pub parser-types-parse_mapped-size : MutValue Parser → Mark → ℕ
 parser-types-parse_mapped-size p _ = (256 - p.old.depth) * 14 + 8
 

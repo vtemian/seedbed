@@ -826,32 +826,48 @@ fn mapped_key(p: &Parser, bracket: Token) -> bool
 }
 
 #[total]
+fn mapped_modifier(p: &mut Parser, kind: usize) -> Step
+    ensures transition { ty.MappedModifier kind p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    if matches!(p.kind(), PLUS | MINUS) {
+        p.leaf();
+        return p.expect(kind);
+    }
+    p.take(kind);
+    Ok(())
+}
+
+#[total]
+fn mapped_parameter(p: &mut Parser) -> Step
+    ensures derivation { ty.MappedParameter p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let param = p.mark();
+    identifier_name(p)?;
+    p.expect(IN_KW)?;
+    parse_type(p)?;
+    p.finish(param, TYPE_PARAMETER);
+    Ok(())
+}
+
+#[total]
 fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
     ensures form { result ≡ Ok tt → forms.Root mark 201 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.bump();
-    if p.take(PLUS) || p.take(MINUS) {
-        p.expect(READONLY_KW)?;
-    } else {
-        p.take(READONLY_KW);
-    }
+    mapped_modifier(p, READONLY_KW)?;
     p.expect(OPEN_BRACKET)?;
-    let param = p.mark();
-    identifier_name(p)?;
-    p.expect(IN_KW)?;
-    parse_type(p)?;
-    p.finish(param, TYPE_PARAMETER);
+    mapped_parameter(p)?;
     if p.eat(AS_KW) {
         parse_type(p)?;
     }
     p.expect(CLOSE_BRACKET)?;
-    if p.take(PLUS) || p.take(MINUS) {
-        p.expect(QUESTION)?;
-    } else {
-        p.take(QUESTION);
-    }
+    mapped_modifier(p, QUESTION)?;
     parse_annotation(p)?;
     p.semi()?;
     parse_members(p)?;
