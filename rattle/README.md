@@ -748,6 +748,12 @@ that token is layout. Otherwise `last_solid_end` clamps the index
 to the list length and skips trailing layout while the index is
 above one. At zero it uses the start offset instead.
 
+`linked/Arena.antt` relates `Tree::push` to the extracted result and
+the entire updated tree. The proof uses the 64-bit target to show
+there is room to append the node with ID 4,294,967,295. When the old
+length no longer fits in a 32-bit ID, the result is `TooLarge` and
+every field of the tree stays unchanged.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

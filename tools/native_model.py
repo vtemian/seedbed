@@ -99,21 +99,28 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 """)
 
 
-def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",), reuse=False):
+def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",),
+          reuse=False, owner=None):
     module = f"Rattle.seedbed_python.specs.{specs}"
     source = target / f"src/{file}.rt"
-    anchor = f"#[total]\n{signature}\n"
+    indent = "    " if owner else ""
+    anchor = f"{indent}#[total]\n{indent}{signature}\n"
     alias = specs.lower()
     start = f"ghost {{ use {module} as {alias} }};\n\n"
     text = source.read_text()
-    compact = f"#[total]\n{signature} {{\n"
+    compact = anchor.rstrip() + " {\n"
     if compact in text:
-        text = link.replace_once(text, compact, anchor + "{\n")
-    if "#[inline]\n" + anchor in text:
+        text = link.replace_once(text, compact, anchor + indent + "{\n")
+    if owner:
+        header = f"impl {owner} {{\n"
+        if start not in text:
+            text = link.replace_once(text, header, start + header)
+        function = f"impl-{owner}-{function}"
+    elif "#[inline]\n" + anchor in text:
         anchor = "#[inline]\n" + anchor
     text = link.replace_once(text, anchor, anchor if start in text else start + anchor)
-    index = text.index("\n{\n", text.index(anchor))
-    clause = f"\n    ensures model {{ {alias}.{model} {' '.join(args)} result }}"
+    index = text.index("\n" + indent + "{\n", text.index(anchor))
+    clause = f"\n{indent}    ensures model {{ {alias}.{model} {' '.join(args)} result }}"
     source.write_text(text[:index] + clause + text[index:])
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
@@ -168,6 +175,12 @@ def spans(target):
           ("state.now", "start", "end"))
 
 
+def arena(target):
+    signature = "pub fn push(&mut self, node: Node) -> Result<NodeId, ParseError>"
+    paths(target, "tree", "push", signature, "Arena", "Push", "push_model", ("-else-try_from",),
+          ("self.old", "self.new", "node"), owner="Tree")
+
+
 def check_program(source, target):
     def tokens(text):
         return [token for token, *_ in port_runtime.tokens(text)]
@@ -193,7 +206,7 @@ def prepare(folder, result, target):
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
-               "Conditions", "Spans")
+               "Conditions", "Spans", "Arena")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -217,6 +230,7 @@ def prepare(folder, result, target):
     depth(target)
     lookahead(target)
     spans(target)
+    arena(target)
     initial = list(port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
     later = port_chunks.rows(draft / "SeedbedPython.FunsPart022.jsonl")
     native_guards.attach(target, types, rows, {"impl": initial, "later": later}, paths)

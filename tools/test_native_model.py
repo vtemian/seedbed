@@ -191,3 +191,17 @@ class ImplementationLinks(unittest.TestCase):
             file = str(path.relative_to(self.root / "src").with_suffix(""))
             original = (native_model.link.RATTLE / path.relative_to(self.root)).read_text()
             self.assertEqual(port_runtime.erase(file, original).split(), port_runtime.erase(file, path.read_text()).split())
+
+    def test_links_both_method_exits_and_both_tree_states(self):
+        source = self.root / "src/tree.rt"
+        original = (native_model.link.RATTLE / "src/tree.rt").read_text()
+        source.write_text(original)
+        native_model.arena(self.root)
+        linked = source.read_text()
+        self.assertIn("use Rattle.seedbed_python.specs.Arena as arena };\n\nimpl Tree {", linked)
+        self.assertIn("        ensures model { arena.Push self.old self.new node result }", linked)
+        proof = self.lib.read_text()
+        for branch in ("-else-try_from", ""):
+            self.assertIn(f"tree-impl-Tree-push-returns{branch}-clause-model-goal", proof)
+        self.assertEqual(proof.count("push_model known.args.self.old known.args.self.new known.args.node"), 2)
+        self.assertEqual(port_runtime.erase("tree", original).split(), port_runtime.erase("tree", linked).split())
