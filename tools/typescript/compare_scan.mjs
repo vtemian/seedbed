@@ -28,7 +28,7 @@ export function compareScan(files) {
   console.log(`${rows.length} scanner requests agree between Lean, Rust and TypeScript`)
 }
 
-export function compareProbeRows(action, rows, { leanOnly = false } = {}) {
+export function compareProbeRows(action, rows) {
   assert.ok(rows.length, 'Empty scanner selection')
   const env = { ...process.env }
   for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE']) delete env[key]
@@ -44,12 +44,10 @@ export function compareProbeRows(action, rows, { leanOnly = false } = {}) {
   }
   const args = ['env', 'lean', '--run', '../tools/typescript/ScanProbe.lean', action]
   const lean = results('Lean', `lake${suffix}`, args, resolve(root, 'lean'))
-  const rust = leanOnly ? null :
-    results('Rust', resolve(root, `target/debug/examples/ts_scan${suffix}`), [action], root)
+  const rust = results('Rust', resolve(root, `target/debug/examples/ts_scan${suffix}`), [action], root)
   for (const [i, row] of rows.entries()) {
-    if (lean[i] !== row.expected || (rust && rust[i] !== row.expected)) {
-      const actual = rust ? `\nRust ${rust[i]}` : ''
-      assert.fail(`${row.label}\nLean ${lean[i]}${actual}\nExpected ${row.expected}`)
+    if (lean[i] !== row.expected || rust[i] !== row.expected) {
+      assert.fail(`${row.label}\nLean ${lean[i]}\nRust ${rust[i]}\nExpected ${row.expected}`)
     }
   }
 }

@@ -191,7 +191,9 @@ the slash for a block comment in `</*`. A decimal digit immediately after `?.`
 leaves the dot for the number.
 
 `make ts-punct` generates all 58 × 58 ordinary pairs in TS and 59 × 59 in TSX from Lean.
-It follows both the normal and type delimiter boundaries to test the remaining bytes.
+It compares Lean and Rust with the compiler at both the normal and type delimiter
+boundaries. `punctuator_suffix` proves that the two translated Rust readers agree
+on misses and that a split leaves the unconsumed bytes before the original suffix.
 The low-level punctuator rule sees a slash at the start of a comment. The full scanner
 consumes that comment as leading trivia before trying punctuation.
 

@@ -48,6 +48,6 @@ if (import.meta.main) {
   assert.deepEqual(actual.sort(), pairs.sort())
   console.log(`Lean and TypeScript agree on ${spellings.length} punctuators and ${pairs.length} prefix collisions`)
   const cases = punctuationCases(spellings)
-  compareProbeRows('punct', cases.rows, { leanOnly: true })
+  compareProbeRows('punct', cases.rows)
   console.log(`Compared ${cases.rows.length} punctuation reads across ${cases.pairs} TS and TSX pairs and edge cases`)
 }

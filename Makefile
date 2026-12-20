@@ -112,7 +112,7 @@ ts-lexical: tools
 		Spec.TypeScript.Lexical.StringFlags Spec.TypeScript.Lexical.StringSpans Spec.TypeScript.Lexical.StringReplay \
 		Spec.TypeScript.Lexical.Punctuator
 
-ts-punct: ts-lexical
+ts-punct: ts-lexical ts-scan-driver
 	node tools/typescript/compare_punctuation.mjs
 
 ts-words: ts-lexical ts-scan-driver

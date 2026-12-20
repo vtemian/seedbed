@@ -12,12 +12,14 @@ use seedbed_typescript::{
     DigitRun, EscapeForm, ExponentSign, Goal, IdentifierName, IdentifierUnit, LexError, MAX_DEPTH,
     Mode, NumericLiteral, StringLiteral, StringQuote, Token, TokenKind, TriviaKind, Utf16Units,
     WordClass, WordHit, is_identifier_part, is_identifier_start, replay_string_unit, replay_unit,
-    scan, scan_bigint, scan_binary_integer, scan_contextual_word, scan_decimal_integer,
-    scan_digits, scan_exponent, scan_fraction, scan_hex_integer, scan_identifier_name,
-    scan_identifier_part, scan_identifier_start, scan_jsx_identifier, scan_keyword,
-    scan_legacy_integer, scan_line_terminator_sequence, scan_numeric_literal, scan_octal_integer,
-    scan_private_identifier, scan_source_character, scan_string_literal, scan_unicode_escape,
-    scan_utf8_sequence, validate_utf8,
+    scan, scan_bigint, scan_binary_integer, scan_contextual_punctuator, scan_contextual_word,
+    scan_decimal_integer, scan_digits, scan_division_punctuator, scan_exponent, scan_fraction,
+    scan_hex_integer, scan_identifier_name, scan_identifier_part, scan_identifier_start,
+    scan_jsx_identifier, scan_keyword, scan_legacy_integer, scan_line_terminator_sequence,
+    scan_numeric_literal, scan_octal_integer, scan_optional_chain_punctuator,
+    scan_private_identifier, scan_punctuator, scan_source_character, scan_string_literal,
+    scan_type_close, scan_type_open, scan_type_prefix, scan_unicode_escape, scan_utf8_sequence,
+    validate_utf8,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -472,6 +474,40 @@ fn strings_row(bytes: &[u8], pos: usize) -> io::Result<String> {
     ))
 }
 
+fn end_field(stop: Option<usize>) -> String {
+    stop.map_or_else(|| String::from("none"), |end| end.to_string())
+}
+
+fn punctuator_field(hit: Option<(TokenKind, usize)>) -> String {
+    match hit {
+        Some((kind, stop)) => format!("{}:{stop}", name(kind)),
+        None => String::from("none"),
+    }
+}
+
+fn punctuation_row(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> String {
+    [
+        punctuator_field(scan_punctuator(bytes, pos, mode)),
+        punctuator_field(scan_contextual_punctuator(bytes, pos, goal, mode)),
+        end_field(scan_optional_chain_punctuator(bytes, pos)),
+        punctuator_field(scan_division_punctuator(bytes, pos)),
+        end_field(scan_type_open(bytes, pos, mode)),
+        end_field(scan_type_close(bytes, pos)),
+        punctuator_field(scan_type_prefix(bytes, pos)),
+    ]
+    .join("\t")
+}
+
+fn parse_goal(name: &str) -> io::Result<Goal> {
+    match name {
+        "normal" => Ok(Goal::Normal),
+        "regex" => Ok(Goal::Regex),
+        "typeDelimiter" => Ok(Goal::TypeDelimiter),
+        "jsxTag" => Ok(Goal::JsxTag),
+        _ => Err(io::ErrorKind::InvalidData.into()),
+    }
+}
+
 fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String> {
     let token = match result {
         Ok(token) => token,
@@ -531,8 +567,9 @@ fn main() -> io::Result<()> {
             .collect();
         return io::stdout().lock().write_all(&classes);
     }
-    let scan_mode = env::args_os().skip(1).eq(["scan"]);
+    let punct = env::args_os().skip(1).eq(["punct"]);
     let rule = env::args_os().skip(1).eq(["rule"]);
+    let has_mode = punct || rule || env::args_os().skip(1).eq(["scan"]);
     let utf8 = env::args_os().skip(1).eq(["utf8"]);
     let unit = env::args_os().skip(1).eq(["unit"]);
     let names = env::args_os().skip(1).eq(["names"]);
@@ -543,17 +580,17 @@ fn main() -> io::Result<()> {
     let strings = env::args_os().skip(1).eq(["strings"]);
     let line_mode = env::args_os().skip(1).eq(["line"]);
     let numeric = digits || prefixed || decimal_mode || numbers;
-    if !(scan_mode || rule || utf8 || unit || names || numeric || strings || line_mode) {
+    if !(has_mode || utf8 || unit || names || numeric || strings || line_mode) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|decimal|numbers|strings|scan|rule|depth",
+            "usage: ts_scan line|utf8|unicode|unit|names|digits|prefixed|decimal|numbers|strings|scan|punct|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
     for line in io::stdin().lines() {
         let line = line?;
         let mut fields = line.split(' ');
-        let request = if scan_mode || rule {
+        let request = if has_mode {
             let mode = match fields.next() {
                 Some("ts") => Mode::Ts,
                 Some("tsx") => Mode::Tsx,
@@ -568,14 +605,10 @@ fn main() -> io::Result<()> {
         let row = if let Some((mode, name)) = request {
             if rule {
                 tree::rule_row(&bytes, pos, mode, name)?
+            } else if punct {
+                punctuation_row(&bytes, pos, parse_goal(name)?, mode)
             } else {
-                let goal = match name {
-                    "normal" => Goal::Normal,
-                    "regex" => Goal::Regex,
-                    "typeDelimiter" => Goal::TypeDelimiter,
-                    "jsxTag" => Goal::JsxTag,
-                    _ => return Err(io::ErrorKind::InvalidData.into()),
-                };
+                let goal = parse_goal(name)?;
                 scan_row(scan(&bytes, pos, goal, mode).as_ref(), goal)?
             }
         } else if utf8 {
@@ -595,8 +628,7 @@ fn main() -> io::Result<()> {
         } else if strings {
             strings_row(&bytes, pos)?
         } else {
-            scan_line_terminator_sequence(&bytes, pos)
-                .map_or_else(|| String::from("none"), |stop| stop.to_string())
+            end_field(scan_line_terminator_sequence(&bytes, pos))
         };
         output.write_all(row.as_bytes())?;
         output.write_all(b"\n")?;
