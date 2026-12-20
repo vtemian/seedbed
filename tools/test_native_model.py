@@ -289,3 +289,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
+
+    def test_public_parse_links_both_failure_stages_and_the_final_root(self):
+        for module in ("parser", "check", "parser/statement"):
+            path = f"src/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.public_parsers(self.root)
+        native_file.attach(self.root)
+        native_file.public(self.root)
+        parser = (self.root / "src/parser.rt").read_text()
+        self.assertIn("ensures model { early.Parse tokens.now result }", parser)
+        self.assertIn("ensures empty { emptyparse.Empty tokens.now result }", parser)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_file-found.ensures.present"), 3)
+        self.assertEqual(proof.count("known.start_parser-state.ensures.model"), 4)
+        for module in ("parser", "parser/statement"):
+            path = f"src/{module}.rt"
+            initial = port_runtime.erase(module, (native_model.link.RATTLE / path).read_text())
+            actual = port_runtime.erase(module, (self.root / path).read_text())
+            self.assertEqual(initial.split(), actual.split())

@@ -823,6 +823,14 @@ and then the node insertion. It also follows allocation errors back to
 the caller. An end marker at the current position says nothing about
 tokens that follow it or the result of the later check pass.
 
+`linked/EmptyParse.antt` follows this case through public `parse` whenever
+the first significant token is an end marker. It connects the actual
+initialization, `parse_file` call and root assignment to the extracted
+return value. The source bytes are arbitrary. This includes malformed
+token streams with an initial end marker and later tokens. The separate
+startup rejection proof in `linked/Early.antt` also applies when the
+first token is absent or has a different kind.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

@@ -281,7 +281,7 @@ def prepare(folder, result, target):
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
-               "EmptyFile")
+               "EmptyFile", "EmptyParse")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -314,6 +314,7 @@ def prepare(folder, result, target):
     statements(target)
     native_lists.attach(target, paths)
     native_file.attach(target)
+    native_file.public(target)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 
