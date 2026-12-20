@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Arguments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Types as rule
+use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use take-length
@@ -441,3 +442,39 @@ pub parser-types-parse_base-returns-in_54-clause-bang :
 parser-types-parse_base-returns-in_54-clause-bang known =
     λ bang. links.bang-child {p = known.borrow-bump.new} {x = known.borrow-parse_base.new}
         (grind) (grind) (grind with_elements) (grind) (grind)
+
+pub parser-types-parse_template_type-loop-p-init :
+    needs.parser-types-parse_template_type-loop-p-init-goal
+parser-types-parse_template_type-loop-p-init known =
+    (grind, grind with_elements, gram.template-head (grind) (grind))
+
+pub parser-types-parse_template_type-loop-p-preserved :
+    needs.parser-types-parse_template_type-loop-p-preserved-goal
+parser-types-parse_template_type-loop-p-preserved known =
+    (grind, grind with_elements, gram.template-more {x = known.borrow-parse_type.new}
+        known.loop-p.invariant.2 (grind)
+        (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind))
+
+pub parser-types-parse_template_type-returns-in_err-parse_type-clause-derivation :
+    needs.parser-types-parse_template_type-returns-in_err-parse_type-clause-derivation-goal
+parser-types-parse_template_type-returns-in_err-parse_type-clause-derivation known =
+    gram.template-error known.loop-p.invariant.2 (grind)
+
+pub parser-types-parse_template_type-returns-then-not-at-clause-derivation :
+    needs.parser-types-parse_template_type-returns-then-not-at-clause-derivation-goal
+parser-types-parse_template_type-returns-then-not-at-clause-derivation known =
+    gram.template-brace known.loop-p.invariant.2 (grind) (grind) (grind)
+
+pub parser-types-parse_template_type-returns-then-last-clause-derivation :
+    needs.parser-types-parse_template_type-returns-then-last-clause-derivation-goal
+parser-types-parse_template_type-returns-then-last-clause-derivation known =
+    gram.template-tail {x = known.borrow-parse_type.new} {y = known.borrow-finish.new}
+        known.loop-p.invariant.2 (grind)
+        (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind)
+
+pub parser-types-parse_template_type-returns-in_err-progress-clause-derivation :
+    needs.parser-types-parse_template_type-returns-in_err-progress-clause-derivation-goal
+parser-types-parse_template_type-returns-in_err-progress-clause-derivation known =
+    gram.template-stalled {x = known.borrow-parse_type.new}
+        known.loop-p.invariant.2 (grind)
+        (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind) (grind)

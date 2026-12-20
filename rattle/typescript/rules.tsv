@@ -88,8 +88,8 @@ parse_constituent	composition	derivation=Unions.Constituent	Operand children and
 parse_index_type	composition	derivation=Types.TypeIndex	Child type semantics beyond entry and dispatch
 infer_bound	composition	derivation=Modules.InferBound	Nonconditional constraint body beyond dispatch
 parse_infer	composition	derivation=Modules.Infer	Nonconditional constraint body beyond dispatch
-parse_operand	composition	derivation=Modules.OperandParse	Incomplete base alternatives, child types in indices and constraints, and lookahead determinism
-parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Types.Tuple,transition=Types.Grouping,run=Types.Literals,rescan=Types.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull	Template spans and nested type bodies
+parse_operand	composition	derivation=Modules.OperandParse	Child types in indices and constraints, nested base types and lookahead determinism
+parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Types.Tuple,transition=Types.Grouping,run=Types.Literals,rescan=Types.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Grammar.Template	Nested child type derivations, scanner determinism and JSDoc trivia
 parse_doc_value	composition	derivation=Types.DocValue	Child return type and contextual scanner flags
 parse_doc_path	terminal	transition=Types.DocPath	Ordinary scanner results before and after the raw path
 parse_doc_parameter	composition	derivation=Types.DocParameter	Nested types and JSDoc scanner mode
@@ -99,7 +99,7 @@ entity_right	terminal	transition=Modules.EntityRight	Significant scan and same-l
 entity_name	composition	derivation=Modules.Entity	Caller selection of entity mode and consumption of type arguments
 parse_reference	composition	derivation=Modules.Reference	Recursive type child semantics and dispatch to the reference fallback
 parse_attributes	composition	derivation=Links.Options	Type qualifier selection and nested attribute expression semantics
-parse_template_type	pending	-	Template literal types and nested type spans
+parse_template_type	composition	derivation=Grammar.Template	Child type derivations and consistency of the input head with the source
 parse_tuple	composition	derivation=Types.Tuple	Lookahead determinism and recursive types within members
 parse_tuple_member	composition	derivation=Types.TupleMember	Child type semantics and lookahead determinism
 parse_tuple_type	composition	derivation=Types.TupleValue	Child types, including how nullable roots arise

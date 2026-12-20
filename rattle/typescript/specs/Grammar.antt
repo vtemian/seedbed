@@ -159,3 +159,29 @@ abbrev pub TemplateIssue : Token → Diagnostic → Type 0
 TemplateIssue t e =
     let early = ¬ (t.kind ≡ 3) × t.start < t.offset in
     (early → e ≡ record { code = 1005; offset = t.start }) × (¬ early → e ≡ issue t 1005)
+
+abbrev pub TemplateSpan : ℕ → Bool → Parser → Parser → Bool → Parser → Type 0
+TemplateSpan kind tagged p x tail b =
+    (y : Parser) × (z : Parser) × x.token.kind ≡ 20 × Rescan x y ×
+    tail ≡ eqb y.token.kind 18 × TemplateToken tagged y z × b ≡ close (mark p) kind z
+
+pub data TemplatePrefix (child : Parser → Parser → Step → Type 0) (kind : ℕ) (tagged : Bool) (a : Parser) :
+        Parser → Type 0 where
+    template-head : {p : Parser} → a.token.kind ≡ 16 → TemplateToken tagged a p →
+        TemplatePrefix child kind tagged a p
+    template-more : {p x b : Parser} → TemplatePrefix child kind tagged a p → child p x (Ok tt) →
+        TemplateSpan kind tagged p x false b → p.token.start < b.token.start → TemplatePrefix child kind tagged a b
+
+pub data Template (child : Parser → Parser → Step → Type 0) (kind : ℕ) (tagged : Bool)
+        (root : ℕ) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    template-simple : {b : Parser} → root ≡ 229 → a.token.kind ≡ 15 → TemplateToken tagged a b →
+        Template child kind tagged root m a b (Ok tt)
+    template-error : {p b : Parser} {e : Diagnostic} → TemplatePrefix child kind tagged a p → child p b (Err e) →
+        Template child kind tagged root m a b (Err e)
+    template-brace : {p b : Parser} {e : Diagnostic} → TemplatePrefix child kind tagged a p → child p b (Ok tt) →
+        ¬ (b.token.kind ≡ 20) → TemplateIssue b.token e → Template child kind tagged root m a b (Err e)
+    template-stalled : {p x b : Parser} {e : Diagnostic} → TemplatePrefix child kind tagged a p →
+        child p x (Ok tt) → TemplateSpan kind tagged p x false b → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Template child kind tagged root m a b (Err e)
+    template-tail : {p x y b : Parser} → TemplatePrefix child kind tagged a p → child p x (Ok tt) →
+        TemplateSpan kind tagged p x true y → b ≡ close m root y → Template child kind tagged root m a b (Ok tt)

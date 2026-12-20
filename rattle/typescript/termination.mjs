@@ -41,7 +41,7 @@ const output = [
   'use Rattle.seedbed_typescript.specs.Unions as joins',
   'use Rattle.seedbed_typescript.specs.Signatures as sigs',
   'use Rattle.seedbed_typescript.specs.Declarations as decl',
-  'from Rattle.seedbed_typescript.specs.Grammar use Frame, mark',
+  'from Rattle.seedbed_typescript.specs.Grammar use Frame, mark, TemplatePrefix',
   'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark',
   'use Rattle.seedbed_typescript.crate.given as given',
   ''
@@ -95,6 +95,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (fn === 'parse_parameters') invariant += ' × sigs.Prefix now.args.bracket now.args.conditional now.args.p.old now.p.old'
       if (fn === 'parse_type_parameters') invariant += ' × sigs.GenericListPrefix now.args.conditional now.args.p.old now.p.old'
       if (fn === 'parse_jsdoc_function') invariant += ' × ty.DocPrefix now.args.p.old now.p.old'
+      if (fn === 'parse_template_type') invariant += ' × TemplatePrefix ty.Entry 205 false now.args.p.old now.p.old'
       if (fn === 'parse_tuple') invariant += ' × ty.TuplePrefix now.args.p.old now.p.old'
       if (fn === 'parse_type_arguments') invariant += ' × ty.Prefix now.args.p.old now.p.old'
       if (fn === 'parse_operand') invariant += ' × expr.Builds ty.Operand now.args.p.old now.p.old × links.TypePrefix now.args.p.old now.p.old'

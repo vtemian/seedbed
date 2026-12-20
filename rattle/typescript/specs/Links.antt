@@ -1,5 +1,5 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, enter, mark, Skip, close, issue, Expect
+from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, enter, mark, Skip, close, issue, Expect, Template
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
@@ -869,7 +869,7 @@ CoreType a b r =
     Frame a b × (r ≡ Ok tt → expr.Builds ty.Base a b × ty.Lead a.token.kind (forms.last b).kind × a.depth ≡ b.depth) ×
     ty.Asserts m a b r × modules.NamedBase Options m a b r × ObjectType m a b r ×
     (a.token.kind ≡ 23 → ty.Tuple m a b r) × ty.Grouping m a b r × ty.Literals m a b r × ty.Rescanned m a b r ×
-    ty.InvalidBase a b r
+    ty.InvalidBase a b r × (a.token.kind ≡ 16 → Template ty.Entry 205 false 204 m a b r)
 
 pub data NonNull : Mark → Parser → Parser → Step → Type 0 where
     bang-depth : {m : Mark} {a p b : Parser} {e : Diagnostic} → Skip a p → 256 ≤ p.depth →
