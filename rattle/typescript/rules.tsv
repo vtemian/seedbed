@@ -28,10 +28,10 @@ heritage	pending	-	Extends and implements clauses
 parse_class	pending	-	Class name, parameters, heritage, body and member loop
 class_member	pending	-	Class member dispatch, signatures and static blocks
 parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run	Children of the assignment derivation, including left-hand sides and signatures
-parse_expr	composition	derivation=Assignments.Derive	Context-sensitive yield and operand rules, left-hand-side and signature bodies
+parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	Context-sensitive yield and operand rules, left-hand-side and signature bodies
 arrow_start	composition	derivation=Arrows.Probe	Generic and annotation bodies, parameter defaults and full TSX ambiguity
 arrow_signature	composition	derivation=Arrows.Signature	Generic parameter and return type bodies, full TSX lookahead
-parse_arrow	composition	derivation=Assignments.Derive	Child operand and statement semantics and more invalid statement starts
+parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	Other statement forms and invalid statement starts
 parse_binary	composition	derivation=Binary.Chain,failure=Binary.Failure	Left-hand-side operands and types after as and satisfies
 parse_unary	composition	derivation=Unary.Derive	Left-hand-side operands and the type in angle assertions
 parse_left	pending	-	Left-hand-side chain entry

@@ -1,5 +1,5 @@
-from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step, enter
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Assignments as assign
@@ -7,6 +7,7 @@ from RattleGenerated.Prelude use Bool, Ok, Err, false, true, inl, inr, ◌<◌, 
 
 pub data Goal : Type 0 where
     seq : Bool → Parser → Parser → Step → Goal
+    arrow : Mark → Bool → Parser → Parser → Step → Goal
     operand : Parser → Parser → Step → Goal
     expression : Parser → Parser → Step → Goal
     statement : Parser → Parser → Step → Goal
@@ -18,6 +19,7 @@ Branch a b r = forms.Specialized a b r ⊎ forms.Ordinary a
 
 abbrev pub Local : Goal → Type 0
 Local (seq done a b r) = expr.Sequence done a b r
+Local (arrow m async a b r) = assign.Derive (assign.arrow m async) a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
 Local (expression a b r) = forms.Derive forms.expression a b r
 Local (statement a b r) = forms.Derive forms.statement a b r ×
@@ -35,6 +37,31 @@ Children (expr.rejected {a} {b} {rhs} {c} {e} _ _ _) g =
     (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs c (Err e))
 Children (expr.stalled {a} {b} {rhs} {stop} _ _ _ _ _ _) g =
     (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs stop (Ok tt))
+
+abbrev pub Assignment : {a b : Parser} {r : Step} →
+    assign.Derive assign.assignment a b r → Goal → Type 0
+Assignment (assign.depth _ _) _ = ⊥
+Assignment (assign.bare-yield _ _ _) _ = ⊥
+Assignment (assign.yielded {q} {x} {r} _ _ _ _ _) g = g ≡ operand q x r
+Assignment (assign.probe-error _ _) _ = ⊥
+Assignment (assign.lambda {a} {q} {b} {async} {r} _ _ _) g =
+    g ≡ arrow (mark a) async q (forms.child b r) r
+Assignment (assign.infix-error _ _) _ = ⊥
+Assignment (assign.plain _ _ _ _) _ = ⊥
+Assignment (assign.invalid _ _ _ _) _ = ⊥
+Assignment (assign.assign {q} {x} {r} _ _ _ _ _ _) g = g ≡ operand q x r
+Assignment (assign.true-error {q} {b} {e} _ _) g = g ≡ operand (record q { no_in = false }) b (Err e)
+Assignment (assign.missing-colon {q} {x} _ _ _ _) g = g ≡ operand (record q { no_in = false }) x (Ok tt)
+Assignment (assign.conditional {q} {x} {y} {z} {r} _ _ _ _ _ _) g =
+    (g ≡ operand (record q { no_in = false }) x (Ok tt)) ⊎ (g ≡ operand y z r)
+
+abbrev pub Body : {m : Mark} {async : Bool} {a b : Parser} {r : Step} →
+    assign.Derive (assign.arrow m async) a b r → Goal → Type 0
+Body (assign.forbidden _ _) _ = ⊥
+Body (assign.block {a} {x} {async} {r} _ _ _) g =
+    g ≡ block (record (assign.context async a) { no_in = false }) x r
+Body (assign.expression {a} {x} {async} {r} _ _ _ _) g =
+    g ≡ operand (assign.context async a) x r
 
 abbrev pub Evaluation : {a b : Parser} {r : Step} →
     forms.Derive forms.expression a b r → Goal → Type 0
@@ -63,7 +90,8 @@ Block (forms.stalled {a} {b} {c} _ _ _ _ _) g =
 
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (seq _ _ _ _) d g = Children d g
-Needs (operand _ _ _) _ _ = ⊥
+Needs (operand _ _ _) d g = Assignment d g
+Needs (arrow _ _ _ _ _) d g = Body d g
 Needs (expression _ _ _) d g = Evaluation d g
 Needs (statement a _ _) d g = (room : a.depth < 256) × Call (d.1 room) g
 Needs (prefix _ _) d g = Prefix d g
@@ -74,10 +102,6 @@ pub data Run : Goal → Type 0 where
 
 pub project : {g : Goal} → Run g → Local g
 project (node d _) = d
-
-pub leaf : {a b : Parser} {r : Step} →
-    assign.Derive assign.assignment a b r → Run (operand a b r)
-leaf d = node d (λ _ impossible. elim impossible [ ])
 
 abbrev pub Choice : Parser → Parser → Step → Type 0
 Choice a b r =

@@ -10,7 +10,7 @@ pub parser-expression-parse_sequence-loop-p-init :
     needs.parser-expression-parse_sequence-loop-p-init-goal
 parser-expression-parse_sequence-loop-p-init known =
     (grind, grind with_elements, grind with_elements,
-      links.node (rule.first (grind with_elements)) (λ g eq. rw eq (links.leaf (grind))))
+      links.node (rule.first (grind with_elements)) (λ g eq. rw eq (grind)))
 
 pub parser-expression-parse_sequence-loop-p-preserved :
     needs.parser-expression-parse_sequence-loop-p-preserved-goal
@@ -20,13 +20,13 @@ parser-expression-parse_sequence-loop-p-preserved known =
         (links.project known.loop-p.invariant.3) (grind) (grind with_elements) (grind) (grind))
         (λ g needed. elim needed [
             | inl prefix ↦ rw prefix known.loop-p.invariant.3
-            | inr rhs ↦ rw rhs (links.leaf (grind))
+            | inr rhs ↦ rw rhs (grind)
         ]))
 
 pub parser-expression-parse_sequence-returns-in_err-parse_expr-clause-run :
     needs.parser-expression-parse_sequence-returns-in_err-parse_expr-clause-run-goal
 parser-expression-parse_sequence-returns-in_err-parse_expr-clause-run known =
-    links.node (rule.missing (grind with_elements)) (λ g eq. rw eq (links.leaf (grind)))
+    links.node (rule.missing (grind with_elements)) (λ g eq. rw eq (grind))
 
 pub parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run :
     needs.parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run-goal
@@ -35,7 +35,7 @@ parser-expression-parse_sequence-returns-in_err-parse_expr-2-clause-run known =
         (rule.rejected {rhs = known.borrow-leaf.new} (links.project known.loop-p.invariant.3) (grind) (grind with_elements))
         (λ g needed. elim needed [
             | inl prefix ↦ rw prefix known.loop-p.invariant.3
-            | inr rhs ↦ rw rhs (links.leaf (grind))
+            | inr rhs ↦ rw rhs (grind)
         ])
 
 pub parser-expression-parse_sequence-returns-in_err-progress-clause-run :
@@ -46,7 +46,7 @@ parser-expression-parse_sequence-returns-in_err-progress-clause-run known =
             (links.project known.loop-p.invariant.3) (grind) (grind with_elements) (grind) (grind) (grind))
         (λ g needed. elim needed [
             | inl prefix ↦ rw prefix known.loop-p.invariant.3
-            | inr rhs ↦ rw rhs (links.leaf (grind))
+            | inr rhs ↦ rw rhs (grind)
         ])
 
 pub parser-expression-parse_sequence-returns-clause-run :

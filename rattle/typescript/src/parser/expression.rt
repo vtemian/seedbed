@@ -35,6 +35,7 @@ pub(super) fn parse_sequence(p: &mut Parser) -> Step
 #[total]
 pub(super) fn parse_expr(p: &mut Parser) -> Step
     ensures derivation { assign.Derive assign.assignment p.old p.new result }
+    ensures run { links.Run (links.operand p.old p.new result) }
     ensures form { result ≡ Ok tt → expr.Builds expr.Expression p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -197,6 +198,7 @@ fn arrow_signature(p: &mut Parser) -> Step
 #[total]
 fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool) -> Step
     ensures derivation { assign.Derive (assign.arrow m asynchronous) p.old p.new result }
+    ensures run { links.Run (links.arrow m asynchronous p.old p.new result) }
     ensures form { result ≡ Ok tt → forms.Root m 220 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
