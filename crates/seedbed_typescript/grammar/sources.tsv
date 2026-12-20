@@ -15,6 +15,8 @@ ts_carriage_return	scanner.ts#computeLineStarts	ts,tsx	7	line_terminator_sequenc
 ts_carriage_return_line_feed	scanner.ts#computeLineStarts	ts,tsx	7	line_terminator_sequence.crlf
 ts_line_separator	scanner.ts#isLineBreak	ts,tsx	7	line_terminator_sequence.ls
 ts_paragraph_separator	scanner.ts#isLineBreak	ts,tsx	7	line_terminator_sequence.ps
+ts_single_line_comment	scanner.ts#scan	ts,tsx	7	single_line_comment.slashes
+ts_multi_line_comment	scanner.ts#scan	ts,tsx	7	multi_line_comment.block
 ts_source_file	parser.ts#parseSourceFileWorker	ts,tsx	18	file.elements
 ts_variable_declaration_statement	parser.ts#parseDeclarationWorker	ts,tsx	34	statement.variable
 ts_expression_statement	parser.ts#parseExpressionOrLabeledStatement	ts,tsx	34	statement.expression

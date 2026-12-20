@@ -1,4 +1,5 @@
 import Spec.TypeScript.Inventory
+import Spec.TypeScript.Lexical.Comment
 
 namespace Spec.TypeScript
 
@@ -57,6 +58,16 @@ private def lineCase {r : Rule} (patterns : List (Alternative r × Source))
   let (label, _) ← patterns.find? fun p => matchBytes src pos p.2 == some stop
   return (label, stop)
 
+private def singleLineCase (src : Source) (pos : Nat) :
+    Option (Alternative .single_line_comment × Nat) := do
+  let some ⟨.lineComment, span⟩ := singleLineComment src pos | none
+  return (⟨"slashes", by decide⟩, span.stop)
+
+private def multiLineCase (src : Source) (pos : Nat) :
+    Option (Alternative .multi_line_comment × Nat) := do
+  let .ok (some ⟨.blockComment _, span⟩) := multiLineComment src pos | none
+  return (⟨"block", by decide⟩, span.stop)
+
 def lexicalBodies : List LexicalBody :=
   [⟨.source_character, characterCase, [(⟨"scalar", by decide⟩, [0xEF, 0xBB, 0xBF])],
       by decide +kernel⟩,
@@ -64,7 +75,11 @@ def lexicalBodies : List LexicalBody :=
    ⟨.white_space, spaceCase,
      [(⟨"ascii", by decide⟩, [9]), (⟨"unicode", by decide⟩, Lexical.utf8 0x200B)], by decide +kernel⟩,
    ⟨.line_terminator, lineCase singles lineTerminator, singles, by decide +kernel⟩,
-   ⟨.line_terminator_sequence, lineCase sequences lineTerminatorSequence, sequences, by decide +kernel⟩]
+   ⟨.line_terminator_sequence, lineCase sequences lineTerminatorSequence, sequences, by decide +kernel⟩,
+   ⟨.single_line_comment, singleLineCase,
+     [(⟨"slashes", by decide⟩, [47, 47, 0, 0xC2, 0x85, 120])], by decide +kernel⟩,
+   ⟨.multi_line_comment, multiLineCase,
+     [(⟨"block", by decide⟩, [47, 42, 13, 10, 42, 47])], by decide +kernel⟩]
 
 def lexicalAlternatives : List (Rule × String) :=
   lexicalBodies.flatMap fun b => b.samples.map fun p => (b.rule, p.1.val)
@@ -77,8 +92,12 @@ example : (lineCase sequences lineTerminatorSequence [0, 13, 10] 1).map (fun p =
     some ("crlf", 3) := by decide +kernel
 
 example : lexicalBodies.all (fun b => b.samples.all (fun (label, src) =>
-    b.run (0xFF :: src ++ [0xFF]) 1 == some (label, 1 + src.length))) = true := by decide +kernel
+    b.run (0xFF :: src ++ Lexical.utf8 0x2028) 1 == some (label, 1 + src.length))) = true :=
+  by decide +kernel
 
 example : sequenceCase [0, 0xC2] 1 = none ∧ characterCase [0] 1 = none := by decide +kernel
+
+example : singleLineCase [47, 42, 42, 47] 0 = none ∧ multiLineCase [47, 47] 0 = none ∧
+    multiLineCase [47, 42, 47] 0 = none := by decide +kernel
 
 end Spec.TypeScript

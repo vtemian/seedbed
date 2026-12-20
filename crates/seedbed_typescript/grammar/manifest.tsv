@@ -23,6 +23,7 @@ line_terminator_sequence.crlf	ts,tsx	7	lexical	-
 line_terminator_sequence.lf	ts,tsx	7	lexical	-
 line_terminator_sequence.ls	ts,tsx	7	lexical	-
 line_terminator_sequence.ps	ts,tsx	7	lexical	-
+multi_line_comment.block	ts,tsx	7	lexical	-
 multiplicative.divide	ts,tsx	30	initial	many:normal.slash,many:cut:left_hand_side
 multiplicative.operand	ts,tsx	30	initial	left_hand_side
 parameter_list.parameters	ts,tsx	39	initial	normal.leftParen,normal.identifier,normal.kwNumber,annotation,normal.rightParen
@@ -33,6 +34,7 @@ primary_expression.name	ts,tsx	22	initial	normal.identifier,normal.kwNumber
 primary_expression.regex	ts,tsx	22	initial	regex.regex
 shift.operand	ts,tsx	30	initial	multiplicative
 shift.right	ts,tsx	30	initial	many:normal.rightShift,many:cut:multiplicative
+single_line_comment.slashes	ts,tsx	7	lexical	-
 source_character.scalar	ts,tsx	7	lexical	-
 statement.expression	ts,tsx	34	initial	expression,cut:normal.semicolon
 statement.if	ts,tsx	36	initial	normal.kwIf,cut:normal.leftParen,cut:expression,cut:normal.rightParen,cut:statement

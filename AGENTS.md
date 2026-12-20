@@ -135,7 +135,7 @@ The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 32.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 52 alternatives across 27 rules, including the lexical rules and the duplicate
+tracks 54 alternatives across 29 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -174,6 +174,12 @@ block comment. `make ts-ast ONLY=space` exercises these cases.
 `lineTerminatorCodes` lists the four single terminators LF, CR, LS and PS.
 `lineTerminatorSequence` also matches CRLF and takes
 the longest match, so CRLF counts as one sequence.
+
+`singleLineComment` stops before a line terminator or at EOF. `multiLineComment`
+includes the first closing pair and reports an unterminated comment at EOF.
+Both allow NUL in their bodies. `scan_line_break_iff` proves that a scanned token's
+preceding-line-break flag exactly detects a complete line terminator in its leading
+trivia, including inside a block comment.
 
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
