@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Check.Preservation
 import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
+import Proofs.TypeScript.Lexical.Digits
 import Proofs.TypeScript.Lexical.Escape
 import Proofs.TypeScript.Lexical.IdentifierClass
 import Proofs.TypeScript.Lexical.IdentifierUnit
@@ -163,6 +164,12 @@ theorem coverage.scan_contextual_word : ∀ (src : Slice U8) (pos : Usize),
     scanner.keyword.scan_contextual_word src pos ⦃ r => scanner.keyword.WordPost (specSource src) r
       (Spec.TypeScript.contextualWord (specSource src) pos.val) ⦄ :=
   @scanner.keyword.scan_contextual_word_spec
+
+theorem coverage.scan_digits : ∀ (src : Slice U8) (pos : Usize) (radix : scanner.digits.Radix),
+    scanner.digits.scan_digits src pos radix ⦃ r =>
+      specLex (Option.map scanner.digits.specRun) r =
+        Spec.TypeScript.digits (specSource src) pos.val (scanner.digits.specRadix radix) ⦄ :=
+  @scanner.digits.scan_digits_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>

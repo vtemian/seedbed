@@ -181,6 +181,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Lexical.Keyword, `seedbed_typescript.coverage.scan_keyword⟩,
    ⟨some (.whole .contextual_word), `seedbed_typescript.scanner.keyword.scan_contextual_word_spec,
     `Proofs.TypeScript.Lexical.Keyword, `seedbed_typescript.coverage.scan_contextual_word⟩,
+   ⟨some (.whole .digits), `seedbed_typescript.scanner.digits.scan_digits_spec,
+    `Proofs.TypeScript.Lexical.Digits, `seedbed_typescript.coverage.scan_digits⟩,
    ⟨none, `seedbed_typescript.scanner.scan_correct, `Proofs.TypeScript.Lexical.Scan,
     `seedbed_typescript.coverage.scan_correct⟩,
    ⟨none, `seedbed_typescript.scanner.scan_line_break_iff, `Proofs.TypeScript.Lexical.ScanBreak,
