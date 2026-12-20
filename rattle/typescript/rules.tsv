@@ -88,7 +88,7 @@ parse_jsdoc_function	pending	-	JSDoc-style function signatures
 entity_head	terminal	transition=Modules.EntityHead	Caller selection of contextual name mode and missing-name diagnostic
 entity_right	terminal	transition=Modules.EntityRight	Significant scan and same-line lookahead
 entity_name	composition	derivation=Modules.Entity	Caller selection of entity mode and consumption of type arguments
-parse_reference	pending	-	Qualified references, queries and import types
+parse_reference	composition	derivation=Modules.Reference	Recursive type child semantics and dispatch to the reference fallback
 parse_attributes	composition	derivation=Links.Options	Type qualifier selection and nested attribute expression semantics
 parse_template_type	pending	-	Template literal types and nested type spans
 parse_tuple	pending	-	Tuple list and separator rules

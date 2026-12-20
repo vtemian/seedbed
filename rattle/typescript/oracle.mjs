@@ -668,6 +668,22 @@ function generatedFixtures(test) {
         example('qualified-eof-' + i + '-' + j, lead + tail, 1)
       }
     }
+    const typeRefs = ['T', 'T.U', 'T.U<V>', 'T.<V>', 'T<<X>() => X>', 'T.U<<X>() => X>',
+      'T<>', 'T<X,>', 'T<', 'T<A', 'T<A,', 'T<U V>', 'T.#x', 'T.\nlet name', 'T..U', 'T<,>']
+    for (const [i, lead] of ['', 'typeof ', 'import("x").', 'typeof import("x").'].entries()) {
+      for (const [j, ref] of typeRefs.entries()) {
+        const bad = j >= 8 || i === 1 && (j === 4 || j === 5)
+        example('type-reference-' + i + '-' + j, 'type T = ' + lead + ref + ';', Number(bad))
+      }
+    }
+    const importTypes = ['("x")', '("x")<T>', '(X)', '(X | Y)', '("x", {with: {a: f()}})',
+      '("x", {assert: {}}).Y<A, B>', '("x").Y<<T>() => T>', '("x", {with: {}}).#x',
+      '("x", {with: x})', '("x", {assert: {x: 1}}', '("x",)', '(X Y)', '("x").', '("x").2', '("x")<']
+    for (const [i, tail] of importTypes.entries()) {
+      for (const op of ['import', 'typeof import']) {
+        example('import-type-' + op + '-' + i, 'type T = ' + op + tail + ';', Number(i >= 8))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

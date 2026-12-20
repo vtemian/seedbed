@@ -2,8 +2,8 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Reject, Emit, mark, close, issue
 from Rattle.seedbed_typescript.specs.Assignments use Derive, assignment
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
-from Rattle.seedbed_typescript.specs.Types use SameLine
-from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, true, false, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
+from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments
+from RattleGenerated.Prelude use cond, ℕ, Bool, Ok, Err, true, false, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
 
 abbrev pub AttributeName : Parser → Parser → Step → Type 0
 AttributeName a b r =
@@ -105,3 +105,59 @@ pub data Entity (strict : Bool) (missing : ℕ) (a : Parser) : Parser → Step �
         e ≡ issue b.token 1128 → Entity strict missing a b (Err e)
     entity-end : {b : Parser} → EntityPrefix strict missing a b → ¬ (b.token.kind ≡ 25) →
         Entity strict missing a b (Ok tt)
+
+abbrev pub Optional : ℕ → Parser → Bool → Parser → Type 0
+Optional k p consumed q = (p.token.kind ≡ k × consumed ≡ true × Skip p q) ⊎
+    (¬ (p.token.kind ≡ k) × consumed ≡ false × q ≡ p)
+
+abbrev pub ReferenceStart : Parser → Bool → Bool → Parser → Type 0
+ReferenceStart a query imported x = (p : Parser) × Optional 114 a query p × Optional 102 p imported x
+
+abbrev pub ImportArgument : Parser → Bool → Parser → Type 0
+ImportArgument a query y = (x p : Parser) × ReferenceStart a query true x ×
+    Expect 21 x p (Ok tt) × Entry p y (Ok tt)
+
+abbrev pub ImportSource : (Parser → Parser → Step → Type 0) → Parser → Bool → Parser → Type 0
+ImportSource opts a query b = (y : Parser) × ImportArgument a query y ×
+    ((¬ (y.token.kind ≡ 28) × b ≡ y) ⊎ ((q : Parser) × y.token.kind ≡ 28 × Skip y q × opts q b (Ok tt)))
+
+abbrev pub ReferenceSource : (Parser → Parser → Step → Type 0) → Parser → Bool → Bool → Parser → Type 0
+ReferenceSource opts a query imported b =
+    (imported ≡ false × ReferenceStart a query false b) ⊎
+    (imported ≡ true × (z : Parser) × ImportSource opts a query z × Expect 22 z b (Ok tt))
+
+abbrev pub ReferenceName : Bool → Bool → Parser → Parser → Step → Type 0
+ReferenceName query imported y b r =
+    let missing = cond imported 1110 (cond query 1003 1110) in
+    (q : Parser) × ((imported ≡ false × q ≡ y) ⊎ (imported ≡ true × Dot y q)) × Entity false missing q b r
+
+abbrev pub ReferenceBase : (Parser → Parser → Step → Type 0) → Parser → Bool → Bool → Parser → Type 0
+ReferenceBase opts a query imported b = (y : Parser) × ReferenceSource opts a query imported y ×
+    ((imported ≡ true × ¬ (y.token.kind ≡ 25) × b ≡ y) ⊎ ReferenceName query imported y b (Ok tt))
+
+abbrev pub HasArguments : Bool → Bool → Parser → Type 0
+HasArguments query imported p = p.line ≡ false ×
+    ((p.token.kind ≡ 30) ⊎ (p.token.kind ≡ 48 × ((imported ≡ true) ⊎ (query ≡ false))))
+
+abbrev pub ReferenceTail : Bool → Bool → Parser → Parser → Type 0
+ReferenceTail query imported p x =
+    (¬ (HasArguments query imported p) × x ≡ p) ⊎ (HasArguments query imported p × Arguments p x (Ok tt))
+
+pub data Reference (opts : Parser → Parser → Step → Type 0) (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    import-open : {query : Bool} {x b : Parser} {e : Diagnostic} → ReferenceStart a query true x →
+        Expect 21 x b (Err e) → Reference opts m a b (Err e)
+    import-type : {query : Bool} {x p b : Parser} {e : Diagnostic} → ReferenceStart a query true x →
+        Expect 21 x p (Ok tt) → Entry p b (Err e) → Reference opts m a b (Err e)
+    import-options : {query : Bool} {y q b : Parser} {e : Diagnostic} → ImportArgument a query y →
+        y.token.kind ≡ 28 → Skip y q → opts q b (Err e) → Reference opts m a b (Err e)
+    import-close : {query : Bool} {z b : Parser} {e : Diagnostic} → ImportSource opts a query z →
+        Expect 22 z b (Err e) → Reference opts m a b (Err e)
+    reference-name : {query imported : Bool} {y b : Parser} {e : Diagnostic} →
+        ReferenceSource opts a query imported y → ReferenceName query imported y b (Err e) →
+        Reference opts m a b (Err e)
+    reference-args : {query imported : Bool} {p b : Parser} {e : Diagnostic} →
+        ReferenceBase opts a query imported p → HasArguments query imported p → Arguments p b (Err e) →
+        Reference opts m a b (Err e)
+    reference-end : {query imported : Bool} {p x b : Parser} → ReferenceBase opts a query imported p →
+        ReferenceTail query imported p x → b ≡ close m (cond imported 206 (cond query 187 184)) x →
+        Reference opts m a b (Ok tt)

@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget
+from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Modules as m
@@ -124,3 +124,57 @@ pub parser-types-entity_name-loop-p-preserved :
 parser-types-entity_name-loop-p-preserved known =
     (grind, grind with_elements, m.qualified {q = known.borrow-bump.new} {x = known.borrow-entity_right.new}
         known.loop-p.invariant.2 (grind) (grind) (grind))
+
+pub parser-types-parse_reference-returns-in_err-expect-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-expect-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-expect-clause-derivation known =
+    m.import-open {query = known.eat-query.result} {x = known.borrow-eat-2.new} (grind) (grind)
+
+pub parser-types-parse_reference-returns-in_err-parse_type-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-parse_type-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-parse_type-clause-derivation known =
+    m.import-type {query = known.eat-query.result} {x = known.borrow-eat-2.new}
+        {p = known.borrow-expect.new} (grind) (grind) (grind)
+
+pub parser-types-parse_reference-returns-in_err-parse_attributes-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-parse_attributes-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-parse_attributes-clause-derivation known =
+    m.import-options {q = known.borrow-eat-then-imported.new} known.prove-then-imported (grind) (grind) (grind with_elements)
+
+pub parser-types-parse_reference-returns-in_err-expect-2-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-expect-2-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-expect-2-clause-derivation known =
+    m.import-close known.prove-then-imported-2 (grind)
+
+pub parser-types-parse_reference-returns-in_err-entity_name-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-entity_name-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-entity_name-clause-derivation known =
+    m.reference-name known.prove-2 (grind with_elements)
+
+pub parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-derivation :
+    needs.parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-derivation-goal
+parser-types-parse_reference-returns-in_err-parse_type_arguments-clause-derivation known =
+    m.reference-args known.prove-3 (grind) (grind)
+
+pub parser-types-parse_reference-returns-clause-derivation :
+    needs.parser-types-parse_reference-returns-clause-derivation-goal
+parser-types-parse_reference-returns-clause-derivation known =
+    m.reference-end {x = known.after-if-not-line.p} known.prove-3 (grind with_elements) (grind)
+
+pub parser-types-parse_reference-prove-2 :
+    needs.parser-types-parse_reference-prove-2-goal
+parser-types-parse_reference-prove-2 known =
+    elim known.if-imported.branch [
+      | inl source ↦ inr (grind, source.if-eat.p, source.prove-then-imported-2, grind)
+      | inr ordinary ↦ inl (grind, grind)
+    ]
+
+pub parser-types-parse_reference-prove-3 :
+    needs.parser-types-parse_reference-prove-3-goal
+parser-types-parse_reference-prove-3 known =
+    (known.if-imported.p, known.prove-2, grind with_elements)
+
+pub parser-types-parse_reference-returns-clause-frame :
+    needs.parser-types-parse_reference-returns-clause-frame-goal
+parser-types-parse_reference-returns-clause-frame known =
+    grind with_elements steps 8000000
