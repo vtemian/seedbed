@@ -1,6 +1,7 @@
 pub mod Declaration
 pub mod Future
 pub mod IntDigits
+pub mod Keywords
 pub mod Lines
 pub mod Marks
 pub mod Memo

@@ -9,6 +9,9 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
 from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.crate.needs use
+    lexer-keywords-keyword-returns-then-not-matches-clause-classification-goal,
+    lexer-keywords-keyword-returns-clause-classification-goal,
+    lexer-keywords-word_is-returns-then-source-word-goal, lexer-keywords-word_is-returns-goal,
     parser-start_parser-returns-then-not-ends_with_end_of_file-clause-completed-goal,
     parser-start_parser-returns-clause-completed-goal,
     lexer-tokenize-returns-in_err-state-clause-declaration-goal,
@@ -36,6 +39,7 @@ from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.seedbed_python.specs.IntDigits use count
+from Rattle.seedbed_python.specs.Keywords use matches_iff, dispatch, outside
 from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty
 from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_marks
 from Rattle.seedbed_python.specs.Memo use initial_valid, write_preserves
@@ -173,6 +177,32 @@ lexer-tokenize-returns-in_err-lex_step-clause-declaration known = λ _ e bad.
 pub lexer-tokenize-returns-clause-declaration {𝓁} : lexer-tokenize-returns-clause-declaration-goal {𝓁}
 lexer-tokenize-returns-clause-declaration known = λ _ e bad.
     absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+
+pub lexer-keywords-keyword-returns-then-not-matches-clause-classification {𝓁} :
+    lexer-keywords-keyword-returns-then-not-matches-clause-classification-goal {𝓁}
+lexer-keywords-keyword-returns-then-not-matches-clause-classification known = λ ordered within.
+    let args = known.args in
+    grind only (outside args.source.now args.start args.end ordered within (grind))
+
+pub lexer-keywords-keyword-returns-clause-classification {𝓁} :
+    lexer-keywords-keyword-returns-clause-classification-goal {𝓁}
+lexer-keywords-keyword-returns-clause-classification known = λ ordered within.
+    let args = known.args in
+    let by = dispatch args.source.now args.start args.end in
+    grind (with_elements, by known.element-source.value,
+        by 70, by 78, by 84, by 97, by 98, by 99, by 100, by 101, by 102, by 103,
+        by 105, by 108, by 110, by 111, by 112, by 114, by 116, by 119, by 121)
+
+pub lexer-keywords-word_is-returns-then-source-word {𝓁} : lexer-keywords-word_is-returns-then-source-word-goal {𝓁}
+lexer-keywords-word_is-returns-then-source-word known =
+    let args = known.args in
+    grind (with_elements, matches_iff args.source.now args.start args.end args.word.now
+        known.requires.0 known.requires.1)
+
+pub lexer-keywords-word_is-returns {𝓁} : lexer-keywords-word_is-returns-goal {𝓁}
+lexer-keywords-word_is-returns known =
+    let args = known.args in
+    grind (matches_iff args.source.now args.start args.end args.word.now known.requires.0 known.requires.1)
 
 pub lexer-encoding-declared_name-loop-pos-preserved {𝓁} :
     lexer-encoding-declared_name-loop-pos-preserved-goal {𝓁}

@@ -234,6 +234,13 @@ lexer-indentation-lex_dedents = record {
   loop-state-measure = λ now. now.state.levels + min now.state.indent.tab_to_eight 1;
 }
 
+abbrev pub lexer-keywords-word_is {𝓁} : parser_frames.lexer-keywords-word_is-given {𝓁, _}
+lexer-keywords-word_is = record {
+  loop-index = λ now. now.index ≤ length now.word.now ×
+      SamePrefix now.source.now now.args.start now.word.now now.index;
+  loop-index-measure = λ now. length now.word - now.index;
+}
+
 abbrev pub lexer-cursor-scan_blanks {𝓁} : lexer-cursor-scan_blanks-given {𝓁, _}
 lexer-cursor-scan_blanks = record {
   loop-pos = λ now. BlankPrefix now.source.now now.args.start now.pos;

@@ -238,6 +238,13 @@ During dedenting, every appended token is a zero-width `Dedent` at the
 requested offset, including tokens appended before a mismatch. The
 decreasing measure also handles a nonzero column at level zero.
 
+Keyword lookup is total. `specs/Keywords.antt` defines a first-match
+search over the 35 hard keywords. `tools/test_keyword_tables.py` compares
+the spellings, token kinds and order with `Spec.Lexical.keywords`.
+Rattle proves that grouping by the first byte preserves this search,
+that the comparison consumes the exact byte range, and that lengths
+outside 2 through 8 cannot match. An invalid range returns `Name`.
+
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
 ASCII digits and requires a nonzero digit. A number made of digits and

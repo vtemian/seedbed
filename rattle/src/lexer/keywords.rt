@@ -1,6 +1,17 @@
 use crate::token::TokenKind;
 
-pub(crate) fn keyword(source: &[u8], start: usize, end: usize) -> TokenKind {
+ghost { use Rattle.seedbed_python.specs.Keywords as kw };
+
+#[total]
+pub(crate) fn keyword(source: &[u8], start: usize, end: usize) -> TokenKind
+    ensures classification {
+        start ≤ end → end ≤ length source.now → result ≡ kw.kind_of (kw.text source.now start end)
+    }
+    ensures outside {
+        ((end < start) ⊎ (length source.now < end) ⊎ (end - start < 2) ⊎ (8 < end - start)) →
+            result ≡ kw.name
+    }
+{
     if start > end || end > source.len() || !matches!(end - start, 2..=8) {
         return TokenKind::Name;
     }
@@ -28,7 +39,11 @@ pub(crate) fn keyword(source: &[u8], start: usize, end: usize) -> TokenKind {
     }
 }
 
-fn one(source: &[u8], start: usize, end: usize, word: &[u8], kind: TokenKind) -> TokenKind {
+#[total]
+fn one(source: &[u8], start: usize, end: usize, word: &[u8], kind: TokenKind) -> TokenKind
+    requires { start ≤ end × end ≤ length source.now }
+    ensures { result ≡ cond (kw.matches source.now start end word.now) kind kw.name }
+{
     if word_is(source, start, end, word) {
         kind
     } else {
@@ -36,7 +51,11 @@ fn one(source: &[u8], start: usize, end: usize, word: &[u8], kind: TokenKind) ->
     }
 }
 
-fn keyword_a(source: &[u8], start: usize, end: usize) -> TokenKind {
+#[total]
+fn keyword_a(source: &[u8], start: usize, end: usize) -> TokenKind
+    requires { start ≤ end × end ≤ length source.now }
+    ensures { result ≡ kw.by_head 97 source.now start end }
+{
     if word_is(source, start, end, b"and") {
         TokenKind::KwAnd
     } else if word_is(source, start, end, b"as") {
@@ -50,7 +69,11 @@ fn keyword_a(source: &[u8], start: usize, end: usize) -> TokenKind {
     }
 }
 
-fn keyword_c(source: &[u8], start: usize, end: usize) -> TokenKind {
+#[total]
+fn keyword_c(source: &[u8], start: usize, end: usize) -> TokenKind
+    requires { start ≤ end × end ≤ length source.now }
+    ensures { result ≡ kw.by_head 99 source.now start end }
+{
     if word_is(source, start, end, b"class") {
         TokenKind::KwClass
     } else {
@@ -58,7 +81,11 @@ fn keyword_c(source: &[u8], start: usize, end: usize) -> TokenKind {
     }
 }
 
-fn keyword_d(source: &[u8], start: usize, end: usize) -> TokenKind {
+#[total]
+fn keyword_d(source: &[u8], start: usize, end: usize) -> TokenKind
+    requires { start ≤ end × end ≤ length source.now }
+    ensures { result ≡ kw.by_head 100 source.now start end }
+{
     if word_is(source, start, end, b"def") {
         TokenKind::KwDef
     } else {
@@ -66,7 +93,11 @@ fn keyword_d(source: &[u8], start: usize, end: usize) -> TokenKind {
     }
 }
 
-fn keyword_e(source: &[u8], start: usize, end: usize) -> TokenKind {
+#[total]
+fn keyword_e(source: &[u8], start: usize, end: usize) -> TokenKind
+    requires { start ≤ end × end ≤ length source.now }
+    ensures { result ≡ kw.by_head 101 source.now start end }
+{
     if word_is(source, start, end, b"elif") {
         TokenKind::KwElif
     } else if word_is(source, start, end, b"else") {
@@ -76,7 +107,11 @@ fn keyword_e(source: &[u8], start: usize, end: usize) -> TokenKind {
     }
 }
 
-fn keyword_f(source: &[u8], start: usize, end: usize) -> TokenKind {
+#[total]
+fn keyword_f(source: &[u8], start: usize, end: usize) -> TokenKind
+    requires { start ≤ end × end ≤ length source.now }
+    ensures { result ≡ kw.by_head 102 source.now start end }
+{
     if word_is(source, start, end, b"finally") {
         TokenKind::KwFinally
     } else if word_is(source, start, end, b"for") {
@@ -86,7 +121,11 @@ fn keyword_f(source: &[u8], start: usize, end: usize) -> TokenKind {
     }
 }
 
-fn keyword_i(source: &[u8], start: usize, end: usize) -> TokenKind {
+#[total]
+fn keyword_i(source: &[u8], start: usize, end: usize) -> TokenKind
+    requires { start ≤ end × end ≤ length source.now }
+    ensures { result ≡ kw.by_head 105 source.now start end }
+{
     if word_is(source, start, end, b"if") {
         TokenKind::KwIf
     } else if word_is(source, start, end, b"import") {
@@ -98,7 +137,11 @@ fn keyword_i(source: &[u8], start: usize, end: usize) -> TokenKind {
     }
 }
 
-fn keyword_n(source: &[u8], start: usize, end: usize) -> TokenKind {
+#[total]
+fn keyword_n(source: &[u8], start: usize, end: usize) -> TokenKind
+    requires { start ≤ end × end ≤ length source.now }
+    ensures { result ≡ kw.by_head 110 source.now start end }
+{
     if word_is(source, start, end, b"nonlocal") {
         TokenKind::KwNonlocal
     } else {
@@ -106,7 +149,11 @@ fn keyword_n(source: &[u8], start: usize, end: usize) -> TokenKind {
     }
 }
 
-fn keyword_r(source: &[u8], start: usize, end: usize) -> TokenKind {
+#[total]
+fn keyword_r(source: &[u8], start: usize, end: usize) -> TokenKind
+    requires { start ≤ end × end ≤ length source.now }
+    ensures { result ≡ kw.by_head 114 source.now start end }
+{
     if word_is(source, start, end, b"raise") {
         TokenKind::KwRaise
     } else {
@@ -114,7 +161,11 @@ fn keyword_r(source: &[u8], start: usize, end: usize) -> TokenKind {
     }
 }
 
-fn keyword_w(source: &[u8], start: usize, end: usize) -> TokenKind {
+#[total]
+fn keyword_w(source: &[u8], start: usize, end: usize) -> TokenKind
+    requires { start ≤ end × end ≤ length source.now }
+    ensures { result ≡ kw.by_head 119 source.now start end }
+{
     if word_is(source, start, end, b"while") {
         TokenKind::KwWhile
     } else {
@@ -122,7 +173,11 @@ fn keyword_w(source: &[u8], start: usize, end: usize) -> TokenKind {
     }
 }
 
-fn word_is(source: &[u8], start: usize, end: usize, word: &[u8]) -> bool {
+#[total]
+fn word_is(source: &[u8], start: usize, end: usize, word: &[u8]) -> bool
+    requires { start ≤ end × end ≤ length source.now }
+    ensures { result ≡ kw.matches source.now start end word.now }
+{
     if end - start != word.len() {
         return false;
     }
