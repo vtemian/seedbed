@@ -30,7 +30,7 @@ pub slice_size : {A B : Type 0} (a : Coded A) (f : A → B) (xs : Slice A) →
     length (slice a f xs) ≡ count (Slice-len ⦃cα = a⦄ xs)
 slice_size {A} a f xs = size f (Slice-val ⦃cα = a⦄ xs) ∙ sym (Slice-len_val A a xs)
 
-lookup : {A B : Type 0} (a : Coded A) (f : A → B) (xs : LeanList A) (i : ℕ) →
+pub lookup : {A B : Type 0} (a : Coded A) (f : A → B) (xs : LeanList A) (i : ℕ) →
     get_elem? (project.many f xs) i ≡ project.optional f (List-get?internal ⦃cα = a⦄ xs i)
 lookup a f List-nil-con zero = refl
 lookup a f List-nil-con (suc _) = refl

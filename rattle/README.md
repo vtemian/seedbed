@@ -860,6 +860,12 @@ the lexer. With a BOM the cursor starts at byte three and the token
 list contains exactly the mark. Otherwise the cursor starts at zero
 with no tokens.
 
+`linked/Contexts.antt` compares `top` with the head of the reversed
+live prefix of the interpolation stack. A zero level or a level past
+the backing array returns no context. The `strings_closed` proof uses
+this result to identify the exact opening byte of the innermost
+unfinished string, even when the array still holds older entries.
+
 `linked/Implicit.antt` compares `ends_inside_a_line` with the extracted
 implicit terminator test. It returns true exactly when the source has
 at least one byte after the optional BOM and its final byte is neither

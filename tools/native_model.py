@@ -23,6 +23,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.StackOps", "top-eq"),
     ("Proofs.Lexical.LineLoop", "ends_inside-eq"),
     ("Proofs.TokenCapacity", "token_capacity_spec"),
     ("Proofs.Lexical.DeclarationCheck", "check_declaration_eq"),
@@ -482,6 +483,15 @@ def implicit_line(target):
           "Implicit", "End", "terminator_model", (), ("source.now",))
 
 
+def contexts(target):
+    file = "lexer/interpolated_string"
+    paths(target, file, "top", "pub(crate) fn top(state: &Lexer) -> Option<Context>",
+          "Contexts", "Top", "context_model", ("-then-level-len",), ("state.now",))
+    paths(target, file, "strings_closed", "pub(crate) fn strings_closed(state: &Lexer) -> Result<(), LexError>",
+          "Contexts", "Closed", "strings_closed_model", (), ("state.now",),
+          witnesses=("top.result", "top.ensures.model"))
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -526,7 +536,7 @@ def prepare(folder, result, target):
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
-               "Implicit")
+               "Implicit", "Contexts")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -571,6 +581,7 @@ def prepare(folder, result, target):
     declaration_runs(target)
     lexer_start(target)
     implicit_line(target)
+    contexts(target)
     emission(target)
     comments(target)
     newlines(target)

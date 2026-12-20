@@ -226,6 +226,21 @@ class ImplementationLinks(unittest.TestCase):
                       "terminator_model known.args.source.now _", self.lib.read_text())
         self.assertEqual(port_runtime.erase("lexer", source).split(), port_runtime.erase("lexer", linked).split())
 
+    def test_strings_closed_uses_the_checked_top_context(self):
+        name = "lexer/interpolated_string"
+        target = self.root / f"src/{name}.rt"
+        target.parent.mkdir()
+        original = (native_model.link.RATTLE / f"src/{name}.rt").read_text()
+        target.write_text(original)
+        native_model.contexts(self.root)
+        linked = target.read_text()
+        self.assertIn("ensures model { contexts.Top state.now result }", linked)
+        self.assertIn("ensures model { contexts.Closed state.now result }", linked)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("context_model known.args.state.now _"), 2)
+        self.assertIn("strings_closed_model known.args.state.now _ known.top.result known.top.ensures.model", proof)
+        self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
