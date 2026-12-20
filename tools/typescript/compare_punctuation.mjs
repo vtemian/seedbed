@@ -23,6 +23,9 @@ export function punctuationData() {
 if (import.meta.main) {
   const { ts } = await import('./oracle.mjs')
   const { kindInfo } = await import('./kinds.mjs')
+  const { punctuationKind } = await import('./scanner.mjs')
+  const { punctuationCases } = await import('./punctuation_cases.mjs')
+  const { compareProbeRows } = await import('./compare_scan.mjs')
   const { spellings, collisions } = punctuationData()
   const k = ts.SyntaxKind
   const expected = new Map()
@@ -34,6 +37,7 @@ if (import.meta.main) {
   }
   assert.deepEqual(new Map(spellings.map(p => [p.text, p.ordinary])), expected)
   const texts = new Map(spellings.map(p => [p.kind, p.text]))
+  for (const text of expected.keys()) assert.equal(texts.get(punctuationKind(ts.stringToToken(text))), text)
   const pairs = []
   for (const short of expected.keys()) {
     for (const long of expected.keys()) {
@@ -43,4 +47,7 @@ if (import.meta.main) {
   const actual = collisions.map(pair => pair.map(kind => texts.get(kind)))
   assert.deepEqual(actual.sort(), pairs.sort())
   console.log(`Lean and TypeScript agree on ${spellings.length} punctuators and ${pairs.length} prefix collisions`)
+  const cases = punctuationCases(spellings)
+  compareProbeRows('punct', cases.rows, { leanOnly: true })
+  console.log(`Compared ${cases.rows.length} punctuation reads across ${cases.pairs} TS and TSX pairs and edge cases`)
 }

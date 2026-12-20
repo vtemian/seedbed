@@ -108,7 +108,7 @@ ts-grammar: ts-inventory
 ts-lexical: tools
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.NameRole Spec.TypeScript.Lexical.WordKey Spec.TypeScript.Lexical.NumericLiteral \
 		Spec.TypeScript.Lexical.StringFlags Spec.TypeScript.Lexical.StringSpans Spec.TypeScript.Lexical.StringReplay \
-		Spec.TypeScript.Lexical.Punctuators
+		Spec.TypeScript.Lexical.Punctuator
 
 ts-punct: ts-lexical
 	node tools/typescript/compare_punctuation.mjs

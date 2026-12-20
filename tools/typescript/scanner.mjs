@@ -9,13 +9,45 @@ const tokens = {
   [k.Identifier]: 'identifier', [k.PrivateIdentifier]: 'privateIdentifier',
   [k.NumericLiteral]: 'numericLiteral', [k.BigIntLiteral]: 'bigIntLiteral',
   [k.StringLiteral]: 'stringLiteral', [k.RegularExpressionLiteral]: 'regex',
-  [k.OpenParenToken]: 'leftParen', [k.CloseParenToken]: 'rightParen',
   [k.OpenBraceToken]: 'leftBrace', [k.CloseBraceToken]: 'rightBrace',
+  [k.OpenParenToken]: 'leftParen', [k.CloseParenToken]: 'rightParen',
+  [k.OpenBracketToken]: 'leftBracket', [k.CloseBracketToken]: 'rightBracket',
+  [k.DotToken]: 'dot', [k.DotDotDotToken]: 'ellipsis', [k.SemicolonToken]: 'semicolon',
+  [k.CommaToken]: 'comma', [k.QuestionDotToken]: 'questionDot',
   [k.LessThanToken]: 'less', [k.LessThanSlashToken]: 'lessSlash', [k.GreaterThanToken]: 'greater',
-  [k.CommaToken]: 'comma', [k.ColonToken]: 'colon', [k.SemicolonToken]: 'semicolon',
-  [k.DotToken]: 'dot', [k.EqualsToken]: 'equal', [k.EqualsGreaterThanToken]: 'arrow',
-  [k.SlashToken]: 'slash', [k.GreaterThanGreaterThanToken]: 'rightShift', [k.EndOfFileToken]: 'eof',
+  [k.LessThanEqualsToken]: 'lessEqual', [k.GreaterThanEqualsToken]: 'greaterEqual',
+  [k.EqualsEqualsToken]: 'equalEqual', [k.ExclamationEqualsToken]: 'notEqual',
+  [k.EqualsEqualsEqualsToken]: 'strictEqual', [k.ExclamationEqualsEqualsToken]: 'strictNotEqual',
+  [k.EqualsGreaterThanToken]: 'arrow', [k.PlusToken]: 'plus', [k.MinusToken]: 'minus',
+  [k.AsteriskToken]: 'star', [k.AsteriskAsteriskToken]: 'power',
+  [k.SlashToken]: 'slash', [k.PercentToken]: 'percent',
+  [k.PlusPlusToken]: 'increment', [k.MinusMinusToken]: 'decrement',
+  [k.LessThanLessThanToken]: 'leftShift', [k.GreaterThanGreaterThanToken]: 'rightShift',
+  [k.GreaterThanGreaterThanGreaterThanToken]: 'unsignedRightShift',
+  [k.AmpersandToken]: 'ampersand', [k.BarToken]: 'bar', [k.CaretToken]: 'caret',
+  [k.ExclamationToken]: 'bang', [k.TildeToken]: 'tilde',
+  [k.AmpersandAmpersandToken]: 'logicalAnd', [k.BarBarToken]: 'logicalOr',
+  [k.QuestionToken]: 'question', [k.ColonToken]: 'colon', [k.AtToken]: 'at',
+  [k.QuestionQuestionToken]: 'nullish', [k.BacktickToken]: 'backtick', [k.HashToken]: 'hash',
+  [k.EqualsToken]: 'equal', [k.PlusEqualsToken]: 'plusAssign', [k.MinusEqualsToken]: 'minusAssign',
+  [k.AsteriskEqualsToken]: 'starAssign', [k.AsteriskAsteriskEqualsToken]: 'powerAssign',
+  [k.SlashEqualsToken]: 'slashAssign', [k.PercentEqualsToken]: 'percentAssign',
+  [k.LessThanLessThanEqualsToken]: 'leftShiftAssign',
+  [k.GreaterThanGreaterThanEqualsToken]: 'rightShiftAssign',
+  [k.GreaterThanGreaterThanGreaterThanEqualsToken]: 'unsignedRightShiftAssign',
+  [k.AmpersandEqualsToken]: 'ampersandAssign', [k.BarEqualsToken]: 'barAssign',
+  [k.BarBarEqualsToken]: 'logicalOrAssign', [k.AmpersandAmpersandEqualsToken]: 'logicalAndAssign',
+  [k.QuestionQuestionEqualsToken]: 'nullishAssign', [k.CaretEqualsToken]: 'caretAssign',
+  [k.EndOfFileToken]: 'eof',
 }
+
+export function punctuationKind(id) {
+  assert.ok(Number.isInteger(id) && id >= k.FirstPunctuation && id <= k.LastPunctuation,
+    `Expected punctuation kind, got ${id}`)
+  assert.ok(tokens[id], `Unsupported punctuation kind ${id}`)
+  return tokens[id]
+}
+
 for (let id = k.FirstKeyword; id <= k.LastKeyword; id++) {
   const word = ts.tokenToString(id)
   tokens[id] = 'kw' + word[0].toUpperCase() + word.slice(1)
@@ -86,7 +118,16 @@ export function scannerOracle(file, view) {
     if (goal === 'normal') kind = s.reScanGreaterToken()
     else if (goal === 'regex') kind = s.reScanSlashToken()
     else if (goal === 'jsxTag') kind = s.scanJsxIdentifier()
-    else assert.equal(goal, 'typeDelimiter', `Unknown lexical goal ${goal}`)
+    else {
+      assert.equal(goal, 'typeDelimiter', `Unknown lexical goal ${goal}`)
+      if (kind === k.LessThanLessThanToken) kind = s.reScanLessThanToken()
+      else if (kind === k.QuestionQuestionToken) kind = s.reScanQuestionToken()
+      else if (kind === k.AsteriskEqualsToken) {
+        assert.equal(s.reScanAsteriskEqualsToken(), k.EqualsToken)
+        assert.equal(s.getTokenText(), '*')
+        kind = k.AsteriskToken
+      }
+    }
     if (error) return error
     assert.ok(tokens[kind], `Unsupported scanner token ${kind}`)
     const start = s.getTokenStart()

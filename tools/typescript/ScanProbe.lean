@@ -2,6 +2,7 @@ import Spec.TypeScript.Lexical.IdentifierUnit
 import Spec.TypeScript.Lexical.KeywordToken
 import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Projection
+import Spec.TypeScript.Lexical.Punctuator
 import Spec.TypeScript.Lexical.Scan
 import Spec.TypeScript.Lexical.StringFlags
 import Spec.TypeScript.Lexical.StringReplay
@@ -161,17 +162,34 @@ def stringsQuery (fields : List String) : IO String := do
     return s!"{s.span.start}:{s.span.stop}:{s.quote.byte}:" ++
       s!"{flags.fixed.toNat}:{flags.braced.toNat}:{flags.hex.toNat}:{units}"
 
-def scanQuery (fields : List String) : IO String := do
+private def punctuatorField : Option PunctuatorHit → String
+  | some (kind, stop) => s!"{kind.name}:{stop}"
+  | none => "none"
+
+private def punctuationRow (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : String :=
+  let endField (p : Option Nat) := (p.map toString).getD "none"
+  String.intercalate "\t" [
+    punctuatorField (punctuator src pos mode),
+    punctuatorField (contextualPunctuator src pos goal mode),
+    endField (optionalChainPunctuator src pos),
+    punctuatorField (divisionPunctuator src pos),
+    endField (typeOpen src pos mode),
+    endField (typeClose src pos),
+    punctuatorField (typePrefix src pos)]
+
+def scanQuery (punctuation : Bool) (fields : List String) : IO String := do
   let dialect :: tag :: rest := fields | throw (IO.userError "Missing mode or lexical goal")
   let some mode := parseMode dialect | throw (IO.userError s!"Unknown mode {dialect}")
   let some goal := parseGoal tag | throw (IO.userError s!"Unknown lexical goal {tag}")
   let (pos, src) ← positionAndBytes rest
+  if punctuation then return punctuationRow src pos goal mode
   return (Initial.scan src pos goal mode).row
 
 def main (args : List String) : IO Unit := do
   let query ← match args with
     | ["line"] => pure lineQuery
-    | ["scan"] => pure scanQuery
+    | ["scan"] => pure (scanQuery false)
+    | ["punct"] => pure (scanQuery true)
     | ["utf8"] => pure utf8Query
     | ["unit"] => pure unitQuery
     | ["names"] => pure namesQuery
@@ -181,6 +199,6 @@ def main (args : List String) : IO Unit := do
     | ["numbers"] => pure numbersQuery
     | ["strings"] => pure stringsQuery
     | _ => throw (IO.userError
-        "Expected line, scan, utf8, unit, names, digits, prefixed, decimal, numbers or strings")
+        "Expected line, scan, punct, utf8, unit, names, digits, prefixed, decimal, numbers or strings")
   for line in ← (← IO.getStdin).lines do
     IO.println (← query (line.splitOn " "))

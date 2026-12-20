@@ -46,7 +46,7 @@ make ts-unicode  # compare identifier starts and continuations over all Unicode 
 make ts-words    # compare names and keywords across Lean, Rust and TypeScript
 make ts-numbers  # compare numeric literals and BigInt suffixes in Lean, Rust and TypeScript
 make ts-strings  # compare string spans, flags, UTF-16 values and errors in Lean, Rust and TypeScript
-make ts-punct    # compare punctuation spellings and prefix collisions in Lean and TypeScript
+make ts-punct    # compare punctuation spellings, adjacent pairs and contextual splits
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -189,6 +189,11 @@ punctuation spellings. Ordinary scanning treats a backtick as a template opener 
 `#` as a private name prefix. Only TSX joins `</`, and the ordinary scanner leaves
 the slash for a block comment in `</*`. A decimal digit immediately after `?.`
 leaves the dot for the number.
+
+`make ts-punct` generates all 58 × 58 ordinary pairs in TS and 59 × 59 in TSX from Lean.
+It follows both the normal and type delimiter boundaries to test the remaining bytes.
+The low-level punctuator rule sees a slash at the start of a comment. The full scanner
+consumes that comment as leading trivia before trying punctuation.
 
 In a type, the compiler can take one byte of `<<`, `*=` or `??` and leave the rest
 for a fresh scan. The `*=` rescan reports `EqualsToken` for the raw `*` in
