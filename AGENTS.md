@@ -205,6 +205,16 @@ TSX. Both modes accept `x<!--y;` and `x-->y;` as expressions. JSX child text kee
 spaces and comment spellings verbatim. These string, punctuation and JSX text cases
 are compiler probes in `tools/typescript/probe_trivia.mjs` until those productions land.
 
+The independent identifier data in `Spec.TypeScript.Lexical.UnicodeData` comes from
+[Unicode 15.1.0 DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt)
+under the [Unicode license](crates/seedbed_typescript/grammar/LICENSE-UNICODE).
+`ID_Start` and `ID_Continue` have 660 and 769 merged inclusive ranges. Keep these
+separate from Python's XID tables. Lean checks the bounds, ordering and scalar counts.
+To reproduce the import from the original file, run
+`python3.14 tools/typescript/import_unicode.py DerivedCoreProperties.txt | diff -u lean/Spec/TypeScript/Lexical/UnicodeData.lean -`.
+The importer checks the file's SHA-256 digest before emitting Lean. Normal builds use
+the committed Lean lists and need no copy of the upstream file.
+
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
 Lean defines `source_character.scalar` and the `utf8_sequence` alternatives `ascii`,
