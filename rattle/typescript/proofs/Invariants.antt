@@ -21,7 +21,7 @@ from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Identifier use Search
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
 from native.List use get_or
-from RattleGenerated.Prelude use true, ◌⊎◌
+from RattleGenerated.Prelude use true, false, ◌⊎◌
 from Rattle.seedbed_typescript.specs.Lexeme use Body, Trail, Leading
 from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix
 from Rattle.seedbed_typescript.crate.given use lexer-marker-given, lexer-conflict-given
@@ -222,9 +222,9 @@ parser-types-starts_argument = record {
 
 abbrev pub parser-types-signature_modifiers {𝓁} : parser-types-signature_modifiers-given {𝓁, _}
 parser-types-signature_modifiers = record {
-  loop-p = λ now. now.p.old.nodes ≡ now.args.p.old.nodes × now.p.old.source ≡ now.args.p.old.source ×
-      now.p.old.tsx ≡ now.args.p.old.tsx × now.p.old.depth ≡ now.args.p.old.depth ×
-      ModifiersTo now.args.p.old now.p.old now.seen;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old ×
+      (now.emit ≡ false → now.p.old.nodes ≡ now.args.p.old.nodes) ×
+      ModifiersTo now.emit now.args.p.old now.p.old now.seen;
   loop-p-measure = λ now. cond (eqb now.p.token.kind 1) 0 (18446744073709551616 - now.p.token.end);
 }
 

@@ -512,6 +512,16 @@ function generatedFixtures(test) {
         example('signature-after-' + i + '-' + j, prefix + 'm(): T; [' + word + '()](): T;' + suffix, Number(active))
       }
     }
+    for (const [i, prefix] of ['interface I { ', 'type I = { ', 'type I = { [K in T]: U; '].entries()) {
+      for (const [j, key] of ['p: T;', 'new(): I;', '[k: T]: U;', '[f()]?: T;', 'm?(): T;', 'get k(): T;'].entries()) {
+        for (const [k, mod] of [
+          'export\n@d ', 'default\n@d ', 'static export/*\n*/@d ', 'export @d ', 'readonly\n@d ',
+          'readonly ', 'readonly\n', 'static\n', 'static static\n', 'export\n', 'static readonly ',
+        ].entries()) {
+          example('type-modifiers-' + i + '-' + j + '-' + k, prefix + mod + key + ' }', Number(k < 5 || j === 5))
+        }
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

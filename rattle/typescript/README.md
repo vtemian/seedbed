@@ -95,6 +95,8 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
+The last full verified run below is at `f9b05d8c`.
+
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
 | Fixtures and generated cases | 4,585 | 3,858 | 8,443/8,443 | 8,443/8,443 |
@@ -282,6 +284,10 @@ The 176 signature cases vary method, call, construct, index and
 accessor syntax inside ordinary, async and generator functions. They
 exercise parameter defaults, body scope, malformed return annotations
 and a newline before an arrow. The binary at `97eae4c9` disagreed on 72.
+Another 198 cases put modifiers before property and index signatures,
+methods, accessors and the name `new`. They compare the effects of
+a second static, a line break and an intervening decorator.
+The binary at `f9b05d8c` disagreed on 54.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -414,6 +420,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Type parameter lists](proofs/Signatures.antt) | With no opening angle the parser leaves its state unchanged. Each parameter requires a head, an optional `extends` constraint, an optional default and a TypeParameter node over the whole parameter. A comma extends the proved prefix only with forward progress. Empty lists, trailing commas and final parameters require a closing angle. Methods and arrow signatures require this derivation on success and failure. Defaults require the ordinary type entry rule |
 | [Constraint expressions](specs/Signatures.antt) | When the argument predictor rejects a type start and the next token can begin an expression, the parser takes a unary operand followed by an optional exponent. The right operand of `**` requires precedence 11. The constraint uses a fresh node list, carrying the enclosing cursor, flags and any scanner error. After parsing the optional default, the parser appends the constraint nodes with adjusted subtree indices. A rejected copy requires a forward reference in that list. Proving that this cannot occur still requires stronger tree invariants |
 | [Signatures](specs/Signatures.antt) | With no colon, an annotation leaves the state unchanged. A colon requires an ordinary type or a return predicate or type, according to the caller. Method parsing starts type parameters in the incoming context. The parameter list and block use the function's async and generator flags. Return annotations use the outer flags with await enabled for exported functions. Success restores the incoming flags before finishing. The accessor predictor checks the token after `get` or `set` against the property-name starts and consumes the keyword only for an accessor. An opening brace requires the block grammar. A function expression needs a block. Other methods allow a semicolon, explicit or implicit. A missing body or terminator gives 1005 for function expressions, object members and accessors, or 1144 for ordinary class methods, constructors and function declarations. A scanner error later within the next token cannot hide the earlier missing body. Parts of individual parameters and the caller's choice of flags remain open |
+| [Signature modifiers](specs/Prediction.antt) | Each step skips a modifier during function type lookahead and emits its token during type member parsing. Both modes stop when no modifier follows or before a second static. Neither consumes decorators |
 | [Type member lookahead](specs/Prediction.antt) | A parenthesis, opening angle or accessor keyword can start a member directly. Otherwise a finite scan skips modifiers and permits a bracket or checks the token after a literal property name. If the modifiers themselves supply the name, the final scanned token is the follower. The rule tests the newline before that follower for semicolon insertion. Invalid starts require 1131 subject to lexical error priority. The selected body still needs a proof |
 | [Type signatures](specs/Methods.antt) | Call, construct, method and accessor signatures parse type parameters in the enclosing context. Parameter defaults and accessor blocks clear the async and generator flags. Return annotations restore the enclosing context. A stray arrow before a return annotation gives 1005 for calls, constructors and methods even after a newline. An accessor block requires a recursive block derivation through failure or success. All other endings require a member separator or semicolon insertion. Parameter and type children still have partial contracts |
 | [Types](specs/Types.antt) | Successful type expressions, operands, tuple items, references, mapped types and signature members produce roots in the specified categories with their input marks. Entry to `parse_type` clears the async and generator flags for the child and restores them on both outcomes. The nonconditional mode excludes conditional roots. The proofs also cover absent annotations and type parameters and invalid type members starting with a colon or question mark |
@@ -518,7 +525,8 @@ Emitting an ordinary block instead of a module block broke the proof
 for a completed module. Checking the line break before the name
 instead of the one after it broke the type member lookahead proof.
 Inheriting the enclosing generator flag for signature parameters
-and accessor blocks broke six proofs.
+and accessor blocks broke six proofs. Skipping a modifier in emission
+mode broke the signature modifier loop invariant.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs

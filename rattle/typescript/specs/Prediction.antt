@@ -143,14 +143,15 @@ Modifier a answer =
         (k ≡ 95 → Export s t answer) ×
         (¬ (k ≡ 87) → ¬ (k ≡ 95) → ((answer ≡ true) ↔ (Target t.kind × ((k ≡ 126) ⊎ (line ≡ false))))))
 
-pub data ModifiersTo (a : Parser) : Parser → Bool → Type 0 where
-    first : ModifiersTo a a false
+pub data ModifiersTo (emit : Bool) (a : Parser) : Parser → Bool → Type 0 where
+    first : ModifiersTo emit a a false
     more : {p q : Parser} {seen next : Bool} →
-        ModifiersTo a p seen → Modifier p true → ¬ (seen ≡ true × p.token.kind ≡ 126) →
-        Skip p q → ((next ≡ true) ↔ ((seen ≡ true) ⊎ (p.token.kind ≡ 126))) → ModifiersTo a q next
+        ModifiersTo emit a p seen → Modifier p true → ¬ (seen ≡ true × p.token.kind ≡ 126) →
+        (emit ≡ false → Skip p q) × (emit ≡ true → Emit p.token.kind p q) →
+        ((next ≡ true) ↔ ((seen ≡ true) ⊎ (p.token.kind ≡ 126))) → ModifiersTo emit a q next
 
-abbrev pub Modifiers : Parser → Parser → Type 0
-Modifiers a p = (seen : Bool) × ModifiersTo a p seen ×
+abbrev pub Modifiers : Bool → Parser → Parser → Type 0
+Modifiers emit a p = (seen : Bool) × ModifiersTo emit a p seen ×
     (Modifier p false ⊎ (seen ≡ true × p.token.kind ≡ 126))
 
 abbrev pub Tail : ℕ → ℕ → Type 0
@@ -171,7 +172,7 @@ abbrev pub Definite : Parser → Type 0
 Definite q = (q.token.kind ≡ 26) ⊎ (q.token.kind ≡ 22)
 
 abbrev pub Head : Parser → Parser → Type 0
-Head a p = (q : Parser) × Ready a q × ¬ (Definite q) × Modifiers q p
+Head a p = (q : Parser) × Ready a q × ¬ (Definite q) × Modifiers false q p
 
 abbrev pub AfterBinding : Parser → Step → Bool → Type 0
 AfterBinding x r answer = elim r [

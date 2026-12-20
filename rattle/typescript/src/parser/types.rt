@@ -269,12 +269,11 @@ fn starts_signature(k: usize) -> bool
 }
 
 #[total]
-fn signature_modifiers(p: &mut Parser)
-    ensures prediction { predict.Modifiers p.old p.new }
-    ensures cursor {
-        p.new.nodes ≡ p.old.nodes × p.new.source ≡ p.old.source ×
-          p.new.tsx ≡ p.old.tsx × p.new.depth ≡ p.old.depth
-    }
+fn signature_modifiers(p: &mut Parser, emit: bool)
+    ensures prediction { predict.Modifiers emit p.old p.new }
+    ensures cursor { emit ≡ false → p.new.nodes ≡ p.old.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
 {
     let mut seen = false;
     while modifier(p) {
@@ -282,7 +281,11 @@ fn signature_modifiers(p: &mut Parser)
             return;
         }
         seen = seen || p.at(STATIC_KW);
-        p.bump();
+        if emit {
+            p.leaf();
+        } else {
+            p.bump();
+        }
     }
 }
 
@@ -303,7 +306,7 @@ fn function_type(p: &mut Parser) -> bool
         p.restore(save);
         return true;
     }
-    signature_modifiers(p);
+    signature_modifiers(p, false);
     if matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET) {
         let binding = parse_binding(p).is_ok() && parameter_tail(p.kind(), p.nth(1));
         p.restore(save);
@@ -963,7 +966,7 @@ fn parse_member(p: &mut Parser) -> Step
         p.bump();
         kind = CONSTRUCT_SIGNATURE;
     } else if !starts_signature(p.kind()) {
-        parse_modifiers(p, false)?;
+        signature_modifiers(p, true);
         if is_index_signature(p) {
             return parse_index_signature(p, mark);
         }

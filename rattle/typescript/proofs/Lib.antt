@@ -316,13 +316,13 @@ parser-expression-type_args-returns-clause-derivation known =
 
 pub parser-types-signature_modifiers-loop-p-init {𝓁} :
     parser-types-signature_modifiers-loop-p-init-goal {𝓁}
-parser-types-signature_modifiers-loop-p-init known = (grind, grind, grind, grind, predict.first)
+parser-types-signature_modifiers-loop-p-init known = (grind, grind, grind, predict.first)
 
 pub parser-types-signature_modifiers-loop-p-preserved {𝓁} :
     parser-types-signature_modifiers-loop-p-preserved-goal {𝓁}
 parser-types-signature_modifiers-loop-p-preserved known =
-    (grind, grind, grind, grind,
-      predict.more known.loop-p.invariant.4 (grind) (grind) known.bump.ensures.transition (grind))
+    (grind, grind, grind,
+      predict.more known.loop-p.invariant.3 (grind) (grind) (grind) (grind))
 
 pub parser-types-function_type-returns-then-not-at-clause-derivation {𝓁} :
     parser-types-function_type-returns-then-not-at-clause-derivation-goal {𝓁}
