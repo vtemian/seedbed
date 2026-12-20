@@ -26,14 +26,27 @@ fn block_comment(bytes: &[u8], pos: usize, body: usize) -> Result<Option<Trivia>
     Ok(Some(piece(kind, pos, stop)))
 }
 
-fn comment(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
-    if let Some(body) = match_pair(bytes, pos, b'/', b'/') {
-        let stop = scan_run(bytes, body, Run::LineText);
-        return Ok(Some(piece(TriviaKind::LineComment, pos, stop)));
+fn scan_single_line_comment(bytes: &[u8], pos: usize) -> Option<Trivia> {
+    match match_pair(bytes, pos, b'/', b'/') {
+        Some(body) => {
+            let stop = scan_run(bytes, body, Run::LineText);
+            Some(piece(TriviaKind::LineComment, pos, stop))
+        }
+        None => None,
     }
+}
+
+fn scan_multi_line_comment(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
     match match_pair(bytes, pos, b'/', b'*') {
         Some(body) => block_comment(bytes, pos, body),
         None => Ok(None),
+    }
+}
+
+fn comment(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
+    match scan_single_line_comment(bytes, pos) {
+        Some(t) => Ok(Some(t)),
+        None => scan_multi_line_comment(bytes, pos),
     }
 }
 
@@ -59,7 +72,10 @@ pub fn scan_leading(bytes: &[u8], mut pos: usize) -> Result<(Vec<Trivia>, usize)
 
 #[cfg(test)]
 mod tests {
-    use super::{LexError, TriviaKind, scan_leading, scan_trivia};
+    use super::{
+        LexError, TriviaKind, scan_leading, scan_multi_line_comment, scan_single_line_comment,
+        scan_trivia,
+    };
 
     fn scanned(bytes: &[u8], start: usize, stop: usize) -> TriviaKind {
         let Ok(Some(trivia)) = scan_trivia(bytes, start) else {
@@ -93,6 +109,34 @@ mod tests {
         assert!(matches!(scanned(bytes, 13, 16), TriviaKind::Space));
         assert!(matches!(scan_trivia(bytes, 2), Ok(None)));
         assert!(matches!(scanned(b" \xe2\x80", 0, 1), TriviaKind::Space));
+    }
+
+    #[test]
+    fn comment_rules_distinguish_misses_from_missing_closers() {
+        let line = b"x//\0\xc2\x85\xe2\x80\xa8";
+        assert!(matches!(scan_multi_line_comment(line, 1), Ok(None)));
+        let Some(t) = scan_single_line_comment(line, 1) else {
+            panic!("expected a line comment");
+        };
+        assert!(matches!(t.kind, TriviaKind::LineComment));
+        assert_eq!((t.span.start, t.span.stop), (1, 6));
+
+        let block = b"x/*\0\xc2\x85\xe2\x80\xa8*/";
+        assert!(scan_single_line_comment(block, 1).is_none());
+        let Ok(Some(t)) = scan_multi_line_comment(block, 1) else {
+            panic!("expected a block comment");
+        };
+        assert!(matches!(
+            t.kind,
+            TriviaKind::BlockComment {
+                has_line_break: true
+            }
+        ));
+        assert_eq!((t.span.start, t.span.stop), (1, 11));
+        assert!(matches!(
+            scan_multi_line_comment(&block[..10], 1),
+            Err(LexError::UnterminatedComment { offset: 10 })
+        ));
     }
 
     #[test]

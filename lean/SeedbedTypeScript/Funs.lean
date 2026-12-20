@@ -1374,23 +1374,39 @@ def scanner.trivia.block_comment
         stop
     ok (core.result.Result.Ok (some t))
 
+/-- [seedbed_typescript::scanner::trivia::scan_multi_line_comment]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 39:0-44:1 -/
+def scanner.trivia.scan_multi_line_comment
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option token.Trivia) error.LexError)
+  := do
+  let o ← scanner.run.match_pair bytes pos 47#u8 42#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some body => scanner.trivia.block_comment bytes pos body
+
+/-- [seedbed_typescript::scanner::trivia::scan_single_line_comment]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 29:0-37:1 -/
+def scanner.trivia.scan_single_line_comment
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option token.Trivia) := do
+  let o ← scanner.run.match_pair bytes pos 47#u8 47#u8
+  match o with
+  | none => ok none
+  | some body =>
+    let stop ← scanner.run.scan_run bytes body scanner.run.Run.LineText
+    let t ← scanner.trivia.piece token.TriviaKind.LineComment pos stop
+    ok (some t)
+
 /-- [seedbed_typescript::scanner::trivia::comment]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 29:0-38:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 46:0-51:1 -/
 def scanner.trivia.comment
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (Option token.Trivia) error.LexError)
   := do
-  let o ← scanner.run.match_pair bytes pos 47#u8 47#u8
+  let o ← scanner.trivia.scan_single_line_comment bytes pos
   match o with
-  | none =>
-    let o1 ← scanner.run.match_pair bytes pos 47#u8 42#u8
-    match o1 with
-    | none => ok (core.result.Result.Ok none)
-    | some body => scanner.trivia.block_comment bytes pos body
-  | some body =>
-    let stop ← scanner.run.scan_run bytes body scanner.run.Run.LineText
-    let t ← scanner.trivia.piece token.TriviaKind.LineComment pos stop
-    ok (core.result.Result.Ok (some t))
+  | none => scanner.trivia.scan_multi_line_comment bytes pos
+  | some _ => ok (core.result.Result.Ok o)
 
 /-- [seedbed_typescript::scanner::space::is_white_space]:
     Source: 'crates/seedbed_typescript/src/scanner/space.rs', lines 3:0-8:1 -/
@@ -1452,7 +1468,7 @@ def scanner.space.space_run
   scanner.space.space_run_loop pos bytes
 
 /-- [seedbed_typescript::scanner::trivia::scan_trivia]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 40:0-49:1
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 53:0-62:1
     Visibility: public -/
 def scanner.trivia.scan_trivia
   (bytes : Slice Std.U8) (pos : Std.Usize) :
@@ -1472,7 +1488,7 @@ def scanner.trivia.scan_trivia
     ok (core.result.Result.Ok (some t))
 
 /-- [seedbed_typescript::scanner::trivia::scan_leading]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 53:4-58:1
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 66:4-71:1
     Visibility: public -/
 @[rust_loop]
 def scanner.trivia.scan_leading_loop
@@ -1497,7 +1513,7 @@ def scanner.trivia.scan_leading_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::scanner::trivia::scan_leading]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 51:0-58:1
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 64:0-71:1
     Visibility: public -/
 @[reducible]
 def scanner.trivia.scan_leading

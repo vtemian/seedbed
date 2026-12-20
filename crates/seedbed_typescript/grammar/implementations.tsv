@@ -22,6 +22,7 @@ line_terminator_sequence.crlf	seedbed_typescript.scanner.scan_line_terminator_se
 line_terminator_sequence.lf	seedbed_typescript.scanner.scan_line_terminator_sequence
 line_terminator_sequence.ls	seedbed_typescript.scanner.scan_line_terminator_sequence
 line_terminator_sequence.ps	seedbed_typescript.scanner.scan_line_terminator_sequence
+multi_line_comment.block	seedbed_typescript.scanner.trivia.scan_multi_line_comment
 multiplicative.divide	seedbed_typescript.parser.binary.parse_multiplicative
 multiplicative.operand	seedbed_typescript.parser.binary.parse_multiplicative
 parameter_list.parameters	seedbed_typescript.parser.types.parse_parameter_list
@@ -32,6 +33,7 @@ primary_expression.name	seedbed_typescript.parser.postfix.parse_primary_expressi
 primary_expression.regex	seedbed_typescript.parser.postfix.parse_primary_expression
 shift.operand	seedbed_typescript.parser.binary.parse_shift
 shift.right	seedbed_typescript.parser.binary.parse_shift
+single_line_comment.slashes	seedbed_typescript.scanner.trivia.scan_single_line_comment
 source_character.scalar	seedbed_typescript.scanner.utf8.scan_source_character
 statement.expression	seedbed_typescript.parser.statement.parse_statement
 statement.if	seedbed_typescript.parser.statement.parse_statement

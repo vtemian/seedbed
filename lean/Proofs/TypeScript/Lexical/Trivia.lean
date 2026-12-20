@@ -25,23 +25,40 @@ theorem block_comment_spec (src : Slice U8) (pos body : Usize) :
     simp [specLex, ht, specTriviaKind]
 
 @[step]
-theorem comment_spec (src : Slice U8) (pos : Usize) :
-    comment src pos ⦃ r =>
-      specLex (Option.map specTrivia) r = Spec.TypeScript.comment (specSource src) pos.val ⦄ := by
-  unfold comment Spec.TypeScript.comment singleLineComment multiLineComment
+theorem scan_single_line_comment_spec (src : Slice U8) (pos : Usize) :
+    scan_single_line_comment src pos ⦃ r =>
+      r.map specTrivia = singleLineComment (specSource src) pos.val ⦄ := by
+  unfold scan_single_line_comment singleLineComment
   step as ⟨line, hl⟩
   rw [← hl]
   cases line with
+  | none => simp
   | some body =>
     step as ⟨stop, hs⟩
     step as ⟨t, ht⟩
-    simp [specLex, ht, specTriviaKind, hs, runP]
-  | none =>
-    step as ⟨block, hb⟩
-    rw [← hb]
-    cases block with
-    | none => simp [specLex]
-    | some body => exact block_comment_spec src pos body
+    simp [ht, specTriviaKind, hs, runP]
+
+@[step]
+theorem scan_multi_line_comment_spec (src : Slice U8) (pos : Usize) :
+    scan_multi_line_comment src pos ⦃ r =>
+      specLex (Option.map specTrivia) r = multiLineComment (specSource src) pos.val ⦄ := by
+  unfold scan_multi_line_comment multiLineComment
+  step as ⟨block, hb⟩
+  rw [← hb]
+  cases block with
+  | none => simp [specLex]
+  | some body => exact block_comment_spec src pos body
+
+@[step]
+theorem comment_spec (src : Slice U8) (pos : Usize) :
+    comment src pos ⦃ r =>
+      specLex (Option.map specTrivia) r = Spec.TypeScript.comment (specSource src) pos.val ⦄ := by
+  unfold comment Spec.TypeScript.comment
+  step as ⟨line, hl⟩
+  rw [← hl]
+  cases line with
+  | some t => simp [specLex]
+  | none => exact scan_multi_line_comment_spec src pos
 
 @[step]
 theorem scan_trivia_spec (src : Slice U8) (pos : Usize) :
