@@ -21,7 +21,7 @@ from Rattle.seedbed_typescript.specs.Prediction use Steps, Parentheses, Modifier
 from Rattle.seedbed_typescript.crate.given use parser-declaration-class_start-given, parser-types-type_member_start-given
 from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-given, parser-types-signature_modifiers-given, parser-types-type_parameter_head-given
 from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
-from Rattle.seedbed_typescript.specs.Identifier use NamePrefix
+from Rattle.seedbed_typescript.specs.Identifier use NamePrefix, Pending
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Atoms use Pattern
 from Rattle.seedbed_typescript.specs.Jsx use Plain, Path as JsxPath, Padding, TextRun, Bytes, Parts
@@ -116,7 +116,8 @@ name-escaped = record {
 
 abbrev pub name-word {𝓁} : name-word-given {𝓁, _}
 name-word = record {
-  loop-i = λ now. length now.bytes ≤ 12;
+  loop-i = λ now. now.i ≤ now.end × length now.bytes ≤ 12 ×
+      Pending now.s.now now.start now.run now.i now.bytes;
   loop-i-measure = λ now. now.end - now.i;
 }
 

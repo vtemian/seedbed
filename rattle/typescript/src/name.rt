@@ -113,26 +113,37 @@ pub(crate) fn allowed(c: u32, first: bool) -> bool
 
 #[total]
 fn word(s: &[u8], start: usize, end: usize) -> usize
-    requires { end ≤ length s.now }
+    requires { start ≤ end × end ≤ length s.now }
+    ensures spelling { identifier.Word s.now start end result }
     ensures { 80 ≤ result × result ≤ 166 }
 {
     let mut i = start;
+    let mut run = start;
     let mut bytes = Vec::new();
-    while i < end && bytes.len() < 12 {
+    while i < end {
         if s[i] != b'\\' {
-            bytes.push(s[i]);
             i += 1;
             continue;
         }
         let (c, width, _) = escaped(s, i);
-        if width == 0 {
+        if width == 0 || i + width > end {
             return IDENTIFIER;
         }
         let Ok(b) = u8::try_from(c) else { return IDENTIFIER; };
+        let from = if run != start && byte_at(s, i + 2) == b'{' { i } else { run };
+        if bytes.len() + (i - from) >= 12 {
+            return IDENTIFIER;
+        }
+        bytes.extend_from_slice(&s[from..i]);
         bytes.push(b);
         i += width;
+        run = i;
     }
-    if i == end { keyword(&bytes) } else { IDENTIFIER }
+    if bytes.len() + (end - run) > 12 {
+        return IDENTIFIER;
+    }
+    bytes.extend_from_slice(&s[run..end]);
+    keyword(&bytes)
 }
 
 #[total]

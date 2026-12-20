@@ -1043,6 +1043,21 @@ function generatedFixtures(test, recovery = false) {
         example('name-boundary-' + i + '-' + j, 'obj.' + source + tail, 1)
       }
     }
+    for (const [i, head] of ['\\u0069', '\\u{69}', 'i\\u006e', '\\u0061'].entries()) {
+      for (const [j, middle] of ['', 'x', 'wa', 'abcdefghijklmnop', 'é', '𐐀'].entries()) {
+        for (const [k, end] of ['\\u0066', '\\u{66}', '\\u{69}t', '\\u{74}erface', '\\u{61}'].entries()) {
+          example('keyword-escape-' + i + '-' + j + '-' + k, 'obj.' + head + middle + end + ';', 0)
+        }
+      }
+    }
+    for (const [i, source] of [
+      'constr\\u{75}ctor', 'constructo\\u0072', 'cons\\u0074ru\\u0063tor', 'a\\u{100}', 'bo\\u{10000}',
+      '\\u{61}bcdefghijkl', '\\u{61}bcdefghijklm', 'abcdefghijkl\\u{61}', 'abcdefghijk\\u{61}',
+      '\\u0069abcdefghijkl\\u0066', '\\u0069abcdefghijk\\u0066', '\\u0069abcdefghij\\u0066',
+      '\\u0061wa\\u0069t', '\\u0061wa\\u{69}t', 'a\\u0077x\\u{61}it', 'co\\u006e\\u0073x\\u{74}ructor'
+    ].entries()) {
+      example('keyword-length-' + i, 'obj.' + source + ';', 0)
+    }
     const escapeEndings = ['', ' ', 'g', '}', 'g}', 'x', '\\u0061', '\n', ' + 1;', ';', '/*c*/;', '\\u{61']
     for (const [i, head] of ['let ', 'let v', 'a.', 'a.#', 'let x = '].entries()) {
       for (const [j, tail] of escapeEndings.entries()) {

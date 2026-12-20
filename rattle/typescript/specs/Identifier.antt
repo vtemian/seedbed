@@ -1,12 +1,12 @@
 from Rattle.core.specs.Sequences.Slice use between
 from Rattle.seedbed_typescript.specs.Keywords use Classify
-from RattleGenerated.Prelude use Bool, true, false, ◌||◌, cond, eqb, ◌↔◌, List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌
+from RattleGenerated.Prelude use Bool, true, false, ◌||◌, [], ◌∷◌, ◌++◌, cond, eqb, ◌↔◌, List, length, ℕ, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌+◌
 from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
 from Rattle.seedbed_typescript.specs.Ascii use start_char, part, End
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Quoted use HexRun, Hex, Valid
 from native.List use get_elem?, get_or
-from Prim.Native.Nat use ◌*◌
+from Prim.Native.Nat use ◌*◌, ◌-◌
 from std.Option use some
 
 abbrev pub Sorted : List (ℕ × ℕ) → Type 0
@@ -127,6 +127,35 @@ abbrev pub NameRun : List ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Type 
 NameRun s origin stop code pos flag =
     origin ≤ stop × stop ≤ length s × NamePrefix s origin stop code pos flag × NameStop s origin stop
 
+abbrev pub LiteralRun : List ℕ → ℕ → ℕ → Type 0
+LiteralRun s run i =
+    run ≤ i × ((j : ℕ) → run ≤ j → j < i → ¬ (get_or s j 0 ≡ 92))
+
+abbrev pub retained : List ℕ → ℕ → ℕ → ℕ → ℕ
+retained s start run i =
+    cond (eqb start run) run (cond (eqb (get_or s (i + 2) 0) 123) i run)
+
+pub data WordPrefix (s : List ℕ) (start : ℕ) : ℕ → List ℕ → Type 0 where
+    initial : WordPrefix s start start []
+    commit : {run i c w issue : ℕ} {bytes : List ℕ} →
+        WordPrefix s start run bytes → LiteralRun s run i →
+        get_or s i 0 ≡ 92 → Escape s i c w issue → 0 < w →
+        WordPrefix s start (i + w) ((bytes ++ between s (retained s start run i) i) ++ (c ∷ []))
+
+abbrev pub Pending : List ℕ → ℕ → ℕ → ℕ → List ℕ → Type 0
+Pending s start run i bytes =
+    WordPrefix s start run bytes × LiteralRun s run i
+
+pub data Word (s : List ℕ) (start stop : ℕ) : ℕ → Type 0 where
+    blocked : {run i c w issue : ℕ} {bytes : List ℕ} →
+        Pending s start run i bytes → i < stop → get_or s i 0 ≡ 92 → Escape s i c w issue →
+        (w ≡ 0) ⊎ (stop < i + w) ⊎ (255 < c) ⊎ (12 ≤ length bytes + (i - retained s start run i)) →
+        Word s start stop 80
+    long : {run : ℕ} {bytes : List ℕ} → Pending s start run stop bytes →
+        12 < length bytes + (stop - run) → Word s start stop 80
+    cooked : {run k : ℕ} {bytes : List ℕ} → Pending s start run stop bytes →
+        Classify (bytes ++ between s run stop) k → Word s start stop k
+
 abbrev pub Name : List ℕ → ℕ → Token → Type 0
 Name s start t =
     let private = eqb (get_or s start 0) 35 in
@@ -138,4 +167,5 @@ Name s start t =
         (private ≡ true → t.kind ≡ 81) ×
         (private ≡ false → (¬ (t.code ≡ 0) → t.kind ≡ 80) ×
             (80 ≤ t.kind × t.kind ≤ 166) ×
-            (t.code ≡ 0 → flag ≡ false → Classify (between s start t.end) t.kind))))
+            (t.code ≡ 0 → flag ≡ false → Classify (between s start t.end) t.kind) ×
+            (t.code ≡ 0 → flag ≡ true → Word s start t.end t.kind))))
