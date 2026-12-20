@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { parse, ts } from './oracle.mjs'
+import { scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
 const k = ts.SyntaxKind
@@ -27,6 +28,10 @@ function scanner(name, text) {
 }
 
 for (const name of ['identifier.ts', 'identifier.tsx']) {
+  function oracle(text) {
+    const source = parse(name, '/*🍐*/' + text)
+    return scannerOracle(source, sourceView(source))(8, 'normal')
+  }
   for (const [raw, value = raw, flags = 0, kind = k.Identifier] of [
     ['$_0'], ['_℘·'], ['\u037a\u309b'], ['a\u0301\u200c\u200d'], ['𐐀x𐐀'],
     ['\\u00610', 'a0', fixed], ['\\u{00000010400}x', '𐐀x', braced],
@@ -51,18 +56,25 @@ for (const name of ['identifier.ts', 'identifier.tsx']) {
     assert.equal(token.kind, k.Unknown)
     assert.deepEqual(token.errors, [[1127, 8, 8]])
   }
-  for (const [text, code, pos] of [['\\u{61', 1126, 13], ['\\u{61x', 1199, 13], ['a\\u{30', 1126, 14]]) {
+  for (const [text, code, pos] of [
+    ['\\u{61', 1126, 13], ['\\u{61x', 1199, 13], ['a\\u{30', 1126, 14], ['𐐀\\u{30x', 1199, 17],
+  ]) {
     const token = scanner(name, text)()
     assert.equal(token.flags, ts.TokenFlags.ContainsInvalidEscape)
     assert.deepEqual(token.errors, [[code, pos, pos]])
+    const error = code === 1126 ? 'unexpectedEndOfText' : 'unterminatedUnicodeEscape'
+    assert.equal(oracle(text), ['error', error, pos].join('\t'))
   }
+  assert.equal(oracle('\\u{30'), 'error\tunexpectedByte\t8')
+  assert.equal(oracle('\\u{61x\\u{30'), 'error\tunterminatedUnicodeEscape\t13')
   const next = scanner(name, '𐐀\\u0020x')
   assert.deepEqual(next(), { kind: k.Identifier, span: [8, 12], raw: '𐐀', value: '𐐀', flags: 0, errors: [] })
   assert.deepEqual(next().errors, [[1127, 12, 12]])
-  const file = parse(name, 'obj.\\u0069f; const \\u0061s = 0;')
+  const file = parse(name, 'obj.\\u0069f; const \\u0061s = 0; obj.default;')
   assert.deepEqual(file.parseDiagnostics, [])
   assert.equal(file.statements[0].expression.name.text, 'if')
   assert.equal(file.statements[1].declarationList.declarations[0].name.text, 'as')
+  assert.equal(file.statements[2].expression.name.text, 'default')
   assert.equal(parse(name, 'const \\u0069f = 1;').parseDiagnostics[0].code, 1389)
   assert.equal(parse(name, 'c\\u006fnst x = 1;').parseDiagnostics[0].code, 1260)
 }

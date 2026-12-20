@@ -19,9 +19,9 @@ const trivia = {
   [k.ShebangTrivia]: 'hashbang',
 }
 const errors = {
-  1010: 'unterminatedComment', 1121: 'leadingZero', 1127: 'unexpectedByte',
-  1161: 'unterminatedRegex', 1185: 'conflictMarker', 1489: 'leadingZero',
-  18026: 'misplacedHashbang',
+  1010: 'unterminatedComment', 1121: 'leadingZero', 1126: 'unexpectedEndOfText',
+  1127: 'unexpectedByte', 1161: 'unterminatedRegex', 1185: 'conflictMarker',
+  1199: 'unterminatedUnicodeEscape', 1489: 'leadingZero', 18026: 'misplacedHashbang',
 }
 
 function scanner(file, skipTrivia) {
