@@ -95,15 +95,15 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `52a60f3a`.
+The last full verified run below is at `43ee77fc`.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 8,573 | 7,095 | 15,668/15,668 | 15,668/15,668 |
+| Fixtures and generated cases | 9,216 | 7,866 | 17,082/17,082 | 17,082/17,082 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 9,000 | 7,704 | 16,704/16,704 | 16,704/16,704 |
+| Total | 9,643 | 8,475 | 18,118/18,118 | 18,118/18,118 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -404,8 +404,24 @@ unfinished tags. For 216 unfinished child expressions the binary at
 `f78e7b45` disagreed with the compiler on every first diagnostic.
 The binary at `52a60f3a` matched all 216.
 
-The next 380 closing-tag cases at `60321ba1` passed a local smoke
-comparison outside the table above.
+The suite also covers 380 closing-tag comparisons and 96 valid generic
+JSX forms. Malformed generic tags have a separate recovery suite below.
+
+The 72 module specifier tests cover repeated `as` and the role of
+`type` before names, aliases and private identifiers. The 144 binding
+tests distinguish import targets from exports and from property names
+in four function contexts. Another 85 lists check separators, trailing
+commas, aliases and malformed entries. For module sources, 166 tests
+distinguish a single string from expressions such as `x,y`. They cover
+external aliases and both forms of re-export. The 104 attribute tests
+include line breaks before `with` and `assert`. Another 72 tests exercise
+strict qualified names and `require` references. The 73 phase cases
+include `import defer from "m"` and `import defer x from "m"`. The
+126 namespace imports and 96 whole import declarations check the local
+name, phase choice, source, attributes and terminator together.
+
+The next 84 namespace exports and 117 export expressions and lists at
+`493e3696` passed a local smoke comparison outside the table above.
 
 The 210 regular expression cases include escaped slashes, unclosed
 character classes, Unicode flags, all four line terminators and EOF.
@@ -439,7 +455,7 @@ The IO drivers are outside this termination claim.
 
 [Invariants.antt](proofs/Invariants.antt) and the generated
 [recursive measures](proofs/Invariants/Termination.antt) give loop invariants
-and measures. Regenerate the latter with `node termination.mjs`. For the 95
+and measures. Regenerate the latter with `node termination.mjs`. For the 96
 mutually recursive productions the measure is `14 * (256 - depth) + rank` in
 natural numbers, with subtraction truncated at zero. A successful entry
 consumes one unit of the depth budget. Other calls in the cycle must decrease
@@ -504,7 +520,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Expression statements](proofs/Control.antt) | The sequence permits `in`. After restoring the enclosing flag, the parser recognizes a label exactly when the last node is an identifier and the next token is a colon. It requires a recursive body after that colon. An otherwise unterminated identifier starting with the token `declare` closes the statement without consuming the next token. Other expressions require a terminator. Missing terminators after identifiers have distinct errors for `let` and `is`. The file and nested statement proofs require this rule on the expression branch. Individual operands still have partial contracts |
 | [Declaration modifiers](specs/Prediction.antt) | Lookahead uses a separate parser with an empty arena. Every skipped prefix has an advancing scan step. Static and export can cross lines. The other modifiers require a same-line follower. Declare followed by type commits immediately. The final decision accounts for the declaration keyword, an import or export form, a resource binding or failure. Six restricted modifier starts followed by a same-line name require a declaration in a list. A required body instead permits an expression there, subject to the depth guard |
 | [Contextual declarations](specs/Prediction.antt) | Unmodified type aliases and interfaces require a same-line contextual name, and modules and namespaces also allow strings. Global tests for a brace, an ordinary identifier or export even across a newline. If no declaration starts, the parser tries an expression and label before diagnosing a missing or invalid name at the following token. Parsing the selected declaration and spelling suggestions remain incomplete |
-| [Module keyword lookahead](specs/Statements.antt) | Lookahead past `import` and `export` uses a trace of significant tokens. If the follower cannot begin a declaration or an import expression, the keyword triggers 1128 in a statement list, 1109 in a required body and 1129 within a switch clause. Export lookahead uses declaration prediction. The import and export productions remain open |
+| [Module keyword lookahead](specs/Statements.antt) | Lookahead past `import` and `export` uses a trace of significant tokens. If the follower cannot begin a declaration or an import expression, the keyword triggers 1128 in a statement list, 1109 in a required body and 1129 within a switch clause. Export lookahead uses declaration prediction. The statement selection proof still needs the import and export derivations below |
 | [Required statement bodies](specs/Statements.antt) | When a control or loop body is required, 31 invalid starts give 1005 for `catch`, `finally` or an arrow and 1109 for the other 28, subject to lexical error priority. Invalid module starts also give 1109. Other starts require the recursive statement relation. A label uses the same helper after its colon |
 | [For statements](specs/Loops.antt) | Initializers disallow `in` and require the declaration prediction followed by a variable list, expression sequence or empty clause. After the initializer, `in` is enabled. Classic loops need two semicolons. The `in` form requires a sequence and the `of` form requires an assignment operand. An await token forces `of`. Before the closing parenthesis the parser restores the outer flag. Invalid body starts have their own diagnostics. Other bodies require a recursive statement derivation. Expression operands still have partial contracts |
 | [Switch statements](proofs/Switch.antt) | After the discriminant and opening brace, two loop invariants require an advancing prefix of clauses and an advancing prefix of recursive statements in each clause. A case expression allows `in` and ends at a colon. A default header requires the colon immediately. Both loops can fail on a rejected child or stalled iteration. The clause grammar distinguishes selected invalid statement starts from a missing clause header. Other clause starts still depend on the partial statement grammar |
@@ -528,9 +544,10 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Regular expressions](specs/Atoms.antt) | Given a slash or slash-equals token, rescanning tracks backslash escapes and bracket classes. An unescaped slash outside a class ends the pattern and a maximal identifier suffix determines the flag span. The parser emits node 14 or rejects an unterminated pattern at a line break or EOF |
 | [JSX names](specs/Jsx.antt) | Identifier expansion checks for escapes in the initial token and after hyphens. A standalone tag head can be `this`. A namespace requires two names around a colon and appends node 296. Each dotted tag component checks the name after the dot and appends node 212 at the original mark. Attribute names exclude dotted paths |
 | [JSX containers](specs/Jsx.antt) | After trivia a quoted attribute uses the ordinary token. An adjacent quote requires a raw scan to the first matching delimiter or 1002 at EOF. Expression containers allow an empty body or a sequence, with an optional spread token only in children. A spread attribute requires the ellipsis and a sequence. The proof retains the child run even on error. For a missing value at an ordinary token, a syntax error preceding a lexical error takes priority. An equal offset preserves the lexical error |
-| [JSX lists](specs/Links.antt) | Every attribute is a spread, a bare name or a name with an initializer. The loop retains expression runs and requires progress before the next item. Child lists require forward movement of the source cursor. They finish at a raw `</` or record an error, including unfinished expressions at EOF. Direct nested elements still have only frame and root constraints |
+| [JSX lists](specs/Links.antt) | Every attribute is a spread, a bare name or a name with an initializer. The loop retains expression runs and requires progress before the next item. Child lists require forward movement of the source cursor. They finish at a raw `</` or record an error, including unfinished expressions at EOF. Every direct nested element in a child or an attribute position requires a recursive element run |
 | [JSX text](specs/Jsx.antt) | Each text node ends before the first `<` or `{` and skips leading whitespace within that range. The scan records the first stray `}` or `>` and handles a following conflict marker. EOF takes priority over a text issue |
-| [Closing tags](specs/Jsx.antt) | The closing rule consumes two bytes before skipping trivia. Fragments require a closing angle. Named tags compare the opening and closing component counts, kinds and identifier bytes. Selecting the opening range and recovering a missing child end tag remain open |
+| [Closing tags](specs/Jsx.antt) | The closing rule consumes two bytes before skipping trivia. Fragments require a closing angle. Named tags compare the opening and closing component counts, kinds and identifier bytes. The opening range comes from the arena lengths before and after the opening tag name. Recovering a missing child end tag remains open |
+| [JSX elements](specs/Jsx.antt) | Primary expressions require a recursive element run for JSX. The run selects a fragment or named tag, with optional type arguments only on named tags. It appends a self-closing node after `/>`, or an opening node, children, a matching close and the enclosing element or fragment. The depth check, missing delimiters, type argument errors and malformed names have failure cases |
 | [Expression roots](specs/Roots.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
@@ -555,6 +572,10 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Tuple values](specs/Types.antt) | A leading ellipsis wraps the whole child in a rest node. An ordinary value changes only the last node’s kind to 191 when the child root is a nullable type and the first token was neither `?` nor `??`. Every other ordinary result keeps the child state. Both branches require a type entry proof, including on failure |
 | [Required type names](specs/Modules.antt) | When a base type is required, remaining identifier names including reserved words and private names must have a reference derivation. Primitive keywords other than `void` do so only before a dot. The `asserts` alternative depends on a same-line name. Bare `function` without parentheses builds a single identifier reference. Missing types at EOF report 1110 at the preceding end. These rules apply after type selection, which has separate lookahead |
 | [References and queries](specs/Modules.antt) | The rule consumes optional `typeof`, then an import with a type argument in parentheses and optional options, or an ordinary name. Only imports allow omission of the qualifier. A type argument list must start on the same line. A query without import requires a single less-than token. The result uses 184, 187 or 206 and the original mark. Import options require linked attribute proofs. Type arguments still depend on the partial type entry contract |
+| [Named imports and exports](specs/Modules.antt) | Type-only selection looks through up to two `as` tokens. Module names admit strings and private identifiers. The final import name excludes strings and reserved words and respects the enclosing generator and async flags. Each list item requires a derivation. A comma continues the list only with progress. A missing final alias at EOF reports the previous end |
+| [Module sources](specs/Links.antt) | A leading string consumes one token. All other sources need a linked sequence including comma operands. Only a same-line `with` or `assert` introduces a list of attributes, with runs for its values. An external alias requires both parentheses around a module specifier. An internal alias requires a qualified entity with strict name checks |
+| [Import declarations](specs/Modules.antt) | The phase lookahead separates modifiers from names. Only a non-deferred contextual name followed by neither comma nor `from` starts an alias. An ordinary clause consumes a default name, named bindings or a namespace and requires `from`. A side-effect import omits the clause. All ordinary imports require the source, attributes if introduced, and a terminator. The mark passed by the caller determines the final range |
+| [Export declarations](specs/Modules.antt) | Assignments and re-exports enable `await`, including in attribute values. A wildcard requires a source. The name after `* as` can be a string or reserved word. After `as namespace` it must be a strict identifier. Success restores the ambient async flag and closes the declaration after its terminator. Modifier dispatch remains open |
 | [Qualified names](specs/Modules.antt) | The first token is a contextual identifier for import aliases or an identifier name for types. A missing first name at EOF reports the previous token end. Every dotted suffix appends kind 167 with the first name’s mark. After a dot, a newline followed by two names reports the dot end. A private suffix reports its own end. A dot before a single `<` ends the name without adding a suffix node. Callers still select the name mode and any following type arguments |
 | [Import type options](proofs/Modules.antt) | When the caller requests options, they require a brace, `assert` or `with`, a colon and an attribute list marked at its own opening brace. Only an optional comma may precede the outer closing brace. Derivations preserve failures and expression runs inside the list |
 | [Import attribute lists](specs/Modules.antt) | Every item starts with a string or identifier name, requires a colon and an assignment expression, then appends node 302. A comma permits another item. The closing brace appends node 301 with the caller’s mark. Failure covers either delimiter, an invalid name, a missing colon, a child error or stalled progress. Both success and failure require recursive expression runs. The caller still chooses the starting mark and keyword |
@@ -774,6 +795,16 @@ the JSX text proofs. Resetting to the start of unterminated regex or
 JSX text failed the respective end-position obligations. Comparing
 each identifier with itself broke the tag comparison invariant.
 Consuming only the first byte of `</` broke the closing-name proof.
+Using a fragment diagnostic for an erroneous generic element or an
+opening node for its closing tag failed the respective JSX proofs.
+Reversing the second `as` test, checking export names as import bindings
+or replacing the comma with a semicolon broke specifier proofs.
+Substituting an assignment for the source sequence broke both the grammar
+and recursive run obligations. Inverting the line test broke the attribute
+proof. Permitting reserved words after an alias equals sign or namespace
+import, allowing a comma in the `type from` lookahead, and reversing
+the deferred alias guard also failed. Appending a namespace import for
+an export and disabling the export await context failed their proofs.
 
 **Open obligations.** Span coverage does not specify every token kind,
 literal value or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with
@@ -786,20 +817,28 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `52a60f3a` matched 10 of 18, outside the table above.
+The verified build at `43ee77fc` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `52a60f3a` matched 23 of 30, including all
+The verified build at `43ee77fc` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
 For the TSX input `const x = <A>\n=======\nx</A>` with actual newlines,
 the compiler accepts the file and reports a JSX text start of 27 and
 end of 23. The structural check excludes inverted spans.
+
+For generic tags run
+`node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
+The verified build at `43ee77fc` matched 212 of 224 first diagnostics.
+For example, in `const x = <A<T></A>;` the compiler recovers after the missing
+`>` of the opening tag and reports 17008 at byte 11. The parser stops at
+1003 at byte 15. All 272 raw scanner comparisons across the three recovery
+suites matched. These suites are outside the main totals.
 
 The parser lacks a complete grammar relation, proofs
 of the full semantics of recursive productions, equivalence
@@ -876,12 +915,12 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 13.115 | 24.737 | 0.688 | 25.134 | 59.430 | 475.821 |
-| 2 | 12.972 | 26.305 | 0.690 | 26.499 | 56.921 | 401.812 |
+| 1 | 12.330 | 25.198 | 0.752 | 25.701 | 54.799 | 399.428 |
+| 2 | 10.957 | 20.213 | 0.651 | 21.126 | 50.023 | 407.278 |
 
 The shared host showed substantial variation. In the second run the
-individual TypeScript parse rounds ranged from 275 to 478 ms. The first
-run briefly overlapped a separate proof check.
+individual TypeScript parse rounds ranged from 328 to 462 ms, and the
+Rattle checked parses from 18.89 to 26.10 ms.
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
