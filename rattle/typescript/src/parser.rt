@@ -610,9 +610,10 @@ mod tests {
     fn recursive_decorators_consume_depth() {
         let mut nested = Vec::new();
         let mut adjacent = Vec::new();
-        while nested.len() < 600 {
-            nested.push(b'@');
-            nested.push(b'{');
+        let mut invalid = Vec::new();
+        while nested.len() < 3000 {
+            nested.extend_from_slice(b"@function(");
+            invalid.extend_from_slice(b"@{");
             adjacent.push(b'@');
             adjacent.push(b'd');
             adjacent.push(b' ');
@@ -620,6 +621,7 @@ mod tests {
         nested.push(b'x');
         adjacent.extend_from_slice(b"class C {}");
         assert!(matches!(parse(&nested, false), Err(e) if e.code == 2321));
+        assert!(matches!(parse(&invalid, false), Err(e) if e.code == 1136 && e.offset == 2));
         assert!(parse(&adjacent, false).is_ok());
     }
 

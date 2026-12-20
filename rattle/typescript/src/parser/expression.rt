@@ -558,12 +558,43 @@ pub(super) fn grouped(p: &mut Parser, close: usize) -> Step
 }
 
 #[total]
+fn item_start(p: &Parser, close: usize) -> bool
+    ensures prediction { atoms.ItemStart close p.now result }
+{
+    let k = p.kind();
+    if close == CLOSE_BRACE {
+        return is_name(k)
+            || matches!(
+                k,
+                NUMERIC_LITERAL..=STRING_LITERAL | PRIVATE_IDENTIFIER | OPEN_BRACKET | ASTERISK
+                    | DOT_DOT_DOT | DOT
+            );
+    }
+    if k == IMPORT_KW {
+        return matches!(p.nth(1), OPEN_PAREN | LESS_THAN | DOT);
+    }
+    if close == CLOSE_BRACKET && matches!(k, DOT | COMMA) {
+        return true;
+    }
+    matches!(
+        k,
+        DOT_DOT_DOT | IDENTIFIER | PRIVATE_IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW
+            | NUMERIC_LITERAL..=STRING_LITERAL | NO_SUBSTITUTION_TEMPLATE_LITERAL | TEMPLATE_HEAD
+            | OPEN_BRACE | OPEN_PAREN | OPEN_BRACKET | CLASS_KW | FUNCTION_KW | NEW_KW | SUPER_KW
+            | TRUE_KW | FALSE_KW | THIS_KW | NULL_KW | SLASH_EQUALS | LESS_THAN | AT
+            | PLUS_PLUS | MINUS_MINUS | EXCLAMATION | TILDE | DELETE_KW | TYPE_OF_KW | VOID_KW
+    ) || (precedence(k) > 0 && !(p.no_in && k == IN_KW))
+}
+
+#[total]
 fn items(p: &mut Parser, close: usize) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let outer = p.no_in;
-    p.no_in = false;
+    if close == CLOSE_PAREN {
+        p.no_in = false;
+    }
     p.bump();
     while !p.at(close) && !p.at(END_OF_FILE) {
         let before = p.token.start;
@@ -571,15 +602,19 @@ fn items(p: &mut Parser, close: usize) -> Step
         if close == CLOSE_PAREN && p.at(SEMICOLON) {
             break;
         }
-        if close == CLOSE_PAREN && matches!(p.kind(), DOT | QUESTION_DOT) {
-            return Err(p.fail(1135));
+        if !item_start(p, close) {
+            let code = if close == CLOSE_PAREN {
+                1135
+            } else if close == CLOSE_BRACE {
+                1136
+            } else {
+                1137
+            };
+            return Err(p.fail(code));
         }
         if close == CLOSE_BRACE {
             parse_property(p, m)?;
         } else if p.at(COMMA) {
-            if close != CLOSE_BRACKET {
-                return Err(p.fail(1135));
-            }
             p.finish(
                 Mark {
                     start: p.end,
@@ -612,12 +647,14 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
         p.finish(m, SPREAD_ASSIGNMENT);
         return Ok(());
     }
+    let outer = p.no_in;
+    p.no_in = false;
     let asynchronous = p.at(ASYNC_KW);
     parse_modifiers(p)?;
     let modified = p.nodes.len() != m.first;
     let generator = p.take(ASTERISK);
     let method = method_kind(p, METHOD_DECLARATION);
-    let shorthand = is_name(p.kind());
+    let shorthand = context_name(p, p.kind());
     parse_property_name(p)?;
     p.take(QUESTION);
     p.take(EXCLAMATION);
@@ -633,6 +670,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
         parse_expr(p)?;
         p.finish(m, PROPERTY_ASSIGNMENT);
     }
+    p.no_in = outer;
     Ok(())
 }
 

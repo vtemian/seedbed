@@ -148,6 +148,29 @@ function generatedFixtures(test) {
         example('arguments-call-' + status + '-' + i, 'const f = b<' + type + '>();', status)
       })
     }
+    example('decorator-object-invalid', '@{@x a:1} class C {}', 1)
+    example('decorator-parameter-nested', '@function(@function(@d a){} x){} class C {}', 0)
+    const delimiters = [['[', ']'], ['f(', ')'], ['new F(', ')'], ['{', '}']]
+    const invalidItems = [
+      '?.x', '?', ':', '=>', '=', '+=', '/=', '%=', '&&=', ';', 'return', 'const', 'class', 'if',
+      'throw', 'break', 'var', 'function', 'extends', 'try', 'catch', 'export', 'finally', 'default'
+    ]
+    delimiters.forEach(([start, end], i) => {
+      for (const prefix of ['', 'a,']) {
+        const key = 'item-' + i + '-' + prefix.length + '-'
+        invalidItems.forEach((value, j) => {
+          example(key + j, 'x = ' + start + prefix + value + end + ';', 1)
+        })
+        const values = i === 3 ? ['...a in b', 'a: a in b', 'a = a in b', '...(a in b)', '[a in b]: 1'] :
+          ['...a in b', 'a in b', 'a = a in b', '...(a in b)', '(a in b)']
+        values.forEach((value, j) => {
+          const expr = start + prefix + value + end
+          const blocked = (i === 0 && j < 3) || (i === 3 && j === 0)
+          example('in-' + key + j, 'for (const x = ' + expr + ';;) {}', Number(blocked))
+          example('free-' + key + j, 'x = ' + expr + ';', 0)
+        })
+      }
+    })
     const instantiationTails = [
       ['.x', 1], ['.#p', 1], ['.', 1], ['?.x', 1], ['?.#p', 1], ['?.class', 1],
       ['?.\nname', 1], ['?.\n#private', 1], ['?.', 1], ['?.+3', 1], ['()?.x', 0],
