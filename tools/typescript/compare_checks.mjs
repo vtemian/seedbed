@@ -20,7 +20,7 @@ function firstDuplicate(file) {
 }
 
 function compareCheck(fixture, { checked, ...raw }) {
-  const { path, bytes, alternative, check, expected, suppressed } = fixture
+  const { path, mode, bytes, alternative, check, expected, suppressed } = fixture
   const file = parseBytes(path, bytes)
   if (!suppressed) assert.doesNotMatch(file.text, /@ts-(?:expect-error|ignore|nocheck)\b/i)
   compareAccepted(file, raw, bytes)
@@ -30,7 +30,10 @@ function compareCheck(fixture, { checked, ...raw }) {
   assert.ok(found, `Missing committed ${alternative} for ${expected}`)
   assert.deepEqual(checked, range && { error: check, offset: range[0] })
   assert.deepEqual(firstDuplicate(file), suppressed ? null : range)
-  return fileRow(fixture, raw)
+  const input = [mode, 'run_checks', 0, ...bytes].join(' ')
+  const label = `${path} (${mode}) run_checks`
+  const row = { label, mode, id: 'run_checks', parts: [], input, tree: checked, trace: [] }
+  return [fileRow(fixture, raw), row]
 }
 
 const { files } = checkFixtures(process.env.ONLY)
@@ -47,7 +50,7 @@ if (!process.env.ONLY) {
   }
 }
 const results = leanTrees(files, true)
-const rows = files.map((fixture, i) => {
+const rows = files.flatMap((fixture, i) => {
   try {
     return compareCheck(fixture, results[i])
   } catch (cause) {
@@ -56,4 +59,4 @@ const rows = files.map((fixture, i) => {
   }
 })
 compareRows(rows)
-console.log(`Compared Lean and TypeScript on ${count} check fixtures and ${files.length - count} suppression probes`)
+console.log(`Compared Rust, Lean and TypeScript on ${count} check fixtures and ${files.length - count} suppression probes`)

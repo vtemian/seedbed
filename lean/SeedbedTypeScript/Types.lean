@@ -20,27 +20,14 @@ set_option maxRecDepth 2048
 
 namespace seedbed_typescript
 
-/-- [seedbed_typescript::error::LexError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-8:1
+/-- [seedbed_typescript::check::CheckError]
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 6:0-10:1
     Visibility: public -/
 @[discriminant isize]
-inductive error.LexError where
-| InvalidPosition : Std.Usize → error.LexError
-| UnexpectedByte : Std.Usize → error.LexError
-| UnterminatedComment : Std.Usize → error.LexError
-| UnterminatedRegex : Std.Usize → error.LexError
-| LeadingZero : Std.Usize → error.LexError
-
-/-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 11:0-17:1
-    Visibility: public -/
-@[discriminant isize]
-inductive error.ParseError where
-| Miss : error.ParseError
-| Lexical : error.LexError → error.ParseError
-| SyntaxError : Std.Usize → error.ParseError
-| Exhausted : error.ParseError
-| TooLarge : error.ParseError
+inductive check.CheckError where
+| DuplicateJsxAttribute : Std.Usize → check.CheckError
+| InvalidTree : check.CheckError
+| InvalidSpan : check.CheckError
 
 /-- [seedbed_typescript::tree::NodeId]
     Source: 'crates/seedbed_typescript/src/tree.rs', lines 18:0-18:25
@@ -148,6 +135,19 @@ inductive tree.NodeKind where
   Option tree.NodeId →
   tree.NodeKind
 
+/-- [seedbed_typescript::tree::Node]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 110:0-113:1
+    Visibility: public -/
+structure tree.Node where
+  span : text.Span
+  kind : tree.NodeKind
+
+/-- [seedbed_typescript::tree::Arena]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 115:0-117:1
+    Visibility: public -/
+structure tree.Arena where
+  nodes : alloc.vec.Vec tree.Node
+
 /-- [seedbed_typescript::token::Goal]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 26:0-31:1
     Visibility: public -/
@@ -191,6 +191,76 @@ structure trace.Trace where
   slots : alloc.vec.Vec token.Token
   live : Std.Usize
 
+/-- [seedbed_typescript::tree::Tree]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 11:0-15:1
+    Visibility: public -/
+structure tree.Tree where
+  root : tree.NodeId
+  arena : tree.Arena
+  log : trace.Trace
+
+/-- [seedbed_typescript::tree::children::Children]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 4:0-8:1
+    Visibility: public -/
+structure tree.children.Children where
+  parent : tree.NodeId
+  field : Std.U8
+  index : Std.Usize
+
+/-- [seedbed_typescript::tree::walk::Walk]
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 12:0-16:1
+    Visibility: public -/
+structure tree.walk.Walk where
+  start : Option tree.NodeId
+  path : alloc.vec.Vec tree.children.Children
+  live : Std.Usize
+
+/-- [seedbed_typescript::tree::walk::Event]
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 7:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.walk.Event where
+| Enter : tree.NodeId → tree.walk.Event
+| Leave : tree.NodeId → tree.walk.Event
+
+/-- [seedbed_typescript::tree::children::Slot]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 16:0-20:1 -/
+@[discriminant isize]
+inductive tree.children.Slot where
+| Child : tree.NodeId → tree.children.Slot
+| Skip : tree.children.Slot
+| End : tree.children.Slot
+
+/-- [seedbed_typescript::tree::children::WalkError]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 11:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.children.WalkError where
+| InvalidNode : tree.children.WalkError
+| InvalidChild : tree.children.WalkError
+
+/-- [seedbed_typescript::error::LexError]
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-8:1
+    Visibility: public -/
+@[discriminant isize]
+inductive error.LexError where
+| InvalidPosition : Std.Usize → error.LexError
+| UnexpectedByte : Std.Usize → error.LexError
+| UnterminatedComment : Std.Usize → error.LexError
+| UnterminatedRegex : Std.Usize → error.LexError
+| LeadingZero : Std.Usize → error.LexError
+
+/-- [seedbed_typescript::error::ParseError]
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 11:0-17:1
+    Visibility: public -/
+@[discriminant isize]
+inductive error.ParseError where
+| Miss : error.ParseError
+| Lexical : error.LexError → error.ParseError
+| SyntaxError : Std.Usize → error.ParseError
+| Exhausted : error.ParseError
+| TooLarge : error.ParseError
+
 /-- [seedbed_typescript::token::Mode]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 20:0-23:1
     Visibility: public -/
@@ -217,19 +287,6 @@ inductive scanner.run.Run where
 | Digits : scanner.run.Run
 | Name : Bool → scanner.run.Run
 | RegexBody : scanner.run.Run
-
-/-- [seedbed_typescript::tree::Node]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 110:0-113:1
-    Visibility: public -/
-structure tree.Node where
-  span : text.Span
-  kind : tree.NodeKind
-
-/-- [seedbed_typescript::tree::Arena]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 115:0-117:1
-    Visibility: public -/
-structure tree.Arena where
-  nodes : alloc.vec.Vec tree.Node
 
 /-- [seedbed_typescript::parser::Parser]
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 97:0-101:1
@@ -281,53 +338,5 @@ structure parser.head.ArrowHead where
   types : parser.Delimited
   params : parser.Delimited
   arrow : text.Span
-
-/-- [seedbed_typescript::tree::Tree]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 11:0-15:1
-    Visibility: public -/
-structure tree.Tree where
-  root : tree.NodeId
-  arena : tree.Arena
-  log : trace.Trace
-
-/-- [seedbed_typescript::tree::children::Children]
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 4:0-8:1
-    Visibility: public -/
-structure tree.children.Children where
-  parent : tree.NodeId
-  field : Std.U8
-  index : Std.Usize
-
-/-- [seedbed_typescript::tree::children::WalkError]
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 11:0-14:1
-    Visibility: public -/
-@[discriminant isize]
-inductive tree.children.WalkError where
-| InvalidNode : tree.children.WalkError
-| InvalidChild : tree.children.WalkError
-
-/-- [seedbed_typescript::tree::children::Slot]
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 16:0-20:1 -/
-@[discriminant isize]
-inductive tree.children.Slot where
-| Child : tree.NodeId → tree.children.Slot
-| Skip : tree.children.Slot
-| End : tree.children.Slot
-
-/-- [seedbed_typescript::tree::walk::Event]
-    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 7:0-10:1
-    Visibility: public -/
-@[discriminant isize]
-inductive tree.walk.Event where
-| Enter : tree.NodeId → tree.walk.Event
-| Leave : tree.NodeId → tree.walk.Event
-
-/-- [seedbed_typescript::tree::walk::Walk]
-    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 12:0-16:1
-    Visibility: public -/
-structure tree.walk.Walk where
-  start : Option tree.NodeId
-  path : alloc.vec.Vec tree.children.Children
-  live : Std.Usize
 
 end seedbed_typescript

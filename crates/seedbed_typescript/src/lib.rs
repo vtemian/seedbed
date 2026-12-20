@@ -2,6 +2,7 @@
 
 extern crate alloc;
 
+mod check;
 mod error;
 mod parser;
 mod scanner;
@@ -11,6 +12,7 @@ mod token;
 mod trace;
 mod tree;
 
+pub use crate::check::{CheckError, check};
 pub use crate::error::{LexError, ParseError, cut};
 pub use crate::parser::atom::{primary_atom, property_name};
 pub use crate::parser::binary::{parse_multiplicative, parse_shift};
