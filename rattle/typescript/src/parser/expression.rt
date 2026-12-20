@@ -389,27 +389,31 @@ pub(super) fn parse_heritage(p: &mut Parser) -> Step
 }
 
 #[total]
-fn type_args(p: &mut Parser, heritage: bool) -> bool
+fn type_args(p: &mut Parser, heritage: bool) -> Result<bool, Diagnostic>
     ensures derivation { ty.Speculate heritage p.old p.new result }
-    ensures rollback { result ≡ false → p.new ≡ p.old }
+    ensures rollback { result ≡ Ok false → p.new ≡ p.old }
     ensures form {
-        result ≡ false → p.new.end ≡ p.old.end ×
+        result ≡ Ok false → p.new.end ≡ p.old.end ×
           length p.new.nodes ≡ length p.old.nodes ×
           forms.last p.new ≡ forms.last p.old
     }
     ensures frame { grammar.Frame p.old p.new }
-    ensures depth { p.new.depth ≡ p.old.depth }
+    ensures depth { (applied : Bool) → result ≡ Ok applied → p.new.depth ≡ p.old.depth }
 {
     if !matches!(p.kind(), LESS_THAN | LESS_THAN_LESS_THAN) {
-        return false;
+        return Ok(false);
     }
     let point = p.save();
     p.split_less();
-    if parse_type_arguments(p).is_ok() && (heritage || follows_instantiation(p)) {
-        return true;
+    if let Err(error) = parse_type_arguments(p) {
+        if error.code == 2321 {
+            return Err(error);
+        }
+    } else if heritage || follows_instantiation(p) {
+        return Ok(true);
     }
     p.restore(point);
-    false
+    Ok(false)
 }
 
 #[total]
@@ -492,7 +496,7 @@ fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, option
         parse_type_arguments(p)?;
         true
     } else {
-        type_args(p, heritage)
+        type_args(p, heritage)?
     };
     prove! { atoms.TypeList heritage applied args.p.old p.old };
     if matches!(p.kind(), TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL) {

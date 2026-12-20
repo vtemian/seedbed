@@ -188,7 +188,7 @@ abbrev pub TypeList : Bool → Bool → Parser → Parser → Type 0
 TypeList heritage applied a p =
     let forced = heritage ≡ true × a.token.kind ≡ 30 in
     (forced → applied ≡ true × Arguments a p (Ok tt)) ×
-    (¬ forced → Speculate heritage a p applied)
+    (¬ forced → Speculate heritage a p (Ok applied))
 
 abbrev pub Later : Parser → Type 0
 Later p = ¬ (Tag p) × ¬ (p.token.kind ≡ 21)
@@ -208,6 +208,8 @@ Member p result =
     (¬ (p.token.kind ≡ 29) → ((result ≡ true) ↔ (p.token.kind ≡ 25)))
 
 pub data Tail (m : Mark) (ctor heritage optional : Bool) (a : Parser) : Parser → Continue → Type 0 where
+    probe-error : {b : Parser} {e : Diagnostic} → ¬ (heritage ≡ true × a.token.kind ≡ 30) →
+        Speculate heritage a b (Err e) → Tail m ctor heritage optional a b (Err e)
     arguments-error : {b : Parser} {e : Diagnostic} → heritage ≡ true → a.token.kind ≡ 30 →
         Arguments a b (Err e) → Tail m ctor heritage optional a b (Err e)
     tagged : {p b : Parser} {args : Bool} {r : Continue} → TypeList heritage args a p →

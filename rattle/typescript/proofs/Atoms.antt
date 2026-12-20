@@ -149,6 +149,11 @@ pub parser-expression-parse_primary-returns-else-kind-ge119-clause-derivation :
 parser-expression-parse_primary-returns-else-kind-ge119-clause-derivation known =
     (rule.invalid {n = known.if-matches.next} (grind) (grind), tt)
 
+pub parser-expression-parse_tail-returns-in_err-applied-clause-derivation :
+    needs.parser-expression-parse_tail-returns-in_err-applied-clause-derivation-goal
+parser-expression-parse_tail-returns-in_err-applied-clause-derivation known =
+    (rule.probe-error (grind) (grind), tt)
+
 pub parser-expression-parse_tail-returns-in_err-parse_type_arguments-clause-derivation :
     needs.parser-expression-parse_tail-returns-in_err-parse_type_arguments-clause-derivation-goal
 parser-expression-parse_tail-returns-in_err-parse_type_arguments-clause-derivation known =

@@ -573,6 +573,7 @@ TaggedCalls {m} {a} {b} (Err e) _ = one (template true a b (Err e))
 
 abbrev pub TailCalls : {m : Mark} {ctor heritage optional : Bool} {a b : Parser} {r : atoms.Continue} →
     atoms.Tail m ctor heritage optional a b r → Calls
+TailCalls (atoms.probe-error _ _) = empty
 TailCalls (atoms.arguments-error _ _ _) = empty
 TailCalls {m} (atoms.tagged {p} {b} {r} _ _ wrap) = TaggedCalls {m = m} {a = p} {b = b} r wrap
 TailCalls (atoms.new-optional _ _ _ _) = empty

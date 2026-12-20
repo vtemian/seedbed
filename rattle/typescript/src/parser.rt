@@ -641,7 +641,7 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
 
 #[cfg(test)]
 mod tests {
-    use super::{BINARY_EXPRESSION, END_OF_FILE, SOURCE_FILE, Node, append_nodes, parse};
+    use super::{BINARY_EXPRESSION, CALL_EXPRESSION, END_OF_FILE, SOURCE_FILE, Node, append_nodes, parse};
 
     #[test]
     fn append_rebases_subtree_indices() {
@@ -730,6 +730,27 @@ mod tests {
         assert!(matches!(parse(&invalid, false), Err(e) if e.code == 1136 && e.offset == 2));
         assert!(parse(&adjacent, false).is_ok());
         assert!(matches!(parse(&expression, false), Err(e) if e.code == 2321));
+    }
+
+    #[test]
+    fn speculative_type_argument_depth() {
+        let mut input = Vec::new();
+        input.extend_from_slice(b"f<");
+        let mut i = 0;
+        while i < 252 {
+            input.extend_from_slice(b"keyof\n");
+            i += 1;
+        }
+        let mut within = Vec::new();
+        within.extend_from_slice(&input);
+        within.extend_from_slice(b"A>(x);");
+        let Ok(nodes) = parse(&within, false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(nodes[nodes.len() - 4].kind, CALL_EXPRESSION);
+        input.extend_from_slice(b"keyof\nA>(x);");
+        assert!(matches!(parse(&input, false), Err(e) if e.code == 2321));
     }
 
     #[test]

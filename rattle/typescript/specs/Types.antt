@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Lexeme use Look
 from native.List use set, get_or
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, Horizontal
 from Prim.Native.Nat use ◌-◌
-from RattleGenerated.Prelude use ℕ, cond, eqb, Bool, true, false, Ok, Err, length, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use Result, ℕ, cond, eqb, Bool, true, false, Ok, Err, length, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub Primitive : ℕ → Type 0
 Primitive k =
@@ -112,16 +112,18 @@ Angle a = (a.token.kind ≡ 30) ⊎ (a.token.kind ≡ 48)
 abbrev pub Decision : Bool → Parser → Step → Bool → Type 0
 Decision heritage p r answer =
     elim r [
-      | Err _ ↦ answer ≡ false
+      | Err e ↦ ¬ (e.code ≡ 2321) × answer ≡ false
       | Ok _ ↦ (heritage ≡ true → answer ≡ true) ×
           (heritage ≡ false → Instantiation p answer)
     ]
 
-pub data Speculate (heritage : Bool) (a : Parser) : Parser → Bool → Type 0 where
-    absent : {b : Parser} → ¬ (Angle a) → b ≡ a → Speculate heritage a b false
+pub data Speculate (heritage : Bool) (a : Parser) : Parser → Result Bool Diagnostic → Type 0 where
+    exhausted : {q b : Parser} {e : Diagnostic} →
+        Angle a → Split a q → Arguments q b (Err e) → e.code ≡ 2321 → Speculate heritage a b (Err e)
+    absent : {b : Parser} → ¬ (Angle a) → b ≡ a → Speculate heritage a b (Ok false)
     attempt : {q x b : Parser} {r : Step} {answer : Bool} →
         Angle a → Split a q → Arguments q x r → Decision heritage x r answer →
-        (answer ≡ true → b ≡ x) → (answer ≡ false → b ≡ a) → Speculate heritage a b answer
+        (answer ≡ true → b ≡ x) → (answer ≡ false → b ≡ a) → Speculate heritage a b (Ok answer)
 
 abbrev pub SameLine : Parser → ℕ → Type 0
 SameLine a k = (t : Token) × (line : Bool) × Look a.source.now a.token.end t line ×
