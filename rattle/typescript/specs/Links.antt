@@ -28,6 +28,8 @@ pub data Goal : Type 0 where
     rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
     unary-expression : Parser → Parser → Step → Goal
     chain : Bool → Bool → Bool → Parser → Parser → Step → Goal
+    import-statement : Mark → Parser → Parser → Step → Goal
+    export-statement : Mark → Parser → Parser → Step → Goal
     namespace-body : Mark → ℕ → Parser → Parser → Step → Goal
     class : Mark → Bool → Bool → Parser → Parser → Step → Goal
     decorated-class : Parser → Parser → Step → Goal
@@ -60,6 +62,8 @@ Local (precedence min a b) = binary.Chain true min a b
 Local (rejected-infix min a b e) = binary.Failure min a b e
 Local (unary-expression a b r) = unary.Derive a b r
 Local (chain ctor heritage deco a b r) = atoms.Chain ctor heritage deco a true b r
+Local (import-statement m a b r) = modules.Import m a b r
+Local (export-statement m a b r) = modules.Export m a b r
 Local (namespace-body m k a b r) = forms.Module m k a b r
 Local (class m expr exported a b r) = classes.Class m expr exported a b r
 Local (decorated-class a b r) = methods.Decorated a b r
@@ -541,6 +545,62 @@ TemplateCalls (gram.template-stalled {p} {x} pre d _ _ _) =
 TemplateCalls (gram.template-tail {p} {x} pre d _ _) =
     both (SpanCalls pre) (SubstitutionCalls {a = p} {b = x} {r = Ok tt} d)
 
+abbrev pub AttributeSteps : {a : Parser} {more : Bool} {b : Parser} → modules.Prefix a more b → Calls
+AttributeSteps (modules.first _) = empty
+AttributeSteps (modules.append {p} {q} {x} pre _ _) = both (AttributeSteps pre) (one (operand q x (Ok tt)))
+
+abbrev pub AttributeCalls : {m : Mark} {a b : Parser} {r : Step} → modules.AttributeList m a b r → Calls
+AttributeCalls (modules.opening _) = empty
+AttributeCalls (modules.name pre _ _) = AttributeSteps pre
+AttributeCalls (modules.colon pre _ _ _) = AttributeSteps pre
+AttributeCalls (modules.value {p} {q} {b} {e} pre _ _) = both (AttributeSteps pre) (one (operand q b (Err e)))
+AttributeCalls (modules.stalled {p} {q} {x} pre _ _ _) = both (AttributeSteps pre) (one (operand q x (Ok tt)))
+AttributeCalls (modules.closing pre _ _ _) = AttributeSteps pre
+
+abbrev pub SourceExpression : Parser → Parser → Step → Calls
+SourceExpression a b r = unless a.token.kind 11 (one (seq true a b r))
+
+abbrev pub SourceCalls : {a b : Parser} {r : Step} → modules.ModuleSource a b r → Calls
+SourceCalls {a} (modules.source-error {b} {e} _) = SourceExpression a b (Err e)
+SourceCalls {a} (modules.standalone {b} _ _) = SourceExpression a b (Ok tt)
+SourceCalls {a} (modules.attributed {p} _ _ _ _ attrs) =
+    both (SourceExpression a p (Ok tt)) (AttributeCalls attrs)
+
+abbrev pub AliasHeadCalls : {a b : Parser} → modules.AliasHead a b → Calls
+AliasHeadCalls (modules.local-name _ _ _) = empty
+AliasHeadCalls (modules.loaded {p} {x} {y} _ _ _ _ _) = SourceExpression x y (Ok tt)
+
+abbrev pub AliasCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Alias m a b r → Calls
+AliasCalls (modules.no-local _) = empty
+AliasCalls (modules.no-equals _ _) = empty
+AliasCalls (modules.entity-error _ _ _) = empty
+AliasCalls (modules.no-paren _ _ _) = empty
+AliasCalls (modules.load-error {p} {x} {b} {e} _ _ _) = SourceExpression x b (Err e)
+AliasCalls (modules.close-error {p} {x} {y} _ _ _ _) = SourceExpression x y (Ok tt)
+AliasCalls (modules.terminate h _ _) = AliasHeadCalls h
+
+abbrev pub ImportCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Import m a b r → Calls
+ImportCalls (modules.missing-import _) = empty
+ImportCalls (modules.alias _ _ _ d) = AliasCalls d
+ImportCalls (modules.bad-clause _ _ _ _) = empty
+ImportCalls (modules.bad-module _ d) = SourceCalls d
+ImportCalls (modules.imported _ d _ _) = SourceCalls d
+
+abbrev pub ExportHeadCalls : {a : Parser} {k : ℕ} {b : Parser} → modules.ExportHead a k b → Calls
+ExportHeadCalls (modules.assigned {x} {b} _ _) = one (operand (modules.awaiting x) b (Ok tt))
+ExportHeadCalls (modules.global-name _ _ _) = empty
+ExportHeadCalls (modules.local-list _ _ _) = empty
+ExportHeadCalls (modules.remote-list _ d) = SourceCalls d
+
+abbrev pub ExportCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Export m a b r → Calls
+ExportCalls (modules.missing-export _) = empty
+ExportCalls (modules.bad-assignment {x} {b} {e} _ _) = one (operand (modules.awaiting x) b (Err e))
+ExportCalls (modules.bad-namespace _ _) = empty
+ExportCalls (modules.bad-global _ _ _) = empty
+ExportCalls (modules.bad-list _ _) = empty
+ExportCalls (modules.bad-reexport _ d) = SourceCalls d
+ExportCalls (modules.exported h _ _) = ExportHeadCalls h
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (jsx-element _ _ _) d g = Need (JsxElementCalls d) g
 Needs (template _ _ _ _) d g = Need (TemplateCalls d) g
@@ -549,6 +609,8 @@ Needs (precedence _ _ _) d g = Need (InfixCalls d) g
 Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
 Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
 Needs (chain _ _ _ _ _ _) d g = Need (ChainCalls d) g
+Needs (import-statement _ _ _ _) d g = Need (ImportCalls d) g
+Needs (export-statement _ _ _ _) d g = Need (ExportCalls d) g
 Needs (namespace-body _ _ _ _ _) d g = Need (ModuleCalls d) g
 Needs (class _ _ _ _ _ _) d g = Need (ClassCalls d) g
 Needs (decorated-class _ _ _) d g = Need (DecoratedCalls d) g
@@ -1030,27 +1092,6 @@ pub interface-bases : {m : Mark} {a p b : Parser} {e : Diagnostic} →
     TypeDeclaration m a b (Err e)
 interface-bases h header d = (methods.interface-bases h header d.0, d.1)
 
-abbrev pub AttributeSteps : {a : Parser} {more : Bool} {b : Parser} → modules.Prefix a more b → Calls
-AttributeSteps (modules.first _) = empty
-AttributeSteps (modules.append {p} {q} {x} pre _ _) = both (AttributeSteps pre) (one (operand q x (Ok tt)))
-
-abbrev pub AttributeCalls : {m : Mark} {a b : Parser} {r : Step} → modules.AttributeList m a b r → Calls
-AttributeCalls (modules.opening _) = empty
-AttributeCalls (modules.name pre _ _) = AttributeSteps pre
-AttributeCalls (modules.colon pre _ _ _) = AttributeSteps pre
-AttributeCalls (modules.value {p} {q} {b} {e} pre _ _) = both (AttributeSteps pre) (one (operand q b (Err e)))
-AttributeCalls (modules.stalled {p} {q} {x} pre _ _ _) = both (AttributeSteps pre) (one (operand q x (Ok tt)))
-AttributeCalls (modules.closing pre _ _ _) = AttributeSteps pre
-
-abbrev pub SourceExpression : Parser → Parser → Step → Calls
-SourceExpression a b r = unless a.token.kind 11 (one (seq true a b r))
-
-abbrev pub SourceCalls : {a b : Parser} {r : Step} → modules.ModuleSource a b r → Calls
-SourceCalls {a} (modules.source-error {b} {e} _) = SourceExpression a b (Err e)
-SourceCalls {a} (modules.standalone {b} _ _) = SourceExpression a b (Ok tt)
-SourceCalls {a} (modules.attributed {p} _ _ _ _ attrs) =
-    both (SourceExpression a p (Ok tt)) (AttributeCalls attrs)
-
 abbrev pub ModuleSource : Parser → Parser → Step → Type 0
 ModuleSource a b r = (d : modules.ModuleSource a b r) × Satisfied (SourceCalls d)
 
@@ -1105,19 +1146,6 @@ BaseType a b r = CoreType a b r × (a.token.kind ≡ 54 → NonNull (mark a) a b
 abbrev pub TypePrefix : Parser → Parser → Type 0
 TypePrefix = modules.Postfix BaseType
 
-abbrev pub AliasHeadCalls : {a b : Parser} → modules.AliasHead a b → Calls
-AliasHeadCalls (modules.local-name _ _ _) = empty
-AliasHeadCalls (modules.loaded {p} {x} {y} _ _ _ _ _) = SourceExpression x y (Ok tt)
-
-abbrev pub AliasCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Alias m a b r → Calls
-AliasCalls (modules.no-local _) = empty
-AliasCalls (modules.no-equals _ _) = empty
-AliasCalls (modules.entity-error _ _ _) = empty
-AliasCalls (modules.no-paren _ _ _) = empty
-AliasCalls (modules.load-error {p} {x} {b} {e} _ _ _) = SourceExpression x b (Err e)
-AliasCalls (modules.close-error {p} {x} {y} _ _ _ _) = SourceExpression x y (Ok tt)
-AliasCalls (modules.terminate h _ _) = AliasHeadCalls h
-
 abbrev pub AliasHead : Parser → Parser → Type 0
 AliasHead a b = (h : modules.AliasHead a b) × Satisfied (AliasHeadCalls h)
 
@@ -1127,33 +1155,19 @@ Alias m a b r = (d : modules.Alias m a b r) × Satisfied (AliasCalls d)
 pub source-result : {a b : Parser} {r s : Step} → ModuleSource a b r → r ≡ s → ModuleSource a b s
 source-result d h = rw (← h) d
 
-abbrev pub ImportCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Import m a b r → Calls
-ImportCalls (modules.missing-import _) = empty
-ImportCalls (modules.alias _ _ _ d) = AliasCalls d
-ImportCalls (modules.bad-clause _ _ _ _) = empty
-ImportCalls (modules.bad-module _ d) = SourceCalls d
-ImportCalls (modules.imported _ d _ _) = SourceCalls d
-
 abbrev pub Import : Mark → Parser → Parser → Step → Type 0
-Import m a b r = (d : modules.Import m a b r) × Satisfied (ImportCalls d)
+Import m a b r = Run (import-statement m a b r)
 
-abbrev pub ExportHeadCalls : {a : Parser} {k : ℕ} {b : Parser} → modules.ExportHead a k b → Calls
-ExportHeadCalls (modules.assigned {x} {b} _ _) = one (operand (modules.awaiting x) b (Ok tt))
-ExportHeadCalls (modules.global-name _ _ _) = empty
-ExportHeadCalls (modules.local-list _ _ _) = empty
-ExportHeadCalls (modules.remote-list _ d) = SourceCalls d
-
-abbrev pub ExportCalls : {m : Mark} {a b : Parser} {r : Step} → modules.Export m a b r → Calls
-ExportCalls (modules.missing-export _) = empty
-ExportCalls (modules.bad-assignment {x} {b} {e} _ _) = one (operand (modules.awaiting x) b (Err e))
-ExportCalls (modules.bad-namespace _ _) = empty
-ExportCalls (modules.bad-global _ _ _) = empty
-ExportCalls (modules.bad-list _ _) = empty
-ExportCalls (modules.bad-reexport _ d) = SourceCalls d
-ExportCalls (modules.exported h _ _) = ExportHeadCalls h
+pub checked-import : {m : Mark} {a b : Parser} {r : Step} →
+    (d : modules.Import m a b r) → Satisfied (ImportCalls d) → Import m a b r
+checked-import d calls = node d (supply (ImportCalls d) calls)
 
 abbrev pub ExportHead : Parser → ℕ → Parser → Type 0
 ExportHead a k b = (h : modules.ExportHead a k b) × Satisfied (ExportHeadCalls h)
 
 abbrev pub Export : Mark → Parser → Parser → Step → Type 0
-Export m a b r = (d : modules.Export m a b r) × Satisfied (ExportCalls d)
+Export m a b r = Run (export-statement m a b r)
+
+pub checked-export : {m : Mark} {a b : Parser} {r : Step} →
+    (d : modules.Export m a b r) → Satisfied (ExportCalls d) → Export m a b r
+checked-export d calls = node d (supply (ExportCalls d) calls)
