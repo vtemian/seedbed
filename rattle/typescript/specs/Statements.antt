@@ -6,7 +6,7 @@ use Rattle.seedbed_typescript.specs.Loops as loops
 from Rattle.seedbed_typescript.specs.Prediction use Nth, Variables as Predicted
 from Rattle.seedbed_typescript.specs.Declarations use Head, Variable, Variables as VariableList
 from RattleGenerated.Prelude use
-    ℕ, Bool, true, false, Ok, Err, length, cond, eqb, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+    ℕ, Bool, true, false, Ok, Err, length, cond, eqb, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 pub from Rattle.seedbed_typescript.specs.Grammar use last, Span, Root, enter
 
 abbrev pub control : ℕ → ℕ
@@ -34,6 +34,24 @@ Invalid k =
     (58 ≤ k × k ≤ 59) ⊎ (64 ≤ k × k ≤ 68) ⊎ (70 ≤ k × k ≤ 79) ⊎ (84 ≤ k × k ≤ 85) ⊎
     (k ≡ 90) ⊎ (k ≡ 93) ⊎ (k ≡ 96) ⊎ (k ≡ 98)
 
+abbrev pub ImportFollower : ℕ → Type 0
+ImportFollower n =
+    (n ≡ 11) ⊎ (n ≡ 19) ⊎ (n ≡ 21) ⊎ (n ≡ 25) ⊎ (n ≡ 30) ⊎ (n ≡ 42) ⊎ (80 ≤ n)
+
+abbrev pub ExportFollower : ℕ → Type 0
+ExportFollower n =
+    (n ≡ 19) ⊎ (n ≡ 42) ⊎ (n ≡ 60) ⊎ (n ≡ 64) ⊎ (86 ≤ n × n ≤ 87) ⊎ (n ≡ 90) ⊎
+    (94 ≤ n × n ≤ 95) ⊎ (n ≡ 100) ⊎ (n ≡ 102) ⊎ (n ≡ 115) ⊎ (120 ≤ n × n ≤ 121) ⊎
+    (123 ≤ n × n ≤ 126) ⊎ (128 ≤ n × n ≤ 130) ⊎ (134 ≤ n × n ≤ 135) ⊎ (n ≡ 138) ⊎
+    (144 ≤ n × n ≤ 145) ⊎ (n ≡ 148) ⊎ (n ≡ 156) ⊎ (n ≡ 160) ⊎ (n ≡ 162) ⊎ (n ≡ 166)
+
+abbrev pub Misplaced : Parser → Bool → Type 0
+Misplaced p bad =
+    let k = p.token.kind in
+    (k ≡ 102 → (n : ℕ) × Nth p 1 n × ((bad ≡ false) ↔ ImportFollower n)) ×
+    (k ≡ 95 → (n : ℕ) × Nth p 1 n × ((bad ≡ false) ↔ ExportFollower n)) ×
+    (¬ (k ≡ 102) → ¬ (k ≡ 95) → ((bad ≡ true) ↔ Invalid k))
+
 abbrev pub misplaced : ℕ → ℕ → ℕ
 misplaced k code = cond (eqb k 85) 1005 (cond (eqb k 98) 1005 code)
 
@@ -48,7 +66,8 @@ Start file a b r =
     let k = a.token.kind in
     (256 ≤ a.depth → r ≡ Err (issue a.token 2321) × b ≡ a) ×
     (a.depth < 256 → k ≡ 27 → r ≡ Ok tt × Emit 243 a b) ×
-    (a.depth < 256 → Invalid k → r ≡ Err (issue a.token (ListError file k)) × b ≡ record a { depth = a.depth + 1 })
+    (a.depth < 256 → Misplaced (enter a) false ⊎
+        (Misplaced (enter a) true × r ≡ Err (issue a.token (ListError file k)) × b ≡ enter a))
 
 abbrev pub Lead : ℕ → ℕ → Type 0
 Lead k root =
@@ -227,9 +246,9 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         Derive statement b c (Ok tt) → c.token.start ≤ b.token.start → e ≡ issue c.token 1128 →
         Derive block a c (Err e)
 
-    missing-body : {a b : Parser} {e : Diagnostic} → Invalid a.token.kind →
+    missing-body : {a b : Parser} {e : Diagnostic} → Misplaced a true →
         Reject (BodyError a.token.kind) a b e → Derive required a b (Err e)
-    body : {a b : Parser} {r : Step} → ¬ (Invalid a.token.kind) → Derive statement a b r → Derive required a b r
+    body : {a b : Parser} {r : Step} → Misplaced a false → Derive statement a b r → Derive required a b r
 
     expression-error : {a b : Parser} {e : Diagnostic} →
         Sequence true record a { no_in = false } b (Err e) → Derive expression a b (Err e)
@@ -304,16 +323,16 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
     clause-start : {g c : Mark} {a p b : Parser} {k : ℕ} →
         Derive (cases g) a p (Ok tt) → c ≡ mark p → Clause p b k (Ok tt) → Derive (clause g c k) a b (Ok tt)
     invalid-in-clause : {g c m : Mark} {a b : Parser} {k : ℕ} {e : Diagnostic} →
-        Derive (clause g c k) a b (Ok tt) → InClause b → Invalid b.token.kind →
+        Derive (clause g c k) a b (Ok tt) → InClause b → Misplaced b true →
         e ≡ issue b.token (CaseError b.token.kind) → Derive (selection m) a b (Err e)
     statement-error : {g c m : Mark} {a p b : Parser} {k : ℕ} {e : Diagnostic} →
-        Derive (clause g c k) a p (Ok tt) → InClause p → ¬ (Invalid p.token.kind) →
+        Derive (clause g c k) a p (Ok tt) → InClause p → Misplaced p false →
         Derive statement p b (Err e) → Derive (selection m) a b (Err e)
     clause-advance : {g c : Mark} {a p b : Parser} {k : ℕ} →
-        Derive (clause g c k) a p (Ok tt) → InClause p → ¬ (Invalid p.token.kind) →
+        Derive (clause g c k) a p (Ok tt) → InClause p → Misplaced p false →
         Derive statement p b (Ok tt) → p.token.start < b.token.start → Derive (clause g c k) a b (Ok tt)
     statement-stalled : {g c m : Mark} {a p b : Parser} {k : ℕ} {e : Diagnostic} →
-        Derive (clause g c k) a p (Ok tt) → InClause p → ¬ (Invalid p.token.kind) →
+        Derive (clause g c k) a p (Ok tt) → InClause p → Misplaced p false →
         Derive statement p b (Ok tt) → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
         Derive (selection m) a b (Err e)
     case-advance : {g c : Mark} {a p b : Parser} {k : ℕ} →

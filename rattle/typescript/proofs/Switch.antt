@@ -48,7 +48,7 @@ pub parser-statement-parse_switch-returns-then-code-ne0-clause-derivation :
 parser-statement-parse_switch-returns-then-code-ne0-clause-derivation known =
     let invalid = known.clause_error-code.ensures.prediction.0 known.if-code-ne0.is in
     rules.invalid-in-clause {g = known.mark-block.result} {c = known.mark-clause.result} {k = known.if-eat.kind}
-        (grind) (grind) (grind only (known.end-p, known.kind.ensures.value, invalid.0)) (grind)
+        (grind) (grind) (grind only (known.end-p, invalid.0)) (grind)
 
 pub parser-statement-parse_switch-returns-in_err-parse_statement-clause-derivation :
     needs.parser-statement-parse_switch-returns-in_err-parse_statement-clause-derivation-goal

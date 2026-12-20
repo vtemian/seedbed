@@ -8,9 +8,25 @@ ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
 #[total]
-fn misplaced(kind: usize) -> bool
-    ensures prediction { (result ≡ true) ↔ forms.Invalid kind }
+fn misplaced(p: &Parser) -> bool
+    ensures prediction { forms.Misplaced p.now result }
 {
+    let kind = p.kind();
+    if kind == IMPORT_KW {
+        let next = p.nth(1);
+        return next < IDENTIFIER
+            && !matches!(next, STRING_LITERAL | OPEN_BRACE | OPEN_PAREN | DOT | LESS_THAN | ASTERISK);
+    }
+    if kind == EXPORT_KW {
+        return !matches!(
+            p.nth(1),
+            OPEN_BRACE | ASTERISK | AT | EQUALS | CLASS_KW | CONST_KW | DEFAULT_KW | ENUM_KW
+                | EXPORT_KW | FUNCTION_KW | IMPORT_KW | VAR_KW | INTERFACE_KW | LET_KW | PRIVATE_KW
+                | PROTECTED_KW | PUBLIC_KW | STATIC_KW | ABSTRACT_KW | ACCESSOR_KW | AS_KW | ASYNC_KW
+                | AWAIT_KW | DECLARE_KW | MODULE_KW | NAMESPACE_KW | READONLY_KW | TYPE_KW | USING_KW
+                | GLOBAL_KW | DEFER_KW
+        );
+    }
     matches!(
         kind,
         CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET | DOT | DOT_DOT_DOT | COMMA | QUESTION_DOT
@@ -30,7 +46,7 @@ pub(super) fn parse_statement(p: &mut Parser, file: bool) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.enter()?;
-    if misplaced(p.kind()) {
+    if misplaced(p) {
         let missing = matches!(p.kind(), CATCH_KW | FINALLY_KW) || file && p.at(DEFAULT_KW);
         return Err(p.fail(if missing { 1005 } else { 1128 }));
     }
@@ -46,7 +62,6 @@ pub(super) fn parse_statement(p: &mut Parser, file: bool) -> Step
         SWITCH_KW => parse_switch(p, mark)?,
         TRY_KW => parse_try(p, mark)?,
         BREAK_KW | CONTINUE_KW | RETURN_KW | THROW_KW | DEBUGGER_KW => parse_jump(p, mark)?,
-        IMPORT_KW if p.nth(1) == END_OF_FILE => return Err(p.fail(1128)),
         IMPORT_KW if !matches!(p.nth(1), OPEN_PAREN | DOT | LESS_THAN) => parse_import(p, mark)?,
         CONST_KW if p.nth(1) == ENUM_KW => parse_declaration(p)?,
         VAR_KW | CONST_KW | LET_KW | USING_KW | AWAIT_KW if starts_variables(p, false) => {
@@ -304,15 +319,16 @@ fn parse_control(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
-fn required_body_error(kind: usize) -> usize
+fn required_body_error(p: &Parser) -> usize
     ensures prediction {
-        (¬ (result ≡ 0) → forms.Invalid kind × result ≡ forms.BodyError kind) ×
-        (result ≡ 0 → ¬ (forms.Invalid kind))
+        (¬ (result ≡ 0) → forms.Misplaced p.now true × result ≡ forms.BodyError p.now.token.kind) ×
+        (result ≡ 0 → forms.Misplaced p.now false)
     }
 {
-    if !misplaced(kind) {
+    if !misplaced(p) {
         return 0;
     }
+    let kind = p.kind();
     if matches!(kind, CATCH_KW | FINALLY_KW | EQUALS_GREATER_THAN) {
         1005
     } else {
@@ -326,7 +342,7 @@ fn required_statement(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    let error = required_body_error(p.kind());
+    let error = required_body_error(p);
     if error != 0 {
         return Err(p.fail(error));
     }
@@ -383,15 +399,16 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
-fn clause_error(kind: usize) -> usize
+fn clause_error(p: &Parser) -> usize
     ensures prediction {
-        (¬ (result ≡ 0) → forms.Invalid kind × result ≡ forms.CaseError kind) ×
-        (result ≡ 0 → ¬ (forms.Invalid kind))
+        (¬ (result ≡ 0) → forms.Misplaced p.now true × result ≡ forms.CaseError p.now.token.kind) ×
+        (result ≡ 0 → forms.Misplaced p.now false)
     }
 {
-    if !misplaced(kind) {
+    if !misplaced(p) {
         return 0;
     }
+    let kind = p.kind();
     if matches!(kind, CATCH_KW | FINALLY_KW) {
         1005
     } else {
@@ -425,7 +442,7 @@ fn parse_switch(p: &mut Parser, mark: Mark) -> Step
         };
         while !matches!(p.kind(), CASE_KW | DEFAULT_KW | CLOSE_BRACE | END_OF_FILE) {
             let before = p.token.start;
-            let code = clause_error(p.kind());
+            let code = clause_error(p);
             if code != 0 {
                 return Err(p.fail(code));
             }

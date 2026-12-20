@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 1,717 | 1,461 | 3,178/3,178 | 3,178/3,178 |
+| Fixtures and generated cases | 1,717 | 1,564 | 3,281/3,281 | 3,281/3,281 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 2,144 | 2,070 | 4,214/4,214 | 4,214/4,214 |
+| Total | 2,144 | 2,173 | 4,317/4,317 | 4,317/4,317 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -177,7 +177,9 @@ The 353 label and expression-statement cases include 82 keyword spellings
 in script, required-body, async and generator contexts. They also cover
 multiple labels, line breaks, missing terminators and non-identifier roots.
 The binary at `b95d03d2` disagreed with the compiler on 54 of these.
-The two module keywords use a different dispatch path, described below.
+Another 103 cases exercise the two remaining keyword labels, `import` and
+`export`, and invalid followers in five statement contexts. The binary at
+`bac12bc6` disagreed with the compiler on 63, including five label cases.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -258,7 +260,8 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and 31 invalid starts have full transitions given lookahead. The file proof selects the file context, which requires a different diagnostic for a misplaced `default` than a block does. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
 | [Expression statements](proofs/Control.antt) | The sequence permits `in`. After restoring the enclosing flag, the parser recognizes a label exactly when the last node is an identifier and the next token is a colon. It requires a recursive body after that colon. Other expressions require a terminator. Missing terminators after identifiers have distinct errors for `let` and `is`. Operand semantics and the dispatch into this rule remain open |
-| [Required statement bodies](specs/Statements.antt) | When a control or loop body is required, 31 invalid starts give 1005 for `catch`, `finally` or an arrow and 1109 for the other 28, subject to lexical error priority. Other starts require the recursive statement relation. A label uses the same helper. Its dispatch still needs a proof |
+| [Module keyword lookahead](specs/Statements.antt) | Lookahead past `import` and `export` uses a trace of significant tokens. If the follower cannot begin a declaration or an import expression, the keyword triggers 1128 in a statement list, 1109 in a required body and 1129 within a switch clause. The one-token test admits potential declaration modifiers. Further declaration lookahead and the module productions are open |
+| [Required statement bodies](specs/Statements.antt) | When a control or loop body is required, 31 invalid starts give 1005 for `catch`, `finally` or an arrow and 1109 for the other 28, subject to lexical error priority. Invalid module starts also give 1109. Other starts require the recursive statement relation. A label uses the same helper. Its dispatch still needs a proof |
 | [For statements](specs/Loops.antt) | Initializers disallow `in` and require the declaration prediction followed by a variable list, expression sequence or empty clause. After the initializer, `in` is enabled. Classic loops need two semicolons. The `in` form requires a sequence and the `of` form requires an assignment operand. An await token forces `of`. Before the closing parenthesis the parser restores the outer flag. Invalid body starts have their own diagnostics. Other bodies require a recursive statement derivation. Expression operands still have partial contracts |
 | [Switch statements](proofs/Switch.antt) | After the discriminant and opening brace, two loop invariants require an advancing prefix of clauses and an advancing prefix of recursive statements in each clause. A case expression allows `in` and ends at a colon. A default header requires the colon immediately. Both loops can fail on a rejected child or stalled iteration. The clause grammar distinguishes selected invalid statement starts from a missing clause header. Other clause starts still depend on the partial statement grammar |
 | [Try statements](proofs/Control.antt) | Every try consumes a block and requires catch or finally. An optional parenthesized catch binding must derive a variable with definite assignment disabled. A catch clause appends its own node after its block. An optional final block follows. Failure includes a missing handler, a binding or delimiter error or a failed nested block. All three blocks require the recursive statement relation |
@@ -367,8 +370,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.823 | 16.148 | 0.605 | 16.407 | 39.228 | 281.304 |
-| 2 | 8.808 | 16.097 | 0.593 | 16.371 | 38.920 | 282.987 |
+| 1 | 8.805 | 16.117 | 0.598 | 16.447 | 40.039 | 285.187 |
+| 2 | 8.799 | 16.150 | 0.600 | 16.484 | 38.560 | 283.473 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -389,11 +392,9 @@ does not yet revisit earlier statements in a file later identified as a
 module. For example, it accepts `break await; export {};`, where TypeScript
 reports 1003 at byte 6.
 
-Five exploratory label comparisons outside the passing suite still differ.
-For `import: ;` in a script, async function and generator, TypeScript reports
-1128 at the keyword while this parser reports 1005 at the colon. For
-`if (a) import: ;` and `if (a) export: ;`, TypeScript reports 1109 at the
-keyword while this parser reports 1005 and 1128 respectively.
+A modifier can require further lookahead. For example, `export type;` passes
+the single-token start test. This parser then reports 1003 at byte 11,
+where TypeScript reports 1128 at byte 0.
 
 For a missing closing angle before a JSX attribute name, the parser
 recognizes one case where the earlier diagnostic belongs to the tag.

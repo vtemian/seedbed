@@ -336,8 +336,18 @@ function generatedFixtures(test) {
     for (const [status, cases] of [switches, badSwitches].entries()) {
       cases.forEach((value, i) => example('switch-' + status + '-' + i, value, status))
     }
+    const moduleSites = [
+      ['', ''], ['if (x) ', ''], ['{ ', ' }'], ['namespace N { ', ' }'], ['switch(x){case 0: ', ' }']
+    ]
+    for (const [site, [prefix, suffix]] of moduleSites.entries()) {
+      for (const word of ['import', 'export']) {
+        const tails = ['', ';', ' 1;', ' [];', ' /x/;', ' + x;', ' /* a */ : ;']
+        if (word === 'export') tails.push(' #p;', ' (m);', ' true;', ' x;', ' if;')
+        tails.forEach((tail, i) =>
+          example('module-start-' + site + '-' + word + '-' + i, prefix + word + tail + suffix, 1))
+      }
+    }
     for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
-      if (k === kinds.ImportKeyword || k === kinds.ExportKeyword) continue
       const stmt = ts.tokenToString(k) + ': ;'
       const reserved = k <= kinds.LastReservedWord
       example('label-script-' + k, stmt, Number(reserved))

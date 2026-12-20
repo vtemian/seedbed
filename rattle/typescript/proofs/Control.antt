@@ -139,7 +139,7 @@ pub parser-statement-required_statement-returns-then-error-ne0-clause-derivation
     needs.parser-statement-required_statement-returns-then-error-ne0-clause-derivation-goal
 parser-statement-required_statement-returns-then-error-ne0-clause-derivation known =
     let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
-    rules.missing-body (grind only (known.kind.ensures.value, invalid.0)) (grind)
+    rules.missing-body (grind only (invalid.0)) (grind)
 
 pub parser-statement-required_statement-returns-clause-derivation :
     needs.parser-statement-required_statement-returns-clause-derivation-goal
