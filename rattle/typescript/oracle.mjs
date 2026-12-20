@@ -901,6 +901,16 @@ function generatedFixtures(test) {
         }
       }
     }
+    for (const [i, body] of tagEscapes.entries()) {
+      for (const [j, frame] of ['type T = ~;', 'type T = [~];', 'let x: ~;', 'type T = Box<~>;',
+        'interface T { foo: ~ }', 'type T = (a: ~) => B;'].entries()) {
+        example('literal-backtick-' + i + '-' + j, frame.replace('~', '`\\' + body + '`'), 0)
+      }
+      for (const [j, value] of ['`\\~', '`\\~\\', '`\\~${T}`', '`${T}\\~`', '`${T}\\~${U}`'].entries()) {
+        example('literal-backtick-tail-' + i + '-' + j, 'type T = ' + value.replace('~', body),
+          Number(j < 2 || i < 9))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

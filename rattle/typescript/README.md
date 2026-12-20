@@ -377,6 +377,11 @@ Of 220 tagged templates, 108 differed at `024e70e5`. Ignoring escape
 errors could mask an unterminated template or a trailing backslash.
 The parser now rescans an erroneous tagged token with escape checks off
 and keeps the resulting diagnostic.
+The 121 literal-type cases distinguish plain backticks from template
+spans. At `cf9d776a` the local smoke build disagreed with the compiler
+on 72. Plain backticks in a type accept invalid escapes and retain
+diagnostics for a missing ending. A template with substitutions still
+checks the escapes.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -451,8 +456,9 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | --- | --- |
 | [Ascii](specs/Ascii.antt) | ASCII predicates, maximal digit, identifier continuation and space runs, CR, LF and CRLF widths |
 | [Tokens](specs/Tokens.antt) | Total raw tokenization, positive progress, contiguous nonempty spans covering the entire input exactly once, at most one body token per byte and one final empty EOF. Also Unicode line widths, merge marker recognition, comment line testing, significant-token bounds and the first matching JSX attribute quote |
+| [Quoted literals](specs/Quoted.antt) | A finite sequence of ordinary bytes and escape steps starts after the delimiter. Each escape advances over the following byte and over LF after CR. Endings distinguish a closing delimiter, a substitution opener, a line break in a string, a final backslash and EOF. The proof fixes token kind, start, end and the first diagnostic. Raw lexing and rescanning at a right brace both require this scan. Invalid escapes are suppressed when rescanning a tagged template or a simple template literal type |
 | [Escape validation](specs/Quoted.antt) | Hex digits have exact values in both letter cases. A braced escape consumes a maximal hex run, accumulating until the value exceeds U+10FFFF. Fixed forms check two or four digits. Each escape retains any earlier issue and otherwise records the specified code and byte for decimal escapes, incomplete digits, overflow and missing braces. In tagged mode the quote scanner can report an unterminated literal or trailing backslash, with escape validation suppressed |
-| [Lexeme](specs/Lexeme.antt) | Every raw token has a derivation from its starting bytes. The rules fix the punctuation choice and width, line terminators, comment boundaries, shebang position, EOF and selected errors. Names, numbers, whitespace and quoted literals have weaker category constraints. Each significant scan has a finite trace of skipped trivia, and its line flag records a line terminator or a multiline comment containing one |
+| [Lexeme](specs/Lexeme.antt) | Every raw token has a derivation from its starting bytes. The rules fix the punctuation choice and width, line terminators, comment boundaries, shebang position, EOF and selected errors. Names, numbers and whitespace have weaker category constraints. Each significant scan has a finite trace of skipped trivia, and its line flag records a line terminator or a multiline comment containing one |
 | [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
 | [Prediction](specs/Prediction.antt) | Looking ahead by n tokens has a trace of n significant scans. The contextual operand, declaration and variable predictions preserve the entire state. Private names on the same line can start contextual await and yield operands. Each result follows the corresponding token and line tests, including when `let` is a declaration and which followers make `of` a binding after plain `using` in a loop header. The instantiation follow rule specifies the decision after a closing angle, including adjacent equals signs, binary operators, newlines and import lookahead. The type argument prediction follows a finite sequence of opening parentheses and tests the resulting token, including lookahead for a numeric literal after a minus and contextual restrictions on bare `await` and `yield` |
@@ -704,6 +710,9 @@ proof. A premature return after a postfix exclamation mark broke the
 operand derivation and five new suffix comparisons.
 Pointing Unicode overflow at the end of the run instead of the first hex
 digit broke the escape diagnostic proof.
+Emitting a template head in place of a middle broke the proof at the
+substitution opener. Switching off tagged mode for a simple template
+literal type broke its leaf proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with

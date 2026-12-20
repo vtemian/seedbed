@@ -745,9 +745,13 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
         | BIG_INT_LITERAL
         | TRUE_KW
         | FALSE_KW
-        | NULL_KW
-        | NO_SUBSTITUTION_TEMPLATE_LITERAL => {
+        | NULL_KW => {
             p.leaf();
+            p.finish(mark, LITERAL_TYPE);
+            return Ok(());
+        }
+        NO_SUBSTITUTION_TEMPLATE_LITERAL => {
+            template_token(p, true);
             p.finish(mark, LITERAL_TYPE);
             return Ok(());
         }

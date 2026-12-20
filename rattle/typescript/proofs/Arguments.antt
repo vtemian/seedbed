@@ -287,13 +287,13 @@ parser-types-parse_base-returns-in_110-clause-transition known =
 pub parser-types-parse_base-returns-then-not-matches-clause-run :
     needs.parser-types-parse_base-returns-then-not-matches-clause-run-goal
 parser-types-parse_base-returns-then-not-matches-clause-run known =
-    (λ _. rule.not-number {p = known.borrow-bump-in_41.new} (grind) (grind) (grind take-length), grind)
+    (λ _. rule.not-number {p = known.borrow-bump-in_41.new} (grind) (grind) (grind take-length), grind, grind)
 
 pub parser-types-parse_base-returns-in_41-clause-run :
     needs.parser-types-parse_base-returns-in_41-clause-run-goal
 parser-types-parse_base-returns-in_41-clause-run known =
     (λ _. rule.negative {p = known.borrow-bump-in_41.new} {x = known.borrow-leaf.new}
-        (grind) (grind) (grind) (grind), grind)
+        (grind) (grind) (grind) (grind), grind, grind)
 
 pub parser-types-parse_base-returns-then-start-end-clause-rescan :
     needs.parser-types-parse_base-returns-then-start-end-clause-rescan-goal
