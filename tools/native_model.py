@@ -23,6 +23,9 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("SeedbedPython.FunsPart023", "lex-newline"),
+    ("Proofs.Lexical.LineBlanks", "line-end-width-eq"),
+    ("Proofs.Lexical.LineBlanks", "newline_at"),
     ("SeedbedPython.FunsPart023", "lex-comment"),
     ("Proofs.Lexical.LineTokens", "scan-comment-loop-eq"),
     ("SeedbedPython.FunsPart023", "seedbed_python-lexer-emit"),
@@ -330,6 +333,15 @@ def comments(target):
                      "scan_comment-end.ensures.model", "push.ensures.model"))
 
 
+def newlines(target):
+    paths(target, "lexer/cursor", "line_end_width", "pub(crate) fn line_end_width(source: &[u8], pos: usize) -> usize",
+          "Newlines", "Width", "line_width", ("-then-byte_at-eq10", "-then-is_line_end"), ("source.now", "pos"))
+    paths(target, "lexer", "lex_newline", "fn lex_newline(source: &[u8], state: &mut Lexer)",
+          "Newlines", "Lex", "lex_newline_model", (), ("source.now", "state.old", "state.new"), unit=True,
+          witnesses=("line_end_width.result", "end.result", "after-if-depth-eq0.kind", "borrow-push.new",
+                     "line_end_width.ensures.model", "push.ensures.model"))
+
+
 def prepare(folder, result, target):
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
@@ -345,7 +357,7 @@ def prepare(folder, result, target):
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
-               "Comments")
+               "Comments", "Newlines")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -385,6 +397,7 @@ def prepare(folder, result, target):
     native_bytes.attach(target, paths)
     emission(target)
     comments(target)
+    newlines(target)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 

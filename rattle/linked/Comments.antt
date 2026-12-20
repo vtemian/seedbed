@@ -43,7 +43,7 @@ byte_code = UScalar-coded {ty = UScalarTy-U8-con}
 pub raw : (src : Bytes) → source src ≡ slice byte_code byte src
 raw src = map_bytes (Slice-val ⦃cα = byte_code⦄ src)
 
-either : (a b : Bool) → (a || b) ≡ Bool-or a b
+pub either : (a b : Bool) → (a || b) ≡ Bool-or a b
 either false b = refl
 either true b = refl
 

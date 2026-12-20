@@ -45,7 +45,7 @@ byte = UScalar-val {ty = UScalarTy-U8-con}
 abbrev pub source : Bytes → List ℕ
 source src = project.many (λ n. n) (spec_src src)
 
-read : (xs : LeanList ℕ) (i : ℕ) →
+pub read : (xs : LeanList ℕ) (i : ℕ) →
     get_or (project.many (λ n. n) xs) i 0 ≡ List-get_d ⦃cα = ℕ_coded⦄ xs i 0
 read List-nil-con _ = refl
 read (List-cons-con x xs) zero = refl

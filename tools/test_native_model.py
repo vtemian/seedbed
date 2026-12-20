@@ -116,6 +116,26 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"ensures model {{ comments.{clause} }}", linked)
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_newline_proof_uses_width_depth_and_appended_token(self):
+        (self.root / "src/lexer").mkdir()
+        for file in ("lexer", "lexer/cursor"):
+            path = f"src/{file}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.emission(self.root)
+        native_model.newlines(self.root)
+        proof = self.lib.read_text()
+        for branch in ("", "-then-byte_at-eq10", "-then-is_line_end"):
+            self.assertIn(f"lexer-cursor-line_end_width-returns{branch}-clause-model known = line_width", proof)
+        self.assertIn("known.end.result known.after-if-depth-eq0.kind known.borrow-push.new", proof)
+        self.assertIn("known.line_end_width.ensures.model known.push.ensures.model", proof)
+        for file, clause in (("lexer", "Lex source.now state.old state.new"),
+                             ("lexer/cursor", "Width source.now pos result")):
+            path = f"src/{file}.rt"
+            source = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertIn(f"ensures model {{ newlines.{clause} }}", linked)
+            self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
+
     def test_inserts_proof_only_in_named_function(self):
         source = "ghost { use Rattle.seedbed_python.specs as specs };\n\n"
         source += WIDEN.replace("widen", "other") + "\n" + WIDEN

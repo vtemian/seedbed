@@ -764,6 +764,13 @@ The `lex_comment` proof composes the initial increment, the scan and
 the token append, then checks the final lexer state. The comment spans
 the opening byte through the byte before the line ending or EOF.
 
+`linked/Newlines.antt` proves that `line_end_width` agrees with the
+longest newline match at every offset. CRLF takes two bytes, a lone
+CR or LF takes one, and any other input gives zero. The `lex_newline`
+proof checks the end position, the token append and the reset of both
+line flags. Only a line with a token at bracket depth zero produces
+`Newline`. All other line endings produce `NonLogicalNewline`.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public
