@@ -28,6 +28,12 @@ ts_trivia_line_terminator	scanner.ts#scan	ts,tsx	7	trivia.line_terminator
 ts_trivia_single_line_comment	scanner.ts#scan	ts,tsx	7	trivia.single_line_comment
 ts_trivia_multi_line_comment	scanner.ts#scan	ts,tsx	7	trivia.multi_line_comment
 ts_trivia_hashbang	scanner.ts#scanShebangTrivia	ts,tsx	7	trivia.hashbang
+ts_unicode_escape_fixed	scanner.ts#peekUnicodeEscape	ts,tsx	8	unicode_escape.fixed
+ts_unicode_escape_braced	scanner.ts#scanExtendedUnicodeEscape	ts,tsx	8	unicode_escape.braced
+ts_identifier_start_raw	scanner.ts#isIdentifierStart	ts,tsx	8	identifier_start.raw
+ts_identifier_start_escaped	scanner.ts#scan	ts,tsx	8	identifier_start.escaped
+ts_identifier_part_raw	scanner.ts#isIdentifierPart	ts,tsx	8	identifier_part.raw
+ts_identifier_part_escaped	scanner.ts#scanIdentifierParts	ts,tsx	8	identifier_part.escaped
 ts_source_file	parser.ts#parseSourceFileWorker	ts,tsx	18	file.elements
 ts_variable_declaration_statement	parser.ts#parseDeclarationWorker	ts,tsx	34	statement.variable
 ts_expression_statement	parser.ts#parseExpressionOrLabeledStatement	ts,tsx	34	statement.expression

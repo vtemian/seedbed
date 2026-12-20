@@ -136,7 +136,7 @@ The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 32.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 65 alternatives across 32 rules, including the lexical rules and the duplicate
+tracks 71 alternatives across 35 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -225,6 +225,13 @@ continuation in the translated Rust.
 Run `make ts-generate` to rewrite `crates/seedbed_typescript/src/scanner/unicode.rs`
 from Lean. The Rust lookup selects one slice of at most 100 ranges before searching
 it. This keeps the translated array length proofs within Lean's recursion limit.
+
+`unicodeEscape` takes exactly four hex digits after `\u` or a nonempty run in braces
+with value at most U+10FFFF. Leading zeros have no fixed limit. `identifierStart`
+and `identifierPart` distinguish literal and escaped characters and retain the escape form.
+Neither accepts a surrogate. A braced escape with no closing brace reports TS1126 at EOF
+or TS1199 before the next character only when the decoded value fits that position.
+Otherwise the identifier stops before the backslash.
 
 Preserve each literal character between escapes in identifier names, following
 [ECMAScript IdentifierCodePoints](https://tc39.es/ecma262/2025/multipage/ecmascript-language-lexical-grammar.html#sec-static-semantics-identifiercodepoints).

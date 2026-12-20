@@ -1,4 +1,5 @@
 import Spec.TypeScript.Inventory
+import Spec.TypeScript.Lexical.IdentifierUnit
 import Spec.TypeScript.Lexical.Trivia
 
 namespace Spec.TypeScript
@@ -99,6 +100,19 @@ private def triviaSamples : List (Alternative .trivia × Source) :=
    (⟨"multi_line_comment", by decide⟩, [47, 42, 10, 42, 47]),
    (⟨"hashbang", by decide⟩, [35, 33, 120])]
 
+private def escapeCase (src : Source) (pos : Nat) :
+    Option (Alternative .unicode_escape × Nat) := do
+  let e ← unicodeEscape src pos
+  let label : Alternative .unicode_escape := match e.form with
+    | .fixed => ⟨"fixed", by decide⟩
+    | .braced => ⟨"braced", by decide⟩
+  return (label, e.next)
+
+private def unitCase {r : Rule} (read : Source → Nat → UnitResult) (raw escaped : Alternative r)
+    (src : Source) (pos : Nat) : Option (Alternative r × Nat) := do
+  let .ok (some u) := read src pos | none
+  return (if u.escape.isSome then escaped else raw, u.next)
+
 def lexicalBodies : List LexicalBody :=
   [⟨.source_character, characterCase, [(⟨"scalar", by decide⟩, [0xEF, 0xBB, 0xBF])],
       by decide +kernel⟩,
@@ -115,7 +129,16 @@ def lexicalBodies : List LexicalBody :=
      [(⟨"slashes", by decide⟩, [47, 47, 0, 0xC2, 0x85, 120])], by decide +kernel⟩,
    ⟨.multi_line_comment, multiLineCase,
      [(⟨"block", by decide⟩, [47, 42, 13, 10, 42, 47])], by decide +kernel⟩,
-   ⟨.trivia, triviaCase, triviaSamples, by decide +kernel⟩]
+   ⟨.trivia, triviaCase, triviaSamples, by decide +kernel⟩,
+   ⟨.unicode_escape, escapeCase,
+     [(⟨"fixed", by decide⟩, Lexical.utf8_text "\\u0061"),
+      (⟨"braced", by decide⟩, Lexical.utf8_text "\\u{10FFFF}")], by decide +kernel⟩,
+   ⟨.identifier_start, unitCase identifierStart ⟨"raw", by decide⟩ ⟨"escaped", by decide⟩,
+     [(⟨"raw", by decide⟩, Lexical.utf8 0x10400),
+      (⟨"escaped", by decide⟩, Lexical.utf8_text "\\u0024")], by decide +kernel⟩,
+   ⟨.identifier_part, unitCase identifierPart ⟨"raw", by decide⟩ ⟨"escaped", by decide⟩,
+     [(⟨"raw", by decide⟩, Lexical.utf8 0x301),
+      (⟨"escaped", by decide⟩, Lexical.utf8_text "\\u{200D}")], by decide +kernel⟩]
 
 def lexicalAlternatives : List (Rule × String) :=
   lexicalBodies.flatMap fun b => b.samples.map fun p => (b.rule, p.1.val)
