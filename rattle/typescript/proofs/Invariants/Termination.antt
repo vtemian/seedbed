@@ -263,6 +263,9 @@ parser-statement-condition-size p = (256 - p.old.depth) * 14 + 3
 abbrev pub parser-statement-parse_control-size : MutValue Parser → Mark → ℕ
 parser-statement-parse_control-size p _ = (256 - p.old.depth) * 14 + 4
 
+abbrev pub parser-statement-required_statement-size : MutValue Parser → ℕ
+parser-statement-required_statement-size p = (256 - p.old.depth) * 14 + 1
+
 abbrev pub parser-statement-parse_for-size : MutValue Parser → Mark → ℕ
 parser-statement-parse_for-size p _ = (256 - p.old.depth) * 14 + 5
 

@@ -75,25 +75,17 @@ pub parser-statement-parse_for-returns-in_err-expect-4-clause-derivation :
 parser-statement-parse_for-returns-in_err-expect-4-clause-derivation known =
     rules.for-close known.prove-2 (grind)
 
-pub parser-statement-parse_for-returns-then-error-ne0-clause-derivation :
-    needs.parser-statement-parse_for-returns-then-error-ne0-clause-derivation-goal
-parser-statement-parse_for-returns-then-error-ne0-clause-derivation known =
-    let invalid = known.required_body_error-error.ensures.prediction.0 known.if-error-ne0.is in
-    rules.for-missing known.prove-2 (grind)
-        (grind only (known.end-p, known.kind.ensures.value, invalid.0))
-        (grind only (known.end-p, known.kind.ensures.value, invalid.1, known.fail-then-error-ne0.ensures.transition))
-
-pub parser-statement-parse_for-returns-in_err-parse_statement-clause-derivation :
-    needs.parser-statement-parse_for-returns-in_err-parse_statement-clause-derivation-goal
-parser-statement-parse_for-returns-in_err-parse_statement-clause-derivation known =
-    rules.for-body {y = known.borrow-expect-2.new} {z = known.borrow-parse_statement.new}
-        known.prove-2 (grind) (grind) (rules.checked (grind with_elements) (grind)) (grind)
+pub parser-statement-parse_for-returns-in_err-required_statement-clause-derivation :
+    needs.parser-statement-parse_for-returns-in_err-required_statement-clause-derivation-goal
+parser-statement-parse_for-returns-in_err-required_statement-clause-derivation known =
+    rules.for-body {y = known.borrow-expect-2.new} {z = known.borrow-required_statement.new}
+        known.prove-2 (grind) (grind) (grind)
 
 pub parser-statement-parse_for-returns-clause-derivation :
     needs.parser-statement-parse_for-returns-clause-derivation-goal
 parser-statement-parse_for-returns-clause-derivation known =
-    rules.for-body {y = known.borrow-expect-2.new} {z = known.borrow-parse_statement.new}
-        known.prove-2 (grind) (grind) (rules.checked (grind with_elements) (grind)) (grind)
+    rules.for-body {y = known.borrow-expect-2.new} {z = known.borrow-required_statement.new}
+        known.prove-2 (grind) (grind) (grind)
 
 pub parser-statement-parse_for-prove-3 :
     needs.parser-statement-parse_for-prove-3-goal

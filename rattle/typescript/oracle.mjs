@@ -330,6 +330,14 @@ function generatedFixtures(test) {
     for (const [status, cases] of [switches, badSwitches].entries()) {
       cases.forEach((value, i) => example('switch-' + status + '-' + i, value, status))
     }
+    const mandatory = ['if (x)', 'if (x) f(); else', 'while (x)', 'do', 'with (obj)', 'label:']
+    const misplaced = ['}', ')', ']', '.', '?.', '...', 'else', 'case', 'default', 'catch', 'finally']
+    for (const [i, head] of mandatory.entries()) {
+      misplaced.forEach((token, j) => example('missing-body-' + i + '-' + j, head + ' ' + token, 1))
+      for (const [j, content] of [';', '{}', 'label2: ;', 'if (ok) f(); else g();'].entries()) {
+        example('required-body-' + i + '-' + j, head + ' ' + content + (head === 'do' ? ' while (x)' : ''), 0)
+      }
+    }
     const starters = [
       'let in x;', 'let instanceof T;', 'let\nclass A {}', 'using in x;', 'using instanceof T;',
       'using\nclass A {}', 'using\n[x] = y;', 'using[x] = y;', 'using {x} = y;', 'let\n[x] = y;',

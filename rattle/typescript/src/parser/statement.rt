@@ -50,7 +50,7 @@ pub(super) fn parse_statement(p: &mut Parser) -> Step
         k if is_name(k) && p.nth(1) == COLON => {
             p.ident()?;
             p.bump();
-            parse_statement(p)?;
+            required_statement(p)?;
             p.finish(mark, LABELED_STATEMENT);
         }
         _ => {
@@ -258,15 +258,15 @@ fn parse_control(p: &mut Parser, mark: Mark) -> Step
     };
     p.bump();
     if kind == DO_STATEMENT {
-        parse_statement(p)?;
+        required_statement(p)?;
         p.expect(WHILE_KW)?;
         condition(p)?;
         p.eat(SEMICOLON);
     } else {
         condition(p)?;
-        parse_statement(p)?;
+        required_statement(p)?;
         if kind == IF_STATEMENT && p.eat(ELSE_KW) {
-            parse_statement(p)?;
+            required_statement(p)?;
         }
     }
     p.finish(mark, kind);
@@ -286,6 +286,19 @@ fn required_body_error(kind: usize) -> usize
         | ELSE_KW | CASE_KW | DEFAULT_KW => 1109,
         _ => 0,
     }
+}
+
+#[total]
+fn required_statement(p: &mut Parser) -> Step
+    ensures derivation { forms.Derive forms.required p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let error = required_body_error(p.kind());
+    if error != 0 {
+        return Err(p.fail(error));
+    }
+    parse_statement(p)
 }
 
 #[total]
@@ -332,11 +345,7 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
     prove! { grammar.Frame args.p.old p.old };
     p.no_in = saved;
     p.expect(CLOSE_PAREN)?;
-    let error = required_body_error(p.kind());
-    if error != 0 {
-        return Err(p.fail(error));
-    }
-    parse_statement(p)?;
+    required_statement(p)?;
     p.finish(mark, kind);
     Ok(())
 }

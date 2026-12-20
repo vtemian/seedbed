@@ -48,6 +48,7 @@ parse_variables	composition	derivation=Declarations.Variables	Modified declarati
 parse_variable	composition	derivation=Declarations.Variable	Child types, initializer expressions and caller permission for definite assignment
 condition	composition	derivation=Statements.Condition	Sequence operands
 parse_control	composition	derivation=Statements.Derive	Condition operands and recursive child statements
+required_statement	composition	derivation=Statements.Derive	Child statement dispatch and starts outside the invalid set
 parse_for	composition	derivation=Statements.Derive	Initializer and test expression bodies, assignment operands and recursive statement dispatch
 parse_switch	composition	derivation=Statements.Derive	Discriminant and case expression operands, recursive statement dispatch and unclassified clause starts
 parse_try	composition	derivation=Statements.Derive	Statements inside the blocks and catch type and initializer bodies

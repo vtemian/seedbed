@@ -170,6 +170,7 @@ Discriminant a p = (x : Parser) × Skip a x × Condition x p (Ok tt)
 
 pub data Form : Type 0 where
     statement : Form
+    required : Form
     prefix : Form
     block : Form
     flow : Mark → Form
@@ -205,24 +206,28 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         Derive statement b c (Ok tt) → c.token.start ≤ b.token.start → e ≡ issue c.token 1128 →
         Derive block a c (Err e)
 
+    missing-body : {a b : Parser} {e : Diagnostic} → Invalid a.token.kind →
+        Reject (BodyError a.token.kind) a b e → Derive required a b (Err e)
+    body : {a b : Parser} {r : Step} → ¬ (Invalid a.token.kind) → Derive statement a b r → Derive required a b r
+
     header-error : {m : Mark} {a q b : Parser} {e : Diagnostic} →
         Skip a q → ¬ (a.token.kind ≡ 92) → Condition q b (Err e) → Derive (flow m) a b (Err e)
     body-error : {m : Mark} {a q u b : Parser} {e : Diagnostic} →
-        Header a q u → Derive statement u b (Err e) → Derive (flow m) a b (Err e)
+        Header a q u → Derive required u b (Err e) → Derive (flow m) a b (Err e)
     plain : {m : Mark} {a q u x b : Parser} →
-        Header a q u → Derive statement u x (Ok tt) → ¬ (a.token.kind ≡ 92) →
+        Header a q u → Derive required u x (Ok tt) → ¬ (a.token.kind ≡ 92) →
         ¬ (Otherwise a x) → b ≡ close m (control a.token.kind) x → Derive (flow m) a b (Ok tt)
     alternative : {m : Mark} {a q u x y z b : Parser} {r : Step} →
-        Header a q u → Derive statement u x (Ok tt) → Otherwise a x → Skip x y →
-        Derive statement y z r → Finish m 246 z b r → Derive (flow m) a b r
+        Header a q u → Derive required u x (Ok tt) → Otherwise a x → Skip x y →
+        Derive required y z r → Finish m 246 z b r → Derive (flow m) a b r
     while-error : {m : Mark} {a q x b : Parser} {e : Diagnostic} →
-        a.token.kind ≡ 92 → Skip a q → Derive statement q x (Ok tt) →
+        a.token.kind ≡ 92 → Skip a q → Derive required q x (Ok tt) →
         Expect 117 x b (Err e) → Derive (flow m) a b (Err e)
     condition-error : {m : Mark} {a q x y b : Parser} {e : Diagnostic} →
-        a.token.kind ≡ 92 → Skip a q → Derive statement q x (Ok tt) →
+        a.token.kind ≡ 92 → Skip a q → Derive required q x (Ok tt) →
         Expect 117 x y (Ok tt) → Condition y b (Err e) → Derive (flow m) a b (Err e)
     post-test : {m : Mark} {a q x y z u b : Parser} →
-        a.token.kind ≡ 92 → Skip a q → Derive statement q x (Ok tt) →
+        a.token.kind ≡ 92 → Skip a q → Derive required q x (Ok tt) →
         Expect 117 x y (Ok tt) → Condition y z (Ok tt) → OptionalSemi z u →
         b ≡ close m 247 u → Derive (flow m) a b (Ok tt)
 
@@ -252,11 +257,8 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         loops.Error a b e → Derive (iteration m) a b (Err e)
     for-close : {m : Mark} {k : ℕ} {a x b : Parser} {e : Diagnostic} →
         loops.Header a x k → loops.Close a x b (Err e) → Derive (iteration m) a b (Err e)
-    for-missing : {m : Mark} {k : ℕ} {a x b : Parser} {e : Diagnostic} →
-        loops.Header a x k → loops.Close a x b (Ok tt) → Invalid b.token.kind →
-        e ≡ issue b.token (BodyError b.token.kind) → Derive (iteration m) a b (Err e)
     for-body : {m : Mark} {k : ℕ} {a x y z b : Parser} {r : Step} →
-        loops.Header a x k → loops.Close a x y (Ok tt) → ¬ (Invalid y.token.kind) → Derive statement y z r →
+        loops.Header a x k → loops.Close a x y (Ok tt) → Derive required y z r →
         Finish m k z b r → Derive (iteration m) a b r
 
     discriminant-error : {m : Mark} {a x b : Parser} {e : Diagnostic} →

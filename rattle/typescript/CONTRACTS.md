@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 182 |
+| Total with postcondition | 183 |
 | Total only | 4 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 186 |
+| All | 187 |
 
 ## Grammar obligations
 
@@ -23,11 +23,11 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | Scope | Functions |
 | --- | ---: |
 | terminal | 4 |
-| composition | 32 |
+| composition | 33 |
 | success | 0 |
 | dispatch | 3 |
 | pending | 44 |
-| All | 83 |
+| All | 84 |
 
 ## [src/ascii.rt](src/ascii.rt)
 
@@ -83,7 +83,7 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/statement.rt](src/parser/statement.rt)
 
-**Total with postcondition** — `parse_statement`, `starts_declaration`, `parse_block`, `starts_resource`, `starts_variables`, `missing_list`, `variable_start`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `required_body_error`, `parse_for`, `clause_error`, `parse_switch`, `parse_try`, `jump_label`, `parse_jump`, `module_name`, `parse_specifiers`, `parse_module_source`, `parse_alias`, `parse_import`, `parse_export`
+**Total with postcondition** — `parse_statement`, `starts_declaration`, `parse_block`, `starts_resource`, `starts_variables`, `missing_list`, `variable_start`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `required_body_error`, `required_statement`, `parse_for`, `clause_error`, `parse_switch`, `parse_try`, `jump_label`, `parse_jump`, `module_name`, `parse_specifiers`, `parse_module_source`, `parse_alias`, `parse_import`, `parse_export`
 
 **Total only** — `type_specifier`, `import_phase`
 
