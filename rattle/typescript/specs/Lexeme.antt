@@ -85,6 +85,22 @@ pub data Space (s : List ℕ) (start : ℕ) : ℕ → Type 0 where
     unicode-end : {i c w : ℕ} → Spaces s start i → i < length s → 128 ≤ get_or s i 0 →
         Decoded s i c w → ¬ (Wide c) → Space s start i
 
+abbrev pub ConflictStop : List ℕ → ℕ → ℕ → Type 0
+ConflictStop s start i =
+    let c = get_or s start 0 in
+    let b = get_or s i 0 in
+    let angle = (c ≡ 60) ⊎ (c ≡ 62) in
+    (angle × 0 < line s i) ⊎
+    (¬ angle × ¬ (b ≡ c) × ((b ≡ 61) ⊎ (b ≡ 62)) × Marker s i)
+
+abbrev pub ConflictPrefix : List ℕ → ℕ → ℕ → Type 0
+ConflictPrefix s start stop =
+    start < stop × stop ≤ length s ×
+    ((j : ℕ) → start < j → j < stop → ¬ (ConflictStop s start j))
+
+abbrev pub Conflict : List ℕ → ℕ → ℕ → Type 0
+Conflict s start stop = ConflictPrefix s start stop × (stop < length s → ConflictStop s start stop)
+
 abbrev pub Raw : List ℕ → ℕ → Token → Type 0
 Raw s i t =
     let b = get_or s i 0 in
@@ -108,7 +124,7 @@ Raw s i t =
       (quote → Scan s i false t × ((t.kind ≡ 11) ⊎ (15 ≤ t.kind × t.kind ≤ 18))) ×
       (ident → ¬ (b ≡ 35 × y ≡ 33) → line s i ≡ 0 →
           (t.kind ≡ 0) ⊎ (80 ≤ t.kind × t.kind ≤ 166) ⊎ (128 ≤ b × t.kind ≡ 5 × t.code ≡ 0 × t.offset ≡ 0)) ×
-      (Marker s i → t.kind ≡ 7 × t.code ≡ 1185 × t.offset ≡ i) ×
+      (Marker s i → t.kind ≡ 7 × t.code ≡ 1185 × t.offset ≡ i × Conflict s i t.end) ×
       (¬ numeric → ¬ quote → ¬ slash → ¬ ident → line s i ≡ 0 → space b ≡ false →
           ¬ (Marker s i) → Symbol s i t))
 

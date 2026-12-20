@@ -489,6 +489,15 @@ strictly grows the arena. Speculative paths may truncate back to a checkpoint
 inside the call. The tuple-type correction may replace the kind of a node
 allocated during that call. Both paths preserve the original prefix.
 
+For a recognized merge marker, `ConflictPrefix` excludes every
+earlier stopping position. Opening and closing angle markers stop at
+the first line terminator. A base or separator section stops at the
+next distinct separator or closing marker. Either may run to EOF.
+The [uniqueness proof](proofs/Lib.antt) shows that any two raw
+derivations at a marker give identical tokens. Removing the requirement
+to stop at a valid boundary before EOF broke the proof. Other token
+categories still need their own uniqueness proofs.
+
 The rollback proofs for speculative arrow and type argument parsing use the
 prefix theorem and list extensionality. Declining an arrow or type argument
 list restores every field, including every saved node. The

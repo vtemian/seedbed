@@ -30,7 +30,7 @@ from Rattle.seedbed_typescript.specs.Quoted use HexRun, Fixed, Prefix as QuotedP
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
 from native.List use get_or
 from RattleGenerated.Prelude use true, false, ◌⊎◌
-from Rattle.seedbed_typescript.specs.Lexeme use Body, Trail, Leading, Spaces
+from Rattle.seedbed_typescript.specs.Lexeme use Body, Trail, Leading, Spaces, ConflictPrefix
 from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix, PathPrefix, Back
 from Rattle.seedbed_typescript.crate.given use lexer-marker-given, lexer-conflict-given
 from Rattle.seedbed_typescript.crate.given use parser-types-doc_path_end-given
@@ -243,7 +243,7 @@ lexer-marker = record {
 
 abbrev pub lexer-conflict {𝓁} : lexer-conflict-given {𝓁, _}
 lexer-conflict = record {
-  loop-i = λ now. now.args.start < now.i × now.i ≤ length now.s.now;
+  loop-i = λ now. ConflictPrefix now.s.now now.args.start now.i;
   loop-i-measure = λ now. length now.s - now.i;
 }
 

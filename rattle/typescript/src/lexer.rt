@@ -137,6 +137,7 @@ pub(crate) fn marker(s: &[u8], start: usize) -> bool
 #[total]
 fn conflict(s: &[u8], start: usize) -> Token
     requires { start < length s.now }
+    ensures span { lexeme.Conflict s.now start result.end }
     ensures {
         result.kind ≡ 7 × result.start ≡ start × start < result.end × result.end ≤ length s.now ×
         result.code ≡ 1185 × result.offset ≡ start
