@@ -73,6 +73,7 @@ inductive DiagnosticKind where
   | invalidPosition | invalidUtf8 | unexpectedByte | unterminatedComment | unterminatedRegex | leadingZero
   | misplacedHashbang | conflictMarker | unexpectedEndOfText | unterminatedUnicodeEscape
   | numericSeparator | consecutiveNumericSeparators
+  | digitExpected | binaryDigitExpected | octalDigitExpected | hexDigitExpected
   deriving DecidableEq, Repr
 
 structure Diagnostic where

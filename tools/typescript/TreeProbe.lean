@@ -59,7 +59,8 @@ def replyJson (src : Source) (parsed : Reply Node) (checked : Option Json := non
     match d.kind with
     | .invalidUtf8 | .unterminatedComment | .unterminatedRegex | .unexpectedByte | .leadingZero
     | .misplacedHashbang | .conflictMarker | .unexpectedEndOfText | .unterminatedUnicodeEscape
-    | .numericSeparator | .consecutiveNumericSeparators =>
+    | .numericSeparator | .consecutiveNumericSeparators
+    | .digitExpected | .binaryDigitExpected | .octalDigitExpected | .hexDigitExpected =>
       return errorJson d.kind.name d.offset
     | .invalidPosition => throw (IO.userError "Invalid scanner position")
   | .fail _ => throw (IO.userError "Unexpected internal parser failure")
