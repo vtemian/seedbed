@@ -27,24 +27,24 @@ parse_method	composition	derivation=Methods.Method	Type parameters, parameters, 
 heritage	pending	-	Extends and implements clauses
 parse_class	pending	-	Class name, parameters, heritage, body and member loop
 class_member	pending	-	Class member dispatch, signatures and static blocks
-parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run	Children of the assignment derivation, including collections and signatures
-parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	Context-sensitive yield and operand rules, collection and signature bodies
+parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run	Nested function and class bodies, type arguments and contextual rescans
+parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	Context-sensitive yield and operand rules, signatures and contextual rescans
 arrow_start	composition	derivation=Arrows.Probe	Generic and annotation bodies, parameter defaults and full TSX ambiguity
 arrow_signature	composition	derivation=Arrows.Signature	Generic parameter and return type bodies, full TSX lookahead
 parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	Other statement forms and invalid statement starts
-parse_binary	composition	derivation=Links.Binary,failure=Links.Failure	Caller links through assignment parsing and types after as and satisfies
-parse_unary	composition	derivation=Links.Unary	Caller links through assignment parsing and types in angle assertions
-parse_left	composition	derivation=Links.Chain	Caller links through assignment parsing, rescans and inherited optional chains
+parse_binary	composition	derivation=Links.Binary,failure=Links.Failure	Types after as and satisfies and nested primary bodies
+parse_unary	composition	derivation=Links.Unary	Types in angle assertions and nested primary bodies
+parse_left	composition	derivation=Links.Chain	Rescans, function and class bodies and inherited optional chains
 parse_heritage	composition	derivation=Links.Chain	Caller selection of heritage mode and linked argument type and template bodies
 type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode
-parse_tail	composition	derivation=Links.Tail	Caller links through assignment parsing, template bodies and optional calls after instantiation
-parse_chain	composition	derivation=Links.Chain	Caller links through assignment parsing, rescans and inherited optional chains
-grouped	composition	derivation=Links.Group	Binary and primary expression children and caller selection of the delimiter
-items	composition	derivation=Links.Items	Caller links through assignment parsing, and child expression and method bodies
-parse_property	composition	derivation=Links.Property	Computed name operands, signatures, block statements and binary operands
-parse_primary	dispatch	derivation=Links.Primary	Caller links through assignment parsing and child bodies for functions, classes and rescans, and contextual dispatch differences
+parse_tail	composition	derivation=Links.Tail	Template bodies, child types and optional calls after instantiation
+parse_chain	composition	derivation=Links.Chain	Rescans, function and class bodies and inherited optional chains
+grouped	composition	derivation=Links.Group	Caller selection of the delimiter, nested declarations and rescans
+items	composition	derivation=Links.Items	Computed property names, method children and expression rescans
+parse_property	composition	derivation=Links.Property	Computed name operands, signatures and links through method blocks
+parse_primary	dispatch	derivation=Links.Primary	Child bodies for functions, classes and rescans, and contextual dispatch differences
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Declaration and import bodies and nested operand links
-expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Assignment children, spelling suggestions and child statement links
+expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, labeled child links, function and class bodies and rescans
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	Assignment children and links through control and declaration bodies
 parse_variables	composition	derivation=Declarations.Variables	Modified declaration head selection, initializer expressions and annotation types
 parse_variable	composition	derivation=Declarations.Variable	Child types, initializer expressions and caller permission for definite assignment

@@ -52,23 +52,6 @@ Children (expr.rejected {a} {b} {rhs} {c} {e} _ _ _) g =
 Children (expr.stalled {a} {b} {rhs} {stop} _ _ _ _ _ _) g =
     (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs stop (Ok tt))
 
-abbrev pub Assignment : {a b : Parser} {r : Step} →
-    assign.Derive assign.assignment a b r → Goal → Type 0
-Assignment (assign.depth _ _) _ = ⊥
-Assignment (assign.bare-yield _ _ _) _ = ⊥
-Assignment (assign.yielded {q} {x} {r} _ _ _ _ _) g = g ≡ operand q x r
-Assignment (assign.probe-error _ _) _ = ⊥
-Assignment (assign.lambda {a} {q} {b} {async} {r} _ _ _) g =
-    g ≡ arrow (mark a) async q (forms.child b r) r
-Assignment (assign.infix-error _ _) _ = ⊥
-Assignment (assign.plain _ _ _ _) _ = ⊥
-Assignment (assign.invalid _ _ _ _) _ = ⊥
-Assignment (assign.assign {q} {x} {r} _ _ _ _ _ _) g = g ≡ operand q x r
-Assignment (assign.true-error {q} {b} {e} _ _) g = g ≡ operand (record q { no_in = false }) b (Err e)
-Assignment (assign.missing-colon {q} {x} _ _ _ _) g = g ≡ operand (record q { no_in = false }) x (Ok tt)
-Assignment (assign.conditional {q} {x} {y} {z} {r} _ _ _ _ _ _) g =
-    (g ≡ operand (record q { no_in = false }) x (Ok tt)) ⊎ (g ≡ operand y z r)
-
 abbrev pub Body : {m : Mark} {async : Bool} {a b : Parser} {r : Step} →
     assign.Derive (assign.arrow m async) a b r → Goal → Type 0
 Body (assign.forbidden _ _) _ = ⊥
@@ -113,6 +96,27 @@ Need empty _ = ⊥
 Need (one child) g = g ≡ child
 Need (both x y) g = Need x g ⊎ Need y g
 Need (guarded k n f) g = (h : k ≡ n) × Need (f h) g
+
+abbrev pub Assignment : {a b : Parser} {r : Step} →
+    assign.Derive assign.assignment a b r → Calls
+Assignment (assign.depth _ _) = empty
+Assignment (assign.bare-yield _ _ _) = empty
+Assignment (assign.yielded {q} {x} {r} _ _ _ _ _) = one (operand q x r)
+Assignment (assign.probe-error _ _) = empty
+Assignment (assign.lambda {a} {q} {b} {async} {r} _ _ _) =
+    one (arrow (mark a) async q (forms.child b r) r)
+Assignment (assign.infix-error {a} {b} {e} _ _) = one (rejected-infix 1 (enter a) b e)
+Assignment (assign.plain {a} {p} _ _ _ _) = one (precedence 1 (enter a) p)
+Assignment (assign.invalid {a} {p} _ _ _ _) = one (precedence 1 (enter a) p)
+Assignment (assign.assign {a} {p} {q} {x} {r} _ _ _ _ _ _) =
+    both (one (precedence 1 (enter a) p)) (one (operand q x r))
+Assignment (assign.true-error {a} {p} {q} {b} {e} _ _) =
+    both (one (precedence 1 (enter a) p)) (one (operand (record q { no_in = false }) b (Err e)))
+Assignment (assign.missing-colon {a} {p} {q} {x} _ _ _ _) =
+    both (one (precedence 1 (enter a) p)) (one (operand (record q { no_in = false }) x (Ok tt)))
+Assignment (assign.conditional {a} {p} {q} {x} {y} {z} {r} _ _ _ _ _ _) =
+    both (one (precedence 1 (enter a) p))
+        (both (one (operand (record q { no_in = false }) x (Ok tt))) (one (operand y z r)))
 
 abbrev pub PropertyCalls : {a b : Parser} {r : Step} → methods.Property a b r → Calls
 PropertyCalls (methods.spread {p} {x} {r} _ _ _ _) = one (operand p x r)
@@ -244,7 +248,7 @@ Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
 Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
 Needs (chain _ _ _ _ _) d g = Need (ChainCalls d) g
 Needs (property _ _ _) d g = Need (PropertyCalls d) g
-Needs (operand _ _ _) d g = Assignment d g
+Needs (operand _ _ _) d g = Need (Assignment d) g
 Needs (arrow _ _ _ _ _) d g = Body d g
 Needs (expression _ _ _) d g = Evaluation d g
 Needs (statement a _ _) d g = (room : a.depth < 256) × Call (d.1 room) g
@@ -266,6 +270,10 @@ supply (one _) run _ eq = rw eq run
 supply (both x y) d g (inl left) = supply x d.0 g left
 supply (both x y) d g (inr right) = supply y d.1 g right
 supply (guarded _ _ f) d g h = supply (f h.0) (d h.0) g h.1
+
+pub assigned : {a b : Parser} {r : Step} → (d : assign.Derive assign.assignment a b r) →
+    Satisfied (Assignment d) → Run (operand a b r)
+assigned d calls = node d (supply (Assignment d) calls)
 
 abbrev pub Property : Parser → Parser → Step → Type 0
 Property a b r = Run (property a b r)

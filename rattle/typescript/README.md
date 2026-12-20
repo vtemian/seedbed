@@ -304,7 +304,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Arrow lookahead](specs/Arrows.antt) | A trace accounts for the head token, optional async modifier and line break, a simple parameter or a signature attempt, and whether a missing arrow must be reported. A definite parenthesized head commits to a signature, including its errors. After a successful signature, a following block also forces an error if the arrow is missing. Success requires emitting the arrow token. A declined attempt restores the entire input state. A compound signature checks the TSX angle guard, generic parameters, a parenthesized parameter list and return annotation. The generic parameter contract and the disambiguation rules remain incomplete |
 | [Assignment derivations](specs/Assignments.antt) | Every `parse_expr` call must exhibit a depth error, a yield, an arrow probe error, an arrow function or a binary parse at minimum precedence 1 with its continuation. Conditionals derive both arms recursively, allow `in` in the middle and restore the flag before the colon. An assignment checks the left root, emits the operator and parses the right operand recursively. Each outcome explains the enclosing node or propagates a specific error. Left-hand-side semantics remain partial |
 | [Arrow bodies](proofs/Assignments.antt) | The probe must commit before `parse_expr` can choose an arrow. Its body sets the chosen async flag and clears the generator flag. It rejects four statement keywords, parses a block with `in` enabled or requires another assignment derivation. Success restores all three flags and appends the arrow root. The full set of invalid starts is still open |
-| [Links](specs/Links.antt) | A run is an inductive tree with a local derivation and a smaller run for each required child. Its root determines each child's input, output and outcome. Each expression statement needs a sequence run for the state before restoring its enclosing `in` flag. Each additional operand needs the previous sequence prefix and the recursive assignment derivation for that operand. A block requires a run for each statement, including a failed last statement. A nested block recursively carries the same proof. Assignment links descend through a yielded value, a right operand, both branches of a conditional, and either form of arrow body. An arrow block in turn requires each nested statement. Control and declaration bodies and binary operands still use their local contracts |
+| [Links](specs/Links.antt) | A run is an inductive tree with a local derivation and a smaller run for each required child. Its root determines each child's input, output and outcome. Each expression statement needs a sequence run for the state before restoring its enclosing `in` flag. Each additional operand needs the previous sequence prefix and the recursive assignment derivation for that operand. A block requires a run for each statement, including a failed last statement. A nested block recursively carries the same proof. Assignment links descend through a yielded value, a right operand, both branches of a conditional, and either form of arrow body. An arrow block in turn requires each nested statement. A binary operand starts at minimum precedence 1 after the depth check and arrow probe. The proof follows its unary and chain runs through grouping, index expressions, nested constructors, collections, calls and assignment operands of object properties. Control and declaration bodies still use local contracts |
 | [Sequence derivations](proofs/Sequences.antt) | Success starts with one assignment expression, emits each comma leaf and appends a left-associated binary parent after each right operand. Failure propagates an operand diagnostic or a progress failure. The loop carries a linked derivation for the prefix, including the assignment proof for every successful or failed operand |
 | [Grouped expressions](proofs/Sequences.antt) | A group requires a recursive sequence run with `in` enabled, propagates sequence errors and restores the outer flag before checking the closing token. A property name is either a literal property or an opening bracket and a group ending in a closing bracket. Only a successful group produces the computed property parent |
 | [Primary expressions](specs/Atoms.antt) | The first token and one shared lookahead select the primary alternative. An async function expression requires a same-line function keyword, including across comments. Direct literals must emit exactly one leaf of the given kind. Super has a restricted follower. Meta-properties skip two tokens and check the name. A parenthesized expression carries the group and its recursive sequence run. Unsupported starts, generator yield and async await in primary position require 1109 subject to scanner errors. Rescans, collection elements, constructor, function and class bodies still have partial contracts |
@@ -385,7 +385,8 @@ the proof for both a successful property and a rejected one. Asking for a
 sequence run with `in` disabled inside a group broke the closing proof.
 Disabling constructor mode after `new` broke both primary proofs for that
 branch. Reversing the states of a rejected binary right operand broke
-the proof for failed precedence recursion.
+the proof for failed precedence recursion. Raising the minimum precedence
+from 1 to 2 for a plain operand failed its assignment proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -425,15 +426,14 @@ functions with recursive measures, including speculative calls. This cannot
 detect TypeScript alternatives missing from the implementation. The guard
 checks references in both directions between this inventory and those
 functions. Rattle checks the referenced contracts. For example, the file
-theorem now requires a linked assignment derivation for an identifier
-in an expression statement at file level or inside a chain of blocks.
-Inside a variable initializer the weaker `Expressions.Assignment` property
-still allows an unexplained failure. The linked proof needs to extend
-through control and declaration bodies and into grouped operands. For example,
-the ordinary expression statement proof now requires a primary derivation
-through binary, unary and chain parsing, including exact literal emission.
-Binary runs retain unary, chain, sequence and list runs. The assignment
-proof still needs to require a run for its binary operand.
+theorem requires recursive expression derivations for an expression
+statement at file level or inside a chain of blocks. In
+`f({ x: (a + b) })[i];` these obligations include the call arguments, the
+object member, its parenthesized expression, both operands of the addition
+and the subscript. A rejected right operand requires a failure derivation.
+The same call in a variable initializer still has the weaker
+`Expressions.Assignment` property, which allows an unexplained failure.
+Control and declaration bodies and context-sensitive rescans remain open.
 A raw scan of a digit can still choose either a number or a bigint,
 so source-to-tree uniqueness remains open.
 
@@ -457,8 +457,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.807 | 16.251 | 0.596 | 16.556 | 38.756 | 288.177 |
-| 2 | 8.820 | 16.273 | 0.598 | 16.524 | 38.553 | 298.032 |
+| 1 | 8.802 | 16.237 | 0.598 | 16.498 | 39.839 | 282.183 |
+| 2 | 8.769 | 16.205 | 0.590 | 16.516 | 39.201 | 290.607 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

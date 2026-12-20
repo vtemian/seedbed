@@ -57,8 +57,8 @@ parser-expression-parse_arrow-returns-clause-derivation known =
 pub parser-expression-parse_expr-returns-in_err-enter-clause-run :
     needs.parser-expression-parse_expr-returns-in_err-enter-clause-run-goal
 parser-expression-parse_expr-returns-in_err-enter-clause-run known =
-    links.node (rule.depth (grind) (grind))
-        (λ _ impossible. elim impossible [ ])
+    links.assigned (rule.depth (grind) (grind))
+        tt
 
 pub parser-expression-parse_expr-returns-in_err-enter-clause-derivation :
     needs.parser-expression-parse_expr-returns-in_err-enter-clause-derivation-goal
@@ -68,9 +68,9 @@ parser-expression-parse_expr-returns-in_err-enter-clause-derivation known =
 pub parser-expression-parse_expr-returns-in_err-parse_expr-clause-run :
     needs.parser-expression-parse_expr-returns-in_err-parse_expr-clause-run-goal
 parser-expression-parse_expr-returns-in_err-parse_expr-clause-run known =
-    links.node (rule.yielded {q = known.borrow-take.new} {x = known.borrow-parse_expr.new}
+    links.assigned (rule.yielded {q = known.borrow-take.new} {x = known.borrow-parse_expr.new}
         known.prove (grind) (grind) (grind) (grind))
-        (λ g eq. rw eq (grind))
+        (grind)
 
 pub parser-expression-parse_expr-returns-in_err-parse_expr-clause-derivation :
     needs.parser-expression-parse_expr-returns-in_err-parse_expr-clause-derivation-goal
@@ -80,8 +80,8 @@ parser-expression-parse_expr-returns-in_err-parse_expr-clause-derivation known =
 pub parser-expression-parse_expr-returns-in_err-arrow_start-clause-run :
     needs.parser-expression-parse_expr-returns-in_err-arrow_start-clause-run-goal
 parser-expression-parse_expr-returns-in_err-arrow_start-clause-run known =
-    links.node (rule.probe-error (grind) (grind))
-        (λ _ impossible. elim impossible [ ])
+    links.assigned (rule.probe-error (grind) (grind))
+        tt
 
 pub parser-expression-parse_expr-returns-in_err-arrow_start-clause-derivation :
     needs.parser-expression-parse_expr-returns-in_err-arrow_start-clause-derivation-goal
@@ -91,9 +91,9 @@ parser-expression-parse_expr-returns-in_err-arrow_start-clause-derivation known 
 pub parser-expression-parse_expr-returns-in_err-parse_arrow-clause-run :
     needs.parser-expression-parse_expr-returns-in_err-parse_arrow-clause-run-goal
 parser-expression-parse_expr-returns-in_err-parse_arrow-clause-run known =
-    links.node (rule.lambda {q = known.borrow-arrow_start.new} {async = known.in-Some.field-0}
+    links.assigned (rule.lambda {q = known.borrow-arrow_start.new} {async = known.in-Some.field-0}
         (grind) (grind) (grind))
-        (λ g eq. rw eq (grind))
+        (grind)
 
 pub parser-expression-parse_expr-returns-in_err-parse_arrow-clause-derivation :
     needs.parser-expression-parse_expr-returns-in_err-parse_arrow-clause-derivation-goal
@@ -103,8 +103,8 @@ parser-expression-parse_expr-returns-in_err-parse_arrow-clause-derivation known 
 pub parser-expression-parse_expr-returns-in_err-parse_binary-clause-run :
     needs.parser-expression-parse_expr-returns-in_err-parse_binary-clause-run-goal
 parser-expression-parse_expr-returns-in_err-parse_binary-clause-run known =
-    links.node (rule.infix-error (grind) (grind))
-        (λ _ impossible. elim impossible [ ])
+    links.assigned (rule.infix-error (grind) (grind))
+        (grind)
 
 pub parser-expression-parse_expr-returns-in_err-parse_binary-clause-derivation :
     needs.parser-expression-parse_expr-returns-in_err-parse_binary-clause-derivation-goal
@@ -114,9 +114,9 @@ parser-expression-parse_expr-returns-in_err-parse_binary-clause-derivation known
 pub parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-run :
     needs.parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-run-goal
 parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-run known =
-    links.node (rule.true-error {p = known.borrow-parse_binary.new} {q = known.borrow-take-else-arrow_start.new}
+    links.assigned (rule.true-error {p = known.borrow-parse_binary.new} {q = known.borrow-take-else-arrow_start.new}
         (grind) (grind))
-        (λ g eq. rw eq (grind))
+        (grind, grind)
 
 pub parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-derivation :
     needs.parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-derivation-goal
@@ -126,9 +126,9 @@ parser-expression-parse_expr-returns-in_err-parse_expr-2-clause-derivation known
 pub parser-expression-parse_expr-returns-then-not-take-clause-run :
     needs.parser-expression-parse_expr-returns-then-not-take-clause-run-goal
 parser-expression-parse_expr-returns-then-not-take-clause-run known =
-    links.node (rule.missing-colon {p = known.borrow-parse_binary.new} {q = known.borrow-take-else-arrow_start.new}
+    links.assigned (rule.missing-colon {p = known.borrow-parse_binary.new} {q = known.borrow-take-else-arrow_start.new}
         {x = known.borrow-parse_expr-then-take.new} (grind) (grind) (grind) (grind))
-        (λ g eq. rw eq (grind))
+        (grind, grind)
 
 pub parser-expression-parse_expr-returns-then-not-take-clause-derivation :
     needs.parser-expression-parse_expr-returns-then-not-take-clause-derivation-goal
@@ -138,10 +138,10 @@ parser-expression-parse_expr-returns-then-not-take-clause-derivation known =
 pub parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-run :
     needs.parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-run-goal
 parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-run known =
-    links.node (rule.conditional {p = known.borrow-parse_binary.new} {q = known.borrow-take-else-arrow_start.new}
+    links.assigned (rule.conditional {p = known.borrow-parse_binary.new} {q = known.borrow-take-else-arrow_start.new}
         {x = known.borrow-parse_expr-then-take.new} {y = known.borrow-take-then-take.new}
         {z = known.borrow-parse_expr-then-take-2.new} (grind) (grind) (grind) (grind) (grind) (grind))
-        (λ g needed. elim needed [ | inl first ↦ rw first (grind) | inr second ↦ rw second (grind) ])
+        (grind, (grind, grind))
 
 pub parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-derivation :
     needs.parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-derivation-goal
@@ -151,8 +151,8 @@ parser-expression-parse_expr-returns-in_err-parse_expr-3-clause-derivation known
 pub parser-expression-parse_expr-returns-then-matches-clause-run :
     needs.parser-expression-parse_expr-returns-then-matches-clause-run-goal
 parser-expression-parse_expr-returns-then-matches-clause-run known =
-    links.node (rule.invalid known.prove-else-arrow_start (grind) (grind with_elements) (grind))
-        (λ _ impossible. elim impossible [ ])
+    links.assigned (rule.invalid known.prove-else-arrow_start (grind) (grind with_elements) (grind))
+        (grind)
 
 pub parser-expression-parse_expr-returns-then-matches-clause-derivation :
     needs.parser-expression-parse_expr-returns-then-matches-clause-derivation-goal
@@ -162,9 +162,9 @@ parser-expression-parse_expr-returns-then-matches-clause-derivation known =
 pub parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-run :
     needs.parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-run-goal
 parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-run known =
-    links.node (rule.assign {q = known.borrow-leaf.new} {x = known.borrow-parse_expr-then-matches.new}
+    links.assigned (rule.assign {q = known.borrow-leaf.new} {x = known.borrow-parse_expr-then-matches.new}
         known.prove-else-arrow_start (grind) (grind with_elements) (grind) (grind) (grind))
-        (λ g eq. rw eq (grind))
+        (grind, grind)
 
 pub parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-derivation :
     needs.parser-expression-parse_expr-returns-in_err-parse_expr-4-clause-derivation-goal
@@ -176,18 +176,18 @@ pub parser-expression-parse_expr-returns-clause-run :
 parser-expression-parse_expr-returns-clause-run known =
     elim known.after-if-at.branch [
       | inl gen ↦ elim gen.after-if-not-line.branch [
-          | inl value ↦ links.node (rule.yielded {q = value.borrow-take.new} {x = value.borrow-parse_expr.new}
+          | inl value ↦ links.assigned (rule.yielded {q = value.borrow-take.new} {x = value.borrow-parse_expr.new}
               gen.prove (grind) (grind) (grind) (grind))
-              (λ g eq. rw eq (grind))
-          | inr bare ↦ links.node (rule.bare-yield gen.prove (grind) (grind))
-              (λ _ impossible. elim impossible [ ])
+              (grind)
+          | inr bare ↦ links.assigned (rule.bare-yield gen.prove (grind) (grind))
+              tt
         ]
       | inr other ↦ elim other.after-try-arrow_start.branch [
-          | inl fn ↦ links.node (rule.lambda {q = other.borrow-arrow_start.new} {async = fn.in-Some.field-0}
+          | inl fn ↦ links.assigned (rule.lambda {q = other.borrow-arrow_start.new} {async = fn.in-Some.field-0}
               (grind) (grind) (grind))
-              (λ g eq. rw eq (grind))
+              (grind)
           | inr op ↦ elim op.if-take.branch [
-              | inl test ↦ links.node (rule.conditional {p = op.borrow-parse_binary.new}
+              | inl test ↦ links.assigned (rule.conditional {p = op.borrow-parse_binary.new}
                   {q = op.borrow-take-else-arrow_start.new} {x = test.borrow-parse_expr-then-take.new}
                   {y = test.borrow-take-then-take.new} {z = test.borrow-parse_expr-then-take-2.new}
                   (op.prove-else-arrow_start,
@@ -195,15 +195,15 @@ parser-expression-parse_expr-returns-clause-run known =
                    op.take-else-arrow_start.ensures.transition test.if-take.is)
                   (grind) (grind only (test.take-then-take.ensures.unnamed-4.0, test.if-not-take.is))
                   (test.take-then-take.ensures.transition test.if-not-take.is) (grind) (grind))
-                  (λ g needed. elim needed [ | inl first ↦ rw first (grind) | inr second ↦ rw second (grind) ])
+                  (grind, (grind, grind))
               | inr rest ↦ elim rest.if-matches.branch [
-                  | inl rhs ↦ links.node (rule.assign {q = rhs.borrow-leaf.new} {x = rhs.borrow-parse_expr-then-matches.new}
+                  | inl rhs ↦ links.assigned (rule.assign {q = rhs.borrow-leaf.new} {x = rhs.borrow-parse_expr-then-matches.new}
                       op.prove-else-arrow_start (grind) (grind with_elements)
                       (grind only (op.take-else-arrow_start.ensures.unnamed-4.1 rest.if-take.is,
                           rhs.leaf.ensures.transition)) (grind) (grind))
-                      (λ g eq. rw eq (grind))
-                  | inr stop ↦ links.node (rule.plain op.prove-else-arrow_start (grind) (grind) (grind))
-                      (λ _ impossible. elim impossible [ ])
+                      (grind, grind)
+                  | inr stop ↦ links.assigned (rule.plain op.prove-else-arrow_start (grind) (grind) (grind))
+                      (grind)
                 ]
             ]
         ]
