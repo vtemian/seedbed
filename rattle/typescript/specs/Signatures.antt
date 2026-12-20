@@ -1,6 +1,6 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, Reject, Root, enter, close, Expect, mark, MemberEnd, issue, Skip, Take, Ident, Emit, Property
-from Rattle.seedbed_typescript.specs.Types use AnnotationMode, Annotation, Separator, SameLine, Entry
+from Rattle.seedbed_typescript.specs.Types use AnnotationMode, Annotation, Separator, SameLine, EntryMode
 from Rattle.seedbed_typescript.specs.Expressions use Assignment, Group
 from Rattle.seedbed_typescript.specs.Atoms use LeftSide
 from Rattle.seedbed_typescript.specs.Prediction use Argument, Pattern, Bound, Modifier, Bindable, Target as ModifierTarget, Nth, ContextIdentifier, ContextName
@@ -309,10 +309,10 @@ pub data TypeParameterHead (a : Parser) : Parser → Step → Type 0 where
         GenericPrefix a p seen → ModifierWithConst p false ⊎ (seen ≡ true × p.token.kind ≡ 126) →
         ContextIdentifier p b r → TypeParameterHead a b r
 
-abbrev pub TypeAfter : ℕ → Parser → Parser → Step → Type 0
-TypeAfter k a b r =
+abbrev pub TypeAfter : Bool → ℕ → Parser → Parser → Step → Type 0
+TypeAfter conditional k a b r =
     (¬ (a.token.kind ≡ k) → b ≡ a × r ≡ Ok tt) ×
-    (a.token.kind ≡ k → (q : Parser) × Skip a q × Entry q b r)
+    (a.token.kind ≡ k → (q : Parser) × Skip a q × EntryMode conditional q b r)
 
 abbrev pub ExpressionBound : Parser → Bool → Type 0
 ExpressionBound a answer =
@@ -341,56 +341,56 @@ Scratch a x r = ConstraintValue (record a { nodes = [] }) x r
 abbrev pub resume : Parser → Parser → Parser
 resume a x = record x { nodes = a.nodes }
 
-pub data ExpressionConstraint (a : Parser) : Parser → Step → Type 0 where
+pub data ExpressionConstraint (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
     expression-error : {x b : Parser} {e : Diagnostic} →
-        Scratch a x (Err e) → b ≡ resume a x → ExpressionConstraint a b (Err e)
+        Scratch a x (Err e) → b ≡ resume a x → ExpressionConstraint conditional a b (Err e)
     fallback-default-error : {x b : Parser} {e : Diagnostic} →
-        Scratch a x (Ok tt) → TypeAfter 64 (resume a x) b (Err e) → ExpressionConstraint a b (Err e)
+        Scratch a x (Ok tt) → TypeAfter conditional 64 (resume a x) b (Err e) → ExpressionConstraint conditional a b (Err e)
     with-value : {x p b : Parser} {r : Step} {ok : Bool} →
-        Scratch a x (Ok tt) → TypeAfter 64 (resume a x) p (Ok tt) →
+        Scratch a x (Ok tt) → TypeAfter conditional 64 (resume a x) p (Ok tt) →
         Appended p.nodes x.nodes b.nodes ok → b ≡ record p { nodes = b.nodes } →
-        (ok ≡ true → r ≡ Ok tt) → (ok ≡ false → r ≡ Err (issue p.token 0)) → ExpressionConstraint a b r
+        (ok ≡ true → r ≡ Ok tt) → (ok ≡ false → r ≡ Err (issue p.token 0)) → ExpressionConstraint conditional a b r
 
-abbrev pub TypeBound : Parser → Parser → Step → Type 0
-TypeBound a b r =
+abbrev pub TypeBound : Bool → Parser → Parser → Step → Type 0
+TypeBound conditional a b r =
     (¬ (a.token.kind ≡ 96) → b ≡ a × r ≡ Ok tt) ×
-    (a.token.kind ≡ 96 → (q : Parser) × Skip a q × ExpressionBound q false × Entry q b r)
+    (a.token.kind ≡ 96 → (q : Parser) × Skip a q × ExpressionBound q false × EntryMode conditional q b r)
 
-pub data GenericTail (a : Parser) : Parser → Step → Type 0 where
-    bound-error : {b : Parser} {e : Diagnostic} → TypeBound a b (Err e) → GenericTail a b (Err e)
+pub data GenericTail (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    bound-error : {b : Parser} {e : Diagnostic} → TypeBound conditional a b (Err e) → GenericTail conditional a b (Err e)
     default-type : {q b : Parser} {r : Step} →
-        TypeBound a q (Ok tt) → TypeAfter 64 q b r → GenericTail a b r
+        TypeBound conditional a q (Ok tt) → TypeAfter conditional 64 q b r → GenericTail conditional a b r
     fallback : {q b : Parser} {r : Step} →
-        Expect 96 a q (Ok tt) → ExpressionBound q true → ExpressionConstraint q b r → GenericTail a b r
+        Expect 96 a q (Ok tt) → ExpressionBound q true → ExpressionConstraint conditional q b r → GenericTail conditional a b r
 
-abbrev pub TypeParameter : Parser → Parser → Type 0
-TypeParameter p x =
+abbrev pub TypeParameter : Bool → Parser → Parser → Type 0
+TypeParameter conditional p x =
     (q y : Parser) × ¬ (p.token.kind ≡ 32) × TypeParameterHead p q (Ok tt) ×
-    GenericTail q y (Ok tt) × x ≡ close (mark p) 169 y
+    GenericTail conditional q y (Ok tt) × x ≡ close (mark p) 169 y
 
-pub data GenericListPrefix (a : Parser) : Parser → Type 0 where
-    open-list : {p : Parser} → Expect 30 a p (Ok tt) → GenericListPrefix a p
-    next-parameter : {p x b : Parser} → GenericListPrefix a p → TypeParameter p x →
-        Separator x b → p.token.start < b.token.start → GenericListPrefix a b
+pub data GenericListPrefix (conditional : Bool) (a : Parser) : Parser → Type 0 where
+    open-list : {p : Parser} → Expect 30 a p (Ok tt) → GenericListPrefix conditional a p
+    next-parameter : {p x b : Parser} → GenericListPrefix conditional a p → TypeParameter conditional p x →
+        Separator x b → p.token.start < b.token.start → GenericListPrefix conditional a b
 
-pub data GenericList (a : Parser) : Parser → Step → Type 0 where
-    no-angles : {b : Parser} → ¬ (a.token.kind ≡ 30) → b ≡ a → GenericList a b (Ok tt)
+pub data GenericList (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
+    no-angles : {b : Parser} → ¬ (a.token.kind ≡ 30) → b ≡ a → GenericList conditional a b (Ok tt)
     head-error : {p b : Parser} {e : Diagnostic} →
-        GenericListPrefix a p → ¬ (p.token.kind ≡ 32) → TypeParameterHead p b (Err e) → GenericList a b (Err e)
+        GenericListPrefix conditional a p → ¬ (p.token.kind ≡ 32) → TypeParameterHead p b (Err e) → GenericList conditional a b (Err e)
     tail-error : {p q b : Parser} {e : Diagnostic} →
-        GenericListPrefix a p → ¬ (p.token.kind ≡ 32) → TypeParameterHead p q (Ok tt) →
-        GenericTail q b (Err e) → GenericList a b (Err e)
+        GenericListPrefix conditional a p → ¬ (p.token.kind ≡ 32) → TypeParameterHead p q (Ok tt) →
+        GenericTail conditional q b (Err e) → GenericList conditional a b (Err e)
     stalled-list : {p x b : Parser} {e : Diagnostic} →
-        GenericListPrefix a p → TypeParameter p x → Separator x b →
-        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → GenericList a b (Err e)
+        GenericListPrefix conditional a p → TypeParameter conditional p x → Separator x b →
+        b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → GenericList conditional a b (Err e)
     closed-list : {p b : Parser} {r : Step} →
-        GenericListPrefix a p → p.token.kind ≡ 32 → Expect 32 p b r → GenericList a b r
+        GenericListPrefix conditional a p → p.token.kind ≡ 32 → Expect 32 p b r → GenericList conditional a b r
     last-parameter : {p x b : Parser} {r : Step} →
-        GenericListPrefix a p → TypeParameter p x → ¬ (x.token.kind ≡ 28) →
-        Expect 32 x b r → GenericList a b r
+        GenericListPrefix conditional a p → TypeParameter conditional p x → ¬ (x.token.kind ≡ 28) →
+        Expect 32 x b r → GenericList conditional a b r
 
 abbrev pub Generics : Parser → Parser → Step → Type 0
-Generics a b r = GenericList a b r × Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth) ×
+Generics a b r = GenericList true a b r × Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth) ×
     (¬ (a.token.kind ≡ 30) → b ≡ a × r ≡ Ok tt)
 
 abbrev pub Header : Bool → Bool → Bool → Parser → Parser → Step → Type 0

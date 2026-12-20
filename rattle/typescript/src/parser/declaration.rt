@@ -114,7 +114,7 @@ fn type_declaration(p: &mut Parser, mark: Mark) -> Step
     }
     context_identifier(p)?;
     prove! { method.TypeName args.p.old p.old (Ok tt) };
-    parse_type_parameters(p)?;
+    parse_type_parameters(p, true)?;
     prove! { method.TypeHead args.p.old p.old };
     if alias {
         p.expect(EQUALS)?;
@@ -681,7 +681,7 @@ pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize, asynchronous
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let outer = (p.in_async, p.generator);
-    parse_type_parameters(p)?;
+    parse_type_parameters(p, true)?;
     p.in_async = asynchronous;
     p.generator = generator;
     parse_parameters(p, false, true)?;
@@ -811,7 +811,7 @@ pub(super) fn parse_class(p: &mut Parser, mark: Mark, expression: bool, exported
         p.ident()?;
     }
     prove! { classes.ClassHead args.p.old p.old };
-    parse_type_parameters(p)?;
+    parse_type_parameters(p, true)?;
     p.in_async = outer || exported;
     heritage(p)?;
     p.expect(OPEN_BRACE)?;

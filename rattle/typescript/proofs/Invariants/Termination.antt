@@ -323,18 +323,18 @@ parser-types-parse_return_type-size p = (256 - p.old.depth) * 14 + 2
 abbrev pub parser-types-parse_assertion-size : MutValue Parser → Mark → ℕ
 parser-types-parse_assertion-size p _ = (256 - p.old.depth) * 14 + 2
 
-abbrev pub parser-types-expression_constraint-size : MutValue Parser → ℕ
-parser-types-expression_constraint-size p = (256 - p.old.depth) * 14 + 2
+abbrev pub parser-types-expression_constraint-size : MutValue Parser → Bool → ℕ
+parser-types-expression_constraint-size p _ = (256 - p.old.depth) * 14 + 2
 
-abbrev pub parser-types-type_parameter_tail-size : MutValue Parser → ℕ
-parser-types-type_parameter_tail-size p = (256 - p.old.depth) * 14 + 3
+abbrev pub parser-types-type_parameter_tail-size : MutValue Parser → Bool → ℕ
+parser-types-type_parameter_tail-size p _ = (256 - p.old.depth) * 14 + 3
 
-abbrev pub parser-types-parse_type_parameters-size : MutValue Parser → ℕ
-parser-types-parse_type_parameters-size p = (256 - p.old.depth) * 14 + 4
+abbrev pub parser-types-parse_type_parameters-size : MutValue Parser → Bool → ℕ
+parser-types-parse_type_parameters-size p _ = (256 - p.old.depth) * 14 + 4
 
 abbrev pub parser-types-parse_type_parameters {𝓁} : given.parser-types-parse_type_parameters-given {𝓁, _}
 parser-types-parse_type_parameters = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × sigs.GenericListPrefix now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × sigs.GenericListPrefix now.args.conditional now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

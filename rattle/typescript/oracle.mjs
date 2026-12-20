@@ -758,6 +758,19 @@ function generatedFixtures(test) {
         example('parameter-mode-' + i + '-' + j, 'type T = ' + expression + ';', Number(i < 6 && (j === 1 || j === 3) || j === 4))
       }
     }
+    const genericModes = [
+      '<A extends $>() => A', '<A = $>() => A', '<A extends T = $>() => A', '<A, B = $>() => A',
+      'new <A extends $>() => T', 'abstract new <A = $>() => T', '<A extends +2 = $>() => A',
+      '<A extends ($)>() => T', '<A = [$]>() => T', '<A = X<$>>() => T',
+      '<A = { foo(): $ }>() => T', '<A extends X[$]>() => T', '<A = () => $>() => T',
+    ]
+    for (const [i, sig] of genericModes.entries()) {
+      for (const [j, frame] of ['$', 'T extends $ ? X : Y', 'T extends ($) ? X : Y',
+        'T extends infer U extends $ ? X : Y'].entries()) {
+        const expression = frame.replace('$', sig.replace('$', 'A extends B ? Y : N'))
+        example('generic-mode-' + i + '-' + j, 'type T = ' + expression + ';', Number(i < 7 && (j === 1 || j === 3)))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

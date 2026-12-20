@@ -195,7 +195,7 @@ fn arrow_signature(p: &mut Parser) -> Step
     if p.at(LESS_THAN) && p.tsx && p.nth(2) == GREATER_THAN {
         return Err(p.fail(1109));
     }
-    parse_type_parameters(p)?;
+    parse_type_parameters(p, true)?;
     parse_parameters(p, false, true)?;
     parse_return_annotation(p)
 }
