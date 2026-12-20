@@ -14,6 +14,7 @@ import Proofs.TypeScript.Lexical.LineContinuation
 import Proofs.TypeScript.Lexical.Name
 import Proofs.TypeScript.Lexical.NumericLiteral
 import Proofs.TypeScript.Lexical.PrefixedInteger
+import Proofs.TypeScript.Lexical.Punctuator
 import Proofs.TypeScript.Lexical.Replay
 import Proofs.TypeScript.Lexical.ScanBreak
 import Proofs.TypeScript.Lexical.ScanConflict
@@ -278,6 +279,21 @@ theorem coverage.scan_string_literal : ∀ (src : Slice U8) (pos : Usize),
     scanner.string.scan_string_literal src pos ⦃ r =>
       scanner.string.StringPost src r (Spec.TypeScript.stringLiteral (specSource src) pos.val) ⦄ :=
   @scanner.string.scan_string_literal_spec
+
+theorem coverage.scan_punctuator : ∀ (src : Slice U8) (pos : Usize) (mode : token.Mode),
+    scanner.punctuator.scan_punctuator src pos mode ⦃ r =>
+      r.map specLexeme = Spec.TypeScript.punctuator (specSource src) pos.val (specMode mode) ⦄ :=
+  @scanner.punctuator.scan_punctuator_spec
+
+theorem coverage.scan_optional_chain_punctuator : ∀ (src : Slice U8) (pos : Usize),
+    scanner.punctuator.scan_optional_chain_punctuator src pos ⦃ r =>
+      r.map (·.val) = Spec.TypeScript.optionalChainPunctuator (specSource src) pos.val ⦄ :=
+  @scanner.punctuator.scan_optional_chain_punctuator_spec
+
+theorem coverage.scan_division_punctuator : ∀ (src : Slice U8) (pos : Usize),
+    scanner.punctuator.scan_division_punctuator src pos ⦃ r =>
+      r.map specLexeme = Spec.TypeScript.divisionPunctuator (specSource src) pos.val ⦄ :=
+  @scanner.punctuator.scan_division_punctuator_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
