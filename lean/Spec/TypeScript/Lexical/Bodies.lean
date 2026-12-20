@@ -1,5 +1,5 @@
 import Spec.TypeScript.Inventory
-import Spec.TypeScript.Lexical.Comment
+import Spec.TypeScript.Lexical.Start
 
 namespace Spec.TypeScript
 
@@ -32,6 +32,13 @@ private def sequenceSamples : List (Alternative .utf8_sequence × Source) :=
    (⟨"two_byte", by decide⟩, [0xC2, 0x80]),
    (⟨"three_byte", by decide⟩, [0xE2, 0x80, 0xA8]),
    (⟨"four_byte", by decide⟩, [0xF4, 0x8F, 0xBF, 0xBF])]
+
+private def startCase (src : Source) (pos : Nat) :
+    Option (Alternative .source_start × Nat) :=
+  match sourceStart src pos with
+  | .ok (some ⟨.space, span⟩) => some (⟨"bom", by decide⟩, span.stop)
+  | .ok (some ⟨.hashbang, span⟩) => some (⟨"hashbang", by decide⟩, span.stop)
+  | _ => none
 
 private def spaceCase (src : Source) (pos : Nat) :
     Option (Alternative .white_space × Nat) := do
@@ -72,6 +79,9 @@ def lexicalBodies : List LexicalBody :=
   [⟨.source_character, characterCase, [(⟨"scalar", by decide⟩, [0xEF, 0xBB, 0xBF])],
       by decide +kernel⟩,
    ⟨.utf8_sequence, sequenceCase, sequenceSamples, by decide +kernel⟩,
+   ⟨.source_start, startCase,
+     [(⟨"bom", by decide⟩, Lexical.utf8 0xFEFF),
+      (⟨"hashbang", by decide⟩, [35, 33, 0xC2, 0x85, 120])], by decide +kernel⟩,
    ⟨.white_space, spaceCase,
      [(⟨"ascii", by decide⟩, [9]), (⟨"unicode", by decide⟩, Lexical.utf8 0x200B)], by decide +kernel⟩,
    ⟨.line_terminator, lineCase singles lineTerminator, singles, by decide +kernel⟩,
@@ -92,7 +102,11 @@ example : (lineCase sequences lineTerminatorSequence [0, 13, 10] 1).map (fun p =
     some ("crlf", 3) := by decide +kernel
 
 example : lexicalBodies.all (fun b => b.samples.all (fun (label, src) =>
-    b.run (0xFF :: src ++ Lexical.utf8 0x2028) 1 == some (label, 1 + src.length))) = true :=
+    let hit := b.run (0xFF :: src ++ Lexical.utf8 0x2028) 1
+    if b.rule = .source_start then hit.isNone else hit == some (label, 1 + src.length))) = true :=
+  by decide +kernel
+
+example : startCase [32] 0 = none ∧ startCase [0xEF, 0xBB, 0xBF, 35, 33] 3 = none :=
   by decide +kernel
 
 example : sequenceCase [0, 0xC2] 1 = none ∧ characterCase [0] 1 = none := by decide +kernel

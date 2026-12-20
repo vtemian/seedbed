@@ -4,6 +4,8 @@ ts_utf8_ascii	sys.ts#readFile	ts,tsx	7	utf8_sequence.ascii
 ts_utf8_two_byte	sys.ts#readFile	ts,tsx	7	utf8_sequence.two_byte
 ts_utf8_three_byte	sys.ts#readFile	ts,tsx	7	utf8_sequence.three_byte
 ts_utf8_four_byte	sys.ts#readFile	ts,tsx	7	utf8_sequence.four_byte
+ts_initial_bom	scanner.ts#scan	ts,tsx	7	source_start.bom
+ts_initial_hashbang	scanner.ts#scanShebangTrivia	ts,tsx	7	source_start.hashbang
 ts_white_space_ascii	scanner.ts#isWhiteSpaceSingleLine	ts,tsx	7	white_space.ascii
 ts_white_space_unicode	scanner.ts#isWhiteSpaceSingleLine	ts,tsx	7	white_space.unicode
 ts_line_terminator_lf	scanner.ts#isLineBreak	ts,tsx	7	line_terminator.lf

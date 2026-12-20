@@ -36,6 +36,8 @@ shift.operand	ts,tsx	30	initial	multiplicative
 shift.right	ts,tsx	30	initial	many:normal.rightShift,many:cut:multiplicative
 single_line_comment.slashes	ts,tsx	7	lexical	-
 source_character.scalar	ts,tsx	7	lexical	-
+source_start.bom	ts,tsx	7	lexical	-
+source_start.hashbang	ts,tsx	7	lexical	-
 statement.expression	ts,tsx	34	initial	expression,cut:normal.semicolon
 statement.if	ts,tsx	36	initial	normal.kwIf,cut:normal.leftParen,cut:expression,cut:normal.rightParen,cut:statement
 statement.variable	ts,tsx	34	initial	variable_statement

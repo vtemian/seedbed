@@ -1,3 +1,5 @@
 concise_body.block
+source_start.bom
+source_start.hashbang
 type_assertion.angle
 type_parameter.constrained

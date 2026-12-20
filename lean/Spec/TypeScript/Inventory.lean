@@ -4,7 +4,7 @@ import Spec.TypeScript.Lexical.Space
 namespace Spec.TypeScript
 
 inductive Rule where
-  | source_character | utf8_sequence | white_space | line_terminator | line_terminator_sequence
+  | source_character | utf8_sequence | source_start | white_space | line_terminator | line_terminator_sequence
   | single_line_comment | multi_line_comment
   | file | statement | variable_statement | annotation | type | type_arguments
   | expression | assignment_expression | arrow_function | conditional_expression
@@ -29,6 +29,7 @@ def group (owner : Nat) (modes : Modes) (labels : List String) : List Entry :=
 def Rule.alts : Rule → List Entry
   | .source_character => group 7 .both ["scalar"]
   | .utf8_sequence => group 7 .both ["ascii", "two_byte", "three_byte", "four_byte"]
+  | .source_start => group 7 .both ["bom", "hashbang"]
   | .white_space => group 7 .both ["ascii", "unicode"]
   | .line_terminator => group 7 .both (lineTerminatorCodes.map Prod.fst)
   | .line_terminator_sequence => group 7 .both (lineTerminators.map Prod.fst)
