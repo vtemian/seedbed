@@ -14,6 +14,8 @@ import './probe_regex_checks.mjs'
 import './probe_source.mjs'
 import './probe_string.mjs'
 import './probe_string_errors.mjs'
+import './probe_template_escapes.mjs'
+import './probe_template_spans.mjs'
 import './probe_trivia.mjs'
 import './probe_type_splits.mjs'
 

@@ -233,6 +233,19 @@ The offset for an unterminated body, class or escape is the opening slash.
 After leading trivia, the `regex` goal uses this reader for both `/` and `/=`.
 The other goals read those bytes as punctuation.
 
+The template probes in `tools/typescript/probe_template_spans.mjs` and
+`probe_template_escapes.mjs` use the pinned compiler. Its first scan at a
+backtick preserves malformed escape spellings and sets `ContainsInvalidEscape`.
+Untagged expressions rescan these escapes with diagnostics enabled. Tagged
+templates keep the spellings. A literal type with no substitutions also keeps
+them, while a template type with placeholders reports the errors.
+
+At the end of a substitution the compiler rescans the closing brace as the
+first byte of a middle or tail. A comment before that brace is leading trivia.
+The same text after it belongs to the literal. Each fragment keeps its raw
+line endings. The cooked value turns CR and CRLF into LF and removes escaped
+line endings.
+
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.
 Lean's `spaceCursor` and Rust's `space_run` implement that same rule in leading trivia.
