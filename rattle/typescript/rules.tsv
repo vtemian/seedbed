@@ -59,7 +59,7 @@ parse_variable	composition	derivation=Declarations.Variable,run=Links.Run	Nested
 condition	composition	derivation=Statements.Condition,run=Links.Run	Contextual rescans and nested expression gaps
 parse_control	composition	derivation=Statements.Derive,run=Links.Run	Recursive type, expression and nested statement gaps
 required_statement	composition	derivation=Statements.Derive,run=Links.Run	Contextual starts outside the invalid set and child dispatch gaps
-parse_for	composition	derivation=Statements.Derive	Initializer and test expression bodies, assignment operands and recursive statement dispatch
+parse_for	composition	derivation=Statements.Derive,run=Links.Run	Type annotations, expression lookahead and contextual token identity
 parse_switch	composition	derivation=Statements.Derive,run=Links.Run	Contextual rescanning, nested expression gaps and unclassified clause starts
 parse_try	composition	derivation=Statements.Derive,run=Links.Run	Catch binding, initializer and annotation semantics
 parse_jump	composition	derivation=Statements.Jump	Expression operands and incoming context

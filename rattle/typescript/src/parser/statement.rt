@@ -4,7 +4,6 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
-ghost { use Rattle.seedbed_typescript.specs.Loops as loops };
 ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
@@ -452,6 +451,7 @@ fn required_statement(p: &mut Parser) -> Step
 
 #[total]
 fn parse_for(p: &mut Parser, mark: Mark) -> Step
+    ensures run { links.Run (links.iteration mark p.old p.new result) }
     ensures derivation { forms.Derive (forms.iteration mark) p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -469,7 +469,7 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
         parse_sequence(p)?;
     }
     p.no_in = false;
-    prove! { loops.Prefix args.p.old awaited p.old };
+    prove! { links.LoopPrefix args.p.old awaited p.old };
     if awaited && !p.at(OF_KW) {
         return Err(p.fail(1005));
     }
@@ -490,8 +490,8 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
         }
         FOR_STATEMENT
     };
-    prove! { loops.Header args.p.old p.old kind };
     prove! { grammar.Frame args.p.old p.old };
+    prove! { links.LoopHeader args.p.old p.old kind };
     p.no_in = saved;
     p.expect(CLOSE_PAREN)?;
     required_statement(p)?;

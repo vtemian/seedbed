@@ -4,6 +4,7 @@ use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.Jsx as jsx
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Statements as forms
+use Rattle.seedbed_typescript.specs.Loops as loops
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
@@ -47,6 +48,7 @@ pub data Goal : Type 0 where
     operand : Parser → Parser → Step → Goal
     expression : Parser → Parser → Step → Goal
     condition : Parser → Parser → Step → Goal
+    iteration : Mark → Parser → Parser → Step → Goal
     selection : Mark → Parser → Parser → Step → Goal
     cases : Mark → Parser → Parser → Goal
     clause : Mark → Mark → ℕ → Parser → Parser → Goal
@@ -139,6 +141,7 @@ Local (property a b r) = methods.Property a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
 Local (expression a b r) = forms.Derive forms.expression a b r
 Local (condition a b r) = forms.Condition a b r
+Local (iteration m a b r) = forms.Derive (forms.iteration m) a b r
 Local (selection m a b r) = forms.Derive (forms.selection m) a b r
 Local (cases g a b) = forms.Derive (forms.cases g) a b (Ok tt)
 Local (clause g c k a b) = forms.Derive (forms.clause g c k) a b (Ok tt)
@@ -192,7 +195,8 @@ VariableList {a} (Err e) (inr d) = variables false a d.0 (Ok tt)
 abbrev pub Call : {a b : Parser} {r : Step} → Branch a b r → Goal → Type 0
 Call {a} {b} {r} (inl (inl _)) g =
     (a.token.kind ≡ 19 × g ≡ block a b r) ⊎ (forms.Flow a.token.kind × g ≡ control (mark a) a b r) ⊎
-    (a.token.kind ≡ 113 × g ≡ handler (mark a) a b r) ⊎ (a.token.kind ≡ 109 × g ≡ selection (mark a) a b r)
+    (a.token.kind ≡ 113 × g ≡ handler (mark a) a b r) ⊎ (a.token.kind ≡ 99 × g ≡ iteration (mark a) a b r) ⊎
+    (a.token.kind ≡ 109 × g ≡ selection (mark a) a b r)
 Call {a} {b} {r} (inl (inr (inl _))) g = g ≡ import-statement (mark a) a b r
 Call {a} {b} {r} (inl (inr (inr (inl _)))) g = g ≡ declaration a b r
 Call {a} {b} {r} (inl (inr (inr (inr d)))) g = g ≡ variable-statement a b r
@@ -349,6 +353,52 @@ ClauseCalls (forms.clause-start {g} {c} {a} {p} {b} {k} _ _ d) =
     both (one (cases g a p)) (LabelCalls {a = p} {b = b} {k = k} {r = Ok tt} d)
 ClauseCalls (forms.clause-advance {g} {c} {a} {p} {b} {k} _ _ _ _ _) =
     both (one (clause g c k a p)) (one (statement p b (Ok tt)))
+
+abbrev pub InitialCalls : (p x : Parser) → (r : Step) → loops.Initial p x r → Calls
+InitialCalls p x r (inl _) = one (variables true (record p { no_in = true }) x r)
+InitialCalls p x r (inr _) = unless p.token.kind 27 (one (seq true (record p { no_in = true }) x r))
+
+abbrev pub LoopPrefixCalls : {a : Parser} {awaited : Bool} {p : Parser} → loops.Prefix a awaited p → Calls
+LoopPrefixCalls pre = InitialCalls pre.0 pre.1 (Ok tt) pre.3
+
+abbrev pub TestedCalls : {awaited : Bool} {p q : Parser} → loops.Tested awaited p q → Calls
+TestedCalls {awaited} {p} {q} d =
+    unless d.0.token.kind 27 (unless d.0.token.kind 22 (one (seq true d.0 q (Ok tt))))
+
+abbrev pub HeaderCalls : {a b : Parser} {k : ℕ} → loops.Header a b k → Calls
+HeaderCalls {a} {b} (loops.of-loop {awaited} {p} {x} pre _ _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (operand x b (Ok tt)))
+HeaderCalls {a} {b} (loops.in-loop {awaited} {p} {x} pre _ _ _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (seq true x b (Ok tt)))
+HeaderCalls {a} {b} (loops.classic {awaited} {p} {q} {x} pre d _ _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre)
+        (both (TestedCalls {awaited = awaited} {p = p} {q = q} d) (unless x.token.kind 22 (one (seq true x b (Ok tt)))))
+
+abbrev pub LoopErrorCalls : {a b : Parser} {e : Diagnostic} → loops.Error a b e → Calls
+LoopErrorCalls (loops.opening _) = empty
+LoopErrorCalls {a} {b} {e} (loops.initial {awaited} {p} _ d) = InitialCalls p b (Err e) d
+LoopErrorCalls {a} (loops.missing-of {awaited} {p} pre _ _ _ _) =
+    LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre
+LoopErrorCalls {a} {b} {e} (loops.of-error {awaited} {p} {x} pre _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (operand x b (Err e)))
+LoopErrorCalls {a} {b} {e} (loops.in-error {awaited} {p} {x} pre _ _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (seq true x b (Err e)))
+LoopErrorCalls {a} (loops.first-semi {awaited} {p} pre _ _) =
+    LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre
+LoopErrorCalls {a} {b} {e} (loops.test-error {awaited} {p} {x} pre _ _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (one (seq true x b (Err e)))
+LoopErrorCalls {a} (loops.second-semi {awaited} {p} {q} pre d _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre) (TestedCalls {awaited = awaited} {p = p} {q = q} d)
+LoopErrorCalls {a} {b} {e} (loops.increment-error {awaited} {p} {q} {x} pre d _ _) =
+    both (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} pre)
+        (both (TestedCalls {awaited = awaited} {p = p} {q = q} d) (one (seq true x b (Err e))))
+
+abbrev pub IterationCalls : {m : Mark} {a b : Parser} {r : Step} →
+    forms.Derive (forms.iteration m) a b r → Calls
+IterationCalls (forms.for-error d) = LoopErrorCalls d
+IterationCalls (forms.for-close h _) = HeaderCalls h
+IterationCalls (forms.for-body {m} {k} {a} {x} {y} {z} {b} {r} h _ _ _) =
+    both (HeaderCalls h) (one (required y z r))
 
 abbrev pub SelectionCalls : {m : Mark} {a b : Parser} {r : Step} →
     forms.Derive (forms.selection m) a b r → Calls
@@ -831,6 +881,7 @@ Needs (operand _ _ _) d g = Need (Assignment d) g
 Needs (arrow _ _ _ _ _) d g = Body d g
 Needs (expression _ _ _) d g = Evaluation d g
 Needs (condition _ _ _) d g = Need (TestCalls d) g
+Needs (iteration _ _ _ _) d g = Need (IterationCalls d) g
 Needs (selection _ _ _ _) d g = Need (SelectionCalls d) g
 Needs (cases _ _ _) d g = Need (CasesCalls d) g
 Needs (clause _ _ _ _ _) d g = Need (ClauseCalls d) g
@@ -1163,6 +1214,7 @@ BasicRuns a b r =
     (a.token.kind ≡ 19 → Run (block a b r)) ×
     (forms.Flow a.token.kind → Run (control (mark a) a b r)) ×
     (a.token.kind ≡ 113 → Run (handler (mark a) a b r)) ×
+    (a.token.kind ≡ 99 → Run (iteration (mark a) a b r)) ×
     (a.token.kind ≡ 109 → Run (selection (mark a) a b r))
 
 abbrev pub Choice : Parser → Parser → Step → Type 0
@@ -1187,7 +1239,8 @@ pub satisfy : {a b : Parser} {r : Step} → (d : Choice a b r) → (g : Goal) �
 satisfy (inl (inl basic)) g (inl h) = rw h.1 (basic.1.0 h.0)
 satisfy (inl (inl basic)) g (inr (inl h)) = rw h.1 (basic.1.1 h.0)
 satisfy (inl (inl basic)) g (inr (inr (inl h))) = rw h.1 (basic.1.2 h.0)
-satisfy (inl (inl basic)) g (inr (inr (inr h))) = rw h.1 (basic.1.3 h.0)
+satisfy (inl (inl basic)) g (inr (inr (inr (inl h)))) = rw h.1 (basic.1.3 h.0)
+satisfy (inl (inl basic)) g (inr (inr (inr (inr h)))) = rw h.1 (basic.1.4 h.0)
 satisfy (inl (inr (inl imp))) g eq = rw eq imp.1
 satisfy (inl (inr (inr (inl decl)))) g eq = rw eq decl.1
 satisfy (inl (inr (inr (inr vars)))) g eq = rw eq vars.1
@@ -1471,3 +1524,14 @@ invalid-variable d start end reserved other = checked-variables (decl.invalid d.
 pub chosen-list : {a b : Parser} {r : Step} →
     forms.Introduced a → (d : forms.VariableStatement a b r) → Run (VariableList {a = a} {b = b} r d) → Choice a b r
 chosen-list h d call = inl (inr (inr (inr (h, node d (λ g eq. rw eq call)))))
+
+abbrev pub LoopPrefix : Parser → Bool → Parser → Type 0
+LoopPrefix a awaited p =
+    (d : loops.Prefix a awaited p) × Satisfied (LoopPrefixCalls {a = a} {awaited = awaited} {p = p} d)
+
+abbrev pub LoopHeader : Parser → Parser → ℕ → Type 0
+LoopHeader a b k = (d : loops.Header a b k) × Satisfied (HeaderCalls d)
+
+pub checked-iteration : {m : Mark} {a b : Parser} {r : Step} →
+    (d : forms.Derive (forms.iteration m) a b r) → Satisfied (IterationCalls d) → Run (iteration m a b r)
+checked-iteration d calls = node d (supply (IterationCalls d) calls)
