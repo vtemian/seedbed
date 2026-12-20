@@ -39,6 +39,7 @@ pub use crate::scanner::identifier::{
     IdentifierUnit, is_identifier_part, is_identifier_start, scan_identifier_part,
     scan_identifier_start,
 };
+pub use crate::scanner::keyword::{WordClass, WordHit, scan_contextual_word, scan_keyword};
 pub use crate::scanner::name::{
     IdentifierName, NameInfo, replay_unit, scan_identifier_name, scan_jsx_identifier,
     scan_private_identifier,

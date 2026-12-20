@@ -478,6 +478,15 @@ inductive scanner.identifier.Place where
 | Start : scanner.identifier.Place
 | Part : scanner.identifier.Place
 
+/-- [seedbed_typescript::scanner::keyword::WordClass]
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 7:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.keyword.WordClass where
+| Reserved : scanner.keyword.WordClass
+| FutureReserved : scanner.keyword.WordClass
+| Contextual : scanner.keyword.WordClass
+
 /-- [seedbed_typescript::scanner::name::NameInfo]
     Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 8:0-12:1
     Visibility: public -/
@@ -492,5 +501,13 @@ structure scanner.name.NameInfo where
 structure scanner.name.IdentifierName where
   span : text.Span
   info : scanner.name.NameInfo
+
+/-- [seedbed_typescript::scanner::keyword::WordHit]
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1
+    Visibility: public -/
+structure scanner.keyword.WordHit where
+  identifier : scanner.name.IdentifierName
+  kind : token.TokenKind
+  category : scanner.keyword.WordClass
 
 end seedbed_typescript

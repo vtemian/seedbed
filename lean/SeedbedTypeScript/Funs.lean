@@ -937,7 +937,7 @@ def token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq
   ok (self1 = other1)
 
 /-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 20:0-51:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 22:0-53:1
     Visibility: public -/
 def scanner.scan_line_terminator_sequence
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
@@ -1110,7 +1110,7 @@ def scanner.run.scan_run
   scanner.run.scan_run_loop pos bytes run
 
 /-- [seedbed_typescript::scanner::simple_regex]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 113:0-128:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 115:0-130:1 -/
 def scanner.simple_regex
   (bytes : Slice Std.U8) (pos : Std.Usize) (body : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -1134,7 +1134,7 @@ def scanner.simple_regex
         else ok (core.result.Result.Err (error.LexError.UnterminatedRegex pos))
 
 /-- [seedbed_typescript::scanner::match_byte]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 93:0-98:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 95:0-100:1 -/
 def scanner.match_byte
   (bytes : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
   Result (Option Std.Usize)
@@ -1147,7 +1147,7 @@ def scanner.match_byte
               else ok none
 
 /-- [seedbed_typescript::scanner::punctuation]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 79:0-91:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 81:0-93:1 -/
 def scanner.punctuation (byte : Std.U8) : Result (Option token.TokenKind) := do
   match byte with
   | 40#uscalar => ok (some token.TokenKind.LeftParen)
@@ -1161,7 +1161,7 @@ def scanner.punctuation (byte : Std.U8) : Result (Option token.TokenKind) := do
   | _ => ok none
 
 /-- [seedbed_typescript::scanner::symbol]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 130:0-164:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 132:0-166:1 -/
 def scanner.symbol
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep)
   (goal : token.Goal) (mode : token.Mode) :
@@ -1232,7 +1232,7 @@ def scanner.symbol
           | some kind => ok (core.result.Result.Ok (kind, first.next))
 
 /-- [seedbed_typescript::scanner::decimal_integer]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 102:0-111:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 104:0-113:1 -/
 def scanner.decimal_integer
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -1256,7 +1256,7 @@ def scanner.decimal_integer
     else ok (core.result.Result.Ok (token.TokenKind.Integer, stop))
 
 /-- [seedbed_typescript::scanner::word_is]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 58:4-65:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 60:4-67:1 -/
 @[rust_loop]
 def scanner.word_is_loop
   (bytes : Slice Std.U8) (start : Std.Usize) (word : Slice Std.U8)
@@ -1278,7 +1278,7 @@ def scanner.word_is_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::scanner::word_is]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 53:0-65:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 55:0-67:1 -/
 def scanner.word_is
   (bytes : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize)
   (word : Slice Std.U8) :
@@ -1291,7 +1291,7 @@ def scanner.word_is
   else scanner.word_is_loop bytes start word 0#usize
 
 /-- [seedbed_typescript::scanner::word_kind]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 67:0-77:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 69:0-79:1 -/
 def scanner.word_kind
   (bytes : Slice Std.U8) (start : Std.Usize) (stop : Std.Usize) :
   Result token.TokenKind
@@ -1319,7 +1319,7 @@ def scanner.word_kind
       else ok token.TokenKind.Identifier
 
 /-- [seedbed_typescript::scanner::lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 166:0-179:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 168:0-181:1 -/
 def scanner.lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
   (mode : token.Mode) :
@@ -1696,7 +1696,7 @@ def scanner.trivia.scan_leading
   scanner.trivia.scan_leading_loop bytes pos (alloc.vec.Vec.new token.Trivia)
 
 /-- [seedbed_typescript::scanner::scan]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 181:0-193:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 183:0-195:1
     Visibility: public -/
 def scanner.scan
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
@@ -5162,6 +5162,214 @@ def scanner.identifier.scan_identifier_part
   := do
   scanner.identifier.identifier_unit bytes pos scanner.identifier.Place.Part
 
+/-- [seedbed_typescript::scanner::keyword::{impl core::clone::Clone for seedbed_typescript::scanner::keyword::WordClass}::clone]:
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 6:9-6:14
+    Visibility: public -/
+def scanner.keyword.WordClass.Insts.CoreCloneClone.clone
+  (self : scanner.keyword.WordClass) : Result scanner.keyword.WordClass := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::scanner::keyword::{impl core::clone::Clone for seedbed_typescript::scanner::keyword::WordClass}]
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 6:9-6:14 -/
+@[reducible]
+def scanner.keyword.WordClass.Insts.CoreCloneClone : core.clone.Clone
+  scanner.keyword.WordClass := {
+  clone := scanner.keyword.WordClass.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::scanner::keyword::{impl core::marker::Copy for seedbed_typescript::scanner::keyword::WordClass}]
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 6:16-6:20 -/
+@[reducible]
+def scanner.keyword.WordClass.Insts.CoreMarkerCopy : core.marker.Copy
+  scanner.keyword.WordClass := {
+  cloneInst := scanner.keyword.WordClass.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::scanner::keyword::lookup]: loop 0:
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 22:4-35:1 -/
+@[rust_loop]
+def scanner.keyword.lookup_loop
+  (table : Slice (Std.U64 × token.TokenKind × scanner.keyword.WordClass))
+  (key : Std.U64) (low : Std.Usize) (high : Std.Usize) :
+  Result (Option (token.TokenKind × scanner.keyword.WordClass))
+  := do
+  if low < high
+  then
+    let i ← high - low
+    let i1 ← i / 2#usize
+    let middle ← low + i1
+    let (i2, tk, wc) ← Slice.index_usize table middle
+    if key = i2
+    then ok (some (tk, wc))
+    else
+      if key < i2
+      then scanner.keyword.lookup_loop table key low middle
+      else
+        let low1 ← middle + 1#usize
+        scanner.keyword.lookup_loop table key low1 high
+  else ok none
+partial_fixpoint
+
+/-- [seedbed_typescript::scanner::keyword::lookup]:
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 19:0-35:1 -/
+def scanner.keyword.lookup
+  (table : Slice (Std.U64 × token.TokenKind × scanner.keyword.WordClass))
+  (key : Std.U64) :
+  Result (Option (token.TokenKind × scanner.keyword.WordClass))
+  := do
+  let high := Slice.len table
+  scanner.keyword.lookup_loop table key 0#usize high
+
+/-- [seedbed_typescript::scanner::words::WORDS]
+    Source: 'crates/seedbed_typescript/src/scanner/words.rs', lines 4:0-169:2 -/
+@[global_simps, irreducible]
+def scanner.words.WORDS
+  : Array (Std.U64 × token.TokenKind × scanner.keyword.WordClass) 84#usize :=
+  Array.make 84#usize [
+    (1042#u64, token.TokenKind.KwAs, scanner.keyword.WordClass.Contextual),
+    (1134#u64, token.TokenKind.KwDo, scanner.keyword.WordClass.Reserved),
+    (1285#u64, token.TokenKind.KwIf, scanner.keyword.WordClass.Reserved),
+    (1293#u64, token.TokenKind.KwIn, scanner.keyword.WordClass.Reserved),
+    (1298#u64, token.TokenKind.KwIs, scanner.keyword.WordClass.Contextual),
+    (1477#u64, token.TokenKind.KwOf, scanner.keyword.WordClass.Contextual),
+    (33208#u64, token.TokenKind.KwAny, scanner.keyword.WordClass.Contextual),
+    (38353#u64, token.TokenKind.KwFor, scanner.keyword.WordClass.Reserved),
+    (39059#u64, token.TokenKind.KwGet, scanner.keyword.WordClass.Contextual),
+    (44179#u64, token.TokenKind.KwLet,
+    scanner.keyword.WordClass.FutureReserved), (46230#u64,
+    token.TokenKind.KwNew, scanner.keyword.WordClass.Reserved), (47763#u64,
+    token.TokenKind.KwOut, scanner.keyword.WordClass.Contextual), (51347#u64,
+    token.TokenKind.KwSet, scanner.keyword.WordClass.Contextual), (52792#u64,
+    token.TokenKind.KwTry, scanner.keyword.WordClass.Reserved), (54289#u64,
+    token.TokenKind.KwVar, scanner.keyword.WordClass.Reserved), (1114692#u64,
+    token.TokenKind.KwCase, scanner.keyword.WordClass.Reserved), (1191492#u64,
+    token.TokenKind.KwElse, scanner.keyword.WordClass.Reserved), (1193612#u64,
+    token.TokenKind.KwEnum, scanner.keyword.WordClass.Reserved), (1230284#u64,
+    token.TokenKind.KwFrom, scanner.keyword.WordClass.Contextual),
+    (1495403#u64, token.TokenKind.KwNull, scanner.keyword.WordClass.Reserved),
+    (1678610#u64, token.TokenKind.KwThis, scanner.keyword.WordClass.Reserved),
+    (1689220#u64, token.TokenKind.KwTrue, scanner.keyword.WordClass.Reserved),
+    (1696228#u64, token.TokenKind.KwType,
+    scanner.keyword.WordClass.Contextual), (1751299#u64,
+    token.TokenKind.KwVoid, scanner.keyword.WordClass.Reserved), (1778279#u64,
+    token.TokenKind.KwWith, scanner.keyword.WordClass.Reserved), (34169250#u64,
+    token.TokenKind.KwAsync, scanner.keyword.WordClass.Contextual),
+    (34275603#u64, token.TokenKind.KwAwait,
+    scanner.keyword.WordClass.Contextual), (35164170#u64,
+    token.TokenKind.KwBreak, scanner.keyword.WordClass.Reserved),
+    (35671111#u64, token.TokenKind.KwCatch,
+    scanner.keyword.WordClass.Reserved), (36012626#u64,
+    token.TokenKind.KwClass, scanner.keyword.WordClass.Reserved),
+    (36124243#u64, token.TokenKind.KwConst,
+    scanner.keyword.WordClass.Reserved), (36836497#u64,
+    token.TokenKind.KwDefer, scanner.keyword.WordClass.Contextual),
+    (38809156#u64, token.TokenKind.KwFalse,
+    scanner.keyword.WordClass.Reserved), (42374289#u64,
+    token.TokenKind.KwInfer, scanner.keyword.WordClass.Contextual),
+    (44196293#u64, token.TokenKind.KwKeyof,
+    scanner.keyword.WordClass.Contextual), (47338641#u64,
+    token.TokenKind.KwNever, scanner.keyword.WordClass.Contextual),
+    (53099665#u64, token.TokenKind.KwSuper,
+    scanner.keyword.WordClass.Reserved), (53724630#u64,
+    token.TokenKind.KwThrow, scanner.keyword.WordClass.Reserved),
+    (55124390#u64, token.TokenKind.KwUsing,
+    scanner.keyword.WordClass.Contextual), (56861028#u64,
+    token.TokenKind.KwWhile, scanner.keyword.WordClass.Reserved),
+    (58986851#u64, token.TokenKind.KwYield,
+    scanner.keyword.WordClass.FutureReserved), (1093210675#u64,
+    token.TokenKind.KwAssert, scanner.keyword.WordClass.Contextual),
+    (1115890099#u64, token.TokenKind.KwBigint,
+    scanner.keyword.WordClass.Contextual), (1178964580#u64,
+    token.TokenKind.KwDelete, scanner.keyword.WordClass.Reserved),
+    (1232583219#u64, token.TokenKind.KwExport,
+    scanner.keyword.WordClass.Reserved), (1287062539#u64,
+    token.TokenKind.KwGlobal, scanner.keyword.WordClass.Contextual),
+    (1355266611#u64, token.TokenKind.KwImport,
+    scanner.keyword.WordClass.Reserved), (1491194212#u64,
+    token.TokenKind.KwModule, scanner.keyword.WordClass.Contextual),
+    (1531315345#u64, token.TokenKind.KwNumber,
+    scanner.keyword.WordClass.Contextual), (1544851539#u64,
+    token.TokenKind.KwObject, scanner.keyword.WordClass.Contextual),
+    (1598074114#u64, token.TokenKind.KwPublic,
+    scanner.keyword.WordClass.FutureReserved), (1649005101#u64,
+    token.TokenKind.KwReturn, scanner.keyword.WordClass.Reserved),
+    (1697664258#u64, token.TokenKind.KwStatic,
+    scanner.keyword.WordClass.FutureReserved), (1698210214#u64,
+    token.TokenKind.KwString, scanner.keyword.WordClass.Contextual),
+    (1701071943#u64, token.TokenKind.KwSwitch,
+    scanner.keyword.WordClass.Reserved), (1703282123#u64,
+    token.TokenKind.KwSymbol, scanner.keyword.WordClass.Contextual),
+    (1736937925#u64, token.TokenKind.KwTypeof,
+    scanner.keyword.WordClass.Reserved), (1758741124#u64,
+    token.TokenKind.KwUnique, scanner.keyword.WordClass.Contextual),
+    (34982741618#u64, token.TokenKind.KwAsserts,
+    scanner.keyword.WordClass.Contextual), (35918286861#u64,
+    token.TokenKind.KwBoolean, scanner.keyword.WordClass.Contextual),
+    (37717639716#u64, token.TokenKind.KwDeclare,
+    scanner.keyword.WordClass.Contextual), (37720445299#u64,
+    token.TokenKind.KwDefault, scanner.keyword.WordClass.Reserved),
+    (39446525042#u64, token.TokenKind.KwExtends,
+    scanner.keyword.WordClass.Reserved), (40010526072#u64,
+    token.TokenKind.KwFinally, scanner.keyword.WordClass.Reserved),
+    (50468290756#u64, token.TokenKind.KwPackage,
+    scanner.keyword.WordClass.FutureReserved), (51045368420#u64,
+    token.TokenKind.KwPrivate, scanner.keyword.WordClass.FutureReserved),
+    (52765008420#u64, token.TokenKind.KwRequire,
+    scanner.keyword.WordClass.Contextual), (56281709261#u64,
+    token.TokenKind.KwUnknown, scanner.keyword.WordClass.Contextual),
+    (1101209829459#u64, token.TokenKind.KwAbstract,
+    scanner.keyword.WordClass.Contextual), (1101731023313#u64,
+    token.TokenKind.KwAccessor, scanner.keyword.WordClass.Contextual),
+    (1183719896708#u64, token.TokenKind.KwContinue,
+    scanner.keyword.WordClass.Reserved), (1206940539025#u64,
+    token.TokenKind.KwDebugger, scanner.keyword.WordClass.Reserved),
+    (1293224092109#u64, token.TokenKind.KwFunction,
+    scanner.keyword.WordClass.Reserved), (1603249152100#u64,
+    token.TokenKind.KwOverride, scanner.keyword.WordClass.Contextual),
+    (1687925765496#u64, token.TokenKind.KwReadonly,
+    scanner.keyword.WordClass.Contextual), (44447695011908#u64,
+    token.TokenKind.KwInterface, scanner.keyword.WordClass.FutureReserved),
+    (44448122063106#u64, token.TokenKind.KwIntrinsic,
+    scanner.keyword.WordClass.Contextual), (49491061735492#u64,
+    token.TokenKind.KwNamespace, scanner.keyword.WordClass.Contextual),
+    (52276836256899#u64, token.TokenKind.KwProtected,
+    scanner.keyword.WordClass.FutureReserved), (54996269965458#u64,
+    token.TokenKind.KwSatisfies, scanner.keyword.WordClass.Contextual),
+    (57624642204803#u64, token.TokenKind.KwUndefined,
+    scanner.keyword.WordClass.Contextual), (1421096377267826#u64,
+    token.TokenKind.KwImplements, scanner.keyword.WordClass.FutureReserved),
+    (1422307424801221#u64, token.TokenKind.KwInstanceof,
+    scanner.keyword.WordClass.Reserved), (38788111160921553#u64,
+    token.TokenKind.KwConstructor, scanner.keyword.WordClass.Contextual)
+    ]
+
+/-- [seedbed_typescript::scanner::keyword::lookup_word]:
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 37:0-42:1 -/
+def scanner.keyword.lookup_word
+  (key : Std.U64) :
+  Result (Option (token.TokenKind × scanner.keyword.WordClass))
+  := do
+  if key = 0#u64
+  then ok none
+  else
+    let s ← lift (Array.to_slice scanner.words.WORDS)
+    scanner.keyword.lookup s key
+
+/-- [seedbed_typescript::scanner::name::continuation]:
+    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 34:0-48:1 -/
+def scanner.name.continuation
+  (bytes : Slice Std.U8) (pos : Std.Usize) (jsx : Bool) :
+  Result (core.result.Result (Option scanner.identifier.IdentifierUnit)
+    error.LexError)
+  := do
+  let hyphen ← if jsx
+                 then scanner.match_byte bytes pos 45#u8
+                 else ok none
+  match hyphen with
+  | none => scanner.identifier.scan_identifier_part bytes pos
+  | some next =>
+    ok (core.result.Result.Ok (some { value := 45#u32, next, escape := none }))
+
 /-- [seedbed_typescript::scanner::name::word_step]:
     Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 19:0-24:1 -/
 def scanner.name.word_step
@@ -5219,21 +5427,6 @@ def scanner.name.add
       | scanner.escape.EscapeForm.Braced =>
         ok { key := i, fixed := b, braced := true }
 
-/-- [seedbed_typescript::scanner::name::continuation]:
-    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 34:0-48:1 -/
-def scanner.name.continuation
-  (bytes : Slice Std.U8) (pos : Std.Usize) (jsx : Bool) :
-  Result (core.result.Result (Option scanner.identifier.IdentifierUnit)
-    error.LexError)
-  := do
-  let hyphen ← if jsx
-                 then scanner.match_byte bytes pos 45#u8
-                 else ok none
-  match hyphen with
-  | none => scanner.identifier.scan_identifier_part bytes pos
-  | some next =>
-    ok (core.result.Result.Ok (some { value := 45#u32, next, escape := none }))
-
 /-- [seedbed_typescript::scanner::name::read_name]: loop 0:
     Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 59:4-69:5 -/
 @[rust_loop]
@@ -5289,6 +5482,55 @@ def scanner.name.scan_identifier_name
     error.LexError)
   := do
   scanner.name.read_name bytes pos false
+
+/-- [seedbed_typescript::scanner::keyword::read_word]:
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 44:0-60:1 -/
+def scanner.keyword.read_word
+  (bytes : Slice Std.U8) (pos : Std.Usize) (contextual : Bool) :
+  Result (core.result.Result (Option scanner.keyword.WordHit) error.LexError)
+  := do
+  let r ← scanner.name.scan_identifier_name bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok none)
+    | some identifier =>
+      let o ← scanner.keyword.lookup_word identifier.info.key
+      match o with
+      | none => ok (core.result.Result.Ok none)
+      | some p =>
+        let (kind, category) := p
+        let b ←
+          match category with
+          | scanner.keyword.WordClass.Reserved => ok false
+          | scanner.keyword.WordClass.FutureReserved => ok false
+          | scanner.keyword.WordClass.Contextual => ok true
+        if b = contextual
+        then ok (core.result.Result.Ok (some { identifier, kind, category }))
+        else ok (core.result.Result.Ok none)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option scanner.keyword.WordHit) (core.convert.FromSame error.LexError)
+      residual
+
+/-- [seedbed_typescript::scanner::keyword::scan_keyword]:
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 62:0-64:1
+    Visibility: public -/
+def scanner.keyword.scan_keyword
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.keyword.WordHit) error.LexError)
+  := do
+  scanner.keyword.read_word bytes pos false
+
+/-- [seedbed_typescript::scanner::keyword::scan_contextual_word]:
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 66:0-68:1
+    Visibility: public -/
+def scanner.keyword.scan_contextual_word
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.keyword.WordHit) error.LexError)
+  := do
+  scanner.keyword.read_word bytes pos true
 
 /-- [seedbed_typescript::scanner::name::scan_jsx_identifier]:
     Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 76:0-78:1

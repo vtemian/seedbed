@@ -7,6 +7,11 @@ structure Implementation where
   choices : List (Spec.TypeScript.Alternative rule)
   functionName : Lean.Name
 
+private def namedChoices {rule : Spec.TypeScript.Rule} (labels : List String)
+    (h : ∀ label ∈ labels, label ∈ rule.alts.map Spec.TypeScript.Entry.label) :
+    List (Spec.TypeScript.Alternative rule) :=
+  labels.attachWith _ h
+
 def implementations : List Implementation :=
   [⟨.line_terminator_sequence,
     [⟨"cr", by decide⟩, ⟨"crlf", by decide⟩, ⟨"lf", by decide⟩,
@@ -48,6 +53,21 @@ def implementations : List Implementation :=
     `seedbed_typescript.scanner.name.scan_private_identifier⟩,
    ⟨.jsx_identifier, [⟨"plain", by decide⟩, ⟨"hyphenated", by decide⟩],
     `seedbed_typescript.scanner.name.scan_jsx_identifier⟩,
+   ⟨.keyword, namedChoices
+      ["break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete",
+       "do", "else", "enum", "export", "extends", "false", "finally", "for", "function", "if",
+       "import", "in", "instanceof", "new", "null", "return", "super", "switch", "this", "throw",
+       "true", "try", "typeof", "var", "void", "while", "with",
+       "implements", "interface", "let", "package", "private", "protected", "public", "static",
+       "yield"] (by decide +kernel),
+    `seedbed_typescript.scanner.keyword.scan_keyword⟩,
+   ⟨.contextual_word, namedChoices
+      ["abstract", "accessor", "as", "asserts", "assert", "any", "async", "await", "boolean",
+       "constructor", "declare", "get", "infer", "intrinsic", "is", "keyof", "module", "namespace",
+       "never", "out", "readonly", "require", "number", "object", "satisfies", "set", "string",
+       "symbol", "type", "undefined", "unique", "unknown", "using", "from", "global", "bigint",
+       "override", "of", "defer"] (by decide +kernel),
+    `seedbed_typescript.scanner.keyword.scan_contextual_word⟩,
    ⟨.type_parameter, [⟨"plain", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameter⟩,
    ⟨.type_parameters, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameters⟩,
    ⟨.type, [⟨"number", by decide⟩, ⟨"reference", by decide⟩], `seedbed_typescript.parser.types.parse_type⟩,

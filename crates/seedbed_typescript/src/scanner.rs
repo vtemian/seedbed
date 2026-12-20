@@ -1,12 +1,14 @@
 pub(crate) mod conflict;
 pub(crate) mod escape;
 pub(crate) mod identifier;
+pub(crate) mod keyword;
 pub(crate) mod name;
 mod run;
 pub(crate) mod space;
 pub(crate) mod trivia;
 mod unicode;
 pub(crate) mod utf8;
+mod words;
 
 use self::run::{Run, digit, name_start, scan_run};
 use self::trivia::scan_leading;
