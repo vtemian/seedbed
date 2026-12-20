@@ -530,6 +530,23 @@ inductive parser.binary.Level where
 | Shift : parser.binary.Level
 | Multiplicative : parser.binary.Level
 
+/-- [seedbed_typescript::scanner::digits::Radix]
+    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 6:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.digits.Radix where
+| Binary : scanner.digits.Radix
+| Octal : scanner.digits.Radix
+| Decimal : scanner.digits.Radix
+| Hex : scanner.digits.Radix
+
+/-- [seedbed_typescript::scanner::digits::DigitRun]
+    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 28:0-31:1
+    Visibility: public -/
+structure scanner.digits.DigitRun where
+  stop : Std.Usize
+  separated : Bool
+
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1
     Visibility: public -/

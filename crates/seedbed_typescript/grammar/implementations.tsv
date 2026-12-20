@@ -48,6 +48,8 @@ contextual_word.undefined	seedbed_typescript.scanner.keyword.scan_contextual_wor
 contextual_word.unique	seedbed_typescript.scanner.keyword.scan_contextual_word
 contextual_word.unknown	seedbed_typescript.scanner.keyword.scan_contextual_word
 contextual_word.using	seedbed_typescript.scanner.keyword.scan_contextual_word
+digits.plain	seedbed_typescript.scanner.digits.scan_digits
+digits.separated	seedbed_typescript.scanner.digits.scan_digits
 duplicate_jsx_attribute.repeated_name	seedbed_typescript.check.check_duplicate_jsx_attribute
 expression.assignment	seedbed_typescript.parser.expression.parse_expression
 file.elements	seedbed_typescript.parser.file.parse_file

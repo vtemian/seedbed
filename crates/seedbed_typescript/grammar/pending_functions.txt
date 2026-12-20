@@ -6,8 +6,6 @@ binary_integer.prefix
 concise_body.block
 decimal_integer.nonzero
 decimal_integer.zero
-digits.plain
-digits.separated
 exponent.minus
 exponent.plus
 exponent.unsigned

@@ -7,12 +7,14 @@ use std::mem::discriminant;
 use std::str::FromStr;
 
 use seedbed_typescript::NameRole::{GenericType, Ordinary, Property};
+use seedbed_typescript::Radix::{Binary, Decimal, Hex, Octal};
 use seedbed_typescript::{
-    EscapeForm, Goal, IdentifierName, IdentifierUnit, LexError, MAX_DEPTH, Mode, Token, TokenKind,
-    TriviaKind, WordClass, WordHit, is_identifier_part, is_identifier_start, replay_unit, scan,
-    scan_contextual_word, scan_identifier_name, scan_identifier_part, scan_identifier_start,
-    scan_jsx_identifier, scan_keyword, scan_line_terminator_sequence, scan_private_identifier,
-    scan_source_character, scan_unicode_escape, scan_utf8_sequence, validate_utf8,
+    DigitRun, EscapeForm, Goal, IdentifierName, IdentifierUnit, LexError, MAX_DEPTH, Mode, Token,
+    TokenKind, TriviaKind, WordClass, WordHit, is_identifier_part, is_identifier_start,
+    replay_unit, scan, scan_contextual_word, scan_digits, scan_identifier_name,
+    scan_identifier_part, scan_identifier_start, scan_jsx_identifier, scan_keyword,
+    scan_line_terminator_sequence, scan_private_identifier, scan_source_character,
+    scan_unicode_escape, scan_utf8_sequence, validate_utf8,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -274,6 +276,20 @@ fn names_row(bytes: &[u8], pos: usize) -> io::Result<String> {
     .join("\t"))
 }
 
+fn digit_field(result: &Result<Option<DigitRun>, LexError>) -> String {
+    match result {
+        Ok(Some(run)) => format!("{}:{}", run.stop, u8::from(run.separated)),
+        Ok(None) => String::from("none"),
+        Err(error) => diagnostic(*error),
+    }
+}
+
+fn digits_row(bytes: &[u8], pos: usize) -> String {
+    [Binary, Octal, Decimal, Hex]
+        .map(|radix| digit_field(&scan_digits(bytes, pos, radix)))
+        .join("\t")
+}
+
 fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String> {
     let token = match result {
         Ok(token) => token,
@@ -338,10 +354,12 @@ fn main() -> io::Result<()> {
     let utf8 = env::args_os().skip(1).eq(["utf8"]);
     let unit = env::args_os().skip(1).eq(["unit"]);
     let names = env::args_os().skip(1).eq(["names"]);
-    if !scan_mode && !rule && !utf8 && !unit && !names && env::args_os().skip(1).ne(["line"]) {
+    let digits = env::args_os().skip(1).eq(["digits"]);
+    let line_mode = env::args_os().skip(1).eq(["line"]);
+    if !(scan_mode || rule || utf8 || unit || names || digits || line_mode) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|unicode|unit|names|scan|rule|depth",
+            "usage: ts_scan line|utf8|unicode|unit|names|digits|scan|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -379,6 +397,8 @@ fn main() -> io::Result<()> {
             unit_row(&bytes, pos)
         } else if names {
             names_row(&bytes, pos)?
+        } else if digits {
+            digits_row(&bytes, pos)
         } else {
             scan_line_terminator_sequence(&bytes, pos)
                 .map_or_else(|| String::from("none"), |stop| stop.to_string())

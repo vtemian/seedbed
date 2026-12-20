@@ -1,4 +1,5 @@
 pub(crate) mod conflict;
+pub(crate) mod digits;
 pub(crate) mod escape;
 pub(crate) mod identifier;
 pub(crate) mod keyword;

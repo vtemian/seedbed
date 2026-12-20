@@ -19,7 +19,7 @@ pub(super) struct HexRun {
     pub(super) next: usize,
 }
 
-fn hex_digit(byte: u8) -> Option<u32> {
+pub(super) fn hex_digit(byte: u8) -> Option<u32> {
     let b = u32::from(byte);
     match byte {
         b'0'..=b'9' => Some(b - 48),

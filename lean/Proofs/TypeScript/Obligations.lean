@@ -68,6 +68,8 @@ def implementations : List Implementation :=
        "symbol", "type", "undefined", "unique", "unknown", "using", "from", "global", "bigint",
        "override", "of", "defer"] (by decide +kernel),
     `seedbed_typescript.scanner.keyword.scan_contextual_word⟩,
+   ⟨.digits, [⟨"plain", by decide⟩, ⟨"separated", by decide⟩],
+    `seedbed_typescript.scanner.digits.scan_digits⟩,
    ⟨.type_parameter, [⟨"plain", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameter⟩,
    ⟨.type_parameters, [⟨"list", by decide⟩], `seedbed_typescript.parser.types.parse_type_parameters⟩,
    ⟨.type, [⟨"number", by decide⟩, ⟨"reference", by decide⟩], `seedbed_typescript.parser.types.parse_type⟩,

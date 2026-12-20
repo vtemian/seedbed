@@ -52,5 +52,5 @@ for (const [offset, bytes, field] of [
   add(`bytes ${bytes} at ${offset}`, offset, bytes, markers.map(() => field))
 }
 
-compareProbeRows('digits', rows, { leanOnly: true })
+compareProbeRows('digits', rows)
 console.log('Compared digit runs in four radices on ' + rows.length + ' inputs')
