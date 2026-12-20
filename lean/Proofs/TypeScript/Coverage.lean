@@ -4,6 +4,8 @@ import Proofs.TypeScript.Check.Visibility
 import Proofs.TypeScript.Lexical.Escape
 import Proofs.TypeScript.Lexical.IdentifierClass
 import Proofs.TypeScript.Lexical.IdentifierUnit
+import Proofs.TypeScript.Lexical.Name
+import Proofs.TypeScript.Lexical.Replay
 import Proofs.TypeScript.Lexical.ScanBreak
 import Proofs.TypeScript.Lexical.ScanConflict
 import Proofs.TypeScript.Lexical.ScanSpace
@@ -128,6 +130,26 @@ theorem coverage.scan_identifier_part : ∀ (src : Slice U8) (pos : Usize),
       specLex (Option.map scanner.identifier.specUnit) r =
         Spec.TypeScript.identifierPart (specSource src) pos.val ⦄ :=
   @scanner.identifier.scan_identifier_part_spec
+
+theorem coverage.replay_unit : ∀ (src : Slice U8) (pos stop : Usize),
+    scanner.name.replay_unit src pos stop ⦃ r => r.map scanner.identifier.specUnit =
+      Spec.TypeScript.replayUnit (specSource src) pos.val stop.val ⦄ :=
+  @scanner.name.replay_unit_spec
+
+theorem coverage.scan_identifier_name : ∀ (src : Slice U8) (pos : Usize),
+    scanner.name.scan_identifier_name src pos ⦃ r => scanner.name.NamePost (specSource src) r
+      (Spec.TypeScript.identifierName (specSource src) pos.val) ⦄ :=
+  @scanner.name.scan_identifier_name_spec
+
+theorem coverage.scan_jsx_identifier : ∀ (src : Slice U8) (pos : Usize),
+    scanner.name.scan_jsx_identifier src pos ⦃ r => scanner.name.NamePost (specSource src) r
+      (Spec.TypeScript.jsxIdentifierName (specSource src) pos.val) ⦄ :=
+  @scanner.name.scan_jsx_identifier_spec
+
+theorem coverage.scan_private_identifier : ∀ (src : Slice U8) (pos : Usize),
+    scanner.name.scan_private_identifier src pos ⦃ r => scanner.name.NamePost (specSource src) r
+      (Spec.TypeScript.privateIdentifier (specSource src) pos.val) ⦄ :=
+  @scanner.name.scan_private_identifier_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>

@@ -250,6 +250,11 @@ drops the middle letter in `\u0061b\u{63}` and `\u0069z\u{66}`. We expect the id
 `privateIdentifier` retains the initial hash in the decoded name. The JSX reader
 also accepts literal hyphens after the first character. Each unit keeps its decoded
 scalar, exclusive byte end and escape form.
+Rust's `scan_identifier_name`, `scan_private_identifier` and `scan_jsx_identifier`
+store the source span, escape flags and a compact keyword key. `replay_unit`
+recovers each unit in order from that span. `NamePost` proves exact agreement
+with Lean, including errors and misses. `Spells.unique` proves the source
+and span determine the entire sequence without allocating a decoded string.
 
 `Spec.TypeScript.wordTable` lists 36 reserved words, 9 future reserved words and
 39 contextual words. `keyword` covers the first two classes and `contextualWord`
