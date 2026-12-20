@@ -590,7 +590,7 @@ fn item_start(p: &Parser, close: usize) -> bool
 #[total]
 fn items(p: &mut Parser, close: usize) -> Step
     requires { atoms.Opens close p.old }
-    ensures derivation { atoms.Items close p.old p.new result }
+    ensures derivation { links.Items close p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -631,7 +631,7 @@ fn items(p: &mut Parser, close: usize) -> Step
         } else {
             parse_expr(p)?;
         }
-        prove! { atoms.Added close args.p.old before p.old };
+        prove! { links.Added close args.p.old before p.old };
         if !p.eat(COMMA) {
             break;
         }
@@ -644,7 +644,7 @@ fn items(p: &mut Parser, close: usize) -> Step
 #[total]
 fn parse_property(p: &mut Parser, m: Mark) -> Step
     requires { m ≡ grammar.mark p.old }
-    ensures derivation { methods.Property p.old p.new result }
+    ensures derivation { links.Property p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

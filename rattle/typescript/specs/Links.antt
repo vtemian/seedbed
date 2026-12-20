@@ -3,11 +3,14 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Assignments as assign
-from RattleGenerated.Prelude use Bool, Ok, Err, false, true, inl, inr, ◌<◌, ◌≡◌, ◌⊎◌
+use Rattle.seedbed_typescript.specs.Methods as methods
+use Rattle.seedbed_typescript.specs.Atoms as atoms
+from RattleGenerated.Prelude use ℕ, ⊤, Bool, Ok, Err, false, true, inl, inr, ◌<◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
     seq : Bool → Parser → Parser → Step → Goal
     arrow : Mark → Bool → Parser → Parser → Step → Goal
+    property : Parser → Parser → Step → Goal
     operand : Parser → Parser → Step → Goal
     expression : Parser → Parser → Step → Goal
     statement : Parser → Parser → Step → Goal
@@ -20,6 +23,7 @@ Branch a b r = forms.Specialized a b r ⊎ forms.Ordinary a
 abbrev pub Local : Goal → Type 0
 Local (seq done a b r) = expr.Sequence done a b r
 Local (arrow m async a b r) = assign.Derive (assign.arrow m async) a b r
+Local (property a b r) = methods.Property a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
 Local (expression a b r) = forms.Derive forms.expression a b r
 Local (statement a b r) = forms.Derive forms.statement a b r ×
@@ -88,8 +92,50 @@ Block (forms.rejected {a} {b} {c} {e} _ _ _) g =
 Block (forms.stalled {a} {b} {c} _ _ _ _ _) g =
     (g ≡ prefix a b) ⊎ (g ≡ statement b c (Ok tt))
 
+pub data Calls : Type 0 where
+    empty : Calls
+    one : Goal → Calls
+    both : Calls → Calls → Calls
+    guarded : (k n : ℕ) → (k ≡ n → Calls) → Calls
+
+abbrev pub Need : Calls → Goal → Type 0
+Need empty _ = ⊥
+Need (one child) g = g ≡ child
+Need (both x y) g = Need x g ⊎ Need y g
+Need (guarded k n f) g = (h : k ≡ n) × Need (f h) g
+
+abbrev pub PropertyCalls : {a b : Parser} {r : Step} → methods.Property a b r → Calls
+PropertyCalls (methods.spread {p} {x} {r} _ _ _ _) = one (operand p x r)
+PropertyCalls (methods.modifier-error _ _) = empty
+PropertyCalls (methods.accessor-error _ _ _) = empty
+PropertyCalls (methods.accessor _ _ _ _ _) = empty
+PropertyCalls (methods.name-error _ _) = empty
+PropertyCalls (methods.method _ _ _ _) = empty
+PropertyCalls (methods.shorthand {p} {x} {r} _ _ init _ _) =
+    guarded p.token.kind 64 (λ h. one (operand (init h).0 x r))
+PropertyCalls (methods.missing-colon _ _) = empty
+PropertyCalls (methods.value {q} {x} {r} _ _ _ _) = one (operand q x r)
+
+abbrev pub ElementCalls : {k : ℕ} {p b : Parser} {r : Step} → atoms.Element k p b r → Calls
+ElementCalls (atoms.bad-start _ _ _) = empty
+ElementCalls {p} {b} {r} (atoms.object _ _ _) = one (property p b r)
+ElementCalls (atoms.hole _ _ _ _) = empty
+ElementCalls {r} (atoms.spread {q} {x} _ _ _ _ _ _) = one (operand q x r)
+ElementCalls {p} {b} {r} (atoms.value _ _ _ _ _) = one (operand p b r)
+
+abbrev pub PrefixCalls : {k : ℕ} {a p : Parser} → atoms.Prefix k a p → Calls
+PrefixCalls (atoms.open-list _ _) = empty
+PrefixCalls (atoms.next-item pre item _ _) = both (PrefixCalls pre) (ElementCalls item)
+
+abbrev pub ListCalls : {k : ℕ} {a b : Parser} {r : Step} → atoms.Items k a b r → Calls
+ListCalls (atoms.ended pre _ _) = PrefixCalls pre
+ListCalls (atoms.final-item pre item _ _) = both (PrefixCalls pre) (ElementCalls item)
+ListCalls (atoms.failed-item pre item) = both (PrefixCalls pre) (ElementCalls item)
+ListCalls (atoms.stalled-item pre item _ _ _) = both (PrefixCalls pre) (ElementCalls item)
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (seq _ _ _ _) d g = Children d g
+Needs (property _ _ _) d g = Need (PropertyCalls d) g
 Needs (operand _ _ _) d g = Assignment d g
 Needs (arrow _ _ _ _ _) d g = Body d g
 Needs (expression _ _ _) d g = Evaluation d g
@@ -99,6 +145,40 @@ Needs (block _ _ _) d g = Block d g
 
 pub data Run : Goal → Type 0 where
     node : {g : Goal} → (d : Local g) → ((c : Goal) → Needs g d c → Run c) → Run g
+
+abbrev pub Satisfied : Calls → Type 0
+Satisfied empty = ⊤
+Satisfied (one g) = Run g
+Satisfied (both x y) = Satisfied x × Satisfied y
+Satisfied (guarded k n f) = (h : k ≡ n) → Satisfied (f h)
+
+pub supply : (calls : Calls) → Satisfied calls → (g : Goal) → Need calls g → Run g
+supply empty _ _ impossible = elim impossible [ ]
+supply (one _) run _ eq = rw eq run
+supply (both x y) d g (inl left) = supply x d.0 g left
+supply (both x y) d g (inr right) = supply y d.1 g right
+supply (guarded _ _ f) d g h = supply (f h.0) (d h.0) g h.1
+
+abbrev pub Property : Parser → Parser → Step → Type 0
+Property a b r = Run (property a b r)
+
+pub member : {a b : Parser} {r : Step} → (d : methods.Property a b r) →
+    Satisfied (PropertyCalls d) → Property a b r
+member d calls = node d (supply (PropertyCalls d) calls)
+
+abbrev pub ListPrefix : ℕ → Parser → Parser → Type 0
+ListPrefix k a p = (d : atoms.Prefix k a p) × Satisfied (PrefixCalls d)
+
+abbrev pub Added : ℕ → Parser → ℕ → Parser → Type 0
+Added k a before x = (d : atoms.Added k a before x) ×
+    Satisfied (both (PrefixCalls d.1) (ElementCalls d.3))
+
+pub added : {k before : ℕ} {a p x : Parser} → ListPrefix k a p → before ≡ p.token.start →
+    ((d : atoms.Element k p x (Ok tt)) × Satisfied (ElementCalls d)) → Added k a before x
+added {p} pre start item = ((p, pre.0, start, item.0), (pre.1, item.1))
+
+abbrev pub Items : ℕ → Parser → Parser → Step → Type 0
+Items k a b r = (d : atoms.Items k a b r) × Satisfied (ListCalls d)
 
 pub project : {g : Goal} → Run g → Local g
 project (node d _) = d

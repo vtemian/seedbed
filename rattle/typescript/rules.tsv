@@ -40,8 +40,8 @@ type_args	composition	derivation=Types.Speculate	Child types and caller selectio
 parse_tail	composition	derivation=Atoms.Tail	Argument operands, template bodies and optional calls after instantiation
 parse_chain	composition	derivation=Atoms.Chain	Primary bodies and call argument operands, group operands and inherited optional chains
 grouped	composition	derivation=Expressions.Group	Assignment operands and caller selection of the delimiter
-items	composition	derivation=Atoms.Items	Assignment operands and object property bodies
-parse_property	composition	derivation=Methods.Property	Computed name operands, signatures, block statements and assignment children
+items	composition	derivation=Links.Items	Caller links through primary and suffix parsing, and child expression and method bodies
+parse_property	composition	derivation=Links.Property	Computed name operands, signatures, block statements and binary operands
 parse_primary	dispatch	derivation=Atoms.Primary	Child bodies for new, collections, functions, classes and rescans, and contextual dispatch differences
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Declaration and import bodies and nested operand links
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Assignment children, spelling suggestions and child statement links
