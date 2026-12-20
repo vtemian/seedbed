@@ -429,3 +429,56 @@ pub parser-expression-parse_heritage-returns-clause-derivation :
     needs.parser-expression-parse_heritage-returns-clause-derivation-goal
 parser-expression-parse_heritage-returns-clause-derivation known =
     (rule.base-chain {p = known.borrow-parse_chain.new} (grind) (grind with_elements), grind)
+
+pub parser-declaration-heritage-loop-p-init :
+    needs.parser-declaration-heritage-loop-p-init-goal
+parser-declaration-heritage-loop-p-init known =
+    (grind, grind with_elements, (rule.initial, tt))
+
+pub parser-declaration-heritage-loop-separated-init :
+    needs.parser-declaration-heritage-loop-separated-init-goal
+parser-declaration-heritage-loop-separated-init known =
+    (grind, grind with_elements,
+     (rule.keyword known.loop-p.invariant.2.0 (grind) (grind) (grind), known.loop-p.invariant.2.1))
+
+pub parser-declaration-heritage-loop-separated-preserved :
+    needs.parser-declaration-heritage-loop-separated-preserved-goal
+parser-declaration-heritage-loop-separated-preserved known =
+    (grind, grind with_elements,
+     links.next-base {p = known.loop-separated.p} {x = known.borrow-parse_heritage.new}
+        (grind) (grind) (grind) (grind) (grind))
+
+pub parser-declaration-heritage-loop-p-preserved :
+    needs.parser-declaration-heritage-loop-p-preserved-goal
+parser-declaration-heritage-loop-p-preserved known =
+    (grind, grind with_elements,
+     (rule.next-clause known.loop-separated.invariant.2.0 (grind) (grind), known.loop-separated.invariant.2.1))
+
+pub parser-declaration-heritage-returns-in_err-parse_heritage-clause-derivation :
+    needs.parser-declaration-heritage-returns-in_err-parse_heritage-clause-derivation-goal
+parser-declaration-heritage-returns-in_err-parse_heritage-clause-derivation known =
+    links.bad-base {m = known.mark-mark.result} {p = known.loop-separated.p} (grind) (grind) (grind)
+
+pub parser-declaration-heritage-returns-in_err-progress-clause-derivation :
+    needs.parser-declaration-heritage-returns-in_err-progress-clause-derivation-goal
+parser-declaration-heritage-returns-in_err-progress-clause-derivation known =
+    links.base-stalled {m = known.mark-mark.result} {sep = known.eat-separated.result}
+        {p = known.loop-separated.p} {x = known.borrow-parse_heritage.new}
+        (grind) (grind) (grind) (grind) (grind) (grind)
+
+pub parser-declaration-heritage-returns-then-not-base_end-clause-derivation :
+    needs.parser-declaration-heritage-returns-then-not-base_end-clause-derivation-goal
+parser-declaration-heritage-returns-then-not-base_end-clause-derivation known =
+    rw known.end-p (rule.bad-follower known.loop-separated.invariant.2.0
+        (grind) (grind) (grind), known.loop-separated.invariant.2.1)
+
+pub parser-declaration-heritage-returns-in_err-progress-2-clause-derivation :
+    needs.parser-declaration-heritage-returns-in_err-progress-2-clause-derivation-goal
+parser-declaration-heritage-returns-in_err-progress-2-clause-derivation known =
+    (rule.clause-stalled known.loop-separated.invariant.2.0 (grind) (grind) (grind),
+     known.loop-separated.invariant.2.1)
+
+pub parser-declaration-heritage-returns-clause-derivation :
+    needs.parser-declaration-heritage-returns-clause-derivation-goal
+parser-declaration-heritage-returns-clause-derivation known =
+    rw known.end-p (rule.end-clauses known.loop-p.invariant.2.0 (grind), known.loop-p.invariant.2.1)

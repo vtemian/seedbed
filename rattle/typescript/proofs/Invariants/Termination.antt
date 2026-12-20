@@ -9,6 +9,7 @@ use Rattle.seedbed_typescript.specs.Statements as forms
 from RattleGenerated.Prelude use Ok
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Types as ty
 use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Declarations as decl
@@ -134,9 +135,9 @@ parser-declaration-heritage-size p = (256 - p.old.depth) * 14 + 11
 
 abbrev pub parser-declaration-heritage {𝓁} : given.parser-declaration-heritage-given {𝓁, _}
 parser-declaration-heritage = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.Heritage atoms.clauses now.args.p.old now.p.old (Ok tt);
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
-  loop-separated = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-separated = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.Heritage (atoms.bases now.mark now.separated) now.args.p.old now.p.old (Ok tt);
   loop-separated-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

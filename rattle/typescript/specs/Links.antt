@@ -1,5 +1,6 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark, Skip, close
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, mark, Skip, close, issue
+use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Assignments as assign
@@ -7,7 +8,7 @@ use Rattle.seedbed_typescript.specs.Methods as methods
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.Binary as binary
-from RattleGenerated.Prelude use ℕ, ⊤, Bool, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, ⊤, Bool, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
     seq : Bool → Parser → Parser → Step → Goal
@@ -447,3 +448,36 @@ BaseCalls {a} (atoms.base-chain {p} _ _) = one (chain false false false a p (Ok 
 
 abbrev pub Base : Parser → Parser → Step → Type 0
 Base a b r = (d : atoms.Base a b r) × Satisfied (BaseCalls d)
+
+abbrev pub HeritageCalls : {a : Parser} {phase : atoms.Phase} {b : Parser} {r : Step} →
+    atoms.Heritage a phase b r → Calls
+HeritageCalls atoms.initial = empty
+HeritageCalls (atoms.keyword pre _ _ _) = HeritageCalls pre
+HeritageCalls (atoms.next-base pre _ item _ _) = both (HeritageCalls pre) (BaseCalls item)
+HeritageCalls (atoms.next-clause pre _ _) = HeritageCalls pre
+HeritageCalls (atoms.bad-base pre _ item) = both (HeritageCalls pre) (BaseCalls item)
+HeritageCalls (atoms.base-stalled pre _ item _ _ _) = both (HeritageCalls pre) (BaseCalls item)
+HeritageCalls (atoms.bad-follower pre _ _ _) = HeritageCalls pre
+HeritageCalls (atoms.clause-stalled pre _ _ _) = HeritageCalls pre
+HeritageCalls (atoms.end-clauses pre _) = HeritageCalls pre
+
+abbrev pub Heritage : atoms.Phase → Parser → Parser → Step → Type 0
+Heritage phase a b r = (d : atoms.Heritage a phase b r) × Satisfied (HeritageCalls d)
+
+pub next-base : {m : Mark} {sep : Bool} {a p x b : Parser} →
+    Heritage (atoms.bases m true) a p (Ok tt) → predict.BaseStart p true → Base p x (Ok tt) →
+    atoms.BaseComma x sep b → p.token.start < b.token.start → Heritage (atoms.bases m sep) a b (Ok tt)
+next-base pre guard item comma moved =
+    (atoms.next-base pre.0 guard item.0 comma moved, (pre.1, item.1))
+
+pub base-stalled : {m : Mark} {sep : Bool} {a p x b : Parser} {e : Diagnostic} →
+    Heritage (atoms.bases m true) a p (Ok tt) → predict.BaseStart p true → Base p x (Ok tt) →
+    atoms.BaseComma x sep b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
+    Heritage atoms.complete a b (Err e)
+base-stalled pre guard item comma stuck err =
+    (atoms.base-stalled pre.0 guard item.0 comma stuck err, (pre.1, item.1))
+
+pub bad-base : {m : Mark} {a p b : Parser} {e : Diagnostic} →
+    Heritage (atoms.bases m true) a p (Ok tt) → predict.BaseStart p true → Base p b (Err e) →
+    Heritage atoms.complete a b (Err e)
+bad-base pre guard item = (atoms.bad-base pre.0 guard item.0, (pre.1, item.1))

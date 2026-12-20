@@ -6,6 +6,8 @@ ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 ghost { use Rattle.seedbed_typescript.specs.Methods as method };
+ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
+ghost { use Rattle.seedbed_typescript.specs.Links as links };
 
 #[total]
 pub(super) fn parse_declaration(p: &mut Parser) -> Step
@@ -704,6 +706,7 @@ fn base_end(k: usize) -> bool
 
 #[total]
 fn heritage(p: &mut Parser) -> Step
+    ensures derivation { links.Heritage atoms.complete p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
