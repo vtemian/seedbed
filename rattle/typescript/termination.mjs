@@ -12,7 +12,7 @@ const ranks = [
   'parse_mapped parse_primary parse_tail parse_type_body',
   'parse_base parse_chain',
   'parse_heritage parse_left parse_operand',
-  'heritage parse_unary',
+  'heritage parse_constituent parse_unary',
   'parse_class type_declaration',
   'parse_declaration'
 ]
@@ -22,7 +22,7 @@ const loopNames = {
   parse_attribute_list: ['more'],
   parse_binary: ['op'],
   parse_chain: ['constructor'],
-  type_expression: ['union', 'union-else-function_type'],
+  type_expression: ['p', 'p-else-function_type'],
   parse_jsdoc_function: ['p', 'p-then-at'],
   heritage: ['p', 'separated']
 }

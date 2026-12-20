@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Modules as m
+use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
@@ -261,3 +262,18 @@ pub parser-types-parse_operand-loop-p-preserved :
     needs.parser-types-parse_operand-loop-p-preserved-goal
 parser-types-parse_operand-loop-p-preserved known =
     (grind, grind with_elements, grind with_elements, m.suffix-type known.prove.1 known.prove.3 (grind))
+
+pub parser-types-parse_constituent-returns-then-function_type-clause-derivation :
+    needs.parser-types-parse_constituent-returns-then-function_type-clause-derivation-goal
+parser-types-parse_constituent-returns-then-function_type-clause-derivation known =
+    joins.function (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_constituent-returns-then-nth-eq105-clause-derivation :
+    needs.parser-types-parse_constituent-returns-then-nth-eq105-clause-derivation-goal
+parser-types-parse_constituent-returns-then-nth-eq105-clause-derivation known =
+    joins.constructor (grind) (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_constituent-returns-clause-derivation :
+    needs.parser-types-parse_constituent-returns-clause-derivation-goal
+parser-types-parse_constituent-returns-clause-derivation known =
+    joins.operand (grind) (grind)

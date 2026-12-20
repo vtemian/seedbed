@@ -9,6 +9,7 @@ ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Methods as method };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
+ghost { use Rattle.seedbed_typescript.specs.Unions as joins };
 
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser, conditional: bool) -> Step
@@ -403,23 +404,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
             let mut intersection = p.eat(AMPERSAND);
             loop {
                 let before = p.token.start;
-                if union || intersection {
-                    let code = if intersection { 1387 } else { 1385 };
-                    let start = p.end;
-                    if function_type(p) {
-                        return Err(Diagnostic {
-                            code,
-                            offset: start,
-                        });
-                    }
-                    if p.at(NEW_KW) || p.at(ABSTRACT_KW) && p.nth(1) == NEW_KW {
-                        return Err(Diagnostic {
-                            code: code + 1,
-                            offset: start,
-                        });
-                    }
-                }
-                parse_operand(p, conditional)?;
+                parse_constituent(p, conditional, union, intersection)?;
                 if !p.eat(AMPERSAND) {
                     break;
                 }
@@ -449,6 +434,32 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
     }
     p.leave();
     Ok(())
+}
+
+#[total]
+fn parse_constituent(p: &mut Parser, conditional: bool, union: bool, intersection: bool) -> Step
+    ensures derivation { joins.Constituent links.BaseType conditional union intersection p.old p.new result }
+    ensures form { result ≡ Ok tt → expr.Builds ty.Operand p.old p.new }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    if union || intersection {
+        let code = if intersection { 1387 } else { 1385 };
+        let start = p.end;
+        if function_type(p) {
+            return Err(Diagnostic {
+                code,
+                offset: start,
+            });
+        }
+        if p.at(NEW_KW) || p.at(ABSTRACT_KW) && p.nth(1) == NEW_KW {
+            return Err(Diagnostic {
+                code: code + 1,
+                offset: start,
+            });
+        }
+    }
+    parse_operand(p, conditional)
 }
 
 #[total]

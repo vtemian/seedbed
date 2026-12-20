@@ -1,0 +1,21 @@
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Modules use OperandParse
+from Rattle.seedbed_typescript.specs.Types use Constructor
+from Rattle.seedbed_typescript.specs.Prediction use Function
+from RattleGenerated.Prelude use Bool, cond, true, false, Err, ◌≡◌, ◌⊎◌
+
+abbrev pub Guard : Bool → Bool → Type 0
+Guard union intersection = (union ≡ true) ⊎ (intersection ≡ true)
+
+pub data Constituent (base : Parser → Parser → Step → Type 0) (mode union intersection : Bool)
+        (a : Parser) : Parser → Step → Type 0 where
+    function : {b : Parser} {e : Diagnostic} → Guard union intersection → Function a true →
+        b ≡ a → e ≡ record { code = cond intersection 1387 1385; offset = a.end } →
+        Constituent base mode union intersection a b (Err e)
+    constructor : {b : Parser} {e : Diagnostic} → Guard union intersection → Function a false →
+        Constructor a true → b ≡ a → e ≡ record { code = cond intersection 1388 1386; offset = a.end } →
+        Constituent base mode union intersection a b (Err e)
+    operand : {b : Parser} {r : Step} →
+        (Guard union intersection → Function a false × Constructor a false) →
+        OperandParse base mode a b r → Constituent base mode union intersection a b r

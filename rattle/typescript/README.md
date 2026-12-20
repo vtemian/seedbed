@@ -95,6 +95,8 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
+The last full verified run below is at `f93dac70`.
+
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
 | Fixtures and generated cases | 6,443 | 5,037 | 11,480/11,480 | 11,480/11,480 |
@@ -341,7 +343,9 @@ positions, including a default after an expression constraint. A local
 smoke build at `97d4e702` accepted 14 invalid signatures.
 Another 52 exercise function and constructor type dispatch, abstract
 modifiers across newlines, missing arrows, return predicates and invalid
-parameters.
+parameters. The 153 constituent cases test unparenthesized function
+and constructor types, leading operators, mixed precedence and gaps
+between an operator and the next token.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -369,7 +373,7 @@ The IO drivers are outside this termination claim.
 
 [Invariants.antt](proofs/Invariants.antt) and the generated
 [recursive measures](proofs/Invariants/Termination.antt) give loop invariants
-and measures. Regenerate the latter with `node termination.mjs`. For the 89
+and measures. Regenerate the latter with `node termination.mjs`. For the 90
 mutually recursive productions the measure is `14 * (256 - depth) + rank` in
 natural numbers, with subtraction truncated at zero. A successful entry
 consumes one unit of the depth budget. Other calls in the cycle must decrease
@@ -454,6 +458,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Union and intersection constituents](specs/Unions.antt) | After a separator the grammar requires negative function and constructor lookahead before an operand. An unparenthesized signature gives 1385 or 1386 after a union separator and 1387 or 1388 after an intersection separator, at the end of the preceding token. Other cases require an operand derivation |
 | [Function and constructor types](specs/Signatures.antt) | When depth permits, type dispatch requires a callable derivation or negative constructor and function lookahead. A constructor takes an optional abstract modifier and requires `new`. Both kinds need generic and parameter lists in the incoming conditional mode, then an arrow and a return type or predicate. Return types allow conditionals. Failures preserve the rejected child or delimiter. Success appends the chosen node with the original mark and restores the depth |
 | [Type operands](specs/Modules.antt) | A leading `keyof`, `unique` or `readonly` takes one level of depth and requires a recursive operand in the same conditional mode. A leading `infer` requires the inference rule. Every other start requires the base contracts in [Links](specs/Links.antt) followed by a finite sequence of advancing suffixes. Each suffix wraps the whole operand. A failed index, a stalled suffix or a failing child accounts for failure. Success requires a stopping lookahead. Some base contracts still specify only the root, span and frame |
 | [Inferred types](specs/Modules.antt) | After `infer` a contextual identifier is required. With `extends`, the trial parses a nonconditional type. A successful trial followed by a question mark in conditional mode restores the complete pre-constraint state, including the node arena. Otherwise it keeps the constraint. Success closes the parameter and then the inferred type. A failed trial propagates its diagnostic |
@@ -634,6 +639,8 @@ Resetting the mode for defaults after an expression constraint broke
 the three proofs for errors and success after parsing the default.
 Forcing that mode on in the call to the generic list from a function
 or constructor type broke both the list failure and success proofs.
+Using the next token start for 1385 through 1388 broke both proofs of
+the diagnostic offset.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with

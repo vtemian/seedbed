@@ -361,11 +361,14 @@ parser-types-type_expression-size p _ = (256 - p.old.depth) * 14 + 0
 
 abbrev pub parser-types-type_expression {𝓁} : given.parser-types-type_expression-given {𝓁, _}
 parser-types-type_expression = record {
-  loop-union = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × (now.union ≡ false → mark now.p.old ≡ mark now.args.p.old);
-  loop-union-measure = λ now. 18446744073709551616 - now.p.token.start;
-  loop-union-else-function_type = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × (now.union ≡ false → now.item ≡ mark now.args.p.old) × (now.intersection ≡ false → mark now.p.old ≡ now.item);
-  loop-union-else-function_type-measure = λ now. 18446744073709551616 - now.p.token.start;
+  loop-p = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × (now.union ≡ false → mark now.p.old ≡ mark now.args.p.old);
+  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+  loop-p-else-function_type = λ now. now.args.p.old.depth < 256 × now.p.old.depth ≡ now.args.p.old.depth + 1 × Frame now.args.p.old now.p.old × (now.union ≡ false → now.item ≡ mark now.args.p.old) × (now.intersection ≡ false → mark now.p.old ≡ now.item);
+  loop-p-else-function_type-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
+
+abbrev pub parser-types-parse_constituent-size : MutValue Parser → Bool → Bool → Bool → ℕ
+parser-types-parse_constituent-size p _ _ _ = (256 - p.old.depth) * 14 + 11
 
 abbrev pub parser-types-parse_index_type-size : MutValue Parser → Mark → ℕ
 parser-types-parse_index_type-size p _ = (256 - p.old.depth) * 14 + 2

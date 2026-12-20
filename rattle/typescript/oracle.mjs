@@ -779,6 +779,16 @@ function generatedFixtures(test) {
         example('callable-' + i + '-' + j, 'type T = ' + lead + tail + ';', Number(j >= 5))
       }
     }
+    const typeSeparators = ['', '| ', '& ', '| & ', 'U | ', 'U & ', 'U | V & ', 'U & V | ', 'U | & ']
+    const constituents = ['X', 'readonly X[]', 'keyof X', 'infer X', '(() => X)', '(new () => X)',
+      '() => X', 'new () => X', 'abstract new () => X', '<T>(t: T) => X', '(t: T) => t is U',
+      'new (', '(x:', '<,>', '(', 'class', '']
+    for (const [i, prefix] of typeSeparators.entries()) {
+      for (const [j, value] of constituents.entries()) {
+        example('type-constituent-' + i + '-' + j, 'type T = ' + prefix + '/* gap */ ' + value + ';',
+          Number(j >= 11 && j !== 15 || (i > 0 && j >= 6 && j < 11)))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
