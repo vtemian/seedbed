@@ -1,3 +1,4 @@
+pub(crate) mod conflict;
 mod run;
 pub(crate) mod space;
 pub(crate) mod trivia;
