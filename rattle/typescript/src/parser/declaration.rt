@@ -647,6 +647,62 @@ pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize, asynchronous
 }
 
 #[total]
+fn import_follower(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.ImportFollower k }
+{
+    matches!(k, OPEN_PAREN | LESS_THAN | DOT)
+}
+
+#[total]
+fn base_start(p: &Parser) -> bool
+    ensures prediction { predict.BaseStart p.now result }
+{
+    let k = p.kind();
+    if k == OPEN_BRACE {
+        return p.nth(1) != CLOSE_BRACE
+            || matches!(p.nth(2), COMMA | OPEN_BRACE | EXTENDS_KW | IMPLEMENTS_KW);
+    }
+    if k == IMPORT_KW {
+        return import_follower(p.nth(1));
+    }
+    if k == IMPLEMENTS_KW {
+        let next = p.nth(1);
+        if next == IMPORT_KW {
+            return !import_follower(p.nth(2));
+        }
+        return !(operand_start(next)
+            || matches!(next, OPEN_PAREN | NO_SUBSTITUTION_TEMPLATE_LITERAL | TEMPLATE_HEAD)
+            || (precedence(next) > 0 && !(p.no_in && next == IN_KW)));
+    }
+    context_name(p, k)
+        || matches!(
+            k,
+            NUMERIC_LITERAL..=STRING_LITERAL
+                | NO_SUBSTITUTION_TEMPLATE_LITERAL
+                | TEMPLATE_HEAD
+                | OPEN_PAREN
+                | OPEN_BRACKET
+                | SLASH
+                | SLASH_EQUALS
+                | CLASS_KW
+                | FALSE_KW
+                | FUNCTION_KW
+                | NEW_KW
+                | NULL_KW
+                | SUPER_KW
+                | THIS_KW
+                | TRUE_KW
+        )
+}
+
+#[total]
+fn base_end(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.BaseEnd k }
+{
+    matches!(k, OPEN_BRACE | END_OF_FILE | EXTENDS_KW | IMPLEMENTS_KW)
+}
+
+#[total]
 fn heritage(p: &mut Parser) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -655,13 +711,15 @@ fn heritage(p: &mut Parser) -> Step
         let before = p.token.start;
         let mark = p.mark();
         p.bump();
-        loop {
+        let mut separated = true;
+        while separated && base_start(p) {
             let before = p.token.start;
             parse_heritage(p)?;
-            if !p.eat(COMMA) || p.at(OPEN_BRACE) || p.at(IMPLEMENTS_KW) {
-                break;
-            }
+            separated = p.eat(COMMA);
             p.progress(before)?;
+        }
+        if !base_end(p.kind()) {
+            return Err(p.fail(if separated { 1109 } else { 1005 }));
         }
         p.finish(mark, HERITAGE_CLAUSE);
         p.progress(before)?;

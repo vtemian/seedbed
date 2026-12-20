@@ -7,11 +7,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 199 |
+| Total with postcondition | 203 |
 | Total only | 4 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 203 |
+| All | 207 |
 
 ## Grammar obligations
 
@@ -67,11 +67,11 @@ These counts exclude unimplemented language productions. See the [definitions](R
 
 ## [src/parser/declaration.rt](src/parser/declaration.rt)
 
-**Total with postcondition** — `parse_declaration`, `type_declaration`, `enumeration`, `module`, `decorator`, `default_modifier`, `modifier_target`, `export_target`, `modifier_kind`, `modifier`, `modifier_with_const`, `parse_modifiers`, `accessor`, `method_kind`, `literal_property`, `parse_property_name`, `initializer`, `parse_binding`, `binding_name`, `element_start`, `binding_element`, `parse_parameter`, `parameter_start`, `parse_parameters`, `parse_function`, `missing_body`, `parse_method`, `heritage`, `parse_class`, `class_member`
+**Total with postcondition** — `parse_declaration`, `type_declaration`, `enumeration`, `module`, `decorator`, `default_modifier`, `modifier_target`, `export_target`, `modifier_kind`, `modifier`, `modifier_with_const`, `parse_modifiers`, `accessor`, `method_kind`, `literal_property`, `parse_property_name`, `initializer`, `parse_binding`, `binding_name`, `element_start`, `binding_element`, `parse_parameter`, `parameter_start`, `parse_parameters`, `parse_function`, `missing_body`, `parse_method`, `import_follower`, `base_start`, `base_end`, `heritage`, `parse_class`, `class_member`
 
 ## [src/parser/expression.rt](src/parser/expression.rt)
 
-**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `definite_arrow`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `constraint_value`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `instantiation_member`, `parse_tail`, `eat_index`, `parse_chain`, `grouped`, `item_start`, `items`, `parse_property`, `decorated_expression`, `parse_primary`
+**Total with postcondition** — `parse_sequence`, `parse_expr`, `contextual_operand`, `definite_arrow`, `arrow_start`, `arrow_signature`, `parse_arrow`, `rescan_greater`, `parse_binary`, `constraint_value`, `parse_unary`, `parse_left`, `parse_heritage`, `type_args`, `follows_instantiation`, `operand_start`, `instantiation_member`, `parse_tail`, `eat_index`, `parse_chain`, `grouped`, `item_start`, `items`, `parse_property`, `decorated_expression`, `parse_primary`
 
 ## [src/parser/greater.rt](src/parser/greater.rt)
 

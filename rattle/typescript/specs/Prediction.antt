@@ -229,3 +229,29 @@ Index p answer =
         (¬ candidate → ((answer ≡ true) ↔ ((k ≡ 24) ⊎ (k ≡ 26)))) ×
         (candidate → (u : Token) × (newline : Bool) × Look p.source.now t.end u newline ×
             IndexTail p k u answer))
+
+abbrev pub ImportFollower : ℕ → Type 0
+ImportFollower k = (k ≡ 21) ⊎ (k ≡ 25) ⊎ (k ≡ 30)
+
+abbrev pub BaseEnd : ℕ → Type 0
+BaseEnd k = (k ≡ 1) ⊎ (k ≡ 19) ⊎ (k ≡ 96) ⊎ (k ≡ 119)
+
+abbrev pub BaseOperand : Parser → ℕ → Type 0
+BaseOperand a k =
+    ContextName a k ⊎ (9 ≤ k × k ≤ 11) ⊎ (15 ≤ k × k ≤ 16) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
+    (k ≡ 44) ⊎ (k ≡ 69) ⊎ (k ≡ 86) ⊎ (k ≡ 97) ⊎ (k ≡ 100) ⊎ (105 ≤ k × k ≤ 106) ⊎
+    (k ≡ 108) ⊎ (k ≡ 110) ⊎ (k ≡ 112)
+
+abbrev pub BaseStart : Parser → Bool → Type 0
+BaseStart a answer =
+    let k = a.token.kind in
+    (k ≡ 19 → (t : ℕ) × Nth a 1 t ×
+        (¬ (t ≡ 20) → answer ≡ true) ×
+        (t ≡ 20 → (u : ℕ) × Nth a 2 u ×
+            ((answer ≡ true) ↔ ((u ≡ 28) ⊎ (u ≡ 19) ⊎ (u ≡ 96) ⊎ (u ≡ 119))))) ×
+    (k ≡ 102 → (t : ℕ) × Nth a 1 t × ((answer ≡ true) ↔ ImportFollower t)) ×
+    (k ≡ 119 → (t : ℕ) × Nth a 1 t ×
+        (t ≡ 102 → (u : ℕ) × Nth a 2 u × ((answer ≡ true) ↔ ¬ (ImportFollower u))) ×
+        (¬ (t ≡ 102) → ((answer ≡ true) ↔ ¬ (OperandStart t ⊎ (t ≡ 21) ⊎ (15 ≤ t × t ≤ 16) ⊎
+            (0 < precedence t × ¬ (a.no_in ≡ true × t ≡ 103)))))) ×
+    (¬ (k ≡ 19) → ¬ (k ≡ 102) → ¬ (k ≡ 119) → ((answer ≡ true) ↔ BaseOperand a k))

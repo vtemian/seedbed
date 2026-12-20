@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 2,921 | 2,701 | 5,622/5,622 | 5,622/5,622 |
+| Fixtures and generated cases | 3,056 | 2,790 | 5,846/5,846 | 5,846/5,846 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 3,348 | 3,310 | 6,658/6,658 | 6,658/6,658 |
+| Total | 3,483 | 3,399 | 6,882/6,882 | 6,882/6,882 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -235,6 +235,10 @@ with computed method names, fields and class expressions. The binary at
 after constructor expressions in ordinary and decorator positions. The
 binary at `48020eff` disagreed on 21.
 
+The 224 class and interface heritage cases include empty and repeated
+clauses, object expressions, trailing commas, contextual identifiers and
+invalid followers. The binary at `6834df9e` disagreed on 81.
+
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -354,6 +358,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Parameters](specs/Signatures.antt) | A `this` parameter cannot take modifiers, a question mark or an initializer. Other parameters parse an optional rest token, binding, optional question mark, annotation and default. Reserved and private names have distinct diagnostics. An equals sign requires an assignment operand. Decorator expressions, assignment operands and child types have weaker contracts |
 | [Functions](specs/Methods.antt) | The function keyword and optional generator star precede a binding identifier. A name can be absent in an expression or a default export. Other declarations distinguish a reserved word (1359), a private name (18016) and a missing identifier (1003), subject to scanner errors. The method rule checks the corresponding declaration or expression kind and flags. The declaration parser still needs to justify its supplied flags |
 | [Type parameter heads](specs/Signatures.antt) | A contextual identifier, `in` or `const` starts a parameter. Each modifier consumes a leaf and advances, or the parser reports a stalled step. The lookahead for `const` requires a modifier target on the same line. A second `static` ends the modifier list. The name uses the enclosing async and generator flags. Invalid starts distinguish 1005 and 1139 subject to scanner errors |
+| [Heritage lookahead](specs/Prediction.antt) | At the first base and after each comma, an empty object counts as a base only before a comma, opening brace or clause keyword. The rule distinguishes dynamic imports and checks the expression after `implements` to decide whether it starts another clause. Ordinary names respect the surrounding async and generator flags. The terminators are EOF, an opening brace or a clause keyword |
 | [Type parameter lists](proofs/Signatures.antt) | With no opening angle the parser leaves its state unchanged. Each parameter requires a head, an optional `extends` constraint, an optional default and a TypeParameter node over the whole parameter. A comma extends the proved prefix only with forward progress. Empty lists, trailing commas and final parameters require a closing angle. Methods and arrow signatures require this derivation on success and failure. Defaults require the ordinary type entry rule |
 | [Constraint expressions](specs/Signatures.antt) | When the argument predictor rejects a type start and the next token can begin an expression, the parser takes a unary operand followed by an optional exponent. The right operand of `**` requires precedence 11. The constraint uses a fresh node list, carrying the enclosing cursor, flags and any scanner error. After parsing the optional default, the parser appends the constraint nodes with adjusted subtree indices. A rejected copy requires a forward reference in that list. Proving that this cannot occur still requires stronger tree invariants |
 | [Signatures](specs/Signatures.antt) | With no colon, an annotation leaves the state unchanged. A colon requires an ordinary type or a return predicate or type, according to the caller. Method parsing starts type parameters in the incoming context. The parameter list and block use the function's async and generator flags. Return annotations use the outer flags with await enabled for exported functions. Success restores the incoming flags before finishing. The accessor predictor checks the token after `get` or `set` against the property-name starts and consumes the keyword only for an accessor. An opening brace requires the block grammar. A function expression needs a block. Other methods allow a semicolon, explicit or implicit. A missing body or terminator gives 1005 for function expressions, object members and accessors, or 1144 for ordinary class methods, constructors and function declarations. A scanner error later within the next token cannot hide the earlier missing body. Parts of individual parameters and the caller's choice of flags remain open |
@@ -432,6 +437,8 @@ Reporting a missing decorated class at the next token start instead of
 the previous token end broke both diagnostic proofs. Parsing the operand
 of a decorator as an ordinary chain broke its success and failure proofs.
 Clearing that flag only after `new` broke both constructor branches.
+Changing the brace that permits an empty object before a class body
+broke the heritage lookahead proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -502,8 +509,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 10.111 | 18.535 | 0.622 | 19.639 | 52.928 | 444.060 |
-| 2 | 13.448 | 21.134 | 0.779 | 20.523 | 49.249 | 453.291 |
+| 1 | 8.919 | 16.420 | 0.605 | 16.620 | 38.654 | 296.228 |
+| 2 | 8.941 | 16.478 | 0.609 | 16.770 | 39.719 | 287.739 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

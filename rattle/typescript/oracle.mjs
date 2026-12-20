@@ -270,6 +270,30 @@ function generatedFixtures(test) {
       example(name + '-index', 'x = @' + value + '[k] class {};', 1)
       example(name + '-ordinary', 'x = ' + value + '[k];', 0)
     })
+    const bases = [
+      '', 'A', 'A,', 'A, B', 'A, B,', 'A, extends B', 'implements', 'implements.foo',
+      'A, implements.x', 'A implements B', 'A, implements B', 'implements extends A',
+      'extends A', '{}', '{x: 1}', 'A, {x: 1}', '{}, {}', '{} implements A',
+      'implements {}', 'implements import("a")', 'import("m")', 'import.meta',
+      '0', '1n', '"m"', '`t`', '`x${x}`', 'null', 'true', 'false', 'this', 'super.x',
+      'new Foo()', 'class {}', 'function() {}', '[]', '(A)', '/re/', '/=x/', 'await', 'yield',
+      'implements `x`', 'implements (A)', 'implements /=x/', 'implements /x/'
+    ]
+    const badBases = [
+      ',', ', B', 'A,, B', 'A B', 'A }', '}', 'A, }', '#x', 'A, #x', '@d', '+x', '<T>x',
+      'import', 'import X', 'A implements.x', 'implements<T>', 'implements import X',
+      'implements #x', 'implements +x', 'implements ()', 'implements ~x', 'implements @d', 'implements in a'
+    ]
+    for (const [i, head] of ['class C extends ', 'class C implements ', 'interface I extends '].entries()) {
+      const prefix = 'heritage-' + i + '-'
+      bases.forEach((value, j) => example(prefix + 'base-' + j, head + value + ' {}', 0))
+      badBases.forEach((value, j) => example(prefix + 'invalid-' + j, head + value + ' {}', 1))
+      for (const [j, end] of ['', 'A', 'A,', 'A, {x() {}}', 'implements', 'extends A'].entries()) {
+        example(prefix + 'incomplete-' + j, head + end, 1)
+      }
+    }
+    example('heritage-no-yield', 'function* f(){ class C extends yield {} }', 1)
+    example('heritage-no-await', 'async function f(){ class C extends await {} }', 1)
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

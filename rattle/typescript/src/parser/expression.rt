@@ -420,7 +420,14 @@ fn follows_instantiation(p: &Parser) -> bool
     if p.line || precedence(k) > 0 {
         return true;
     }
-    !matches!(
+    !operand_start(k)
+}
+
+#[total]
+pub(super) fn operand_start(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ predict.OperandStart k }
+{
+    matches!(
         k,
         NUMERIC_LITERAL..=STRING_LITERAL
             | OPEN_BRACKET

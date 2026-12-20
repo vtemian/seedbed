@@ -136,8 +136,8 @@ abbrev pub parser-declaration-heritage {𝓁} : given.parser-declaration-heritag
 parser-declaration-heritage = record {
   loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
-  loop-p-then-at = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
-  loop-p-then-at-measure = λ now. 18446744073709551616 - now.p.token.start;
+  loop-separated = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-separated-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
 abbrev pub parser-declaration-parse_class-size : MutValue Parser → Mark → Bool → ℕ

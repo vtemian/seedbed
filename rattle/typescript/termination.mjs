@@ -23,7 +23,7 @@ const loopNames = {
   parse_chain: ['constructor'],
   type_expression: ['union', 'union-else-function_type'],
   parse_jsdoc_function: ['p', 'p-then-at'],
-  heritage: ['p', 'p-then-at']
+  heritage: ['p', 'separated']
 }
 const output = [
   'from RattleGenerated.Prelude use ThisTarget',
