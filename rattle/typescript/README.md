@@ -95,6 +95,8 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
+The last full verified run below is at `1e6c4d90`.
+
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
 | Fixtures and generated cases | 4,775 | 4,070 | 8,845/8,845 | 8,845/8,845 |
@@ -289,6 +291,9 @@ The binary at `f9b05d8c` disagreed on 54.
 The 204 mapped-type cases vary signs, readonly, intervening comments,
 name classes, remapping, optional markers, extra members and malformed
 headers. The binary at `eade917d` disagreed on 69.
+The 288 intrinsic cases compare direct alias values, qualified names,
+parentheses, nested type arguments, property types, unions, defaults
+and tuple entries. The binary at `1e6c4d90` disagreed on 216.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -316,7 +321,7 @@ The IO drivers are outside this termination claim.
 
 [Invariants.antt](proofs/Invariants.antt) and the generated
 [recursive measures](proofs/Invariants/Termination.antt) give loop invariants
-and measures. Regenerate the latter with `node termination.mjs`. For the 83
+and measures. Regenerate the latter with `node termination.mjs`. For the 84
 mutually recursive productions the measure is `14 * (256 - depth) + rank` in
 natural numbers, with subtraction truncated at zero. A successful entry
 consumes one unit of the depth budget. Other calls in the cycle must decrease
@@ -399,6 +404,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Alias values](specs/Types.antt) | At the start of an alias value, `intrinsic` emits one keyword token unless followed by a dot. All other cases require a type entry derivation. Ordinary base types beginning with `intrinsic` must produce a type reference on success |
 | [Type entry](specs/Types.antt) | Type arguments, assertions and casts require the child to enter with async and generator flags cleared and return with the original flags. Depth exhaustion produces 2321 unless a lexical issue takes priority. With depth available, `new`, `abstract new` and the function-type prediction select constructor, function or ordinary type parsing. Successful roots agree with that selection. Failures inside each selected body remain partial |
 | [Predicates](proofs/Arguments.antt) | A return predicate starts with an identifier allowed by the current context and a same-line `is`. Otherwise the parser enters an ordinary type. At a primary type starting with `asserts`, same-line lookahead selects an assertion or a reference. An assertion emits its subject as an identifier or a this type and accepts an optional `is` clause. The derivations require the type entry rule for child types, propagate their errors and distinguish invalid subjects. Callers still have to supply the right context |
 | [Parameter lists](proofs/Signatures.antt) | After an opening parenthesis or bracket, the list consists of zero or more advancing comma-terminated parameters and an optional final parameter, then the matching closing delimiter. Invalid starts produce 1390 for a keyword or 1138 otherwise, subject to lexical error priority. A parameter failure or stalled step aborts the list. Index signatures require a bracketed list, an optional type annotation and a member terminator. Method headers require a parenthesized list. Each element needs an individual parameter derivation |
@@ -538,7 +544,8 @@ Expecting a closing bracket after the member list broke its final step.
 Allowing reserved words in the unsigned mapped lookahead broke its proof.
 Expecting `as` in place of `in` in a mapped parameter broke three proofs.
 Using `in` to introduce key remapping broke the key derivation and the
-remapping error proof.
+remapping error proof. Reversing the dot test for `intrinsic` broke both
+branches of the alias value proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs

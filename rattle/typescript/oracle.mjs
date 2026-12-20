@@ -535,6 +535,20 @@ function generatedFixtures(test) {
         example('mapped-form-' + i + '-' + j, 'type A = { ' + mod + body + ' }', Number(bad))
       }
     }
+    for (const [i, mod] of ['', 'export ', 'declare ', 'export declare '].entries()) {
+      for (const [j, end] of ['', '.X', ' /*x*/ .X', '[]', ' | T', '<T>', '[K]', ' extends T ? X : Y', ' & T'].entries()) {
+        const name = 'intrinsic' + end
+        const direct = mod + 'type A<T> = ' + name + ';'
+        example('intrinsic-alias-' + i + '-' + j, direct, Number(j >= 3))
+        for (const [k, wrapper] of [
+          'type A<T> = (§);', 'type A<T> = Readonly<§>;', 'type A<T> = { p: §; f(): § };',
+          'interface A<T> { k: §; m(x: §): § }', 'type A<T> = T | §;', 'type A<T = §> = T;',
+          'type A<T> = [x: §];',
+        ].entries()) {
+          example('intrinsic-nested-' + i + '-' + j + '-' + k, mod + wrapper.replaceAll('§', name), 0)
+        }
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

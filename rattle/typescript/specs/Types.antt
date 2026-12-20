@@ -6,7 +6,7 @@ from RattleGenerated.Prelude use ℕ, cond, eqb, Bool, true, false, Ok, Err, len
 
 abbrev pub Primitive : ℕ → Type 0
 Primitive k =
-    (k ≡ 116) ⊎ (k ≡ 133) ⊎ (k ≡ 136) ⊎ (k ≡ 141) ⊎ (k ≡ 146) ⊎
+    (k ≡ 116) ⊎ (k ≡ 133) ⊎ (k ≡ 136) ⊎ (k ≡ 146) ⊎
     (150 ≤ k × k ≤ 151) ⊎ (154 ≤ k × k ≤ 155) ⊎ (k ≡ 157) ⊎ (k ≡ 159) ⊎ (k ≡ 163)
 
 abbrev pub Reference : ℕ → Type 0
@@ -37,7 +37,7 @@ Lead k root =
     (k ≡ 19 → (root ≡ 188) ⊎ (root ≡ 201)) ×
     (k ≡ 110 → (root ≡ 198) ⊎ (root ≡ 183)) × (k ≡ 16 → root ≡ 204) ×
     ((9 ≤ k × k ≤ 11) ⊎ (k ≡ 15) ⊎ (k ≡ 41) ⊎ (k ≡ 97) ⊎ (k ≡ 106) ⊎ (k ≡ 112) → root ≡ 202) ×
-    (Primitive k → (root ≡ k) ⊎ (root ≡ 184)) ×
+    (k ≡ 141 → root ≡ 184) × (Primitive k → (root ≡ k) ⊎ (root ≡ 184)) ×
     (k ≡ 102 → root ≡ 206) × (k ≡ 114 → (root ≡ 187) ⊎ (root ≡ 206))
 
 abbrev pub Parsed : Parser → Parser → Type 0
@@ -71,6 +71,12 @@ pub data Entry (a : Parser) : Parser → Step → Type 0 where
     enter : {x b : Parser} {r : Step} →
         Body true (record a { in_async = false; generator = false }) x r →
         b ≡ record x { in_async = a.in_async; generator = a.generator } → Entry a b r
+
+abbrev pub AliasType : Parser → Parser → Step → Type 0
+AliasType a b r =
+    (a.token.kind ≡ 141 → (n : ℕ) × Nth a 1 n ×
+        (¬ (n ≡ 25) → Emit 141 a b × r ≡ Ok tt) × (n ≡ 25 → Entry a b r)) ×
+    (¬ (a.token.kind ≡ 141) → Entry a b r)
 
 abbrev pub Separator : Parser → Parser → Type 0
 Separator a b = a.token.kind ≡ 28 × Skip a b

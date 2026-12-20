@@ -353,6 +353,9 @@ parser-types-parse_type_arguments = record {
 abbrev pub parser-types-function_type-size : MutValue Parser → ℕ
 parser-types-function_type-size p = (256 - p.old.depth) * 14 + 1
 
+abbrev pub parser-types-alias_type-size : MutValue Parser → ℕ
+parser-types-alias_type-size p = (256 - p.old.depth) * 14 + 2
+
 abbrev pub parser-types-parse_type-size : MutValue Parser → ℕ
 parser-types-parse_type-size p = (256 - p.old.depth) * 14 + 1
 

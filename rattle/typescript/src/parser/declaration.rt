@@ -110,7 +110,7 @@ fn type_declaration(p: &mut Parser, mark: Mark) -> Step
     parse_type_parameters(p)?;
     if alias {
         p.expect(EQUALS)?;
-        parse_type(p)?;
+        alias_type(p)?;
         p.semi()?;
         p.finish(mark, TYPE_ALIAS_DECLARATION);
     } else {

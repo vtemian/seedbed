@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 const ranks = [
   'constraint_value decorator module parse_binary parse_binding parse_expr parse_jsx parse_statement type_expression',
   'function_type initializer parse_alias parse_attributes parse_block parse_modifiers parse_module_source parse_sequence parse_type required_statement',
-  'decorated_expression expression_statement grouped mapped_parameter jsx_expression parse_annotation parse_arrow parse_assertion parse_export parse_import parse_jump parse_return_type parse_template parse_template_type parse_tuple_type parse_type_arguments expression_constraint',
+  'alias_type decorated_expression expression_statement grouped jsx_expression mapped_parameter parse_annotation parse_arrow parse_assertion parse_export parse_import parse_jump parse_return_type parse_template parse_template_type parse_tuple_type parse_type_arguments expression_constraint',
   'attributes children condition parse_field parse_jsdoc_function parse_parameter parse_property_name parse_reference parse_return_annotation parse_tuple parse_variable type_parameter_tail type_args',
   'binding_element enumeration parse_control parse_parameters parse_switch parse_try parse_type_parameters parse_variables',
   'arrow_signature parse_for parse_index_signature parse_method parse_signature',

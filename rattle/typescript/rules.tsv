@@ -77,6 +77,7 @@ type_parameter_tail	composition	derivation=Signatures.GenericTail	Lookahead dete
 parse_type_parameters	composition	derivation=Signatures.GenericList	Child type and constraint expression semantics
 parse_type_arguments	composition	derivation=Types.Arguments	Child type parses, including the reasons for their failure
 function_type	composition	derivation=Prediction.Function	Binding pattern internals and reasons for rejection
+alias_type	composition	derivation=Types.AliasType	Ordinary type body and enclosing declaration
 parse_type	composition	derivation=Types.Entry	Type expression body beyond dispatch
 type_expression	dispatch	start=Types.Dispatch	Signature, union, intersection and conditional bodies
 parse_operand	pending	-	Type operators, infer, array and indexed access chains

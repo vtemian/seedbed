@@ -328,6 +328,19 @@ fn parameter_tail(k: usize, next: usize) -> bool
 }
 
 #[total]
+pub(super) fn alias_type(p: &mut Parser) -> Step
+    ensures derivation { ty.AliasType p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    if p.at(INTRINSIC_KW) && p.nth(1) != DOT {
+        p.leaf();
+        return Ok(());
+    }
+    parse_type(p)
+}
+
+#[total]
 pub(super) fn parse_type(p: &mut Parser) -> Step
     ensures derivation { ty.Entry p.old p.new result }
     ensures context { p.new.generator ≡ p.old.generator × p.new.in_async ≡ p.old.in_async }
@@ -581,7 +594,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
             p.finish(mark, LITERAL_TYPE);
         }
         VOID_KW => p.leaf(),
-        ANY_KW | BOOLEAN_KW | BIG_INT_KW | INTRINSIC_KW | NEVER_KW | NUMBER_KW | OBJECT_KW
+        ANY_KW | BOOLEAN_KW | BIG_INT_KW | NEVER_KW | NUMBER_KW | OBJECT_KW
         | STRING_KW | SYMBOL_KW | UNDEFINED_KW | UNKNOWN_KW
             if p.nth(1) != DOT =>
         {
