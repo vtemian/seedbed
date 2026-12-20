@@ -44,7 +44,7 @@ parse_property	pending	-	Object members, methods, accessors and shorthand
 parse_primary	pending	-	Atoms, functions, classes, new, imports, regex, templates and JSX
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Declaration and import bodies and nested operand links
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Assignment children, spelling suggestions and child statement links
-parse_block	composition	derivation=Statements.Derive	Child statement dispatch
+parse_block	composition	derivation=Statements.Derive,run=Links.Run	Assignment children and links through control and declaration bodies
 parse_variables	composition	derivation=Declarations.Variables	Modified declaration head selection, initializer expressions and annotation types
 parse_variable	composition	derivation=Declarations.Variable	Child types, initializer expressions and caller permission for definite assignment
 condition	composition	derivation=Statements.Condition	Sequence operands

@@ -225,3 +225,10 @@ pub parser-statement-parse_statement-returns-clause-nested :
     needs.parser-statement-parse_statement-returns-clause-nested-goal
 parser-statement-parse_statement-returns-clause-nested known =
     (grind, grind, grind, grind, grind, grind with_elements)
+
+pub parser-statement-parse_statement-returns-clause-run :
+    needs.parser-statement-parse_statement-returns-clause-run-goal
+parser-statement-parse_statement-returns-clause-run known = λ room.
+    let nested = parser-statement-parse_statement-returns-clause-nested known in
+    let selected = nested.5 room in
+    grind with_elements

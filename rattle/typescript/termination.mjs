@@ -73,7 +73,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (form) invariant += ' × expr.Builds expr.' + form + ' now.args.p.old now.p.old'
       if (fn === 'parse_binary') invariant += ' × binary.Chain false now.min now.args.p.old now.p.old'
       if (fn === 'parse_sequence') invariant += ' × links.Run (links.seq false now.args.p.old now.p.old (Ok tt))'
-      if (fn === 'parse_block') invariant += ' × forms.Derive forms.prefix now.args.p.old now.p.old (Ok tt)'
+      if (fn === 'parse_block') invariant += ' × links.Run (links.prefix now.args.p.old now.p.old)'
       if (fn === 'parse_switch') {
         const rule = i === 0 ? 'cases now.block' : 'clause now.block now.clause now.kind'
         invariant += ' × forms.Derive (forms.' + rule + ') now.args.p.old now.p.old (Ok tt)'

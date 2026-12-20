@@ -2,39 +2,82 @@ from RattleGenerated.Prelude use ThisTarget
 mod Blocks {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Statements as rules
+use Rattle.seedbed_typescript.specs.Links as links
+from RattleGenerated.Prelude use inl, inr
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-statement-parse_block-loop-p-init : needs.parser-statement-parse_block-loop-p-init-goal
 parser-statement-parse_block-loop-p-init known =
-    (grind, grind with_elements, rules.opening (grind))
+    (grind, grind with_elements, links.node (rules.opening (grind)) (λ _ h. elim h [ ]))
 
 pub parser-statement-parse_block-loop-p-preserved : needs.parser-statement-parse_block-loop-p-preserved-goal
 parser-statement-parse_block-loop-p-preserved known =
-    (grind, grind with_elements, rules.append known.loop-p.invariant.2 (grind)
-        (rules.checked (grind with_elements) (grind)) (grind))
+    (grind, grind with_elements,
+      links.node (rules.append (links.project known.loop-p.invariant.2) (grind)
+          (rules.checked (grind with_elements) (grind)) (grind))
+        (λ g needed. elim needed [
+          | inl previous ↦ rw previous known.loop-p.invariant.2
+          | inr child ↦ rw child (links.select (rules.checked (grind with_elements) (grind)) (grind))
+        ]))
+
+pub parser-statement-parse_block-returns-clause-run :
+    needs.parser-statement-parse_block-returns-clause-run-goal
+parser-statement-parse_block-returns-clause-run known =
+    links.node (rules.closing {c = known.borrow-expect-2.new} (links.project known.loop-p.invariant.2) (grind) (grind) (grind))
+        (λ g eq. rw eq known.loop-p.invariant.2)
 
 pub parser-statement-parse_block-returns-clause-derivation :
     needs.parser-statement-parse_block-returns-clause-derivation-goal
 parser-statement-parse_block-returns-clause-derivation known =
-    rules.closing {c = known.borrow-expect-2.new} known.loop-p.invariant.2 (grind) (grind) (grind)
+    links.project (parser-statement-parse_block-returns-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-expect-clause-run :
+    needs.parser-statement-parse_block-returns-in_err-expect-clause-run-goal
+parser-statement-parse_block-returns-in_err-expect-clause-run known =
+    links.node (rules.missing-open (grind))
+        (λ _ h. elim h [ ])
 
 pub parser-statement-parse_block-returns-in_err-expect-clause-derivation :
     needs.parser-statement-parse_block-returns-in_err-expect-clause-derivation-goal
 parser-statement-parse_block-returns-in_err-expect-clause-derivation known =
-    rules.missing-open (grind)
+    links.project (parser-statement-parse_block-returns-in_err-expect-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-parse_statement-clause-run :
+    needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-run-goal
+parser-statement-parse_block-returns-in_err-parse_statement-clause-run known =
+    links.node (rules.rejected (links.project known.loop-p.invariant.2) (grind) (rules.checked (grind with_elements) (grind)))
+        (λ g needed. elim needed [
+          | inl previous ↦ rw previous known.loop-p.invariant.2
+          | inr child ↦ rw child (links.select (rules.checked (grind with_elements) (grind)) (grind))
+        ])
 
 pub parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation :
     needs.parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation-goal
 parser-statement-parse_block-returns-in_err-parse_statement-clause-derivation known =
-    rules.rejected known.loop-p.invariant.2 (grind) (rules.checked (grind with_elements) (grind))
+    links.project (parser-statement-parse_block-returns-in_err-parse_statement-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-progress-clause-run :
+    needs.parser-statement-parse_block-returns-in_err-progress-clause-run-goal
+parser-statement-parse_block-returns-in_err-progress-clause-run known =
+    links.node (rules.stalled (links.project known.loop-p.invariant.2) (grind) (rules.checked (grind with_elements) (grind))
+        (grind) (grind))
+        (λ g needed. elim needed [
+          | inl previous ↦ rw previous known.loop-p.invariant.2
+          | inr child ↦ rw child (links.select (rules.checked (grind with_elements) (grind)) (grind))
+        ])
 
 pub parser-statement-parse_block-returns-in_err-progress-clause-derivation :
     needs.parser-statement-parse_block-returns-in_err-progress-clause-derivation-goal
 parser-statement-parse_block-returns-in_err-progress-clause-derivation known =
-    rules.stalled known.loop-p.invariant.2 (grind) (rules.checked (grind with_elements) (grind))
-        (grind) (grind)
+    links.project (parser-statement-parse_block-returns-in_err-progress-clause-run known)
+
+pub parser-statement-parse_block-returns-in_err-expect-2-clause-run :
+    needs.parser-statement-parse_block-returns-in_err-expect-2-clause-run-goal
+parser-statement-parse_block-returns-in_err-expect-2-clause-run known =
+    links.node (rules.missing-close (links.project known.loop-p.invariant.2) (grind) (grind))
+        (λ g eq. rw eq known.loop-p.invariant.2)
 
 pub parser-statement-parse_block-returns-in_err-expect-2-clause-derivation :
     needs.parser-statement-parse_block-returns-in_err-expect-2-clause-derivation-goal
 parser-statement-parse_block-returns-in_err-expect-2-clause-derivation known =
-    rules.missing-close known.loop-p.invariant.2 (grind) (grind)
+    links.project (parser-statement-parse_block-returns-in_err-expect-2-clause-run known)
