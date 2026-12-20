@@ -889,3 +889,8 @@ parser-declaration-parse_modifiers-returns-clause-derivation known =
     let summary : rule.Summary known.args.member known.args.p.old known.args.p.new (Ok known.in_ok-flags.field-0) =
         grind with_elements in
     rule.exhausted summary.2 summary.3
+
+pub parser-types-type_expression-returns-in_err-function_type-clause-derivation :
+    needs.parser-types-type_expression-returns-in_err-function_type-clause-derivation-goal
+parser-types-type_expression-returns-in_err-function_type-clause-derivation known =
+    joins.binding-error (grind) (grind) (grind) (grind)

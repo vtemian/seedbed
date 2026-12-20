@@ -1,6 +1,6 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Frame, Span, mark, last, Step, Split, Skip, Expect, issue, Emit, close, Reject, Take, IdentifierName, TemplateToken
-from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation, Function, Nth, ContextName
+from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation, Function, BindingDepth, Nth, ContextName
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from native.List use set, get_or
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, Horizontal
@@ -63,7 +63,8 @@ Dispatch a b r =
         (Constructor p true × (r ≡ Ok tt → k ≡ 186)) ⊎
         (Constructor p false ×
             ((Function p true × (r ≡ Ok tt → k ≡ 185)) ⊎
-             (Function p false × (r ≡ Ok tt → ¬ (k ≡ 185) × ¬ (k ≡ 186))))))
+             (Function p false × (r ≡ Ok tt → ¬ (k ≡ 185) × ¬ (k ≡ 186))) ⊎
+             ((e : Diagnostic) × BindingDepth p e × b ≡ p × r ≡ Err e))))
 
 abbrev pub Body : Bool → Parser → Parser → Step → Type 0
 Body conditional a b r =

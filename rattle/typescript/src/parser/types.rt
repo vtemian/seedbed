@@ -294,32 +294,41 @@ fn signature_modifiers(p: &mut Parser, emit: bool)
 }
 
 #[total]
-fn function_type(p: &mut Parser) -> bool
-    ensures derivation { predict.Function p.old result }
+fn function_type(p: &mut Parser) -> Result<bool, Diagnostic>
+    ensures derivation {
+        elim result [
+          | Ok answer ↦ predict.Function p.old answer
+          | Err e ↦ predict.BindingDepth p.old e
+        ]
+    }
     ensures rollback { p.new ≡ p.old }
     ensures form { grammar.mark p.new ≡ grammar.mark p.old }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     if !p.at(OPEN_PAREN) {
-        return p.at(LESS_THAN);
+        return Ok(p.at(LESS_THAN));
     }
     let save = p.save();
     p.bump();
     if matches!(p.kind(), DOT_DOT_DOT | CLOSE_PAREN) {
         p.restore(save);
-        return true;
+        return Ok(true);
     }
     signature_modifiers(p, false);
     if matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET) {
-        let binding = parse_binding(p).is_ok() && parameter_tail(p.kind(), p.nth(1));
+        let binding = if let Err(error) = parse_binding(p) {
+            if error.code == 2321 { Err(error) } else { Ok(false) }
+        } else {
+            Ok(parameter_tail(p.kind(), p.nth(1)))
+        };
         p.restore(save);
         return binding;
     }
     let name = matches!(p.kind(), IDENTIFIER | THIS_KW | IMPLEMENTS_KW..=DEFER_KW);
     let answer = name && parameter_tail(p.nth(1), p.nth(2));
     p.restore(save);
-    answer
+    Ok(answer)
 }
 
 #[total]
@@ -376,7 +385,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
     p.enter()?;
     let mark = p.mark();
     let constructor = p.at(NEW_KW) || p.at(ABSTRACT_KW) && p.nth(1) == NEW_KW;
-    if constructor || function_type(p) {
+    if constructor || function_type(p)? {
         if constructor {
             p.take(ABSTRACT_KW);
             p.expect(NEW_KW)?;
@@ -475,7 +484,7 @@ fn parse_constituent(p: &mut Parser, conditional: bool, union: bool, intersectio
     if union || intersection {
         let code = if intersection { 1387 } else { 1385 };
         let start = p.end;
-        if function_type(p) {
+        if function_type(p)? {
             return Err(Diagnostic {
                 code,
                 offset: start,

@@ -654,3 +654,8 @@ pub parser-statement-parse_export-returns-clause-derivation :
     needs.parser-statement-parse_export-returns-clause-derivation-goal
 parser-statement-parse_export-returns-clause-derivation known =
     links.checked-export (m.exported {y = known.borrow-semi.new} known.prove.0 (grind) (grind)) known.prove.1
+
+pub parser-types-parse_constituent-returns-in_err-function_type-clause-derivation :
+    needs.parser-types-parse_constituent-returns-in_err-function_type-clause-derivation-goal
+parser-types-parse_constituent-returns-in_err-function_type-clause-derivation known =
+    joins.probe-error (grind) (grind) (grind)

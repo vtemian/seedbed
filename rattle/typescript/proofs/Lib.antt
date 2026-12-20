@@ -345,10 +345,10 @@ parser-types-function_type-returns-then-matches-clause-derivation known =
 pub parser-types-function_type-returns-then-matches-2-clause-derivation {𝓁} :
     parser-types-function_type-returns-then-matches-2-clause-derivation-goal {𝓁}
 parser-types-function_type-returns-then-matches-2-clause-derivation known =
-    predict.binding {p = known.borrow-signature_modifiers.new} {x = known.borrow-parse_binding.new}
-        {r = known.parse_binding.result}
+    predict.checked-binding {p = known.borrow-signature_modifiers.new} {x = known.borrow-parse_binding.new}
+        {r = known.parse_binding.result} {result = known.after-match-parse_binding.binding}
         (known.borrow-bump.new, grind, grind, known.signature_modifiers.ensures.prediction)
-        (grind) (known.parse_binding.ensures.pattern (grind)) (grind)
+        (grind) (known.parse_binding.ensures.pattern (grind)) (grind) (grind)
 
 pub parser-types-function_type-returns-clause-derivation {𝓁} :
     parser-types-function_type-returns-clause-derivation-goal {𝓁}
