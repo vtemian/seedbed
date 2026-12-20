@@ -9,9 +9,9 @@ TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv source
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-scan-probes ts-scan
-.PHONY: ts-projection ts-tree-probes ts-ast translate-python translate-ts verify-ts verify-ts-translation
+.PHONY: ts-projection ts-tree-probes ts-ast ts-checks translate-python translate-ts verify-ts verify-ts-translation
 
-check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-scan-probes ts-scan ts-tree-probes ts-ast tokens ast verify
+check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-scan-probes ts-scan ts-tree-probes ts-ast ts-checks tokens ast verify
 	@echo "all checks passed"
 
 toolchain:
@@ -112,13 +112,16 @@ ts-scan: ts-lexical ts-scan-driver
 	node tools/typescript/compare_scan.mjs --fixtures
 
 ts-projection: tools
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Fuel Spec.TypeScript.Projection Spec.TypeScript.Lexical.Projection
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Fuel Spec.TypeScript.Checks Spec.TypeScript.Lexical.Projection
 
 ts-tree-probes: ts-projection
 	node tools/typescript/probe_tree.mjs
 
 ts-ast: ts-projection ts-grammar ts-scan-driver
 	node tools/typescript/compare_tree.mjs
+
+ts-checks: ts-projection ts-grammar ts-scan-driver
+	node tools/typescript/compare_checks.mjs
 
 ts-line: ts-lexical ts-scan-driver
 	node tools/typescript/compare_line.mjs

@@ -138,3 +138,51 @@ export function treeFixtures(only) {
   const files = treeCases(readFileSync(join(directory, 'trees.tsv'), 'utf8'), sources, alternatives, only)
   return { files, alternatives }
 }
+
+const checks = new Map([
+  ['duplicateJsxAttribute', ['duplicate_jsx_attribute', 'jsx_attribute.expression', 'tsx']],
+])
+
+export function checkCases(table, sources, alternatives, only = '') {
+  const lines = table.split('\n')
+  assert.equal(lines.shift(), 'path\tmode\talternative\tcheck\texpected')
+  assert.equal(lines.pop(), '', 'Missing final newline in cases.tsv')
+  const unseen = new Set(sources.keys())
+  const outcomes = new Set()
+  const files = []
+  for (const line of lines) {
+    const fields = line.split('\t')
+    assert.equal(fields.length, 5, line)
+    const [path, mode, alternative, check, expected] = fields
+    assert.ok(unseen.delete(path), `Missing or duplicate fixture ${path}`)
+    const bytes = sources.get(path)
+    const include = selected(path, only)
+    assert.equal(mode, path.endsWith('.tsx') ? 'tsx' : 'ts', line)
+    assert.ok(alternatives.get(alternative)?.includes(mode), line)
+    assert.deepEqual([fixture.exec(path)[2], alternative, mode], checks.get(check), line)
+    if (expected !== 'pass') {
+      const bounds = expected.split(':')
+      assert.equal(bounds.length, 2, line)
+      assert.ok(offset(bounds[0], bytes) < offset(bounds[1], bytes), line)
+    }
+    outcomes.add(`${check}:${expected === 'pass' ? 'pass' : 'fail'}`)
+    if (include) files.push({ path, mode, alternative, check, expected, bytes })
+  }
+  assert.equal(unseen.size, 0, `Unlisted check fixtures ${[...unseen].join(', ')}`)
+  for (const check of checks.keys()) {
+    assert.ok(outcomes.has(`${check}:pass`) && outcomes.has(`${check}:fail`), `Missing pair for ${check}`)
+  }
+  assert.ok(files.length, `Empty check selection ${only}`)
+  return files.sort((a, b) => a.path < b.path ? -1 : 1)
+}
+
+export function checkFixtures(only) {
+  const directory = join(root, 'resources/checks')
+  const sources = new Map()
+  for (const path of suitePaths(directory)) {
+    if (path !== 'cases.tsv') sources.set(path, readFileSync(join(directory, path)))
+  }
+  const alternatives = inventory(true)
+  const files = checkCases(readFileSync(join(directory, 'cases.tsv'), 'utf8'), sources, alternatives, only)
+  return { files, alternatives }
+}

@@ -186,6 +186,13 @@ export function compareRules(rows, alternatives) {
       assert.deepEqual(modes, new Set(alternatives.get(id)), `Missing Rust comparison for ${id}`)
     }
   }
+  compareRows(rows)
+  const count = rows.filter(row => row.parts.length).length
+  const noun = count === 1 ? 'result' : 'results'
+  if (count) console.log(`Compared ${count} rule ${noun} between Rust, Lean and TypeScript`)
+}
+
+export function compareRows(rows) {
   if (!rows.length) return
   const suffix = process.platform === 'win32' ? '.exe' : ''
   const driver = resolve(import.meta.dirname, `../../target/debug/examples/ts_scan${suffix}`)
@@ -197,7 +204,4 @@ export function compareRules(rows, alternatives) {
   assert.equal(lines.pop(), '', 'Rust rule probe missing final newline')
   assert.equal(lines.length, rows.length, 'Rust rule result count')
   for (const [i, row] of rows.entries()) checkRule(row, lines[i])
-  const count = rows.filter(row => row.parts.length).length
-  const noun = count === 1 ? 'result' : 'results'
-  if (count) console.log(`Compared ${count} rule ${noun} between Rust, Lean and TypeScript`)
 }

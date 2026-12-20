@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { scanCases, treeCases } from './fixtures.mjs'
+import { checkCases, scanCases, treeCases } from './fixtures.mjs'
 
 const alternatives = new Map([
   ['primary_expression.name', ['ts', 'tsx']],
@@ -70,4 +70,35 @@ for (const [from, to] of [
   ['unterminatedRegex', 'unexpectedByte'], ['unterminatedRegex', 'exhausted'], ['@0', '@3'],
 ]) {
   assert.throws(() => read(trees.replace(from, to), 'jsx'))
+}
+
+const key = 'jsx/duplicate_jsx_attribute'
+const checkPaths = [`${key}__1.tsx`, `${key}__2.tsx`]
+const examples = new Map([[checkPaths[0], Buffer.from('<A p={1} q={2} />;')],
+  [checkPaths[1], Buffer.from('/*α*/<A p={1} p={2} />;')]])
+const active = new Map(alternatives).set('jsx_attribute.expression', ['tsx'])
+const checkRow = (path, expected) =>
+  `${path}\ttsx\tjsx_attribute.expression\tduplicateJsxAttribute\t${expected}\n`
+const pass = checkRow(checkPaths[0], 'pass')
+const fail = checkRow(checkPaths[1], '15:16')
+const checks = 'path\tmode\talternative\tcheck\texpected\n' + fail + pass
+const cases = (text, only) => checkCases(text, examples, active, only)
+assert.deepEqual(cases(checks, 'jsx').map(x => x.path), checkPaths)
+assert.deepEqual(cases(checks, key).map(x => x.expected), ['pass', '15:16'])
+assert.deepEqual(cases(checks, `${key}__2`), [{ path: checkPaths[1], mode: 'tsx',
+  alternative: 'jsx_attribute.expression', check: 'duplicateJsxAttribute', expected: '15:16',
+  bytes: examples.get(checkPaths[1]) }])
+assert.throws(() => cases(checks, 'missing'))
+assert.throws(() => checkCases(checks, examples, alternatives))
+const renamed = new Map([...examples].map(([path, bytes]) => [path.replace(key, 'jsx/other'), bytes]))
+assert.throws(() => checkCases(checks.replaceAll(key, 'jsx/other'), renamed, active))
+assert.throws(() => cases(checks + pass))
+assert.throws(() => cases(checks.replace(fail, '')))
+assert.throws(() => cases(checks.slice(0, -1)))
+for (const [from, to] of [
+  ['expected', 'code'], ['\ttsx\t', '\tts\t'], ['duplicateJsxAttribute', 'unknown'],
+  ['jsx_attribute.expression', 'primary_expression.jsx'], ['pass', '9:10'], ['15:16', 'pass'],
+  ...['3:16', '16:15', '15:15', '15:99', '015:16', '@15:16', '15:16:17'].map(x => ['15:16', x]),
+]) {
+  assert.throws(() => cases(checks.replace(from, to), `${key}__1`))
 }

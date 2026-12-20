@@ -1,7 +1,7 @@
 import Lean.Data.Json
+import Spec.TypeScript.Checks
 import Spec.TypeScript.Fuel
 import Spec.TypeScript.Lexical.Projection
-import Spec.TypeScript.Projection
 open Lean (Json toJson)
 open Spec.TypeScript Spec.TypeScript.Initial
 
@@ -37,13 +37,18 @@ def markJson (m : Mark) : Json :=
 def errorJson (kind : String) (pos : Nat) : Json :=
   .mkObj [("error", .str kind), ("offset", toJson pos)]
 
-def parseJson (src : Source) (mode : Mode) : IO Json := do
+def parseJson (src : Source) (mode : Mode) (checks : Bool) : IO Json := do
   match parseFile src mode with
   | .hit tree _ trace =>
     let value ← treeJson src ((src.length + 1) * 20) tree
     let tokens := trace.tokens.map fun t => (t.goal.name, t.row)
-    return .mkObj [("tree", value), ("marks", toJson (trace.marks.map markJson)),
+    let fields := [("tree", value), ("marks", toJson (trace.marks.map markJson)),
       ("trace", toJson tokens)]
+    unless checks do return .mkObj fields
+    let checked := match check src tree with
+      | none => Json.null
+      | some (.duplicateJsxAttribute pos) => errorJson "duplicateJsxAttribute" pos
+    return .mkObj (("checked", checked) :: fields)
   | .fail (.syntaxError pos) => return errorJson "syntaxError" pos
   | .fail (.lexical d) =>
     match d.kind with
@@ -58,7 +63,11 @@ def byte (s : String) : Option Nat := do
   guard (n ≤ 255)
   return n
 
-def main : IO Unit := do
+def main (args : List String) : IO Unit := do
+  let checks ← match args with
+    | [] => pure false
+    | ["--checks"] => pure true
+    | _ => throw (IO.userError "Expected no arguments or --checks")
   for line in ← (← IO.getStdin).lines do
     let dialect :: fields := line.splitOn " " | throw (IO.userError "Missing dialect")
     let mode ← match dialect with
@@ -66,4 +75,4 @@ def main : IO Unit := do
       | "tsx" => pure Mode.tsx
       | _ => throw (IO.userError s!"Unknown dialect {dialect}")
     let some src := fields.mapM byte | throw (IO.userError "Expected decimal bytes in 0–255")
-    IO.println (← parseJson src mode).compress
+    IO.println (← parseJson src mode checks).compress

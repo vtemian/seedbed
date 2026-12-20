@@ -1,0 +1,6 @@
+path	mode	alternative	check	expected
+jsx/duplicate_jsx_attribute__1.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	9:10
+jsx/duplicate_jsx_attribute__2.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
+jsx/duplicate_jsx_attribute__3.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	29:35
+jsx/duplicate_jsx_attribute__4.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
+jsx/duplicate_jsx_attribute__5.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	15:16

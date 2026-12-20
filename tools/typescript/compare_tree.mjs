@@ -7,11 +7,13 @@ import { compareTrace } from './scanner.mjs'
 import { parseBytes } from './source.mjs'
 import { projectTree } from './tree.mjs'
 
-export function leanTrees(files) {
+export function leanTrees(files, checks = false) {
   assert.ok(files.length, 'Empty tree selection')
   const env = { ...process.env }
   for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE']) delete env[key]
-  const output = execFileSync('lake', ['env', 'lean', '--run', '../tools/typescript/TreeProbe.lean'], {
+  const args = ['env', 'lean', '--run', '../tools/typescript/TreeProbe.lean']
+  if (checks) args.push('--checks')
+  const output = execFileSync('lake', args, {
     cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', env, timeout: 60000,
     maxBuffer: 32 * 1024 * 1024,
     input: files.map(({ mode, bytes }) => [mode, ...bytes].join(' ')).join('\n') + '\n',
@@ -54,24 +56,28 @@ function compareProjection({ tree, trace }, expected, bytes) {
   }
 }
 
+export function compareAccepted(file, result, bytes) {
+  assert.deepEqual(file.parseDiagnostics.map(d => d.code), [])
+  assert.deepEqual(Object.keys(result).sort(), ['marks', 'trace', 'tree'])
+  compareTrace(file, result.trace)
+  compareProjection(result, projectTree(file), bytes)
+  assert.ok(Array.isArray(result.marks), 'Missing derivation marks')
+}
+
 export function checkTree(fixture, result, alternatives) {
   const { path, bytes, mode, alternative, expected, code } = fixture
   const file = parseBytes(path, bytes)
   assert.equal(mode, path.endsWith('.tsx') ? 'tsx' : 'ts')
   assert.ok(alternatives.get(alternative)?.includes(mode), `Unknown ${mode} alternative ${alternative}`)
-  const diagnostics = file.parseDiagnostics.map(d => d.code)
   if (path.startsWith('reject/')) {
+    const diagnostics = file.parseDiagnostics.map(d => d.code)
     assert.ok(diagnostics.includes(code), `Expected TS${code}, got [${diagnostics}]`)
     const [error, offset] = expected.split('@')
     assert.deepEqual(result, { error, offset: Number(offset) })
     return
   }
   assert.ok(path.startsWith('ast/') && code === null, `Invalid acceptance case ${path}`)
-  assert.deepEqual(diagnostics, [])
-  assert.deepEqual(Object.keys(result).sort(), ['marks', 'trace', 'tree'])
-  compareTrace(file, result.trace)
-  compareProjection(result, projectTree(file), bytes)
-  assert.ok(Array.isArray(result.marks), 'Missing derivation marks')
+  compareAccepted(file, result, bytes)
   let matched = false
   for (const mark of result.marks) {
     assert.ok(Array.isArray(mark) && mark.length === 3, 'Malformed derivation mark')
