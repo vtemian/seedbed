@@ -8,6 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Methods as method };
+ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
 
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser) -> Step
@@ -701,6 +702,7 @@ fn parse_reference(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn parse_attributes(p: &mut Parser) -> Step
+    ensures derivation { links.Options p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -708,7 +710,9 @@ fn parse_attributes(p: &mut Parser) -> Step
     if !p.eat(ASSERT_KW) {
         p.expect(WITH_KW)?;
     }
+    prove! { modules.OptionsKey args.p.old p.old };
     p.expect(COLON)?;
+    prove! { modules.OptionsHead args.p.old p.old };
     let attrs = p.mark();
     parse_attribute_list(p, attrs)?;
     p.eat(COMMA);

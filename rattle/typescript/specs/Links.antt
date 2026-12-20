@@ -842,3 +842,22 @@ AttributeList m a b r = (d : modules.AttributeList m a b r) × Satisfied (Attrib
 pub more-attributes : {a b : Parser} {more : Bool} →
     AttributePrefix a more b → more ≡ true → AttributePrefix a true b
 more-attributes d h = rw (← h) d
+
+abbrev pub OptionsCalls : {a b : Parser} {r : Step} → modules.Options a b r → Calls
+OptionsCalls (modules.options-open _) = empty
+OptionsCalls (modules.options-key _ _ _) = empty
+OptionsCalls (modules.options-colon _ _) = empty
+OptionsCalls (modules.options-list _ attrs) = AttributeCalls attrs
+OptionsCalls (modules.options-close _ attrs _ _) = AttributeCalls attrs
+
+abbrev pub Options : Parser → Parser → Step → Type 0
+Options a b r = (d : modules.Options a b r) × Satisfied (OptionsCalls d)
+
+pub options-list : {a x b : Parser} {e : Diagnostic} →
+    modules.OptionsHead a x → AttributeList (mark x) x b (Err e) → Options a b (Err e)
+options-list head attrs = (modules.options-list head attrs.0, attrs.1)
+
+pub options-close : {a x y z b : Parser} {more : Bool} {r : Step} →
+    modules.OptionsHead a x → AttributeList (mark x) x y (Ok tt) →
+    modules.Delimiter y more z → Expect 20 z b r → Options a b r
+options-close head attrs comma right = (modules.options-close head attrs.0 comma right, attrs.1)

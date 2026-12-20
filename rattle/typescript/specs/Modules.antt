@@ -41,3 +41,20 @@ pub data AttributeList (m : Mark) (a : Parser) : Parser → Step → Type 0 wher
         b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → AttributeList m a b (Err e)
     closing : {p q b : Parser} {more : Bool} {r : Step} → Prefix a more p → (more ≡ true → ¬ (Item p)) →
         Expect 20 p q r → b ≡ elim r [ | Ok _ ↦ close m 301 q | Err _ ↦ q ] → AttributeList m a b r
+
+abbrev pub OptionsKey : Parser → Parser → Type 0
+OptionsKey a q = (p : Parser) × Expect 19 a p (Ok tt) ×
+    ((p.token.kind ≡ 132 × Skip p q) ⊎ (¬ (p.token.kind ≡ 132) × Expect 118 p q (Ok tt)))
+
+abbrev pub OptionsHead : Parser → Parser → Type 0
+OptionsHead a x = (q : Parser) × OptionsKey a q × Expect 59 q x (Ok tt)
+
+pub data Options (a : Parser) : Parser → Step → Type 0 where
+    options-open : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → Options a b (Err e)
+    options-key : {p b : Parser} {e : Diagnostic} → Expect 19 a p (Ok tt) → ¬ (p.token.kind ≡ 132) →
+        Expect 118 p b (Err e) → Options a b (Err e)
+    options-colon : {q b : Parser} {e : Diagnostic} → OptionsKey a q → Expect 59 q b (Err e) → Options a b (Err e)
+    options-list : {x b : Parser} {e : Diagnostic} → OptionsHead a x →
+        AttributeList (mark x) x b (Err e) → Options a b (Err e)
+    options-close : {x y z b : Parser} {more : Bool} {r : Step} → OptionsHead a x →
+        AttributeList (mark x) x y (Ok tt) → Delimiter y more z → Expect 20 z b r → Options a b r

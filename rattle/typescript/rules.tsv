@@ -86,7 +86,7 @@ parse_operand	pending	-	Type operators, infer, array and indexed access chains
 parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType	Reference fallback and alternatives outside assertions and object types
 parse_jsdoc_function	pending	-	JSDoc-style function signatures
 parse_reference	pending	-	Qualified references, queries and import types
-parse_attributes	pending	-	Attribute entries, delimiters and values
+parse_attributes	composition	derivation=Links.Options	Type qualifier selection and nested attribute expression semantics
 parse_template_type	pending	-	Template literal types and nested type spans
 parse_tuple	pending	-	Tuple list and separator rules
 parse_tuple_type	pending	-	Named, rest and optional element disambiguation

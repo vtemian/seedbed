@@ -60,3 +60,30 @@ parser-statement-parse_attribute_list-loop-more-preserved known =
     (grind, grind with_elements,
         (m.append {q = known.borrow-expect-then-not-matches.new} {x = known.borrow-parse_expr.new}
             pre.0 (grind) (grind), (pre.1, grind)))
+
+pub parser-types-parse_attributes-returns-in_err-expect-clause-derivation :
+    needs.parser-types-parse_attributes-returns-in_err-expect-clause-derivation-goal
+parser-types-parse_attributes-returns-in_err-expect-clause-derivation known =
+    (m.options-open (grind), tt)
+
+pub parser-types-parse_attributes-returns-in_err-expect-2-clause-derivation :
+    needs.parser-types-parse_attributes-returns-in_err-expect-2-clause-derivation-goal
+parser-types-parse_attributes-returns-in_err-expect-2-clause-derivation known =
+    (m.options-key {p = known.borrow-expect.new} (grind) (grind) (grind), tt)
+
+pub parser-types-parse_attributes-returns-in_err-expect-3-clause-derivation :
+    needs.parser-types-parse_attributes-returns-in_err-expect-3-clause-derivation-goal
+parser-types-parse_attributes-returns-in_err-expect-3-clause-derivation known =
+    (m.options-colon known.prove (grind), tt)
+
+pub parser-types-parse_attributes-returns-in_err-parse_attribute_list-clause-derivation :
+    needs.parser-types-parse_attributes-returns-in_err-parse_attribute_list-clause-derivation-goal
+parser-types-parse_attributes-returns-in_err-parse_attribute_list-clause-derivation known =
+    links.options-list known.prove-2 (grind with_elements)
+
+pub parser-types-parse_attributes-returns-clause-derivation :
+    needs.parser-types-parse_attributes-returns-clause-derivation-goal
+parser-types-parse_attributes-returns-clause-derivation known =
+    links.options-close {y = known.borrow-parse_attribute_list.new} {z = known.borrow-eat-2.new}
+        {more = known.eat-2.result} known.prove-2 (grind with_elements)
+        (grind only (known.eat-2.ensures.unnamed-4, known.eat-2.ensures.transition)) (grind)

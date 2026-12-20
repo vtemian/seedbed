@@ -638,6 +638,16 @@ function generatedFixtures(test) {
         }
       }
     }
+    const attrWrappers = [
+      '{with: {}}', '{assert: {},}', '{with: {x: f(),},}', '{ /*a*/ assert : {class: y}}',
+      '{}', 'with: {}', '{with}', '{assert {}}', '{with: x}', '{type: {}}', '{,}', '{...options}',
+      '{with: {x: y}, assert: {}}', '{with: {x: y},,}', '{assert: {x: y}', '{with:', '{assert: {'
+    ]
+    for (const [i, attrs] of attrWrappers.entries()) {
+      for (const op of ['import', 'typeof import']) {
+        example('attribute-options-' + op + '-' + i, 'type T = ' + op + '("m", ' + attrs + ').T;', Number(i >= 4))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
