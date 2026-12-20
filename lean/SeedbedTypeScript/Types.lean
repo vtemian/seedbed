@@ -396,4 +396,19 @@ inductive scanner.identifier.Place where
 | Start : scanner.identifier.Place
 | Part : scanner.identifier.Place
 
+/-- [seedbed_typescript::scanner::name::NameInfo]
+    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 8:0-12:1
+    Visibility: public -/
+structure scanner.name.NameInfo where
+  key : Std.U64
+  fixed : Bool
+  braced : Bool
+
+/-- [seedbed_typescript::scanner::name::IdentifierName]
+    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 14:0-17:1
+    Visibility: public -/
+structure scanner.name.IdentifierName where
+  span : text.Span
+  info : scanner.name.NameInfo
+
 end seedbed_typescript

@@ -38,9 +38,6 @@ contextual_word.undefined
 contextual_word.unique
 contextual_word.unknown
 contextual_word.using
-identifier_name.sequence
-jsx_identifier.hyphenated
-jsx_identifier.plain
 keyword.break
 keyword.case
 keyword.catch
@@ -86,6 +83,5 @@ keyword.void
 keyword.while
 keyword.with
 keyword.yield
-private_identifier.hash
 type_assertion.angle
 type_parameter.constrained
