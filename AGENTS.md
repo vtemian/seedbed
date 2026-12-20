@@ -212,6 +212,14 @@ rescan a whole shift or comparison operator.
 `make ts-scan ONLY=punctuation` checks the same offsets under different goals,
 including the bytes that follow a split, JSX tag boundaries and division assignment.
 
+The compiler's regex rescan starts one byte after the opening slash, even in `/=x/`.
+It tracks a single character class. The first unescaped `]` ends that class even
+in a nested Unicode set. Flags extend through literal identifier parts. A Unicode
+escape after the closing slash starts a new token. `tools/typescript/probe_regex.mjs`
+checks those boundaries, including TS1161 at the opening slash on a line break or EOF.
+`probe_regex_checks.mjs` compares the same token before and after the compiler enables
+pattern and flag diagnostics. These later errors do not change the token's extent.
+
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.
 Lean's `spaceCursor` and Rust's `space_run` implement that same rule in leading trivia.
