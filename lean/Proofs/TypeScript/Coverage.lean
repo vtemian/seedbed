@@ -1,6 +1,8 @@
 import Proofs.TypeScript.Check.Preservation
 import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
+import Proofs.TypeScript.Lexical.ScanSpace
+import Proofs.TypeScript.Lexical.ScanTerminator
 import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Obligations
 import Proofs.TypeScript.Parser.Annotation
@@ -50,6 +52,21 @@ theorem coverage.validate_utf8 : ∀ (src : Slice U8) (pos : Usize),
     scanner.utf8.validate_utf8 src pos ⦃ r =>
       scanner.utf8.specValidation r = Spec.TypeScript.validateUtf8 (specSource src) pos.val ⦄ :=
   @scanner.utf8.validate_utf8_spec
+
+theorem coverage.scan_white_space : ∀ (src : Slice U8) (pos : Usize),
+    scanner.space.scan_white_space src pos ⦃ r =>
+      r.map (·.val) = Spec.TypeScript.whiteSpace (specSource src) pos.val ⦄ :=
+  @scanner.space.scan_white_space_spec
+
+theorem coverage.space_run : ∀ (src : Slice U8) (pos : Usize),
+    scanner.space.space_run src pos ⦃ r =>
+      r.val = Spec.TypeScript.spaceRun (specSource src) pos.val ⦄ :=
+  @scanner.space.space_run_spec
+
+theorem coverage.scan_line_terminator : ∀ (src : Slice U8) (pos : Usize),
+    scanner.space.scan_line_terminator src pos ⦃ r =>
+      r.map (·.val) = Spec.TypeScript.lineTerminator (specSource src) pos.val ⦄ :=
+  @scanner.space.scan_line_terminator_spec
 
 theorem coverage.scan_trivia : ∀ (src : Slice U8) (pos : Usize),
     scanner.trivia.scan_trivia src pos ⦃ r =>
