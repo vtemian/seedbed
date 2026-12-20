@@ -560,3 +560,37 @@ pub parser-statement-parse_import-returns-clause-derivation :
 parser-statement-parse_import-returns-clause-derivation known =
     let src = links.source-result known.parse_module_source.ensures.derivation known.in_ok-parse_module_source.is in
     (m.imported {y = known.borrow-semi.new} known.prove-2 src.0 (grind) (grind), src.1)
+
+pub parser-statement-export_bindings-prove :
+    needs.parser-statement-export_bindings-prove-goal
+parser-statement-export_bindings-prove known =
+    elim known.if-eat.branch [
+      | inl named ↦ inr (known.borrow-eat.new, known.borrow-eat-3.new, named.borrow-module_name.new,
+          grind, grind, grind, grind)
+      | inr bare ↦ inl (known.borrow-eat.new, grind, grind, grind)
+    ]
+
+pub parser-statement-export_bindings-returns-then-not-eat-clause-derivation :
+    needs.parser-statement-export_bindings-returns-then-not-eat-clause-derivation-goal
+parser-statement-export_bindings-returns-then-not-eat-clause-derivation known =
+    m.named-exports {p = known.borrow-eat.new} (grind) (grind) (grind)
+
+pub parser-statement-export_bindings-returns-then-at-clause-derivation :
+    needs.parser-statement-export_bindings-returns-then-at-clause-derivation-goal
+parser-statement-export_bindings-returns-then-at-clause-derivation known =
+    m.star-eof {p = known.borrow-eat.new} (grind) (grind) (grind)
+
+pub parser-statement-export_bindings-returns-in_err-module_name-clause-derivation :
+    needs.parser-statement-export_bindings-returns-in_err-module_name-clause-derivation-goal
+parser-statement-export_bindings-returns-in_err-module_name-clause-derivation known =
+    m.star-error {p = known.borrow-eat.new} {q = known.borrow-eat-3.new} (grind) (grind) (grind)
+
+pub parser-statement-export_bindings-returns-then-not-at-clause-derivation :
+    needs.parser-statement-export_bindings-returns-then-not-at-clause-derivation-goal
+parser-statement-export_bindings-returns-then-not-at-clause-derivation known =
+    rw known.end-p (m.missing-from known.prove (grind) (grind))
+
+pub parser-statement-export_bindings-returns-clause-derivation :
+    needs.parser-statement-export_bindings-returns-clause-derivation-goal
+parser-statement-export_bindings-returns-clause-derivation known =
+    rw known.end-p (m.reexport known.prove (grind))

@@ -904,6 +904,31 @@ pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
+fn export_bindings(p: &mut Parser) -> Step
+    ensures derivation { modules.ExportBindings p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    p.eat(TYPE_KW);
+    let name = p.mark();
+    if !p.eat(ASTERISK) {
+        return parse_specifiers(p, false);
+    }
+    if p.eat(AS_KW) {
+        if p.at(END_OF_FILE) {
+            return Err(Diagnostic { code: 1003, offset: p.end });
+        }
+        module_name(p)?;
+        p.finish(name, NAMESPACE_EXPORT);
+    }
+    prove! { modules.StarExport args.p.old p.old };
+    if !p.at(FROM_KW) {
+        return Err(p.fail(1005));
+    }
+    Ok(())
+}
+
+#[total]
 pub(super) fn parse_export(p: &mut Parser, mark: Mark) -> Step
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -916,23 +941,12 @@ pub(super) fn parse_export(p: &mut Parser, mark: Mark) -> Step
         EXPORT_ASSIGNMENT
     } else if p.eat(AS_KW) {
         p.expect(NAMESPACE_KW)?;
-        p.ident()?;
+        entity_head(p, true, 1003)?;
         NAMESPACE_EXPORT_DECLARATION
     } else {
-        p.eat(TYPE_KW);
-        let name = p.mark();
-        if p.eat(ASTERISK) {
-            if p.eat(AS_KW) {
-                module_name(p)?;
-                p.finish(name, NAMESPACE_EXPORT);
-            }
-            p.expect(FROM_KW)?;
+        export_bindings(p)?;
+        if p.eat(FROM_KW) {
             parse_module_source(p)?;
-        } else {
-            parse_specifiers(p, false)?;
-            if p.eat(FROM_KW) {
-                parse_module_source(p)?;
-            }
         }
         EXPORT_DECLARATION
     };

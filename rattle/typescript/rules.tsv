@@ -73,6 +73,7 @@ parse_alias	composition	derivation=Links.Alias	Selection of type-only aliases, n
 import_bindings	composition	derivation=Modules.Bindings	Specifier scan agreement and selection by the import clause
 import_clause	composition	derivation=Modules.Clause	Default name prediction and selection of the opening mark
 parse_import	composition	derivation=Links.Import	Selection by the statement or declaration parser, spelling of phases and consistency of lookahead
+export_bindings	composition	derivation=Modules.ExportBindings	Specifier scan agreement and recovery after missing from clauses
 parse_export	pending	-	Re-exports, default, namespace and assignment alternatives
 parse_annotation	composition	derivation=Types.AnnotationMode	Body of the ordinary type
 parse_return_annotation	composition	derivation=Types.Annotation	Body of the return type and caller context

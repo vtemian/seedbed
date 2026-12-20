@@ -1250,6 +1250,18 @@ function generatedFixtures(test, recovery = false) {
         example('import-path-' + i + '-' + j, 'import ' + clause + source, Number(j >= positive.length))
       }
     }
+    for (const [i, head] of ['export * as ', 'export type * as ', 'export as namespace '].entries()) {
+      const both = ['A', 'type', 'async', 'from', 'await', 'yield', 'defer', 'require', 'as']
+      const reexports = ['default', 'new', 'class', 'true', 'if', '#x', '"foo"']
+      const invalid = ['123', '.', '@', 'a.b', 'a:', 'a()', 'x as y']
+      for (const [j, value] of both.concat(reexports, invalid).entries()) {
+        const bad = j >= both.length + (i < 2 ? reexports.length : 0)
+        example('export-namespace-' + i + '-' + j, head + value + (i < 2 ? ' from "m";' : ';'), Number(bad))
+      }
+      for (const [j, tail] of ['', ' ', '\n', '/*c*/', '// eof'].entries()) {
+        example('export-ns-eof-' + i + '-' + j, head + tail, 1)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

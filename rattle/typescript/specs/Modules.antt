@@ -391,3 +391,25 @@ pub data Import (m : Mark) (a : Parser) : Parser → Step → Type 0 where
     bad-module : {p b : Parser} {e : Diagnostic} → ImportHead a p → ModuleSource p b (Err e) → Import m a b (Err e)
     imported : {p x y b : Parser} {r : Step} → ImportHead a p → ModuleSource p x (Ok tt) →
         Semicolon x y r → b ≡ elim r [ | Err _ ↦ y | Ok _ ↦ close m 273 y ] → Import m a b r
+
+abbrev pub TypeOnly : Parser → Parser → Type 0
+TypeOnly a x = (a.token.kind ≡ 156 → Skip a x) × (¬ (a.token.kind ≡ 156) → x ≡ a)
+
+abbrev pub StarAs : Parser → Parser → Parser → Type 0
+StarAs a p q = TypeOnly a p × (x : Parser) × Expect 42 p x (Ok tt) × Expect 130 x q (Ok tt)
+
+abbrev pub StarExport : Parser → Parser → Type 0
+StarExport a b =
+    ((p : Parser) × TypeOnly a p × Expect 42 p b (Ok tt) × ¬ (b.token.kind ≡ 130)) ⊎
+    ((p q x : Parser) × StarAs a p q × ¬ (q.token.kind ≡ 1) × Module q x (Ok tt) × b ≡ close (mark p) 281 x)
+
+pub data ExportBindings (a : Parser) : Parser → Step → Type 0 where
+    named-exports : {p b : Parser} {r : Step} → TypeOnly a p → ¬ (p.token.kind ≡ 42) →
+        Specifiers false p b r → ExportBindings a b r
+    star-eof : {p b : Parser} {e : Diagnostic} → StarAs a p b → b.token.kind ≡ 1 →
+        e ≡ record { code = 1003; offset = b.end } → ExportBindings a b (Err e)
+    star-error : {p q b : Parser} {e : Diagnostic} → StarAs a p q → ¬ (q.token.kind ≡ 1) →
+        Module q b (Err e) → ExportBindings a b (Err e)
+    missing-from : {b : Parser} {e : Diagnostic} → StarExport a b → ¬ (b.token.kind ≡ 161) →
+        e ≡ issue b.token 1005 → ExportBindings a b (Err e)
+    reexport : {b : Parser} → StarExport a b → b.token.kind ≡ 161 → ExportBindings a b (Ok tt)
