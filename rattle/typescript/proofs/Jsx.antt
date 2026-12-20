@@ -60,14 +60,24 @@ parser-context-jsx_expression-returns-clause-derivation known =
 pub parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation :
     needs.parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation-goal
 parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation known =
-    rule.missing (grind) (grind)
+    rule.missing (grind) (grind) (grind)
 
 pub parser-context-jsx_ident-returns-then-nth-ne59-clause-derivation :
     needs.parser-context-jsx_ident-returns-then-nth-ne59-clause-derivation-goal
 parser-context-jsx_ident-returns-then-nth-ne59-clause-derivation known =
-    rule.receiver {next = known.nth.result} (grind) (grind) (grind) (grind) (grind) (grind)
+    rule.receiver {next = known.nth.result} (grind) (grind) (grind) (grind) (grind) (grind) (grind)
 
 pub parser-context-jsx_ident-returns-clause-derivation :
     needs.parser-context-jsx_ident-returns-clause-derivation-goal
 parser-context-jsx_ident-returns-clause-derivation known =
-    rule.name {stop = known.suffix-end.result} (grind) (grind) (grind) (grind)
+    rule.name {stop = known.suffix-end.result} (grind) (grind) (grind) (grind) (grind)
+
+pub parser-context-jsx_ident-returns-in-Some-clause-derivation :
+    needs.parser-context-jsx_ident-returns-in-Some-clause-derivation-goal
+parser-context-jsx_ident-returns-in-Some-clause-derivation known =
+    rule.escape {stop = known.suffix-end.result} (grind) (grind) (grind) (grind)
+
+pub parser-context-jsx_ident-returns-then-start-offset-clause-derivation :
+    needs.parser-context-jsx_ident-returns-then-start-offset-clause-derivation-goal
+parser-context-jsx_ident-returns-then-start-offset-clause-derivation known =
+    rule.early (grind) (grind) (grind) (grind) (grind)

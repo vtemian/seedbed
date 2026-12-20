@@ -1,6 +1,6 @@
-from RattleGenerated.Prelude use Bool, true, false, cond, ℕ, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
+from RattleGenerated.Prelude use List, Option, Some, None, Bool, true, false, cond, ℕ, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
 from Rattle.seedbed_typescript.specs.Expressions use Sequence
-from Rattle.seedbed_typescript.specs.Identifier use Suffix
+from Rattle.seedbed_typescript.specs.Identifier use Suffix, Allowed, Escape
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
@@ -42,14 +42,40 @@ pub data Container (attribute spread : Bool) (a : Parser) : Parser → Step → 
         Expect 20 y z r → b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ close (mark a) (cond spread 294 295) z ] →
         Container attribute spread a b r
 
+abbrev pub Plain : List ℕ → ℕ → ℕ → Type 0
+Plain s start stop = (i : ℕ) → start ≤ i → i < stop → ¬ (get_or s i 0 ≡ 92)
+
+abbrev pub EscapeIssue : Parser → ℕ → Option Diagnostic → Type 0
+EscapeIssue a stop answer =
+    let s = a.source.now in
+    let t = a.token in
+    let bad = Some record { code = 17021; offset = t.start } in
+    let more = t.end < stop × stop < length s × get_or s stop 0 ≡ 92 in
+    (¬ (t.code ≡ 0) → answer ≡ None) ×
+    (t.code ≡ 0 →
+        (¬ (Plain s t.start t.end) → answer ≡ bad) ×
+        (Plain s t.start t.end →
+            (¬ more → answer ≡ None) ×
+            (more → (c : ℕ) × (w : ℕ) × (code : ℕ) × (valid : Bool) ×
+                Escape s stop c w code × Allowed c false valid ×
+                (valid ≡ false → answer ≡ None) ×
+                (valid ≡ true → (code ≡ 0 → answer ≡ bad) ×
+                    (¬ (code ≡ 0) → answer ≡ Some record { code = code; offset = stop + w })))))
+
 abbrev pub Extended : Parser → ℕ → Parser
 Extended a stop = record a { token = record a.token { end = stop } }
 
 pub data Identifier (tag : Bool) (a : Parser) : Parser → Step → Type 0 where
-    missing : {b : Parser} {r : Step} → a.token.kind < 80 → IdentifierName a b r → Identifier tag a b r
+    early : {b : Parser} {e : Diagnostic} → a.token.kind < 80 → ¬ (a.token.kind ≡ 3) →
+        a.token.start < a.token.offset → b ≡ a → e ≡ record { code = 1003; offset = a.token.start } →
+        Identifier tag a b (Err e)
+    missing : {b : Parser} {r : Step} → a.token.kind < 80 →
+        ¬ (¬ (a.token.kind ≡ 3) × a.token.start < a.token.offset) → IdentifierName a b r → Identifier tag a b r
+    escape : {b : Parser} {stop : ℕ} {e : Diagnostic} → 80 ≤ a.token.kind → Suffix a.source.now a.token.end true stop →
+        EscapeIssue a stop (Some e) → b ≡ a → Identifier tag a b (Err e)
     receiver : {b : Parser} {next : ℕ} → tag ≡ true → a.token.kind ≡ 110 →
-        Suffix a.source.now a.token.end true a.token.end → Nth a 1 next → ¬ (next ≡ 59) →
+        Suffix a.source.now a.token.end true a.token.end → EscapeIssue a a.token.end None → Nth a 1 next → ¬ (next ≡ 59) →
         Emit 110 a b → Identifier tag a b (Ok tt)
     name : {b : Parser} {stop : ℕ} → 80 ≤ a.token.kind → Suffix a.source.now a.token.end true stop →
-        (tag ≡ true → a.token.kind ≡ 110 → stop ≡ a.token.end → Nth a 1 59) →
+        EscapeIssue a stop None → (tag ≡ true → a.token.kind ≡ 110 → stop ≡ a.token.end → Nth a 1 59) →
         Emit 80 (Extended a stop) b → Identifier tag a b (Ok tt)

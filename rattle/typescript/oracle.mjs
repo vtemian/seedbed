@@ -1023,6 +1023,22 @@ function generatedFixtures(test, recovery = false) {
         example('escape-tail-' + i + '-' + j, head + '\\u{61' + tail, Number(j !== 3))
       }
     }
+    const jsxEscaped = ['\\u0061', 'a\\u0062', '\\u{61}', 'b\\u{62}', 'a-\\u0061', 'a-\\u0030', '\\u0074his',
+      'x-\\u{1D49C}', '#\\u0061', '#a\\u0062', '#a-\\u0061', 'a-\\u002d', '-x', '9x']
+    for (const [i, id] of jsxEscaped.entries()) {
+      for (const [j, frame] of ['<a ~/>', '<a:~/>', '<a ~:v/>', '<a x:~={v}/>', '<a.~/>'].entries()) {
+        example('jsx-escape-' + i + '-' + j, 'const x = ' + frame.replace('~', id) + ';', 1, '.tsx')
+      }
+    }
+    const escapedTags = ['\\u0061', 'a\\u0062', '\\u{61}', 'b\\u{62}', 'a-\\u0061', 'a-\\u0030', '\\u0074his',
+      'x-\\u{1D49C}', '#\\u0061', '#a\\u0062', '#a-\\u0061', 'a-\\u002d', 'a-\\u{61', 'a-\\u{61g',
+      'a-\\u{110000}', '\\u{61', 'a.\\u{61', 'this-\\u0061']
+    for (const [i, id] of escapedTags.entries()) {
+      example('jsx-head-escape-' + i, 'const x = <' + id + '/>;', 1, '.tsx')
+    }
+    for (const [i, id] of ['9n', '012', '0x', '1__0', "'no", '/*', '€', '\\u002d', '@', '9e_'].entries()) {
+      example('jsx-attr-name-' + i, 'const x = <C ' + id + '/>;', 1, '.tsx')
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

@@ -23,6 +23,8 @@ from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-give
 from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Atoms use Pattern
+from Rattle.seedbed_typescript.specs.Jsx use Plain
+from Rattle.seedbed_typescript.crate.given use parser-context-plain_name-given
 from Rattle.seedbed_typescript.specs.Identifier use Search, Decoding, SuffixPrefix, EscapeDigits
 from Rattle.seedbed_typescript.specs.Quoted use HexRun, Fixed, Prefix as QuotedPrefix
 from Rattle.seedbed_typescript.crate.given use lexer-tokenize-given, lexer-space-given, lexer-comment-given
@@ -191,6 +193,12 @@ abbrev pub parser-types-doc_path_end {𝓁} : parser-types-doc_path_end-given {�
 parser-types-doc_path_end = record {
   loop-i = λ now. PathPrefix now.s.now now.args.start now.i;
   loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub parser-context-plain_name {𝓁} : parser-context-plain_name-given {𝓁, _}
+parser-context-plain_name = record {
+  loop-i = λ now. now.args.start ≤ now.i × Plain now.s.now now.args.start now.i;
+  loop-i-measure = λ now. now.args.end - now.i;
 }
 
 abbrev pub parser-context-attribute_end {𝓁} : parser-context-attribute_end-given {𝓁, _}

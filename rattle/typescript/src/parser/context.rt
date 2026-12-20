@@ -1,6 +1,6 @@
 use super::*;
 use crate::ascii::byte_at;
-use crate::name::{allowed, decode};
+use crate::name::{allowed, decode, escaped};
 
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
@@ -167,15 +167,58 @@ pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
 }
 
 #[total]
+fn plain_name(s: &[u8], start: usize, end: usize) -> bool
+    ensures { (result ≡ true) ↔ jsx.Plain s.now start end }
+{
+    let mut i = start;
+    while i < end {
+        if byte_at(s, i) == b'\\' {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+fn jsx_escape(p: &Parser, end: usize) -> Option<Diagnostic>
+    ensures trace { jsx.EscapeIssue p.now end result }
+{
+    let start = p.token.start;
+    if p.token.code != 0 {
+        return None;
+    }
+    if !plain_name(p.source, start, p.token.end) {
+        return Some(Diagnostic { code: 17021, offset: start });
+    }
+    if p.token.end < end && end < p.source.len() && p.source[end] == b'\\' {
+        let (c, width, issue) = escaped(p.source, end);
+        if allowed(c, false) {
+            if issue != 0 {
+                return Some(Diagnostic { code: issue, offset: end + width });
+            }
+            return Some(Diagnostic { code: 17021, offset: start });
+        }
+    }
+    None
+}
+
+#[total]
 fn jsx_ident(p: &mut Parser, tag: bool) -> Step
     ensures derivation { jsx.Identifier tag p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
     if p.kind() < IDENTIFIER {
+        if p.kind() != MULTI_LINE_COMMENT_TRIVIA && p.token.start < p.token.offset {
+            return Err(Diagnostic { code: 1003, offset: p.token.start });
+        }
         return identifier_name(p);
     }
     let end = suffix(p.source, p.token.end, true);
+    if let Some(error) = jsx_escape(p, end) {
+        return Err(error);
+    }
     if tag && p.at(THIS_KW) && end == p.token.end && p.nth(1) != COLON {
         p.leaf();
         return Ok(());
@@ -199,7 +242,11 @@ fn tag_name(p: &mut Parser, tag: bool) -> Step
         while p.at(DOT) {
             let before = p.token.start;
             p.bump();
+            let problem = jsx_escape(p, p.token.end);
             entity_right(p, false)?;
+            if let Some(error) = problem {
+                return Err(error);
+            }
             p.finish(m, PROPERTY_ACCESS_EXPRESSION);
             p.progress(before)?;
         }
