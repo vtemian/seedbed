@@ -95,15 +95,15 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `b4785764`.
+The last full verified run below is at `3939a4a7`.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 7,016 | 5,533 | 12,549/12,549 | 12,549/12,549 |
+| Fixtures and generated cases | 7,230 | 5,930 | 13,160/13,160 | 13,160/13,160 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 7,443 | 6,142 | 13,585/13,585 | 13,585/13,585 |
+| Total | 7,657 | 6,539 | 14,196/14,196 | 14,196/14,196 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -508,6 +508,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Namepath boundaries](specs/Tokens.antt) | From the end of the first ordinary token after `module`, a raw path extends to the first comma, right brace, space, tab, vertical tab, form feed or end of input. The prefix contains no earlier stop byte. Horizontal whitespace triggers 1005 at that byte. The other endings produce a namepath node, including an empty path before a comma, right brace or EOF |
 | [Rescanned types](specs/Types.antt) | A combined `*=` emits the star node ending at the next byte and leaves the equals sign for the next scan. A single or doubled question mark restarts lookahead one byte after its start. Six delimiter kinds select the unknown type. Other followers require a type entry, with a nullable wrapper on success |
 | [Literal types](specs/Types.antt) | A literal leaf is wrapped by a LiteralType. After a minus, the next token must be a number or bigint. The parser wraps that leaf in a PrefixUnaryExpression before closing the type, using the minus as the start of both nodes. Otherwise it restores the whole parser and reports 1110 at the minus, subject to scanner errors |
+| [Template literal types](specs/Grammar.antt) | A head starts a sequence of typed substitutions. Each successful substitution requires a closing brace, a rescan and a TemplateLiteralTypeSpan. A middle must advance before another substitution. A tail closes the type at its original mark. Separate cases cover child errors, missing braces and stalled progress. The child type still uses a partial contract |
 | [Parenthesized and receiver types](specs/Types.antt) | A parenthesized type needs a type entry and a closing parenthesis before its wrapper. A `this` type emits one leaf. Only a same-line `is` consumes a child type and wraps the result as a predicate. A failed child or delimiter retains its state and diagnostic |
 | [Type expression](specs/Unions.antt) | Type entry and the expression body have one recursive derivation. After the depth check an expression requires either a callable or an ordinary union derivation. A conditional requires the enabled mode, no intervening line break and `extends`. The bound needs a recursive body with conditionals disabled. After the question mark and colon both branches require recursive entries with conditionals enabled. Every failure follows the same prefix up to the failed child or delimiter. Success appends a ConditionalType over the entire check and branches. Signature children, index types and inferred bounds still use weaker type contracts |
 | [Union and intersection lists](specs/Unions.antt) | A union is a bar-separated list of intersections. An intersection is an ampersand-separated list of guarded operands. Both can take a leading separator. Each subsequent separator commits an element and requires progress. Success takes a final element and wraps the whole list exactly when a separator was present. Failure needs a failed element or a stalled step after a separator |
@@ -717,7 +718,8 @@ Pointing Unicode overflow at the end of the run instead of the first hex
 digit broke the escape diagnostic proof.
 Emitting a template head in place of a middle broke the proof at the
 substitution opener. Switching off tagged mode for a simple template
-literal type broke its leaf proof.
+literal type broke its leaf proof. Ending a template literal type at a
+middle segment instead of a tail failed three obligations.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with
@@ -730,8 +732,8 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The smoke build matched 10 of 18, outside the table above. TypeScript
-can recover to a missing semicolon after the tag and report 1443 at
+The verified build at `3939a4a7` matched 10 of 18, outside the table above.
+TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 The parser lacks a complete grammar relation, proofs
@@ -809,8 +811,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.819 | 18.087 | 0.602 | 18.425 | 38.686 | 296.445 |
-| 2 | 8.806 | 18.121 | 0.597 | 18.408 | 38.522 | 281.495 |
+| 1 | 12.033 | 24.555 | 0.784 | 24.686 | 54.863 | 428.229 |
+| 2 | 8.790 | 18.512 | 0.640 | 18.807 | 39.423 | 322.212 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
