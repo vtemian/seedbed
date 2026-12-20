@@ -840,6 +840,40 @@ fn import_phase(p: &Parser) -> bool
 }
 
 #[total]
+fn import_bindings(p: &mut Parser) -> Step
+    ensures derivation { modules.Bindings p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    let name = p.mark();
+    if !p.eat(ASTERISK) {
+        return parse_specifiers(p, true);
+    }
+    p.expect(AS_KW)?;
+    entity_head(p, true, 1003)?;
+    p.finish(name, NAMESPACE_IMPORT);
+    Ok(())
+}
+
+#[total]
+fn import_clause(p: &mut Parser, clause: Mark, default: bool) -> Step
+    ensures derivation { modules.Clause clause default p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    if default {
+        p.ident()?;
+    }
+    if !default || p.eat(COMMA) {
+        prove! { modules.BindingStart default args.p.old p.old };
+        import_bindings(p)?;
+    }
+    prove! { modules.Bound default args.p.old p.old };
+    p.finish(clause, IMPORT_CLAUSE);
+    p.expect(FROM_KW)
+}
+
+#[total]
 pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
@@ -858,21 +892,7 @@ pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
         return parse_alias(p, mark);
     }
     if default || matches!(p.kind(), ASTERISK | OPEN_BRACE) {
-        if default {
-            p.ident()?;
-        }
-        if !default || p.eat(COMMA) {
-            let name = p.mark();
-            if p.eat(ASTERISK) {
-                p.expect(AS_KW)?;
-                p.ident()?;
-                p.finish(name, NAMESPACE_IMPORT);
-            } else {
-                parse_specifiers(p, true)?;
-            }
-        }
-        p.finish(clause, IMPORT_CLAUSE);
-        p.expect(FROM_KW)?;
+        import_clause(p, clause, default)?;
     }
     parse_module_source(p)?;
     p.semi()?;

@@ -483,3 +483,40 @@ pub parser-statement-parse_alias-returns-clause-derivation :
     needs.parser-statement-parse_alias-returns-clause-derivation-goal
 parser-statement-parse_alias-returns-clause-derivation known =
     (m.terminate {q = known.borrow-semi.new} known.prove.0 (grind) (grind), known.prove.1)
+
+pub parser-statement-import_bindings-returns-then-not-eat-clause-derivation :
+    needs.parser-statement-import_bindings-returns-then-not-eat-clause-derivation-goal
+parser-statement-import_bindings-returns-then-not-eat-clause-derivation known =
+    m.listed (grind) (grind)
+
+pub parser-statement-import_bindings-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-import_bindings-returns-in_err-expect-clause-derivation-goal
+parser-statement-import_bindings-returns-in_err-expect-clause-derivation known =
+    m.missing-keyword {p = known.borrow-eat.new} (grind) (grind)
+
+pub parser-statement-import_bindings-returns-in_err-entity_head-clause-derivation :
+    needs.parser-statement-import_bindings-returns-in_err-entity_head-clause-derivation-goal
+parser-statement-import_bindings-returns-in_err-entity_head-clause-derivation known =
+    m.namespace {p = known.borrow-eat.new} {q = known.borrow-expect.new} {x = known.borrow-entity_head.new}
+        (grind) (grind) (grind) (grind)
+
+pub parser-statement-import_bindings-returns-clause-derivation :
+    needs.parser-statement-import_bindings-returns-clause-derivation-goal
+parser-statement-import_bindings-returns-clause-derivation known =
+    m.namespace {p = known.borrow-eat.new} {q = known.borrow-expect.new} {x = known.borrow-entity_head.new}
+        (grind) (grind) (grind) (grind)
+
+pub parser-statement-import_clause-returns-in_err-ident-clause-derivation :
+    needs.parser-statement-import_clause-returns-in_err-ident-clause-derivation-goal
+parser-statement-import_clause-returns-in_err-ident-clause-derivation known =
+    m.default-error (grind) (grind)
+
+pub parser-statement-import_clause-returns-in_err-import_bindings-clause-derivation :
+    needs.parser-statement-import_clause-returns-in_err-import_bindings-clause-derivation-goal
+parser-statement-import_clause-returns-in_err-import_bindings-clause-derivation known =
+    m.bindings-error known.prove (grind)
+
+pub parser-statement-import_clause-returns-clause-derivation :
+    needs.parser-statement-import_clause-returns-clause-derivation-goal
+parser-statement-import_clause-returns-clause-derivation known =
+    m.from-keyword known.prove-2 (grind)

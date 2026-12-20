@@ -881,7 +881,7 @@ fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
 }
 
 #[total]
-fn entity_head(p: &mut Parser, strict: bool, missing: usize) -> Step
+pub(super) fn entity_head(p: &mut Parser, strict: bool, missing: usize) -> Step
     ensures transition { modules.EntityHead strict missing p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }

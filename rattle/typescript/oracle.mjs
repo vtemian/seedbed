@@ -1226,6 +1226,22 @@ function generatedFixtures(test, recovery = false) {
     for (const [i, tail] of ['true', 'true,false', 'default from "m"', 'x', 'class from "m"'].entries()) {
       example('import-ordinary-' + i, 'import ' + tail + ';', Number(i >= 2))
     }
+    for (const [i, head] of ['import ', 'import d, ', 'import type ', 'import defer '].entries()) {
+      const valid = ['x', 'type', 'from', 'as', 'yield', 'await', 'require', 'defer', 'override', 'x /*c*/']
+      const invalid = ['break', 'class', 'super', 'default', 'export', 'new', 'true', 'this', '#x', '"x"', '...', '1', 'x.y']
+      for (const [j, value] of valid.concat(invalid).entries()) {
+        example('namespace-import-' + i + '-' + j, head + '* as ' + value + ' from "m";', Number(j >= valid.length))
+      }
+      for (const [j, tail] of ['*', '* foo', '* as', '* as  ', '* as // eof', '* as \n', '* as x'].entries()) {
+        example('namespace-import-eof-' + i + '-' + j, head + tail, 1)
+      }
+    }
+    for (const [i, fn] of ['async function f(){', 'function* f(){', 'async function* f(){'].entries()) {
+      for (const [j, word] of ['await', 'yield'].entries()) {
+        const bad = j === 0 ? fn.includes('async') : fn.includes('*')
+        example('namespace-import-context-' + i + '-' + j, fn + 'import * as ' + word + ' from "m";}', Number(bad))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

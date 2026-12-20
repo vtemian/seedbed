@@ -334,3 +334,26 @@ pub data Alias (m : Mark) (a : Parser) : Parser → Step → Type 0 where
         ModuleSpecifier x y (Ok tt) → Expect 22 y b (Err e) → Alias m a b (Err e)
     terminate : {p q b : Parser} {r : Step} → AliasHead a p → Semicolon p q r →
         b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close m 272 q ] → Alias m a b r
+
+pub data Bindings (a : Parser) : Parser → Step → Type 0 where
+    listed : {b : Parser} {r : Step} → ¬ (a.token.kind ≡ 42) → Specifiers true a b r → Bindings a b r
+    missing-keyword : {p b : Parser} {e : Diagnostic} → Expect 42 a p (Ok tt) →
+        Expect 130 p b (Err e) → Bindings a b (Err e)
+    namespace : {p q x b : Parser} {r : Step} → Expect 42 a p (Ok tt) → Expect 130 p q (Ok tt) →
+        EntityHead true 1003 q x r → b ≡ elim r [ | Err _ ↦ x | Ok _ ↦ close (mark a) 275 x ] → Bindings a b r
+
+abbrev pub BindingStart : Bool → Parser → Parser → Type 0
+BindingStart def a x =
+    (def ≡ false → x ≡ a) ×
+    (def ≡ true → (p : Parser) × Ident a p (Ok tt) × Expect 28 p x (Ok tt))
+
+abbrev pub Bound : Bool → Parser → Parser → Type 0
+Bound def a b =
+    (def ≡ true × Ident a b (Ok tt) × ¬ (b.token.kind ≡ 28)) ⊎
+    ((x : Parser) × BindingStart def a x × Bindings x b (Ok tt))
+
+pub data Clause (m : Mark) (def : Bool) (a : Parser) : Parser → Step → Type 0 where
+    default-error : {b : Parser} {e : Diagnostic} → def ≡ true → Ident a b (Err e) → Clause m def a b (Err e)
+    bindings-error : {x b : Parser} {e : Diagnostic} → BindingStart def a x →
+        Bindings x b (Err e) → Clause m def a b (Err e)
+    from-keyword : {x b : Parser} {r : Step} → Bound def a x → Expect 161 (close m 274 x) b r → Clause m def a b r
