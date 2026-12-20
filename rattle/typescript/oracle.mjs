@@ -706,6 +706,24 @@ function generatedFixtures(test) {
         example('tuple-value-' + i + '-' + j, 'type T = [' + label + value + '];', Number(j >= 17))
       }
     }
+    const tupleNames = ['a', 'this', 'true', 'false', 'null', 'void', 'public', 'function', 'new', 'typeof', 'import',
+      'await', 'yield', 'infer', 'type', 'readonly', 'keyof', 'if', 'in', 'class', 'for', 'return', 'default', 'const', '#x']
+    for (const [i, name] of tupleNames.entries()) {
+      for (const [j, before] of ['', 'A, ', '...', 'A, ...'].entries()) {
+        for (const arrow of [': ', '?: ']) {
+          const label = 'tuple-label-' + i + '-' + j + '-' + arrow.length
+          example(label, 'type T = [' + before + name + arrow + 'B,];', Number(j < 2 && i >= 17))
+        }
+      }
+    }
+    const tupleLists = ['', 'A', 'A,', 'A, b: T?, ...U[]', '...#p: number, x?: ...X?', 'T?, ?A, ?T?',
+      'T U', 'T...', 'T if', '1: A', ',', 'T,,', '...', 'if', 'T, if', 'const', 'in', '??T', '#x', '(', 'x:', 'x?:']
+    for (const [i, content] of tupleLists.entries()) {
+      example('tuple-list-' + i, 'type T = [' + content + '];', Number(i >= 6))
+    }
+    for (const [i, tail] of ['', ' ', 'T', 'T,', '...T,  ', 'a: T,\n'].entries()) {
+      example('tuple-open-' + i, 'type T = [' + tail, 1)
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

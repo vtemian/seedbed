@@ -204,3 +204,27 @@ pub data TupleValue (a : Parser) : Parser → Step → Type 0 where
         Entry a b (Err e) → TupleValue a b (Err e)
     element : {x b : Parser} → ¬ (a.token.kind ≡ 26) → Entry a x (Ok tt) →
         OptionalItem a x b → TupleValue a b (Ok tt)
+
+abbrev pub TupleLabel : Parser → Bool → Type 0
+TupleLabel a answer =
+    let i = cond (eqb a.token.kind 26) 1 0 in
+    (k : ℕ) × Nth a i k × (k < 80 → answer ≡ false) ×
+    (80 ≤ k → (n : ℕ) × Nth a (i + 1) n ×
+        (¬ (n ≡ 58) → ((answer ≡ true) ↔ (n ≡ 59))) ×
+        (n ≡ 58 → (u : ℕ) × Nth a (i + 2) u × ((answer ≡ true) ↔ (u ≡ 59))))
+
+abbrev pub Named : Parser → Parser → Type 0
+Named a p = Argument a true × TupleLabel a true × Take 26 a p
+
+abbrev pub TupleHeading : Parser → Parser → Type 0
+TupleHeading a x = (p q y : Parser) × Named a p × IdentifierName p q (Ok tt) × Take 58 q y × Expect 59 y x (Ok tt)
+
+pub data TupleMember (a : Parser) : Parser → Step → Type 0 where
+    bad-start : {b : Parser} {e : Diagnostic} → Argument a false → Reject 1110 a b e → TupleMember a b (Err e)
+    unnamed : {b : Parser} {r : Step} → Argument a true → TupleLabel a false →
+        TupleValue a b r → TupleMember a b r
+    bad-label : {p b : Parser} {e : Diagnostic} → Named a p → IdentifierName p b (Err e) → TupleMember a b (Err e)
+    bad-colon : {p q y b : Parser} {e : Diagnostic} → Named a p → IdentifierName p q (Ok tt) →
+        Take 58 q y → Expect 59 y b (Err e) → TupleMember a b (Err e)
+    named : {x y b : Parser} {r : Step} → TupleHeading a x → TupleValue x y r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 203 y | Err _ ↦ y ] → TupleMember a b r

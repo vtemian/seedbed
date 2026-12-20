@@ -815,23 +815,9 @@ fn parse_tuple(p: &mut Parser, mark: Mark) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.bump();
-    while !p.at(CLOSE_BRACKET) {
+    while !matches!(p.kind(), CLOSE_BRACKET | END_OF_FILE) {
         let before = p.token.start;
-        let item = p.mark();
-        let rest = p.at(DOT_DOT_DOT);
-        let i = if rest { 1 } else { 0 };
-        if is_name(p.nth(i))
-            && (p.nth(i + 1) == COLON || p.nth(i + 1) == QUESTION && p.nth(i + 2) == COLON)
-        {
-            p.take(DOT_DOT_DOT);
-            p.ident()?;
-            p.take(QUESTION);
-            p.bump();
-            parse_tuple_type(p)?;
-            p.finish(item, NAMED_TUPLE_MEMBER);
-        } else {
-            parse_tuple_type(p)?;
-        }
+        parse_tuple_member(p)?;
         if !p.eat(COMMA) {
             break;
         }
@@ -839,6 +825,41 @@ fn parse_tuple(p: &mut Parser, mark: Mark) -> Step
     }
     p.expect(CLOSE_BRACKET)?;
     p.finish(mark, TUPLE_TYPE);
+    Ok(())
+}
+
+#[total]
+fn tuple_label(p: &Parser) -> bool
+    ensures prediction { ty.TupleLabel p.now result }
+{
+    let i = if p.at(DOT_DOT_DOT) { 1 } else { 0 };
+    if p.nth(i) < IDENTIFIER {
+        return false;
+    }
+    let next = p.nth(i + 1);
+    next == COLON || next == QUESTION && p.nth(i + 2) == COLON
+}
+
+#[total]
+fn parse_tuple_member(p: &mut Parser) -> Step
+    ensures derivation { ty.TupleMember p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    if !starts_argument(p) {
+        return Err(p.fail(1110));
+    }
+    if !tuple_label(p) {
+        return parse_tuple_type(p);
+    }
+    let item = p.mark();
+    p.take(DOT_DOT_DOT);
+    identifier_name(p)?;
+    p.take(QUESTION);
+    p.expect(COLON)?;
+    prove! { ty.TupleHeading args.p.old p.old };
+    parse_tuple_type(p)?;
+    p.finish(item, NAMED_TUPLE_MEMBER);
     Ok(())
 }
 

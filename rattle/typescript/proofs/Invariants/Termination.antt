@@ -406,13 +406,16 @@ parser-types-parse_template_type = record {
 }
 
 abbrev pub parser-types-parse_tuple-size : MutValue Parser → Mark → ℕ
-parser-types-parse_tuple-size p _ = (256 - p.old.depth) * 14 + 3
+parser-types-parse_tuple-size p _ = (256 - p.old.depth) * 14 + 4
 
 abbrev pub parser-types-parse_tuple {𝓁} : given.parser-types-parse_tuple-given {𝓁, _}
 parser-types-parse_tuple = record {
   loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
+
+abbrev pub parser-types-parse_tuple_member-size : MutValue Parser → ℕ
+parser-types-parse_tuple_member-size p = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-types-parse_tuple_type-size : MutValue Parser → ℕ
 parser-types-parse_tuple_type-size p = (256 - p.old.depth) * 14 + 2

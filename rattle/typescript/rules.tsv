@@ -92,6 +92,7 @@ parse_reference	composition	derivation=Modules.Reference	Recursive type child se
 parse_attributes	composition	derivation=Links.Options	Type qualifier selection and nested attribute expression semantics
 parse_template_type	pending	-	Template literal types and nested type spans
 parse_tuple	pending	-	Tuple list and separator rules
+parse_tuple_member	composition	derivation=Types.TupleMember	Child type semantics, lookahead determinism and surrounding list
 parse_tuple_type	composition	derivation=Types.TupleValue	Child types, including how nullable roots arise, and caller label lookahead
 mapped_modifier	terminal	transition=Types.MappedModifier	Caller chooses readonly or question mark
 mapped_parameter	composition	derivation=Types.MappedParameter	Constraint type body and enclosing mapped context
