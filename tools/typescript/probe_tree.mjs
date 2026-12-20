@@ -58,6 +58,13 @@ const cases = [
   ['ts', 'if (ok) /x', 'unterminatedRegex', 8, 1161],
 ]
 const results = leanTrees(cases.map(([mode, text]) => ({ mode, bytes: Buffer.from(text) })))
+const depthProbe = ['x;', 'x; )', '(x);'].map(text => ({ mode: 'ts', bytes: Buffer.from(text) }))
+const [success, syntax, exhausted] = leanTrees(depthProbe, true, 9)
+assert.equal(success.checked, null)
+assert.deepEqual(success.tree, projectTree(parse('depth.ts', 'x;')))
+assert.deepEqual(syntax, { error: 'syntaxError', offset: 3 })
+assert.deepEqual(exhausted, { error: 'exhausted' })
+assert.throws(() => leanTrees(depthProbe, true, -1), /depth probe/)
 const kinds = new Set()
 function visit(value) {
   if (!value || typeof value !== 'object') return

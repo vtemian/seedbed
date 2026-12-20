@@ -3426,7 +3426,8 @@ def parser.file.run_file
     ok (r2, state1)
 
 /-- [seedbed_typescript::parser::file::MAX_DEPTH]
-    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 11:0-11:28 -/
+    Source: 'crates/seedbed_typescript/src/parser/file.rs', lines 11:0-11:32
+    Visibility: public -/
 @[global_simps, irreducible] def parser.file.MAX_DEPTH : Std.Usize := 64#usize
 
 /-- [seedbed_typescript::parser::file::parse]:

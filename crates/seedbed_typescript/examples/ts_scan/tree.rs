@@ -2,13 +2,13 @@ use std::fmt::Write;
 use std::io;
 
 use seedbed_typescript::{
-    Arena, CheckError, CheckedError, Delimited, Goal, Items, Mode, Node, NodeId, NodeKind,
-    ParseError, Parsed, Parser, Span, TokenKind, Trace, parse_annotation, parse_arrow_function,
-    parse_assignment_expression, parse_concise_body, parse_conditional_expression,
-    parse_expression, parse_file, parse_jsx_attribute, parse_jsx_self_closing_element,
-    parse_left_hand_side, parse_multiplicative, parse_parameter_list, parse_primary_expression,
-    parse_shift, parse_statement, parse_type, parse_type_arguments, parse_type_parameter,
-    parse_type_parameters, parse_variable_statement,
+    Arena, CheckError, CheckedError, Delimited, Goal, Items, MAX_DEPTH, Mode, Node, NodeId,
+    NodeKind, ParseError, Parsed, Parser, Span, TokenKind, Trace, parse_annotation,
+    parse_arrow_function, parse_assignment_expression, parse_concise_body,
+    parse_conditional_expression, parse_expression, parse_file, parse_jsx_attribute,
+    parse_jsx_self_closing_element, parse_left_hand_side, parse_multiplicative,
+    parse_parameter_list, parse_primary_expression, parse_shift, parse_statement, parse_type,
+    parse_type_arguments, parse_type_parameter, parse_type_parameters, parse_variable_statement,
 };
 
 fn spelling(src: &[u8], span: Span) -> io::Result<String> {
@@ -369,7 +369,7 @@ fn run_file(src: &[u8], mode: Mode, checked: bool) -> io::Result<String> {
             ParseError::SyntaxError { offset } => ("syntaxError", offset),
             ParseError::Lexical(error) => super::lex_error(error),
             ParseError::Miss => return Err(io::Error::other("whole-file parser missed")),
-            ParseError::Exhausted => return Err(io::Error::other("parser depth exhausted")),
+            ParseError::Exhausted => return Ok(String::from(r#"{"error":"exhausted"}"#)),
             ParseError::TooLarge => return Err(io::Error::other("parser capacity exceeded")),
         },
         Err(CheckedError::Check(error)) => match error {
@@ -391,27 +391,27 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Re
     let mut parser = Parser::empty(mode);
     let mut row = match rule {
         "file" => {
-            let items = parse_file(src, &mut parser, pos, 64)
+            let items = parse_file(src, &mut parser, pos, MAX_DEPTH)
                 .map_err(|_| io::Error::other(format!("expected file elements at {pos}")))?;
             items_json(src, &parser.arena, &items)?
         }
         "annotation" => {
-            let parsed = parse_annotation(src, &mut parser, pos, 64)
+            let parsed = parse_annotation(src, &mut parser, pos, MAX_DEPTH)
                 .map_err(|_| io::Error::other("expected an annotation"))?;
             parsed_json(src, &parser.arena, &parsed)?
         }
         "parameter_list" => {
-            let list = parse_parameter_list(src, &mut parser, pos, 64)
+            let list = parse_parameter_list(src, &mut parser, pos, MAX_DEPTH)
                 .map_err(|_| io::Error::other("expected a parameter list"))?;
             delimited_json(src, &parser.arena, &list)?
         }
         "type" => {
-            let parsed = parse_type(src, &mut parser, pos, 64)
+            let parsed = parse_type(src, &mut parser, pos, MAX_DEPTH)
                 .map_err(|_| io::Error::other("expected a type"))?;
             parsed_json(src, &parser.arena, &parsed)?
         }
         "type_arguments" => {
-            let list = parse_type_arguments(src, &mut parser, pos, 64)
+            let list = parse_type_arguments(src, &mut parser, pos, MAX_DEPTH)
                 .map_err(|_| io::Error::other("expected type arguments"))?;
             delimited_json(src, &parser.arena, &list)?
         }
@@ -442,7 +442,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Re
                 "jsx_attribute" => parse_jsx_attribute,
                 _ => return Err(io::Error::other("unknown parser rule")),
             };
-            let parsed = parse(src, &mut parser, pos, 64)
+            let parsed = parse(src, &mut parser, pos, MAX_DEPTH)
                 .map_err(|_| io::Error::other(format!("expected {rule} at {pos}")))?;
             parsed_json(src, &parser.arena, &parsed)?
         }

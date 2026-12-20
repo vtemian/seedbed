@@ -7,7 +7,8 @@ use std::mem::discriminant;
 use std::str::FromStr;
 
 use seedbed_typescript::{
-    Goal, LexError, Mode, Token, TokenKind, TriviaKind, scan, scan_line_terminator_sequence,
+    Goal, LexError, MAX_DEPTH, Mode, Token, TokenKind, TriviaKind, scan,
+    scan_line_terminator_sequence,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -94,12 +95,15 @@ fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String>
 }
 
 fn main() -> io::Result<()> {
+    if env::args_os().skip(1).eq(["depth"]) {
+        return writeln!(io::stdout().lock(), "{MAX_DEPTH}");
+    }
     let scan_mode = env::args_os().skip(1).eq(["scan"]);
     let rule = env::args_os().skip(1).eq(["rule"]);
     if !scan_mode && !rule && env::args_os().skip(1).ne(["line"]) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|scan|rule",
+            "usage: ts_scan line|scan|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());

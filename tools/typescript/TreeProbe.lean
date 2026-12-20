@@ -53,27 +53,36 @@ def replyJson (src : Source) (parsed : Reply Node) (checked : Option Json := non
     | .invalidPosition => throw (IO.userError "Invalid scanner position")
   | .fail _ => throw (IO.userError "Unexpected internal parser failure")
 
-def parseJson (src : Source) (mode : Mode) (checks : Bool) : IO Json :=
-  let parsed := parseFile src mode
+def parseJson (src : Source) (mode : Mode) (checks : Bool) (depth : Option Nat) : IO Json :=
+  let parsed := match depth with
+    | none => parseFile src mode
+    | some n => Initial.parse src mode n
   if checks then
-    match finishChecked src parsed with
-    | .hit tree next trace => replyJson src (.hit tree next trace) (some .null)
-    | .fail reason => replyJson src (.fail reason)
-    | .violation (.duplicateJsxAttribute pos) =>
+    match finishChecked src parsed, depth with
+    | .hit tree next trace, _ => replyJson src (.hit tree next trace) (some .null)
+    | .fail .exhausted, some _ => pure (.mkObj [("error", .str "exhausted")])
+    | .fail reason, _ => replyJson src (.fail reason)
+    | .violation (.duplicateJsxAttribute pos), _ =>
       replyJson src parsed (some (errorJson "duplicateJsxAttribute" pos))
   else replyJson src parsed
 
-def byte (s : String) : Option Nat := do
+def decimal (s : String) : Option Nat := do
   guard (s.all Char.isDigit)
-  let n ← s.toNat?
+  s.toNat?
+
+def byte (s : String) : Option Nat := do
+  let n ← decimal s
   guard (n ≤ 255)
   return n
 
 def main (args : List String) : IO Unit := do
-  let checks ← match args with
-    | [] => pure false
-    | ["--checks"] => pure true
-    | _ => throw (IO.userError "Expected no arguments or --checks")
+  let (checks, depth) ← match args with
+    | [] => pure (false, none)
+    | ["--checks"] => pure (true, none)
+    | ["--checks", "--depth", text] => do
+      let some n := decimal text | throw (IO.userError "Expected an unsigned decimal depth")
+      pure (true, some n)
+    | _ => throw (IO.userError "Expected no arguments, --checks, or --checks --depth <n>")
   for line in ← (← IO.getStdin).lines do
     let dialect :: fields := line.splitOn " " | throw (IO.userError "Missing dialect")
     let mode ← match dialect with
@@ -81,4 +90,4 @@ def main (args : List String) : IO Unit := do
       | "tsx" => pure Mode.tsx
       | _ => throw (IO.userError s!"Unknown dialect {dialect}")
     let some src := fields.mapM byte | throw (IO.userError "Expected decimal bytes in 0–255")
-    IO.println (← parseJson src mode checks).compress
+    IO.println (← parseJson src mode checks depth).compress

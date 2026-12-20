@@ -8,7 +8,7 @@ use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 use crate::tree::{Items, NodeKind, Tree};
 
-const MAX_DEPTH: usize = 64;
+pub const MAX_DEPTH: usize = 64;
 
 pub fn parse(src: &[u8], mode: Mode) -> Result<Tree, ParseError> {
     let mut state = Parser::empty(mode);

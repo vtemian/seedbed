@@ -1,6 +1,21 @@
-use seedbed_typescript::{Arena, Items, Node, NodeId, NodeKind, Span, TokenKind};
+use seedbed_typescript::{Arena, Items, MAX_DEPTH, Mode, Node, NodeId, NodeKind, Span, TokenKind};
 
-use super::node_json;
+use super::{node_json, rule_row};
+
+#[test]
+fn whole_file_errors_distinguish_exhaustion_from_syntax_without_a_trace() {
+    let nested = format!("{}x;", "if(x)".repeat(MAX_DEPTH));
+    for rule in ["run_file", "run_checks"] {
+        assert_eq!(
+            rule_row(nested.as_bytes(), 0, Mode::Ts, rule).unwrap(),
+            r#"{"error":"exhausted"}"#
+        );
+        assert_eq!(
+            rule_row(b"x; )", 0, Mode::Tsx, rule).unwrap(),
+            r#"{"error":"syntaxError","offset":3}"#
+        );
+    }
+}
 
 fn add(arena: &mut Arena, start: usize, stop: usize, kind: NodeKind) -> NodeId {
     arena

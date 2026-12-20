@@ -7,12 +7,16 @@ import { compareTrace } from './scanner.mjs'
 import { parseBytes } from './source.mjs'
 import { projectTree } from './tree.mjs'
 
-export function leanTrees(files, checks = false) {
+export function leanTrees(files, checks = false, depth) {
   assert.ok(files.length, 'Empty tree selection')
   const env = { ...process.env }
   for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE']) delete env[key]
   const args = ['env', 'lean', '--run', '../tools/typescript/TreeProbe.lean']
   if (checks) args.push('--checks')
+  if (depth !== undefined) {
+    assert.ok(checks && Number.isSafeInteger(depth) && depth >= 0, 'Expected a checked depth probe')
+    args.push('--depth', String(depth))
+  }
   const output = execFileSync('lake', args, {
     cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8', env, timeout: 60000,
     maxBuffer: 32 * 1024 * 1024,
