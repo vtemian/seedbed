@@ -3,6 +3,7 @@ import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
 import Proofs.TypeScript.Lexical.Escape
 import Proofs.TypeScript.Lexical.IdentifierClass
+import Proofs.TypeScript.Lexical.IdentifierUnit
 import Proofs.TypeScript.Lexical.ScanBreak
 import Proofs.TypeScript.Lexical.ScanConflict
 import Proofs.TypeScript.Lexical.ScanSpace
@@ -115,6 +116,18 @@ theorem coverage.is_identifier_start : ∀ (code : U32),
 theorem coverage.is_identifier_part : ∀ (code : U32),
     scanner.identifier.is_identifier_part code ⦃ r => r = Spec.TypeScript.identifierPartCode code.val ⦄ :=
   @scanner.identifier.is_identifier_part_spec
+
+theorem coverage.scan_identifier_start : ∀ (src : Slice U8) (pos : Usize),
+    scanner.identifier.scan_identifier_start src pos ⦃ r =>
+      specLex (Option.map scanner.identifier.specUnit) r =
+        Spec.TypeScript.identifierStart (specSource src) pos.val ⦄ :=
+  @scanner.identifier.scan_identifier_start_spec
+
+theorem coverage.scan_identifier_part : ∀ (src : Slice U8) (pos : Usize),
+    scanner.identifier.scan_identifier_part src pos ⦃ r =>
+      specLex (Option.map scanner.identifier.specUnit) r =
+        Spec.TypeScript.identifierPart (specSource src) pos.val ⦄ :=
+  @scanner.identifier.scan_identifier_part_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
