@@ -1,4 +1,5 @@
 pub(crate) mod children;
+pub(crate) mod walk;
 
 use alloc::vec::Vec;
 

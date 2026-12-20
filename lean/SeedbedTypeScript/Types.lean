@@ -43,7 +43,7 @@ inductive error.ParseError where
 | TooLarge : error.ParseError
 
 /-- [seedbed_typescript::tree::NodeId]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 17:0-17:25
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 18:0-18:25
     Visibility: public -/
 @[reducible]
 def tree.NodeId := Std.Usize
@@ -56,7 +56,7 @@ structure text.Span where
   stop : Std.Usize
 
 /-- [seedbed_typescript::tree::Items]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 19:0-23:1
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 20:0-24:1
     Visibility: public -/
 structure tree.Items where
   span : text.Span
@@ -92,7 +92,7 @@ inductive token.TokenKind where
 | Eof : token.TokenKind
 
 /-- [seedbed_typescript::tree::NodeKind]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 25:0-107:1
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 26:0-108:1
     Visibility: public -/
 @[discriminant isize]
 inductive tree.NodeKind where
@@ -219,14 +219,14 @@ inductive scanner.run.Run where
 | RegexBody : scanner.run.Run
 
 /-- [seedbed_typescript::tree::Node]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 109:0-112:1
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 110:0-113:1
     Visibility: public -/
 structure tree.Node where
   span : text.Span
   kind : tree.NodeKind
 
 /-- [seedbed_typescript::tree::Arena]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 114:0-116:1
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 115:0-117:1
     Visibility: public -/
 structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
@@ -283,7 +283,7 @@ structure parser.head.ArrowHead where
   arrow : text.Span
 
 /-- [seedbed_typescript::tree::Tree]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 10:0-14:1
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 11:0-15:1
     Visibility: public -/
 structure tree.Tree where
   root : tree.NodeId
@@ -313,5 +313,21 @@ inductive tree.children.Slot where
 | Child : tree.NodeId → tree.children.Slot
 | Skip : tree.children.Slot
 | End : tree.children.Slot
+
+/-- [seedbed_typescript::tree::walk::Event]
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 7:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.walk.Event where
+| Enter : tree.NodeId → tree.walk.Event
+| Leave : tree.NodeId → tree.walk.Event
+
+/-- [seedbed_typescript::tree::walk::Walk]
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 12:0-16:1
+    Visibility: public -/
+structure tree.walk.Walk where
+  start : Option tree.NodeId
+  path : alloc.vec.Vec tree.children.Children
+  live : Std.Usize
 
 end seedbed_typescript

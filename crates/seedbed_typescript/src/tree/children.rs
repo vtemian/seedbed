@@ -2,7 +2,7 @@ use crate::tree::{Arena, Items, NodeId, NodeKind};
 
 #[derive(Clone, Copy)]
 pub struct Children {
-    parent: NodeId,
+    pub(super) parent: NodeId,
     field: u8,
     index: usize,
 }

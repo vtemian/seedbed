@@ -679,7 +679,7 @@ def scanner.scan
         token.Token (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::push]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 124:4-131:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 125:4-132:5
     Visibility: public -/
 def tree.Arena.push
   (self : tree.Arena) (node : tree.Node) :
@@ -977,7 +977,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::node]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 134:4-140:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 135:4-141:5
     Visibility: public -/
 def tree.Arena.node
   (self : tree.Arena) (id : tree.NodeId) : Result (Option tree.Node) := do
@@ -2525,7 +2525,7 @@ end
 @[global_simps, irreducible] def parser.file.MAX_DEPTH : Std.Usize := 64#usize
 
 /-- [seedbed_typescript::tree::{seedbed_typescript::tree::Arena}::empty]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 120:4-122:5
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 121:4-123:5
     Visibility: public -/
 def tree.Arena.empty : Result tree.Arena := do
   ok { nodes := (alloc.vec.Vec.new tree.Node) }
@@ -3410,22 +3410,123 @@ def tree.children.Children.next
       tree.children.Children.next_loop self.index self.parent self.field node
     ok (r, { parent := ni, field := i, index := i1 })
 
+/-- [seedbed_typescript::tree::walk::{impl core::clone::Clone for seedbed_typescript::tree::walk::Event}::clone]:
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 6:9-6:14
+    Visibility: public -/
+def tree.walk.Event.Insts.CoreCloneClone.clone
+  (self : tree.walk.Event) : Result tree.walk.Event := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::tree::walk::{impl core::clone::Clone for seedbed_typescript::tree::walk::Event}]
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 6:9-6:14 -/
+@[reducible]
+def tree.walk.Event.Insts.CoreCloneClone : core.clone.Clone tree.walk.Event
+  := {
+  clone := tree.walk.Event.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::tree::walk::{impl core::marker::Copy for seedbed_typescript::tree::walk::Event}]
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 6:16-6:20 -/
+@[reducible]
+def tree.walk.Event.Insts.CoreMarkerCopy : core.marker.Copy tree.walk.Event
+  := {
+  cloneInst := tree.walk.Event.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::tree::walk::{seedbed_typescript::tree::walk::Walk}::from_root]:
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 20:4-26:5
+    Visibility: public -/
+def tree.walk.Walk.from_root (root : tree.NodeId) : Result tree.walk.Walk := do
+  ok
+    {
+      start := (some root),
+      path := (alloc.vec.Vec.new tree.children.Children),
+      live := 0#usize
+    }
+
+/-- [seedbed_typescript::tree::walk::{seedbed_typescript::tree::walk::Walk}::enter]:
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 28:4-37:5 -/
+def tree.walk.Walk.enter
+  (self : tree.walk.Walk) (id : tree.NodeId) :
+  Result (tree.walk.Event × tree.walk.Walk)
+  := do
+  let frame ← tree.children.Children.of id
+  let i := alloc.vec.Vec.len self.path
+  let v ←
+    if self.live < i
+    then
+      do
+      let (_, index_mut_back) ←
+        alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+          tree.children.Children) self.path self.live
+      ok (index_mut_back frame)
+    else alloc.vec.Vec.push self.path frame
+  let i1 ← self.live + 1#usize
+  ok (tree.walk.Event.Enter id, { self with path := v, live := i1 })
+
+/-- [seedbed_typescript::tree::walk::{seedbed_typescript::tree::walk::Walk}::next]:
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 39:4-59:5
+    Visibility: public -/
+def tree.walk.Walk.next
+  (self : tree.walk.Walk) (arena : tree.Arena) :
+  Result ((core.result.Result (Option tree.walk.Event) tree.children.WalkError)
+    × tree.walk.Walk)
+  := do
+  match self.start with
+  | none =>
+    if self.live = 0#usize
+    then ok (core.result.Result.Ok none, self)
+    else
+      let top ← self.live - 1#usize
+      let frame ←
+        alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+          tree.children.Children) self.path top
+      let (r, frame1) ← tree.children.Children.next frame arena
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+      match cf with
+      | core.ops.control_flow.ControlFlow.Continue val =>
+        match val with
+        | none =>
+          ok (core.result.Result.Ok (some (tree.walk.Event.Leave
+            frame1.parent)), { self with live := top })
+        | some id =>
+          let (_, index_mut_back) ←
+            alloc.vec.Vec.index_mut (core.slice.index.SliceIndexUsizeSlice
+              tree.children.Children) self.path top
+          let v := index_mut_back frame1
+          let (e, self1) ← tree.walk.Walk.enter { self with path := v } id
+          ok (core.result.Result.Ok (some e), self1)
+      | core.ops.control_flow.ControlFlow.Break residual =>
+        let r1 ←
+          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+            (Option tree.walk.Event) (core.convert.FromSame
+            tree.children.WalkError) residual
+        ok (r1, self)
+  | some root =>
+    let o ← tree.Arena.node arena root
+    let b := core.option.Option.is_none o
+    if b
+    then ok (core.result.Result.Err tree.children.WalkError.InvalidNode, self)
+    else
+      let (e, self1) ← tree.walk.Walk.enter { self with start := none } root
+      ok (core.result.Result.Ok (some e), self1)
+
 /-- [seedbed_typescript::tree::{impl core::clone::Clone for seedbed_typescript::tree::NodeId}::clone]:
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 16:9-16:14
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 17:9-17:14
     Visibility: public -/
 def tree.NodeId.Insts.CoreCloneClone.clone
   (self : tree.NodeId) : Result tree.NodeId := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::tree::{impl core::clone::Clone for seedbed_typescript::tree::NodeId}]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 16:9-16:14 -/
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 17:9-17:14 -/
 @[reducible]
 def tree.NodeId.Insts.CoreCloneClone : core.clone.Clone tree.NodeId := {
   clone := tree.NodeId.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_typescript::tree::{impl core::marker::Copy for seedbed_typescript::tree::NodeId}]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 16:16-16:20 -/
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 17:16-17:20 -/
 @[reducible]
 def tree.NodeId.Insts.CoreMarkerCopy : core.marker.Copy tree.NodeId := {
   cloneInst := tree.NodeId.Insts.CoreCloneClone
