@@ -343,6 +343,16 @@ and `1e0n\u{61}` Lean and Rust retain the full following identifier `na` and rep
 decoding the name and treats the one-unit result as a BigInt suffix. It reports
 TS1353 and TS1352 respectively at byte zero. The probes check both answers.
 
+`make ts-oracle` exercises both quotes in ordinary string literals. The compiler
+accepts isolated surrogate escapes such as `\uD800` and keeps the UTF-16 code unit.
+Raw LS and PS remain in the value. A backslash followed by a line terminator
+sequence contributes no units. A raw CR or LF ends an unterminated string.
+
+Keep raw spelling and decoded value available for directives. In the compiler probes
+in `tools/typescript/probe_directives.mjs`, `"use strict"; let eval = 1;` gets TS1100
+and `"use \x73trict"; let eval = 1;` passes. Inside a function with a default parameter,
+both spellings give TS1346 and TS1347. All three diagnostics come after parsing.
+
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
 Declare token kinds in `lean/Spec/TypeScript/Token.lean`. Run `make ts-generate`
