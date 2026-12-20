@@ -120,6 +120,8 @@ fn template_value(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
+    requires { (p.old.token.kind ≡ 15) ⊎ (p.old.token.kind ≡ 16) }
+    ensures derivation { links.ExpressionTemplate tagged p.old p.new result }
     ensures form {
         result ≡ Ok tt → forms.Root (grammar.mark p.old) (cond (eqb p.old.token.kind 15) 15 229) p.new ×
           length p.old.nodes < length p.new.nodes
@@ -145,12 +147,11 @@ pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
         template_token(p, tagged);
         p.finish(span, TEMPLATE_SPAN);
         if tail {
-            break;
+            p.finish(mark, TEMPLATE_EXPRESSION);
+            return Ok(());
         }
         p.progress(before)?;
     }
-    p.finish(mark, TEMPLATE_EXPRESSION);
-    Ok(())
 }
 
 #[total]

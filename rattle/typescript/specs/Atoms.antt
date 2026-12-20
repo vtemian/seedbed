@@ -47,10 +47,13 @@ End a k p b r = elim r [ | Ok _ ↦ b ≡ close (mark a) k p | Err _ ↦ b ≡ p
 abbrev pub Delimiters : ℕ → ℕ → Type 0
 Delimiters t k = (t ≡ 23 × k ≡ 210) ⊎ (t ≡ 19 × k ≡ 211)
 
+abbrev pub Tag : Parser → Type 0
+Tag p = (p.token.kind ≡ 15) ⊎ (p.token.kind ≡ 16)
+
 abbrev pub Rescan : Parser → Type 0
 Rescan a =
     let k = a.token.kind in
-    (k ≡ 44) ⊎ (k ≡ 69) ⊎ (k ≡ 16) ⊎ (k ≡ 15) ⊎ (k ≡ 30 × a.tsx ≡ true)
+    (k ≡ 44) ⊎ (k ≡ 69) ⊎ (k ≡ 30 × a.tsx ≡ true)
 
 abbrev pub ObjectStart : ℕ → Type 0
 ObjectStart k = names.LiteralProperty k ⊎ (k ≡ 23) ⊎ (k ≡ 42) ⊎ (k ≡ 26) ⊎ (k ≡ 25)
@@ -58,7 +61,7 @@ ObjectStart k = names.LiteralProperty k ⊎ (k ≡ 23) ⊎ (k ≡ 42) ⊎ (k ≡
 abbrev pub ExpressionStart : Parser → Type 0
 ExpressionStart p =
     let k = p.token.kind in
-    Leaf k ⊎ Bindable k ⊎ Rescan p ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
+    Leaf k ⊎ Bindable k ⊎ Tag p ⊎ Rescan p ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
     (k ≡ 86) ⊎ (k ≡ 100) ⊎ (k ≡ 105) ⊎ (k ≡ 108) ⊎ (k ≡ 30) ⊎
     (k ≡ 46) ⊎ (k ≡ 47) ⊎ (k ≡ 54) ⊎ (k ≡ 55) ⊎ (k ≡ 60) ⊎
     (k ≡ 91) ⊎ (k ≡ 114) ⊎ (k ≡ 116) ⊎
@@ -144,6 +147,7 @@ pub data Primary (a : Parser) : Parser → Step → Type 0 where
     class : {b : Parser} {r : Step} → a.token.kind ≡ 86 → a.depth < 256 →
         Body (enter a) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →
         (r ≡ Ok tt → Root (mark a) 232 b) → Primary a b r
+    template : {b : Parser} {r : Step} → Tag a → Body a b r → Primary a b r
     rescan : {b : Parser} {r : Step} → Rescan a → Body a b r → Primary a b r
     reserved : {b : Parser} {e : Diagnostic} →
         (a.token.kind ≡ 127 × a.generator ≡ true) ⊎ (a.token.kind ≡ 135 × a.in_async ≡ true) →
@@ -156,9 +160,6 @@ TypeList heritage applied a p =
     let forced = heritage ≡ true × a.token.kind ≡ 30 in
     (forced → applied ≡ true × Arguments a p (Ok tt)) ×
     (¬ forced → Speculate heritage a p applied)
-
-abbrev pub Tag : Parser → Type 0
-Tag p = (p.token.kind ≡ 15) ⊎ (p.token.kind ≡ 16)
 
 abbrev pub Later : Parser → Type 0
 Later p = ¬ (Tag p) × ¬ (p.token.kind ≡ 21)

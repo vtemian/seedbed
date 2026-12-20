@@ -5,7 +5,7 @@ file	composition	run=File.File	Statement bodies outside the covered dispatch cas
 attribute_string	pending	-	JSX quote consumption and diagnostics
 parse_regex	pending	-	Regular expression rescanning, classes, escapes and flags
 template_value	composition	derivation=Links.Substitution	Completeness of child sequence derivations
-parse_template	pending	-	Template substitution boundaries, tagged escapes and spans
+parse_template	composition	derivation=Links.ExpressionTemplate	Completeness of child expressions and the opening token scan
 jsx_ident	pending	-	JSX names and hyphenated suffixes
 tag_name	pending	-	Qualified and namespaced tag names
 jsx_expression	pending	-	Empty, spread and ordinary JSX expression containers
@@ -42,13 +42,13 @@ parse_unary	composition	derivation=Links.Unary	Types in angle assertions and nes
 parse_left	composition	derivation=Links.Chain	Rescans, class decorators, nested declarations and inherited optional chains
 parse_heritage	composition	derivation=Links.Base	Linked argument type and template bodies and competing diagnostics on malformed types
 type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode
-parse_tail	composition	derivation=Links.Tail	Template bodies, child types and optional calls after instantiation
+parse_tail	composition	derivation=Links.Tail	Child types and optional calls after instantiation
 parse_chain	composition	derivation=Links.Chain	Rescans, class decorators, nested declarations and inherited optional chains
 grouped	composition	derivation=Links.Group	Caller selection of the delimiter, nested declarations and rescans
 items	composition	derivation=Links.Items	Computed property names, method parameters and expression rescans
 parse_property	composition	derivation=Links.Property	Computed names, method parameters, return types and control statements
 decorated_expression	composition	derivation=Links.Decorated	Decorator expressions and ordering of competing diagnostics
-parse_primary	dispatch	derivation=Links.Primary	Class decorators, function parameters, rescans and contextual dispatch differences
+parse_primary	dispatch	derivation=Links.Primary	Class decorators, function parameters, regex and JSX bodies, contextual dispatch differences
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Declaration and import bodies and nested operand links
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, labeled child links, declaration bodies, class decorators and rescans
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	Assignment children and links through control and declaration bodies

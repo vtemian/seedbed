@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Atoms {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.Atoms as rule
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Methods as method
@@ -121,7 +122,7 @@ parser-expression-parse_primary-returns-in_44-clause-derivation known =
 pub parser-expression-parse_primary-returns-in_15-clause-derivation :
     needs.parser-expression-parse_primary-returns-in_15-clause-derivation-goal
 parser-expression-parse_primary-returns-in_15-clause-derivation known =
-    (rule.rescan (grind) (grind with_elements), tt)
+    (rule.template (grind) (grind with_elements), grind)
 
 pub parser-expression-parse_primary-returns-then-tsx-clause-derivation :
     needs.parser-expression-parse_primary-returns-then-tsx-clause-derivation-goal
@@ -156,12 +157,12 @@ parser-expression-parse_tail-returns-in_err-parse_type_arguments-clause-derivati
 pub parser-expression-parse_tail-returns-in_err-parse_template-clause-derivation :
     needs.parser-expression-parse_tail-returns-in_err-parse_template-clause-derivation-goal
 parser-expression-parse_tail-returns-in_err-parse_template-clause-derivation known =
-    (rule.tagged known.prove (grind) (grind with_elements), tt)
+    (rule.tagged known.prove (grind) (grind with_elements), grind)
 
 pub parser-expression-parse_tail-returns-then-matches-clause-derivation :
     needs.parser-expression-parse_tail-returns-then-matches-clause-derivation-goal
 parser-expression-parse_tail-returns-then-matches-clause-derivation known =
-    (rule.tagged known.prove (grind) (grind, known.borrow-parse_template.new, grind with_elements, grind), tt)
+    (rule.tagged known.prove (grind) (grind, known.borrow-parse_template.new, grind with_elements, grind), grind)
 
 pub parser-expression-parse_tail-returns-then-at-clause-derivation :
     needs.parser-expression-parse_tail-returns-then-at-clause-derivation-goal
@@ -487,3 +488,54 @@ pub parser-context-template_value-returns-clause-derivation :
     needs.parser-context-template_value-returns-clause-derivation-goal
 parser-context-template_value-returns-clause-derivation known =
     ((known.borrow-parse_sequence.new, grind, grind), grind)
+
+pub parser-context-parse_template-loop-p-init :
+    needs.parser-context-parse_template-loop-p-init-goal
+parser-context-parse_template-loop-p-init known =
+    (grind, grind with_elements, (gram.template-head (grind) (grind), tt))
+
+pub parser-context-parse_template-loop-p-preserved :
+    needs.parser-context-parse_template-loop-p-preserved-goal
+parser-context-parse_template-loop-p-preserved known =
+    let pre = known.loop-p.invariant.2 in
+    let value = links.substitution-result known.template_value.ensures.derivation known.in_ok-template_value.is in
+    (grind, grind with_elements, (gram.template-more {x = known.borrow-template_value.new} pre.0 value.0
+        (known.borrow-rescan_template.new, known.borrow-template_token-2.new, grind, grind, grind, grind, grind) (grind),
+        (pre.1, value.1)))
+
+pub parser-context-parse_template-returns-then-simple-clause-derivation :
+    needs.parser-context-parse_template-returns-then-simple-clause-derivation-goal
+parser-context-parse_template-returns-then-simple-clause-derivation known =
+    links.checked-template (gram.template-simple (grind) (grind) (grind)) tt
+
+pub parser-context-parse_template-returns-in_err-template_value-clause-derivation :
+    needs.parser-context-parse_template-returns-in_err-template_value-clause-derivation-goal
+parser-context-parse_template-returns-in_err-template_value-clause-derivation known =
+    let pre = known.loop-p.invariant.2 in
+    let value = links.substitution-result known.template_value.ensures.derivation known.in_err-template_value.is in
+    rw known.end-p (links.checked-template (gram.template-error pre.0 value.0) (pre.1, value.1))
+
+pub parser-context-parse_template-returns-then-not-at-clause-derivation :
+    needs.parser-context-parse_template-returns-then-not-at-clause-derivation-goal
+parser-context-parse_template-returns-then-not-at-clause-derivation known =
+    let pre = known.loop-p.invariant.2 in
+    let value = links.substitution-result known.template_value.ensures.derivation known.in_ok-template_value.is in
+    rw known.end-p (links.checked-template (gram.template-brace pre.0 value.0 (grind) (grind)) (pre.1, value.1))
+
+pub parser-context-parse_template-returns-then-tail-clause-derivation :
+    needs.parser-context-parse_template-returns-then-tail-clause-derivation-goal
+parser-context-parse_template-returns-then-tail-clause-derivation known =
+    let pre = known.loop-p.invariant.2 in
+    let value = links.substitution-result known.template_value.ensures.derivation known.in_ok-template_value.is in
+    links.checked-template (gram.template-tail {x = known.borrow-template_value.new} {y = known.borrow-finish.new}
+        pre.0 value.0 (known.borrow-rescan_template.new, known.borrow-template_token-2.new, grind, grind, grind, grind, grind)
+        (grind)) (pre.1, value.1)
+
+pub parser-context-parse_template-returns-in_err-progress-clause-derivation :
+    needs.parser-context-parse_template-returns-in_err-progress-clause-derivation-goal
+parser-context-parse_template-returns-in_err-progress-clause-derivation known =
+    let pre = known.loop-p.invariant.2 in
+    let value = links.substitution-result known.template_value.ensures.derivation known.in_ok-template_value.is in
+    links.checked-template (gram.template-stalled {x = known.borrow-template_value.new} pre.0 value.0
+        (known.borrow-rescan_template.new, known.borrow-template_token-2.new, grind, grind, grind, grind, grind) (grind) (grind))
+        (pre.1, value.1)

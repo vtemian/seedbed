@@ -1,5 +1,6 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, enter, mark, Skip, close, issue, Expect, Template
+use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
@@ -17,6 +18,7 @@ use Rattle.seedbed_typescript.specs.Binary as binary
 from RattleGenerated.Prelude use ℕ, ⊤, Bool, ◌||◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
+    template : Bool → Parser → Parser → Step → Goal
     seq : Bool → Parser → Parser → Step → Goal
     arrow : Mark → Bool → Parser → Parser → Step → Goal
     precedence : ℕ → Parser → Parser → Goal
@@ -47,6 +49,7 @@ abbrev pub Branch : Parser → Parser → Step → Type 0
 Branch a b r = forms.Specialized a b r ⊎ forms.Ordinary a
 
 abbrev pub Local : Goal → Type 0
+Local (template tagged a b r) = Template Substituted 240 tagged 229 (mark a) a b r
 Local (seq done a b r) = expr.Sequence done a b r
 Local (arrow m async a b r) = assign.Derive (assign.arrow m async) a b r
 Local (precedence min a b) = binary.Chain true min a b
@@ -247,6 +250,7 @@ PrimaryCalls _ {a} (atoms.function {p} {b} {r} _ _ _ _) =
     one (function (mark a) true (eqb a.token.kind 134) false false p b r)
 PrimaryCalls _ {a} (atoms.decorated {b} {r} _ _ _) = one (decorated-class a b r)
 PrimaryCalls _ {a} (atoms.class {b} {r} _ _ _ _) = one (class (mark a) true false (enter a) (forms.child b r) r)
+PrimaryCalls _ {a} (atoms.template {b} {r} _ _) = one (template false a b r)
 PrimaryCalls _ (atoms.rescan _ _) = empty
 PrimaryCalls _ (atoms.reserved _ _) = empty
 PrimaryCalls _ (atoms.name _ _) = empty
@@ -265,10 +269,15 @@ abbrev pub CallArguments : {m : Mark} {a b : Parser} → (r : atoms.Continue) �
 CallArguments (Ok _) wrap = ListCalls wrap.2
 CallArguments (Err _) items = ListCalls items
 
+abbrev pub TaggedCalls : {m : Mark} {a b : Parser} → (r : atoms.Continue) →
+    atoms.Wrap atoms.Body m 216 a b r → Calls
+TaggedCalls {m} {a} (Ok _) wrap = one (template true a wrap.1 (Ok tt))
+TaggedCalls {m} {a} {b} (Err e) _ = one (template true a b (Err e))
+
 abbrev pub TailCalls : {m : Mark} {ctor heritage optional : Bool} {a b : Parser} {r : atoms.Continue} →
     atoms.Tail m ctor heritage optional a b r → Calls
 TailCalls (atoms.arguments-error _ _ _) = empty
-TailCalls (atoms.tagged _ _ _) = empty
+TailCalls {m} (atoms.tagged {p} {b} {r} _ _ wrap) = TaggedCalls {m = m} {a = p} {b = b} r wrap
 TailCalls (atoms.new-optional _ _ _ _) = empty
 TailCalls (atoms.new-property _ _ _ _) = empty
 TailCalls (atoms.constructor {p} {b} {r} _ _ _ _ _ _ items) = NewCalls {a = p} {b = b} r items
@@ -447,7 +456,25 @@ ModuleCalls (forms.module-close {p} {x} _ _ _ _ _) = one (prefix p x)
 abbrev pub SubstitutionCalls : {a b : Parser} {r : Step} → Substituted a b r → Calls
 SubstitutionCalls {a} {b} {r} d = one (seq true (record a { no_in = false }) d.0 r)
 
+abbrev pub SpanCalls : {tagged : Bool} {a p : Parser} → gram.TemplatePrefix Substituted 240 tagged a p → Calls
+SpanCalls (gram.template-head _ _) = empty
+SpanCalls (gram.template-more {p} {x} pre d _ _) =
+    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = x} {r = Ok tt} d)
+
+abbrev pub TemplateCalls : {tagged : Bool} {a b : Parser} {r : Step} →
+    Template Substituted 240 tagged 229 (mark a) a b r → Calls
+TemplateCalls (gram.template-simple _ _ _) = empty
+TemplateCalls (gram.template-error {p} {b} {e} pre d) =
+    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = b} {r = Err e} d)
+TemplateCalls (gram.template-brace {p} {b} pre d _ _) =
+    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = b} {r = Ok tt} d)
+TemplateCalls (gram.template-stalled {p} {x} pre d _ _ _) =
+    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = x} {r = Ok tt} d)
+TemplateCalls (gram.template-tail {p} {x} pre d _ _) =
+    both (SpanCalls pre) (SubstitutionCalls {a = p} {b = x} {r = Ok tt} d)
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
+Needs (template _ _ _ _) d g = Need (TemplateCalls d) g
 Needs (seq _ _ _ _) d g = Children d g
 Needs (precedence _ _ _) d g = Need (InfixCalls d) g
 Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
@@ -492,6 +519,20 @@ assigned d calls = node d (supply (Assignment d) calls)
 
 abbrev pub Substitution : Parser → Parser → Step → Type 0
 Substitution a b r = (d : Substituted a b r) × Satisfied (SubstitutionCalls {a = a} {b = b} {r = r} d)
+
+pub substitution-result : {a b : Parser} {r s : Step} → Substitution a b r → r ≡ s → Substitution a b s
+substitution-result d h = rw (← h) d
+
+abbrev pub SpanPrefix : Bool → Parser → Parser → Type 0
+SpanPrefix tagged a p = (d : gram.TemplatePrefix Substituted 240 tagged a p) × Satisfied (SpanCalls d)
+
+abbrev pub ExpressionTemplate : Bool → Parser → Parser → Step → Type 0
+ExpressionTemplate tagged a b r = Run (template tagged a b r)
+
+pub checked-template : {tagged : Bool} {a b : Parser} {r : Step} →
+    (d : Template Substituted 240 tagged 229 (mark a) a b r) → Satisfied (TemplateCalls d) →
+    ExpressionTemplate tagged a b r
+checked-template d calls = node d (supply (TemplateCalls d) calls)
 
 abbrev pub Initializer : Parser → Parser → Step → Type 0
 Initializer a b r = sigs.Initializer a b r × Run (initialize a b r)

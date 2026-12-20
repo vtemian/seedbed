@@ -26,7 +26,7 @@ parser-context-parse_template-size p _ = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-context-parse_template {𝓁} : given.parser-context-parse_template-given {𝓁, _}
 parser-context-parse_template = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.SpanPrefix now.args.tagged now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
