@@ -53,8 +53,9 @@ node oracle.mjs tree dump fixtures/pass/element.tsx
 node oracle.mjs tree fixtures/fail ../bazel-bin/typescript/tree
 ```
 
-Run `node generate.mjs` there to regenerate `kind.rt`, `punctuation.rt` and
-`unicode.rt`. The generator checks Unicode 15.1 identifier start and continuation
+Run `node generate.mjs` there to regenerate `kind.rt`, `punctuation.rt`,
+`unicode.rt`, the Unicode specification tables, and the keyword specification
+and proofs. The generator checks Unicode 15.1 identifier start and continuation
 sets against TypeScript's predicates at every non-ASCII code point. This is a
 finite comparison. The table construction itself is outside AnTT.
 
@@ -95,15 +96,15 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `01527b03`. All 22 Rattle unit tests passed.
+The last full verified run below is at `ca0c6f96`. All 22 Rattle unit tests passed.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 9,434 | 8,095 | 17,529/17,529 | 17,529/17,529 |
+| Fixtures and generated cases | 9,570 | 8,135 | 17,705/17,705 | 17,705/17,705 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 9,861 | 8,704 | 18,565/18,565 | 18,565/18,565 |
+| Total | 9,997 | 8,744 | 18,741/18,741 | 18,741/18,741 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -859,14 +860,14 @@ at byte 15 here and at byte 9 in TypeScript.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `01527b03` matched 10 of 18, outside the table above.
+The verified build at `ca0c6f96` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `01527b03` matched 23 of 30, including all
+The verified build at `ca0c6f96` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -876,7 +877,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `01527b03` matched 212 of 224 first diagnostics.
+The verified build at `ca0c6f96` matched 212 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -896,7 +897,7 @@ verdicts cannot substitute for these missing specifications.
 [rules.tsv](rules.tsv) tracks the implementation one production at a time.
 Each row names the function, scope, checked clauses and remaining work.
 The scope records what the statement of a local contract covers.
-The verified library at `01527b03` has 267 total functions, each with a
+The verified library at `b6ef8a06` has 267 total functions, each with a
 postcondition. All 121 tracked rules have grammar clauses. The current
 inventory places 109 under composition. Only `parse_primary` still has
 the more limited dispatch classification.
@@ -997,11 +998,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.416 | 18.040 | 0.595 | 18.356 | 38.999 | 287.252 |
-| 2 | 8.452 | 18.194 | 0.582 | 18.429 | 38.718 | 299.845 |
+| 1 | 8.285 | 18.644 | 0.640 | 19.055 | 39.414 | 340.191 |
+| 2 | 8.107 | 18.465 | 0.606 | 18.667 | 38.850 | 300.327 |
 
-On this shared host the first run varied from 268.83 to 318.87 ms for
-TypeScript and 18.29 to 18.47 ms for Rattle checked parsing.
+For `ca0c6f96` the first run varied from 285.33 to 402.98 ms for
+TypeScript and 18.87 to 24.98 ms for Rattle checked parsing. The two
+runs used the same three optimized binaries. Their SHA-256 digests are
+listed below.
+
+| Binary | SHA-256 |
+| --- | --- |
+| tokens | `554c5f3ac38da61dbd958812858af26598186305c6d7e478430966e8bb2c7b1d` |
+| tree | `8121cfb351334ea912b2437507099a22b40c318bc025d4be4a5a9fc7ba3de05f` |
+| bench | `2c3a920f767e7ce32eb65abf466409893e8b2fd1bb951a03312de2a71eb98885` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
