@@ -3,10 +3,29 @@ export PATH := $(HOME)/.cargo/bin:$(PATH)
 PYTHON := python3.14
 BAZEL := bazel
 BAZEL_FLAGS :=
+RATTLE ?= ../.tools/rattle
+PROOFS ?= ../.tools/rattle-verification
+JOBS ?= 1
+PORT = JOBS="$(JOBS)" $(PYTHON) ../tools/port_proofs.py --rattle "$(RATTLE)"
 
-.PHONY: check generated build test fixtures corpus bench
+.PHONY: check generated build test fixtures corpus bench verify
 
 check: generated test fixtures
+
+verify:
+	mkdir "$(PROOFS)"
+	$(PORT) dump "$(PROOFS)/implementation" --implementation
+	$(PORT) check "$(PROOFS)/implementation" "$(PROOFS)/implementation-result"
+	$(PORT) dump "$(PROOFS)/reference"
+	$(PORT) check "$(PROOFS)/reference" "$(PROOFS)/reference-result"
+	$(PORT) dump "$(PROOFS)/shared" --module TextEq --module Transport
+	$(PORT) check "$(PROOFS)/shared" "$(PROOFS)/shared-result"
+	$(PYTHON) ../tools/compare_proofs.py "$(PROOFS)/reference-result/out/draft" \
+		"$(PROOFS)/implementation-result/out/draft"
+	$(PORT) dump "$(PROOFS)/native" --native
+	$(PORT) check "$(PROOFS)/native" "$(PROOFS)/native-result" --link
+	$(PYTHON) ../tools/port_runtime.py "$(PROOFS)/implementation/implementation" \
+		--compare --rattle "$(RATTLE)" --jobs "$(JOBS)"
 
 generated:
 	$(PYTHON) ../tools/gen_rattle.py --check

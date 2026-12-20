@@ -80,6 +80,26 @@ speed advantage for either compiler. Rattle tokenized faster in both runs.
 
 ## Verification
 
+Run `make -C rattle verify` from the repository root for the full proof
+comparison on x86-64 Linux. Install the build tools above, the Lean and
+Rust toolchains pinned in this checkout, and the extraction target first.
+
+```sh
+make tools
+rustup target add x86_64-unknown-linux-gnu --toolchain nightly-2026-11-25
+(cd .tools/rattle/antt && cargo build --locked --release -p antt -p antt-core)
+make -C rattle verify
+```
+
+The target checks both full exports in AnTT, proves the shared helper
+equivalence, compares the required statements, checks the 22 linked
+contracts and compares the optimized builds and quoted MIR. It leaves
+the results in `.tools/rattle-verification`. For another run, set `PROOFS`
+to a fresh directory. Set `RATTLE` to the compiler checkout containing
+`antt/` and `rattle/`. Paths are relative to the `rattle/` directory.
+The default is `JOBS=1`. The sections below describe individual steps
+and how to split the work across machines.
+
 The library exports `tokenize`, `parse`, `parse_rule`, `check` and `parse_checked`.
 All 199 grammar rules share a memo table and a depth budget. The tree dumper
 uses `parse_checked` to run the six post-parse checks. The node arena, token
