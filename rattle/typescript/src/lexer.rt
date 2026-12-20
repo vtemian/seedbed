@@ -173,7 +173,7 @@ pub(crate) fn scan(s: &[u8], i: usize) -> Token
         return Token::bad(UNKNOWN, i, i + 1, 18026, i);
     }
     if matches!(b, b'\'' | b'"' | b'`') {
-        return quoted(s, i);
+        return quoted(s, i, false);
     }
     if b == b'/' && next == b'/' {
         return comment(s, i, SINGLE_LINE_COMMENT_TRIVIA);

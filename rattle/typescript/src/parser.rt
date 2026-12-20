@@ -515,7 +515,7 @@ impl<'a> Parser<'a> {
               start < self.new.token.end × self.new.token.end ≤ size × ¬ (self.new.token.kind ≡ 1)
         }
     {
-        self.token = quoted(self.source, self.token.start);
+        self.token = quoted(self.source, self.token.start, false);
     }
 
     #[total]

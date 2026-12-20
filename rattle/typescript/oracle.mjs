@@ -893,6 +893,14 @@ function generatedFixtures(test) {
         example('escape-byte-' + i + '-' + j, frame.replace('~', '\\' + escape), Number(i >= 9))
       }
     }
+    const tagEscapes = ['xZ', 'u{A', 'u{}', 'u{110000}', '8', '1', '00', 'x', 'uZZZZ', 'u{1}', 'x0a']
+    for (const [i, body] of tagEscapes.entries()) {
+      for (const [j, start] of ['tag`', 'a.tag`', 'tag`a${T}', 'tag`a${T}b${U}'].entries()) {
+        for (const [k, end] of ['`;', '${X}z`;', '', '\\', '\\`'].entries()) {
+          example('tagged-escape-' + i + '-' + j + '-' + k, start + '\\' + body + end, Number(k >= 2))
+        }
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

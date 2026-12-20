@@ -189,7 +189,10 @@ fn escape(s: &[u8], slash: usize, t: &mut Issue)
 }
 
 #[total]
-pub(crate) fn quoted(s: &[u8], start: usize) -> Token
+pub(crate) fn quoted(s: &[u8], start: usize, tagged: bool) -> Token
+    ensures suppressed {
+        tagged ≡ true → (result.code ≡ 0) ⊎ (result.code ≡ 1002) ⊎ (result.code ≡ 1126) ⊎ (result.code ≡ 1160)
+    }
     ensures category { start < length s.now → (result.kind ≡ 11) ⊎ (15 ≤ result.kind × result.kind ≤ 18) }
     ensures {
         start < length s.now →
@@ -227,7 +230,9 @@ pub(crate) fn quoted(s: &[u8], start: usize) -> Token
                 flag(&mut t, 1126, i);
                 break;
             }
-            escape(s, i, &mut t);
+            if !tagged {
+                escape(s, i, &mut t);
+            }
             i += 1;
             if s[i] == b'\r' && byte_at(s, i + 1) == b'\n' {
                 i += 1;
@@ -252,6 +257,6 @@ mod tests {
         assert_eq!(number(b"1__2", 0).code, 6189);
         assert_eq!(number(b".5", 0).end, 2);
         assert_eq!(number(b"00", 0).code, 1121);
-        assert_eq!(quoted(b"", 0).end, 0);
+        assert_eq!(quoted(b"", 0, false).end, 0);
     }
 }

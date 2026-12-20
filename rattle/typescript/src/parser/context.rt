@@ -95,8 +95,10 @@ fn template_token(p: &mut Parser, tagged: bool)
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
-    if tagged && matches!(p.token.code, 1125 | 1198 | 1199 | 1487 | 1488) {
-        p.token.code = 0;
+    if tagged && p.token.code != 0 {
+        let rescanned = quoted(p.source, p.token.start, true);
+        p.token.code = rescanned.code;
+        p.token.offset = rescanned.offset;
     }
     p.leaf();
 }

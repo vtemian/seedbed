@@ -95,15 +95,15 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
-The last full verified run below is at `9d8c3eb2`.
+The last full verified run below is at `b4785764`.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 6,569 | 5,263 | 11,832/11,832 | 11,832/11,832 |
+| Fixtures and generated cases | 7,016 | 5,533 | 12,549/12,549 | 12,549/12,549 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 6,996 | 5,872 | 12,868/12,868 | 12,868/12,868 |
+| Total | 7,443 | 6,142 | 13,585/13,585 | 13,585/13,585 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -371,6 +371,12 @@ disagreed on 84 parameter cases at `695ec848` and 60 namepaths at
 `a90c5e9c`.
 The 114 non-null cases combine repeated prefixes with successful and
 failed child types, postfix chains, indexed accesses and arrays.
+The 162 escape cases vary fixed-width and braced escapes, decimal escapes
+and repeated errors across strings, template spans and literal types.
+Of 220 tagged templates, 108 differed at `024e70e5`. Ignoring escape
+errors could mask an unterminated template or a trailing backslash.
+The parser now rescans an erroneous tagged token with escape checks off
+and keeps the resulting diagnostic.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -445,6 +451,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | --- | --- |
 | [Ascii](specs/Ascii.antt) | ASCII predicates, maximal digit, identifier continuation and space runs, CR, LF and CRLF widths |
 | [Tokens](specs/Tokens.antt) | Total raw tokenization, positive progress, contiguous nonempty spans covering the entire input exactly once, at most one body token per byte and one final empty EOF. Also Unicode line widths, merge marker recognition, comment line testing, significant-token bounds and the first matching JSX attribute quote |
+| [Escape validation](specs/Quoted.antt) | Hex digits have exact values in both letter cases. A braced escape consumes a maximal hex run, accumulating until the value exceeds U+10FFFF. Fixed forms check two or four digits. Each escape retains any earlier issue and otherwise records the specified code and byte for decimal escapes, incomplete digits, overflow and missing braces. In tagged mode the quote scanner can report an unterminated literal or trailing backslash, with escape validation suppressed |
 | [Lexeme](specs/Lexeme.antt) | Every raw token has a derivation from its starting bytes. The rules fix the punctuation choice and width, line terminators, comment boundaries, shebang position, EOF and selected errors. Names, numbers, whitespace and quoted literals have weaker category constraints. Each significant scan has a finite trace of skipped trivia, and its line flag records a line terminator or a multiline comment containing one |
 | [Identifier](specs/Identifier.antt) | Binary search agrees with interval membership under the sorted-table premise |
 | [Names](specs/Names.antt) | Identifier, literal property and module name recognition, leaf emission and rejection at the current token, accessor choice given lookahead |
@@ -695,6 +702,8 @@ parenthesis broke both annotation outcomes and the missing delimiter proof.
 Changing 1110 to 1003 for unmatched base type starts failed the rejection
 proof. A premature return after a postfix exclamation mark broke the
 operand derivation and five new suffix comparisons.
+Pointing Unicode overflow at the end of the run instead of the first hex
+digit broke the escape diagnostic proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with
@@ -778,8 +787,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.776 | 18.185 | 0.596 | 18.488 | 39.382 | 286.532 |
-| 2 | 8.785 | 18.262 | 0.601 | 18.518 | 38.925 | 297.097 |
+| 1 | 8.819 | 18.087 | 0.602 | 18.425 | 38.686 | 296.445 |
+| 2 | 8.806 | 18.121 | 0.597 | 18.408 | 38.522 | 281.495 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
