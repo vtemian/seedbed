@@ -46,3 +46,13 @@ class CallProfile(unittest.TestCase):
         for bad in ([], valid[1:], valid[:-1], [*valid[:-1], "tokens\t0"], valid * 2):
             with self.assertRaises(ValueError):
                 rattle.check_training([path], bad)
+
+    def test_selectable_coverage(self):
+        counts = Counter({(self.caller, self.callee): 94, (self.callee, self.caller): 6})
+        for percent in (1, 70, 94):
+            self.assertEqual(rattle.profile(counts, percent), rattle.profile(counts))
+        for percent in (95, 100):
+            self.assertEqual(len(rattle.profile(counts, percent).splitlines()), 2)
+        for percent in (0, 101):
+            with self.assertRaises(ValueError):
+                rattle.profile(counts, percent)

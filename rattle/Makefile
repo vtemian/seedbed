@@ -6,6 +6,7 @@ BAZEL_FLAGS :=
 RATTLE ?= ../.tools/rattle
 PROOFS ?= ../.tools/rattle-verification
 JOBS ?= 1
+COVERAGE ?= 70
 PORT = JOBS="$(JOBS)" $(PYTHON) ../tools/port_proofs.py --rattle "$(RATTLE)"
 
 .PHONY: check generated build test fixtures corpus whole train calls bench verify
@@ -49,7 +50,7 @@ corpus: build
 
 train: generated
 	$(BAZEL) build $(BAZEL_FLAGS) :bench.whole
-	$(PYTHON) ../tools/pgo/rattle.py bazel-bin/bench.whole hot.txt
+	$(PYTHON) ../tools/pgo/rattle.py bazel-bin/bench.whole hot.txt --coverage "$(COVERAGE)"
 
 calls: train
 

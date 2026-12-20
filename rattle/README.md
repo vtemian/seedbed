@@ -76,13 +76,18 @@ The trainer runs `bench.whole 0` on the same `tools/*.py` files as Rust PGO.
 It counts transfers to the entry addresses of Seedbed functions with
 plain names. These counts include tail calls. They omit generated symbols
 and code already inlined. The trainer writes the most frequent pairs
-covering 70% of the observed transfers, up to 1,500 pairs, to `hot.txt`.
+covering 70% of the observed transfers by default, up to 1,500 pairs, to `hot.txt`.
 This profile supplies call hints only. It has no block counts.
 
 Use `--rattle rattle/bazel-bin/bench.calls` for the native timing run.
 Only training uses QEMU. The pinned compiler checks the final executables
 with fallback disabled. Rerun `make -C rattle calls` after source changes
 to refresh the profile. The default build ignores it.
+
+Use `make -C rattle calls COVERAGE=95` to try a larger set of inlining
+hints. The percentage must be an integer from 1 to 100. More inlining
+can increase executable size. Time each variant on the same native host
+before choosing a profile.
 
 On an AMD Ryzen 5 3600 running Linux, pinned to one logical CPU, both
 accepted all 655 files in the Python 3.14.7 standard library installed

@@ -54,11 +54,13 @@ def edges(trace, offsets):
     return counts
 
 
-def profile(counts):
+def profile(counts, coverage=70):
+    if not 1 <= coverage <= 100:
+        raise ValueError("coverage must be a percentage from 1 to 100")
     ranked = [(-n, f"c {item_id(a)} {item_id(b)}\n") for (a, b), n in counts.items()]
     selected = []
     covered = 0
-    threshold = counts.total() * 70
+    threshold = counts.total() * coverage
     for negative, line in sorted(ranked)[:1500]:
         selected.append(line)
         covered -= negative
@@ -74,7 +76,7 @@ def check_training(paths, lines):
         raise ValueError("benchmark rejected training files or reported incomplete totals")
 
 
-def train(binary, paths):
+def train(binary, paths, coverage=70):
     if not paths:
         raise ValueError("empty training corpus")
     offsets = symbols(subprocess.check_output(["nm", "-n", binary]).splitlines())
@@ -93,15 +95,19 @@ def train(binary, paths):
                 raise subprocess.CalledProcessError(run.returncode, command)
         result.seek(0)
         check_training(paths, result.read().decode().splitlines())
-    return profile(counts)
+    return profile(counts, coverage)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train Rattle's O3 inliner on the Rust PGO corpus")
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--coverage", type=int, default=70, metavar="PERCENT",
+                        help="cover this percentage of observed calls (1–100, default 70)")
     args = parser.parse_args()
+    if not 1 <= args.coverage <= 100:
+        parser.error("--coverage must be from 1 to 100")
     paths = sorted((ROOT / "tools").glob("*.py"))
-    text = train(args.binary.resolve(), paths)
+    text = train(args.binary.resolve(), paths, args.coverage)
     args.output.write_text(text)
     print(f"Trained on {len(paths)} Python files, selected {len(text.splitlines())} hot calls")
