@@ -32,6 +32,7 @@ NATIVE = [
     "NativeUtf8",
     "NativeText",
     "NativeBlock",
+    "NativeEntry",
 ]
 LINKABLE = tuple(NATIVE[:end] for end in range(1, len(NATIVE) + 1))
 ADAPTERS = LINKABLE + (["TextEq", "Transport"],)

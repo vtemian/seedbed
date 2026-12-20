@@ -6,6 +6,7 @@ from pathlib import Path
 
 import link_rattle as link
 import port_proofs as port
+import port_runtime
 
 
 class NativeLexer(unittest.TestCase):
@@ -56,7 +57,12 @@ class NativeLexer(unittest.TestCase):
                 if not line.startswith(("    ensures model {", "ghost { use Rattle.seedbed_python.specs.Native"))
             )
             self.assertEqual(plain.replace("ensures value", "ensures"), path.read_text())
-        self.assertEqual(count, contracts)
+        entry = (target / "src/lexer.rt").read_text()
+        self.assertEqual(count + entry.count("    ensures model {"), contracts)
+        self.assertEqual(
+            port_runtime.erase("lexer", entry),
+            port_runtime.erase("lexer", (link.RATTLE / "src/lexer.rt").read_text()),
+        )
         proofs = (target / "proofs/Lib.antt").read_text()
         self.assertEqual(proofs.count("-clause-model known ="), goals)
         return target, proofs
@@ -96,3 +102,11 @@ class NativeLexer(unittest.TestCase):
         self.assertIn("lexer-ascii-ascii_block-returns-then-len-lt32-clause-model known", proofs)
         self.assertIn("(block_done known.args.source.now known.args.pos", proofs)
         self.assertEqual(proofs.count("block_model known.args.source.now known.args.pos"), 2)
+
+    def test_public_tokenizer(self):
+        target, proofs = self.package(7, 23, 34)
+        source = (target / "src/lexer.rt").read_text()
+        self.assertIn("entryRef.Rejects source.now e", source)
+        self.assertIn("reject_model known.args.source.now known.in_err-check_text.field-0", proofs)
+        self.assertIn("known.check_text.ensures.value, known.in_err-check_text.is", proofs)
+        self.assertIn("is_line-end as is_line_end", (target / "specs/NativeAscii.antt").read_text())

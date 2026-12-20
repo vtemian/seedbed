@@ -112,7 +112,7 @@ make -C rattle verify
 ```
 
 The target checks both full exports in AnTT, proves the shared helper
-equivalence, compares the required statements, checks the 22 linked
+equivalence, compares the required statements, checks the 23 linked
 contracts and compares the optimized builds and quoted MIR. It leaves
 the results in `.tools/rattle-verification`. For another run, set `PROOFS`
 to a fresh directory. Set `RATTLE` to the compiler checkout containing
@@ -457,11 +457,18 @@ including the end of the source. The Rust helper subtracts the starting
 position from the source length. The ordinary Rattle contract also
 covers starting positions beyond the end.
 
+`NativeEntry` links the public `tokenize` function on inputs that fail
+the NUL-free UTF-8 check. For any Rust slice representing the same bytes,
+the Rust tokenizer must return the same first error and byte offset.
+The Rattle contract already establishes termination and panic freedom
+on this domain. This link makes no claim about token equality on valid
+text.
+
 The linked verdict allows excluded middle, choice and `ml.Base.Choice.eps`.
 The driver checks this list in `bench.verdict.axioms` and saves the file in
 the result directory. It also compares the linked O3 benchmark executable
 byte for byte with the ordinary build. The ordinary build keeps its original
-assumptions. The additional postconditions cover these 22 functions only.
+assumptions. The additional postconditions cover these 23 functions only.
 
 ## Checking the specialized grammar
 

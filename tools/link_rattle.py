@@ -229,6 +229,41 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(proofs)
 
 
+def connect_entry(target):
+    ascii_spec = target / "specs/NativeAscii.antt"
+    ascii_spec.write_text(replace_once(
+        ascii_spec.read_text(), "use is_digit, is_line_end,", "use is_digit, is_line-end as is_line_end,"
+    ))
+    shutil.copyfile(RATTLE / "reference/NativeEntry.antt", target / "specs/NativeEntry.antt")
+    spec = target / "specs/Lib.antt"
+    spec.write_text("pub mod NativeEntry\n" + spec.read_text())
+    lexer = target / "src/lexer.rt"
+    module = "Rattle.seedbed_python.specs.NativeEntry"
+    source = replace_once(lexer.read_text(), "ghost {", f"ghost {{ use {module} as entryRef }};\nghost {{")
+    anchor = "\n{\n    check_text(source)?;"
+    clause = """
+    ensures model {
+        elim result [
+          | Ok _ ↦ source_text.Valid source.now 0 (length source.now)
+          | Err e ↦ ¬ (source_text.Valid source.now 0 (length source.now)) →
+              entryRef.Rejects source.now e
+        ]
+    }"""
+    lexer.write_text(replace_once(source, anchor, clause + anchor))
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    goal = "lexer-tokenize-returns-in_err-check_text-clause-model"
+    proofs = replace_once(
+        lib.read_text(), needs, f"from {module} use reject_model\n{needs}    {goal}-goal,\n"
+    )
+    lib.write_text(proofs + f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = λ _.
+    reject_model known.args.source.now known.in_err-check_text.field-0
+      (grind only (known.check_text.ensures.value, known.in_err-check_text.is))
+""")
+
+
 def prepare(tree, target, modules):
     for directory in ("src", "tests", "examples", "specs", "proofs"):
         shutil.copytree(RATTLE / directory, target / directory)
@@ -256,6 +291,8 @@ def prepare(tree, target, modules):
         connect_text(target)
     if "NativeBlock" in modules:
         connect_block(target)
+    if "NativeEntry" in modules:
+        connect_entry(target)
 
 
 def verify(work, rattle, jobs, modules):

@@ -66,7 +66,7 @@ mod _ (s : LeanList ℕ) where
         sym (project_drop s i) ∙ ap project path ∙ project_append (spelling c) rest ∙
         (λ j. project_spelling c j ++ project rest)))
 
-checked_error : (s : LeanList ℕ) (e : LexError) → FirstError (project s) 0 e →
+pub checked_error : (s : LeanList ℕ) (e : LexError) → FirstError (project s) 0 e →
     model_error (project_error e) ≡ status s
 checked_error s e (i, before, (inside, inl nul)) =
     ap (λ err. model_error (project_error err)) nul.0 ∙ checked_null s i before inside nul.1
