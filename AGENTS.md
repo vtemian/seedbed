@@ -218,8 +218,10 @@ the committed Lean lists and need no copy of the upstream file.
 
 `identifierStartCode` adds `$` and `_` to `ID_Start`. `identifierPartCode` adds `$` to
 `ID_Continue`, which already includes `_`, ZWNJ and ZWJ. Lean proves the ASCII branches
-give the same answers as these definitions. `make ts-unicode` checks both classes
-against the compiler's ordinary ESNext identifier predicates at every code point.
+give the same answers as these definitions. `make ts-unicode` compares Lean, the two
+compiled Rust predicates and the compiler's ordinary ESNext identifier predicates
+at every code point. `is_identifier_part_of_start` proves that every start is a valid
+continuation in the translated Rust.
 Run `make ts-generate` to rewrite `crates/seedbed_typescript/src/scanner/unicode.rs`
 from Lean. The Rust lookup selects one slice of at most 100 ranges before searching
 it. This keeps the translated array length proofs within Lean's recursion limit.

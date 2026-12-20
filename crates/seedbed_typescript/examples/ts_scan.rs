@@ -7,8 +7,9 @@ use std::mem::discriminant;
 use std::str::FromStr;
 
 use seedbed_typescript::{
-    Goal, LexError, MAX_DEPTH, Mode, Token, TokenKind, TriviaKind, scan,
-    scan_line_terminator_sequence, scan_source_character, scan_utf8_sequence, validate_utf8,
+    Goal, LexError, MAX_DEPTH, Mode, Token, TokenKind, TriviaKind, is_identifier_part,
+    is_identifier_start, scan, scan_line_terminator_sequence, scan_source_character,
+    scan_utf8_sequence, validate_utf8,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -124,13 +125,21 @@ fn main() -> io::Result<()> {
     if env::args_os().skip(1).eq(["depth"]) {
         return writeln!(io::stdout().lock(), "{MAX_DEPTH}");
     }
+    if env::args_os().skip(1).eq(["unicode"]) {
+        let classes: Vec<u8> = (0..=0x10_FFFF)
+            .map(|code| {
+                u8::from(is_identifier_start(code)) | (u8::from(is_identifier_part(code)) << 1)
+            })
+            .collect();
+        return io::stdout().lock().write_all(&classes);
+    }
     let scan_mode = env::args_os().skip(1).eq(["scan"]);
     let rule = env::args_os().skip(1).eq(["rule"]);
     let utf8 = env::args_os().skip(1).eq(["utf8"]);
     if !scan_mode && !rule && !utf8 && env::args_os().skip(1).ne(["line"]) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|scan|rule|depth",
+            "usage: ts_scan line|utf8|unicode|scan|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());

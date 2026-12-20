@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { resolve } from 'node:path'
 
 const limit = 0x110000
 
@@ -35,7 +36,11 @@ export function unicodeData() {
 if (import.meta.main) {
   const { ts } = await import('./oracle.mjs')
   const data = unicodeData()
-  function compare(test, ranges, ascii) {
+  const suffix = process.platform === 'win32' ? '.exe' : ''
+  const driver = resolve(import.meta.dirname, `../../target/debug/examples/ts_scan${suffix}`)
+  const rust = execFileSync(driver, ['unicode'], { maxBuffer: 2 * limit, timeout: 60000 })
+  assert.equal(rust.length, limit, 'Rust Unicode result length')
+  function compare(test, ranges, ascii, mask) {
     const included = new Uint8Array(limit)
     for (const [lo, hi] of ranges) included.fill(1, Math.max(128, lo), hi + 1)
     for (const cp of ascii) included[cp] = 1
@@ -43,12 +48,18 @@ if (import.meta.main) {
     for (let cp = 0; cp < limit; cp++) {
       const actual = test(cp, ts.ScriptTarget.ESNext, ts.LanguageVariant.Standard)
       const expected = included[cp] === 1
-      if (actual !== expected) assert.equal(actual, expected, `${test.name} U+${cp.toString(16).toUpperCase()}`)
+      const compiled = (rust[cp] & mask) !== 0
+      if (rust[cp] > 3 || actual !== expected || compiled !== expected) {
+        const label = `${test.name} U+${cp.toString(16).toUpperCase().padStart(4, '0')}`
+        assert.ok(rust[cp] <= 3, `Unknown Rust bits ${rust[cp]} at ${label}`)
+        assert.equal(actual, expected, `TypeScript vs Lean ${label}`)
+        assert.equal(compiled, expected, `Rust vs Lean ${label}`)
+      }
       count += included[cp]
     }
     return count
   }
-  const start = compare(ts.isIdentifierStart, data.start, data.asciiStart)
-  const part = compare(ts.isIdentifierPart, data.part, data.asciiPart)
-  console.log(`Lean and TypeScript agree on ${limit} code points (${start} starts, ${part} parts)`)
+  const start = compare(ts.isIdentifierStart, data.start, data.asciiStart, 1)
+  const part = compare(ts.isIdentifierPart, data.part, data.asciiPart, 2)
+  console.log(`Lean, Rust and TypeScript agree on ${limit} code points (${start} starts, ${part} parts)`)
 }

@@ -104,7 +104,7 @@ ts-grammar: ts-inventory
 ts-lexical: tools
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.Lexical.Projection Spec.TypeScript.Lexical.Utf8 Spec.TypeScript.Lexical.IdentifierClass
 
-ts-unicode: ts-lexical
+ts-unicode: ts-lexical ts-scan-driver
 	node tools/typescript/compare_unicode.mjs
 
 ts-scan-driver:
