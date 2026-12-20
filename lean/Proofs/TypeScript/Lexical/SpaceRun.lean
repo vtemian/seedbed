@@ -49,4 +49,14 @@ theorem spaceRun_longest {src : Source} {pos stop : Nat} (h : SpacePrefix src po
   rw [h.run]
   exact (spaceRun_complete src stop).1.bounds.1
 
+theorem spaceCursor_eq (src : Source) (pos : Nat) : spaceCursor src pos = spaceRun src pos := by
+  rw [spaceCursor, spaceRun_step]
+  cases h : whiteSpace src pos with
+  | none => rfl
+  | some next =>
+    have hp := whiteSpace_progress h
+    simpa [hp] using spaceCursor_eq src next
+termination_by src.length - pos
+decreasing_by exact Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le hp.1 hp.2) hp.1
+
 end Spec.TypeScript

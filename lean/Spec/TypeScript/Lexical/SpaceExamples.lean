@@ -33,4 +33,10 @@ example : [[], [0xC2], [0xE2, 0x80], [0xEF, 0xBB], [0xC0, 0xA0]].all neither = t
   by decide +kernel
 example : spaceRun [32, 0xE2, 0x80] 0 = 1 := by decide +kernel
 
+example : spaceCursor mixed 1 = 10 ∧ spaceCursor mixed 13 = 14 ∧
+    spaceCursor mixed 14 = 14 ∧ spaceCursor mixed 15 = 15 := by decide +kernel
+
+example : spaceCursor [32, 0xE2, 0x80] 0 = 1 ∧
+    spaceCursor (32 :: 97 :: List.replicate 4096 98) 0 = 1 := by decide +kernel
+
 end Spec.TypeScript

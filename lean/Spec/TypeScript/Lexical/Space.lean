@@ -33,4 +33,33 @@ def spaceRun (src : Source) (pos : Nat) : Nat :=
   pos + (((Lexical.characters (src.drop pos)).takeWhile (fun p =>
     decide (p.1 ∈ whiteSpaceCodes))).map Prod.snd).sum
 
+def spaceCursor (src : Source) (pos : Nat) : Nat :=
+  match whiteSpace src pos with
+  | none => pos
+  | some next =>
+    if _h : pos < next ∧ next ≤ src.length then spaceCursor src next else pos
+termination_by src.length - pos
+decreasing_by exact Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le _h.1 _h.2) _h.1
+
+theorem spaceCursor_bounds (src : Source) (pos : Nat) :
+    spaceCursor src pos = pos ∨ (pos < spaceCursor src pos ∧ spaceCursor src pos ≤ src.length) := by
+  rw [spaceCursor]
+  cases whiteSpace src pos with
+  | none => exact .inl rfl
+  | some stop =>
+    dsimp only
+    split
+    next h =>
+      rcases spaceCursor_bounds src stop with he | hb
+      · exact .inr (by rw [he]; exact h)
+      · exact .inr ⟨Nat.lt_trans h.1 hb.1, hb.2⟩
+    · exact .inl rfl
+termination_by src.length - pos
+decreasing_by
+  rename_i h
+  exact Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le h.1 h.2) h.1
+
+theorem spaceCursor_end (src : Source) : spaceCursor src src.length = src.length :=
+  (spaceCursor_bounds src src.length).resolve_right (fun h => Nat.not_lt_of_ge h.2 h.1)
+
 end Spec.TypeScript
