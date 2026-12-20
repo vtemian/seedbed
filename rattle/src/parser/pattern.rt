@@ -30,6 +30,7 @@ pub(super) fn parse_match_stmt(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at_soft_keyword(source, state, pos, b"match") {
@@ -70,6 +71,7 @@ fn repeat_case_block(
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let mut sequence = sequence;
     loop {
@@ -92,6 +94,7 @@ pub(super) fn parse_subject_expr(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = subject_tuple(source, state, pos, budget)?;
@@ -104,6 +107,7 @@ pub(super) fn parse_subject_expr(
 fn subject_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_star_named_expression(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -130,6 +134,7 @@ pub(super) fn parse_case_block(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at_soft_keyword(source, state, pos, b"case") {
@@ -168,6 +173,7 @@ pub(super) fn parse_guard(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwIf) {
@@ -184,6 +190,7 @@ pub(super) fn parse_patterns(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = patterns_sequence(source, state, pos, budget)?;
@@ -196,6 +203,7 @@ pub(super) fn parse_patterns(
 fn patterns_sequence(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_open_sequence_pattern(source, state, pos, budget)?;
     let Some(hit) = found else {
@@ -214,6 +222,7 @@ pub(super) fn parse_pattern(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_as_pattern(source, state, pos, budget)?;
@@ -231,6 +240,7 @@ pub(super) fn parse_as_pattern(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_or_pattern(source, state, pos, budget)?;
@@ -260,6 +270,7 @@ pub(super) fn parse_or_pattern(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_closed_pattern(source, state, pos, budget)?;
@@ -284,6 +295,7 @@ pub(super) fn parse_closed_pattern(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::ClosedPattern)
@@ -297,6 +309,7 @@ pub(super) fn closed_pattern_raw(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_literal_pattern(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -384,6 +397,7 @@ pub(super) fn parse_literal_pattern(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = signed_number_alone(source, state, pos, budget)?;
@@ -467,6 +481,7 @@ pub(super) fn parse_literal_expr(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = signed_number_alone(source, state, pos, budget)?;
@@ -495,6 +510,7 @@ pub(super) fn parse_literal_expr(
 fn literal_strings(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::String)
         && !at(state, pos, TokenKind::FstringStart)
@@ -799,6 +815,7 @@ pub(super) fn parse_value_pattern(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_attr(source, state, pos, budget)?;
@@ -820,6 +837,7 @@ pub(super) fn parse_attr(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     left_recursive(source, state, pos, budget, Memoized::Attr)
@@ -833,6 +851,7 @@ pub(super) fn attr_raw(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_name_or_attr(source, state, pos, budget)?;
     let Some(value) = found else {
@@ -858,6 +877,7 @@ pub(super) fn parse_name_or_attr(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_attr(source, state, pos, budget)?;
@@ -879,6 +899,7 @@ pub(super) fn parse_group_pattern(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lpar) {
@@ -902,6 +923,7 @@ pub(super) fn parse_sequence_pattern(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = bracket_sequence(source, state, pos, budget)?;
@@ -914,6 +936,7 @@ pub(super) fn parse_sequence_pattern(
 fn bracket_sequence(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Lsqb) {
         return no_match();
@@ -939,6 +962,7 @@ fn parenthesized_sequence(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -964,6 +988,7 @@ pub(super) fn parse_open_sequence_pattern(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_maybe_star_pattern(source, state, pos, budget)?;
@@ -988,6 +1013,7 @@ pub(super) fn parse_maybe_sequence_pattern(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_maybe_star_pattern(source, state, pos, budget)?;
@@ -1008,6 +1034,7 @@ fn repeat_maybe_star_pattern(
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let mut sequence = sequence;
     loop {
@@ -1033,6 +1060,7 @@ pub(super) fn parse_maybe_star_pattern(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_star_pattern(source, state, pos, budget)?;
@@ -1126,6 +1154,7 @@ pub(super) fn parse_mapping_pattern(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lbrace) {
@@ -1184,6 +1213,7 @@ fn mapping_items_rest(
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
     requires { pos < length state.old.tokens }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_items_pattern(source, state, pos + 1, budget)?;
     let Some(items) = found else {
@@ -1213,6 +1243,7 @@ fn mapping_items_only(
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
     requires { pos < length state.old.tokens }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_items_pattern(source, state, pos + 1, budget)?;
     let Some(items) = found else {
@@ -1275,6 +1306,7 @@ fn parse_pair_item(
 ) -> Step<(Option<NodeId>, NodeId)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     match which {
         PairItem::KeyValue => parse_key_value_pattern(source, state, pos, budget),
@@ -1291,6 +1323,7 @@ fn gather_pairs(
 ) -> Step<(Vec<Option<NodeId>>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_pair_item(source, state, pos, budget, which)?;
     let Some(first) = found else {
@@ -1314,6 +1347,7 @@ fn repeat_pair_item(
 ) -> Result<PairSequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let mut sequence = sequence;
     loop {
@@ -1340,6 +1374,7 @@ pub(super) fn parse_items_pattern(
 ) -> Step<(Vec<Option<NodeId>>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     gather_pairs(source, state, pos, budget, PairItem::KeyValue)
@@ -1353,6 +1388,7 @@ pub(super) fn parse_key_value_pattern(
 ) -> Step<(Option<NodeId>, NodeId)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = key_literal_or_attr(source, state, pos, budget)?;
@@ -1377,6 +1413,7 @@ fn key_literal_or_attr(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_literal_expr(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -1413,6 +1450,7 @@ pub(super) fn parse_class_pattern(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = class_without_arguments(source, state, pos, budget)?;
@@ -1433,6 +1471,7 @@ pub(super) fn parse_class_pattern(
 fn class_head(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_name_or_attr(source, state, pos, budget)?;
     let Some(cls) = found else {
@@ -1452,6 +1491,7 @@ fn class_without_arguments(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = class_head(source, state, pos, budget)?;
     let Some(cls) = found else {
@@ -1466,6 +1506,7 @@ fn class_without_arguments(
 fn class_positional(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = class_head(source, state, pos, budget)?;
     let Some(cls) = found else {
@@ -1489,6 +1530,7 @@ fn class_positional(source: &[u8], state: &mut Parser, pos: usize, budget: usize
 fn class_keywords(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = class_head(source, state, pos, budget)?;
     let Some(cls) = found else {
@@ -1517,6 +1559,7 @@ fn class_positional_keywords(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = class_head(source, state, pos, budget)?;
     let Some(cls) = found else {
@@ -1594,6 +1637,7 @@ pub(super) fn parse_positional_patterns(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_pattern(source, state, pos, budget)?;
@@ -1613,6 +1657,7 @@ fn repeat_positional_pattern(
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let mut sequence = sequence;
     loop {
@@ -1638,6 +1683,7 @@ pub(super) fn parse_keyword_patterns(
 ) -> Step<(Vec<Option<NodeId>>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     gather_pairs(source, state, pos, budget, PairItem::Keyword)
@@ -1651,6 +1697,7 @@ pub(super) fn parse_keyword_pattern(
 ) -> Step<(Option<NodeId>, NodeId)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Name) || !at(state, pos + 1, TokenKind::Equal) {

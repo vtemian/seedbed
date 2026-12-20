@@ -27,6 +27,7 @@ pub(super) fn parse_args(
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = positional_arguments(source, state, pos, budget)?;
@@ -44,6 +45,7 @@ fn positional_arguments(
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = argument_item(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -74,6 +76,7 @@ fn trailing_keywords(
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Comma) {
         return no_match();
@@ -89,6 +92,7 @@ pub(super) fn argument_item(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_starred_expression(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -112,6 +116,7 @@ fn named_or_plain_expression(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_assignment_expression(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -135,6 +140,7 @@ pub(super) fn parse_kwargs(
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     starred_then_double_starred(source, state, pos, budget)
@@ -149,6 +155,7 @@ fn keywords_only(
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = keyword_gather(source, state, pos, budget, which)?;
     match found {
@@ -165,6 +172,7 @@ fn starred_then_double_starred(
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = keyword_gather(source, state, pos, budget, KeywordItem::OrStarred)?;
     let Some(first) = found else {
@@ -181,6 +189,7 @@ fn double_starred_after(
 ) -> Step<(Vec<NodeId>, Vec<NodeId>)>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, first.end, TokenKind::Comma) {
         return matched((first.value.starred, first.value.keywords), first.end);
@@ -209,6 +218,7 @@ fn keyword_gather(
 ) -> Step<KeywordGather>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = keyword_item(source, state, pos, budget, which)?;
     let Some(first) = found else {
@@ -234,6 +244,7 @@ fn repeat_keywords(
 ) -> Result<KeywordGather, ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let mut sequence = sequence;
     loop {
@@ -257,6 +268,7 @@ fn comma_keyword_item(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Comma) {
         return no_match();
@@ -293,6 +305,7 @@ fn keyword_item(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     match which {
         KeywordItem::OrStarred => parse_kwarg_or_starred(source, state, pos, budget),
@@ -308,6 +321,7 @@ pub(super) fn parse_starred_expression(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Star) {
@@ -332,6 +346,7 @@ pub(super) fn parse_kwarg_or_starred(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = named_keyword(source, state, pos, budget)?;
@@ -349,6 +364,7 @@ pub(super) fn parse_kwarg_or_double_starred(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = named_keyword(source, state, pos, budget)?;
@@ -372,6 +388,7 @@ pub(super) fn parse_kwarg_or_double_starred(
 fn named_keyword(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Name) || !at(state, pos + 1, TokenKind::Equal) {
         return no_match();

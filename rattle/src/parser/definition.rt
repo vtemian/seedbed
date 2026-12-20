@@ -48,6 +48,7 @@ pub(super) fn parse_function_def(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_decorators(source, state, pos, budget)?;
@@ -66,6 +67,7 @@ pub(super) fn parse_function_def_raw(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     function_with_decorators(source, state, pos, budget, &Vec::new())
@@ -80,6 +82,7 @@ fn function_with_decorators(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let is_async = at(state, pos, TokenKind::KwAsync);
     let def = if is_async { pos + 1 } else { pos };
@@ -113,6 +116,7 @@ fn function_parameters(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let lpar = head.next;
     if !at(state, lpar, TokenKind::Lpar) {
@@ -147,6 +151,7 @@ fn function_tail(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let pos = head.next;
     let found = function_returns(source, state, pos, budget)?;
@@ -186,6 +191,7 @@ fn function_tail(
 fn function_returns(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Rarrow) {
         return no_match();
@@ -257,6 +263,7 @@ pub(super) fn parse_class_def(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_decorators(source, state, pos, budget)?;
@@ -275,6 +282,7 @@ pub(super) fn parse_class_def_raw(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     class_with_decorators(source, state, pos, budget, &Vec::new())
@@ -289,6 +297,7 @@ fn class_with_decorators(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwClass) || !at(state, pos + 1, TokenKind::Name) {
         return no_match();
@@ -335,6 +344,7 @@ fn class_arguments(
 ) -> Step<ClassArguments>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();

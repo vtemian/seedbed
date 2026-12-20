@@ -219,6 +219,7 @@ pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
 fn refusal(source: &[u8], state: &mut Parser) -> Result<ParseError, ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = statement::parse_statements(source, state, 0, MAX_DEPTH)?;
     let consumed = match found {
@@ -763,6 +764,7 @@ fn memoized(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     match memo_get(state, pos, rule) {
         Memo::Unknown => {
@@ -783,6 +785,7 @@ fn left_recursive(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     match memo_get(state, pos, rule) {
         Memo::Unknown => grow(source, state, pos, budget, rule),
@@ -799,6 +802,7 @@ fn grow(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let mut best = Memo::NoMatch;
     let mut best_end = pos;
@@ -834,6 +838,7 @@ fn first_round(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     match rule {
         Memoized::Primary => expression::parse_atom(source, state, pos, budget),
@@ -890,6 +895,7 @@ fn memo_dispatch(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     match rule {
         Memoized::SimpleStmt => statement::simple_stmt_raw(source, state, pos, budget),
@@ -937,6 +943,7 @@ fn separated_item(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, separator(which)) {
         return no_match();
@@ -979,6 +986,7 @@ fn repeat_separated(
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let mut sequence = sequence;
     loop {

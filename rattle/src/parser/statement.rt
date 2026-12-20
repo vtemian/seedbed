@@ -61,6 +61,7 @@ pub(super) fn parse_file(
     }
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_statements(source, state, pos, budget)?;
@@ -89,6 +90,7 @@ pub(super) fn parse_statements(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let empty = Sequence {
@@ -137,6 +139,7 @@ fn repeat_statement(
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let mut sequence = sequence;
     loop {
@@ -167,6 +170,7 @@ pub(super) fn parse_statement(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     statement_list(statement_batch(source, state, pos, budget))
 }
@@ -179,6 +183,7 @@ fn statement_batch(
 ) -> Step<Statements>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_compound_stmt(source, state, pos, budget)?;
@@ -196,6 +201,7 @@ pub(super) fn parse_simple_stmts(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     statement_list(simple_batch(source, state, pos, budget))
 }
@@ -203,6 +209,7 @@ pub(super) fn parse_simple_stmts(
 fn simple_batch(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Statements>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = simple_stmts_single(source, state, pos, budget)?;
@@ -224,6 +231,7 @@ fn simple_stmts_single(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_simple_stmt(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -243,6 +251,7 @@ fn simple_stmts_gathered(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_simple_stmt(source, state, pos, budget)?;
     let Some(first) = found else {
@@ -270,6 +279,7 @@ pub(super) fn parse_simple_stmt(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     memoized(source, state, pos, budget, Memoized::SimpleStmt)
@@ -283,6 +293,7 @@ pub(super) fn simple_stmt_raw(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if super::cannot_start_expression(state, pos, budget) {
         return keyword_statements(source, state, pos, budget);
@@ -310,6 +321,7 @@ fn keyword_statements(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = keyword_statement(source, state, pos, budget, KeywordStatement::Return)?;
     if let Some(hit) = found {
@@ -362,6 +374,7 @@ fn type_alias_statement(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at_soft_keyword(source, state, pos, b"type") {
         return no_match();
@@ -377,6 +390,7 @@ fn expression_statement(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_star_expressions(source, state, pos, budget)?;
     let Some(value) = found else {
@@ -418,6 +432,7 @@ fn keyword_statement(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !starts_keyword_statement(state, pos, which) {
         return no_match();
@@ -482,6 +497,7 @@ pub(super) fn parse_compound_stmt(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = compound_function_def(source, state, pos, budget)?;
@@ -523,6 +539,7 @@ fn compound_function_def(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwDef)
         && !at(state, pos, TokenKind::At)
@@ -536,6 +553,7 @@ fn compound_function_def(
 fn compound_if(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwIf) {
         return no_match();
@@ -551,6 +569,7 @@ fn compound_class_def(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwClass) && !at(state, pos, TokenKind::At) {
         return no_match();
@@ -561,6 +580,7 @@ fn compound_class_def(
 fn compound_with(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwWith) && !at(state, pos, TokenKind::KwAsync) {
         return no_match();
@@ -571,6 +591,7 @@ fn compound_with(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -
 fn compound_for(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwFor) && !at(state, pos, TokenKind::KwAsync) {
         return no_match();
@@ -581,6 +602,7 @@ fn compound_for(source: &[u8], state: &mut Parser, pos: usize, budget: usize) ->
 fn compound_try(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwTry) {
         return no_match();
@@ -591,6 +613,7 @@ fn compound_try(source: &[u8], state: &mut Parser, pos: usize, budget: usize) ->
 fn compound_while(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwWhile) {
         return no_match();
@@ -606,6 +629,7 @@ pub(super) fn parse_type_alias(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at_soft_keyword(source, state, pos, b"type") || !at(state, pos + 1, TokenKind::Name) {
@@ -641,6 +665,7 @@ pub(super) fn parse_import_stmt(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_import_name(source, state, pos, budget)?;
@@ -658,6 +683,7 @@ pub(super) fn parse_raise_stmt(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = raise_with_exception(source, state, pos, budget)?;
@@ -682,6 +708,7 @@ fn raise_with_exception(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwRaise) {
         return no_match();
@@ -705,6 +732,7 @@ fn raise_with_exception(
 fn raise_cause(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwFrom) {
         return no_match();
@@ -720,6 +748,7 @@ pub(super) fn parse_del_stmt(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwDel) {
@@ -747,6 +776,7 @@ pub(super) fn parse_yield_stmt(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_yield_expr(source, state, pos, budget)?;
@@ -769,6 +799,7 @@ pub(super) fn parse_assert_stmt(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwAssert) {
@@ -793,6 +824,7 @@ pub(super) fn parse_assert_stmt(
 fn assert_message(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Comma) {
         return no_match();
@@ -901,6 +933,7 @@ pub(super) fn parse_annotated_rhs(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_yield_expr(source, state, pos, budget)?;
@@ -1013,6 +1046,7 @@ pub(super) fn parse_assignment(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if no_assignment_marker(state, pos, budget) {
         return no_match();
@@ -1023,6 +1057,7 @@ pub(super) fn parse_assignment(
 fn assignment_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = annotated_name(source, state, pos, budget)?;
@@ -1043,6 +1078,7 @@ fn assignment_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize)
 fn annotated_name(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Name) || !at(state, pos + 1, TokenKind::Colon) {
         return no_match();
@@ -1065,6 +1101,7 @@ fn annotated_name(source: &[u8], state: &mut Parser, pos: usize, budget: usize) 
 fn annotated_target(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parenthesized_single_target(source, state, pos, budget)?;
     let found = match found {
@@ -1099,6 +1136,7 @@ fn parenthesized_single_target(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -1121,6 +1159,7 @@ fn annotation_value(
 ) -> Result<(Option<NodeId>, usize), ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Equal) {
         return Ok((None, pos));
@@ -1140,6 +1179,7 @@ fn chained_assignment(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let empty = Sequence {
         items: Vec::new(),
@@ -1173,6 +1213,7 @@ fn repeat_assigned_target(
 ) -> Result<Sequence, ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let mut sequence = sequence;
     loop {
@@ -1199,6 +1240,7 @@ fn augmented_assignment(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_single_target(source, state, pos, budget)?;
     let Some(target) = found else {
@@ -1228,6 +1270,7 @@ pub(super) fn parse_return_stmt(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwReturn) {

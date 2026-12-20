@@ -14,6 +14,7 @@ pub(super) fn parse_type_params(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Lsqb) {
@@ -37,6 +38,7 @@ pub(super) fn parse_type_param_seq(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_type_param(source, state, pos, budget)?;
@@ -57,6 +59,7 @@ pub(super) fn parse_type_param(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = type_var(source, state, pos, budget)?;
@@ -73,6 +76,7 @@ pub(super) fn parse_type_param(
 fn type_var(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Name) {
         return no_match();
@@ -98,6 +102,7 @@ fn type_var(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Ste
 fn type_var_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Star) || !at(state, pos + 1, TokenKind::Name) {
         return no_match();
@@ -117,6 +122,7 @@ fn type_var_tuple(source: &[u8], state: &mut Parser, pos: usize, budget: usize) 
 fn param_spec(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::DoubleStar) || !at(state, pos + 1, TokenKind::Name) {
         return no_match();
@@ -141,6 +147,7 @@ pub(super) fn parse_type_param_bound(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Colon) {
@@ -157,6 +164,7 @@ pub(super) fn parse_type_param_default(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Equal) {
@@ -173,6 +181,7 @@ pub(super) fn parse_type_param_starred_default(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::Equal) {

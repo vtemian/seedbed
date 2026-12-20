@@ -64,7 +64,8 @@ def outputs() -> dict[Path, str]:
         ROOT / "src/tree.rt": tree_contracts(gen_tree.format_rust(tree)),
         ROOT / "examples/tree/fields.rt": gen_tree.format_rust(fields),
         dispatch: dispatch_text.replace(
-            gen_parser_frames.CLAUSE, gen_parser_frames.CLAUSE + "\n        total_if { ⊤ }"
+            gen_parser_frames.CLAUSE,
+            gen_parser_frames.CLAUSE + "\n        total_if { ⊤ }\n        " + gen_parser_frames.GUARD,
         ),
     }
 

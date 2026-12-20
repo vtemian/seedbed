@@ -6,6 +6,7 @@ import port_runtime as runtime
 
 ROOT = runtime.SOURCE.parent
 CLAUSE = "ensures frame { specs.Preserves state.old state.new }"
+GUARD = "panics_only_if { ¬ (specs.ValidMemo state.old) }"
 GIVEN = "use Rattle.seedbed_python.crate.given as parser_frames"
 CLAUSES = {"total_if", "panics_only_if", "ensures", "requires"}
 
@@ -61,12 +62,18 @@ def annotate(module, text):
         contract = source[pos:brace]
         if contract.count(CLAUSE) > 1:
             raise ValueError(f"duplicate token contract in {module}.{words[i + 1]}")
+        missing = []
         if CLAUSE not in contract:
+            missing.append(CLAUSE)
+        if "total_if" in words[i:j] and "panics_only_if" not in words[i:j]:
+            missing.append(GUARD)
+        if missing:
             line = source.rfind("\n", 0, pos) + 1
             indent = source[line:pos].split("pub", 1)[0]
             if indent.strip():
                 raise ValueError(f"unexpected function prefix in {module}.{words[i + 1]}")
-            parts.append(source[cursor:brace].rstrip() + f"\n{indent}    {CLAUSE}\n{indent}")
+            clauses = "".join(f"\n{indent}    {clause}" for clause in missing)
+            parts.append(source[cursor:brace].rstrip() + clauses + "\n" + indent)
             cursor = brace
         end = runtime.after_brace(islice(stream, j + 1, None))
         loop = loop_name([w for w, _, _ in runtime.tokens(source[brace:end])])
@@ -112,7 +119,7 @@ def generate(root):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="State token and tree preservation on mutable parser functions.")
+    parser = argparse.ArgumentParser(description="Generate parser preservation and memo safety contracts.")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     outputs, count, loops = generate(ROOT)

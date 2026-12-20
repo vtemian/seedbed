@@ -427,6 +427,13 @@ counterpart of Lean's `Grow`. The row count stays fixed and the five old
 arrays are prefixes of the new ones. `memo_after_start` gives one row
 per retained token after successful setup and any such call. It rules
 out both panic conditions for a subsequent `memo_put` at any position.
+For each of the 434 functions that can reach a memo write through a
+grammar rule, `tools/gen_parser_frames.py` adds a panic condition.
+Given the function's preconditions and a valid initial memo table,
+the function cannot panic. Rattle checks every call, including calls
+inside loops and mutually recursive rules. The generator leaves
+functions with stronger explicit contracts alone.
+
 Successful calls to `add_node` and `finish` add exactly one node.
 The preservation proof uses 37 loop invariants in
 `proofs/Invariants.antt`. After adding a parser

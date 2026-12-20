@@ -23,8 +23,22 @@ mod tests { fn fake(state: &mut Parser) {} }
         self.assertEqual(count, 1)
         self.assertEqual(loops, {"parser-file-grow": "found"})
         self.assertEqual(output.count(frames.CLAUSE), 1)
-        self.assertEqual(output.replace("    " + frames.CLAUSE + "\n", ""), body)
+        self.assertEqual(output.count(frames.GUARD), 1)
+        self.assertEqual(output.replace(f"    {frames.CLAUSE}\n    {frames.GUARD}\n", ""), body)
         self.assertEqual(frames.annotate("parser/file", output), (output, count, loops))
+
+    def test_preserve_manual_panic_conditions_and_total_functions(self):
+        body = f"""fn remember(state: &mut Parser)
+    {frames.CLAUSE}
+    total_if {{ ⊤ }}
+    panics_only_if {{ ¬ (specs.ValidMemo state.old) × (state.old.tokens ≡ []) }}
+{{}}
+#[total]
+fn finish_total_if_ready(state: &mut Parser)
+    {frames.CLAUSE}
+{{}}
+"""
+        self.assertEqual(frames.annotate("parser/file", body), (body, 2, {}))
 
     def test_only_mutable_parser_arguments_receive_clauses(self):
         body = """fn at(state: &Parser) -> bool { true }
@@ -60,6 +74,8 @@ impl Rule {
             source = body.partition(frames.runtime.TESTS)[0]
             expected = len(re.findall(r"&\s*mut\s+Parser\b", source))
             self.assertEqual(source.count(frames.CLAUSE), expected, module)
+            tokens = [word for word, _, _ in frames.runtime.tokens(source)]
+            self.assertEqual(tokens.count("panics_only_if"), tokens.count("total_if"), module)
             self.assertEqual(frames.annotate(module, body)[0], body)
             seen += expected
         self.assertEqual(count, seen)

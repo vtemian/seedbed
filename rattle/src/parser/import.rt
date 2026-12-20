@@ -16,6 +16,7 @@ pub(super) fn parse_import_name(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     if !at(state, pos, TokenKind::KwImport) {
@@ -42,6 +43,7 @@ pub(super) fn parse_import_from(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = import_from_module(source, state, pos, budget)?;
@@ -87,6 +89,7 @@ fn import_from_module(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwFrom) {
         return no_match();
@@ -115,6 +118,7 @@ fn import_from_module(
 fn import_from_dots(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::KwFrom) {
         return no_match();
@@ -144,6 +148,7 @@ pub(super) fn parse_import_from_targets(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = targets_parenthesised(source, state, pos, budget)?;
@@ -165,6 +170,7 @@ fn targets_parenthesised(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     if !at(state, pos, TokenKind::Lpar) {
         return no_match();
@@ -188,6 +194,7 @@ fn targets_plain(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_import_from_as_names(source, state, pos, budget)?;
     let Some(names) = found else {
@@ -222,6 +229,7 @@ pub(super) fn parse_import_from_as_names(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_import_from_as_name(source, state, pos, budget)?;
@@ -293,6 +301,7 @@ pub(super) fn parse_dotted_as_names(
 ) -> Step<Vec<NodeId>>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_dotted_as_name(source, state, pos, budget)?;
@@ -312,6 +321,7 @@ pub(super) fn parse_dotted_as_name(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     let found = parse_dotted_name(source, state, pos, budget)?;
@@ -330,6 +340,7 @@ pub(super) fn parse_dotted_name(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let budget = descend(state, pos, budget)?;
     left_recursive(source, state, pos, budget, Memoized::DottedName)
@@ -343,6 +354,7 @@ pub(super) fn dotted_name_raw(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = dotted_name_extend(source, state, pos, budget)?;
     if let Some(hit) = found {
@@ -359,6 +371,7 @@ fn dotted_name_extend(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { ¬ (specs.ValidMemo state.old) }
 {
     let found = parse_dotted_name(source, state, pos, budget)?;
     let Some(left) = found else {
