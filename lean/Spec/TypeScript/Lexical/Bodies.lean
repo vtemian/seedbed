@@ -1,6 +1,5 @@
 import Spec.TypeScript.Inventory
-import Spec.TypeScript.Lexical.Conflict
-import Spec.TypeScript.Lexical.Start
+import Spec.TypeScript.Lexical.Trivia
 
 namespace Spec.TypeScript
 
@@ -83,6 +82,23 @@ private def multiLineCase (src : Source) (pos : Nat) :
   let .ok (some ⟨.blockComment _, span⟩) := multiLineComment src pos | none
   return (⟨"block", by decide⟩, span.stop)
 
+private def triviaCase (src : Source) (pos : Nat) : Option (Alternative .trivia × Nat) := do
+  let .ok (some t) := Initial.triviaStep src pos | none
+  let label : Alternative .trivia := match t.kind with
+    | .space => ⟨"white_space", by decide⟩
+    | .lineTerminator => ⟨"line_terminator", by decide⟩
+    | .lineComment => ⟨"single_line_comment", by decide⟩
+    | .blockComment _ => ⟨"multi_line_comment", by decide⟩
+    | .hashbang => ⟨"hashbang", by decide⟩
+  return (label, t.span.stop)
+
+private def triviaSamples : List (Alternative .trivia × Source) :=
+  [(⟨"white_space", by decide⟩, [9, 0xC2, 0x85, 32]),
+   (⟨"line_terminator", by decide⟩, [13, 10]),
+   (⟨"single_line_comment", by decide⟩, [47, 47, 120]),
+   (⟨"multi_line_comment", by decide⟩, [47, 42, 10, 42, 47]),
+   (⟨"hashbang", by decide⟩, [35, 33, 120])]
+
 def lexicalBodies : List LexicalBody :=
   [⟨.source_character, characterCase, [(⟨"scalar", by decide⟩, [0xEF, 0xBB, 0xBF])],
       by decide +kernel⟩,
@@ -98,7 +114,8 @@ def lexicalBodies : List LexicalBody :=
    ⟨.single_line_comment, singleLineCase,
      [(⟨"slashes", by decide⟩, [47, 47, 0, 0xC2, 0x85, 120])], by decide +kernel⟩,
    ⟨.multi_line_comment, multiLineCase,
-     [(⟨"block", by decide⟩, [47, 42, 13, 10, 42, 47])], by decide +kernel⟩]
+     [(⟨"block", by decide⟩, [47, 42, 13, 10, 42, 47])], by decide +kernel⟩,
+   ⟨.trivia, triviaCase, triviaSamples, by decide +kernel⟩]
 
 def lexicalAlternatives : List (Rule × String) :=
   lexicalBodies.flatMap fun b => b.samples.map fun p => (b.rule, p.1.val)
@@ -113,7 +130,7 @@ example : (patternCase sequences lineTerminatorSequence [0, 13, 10] 1).map (fun 
 example : lexicalBodies.all (fun b => b.samples.all (fun (label, src) =>
     let bytes := src ++ sampleLookahead b.rule ++ Lexical.utf8 0x2028
     let hit := b.run (0xFF :: bytes) 1
-    if b.rule = .source_start then hit.isNone
+    if b.rule = .source_start ∨ (b.rule = .trivia ∧ label.val = "hashbang") then hit.isNone
     else if b.rule = .conflict_marker then hit.isNone && b.run (10 :: bytes) 1 == some (label, 8)
     else hit == some (label, 1 + src.length))) = true :=
   by decide +kernel
@@ -125,5 +142,8 @@ example : sequenceCase [0, 0xC2] 1 = none ∧ characterCase [0] 1 = none := by d
 
 example : singleLineCase [47, 42, 42, 47] 0 = none ∧ multiLineCase [47, 47] 0 = none ∧
     multiLineCase [47, 42, 47] 0 = none := by decide +kernel
+
+example : triviaCase (List.replicate 7 60 ++ [32]) 0 = none ∧
+    triviaCase [10, 35, 33] 1 = none ∧ triviaCase [47, 42, 47] 0 = none := by decide +kernel
 
 end Spec.TypeScript

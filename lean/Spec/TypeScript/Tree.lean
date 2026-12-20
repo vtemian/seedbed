@@ -58,7 +58,7 @@ abbrev Value : Rule → Type
   | .white_space | .line_terminator | .line_terminator_sequence => Nat
   | .conflict_marker => Nat
   | .source_character | .utf8_sequence | .duplicate_jsx_attribute => Empty
-  | .source_start | .single_line_comment | .multi_line_comment => Empty
+  | .source_start | .single_line_comment | .multi_line_comment | .trivia => Empty
   | .type | .annotation | .type_parameter | .type_assertion
   | .statement | .variable_statement | .expression | .assignment_expression
   | .arrow_function | .conditional_expression | .shift | .multiplicative

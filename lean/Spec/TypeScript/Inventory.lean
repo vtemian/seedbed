@@ -5,7 +5,7 @@ namespace Spec.TypeScript
 
 inductive Rule where
   | source_character | utf8_sequence | source_start | white_space | line_terminator | line_terminator_sequence
-  | single_line_comment | multi_line_comment | conflict_marker
+  | single_line_comment | multi_line_comment | conflict_marker | trivia
   | file | statement | variable_statement | annotation | type | type_arguments
   | expression | assignment_expression | arrow_function | conditional_expression
   | shift | multiplicative | left_hand_side | primary_expression
@@ -36,6 +36,8 @@ def Rule.alts : Rule → List Entry
   | .single_line_comment => group 7 .both ["slashes"]
   | .multi_line_comment => group 7 .both ["block"]
   | .conflict_marker => group 7 .both ["start", "base", "separator", "end"]
+  | .trivia => group 7 .both
+      ["white_space", "line_terminator", "single_line_comment", "multi_line_comment", "hashbang"]
   | .file => group 18 .both ["elements"]
   | .statement =>
       group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]

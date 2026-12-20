@@ -45,6 +45,11 @@ source_start.hashbang	ts,tsx	7	lexical	-
 statement.expression	ts,tsx	34	initial	expression,cut:normal.semicolon
 statement.if	ts,tsx	36	initial	normal.kwIf,cut:normal.leftParen,cut:expression,cut:normal.rightParen,cut:statement
 statement.variable	ts,tsx	34	initial	variable_statement
+trivia.hashbang	ts,tsx	7	lexical	-
+trivia.line_terminator	ts,tsx	7	lexical	-
+trivia.multi_line_comment	ts,tsx	7	lexical	-
+trivia.single_line_comment	ts,tsx	7	lexical	-
+trivia.white_space	ts,tsx	7	lexical	-
 type.number	ts,tsx	43	initial	normal.kwNumber
 type.reference	ts,tsx	43	initial	normal.identifier,normal.kwNumber,look:guard:typeDelimiter.less,type_arguments
 type_arguments.list	ts,tsx	44	initial	typeDelimiter.less,type,many:normal.comma,many:type,typeDelimiter.greater

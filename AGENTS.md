@@ -135,7 +135,7 @@ The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 32.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 60 alternatives across 31 rules, including the lexical rules and the duplicate
+tracks 65 alternatives across 32 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -183,7 +183,14 @@ when the input text preserves the BOM.
 Lean's `conflictMarker` recognizes seven identical `<`, `|`, `=` or `>` bytes at the
 start of a line. A following byte is required and must be an ASCII space except
 after `=`. The diagnostic spans the seven marker bytes. Indentation, a BOM or U+0085
-immediately before a marker prevents a match. JSX text has its own scanning rules.
+immediately before a marker prevents a match. `make ts-ast ONLY=conflict` checks the
+first TS1185 diagnostic's exact byte range and markers inside comments or hashbangs.
+JSX text has its own scanning rules.
+
+`Initial.triviaStep` and the translated `scan_trivia` return one whitespace run, line
+terminator sequence, single-line comment, multi-line comment or initial hashbang.
+An initial BOM belongs to the whitespace run. A conflict marker, misplaced hashbang or
+unterminated block comment reports an error. A miss leaves the next token untouched.
 
 `singleLineComment` stops before a line terminator or at EOF. `multiLineComment`
 includes the first closing pair and reports an unterminated comment at EOF.
@@ -220,7 +227,8 @@ to these IDs. Register explicit alternative names and the translated function in
 `implementations.tsv` and `theorems.txt`. The grammar check inspects tracked Rust sources
 and Lean checks that the function is defined in `SeedbedTypeScript.Funs`. Only register
 a whole rule in `Proofs.TypeScript.Obligations` once the proof covers all its alternatives.
-Use a helper entry for a theorem outside the grammar. Keep each alternative in
+Use a helper entry for a theorem outside the grammar. When registering that theorem
+for a rule, keep its fully qualified name, defining module and witness. Keep each alternative in
 `pending_spec.txt`, `pending_functions.txt` and `pending_proofs.txt` until the corresponding
 body, implementation and typed proof are present. The comparison with HEAD detects dropped
 alternatives, removed modes, lost source mappings and previously completed work reopened as pending.

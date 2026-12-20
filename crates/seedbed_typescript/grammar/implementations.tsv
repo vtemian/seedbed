@@ -44,6 +44,11 @@ source_start.hashbang	seedbed_typescript.scanner.trivia.scan_source_start
 statement.expression	seedbed_typescript.parser.statement.parse_statement
 statement.if	seedbed_typescript.parser.statement.parse_statement
 statement.variable	seedbed_typescript.parser.statement.parse_statement
+trivia.hashbang	seedbed_typescript.scanner.trivia.scan_trivia
+trivia.line_terminator	seedbed_typescript.scanner.trivia.scan_trivia
+trivia.multi_line_comment	seedbed_typescript.scanner.trivia.scan_trivia
+trivia.single_line_comment	seedbed_typescript.scanner.trivia.scan_trivia
+trivia.white_space	seedbed_typescript.scanner.trivia.scan_trivia
 type.number	seedbed_typescript.parser.types.parse_type
 type.reference	seedbed_typescript.parser.types.parse_type
 type_arguments.list	seedbed_typescript.parser.types.parse_type_arguments

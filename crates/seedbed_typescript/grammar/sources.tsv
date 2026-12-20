@@ -23,6 +23,11 @@ ts_conflict_start	scanner.ts#isConflictMarkerTrivia	ts,tsx	7	conflict_marker.sta
 ts_conflict_base	scanner.ts#isConflictMarkerTrivia	ts,tsx	7	conflict_marker.base
 ts_conflict_separator	scanner.ts#isConflictMarkerTrivia	ts,tsx	7	conflict_marker.separator
 ts_conflict_end	scanner.ts#isConflictMarkerTrivia	ts,tsx	7	conflict_marker.end
+ts_trivia_white_space	scanner.ts#scan	ts,tsx	7	trivia.white_space
+ts_trivia_line_terminator	scanner.ts#scan	ts,tsx	7	trivia.line_terminator
+ts_trivia_single_line_comment	scanner.ts#scan	ts,tsx	7	trivia.single_line_comment
+ts_trivia_multi_line_comment	scanner.ts#scan	ts,tsx	7	trivia.multi_line_comment
+ts_trivia_hashbang	scanner.ts#scanShebangTrivia	ts,tsx	7	trivia.hashbang
 ts_source_file	parser.ts#parseSourceFileWorker	ts,tsx	18	file.elements
 ts_variable_declaration_statement	parser.ts#parseDeclarationWorker	ts,tsx	34	statement.variable
 ts_expression_statement	parser.ts#parseExpressionOrLabeledStatement	ts,tsx	34	statement.expression
