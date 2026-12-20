@@ -8,9 +8,21 @@ ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 
 #[total]
-pub(super) fn parse_statement(p: &mut Parser) -> Step
+fn misplaced(kind: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ forms.Invalid kind }
+{
+    matches!(
+        kind,
+        CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET | DOT | DOT_DOT_DOT | COMMA | QUESTION_DOT
+            | EQUALS_GREATER_THAN | QUESTION | COLON | CASE_KW | CATCH_KW | DEFAULT_KW | ELSE_KW
+            | EXTENDS_KW | FINALLY_KW | EQUALS..=ASTERISK_ASTERISK_EQUALS | PERCENT_EQUALS..=CARET_EQUALS
+    )
+}
+
+#[total]
+pub(super) fn parse_statement(p: &mut Parser, file: bool) -> Step
     ensures frame { grammar.Frame p.old p.new }
-    ensures start { forms.Start p.old p.new result }
+    ensures start { forms.Start file p.old p.new result }
     ensures nested { forms.Nested p.old p.new result }
     ensures jumps { forms.Jumps p.old p.new result }
     ensures grammar { forms.Variables p.old p.new result }
@@ -18,6 +30,10 @@ pub(super) fn parse_statement(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.enter()?;
+    if misplaced(p.kind()) {
+        let missing = matches!(p.kind(), CATCH_KW | FINALLY_KW) || file && p.at(DEFAULT_KW);
+        return Err(p.fail(if missing { 1005 } else { 1128 }));
+    }
     let mark = p.mark();
     match p.kind() {
         OPEN_BRACE => parse_block(p)?,
@@ -45,8 +61,6 @@ pub(super) fn parse_statement(p: &mut Parser) -> Step
         {
             parse_declaration(p)?
         }
-        DOT | QUESTION_DOT | DOT_DOT_DOT | CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET | ELSE_KW | FINALLY_KW
-        | CATCH_KW | CASE_KW | DEFAULT_KW => return Err(p.fail(1128)),
         k if is_name(k) && p.nth(1) == COLON => {
             p.ident()?;
             p.bump();
@@ -109,7 +123,7 @@ pub(super) fn parse_block(p: &mut Parser) -> Step
     p.expect(OPEN_BRACE)?;
     while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
         let before = p.token.start;
-        parse_statement(p)?;
+        parse_statement(p, false)?;
         p.progress(before)?;
     }
     p.expect(CLOSE_BRACE)?;
@@ -280,11 +294,13 @@ fn required_body_error(kind: usize) -> usize
         (result ≡ 0 → ¬ (forms.Invalid kind))
     }
 {
-    match kind {
-        CATCH_KW | FINALLY_KW => 1005,
-        DOT | QUESTION_DOT | DOT_DOT_DOT | CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET
-        | ELSE_KW | CASE_KW | DEFAULT_KW => 1109,
-        _ => 0,
+    if !misplaced(kind) {
+        return 0;
+    }
+    if matches!(kind, CATCH_KW | FINALLY_KW | EQUALS_GREATER_THAN) {
+        1005
+    } else {
+        1109
     }
 }
 
@@ -298,7 +314,7 @@ fn required_statement(p: &mut Parser) -> Step
     if error != 0 {
         return Err(p.fail(error));
     }
-    parse_statement(p)
+    parse_statement(p, false)
 }
 
 #[total]
@@ -353,15 +369,17 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn clause_error(kind: usize) -> usize
     ensures prediction {
-        (¬ (result ≡ 0) → forms.InvalidCase kind × result ≡ forms.CaseError kind) ×
-        (result ≡ 0 → ¬ (forms.InvalidCase kind))
+        (¬ (result ≡ 0) → forms.Invalid kind × result ≡ forms.CaseError kind) ×
+        (result ≡ 0 → ¬ (forms.Invalid kind))
     }
 {
-    match kind {
-        CATCH_KW | FINALLY_KW => 1005,
-        CLOSE_PAREN | CLOSE_BRACKET | DOT | DOT_DOT_DOT | COMMA | QUESTION_DOT | EQUALS_GREATER_THAN
-        | QUESTION | COLON | ELSE_KW | EQUALS..=ASTERISK_ASTERISK_EQUALS | PERCENT_EQUALS..=CARET_EQUALS => 1129,
-        _ => 0,
+    if !misplaced(kind) {
+        return 0;
+    }
+    if matches!(kind, CATCH_KW | FINALLY_KW) {
+        1005
+    } else {
+        1129
     }
 }
 
@@ -395,7 +413,7 @@ fn parse_switch(p: &mut Parser, mark: Mark) -> Step
             if code != 0 {
                 return Err(p.fail(code));
             }
-            parse_statement(p)?;
+            parse_statement(p, false)?;
             p.progress(before)?;
         }
         p.finish(clause, kind);

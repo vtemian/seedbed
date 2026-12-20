@@ -522,7 +522,7 @@ fn file(p: &mut Parser) -> Step
     let root = p.mark();
     while !p.at(END_OF_FILE) {
         let start = p.token.start;
-        parse_statement(p)?;
+        parse_statement(p, true)?;
         p.progress(start)?;
     }
     p.leaf();

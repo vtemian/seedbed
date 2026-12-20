@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 1,516 | 1,168 | 2,684/2,684 | 2,684/2,684 |
+| Fixtures and generated cases | 1,516 | 1,309 | 2,825/2,825 | 2,825/2,825 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 1,943 | 1,777 | 3,720/3,720 | 3,720/3,720 |
+| Total | 1,943 | 1,918 | 3,861/3,861 | 3,861/3,861 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -170,6 +170,9 @@ on 51 of them.
 The 90 required-body cases test eleven invalid starts and four valid bodies
 after each of six statement prefixes, including a label and an `else`.
 The binary at `ac90067d` disagreed on 66 of them.
+The 141 additional invalid starts distinguish files, blocks, namespaces,
+switch clauses and required bodies. The binary at `ab4d221a` disagreed with
+the compiler on 64 of them.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -247,9 +250,9 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Modifier lists](proofs/Signatures.antt) | Each parameter requires a modifier derivation. The loop admits leading decorators, modifiers, trailing decorators and a final modifier group. It stops before a second static or another decorator after the final group. Each modifier emits its token and each decorator requires a depth check, an at sign and a left-hand-side operand. A failed decorator or stalled step aborts the list. The operand contract still permits some invalid expressions |
 | [Index prediction](specs/Prediction.antt) | Up to three significant tokens after an opening bracket distinguish an index signature from a computed property. The rule covers empty lists, rest parameters, modifier and name pairs, colons, commas and optional parameters, including context restrictions on `await` and `yield` |
 | [Grammar](specs/Grammar.antt) | Whole-state transitions for skipping, emitting, finishing, expectations, semicolon insertion, identifiers, literal property and module names, and type member separators. The initial token and each ordinary advance have a Lexeme.Look derivation for the next token and newline flag |
-| [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and eleven invalid starts have full transitions given lookahead. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
+| [Statements](specs/Statements.antt) | Root forms, first subtree index and first and last byte boundaries for successful statements and declarations. Unambiguous control and jump keywords constrain the root kind. Depth exhaustion, empty statements and 31 invalid starts have full transitions given lookahead. The file proof selects the file context, which requires a different diagnostic for a misplaced `default` than a block does. The label rule for break and continue specifies identifier emission and diagnostic priority for reserved words, private names, contextual await and yield, and other invalid starts. Declaration and variable lookahead restore the complete input state |
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
-| [Required statement bodies](specs/Statements.antt) | When a control or loop body is required, eleven invalid starts give 1005 for `catch` and `finally` or 1109 for the other nine, subject to lexical error priority. Other starts require the recursive statement relation. A label uses the same helper. Its dispatch still needs a proof |
+| [Required statement bodies](specs/Statements.antt) | When a control or loop body is required, 31 invalid starts give 1005 for `catch`, `finally` or an arrow and 1109 for the other 28, subject to lexical error priority. Other starts require the recursive statement relation. A label uses the same helper. Its dispatch still needs a proof |
 | [For statements](specs/Loops.antt) | Initializers disallow `in` and require the declaration prediction followed by a variable list, expression sequence or empty clause. After the initializer, `in` is enabled. Classic loops need two semicolons. The `in` form requires a sequence and the `of` form requires an assignment operand. An await token forces `of`. Before the closing parenthesis the parser restores the outer flag. Invalid body starts have their own diagnostics. Other bodies require a recursive statement derivation. Expression operands still have partial contracts |
 | [Switch statements](proofs/Switch.antt) | After the discriminant and opening brace, two loop invariants require an advancing prefix of clauses and an advancing prefix of recursive statements in each clause. A case expression allows `in` and ends at a colon. A default header requires the colon immediately. Both loops can fail on a rejected child or stalled iteration. The clause grammar distinguishes selected invalid statement starts from a missing clause header. Other clause starts still depend on the partial statement grammar |
 | [Try statements](proofs/Control.antt) | Every try consumes a block and requires catch or finally. An optional parenthesized catch binding must derive a variable with definite assignment disabled. A catch clause appends its own node after its block. An optional final block follows. Failure includes a missing handler, a binding or delimiter error or a failed nested block. All three blocks require the recursive statement relation |
@@ -358,8 +361,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.811 | 16.182 | 0.597 | 16.462 | 38.656 | 290.526 |
-| 2 | 8.805 | 16.190 | 0.606 | 16.524 | 38.785 | 286.608 |
+| 1 | 8.811 | 16.088 | 0.607 | 16.360 | 38.780 | 277.614 |
+| 2 | 8.814 | 16.062 | 0.594 | 16.388 | 39.007 | 297.276 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

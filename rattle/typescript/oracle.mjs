@@ -316,6 +316,12 @@ function generatedFixtures(test) {
       clauseTokens.forEach((token, i) =>
         example('clause-invalid-' + mode + '-' + i, 'switch(a) { ' + prefix + token + ' }', 1))
     }
+    const outsideClause = [...clauseTokens, 'case', 'default', 'extends']
+    for (const [mode, prefix] of ['', '{ ', 'namespace N { ', 'if (x) ', 'label: '].entries()) {
+      outsideClause.forEach((token, i) =>
+        example('statement-start-' + mode + '-' + i, prefix + token + ' ;', 1))
+    }
+    example('extends-in-clause', 'switch (s) {case x: extends;}', 1)
     const switches = [
       'switch (x) {}', 'switch (x,y) {case a,b: case c: f(); break; default: default:}',
       'switch (x) {case 1: try {} catch {} case 2: for (;;) break; default: { let x = 1; }}',

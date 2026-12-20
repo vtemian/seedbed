@@ -155,7 +155,7 @@ fn module(p: &mut Parser, mark: Mark) -> Step
     } else if p.eat(OPEN_BRACE) {
         while !p.at(CLOSE_BRACE) && !p.at(END_OF_FILE) {
             let before = p.token.start;
-            parse_statement(p)?;
+            parse_statement(p, false)?;
             p.progress(before)?;
         }
         p.expect(CLOSE_BRACE)?;
