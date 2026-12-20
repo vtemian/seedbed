@@ -81,7 +81,7 @@ parse_type_arguments	composition	derivation=Types.Arguments	Child type parses, i
 function_type	composition	derivation=Prediction.Function	Binding pattern internals and reasons for rejection
 alias_type	composition	derivation=Types.AliasType	Ordinary type body and enclosing declaration
 parse_type	composition	derivation=Types.EntryMode	Type expression body beyond dispatch
-type_expression	dispatch	start=Types.Dispatch	Signature, union, intersection and conditional bodies
+type_expression	dispatch	start=Types.Dispatch,nested=Signatures.TypeChoice	Union, intersection and conditional bodies and nested signature types
 parse_index_type	composition	derivation=Types.TypeIndex	Child type semantics beyond entry and dispatch
 infer_bound	composition	derivation=Modules.InferBound	Nonconditional constraint body beyond dispatch
 parse_infer	composition	derivation=Modules.Infer	Nonconditional constraint body beyond dispatch

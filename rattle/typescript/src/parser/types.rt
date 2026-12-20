@@ -362,6 +362,7 @@ pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
 #[total]
 fn type_expression(p: &mut Parser, conditional: bool) -> Step
     ensures start { ty.Dispatch p.old p.new result }
+    ensures nested { sigs.TypeChoice conditional p.old p.new result }
     ensures form {
         result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new ×
           (conditional ≡ false → ¬ ((forms.last p.new).kind ≡ 195))
@@ -375,10 +376,13 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
     if constructor || function_type(p) {
         if constructor {
             p.take(ABSTRACT_KW);
-            p.bump();
+            p.expect(NEW_KW)?;
         }
+        prove! { sigs.CallableHead constructor (grammar.enter args.p.old) p.old };
         parse_type_parameters(p, conditional)?;
+        prove! { sigs.CallableGenerics conditional constructor (grammar.enter args.p.old) p.old };
         parse_parameters(p, false, conditional)?;
+        prove! { sigs.CallableParameters conditional constructor (grammar.enter args.p.old) p.old };
         p.expect(EQUALS_GREATER_THAN)?;
         parse_return_type(p)?;
         p.finish(
@@ -389,6 +393,8 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
                 FUNCTION_TYPE
             },
         );
+        p.leave();
+        return Ok(());
     } else {
         let mut union = p.eat(BAR);
         loop {

@@ -771,6 +771,14 @@ function generatedFixtures(test) {
         example('generic-mode-' + i + '-' + j, 'type T = ' + expression + ';', Number(i < 7 && (j === 1 || j === 3)))
       }
     }
+    const callableTails = ['() => A', '<T>(x: T) => x is T', '(this: T) => asserts this is T',
+      '<T = X>(x?: T) => A extends B ? T : U', '<T,>(...xs: T[]) => T', '(x:T)',
+      '(', '() =>', '() : T', '<T,', '<,>() => U', '<T>(a: ) => U', '(#x: T) => U']
+    for (const [i, lead] of ['', 'new ', 'abstract new ', 'abstract\nnew '].entries()) {
+      for (const [j, tail] of callableTails.entries()) {
+        example('callable-' + i + '-' + j, 'type T = ' + lead + tail + ';', Number(j >= 5))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

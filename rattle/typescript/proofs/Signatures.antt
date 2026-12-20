@@ -790,3 +790,36 @@ parser-declaration-type_declaration-returns-clause-derivation known =
     let bases = links.heritage-result known.heritage.ensures.derivation known.in_ok-heritage.is in
     let body = links.type-body-result known.parse_type_body.ensures.derivation known.in_ok-parse_type_body.is in
     (method.interface-declaration (grind) known.prove-2 bases.0 body.0 (grind), (bases.1, body.1))
+
+pub parser-types-type_expression-returns-in_err-expect-clause-nested :
+    needs.parser-types-type_expression-returns-in_err-expect-clause-nested-goal
+parser-types-type_expression-returns-in_err-expect-clause-nested known =
+    λ _. inl (rule.missing-new {z = known.borrow-take.new} (grind) (grind) (grind))
+
+pub parser-types-type_expression-returns-in_err-parse_type_parameters-clause-nested :
+    needs.parser-types-type_expression-returns-in_err-parse_type_parameters-clause-nested-goal
+parser-types-type_expression-returns-in_err-parse_type_parameters-clause-nested known =
+    λ _. inl (rule.callable-generics known.prove (grind))
+
+pub parser-types-type_expression-returns-in_err-parse_parameters-clause-nested :
+    needs.parser-types-type_expression-returns-in_err-parse_parameters-clause-nested-goal
+parser-types-type_expression-returns-in_err-parse_parameters-clause-nested known =
+    λ _. inl (rule.callable-parameters known.prove-then-function_type (grind))
+
+pub parser-types-type_expression-returns-in_err-expect-2-clause-nested :
+    needs.parser-types-type_expression-returns-in_err-expect-2-clause-nested-goal
+parser-types-type_expression-returns-in_err-expect-2-clause-nested known =
+    λ _. inl (rule.missing-arrow known.prove-then-function_type-2 (grind))
+
+pub parser-types-type_expression-returns-in_err-parse_return_type-clause-nested :
+    needs.parser-types-type_expression-returns-in_err-parse_return_type-clause-nested-goal
+parser-types-type_expression-returns-in_err-parse_return_type-clause-nested known =
+    λ _. inl (rule.callable-return {y = known.borrow-expect-then-function_type.new}
+        known.prove-then-function_type-2 (grind) (grind))
+
+pub parser-types-type_expression-returns-then-function_type-clause-nested :
+    needs.parser-types-type_expression-returns-then-function_type-clause-nested-goal
+parser-types-type_expression-returns-then-function_type-clause-nested known =
+    λ _. inl (rule.callable-type {y = known.borrow-expect-then-function_type.new}
+        {z = known.borrow-parse_return_type.new} known.prove-then-function_type-2
+        (grind) (grind) (grind) (grind))
