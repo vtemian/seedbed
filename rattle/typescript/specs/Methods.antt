@@ -1,29 +1,34 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, Semicolon, close
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, Semicolon, close
 from Rattle.seedbed_typescript.specs.Statements use Derive, block
 from Rattle.seedbed_typescript.specs.Signatures use context, restore, Header, Generics, Parameters
-from RattleGenerated.Prelude use Bool, ℕ, true, false, Ok, Err, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use Bool, ℕ, cond, eqb, ◌||◌, ◌<◌, true, false, Ok, Err, ◌≡◌, ◌⊎◌
 
-abbrev pub Braced : Bool → Parser → Type 0
-Braced required x = (x.token.kind ≡ 19) ⊎ (required ≡ true)
+abbrev pub End : ℕ → Parser → Type 0
+End k x = ¬ (k ≡ 219) ×
+    ((x.token.kind ≡ 27) ⊎ (x.token.kind ≡ 1) ⊎ (x.token.kind ≡ 20) ⊎ (x.line ≡ true))
 
-abbrev pub End : Parser → Type 0
-End x = (x.token.kind ≡ 27) ⊎ (x.token.kind ≡ 1) ⊎ (x.token.kind ≡ 20) ⊎ (x.line ≡ true)
+abbrev pub Missing : Bool → ℕ → Parser → Diagnostic → Type 0
+Missing object k p e =
+    let t = p.token in
+    let code = cond (object || eqb k 219 || eqb k 178 || eqb k 179) 1005 1144 in
+    (t.start < t.offset → e ≡ record { code = code; offset = t.start }) ×
+    (¬ (t.start < t.offset) → e ≡ issue t code)
 
-pub data Method (m : Mark) (k : ℕ) (async gen required : Bool) (a : Parser) : Parser → Step → Type 0 where
+pub data Method (m : Mark) (k : ℕ) (async gen object : Bool) (a : Parser) : Parser → Step → Type 0 where
     generic-error : {b : Parser} {e : Diagnostic} → Generics a b (Err e) →
-        Method m k async gen required a b (Err e)
+        Method m k async gen object a b (Err e)
     parameter-error : {q b : Parser} {e : Diagnostic} → Generics a q (Ok tt) →
-        Parameters false (context async gen q) b (Err e) → Method m k async gen required a b (Err e)
+        Parameters false (context async gen q) b (Err e) → Method m k async gen object a b (Err e)
     return-error : {b : Parser} {e : Diagnostic} → Header async gen a b (Err e) →
-        Method m k async gen required a b (Err e)
+        Method m k async gen object a b (Err e)
     block-error : {x b : Parser} {e : Diagnostic} → Header async gen a x (Ok tt) →
-        Braced required x → Derive block (context async gen x) b (Err e) →
-        Method m k async gen required a b (Err e)
+        x.token.kind ≡ 19 → Derive block (context async gen x) b (Err e) →
+        Method m k async gen object a b (Err e)
     missing : {x b : Parser} {e : Diagnostic} → Header async gen a x (Ok tt) →
-        ¬ (Braced required x) → ¬ (End x) → Reject 1144 x b e →
-        Method m k async gen required a b (Err e)
+        ¬ (x.token.kind ≡ 19) → ¬ (End k x) → b ≡ x × Missing object k x e →
+        Method m k async gen object a b (Err e)
     complete : {x y b : Parser} → Header async gen a x (Ok tt) →
-        (Braced required x → Derive block (context async gen x) y (Ok tt)) →
-        (¬ (Braced required x) → End x × Semicolon x y (Ok tt)) →
-        b ≡ close m k (restore a y) → Method m k async gen required a b (Ok tt)
+        (x.token.kind ≡ 19 → Derive block (context async gen x) y (Ok tt)) →
+        (¬ (x.token.kind ≡ 19) → End k x × Semicolon x y (Ok tt)) →
+        b ≡ close m k (restore a y) → Method m k async gen object a b (Ok tt)

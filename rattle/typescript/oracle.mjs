@@ -148,6 +148,20 @@ function generatedFixtures(test) {
         example('arguments-call-' + status + '-' + i, 'const f = b<' + type + '>();', status)
       })
     }
+    const methodHeads = ['m()', '*gen()', 'async m()', 'm<T>(): T', 'get x()', 'set x(v)', 'get x<T>(): T']
+    const methodTails = [' {}', '\n{}', ';', '', '\n', ',', ';\n,', '\n,', ' = 0', ' #', ' 1__2', ' "bad']
+    methodHeads.forEach((head, i) => {
+      methodTails.forEach((tail, j) => {
+        example('literal-method-' + i + '-' + j, 'const o = { ' + head + tail + ' };', Number(j === 5 || j >= 8))
+        example('class-method-' + i + '-' + j, 'class C { ' + head + tail + ' }', Number(j >= 5))
+      })
+    })
+    for (const [i, word] of ['function f()', 'function* f()', 'async function f()'].entries()) {
+      for (const [j, tail] of [' {}', '\n{}', ';', '', '\n', ' = 0', ' 1__2'].entries()) {
+        example('function-end-' + i + '-' + j, word + tail, Number(j >= 5))
+        example('expression-end-' + i + '-' + j, 'x = ' + word + tail, Number(j >= 2))
+      }
+    }
     example('decorator-object-invalid', '@{@x a:1} class C {}', 1)
     example('decorator-parameter-nested', '@function(@function(@d a){} x){} class C {}', 0)
     const delimiters = [['[', ']'], ['f(', ')'], ['new F(', ')'], ['{', '}']]

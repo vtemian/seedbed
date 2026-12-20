@@ -40,7 +40,7 @@ parser-declaration-parse_method-returns-then-not-insert_semicolon-clause-derivat
 pub parser-declaration-parse_method-returns-clause-derivation :
     needs.parser-declaration-parse_method-returns-clause-derivation-goal
 parser-declaration-parse_method-returns-clause-derivation known =
-    method.complete {x = known.borrow-parse_return_annotation.new} {y = known.after-if-at.p}
+    method.complete {x = known.borrow-parse_return_annotation.new} {y = known.if-at.p}
         (known.borrow-parse_type_parameters.new, known.borrow-parse_parameters.new,
          grind with_elements, grind with_elements, grind) (grind) (grind) (grind)
 
