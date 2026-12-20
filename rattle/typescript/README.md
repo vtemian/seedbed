@@ -309,6 +309,10 @@ The 128 type declaration cases exercise decorated, ambient and default
 exports with line breaks, reserved names, private names, missing names,
 generic parameters and incomplete bodies. A local smoke build at
 `3847698a` disagreed on 66.
+Another 224 cases exercise `assert` and `with` lists in imports,
+re-exports, import types and queries. A local smoke build at
+`c7b1aaef` disagreed on 104, including the node kind for private keys
+in type imports and the diagnostic for invalid keys.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -336,7 +340,7 @@ The IO drivers are outside this termination claim.
 
 [Invariants.antt](proofs/Invariants.antt) and the generated
 [recursive measures](proofs/Invariants/Termination.antt) give loop invariants
-and measures. Regenerate the latter with `node termination.mjs`. For the 84
+and measures. Regenerate the latter with `node termination.mjs`. For the 85
 mutually recursive productions the measure is `14 * (256 - depth) + rank` in
 natural numbers, with subtraction truncated at zero. A successful entry
 consumes one unit of the depth budget. Other calls in the cycle must decrease
@@ -421,6 +425,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Import attribute lists](specs/Modules.antt) | Every item starts with a string or identifier name, requires a colon and an assignment expression, then appends node 302. A comma permits another item. The closing brace appends node 301 with the caller’s mark. Failure covers either delimiter, an invalid name, a missing colon, a child error or stalled progress. Both success and failure require recursive expression runs. The caller still chooses the starting mark and keyword |
 | [Type declarations](specs/Methods.antt) | After the keyword, EOF reports a missing name at the keyword end. Otherwise an alias rejects a line break before the name. Both forms require a contextual identifier and generic parameters when present. An alias consumes equals, a value and a terminator. An interface requires heritage and a type body, including their recursive expression and block obligations. Only successful parses append the declaration with the original mark. Type expression semantics and the caller’s modifier choice are incomplete |
 | [Alias values](specs/Types.antt) | At the start of an alias value, `intrinsic` emits one keyword token unless followed by a dot. All other cases require a type entry derivation. Ordinary base types beginning with `intrinsic` must produce a type reference on success |
 | [Type entry](specs/Types.antt) | Type arguments, assertions and casts require the child to enter with async and generator flags cleared and return with the original flags. Depth exhaustion produces 2321 unless a lexical issue takes priority. With depth available, `new`, `abstract new` and the function-type prediction select constructor, function or ordinary type parsing. Successful roots agree with that selection. Failures inside each selected body remain partial |
@@ -569,6 +574,8 @@ the next token after a standalone `declare` broke its expression proof.
 Ending declaration prediction immediately at `static` broke the proof of
 the modifier step. Reporting 1003 instead of 1142 after a line break
 in an alias head broke the diagnostic equality in the declaration proof.
+Replacing the attribute separator with a semicolon stopped both the
+loop preservation and stalled progress proofs at the tactic’s case limit.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs

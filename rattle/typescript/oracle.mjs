@@ -618,6 +618,26 @@ function generatedFixtures(test) {
         example(`type-tail-${head.trim().replaceAll(' ', '-')}-${i}`, head + tail, 1)
       }
     }
+    const attrNames = ['type', 'default', 'class', '"scope"', '#private', '0', '[key]', '...', '', '()']
+    for (const keyword of ['with', 'assert']) {
+      const pairs = [
+        ['import "m" ' + keyword + ' {', '};'],
+        ['export * from "m" ' + keyword + ' {', '};'],
+        ['type T = import("m", {' + keyword + ': {', '},}).X;'],
+        ['type T = typeof import("m", {' + keyword + ': {', '}});']
+      ]
+      for (const [i, [lead, end]] of pairs.entries()) {
+        const label = 'attribute-' + keyword + '-' + i + '-'
+        for (const [j, key] of attrNames.entries()) {
+          for (const prior of ['', 'a: () => (void 0), ']) {
+            example(label + j + '-' + prior.length, lead + prior + key + ': "json", ' + end, Number(j >= 5))
+          }
+        }
+        for (const [j, text] of ['', 'x: (a, b)', 'x: y as const, z: true', ',', 'x', 'x:', 'x:1; y:2', 'x:1,,'].entries()) {
+          example(label + 'list-' + j, lead + text + end, Number(j >= 3))
+        }
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

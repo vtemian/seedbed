@@ -710,23 +710,7 @@ fn parse_attributes(p: &mut Parser) -> Step
     }
     p.expect(COLON)?;
     let attrs = p.mark();
-    p.expect(OPEN_BRACE)?;
-    while !p.at(CLOSE_BRACE) {
-        let before = p.token.start;
-        let item = p.mark();
-        if !p.take(STRING_LITERAL) {
-            p.ident()?;
-        }
-        p.expect(COLON)?;
-        parse_expr(p)?;
-        p.finish(item, IMPORT_ATTRIBUTE);
-        if !p.eat(COMMA) {
-            break;
-        }
-        p.progress(before)?;
-    }
-    p.expect(CLOSE_BRACE)?;
-    p.finish(attrs, IMPORT_ATTRIBUTES);
+    parse_attribute_list(p, attrs)?;
     p.eat(COMMA);
     p.expect(CLOSE_BRACE)
 }

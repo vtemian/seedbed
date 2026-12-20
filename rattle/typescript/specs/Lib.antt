@@ -24,3 +24,4 @@ pub mod Assignments
 pub mod Links
 pub mod Atoms
 pub mod Classes
+pub mod Modules

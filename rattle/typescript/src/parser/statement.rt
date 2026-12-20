@@ -7,6 +7,7 @@ ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Loops as loops };
 ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
+ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
 
 #[total]
 fn restricted(k: usize) -> bool
@@ -714,17 +715,41 @@ fn parse_module_source(p: &mut Parser) -> Step
     }
     let list = p.mark();
     p.bump();
+    parse_attribute_list(p, list)
+}
+
+#[total]
+fn attribute_name(p: &mut Parser) -> Step
+    ensures transition { modules.AttributeName p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    if p.at(STRING_LITERAL) {
+        p.leaf();
+    } else if p.kind() >= IDENTIFIER {
+        p.emit(IDENTIFIER);
+    } else {
+        return Err(p.fail(1478));
+    }
+    Ok(())
+}
+
+#[total]
+pub(super) fn parse_attribute_list(p: &mut Parser, list: Mark) -> Step
+    ensures derivation { links.AttributeList list p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
     p.expect(OPEN_BRACE)?;
-    while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
+    let mut more = true;
+    while more && !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
         let before = p.token.start;
         let item = p.mark();
-        module_name(p)?;
+        attribute_name(p)?;
         p.expect(COLON)?;
         parse_expr(p)?;
         p.finish(item, IMPORT_ATTRIBUTE);
-        if !p.eat(COMMA) {
-            break;
-        }
+        more = p.eat(COMMA);
         p.progress(before)?;
     }
     p.expect(CLOSE_BRACE)?;

@@ -5,6 +5,7 @@ use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
+use Rattle.seedbed_typescript.specs.Modules as modules
 from Rattle.seedbed_typescript.specs.Signatures use context
 use Rattle.seedbed_typescript.specs.Signatures as sigs
 use Rattle.seedbed_typescript.specs.Classes as classes
@@ -819,3 +820,25 @@ pub interface-bases : {m : Mark} {a p b : Parser} {e : Diagnostic} →
     a.token.kind ≡ 120 → methods.TypeHead a p → Heritage atoms.complete p b (Err e) →
     TypeDeclaration m a b (Err e)
 interface-bases h header d = (methods.interface-bases h header d.0, d.1)
+
+abbrev pub AttributeSteps : {a : Parser} {more : Bool} {b : Parser} → modules.Prefix a more b → Calls
+AttributeSteps (modules.first _) = empty
+AttributeSteps (modules.append {p} {q} {x} pre _ _) = both (AttributeSteps pre) (one (operand q x (Ok tt)))
+
+abbrev pub AttributeCalls : {m : Mark} {a b : Parser} {r : Step} → modules.AttributeList m a b r → Calls
+AttributeCalls (modules.opening _) = empty
+AttributeCalls (modules.name pre _ _) = AttributeSteps pre
+AttributeCalls (modules.colon pre _ _ _) = AttributeSteps pre
+AttributeCalls (modules.value {p} {q} {b} {e} pre _ _) = both (AttributeSteps pre) (one (operand q b (Err e)))
+AttributeCalls (modules.stalled {p} {q} {x} pre _ _ _) = both (AttributeSteps pre) (one (operand q x (Ok tt)))
+AttributeCalls (modules.closing pre _ _ _) = AttributeSteps pre
+
+abbrev pub AttributePrefix : Parser → Bool → Parser → Type 0
+AttributePrefix a more b = (d : modules.Prefix a more b) × Satisfied (AttributeSteps d)
+
+abbrev pub AttributeList : Mark → Parser → Parser → Step → Type 0
+AttributeList m a b r = (d : modules.AttributeList m a b r) × Satisfied (AttributeCalls d)
+
+pub more-attributes : {a b : Parser} {more : Bool} →
+    AttributePrefix a more b → more ≡ true → AttributePrefix a true b
+more-attributes d h = rw (← h) d

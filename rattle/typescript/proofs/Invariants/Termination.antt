@@ -291,12 +291,15 @@ abbrev pub parser-statement-parse_jump-size : MutValue Parser → Mark → ℕ
 parser-statement-parse_jump-size p _ = (256 - p.old.depth) * 14 + 2
 
 abbrev pub parser-statement-parse_module_source-size : MutValue Parser → ℕ
-parser-statement-parse_module_source-size p = (256 - p.old.depth) * 14 + 1
+parser-statement-parse_module_source-size p = (256 - p.old.depth) * 14 + 2
 
-abbrev pub parser-statement-parse_module_source {𝓁} : given.parser-statement-parse_module_source-given {𝓁, _}
-parser-statement-parse_module_source = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
-  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+abbrev pub parser-statement-parse_attribute_list-size : MutValue Parser → Mark → ℕ
+parser-statement-parse_attribute_list-size p _ = (256 - p.old.depth) * 14 + 1
+
+abbrev pub parser-statement-parse_attribute_list {𝓁} : given.parser-statement-parse_attribute_list-given {𝓁, _}
+parser-statement-parse_attribute_list = record {
+  loop-more = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × links.AttributePrefix now.args.p.old now.more now.p.old;
+  loop-more-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
 abbrev pub parser-statement-parse_alias-size : MutValue Parser → Mark → ℕ
@@ -309,10 +312,10 @@ parser-statement-parse_alias = record {
 }
 
 abbrev pub parser-statement-parse_import-size : MutValue Parser → Mark → ℕ
-parser-statement-parse_import-size p _ = (256 - p.old.depth) * 14 + 2
+parser-statement-parse_import-size p _ = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-statement-parse_export-size : MutValue Parser → Mark → ℕ
-parser-statement-parse_export-size p _ = (256 - p.old.depth) * 14 + 2
+parser-statement-parse_export-size p _ = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-types-parse_annotation-size : MutValue Parser → ℕ
 parser-types-parse_annotation-size p = (256 - p.old.depth) * 14 + 2
@@ -403,13 +406,7 @@ parser-types-parse_reference = record {
 }
 
 abbrev pub parser-types-parse_attributes-size : MutValue Parser → ℕ
-parser-types-parse_attributes-size p = (256 - p.old.depth) * 14 + 1
-
-abbrev pub parser-types-parse_attributes {𝓁} : given.parser-types-parse_attributes-given {𝓁, _}
-parser-types-parse_attributes = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
-  loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
-}
+parser-types-parse_attributes-size p = (256 - p.old.depth) * 14 + 2
 
 abbrev pub parser-types-parse_template_type-size : MutValue Parser → Mark → ℕ
 parser-types-parse_template_type-size p _ = (256 - p.old.depth) * 14 + 2

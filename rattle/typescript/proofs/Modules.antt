@@ -1,0 +1,62 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Modules as m
+use Rattle.seedbed_typescript.specs.Links as links
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub parser-statement-parse_attribute_list-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-expect-clause-derivation known =
+    (m.opening (grind), tt)
+
+pub parser-statement-parse_attribute_list-returns-in_err-attribute_name-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-attribute_name-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-attribute_name-clause-derivation known =
+    let pre = links.more-attributes known.loop-more.invariant.2 (grind) in
+    (m.name pre.0 (grind) (grind), pre.1)
+
+pub parser-statement-parse_attribute_list-returns-in_err-expect-2-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-expect-2-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-expect-2-clause-derivation known =
+    let pre = links.more-attributes known.loop-more.invariant.2 (grind) in
+    (m.colon {x = known.borrow-attribute_name.new} pre.0 (grind) (grind) (grind), pre.1)
+
+pub parser-statement-parse_attribute_list-returns-in_err-parse_expr-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-parse_expr-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-parse_expr-clause-derivation known =
+    let pre = links.more-attributes known.loop-more.invariant.2 (grind) in
+    (m.value {q = known.borrow-expect-then-not-matches.new} pre.0
+        (known.borrow-attribute_name.new, grind, grind, grind) (grind), (pre.1, grind))
+
+pub parser-statement-parse_attribute_list-returns-in_err-progress-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-progress-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-progress-clause-derivation known =
+    let pre = links.more-attributes known.loop-more.invariant.2 (grind) in
+    (m.stalled {q = known.borrow-expect-then-not-matches.new} {x = known.borrow-parse_expr.new}
+        {more = known.eat-more.result} pre.0 (grind) (grind) (grind), (pre.1, grind))
+
+pub parser-statement-parse_attribute_list-returns-in_err-expect-3-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-in_err-expect-3-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-in_err-expect-3-clause-derivation known =
+    (m.closing {q = known.borrow-expect-2.new} known.loop-more.invariant.2.0 (grind) (grind) (grind),
+        known.loop-more.invariant.2.1)
+
+pub parser-statement-parse_attribute_list-returns-clause-derivation :
+    needs.parser-statement-parse_attribute_list-returns-clause-derivation-goal
+parser-statement-parse_attribute_list-returns-clause-derivation known =
+    (m.closing {q = known.borrow-expect-2.new} known.loop-more.invariant.2.0 (grind) (grind) (grind),
+        known.loop-more.invariant.2.1)
+
+pub parser-statement-parse_attribute_list-loop-more-init :
+    needs.parser-statement-parse_attribute_list-loop-more-init-goal
+parser-statement-parse_attribute_list-loop-more-init known =
+    (grind, grind with_elements, (m.first (grind), tt))
+
+pub parser-statement-parse_attribute_list-loop-more-preserved :
+    needs.parser-statement-parse_attribute_list-loop-more-preserved-goal
+parser-statement-parse_attribute_list-loop-more-preserved known =
+    let pre = links.more-attributes known.loop-more.invariant.2 (grind) in
+    (grind, grind with_elements,
+        (m.append {q = known.borrow-expect-then-not-matches.new} {x = known.borrow-parse_expr.new}
+            pre.0 (grind) (grind), (pre.1, grind)))

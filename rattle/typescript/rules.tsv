@@ -62,7 +62,9 @@ parse_try	composition	derivation=Statements.Derive	Statements inside the blocks 
 parse_jump	composition	derivation=Statements.Jump	Expression operands and incoming context
 module_name	terminal	transition=Grammar.Module	Significant scan
 parse_specifiers	pending	-	Import and export lists, aliases and type-only markers
-parse_module_source	pending	-	Module source, import attributes and terminator
+parse_module_source	pending	-	Module source, attribute keyword and list invocation
+attribute_name	terminal	transition=Modules.AttributeName	Significant scan
+parse_attribute_list	composition	derivation=Links.AttributeList	Child expression semantics and caller selection of the list mark
 parse_alias	pending	-	Import equals and qualified external module references
 parse_import	pending	-	Import clauses, deferred imports and side effects
 parse_export	pending	-	Re-exports, default, namespace and assignment alternatives

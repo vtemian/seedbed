@@ -2,9 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs'
 
 const ranks = [
   'constraint_value decorator module parse_binary parse_binding parse_expr parse_jsx parse_statement type_expression',
-  'function_type initializer parse_alias parse_attributes parse_block parse_modifiers parse_module_source parse_sequence parse_type required_statement',
-  'alias_type decorated_expression expression_statement grouped jsx_expression mapped_parameter parse_annotation parse_arrow parse_assertion parse_export parse_import parse_jump parse_return_type parse_template parse_template_type parse_tuple_type parse_type_arguments expression_constraint',
-  'attributes children condition parse_field parse_jsdoc_function parse_parameter parse_property_name parse_reference parse_return_annotation parse_tuple parse_variable type_parameter_tail type_args',
+  'function_type initializer parse_alias parse_attribute_list parse_block parse_modifiers parse_sequence parse_type required_statement',
+  'alias_type decorated_expression expression_statement grouped jsx_expression mapped_parameter parse_annotation parse_arrow parse_assertion parse_attributes parse_module_source parse_jump parse_return_type parse_template parse_template_type parse_tuple_type parse_type_arguments expression_constraint',
+  'attributes children condition parse_export parse_import parse_field parse_jsdoc_function parse_parameter parse_property_name parse_reference parse_return_annotation parse_tuple parse_variable type_parameter_tail type_args',
   'binding_element enumeration parse_control parse_parameters parse_switch parse_try parse_type_parameters parse_variables',
   'arrow_signature parse_for parse_index_signature parse_method parse_signature',
   'arrow_start class_member parse_function parse_member parse_property',
@@ -19,6 +19,7 @@ const ranks = [
 const rank = new Map(ranks.flatMap((row, i) => row.split(' ').map(name => [name, i])))
 const types = { '&mut Parser': 'MutValue Parser', Mark: 'Mark', usize: 'ℕ', bool: 'Bool' }
 const loopNames = {
+  parse_attribute_list: ['more'],
   parse_binary: ['op'],
   parse_chain: ['constructor'],
   type_expression: ['union', 'union-else-function_type'],
@@ -77,6 +78,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
       if (fn === 'parse_sequence') invariant += ' × links.Run (links.seq false now.args.p.old now.p.old (Ok tt))'
       if (fn === 'parse_block') invariant += ' × links.Run (links.prefix now.args.p.old now.p.old)'
       if (fn === 'module') invariant += ' × links.ModulePrefix now.args.kind now.args.p.old now.body now.p.old'
+      if (fn === 'parse_attribute_list') invariant += ' × links.AttributePrefix now.args.p.old now.more now.p.old'
       if (fn === 'enumeration') invariant += ' × links.EnumPrefix now.args.p.old now.p.old'
       if (fn === 'parse_members') invariant += ' × links.MemberPrefix now.args.p.old now.p.old'
       if (fn === 'parse_class') invariant += ' × links.ClassPrefix now.args.exported now.args.p.old now.p.old'
