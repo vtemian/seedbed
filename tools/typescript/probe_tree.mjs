@@ -24,6 +24,15 @@ assert.throws(() => coverage([[shared, 0, 1]]), /tsx primary_expression\.jsx/)
 assert.throws(() => coverage([]), /Uncovered grammar alternatives/)
 assert.throws(() => checkCoverage([], [], new Map()), /No active grammar alternatives/)
 
+function checkConflict(offset, code = 1185) {
+  const bytes = Buffer.from('x;/*🍐*/\u2028<<<<<<< a\n>>>>>>> b\n"oops')
+  const fixture = { ...fixtures[2], code, bytes, alternative: shared, expected: `conflictMarker@${offset}` }
+  checkTree(fixture, { error: 'conflictMarker', offset }, required)
+}
+checkConflict(13)
+assert.throws(() => checkConflict(23), /First TS1185/)
+assert.throws(() => checkConflict(13, 1002), /Expected TS1185/)
+
 const arrow = 'const id = <T,>(x: T) => x;'
 const bare = 'const id = <T>(x: T) => x;'
 const regex = 'if (ok) /x/g.test(s);'

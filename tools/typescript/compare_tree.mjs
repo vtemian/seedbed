@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { treeFixtures } from './fixtures.mjs'
 import { compareRules, ruleRows } from './rules.mjs'
 import { compareTrace } from './scanner.mjs'
-import { parseBytes } from './source.mjs'
+import { parseBytes, sourceView } from './source.mjs'
 import { projectTree } from './tree.mjs'
 
 export function leanTrees(files, checks = false, depth) {
@@ -74,10 +74,15 @@ export function checkTree(fixture, result, alternatives) {
   assert.equal(mode, path.endsWith('.tsx') ? 'tsx' : 'ts')
   assert.ok(alternatives.get(alternative)?.includes(mode), `Unknown ${mode} alternative ${alternative}`)
   if (path.startsWith('reject/')) {
-    const diagnostics = file.parseDiagnostics.map(d => d.code)
-    assert.ok(diagnostics.includes(code), `Expected TS${code}, got [${diagnostics}]`)
+    const first = file.parseDiagnostics.find(d => d.code === code)
+    assert.ok(first, `Expected TS${code}, got [${file.parseDiagnostics.map(d => d.code)}]`)
     const [error, offset] = expected.split('@')
     assert.deepEqual(result, { error, offset: Number(offset) })
+    if (error === 'conflictMarker') {
+      assert.equal(code, 1185, 'Expected TS1185 for a conflict marker')
+      assert.deepEqual(sourceView(file).diagnostic(first), [result.offset, result.offset + 7],
+        'First TS1185 must span the seven marker bytes')
+    }
     return
   }
   assert.ok(path.startsWith('ast/') && code === null, `Invalid acceptance case ${path}`)
