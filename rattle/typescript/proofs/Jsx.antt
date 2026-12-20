@@ -23,3 +23,36 @@ pub parser-context-attribute_string-returns-clause-derivation :
     needs.parser-context-attribute_string-returns-clause-derivation-goal
 parser-context-attribute_string-returns-clause-derivation known =
     rule.quoted {i = known.attribute_end-end.result} (grind with_elements) (grind) (grind)
+
+pub parser-context-jsx_expression-returns-in_err-expect-clause-derivation :
+    needs.parser-context-jsx_expression-returns-in_err-expect-clause-derivation-goal
+parser-context-jsx_expression-returns-in_err-expect-clause-derivation known =
+    (rule.opening (grind), tt)
+
+pub parser-context-jsx_expression-returns-then-at-clause-derivation :
+    needs.parser-context-jsx_expression-returns-then-at-clause-derivation-goal
+parser-context-jsx_expression-returns-then-at-clause-derivation known =
+    (rule.vacant {p = known.borrow-expect.new} {x = known.borrow-bump.new}
+        (grind) (grind) (grind) (grind), tt)
+
+pub parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation :
+    needs.parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation-goal
+parser-context-jsx_expression-returns-in_err-expect-2-clause-derivation known =
+    (rule.ellipsis {p = known.borrow-expect.new} (grind) (grind) (grind), tt)
+
+pub parser-context-jsx_expression-returns-in_err-parse_sequence-clause-derivation :
+    needs.parser-context-jsx_expression-returns-in_err-parse_sequence-clause-derivation-goal
+parser-context-jsx_expression-returns-in_err-parse_sequence-clause-derivation known =
+    (rule.invalid known.prove (grind), grind)
+
+pub parser-context-jsx_expression-returns-in_err-expect-3-clause-derivation :
+    needs.parser-context-jsx_expression-returns-in_err-expect-3-clause-derivation-goal
+parser-context-jsx_expression-returns-in_err-expect-3-clause-derivation known =
+    (rule.populated {y = known.borrow-parse_sequence.new} {z = known.borrow-expect-2.new}
+        known.prove (grind) (grind) (grind), grind)
+
+pub parser-context-jsx_expression-returns-clause-derivation :
+    needs.parser-context-jsx_expression-returns-clause-derivation-goal
+parser-context-jsx_expression-returns-clause-derivation known =
+    (rule.populated {y = known.borrow-parse_sequence.new} {z = known.borrow-expect-2.new}
+        known.prove (grind) (grind) (grind), grind)

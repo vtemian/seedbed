@@ -1,7 +1,8 @@
-from RattleGenerated.Prelude use ℕ, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
+from RattleGenerated.Prelude use Bool, true, false, cond, ℕ, length, Ok, Err, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌
+from Rattle.seedbed_typescript.specs.Expressions use Sequence
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject
+from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reject, Expect, Take, mark, close
 from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd
 
 abbrev pub Raw : Parser → ℕ → Type 0
@@ -19,3 +20,22 @@ pub data AttributeString (a : Parser) : Parser → Step → Type 0 where
     quoted : {i : ℕ} {b : Parser} → Raw a i → i < length a.source.now →
         Emit 11 (record a { token = record { kind = 11; start = a.token.start; end = i + 1; code = 0; offset = 0 } }) b →
         AttributeString a b (Ok tt)
+
+abbrev pub Opened : Bool → Bool → Parser → Parser → Type 0
+Opened attribute spread a x =
+    (p : Parser) × Expect 19 a p (Ok tt) ×
+    (spread ≡ true → Expect 26 p x (Ok tt)) ×
+    (spread ≡ false → ¬ (p.token.kind ≡ 20) ×
+        (attribute ≡ true → x ≡ p) × (attribute ≡ false → Take 26 p x))
+
+pub data Container (attribute spread : Bool) (a : Parser) : Parser → Step → Type 0 where
+    opening : {b : Parser} {e : Diagnostic} → Expect 19 a b (Err e) → Container attribute spread a b (Err e)
+    vacant : {p x b : Parser} → spread ≡ false → Expect 19 a p (Ok tt) → Expect 20 p x (Ok tt) →
+        b ≡ close (mark a) 295 x → Container attribute spread a b (Ok tt)
+    ellipsis : {p b : Parser} {e : Diagnostic} → spread ≡ true → Expect 19 a p (Ok tt) →
+        Expect 26 p b (Err e) → Container attribute spread a b (Err e)
+    invalid : {x b : Parser} {e : Diagnostic} → Opened attribute spread a x → Sequence true x b (Err e) →
+        Container attribute spread a b (Err e)
+    populated : {x y z b : Parser} {r : Step} → Opened attribute spread a x → Sequence true x y (Ok tt) →
+        Expect 20 y z r → b ≡ elim r [ | Err _ ↦ z | Ok _ ↦ close (mark a) (cond spread 294 295) z ] →
+        Container attribute spread a b r

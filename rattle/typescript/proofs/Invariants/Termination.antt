@@ -30,8 +30,8 @@ parser-context-parse_template = record {
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
-abbrev pub parser-context-jsx_expression-size : MutValue Parser → ℕ
-parser-context-jsx_expression-size p = (256 - p.old.depth) * 14 + 2
+abbrev pub parser-context-jsx_expression-size : MutValue Parser → Bool → Bool → ℕ
+parser-context-jsx_expression-size p _ _ = (256 - p.old.depth) * 14 + 2
 
 abbrev pub parser-context-attributes-size : MutValue Parser → ℕ
 parser-context-attributes-size p = (256 - p.old.depth) * 14 + 3

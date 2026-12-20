@@ -1,6 +1,7 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Frame, enter, mark, Skip, close, issue, Expect, Template
 use Rattle.seedbed_typescript.specs.Grammar as gram
+use Rattle.seedbed_typescript.specs.Jsx as jsx
 use Rattle.seedbed_typescript.specs.Prediction as predict
 use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
@@ -235,6 +236,14 @@ MemberCalls {a} (classes.method {async} {gen} {q} {x} {y} {b} {r} _ _ _ _) =
     both (one (property-name q x (Ok tt))) (one (method (mark a) 175 async gen false false y b r))
 MemberCalls {a} (classes.field {opt} {q} {x} {y} {b} {r} _ _ _ _) =
     both (one (property-name q x (Ok tt))) (one (field (mark a) q.token.kind q.token.start opt y b r))
+
+abbrev pub ContainerCalls : {attribute spread : Bool} {a b : Parser} {r : Step} →
+    jsx.Container attribute spread a b r → Calls
+ContainerCalls (jsx.opening _) = empty
+ContainerCalls (jsx.vacant _ _ _ _) = empty
+ContainerCalls (jsx.ellipsis _ _ _) = empty
+ContainerCalls (jsx.invalid {x} {b} {e} _ _) = one (seq true x b (Err e))
+ContainerCalls (jsx.populated {x} {y} _ _ _ _) = one (seq true x y (Ok tt))
 
 abbrev pub PrimaryCalls : Bool → {a b : Parser} {r : Step} → atoms.Primary a b r → Calls
 PrimaryCalls _ (atoms.literal _ _) = empty
@@ -603,6 +612,9 @@ Items k a b r = (d : atoms.Items k a b r) × Satisfied (ListCalls d)
 
 abbrev pub Group : ℕ → Parser → Parser → Step → Type 0
 Group k a b r = (d : expr.Group k a b r) × Satisfied (GroupCalls d)
+
+abbrev pub Container : Bool → Bool → Parser → Parser → Step → Type 0
+Container attribute spread a b r = (d : jsx.Container attribute spread a b r) × Satisfied (ContainerCalls d)
 
 abbrev pub Primary : Bool → Parser → Parser → Step → Type 0
 Primary deco a b r = (d : atoms.Primary a b r) × Satisfied (PrimaryCalls deco d)

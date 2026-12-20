@@ -200,18 +200,27 @@ fn tag_name(p: &mut Parser, tag: bool) -> Step
 }
 
 #[total]
-fn jsx_expression(p: &mut Parser) -> Step
+fn jsx_expression(p: &mut Parser, attribute: bool, spread: bool) -> Step
+    ensures derivation { links.Container attribute spread p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let m = p.mark();
     p.expect(OPEN_BRACE)?;
-    if !p.at(CLOSE_BRACE) {
-        p.take(DOT_DOT_DOT);
-        parse_sequence(p)?;
+    if !spread && p.at(CLOSE_BRACE) {
+        p.bump();
+        p.finish(m, JSX_EXPRESSION);
+        return Ok(());
     }
+    if spread {
+        p.expect(DOT_DOT_DOT)?;
+    } else if !attribute {
+        p.take(DOT_DOT_DOT);
+    }
+    prove! { jsx.Opened attribute spread args.p.old p.old };
+    parse_sequence(p)?;
     p.expect(CLOSE_BRACE)?;
-    p.finish(m, JSX_EXPRESSION);
+    p.finish(m, if spread { JSX_SPREAD_ATTRIBUTE } else { JSX_EXPRESSION });
     Ok(())
 }
 
@@ -227,16 +236,13 @@ fn attributes(p: &mut Parser) -> Step
     while !matches!(p.kind(), SLASH | GREATER_THAN | END_OF_FILE) {
         let before = p.token.start;
         let item = p.mark();
-        if p.eat(OPEN_BRACE) {
-            p.expect(DOT_DOT_DOT)?;
-            parse_expr(p)?;
-            p.expect(CLOSE_BRACE)?;
-            p.finish(item, JSX_SPREAD_ATTRIBUTE);
+        if p.at(OPEN_BRACE) {
+            jsx_expression(p, true, true)?;
         } else {
             tag_name(p, false)?;
             if p.eat(EQUALS) {
                 if p.at(OPEN_BRACE) {
-                    jsx_expression(p)?;
+                    jsx_expression(p, true, false)?;
                 } else if p.at(LESS_THAN) {
                     parse_jsx(p)?;
                 } else if p.at(STRING_LITERAL) {
@@ -272,7 +278,7 @@ fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
             }
             parse_jsx(p)?;
         } else if p.source[start] == b'{' {
-            jsx_expression(p)?;
+            jsx_expression(p, false, false)?;
         } else {
             let mut end = start;
             while end < p.source.len() && !matches!(p.source[end], b'{' | b'<') {

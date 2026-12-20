@@ -121,9 +121,18 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    const attrErrors = ['{}', '{ x }', '{..x}', '{.x}', '{...}', '{...', '{...a', '{...a,b',
+      'v={a', 'v={', 'v={b,c', 'v={...x}', 'v={.x}', 'v={a,b,}', 'v={a...b}']
+    if (recovery === 'jsx-recovery') {
+      example('adjacent-after-spread', 'const a = <C x={...<C/>}/>;', 1, '.tsx')
+      for (const [i, body] of attrErrors.entries()) {
+        example('jsx-recovery-' + i, 'const a = <C ' + body + ' >x</C>;', 1, '.tsx')
+      }
+      return
+    }
     const braceTails = ['`;', ' "unterminated', ' "\\u"', ' 01', ' @', ' /*', ';', '', '  ', ' \n ',
       ' /*ok*/', ' \n"unterminated', ' \\?', ' +', ' ]', ' )', ' ;', ' \u0001']
-    if (recovery) {
+    if (recovery === 'template-recovery') {
       for (const [i, tail] of braceTails.entries()) {
         example('tag-recovery-' + i, 'tag`${T' + tail, 1)
       }
@@ -952,6 +961,21 @@ function generatedFixtures(test, recovery = false) {
         }
       }
     }
+    const jsxBodies = ['', ' ', '/*empty*/', 'x', 'a + b', 'a,b', 'x = a, b = 1', 'a in b', 'true',
+      'v => v', 'a ? x : y', '(v: T) => v', '<C/>', '{ x: 1 }', 'x && <X/>', 'a,', 'x +', 'in', 'x ?']
+    for (const [i, body] of jsxBodies.entries()) {
+      for (const [j, frame] of ['<C x={#}/>', '<C>{#}</C>', '<>{#}</>', '<C x={...#}/>',
+        '<C>{...#}</C>', '<>{...#}</>', '<C {...#}/>'].entries()) {
+        const bad = j === 3 || (j >= 4 && i < 3) || i >= 15
+        const value = j === 3 && body === '<C/>' ? '(<C/>)' : body
+        example('jsx-body-' + i + '-' + j, 'const a = ' + frame.replace('#', value) + ';', Number(bad), '.tsx')
+      }
+    }
+    for (const [i, body] of attrErrors.entries()) {
+      for (const [j, end] of ['/>;', ''].entries()) {
+        example('jsx-incomplete-' + i + '-' + j, 'const a = <C ' + body + end, 1, '.tsx')
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
@@ -1534,8 +1558,8 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (group === 'template-recovery') {
-    generatedFixtures(test, true)
+  } else if (group === 'template-recovery' || group === 'jsx-recovery') {
+    generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
     for (const path of files('fixtures/fail')) test(path, 1)
