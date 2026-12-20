@@ -1,6 +1,7 @@
 pub(crate) mod atom;
 pub(crate) mod binary;
 pub(crate) mod expression;
+pub(crate) mod file;
 pub(crate) mod head;
 pub(crate) mod jsx;
 pub(crate) mod postfix;

@@ -45,7 +45,8 @@ def implementations : List Implementation :=
    ⟨.variable_statement, [⟨"const", by decide⟩],
     `seedbed_typescript.parser.variable.parse_variable_statement⟩,
    ⟨.statement, [⟨"expression", by decide⟩, ⟨"if", by decide⟩, ⟨"variable", by decide⟩],
-    `seedbed_typescript.parser.statement.parse_statement⟩]
+    `seedbed_typescript.parser.statement.parse_statement⟩,
+   ⟨.file, [⟨"elements", by decide⟩], `seedbed_typescript.parser.file.parse_file⟩]
 
 theorem implementations_valid :
     (implementations.all fun i => !i.choices.isEmpty) = true ∧

@@ -4,7 +4,7 @@ use std::io;
 use seedbed_typescript::{
     Arena, Delimited, Goal, Items, Mode, Node, NodeId, NodeKind, Parsed, Parser, Span, TokenKind,
     Trace, parse_annotation, parse_arrow_function, parse_assignment_expression, parse_concise_body,
-    parse_conditional_expression, parse_expression, parse_jsx_attribute,
+    parse_conditional_expression, parse_expression, parse_file, parse_jsx_attribute,
     parse_jsx_self_closing_element, parse_left_hand_side, parse_multiplicative,
     parse_parameter_list, parse_primary_expression, parse_shift, parse_statement, parse_type,
     parse_type_arguments, parse_type_parameter, parse_type_parameters, parse_variable_statement,
@@ -355,6 +355,11 @@ fn parsed_json(src: &[u8], arena: &Arena, parsed: &Parsed) -> io::Result<String>
 pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, rule: &str) -> io::Result<String> {
     let mut parser = Parser::empty(mode);
     let mut row = match rule {
+        "file" => {
+            let items = parse_file(src, &mut parser, pos, 64)
+                .map_err(|_| io::Error::other(format!("expected file elements at {pos}")))?;
+            items_json(src, &parser.arena, &items)?
+        }
         "annotation" => {
             let parsed = parse_annotation(src, &mut parser, pos, 64)
                 .map_err(|_| io::Error::other("expected an annotation"))?;

@@ -65,6 +65,14 @@ function conditional(nodes, tokens, _, label) {
 }
 
 const rules = new Map([
+  ['file.elements', ([file], tokens, _, label) => {
+    assert.equal(file.kind, 'SourceFile', label)
+    const list = Object.fromEntries(file.fields).statements
+    assert.deepEqual(list?.span, [0, tokens.at(-1)?.end ?? 0], label)
+    assert.equal(list.trailingComma, false, label)
+    assert.equal(list.values.length === 0, tokens.length === 0, label)
+    return list
+  }],
   ['statement.variable', exact('VariableStatement')],
   ['statement.if', exact('IfStatement')],
   ['statement.expression', exact('ExpressionStatement')],
@@ -128,6 +136,7 @@ export function ruleRows({ path, mode, bytes }, { tree, trace, marks }) {
     const start = Number(from)
     const end = Number(to)
     const token = { goal, kind, fullStart, start, end }
+    assert.equal(kind === 'eof', i === trace.length - 1, `${path} token ${i} EOF`)
     if (kind !== 'eof') {
       assert.ok(fullStart <= start && start < end && end <= bytes.length, `${path} token ${i}`)
       boundaries.set(end, i + 1)
@@ -143,7 +152,10 @@ export function ruleRows({ path, mode, bytes }, { tree, trace, marks }) {
     const label = `${path} (${mode}) ${id} at ${pos}..${end}`
     const first = boundaries.get(pos)
     const after = boundaries.get(end)
-    assert.ok(first < after, `${label} invalid trace boundaries`)
+    if (id === 'file.elements') {
+      assert.deepEqual([pos, end], [0, fullStart], label)
+      assert.equal(after, tokens.length - 1, label)
+    } else assert.ok(first < after, `${label} invalid trace boundaries`)
     const segment = tokens.slice(first, after)
     const value = chain ? chainTree(nodes, segment, parts, label) : project(nodes, segment, bytes, label)
     const input = [mode, id.split('.')[0], pos, ...bytes].join(' ')

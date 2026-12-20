@@ -28,10 +28,12 @@ const arrow = 'const id = <T,>(x: T) => x;'
 const bare = 'const id = <T>(x: T) => x;'
 const regex = 'if (ok) /x/g.test(s);'
 const nested = 'f /*a*/ .x(g(h).k) / n >> b / c >> d;'
+const trivia = ' //x\r\n/*🍐*/ '
+const multiple = '/*🍐*/ const n = (1); f(); <A />; //α'
 const cases = [
   ['ts', ''],
   ['ts', nested],
-  ['tsx', ' //x\r\n/*🍐*/ '],
+  ['tsx', trivia],
   ['ts', regex],
   ['ts', 'if (ok) /*α\u2029β*/ /x/g.test(s); //🌱\r\n'],
   ['ts', 'const number: number = number;'],
@@ -48,7 +50,7 @@ const cases = [
   ['tsx', 'const view = <Box<T> x={id<T>(a)} />;'],
   ['tsx', '<if const={number} />;'],
   ['tsx', '<a-b data-id={x} />;'],
-  ['tsx', '/*🍐*/ const n = (1); f(); <A />; //α'],
+  ['tsx', multiple],
   ['tsx', bare, 'syntaxError', 10, 1382],
   ['ts', 'const x = 1; )', 'syntaxError', 13, 1128],
   ['ts', 'const x = 01;', 'leadingZero', 10, 1121],
@@ -72,6 +74,27 @@ function checkMutations(file, trace) {
   reject(trace.with(index, [goal, token.replace('12', '11')]))
   reject(trace.slice(0, -1))
   reject([...trace, trace.at(-1)])
+}
+function checkElements(mode, text, result) {
+  const fixture = { path: 'ast/file/file__1.' + mode, mode, bytes: Buffer.from(text) }
+  const id = 'file.elements'
+  const rows = ruleRows(fixture, result).filter(row => row.id === id)
+  assert.equal(rows.length, 1)
+  const [row] = rows
+  const stop = text === multiple ? 35 : 0
+  assert.deepEqual(row.parts, [[id, 0, stop]])
+  assert.deepEqual(row.tree, Object.fromEntries(result.tree.fields).statements)
+  assert.deepEqual(row.trace, result.trace.slice(0, -1))
+  const output = [JSON.stringify(row.tree), ...row.trace.map(pair => pair.join('\t'))].join('\x1f')
+  checkRule(row, output)
+  const eof = result.trace.at(-1).join('\t')
+  assert.throws(() => checkRule(row, output + '\x1f' + eof), /Rust rule mismatch/)
+  for (const mark of [[id, 1, 1], [id, 0, stop ? 0 : 1], ['statement.expression', 0, 0]]) {
+    assert.throws(() => ruleRows(fixture, { ...result, marks: [mark] }), assert.AssertionError)
+  }
+  const wrong = structuredClone(result)
+  Object.fromEntries(wrong.tree.fields).statements.span[1]++
+  assert.throws(() => ruleRows(fixture, wrong), /file\.elements/)
 }
 function checkInvocations(result) {
   const shift = 'shift.operand'
@@ -179,6 +202,7 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
   assert.deepEqual(file.parseDiagnostics, [], text)
   assert.deepEqual(result.tree, projectTree(file), `${mode} ${text}`)
   compareTrace(file, result.trace)
+  if ([trivia, multiple, ''].includes(text)) checkElements(mode, text, result)
   if (text === '') assert.deepEqual(ruleInvocations(result.marks),
     [{ id: 'file.elements', pos: 0, end: 0, parts: [['file.elements', 0, 0]] }])
   if (text === nested) checkInvocations(result)
