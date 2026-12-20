@@ -8,7 +8,9 @@ import Proofs.TypeScript.Lexical.Exponent
 import Proofs.TypeScript.Lexical.IdentifierClass
 import Proofs.TypeScript.Lexical.IdentifierUnit
 import Proofs.TypeScript.Lexical.Keyword
+import Proofs.TypeScript.Lexical.LegacyEscape
 import Proofs.TypeScript.Lexical.LegacyInteger
+import Proofs.TypeScript.Lexical.LineContinuation
 import Proofs.TypeScript.Lexical.Name
 import Proofs.TypeScript.Lexical.NumericLiteral
 import Proofs.TypeScript.Lexical.PrefixedInteger
@@ -228,6 +230,17 @@ theorem coverage.scan_numeric_literal : ∀ (src : Slice U8) (pos : Usize),
       specLex (Option.map scanner.number.specNumber) r =
         Spec.TypeScript.numericLiteral (specSource src) pos.val ⦄ :=
   @scanner.number.scan_numeric_literal_spec
+
+theorem coverage.scan_line_continuation : ∀ (src : Slice U8) (pos : Usize),
+    scanner.string_escape.scan_line_continuation src pos ⦃ r =>
+      r.map (·.val) = Spec.TypeScript.lineContinuation (specSource src) pos.val ⦄ :=
+  @scanner.string_escape.scan_line_continuation_spec
+
+theorem coverage.scan_legacy_escape : ∀ (src : Slice U8) (pos : Usize),
+    scanner.string_escape.scan_legacy_escape src pos ⦃ r =>
+      r.map scanner.string_escape.specLegacyEscape =
+        Spec.TypeScript.legacyEscape (specSource src) pos.val ⦄ :=
+  @scanner.string_escape.scan_legacy_escape_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
