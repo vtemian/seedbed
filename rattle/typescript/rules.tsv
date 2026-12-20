@@ -63,6 +63,7 @@ parse_switch	composition	derivation=Statements.Derive	Discriminant and case expr
 parse_try	composition	derivation=Statements.Derive	Statements inside the blocks and catch type and initializer bodies
 parse_jump	composition	derivation=Statements.Jump	Expression operands and incoming context
 module_name	terminal	transition=Grammar.Module	Significant scan
+parse_specifier	composition	derivation=Modules.Specifier	Significant lookahead consistency and escaped contextual keywords
 parse_specifiers	pending	-	Import and export lists, aliases and type-only markers
 parse_module_source	pending	-	Module source, attribute keyword and list invocation
 attribute_name	terminal	transition=Modules.AttributeName	Significant scan

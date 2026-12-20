@@ -667,6 +667,36 @@ fn type_specifier(p: &Parser) -> bool
 }
 
 #[total]
+fn parse_specifier(p: &mut Parser, importing: bool) -> Step
+    ensures derivation { modules.Specifier importing p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    if p.at(FROM_KW) && p.nth(1) == STRING_LITERAL {
+        return Err(p.fail(1005));
+    }
+    if type_specifier(p) {
+        p.bump();
+    }
+    prove! { modules.SpecifierStart args.p.old p.old };
+    if p.nth(1) == AS_KW {
+        module_name(p)?;
+        p.expect(AS_KW)?;
+    }
+    prove! { modules.SpecifierTarget args.p.old p.old };
+    if p.at(END_OF_FILE) {
+        return Err(Diagnostic { code: 1003, offset: p.end });
+    }
+    if importing && !p.at(PRIVATE_IDENTIFIER) && !context_name(p, p.kind()) {
+        return Err(p.fail(1003));
+    }
+    module_name(p)?;
+    p.finish(mark, if importing { IMPORT_SPECIFIER } else { EXPORT_SPECIFIER });
+    Ok(())
+}
+
+#[total]
 fn parse_specifiers(p: &mut Parser, importing: bool) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) (cond importing 276 280) p.new }
@@ -675,27 +705,8 @@ fn parse_specifiers(p: &mut Parser, importing: bool) -> Step
     let list = p.mark();
     p.expect(OPEN_BRACE)?;
     while !matches!(p.kind(), CLOSE_BRACE | END_OF_FILE) {
-        let mark = p.mark();
         let before = p.token.start;
-        if type_specifier(p) {
-            p.bump();
-        }
-        if p.nth(1) == AS_KW {
-            module_name(p)?;
-            p.bump();
-        }
-        if importing && matches!(p.kind(), STRING_LITERAL | BREAK_KW..=WITH_KW) {
-            return Err(p.fail(1003));
-        }
-        module_name(p)?;
-        p.finish(
-            mark,
-            if importing {
-                IMPORT_SPECIFIER
-            } else {
-                EXPORT_SPECIFIER
-            },
-        );
+        parse_specifier(p, importing)?;
         if !p.eat(COMMA) {
             break;
         }

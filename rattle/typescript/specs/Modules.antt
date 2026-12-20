@@ -1,7 +1,7 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, enter, Skip, Expect, Reject, Emit, mark, close, issue
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, Skip, Expect, Reject, Emit, mark, close, issue, Module
 from Rattle.seedbed_typescript.specs.Assignments use Derive, assignment
-from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth, ContextName, TypeSpecifier
 from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion, Body, Suffix, TypeIndex, DocFunction
 from RattleGenerated.Prelude use cond, ℕ, Bool, Ok, Err, true, false, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
 
@@ -234,3 +234,35 @@ pub data OperandParse (base : Parser → Parser → Step → Type 0) (conditiona
     suffix-stalled : {a p b : Parser} {e : Diagnostic} → Postfix base a p → Extension (mark a) p b →
         b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → OperandParse base conditional a b (Err e)
     suffix-end : {a b : Parser} → Postfix base a b → Suffix b 0 → OperandParse base conditional a b (Ok tt)
+
+abbrev pub SpecifierStart : Parser → Parser → Type 0
+SpecifierStart a x =
+    (a.token.kind ≡ 161 → (n : ℕ) × Nth a 1 n × ¬ (n ≡ 11)) ×
+    (typed : Bool) × TypeSpecifier a typed × (typed ≡ true → Expect 156 a x (Ok tt)) ×
+    (typed ≡ false → x ≡ a)
+
+abbrev pub SpecifierTarget : Parser → Parser → Type 0
+SpecifierTarget a p =
+    (x : Parser) × SpecifierStart a x × (n : ℕ) × Nth x 1 n ×
+    (n ≡ 130 → (y : Parser) × Module x y (Ok tt) × Expect 130 y p (Ok tt)) ×
+    (¬ (n ≡ 130) → p ≡ x)
+
+abbrev pub BadBinding : Bool → Parser → Type 0
+BadBinding importing p =
+    importing ≡ true × ¬ (p.token.kind ≡ 81) × ¬ (ContextName p p.token.kind)
+
+pub data Specifier (importing : Bool) (a : Parser) : Parser → Step → Type 0 where
+    stray-from : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 161 → Nth a 1 11 →
+        Reject 1005 a b e → Specifier importing a b (Err e)
+    bad-source : {x b : Parser} {e : Diagnostic} → SpecifierStart a x → Nth x 1 130 →
+        Module x b (Err e) → Specifier importing a b (Err e)
+    missing-as : {x y b : Parser} {e : Diagnostic} → SpecifierStart a x → Nth x 1 130 →
+        Module x y (Ok tt) → Expect 130 y b (Err e) → Specifier importing a b (Err e)
+    missing-name : {b : Parser} {e : Diagnostic} → SpecifierTarget a b → b.token.kind ≡ 1 →
+        e ≡ record { code = 1003; offset = b.end } → Specifier importing a b (Err e)
+    bad-binding : {p b : Parser} {e : Diagnostic} → SpecifierTarget a p → ¬ (p.token.kind ≡ 1) →
+        BadBinding importing p → Reject 1003 p b e → Specifier importing a b (Err e)
+    specifier : {p q b : Parser} {r : Step} → SpecifierTarget a p → ¬ (p.token.kind ≡ 1) →
+        ¬ (BadBinding importing p) → Module p q r →
+        b ≡ elim r [ | Err _ ↦ q | Ok _ ↦ close (mark a) (cond importing 277 282) q ] →
+        Specifier importing a b r

@@ -1152,6 +1152,22 @@ function generatedFixtures(test, recovery = false) {
         example('type-specifier-' + i + '-' + j, role + ' { ' + specifier + ' } from "m";', Number(bad))
       }
     }
+    for (const [i, fn] of ['', 'async function f(){', 'function* f(){', 'async function* f(){'].entries()) {
+      for (const [j, word] of ['await', 'yield'].entries()) {
+        for (const [k, roles] of ['import', 'export'].entries()) {
+          for (const [l, spec] of [word, 'type ' + word, 'x as ' + word, 'type as as ' + word, 'type x as ' + word, word + ' as #x', 'type ' + word + ' as #x'].entries()) {
+            const invalid = k === 0 && l < 5 && (j === 0 ? fn.includes('async') : fn.includes('*'))
+            const body = roles + ' { ' + spec + ' } from "m";'
+            example('import-binding-' + [i, j, k, l].join('-'), fn + body + (fn ? '}' : ''), Number(invalid))
+          }
+        }
+      }
+    }
+    for (const [i, form] of ['import', 'export'].entries()) {
+      for (const [j, body] of ['from "m";', 'a, from "m";', 'x as   ', 'x as // eof', 'x as   }', 'x as /*c*/ ', 'type x as \n ', 'type from "m";', 'x as from "m";', '1 }', ',x}', 'a b}', 'a, b c}', 'a,,}', 'x as {},', 'x as "y" as z }'].entries()) {
+        example('specifier-unfinished-' + i + '-' + j, form + ' { ' + body, 1)
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

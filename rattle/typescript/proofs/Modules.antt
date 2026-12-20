@@ -333,3 +333,38 @@ pub parser-types-parse_intersection-returns-clause-derivation :
 parser-types-parse_intersection-returns-clause-derivation known =
     joins.done {x = known.borrow-parse_constituent.new} known.loop-p.invariant.3
         (grind) (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-then-nth-eq11-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-then-nth-eq11-clause-derivation-goal
+parser-statement-parse_specifier-returns-then-nth-eq11-clause-derivation known =
+    m.stray-from (grind) (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-in_err-module_name-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-in_err-module_name-clause-derivation-goal
+parser-statement-parse_specifier-returns-in_err-module_name-clause-derivation known =
+    m.bad-source known.prove (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-in_err-expect-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-in_err-expect-clause-derivation-goal
+parser-statement-parse_specifier-returns-in_err-expect-clause-derivation known =
+    m.missing-as {y = known.borrow-module_name.new} known.prove (grind) (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-then-at-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-then-at-clause-derivation-goal
+parser-statement-parse_specifier-returns-then-at-clause-derivation known =
+    rw known.end-p (m.missing-name known.prove-2 (grind) (grind))
+
+pub parser-statement-parse_specifier-returns-then-not-context_name-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-then-not-context_name-clause-derivation-goal
+parser-statement-parse_specifier-returns-then-not-context_name-clause-derivation known =
+    m.bad-binding known.prove-2 (grind) (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-in_err-module_name-2-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-in_err-module_name-2-clause-derivation-goal
+parser-statement-parse_specifier-returns-in_err-module_name-2-clause-derivation known =
+    m.specifier {q = known.borrow-module_name-2.new} known.prove-2 (grind) (grind) (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-clause-derivation :
+    needs.parser-statement-parse_specifier-returns-clause-derivation-goal
+parser-statement-parse_specifier-returns-clause-derivation known =
+    m.specifier {q = known.borrow-module_name-2.new} known.prove-2 (grind) (grind) (grind) (grind)
