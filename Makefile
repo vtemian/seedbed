@@ -102,10 +102,11 @@ ts-grammar: ts-inventory
 	test -s lean/Proofs/TypeScript/Coverage.lean
 
 ts-lexical: tools
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.Lexical.Projection Spec.TypeScript.Lexical.Utf8 Spec.TypeScript.Lexical.IdentifierClass
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.Lexical.Projection Spec.TypeScript.Lexical.IdentifierUnit
 
 ts-unicode: ts-lexical ts-scan-driver
 	node tools/typescript/compare_unicode.mjs
+	node tools/typescript/compare_units.mjs
 
 ts-scan-driver:
 	cargo build --quiet --locked --package seedbed_typescript --example ts_scan

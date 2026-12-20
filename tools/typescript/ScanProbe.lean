@@ -1,3 +1,4 @@
+import Spec.TypeScript.Lexical.IdentifierUnit
 import Spec.TypeScript.Lexical.Projection
 import Spec.TypeScript.Lexical.Scan
 import Spec.TypeScript.Lexical.Utf8
@@ -32,9 +33,10 @@ def lineQuery (fields : List String) : IO String := do
   | some stop => return toString stop
   | none => return "none"
 
+private def diagnostic (d : Diagnostic) : String := s!"{d.kind.name}:{d.offset}"
+
 def utf8Query (fields : List String) : IO String := do
   let (pos, src) ← positionAndBytes fields
-  let diagnostic (d : Diagnostic) := s!"{d.kind.name}:{d.offset}"
   let sequence := match utf8Sequence src pos with
     | some (value, width) => s!"{value}:{width}"
     | none => "none"
@@ -46,6 +48,24 @@ def utf8Query (fields : List String) : IO String := do
     | none => "ok"
     | some d => diagnostic d
   return s!"{sequence}\t{character}\t{validation}"
+
+private def unitField (value next : Nat) (form : Option EscapeForm) : String :=
+  let name := match form with
+    | none => "raw"
+    | some .fixed => "fixed"
+    | some .braced => "braced"
+  s!"{value}:{next}:{name}"
+
+def unitQuery (fields : List String) : IO String := do
+  let (pos, src) ← positionAndBytes fields
+  let escaped := match unicodeEscape src pos with
+    | none => "none"
+    | some e => unitField e.value e.next (some e.form)
+  let unit (result : UnitResult) := match result with
+    | .ok none => "none"
+    | .ok (some u) => unitField u.value u.next u.escape
+    | .error d => diagnostic d
+  return s!"{escaped}\t{unit (identifierStart src pos)}\t{unit (identifierPart src pos)}"
 
 def scanQuery (fields : List String) : IO String := do
   let dialect :: tag :: rest := fields | throw (IO.userError "Missing mode or lexical goal")
@@ -59,6 +79,7 @@ def main (args : List String) : IO Unit := do
     | ["line"] => pure lineQuery
     | ["scan"] => pure scanQuery
     | ["utf8"] => pure utf8Query
-    | _ => throw (IO.userError "Expected line, scan or utf8")
+    | ["unit"] => pure unitQuery
+    | _ => throw (IO.userError "Expected line, scan, utf8 or unit")
   for line in ← (← IO.getStdin).lines do
     IO.println (← query (line.splitOn " "))

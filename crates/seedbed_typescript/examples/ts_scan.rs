@@ -7,9 +7,10 @@ use std::mem::discriminant;
 use std::str::FromStr;
 
 use seedbed_typescript::{
-    Goal, LexError, MAX_DEPTH, Mode, Token, TokenKind, TriviaKind, is_identifier_part,
-    is_identifier_start, scan, scan_line_terminator_sequence, scan_source_character,
-    scan_utf8_sequence, validate_utf8,
+    EscapeForm, Goal, IdentifierUnit, LexError, MAX_DEPTH, Mode, Token, TokenKind, TriviaKind,
+    is_identifier_part, is_identifier_start, scan, scan_identifier_part, scan_identifier_start,
+    scan_line_terminator_sequence, scan_source_character, scan_unicode_escape, scan_utf8_sequence,
+    validate_utf8,
 };
 
 fn decimal<T: FromStr>(field: &str) -> io::Result<T> {
@@ -61,7 +62,7 @@ fn lex_error(error: LexError) -> (&'static str, usize) {
     }
 }
 
-fn utf8_error(error: LexError) -> String {
+fn diagnostic(error: LexError) -> String {
     let (kind, offset) = lex_error(error);
     format!("{kind}:{offset}")
 }
@@ -74,13 +75,40 @@ fn utf8_row(bytes: &[u8], pos: usize) -> String {
     let character = match scan_source_character(bytes, pos) {
         Ok(Some(step)) => format!("{}:{}", step.value, step.next),
         Ok(None) => String::from("eof"),
-        Err(error) => utf8_error(error),
+        Err(error) => diagnostic(error),
     };
     let validation = match validate_utf8(bytes, pos) {
         Ok(()) => String::from("ok"),
-        Err(error) => utf8_error(error),
+        Err(error) => diagnostic(error),
     };
     format!("{sequence}\t{character}\t{validation}")
+}
+
+fn unit_field(value: u32, next: usize, escape: Option<EscapeForm>) -> String {
+    let form = match escape {
+        None => "raw",
+        Some(EscapeForm::Fixed) => "fixed",
+        Some(EscapeForm::Braced) => "braced",
+    };
+    format!("{value}:{next}:{form}")
+}
+
+fn identifier_field(result: &Result<Option<IdentifierUnit>, LexError>) -> String {
+    match result {
+        Ok(Some(unit)) => unit_field(unit.value, unit.next, unit.escape),
+        Ok(None) => String::from("none"),
+        Err(error) => diagnostic(*error),
+    }
+}
+
+fn unit_row(bytes: &[u8], pos: usize) -> String {
+    let escape = match scan_unicode_escape(bytes, pos) {
+        Some(step) => unit_field(step.value, step.next, Some(step.form)),
+        None => String::from("none"),
+    };
+    let start = identifier_field(&scan_identifier_start(bytes, pos));
+    let part = identifier_field(&scan_identifier_part(bytes, pos));
+    format!("{escape}\t{start}\t{part}")
 }
 
 fn scan_row(result: Result<&Token, &LexError>, goal: Goal) -> io::Result<String> {
@@ -138,10 +166,11 @@ fn main() -> io::Result<()> {
     let scan_mode = env::args_os().skip(1).eq(["scan"]);
     let rule = env::args_os().skip(1).eq(["rule"]);
     let utf8 = env::args_os().skip(1).eq(["utf8"]);
-    if !scan_mode && !rule && !utf8 && env::args_os().skip(1).ne(["line"]) {
+    let unit = env::args_os().skip(1).eq(["unit"]);
+    if !scan_mode && !rule && !utf8 && !unit && env::args_os().skip(1).ne(["line"]) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            "usage: ts_scan line|utf8|unicode|scan|rule|depth",
+            "usage: ts_scan line|utf8|unicode|unit|scan|rule|depth",
         ));
     }
     let mut output = io::BufWriter::new(io::stdout().lock());
@@ -175,6 +204,8 @@ fn main() -> io::Result<()> {
             }
         } else if utf8 {
             utf8_row(&bytes, pos)
+        } else if unit {
+            unit_row(&bytes, pos)
         } else {
             scan_line_terminator_sequence(&bytes, pos)
                 .map_or_else(|| String::from("none"), |stop| stop.to_string())

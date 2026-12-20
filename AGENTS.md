@@ -232,6 +232,10 @@ and `identifierPart` distinguish literal and escaped characters and retain the e
 Neither accepts a surrogate. A braced escape with no closing brace reports TS1126 at EOF
 or TS1199 before the next character only when the decoded value fits that position.
 Otherwise the identifier stops before the backslash.
+`make ts-unicode` also compares both single-character reads and the general escape
+reader at byte zero and after an astral character in a comment. The compiler scans
+escapes inside string literals to test values outside the identifier character classes.
+Malformed UTF-8 and offsets past EOF go directly to Lean and Rust.
 
 Preserve each literal character between escapes in identifier names, following
 [ECMAScript IdentifierCodePoints](https://tc39.es/ecma262/2025/multipage/ecmascript-language-lexical-grammar.html#sec-static-semantics-identifiercodepoints).
