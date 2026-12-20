@@ -137,7 +137,7 @@ The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 32.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 71 alternatives across 35 rules, including the lexical rules and the duplicate
+tracks 159 alternatives across 40 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -246,9 +246,15 @@ drops the middle letter in `\u0061b\u{63}` and `\u0069z\u{66}`. We expect the id
 `tools/typescript/probe_mixed.mjs` checks the compiler results for both files in
 `resources/differences/identifier` and the intact values in string literals.
 
+`identifierName` reads one start and the longest run of continuations.
+`privateIdentifier` retains the initial hash in the decoded name. The JSX reader
+also accepts literal hyphens after the first character. Each unit keeps its decoded
+scalar, exclusive byte end and escape form.
+
 `Spec.TypeScript.wordTable` lists 36 reserved words, 9 future reserved words and
 39 contextual words. `keyword` covers the first two classes and `contextualWord`
 the third. Both look up the entire decoded name, preserving its span and escapes.
+Each spelling has its own grammar alternative and a checked lexical sample.
 `make ts-words` exercises the plain spelling and both escape forms on the first
 letter of every word. Compiler probes check property names, bindings and TS1260
 when a production consumes an escaped word as a syntax keyword. The initial Rust

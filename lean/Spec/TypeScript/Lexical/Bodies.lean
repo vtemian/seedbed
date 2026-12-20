@@ -1,5 +1,4 @@
 import Spec.TypeScript.Inventory
-import Spec.TypeScript.Lexical.IdentifierUnit
 import Spec.TypeScript.Lexical.Trivia
 
 namespace Spec.TypeScript
@@ -113,6 +112,24 @@ private def unitCase {r : Rule} (read : Source → Nat → UnitResult) (raw esca
   let .ok (some u) := read src pos | none
   return (if u.escape.isSome then escaped else raw, u.next)
 
+private def nameCase {r : Rule} (read : Source → Nat → NameResult)
+    (label : IdentifierName → Alternative r) (src : Source) (pos : Nat) :
+    Option (Alternative r × Nat) := do
+  let .ok (some name) := read src pos | none
+  return (label name, name.span.stop)
+
+private def jsxLabel (name : IdentifierName) : Alternative .jsx_identifier :=
+  if name.value.contains 45 then ⟨"hyphenated", by decide⟩ else ⟨"plain", by decide⟩
+
+private def wordCase {r : Rule} (read : Source → Nat → WordResult) (src : Source) (pos : Nat) :
+    Option (Alternative r × Nat) := do
+  let .ok (some hit) := read src pos | none
+  let label ← r.choices.find? fun a => a.val == hit.word.text
+  return (label, hit.identifier.span.stop)
+
+private def wordSamples (r : Rule) : List (Alternative r × Source) :=
+  r.choices.map fun a => (a, Lexical.utf8_text a.val)
+
 def lexicalBodies : List LexicalBody :=
   [⟨.source_character, characterCase, [(⟨"scalar", by decide⟩, [0xEF, 0xBB, 0xBF])],
       by decide +kernel⟩,
@@ -138,7 +155,16 @@ def lexicalBodies : List LexicalBody :=
       (⟨"escaped", by decide⟩, Lexical.utf8_text "\\u0024")], by decide +kernel⟩,
    ⟨.identifier_part, unitCase identifierPart ⟨"raw", by decide⟩ ⟨"escaped", by decide⟩,
      [(⟨"raw", by decide⟩, Lexical.utf8 0x301),
-      (⟨"escaped", by decide⟩, Lexical.utf8_text "\\u{200D}")], by decide +kernel⟩]
+      (⟨"escaped", by decide⟩, Lexical.utf8_text "\\u{200D}")], by decide +kernel⟩,
+   ⟨.identifier_name, nameCase identifierName (fun _ => ⟨"sequence", by decide⟩),
+     [(⟨"sequence", by decide⟩, Lexical.utf8_text "\\u0061b\\u{63}")], by decide +kernel⟩,
+   ⟨.private_identifier, nameCase privateIdentifier (fun _ => ⟨"hash", by decide⟩),
+     [(⟨"hash", by decide⟩, Lexical.utf8_text "#𐐀0")], by decide +kernel⟩,
+   ⟨.jsx_identifier, nameCase jsxIdentifierName jsxLabel,
+     [(⟨"plain", by decide⟩, Lexical.utf8_text "if"),
+      (⟨"hyphenated", by decide⟩, Lexical.utf8_text "data-id")], by decide +kernel⟩,
+   ⟨.keyword, wordCase keyword, wordSamples .keyword, by decide +kernel⟩,
+   ⟨.contextual_word, wordCase contextualWord, wordSamples .contextual_word, by decide +kernel⟩]
 
 def lexicalAlternatives : List (Rule × String) :=
   lexicalBodies.flatMap fun b => b.samples.map fun p => (b.rule, p.1.val)
