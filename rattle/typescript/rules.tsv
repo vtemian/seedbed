@@ -1,7 +1,7 @@
 function	scope	clauses	remaining
 identifier_name	terminal	transition=Grammar.IdentifierName	Significant scan and rescanning invalid identifiers
 context_identifier	terminal	grammar=Prediction.ContextIdentifier	Significant scan and incoming async and generator flags
-file	composition	run=File.File	Statement bodies outside the covered dispatch cases
+file	composition	run=File.File	Scanner determinism, recursive type gaps and module context
 attribute_string	composition	derivation=Jsx.AttributeString	Incoming quote token and trivia must agree with the source
 parse_regex	composition	derivation=Atoms.Regex	Source consistency of the opening slash and recovery after earlier syntax errors
 template_value	composition	derivation=Links.Substitution	Completeness of child sequence derivations
@@ -51,9 +51,9 @@ items	composition	derivation=Links.Items	Computed property names, method paramet
 parse_property	composition	derivation=Links.Property	Computed names, method parameters, return types and control statements
 decorated_expression	composition	derivation=Links.Decorated	Decorator expressions and ordering of competing diagnostics
 parse_primary	dispatch	derivation=Links.Primary	Class decorators, function parameters, JSX expression boundaries, contextual dispatch differences
-parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Required statement bodies, control flow and nested operand links
+parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Ambiguous lookahead, nested type subrules and file-level module detection
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, class decorators and rescans
-parse_block	composition	derivation=Statements.Derive,run=Links.Run	Assignment children and links through control and declaration bodies
+parse_block	composition	derivation=Statements.Derive,run=Links.Run	Contextual identifier and nested type semantics
 parse_variables	composition	derivation=Declarations.Variables,run=Links.Run	Contextual starts, binding patterns and annotation types
 parse_variable	composition	derivation=Declarations.Variable,run=Links.Run	Nested types, binding patterns and definite assignment permission
 condition	composition	derivation=Statements.Condition,run=Links.Run	Contextual rescans and nested expression gaps

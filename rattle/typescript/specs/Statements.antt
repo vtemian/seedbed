@@ -225,8 +225,11 @@ abbrev pub Declared : (ℕ → Type 0) → Parser → Parser → Step → Type 0
 Declared category a b r =
     r ≡ Ok tt → Span (mark a) b × category (last b).kind × length a.nodes < length b.nodes × b.depth ≡ a.depth
 
-abbrev pub Basic : Parser → Type 0
-Basic a = Misplaced a true ⊎ (Misplaced a false × Fixed a.token.kind)
+abbrev pub Basic : Bool → Parser → Parser → Step → Type 0
+Basic file a b r =
+    let k = a.token.kind in
+    (Misplaced a true × b ≡ a × r ≡ Err (issue a.token (ListError file k))) ⊎
+    (Misplaced a false × Fixed k × (k ≡ 27 → r ≡ Ok tt × Emit 243 a b))
 
 abbrev pub Introduced : Parser → Type 0
 Introduced a = Misplaced a false × Head a × NonEnum a × Predicted false a true
@@ -241,9 +244,9 @@ AtDeclaration a b r =
     Misplaced a false × (AlwaysDecl k ⊎ (ContextualDecl k × PredictDecl a true) ⊎ (k ≡ 87 × Nth a 1 94)) ×
         Declared Declaration a b r
 
-abbrev pub Specialized : Parser → Parser → Step → Type 0
-Specialized a b r =
-    Basic a ⊎ StaticImport a b r ⊎ AtDeclaration a b r ⊎ (Introduced a × VariableStatement a b r)
+abbrev pub Specialized : Bool → Parser → Parser → Step → Type 0
+Specialized file a b r =
+    Basic file a b r ⊎ StaticImport a b r ⊎ AtDeclaration a b r ⊎ (Introduced a × VariableStatement a b r)
 
 abbrev pub Ordinary : Parser → Type 0
 Ordinary a =
@@ -278,7 +281,7 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         (a.token.kind ≡ 109 → a.depth < 256 → Derive (selection (mark a)) (enter a) (child b r) r) →
         (a.depth < 256 → Derive choice (enter a) (child b r) r) →
         Derive statement a b r
-    specialized : {a b : Parser} {r : Step} → Specialized a b r → Derive choice a b r
+    specialized : {a b : Parser} {r : Step} → Specialized false a b r → Derive choice a b r
     ordinary : {a b : Parser} {r : Step} → Ordinary a → Derive expression a b r → Derive choice a b r
     opening : {a b : Parser} → Expect 19 a b (Ok tt) → Derive prefix a b (Ok tt)
     append : {a b c : Parser} → Derive prefix a b (Ok tt) → More b →
