@@ -733,6 +733,14 @@ entire initial state, including the filtered tokens, empty arena and
 memo table. The count limit also bounds the allocation calculation
 `count + count / 8` on both modeled word sizes.
 
+`linked/ByteTests.antt` connects `byte_at` at every offset, including
+the zero fallback past the end, to the extracted byte read. It also
+connects nine byte predicates and `in_radix` in all four bases. An
+induction proves that equality of two Boolean tables implies agreement
+at every index below the table length. AnTT evaluates each comparison
+over all 256 bytes. The extracted postconditions supply the other half
+of each proof, including the actual returned Boolean.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

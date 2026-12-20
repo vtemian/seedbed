@@ -22,6 +22,17 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.Decode", "byte_at_get_d"),
+    ("Proofs.Lexical.LineBlanks", "starts_gap_eq"),
+    ("Proofs.Lexical.LineMoves", "is_line-end-eq"),
+    ("Proofs.Lexical.LineMoves", "starts-name-eq"),
+    ("Proofs.Lexical.LineMoves", "Proofs-Lexical-Lines-is_quote-eq"),
+    ("Proofs.Lexical.NameClass", "is_name-start-eq"),
+    ("Proofs.Lexical.NameClass", "is_name_continue_eq"),
+    ("Proofs.Lexical.NumberScan", "seedbed_python-lexer-number-is_digit-eq"),
+    ("Proofs.Lexical.NumberScan", "seedbed_python-lexer-number-is_hex_digit-eq"),
+    ("Proofs.Lexical.NumberScan", "is_float_tail-eq"),
+    ("Proofs.Lexical.NumberScan", "in_radix_eq"),
     ("Proofs.Parser.Assign", "at_kind_spec"),
     ("Proofs.Parser.Basic", "is_layout_spec"),
     ("Proofs.Parser.Basic", "start_offset_val"),
@@ -133,7 +144,7 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
         function = f"impl-{owner}-{function}"
     elif "#[inline]\n" + anchor in text:
         anchor = "#[inline]\n" + anchor
-    text = link.replace_once(text, anchor, anchor if start in text else start + anchor)
+    text = link.replace_once(text, anchor, anchor if start.rstrip() in text else start + anchor)
     marker = "    total_if {" if recursive else "{\n"
     index = text.index("\n" + indent + marker, text.index(anchor))
     clause = f"\n{indent}    ensures model {{ {alias}.{model} {' '.join(args)} result }}"
@@ -270,6 +281,25 @@ def check_program(source, target):
             raise ValueError(f"the contracts changed the executable source of {name}")
 
 
+def byte_tests(target):
+    module = "ByteTests"
+    for file, rows in (
+        ("ascii", [("byte_at", "ByteAt", "byte_model", "pos"),
+                   ("is_line_end", "LineEnd", "line_model", "byte"),
+                   ("is_digit", "Digit", "digit_model", "byte"),
+                   ("is_name_start", "NameStart", "name_start_model", "byte"),
+                   ("is_name_continue", "NameContinue", "continue_model", "byte")]),
+        ("cursor", [("starts_gap", "StartsGap", "gap_model", "byte")]),
+        ("name", [("starts_name", "StartsName", "initial_model", "byte")]),
+        ("string", [("is_quote", "Quote", "quote_model", "byte")]),
+        ("number", [("is_hex_digit", "Hex", "hex_model", "byte"),
+                    ("is_float_tail", "FloatTail", "float_model", "byte")]),
+    ):
+        link.connect(target, module, file, rows, alias=module.lower())
+    paths(target, "lexer/number", "in_radix", "fn in_radix(radix: Radix, byte: u8) -> bool",
+          module, "Radix", "radix_model", (), ("radix", "byte"))
+
+
 def prepare(folder, result, target):
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
@@ -284,7 +314,7 @@ def prepare(folder, result, target):
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
-               "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty")
+               "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -320,6 +350,7 @@ def prepare(folder, result, target):
     native_file.public(target)
     native_check.attach(target, paths)
     native_check.checked(target)
+    byte_tests(target)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 

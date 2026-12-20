@@ -32,6 +32,35 @@ class ImplementationLinks(unittest.TestCase):
     def link(self):
         native_model.contract(self.root, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
 
+    def test_links_byte_reads_and_lexer_predicates(self):
+        files = {
+            "ascii": ("byte_at", "is_digit", "is_line_end", "is_name_start", "is_name_continue"),
+            "cursor": ("starts_gap",),
+            "name": ("starts_name",),
+            "number": ("is_hex_digit", "is_float_tail", "in_radix"),
+            "string": ("is_quote",),
+        }
+        (self.root / "src/lexer").mkdir()
+        (self.root / "specs").mkdir()
+        root = native_model.link.RATTLE
+        self.lib.write_text((root / "proofs/Lib.antt").read_text())
+        (self.root / "specs/ByteTests.antt").write_text((root / "linked/ByteTests.antt").read_text())
+        for file in files:
+            path = f"src/lexer/{file}.rt"
+            (self.root / path).write_text((root / path).read_text())
+        native_model.byte_tests(self.root)
+        proof = self.lib.read_text()
+        for file, functions in files.items():
+            path = f"src/lexer/{file}.rt"
+            original = (root / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(linked.count("use Rattle.seedbed_python.specs.ByteTests as"), 1)
+            self.assertEqual(linked.count("ensures model"), len(functions))
+            for function in functions:
+                self.assertIn(f"lexer-{file}-{function}-returns-clause-model-goal", proof)
+            name = f"lexer/{file}"
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+
     def test_inserts_proof_only_in_named_function(self):
         source = "ghost { use Rattle.seedbed_python.specs as specs };\n\n"
         source += WIDEN.replace("widen", "other") + "\n" + WIDEN
