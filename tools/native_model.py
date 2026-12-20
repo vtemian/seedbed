@@ -23,6 +23,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.DeclarationLoop", "declared-name-eq"),
     ("Proofs.Lexical.DeclarationLoop", "coding_f"),
     ("Proofs.Lexical.DeclarationLoop", "coding_at_of_head"),
     ("Proofs.Lexical.DeclarationLoop", "coding_at_of_not_head"),
@@ -422,6 +423,9 @@ def declaration_runs(target):
           "Runs", "Scan", "scan_run_model", (), ("source.now", "start", "run"))
     paths(target, "lexer/encoding", "at_coding", "fn at_coding(source: &[u8], pos: usize) -> bool",
           "Marker", "Test", "at_coding_model", ("-then-sub-lt7",), ("source.now", "pos"), witnesses=("requires",))
+    signature = "fn declared_name(source: &[u8], start: usize, end: usize) -> Option<(usize, usize)>"
+    paths(target, "lexer/encoding", "declared_name", signature, "First", "Declared", "declared_model",
+          ("-then-name_end-begin", "-then-source-ne35"), ("source.now", "start", "end"))
 
 
 def emission(target):
@@ -467,7 +471,7 @@ def prepare(folder, result, target):
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
-               "TokenErrors", "Runs", "Marker")
+               "TokenErrors", "Runs", "Marker", "First")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

@@ -824,7 +824,13 @@ test. A colon or equals sign at the last position proves that the whole
 marker lies in the source, since an out-of-bounds read yields zero.
 The `hit` and `miss` lemmas connect a marker, optional spaces and tabs,
 and a nonempty name to the specification's answer at that position.
-They do not yet select the first declaration on a line.
+
+`linked/First.antt` compares `declared_name` with the extracted search
+on a single line ending at the first LF or EOF. The proof shifts the
+specification's line offsets into the source, skips positions ruled out
+by the loop invariant, and returns both bounds of the first matching
+name. It also covers missing markers, empty names and lines whose first
+nonblank byte is not a comment marker.
 
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.

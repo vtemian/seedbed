@@ -178,6 +178,10 @@ class ImplementationLinks(unittest.TestCase):
         for branch in ("-then-sub-lt7", ""):
             self.assertIn(f"lexer-encoding-at_coding-returns{branch}-clause-model known = "
                           "at_coding_model known.args.source.now known.args.pos _ known.requires", proof)
+        self.assertIn("ensures model { first.Declared source.now start end result }", linked)
+        for branch in ("-then-name_end-begin", "-then-source-ne35", ""):
+            self.assertIn(f"lexer-encoding-declared_name-returns{branch}-clause-model known = "
+                          "declared_model known.args.source.now known.args.start known.args.end _", proof)
         self.assertEqual(port_runtime.erase("lexer/encoding", source).split(),
                          port_runtime.erase("lexer/encoding", linked).split())
 
