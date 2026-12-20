@@ -239,8 +239,7 @@ fn condition(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     p.expect(OPEN_PAREN)?;
-    parse_sequence(p)?;
-    p.expect(CLOSE_PAREN)
+    grouped(p, CLOSE_PAREN)
 }
 
 #[total]

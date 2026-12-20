@@ -10,16 +10,10 @@ pub parser-statement-condition-returns-in_err-expect-clause-derivation :
 parser-statement-condition-returns-in_err-expect-clause-derivation known =
     rules.left-error (grind)
 
-pub parser-statement-condition-returns-in_err-parse_sequence-clause-derivation :
-    needs.parser-statement-condition-returns-in_err-parse_sequence-clause-derivation-goal
-parser-statement-condition-returns-in_err-parse_sequence-clause-derivation known =
-    rules.test-error {q = known.borrow-expect.new} (grind) (grind)
-
 pub parser-statement-condition-returns-clause-derivation :
     needs.parser-statement-condition-returns-clause-derivation-goal
 parser-statement-condition-returns-clause-derivation known =
-    rules.tested {q = known.borrow-expect.new} {u = known.borrow-parse_sequence.new}
-        (grind) (grind) (grind)
+    rules.tested {q = known.borrow-expect.new} (grind) (grind)
 
 pub parser-statement-parse_control-returns-in_err-parse_statement-clause-derivation :
     needs.parser-statement-parse_control-returns-in_err-parse_statement-clause-derivation-goal

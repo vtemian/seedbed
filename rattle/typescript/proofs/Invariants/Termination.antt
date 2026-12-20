@@ -258,16 +258,16 @@ abbrev pub parser-statement-parse_variable-size : MutValue Parser → Bool → �
 parser-statement-parse_variable-size p _ = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-statement-condition-size : MutValue Parser → ℕ
-parser-statement-condition-size p = (256 - p.old.depth) * 14 + 2
+parser-statement-condition-size p = (256 - p.old.depth) * 14 + 3
 
 abbrev pub parser-statement-parse_control-size : MutValue Parser → Mark → ℕ
-parser-statement-parse_control-size p _ = (256 - p.old.depth) * 14 + 3
+parser-statement-parse_control-size p _ = (256 - p.old.depth) * 14 + 4
 
 abbrev pub parser-statement-parse_for-size : MutValue Parser → Mark → ℕ
 parser-statement-parse_for-size p _ = (256 - p.old.depth) * 14 + 5
 
 abbrev pub parser-statement-parse_switch-size : MutValue Parser → Mark → ℕ
-parser-statement-parse_switch-size p _ = (256 - p.old.depth) * 14 + 3
+parser-statement-parse_switch-size p _ = (256 - p.old.depth) * 14 + 4
 
 abbrev pub parser-statement-parse_switch {𝓁} : given.parser-statement-parse_switch-given {𝓁, _}
 parser-statement-parse_switch = record {

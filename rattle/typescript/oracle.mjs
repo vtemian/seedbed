@@ -297,6 +297,16 @@ function generatedFixtures(test) {
     for (const [i, token] of [')', ']', '.', '?.', '...', 'else', 'case', 'default', 'catch', 'finally'].entries()) {
       example('missing-loop-body-' + i, 'for (;;) ' + token, 1)
     }
+    const conditions = [
+      'if (E) {}', 'while (E) {}', 'do {} while (E);', 'with (E) {}', 'switch (E) {case 1:break;}'
+    ]
+    const tests = ['x in obj', 'x in obj, y in other', 'x in (y in z)', '(x in y)', 'x in y ? a : b', 'x in']
+    for (const [i, statement] of conditions.entries()) {
+      for (const [j, expr] of tests.entries()) {
+        const inner = statement.replace('E', expr)
+        example('grouped-test-' + i + '-' + j, 'for (const f = function(){ ' + inner + ' };;) {}', Number(j === 5))
+      }
+    }
     const starters = [
       'let in x;', 'let instanceof T;', 'let\nclass A {}', 'using in x;', 'using instanceof T;',
       'using\nclass A {}', 'using\n[x] = y;', 'using[x] = y;', 'using {x} = y;', 'let\n[x] = y;',

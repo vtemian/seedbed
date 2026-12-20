@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 1,462 | 1,009 | 2,471/2,471 | 2,471/2,471 |
+| Fixtures and generated cases | 1,487 | 1,014 | 2,501/2,501 | 2,501/2,501 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 1,889 | 1,618 | 3,507/3,507 | 3,507/3,507 |
+| Total | 1,914 | 1,623 | 3,537/3,537 | 3,537/3,537 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -160,6 +160,9 @@ The 162 loop cases combine declaration and expression initializers with
 classic, `in`, `of` and `await` forms. They cover nested `in`, commas,
 missing semicolons and invalid body starts. The binary at `fc235518`
 disagreed on 60 of them.
+The 30 tests for control conditions inside an outer loop initializer use
+membership tests, sequences, groups, conditional expressions and missing
+operands. The binary at `2db0ab14` disagreed on 25 of them.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -241,7 +244,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Block derivations](proofs/Blocks.antt) | A block consumes its opening brace, zero or more advancing child statements and its closing brace before appending the parent. Failures cover either delimiter, a rejected child or stalled progress. The inductive statement rule requires the same derivation for nested block statements. Other children use their current statement contracts |
 | [For statements](specs/Loops.antt) | Initializers disallow `in` and require the declaration prediction followed by a variable list, expression sequence or empty clause. After the initializer, `in` is enabled. Classic loops need two semicolons. The `in` form requires a sequence and the `of` form requires an assignment operand. An await token forces `of`. Before the closing parenthesis the parser restores the outer flag. Invalid body starts have their own diagnostics. Other bodies require a recursive statement derivation. Expression operands still have partial contracts |
 | [Try statements](proofs/Control.antt) | Every try consumes a block and requires catch or finally. An optional parenthesized catch binding must derive a variable with definite assignment disabled. A catch clause appends its own node after its block. An optional final block follows. Failure includes a missing handler, a binding or delimiter error or a failed nested block. All three blocks require the recursive statement relation |
-| [Control statements](proofs/Control.antt) | If, while and with have a parenthesized sequence followed by a recursive statement. An if consumes an else exactly when present after its first child. A do statement takes the child first, then while, a condition and an optional semicolon. Failures cover each condition, delimiter and child |
+| [Control statements](proofs/Control.antt) | If, while and with have a parenthesized sequence followed by a recursive statement. An if consumes an else exactly when present after its first child. A do statement takes the child first, then while, a condition and an optional semicolon. All conditions, including the switch discriminant, allow `in` and restore the enclosing flag before checking the closing parenthesis. Failures cover each condition, delimiter and child |
 | [Jump derivations](proofs/Jumps.antt) | Break, continue, debugger, return and throw use the label, sequence or empty operand selected by the keyword and lookahead. A line break after throw emits a zero-width identifier. Both success and failure include operand handling, and a successful operand requires the semicolon rule before the parent can be emitted |
 | [Sequence derivations](proofs/Sequences.antt) | Success starts with one assignment expression, emits each comma leaf and appends a left-associated binary parent after each right operand. Failure propagates an operand diagnostic or a progress failure. Assignment expressions still use root, span, depth and frame constraints |
 | [Grouped expressions](proofs/Sequences.antt) | A group allows `in` in its sequence, propagates sequence errors and restores the outer flag before checking the closing token. A property name is either a literal property or an opening bracket and a group ending in a closing bracket. Only a successful group produces the computed property parent |
@@ -346,8 +349,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.785 | 16.146 | 0.600 | 16.492 | 38.850 | 288.825 |
-| 2 | 8.779 | 16.141 | 0.601 | 16.463 | 38.965 | 281.762 |
+| 1 | 8.775 | 16.092 | 0.594 | 16.434 | 38.570 | 299.131 |
+| 2 | 8.772 | 16.121 | 0.604 | 16.449 | 38.455 | 288.552 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

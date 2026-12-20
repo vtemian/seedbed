@@ -1,7 +1,7 @@
 from Prim.Native.Nat use ◌+◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue, mark, Frame, Expect, close, Reject, Skip, Semicolon
-from Rattle.seedbed_typescript.specs.Expressions use Sequence
+from Rattle.seedbed_typescript.specs.Expressions use Sequence, Group
 use Rattle.seedbed_typescript.specs.Loops as loops
 from Rattle.seedbed_typescript.specs.Prediction use Nth, Variables as Predicted
 from Rattle.seedbed_typescript.specs.Declarations use Head, Variable, Variables as VariableList
@@ -122,10 +122,7 @@ More p = ¬ (p.token.kind ≡ 20) × ¬ (p.token.kind ≡ 1)
 
 pub data Condition (a : Parser) : Parser → Step → Type 0 where
     left-error : {b : Parser} {e : Diagnostic} → Expect 21 a b (Err e) → Condition a b (Err e)
-    test-error : {q b : Parser} {e : Diagnostic} → Expect 21 a q (Ok tt) →
-        Sequence true q b (Err e) → Condition a b (Err e)
-    tested : {q u b : Parser} {r : Step} → Expect 21 a q (Ok tt) →
-        Sequence true q u (Ok tt) → Expect 22 u b r → Condition a b r
+    tested : {q b : Parser} {r : Step} → Expect 21 a q (Ok tt) → Group 22 q b r → Condition a b r
 
 abbrev pub Flow : ℕ → Type 0
 Flow k = (k ≡ 101) ⊎ (k ≡ 92) ⊎ (k ≡ 117) ⊎ (k ≡ 118)
