@@ -15,6 +15,7 @@ import Proofs.TypeScript.Lexical.Name
 import Proofs.TypeScript.Lexical.NumericLiteral
 import Proofs.TypeScript.Lexical.PrefixedInteger
 import Proofs.TypeScript.Lexical.Punctuator
+import Proofs.TypeScript.Lexical.PunctuatorContext
 import Proofs.TypeScript.Lexical.Replay
 import Proofs.TypeScript.Lexical.ScanBreak
 import Proofs.TypeScript.Lexical.ScanConflict
@@ -294,6 +295,36 @@ theorem coverage.scan_division_punctuator : ∀ (src : Slice U8) (pos : Usize),
     scanner.punctuator.scan_division_punctuator src pos ⦃ r =>
       r.map specLexeme = Spec.TypeScript.divisionPunctuator (specSource src) pos.val ⦄ :=
   @scanner.punctuator.scan_division_punctuator_spec
+
+theorem coverage.scan_contextual_punctuator :
+    ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
+    scanner.punctuator.scan_contextual_punctuator src pos goal mode ⦃ r =>
+      r.map specLexeme =
+        Spec.TypeScript.contextualPunctuator (specSource src) pos.val (specGoal goal) (specMode mode) ⦄ :=
+  @scanner.punctuator.scan_contextual_punctuator_spec
+
+theorem coverage.scan_type_open : ∀ (src : Slice U8) (pos : Usize) (mode : token.Mode),
+    scanner.punctuator.scan_type_open src pos mode ⦃ r =>
+      r.map (·.val) = Spec.TypeScript.typeOpen (specSource src) pos.val (specMode mode) ⦄ :=
+  @scanner.punctuator.scan_type_open_spec
+
+theorem coverage.scan_type_close : ∀ (src : Slice U8) (pos : Usize),
+    scanner.punctuator.scan_type_close src pos ⦃ r =>
+      r.map (·.val) = Spec.TypeScript.typeClose (specSource src) pos.val ⦄ :=
+  @scanner.punctuator.scan_type_close_spec
+
+theorem coverage.scan_type_prefix : ∀ (src : Slice U8) (pos : Usize),
+    scanner.punctuator.scan_type_prefix src pos ⦃ r =>
+      r.map specLexeme = Spec.TypeScript.typePrefix (specSource src) pos.val ⦄ :=
+  @scanner.punctuator.scan_type_prefix_spec
+
+theorem coverage.punctuator_suffix :
+    ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
+    scanner.punctuator.scan_punctuator src pos mode ⦃ whole =>
+      scanner.punctuator.scan_contextual_punctuator src pos goal mode ⦃ hit =>
+        scanner.punctuator.PreservesSuffix (specSource src) pos.val (specMode mode)
+          (whole.map specLexeme) (hit.map specLexeme) ⦄ ⦄ :=
+  @scanner.punctuator.punctuator_suffix
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>

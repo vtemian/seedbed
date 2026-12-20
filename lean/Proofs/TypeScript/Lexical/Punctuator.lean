@@ -76,6 +76,13 @@ termination_by entries.val.length - i.val
 decreasing_by scalar_decr_tac
 
 @[step]
+theorem select_spec (src : Slice U8) (next : Usize) (mode : token.Mode) (entries : Slice Entry) :
+    select src next mode entries ⦃ r => r.map specLexeme =
+      (entries.val.map specEntry).findSome?
+        (punctuatorTail (specSource src) next.val (specMode mode)) ⦄ := by
+  simpa [select] using select_loop_spec src next mode entries 0#usize
+
+@[step]
 theorem scan_punctuator_spec (src : Slice U8) (pos : Usize) (mode : token.Mode) :
     scan_punctuator src pos mode ⦃ r => r.map specLexeme =
       Spec.TypeScript.punctuator (specSource src) pos.val (specMode mode) ⦄ := by
@@ -86,8 +93,7 @@ theorem scan_punctuator_spec (src : Slice U8) (pos : Usize) (mode : token.Mode) 
   | none => simp
   | some f =>
     step as ⟨entries, he⟩
-    simpa [select, he, punctuatorAfter, specByteStep] using
-      select_loop_spec src f.next mode entries 0#usize
+    simpa [he, punctuatorAfter, specByteStep] using select_spec src f.next mode entries
 
 @[step]
 theorem scan_optional_chain_punctuator_spec (src : Slice U8) (pos : Usize) :
