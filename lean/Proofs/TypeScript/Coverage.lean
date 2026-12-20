@@ -13,6 +13,7 @@ import Proofs.TypeScript.Parser.Statement
 import Proofs.TypeScript.Parser.TypeParameters
 import Proofs.TypeScript.Parser.Types
 import Proofs.TypeScript.Parser.Variable
+import Proofs.TypeScript.Parser.Whole
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript
@@ -334,6 +335,20 @@ theorem coverage.parse_file : ∀ (src : Slice U8) (s : parser.Parser) (pos dept
       parser.Post true (fun xs => xs.span.stop.val) (parser.ItemsRel (specSource src)) s r out
         (run grammar (specSource src) depth.val .file ⟨specMode s.mode⟩ pos.val) ⦄ :=
   @parser.file.parse_file_spec
+
+theorem coverage.end_of_file : ∀ (src : Slice U8) (s : parser.Parser) (pos : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.file.end_of_file src s pos ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (parser.file.eofReply (specSource src) (specMode s.mode) pos.val) ⦄ :=
+  @parser.file.end_of_file_spec
+
+theorem coverage.run_file : ∀ (src : Slice U8) (s : parser.Parser) (depth : Usize)
+    (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.file.run_file src s depth ⦃ r out =>
+      parser.NodePost (specSource src) s r out
+        (Spec.TypeScript.Initial.parse (specSource src) (specMode s.mode) depth.val) ⦄ :=
+  @parser.file.run_file_spec
 
 open Lean in
 run_cmd do

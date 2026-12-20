@@ -44,3 +44,5 @@ jsx_self_closing_element	seedbed_typescript.parser.jsx.parse_jsx_self_closing_el
 variable_statement	seedbed_typescript.parser.variable.parse_variable_statement_spec	Proofs.TypeScript.Parser.Variable	seedbed_typescript.coverage.parse_variable_statement
 statement	seedbed_typescript.parser.statement.parse_statement_spec	Proofs.TypeScript.Parser.Statement	seedbed_typescript.coverage.parse_statement
 file	seedbed_typescript.parser.file.parse_file_spec	Proofs.TypeScript.Parser.File	seedbed_typescript.coverage.parse_file
+-	seedbed_typescript.parser.file.end_of_file_spec	Proofs.TypeScript.Parser.EndOfFile	seedbed_typescript.coverage.end_of_file
+-	seedbed_typescript.parser.file.run_file_spec	Proofs.TypeScript.Parser.Whole	seedbed_typescript.coverage.run_file
