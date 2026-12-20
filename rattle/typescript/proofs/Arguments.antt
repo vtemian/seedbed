@@ -478,3 +478,14 @@ parser-types-parse_template_type-returns-in_err-progress-clause-derivation known
     gram.template-stalled {x = known.borrow-parse_type.new}
         known.loop-p.invariant.2 (grind)
         (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind) (grind)
+
+pub parser-types-predicate_prefix-returns-clause-prediction :
+    needs.parser-types-predicate_prefix-returns-clause-prediction-goal
+parser-types-predicate_prefix-returns-clause-prediction known =
+    elim known.after-if-context_name.branch [
+      | inl matched ↦ (grind, λ name. (matched.peek_same_line.result, matched.peek_same_line.ensures.prediction, grind))
+      | inr failed ↦ elim failed.not-then-context_name.branch [
+          | inl other ↦ (grind, λ name. absurd grind)
+          | inr next ↦ (grind, λ name. (next.peek_same_line.result, next.peek_same_line.ensures.prediction, grind))
+        ]
+    ]
