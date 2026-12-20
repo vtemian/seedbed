@@ -1,4 +1,5 @@
 import Spec.TypeScript.Inventory
+import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Trivia
 
 namespace Spec.TypeScript
@@ -130,6 +131,40 @@ private def wordCase {r : Rule} (read : Source → Nat → WordResult) (src : So
 private def wordSamples (r : Rule) : List (Alternative r × Source) :=
   r.choices.map fun a => (a, Lexical.utf8_text a.val)
 
+private def digitCase {r : Rule} (read : Source → Nat → Except Diagnostic (Option DigitRun))
+    (label : Source → Nat → DigitRun → Alternative r) (src : Source) (pos : Nat) :
+    Option (Alternative r × Nat) := do
+  let .ok (some run) := read src pos | none
+  return (label src pos run, run.stop)
+
+private def exponentCase (src : Source) (pos : Nat) : Option (Alternative .exponent × Nat) := do
+  let .ok (some e) := exponent src pos | none
+  let label : Alternative .exponent := match e.sign with
+    | .unsigned => ⟨"unsigned", by decide⟩
+    | .plus => ⟨"plus", by decide⟩
+    | .minus => ⟨"minus", by decide⟩
+  return (label, e.stop)
+
+private def legacyCase (src : Source) (pos : Nat) : Option (Alternative .legacy_integer × Nat) := do
+  let run ← legacyInteger src pos
+  let label : Alternative .legacy_integer :=
+    if run.octal then ⟨"octal", by decide⟩ else ⟨"decimal", by decide⟩
+  return (label, run.stop)
+
+private def numberCase {r : Rule} (read : Source → Nat → NumericResult) (src : Source) (pos : Nat) :
+    Option (Alternative r × Nat) := do
+  let .ok (some n) := read src pos | none
+  let kind :=
+    if r = .numeric_literal ∧ n.bigint then "bigint"
+    else if src[pos]? = some 46 then "leading_dot"
+    else match n.radix with
+      | .binary => "binary"
+      | .octal => "octal"
+      | .decimal => "decimal"
+      | .hex => "hex"
+  let label ← r.choices.find? fun a => a.val == kind
+  return (label, n.stop)
+
 def lexicalBodies : List LexicalBody :=
   [⟨.source_character, characterCase, [(⟨"scalar", by decide⟩, [0xEF, 0xBB, 0xBF])],
       by decide +kernel⟩,
@@ -164,7 +199,44 @@ def lexicalBodies : List LexicalBody :=
      [(⟨"plain", by decide⟩, Lexical.utf8_text "if"),
       (⟨"hyphenated", by decide⟩, Lexical.utf8_text "data-id")], by decide +kernel⟩,
    ⟨.keyword, wordCase keyword, wordSamples .keyword, by decide +kernel⟩,
-   ⟨.contextual_word, wordCase contextualWord, wordSamples .contextual_word, by decide +kernel⟩]
+   ⟨.contextual_word, wordCase contextualWord, wordSamples .contextual_word, by decide +kernel⟩,
+   ⟨.digits, digitCase (fun src pos => digits src pos .decimal) (fun _ _ d =>
+       if d.separated then ⟨"separated", by decide⟩ else ⟨"plain", by decide⟩),
+     [(⟨"plain", by decide⟩, Lexical.utf8_text "123"),
+      (⟨"separated", by decide⟩, Lexical.utf8_text "1_2")], by decide +kernel⟩,
+   ⟨.decimal_integer, digitCase decimalInteger (fun src pos _ =>
+       if src[pos]? = some 48 then ⟨"zero", by decide⟩ else ⟨"nonzero", by decide⟩),
+     [(⟨"zero", by decide⟩, Lexical.utf8_text "0"),
+      (⟨"nonzero", by decide⟩, Lexical.utf8_text "12_3")], by decide +kernel⟩,
+   ⟨.fraction, digitCase fraction (fun _ pos d =>
+       if d.stop = pos + 1 then ⟨"dot", by decide⟩ else ⟨"digits", by decide⟩),
+     [(⟨"dot", by decide⟩, Lexical.utf8_text "."),
+      (⟨"digits", by decide⟩, Lexical.utf8_text ".25")], by decide +kernel⟩,
+   ⟨.exponent, exponentCase,
+     [(⟨"unsigned", by decide⟩, Lexical.utf8_text "e2"),
+      (⟨"plus", by decide⟩, Lexical.utf8_text "E+3"),
+      (⟨"minus", by decide⟩, Lexical.utf8_text "e-1_2")], by decide +kernel⟩,
+   ⟨.binary_integer, digitCase binaryInteger (fun _ _ _ => ⟨"prefix", by decide⟩),
+     [(⟨"prefix", by decide⟩, Lexical.utf8_text "0B10")], by decide +kernel⟩,
+   ⟨.octal_integer, digitCase octalInteger (fun _ _ _ => ⟨"prefix", by decide⟩),
+     [(⟨"prefix", by decide⟩, Lexical.utf8_text "0o7")], by decide +kernel⟩,
+   ⟨.hex_integer, digitCase hexInteger (fun _ _ _ => ⟨"prefix", by decide⟩),
+     [(⟨"prefix", by decide⟩, Lexical.utf8_text "0xAB_CD")], by decide +kernel⟩,
+   ⟨.legacy_integer, legacyCase,
+     [(⟨"octal", by decide⟩, Lexical.utf8_text "077"),
+      (⟨"decimal", by decide⟩, Lexical.utf8_text "08")], by decide +kernel⟩,
+   ⟨.bigint, numberCase bigint,
+     [(⟨"decimal", by decide⟩, Lexical.utf8_text "12n"),
+      (⟨"binary", by decide⟩, Lexical.utf8_text "0b1n"),
+      (⟨"octal", by decide⟩, Lexical.utf8_text "0O7n"),
+      (⟨"hex", by decide⟩, Lexical.utf8_text "0xAB_CDn")], by decide +kernel⟩,
+   ⟨.numeric_literal, numberCase numericLiteral,
+     [(⟨"decimal", by decide⟩, Lexical.utf8_text "1.e2"),
+      (⟨"leading_dot", by decide⟩, Lexical.utf8_text ".5"),
+      (⟨"binary", by decide⟩, Lexical.utf8_text "0b10"),
+      (⟨"octal", by decide⟩, Lexical.utf8_text "0o7"),
+      (⟨"hex", by decide⟩, Lexical.utf8_text "0Xff"),
+      (⟨"bigint", by decide⟩, Lexical.utf8_text "0x10n")], by decide +kernel⟩]
 
 def lexicalAlternatives : List (Rule × String) :=
   lexicalBodies.flatMap fun b => b.samples.map fun p => (b.rule, p.1.val)

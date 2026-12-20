@@ -138,7 +138,7 @@ The first parser milestone tracks 35 alternatives across 21 rules. Lean defines 
 `Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 32.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 159 alternatives across 40 rules, including the lexical rules and the duplicate
+tracks 183 alternatives across 50 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -307,6 +307,13 @@ offset as Lean's `firstKeywordEscape`. For a successful Rust parse,
 `syntax_keywords_plain` proves that when an identifier at a reachable node's
 start spells its syntax keyword, both escape flags are false.
 Run `make ts-ast ONLY=keyword` for the keyword escape fixtures.
+
+Lean defines 24 alternatives across ten numeric rules. `numericLiteral_none_iff`
+identifies the two starts, a decimal digit or a dot followed by a decimal digit.
+`numericLiteral_longest` proves that no successful scan of a source prefix at
+the same byte can reach farther. `numericLiteral_error` and the component theorems
+identify the first failing part. `digits_error` characterizes each separator error
+by the valid digits before it and the bytes at the first malformed separator.
 
 `make ts-numbers` compares Lean's `numericLiteral` and `bigint` with a fresh compiler
 scan at the requested byte. It checks the end, radix, separators, fraction, exponent sign,

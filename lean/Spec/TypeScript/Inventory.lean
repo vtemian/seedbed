@@ -9,6 +9,8 @@ inductive Rule where
   | single_line_comment | multi_line_comment | conflict_marker | trivia
   | unicode_escape | identifier_start | identifier_part
   | identifier_name | private_identifier | jsx_identifier | keyword | contextual_word
+  | digits | decimal_integer | fraction | exponent | binary_integer | octal_integer | hex_integer
+  | legacy_integer | bigint | numeric_literal
   | file | statement | variable_statement | annotation | type | type_arguments
   | expression | assignment_expression | arrow_function | conditional_expression
   | shift | multiplicative | left_hand_side | primary_expression
@@ -48,6 +50,14 @@ def Rule.alts : Rule → List Entry
   | .jsx_identifier => group 14 .tsx ["plain", "hyphenated"]
   | .keyword => group 8 .both (reservedWords ++ futureReservedWords)
   | .contextual_word => group 8 .both contextualWords
+  | .digits => group 9 .both ["plain", "separated"]
+  | .decimal_integer => group 9 .both ["zero", "nonzero"]
+  | .fraction => group 9 .both ["dot", "digits"]
+  | .exponent => group 9 .both ["unsigned", "plus", "minus"]
+  | .binary_integer | .octal_integer | .hex_integer => group 9 .both ["prefix"]
+  | .legacy_integer => group 9 .both ["octal", "decimal"]
+  | .bigint => group 9 .both ["decimal", "binary", "octal", "hex"]
+  | .numeric_literal => group 9 .both ["decimal", "leading_dot", "binary", "octal", "hex", "bigint"]
   | .file => group 18 .both ["elements"]
   | .statement =>
       group 34 .both ["variable"] ++ group 36 .both ["if"] ++ group 34 .both ["expression"]
