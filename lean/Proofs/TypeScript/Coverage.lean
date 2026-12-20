@@ -7,6 +7,7 @@ import Proofs.TypeScript.Lexical.IdentifierClass
 import Proofs.TypeScript.Lexical.IdentifierUnit
 import Proofs.TypeScript.Lexical.Keyword
 import Proofs.TypeScript.Lexical.Name
+import Proofs.TypeScript.Lexical.PrefixedInteger
 import Proofs.TypeScript.Lexical.Replay
 import Proofs.TypeScript.Lexical.ScanBreak
 import Proofs.TypeScript.Lexical.ScanConflict
@@ -170,6 +171,24 @@ theorem coverage.scan_digits : ∀ (src : Slice U8) (pos : Usize) (radix : scann
       specLex (Option.map scanner.digits.specRun) r =
         Spec.TypeScript.digits (specSource src) pos.val (scanner.digits.specRadix radix) ⦄ :=
   @scanner.digits.scan_digits_spec
+
+theorem coverage.scan_binary_integer : ∀ (src : Slice U8) (pos : Usize),
+    scanner.number.scan_binary_integer src pos ⦃ r =>
+      specLex (Option.map scanner.digits.specRun) r =
+        Spec.TypeScript.binaryInteger (specSource src) pos.val ⦄ :=
+  @scanner.number.scan_binary_integer_spec
+
+theorem coverage.scan_octal_integer : ∀ (src : Slice U8) (pos : Usize),
+    scanner.number.scan_octal_integer src pos ⦃ r =>
+      specLex (Option.map scanner.digits.specRun) r =
+        Spec.TypeScript.octalInteger (specSource src) pos.val ⦄ :=
+  @scanner.number.scan_octal_integer_spec
+
+theorem coverage.scan_hex_integer : ∀ (src : Slice U8) (pos : Usize),
+    scanner.number.scan_hex_integer src pos ⦃ r =>
+      specLex (Option.map scanner.digits.specRun) r =
+        Spec.TypeScript.hexInteger (specSource src) pos.val ⦄ :=
+  @scanner.number.scan_hex_integer_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
