@@ -98,6 +98,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.args.end known.borrow-push.new known.push.ensures.model", proof)
         self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
 
+    def test_comment_emission_uses_the_scanned_end_and_old_position(self):
+        (self.root / "src/lexer").mkdir()
+        for file in ("lexer", "lexer/cursor"):
+            path = f"src/{file}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.emission(self.root)
+        native_model.comments(self.root)
+        proof = self.lib.read_text()
+        self.assertIn("known.scan_comment-end.result known.borrow-push.new known.requires", proof)
+        self.assertIn("known.scan_comment-end.ensures.model known.push.ensures.model", proof)
+        for file, clause in (("lexer", "Lex source.now state.old state.new"),
+                             ("lexer/cursor", "Scan source.now start result")):
+            path = f"src/{file}.rt"
+            source = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertIn(f"ensures model {{ comments.{clause} }}", linked)
+            self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
+
     def test_inserts_proof_only_in_named_function(self):
         source = "ghost { use Rattle.seedbed_python.specs as specs };\n\n"
         source += WIDEN.replace("widen", "other") + "\n" + WIDEN

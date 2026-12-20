@@ -757,6 +757,13 @@ The second uses the state returned by that call, moves the cursor and
 sets the flag for a line containing a token. Both proofs compare every
 field, including the indentation, bracket and interpolation stacks.
 
+`linked/Comments.antt` identifies the result of `scan_comment` at
+every offset with the length of the extracted prefix before CR or LF,
+added to the starting offset. The length is zero at and beyond EOF.
+The `lex_comment` proof composes the initial increment, the scan and
+the token append, then checks the final lexer state. The comment spans
+the opening byte through the byte before the line ending or EOF.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public
