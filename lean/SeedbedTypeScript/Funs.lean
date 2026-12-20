@@ -1065,7 +1065,7 @@ def trace.Trace.push
     ok (core.result.Result.Ok (), { slots := v, live := i1 })
 
 /-- [seedbed_typescript::scanner::scan_line_terminator_sequence]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 28:0-59:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 29:0-60:1
     Visibility: public -/
 def scanner.scan_line_terminator_sequence
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
@@ -1237,7 +1237,7 @@ def scanner.run.scan_run
   scanner.run.scan_run_loop pos bytes run
 
 /-- [seedbed_typescript::scanner::simple_regex]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 136:0-151:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 137:0-152:1 -/
 def scanner.simple_regex
   (bytes : Slice Std.U8) (pos : Std.Usize) (body : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -1261,7 +1261,7 @@ def scanner.simple_regex
         else ok (core.result.Result.Err (error.LexError.UnterminatedRegex pos))
 
 /-- [seedbed_typescript::scanner::match_byte]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 108:0-113:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 109:0-114:1 -/
 def scanner.match_byte
   (bytes : Slice Std.U8) (pos : Std.Usize) (byte : Std.U8) :
   Result (Option Std.Usize)
@@ -1274,7 +1274,7 @@ def scanner.match_byte
               else ok none
 
 /-- [seedbed_typescript::scanner::punctuation]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 95:0-106:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 96:0-107:1 -/
 def scanner.punctuation (byte : Std.U8) : Result (Option token.TokenKind) := do
   match byte with
   | 40#uscalar => ok (some token.TokenKind.LeftParen)
@@ -1287,7 +1287,7 @@ def scanner.punctuation (byte : Std.U8) : Result (Option token.TokenKind) := do
   | _ => ok none
 
 /-- [seedbed_typescript::scanner::symbol]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 153:0-187:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 154:0-188:1 -/
 def scanner.symbol
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep)
   (goal : token.Goal) (mode : token.Mode) :
@@ -3054,7 +3054,7 @@ def scanner.number.scan_numeric_literal
         error.LexError) residual
 
 /-- [seedbed_typescript::scanner::number_or_dot]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 121:0-134:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 122:0-135:1 -/
 def scanner.number_or_dot
   (bytes : Slice Std.U8) (pos : Std.Usize) (next : Std.Usize) :
   Result (core.result.Result (token.TokenKind × Std.Usize) error.LexError)
@@ -3071,7 +3071,7 @@ def scanner.number_or_dot
   | core.result.Result.Err error => ok (core.result.Result.Err error)
 
 /-- [seedbed_typescript::scanner::number_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 117:0-119:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 118:0-120:1 -/
 def scanner.number_lead (byte : Std.U8) : Result Bool := do
   let b ← scanner.run.digit byte
   if b
@@ -3249,7 +3249,7 @@ def scanner.keyword.lookup_word
     scanner.keyword.lookup s key
 
 /-- [seedbed_typescript::scanner::name_kind]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 67:0-79:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 68:0-80:1 -/
 def scanner.name_kind
   (id : scanner.name.IdentifierName) (hash : Bool) (jsx : Bool) :
   Result token.TokenKind
@@ -3267,7 +3267,7 @@ def scanner.name_kind
                 ok kind
 
 /-- [seedbed_typescript::scanner::name_lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 81:0-93:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 82:0-94:1 -/
 def scanner.name_lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (first : source.ByteStep)
   (jsx : Bool) :
@@ -3293,7 +3293,7 @@ def scanner.name_lexeme
       error.LexError) residual
 
 /-- [seedbed_typescript::scanner::name_lead]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 63:0-65:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 64:0-66:1 -/
 def scanner.name_lead (byte : Std.U8) : Result Bool := do
   let b ← scanner.run.name_start byte
   if b
@@ -3306,7 +3306,7 @@ def scanner.name_lead (byte : Std.U8) : Result Bool := do
          else ok (byte >= 128#u8)
 
 /-- [seedbed_typescript::scanner::lexeme]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 189:0-206:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 190:0-207:1 -/
 def scanner.lexeme
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
   (mode : token.Mode) :
@@ -3694,7 +3694,7 @@ def scanner.trivia.scan_leading
   scanner.trivia.scan_leading_loop bytes pos (alloc.vec.Vec.new token.Trivia)
 
 /-- [seedbed_typescript::scanner::scan]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 208:0-221:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 209:0-222:1
     Visibility: public -/
 def scanner.scan
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
@@ -6874,15 +6874,225 @@ def scanner.run.Run.Insts.CoreMarkerCopy : core.marker.Copy scanner.run.Run
   cloneInst := scanner.run.Run.Insts.CoreCloneClone
 }
 
-/-- [seedbed_typescript::scanner::string_escape::scan_line_continuation]:
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 10:0-15:1
+/-- [seedbed_typescript::scanner::string::{impl core::clone::Clone for seedbed_typescript::scanner::string::StringQuote}::clone]:
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 6:9-6:14
     Visibility: public -/
-def scanner.string_escape.scan_line_continuation
-  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
-  let o ← scanner.match_byte bytes pos 92#u8
+def scanner.string.StringQuote.Insts.CoreCloneClone.clone
+  (self : scanner.string.StringQuote) : Result scanner.string.StringQuote := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::scanner::string::{impl core::clone::Clone for seedbed_typescript::scanner::string::StringQuote}]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 6:9-6:14 -/
+@[reducible]
+def scanner.string.StringQuote.Insts.CoreCloneClone : core.clone.Clone
+  scanner.string.StringQuote := {
+  clone := scanner.string.StringQuote.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::scanner::string::{impl core::marker::Copy for seedbed_typescript::scanner::string::StringQuote}]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 6:16-6:20 -/
+@[reducible]
+def scanner.string.StringQuote.Insts.CoreMarkerCopy : core.marker.Copy
+  scanner.string.StringQuote := {
+  cloneInst := scanner.string.StringQuote.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::scanner::string::{seedbed_typescript::scanner::string::StringQuote}::byte]:
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 13:4-18:5 -/
+def scanner.string.StringQuote.byte
+  (self : scanner.string.StringQuote) : Result Std.U8 := do
+  match self with
+  | scanner.string.StringQuote.Single => ok 39#u8
+  | scanner.string.StringQuote.Double => ok 34#u8
+
+/-- [seedbed_typescript::scanner::string::raw_string_character]:
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 21:0-33:1 -/
+def scanner.string.raw_string_character
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.string_escape.StringUnit)
+    error.LexError)
+  := do
+  let r ← scanner.utf8.scan_source_character bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      ok (core.result.Result.Err (error.LexError.UnterminatedString pos))
+    | some step =>
+      let b ←
+        match step.value with
+        | 10#uscalar => ok true
+        | 13#uscalar => ok true
+        | _ => ok false
+      if b
+      then ok (core.result.Result.Err (error.LexError.UnterminatedString pos))
+      else
+        ok (core.result.Result.Ok (some
+          {
+            value := (some step.value),
+            next := step.next,
+            kind := scanner.string_escape.StringUnitKind.Raw
+          }))
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option scanner.string_escape.StringUnit) (core.convert.FromSame
+      error.LexError) residual
+
+/-- [seedbed_typescript::scanner::string_escape::simple_escape]:
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 146:0-158:1 -/
+def scanner.string_escape.simple_escape
+  (value : Std.U32) : Result (Option Std.U32) := do
+  match value with
+  | 34#uscalar => ok (some value)
+  | 39#uscalar => ok (some value)
+  | 92#uscalar => ok (some value)
+  | 48#uscalar => ok (some 0#u32)
+  | 98#uscalar => ok (some 8#u32)
+  | 102#uscalar => ok (some 12#u32)
+  | 110#uscalar => ok (some 10#u32)
+  | 114#uscalar => ok (some 13#u32)
+  | 116#uscalar => ok (some 9#u32)
+  | 118#uscalar => ok (some 11#u32)
+  | _ => ok none
+
+/-- [seedbed_typescript::scanner::string_escape::escaped_character]:
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 160:0-173:1 -/
+def scanner.string_escape.escaped_character
+  (bytes : Slice Std.U8) (start : Std.Usize) :
+  Result (core.result.Result (Option scanner.string_escape.StringUnit)
+    error.LexError)
+  := do
+  let r ← scanner.utf8.scan_source_character bytes start
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none =>
+      ok (core.result.Result.Err (error.LexError.UnexpectedEndOfText start))
+    | some step =>
+      let o ← scanner.string_escape.simple_escape step.value
+      match o with
+      | none =>
+        ok (core.result.Result.Ok (some
+          {
+            value := (some step.value),
+            next := step.next,
+            kind := scanner.string_escape.StringUnitKind.Identity
+          }))
+      | some _ =>
+        ok (core.result.Result.Ok (some
+          {
+            value := o,
+            next := step.next,
+            kind := scanner.string_escape.StringUnitKind.Simple
+          }))
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option scanner.string_escape.StringUnit) (core.convert.FromSame
+      error.LexError) residual
+
+/-- [seedbed_typescript::scanner::string_escape::braced_hex]:
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 116:0-134:1 -/
+def scanner.string_escape.braced_hex
+  (bytes : Slice Std.U8) (first : Std.Usize) :
+  Result (core.result.Result (Option scanner.string_escape.StringUnit)
+    error.LexError)
+  := do
+  let i := Slice.len bytes
+  let o ← scanner.escape.hex_digits bytes first i
   match o with
-  | none => ok none
-  | some start => scanner.scan_line_terminator_sequence bytes start
+  | none =>
+    ok (core.result.Result.Err (error.LexError.UnicodeOutOfRange first))
+  | some run =>
+    if first >= run.next
+    then ok (core.result.Result.Err (error.LexError.HexDigitExpected run.next))
+    else
+      let o1 ← scanner.match_byte bytes run.next 125#u8
+      match o1 with
+      | none =>
+        let i1 := Slice.len bytes
+        if run.next = i1
+        then
+          ok (core.result.Result.Err (error.LexError.UnexpectedEndOfText
+            run.next))
+        else
+          ok (core.result.Result.Err (error.LexError.UnterminatedUnicodeEscape
+            run.next))
+      | some next =>
+        ok (core.result.Result.Ok (some
+          {
+            value := (some run.value),
+            next,
+            kind := scanner.string_escape.StringUnitKind.Braced
+          }))
+
+/-- [seedbed_typescript::scanner::string_escape::fixed_hex]:
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 95:0-107:1 -/
+def scanner.string_escape.fixed_hex
+  (bytes : Slice Std.U8) (start : Std.Usize) (width : Std.Usize)
+  (kind : scanner.string_escape.StringUnitKind) :
+  Result (core.result.Result (Option scanner.string_escape.StringUnit)
+    error.LexError)
+  := do
+  let o ← scanner.escape.hex_digits bytes start width
+  match o with
+  | none =>
+    ok (core.result.Result.Err (error.LexError.UnicodeOutOfRange start))
+  | some run =>
+    let i ← run.next - start
+    if i != width
+    then ok (core.result.Result.Err (error.LexError.HexDigitExpected run.next))
+    else
+      ok (core.result.Result.Ok (some
+        { value := (some run.value), next := run.next, kind }))
+
+/-- [seedbed_typescript::scanner::string_escape::string_unicode_escape]:
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 136:0-144:1 -/
+def scanner.string_escape.string_unicode_escape
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.string_escape.StringUnit)
+    error.LexError)
+  := do
+  let o ← scanner.run.match_pair bytes pos 92#u8 117#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some start =>
+    let o1 ← scanner.match_byte bytes start 123#u8
+    match o1 with
+    | none =>
+      scanner.string_escape.fixed_hex bytes start 4#usize
+        scanner.string_escape.StringUnitKind.Fixed
+    | some first => scanner.string_escape.braced_hex bytes first
+
+/-- [seedbed_typescript::scanner::string_escape::scan_hex_escape]:
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 109:0-114:1
+    Visibility: public -/
+def scanner.string_escape.scan_hex_escape
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.string_escape.StringUnit)
+    error.LexError)
+  := do
+  let o ← scanner.run.match_pair bytes pos 92#u8 120#u8
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some start =>
+    scanner.string_escape.fixed_hex bytes start 2#usize
+      scanner.string_escape.StringUnitKind.Hex
+
+/-- [seedbed_typescript::scanner::string_escape::octal_step]:
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 37:0-42:1 -/
+def scanner.string_escape.octal_step
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
+  let o ← source.read_byte bytes pos
+  match o with
+  | none => ok pos
+  | some step =>
+    let b ←
+      scanner.digits.Radix.accepts scanner.digits.Radix.Octal step.value
+    if b
+    then ok step.next
+    else ok pos
 
 /-- [seedbed_typescript::scanner::string_escape::plain_zero]:
     Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 27:0-35:1 -/
@@ -6898,20 +7108,6 @@ def scanner.string_escape.plain_zero
       let b ←
         scanner.digits.Radix.accepts scanner.digits.Radix.Decimal step.value
       ok (¬ b)
-
-/-- [seedbed_typescript::scanner::string_escape::octal_step]:
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 37:0-42:1 -/
-def scanner.string_escape.octal_step
-  (bytes : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
-  let o ← source.read_byte bytes pos
-  match o with
-  | none => ok pos
-  | some step =>
-    let b ←
-      scanner.digits.Radix.accepts scanner.digits.Radix.Octal step.value
-    if b
-    then ok step.next
-    else ok pos
 
 /-- [seedbed_typescript::scanner::string_escape::scan_legacy_escape]:
     Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 46:0-75:1
@@ -6969,146 +7165,15 @@ def scanner.string_escape.scan_legacy_escape
               })
           else ok none
 
-/-- [seedbed_typescript::scanner::string_escape::fixed_hex]:
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 95:0-107:1 -/
-def scanner.string_escape.fixed_hex
-  (bytes : Slice Std.U8) (start : Std.Usize) (width : Std.Usize)
-  (kind : scanner.string_escape.StringUnitKind) :
-  Result (core.result.Result (Option scanner.string_escape.StringUnit)
-    error.LexError)
-  := do
-  let o ← scanner.escape.hex_digits bytes start width
-  match o with
-  | none =>
-    ok (core.result.Result.Err (error.LexError.UnicodeOutOfRange start))
-  | some run =>
-    let i ← run.next - start
-    if i != width
-    then ok (core.result.Result.Err (error.LexError.HexDigitExpected run.next))
-    else
-      ok (core.result.Result.Ok (some
-        { value := (some run.value), next := run.next, kind }))
-
-/-- [seedbed_typescript::scanner::string_escape::scan_hex_escape]:
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 109:0-114:1
+/-- [seedbed_typescript::scanner::string_escape::scan_line_continuation]:
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 10:0-15:1
     Visibility: public -/
-def scanner.string_escape.scan_hex_escape
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (core.result.Result (Option scanner.string_escape.StringUnit)
-    error.LexError)
-  := do
-  let o ← scanner.run.match_pair bytes pos 92#u8 120#u8
+def scanner.string_escape.scan_line_continuation
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let o ← scanner.match_byte bytes pos 92#u8
   match o with
-  | none => ok (core.result.Result.Ok none)
-  | some start =>
-    scanner.string_escape.fixed_hex bytes start 2#usize
-      scanner.string_escape.StringUnitKind.Hex
-
-/-- [seedbed_typescript::scanner::string_escape::braced_hex]:
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 116:0-134:1 -/
-def scanner.string_escape.braced_hex
-  (bytes : Slice Std.U8) (first : Std.Usize) :
-  Result (core.result.Result (Option scanner.string_escape.StringUnit)
-    error.LexError)
-  := do
-  let i := Slice.len bytes
-  let o ← scanner.escape.hex_digits bytes first i
-  match o with
-  | none =>
-    ok (core.result.Result.Err (error.LexError.UnicodeOutOfRange first))
-  | some run =>
-    if first >= run.next
-    then ok (core.result.Result.Err (error.LexError.HexDigitExpected run.next))
-    else
-      let o1 ← scanner.match_byte bytes run.next 125#u8
-      match o1 with
-      | none =>
-        let i1 := Slice.len bytes
-        if run.next = i1
-        then
-          ok (core.result.Result.Err (error.LexError.UnexpectedEndOfText
-            run.next))
-        else
-          ok (core.result.Result.Err (error.LexError.UnterminatedUnicodeEscape
-            run.next))
-      | some next =>
-        ok (core.result.Result.Ok (some
-          {
-            value := (some run.value),
-            next,
-            kind := scanner.string_escape.StringUnitKind.Braced
-          }))
-
-/-- [seedbed_typescript::scanner::string_escape::string_unicode_escape]:
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 136:0-144:1 -/
-def scanner.string_escape.string_unicode_escape
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (core.result.Result (Option scanner.string_escape.StringUnit)
-    error.LexError)
-  := do
-  let o ← scanner.run.match_pair bytes pos 92#u8 117#u8
-  match o with
-  | none => ok (core.result.Result.Ok none)
-  | some start =>
-    let o1 ← scanner.match_byte bytes start 123#u8
-    match o1 with
-    | none =>
-      scanner.string_escape.fixed_hex bytes start 4#usize
-        scanner.string_escape.StringUnitKind.Fixed
-    | some first => scanner.string_escape.braced_hex bytes first
-
-/-- [seedbed_typescript::scanner::string_escape::simple_escape]:
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 146:0-158:1 -/
-def scanner.string_escape.simple_escape
-  (value : Std.U32) : Result (Option Std.U32) := do
-  match value with
-  | 34#uscalar => ok (some value)
-  | 39#uscalar => ok (some value)
-  | 92#uscalar => ok (some value)
-  | 48#uscalar => ok (some 0#u32)
-  | 98#uscalar => ok (some 8#u32)
-  | 102#uscalar => ok (some 12#u32)
-  | 110#uscalar => ok (some 10#u32)
-  | 114#uscalar => ok (some 13#u32)
-  | 116#uscalar => ok (some 9#u32)
-  | 118#uscalar => ok (some 11#u32)
-  | _ => ok none
-
-/-- [seedbed_typescript::scanner::string_escape::escaped_character]:
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 160:0-173:1 -/
-def scanner.string_escape.escaped_character
-  (bytes : Slice Std.U8) (start : Std.Usize) :
-  Result (core.result.Result (Option scanner.string_escape.StringUnit)
-    error.LexError)
-  := do
-  let r ← scanner.utf8.scan_source_character bytes start
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    match val with
-    | none =>
-      ok (core.result.Result.Err (error.LexError.UnexpectedEndOfText start))
-    | some step =>
-      let o ← scanner.string_escape.simple_escape step.value
-      match o with
-      | none =>
-        ok (core.result.Result.Ok (some
-          {
-            value := (some step.value),
-            next := step.next,
-            kind := scanner.string_escape.StringUnitKind.Identity
-          }))
-      | some _ =>
-        ok (core.result.Result.Ok (some
-          {
-            value := o,
-            next := step.next,
-            kind := scanner.string_escape.StringUnitKind.Simple
-          }))
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      (Option scanner.string_escape.StringUnit) (core.convert.FromSame
-      error.LexError) residual
+  | none => ok none
+  | some start => scanner.scan_line_terminator_sequence bytes start
 
 /-- [seedbed_typescript::scanner::string_escape::scan_escape_sequence]:
     Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 175:0-199:1
@@ -7164,6 +7229,76 @@ def scanner.string_escape.scan_escape_sequence
           next,
           kind := scanner.string_escape.StringUnitKind.Continuation
         }))
+
+/-- [seedbed_typescript::scanner::string::scan_string_character]:
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 35:0-47:1
+    Visibility: public -/
+def scanner.string.scan_string_character
+  (bytes : Slice Std.U8) (pos : Std.Usize) (quote : scanner.string.StringQuote)
+  :
+  Result (core.result.Result (Option scanner.string_escape.StringUnit)
+    error.LexError)
+  := do
+  let i ← scanner.string.StringQuote.byte quote
+  let o ← scanner.match_byte bytes pos i
+  let b := core.option.Option.is_some o
+  if b
+  then ok (core.result.Result.Ok none)
+  else
+    let r ← scanner.string_escape.scan_escape_sequence bytes pos
+    let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      match val with
+      | none => scanner.string.raw_string_character bytes pos
+      | some _ => ok (core.result.Result.Ok val)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+        (Option scanner.string_escape.StringUnit) (core.convert.FromSame
+        error.LexError) residual
+
+/-- [seedbed_typescript::scanner::string::utf16]:
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 60:0-66:1 -/
+def scanner.string.utf16
+  (value : Std.U32) : Result scanner.string.Utf16Units := do
+  if value < 65536#u32
+  then ok (scanner.string.Utf16Units.Single value)
+  else
+    let offset ← value - 65536#u32
+    let i ← offset / 1024#u32
+    let i1 ← 55296#u32 + i
+    let i2 ← offset % 1024#u32
+    let i3 ← 56320#u32 + i2
+    ok (scanner.string.Utf16Units.Pair i1 i3)
+
+/-- [seedbed_typescript::scanner::string::replay_string_unit]:
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 69:0-92:1
+    Visibility: public -/
+def scanner.string.replay_string_unit
+  (bytes : Slice Std.U8) (pos : Std.Usize) (stop : Std.Usize)
+  (quote : scanner.string.StringQuote) :
+  Result (Option scanner.string.DecodedUnit)
+  := do
+  if pos >= stop
+  then ok none
+  else
+    let r ← scanner.string.scan_string_character bytes pos quote
+    match r with
+    | core.result.Result.Ok o =>
+      match o with
+      | none => ok none
+      | some unit =>
+        if unit.next > stop
+        then ok none
+        else
+          match unit.value with
+          | none =>
+            ok (some
+              { units := scanner.string.Utf16Units.Empty, next := unit.next })
+          | some value =>
+            let units ← scanner.string.utf16 value
+            ok (some { units, next := unit.next })
+    | core.result.Result.Err _ => ok none
 
 /-- [seedbed_typescript::text::{impl core::clone::Clone for seedbed_typescript::text::Span}::clone]:
     Source: 'crates/seedbed_typescript/src/text.rs', lines 1:9-1:14

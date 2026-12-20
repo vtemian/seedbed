@@ -603,20 +603,13 @@ structure scanner.keyword.WordHit where
   kind : token.TokenKind
   category : scanner.keyword.WordClass
 
-/-- [seedbed_typescript::scanner::string_escape::LegacyEscapeKind]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 17:0-20:1
+/-- [seedbed_typescript::scanner::string::StringQuote]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 7:0-10:1
     Visibility: public -/
 @[discriminant isize]
-inductive scanner.string_escape.LegacyEscapeKind where
-| Octal : scanner.string_escape.LegacyEscapeKind
-| NonOctalDecimal : scanner.string_escape.LegacyEscapeKind
-
-/-- [seedbed_typescript::scanner::string_escape::LegacyEscape]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 22:0-25:1
-    Visibility: public -/
-structure scanner.string_escape.LegacyEscape where
-  kind : scanner.string_escape.LegacyEscapeKind
-  next : Std.Usize
+inductive scanner.string.StringQuote where
+| Single : scanner.string.StringQuote
+| Double : scanner.string.StringQuote
 
 /-- [seedbed_typescript::scanner::string_escape::StringUnitKind]
     Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 77:0-85:1
@@ -638,5 +631,36 @@ structure scanner.string_escape.StringUnit where
   value : Option Std.U32
   next : Std.Usize
   kind : scanner.string_escape.StringUnitKind
+
+/-- [seedbed_typescript::scanner::string_escape::LegacyEscapeKind]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 17:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.string_escape.LegacyEscapeKind where
+| Octal : scanner.string_escape.LegacyEscapeKind
+| NonOctalDecimal : scanner.string_escape.LegacyEscapeKind
+
+/-- [seedbed_typescript::scanner::string_escape::LegacyEscape]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 22:0-25:1
+    Visibility: public -/
+structure scanner.string_escape.LegacyEscape where
+  kind : scanner.string_escape.LegacyEscapeKind
+  next : Std.Usize
+
+/-- [seedbed_typescript::scanner::string::Utf16Units]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 49:0-53:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.string.Utf16Units where
+| Empty : scanner.string.Utf16Units
+| Single : Std.U32 → scanner.string.Utf16Units
+| Pair : Std.U32 → Std.U32 → scanner.string.Utf16Units
+
+/-- [seedbed_typescript::scanner::string::DecodedUnit]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 55:0-58:1
+    Visibility: public -/
+structure scanner.string.DecodedUnit where
+  units : scanner.string.Utf16Units
+  next : Std.Usize
 
 end seedbed_typescript

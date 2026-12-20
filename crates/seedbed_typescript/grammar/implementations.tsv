@@ -175,6 +175,9 @@ source_start.hashbang	seedbed_typescript.scanner.trivia.scan_source_start
 statement.expression	seedbed_typescript.parser.statement.parse_statement
 statement.if	seedbed_typescript.parser.statement.parse_statement
 statement.variable	seedbed_typescript.parser.statement.parse_statement
+string_character.continuation	seedbed_typescript.scanner.string.scan_string_character
+string_character.escaped	seedbed_typescript.scanner.string.scan_string_character
+string_character.raw	seedbed_typescript.scanner.string.scan_string_character
 trivia.hashbang	seedbed_typescript.scanner.trivia.scan_trivia
 trivia.line_terminator	seedbed_typescript.scanner.trivia.scan_trivia
 trivia.multi_line_comment	seedbed_typescript.scanner.trivia.scan_trivia
