@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 
 const root = resolve(import.meta.dirname, '../../crates/seedbed_typescript')
-const fixture = /^([a-z][a-z0-9_]*)\/([a-z][a-z0-9_]*)__([1-9][0-9]*)\.(?:tsx?|[mc]ts|d\.[mc]?ts|d\.[a-z0-9_-]+\.ts)$/
+const fixture = /^([a-z][a-z0-9_]*)\/([a-z][a-z0-9_]*)__([1-9][0-9]*)\.(tsx?|[mc]ts|d\.[mc]?ts|d\.[a-z0-9_-]+\.ts)$/
 
 export function selected(path, only) {
   const match = fixture.exec(path)
@@ -183,13 +183,55 @@ export function checkCases(table, sources, alternatives, only = '', checkModes =
   return files.sort((a, b) => a.path < b.path ? -1 : 1)
 }
 
-export function checkFixtures(only) {
-  const directory = join(root, 'resources/checks')
+function suiteCases(suite) {
+  const directory = join(root, 'resources', suite)
   const sources = new Map()
   for (const path of suitePaths(directory)) {
     if (path !== 'cases.tsv') sources.set(path, readFileSync(join(directory, path)))
   }
-  const alternatives = inventory('initial')
-  const files = checkCases(readFileSync(join(directory, 'cases.tsv'), 'utf8'), sources, alternatives, only)
+  return { table: readFileSync(join(directory, 'cases.tsv'), 'utf8'), sources, alternatives: inventory('initial') }
+}
+
+export function checkFixtures(only) {
+  const { table, sources, alternatives } = suiteCases('checks')
+  const files = checkCases(table, sources, alternatives, only)
   return { files, alternatives }
+}
+
+export function limitCases(table, sources, alternatives, only = '') {
+  const lines = table.split('\n')
+  assert.equal(lines.shift(), 'pass\texhausted\tmode\talternative\tcount')
+  assert.equal(lines.pop(), '', 'Missing final newline in cases.tsv')
+  const unseen = new Set(sources.keys())
+  const files = []
+  for (const line of lines) {
+    const fields = line.split('\t')
+    assert.equal(fields.length, 5, line)
+    const [pass, exhausted, mode, alternative, text] = fields
+    assert.ok(alternatives.get(alternative)?.includes(mode), line)
+    assert.match(text, /^[1-9][0-9]*$/)
+    const count = Number(text)
+    assert.ok(Number.isSafeInteger(count + 1), line)
+    const paths = [pass, exhausted]
+    const [first, second] = paths.map(path => selected(path, only))
+    const [, group, rule, , suffix] = fixture.exec(pass)
+    const [, otherGroup, otherRule, , otherSuffix] = fixture.exec(exhausted)
+    assert.equal(rule, alternative.split('.')[0], line)
+    assert.equal(mode, suffix === 'tsx' ? 'tsx' : 'ts', line)
+    assert.deepEqual([otherGroup, otherRule, otherSuffix], [group, rule, suffix], line)
+    const pair = paths.map((path, i) => {
+      assert.ok(unseen.delete(path), `Missing or duplicate fixture ${path}`)
+      return { path, mode, alternative, count: count + i, exhausted: i === 1, bytes: sources.get(path) }
+    })
+    assert.notDeepEqual(pair[0].bytes, pair[1].bytes, `Identical limit fixtures ${line}`)
+    if (first || second) files.push(...pair)
+  }
+  assert.equal(unseen.size, 0, `Unlisted limit fixtures ${[...unseen].join(', ')}`)
+  assert.ok(files.length, `Empty limit selection ${only}`)
+  return files
+}
+
+export function limitFixtures(only) {
+  const { table, sources, alternatives } = suiteCases('limits')
+  return limitCases(table, sources, alternatives, only)
 }

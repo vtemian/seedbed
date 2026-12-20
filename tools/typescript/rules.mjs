@@ -192,10 +192,19 @@ export function compareRules(rows, alternatives) {
   if (count) console.log(`Compared ${count} rule ${noun} between Rust, Lean and TypeScript`)
 }
 
+const suffix = process.platform === 'win32' ? '.exe' : ''
+const driver = resolve(import.meta.dirname, `../../target/debug/examples/ts_scan${suffix}`)
+
+export function parserDepth() {
+  const output = execFileSync(driver, ['depth'], { encoding: 'utf8', timeout: 60000 })
+  assert.match(output, /^[1-9][0-9]*\r?\n$/)
+  const depth = Number(output)
+  assert.ok(Number.isSafeInteger(depth), 'Invalid Rust parser depth')
+  return depth
+}
+
 export function compareRows(rows) {
   if (!rows.length) return
-  const suffix = process.platform === 'win32' ? '.exe' : ''
-  const driver = resolve(import.meta.dirname, `../../target/debug/examples/ts_scan${suffix}`)
   const input = rows.map(r => r.input).join('\n') + '\n'
   const output = execFileSync(driver, ['rule'], {
     input, encoding: 'utf8', timeout: 60000, maxBuffer: 32 * 1024 * 1024,

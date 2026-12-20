@@ -9,9 +9,9 @@ TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv source
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-scan-probes ts-scan
-.PHONY: ts-projection ts-tree-probes ts-ast ts-checks translate-python translate-ts verify-ts verify-ts-translation
+.PHONY: ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 
-check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-scan-probes ts-scan ts-tree-probes ts-ast ts-checks tokens ast verify
+check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-scan-probes ts-scan ts-tree-probes ts-ast ts-checks ts-limits tokens ast verify
 	@echo "all checks passed"
 
 toolchain:
@@ -122,6 +122,9 @@ ts-ast: ts-projection ts-grammar ts-scan-driver
 
 ts-checks: ts-projection ts-grammar ts-scan-driver
 	node tools/typescript/compare_checks.mjs
+
+ts-limits: ts-projection ts-grammar ts-scan-driver
+	node tools/typescript/compare_limits.mjs
 
 ts-line: ts-lexical ts-scan-driver
 	node tools/typescript/compare_line.mjs

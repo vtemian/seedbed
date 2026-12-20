@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { checkCases, scanCases, treeCases } from './fixtures.mjs'
+import { checkNesting } from './compare_limits.mjs'
+import { checkCases, limitCases, scanCases, treeCases } from './fixtures.mjs'
 
 const alternatives = new Map([
   ['primary_expression.name', ['ts', 'tsx']],
@@ -107,4 +108,54 @@ for (const [from, to] of [
   ...['3:16', '16:15', '15:15', '15:99', '015:16', '@15:16', '15:16:17'].map(x => ['15:16', x]),
 ]) {
   assert.throws(() => cases(checks.replace(from, to), `${key}__1`))
+}
+
+const group = 'primary_expression.group'
+const grouped = new Map(alternatives).set(group, ['ts', 'tsx'])
+const base = 'expr/primary_expression'
+const small = `${base}__1.ts`
+const large = `${base}__2.ts`
+const deeper = 'jsx/primary_expression__2.tsx'
+const nested = new Map([[small, Buffer.from('(x);')], [large, Buffer.from('((x));')],
+  [paths[2], Buffer.from('<A/>;')], [deeper, Buffer.from('<A p={<B/>}/>;')]])
+const limits = 'pass\texhausted\tmode\talternative\tcount\n'
+const parens = `${small}\t${large}\tts\t${group}\t1\n`
+const tags = `${paths[2]}\t${deeper}\ttsx\tprimary_expression.jsx\t1\n`
+const both = limits + parens + tags
+const pairs = (only, text = both, inputs = nested) => limitCases(text, inputs, grouped, only)
+const pair = [small, large].map((path, i) => ({
+  path, mode: 'ts', alternative: group, count: i + 1, exhausted: i === 1, bytes: nested.get(path),
+}))
+assert.deepEqual(pairs().map(f => f.path), [...nested.keys()])
+for (const only of ['expr', base, `${base}__1`, `${base}__2`]) assert.deepEqual(pairs(only), pair)
+assert.throws(() => pairs('missing'))
+assert.throws(() => pairs('jsx', both + parens))
+assert.throws(() => pairs('jsx', limits + tags))
+assert.throws(() => pairs('jsx', both.slice(0, -1)))
+assert.throws(() => pairs('jsx', both, new Map(nested).set(large, Buffer.from('(x);'))))
+for (const [from, to] of [
+  ['exhausted', 'fail'], [large, small], [large, `${base}__3.ts`], ['\tts\t', '\ttsx\t'],
+  [group, 'unknown.group'], [group, 'primary_expression.jsx'],
+  ...['0', '-1', '01', '1.5', '9007199254740991', '9007199254740992'].map(n => ['\t1\n', `\t${n}\n`]),
+]) {
+  assert.throws(() => pairs('jsx', both.replace(from, to)))
+}
+for (const path of ['other/primary_expression__2.ts', 'expr/other__2.ts', `${base}__2.tsx`,
+  `${base}__2.mts`, `${base}__0.ts`]) {
+  const inputs = new Map([...nested].map(([p, bytes]) => [p === large ? path : p, bytes]))
+  assert.throws(() => pairs('jsx', both.replace(large, path), inputs))
+}
+
+const outer = [group, 0, 5]
+const inner = [group, 1, 4]
+const verify = marks => checkNesting(pair[1], marks)
+verify([outer, ['primary_expression.name', 2, 3], inner])
+verify([outer, [group, 1, 5]])
+for (const marks of [
+  [outer], [outer, inner, inner], [inner, outer], [outer, [group, 0, 4]],
+  [[group, 0, 2], [group, 2, 4]], [[group, -1, 5], inner], [[group, 0, 7], inner],
+  [outer, [group, 1, 6]], [outer, [group, 1.5, 4]], [outer, [group, 1, 4.5]],
+  [outer, [group, 2, 2]], [outer, [group, 3, 2]],
+]) {
+  assert.throws(() => verify(marks))
 }
