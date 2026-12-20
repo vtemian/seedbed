@@ -35,7 +35,9 @@ checkConflict(13)
 assert.throws(() => checkConflict(23), /First TS1185/)
 assert.throws(() => checkConflict(13, 1002), /Expected TS1185/)
 
-for (const [source, error, offset, code] of [
+for (const [source, error, offset, code, wrong = offset - 1] of [
+  ['/*🍐*/\\u0063onst x: numbe\\u{72} = 1;', 'syntaxError', 8, 1260, 22],
+  ['<π  x-\\u{61}={1}/>;', 'syntaxError', 5, 17021, 7],
   ['α;#1;', 'unexpectedByte', 3, 1127],
   ['𐐀\\u{30', 'unexpectedEndOfText', 9, 1126],
   ['𐐀\\u{30x', 'unterminatedUnicodeEscape', 9, 1199],
@@ -46,7 +48,7 @@ for (const [source, error, offset, code] of [
     checkTree(fixture, { error, offset: position }, required)
   }
   check(offset)
-  assert.throws(() => check(offset - 1), /First scanner diagnostic byte offset/)
+  assert.throws(() => check(wrong), new RegExp(`First TS${code} diagnostic byte offset`))
 }
 
 const arrow = 'const id = <T,>(x: T) => x;'
