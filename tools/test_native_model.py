@@ -147,6 +147,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("lexer/encoding", source).split(),
                          port_runtime.erase("lexer/encoding", linked).split())
 
+    def test_tokenize_propagates_text_validation_failure_on_invalid_source(self):
+        lexer = self.root / "src/lexer.rt"
+        source = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        lexer.write_text(source)
+        native_model.token_errors(self.root)
+        linked = lexer.read_text()
+        self.assertIn("¬ (source_text.Valid source.now 0 (length source.now)) → token_errors.Exact source.now result",
+                      linked)
+        proof = self.lib.read_text()
+        self.assertIn("lexer-tokenize-returns-in_err-check_text-clause-text_model known", proof)
+        self.assertIn("text_failure known.args.source.now known.in_err-check_text.field-0 known.check_text.result", proof)
+        self.assertIn("known.check_text.ensures.model (grind only known.in_err-check_text.is)", proof)
+        self.assertEqual(port_runtime.erase("lexer", source).split(), port_runtime.erase("lexer", linked).split())
+
     def test_token_emission_uses_the_state_returned_by_push(self):
         source = self.root / "src/lexer.rt"
         original = (native_model.link.RATTLE / "src/lexer.rt").read_text()

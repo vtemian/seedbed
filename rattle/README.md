@@ -806,6 +806,13 @@ success.
 compare the entire result of `check_text`, including the error kind
 and byte offset, on any source.
 
+`linked/TokenErrors.antt` follows that result through the first
+`?` in `tokenize`. On every source containing a NUL or malformed UTF-8,
+the public tokenizer and the extracted computation return the same
+error at the same byte. This proof uses no token count or parser depth
+assumption. Valid, NUL-free text continues to the encoding declaration
+and lexer loop, which require separate proofs.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.

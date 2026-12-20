@@ -23,6 +23,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("SeedbedPython.FunsPart024", "tokenize"),
     ("Proofs.Lexical.SourceText", "check-text-eq"),
     ("Proofs.Lexical.SourceText", "lsc_nil"),
     ("Proofs.Lexical.SourceText", "lsc_none"),
@@ -383,6 +384,29 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def token_errors(target):
+    module = "Rattle.seedbed_python.specs.TokenErrors"
+    lexer = target / "src/lexer.rt"
+    header = "#[total]\npub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError>\n"
+    anchor = "\n{\n    check_text(source)?;"
+    clause = """
+    ensures text_model {
+        ¬ (source_text.Valid source.now 0 (length source.now)) → token_errors.Exact source.now result
+    }"""
+    text = link.replace_once(lexer.read_text(), header, f"ghost {{ use {module} as token_errors }};\n\n{header}")
+    lexer.write_text(link.replace_once(text, anchor, clause + anchor))
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    goal = "lexer-tokenize-returns-in_err-check_text-clause-text_model"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use text_failure\n{needs}    {goal}-goal,\n")
+    lib.write_text(text + f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = λ _.
+    text_failure known.args.source.now known.in_err-check_text.field-0 known.check_text.result
+      known.check_text.ensures.model (grind only known.in_err-check_text.is)
+""")
+
+
 def emission(target):
     args = ("state.old", "state.new", "kind")
     paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
@@ -425,7 +449,8 @@ def prepare(folder, result, target):
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
-               "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck")
+               "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
+               "TokenErrors")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -466,6 +491,7 @@ def prepare(folder, result, target):
     utf8_bytes(target)
     decode_widths(target)
     source_text(target)
+    token_errors(target)
     emission(target)
     comments(target)
     newlines(target)
