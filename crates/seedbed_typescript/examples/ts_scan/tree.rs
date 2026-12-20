@@ -2,8 +2,8 @@ use std::fmt::Write;
 use std::io;
 
 use seedbed_typescript::{
-    Arena, Delimited, Goal, Items, Mode, Node, NodeId, NodeKind, Parsed, Parser, Span, Trace,
-    parse_annotation, parse_arrow_function, parse_assignment_expression, parse_concise_body,
+    Arena, Delimited, Goal, Items, Mode, Node, NodeId, NodeKind, Parsed, Parser, Span, TokenKind,
+    Trace, parse_annotation, parse_arrow_function, parse_assignment_expression, parse_concise_body,
     parse_conditional_expression, parse_expression, parse_jsx_attribute,
     parse_jsx_self_closing_element, parse_left_hand_side, parse_multiplicative,
     parse_parameter_list, parse_primary_expression, parse_shift, parse_type, parse_type_arguments,
@@ -51,6 +51,29 @@ struct Fields<'a> {
 }
 
 impl Fields<'_> {
+    fn spelling(&self, span: Span) -> io::Result<String> {
+        let text = spelling(self.src, span)?;
+        Ok(format!(r#"["spelling",{text}]"#))
+    }
+
+    fn number(&self, span: Span) -> io::Result<String> {
+        let text = self.spelling(span)?;
+        Ok(format!(r#"{text},["numericLiteralFlags",0]"#))
+    }
+
+    fn reference(&self, name: NodeId, arguments: Option<&Items>) -> io::Result<String> {
+        let name = name_json(self.src, self.arena, name)?;
+        let args = optional_items(self.src, self.arena, arguments)?;
+        Ok(format!(r#"["typeName",{name}],["typeArguments",{args}]"#))
+    }
+
+    fn optional(&self, child: Option<NodeId>) -> io::Result<String> {
+        match child {
+            Some(id) => child_json(self.src, self.arena, id),
+            None => Ok(String::from("null")),
+        }
+    }
+
     fn type_parameter(&self, name: NodeId) -> io::Result<String> {
         let name = name_json(self.src, self.arena, name)?;
         Ok(format!(
@@ -60,10 +83,7 @@ impl Fields<'_> {
 
     fn parameter(&self, name: NodeId, annotation: Option<NodeId>) -> io::Result<String> {
         let name = name_json(self.src, self.arena, name)?;
-        let ty = match annotation {
-            Some(id) => child_json(self.src, self.arena, id)?,
-            None => String::from("null"),
-        };
+        let ty = self.optional(annotation)?;
         Ok(format!(
             r#"["modifiers",null],["dotDotDotToken",null],["name",{name}],["questionToken",null],["type",{ty}],["initializer",null]"#
         ))
@@ -125,6 +145,65 @@ impl Fields<'_> {
             r#"["tagName",{name}],["typeArguments",{types}],["attributes",{attrs}]"#
         ))
     }
+
+    fn expression(&self, value: NodeId) -> io::Result<String> {
+        let value = child_json(self.src, self.arena, value)?;
+        Ok(format!(r#"["expression",{value}]"#))
+    }
+
+    fn jsx_expression(&self, value: NodeId) -> io::Result<String> {
+        let expr = self.expression(value)?;
+        Ok(format!(r#"["dotDotDotToken",null],{expr}"#))
+    }
+
+    fn source_file(&self, statements: &Items, eof: NodeId) -> io::Result<String> {
+        let statements = items_json(self.src, self.arena, statements)?;
+        let eof = child_json(self.src, self.arena, eof)?;
+        Ok(format!(
+            r#"["statements",{statements}],["endOfFileToken",{eof}]"#
+        ))
+    }
+
+    fn variable_statement(&self, list: NodeId) -> io::Result<String> {
+        let list = child_json(self.src, self.arena, list)?;
+        Ok(format!(r#"["modifiers",null],["declarationList",{list}]"#))
+    }
+
+    fn declaration_list(&self, keyword: TokenKind, declarations: &Items) -> io::Result<String> {
+        if keyword != TokenKind::KwConst {
+            return Err(io::Error::other("unexpected declaration keyword"));
+        }
+        let decls = items_json(self.src, self.arena, declarations)?;
+        Ok(format!(r#"["keyword","const"],["declarations",{decls}]"#))
+    }
+
+    fn declaration(
+        &self,
+        name: NodeId,
+        annotation: Option<NodeId>,
+        init: NodeId,
+    ) -> io::Result<String> {
+        let name = name_json(self.src, self.arena, name)?;
+        let ty = self.optional(annotation)?;
+        let value = child_json(self.src, self.arena, init)?;
+        Ok(format!(
+            r#"["name",{name}],["exclamationToken",null],["type",{ty}],["initializer",{value}]"#
+        ))
+    }
+
+    fn if_statement(
+        &self,
+        condition: NodeId,
+        yes: NodeId,
+        otherwise: Option<NodeId>,
+    ) -> io::Result<String> {
+        let test = child_json(self.src, self.arena, condition)?;
+        let yes = child_json(self.src, self.arena, yes)?;
+        let no = self.optional(otherwise)?;
+        Ok(format!(
+            r#"["expression",{test}],["thenStatement",{yes}],["elseStatement",{no}]"#
+        ))
+    }
 }
 
 fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
@@ -134,41 +213,21 @@ fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
     }
     let view = Fields { src, arena };
     let (kind, fields) = match &node.kind {
-        NodeKind::Identifier => {
-            let text = spelling(src, node.span)?;
-            ("Identifier", format!(r#"["spelling",{text}]"#))
-        }
+        NodeKind::Identifier => ("Identifier", view.spelling(node.span)?),
         NodeKind::NumberKeyword => ("NumberKeyword", String::new()),
         NodeKind::TypeReference { name, arguments } => {
-            let name = name_json(src, arena, *name)?;
-            let args = optional_items(src, arena, arguments.as_ref())?;
-            let fields = format!(r#"["typeName",{name}],["typeArguments",{args}]"#);
-            ("TypeReference", fields)
+            ("TypeReference", view.reference(*name, arguments.as_ref())?)
         }
         NodeKind::TypeParameter { name } => ("TypeParameter", view.type_parameter(*name)?),
         NodeKind::Parameter { name, annotation } => {
             ("Parameter", view.parameter(*name, *annotation)?)
         }
-        NodeKind::NumericLiteral => {
-            let text = spelling(src, node.span)?;
-            (
-                "NumericLiteral",
-                format!(r#"["spelling",{text}],["numericLiteralFlags",0]"#),
-            )
-        }
+        NodeKind::NumericLiteral => ("NumericLiteral", view.number(node.span)?),
         NodeKind::RegularExpressionLiteral => {
-            let text = spelling(src, node.span)?;
-            (
-                "RegularExpressionLiteral",
-                format!(r#"["spelling",{text}]"#),
-            )
+            ("RegularExpressionLiteral", view.spelling(node.span)?)
         }
         NodeKind::ParenthesizedExpression { value } => {
-            let value = child_json(src, arena, *value)?;
-            (
-                "ParenthesizedExpression",
-                format!(r#"["expression",{value}]"#),
-            )
+            ("ParenthesizedExpression", view.expression(*value)?)
         }
         NodeKind::SlashToken => ("SlashToken", String::new()),
         NodeKind::GreaterThanGreaterThanToken => ("GreaterThanGreaterThanToken", String::new()),
@@ -201,20 +260,42 @@ fn node_json(src: &[u8], arena: &Arena, node: &Node) -> io::Result<String> {
             ("JsxAttributes", format!(r#"["properties",{props}]"#))
         }
         NodeKind::JsxAttribute { name, value } => ("JsxAttribute", view.attribute(*name, *value)?),
-        NodeKind::JsxExpression { value } => {
-            let value = child_json(src, arena, *value)?;
-            (
-                "JsxExpression",
-                format!(r#"["dotDotDotToken",null],["expression",{value}]"#),
-            )
+        NodeKind::JsxExpression { value } => ("JsxExpression", view.jsx_expression(*value)?),
+        NodeKind::SourceFile {
+            statements,
+            end_of_file,
+        } => ("SourceFile", view.source_file(statements, *end_of_file)?),
+        NodeKind::EndOfFileToken => ("EndOfFileToken", String::new()),
+        NodeKind::VariableStatement { declaration_list } => (
+            "VariableStatement",
+            view.variable_statement(*declaration_list)?,
+        ),
+        NodeKind::VariableDeclarationList {
+            keyword,
+            declarations,
+        } => (
+            "VariableDeclarationList",
+            view.declaration_list(*keyword, declarations)?,
+        ),
+        NodeKind::VariableDeclaration {
+            name,
+            annotation,
+            initializer,
+        } => (
+            "VariableDeclaration",
+            view.declaration(*name, *annotation, *initializer)?,
+        ),
+        NodeKind::ExpressionStatement { value } => {
+            ("ExpressionStatement", view.expression(*value)?)
         }
-        NodeKind::SourceFile { .. }
-        | NodeKind::EndOfFileToken
-        | NodeKind::VariableStatement { .. }
-        | NodeKind::VariableDeclarationList { .. }
-        | NodeKind::VariableDeclaration { .. }
-        | NodeKind::ExpressionStatement { .. }
-        | NodeKind::IfStatement { .. } => return Err(io::Error::other("unsupported node kind")),
+        NodeKind::IfStatement {
+            condition,
+            yes,
+            otherwise,
+        } => (
+            "IfStatement",
+            view.if_statement(*condition, *yes, *otherwise)?,
+        ),
     };
     Ok(format!(
         r#"{{"kind":"{kind}","span":[{start},{stop}],"fields":[{fields}]}}"#

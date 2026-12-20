@@ -1,4 +1,4 @@
-use seedbed_typescript::{Arena, Items, Node, NodeId, NodeKind, Span};
+use seedbed_typescript::{Arena, Items, Node, NodeId, NodeKind, Span, TokenKind};
 
 use super::node_json;
 
@@ -10,6 +10,74 @@ fn add(arena: &mut Arena, start: usize, stop: usize, kind: NodeKind) -> NodeId {
         })
         .ok()
         .unwrap()
+}
+
+#[test]
+fn file_keeps_statement_list_bounds_and_eof_after_trivia() {
+    let src = b" if(a)b; \n";
+    let mut arena = Arena::empty();
+    let condition = add(&mut arena, 4, 5, NodeKind::Identifier);
+    let value = add(&mut arena, 6, 7, NodeKind::Identifier);
+    let yes = add(&mut arena, 6, 8, NodeKind::ExpressionStatement { value });
+    let branch = NodeKind::IfStatement {
+        condition,
+        yes,
+        otherwise: None,
+    };
+    let statements = Items {
+        span: Span { start: 0, stop: 8 },
+        values: vec![add(&mut arena, 1, 8, branch)],
+        trailing_comma: false,
+    };
+    let root = Node {
+        span: Span { start: 0, stop: 10 },
+        kind: NodeKind::SourceFile {
+            statements,
+            end_of_file: add(&mut arena, 10, 10, NodeKind::EndOfFileToken),
+        },
+    };
+    let expected = concat!(
+        r#"{"kind":"SourceFile","span":[0,10],"fields":["#,
+        r#"["statements",{"span":[0,8],"values":[{"kind":"IfStatement","span":[1,8],"fields":["#,
+        r#"["expression",{"kind":"Identifier","span":[4,5],"fields":[["spelling","\u0061"]]}],"#,
+        r#"["thenStatement",{"kind":"ExpressionStatement","span":[6,8],"fields":["#,
+        r#"["expression",{"kind":"Identifier","span":[6,7],"fields":[["spelling","\u0062"]]}]]}],"#,
+        r#"["elseStatement",null]]}],"trailingComma":false}],"#,
+        r#"["endOfFileToken",{"kind":"EndOfFileToken","span":[10,10],"fields":[]}]]}"#,
+    );
+    assert_eq!(node_json(src, &arena, &root).unwrap(), expected);
+}
+
+#[test]
+fn if_statement_keeps_a_present_else_branch() {
+    let src = b"if(a)b;else c;";
+    let mut arena = Arena::empty();
+    let condition = add(&mut arena, 3, 4, NodeKind::Identifier);
+    let value = add(&mut arena, 5, 6, NodeKind::Identifier);
+    let yes = add(&mut arena, 5, 7, NodeKind::ExpressionStatement { value });
+    let value = add(&mut arena, 12, 13, NodeKind::Identifier);
+    let root = Node {
+        span: Span { start: 0, stop: 14 },
+        kind: NodeKind::IfStatement {
+            condition,
+            yes,
+            otherwise: Some(add(
+                &mut arena,
+                12,
+                14,
+                NodeKind::ExpressionStatement { value },
+            )),
+        },
+    };
+    let expected = concat!(
+        r#"{"kind":"IfStatement","span":[0,14],"fields":["#,
+        r#"["expression",{"kind":"Identifier","span":[3,4],"fields":[["spelling","\u0061"]]}],"#,
+        r#"["thenStatement",{"kind":"ExpressionStatement","span":[5,7],"fields":["#,
+        r#"["expression",{"kind":"Identifier","span":[5,6],"fields":[["spelling","\u0062"]]}]]}],"#,
+        r#"["elseStatement",{"kind":"ExpressionStatement","span":[12,14],"fields":["#,
+        r#"["expression",{"kind":"Identifier","span":[12,13],"fields":[["spelling","\u0063"]]}]]}]]}"#,
+    );
+    assert_eq!(node_json(src, &arena, &root).unwrap(), expected);
 }
 
 #[test]
@@ -74,4 +142,64 @@ fn generic_call_keeps_type_arguments_and_empty_arguments() {
         r#"["arguments",{"span":[10,10],"values":[],"trailingComma":false}]]}"#,
     );
     assert_eq!(node_json(src, &arena, &root).unwrap(), expected);
+}
+
+const ANNOTATED: &[u8] = b"const x: number = 1 ;";
+
+fn annotated_statement(arena: &mut Arena, keyword: TokenKind) -> Node {
+    let name = add(arena, 6, 7, NodeKind::Identifier);
+    let annotation = add(arena, 9, 15, NodeKind::NumberKeyword);
+    let initializer = add(arena, 18, 19, NodeKind::NumericLiteral);
+    let declaration = add(
+        arena,
+        6,
+        19,
+        NodeKind::VariableDeclaration {
+            name,
+            annotation: Some(annotation),
+            initializer,
+        },
+    );
+    let declaration_list = add(
+        arena,
+        0,
+        19,
+        NodeKind::VariableDeclarationList {
+            keyword,
+            declarations: Items {
+                span: Span { start: 5, stop: 19 },
+                values: vec![declaration],
+                trailing_comma: false,
+            },
+        },
+    );
+    Node {
+        span: Span { start: 0, stop: 21 },
+        kind: NodeKind::VariableStatement { declaration_list },
+    }
+}
+
+#[test]
+fn annotated_const_keeps_statement_list_and_declaration_ranges() {
+    let mut arena = Arena::empty();
+    let root = annotated_statement(&mut arena, TokenKind::KwConst);
+    let expected = concat!(
+        r#"{"kind":"VariableStatement","span":[0,21],"fields":["#,
+        r#"["modifiers",null],["declarationList",{"kind":"VariableDeclarationList","span":[0,19],"fields":["#,
+        r#"["keyword","const"],["declarations",{"span":[5,19],"values":["#,
+        r#"{"kind":"VariableDeclaration","span":[6,19],"fields":["#,
+        r#"["name",{"kind":"Identifier","span":[6,7],"fields":[["spelling","\u0078"]]}],"#,
+        r#"["exclamationToken",null],["type",{"kind":"NumberKeyword","span":[9,15],"fields":[]}],"#,
+        r#"["initializer",{"kind":"NumericLiteral","span":[18,19],"fields":["#,
+        r#"["spelling","\u0031"],["numericLiteralFlags",0]]}]]}],"#,
+        r#""trailingComma":false}]]}]]}"#,
+    );
+    assert_eq!(node_json(ANNOTATED, &arena, &root).unwrap(), expected);
+}
+
+#[test]
+fn declaration_list_rejects_an_invalid_keyword() {
+    let mut arena = Arena::empty();
+    let root = annotated_statement(&mut arena, TokenKind::KwIf);
+    assert!(node_json(ANNOTATED, &arena, &root).is_err());
 }
