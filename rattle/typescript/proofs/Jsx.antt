@@ -323,3 +323,35 @@ parser-context-same_tag-returns-then-not-same_spelling known =
     let fails : ¬ (rule.Equivalent known.args.p.now known.args.first known.args.last known.args.other) =
         λ h. grind (with_elements, h.4 known.loop-i.i (grind)) in
     grind
+
+pub parser-context-closing_name-returns-then-not-at-clause-derivation :
+    needs.parser-context-closing_name-returns-then-not-at-clause-derivation-goal
+parser-context-closing_name-returns-then-not-at-clause-derivation known =
+    rule.fragment-error (grind) (grind) (grind) (grind)
+
+pub parser-context-closing_name-returns-then-fragment-clause-derivation :
+    needs.parser-context-closing_name-returns-then-fragment-clause-derivation-goal
+parser-context-closing_name-returns-then-fragment-clause-derivation known =
+    rule.fragment-end (grind) (grind) (grind)
+
+pub parser-context-closing_name-returns-then-offset-offset-clause-derivation :
+    needs.parser-context-closing_name-returns-then-offset-offset-clause-derivation-goal
+parser-context-closing_name-returns-then-offset-offset-clause-derivation known =
+    rule.malformed {p = known.borrow-reset.new} {err = known.in-Err.field-0}
+        (grind) (grind) (grind) (grind) (grind)
+
+pub parser-context-closing_name-returns-in-Err-clause-derivation :
+    needs.parser-context-closing_name-returns-in-Err-clause-derivation-goal
+parser-context-closing_name-returns-in-Err-clause-derivation known =
+    rule.malformed {p = known.borrow-reset.new} {err = known.in-Err.field-0}
+        (grind) (grind) (grind) (grind) (grind)
+
+pub parser-context-closing_name-returns-then-not-same_tag-clause-derivation :
+    needs.parser-context-closing_name-returns-then-not-same_tag-clause-derivation-goal
+parser-context-closing_name-returns-then-not-same_tag-clause-derivation known =
+    rule.wrong {p = known.borrow-reset.new} (grind) (grind) (grind) (grind with_elements) (grind)
+
+pub parser-context-closing_name-returns-clause-derivation :
+    needs.parser-context-closing_name-returns-clause-derivation-goal
+parser-context-closing_name-returns-clause-derivation known =
+    rule.paired {p = known.borrow-reset.new} (grind) (grind) (grind) (grind with_elements)

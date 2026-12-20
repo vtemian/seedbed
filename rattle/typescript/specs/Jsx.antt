@@ -263,3 +263,22 @@ abbrev pub Equivalent : Parser → ℕ → ℕ → ℕ → Type 0
 Equivalent p first last other =
     first < last × last ≤ other × other ≤ length p.nodes × last - first ≡ length p.nodes - other ×
     Parts p first other (last - first)
+
+abbrev pub Slash : Parser → Parser → Type 0
+Slash a p = Closing a × Reset a (a.end + 2) p
+
+abbrev pub Mismatch : Parser → Diagnostic → Type 0
+Mismatch p e = e ≡ record { code = 17002; offset = p.end }
+
+pub data ClosingName (fragment : Bool) (first last : ℕ) (a : Parser) : Parser → Step → Type 0 where
+    fragment-end : {b : Parser} → fragment ≡ true → Slash a b → b.token.kind ≡ 32 →
+        ClosingName fragment first last a b (Ok tt)
+    fragment-error : {b : Parser} {e : Diagnostic} → fragment ≡ true → Slash a b →
+        ¬ (b.token.kind ≡ 32) → Priority b 17015 e → ClosingName fragment first last a b (Err e)
+    malformed : {p b : Parser} {err e : Diagnostic} → fragment ≡ false → Slash a p → TagName true p b (Err err) →
+        (p.end < err.offset → Mismatch p e) → (err.offset ≤ p.end → e ≡ err) →
+        ClosingName fragment first last a b (Err e)
+    wrong : {p b : Parser} {e : Diagnostic} → fragment ≡ false → Slash a p → TagName true p b (Ok tt) →
+        ¬ (Equivalent b first last (length p.nodes)) → Mismatch p e → ClosingName fragment first last a b (Err e)
+    paired : {p b : Parser} → fragment ≡ false → Slash a p → TagName true p b (Ok tt) →
+        Equivalent b first last (length p.nodes) → ClosingName fragment first last a b (Ok tt)

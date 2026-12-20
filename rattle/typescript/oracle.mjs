@@ -1110,6 +1110,19 @@ function generatedFixtures(test, recovery = false) {
         example('jsx-close-' + i + '-' + j, 'const x = <' + id + ' x={1}>ok</' + end + '>;', Number(!same), '.tsx')
       }
     }
+    for (const [i, pair] of [['<A>', 'A'], ['<>', '']].entries()) {
+      for (const [j, head] of ['', ' ', '/*c*/ ', ' /*c*/', '\n', '//t\n', '\t', '  \n/*c*/'].entries()) {
+        for (const [k, end] of [pair[1] + '>', 'Y>', '*c*/A>', '/', '', 'A/>'].entries()) {
+          example('jsx-slash-' + i + '-' + j + '-' + k, 'const x = ' + pair[0] + 'x</' + head + end, Number(k > 0), '.tsx')
+        }
+      }
+    }
+    for (const [i, id] of ['.', '9', '#x', 'A.', 'A.#x', 'Z.', 'Z..A', 'a:9', 'a:', 'a::b', 'X.Y.', 'A.:',
+      'A. /*c*/', 'A.#', '*', '@', 'a: #p', 'A. this.'].entries()) {
+      for (const [j, before] of ['', ' ', ' /*c*/'].entries()) {
+        example('jsx-close-error-' + i + '-' + j, 'const x = <A></' + before + id + '>;', 1, '.tsx')
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

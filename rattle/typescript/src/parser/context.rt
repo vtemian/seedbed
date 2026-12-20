@@ -485,6 +485,34 @@ fn same_tag(p: &Parser, first: usize, last: usize, other: usize) -> bool
 }
 
 #[total]
+fn closing_name(p: &mut Parser, fragment: bool, first: usize, last: usize) -> Step
+    requires { jsx.Closing p.old }
+    ensures derivation { jsx.ClosingName fragment first last p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.old.depth ≡ p.new.depth }
+{
+    p.reset(p.end + 2);
+    if fragment {
+        if !p.at(GREATER_THAN) {
+            return Err(jsx_error(p, 17015));
+        }
+        return Ok(());
+    }
+    let other = p.nodes.len();
+    let mismatch = Diagnostic { code: 17002, offset: p.end };
+    if let Err(error) = tag_name(p, true) {
+        if mismatch.offset < error.offset {
+            return Err(mismatch);
+        }
+        return Err(error);
+    }
+    if !same_tag(p, first, last, other) {
+        return Err(mismatch);
+    }
+    Ok(())
+}
+
+#[total]
 pub(super) fn parse_jsx(p: &mut Parser) -> Step
     ensures form { result ≡ Ok tt → expr.Builds expr.Jsx p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -529,20 +557,8 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
         },
     );
     children(p, if fragment { full_start } else { name }, fragment)?;
-    let close = p.mark();
-    p.expect(LESS_THAN)?;
-    p.expect(SLASH)?;
-    if !fragment {
-        let start = p.end;
-        let other = p.nodes.len();
-        tag_name(p, true)?;
-        if !same_tag(p, first, last, other) {
-            return Err(Diagnostic {
-                code: 17002,
-                offset: start,
-            });
-        }
-    }
+    let close = Mark { first: p.nodes.len(), start: p.end };
+    closing_name(p, fragment, first, last)?;
     p.expect(GREATER_THAN)?;
     p.finish(
         close,
