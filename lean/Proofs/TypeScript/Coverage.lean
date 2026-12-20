@@ -4,6 +4,7 @@ import Proofs.TypeScript.Check.Visibility
 import Proofs.TypeScript.Lexical.Escape
 import Proofs.TypeScript.Lexical.IdentifierClass
 import Proofs.TypeScript.Lexical.IdentifierUnit
+import Proofs.TypeScript.Lexical.Keyword
 import Proofs.TypeScript.Lexical.Name
 import Proofs.TypeScript.Lexical.Replay
 import Proofs.TypeScript.Lexical.ScanBreak
@@ -150,6 +151,16 @@ theorem coverage.scan_private_identifier : ∀ (src : Slice U8) (pos : Usize),
     scanner.name.scan_private_identifier src pos ⦃ r => scanner.name.NamePost (specSource src) r
       (Spec.TypeScript.privateIdentifier (specSource src) pos.val) ⦄ :=
   @scanner.name.scan_private_identifier_spec
+
+theorem coverage.scan_keyword : ∀ (src : Slice U8) (pos : Usize),
+    scanner.keyword.scan_keyword src pos ⦃ r => scanner.keyword.WordPost (specSource src) r
+      (Spec.TypeScript.keyword (specSource src) pos.val) ⦄ :=
+  @scanner.keyword.scan_keyword_spec
+
+theorem coverage.scan_contextual_word : ∀ (src : Slice U8) (pos : Usize),
+    scanner.keyword.scan_contextual_word src pos ⦃ r => scanner.keyword.WordPost (specSource src) r
+      (Spec.TypeScript.contextualWord (specSource src) pos.val) ⦄ :=
+  @scanner.keyword.scan_contextual_word_spec
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
