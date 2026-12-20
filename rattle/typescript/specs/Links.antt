@@ -35,6 +35,7 @@ pub data Goal : Type 0 where
     class : Mark → Bool → Bool → Parser → Parser → Step → Goal
     decorated-class : Parser → Parser → Step → Goal
     binding-variable : Bool → Parser → Parser → Step → Goal
+    variable-statement : Parser → Parser → Step → Goal
     variables : Bool → Parser → Parser → Step → Goal
     initialize : Parser → Parser → Step → Goal
     property-name : Parser → Parser → Step → Goal
@@ -126,6 +127,7 @@ Local (namespace-body m k a b r) = forms.Module m k a b r
 Local (class m expr exported a b r) = classes.Class m expr exported a b r
 Local (decorated-class a b r) = methods.Decorated a b r
 Local (binding-variable allow a b r) = decl.Variable allow a b r
+Local (variable-statement a b r) = forms.VariableStatement a b r
 Local (variables loop a b r) = decl.Variables loop a b r
 Local (initialize a b r) = sigs.Initializer a b r
 Local (property-name a b r) = sigs.PropertyName a b r
@@ -182,12 +184,18 @@ Required (forms.restricted-body {a} {b} {r} _ _ _ _) g = g ≡ expression (enter
 Required (forms.missing-body _ _ _) _ = ⊥
 Required (forms.body {a} {b} {r} _ _) g = g ≡ statement a b r
 
+abbrev pub VariableList : {a b : Parser} → (r : Step) → forms.VariableStatement a b r → Goal
+VariableList {a} (Ok _) d = variables false a d.0 (Ok tt)
+VariableList {a} {b} (Err e) (inl _) = variables false a b (Err e)
+VariableList {a} (Err e) (inr d) = variables false a d.0 (Ok tt)
+
 abbrev pub Call : {a b : Parser} {r : Step} → Branch a b r → Goal → Type 0
 Call {a} {b} {r} (inl (inl _)) g =
     (a.token.kind ≡ 19 × g ≡ block a b r) ⊎ (forms.Flow a.token.kind × g ≡ control (mark a) a b r) ⊎
     (a.token.kind ≡ 113 × g ≡ handler (mark a) a b r) ⊎ (a.token.kind ≡ 109 × g ≡ selection (mark a) a b r)
 Call {a} {b} {r} (inl (inr (inl _))) g = g ≡ import-statement (mark a) a b r
-Call {a} {b} {r} (inl (inr (inr _))) g = g ≡ declaration a b r
+Call {a} {b} {r} (inl (inr (inr (inl _)))) g = g ≡ declaration a b r
+Call {a} {b} {r} (inl (inr (inr (inr d)))) g = g ≡ variable-statement a b r
 Call {a} {b} {r} (inr _) g = g ≡ expression a b r
 
 abbrev pub Prefix : {a b : Parser} → forms.Derive forms.prefix a b (Ok tt) → Goal → Type 0
@@ -810,6 +818,7 @@ Needs (namespace-body _ _ _ _ _) d g = Need (ModuleCalls d) g
 Needs (class _ _ _ _ _ _) d g = Need (ClassCalls d) g
 Needs (decorated-class _ _ _) d g = Need (DecoratedCalls d) g
 Needs (binding-variable _ _ _ _) d g = Need (VariableCalls d) g
+Needs (variable-statement a b r) d g = g ≡ VariableList {a = a} {b = b} r d
 Needs (variables _ _ _ _) d g = Need (ListVariables d) g
 Needs (initialize a b r) d g = Need (InitCalls {a = a} {b = b} {r = r} d) g
 Needs (property-name _ _ _) d g = Need (NameCalls d) g
@@ -1158,9 +1167,10 @@ BasicRuns a b r =
 
 abbrev pub Choice : Parser → Parser → Step → Type 0
 Choice a b r =
-    ((forms.Basic a b r × BasicRuns a b r) ⊎
+    ((forms.Basic a × BasicRuns a b r) ⊎
         (forms.StaticImport a b r × Run (import-statement (mark a) a b r)) ⊎
-        (forms.AtDeclaration a b r × Run (declaration a b r))) ⊎
+        (forms.AtDeclaration a b r × Run (declaration a b r)) ⊎
+        (forms.Introduced a × Run (variable-statement a b r))) ⊎
     (forms.Ordinary a × Run (expression a b r))
 
 abbrev pub Selected : Parser → Parser → Step → Type 0
@@ -1169,7 +1179,8 @@ Selected a b r = a.depth < 256 → Choice (enter a) (forms.child b r) r
 abbrev pub branch : {a b : Parser} {r : Step} → Choice a b r → Branch a b r
 branch (inl (inl basic)) = inl (inl basic.0)
 branch (inl (inr (inl imp))) = inl (inr (inl imp.0))
-branch (inl (inr (inr decl))) = inl (inr (inr decl.0))
+branch (inl (inr (inr (inl decl)))) = inl (inr (inr (inl decl.0)))
+branch (inl (inr (inr (inr vars)))) = inl (inr (inr (inr (vars.0, project vars.1))))
 branch (inr ordinary) = inr ordinary.0
 
 pub satisfy : {a b : Parser} {r : Step} → (d : Choice a b r) → (g : Goal) → Call (branch d) g → Run g
@@ -1178,13 +1189,15 @@ satisfy (inl (inl basic)) g (inr (inl h)) = rw h.1 (basic.1.1 h.0)
 satisfy (inl (inl basic)) g (inr (inr (inl h))) = rw h.1 (basic.1.2 h.0)
 satisfy (inl (inl basic)) g (inr (inr (inr h))) = rw h.1 (basic.1.3 h.0)
 satisfy (inl (inr (inl imp))) g eq = rw eq imp.1
-satisfy (inl (inr (inr decl))) g eq = rw eq decl.1
+satisfy (inl (inr (inr (inl decl)))) g eq = rw eq decl.1
+satisfy (inl (inr (inr (inr vars)))) g eq = rw eq vars.1
 satisfy (inr ordinary) g eq = rw eq ordinary.1
 
 pub checked-choice : {a b : Parser} {r : Step} → Choice a b r → forms.Derive forms.choice a b r
 checked-choice (inl (inl basic)) = forms.specialized (inl basic.0)
 checked-choice (inl (inr (inl imp))) = forms.specialized (inr (inl imp.0))
-checked-choice (inl (inr (inr decl))) = forms.specialized (inr (inr decl.0))
+checked-choice (inl (inr (inr (inl decl)))) = forms.specialized (inr (inr (inl decl.0)))
+checked-choice (inl (inr (inr (inr vars)))) = forms.specialized (inr (inr (inr (vars.0, project vars.1))))
 checked-choice (inr ordinary) = forms.ordinary ordinary.0 (project ordinary.1)
 
 pub checked : {a b : Parser} {r : Step} →
@@ -1454,3 +1467,7 @@ pub invalid-variable : {loop : Bool} {a b : Parser} {e : Diagnostic} →
     (¬ (83 ≤ b.token.kind × b.token.kind ≤ 118) → e ≡ issue b.token 1134) →
     Run (variables loop a b (Err e))
 invalid-variable d start end reserved other = checked-variables (decl.invalid d.0 start end reserved other) d.1
+
+pub chosen-list : {a b : Parser} {r : Step} →
+    forms.Introduced a → (d : forms.VariableStatement a b r) → Run (VariableList {a = a} {b = b} r d) → Choice a b r
+chosen-list h d call = inl (inr (inr (inr (h, node d (λ g eq. rw eq call)))))

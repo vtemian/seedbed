@@ -397,17 +397,30 @@ parser-statement-parse_statement-returns-clause-run known =
       | inr (inr (inr (inr (inr (inl imported))))) ↦
           inl (inr (inl (grind only (h, imported, with_elements), grind only (h, imported))))
       | inr (inr (inr (inr (inr (inr (inl enumeration)))))) ↦
-          inl (inr (inr (grind only (h, enumeration, with_elements), grind only (h, enumeration))))
+          inl (inr (inr (inl (grind only (h, enumeration, with_elements), grind only (h, enumeration)))))
       | inr (inr (inr (inr (inr (inr (inr (inl flow))))))) ↦
           inl (inl (grind only (h, flow, with_elements), grind only (h, flow)))
       | inr (inr (inr (inr (inr (inr (inr (inr (inl jump)))))))) ↦
           inl (inl (grind only (h, jump, with_elements), grind only (h, jump)))
       | inr (inr (inr (inr (inr (inr (inr (inr (inr (inl variables))))))))) ↦
-          inl (inl (grind only (h, variables, with_elements), grind only (h, variables)))
+          links.chosen-list (grind only (h, variables, with_elements))
+              (variables.borrow-parse_variables.new, variables.borrow-semi.new, grind, grind, grind)
+              (grind only (h, variables))
       | inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl direct)))))))))) ↦
-          inl (inr (inr (grind only (h, direct, with_elements), grind only (h, direct))))
+          inl (inr (inr (inl (grind only (h, direct, with_elements), grind only (h, direct)))))
       | inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl contextual))))))))))) ↦
-          inl (inr (inr (grind only (h, contextual, with_elements), grind only (h, contextual))))
+          inl (inr (inr (inl (grind only (h, contextual, with_elements), grind only (h, contextual)))))
       | inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (expression)))))))))))) ↦
           inr (grind only (h, expression), grind only (h, expression))
     ]
+
+pub parser-statement-parse_statement-returns-in_err-parse_variables-clause-run :
+    needs.parser-statement-parse_statement-returns-in_err-parse_variables-clause-run-goal
+parser-statement-parse_statement-returns-in_err-parse_variables-clause-run known =
+    λ room. links.chosen-list (grind with_elements) (inl (grind)) (grind)
+
+pub parser-statement-parse_statement-returns-in_err-semi-clause-run :
+    needs.parser-statement-parse_statement-returns-in_err-semi-clause-run-goal
+parser-statement-parse_statement-returns-in_err-semi-clause-run known =
+    λ room. links.chosen-list (grind with_elements)
+        (inr (known.borrow-parse_variables.new, grind, grind)) (grind)
