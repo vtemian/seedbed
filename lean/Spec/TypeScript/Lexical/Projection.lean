@@ -17,6 +17,14 @@ def TokenKind.name (kind : TokenKind) : String := tokenNames[kind.ctorIdx]'(by c
 def DiagnosticKind.name (kind : DiagnosticKind) : String :=
   diagnosticNames[kind.ctorIdx]'(by cases kind <;> decide)
 
+def tokenKinds : List TokenKind := (List.range tokenNames.length).map TokenKind.ofNat
+
+theorem tokenKinds_complete (kind : TokenKind) : kind ∈ tokenKinds :=
+  List.mem_map.mpr ⟨kind.ctorIdx, List.mem_range.mpr (by cases kind <;> decide),
+    TokenKind.ofNat_ctorIdx kind⟩
+
+theorem tokenKinds_names : tokenKinds.map TokenKind.name = tokenNames := by decide +kernel
+
 def Trivia.row (a : Trivia) : String :=
   let loc := s!"@{a.span.start}:{a.span.stop}"
   match a.kind with

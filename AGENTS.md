@@ -39,7 +39,7 @@ make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library
 make ts-tools   # install the TypeScript compiler used by the comparison tools
 make ts-oracle  # exercise the compiler's parser and later diagnostic stages
 make ts-grammar # check specification imports, compiler sources, inventory and pending alternatives
-make ts-generate # regenerate the TypeScript grammar lists and Unicode lookup tables from Lean
+make ts-generate # regenerate TypeScript grammar lists, token kinds and Unicode tables from Lean
 make ts-line     # compare line endings across Lean, Rust and TypeScript
 make ts-utf8     # compare raw byte reads and suffix validation against strict UTF-8 decoding
 make ts-unicode  # compare identifier starts and continuations over all Unicode code points
@@ -267,6 +267,12 @@ parser still recognizes only `const`, `if` and `number` as keyword tokens.
 
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
+Declare token kinds in `lean/Spec/TypeScript/Token.lean`. Run `make ts-generate`
+to update the Rust `TokenKind` enum in `src/token.rs` and the `name` function
+in `examples/ts_scan.rs`. Only these two declarations are generated in those files.
+The Lean bridge checks the translated constructors against the specification
+by name and order before building the mapping.
+
 Lean defines `source_character.scalar` and the `utf8_sequence` alternatives `ascii`,
 `two_byte`, `three_byte` and `four_byte`. The translated Rust `scan_utf8_sequence` returns the
 scalar and its width. `scan_source_character` returns the scalar and the next byte offset,

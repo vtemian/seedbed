@@ -1,3 +1,4 @@
+import Lean.Elab.Tactic.Basic
 import Proofs.TypeScript.View
 open Aeneas Aeneas.Std
 
@@ -15,29 +16,17 @@ def specGoal : token.Goal → Goal
   | .TypeDelimiter => .typeDelimiter
   | .JsxTag => .jsxTag
 
-def specTokenKind : token.TokenKind → TokenKind
-  | .Identifier => .identifier
-  | .Integer => .integer
-  | .Regex => .regex
-  | .KwConst => .kwConst
-  | .KwIf => .kwIf
-  | .KwNumber => .kwNumber
-  | .LeftParen => .leftParen
-  | .RightParen => .rightParen
-  | .LeftBrace => .leftBrace
-  | .RightBrace => .rightBrace
-  | .Less => .less
-  | .Greater => .greater
-  | .Comma => .comma
-  | .Colon => .colon
-  | .Semicolon => .semicolon
-  | .Dot => .dot
-  | .Equal => .equal
-  | .Arrow => .arrow
-  | .Slash => .slash
-  | .RightShift => .rightShift
-  | .LessSlash => .lessSlash
-  | .Eof => .eof
+open Lean in
+def specTokenKind : token.TokenKind → TokenKind := by
+  run_tac
+    let rust ← getConstInfoInduct ``token.TokenKind
+    let spec ← getConstInfoInduct ``TokenKind
+    unless rust.ctors.map (·.getString!) == spec.ctors.map (·.getString!.capitalize) do
+      throwError "Rust TokenKind constructors must match the capitalized Lean names in order"
+    let motive := mkLambda `_ BinderInfo.default (mkConst rust.name) (mkConst spec.name)
+    let cases := mkApp2 (mkConst ``token.TokenKind.casesOn [1]) motive (mkBVar 0)
+    let body := mkAppN cases (spec.ctors.toArray.map fun c => mkConst c)
+    Elab.Tactic.closeMainGoal `specTokenKind (mkLambda `kind BinderInfo.default (mkConst rust.name) body)
 
 def specLexeme (x : token.TokenKind × Usize) : TokenKind × Nat :=
   (specTokenKind x.1, x.2.val)
