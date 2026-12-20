@@ -41,6 +41,7 @@ make ts-oracle  # exercise the compiler's parser and later diagnostic stages
 make ts-grammar # check specification imports, compiler sources, inventory and pending alternatives
 make ts-generate # regenerate the TypeScript manifest, implementations and theorem list from Lean
 make ts-line     # compare line endings across Lean, Rust and TypeScript
+make ts-utf8     # compare raw byte reads and suffix validation against strict UTF-8 decoding
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -92,7 +93,7 @@ is a test oracle. Use Node 26.13.1 and run `make ts-tools` before the first `mak
 after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
-`make check` includes `ts-line`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
+`make check` includes `ts-line`, `ts-utf8`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
 `ts-checks` and `ts-limits`.
 Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
 `make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
@@ -168,6 +169,8 @@ Lean defines `source_character.scalar` and the `utf8_sequence` alternatives `asc
 `two_byte`, `three_byte` and `four_byte`. Rust byte validation and its proofs are pending.
 The compiler's `sys.ts#readFile` can replace malformed UTF-8 during decoding. Lean rejects
 it at the first malformed sequence. In-memory sources preserve the initial BOM for byte offsets.
+`make ts-utf8` feeds decimal bytes directly to Lean and uses Python's strict decoder to check
+the first scalar, its byte width, the next offset and the first error in the whole suffix.
 
 Keep rule and alternative IDs, dialects and batch owners in `Spec.TypeScript.Inventory`.
 The `ts` dialect includes declaration files, `.mts` and `.cts`. The `tsx` dialect enables JSX.

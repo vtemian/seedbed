@@ -8,10 +8,10 @@ AENEAS := .tools/aeneas
 TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv sources.tsv implementations.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
-.PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-scan-probes ts-scan
+.PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-scan-probes ts-scan
 .PHONY: ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 
-check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-scan-probes ts-scan ts-tree-probes ts-ast ts-checks ts-limits tokens ast verify
+check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-scan-probes ts-scan ts-tree-probes ts-ast ts-checks ts-limits tokens ast verify
 	@echo "all checks passed"
 
 toolchain:
@@ -100,7 +100,7 @@ ts-grammar: ts-inventory
 	test -s lean/Proofs/TypeScript/Coverage.lean
 
 ts-lexical: tools
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.Lexical.Projection
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.Lexical.Projection Spec.TypeScript.Lexical.Utf8
 
 ts-scan-driver:
 	cargo build --quiet --locked --package seedbed_typescript --example ts_scan
@@ -128,6 +128,9 @@ ts-limits: ts-projection ts-grammar ts-scan-driver
 
 ts-line: ts-lexical ts-scan-driver
 	node tools/typescript/compare_line.mjs
+
+ts-utf8: ts-lexical
+	$(PYTHON) tools/typescript/compare_utf8.py
 
 translate: translate-python translate-ts
 
