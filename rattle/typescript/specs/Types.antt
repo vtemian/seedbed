@@ -430,3 +430,11 @@ pub data DocFunction (m : Mark) (a : Parser) : Parser → Step → Type 0 where
     doc-no-close : {p b : Parser} {e : Diagnostic} → DocList a p → Expect 22 p b (Err e) → DocFunction m a b (Err e)
     doc-result : {p q x b : Parser} {r : Step} → DocList a p → Expect 22 p q (Ok tt) →
         Annotation true q x r → b ≡ elim r [ | Ok _ ↦ close m 318 x | Err _ ↦ x ] → DocFunction m a b r
+
+abbrev pub BaseStart : ℕ → Type 0
+BaseStart k =
+    (k ≡ 1) ⊎ (9 ≤ k × k ≤ 11) ⊎ (k ≡ 15) ⊎ (k ≡ 16) ⊎ (k ≡ 19) ⊎ (k ≡ 21) ⊎ (k ≡ 23) ⊎
+    (k ≡ 41) ⊎ (k ≡ 42) ⊎ (k ≡ 54) ⊎ (k ≡ 58) ⊎ (k ≡ 61) ⊎ (k ≡ 67) ⊎ (80 ≤ k)
+
+abbrev pub InvalidBase : Parser → Parser → Step → Type 0
+InvalidBase a b r = ¬ (BaseStart a.token.kind) → b ≡ a × r ≡ Err (issue a.token 1110)

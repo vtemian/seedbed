@@ -649,6 +649,8 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures transition { ty.Grouping mark p.old p.new result }
     ensures run { ty.Literals mark p.old p.new result }
     ensures rescan { ty.Rescanned mark p.old p.new result }
+    ensures failure { ty.InvalidBase p.old p.new result }
+    ensures bang { p.old.token.kind ≡ 54 → links.NonNull mark p.old p.new result }
     ensures form {
         mark ≡ grammar.mark p.old → result ≡ Ok tt → expr.Builds ty.Base p.old p.new ×
           ty.Lead p.old.token.kind (forms.last p.new).kind
@@ -684,6 +686,7 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
             parse_base(p, inner)?;
             p.leave();
             p.finish(mark, JSDOC_NON_NULLABLE_TYPE);
+            return Ok(());
         }
         FUNCTION_KW => {
             if p.nth(1) == OPEN_PAREN {

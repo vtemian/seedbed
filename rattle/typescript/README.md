@@ -369,6 +369,8 @@ module namepath cases cover comments, line ends, horizontal spaces,
 Unicode and punctuation. Smoke builds before the respective changes
 disagreed on 84 parameter cases at `695ec848` and 60 namepaths at
 `a90c5e9c`.
+The 114 non-null cases combine repeated prefixes with successful and
+failed child types, postfix chains, indexed accesses and arrays.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -482,6 +484,8 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [JSDoc functions](specs/Types.antt) | When `function` is followed by an opening parenthesis, the base rule requires an advancing sequence of parameter derivations separated by commas. It permits a trailing comma. The closing parenthesis must precede the return annotation and function node. Errors cover each delimiter, failed parameters, failed progress and a failed annotation |
+| [Non-null prefixes](specs/Links.antt) | A leading exclamation mark consumes a depth unit or fails with 2321 subject to scanner errors. The inner parse must satisfy the base rules and, on another exclamation mark, carry the same derivation recursively. Success restores depth and closes a non-null node. An unmatched token at a base type start leaves the entire state unchanged and requires 1110 or the scanner error |
 | [JSDoc parameter types](specs/Types.antt) | An invalid start gives 1138, subject to scanner errors. A parameter starts with a type or one of six additional tokens. A receiver must emit a name and consume a colon. A module namepath or a value must follow, and only success closes the parameter. For a value parameter, the optional rest token precedes a type or predicate. Successful parsing wraps a variadic value before an optional value. Both use the same starting mark |
 | [Namepath boundaries](specs/Tokens.antt) | From the end of the first ordinary token after `module`, a raw path extends to the first comma, right brace, space, tab, vertical tab, form feed or end of input. The prefix contains no earlier stop byte. Horizontal whitespace triggers 1005 at that byte. The other endings produce a namepath node, including an empty path before a comma, right brace or EOF |
 | [Rescanned types](specs/Types.antt) | A combined `*=` emits the star node ending at the next byte and leaves the equals sign for the next scan. A single or doubled question mark restarts lookahead one byte after its start. Six delimiter kinds select the unknown type. Other followers require a type entry, with a nullable wrapper on success |
@@ -686,6 +690,11 @@ Ending the star at its start instead of the next byte broke the rescan
 proof even though the node kind was unchanged.
 Reporting a space in a namepath at the following token broke the proof
 of the diagnostic offset.
+Requiring a closing bracket in place of the JSDoc function's closing
+parenthesis broke both annotation outcomes and the missing delimiter proof.
+Changing 1110 to 1003 for unmatched base type starts failed the rejection
+proof. A premature return after a postfix exclamation mark broke the
+operand derivation and five new suffix comparisons.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. For example, in `type T = infer U\nextends A. ? X : Y;` with

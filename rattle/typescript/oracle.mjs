@@ -874,6 +874,16 @@ function generatedFixtures(test) {
     for (const [i, tail] of ['module:x);', 'module:x', 'module:x}', 'module:x=', 'module:x//y);'].entries()) {
       example('doc-path-end-' + i, 'type J = function(' + tail, 1)
     }
+    const bangs = ['X', '!X', '!!X', '?X', '(X)', '(X | Y)', 'X[]', 'X[Y]', 'true', '-1', '{ x: T }',
+      '[A, B]', 'this', 'function(...X=): T', 'import("m").X', 'void', '*', 'X!', '', '@', '=', ')', ';', '=>', '+', '!=', '-X']
+    for (const [i, body] of bangs.entries()) {
+      for (const [j, start] of ['!', '!!', '! ! ', '!'.repeat(30) + ' '].entries()) {
+        example('non-null-type-' + i + '-' + j, 'type N = ' + start + body + ';', Number(i >= 18))
+      }
+    }
+    for (const [i, suffix] of ['!!', '![]', '![A]', '![A]!', '![A]?', '! | B'].entries()) {
+      example('non-null-suffix-' + i, 'type N = !A' + suffix + ';', 0)
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

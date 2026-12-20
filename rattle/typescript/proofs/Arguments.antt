@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Arguments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Types as rule
+use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use take-length
 from RattleGenerated.Prelude use inl, inr
@@ -423,3 +424,20 @@ pub parser-types-parse_jsdoc_function-returns-clause-derivation :
 parser-types-parse_jsdoc_function-returns-clause-derivation known =
     rule.doc-result {q = known.borrow-expect-2.new} {x = known.borrow-parse_return_annotation.new}
         known.prove (grind) (grind) (grind)
+
+pub parser-types-parse_base-returns-in_err-enter-clause-bang :
+    needs.parser-types-parse_base-returns-in_err-enter-clause-bang-goal
+parser-types-parse_base-returns-in_err-enter-clause-bang known =
+    λ bang. links.bang-depth {p = known.borrow-bump.new} (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_base-returns-in_err-parse_base-clause-bang :
+    needs.parser-types-parse_base-returns-in_err-parse_base-clause-bang-goal
+parser-types-parse_base-returns-in_err-parse_base-clause-bang known =
+    λ bang. links.bang-child {p = known.borrow-bump.new} {x = known.borrow-parse_base.new}
+        (grind) (grind) (grind with_elements) (grind) (grind)
+
+pub parser-types-parse_base-returns-in_54-clause-bang :
+    needs.parser-types-parse_base-returns-in_54-clause-bang-goal
+parser-types-parse_base-returns-in_54-clause-bang known =
+    λ bang. links.bang-child {p = known.borrow-bump.new} {x = known.borrow-parse_base.new}
+        (grind) (grind) (grind with_elements) (grind) (grind)
