@@ -9,6 +9,8 @@ from Rattle.core.specs.Lemmas.Unsafe.Elements use at_front, take_next
 from Rattle.core.specs.Lemmas.Traits.Clone use exact_copies
 from Rattle.seedbed_python.specs use block_start, block_next, block_done
 from Rattle.seedbed_python.crate.needs use
+    lexer-tokenize-returns-in_err-state-clause-declaration-goal,
+    lexer-tokenize-returns-in_err-lex_step-clause-declaration-goal, lexer-tokenize-returns-clause-declaration-goal,
     lexer-encoding-declared_name-loop-pos-preserved-goal,
     check-mark-returns-clause-keeps-goal,
     check-count_marked-loop-index-init-goal, check-count_marked-loop-index-preserved-goal,
@@ -32,11 +34,11 @@ from Rattle.seedbed_python.crate.proofs.SourceText use
     ascii, block, character, earlier, malformed, no_error, valid_append
 from Rattle.seedbed_python.specs.Utf8 use Decodes
 from Rattle.seedbed_python.specs.IntDigits use count
-from Rattle.seedbed_python.specs.Declaration use skipped_empty
+from Rattle.seedbed_python.specs.Declaration use encoding_unique, skipped_empty
 from Rattle.seedbed_python.specs.Marks use marked, mark_keeps, grows as grows_marks
 from Rattle.seedbed_python.specs.Memo use write_preserves
 from Rattle.seedbed_python.specs.ParserInput use start, kept, skipped, loopIdx
-from RattleGenerated.Prelude use inl, inr
+from RattleGenerated.Prelude use inl, inr, Ok, Err
 from native.List use get_elem?-eq-none, take_of_length-le
 from std.List use append-nil, append_assoc
 from std.Path use subst
@@ -142,6 +144,22 @@ lexer-encoding-check_text-returns-in_err-pos known =
     let bad = earlier known.args.source.now 0 known.loop-pos.pos known.in_err-pos.field-0
           known.loop-pos.invariant (grind only (known.check_window-pos.ensures.value, known.in_err-pos.is)) in
     ((λ eq. absurd (grind only eq), λ valid. absurd (no_error _ _ bad valid)), bad)
+
+pub lexer-tokenize-returns-in_err-state-clause-declaration {𝓁} :
+    lexer-tokenize-returns-in_err-state-clause-declaration-goal {𝓁}
+lexer-tokenize-returns-in_err-state-clause-declaration known = λ _ e bad.
+    let same = encoding_unique known.args.source.now (Err known.in_err-state.field-0) (Err e)
+        (grind only (known.start_state-state.ensures.value, known.in_err-state.is)) bad in
+    grind only same
+
+pub lexer-tokenize-returns-in_err-lex_step-clause-declaration {𝓁} :
+    lexer-tokenize-returns-in_err-lex_step-clause-declaration-goal {𝓁}
+lexer-tokenize-returns-in_err-lex_step-clause-declaration known = λ _ e bad.
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
+
+pub lexer-tokenize-returns-clause-declaration {𝓁} : lexer-tokenize-returns-clause-declaration-goal {𝓁}
+lexer-tokenize-returns-clause-declaration known = λ _ e bad.
+    absurd (grind only (encoding_unique known.args.source.now (Ok tt) (Err e) known.loop-state.invariant.1 bad))
 
 pub lexer-encoding-declared_name-loop-pos-preserved {𝓁} :
     lexer-encoding-declared_name-loop-pos-preserved-goal {𝓁}

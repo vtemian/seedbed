@@ -13,7 +13,7 @@ from Rattle.seedbed_python.crate.given use
     lexer-encoding-check_text-given, lexer-encoding-check_window-given
 from Rattle.seedbed_python.specs.Lines use BlankPrefix, CommentPrefix
 from Rattle.seedbed_python.specs.IntDigits use Prefix, Valid as DigitLimit
-from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped
+from Rattle.seedbed_python.specs.Declaration use Prefix as RunPrefix, Skipped, Ready
 from Rattle.seedbed_python.specs.Marks use Empty, Keeps, marked, tally
 from Rattle.seedbed_python.specs.Future use AsciiSpan
 from Rattle.seedbed_python.specs.SourceText use Valid
@@ -251,7 +251,7 @@ lexer-ascii-ascii_block = record {
 
 abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
 lexer-tokenize = record {
-  loop-state = λ now. Valid now.source.now 0 (length now.source.now);
+  loop-state = λ now. Valid now.source.now 0 (length now.source.now) × Ready now.source.now;
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
 

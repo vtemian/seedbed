@@ -21,7 +21,10 @@ struct Scan {
     joined: usize,
 }
 
-pub(crate) fn zero_column() -> Column {
+#[total]
+pub(crate) fn zero_column() -> Column
+    ensures { result ≡ record { tab_to_eight = 0; tab_as_one = 0 } }
+{
     Column {
         tab_to_eight: 0,
         tab_as_one: 0,

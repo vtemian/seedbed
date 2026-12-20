@@ -47,8 +47,18 @@ struct Lexer {
 }
 
 pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError>
-    total_if { ¬ (source_text.Valid source.now 0 (length source.now)) }
-    panics_only_if { source_text.Valid source.now 0 (length source.now) }
+    total_if { ¬ (source_text.Valid source.now 0 (length source.now) × specs.EncodingReady source.now) }
+    panics_only_if { source_text.Valid source.now 0 (length source.now) × specs.EncodingReady source.now }
+    ensures declaration {
+        source_text.Valid source.now 0 (length source.now) →
+            (e : types.error-LexError) → specs.Encoding source.now (Err e) → result ≡ Err e
+    }
+    ensures encoding {
+        source_text.Valid source.now 0 (length source.now) → elim result [
+          | Ok _ ↦ specs.EncodingReady source.now
+          | Err e ↦ ¬ specs.EncodingReady source.now → specs.Encoding source.now (Err e)
+        ]
+    }
     ensures text {
         elim result [
           | Ok _ ↦ source_text.Valid source.now 0 (length source.now)
@@ -73,7 +83,15 @@ fn token_capacity(len: usize) -> usize
     if estimate > 65_536 { 65_536 } else { estimate }
 }
 
-fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
+#[total]
+fn start_state(source: &[u8]) -> Result<Lexer, LexError>
+    ensures {
+        elim result [
+          | Ok state ↦ specs.EncodingReady source.now × specs.InitialLexer source.now state
+          | Err e ↦ specs.Encoding source.now (Err e)
+        ]
+    }
+{
     let mut state = Lexer {
         pos: 0,
         depth: 0,
@@ -103,7 +121,14 @@ fn start_state(source: &[u8]) -> Result<Lexer, LexError> {
 }
 
 #[inline]
-fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize) {
+#[total]
+fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)
+    ensures {
+        state.new ≡ record state.old {
+            tokens = state.old.tokens ++ [ record { kind = kind; range = record { start = start; end = end } } ]
+        }
+    }
+{
     state.tokens.push(Token {
         kind,
         range: TextRange { start, end },
@@ -111,7 +136,17 @@ fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize) {
 }
 
 #[inline]
-fn emit(state: &mut Lexer, kind: TokenKind, end: usize) {
+#[total]
+fn emit(state: &mut Lexer, kind: TokenKind, end: usize)
+    ensures {
+        state.new ≡ record state.old {
+            tokens = state.old.tokens ++ [
+                record { kind = kind; range = record { start = state.old.pos; end = end } }
+            ];
+            pos = end; line_has_token = true
+        }
+    }
+{
     let start = state.pos;
     push(state, kind, start, end);
     state.pos = end;

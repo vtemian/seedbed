@@ -206,8 +206,7 @@ cross a window boundary. Encoding declarations are a separate check.
 The public `tokenize` contract carries this result through the lexer.
 Every successful tokenization implies that the entire source is valid
 NUL-free UTF-8. On any source that fails this condition, `tokenize` is
-total, cannot panic and returns the first text error. The native contract
-leaves termination on valid text open.
+total, cannot panic and returns the first text error.
 
 The encoding declaration checker terminates without panicking for every
 start within the source. `specs/Declaration.antt` defines the four runs
@@ -220,6 +219,15 @@ match after the leading `#`, even when that name is unsupported. The
 second line is eligible only when the first ends with LF, contains no
 declaration and passes the blank-or-comment check. A carriage return
 as its first nonblank byte passes that check.
+
+`encoding_unique` proves that two results for the same source agree.
+On valid text with an unsupported declaration, `tokenize` terminates
+without panicking and returns the specified error. On successful setup
+the lexer starts at offset zero or just after the three-byte UTF-8 byte
+order mark, with exactly that token if present. Its stacks are empty.
+`push` appends one token without changing the other fields. `emit` also
+advances the cursor to the supplied end and marks the line as having a
+token. The native contract leaves termination after successful setup open.
 
 The decimal limit check in `src/check.rt` covers the token scan in
 `lean/Proofs/CheckInt.lean`. The contract in `specs/IntDigits.antt` counts
