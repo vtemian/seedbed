@@ -60,7 +60,7 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
     if (!loops.length) continue
     output.push('abbrev pub ' + name + ' {𝓁} : given.' + name + '-given {𝓁, _}', name + ' = record {')
     for (const [i, [, condition, first]] of loops.entries()) {
-      const cursor = first ?? (['i', 'end'].includes(condition) ? condition : 'p')
+      const cursor = first ?? (condition === 'end' ? 'end' : 'p')
       const fallback = cursor === 'before' ? 'p' : cursor
       const loop = 'loop-' + (loopNames[fn]?.[i] ?? (fallback + (i && cursor === 'p' ? '-2' : '')))
       let invariant = 'now.p.old.depth ≡ now.args.p.old.depth'
@@ -92,7 +92,6 @@ for (const part of ['context', 'declaration', 'expression', 'statement', 'types'
             ' × (now.intersection ≡ false → mark now.p.old ≡ now.item)'
       }
       let measure = '18446744073709551616 - now.p.token.start'
-      if (cursor === 'i') measure = 'length now.p.nodes - now.i'
       if (cursor === 'end') measure = 'length now.p.source.now - now.end'
       if (cursor === 'start') measure = '18446744073709551616 - now.p.end'
       output.push('  ' + loop + ' = λ now. ' + invariant + ';',

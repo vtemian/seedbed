@@ -19,6 +19,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
     let mark = p.mark();
     let mut asynchronous = false;
     let mut exported = false;
+    let mut defaulted = false;
     loop {
         let before = p.token.start;
         match p.kind() {
@@ -42,7 +43,11 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
                 exported = true;
                 p.leaf();
             }
-            DEFAULT_KW | DECLARE_KW | ABSTRACT_KW => p.leaf(),
+            DEFAULT_KW => {
+                defaulted = true;
+                p.leaf();
+            }
+            DECLARE_KW | ABSTRACT_KW => p.leaf(),
             ASYNC_KW => {
                 asynchronous = true;
                 p.leaf();
@@ -64,7 +69,7 @@ pub(super) fn parse_declaration(p: &mut Parser) -> Step
         FUNCTION_KW => {
             let outer = p.in_async;
             p.in_async = outer || exported;
-            parse_function(p, mark, false, asynchronous)?;
+            parse_function(p, mark, false, asynchronous, defaulted)?;
             p.in_async = outer;
             Ok(())
         }
@@ -553,7 +558,8 @@ pub(super) fn parse_parameters(p: &mut Parser, bracket: bool) -> Step
 }
 
 #[total]
-pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool, asynchronous: bool) -> Step
+pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool, asynchronous: bool, defaulted: bool) -> Step
+    ensures derivation { method.Function mark expression asynchronous defaulted p.old p.new result }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (cond expression 219 263) p.new }
@@ -561,16 +567,15 @@ pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool, async
 {
     p.expect(FUNCTION_KW)?;
     let generator = p.take(ASTERISK);
-    if is_name(p.kind()) {
-        p.ident()?;
-    } else if !expression {
-        let mut i = mark.first;
-        while i < p.nodes.len() && p.nodes[i].kind != DEFAULT_KW {
-            i += 1;
-        }
-        if i == p.nodes.len() {
-            return Err(p.fail(1003));
-        }
+    if binding_name(p.kind()) {
+        p.emit(IDENTIFIER);
+    } else if !expression && !defaulted {
+        let code = match p.kind() {
+            BREAK_KW..=WITH_KW => 1359,
+            PRIVATE_IDENTIFIER => 18016,
+            _ => 1003,
+        };
+        return Err(p.fail(code));
     }
     parse_method(
         p,

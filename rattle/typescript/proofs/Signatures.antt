@@ -301,3 +301,21 @@ parser-expression-parse_property-returns-clause-derivation known =
               (known.in_ok-asynchronous.field-0, grind, grind) (grind) (grind) (grind)) (grind)
         ]
     ]
+
+pub parser-declaration-parse_function-returns-in_err-expect-clause-derivation :
+    needs.parser-declaration-parse_function-returns-in_err-expect-clause-derivation-goal
+parser-declaration-parse_function-returns-in_err-expect-clause-derivation known =
+    method.missing-keyword (grind)
+
+pub parser-declaration-parse_function-returns-then-not-defaulted-clause-derivation :
+    needs.parser-declaration-parse_function-returns-then-not-defaulted-clause-derivation-goal
+parser-declaration-parse_function-returns-then-not-defaulted-clause-derivation known =
+    method.invalid-name {gen = known.take-generator.result} {p = known.borrow-take.new}
+        (known.borrow-expect.new, grind, grind, grind) (grind) (grind) (grind)
+
+pub parser-declaration-parse_function-returns-clause-derivation :
+    needs.parser-declaration-parse_function-returns-clause-derivation-goal
+parser-declaration-parse_function-returns-clause-derivation known =
+    method.function {gen = known.take-generator.result} {p = known.borrow-take.new}
+        {q = known.if-binding_name.p}
+        (known.borrow-expect.new, grind, grind, grind) (grind) (grind)

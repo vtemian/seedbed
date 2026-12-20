@@ -1,9 +1,9 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Skip, Step, issue, Semicolon, close, mark, Expect, Take
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Step, issue, Semicolon, close, mark, Expect, Take, Emit, Reject
 from Rattle.seedbed_typescript.specs.Statements use Derive, block
 from Rattle.seedbed_typescript.specs.Signatures use context, restore, Header, Generics, Parameters, Modifiers, PropertyName
-from RattleGenerated.Prelude use Bool, ℕ, cond, eqb, ◌||◌, ◌<◌, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌↔◌
-from Rattle.seedbed_typescript.specs.Prediction use Nth, ContextName
+from RattleGenerated.Prelude use Bool, ℕ, cond, eqb, ◌||◌, ◌<◌, ◌≤◌, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.specs.Prediction use Nth, ContextName, Bindable
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Names as names
 
@@ -42,6 +42,32 @@ pub data Method (m : Mark) (k : ℕ) (async gen object : Bool) (a : Parser) : Pa
         (x.token.kind ≡ 19 → Derive block (context async gen x) y (Ok tt)) →
         (¬ (x.token.kind ≡ 19) → End k x × Semicolon x y (Ok tt)) →
         b ≡ close m k (restore a y) → Method m k async gen object a b (Ok tt)
+
+abbrev pub FunctionStart : Parser → Bool → Parser → Type 0
+FunctionStart a gen p =
+    (q : Parser) × Expect 100 a q (Ok tt) × Take 42 q p × gen ≡ eqb q.token.kind 42
+
+abbrev pub NameError : Parser → Parser → Diagnostic → Type 0
+NameError p b e =
+    let k = p.token.kind in
+    let reserved = 83 ≤ k × k ≤ 118 in
+    ¬ (Bindable k) × (reserved → Reject 1359 p b e) × (k ≡ 81 → Reject 18016 p b e) ×
+    (¬ reserved → ¬ (k ≡ 81) → Reject 1003 p b e)
+
+abbrev pub FunctionName : Bool → Bool → Parser → Parser → Type 0
+FunctionName expr defaulted p q =
+    (Bindable p.token.kind → Emit 80 p q) ×
+    (¬ (Bindable p.token.kind) → ((expr ≡ true) ⊎ (defaulted ≡ true)) × q ≡ p)
+
+pub data Function (m : Mark) (expr async defaulted : Bool) (a : Parser) : Parser → Step → Type 0 where
+    missing-keyword : {b : Parser} {e : Diagnostic} → Expect 100 a b (Err e) →
+        Function m expr async defaulted a b (Err e)
+    invalid-name : {gen : Bool} {p b : Parser} {e : Diagnostic} →
+        FunctionStart a gen p → expr ≡ false → defaulted ≡ false → NameError p b e →
+        Function m expr async defaulted a b (Err e)
+    function : {gen : Bool} {p q b : Parser} {r : Step} →
+        FunctionStart a gen p → FunctionName expr defaulted p q →
+        Method m (cond expr 219 263) async gen false q b r → Function m expr async defaulted a b r
 
 abbrev pub Prefix : Parser → Bool → ℕ → Parser → Type 0
 Prefix a async kind x =

@@ -181,6 +181,19 @@ function generatedFixtures(test) {
         example('method-operand-' + i + '-' + j, head + ' { await(x); } };', 0)
       }
     })
+    const functions = ['function', 'export default function', 'x = function']
+    functions.forEach((head, mode) => {
+      for (let k = kinds.FirstKeyword; k <= kinds.LastKeyword; k++) {
+        example('function-identifier-' + mode + '-' + k, head + ' ' + ts.tokenToString(k) + '() {}',
+          Number(k <= kinds.LastReservedWord))
+      }
+      for (const [j, name] of ['', 'f', '#x', '123', '"x"', '{}', '[]'].entries()) {
+        for (const [i, star] of [' ', '*'].entries()) {
+          example('function-star-' + mode + '-' + j + '-' + i, head + star + name + '() {}',
+            Number(j >= 2 || (j === 0 && mode === 0)))
+        }
+      }
+    })
     const methodHeads = ['m()', '*gen()', 'async m()', 'm<T>(): T', 'get x()', 'set x(v)', 'get x<T>(): T']
     const methodTails = [' {}', '\n{}', ';', '', '\n', ',', ';\n,', '\n,', ' = 0', ' #', ' 1__2', ' "bad']
     methodHeads.forEach((head, i) => {

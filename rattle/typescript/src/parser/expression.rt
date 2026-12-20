@@ -761,7 +761,7 @@ pub(super) fn parse_primary(p: &mut Parser) -> Step
         }
         ASYNC_KW | FUNCTION_KW if p.at(FUNCTION_KW) || next == FUNCTION_KW => {
             let asynchronous = p.take(ASYNC_KW);
-            parse_function(p, m, true, asynchronous)?;
+            parse_function(p, m, true, asynchronous, false)?;
             return Ok(());
         }
         CLASS_KW => {
