@@ -16,8 +16,10 @@ import Proofs.TypeScript.Lexical.NumericLiteral
 import Proofs.TypeScript.Lexical.PrefixedInteger
 import Proofs.TypeScript.Lexical.Punctuator
 import Proofs.TypeScript.Lexical.PunctuatorContext
+import Proofs.TypeScript.Lexical.RegexpBody
 import Proofs.TypeScript.Lexical.RegexpClass
 import Proofs.TypeScript.Lexical.RegexpFlags
+import Proofs.TypeScript.Lexical.RegexpLiteral
 import Proofs.TypeScript.Lexical.RegexpText
 import Proofs.TypeScript.Lexical.Replay
 import Proofs.TypeScript.Lexical.ScanBreak
@@ -341,10 +343,26 @@ theorem coverage.scan_regexp_class : ∀ (src : Slice U8) (origin pos : Usize),
         Spec.TypeScript.regexpClass (specSource src) origin.val pos.val ⦄ :=
   @scanner.regexp.scan_regexp_class_spec
 
+theorem coverage.scan_regexp_body : ∀ (src : Slice U8) (origin pos : Usize),
+    scanner.regexp.scan_regexp_body src origin pos ⦃ r =>
+      specLex (·.val) r = Spec.TypeScript.regexpBody (specSource src) origin.val pos.val ⦄ :=
+  @scanner.regexp.scan_regexp_body_spec
+
 theorem coverage.scan_regexp_flags : ∀ (src : Slice U8) (pos : Usize),
     scanner.regexp.scan_regexp_flags src pos ⦃ r =>
       specLex (·.val) r = Spec.TypeScript.regexpFlags (specSource src) pos.val ⦄ :=
   @scanner.regexp.scan_regexp_flags_spec
+
+theorem coverage.scan_regexp_literal : ∀ (src : Slice U8) (pos : Usize),
+    scanner.regexp.scan_regexp_literal src pos ⦃ r =>
+      specLex (Option.map scanner.regexp.specLiteral) r =
+        Spec.TypeScript.regexpLiteral (specSource src) pos.val ⦄ :=
+  @scanner.regexp.scan_regexp_literal_spec
+
+theorem coverage.regexp_literal_boundary : ∀ (src : Slice U8) (pos : Usize),
+    scanner.regexp.scan_regexp_literal src pos ⦃ r => ∀ actual, r = .Ok (some actual) →
+      scanner.regexp.Boundary (specSource src) pos.val (scanner.regexp.specLiteral actual) ⦄ :=
+  @scanner.regexp.regexp_literal_boundary
 
 theorem coverage.scan_correct : ∀ (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode),
     scanner.scan src pos goal mode ⦃ r =>
