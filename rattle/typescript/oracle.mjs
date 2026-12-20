@@ -1139,6 +1139,19 @@ function generatedFixtures(test, recovery = false) {
         example('jsx-close-error-' + i + '-' + j, 'const x = <A></' + before + id + '>;', 1, '.tsx')
       }
     }
+    for (const [i, role] of ['import', 'export'].entries()) {
+      const both = ['type', 'type as', 'type as as', 'type as as as', 'type as x', 'type as as x',
+        'type #x', 'type #x as y', 'type as #x', 'type as as #x', 'type "k" as #x', 'type\nas /*c*/ #y',
+        'type\n#x', 'type /*c*/ as\nas\n#x', 'type default as #x', 'type as as await', 'type as as yield',
+        'type as as from', 'type as from', 'type as as type', 'type type', 'type type as type']
+      const exported = ['type as "x"', 'type "x"', 'type as as "x"', 'type default', 'type as default',
+        'type as as default', 'type #x as "y"', 'type #x as default']
+      const neither = ['type as 1', 'type as ;', 'type as [', 'type as as 1', 'type as as !', 'type as as #x y']
+      for (const [j, specifier] of [...both, ...exported, ...neither].entries()) {
+        const bad = j >= both.length + (role === 'export' ? exported.length : 0)
+        example('type-specifier-' + i + '-' + j, role + ' { ' + specifier + ' } from "m";', Number(bad))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

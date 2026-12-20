@@ -4,6 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Grammar use Skip, Span, mark, last, Step, Frame, Emit, Reject
 from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.Names use ModuleName
 
 pub data Steps (s : List ℕ) (first : Token) : ℕ → Token → Type 0 where
     here : Steps s first 0 first
@@ -350,3 +351,12 @@ pub data DeclPrefix (a : Parser) : Parser → Type 0 where
 pub data Declaration (a : Parser) : Bool → Type 0 where
     decl-end : {p : Parser} {n : ℕ} {answer : Bool} → DeclPrefix a p → DeclAction p n →
         ¬ (n ≡ 2) → ((answer ≡ true) ↔ (n ≡ 1)) → Declaration a answer
+
+abbrev pub TypeSpecifier : Parser → Bool → Type 0
+TypeSpecifier p answer =
+    (¬ (p.token.kind ≡ 156) → answer ≡ false) ×
+    (p.token.kind ≡ 156 → (a : ℕ) × Nth p 1 a ×
+        (¬ (a ≡ 130) → ((answer ≡ true) ↔ ModuleName a)) ×
+        (a ≡ 130 → (b : ℕ) × Nth p 2 b ×
+            (¬ (b ≡ 130) → ((answer ≡ true) ↔ ¬ (ModuleName b))) ×
+            (b ≡ 130 → (c : ℕ) × Nth p 3 c × ((answer ≡ true) ↔ ModuleName c))))

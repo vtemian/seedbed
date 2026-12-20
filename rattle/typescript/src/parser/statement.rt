@@ -642,17 +642,28 @@ fn module_name(p: &mut Parser) -> Step
 }
 
 #[total]
-fn type_specifier(p: &Parser) -> bool {
+fn module_name_kind(k: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ names.ModuleName k }
+{
+    is_name(k) || matches!(k, PRIVATE_IDENTIFIER | STRING_LITERAL)
+}
+
+#[total]
+fn type_specifier(p: &Parser) -> bool
+    ensures prediction { predict.TypeSpecifier p.now result }
+{
     if !p.at(TYPE_KW) {
         return false;
     }
-    if p.nth(1) != AS_KW {
-        return is_name(p.nth(1)) || p.nth(1) == STRING_LITERAL;
+    let first = p.nth(1);
+    if first != AS_KW {
+        return module_name_kind(first);
     }
-    if p.nth(2) == AS_KW {
-        return is_name(p.nth(3)) || p.nth(3) == STRING_LITERAL;
+    let second = p.nth(2);
+    if second != AS_KW {
+        return !module_name_kind(second);
     }
-    matches!(p.nth(2), COMMA | CLOSE_BRACE)
+    module_name_kind(p.nth(3))
 }
 
 #[total]
