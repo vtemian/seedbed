@@ -91,13 +91,13 @@ theorem type_items_spec (src : Slice U8) (s : Parser) (pos depth : Usize)
       Post false (fun xs => xs.span.stop.val) (ItemsRel (specSource src)) s r out
         (typeItemsReply (specSource src) ⟨specMode s.mode⟩ depth.val pos.val) ⦄ := by
   unfold type_items typeItemsReply
-  apply Post.bind (ih s pos h)
+  apply Post.bind (type_argument_spec src s pos depth h ih)
   · intro e u
     simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
   rintro item t v tr hm vt _ he ⟨_, hv⟩
-  have hb := (run_safe grammar (specSource src) depth.val .type ⟨specMode s.mode⟩
-    pos.val hhi v _ tr he).bounds
+  have hb := (eval_safe (run_safe grammar (specSource src) depth.val) Initial.typeArgument
+    ⟨specMode s.mode⟩ pos.val hhi v _ tr he).bounds
   simp [core.result.Result.Insts.CoreOpsTry.branch, ← hm]
   apply WP.spec_bind (type_items_loop_spec src depth pos ih
     ((specSource src).length - item.span.stop.val + 1) t (alloc.vec.Vec.new _) item [] v vt

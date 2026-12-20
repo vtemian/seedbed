@@ -19,11 +19,17 @@ private def typeRule : Body .type Node :=
         .mk ⟨name.span.start, stop⟩ (.typeReference name (args.map Delimited.items)))
         (identAs .genericType ⋄ opt attachedArguments ⋄ .here)))
 
+def typeArgument : Body .type_arguments Node :=
+  let reserved := Form.guard (fun _ t => !NameRole.ordinary.accepts t.kind)
+    (.name .normal .genericType)
+  let start := Form.guard (fun _ hit => hit.isNone) (opt (.look reserved))
+  .map Prod.snd (start ⋄ .ref .type)
+
 private def typeArguments : Body .type_arguments Delimited :=
   .tag ⟨"list", by decide⟩
     (.map (fun (left, first, rest, stop, right) =>
       delimited left right stop (first :: rest.map Prod.snd))
-      (.tok .typeDelimiter .less ⋄ .ref .type ⋄ .many (tok .comma ⋄ .ref .type) ⋄
+      (.tok .typeDelimiter .less ⋄ typeArgument ⋄ .many (tok .comma ⋄ typeArgument) ⋄
        .here ⋄ .tok .typeDelimiter .greater))
 
 private def annotation : Body .annotation Node :=

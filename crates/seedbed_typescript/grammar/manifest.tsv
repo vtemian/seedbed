@@ -144,7 +144,7 @@ trivia.single_line_comment	ts,tsx	7	lexical	-
 trivia.white_space	ts,tsx	7	lexical	-
 type.number	ts,tsx	43	initial	normal.kwNumber
 type.reference	ts,tsx	43	initial	normal.genericTypeName,look:guard:typeDelimiter.less,type_arguments
-type_arguments.list	ts,tsx	44	initial	typeDelimiter.less,type,many:normal.comma,many:type,typeDelimiter.greater
+type_arguments.list	ts,tsx	44	initial	typeDelimiter.less,guard:look:guard:normal.genericTypeName,type,many:normal.comma,many:guard:look:guard:normal.genericTypeName,many:type,typeDelimiter.greater
 type_assertion.angle	ts	29	pending	-
 type_parameter.constrained	ts,tsx	44	pending	-
 type_parameter.plain	ts,tsx	44	initial	normal.ordinaryName

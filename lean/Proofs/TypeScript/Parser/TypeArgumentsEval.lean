@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.types
 open Spec.TypeScript Spec.TypeScript.Initial
 
 def commaTypeReply (src : Source) (ctx : Context) (depth pos : Nat) : Reply (Token × Node) :=
-  eval (owner := .type_arguments) src (run grammar src depth) ctx pos (tok .comma ⋄ .ref .type)
+  eval (owner := .type_arguments) src (run grammar src depth) ctx pos (tok .comma ⋄ Initial.typeArgument)
 
 def collected (start : Nat) (done : List Node) (ans : Reply (List (Token × Node))) :
     Reply (Initial.Items Node) :=
@@ -13,7 +13,7 @@ def collected (start : Nat) (done : List Node) (ans : Reply (List (Token × Node
     .hit ⟨⟨start, stop⟩, done ++ rest.map Prod.snd, false⟩ stop {}
 
 def typeItemsReply (src : Source) (ctx : Context) (depth pos : Nat) : Reply (Initial.Items Node) :=
-  bindReply (run grammar src depth .type ctx pos) fun v q =>
+  bindReply (eval src (run grammar src depth) ctx pos Initial.typeArgument) fun v q =>
     collected pos [v] (gather (commaTypeReply src ctx depth) q (src.length - q + 1))
 
 def typeArgumentsReply (src : Source) (ctx : Context) (depth pos : Nat) : Reply Initial.Delimited :=
@@ -33,10 +33,10 @@ theorem run_type_arguments (src : Source) (ctx : Context) (depth pos : Nat) :
       (.map (fun (left, first, rest, stop, right) =>
         Initial.Delimited.mk ⟨left.span.start, right.span.stop⟩
           ⟨⟨left.span.stop, stop⟩, first :: rest.map Prod.snd, false⟩)
-        (.tok .typeDelimiter .less ⋄ .ref .type ⋄ .many (tok .comma ⋄ .ref .type) ⋄
+        (.tok .typeDelimiter .less ⋄ Initial.typeArgument ⋄ .many (tok .comma ⋄ Initial.typeArgument) ⋄
           .here ⋄ .tok .typeDelimiter .greater))) = _
   rw [eval_tag, ite_eq_left (by rfl)]
-  simp only [typeArgumentsReply, typeItemsReply, collected, eval_map, eval_seq, eval_ref,
+  simp only [typeArgumentsReply, typeItemsReply, collected, eval_map, eval_seq,
     eval_here, bindReply_assoc, bindReply_pure]
   rw [eval]
   cases scan src pos .typeDelimiter ctx.mode with

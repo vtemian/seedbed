@@ -19,6 +19,7 @@ ast/file/file__4.tsx	tsx	file.elements	0:162	-
 ast/identifier/jsx_self_closing_element__1.tsx	tsx	jsx_self_closing_element.tag	0:16	-
 ast/identifier/left_hand_side__1.ts	ts	left_hand_side.property	16:24	-
 ast/identifier/type__1.ts	ts	type.reference	11:17	-
+ast/identifier/type_arguments__1.ts	ts	type_arguments.list	12:36	-
 ast/identifier/type_parameter__1.tsx	tsx	type_parameter.plain	46:55	-
 ast/identifier/variable_statement__1.ts	ts	variable_statement.const	0:22	-
 ast/jsx/jsx_attribute__1.tsx	tsx	jsx_attribute.expression	15:21	-
@@ -44,6 +45,8 @@ reject/identifier/jsx_attribute__1.tsx	tsx	jsx_attribute.expression	syntaxError@
 reject/identifier/primary_expression__1.ts	ts	primary_expression.name	unexpectedByte@11	1127
 reject/identifier/primary_expression__2.tsx	tsx	primary_expression.name	unexpectedEndOfText@19	1126
 reject/identifier/primary_expression__3.ts	ts	primary_expression.name	unterminatedUnicodeEscape@17	1199
+reject/identifier/type_arguments__2.ts	ts	type_arguments.list	syntaxError@12	1005
+reject/identifier/type_arguments__3.tsx	tsx	type_arguments.list	syntaxError@12	1005
 reject/identifier/variable_statement__2.ts	ts	variable_statement.const	syntaxError@5	1389
 reject/jsx/jsx_attribute__1.tsx	tsx	jsx_attribute.expression	syntaxError@12	1005
 reject/regex/primary_expression__2.ts	ts	primary_expression.regex	unterminatedRegex@8	1161

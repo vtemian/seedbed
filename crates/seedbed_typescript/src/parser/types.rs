@@ -3,8 +3,9 @@ use alloc::vec::Vec;
 use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::{Delimited, Parsed, Parser, Terminal, look_same_line};
+use crate::scanner::scan;
 use crate::text::Span;
-use crate::token::{Goal, TokenKind};
+use crate::token::{Goal, Mode, TokenKind};
 use crate::tree::{Items, NodeId, NodeKind};
 
 fn attached_arguments(
@@ -56,6 +57,25 @@ pub fn parse_type(
     )
 }
 
+fn reserved_reference(src: &[u8], pos: usize, mode: Mode) -> bool {
+    let Ok(item) = scan(src, pos, Goal::Normal, mode) else {
+        return false;
+    };
+    NameRole::GenericType.accepts(item.kind) && !NameRole::Ordinary.accepts(item.kind)
+}
+
+fn type_argument(
+    src: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    depth: usize,
+) -> Result<Parsed, ParseError> {
+    if reserved_reference(src, pos, state.mode) {
+        return Err(ParseError::Miss);
+    }
+    parse_type(src, state, pos, depth)
+}
+
 fn comma_type(
     src: &[u8],
     state: &mut Parser,
@@ -63,7 +83,7 @@ fn comma_type(
     depth: usize,
 ) -> Result<Parsed, ParseError> {
     let comma = state.take(src, pos, Goal::Normal, TokenKind::Comma)?;
-    parse_type(src, state, comma.stop, depth)
+    type_argument(src, state, comma.stop, depth)
 }
 
 fn type_items(
@@ -73,7 +93,7 @@ fn type_items(
     depth: usize,
 ) -> Result<Items, ParseError> {
     let mut values = Vec::new();
-    let mut item = parse_type(src, state, pos, depth)?;
+    let mut item = type_argument(src, state, pos, depth)?;
     loop {
         values.push(item.id);
         let stop = item.span.stop;

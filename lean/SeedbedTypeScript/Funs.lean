@@ -3529,10 +3529,29 @@ def parser.look_same_line
       else ok false
   | core.result.Result.Err _ => ok false
 
+/-- [seedbed_typescript::parser::types::reserved_reference]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 60:0-65:1 -/
+def parser.types.reserved_reference
+  (src : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode) :
+  Result Bool
+  := do
+  let r ← scanner.scan src pos token.Goal.Normal mode
+  match r with
+  | core.result.Result.Ok item =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.GenericType item.kind
+    if b
+    then
+      let b1 ←
+        name_role.NameRole.accepts name_role.NameRole.Ordinary item.kind
+      ok (¬ b1)
+    else ok false
+  | core.result.Result.Err _ => ok false
+
 mutual
 
 /-- [seedbed_typescript::parser::types::attached_arguments]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 10:0-28:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 11:0-29:1 -/
 def parser.types.attached_arguments
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
@@ -3562,7 +3581,7 @@ def parser.types.attached_arguments
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::types::parse_type]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 30:0-57:1
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 31:0-58:1
     Visibility: public -/
 def parser.types.parse_type
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -3614,8 +3633,21 @@ def parser.types.parse_type
         ok (core.result.Result.Err error.ParseError.TooLarge, state1)
 partial_fixpoint
 
+/-- [seedbed_typescript::parser::types::type_argument]:
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 67:0-77:1 -/
+def parser.types.type_argument
+  (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
+  (depth : Std.Usize) :
+  Result ((core.result.Result parser.Parsed error.ParseError) × parser.Parser)
+  := do
+  let b ← parser.types.reserved_reference src pos state.mode
+  if b
+  then ok (core.result.Result.Err error.ParseError.Miss, state)
+  else parser.types.parse_type src state pos depth
+partial_fixpoint
+
 /-- [seedbed_typescript::parser::types::comma_type]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 59:0-67:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 79:0-87:1 -/
 def parser.types.comma_type
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
@@ -3626,7 +3658,7 @@ def parser.types.comma_type
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
-    parser.types.parse_type src state1 val.stop depth
+    parser.types.type_argument src state1 val.stop depth
   | core.ops.control_flow.ControlFlow.Break residual =>
     let r1 ←
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
@@ -3635,7 +3667,7 @@ def parser.types.comma_type
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::types::type_items]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 77:4-93:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 97:4-113:5 -/
 @[rust_loop]
 def parser.types.type_items_loop
   (src : Slice Std.U8) (state : parser.Parser) (depth : Std.Usize)
@@ -3654,13 +3686,13 @@ def parser.types.type_items_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::types::type_items]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 69:0-94:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 89:0-114:1 -/
 def parser.types.type_items
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
   Result ((core.result.Result tree.Items error.ParseError) × parser.Parser)
   := do
-  let (r, state1) ← parser.types.parse_type src state pos depth
+  let (r, state1) ← parser.types.type_argument src state pos depth
   let cf ← core.result.Result.Insts.CoreOpsTry.branch r
   match cf with
   | core.ops.control_flow.ControlFlow.Continue val =>
@@ -3687,7 +3719,7 @@ def parser.types.type_items
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::types::type_arguments_body]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 96:0-117:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 116:0-137:1 -/
 def parser.types.type_arguments_body
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
@@ -3730,7 +3762,7 @@ def parser.types.type_arguments_body
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::types::parse_type_arguments]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 119:0-131:1
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 139:0-151:1
     Visibility: public -/
 def parser.types.parse_type_arguments
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -3750,7 +3782,7 @@ partial_fixpoint
 end
 
 /-- [seedbed_typescript::parser::types::annotation_body]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 133:0-141:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 153:0-161:1 -/
 def parser.types.annotation_body
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
@@ -3769,7 +3801,7 @@ def parser.types.annotation_body
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::types::parse_annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 143:0-155:1
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 163:0-175:1
     Visibility: public -/
 def parser.types.parse_annotation
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -3785,7 +3817,7 @@ def parser.types.parse_annotation
     parser.Parser.finish state1 saved result
 
 /-- [seedbed_typescript::parser::types::optional_annotation]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 157:0-168:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 177:0-188:1 -/
 def parser.types.optional_annotation
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
@@ -4037,7 +4069,7 @@ def parser.head.call_head
   parser.Parser.attempt state1 saved result
 
 /-- [seedbed_typescript::parser::types::parameter_list_body]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 170:0-192:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 190:0-212:1 -/
 def parser.types.parameter_list_body
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
@@ -4103,7 +4135,7 @@ def parser.types.parameter_list_body
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::types::parse_parameter_list]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 194:0-206:1
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 214:0-226:1
     Visibility: public -/
 def parser.types.parse_parameter_list
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -4120,7 +4152,7 @@ def parser.types.parse_parameter_list
     parser.Parser.finish state1 saved result
 
 /-- [seedbed_typescript::parser::types::trailing_comma]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 221:0-227:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 241:0-247:1 -/
 def parser.types.trailing_comma
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize) :
   Result ((core.result.Result (Std.Usize × Bool) error.ParseError) ×
@@ -4142,7 +4174,7 @@ def parser.types.trailing_comma
       ok (core.result.Result.Err error.ParseError.TooLarge, state1)
 
 /-- [seedbed_typescript::parser::types::parse_type_parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 208:0-219:1
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 228:0-239:1
     Visibility: public -/
 def parser.types.parse_type_parameter
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
@@ -4164,7 +4196,7 @@ def parser.types.parse_type_parameter
       ok (r1, state1)
 
 /-- [seedbed_typescript::parser::types::type_parameters_body]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 229:0-246:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 249:0-266:1 -/
 def parser.types.type_parameters_body
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (depth : Std.Usize) :
@@ -4220,7 +4252,7 @@ def parser.types.type_parameters_body
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::types::parse_type_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 248:0-260:1
+    Source: 'crates/seedbed_typescript/src/parser/types.rs', lines 268:0-280:1
     Visibility: public -/
 def parser.types.parse_type_parameters
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)

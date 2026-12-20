@@ -45,6 +45,14 @@ example : (match parse .type_arguments " < A , B >" with
 
 example : failure (parse .type_arguments "<A,,B>") = some .miss := by decide +kernel
 example : failure (parse .type_arguments "<A,B<C>") = some .miss := by decide +kernel
+example : failure (parse .type_arguments "<if<T>>") = some .miss := by decide +kernel
+example : failure (parse .type_arguments "<T, class>") = some .miss := by decide +kernel
+example : failure (parse .type_arguments "<T, \\u0069f>") = some .miss := by decide +kernel
+
+example : traceOf (parse .type_arguments "<type,as>") =
+    [(.less, .typeDelimiter, ⟨0, 1⟩), (.kwType, .normal, ⟨1, 5⟩),
+     (.comma, .normal, ⟨5, 6⟩), (.kwAs, .normal, ⟨6, 8⟩),
+     (.greater, .typeDelimiter, ⟨8, 9⟩)] := by decide +kernel
 
 example : (match parse .type "Pair<A,,B>" with
     | reply@(.hit (.mk span (.typeReference id none)) 4 _) =>
@@ -95,6 +103,7 @@ example : typeEnd "A/*\n*/<B>=x" = some 1 := by decide +kernel
 example : typeEnd "A\n<B>=x" = some 1 := by decide +kernel
 example : typeEnd "A<\nB\n>=x" = some 6 := by decide +kernel
 example : typeEnd "number<B>" = some 6 := by decide +kernel
+example : typeEnd "if<T>" = some 5 := by decide +kernel
 
 example : (match run typeGrammar (ascii "(number: number)") 4 .parameter_list ⟨.ts⟩ 0 with
     | .hit ⟨_, ⟨_, [.mk _ (.parameter (.mk _ .identifier) (some (.mk _ .numberKeyword)))], _⟩⟩ _ _ =>
