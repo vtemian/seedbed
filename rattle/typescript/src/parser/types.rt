@@ -446,6 +446,58 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
 }
 
 #[total]
+fn type_start(p: &Parser) -> bool
+    ensures prediction { ty.Start p.now result }
+{
+    !p.at(COMMA) && starts_argument(p)
+}
+
+#[total]
+fn type_suffix(p: &mut Parser) -> usize
+    ensures prediction { ty.Suffix p.old result }
+    ensures rollback { p.new ≡ p.old }
+    ensures kind { result ≡ 23 → p.old.token.kind ≡ 23 }
+{
+    if p.line {
+        return UNKNOWN;
+    }
+    match p.kind() {
+        EXCLAMATION | OPEN_BRACKET => p.kind(),
+        QUESTION => {
+            let saved = p.save();
+            p.bump();
+            let starts = type_start(p);
+            p.restore(saved);
+            if starts { UNKNOWN } else { QUESTION }
+        }
+        _ => UNKNOWN,
+    }
+}
+
+#[total]
+fn parse_index_type(p: &mut Parser, mark: Mark) -> Step
+    requires { p.old.token.kind ≡ 23 }
+    ensures derivation { ty.TypeIndex mark p.old p.new result }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures form {
+        result ≡ Ok tt → forms.Span mark p.new × length p.old.nodes < length p.new.nodes ×
+            (((forms.last p.new).kind ≡ 189) ⊎ ((forms.last p.new).kind ≡ 200))
+    }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    p.bump();
+    if type_start(p) {
+        parse_type(p)?;
+        p.expect(CLOSE_BRACKET)?;
+        p.finish(mark, INDEXED_ACCESS_TYPE);
+        return Ok(());
+    }
+    p.expect(CLOSE_BRACKET)?;
+    p.finish(mark, ARRAY_TYPE);
+    Ok(())
+}
+
+#[total]
 fn parse_operand(p: &mut Parser, conditional: bool) -> Step
     ensures form {
         result ≡ Ok tt → expr.Builds ty.Operand p.old p.new ×
@@ -476,24 +528,19 @@ fn parse_operand(p: &mut Parser, conditional: bool) -> Step
         p.finish(mark, INFER_TYPE);
     } else {
         parse_base(p, mark)?;
-        while !p.line {
+        loop {
             let before = p.token.start;
-            if p.eat(EXCLAMATION) {
-                p.finish(mark, JSDOC_NON_NULLABLE_TYPE);
-            } else if p.at(QUESTION) && !starts_type(p.nth(1)) {
-                p.bump();
-                p.finish(mark, JSDOC_NULLABLE_TYPE);
-            } else if !p.eat(OPEN_BRACKET) {
-                break;
-            } else if p.eat(CLOSE_BRACKET) {
-                p.finish(mark, ARRAY_TYPE);
-            } else {
-                if matches!(p.kind(), COMMA | SEMICOLON) {
-                    return Err(p.fail(1005));
+            match type_suffix(p) {
+                EXCLAMATION => {
+                    p.bump();
+                    p.finish(mark, JSDOC_NON_NULLABLE_TYPE);
                 }
-                parse_type(p)?;
-                p.expect(CLOSE_BRACKET)?;
-                p.finish(mark, INDEXED_ACCESS_TYPE);
+                QUESTION => {
+                    p.bump();
+                    p.finish(mark, JSDOC_NULLABLE_TYPE);
+                }
+                OPEN_BRACKET => parse_index_type(p, mark)?,
+                _ => break,
             }
             p.progress(before)?;
         }

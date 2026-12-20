@@ -367,6 +367,9 @@ parser-types-type_expression = record {
   loop-union-else-function_type-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
+abbrev pub parser-types-parse_index_type-size : MutValue Parser → Mark → ℕ
+parser-types-parse_index_type-size p _ = (256 - p.old.depth) * 14 + 2
+
 abbrev pub parser-types-parse_operand-size : MutValue Parser → Bool → ℕ
 parser-types-parse_operand-size p _ = (256 - p.old.depth) * 14 + 10
 

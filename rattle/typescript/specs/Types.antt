@@ -251,3 +251,24 @@ pub data Tuple (m : Mark) (a : Parser) : Parser → Step → Type 0 where
         TupleClose m p b r → Tuple m a b r
     tuple-final : {p x b : Parser} {r : Step} → TuplePrefix a p → ¬ (TupleEnd p) → TupleMember p x (Ok tt) →
         ¬ (x.token.kind ≡ 28) → TupleClose m x b r → Tuple m a b r
+
+abbrev pub Start : Parser → Bool → Type 0
+Start p answer = (p.token.kind ≡ 28 → answer ≡ false) × (¬ (p.token.kind ≡ 28) → Argument p answer)
+
+abbrev pub Suffix : Parser → ℕ → Type 0
+Suffix p answer =
+    let k = p.token.kind in
+    (p.line ≡ true → answer ≡ 0) ×
+    (p.line ≡ false →
+        ((k ≡ 23) ⊎ (k ≡ 54) → answer ≡ k) ×
+        (k ≡ 58 → (q : Parser) × (starts : Bool) × Skip p q × Start q starts × answer ≡ cond starts 0 58) ×
+        (¬ (k ≡ 23) → ¬ (k ≡ 54) → ¬ (k ≡ 58) → answer ≡ 0))
+
+pub data TypeIndex (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    array-type : {p x b : Parser} {r : Step} → a.token.kind ≡ 23 → Skip a p → Start p false →
+        Expect 24 p x r → b ≡ elim r [ | Ok _ ↦ close m 189 x | Err _ ↦ x ] → TypeIndex m a b r
+    bad-index : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 23 → Skip a p → Start p true →
+        Entry p b (Err e) → TypeIndex m a b (Err e)
+    indexed : {p q x b : Parser} {r : Step} → a.token.kind ≡ 23 → Skip a p → Start p true →
+        Entry p q (Ok tt) → Expect 24 q x r →
+        b ≡ elim r [ | Ok _ ↦ close m 200 x | Err _ ↦ x ] → TypeIndex m a b r

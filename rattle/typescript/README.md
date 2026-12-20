@@ -95,6 +95,8 @@ Any other gap fails. Tree rows come from `createSourceFile`, `forEachChild`,
 `Program.getSyntacticDiagnostics` with no library or module resolution and
 JSX preserved. The comparison requires matching rows, counts and exit status.
 
+The last full verified run below is at `2a60c9bf`.
+
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
 | Fixtures and generated cases | 6,233 | 4,846 | 11,079/11,079 | 11,079/11,079 |
@@ -325,6 +327,9 @@ in ordinary and named elements. A local smoke build at `e4ad78a5`
 disagreed on 40. Another 228 cases exercise tuple labels, list starts,
 separators and incomplete tuples. A local smoke build at `d6f9b6a0`
 disagreed on 49.
+The 138 suffix cases test array types, indexed access, nullable suffixes
+and the question mark in a conditional type. A local smoke build at
+`2a60c9bf` disagreed on 38.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -352,7 +357,7 @@ The IO drivers are outside this termination claim.
 
 [Invariants.antt](proofs/Invariants.antt) and the generated
 [recursive measures](proofs/Invariants/Termination.antt) give loop invariants
-and measures. Regenerate the latter with `node termination.mjs`. For the 86
+and measures. Regenerate the latter with `node termination.mjs`. For the 87
 mutually recursive productions the measure is `14 * (256 - depth) + rank` in
 natural numbers, with subtraction truncated at zero. A successful entry
 consumes one unit of the depth budget. Other calls in the cycle must decrease
@@ -437,6 +442,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Postfix type lookahead](specs/Types.antt) | A line break stops postfix parsing. Otherwise an exclamation mark and opening bracket continue the type. A question mark continues it only when the next token cannot start a type. The lookahead restores the entire parser. Within brackets the same type-start test chooses between an array and an index type. Both require a closing bracket. Only the indexed branch consumes a nested type |
 | [Tuples](proofs/Arguments.antt) | A base type starting with an opening bracket requires a tuple derivation. Every member before a comma carries a matching member proof and makes progress. The list ends with an optional last member and requires a closing bracket. A successful close appends node 190. Failures cover a child, stalled progress and a missing closing bracket |
 | [Tuple members](specs/Types.antt) | Only a type argument start can introduce a tuple member. The label test looks past an optional ellipsis for an identifier name and a colon, with an optional question mark before the colon. This permits a private name after ellipsis, while a leading private name fails before the label test. A labeled member consumes these tokens and a tuple value, then appends node 203. An unlabeled one returns the tuple value directly |
 | [Tuple values](specs/Types.antt) | A leading ellipsis wraps the whole child in a rest node. An ordinary value changes only the last node’s kind to 191 when the child root is a nullable type and the first token was neither `?` nor `??`. Every other ordinary result keeps the child state. Both branches require a type entry proof, including on failure |
@@ -602,6 +608,8 @@ the reference proof on both successful and failing argument lists.
 Retagging a nullable tuple element as rest instead of optional passed
 the root category check but failed the exact node update proof.
 Changing the tuple separator to a semicolon broke three list proofs.
+Clearing a pending error after the question-mark lookahead broke its
+state restoration proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs

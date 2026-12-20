@@ -724,6 +724,17 @@ function generatedFixtures(test) {
     for (const [i, tail] of ['', ' ', 'T', 'T,', '...T,  ', 'a: T,\n'].entries()) {
       example('tuple-open-' + i, 'type T = [' + tail, 1)
     }
+    const indexTypes = ['X', 'A & B', 'typeof foo', 'new () => X', 'function', '1', '-1', '-2n',
+      'void', '{x: X}', '[X]', '(X)', '(x: X) => Y', '() => Y', 'infer T', 'this', 'A<B>', 'import("x")',
+      'const', 'if', 'in', 'class', 'return', '#x', '??X', '-foo', '+', ',', ';', '(,)', '?', '-']
+    for (const [i, inner] of indexTypes.entries()) {
+      for (const [j, frame] of ['A[$]', 'K extends A ? $ : T', 'A[X][$]', 'keyof A[$]'].entries()) {
+        example('postfix-type-' + i + '-' + j, 'type T = ' + frame.replace('$', inner) + ';', Number(i >= 18))
+      }
+    }
+    for (const [i, inner] of ['X', 'X?', 'X!', 'X[]', 'X[][B]', 'X[]!', 'X[A]?', 'X[A][B]?', 'X?[]', 'X!?'].entries()) {
+      example('postfix-chain-' + i, 'type T = ' + inner + ';', Number(i === 8))
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
