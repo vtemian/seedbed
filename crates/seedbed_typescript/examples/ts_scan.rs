@@ -56,6 +56,8 @@ fn lex_error(error: LexError) -> (&'static str, usize) {
         LexError::LeadingZero { offset } => ("leadingZero", offset),
         LexError::MisplacedHashbang { offset } => ("misplacedHashbang", offset),
         LexError::ConflictMarker { offset } => ("conflictMarker", offset),
+        LexError::UnexpectedEndOfText { offset } => ("unexpectedEndOfText", offset),
+        LexError::UnterminatedUnicodeEscape { offset } => ("unterminatedUnicodeEscape", offset),
     }
 }
 

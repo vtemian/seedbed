@@ -26,6 +26,8 @@ def specLexError : error.LexError → Spec.TypeScript.Diagnostic
   | .LeadingZero offset => ⟨.leadingZero, offset.val⟩
   | .MisplacedHashbang offset => ⟨.misplacedHashbang, offset.val⟩
   | .ConflictMarker offset => ⟨.conflictMarker, offset.val⟩
+  | .UnexpectedEndOfText offset => ⟨.unexpectedEndOfText, offset.val⟩
+  | .UnterminatedUnicodeEscape offset => ⟨.unterminatedUnicodeEscape, offset.val⟩
 
 def specLex {α β : Type} (f : α → β) :
     core.result.Result α error.LexError → Except Spec.TypeScript.Diagnostic β

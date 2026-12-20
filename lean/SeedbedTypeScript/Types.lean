@@ -241,7 +241,7 @@ inductive tree.children.WalkError where
 | InvalidChild : tree.children.WalkError
 
 /-- [seedbed_typescript::error::LexError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-11:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-13:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
@@ -253,9 +253,11 @@ inductive error.LexError where
 | LeadingZero : Std.Usize → error.LexError
 | MisplacedHashbang : Std.Usize → error.LexError
 | ConflictMarker : Std.Usize → error.LexError
+| UnexpectedEndOfText : Std.Usize → error.LexError
+| UnterminatedUnicodeEscape : Std.Usize → error.LexError
 
 /-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 14:0-20:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 16:0-22:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where
@@ -378,5 +380,20 @@ structure scanner.escape.UnicodeEscape where
 structure scanner.escape.HexRun where
   value : Std.U32
   next : Std.Usize
+
+/-- [seedbed_typescript::scanner::identifier::IdentifierUnit]
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 43:0-47:1
+    Visibility: public -/
+structure scanner.identifier.IdentifierUnit where
+  value : Std.U32
+  next : Std.Usize
+  escape : Option scanner.escape.EscapeForm
+
+/-- [seedbed_typescript::scanner::identifier::Place]
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 50:0-53:1 -/
+@[discriminant isize]
+inductive scanner.identifier.Place where
+| Start : scanner.identifier.Place
+| Part : scanner.identifier.Place
 
 end seedbed_typescript

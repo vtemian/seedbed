@@ -1,4 +1,7 @@
+use super::escape::{EscapeForm, escape_head, finish_escape};
 use super::unicode::{id_continue, id_start};
+use super::utf8::scan_source_character;
+use crate::error::LexError;
 
 fn in_ranges(ranges: &[(u32, u32)], code: u32) -> bool {
     let mut low = 0;
@@ -37,9 +40,86 @@ pub fn is_identifier_part(code: u32) -> bool {
     in_ranges(id_continue(code), code)
 }
 
+pub struct IdentifierUnit {
+    pub value: u32,
+    pub next: usize,
+    pub escape: Option<EscapeForm>,
+}
+
+#[derive(Clone, Copy)]
+enum Place {
+    Start,
+    Part,
+}
+
+fn accepts(place: Place, value: u32) -> bool {
+    match place {
+        Place::Start => is_identifier_start(value),
+        Place::Part => is_identifier_part(value),
+    }
+}
+
+fn escaped_unit(
+    bytes: &[u8],
+    pos: usize,
+    place: Place,
+) -> Result<Option<IdentifierUnit>, LexError> {
+    let Some((form, digits)) = escape_head(bytes, pos) else {
+        return Ok(None);
+    };
+    if !accepts(place, digits.value) {
+        return Ok(None);
+    }
+    let Some(step) = finish_escape(bytes, form, &digits) else {
+        let offset = digits.next;
+        if offset == bytes.len() {
+            return Err(LexError::UnexpectedEndOfText { offset });
+        }
+        return Err(LexError::UnterminatedUnicodeEscape { offset });
+    };
+    Ok(Some(IdentifierUnit {
+        value: step.value,
+        next: step.next,
+        escape: Some(step.form),
+    }))
+}
+
+fn identifier_unit(
+    bytes: &[u8],
+    pos: usize,
+    place: Place,
+) -> Result<Option<IdentifierUnit>, LexError> {
+    let Some(step) = scan_source_character(bytes, pos)? else {
+        return Ok(None);
+    };
+    if step.value == 92 {
+        return escaped_unit(bytes, pos, place);
+    }
+    if !accepts(place, step.value) {
+        return Ok(None);
+    }
+    Ok(Some(IdentifierUnit {
+        value: step.value,
+        next: step.next,
+        escape: None,
+    }))
+}
+
+pub fn scan_identifier_start(bytes: &[u8], pos: usize) -> Result<Option<IdentifierUnit>, LexError> {
+    identifier_unit(bytes, pos, Place::Start)
+}
+
+pub fn scan_identifier_part(bytes: &[u8], pos: usize) -> Result<Option<IdentifierUnit>, LexError> {
+    identifier_unit(bytes, pos, Place::Part)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{in_ranges, is_identifier_part, is_identifier_start};
+    use super::{
+        IdentifierUnit, in_ranges, is_identifier_part, is_identifier_start, scan_identifier_part,
+        scan_identifier_start,
+    };
+    use crate::{EscapeForm, LexError};
 
     #[test]
     fn binary_search_preserves_both_endpoints_and_gaps() {
@@ -95,5 +175,93 @@ mod tests {
             parts += u32::from(part);
         }
         assert_eq!((starts, parts), (136_969, 140_109));
+    }
+
+    #[test]
+    fn identifier_units_preserve_escape_form_and_byte_offsets() {
+        for scan in [scan_identifier_start, scan_identifier_part] {
+            assert!(matches!(
+                scan("x𐐀z".as_bytes(), 1),
+                Ok(Some(IdentifierUnit {
+                    value: 0x1_0400,
+                    next: 5,
+                    escape: None
+                }))
+            ));
+            assert!(matches!(
+                scan(br"x\u0024z", 1),
+                Ok(Some(IdentifierUnit {
+                    value: 36,
+                    next: 7,
+                    escape: Some(EscapeForm::Fixed)
+                }))
+            ));
+            assert!(matches!(
+                scan(br"x\u{10400}z", 1),
+                Ok(Some(IdentifierUnit {
+                    value: 0x1_0400,
+                    next: 10,
+                    escape: Some(EscapeForm::Braced)
+                }))
+            ));
+        }
+    }
+
+    #[test]
+    fn continuation_only_units_are_checked_after_decoding() {
+        for (src, code) in [
+            ("0", 48),
+            (r"\u{30}", 48),
+            ("\u{301}", 0x301),
+            (r"\u0301", 0x301),
+            ("\u{200c}", 0x200c),
+            (r"\u{200D}", 0x200d),
+        ] {
+            assert!(matches!(scan_identifier_start(src.as_bytes(), 0), Ok(None)));
+            assert!(matches!(
+                scan_identifier_part(src.as_bytes(), 0),
+                Ok(Some(unit)) if unit.value == code && unit.next == src.len()
+            ));
+        }
+    }
+
+    #[test]
+    fn incomplete_braced_escape_requires_an_allowed_code_point() {
+        assert!(matches!(scan_identifier_start(br"\u{30", 0), Ok(None)));
+        assert!(matches!(
+            scan_identifier_part(br"\u{30", 0),
+            Err(LexError::UnexpectedEndOfText { offset: 5 })
+        ));
+        assert!(matches!(
+            scan_identifier_start(br"x\u{61G}", 1),
+            Err(LexError::UnterminatedUnicodeEscape { offset: 6 })
+        ));
+    }
+
+    #[test]
+    fn invalid_units_and_eof_differ_from_source_errors() {
+        for scan in [scan_identifier_start, scan_identifier_part] {
+            for src in [
+                "-",
+                r"\u002D",
+                r"\uD800",
+                r"\u{DFFF}",
+                r"\uD801\uDC00",
+                r"\u00",
+                r"\u{}",
+                r"\u{110000}",
+            ] {
+                assert!(matches!(scan(src.as_bytes(), 0), Ok(None)));
+            }
+            assert!(matches!(scan(b"x", 1), Ok(None)));
+            assert!(matches!(
+                scan(b"x", 2),
+                Err(LexError::InvalidPosition { offset: 2 })
+            ));
+            assert!(matches!(
+                scan(b"x\xe2\x80", 1),
+                Err(LexError::InvalidUtf8 { offset: 1 })
+            ));
+        }
     }
 }

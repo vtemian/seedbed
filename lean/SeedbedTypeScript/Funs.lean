@@ -2773,7 +2773,7 @@ def parser.atom.primary_atom
     | error.ParseError.TooLarge => ok (r, state1)
 
 /-- [seedbed_typescript::error::cut]:
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 22:0-28:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 24:0-30:1
     Visibility: public -/
 def error.cut
   {T : Type _} (result : core.result.Result T error.ParseError)
@@ -3952,14 +3952,14 @@ def error.LexError.Insts.CoreMarkerCopy : core.marker.Copy error.LexError := {
 }
 
 /-- [seedbed_typescript::error::{impl core::clone::Clone for seedbed_typescript::error::ParseError}::clone]:
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 13:9-13:14
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 15:9-15:14
     Visibility: public -/
 def error.ParseError.Insts.CoreCloneClone.clone
   (self : error.ParseError) : Result error.ParseError := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::error::{impl core::clone::Clone for seedbed_typescript::error::ParseError}]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 13:9-13:14 -/
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 15:9-15:14 -/
 @[reducible]
 def error.ParseError.Insts.CoreCloneClone : core.clone.Clone error.ParseError
   := {
@@ -3967,7 +3967,7 @@ def error.ParseError.Insts.CoreCloneClone : core.clone.Clone error.ParseError
 }
 
 /-- Trait implementation: [seedbed_typescript::error::{impl core::marker::Copy for seedbed_typescript::error::ParseError}]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 13:16-13:20 -/
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 15:16-15:20 -/
 @[reducible]
 def error.ParseError.Insts.CoreMarkerCopy : core.marker.Copy error.ParseError
   := {
@@ -4227,7 +4227,7 @@ def scanner.escape.scan_unicode_escape
     scanner.escape.finish_escape bytes form digits
 
 /-- [seedbed_typescript::scanner::identifier::in_ranges]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 6:4-18:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 9:4-21:1 -/
 @[rust_loop]
 def scanner.identifier.in_ranges_loop
   (ranges : Slice (Std.U32 × Std.U32)) (code : Std.U32) (low : Std.Usize)
@@ -4252,14 +4252,14 @@ def scanner.identifier.in_ranges_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::scanner::identifier::in_ranges]:
-    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 3:0-18:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 6:0-21:1 -/
 def scanner.identifier.in_ranges
   (ranges : Slice (Std.U32 × Std.U32)) (code : Std.U32) : Result Bool := do
   let high := Slice.len ranges
   scanner.identifier.in_ranges_loop ranges code 0#usize high
 
 /-- [seedbed_typescript::scanner::identifier::ascii_start]:
-    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 20:0-22:1 -/
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 23:0-25:1 -/
 def scanner.identifier.ascii_start (code : Std.U32) : Result Bool := do
   match code with
   | 36#uscalar => ok true
@@ -4585,7 +4585,7 @@ def scanner.unicode.id_start
             else ok (Array.to_slice scanner.unicode.ID_START_6)
 
 /-- [seedbed_typescript::scanner::identifier::is_identifier_start]:
-    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 25:0-30:1
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 28:0-33:1
     Visibility: public -/
 def scanner.identifier.is_identifier_start (code : Std.U32) : Result Bool := do
   if code < 128#u32
@@ -4945,7 +4945,7 @@ def scanner.unicode.id_continue
               else ok (Array.to_slice scanner.unicode.ID_CONTINUE_7)
 
 /-- [seedbed_typescript::scanner::identifier::is_identifier_part]:
-    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 33:0-38:1
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 36:0-41:1
     Visibility: public -/
 def scanner.identifier.is_identifier_part (code : Std.U32) : Result Bool := do
   if code < 128#u32
@@ -4962,6 +4962,119 @@ def scanner.identifier.is_identifier_part (code : Std.U32) : Result Bool := do
   else
     let s ← scanner.unicode.id_continue code
     scanner.identifier.in_ranges s code
+
+/-- [seedbed_typescript::scanner::identifier::{impl core::clone::Clone for seedbed_typescript::scanner::identifier::Place}::clone]:
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 49:9-49:14
+    Visibility: public -/
+def scanner.identifier.Place.Insts.CoreCloneClone.clone
+  (self : scanner.identifier.Place) : Result scanner.identifier.Place := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::scanner::identifier::{impl core::clone::Clone for seedbed_typescript::scanner::identifier::Place}]
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 49:9-49:14 -/
+@[reducible]
+def scanner.identifier.Place.Insts.CoreCloneClone : core.clone.Clone
+  scanner.identifier.Place := {
+  clone := scanner.identifier.Place.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::scanner::identifier::{impl core::marker::Copy for seedbed_typescript::scanner::identifier::Place}]
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 49:16-49:20 -/
+@[reducible]
+def scanner.identifier.Place.Insts.CoreMarkerCopy : core.marker.Copy
+  scanner.identifier.Place := {
+  cloneInst := scanner.identifier.Place.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::scanner::identifier::accepts]:
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 55:0-60:1 -/
+def scanner.identifier.accepts
+  (place : scanner.identifier.Place) (value : Std.U32) : Result Bool := do
+  match place with
+  | scanner.identifier.Place.Start =>
+    scanner.identifier.is_identifier_start value
+  | scanner.identifier.Place.Part =>
+    scanner.identifier.is_identifier_part value
+
+/-- [seedbed_typescript::scanner::identifier::escaped_unit]:
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 62:0-85:1 -/
+def scanner.identifier.escaped_unit
+  (bytes : Slice Std.U8) (pos : Std.Usize) (place : scanner.identifier.Place) :
+  Result (core.result.Result (Option scanner.identifier.IdentifierUnit)
+    error.LexError)
+  := do
+  let o ← scanner.escape.escape_head bytes pos
+  match o with
+  | none => ok (core.result.Result.Ok none)
+  | some p =>
+    let (form, digits) := p
+    let b ← scanner.identifier.accepts place digits.value
+    if b
+    then
+      let o1 ← scanner.escape.finish_escape bytes form digits
+      match o1 with
+      | none =>
+        let i := Slice.len bytes
+        if digits.next = i
+        then
+          ok (core.result.Result.Err (error.LexError.UnexpectedEndOfText
+            digits.next))
+        else
+          ok (core.result.Result.Err (error.LexError.UnterminatedUnicodeEscape
+            digits.next))
+      | some step =>
+        ok (core.result.Result.Ok (some
+          { value := step.value, next := step.next, escape := (some step.form)
+          }))
+    else ok (core.result.Result.Ok none)
+
+/-- [seedbed_typescript::scanner::identifier::identifier_unit]:
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 87:0-106:1 -/
+def scanner.identifier.identifier_unit
+  (bytes : Slice Std.U8) (pos : Std.Usize) (place : scanner.identifier.Place) :
+  Result (core.result.Result (Option scanner.identifier.IdentifierUnit)
+    error.LexError)
+  := do
+  let r ← scanner.utf8.scan_source_character bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => ok (core.result.Result.Ok none)
+    | some step =>
+      if step.value = 92#u32
+      then scanner.identifier.escaped_unit bytes pos place
+      else
+        let b ← scanner.identifier.accepts place step.value
+        if b
+        then
+          ok (core.result.Result.Ok (some
+            { value := step.value, next := step.next, escape := none }))
+        else ok (core.result.Result.Ok none)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option scanner.identifier.IdentifierUnit) (core.convert.FromSame
+      error.LexError) residual
+
+/-- [seedbed_typescript::scanner::identifier::scan_identifier_start]:
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 108:0-110:1
+    Visibility: public -/
+def scanner.identifier.scan_identifier_start
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.identifier.IdentifierUnit)
+    error.LexError)
+  := do
+  scanner.identifier.identifier_unit bytes pos scanner.identifier.Place.Start
+
+/-- [seedbed_typescript::scanner::identifier::scan_identifier_part]:
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 112:0-114:1
+    Visibility: public -/
+def scanner.identifier.scan_identifier_part
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option scanner.identifier.IdentifierUnit)
+    error.LexError)
+  := do
+  scanner.identifier.identifier_unit bytes pos scanner.identifier.Place.Part
 
 /-- [seedbed_typescript::scanner::run::{impl core::clone::Clone for seedbed_typescript::scanner::run::Run}::clone]:
     Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 4:9-4:14

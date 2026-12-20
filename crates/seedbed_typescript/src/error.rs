@@ -8,6 +8,8 @@ pub enum LexError {
     LeadingZero { offset: usize },
     MisplacedHashbang { offset: usize },
     ConflictMarker { offset: usize },
+    UnexpectedEndOfText { offset: usize },
+    UnterminatedUnicodeEscape { offset: usize },
 }
 
 #[derive(Clone, Copy)]
