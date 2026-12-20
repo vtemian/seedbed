@@ -258,6 +258,18 @@ function generatedFixtures(test) {
         example(name + '-class', 'x = ' + decorator + key + ' class {};', 1)
       }
     })
+    const decoratorConstructors = [
+      'new A', 'new A()', 'new A.B', 'new A.B()', 'new new A', 'new (A[k])', 'new A(v[0])',
+      'new A<T>()', 'new (f())', 'new (A?.[0])', 'new new A()'
+    ]
+    decoratorConstructors.forEach((value, i) => {
+      const name = 'decorator-constructor-' + i
+      example(name + '-method', 'class C { @' + value + '[k]() {} }', 0)
+      example(name + '-field', 'class C { @' + value + ' [k]: T; }', 0)
+      example(name + '-class', 'x = @' + value + ' class {};', 0)
+      example(name + '-index', 'x = @' + value + '[k] class {};', 1)
+      example(name + '-ordinary', 'x = ' + value + '[k];', 0)
+    })
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

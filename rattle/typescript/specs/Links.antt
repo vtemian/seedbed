@@ -153,23 +153,23 @@ abbrev pub GroupCalls : {k : ℕ} {a b : Parser} {r : Step} → expr.Group k a b
 GroupCalls {a} (expr.bad-sequence {b} {e} _) = one (seq true (record a { no_in = false }) b (Err e))
 GroupCalls {a} (expr.grouped {x} _ _) = one (seq true (record a { no_in = false }) x (Ok tt))
 
-abbrev pub PrimaryCalls : {a b : Parser} {r : Step} → atoms.Primary a b r → Calls
-PrimaryCalls (atoms.literal _ _) = empty
-PrimaryCalls (atoms.super _ _ _) = empty
-PrimaryCalls (atoms.super-error _ _ _ _) = empty
-PrimaryCalls (atoms.meta _ _ _ _ _ _) = empty
-PrimaryCalls (atoms.dynamic _ _ _ _) = empty
-PrimaryCalls (atoms.depth _ _ _) = empty
-PrimaryCalls (atoms.construct {p} {x} {r} _ _ _ _ _) = one (chain true false false p x r)
-PrimaryCalls (atoms.group _ _ body _) = GroupCalls body
-PrimaryCalls (atoms.collection _ items _) = ListCalls items
-PrimaryCalls (atoms.function _ _ _ _) = empty
-PrimaryCalls {a} (atoms.decorated {b} {r} _ _ _) = one (decorated-class a b r)
-PrimaryCalls (atoms.class _ _ _ _) = empty
-PrimaryCalls (atoms.rescan _ _) = empty
-PrimaryCalls (atoms.reserved _ _) = empty
-PrimaryCalls (atoms.name _ _) = empty
-PrimaryCalls (atoms.invalid _ _) = empty
+abbrev pub PrimaryCalls : Bool → {a b : Parser} {r : Step} → atoms.Primary a b r → Calls
+PrimaryCalls _ (atoms.literal _ _) = empty
+PrimaryCalls _ (atoms.super _ _ _) = empty
+PrimaryCalls _ (atoms.super-error _ _ _ _) = empty
+PrimaryCalls _ (atoms.meta _ _ _ _ _ _) = empty
+PrimaryCalls _ (atoms.dynamic _ _ _ _) = empty
+PrimaryCalls _ (atoms.depth _ _ _) = empty
+PrimaryCalls deco (atoms.construct {p} {x} {r} _ _ _ _ _) = one (chain true false deco p x r)
+PrimaryCalls _ (atoms.group _ _ body _) = GroupCalls body
+PrimaryCalls _ (atoms.collection _ items _) = ListCalls items
+PrimaryCalls _ (atoms.function _ _ _ _) = empty
+PrimaryCalls _ {a} (atoms.decorated {b} {r} _ _ _) = one (decorated-class a b r)
+PrimaryCalls _ (atoms.class _ _ _ _) = empty
+PrimaryCalls _ (atoms.rescan _ _) = empty
+PrimaryCalls _ (atoms.reserved _ _) = empty
+PrimaryCalls _ (atoms.name _ _) = empty
+PrimaryCalls _ (atoms.invalid _ _) = empty
 
 abbrev pub NewCalls : {a b : Parser} → (r : atoms.Continue) →
     (a.token.kind ≡ 21 → elim r [
@@ -209,9 +209,9 @@ SuffixCalls (atoms.continued _ tail) = TailCalls tail
 
 abbrev pub ChainCalls : {ctor heritage deco : Bool} {a : Parser} {done : Bool} {b : Parser} {r : Step} →
     atoms.Chain ctor heritage deco a done b r → Calls
-ChainCalls (atoms.begin atom) = PrimaryCalls atom
+ChainCalls {deco} (atoms.begin atom) = PrimaryCalls deco atom
 ChainCalls (atoms.more pre suffix _) = both (ChainCalls pre) (SuffixCalls suffix)
-ChainCalls (atoms.failed atom) = PrimaryCalls atom
+ChainCalls {deco} (atoms.failed atom) = PrimaryCalls deco atom
 ChainCalls (atoms.rejected pre suffix) = both (ChainCalls pre) (SuffixCalls suffix)
 ChainCalls (atoms.stalled pre suffix _ _) = both (ChainCalls pre) (SuffixCalls suffix)
 ChainCalls (atoms.done pre _ tail _) = both (ChainCalls pre) (TailCalls tail)
@@ -303,18 +303,18 @@ Items k a b r = (d : atoms.Items k a b r) × Satisfied (ListCalls d)
 abbrev pub Group : ℕ → Parser → Parser → Step → Type 0
 Group k a b r = (d : expr.Group k a b r) × Satisfied (GroupCalls d)
 
-abbrev pub Primary : Parser → Parser → Step → Type 0
-Primary a b r = (d : atoms.Primary a b r) × Satisfied (PrimaryCalls d)
+abbrev pub Primary : Bool → Parser → Parser → Step → Type 0
+Primary deco a b r = (d : atoms.Primary a b r) × Satisfied (PrimaryCalls deco d)
 
 pub decorated : {a b : Parser} {r : Step} → methods.Decorated a b r → Run (decorated-class a b r)
 decorated d = node d (supply empty tt)
 
-pub group : {a p x b : Parser} {r : Step} → a.token.kind ≡ 21 →
-    Skip a p → Group 22 p x r → atoms.End a 218 x b r → Primary a b r
+pub group : {deco : Bool} {a p x b : Parser} {r : Step} → a.token.kind ≡ 21 →
+    Skip a p → Group 22 p x r → atoms.End a 218 x b r → Primary deco a b r
 group start skip body end = (atoms.group start skip body.0 end, body.1)
 
-pub collection : {k : ℕ} {a x b : Parser} {r : Step} → atoms.Delimiters a.token.kind k →
-    Items (cond (eqb k 210) 24 20) a x r → atoms.End a k x b r → Primary a b r
+pub collection : {deco : Bool} {k : ℕ} {a x b : Parser} {r : Step} → atoms.Delimiters a.token.kind k →
+    Items (cond (eqb k 210) 24 20) a x r → atoms.End a k x b r → Primary deco a b r
 collection delim items end = (atoms.collection delim items.0 end, items.1)
 
 abbrev pub Tail : Mark → Bool → Bool → Bool → Parser → Parser → atoms.Continue → Type 0
@@ -401,11 +401,11 @@ pub checked-chain : {ctor heritage deco : Bool} {a b : Parser} {r : Step} →
     (d : atoms.Chain ctor heritage deco a true b r) → Satisfied (ChainCalls d) → Chain ctor heritage deco a b r
 checked-chain d calls = (d, node d (supply (ChainCalls d) calls))
 
-pub begin : {ctor heritage deco : Bool} {a b : Parser} → Primary a b (Ok tt) → ChainPrefix ctor heritage deco a b
+pub begin : {ctor heritage deco : Bool} {a b : Parser} → Primary deco a b (Ok tt) → ChainPrefix ctor heritage deco a b
 begin atom = (atoms.begin atom.0, atom.1)
 
 pub failed : {ctor heritage deco : Bool} {a b : Parser} {e : Diagnostic} →
-    Primary a b (Err e) → Chain ctor heritage deco a b (Err e)
+    Primary deco a b (Err e) → Chain ctor heritage deco a b (Err e)
 failed atom = checked-chain (atoms.failed atom.0) atom.1
 
 pub rejected : {ctor heritage deco : Bool} {a p b : Parser} {e : Diagnostic} →

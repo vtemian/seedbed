@@ -14,7 +14,7 @@ parse_declaration	pending	-	Modifiers, decorators and declaration dispatch
 type_declaration	pending	-	Type aliases and interfaces, parameters, heritage and bodies
 enumeration	pending	-	Enum members, initializers and commas
 module	pending	-	Dotted modules, ambient bodies and terminators
-decorator	composition	derivation=Signatures.Decorator	Primary bodies and nested constructor context
+decorator	composition	derivation=Signatures.Decorator	Primary bodies and generic decorator diagnostics
 parse_modifiers	composition	derivation=Signatures.Modifiers	Decorator expression bodies and caller selection
 literal_property	terminal	transition=Grammar.Property	Significant scan
 parse_property_name	composition	derivation=Signatures.PropertyName	Assignment operands in computed names
@@ -43,7 +43,7 @@ parse_chain	composition	derivation=Links.Chain	Rescans, function and class bodie
 grouped	composition	derivation=Links.Group	Caller selection of the delimiter, nested declarations and rescans
 items	composition	derivation=Links.Items	Computed property names, method children and expression rescans
 parse_property	composition	derivation=Links.Property	Computed name operands, signatures and links through method blocks
-decorated_expression	composition	derivation=Methods.Decorated	Class body and decorator expression context
+decorated_expression	composition	derivation=Methods.Decorated	Class body and ordering of competing diagnostics
 parse_primary	dispatch	derivation=Links.Primary	Child bodies for functions, classes and rescans, and contextual dispatch differences
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Declaration and import bodies and nested operand links
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, labeled child links, function and class bodies and rescans
