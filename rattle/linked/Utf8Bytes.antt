@@ -92,7 +92,7 @@ pub second_model : (a b : ℕ) (v : Bool) → ((v ≡ true) ↔ Between a b) →
 unfolding Second
 second_model a b v h x y f g = settle (probe x y) v (grind only (h, f, g))
 
-abbrev mark : List ℕ → Bool
+abbrev pub mark : List ℕ → Bool
 mark s = (eqb 239 (get_or s 0 0) && eqb 187 (get_or s 1 0)) && eqb 191 (get_or s 2 0)
 
 test : (s : LeanList ℕ) (i n : ℕ) →
@@ -102,6 +102,10 @@ test s i n = ap (eqb n) (read s i) ∙ sym (Nat-beq_native n (List-get_d ⦃cα 
 pair : {x y a b : Bool} → x ≡ a → y ≡ b → (x && y) ≡ Bool-and a b
 pair {x} {y} f g = conjunction x y ∙ λ i. Bool-and (f i) (g i)
 
+pub prefix : (s : LeanList ℕ) → mark (project_bytes s) ≡
+    List-is_prefix_of ⦃cα = ℕ_coded⦄ ⦃i1 = closed-1b866a419d70⦄ Spec-byte_order_mark s
+prefix s = pair (pair (test s 0 239) (test s 1 187)) (test s 2 191) ∙ sym (bom_get_d s)
+
 unfoldable pub Bom : List ℕ → Bool → Type 0
 Bom xs v = (src : Bytes) → xs ≡ source src → Returns Bool-coded (λ x. x) (has_byte_order_mark src) v
 
@@ -109,7 +113,6 @@ pub bom_model : (xs : List ℕ) (v : Bool) → v ≡ mark xs → Bom xs v
 unfolding Bom
 bom_model xs v h src same =
     let s = spec_src src in
-    let prefix = List-is_prefix_of ⦃cα = ℕ_coded⦄ ⦃i1 = closed-1b866a419d70⦄ Spec-byte_order_mark s in
-    let r = complete Bool-coded (has_byte_order_mark src) (λ b. Eqᵖ Bool b prefix) (has_bom_eq src) in
-    (r.0, r.1, h ∙ ap mark same ∙ pair (pair (test s 0 239) (test s 1 187)) (test s 2 191) ∙
-        sym (bom_get_d s) ∙ sym (≡ᵖ_elim Bool Bool-coded r.0 prefix r.2))
+    let b = List-is_prefix_of ⦃cα = ℕ_coded⦄ ⦃i1 = closed-1b866a419d70⦄ Spec-byte_order_mark s in
+    let r = complete Bool-coded (has_byte_order_mark src) (λ v. Eqᵖ Bool v b) (has_bom_eq src) in
+    (r.0, r.1, h ∙ ap mark same ∙ prefix s ∙ sym (≡ᵖ_elim Bool Bool-coded r.0 b r.2))

@@ -839,6 +839,13 @@ The `selected` theorem proves the first line takes precedence and
 the second is eligible only after a blank or comment line with an LF.
 It preserves both offsets of the selected name or the absence of one.
 
+`linked/EncodingNames.antt` compares `check_declaration` with the
+extracted encoding check when the caller supplies the source's actual
+BOM flag and corresponding start offset. The proof compares the bytes
+of the selected name with both UTF-8 regular expressions. The bare
+`utf8` alias is valid only without a BOM. Rejection returns
+`UnsupportedEncoding` at the first byte of the name.
+
 `linked/Emission.antt` connects `push` and `emit` to the extracted
 lexer when the token count is below the modeled `usize` maximum.
 The first proof appends the token with the supplied kind and offsets.

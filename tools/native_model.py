@@ -23,6 +23,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("Proofs.Lexical.DeclarationCheck", "check_declaration_eq"),
     ("Proofs.Lexical.DeclarationCheck", "second_line-name-eq"),
     ("Spec.Lexical.Encoding", "Spec-declaration_at"),
     ("Proofs.Lexical.DeclarationLoop", "declared-name-eq"),
@@ -433,6 +434,12 @@ def declaration_runs(target):
     signature = "fn second_line_name(source: &[u8], start: usize, first_end: usize) -> Option<(usize, usize)>"
     paths(target, "lexer/encoding", "second_line_name", signature, "Second", "Next", "second_line_model",
           ("-then-first_end-len",), ("source.now", "start", "first_end"))
+    signature = "pub(crate) fn check_declaration(source: &[u8], start: usize, marked: bool) -> Result<(), LexError>"
+    paths(target, "lexer/encoding", "check_declaration", signature, "EncodingNames", "Check", "declaration_model",
+          (), ("source.now", "start", "marked"), witnesses=("match-declared_name.found",),
+          evidence="""(known.scan_run-first_end.result, known.scan_run-first_end.ensures.value,
+        grind only (known.declared_name.ensures.selection, known.match-declared_name.branch))
+    (grind only known.match-found.branch)""")
 
 
 def emission(target):
@@ -478,7 +485,7 @@ def prepare(folder, result, target):
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
-               "TokenErrors", "Runs", "Marker", "First", "Second")
+               "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)

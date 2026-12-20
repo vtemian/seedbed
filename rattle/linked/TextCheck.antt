@@ -22,13 +22,13 @@ from Rattle.seedbed_python.specs.TextStatus use Status, status, native_error, su
 from RattleGenerated.Prelude use List, length, Result, Ok, Err
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
-abbrev Native : Type 0
+abbrev pub Native : Type 0
 Native = Result (Unit {0}) rt.error-LexError
 
 abbrev pub view : model.closed-71a32647a847 → Native
 view = result (λ _. tt) project.error-LexError
 
-abbrev observe : Status → Native
+abbrev pub observe : Status → Native
 observe Option-none-con = Ok tt
 observe (Option-some-con e) = Err (native_error e)
 
@@ -46,7 +46,7 @@ error (model.LexError-too_many_nested_brackets-con _) = refl
 error (model.LexError-too_many_nested_strings-con _) = refl
 error (model.LexError-too_many_nested_fields-con _) = refl
 
-agree : (x : model.closed-71a32647a847) → observe (spec_check x) ≡ view x
+pub agree : (x : model.closed-71a32647a847) → observe (spec_check x) ≡ view x
 agree (ok _) = refl
 agree (err e) = ap Err (error e)
 
