@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict'
+import { parse, ts } from './oracle.mjs'
+import { sourceView } from './source.mjs'
+
+const k = ts.SyntaxKind
+const fixed = ts.TokenFlags.UnicodeEscape
+const braced = ts.TokenFlags.ExtendedUnicodeEscape
+
+function scanner(name, text) {
+  const file = parse(name, '/*🍐*/' + text)
+  const view = sourceView(file)
+  const s = ts.createScanner(ts.ScriptTarget.ESNext, true, file.languageVariant, file.text)
+  s.setScriptKind(file.scriptKind)
+  s.setTextPos(view.utf16(8))
+  const errors = []
+  s.setOnError(({ code }, length) => {
+    const start = s.getTextPos()
+    errors.push([code, view.offset(start), view.offset(start + length)])
+  })
+  return (jsx = false) => {
+    let kind = s.scan()
+    if (jsx) kind = s.scanJsxIdentifier()
+    const span = [view.offset(s.getTokenStart()), view.offset(s.getTokenEnd())]
+    return { kind, span, raw: s.getTokenText(), value: s.getTokenValue(),
+      flags: s.getTokenFlags(), errors: errors.splice(0) }
+  }
+}
+
+for (const name of ['identifier.ts', 'identifier.tsx']) {
+  for (const [raw, value = raw, flags = 0, kind = k.Identifier] of [
+    ['$_0'], ['_℘·'], ['\u037a\u309b'], ['a\u0301\u200c\u200d'], ['𐐀x𐐀'],
+    ['\\u00610', 'a0', fixed], ['\\u{00000010400}x', '𐐀x', braced],
+    ['a\\u200D\\u{200C}', 'a\u200d\u200c', fixed | braced],
+    ['\\u0069f', 'if', fixed, k.IfKeyword], ['a\\u{73}', 'as', braced, k.AsKeyword],
+    ['#x', '#x', 0, k.PrivateIdentifier], ['#𐐀', '#𐐀', 0, k.PrivateIdentifier],
+    ['#\\u0069f', '#if', fixed, k.PrivateIdentifier], ['#\\u{61}', '#a', braced, k.PrivateIdentifier],
+  ]) {
+    assert.deepEqual(scanner(name, raw)(), {
+      kind, span: [8, 8 + Buffer.byteLength(raw)], raw, value, flags, errors: [],
+    })
+  }
+  for (const text of ['\u0301', '\u200c', '\u200d', '🍐', '#', '#1', '#\\u0030']) {
+    const token = scanner(name, text)()
+    const stop = 8 + Buffer.byteLength(text.startsWith('#') ? '#' : text)
+    assert.equal(token.kind, text.startsWith('#') ? k.PrivateIdentifier : k.Unknown)
+    assert.deepEqual(token.errors, [[1127, 8, stop]])
+  }
+  for (const text of ['\\u0030', '\\u0301', '\\u200D', '\\uD801\\uDC00', '\\u{D800}',
+    '\\u{110000}', '\\u{}', '\\u123', '\\x41']) {
+    const token = scanner(name, text)()
+    assert.equal(token.kind, k.Unknown)
+    assert.deepEqual(token.errors, [[1127, 8, 8]])
+  }
+  for (const [text, code, pos] of [['\\u{61', 1126, 13], ['\\u{61x', 1199, 13], ['a\\u{30', 1126, 14]]) {
+    const token = scanner(name, text)()
+    assert.equal(token.flags, ts.TokenFlags.ContainsInvalidEscape)
+    assert.deepEqual(token.errors, [[code, pos, pos]])
+  }
+  const next = scanner(name, '𐐀\\u0020x')
+  assert.deepEqual(next(), { kind: k.Identifier, span: [8, 12], raw: '𐐀', value: '𐐀', flags: 0, errors: [] })
+  assert.deepEqual(next().errors, [[1127, 12, 12]])
+  const file = parse(name, 'obj.\\u0069f; const \\u0061s = 0;')
+  assert.deepEqual(file.parseDiagnostics, [])
+  assert.equal(file.statements[0].expression.name.text, 'if')
+  assert.equal(file.statements[1].declarationList.declarations[0].name.text, 'as')
+  assert.equal(parse(name, 'const \\u0069f = 1;').parseDiagnostics[0].code, 1389)
+  assert.equal(parse(name, 'c\\u006fnst x = 1;').parseDiagnostics[0].code, 1260)
+}
+
+const tag = scanner('identifier.tsx', 'a-b:c')
+assert.equal(tag(true).raw, 'a-b')
+assert.equal(tag().kind, k.ColonToken)
+assert.equal(scanner('identifier.tsx', 'a-b:c')().raw, 'a')
+
+if (import.meta.main) console.log('TypeScript identifier probes passed')

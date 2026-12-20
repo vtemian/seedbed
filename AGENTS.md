@@ -226,6 +226,14 @@ Run `make ts-generate` to rewrite `crates/seedbed_typescript/src/scanner/unicode
 from Lean. The Rust lookup selects one slice of at most 100 ranges before searching
 it. This keeps the translated array length proofs within Lean's recursion limit.
 
+Preserve each literal character between escapes in identifier names, following
+[ECMAScript IdentifierCodePoints](https://tc39.es/ecma262/2025/multipage/ecmascript-language-lexical-grammar.html#sec-static-semantics-identifiercodepoints).
+The [TypeScript 6.0.3 scanner](https://github.com/microsoft/TypeScript/blob/v6.0.3/src/compiler/scanner.ts)
+drops the middle letter in `\u0061b\u{63}` and `\u0069z\u{66}`. We expect the identifiers
+`abc` and `izf`. The compiler sees `ac` and the keyword `if`, respectively.
+`tools/typescript/probe_mixed.mjs` checks the compiler results for both files in
+`resources/differences/identifier` and the intact values in string literals.
+
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
 Lean defines `source_character.scalar` and the `utf8_sequence` alternatives `ascii`,
