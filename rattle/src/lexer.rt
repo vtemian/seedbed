@@ -46,9 +46,8 @@ struct Lexer {
     tokens: Vec<Token>,
 }
 
+#[total]
 pub fn tokenize(source: &[u8]) -> Result<Vec<Token>, LexError>
-    total_if { ¬ (source_text.Valid source.now 0 (length source.now) × specs.EncodingReady source.now) }
-    panics_only_if { source_text.Valid source.now 0 (length source.now) × specs.EncodingReady source.now }
     ensures eof {
         elim result [
           | Ok tokens ↦ specs.Completed tokens (length source.now)
@@ -160,7 +159,14 @@ fn emit(state: &mut Lexer, kind: TokenKind, end: usize)
 }
 
 #[inline]
-fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+#[total]
+fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
+    requires {
+        state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
+    }
+    ensures levels { state.new.levels ≤ length state.new.outer_indents }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     match text_context(state) {
         Some(context) => lex_text(source, state, context),
         None => lex_code(source, state),
@@ -168,7 +174,14 @@ fn lex_step(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
 }
 
 #[inline]
-fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+#[total]
+fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
+    requires {
+        state.old.pos < length source.now × state.old.levels ≤ length state.old.outer_indents
+    }
+    ensures levels { state.new.levels ≤ length state.new.outer_indents }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     if state.at_line_start && state.depth == 0 {
         lex_line_start(source, state)?;
     }
@@ -182,7 +195,14 @@ fn lex_code(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
 }
 
 #[inline]
-fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+#[total]
+fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
+    requires { state.old.pos < length source.now }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     let start = state.pos;
     let byte = source[start];
     match byte {
@@ -215,12 +235,19 @@ fn lex_token(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
     Ok(())
 }
 
+#[total]
 fn lex_quoted(
     source: &[u8],
     state: &mut Lexer,
     quote_at: usize,
     prefix: u8,
-) -> Result<(), LexError> {
+) -> Result<(), LexError>
+    requires { state.old.pos ≤ quote_at × quote_at < length source.now }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → quote_at < state.new.pos }
+{
     let Some((kind, raw)) = interpolation(prefix) else {
         let end = lex_string(source, state.pos, quote_at, prefix)?;
         emit(state, TokenKind::String, end);
@@ -229,7 +256,14 @@ fn lex_quoted(
     lex_string_start(source, state, quote_at, kind, raw)
 }
 
-fn lex_comment(source: &[u8], state: &mut Lexer) {
+#[total]
+fn lex_comment(source: &[u8], state: &mut Lexer)
+    requires { state.old.pos < length source.now }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { state.old.pos < state.new.pos × state.new.pos ≤ length source.now }
+{
     let start = state.pos;
     let end = scan_comment(source, start + 1);
     push(state, TokenKind::Comment, start, end);
@@ -237,7 +271,16 @@ fn lex_comment(source: &[u8], state: &mut Lexer) {
 }
 
 #[inline]
-fn lex_newline(source: &[u8], state: &mut Lexer) {
+#[total]
+fn lex_newline(source: &[u8], state: &mut Lexer)
+    requires {
+        state.old.pos < length source.now × specs.BreakAt source.now state.old.pos
+    }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { state.old.pos < state.new.pos × state.new.pos ≤ length source.now }
+{
     let start = state.pos;
     let end = start + line_end_width(source, start);
     let kind = if state.depth == 0 && state.line_has_token {
@@ -252,7 +295,14 @@ fn lex_newline(source: &[u8], state: &mut Lexer) {
 }
 
 #[inline]
-fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError> {
+#[total]
+fn lex_operator(source: &[u8], state: &mut Lexer) -> Result<(), LexError>
+    requires { state.old.pos < length source.now }
+    ensures frame {
+        (state.new.levels ≡ state.old.levels) × (state.new.outer_indents ≡ state.old.outer_indents)
+    }
+    ensures progress { result ≡ Ok tt → state.old.pos < state.new.pos }
+{
     let start = state.pos;
     match source[start] {
         b'(' => open(state, TokenKind::Lpar, b')'),

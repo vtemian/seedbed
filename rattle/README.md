@@ -235,10 +235,11 @@ character. The proof in `proofs/SourceText.antt` covers both the 32-byte
 ASCII path and the 1,024-byte windows, including multibyte characters that
 cross a window boundary. Encoding declarations are a separate check.
 
-The public `tokenize` contract carries this result through the lexer.
-Every successful tokenization implies that the entire source is valid
-NUL-free UTF-8. On any source that fails this condition, `tokenize` is
-total, cannot panic and returns the first text error.
+Rattle proves that the public `tokenize` terminates without panicking on
+every byte slice, subject to Rattle's stack and allocation limits. Every
+successful tokenization implies that the entire source is valid NUL-free
+UTF-8. On any source that fails this condition, `tokenize` returns the
+first text error.
 
 The encoding declaration checker terminates without panicking for every
 start within the source. `specs/Declaration.antt` defines the four runs
@@ -259,7 +260,15 @@ the lexer starts at offset zero or just after the three-byte UTF-8 byte
 order mark, with exactly that token if present. Its stacks are empty.
 `push` appends one token without changing the other fields. `emit` also
 advances the cursor to the supplied end and marks the line as having a
-token. The native contract leaves termination after successful setup open.
+token.
+
+The main loop preserves the bound on live indentation levels. Each
+successful `lex_step` advances the byte position. In code, indentation
+and blank scanning can leave the position unchanged. In that case the
+next token must consume input. Inside a string, either a delimiter or a
+nonempty piece of text advances the cursor. The number of bytes remaining
+therefore decreases on each iteration. This proves progress independently
+of whether the final token sequence agrees with the Rust model.
 
 The indentation scan advances on both blanks and line continuations.
 `advance` proves both column updates for tabs, form feeds and spaces.
@@ -715,9 +724,8 @@ covers starting positions beyond the end.
 `NativeEntry` links the public `tokenize` function on inputs that fail
 the NUL-free UTF-8 check. For any Rust slice representing the same bytes,
 the Rust tokenizer must return the same first error and byte offset.
-The Rattle contract already establishes termination and panic freedom
-on this domain. This link makes no claim about token equality on valid
-text.
+The Rattle contract establishes termination and panic freedom on all
+inputs. This link makes no claim about token equality on valid text.
 
 The linked verdict allows excluded middle, choice and `ml.Base.Choice.eps`.
 The driver checks this list in `bench.verdict.axioms` and saves the file in

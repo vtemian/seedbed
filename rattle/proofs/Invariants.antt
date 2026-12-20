@@ -339,7 +339,8 @@ lexer-ascii-ascii_block = record {
 
 abbrev pub lexer-tokenize {𝓁} : lexer-tokenize-given {𝓁, _}
 lexer-tokenize = record {
-  loop-state = λ now. Valid now.source.now 0 (length now.source.now) × Ready now.source.now;
+  loop-state = λ now. Valid now.source.now 0 (length now.source.now) × Ready now.source.now ×
+      now.state.levels ≤ length now.state.outer_indents;
   loop-state-measure = λ now. length now.source - now.state.pos;
 }
 

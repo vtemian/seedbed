@@ -14,6 +14,7 @@ pub mod Statements
 pub mod Strings
 pub mod Utf8
 
+pub from Rattle.seedbed_python.specs.Lines use BreakAt
 pub from Rattle.seedbed_python.specs.Operators use Closes, closed, opened, symbol
 pub from Rattle.seedbed_python.specs.ParserInput use Completed
 

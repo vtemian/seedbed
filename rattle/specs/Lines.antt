@@ -14,6 +14,9 @@ starts_gap b = whitespace b || eqb b 92
 abbrev pub line_end : ℕ → Bool
 line_end b = eqb b 10 || eqb b 13
 
+abbrev pub BreakAt : List ℕ → ℕ → Type 0
+BreakAt s i = line_end (get_or s i 0) ≡ true
+
 abbrev pub newline : List ℕ → ℕ → ℕ
 newline s i = cond (eqb (get_or s i 0) 13 && eqb (get_or s (i + 1) 0) 10) 2
     (cond (line_end (get_or s i 0)) 1 0)
