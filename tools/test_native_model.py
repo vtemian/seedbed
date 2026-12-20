@@ -2,6 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import native_file
 import native_guards
 import native_lists
 import native_model
@@ -269,5 +270,22 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertEqual(proof.count("= repeat_model known.args.state.old"), 3)
         self.assertEqual(proof.count("= statements_model known.args.state.old"), 4)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+
+    def test_module_allocation_chain_and_early_failures(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_file.attach(self.root)
+        linked = source.read_text()
+        self.assertIn("file.File state.old state.new pos budget result", linked)
+        self.assertIn("¬ (specs.ValidMemo state.old) × ¬ (file.Marker state.old pos budget)", linked)
+        proof = self.lib.read_text()
+        for path in ("-in_err-budget", "-in_err-found", "-then-not-at", "-in_err-body", "-in_err-type_ignores", ""):
+            self.assertIn(f"parser-statement-parse_file-returns{path}-clause-model-goal", proof)
+        self.assertEqual(proof.count("known.add_list-body.ensures.model"), 3)
+        self.assertEqual(proof.count("known.add_list-type_ignores.ensures.model"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())

@@ -1,0 +1,72 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.Base.Data use Bool-coded, true, Prod-coded
+from ml.Init.Prelude use Option-none-con
+from ml.Proofs.Parser.ListFile use parse-file-eq
+from ml.SeedbedPython.FunsPart024 use parse-file
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Depth use Descend, descend_model
+from Rattle.seedbed_python.specs.Early use code, flow
+from Rattle.seedbed_python.specs.FileTail use Calls, empty, empty_eq, hit, tail
+from Rattle.seedbed_python.specs.ListActions use Model-add_list
+from Rattle.seedbed_python.specs.Lookahead use probe, done
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Steps use Agrees
+from Rattle.seedbed_python.specs.Stopped use Bytes, budget_ok, stop_statements, match_code as body_code
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Ok, Result, List, inr
+from std.List use []
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Marker : rt.parser-Parser → ℕ → ℕ → Type 0
+Marker old pos budget = 67 ≤ budget × Has old.tokens pos rt.token-TokenKind.EndOfFile
+
+unfoldable pub File : rt.parser-Parser → rt.parser-Parser → ℕ → ℕ → NativeStep → Type 0
+File old new pos budget out = Marker old pos budget → (src : Bytes) (s : model.Parser) (p d : Count) →
+    old ≡ project.parser-Parser s → pos ≡ count p → budget ≡ count d →
+    Agrees match_code hit (parse-file src s p d) out new
+
+pub change_list : (old new : rt.parser-Parser) (xs ys : List rt.tree-NodeId)
+    (r v : Result rt.tree-NodeList rt.error-ParseError) →
+    Model-add_list old new xs r → xs ≡ ys → r ≡ v → Model-add_list old new ys v
+change_list old new xs ys r v h items eq = subst (λ P. P) (λ i. Model-add_list old new (items i) (eq i)) h
+
+pub file_model : (old new : rt.parser-Parser) (pos budget : ℕ) (out : NativeStep) →
+    (Marker old pos budget → Calls old new [] pos (pos + 1) out) → File old new pos budget out
+unfolding File Descend
+file_model old new pos budget out h marker src s p d same i j =
+    let front = subst (λ P. P) (λ t. Marker (same t) (i t) (j t)) marker in
+    let n = count d - 1 in
+    let u = descend_model (project.parser-Parser s) (count p) (count d) (Ok n) (grind only front.0)
+        s p d refl refl refl in
+    let b = budget_ok u.0 n u.2 in
+    let statements = stop_statements src s p b.0 (grind only (front.0, b.2), inr front.1) in
+    let test = probe s p model.TokenKind-end_of_file-con in
+    let eof = test.1 ∙ ap done (test.2.1 front.1) in
+    let z = tail old new [] pos pos out (h marker) marker.1 s empty p p same empty_eq i i in
+    let pair = Prod-coded (Vec Word) ⦃cα = Vec-coded ⦃cα = word_code⦄⦄ Count ⦃cβ = index_code⦄ in
+    let c = state_code step_code in
+    (z.0, (λ t. parse-file-eq t src s p d) ∙
+      follow (code index_code) c _ (success b.0) _ z.0 (u.1 ∙ ap (returned ⦃cα = code index_code⦄) b.1)
+        (follow (flow index_code) c _ (ControlFlow-continue-con b.0) _ z.0 refl
+          (follow (state_code (code body_code)) c _ (success Option-none-con, s) _ z.0 statements
+            (follow (flow body_code) c _ (ControlFlow-continue-con Option-none-con) _ z.0 refl
+              (follow pair c _ (empty, p) _ z.0 refl
+                (follow Bool-coded c _ true _ z.0 eof z.1))))), z.2)
+
+pub after_statements : (old new : rt.parser-Parser) (pos budget : ℕ) (out : NativeStep)
+    (mid : rt.parser-Parser) (items : List rt.tree-NodeId) (after : ℕ) →
+    Calls mid new items pos (after + 1) out →
+    (Marker old pos budget → (mid ≡ old) × (items ≡ []) × (after ≡ pos)) → File old new pos budget out
+after_statements old new pos budget out mid items after calls h =
+    file_model old new pos budget out (λ marker.
+      let eq = h marker in
+      subst (λ P. P) (λ t. Calls (eq.0 t) new (eq.1 t) pos (eq.2 t + 1) out) calls)

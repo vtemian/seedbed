@@ -815,6 +815,14 @@ entire parser unchanged. The caller `parse_statements` spends one unit
 on entry, so the same boundary gives `Ok(None)` from budget 66 onward.
 This proof does not cover the iterations that consume statements.
 
+`linked/EmptyFile.antt` connects `parse_file` to the extracted parser
+when the current token is an end marker and the budget is at least 67.
+The source bytes, position, memo table and initial arena are arbitrary.
+The proof uses the returned state of each of the two empty list insertions
+and then the node insertion. It also follows allocation errors back to
+the caller. An end marker at the current position says nothing about
+tokens that follow it or the result of the later check pass.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.

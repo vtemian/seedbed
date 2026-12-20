@@ -10,6 +10,7 @@ from pathlib import Path
 import link_rattle as link
 import native_cases
 import native_deps
+import native_file
 import native_guards
 import native_lists
 import native_types
@@ -279,7 +280,8 @@ def prepare(folder, result, target):
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
-               "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail")
+               "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
+               "EmptyFile")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -311,6 +313,7 @@ def prepare(folder, result, target):
     native_guards.attach(target, types, rows, {"impl": initial, "later": later}, paths)
     statements(target)
     native_lists.attach(target, paths)
+    native_file.attach(target)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 

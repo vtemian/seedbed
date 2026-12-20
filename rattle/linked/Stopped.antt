@@ -31,7 +31,7 @@ from RattleGenerated.Prelude use Result, Ok, Option, None, List
 from std.Logic use ◌⊎◌
 from std.Path use ap, subst, refl, sym, ◌∙◌, ◌≡◌
 
-abbrev Bytes : Type 0
+abbrev pub Bytes : Type 0
 Bytes = Slice (UScalar UScalarTy-U8-con)
 
 abbrev Boundary : rt.parser-Parser → ℕ → Type 0
@@ -77,8 +77,11 @@ repeat_model old new budget sequence r h stop src s b q same d seq =
 abbrev Step : Type 0
 Step = Returned (Maybe (model.seedbed_python-parser-Hit (Vec Word))) model.ParseError
 
+abbrev pub match_code : Coded (Maybe (model.seedbed_python-parser-Hit (Vec Word)))
+match_code = Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = Vec-coded ⦃cα = word_code⦄⦄⦄
+
 abbrev step_code : Coded Step
-step_code = code (Option-coded ⦃cα = model.seedbed_python-parser-Hit-coded ⦃cT = Vec-coded ⦃cα = word_code⦄⦄⦄)
+step_code = code match_code
 
 abbrev Run : Type 0
 Run = Computation (Step × model.Parser) ⦃cα = state_code step_code⦄
@@ -86,12 +89,12 @@ Run = Computation (Step × model.Parser) ⦃cα = state_code step_code⦄
 abbrev done : model.Parser → Step → Run
 done s r = returned ⦃cα = state_code step_code⦄ (r, s)
 
-budget_ok : (r : Returned Count model.ParseError) (n : ℕ) → Ok n ≡ result count project.error-ParseError r →
+pub budget_ok : (r : Returned Count model.ParseError) (n : ℕ) → Ok n ≡ result count project.error-ParseError r →
     (v : Count) × (r ≡ success v) × (n ≡ count v)
 budget_ok (success v) n h = (v, refl, grind only h)
 budget_ok (failure _) n h = absurd (grind only h)
 
-stop_statements : (src : Bytes) (s : model.Parser) (p d : Count) →
+pub stop_statements : (src : Bytes) (s : model.Parser) (p d : Count) →
     Front (project.parser-Parser s) (count p) (count d) → parse-statements src s p d ≡ done s (success Option-none-con)
 unfolding Descend
 stop_statements src s p d front =
