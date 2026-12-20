@@ -750,6 +750,13 @@ braces, hexadecimal digits in the checker, radix prefixes, string prefix
 bits, literal kinds and interpolation modes. The last two include every
 invalid prefix and the exact raw flag for each interpolation mode.
 
+`linked/Emission.antt` connects `push` and `emit` to the extracted
+lexer when the token count is below the modeled `usize` maximum.
+The first proof appends the token with the supplied kind and offsets.
+The second uses the state returned by that call, moves the cursor and
+sets the flag for a line containing a token. Both proofs compare every
+field, including the indentation, bracket and interpolation stacks.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

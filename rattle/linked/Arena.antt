@@ -101,24 +101,29 @@ snoc_eq : {A B : Type 0} (a : Coded A) (f : A → B) (xs : LeanList A) (x : A) �
 snoc_eq a f List-nil-con x = refl
 snoc_eq a f (List-cons-con t xs) x = ap (λ rest. f t ∷ rest) (snoc_eq a f xs x)
 
-pub append_value : {A : Type 0} (a : Coded A) (v : Vec A) (x : A) → count (Vec-len ⦃cα = a⦄ v) ≤ limit →
+append_value : {A : Type 0} (a : Coded A) (v : Vec A) (x : A) → count (Vec-len ⦃cα = a⦄ v) < Usize-max →
     Returns (Vec-coded ⦃cα = a⦄) (Vec-val ⦃cα = a⦄) (Vec-push ⦃cα = a⦄ v x) (snoc a (Vec-val ⦃cα = a⦄ v) x)
 append_value {A} a v x small =
     let xs = Vec-val ⦃cα = a⦄ v in
     let eq = Vec-len_val A a v in
-    let room : List-length xs < Usize-max = grind only (small, max32, max64, eq) in
+    let room : List-length xs < Usize-max = grind only (small, eq) in
     let bound = Nat-le_of_ble-eq_true (suc (List-length xs)) Usize-max (ble_of_le room) in
     let ys = snoc a xs x in
     let r = complete (Vec-coded ⦃cα = a⦄) (Vec-push ⦃cα = a⦄ v x)
         (λ w. Eqᵖ (LeanList A) (Vec-val ⦃cα = a⦄ w) ys) (Vec-push_spec A a v x (record { out = bound.out })) in
     (r.0, r.1, sym (≡ᵖ_elim (LeanList A) (List-coded ⦃cα = a⦄) (Vec-val ⦃cα = a⦄ r.0) ys r.2))
 
+pub append_room : {A B : Type 0} (a : Coded A) (f : A → B) (v : Vec A) (x : A) →
+    count (Vec-len ⦃cα = a⦄ v) < Usize-max →
+    Returns (Vec-coded ⦃cα = a⦄) (vector a f) (Vec-push ⦃cα = a⦄ v x) (vector a f v ++ [ f x ])
+append_room a f v x small =
+    let r = append_value a v x small in
+    (r.0, r.1, snoc_eq a f (Vec-val ⦃cα = a⦄ v) x ∙ ap (project.many f) r.2)
+
 pub append_eq : {A B : Type 0} (a : Coded A) (f : A → B) (v : Vec A) (x : A) →
     count (Vec-len ⦃cα = a⦄ v) ≤ limit →
     Returns (Vec-coded ⦃cα = a⦄) (vector a f) (Vec-push ⦃cα = a⦄ v x) (vector a f v ++ [ f x ])
-append_eq a f v x small =
-    let r = append_value a v x small in
-    (r.0, r.1, snoc_eq a f (Vec-val ⦃cα = a⦄ v) x ∙ ap (project.many f) r.2)
+append_eq a f v x small = append_room a f v x (grind only (small, max32, max64))
 
 abbrev len : Vec Node → Count
 len = Vec-len ⦃cα = Node-coded⦄

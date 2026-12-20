@@ -85,6 +85,19 @@ class ImplementationLinks(unittest.TestCase):
             linked = (self.root / f"src/{file}.rt").read_text()
             self.assertEqual(port_runtime.erase(file, source).split(), port_runtime.erase(file, linked).split())
 
+    def test_token_emission_uses_the_state_returned_by_push(self):
+        source = self.root / "src/lexer.rt"
+        original = (native_model.link.RATTLE / "src/lexer.rt").read_text()
+        source.write_text(original)
+        native_model.emission(self.root)
+        linked = source.read_text()
+        self.assertIn("ensures model { emission.Push state.old state.new kind start end }", linked)
+        self.assertIn("ensures model { emission.Emit state.old state.new kind end }", linked)
+        self.assertEqual(linked.count("as emission"), 1)
+        proof = self.lib.read_text()
+        self.assertIn("known.args.end known.borrow-push.new known.push.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("lexer", original).split(), port_runtime.erase("lexer", linked).split())
+
     def test_inserts_proof_only_in_named_function(self):
         source = "ghost { use Rattle.seedbed_python.specs as specs };\n\n"
         source += WIDEN.replace("widen", "other") + "\n" + WIDEN

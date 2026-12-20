@@ -23,6 +23,7 @@ import port_runtime
 LIBRARIES = ("Base", "Aeneas", "AeneasMeta", "Batteries", "Init", "Mathlib", "Std")
 PARTS = ("SeedbedPython.Types", "SeedbedPython.FunsPart001")
 ROOTS = (
+    ("SeedbedPython.FunsPart023", "seedbed_python-lexer-emit"),
     ("SeedbedPython.FunsPart023", "is_continuation"),
     ("SeedbedPython.FunsPart023", "interpolation"),
     ("SeedbedPython.FunsPart023", "prefix_letter"),
@@ -130,7 +131,7 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 
 
 def paths(target, file, function, signature, specs, model, proof, branches, args=("tokens.now",),
-          reuse=False, owner=None, witnesses=(), recursive=False):
+          reuse=False, owner=None, witnesses=(), recursive=False, unit=False):
     module = f"Rattle.seedbed_python.specs.{specs}"
     source = target / f"src/{file}.rt"
     indent = "    " if owner else ""
@@ -153,12 +154,15 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     text = link.replace_once(text, anchor, anchor if start.rstrip() in text else start + anchor)
     marker = "    total_if {" if recursive else "{\n"
     index = text.index("\n" + indent + marker, text.index(anchor))
-    clause = f"\n{indent}    ensures model {{ {alias}.{model} {' '.join(args)} result }}"
+    params = args if unit else (*args, "result")
+    clause = f"\n{indent}    ensures model {{ {alias}.{model} {' '.join(params)} }}"
     source.write_text(text[:index] + clause + text[index:])
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}")
     inputs = " ".join(f"known.args.{arg}" for arg in args)
+    if not unit:
+        inputs += " _"
     facts = " ".join(f"known.{w}" for w in witnesses)
     for branch in (*branches, ""):
         returns = f"{file.replace('/', '-')}-{function}-returns{branch}"
@@ -169,7 +173,7 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = {proof} {inputs} _ {evidence}
+{goal} known = {proof} {inputs} {evidence}
 """
     lib.write_text(text)
 
@@ -306,6 +310,15 @@ def byte_tests(target):
           module, "Radix", "radix_model", (), ("radix", "byte"))
 
 
+def emission(target):
+    args = ("state.old", "state.new", "kind")
+    paths(target, "lexer", "push", "fn push(state: &mut Lexer, kind: TokenKind, start: usize, end: usize)",
+          "Emission", "Push", "token_push", (), (*args, "start", "end"), unit=True)
+    paths(target, "lexer", "emit", "fn emit(state: &mut Lexer, kind: TokenKind, end: usize)",
+          "Emission", "Emit", "token_emit", (), (*args, "end"), unit=True,
+          witnesses=("borrow-push.new", "push.ensures.model"))
+
+
 def prepare(folder, result, target):
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
@@ -320,7 +333,7 @@ def prepare(folder, result, target):
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
-               "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases")
+               "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "ByteTests", "ByteCases", "Emission")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -358,6 +371,7 @@ def prepare(folder, result, target):
     native_check.checked(target)
     byte_tests(target)
     native_bytes.attach(target, paths)
+    emission(target)
     native_cases.attach(target, types, rows, initial)
     check_program(folder / "implementation/src", target / "src")
 
