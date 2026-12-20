@@ -297,3 +297,70 @@ pub parser-expression-parse_chain-returns-clause-derivation :
 parser-expression-parse_chain-returns-clause-derivation known =
     rule.done {q = known.borrow-take.new} {x = known.borrow-parse_tail.new} {opt = known.take-optional.result}
         known.loop-constructor.invariant.3 (grind) (grind) (grind)
+
+pub parser-expression-items-loop-p-init :
+    needs.parser-expression-items-loop-p-init-goal
+parser-expression-items-loop-p-init known =
+    (grind, grind with_elements, rule.open-list (grind) (grind))
+
+pub parser-expression-items-returns-then-not-item_start-clause-derivation :
+    needs.parser-expression-items-returns-then-not-item_start-clause-derivation-goal
+parser-expression-items-returns-then-not-item_start-clause-derivation known =
+    rule.failed-item known.loop-p.invariant.2
+        (rule.bad-start (grind) (grind) (grind))
+
+pub parser-expression-items-returns-in_err-parse_property-clause-derivation :
+    needs.parser-expression-items-returns-in_err-parse_property-clause-derivation-goal
+parser-expression-items-returns-in_err-parse_property-clause-derivation known =
+    rule.failed-item known.loop-p.invariant.2
+        (rule.object (grind) (grind) (grind with_elements))
+
+pub parser-expression-items-returns-in_err-parse_expr-clause-derivation :
+    needs.parser-expression-items-returns-in_err-parse_expr-clause-derivation-goal
+parser-expression-items-returns-in_err-parse_expr-clause-derivation known =
+    rule.failed-item known.loop-p.invariant.2
+        (rule.spread {q = known.borrow-eat.new} {x = known.borrow-parse_expr.new}
+            (grind) (grind) (grind) (grind) (grind with_elements) (grind))
+
+pub parser-expression-items-returns-in_err-parse_expr-2-clause-derivation :
+    needs.parser-expression-items-returns-in_err-parse_expr-2-clause-derivation-goal
+parser-expression-items-returns-in_err-parse_expr-2-clause-derivation known =
+    rule.failed-item known.loop-p.invariant.2
+        (rule.value (grind) (grind) (grind) (grind) (grind with_elements))
+
+pub parser-expression-items-prove :
+    needs.parser-expression-items-prove-goal
+parser-expression-items-prove known =
+    (known.loop-p.p, known.loop-p.invariant.2, grind,
+     elim known.if-close-eq20-then-not-at.branch [
+       | inl prop ↦ rule.object (grind) (grind) (grind with_elements)
+       | inr rest ↦ elim rest.if-at-else-close-eq20.branch [
+           | inl blank ↦ rule.hole (grind) (grind) (grind) (grind)
+           | inr item ↦ elim item.if-eat.branch [
+               | inl dots ↦ rule.spread {q = item.borrow-eat.new} {x = dots.borrow-parse_expr.new}
+                   (grind) (grind) (grind) (grind) (grind with_elements) (grind)
+               | inr plain ↦ rule.value (grind) (grind) (grind) (grind) (grind with_elements)
+             ]
+         ]
+     ])
+
+pub parser-expression-items-returns-in_err-progress-clause-derivation :
+    needs.parser-expression-items-returns-in_err-progress-clause-derivation-goal
+parser-expression-items-returns-in_err-progress-clause-derivation known =
+    rule.stalled-item known.prove.1 known.prove.3 (grind) (grind) (grind)
+
+pub parser-expression-items-loop-p-preserved :
+    needs.parser-expression-items-loop-p-preserved-goal
+parser-expression-items-loop-p-preserved known =
+    (grind, grind with_elements, rule.next-item known.prove.1 known.prove.3 (grind) (grind))
+
+pub parser-expression-items-returns-clause-derivation :
+    needs.parser-expression-items-returns-clause-derivation-goal
+parser-expression-items-returns-clause-derivation known =
+    elim known.after-loop-p.branch [
+      | inl semi ↦ rule.ended known.loop-p.invariant.2 (grind) (grind)
+      | inr rest ↦ elim rest [
+          | inl last ↦ rule.final-item last.prove.1 last.prove.3 (grind) (grind)
+          | inr end ↦ rule.ended known.loop-p.invariant.2 (grind) (grind)
+        ]
+    ]

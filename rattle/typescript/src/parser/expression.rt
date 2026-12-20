@@ -588,6 +588,8 @@ fn item_start(p: &Parser, close: usize) -> bool
 
 #[total]
 fn items(p: &mut Parser, close: usize) -> Step
+    requires { atoms.Opens close p.old }
+    ensures derivation { atoms.Items close p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -628,6 +630,7 @@ fn items(p: &mut Parser, close: usize) -> Step
         } else {
             parse_expr(p)?;
         }
+        prove! { atoms.Added close args.p.old before p.old };
         if !p.eat(COMMA) {
             break;
         }

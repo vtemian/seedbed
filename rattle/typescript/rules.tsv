@@ -34,13 +34,13 @@ arrow_signature	composition	derivation=Arrows.Signature	Generic parameter and re
 parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	Other statement forms and invalid statement starts
 parse_binary	composition	derivation=Binary.Chain,failure=Binary.Failure	Primary and call bodies and types after as and satisfies
 parse_unary	composition	derivation=Unary.Derive	Primary and call bodies and the type in angle assertions
-parse_left	composition	derivation=Atoms.Chain	Primary and call argument bodies, group operands and optional chains
+parse_left	composition	derivation=Atoms.Chain	Primary bodies and call argument operands, group operands and optional chains
 parse_heritage	composition	derivation=Atoms.Chain	Primary and argument bodies and caller selection of heritage mode
 type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode
-parse_tail	composition	derivation=Atoms.Tail	Argument list and template bodies and optional calls after instantiation
-parse_chain	composition	derivation=Atoms.Chain	Primary and call argument bodies, group operands and inherited optional chains
+parse_tail	composition	derivation=Atoms.Tail	Argument operands, template bodies and optional calls after instantiation
+parse_chain	composition	derivation=Atoms.Chain	Primary bodies and call argument operands, group operands and inherited optional chains
 grouped	composition	derivation=Expressions.Group	Assignment operands and caller selection of the delimiter
-items	pending	-	Argument or element lists, spread and omissions
+items	composition	derivation=Atoms.Items	Assignment operands and object property bodies
 parse_property	pending	-	Object members, methods, accessors and shorthand
 parse_primary	dispatch	derivation=Atoms.Primary	Child bodies for new, collections, functions, classes and rescans, and contextual dispatch differences
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Declaration and import bodies and nested operand links
