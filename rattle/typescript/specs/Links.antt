@@ -1,16 +1,19 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter
+use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Assignments as assign
-from RattleGenerated.Prelude use Bool, Ok, Err, false, true, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use Bool, Ok, Err, false, true, ◌<◌, ◌≡◌, ◌⊎◌
 
 pub data Goal : Type 0 where
     seq : Bool → Parser → Parser → Step → Goal
     operand : Parser → Parser → Step → Goal
+    expression : Parser → Parser → Step → Goal
 
 abbrev pub Local : Goal → Type 0
 Local (seq done a b r) = expr.Sequence done a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
+Local (expression a b r) = forms.Derive forms.expression a b r
 
 abbrev pub Children : {done : Bool} {a b : Parser} {r : Step} → expr.Sequence done a b r → Goal → Type 0
 Children (expr.first {a} {b} _) g = g ≡ operand a b (Ok tt)
@@ -23,9 +26,17 @@ Children (expr.rejected {a} {b} {rhs} {c} {e} _ _ _) g =
 Children (expr.stalled {a} {b} {rhs} {stop} _ _ _ _ _ _) g =
     (g ≡ seq false a b (Ok tt)) ⊎ (g ≡ operand rhs stop (Ok tt))
 
+abbrev pub Evaluation : {a b : Parser} {r : Step} →
+    forms.Derive forms.expression a b r → Goal → Type 0
+Evaluation (forms.expression-error {a} {b} {e} _) g = g ≡ seq true (record a { no_in = false }) b (Err e)
+Evaluation (forms.labeled {a} ev _ _ _ _) g = g ≡ seq true (record a { no_in = false }) ev.0 (Ok tt)
+Evaluation (forms.bad-name {a} ev _ _) g = g ≡ seq true (record a { no_in = false }) ev.0 (Ok tt)
+Evaluation (forms.bare {a} ev _ _ _ _) g = g ≡ seq true (record a { no_in = false }) ev.0 (Ok tt)
+
 abbrev pub Needs : (g : Goal) → Local g → Goal → Type 0
 Needs (seq _ _ _ _) d g = Children d g
 Needs (operand _ _ _) _ _ = ⊥
+Needs (expression _ _ _) d g = Evaluation d g
 
 pub data Run : Goal → Type 0 where
     node : {g : Goal} → (d : Local g) → ((c : Goal) → Needs g d c → Run c) → Run g
@@ -36,3 +47,8 @@ project (node d _) = d
 pub leaf : {a b : Parser} {r : Step} →
     assign.Derive assign.assignment a b r → Run (operand a b r)
 leaf d = node d (λ _ impossible. elim impossible [ ])
+
+abbrev pub Selected : Parser → Parser → Step → Type 0
+Selected a b r =
+    a.depth < 256 → forms.Specialized (enter a) (forms.child b r) r ⊎
+        (forms.Ordinary (enter a) × Run (expression (enter a) (forms.child b r) r))

@@ -5,10 +5,11 @@ from Rattle.seedbed_typescript.specs.Tree use File as Valid
 from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, [], None, Some, Result, Ok, Err, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.specs.Grammar use Step, Next, advance, mark, close, issue
 from Rattle.seedbed_typescript.specs.Statements use Outcome, Nested
+from Rattle.seedbed_typescript.specs.Links use Selected
 
 abbrev pub Completed : Parser → Parser → Type 0
 Completed a b =
-    ¬ (a.token.kind ≡ 1) × Outcome true a b (Ok tt) × Nested a b (Ok tt)
+    ¬ (a.token.kind ≡ 1) × Outcome true a b (Ok tt) × Nested a b (Ok tt) × Selected a b (Ok tt)
 
 pub data Prefix (initial : Parser) : Parser → Type 0 where
     empty : Prefix initial initial
@@ -22,7 +23,7 @@ End initial stop final =
 abbrev pub Error : Parser → Parser → Diagnostic → Type 0
 Error stop final e =
     ¬ (stop.token.kind ≡ 1) ×
-    ((Outcome true stop final (Err e) × Nested stop final (Err e)) ⊎
+    ((Outcome true stop final (Err e) × Nested stop final (Err e) × Selected stop final (Err e)) ⊎
       (Completed stop final × final.token.start ≤ stop.token.start × e ≡ issue final.token 1128))
 
 abbrev pub File : Parser → Parser → Step → Type 0

@@ -3,6 +3,7 @@ use super::*;
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
+ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Loops as loops };
 ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
@@ -40,6 +41,7 @@ pub(super) fn parse_statement(p: &mut Parser, file: bool) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures start { forms.Start file p.old p.new result }
     ensures nested { forms.Nested p.old p.new result }
+    ensures run { links.Selected p.old p.new result }
     ensures jumps { forms.Jumps p.old p.new result }
     ensures grammar { forms.Variables p.old p.new result }
     ensures root { result ≡ Ok tt → forms.Produces p.old p.new × length p.old.nodes < length p.new.nodes }
@@ -88,6 +90,7 @@ pub(super) fn parse_statement(p: &mut Parser, file: bool) -> Step
 #[total]
 fn expression_statement(p: &mut Parser) -> Step
     ensures derivation { forms.Derive forms.expression p.old p.new result }
+    ensures run { links.Run (links.expression p.old p.new result) }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root {

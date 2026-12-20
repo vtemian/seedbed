@@ -139,7 +139,7 @@ parser-file-loop-p-preserved known =
 pub parser-file-returns-in_err-parse_statement-clause-run {𝓁} :
     parser-file-returns-in_err-parse_statement-clause-run-goal {𝓁}
 parser-file-returns-in_err-parse_statement-clause-run known =
-    (known.loop-p.p, known.loop-p.invariant.1, (grind, inl (grind with_elements, grind)))
+    (known.loop-p.p, known.loop-p.invariant.1, (grind, inl (grind with_elements, grind, grind)))
 
 pub parser-file-returns-in_err-progress-clause-run {𝓁} : parser-file-returns-in_err-progress-clause-run-goal {𝓁}
 parser-file-returns-in_err-progress-clause-run known =
