@@ -3,7 +3,7 @@ import { checkCoverage, checkTree, fileRow, leanTrees } from './compare_tree.mjs
 import { ruleInvocations } from './invocations.mjs'
 import { parse, ts } from './oracle.mjs'
 import { checkRule, ruleRows } from './rules.mjs'
-import { compareTrace } from './scanner.mjs'
+import { compareTrace, scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 import { acceptsName } from './token_roles.mjs'
 import { projectTree } from './tree.mjs'
@@ -36,6 +36,9 @@ assert.throws(() => checkConflict(23), /First TS1185/)
 assert.throws(() => checkConflict(13, 1002), /Expected TS1185/)
 
 const incompleteExponent = '08e+;'
+const openTemplate = parse('template.ts', '/*🍐*/`open')
+assert.equal(scannerOracle(openTemplate, sourceView(openTemplate))(0, 'normal'),
+  'error\tunterminatedTemplate\t13')
 const stringFailures = [
   ['/*🍐*/"x\n"', 'unterminatedString', 10, 1002, 12],
   ['"\\x1\\8";', 'hexDigitExpected', 4, 1125],
@@ -69,6 +72,7 @@ for (const [source, error, offset, code, wrong = offset - 1] of [
   [' 08;', 'leadingZero', 1, 1489],
   ['<A n={1_}/>;', 'numericSeparator', 7, 6188],
   ['1__2;', 'consecutiveNumericSeparators', 2, 6189],
+  [openTemplate.text, 'unterminatedTemplate', 13, 1160, openTemplate.text.length],
   ...stringFailures,
 ]) {
   function check(position) {

@@ -64,7 +64,7 @@ const lexical = [
   ['digitExpected', 1124], ['binaryDigitExpected', 1177], ['octalDigitExpected', 1178],
   ['hexDigitExpected', 1125], ['identifierAfterNumber', 1351], ['bigintExponent', 1352],
   ['bigintFraction', 1353], ['numericSeparator', 6188], ['consecutiveNumericSeparators', 6189],
-  ['unterminatedString', 1002], ['unicodeOutOfRange', 1198],
+  ['unterminatedString', 1002], ['unterminatedTemplate', 1160], ['unicodeOutOfRange', 1198],
   ['legacyOctalEscape', 1487], ['nonOctalDecimalEscape', 1488],
 ]
 assert.equal(lexical.length, Object.keys(scannerDiagnostics).length)

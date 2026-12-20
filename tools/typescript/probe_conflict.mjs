@@ -62,7 +62,7 @@ for (const name of ['conflict.ts', 'conflict.tsx']) {
     assert.equal(oracle(8, goal), 'error\tconflictMarker\t11')
     if (tail === '"oops') assert.equal(oracle(21, goal), 'error\tunterminatedString\t26')
     if (tail === '`oops') {
-      assert.throws(() => oracle(21, goal), /Unexpected scanner diagnostic TS1160/)
+      assert.equal(oracle(21, goal), 'error\tunterminatedTemplate\t26')
       assert.throws(() => oracle(8, 'invalid'), /Unknown lexical goal/)
     }
   }

@@ -86,6 +86,7 @@ inductive DiagnosticKind where
   | legacyOctal
   | identifierAfterNumber | bigintExponent | bigintFraction
   | unterminatedString | unicodeOutOfRange | legacyOctalEscape | nonOctalDecimalEscape
+  | unterminatedTemplate
   deriving DecidableEq, Repr
 
 structure Diagnostic where
