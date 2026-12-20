@@ -110,19 +110,6 @@ fn string_lexeme(bytes: &[u8], pos: usize) -> FlaggedLexeme {
     Ok((TokenKind::StringLiteral, literal.span.stop, flags))
 }
 
-fn punctuation(byte: u8) -> Option<TokenKind> {
-    Some(match byte {
-        b'(' => TokenKind::LeftParen,
-        b')' => TokenKind::RightParen,
-        b'{' => TokenKind::LeftBrace,
-        b'}' => TokenKind::RightBrace,
-        b',' => TokenKind::Comma,
-        b':' => TokenKind::Colon,
-        b';' => TokenKind::Semicolon,
-        _ => return None,
-    })
-}
-
 fn match_byte(bytes: &[u8], pos: usize, byte: u8) -> Option<usize> {
     match read_byte(bytes, pos) {
         Some(s) if s.value == byte => Some(s.next),
@@ -132,14 +119,20 @@ fn match_byte(bytes: &[u8], pos: usize, byte: u8) -> Option<usize> {
 
 type Lexeme = Result<(TokenKind, usize), LexError>;
 
-fn number_lead(byte: u8) -> bool {
-    digit(byte) || byte == b'.'
+fn number_lead(bytes: &[u8], first: &ByteStep) -> bool {
+    if first.value == b'.' {
+        return match read_byte(bytes, first.next) {
+            Some(following) => digit(following.value),
+            None => false,
+        };
+    }
+    digit(first.value)
 }
 
-fn number_or_dot(bytes: &[u8], pos: usize, next: usize) -> Lexeme {
+fn number_lexeme(bytes: &[u8], pos: usize) -> Lexeme {
     match number::scan_numeric_literal(bytes, pos) {
         Err(error) => Err(error),
-        Ok(None) => Ok((TokenKind::Dot, next)),
+        Ok(None) => Err(LexError::UnexpectedByte { offset: pos }),
         Ok(Some(n)) => {
             let kind = if n.bigint {
                 TokenKind::BigIntLiteral
@@ -169,37 +162,11 @@ fn simple_regex(bytes: &[u8], pos: usize, body: usize) -> Lexeme {
 }
 
 fn symbol(bytes: &[u8], pos: usize, first: &ByteStep, goal: Goal, mode: Mode) -> Lexeme {
-    if first.value == b'/' {
-        if matches!(goal, Goal::Regex) {
-            return simple_regex(bytes, pos, first.next);
-        }
-        return Ok((TokenKind::Slash, first.next));
+    if first.value == b'/' && matches!(goal, Goal::Regex) {
+        return simple_regex(bytes, pos, first.next);
     }
-    if first.value == b'=' {
-        return Ok(match match_byte(bytes, first.next, b'>') {
-            Some(stop) => (TokenKind::Arrow, stop),
-            None => (TokenKind::Equal, first.next),
-        });
-    }
-    if first.value == b'>' {
-        if matches!(goal, Goal::Normal)
-            && let Some(stop) = match_byte(bytes, first.next, b'>')
-        {
-            return Ok((TokenKind::RightShift, stop));
-        }
-        return Ok((TokenKind::Greater, first.next));
-    }
-    if first.value == b'<' {
-        if matches!(mode, Mode::Tsx)
-            && let Some(stop) = match_byte(bytes, first.next, b'/')
-            && match_byte(bytes, stop, b'*').is_none()
-        {
-            return Ok((TokenKind::LessSlash, stop));
-        }
-        return Ok((TokenKind::Less, first.next));
-    }
-    match punctuation(first.value) {
-        Some(kind) => Ok((kind, first.next)),
+    match punctuator::contextual_after(bytes, first, goal, mode) {
+        Some(hit) => Ok(hit),
         None => Err(LexError::UnexpectedByte { offset: pos }),
     }
 }
@@ -218,8 +185,8 @@ fn lexeme(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> FlaggedLexeme {
     if string_lead(first.value) {
         return string_lexeme(bytes, pos);
     }
-    let (kind, stop) = if number_lead(first.value) {
-        number_or_dot(bytes, pos, first.next)
+    let (kind, stop) = if number_lead(bytes, &first) {
+        number_lexeme(bytes, pos)
     } else {
         symbol(bytes, pos, &first, goal, mode)
     }?;
@@ -315,6 +282,39 @@ mod tests {
             (TokenKind::LessSlash, 2),
         );
         check(b"</*x*/T>", 0, TypeDelimiter, Tsx, (TokenKind::Less, 1));
+    }
+
+    #[test]
+    fn punctuation_splits_leave_the_suffix_available_for_a_fresh_scan() {
+        for mode in [Ts, Tsx] {
+            check(b"@", 0, Normal, mode, (TokenKind::At, 1));
+            check(b"....5", 0, Normal, mode, (TokenKind::Ellipsis, 3));
+            check(b"....5", 3, Normal, mode, (TokenKind::NumericLiteral, 5));
+            check(b"?.3", 0, Normal, mode, (TokenKind::Question, 1));
+            check(b"?.3", 1, Normal, mode, (TokenKind::NumericLiteral, 3));
+            check(b"?.x", 0, Normal, mode, (TokenKind::QuestionDot, 2));
+            check(b"/=x/", 0, Normal, mode, (TokenKind::SlashAssign, 2));
+            check(b"/=x/", 0, Regex, mode, (TokenKind::Regex, 4));
+            check(
+                b">>>=",
+                0,
+                Normal,
+                mode,
+                (TokenKind::UnsignedRightShiftAssign, 4),
+            );
+            check(b">>>=", 0, TypeDelimiter, mode, (TokenKind::Greater, 1));
+            check(b">>>=", 1, Normal, mode, (TokenKind::RightShiftAssign, 4));
+            check(b"*=>", 0, TypeDelimiter, mode, (TokenKind::Star, 1));
+            check(b"*=>", 1, Normal, mode, (TokenKind::Arrow, 3));
+            check(b"???=", 0, TypeDelimiter, mode, (TokenKind::Question, 1));
+            check(
+                b"???=",
+                1,
+                TypeDelimiter,
+                mode,
+                (TokenKind::NullishAssign, 4),
+            );
+        }
     }
 
     #[test]

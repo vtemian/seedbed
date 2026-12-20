@@ -2,6 +2,7 @@ import Spec.TypeScript.Lexical.Ascii
 import Spec.TypeScript.Lexical.Leading
 import Spec.TypeScript.Lexical.NameToken
 import Spec.TypeScript.Lexical.NumericLiteral
+import Spec.TypeScript.Lexical.Punctuator
 import Spec.TypeScript.Lexical.StringToken
 
 namespace Spec.TypeScript.Initial
@@ -11,28 +12,15 @@ def ascii (text : String) : Source := text.toList.map Char.toNat
 def nameLead (byte : Nat) : Bool :=
   nameStart byte || byte == 35 || byte == 92 || 128 ≤ byte
 
-def punctuation : Nat → Option TokenKind
-  | 40 => some .leftParen
-  | 41 => some .rightParen
-  | 123 => some .leftBrace
-  | 125 => some .rightBrace
-  | 60 => some .less
-  | 62 => some .greater
-  | 44 => some .comma
-  | 58 => some .colon
-  | 59 => some .semicolon
-  | 61 => some .equal
-  | 47 => some .slash
-  | _ => none
-
 abbrev Lexeme := Except Diagnostic (TokenKind × Nat)
 
-def numberLead (byte : Nat) : Bool := digit byte || byte == 46
+def numberLead (src : Source) (first : ByteStep) : Bool :=
+  digit first.value || (first.value == 46 && src[first.next]?.any digit)
 
-def numberOrDot (src : Source) (pos next : Nat) : Lexeme :=
+def numberLexeme (src : Source) (pos : Nat) : Lexeme :=
   match numericLiteral src pos with
   | .error d => .error d
-  | .ok none => .ok (.dot, next)
+  | .ok none => .error ⟨.unexpectedByte, pos⟩
   | .ok (some n) => .ok (if n.bigint then .bigIntLiteral else .numericLiteral, n.stop)
 
 def simpleRegex (src : Source) (pos body : Nat) : Lexeme :=
@@ -46,15 +34,8 @@ def simpleRegex (src : Source) (pos body : Nat) : Lexeme :=
 
 def symbol (src : Source) (pos : Nat) (first : ByteStep) (goal : Goal) (mode : Mode) : Lexeme :=
   if first.value = 47 ∧ goal = .regex then simpleRegex src pos first.next
-  else if first.value = 61 ∧ (matchBytes src first.next [62]).isSome then
-    .ok (.arrow, first.next + 1)
-  else if first.value = 62 ∧ goal = .normal ∧ (matchBytes src first.next [62]).isSome then
-    .ok (.rightShift, first.next + 1)
-  else if first.value = 60 ∧ mode = .tsx ∧ (matchBytes src first.next [47]).isSome ∧
-      !(matchBytes src (first.next + 1) [42]).isSome then
-    .ok (.lessSlash, first.next + 1)
-  else match punctuation first.value with
-    | some kind => .ok (kind, first.next)
+  else match (punctuatorAfter src first mode).map (contextualHit first.next goal) with
+    | some hit => .ok hit
     | none => .error ⟨.unexpectedByte, pos⟩
 
 def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : FlaggedLexeme :=
@@ -63,7 +44,7 @@ def lexeme (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : FlaggedLexem
   | some first =>
     if nameLead first.value then nameLexeme src pos first (goal == .jsxTag)
     else if stringLead first.value then stringLexeme src pos
-    else (if numberLead first.value then numberOrDot src pos first.next else symbol src pos first goal mode).map
+    else (if numberLead src first then numberLexeme src pos else symbol src pos first goal mode).map
       fun (kind, stop) => (kind, stop, .plain)
 
 def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : ScanResult :=
@@ -125,5 +106,18 @@ example : scan (ascii "</*x*/T>") 0 .typeDelimiter .tsx =
     .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter, .plain⟩ := by decide +kernel
 example : scan (ascii "x</") 1 .jsxTag .tsx =
     .ok ⟨.lessSlash, ⟨1, 3⟩, [], .jsxTag, .plain⟩ := by decide +kernel
+
+example : scan (ascii "...5") 0 .normal .ts =
+    .ok ⟨.ellipsis, ⟨0, 3⟩, [], .normal, .plain⟩ := by decide +kernel
+example : scan (ascii "?.3") 0 .normal .tsx =
+    .ok ⟨.question, ⟨0, 1⟩, [], .normal, .plain⟩ := by decide +kernel
+example : scan (ascii "?.3") 1 .normal .tsx =
+    .ok ⟨.numericLiteral, ⟨1, 3⟩, [], .normal, .plain⟩ := by decide +kernel
+example : scan (ascii "T>>>=") 1 .normal .ts =
+    .ok ⟨.unsignedRightShiftAssign, ⟨1, 5⟩, [], .normal, .plain⟩ := by decide +kernel
+example : scan (ascii "T>>>=") 1 .typeDelimiter .ts =
+    .ok ⟨.greater, ⟨1, 2⟩, [], .typeDelimiter, .plain⟩ := by decide +kernel
+example : scan (ascii "T>>>=") 2 .normal .ts =
+    .ok ⟨.rightShiftAssign, ⟨2, 5⟩, [], .normal, .plain⟩ := by decide +kernel
 
 end Spec.TypeScript.Initial

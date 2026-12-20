@@ -59,22 +59,34 @@ theorem string_lexeme_spec (src : Slice U8) (pos : Usize) :
       simp [specFlagged, specTokenKind, specFlags, hstop, hf, hb]
 
 @[step]
-theorem number_lead_spec (byte : U8) :
-    number_lead byte ⦃ r => r = Initial.numberLead byte.val ⦄ := by
+theorem number_lead_spec (src : Slice U8) (first : source.ByteStep) :
+    number_lead src first ⦃ r => r = Initial.numberLead (specSource src) (specByteStep first) ⦄ := by
   unfold number_lead Initial.numberLead
-  step as ⟨d, hd⟩
-  cases d <;> simp [← hd, u8_eq_iff]
-  exact Bool.eq_iff_iff.mpr (by simp)
+  simp only [u8_eq_iff, specByteStep]
+  split
+  next h =>
+    have hd : Initial.digit 46 = false := rfl
+    step as ⟨byte, hb⟩
+    rw [← List.head?_drop]
+    cases byte with
+    | none => simp [digits.read_empty hb.symm, h, hd]
+    | some s =>
+      have hs : readByte (specSource src) first.next.val = some (specByteStep s) := hb.symm
+      rw [(digits.read_step hs).1]
+      simpa [h, hd] using run.digit_spec s.value
+  next h =>
+    have he : (first.value.val == 46) = false := by simp_all
+    simpa [he] using run.digit_spec first.value
 
 @[step]
-theorem number_or_dot_spec (src : Slice U8) (pos next : Usize) :
-    number_or_dot src pos next ⦃ r =>
-      specLex specLexeme r = Initial.numberOrDot (specSource src) pos.val next.val ⦄ := by
-  unfold number_or_dot Initial.numberOrDot
+theorem number_lexeme_spec (src : Slice U8) (pos : Usize) :
+    number_lexeme src pos ⦃ r =>
+      specLex specLexeme r = Initial.numberLexeme (specSource src) pos.val ⦄ := by
+  unfold number_lexeme Initial.numberLexeme
   step as ⟨hit, hh⟩
   rw [← hh]
   rcases hit with (_ | n) | err <;>
-    simp [specLex, specLexeme, specTokenKind, number.specNumber]
+    simp [specLex, specLexeme, specTokenKind, specLexError, number.specNumber]
   split <;> simp_all
 
 @[step]
@@ -96,7 +108,7 @@ theorem lexeme_spec (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : t
       split
       · exact string_lexeme_spec src pos
       step as ⟨d, hd⟩
-      rw [← hd]
+      erw [← hd]
       split
       all_goals
         step as ⟨pair, hp⟩
