@@ -3,6 +3,28 @@ from pathlib import Path
 
 
 EXAMPLE = re.compile(r"^example\b", re.MULTILINE)
+REPEATED = {
+    "Proofs.CheckConv": ("seedbed_python.checkpass", "all_ascii_eq"),
+    "Proofs.Parser.KwGather": ("seedbed_python.parser", "gstep_mono"),
+    "Proofs.Parser.LambdaParamsNode": ("seedbed_python.parser", "MeansO.mapM"),
+}
+
+
+def pairs():
+    for module, (namespace, local) in REPEATED.items():
+        name = f"{namespace}.{local}"
+        yield name, f"_private.{module}.0.{name}"
+
+
+def separate(module, text):
+    if module not in REPEATED:
+        return text
+    _, local = REPEATED[module]
+    pattern = rf"^theorem {re.escape(local)} "
+    updated, count = re.subn(pattern, f"private theorem {local} ", text, flags=re.MULTILINE)
+    if count != 1:
+        raise ValueError(f"expected exactly one declaration of {local} in {module}")
+    return updated
 
 
 def named(module, text):

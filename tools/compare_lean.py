@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import compare_proofs
+import port_examples
 import port_proofs
 
 APP, VAR, CONST, SORT, LAM, PI, LET, PROJ, NAT, STR, ZERO, SUCC, MAX, IMAX, PARAM, LIST = range(16)
@@ -174,7 +175,11 @@ def read(folder, expected, reference, intern):
     port_proofs.check_sources(manifest["sources"])
     if ("implementation" in manifest) == reference or port_proofs.hashes(folder) != manifest["sha256"]:
         raise ValueError(f"wrong or changed proof dump: {folder}")
-    return signatures((folder / "lean.dump").read_bytes(), expected, reference, intern)
+    result = signatures((folder / "lean.dump").read_bytes(), expected, reference, intern)
+    for public, private in port_examples.pairs():
+        if result[public][1:] != result[private][1:]:
+            raise ValueError(f"the two declarations of {public} have different types")
+    return result
 
 
 def compare(reference, implementation):

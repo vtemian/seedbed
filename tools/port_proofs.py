@@ -207,6 +207,8 @@ def all_sources(specialized):
             text = LEAN.joinpath(*module.split(".")).with_suffix(".lean").read_text()
         if module.startswith("Spec."):
             text, _ = port_examples.named(module, text)
+        else:
+            text = port_examples.separate(module, text)
         sources[module] = port_specialize.rewrite(module, text)
     return sources
 
@@ -332,13 +334,18 @@ def check_examples(roots, modules):
     check_coverage(roots, required)
 
 
+def check_full_export(roots):
+    check_coverage(roots)
+    check_coverage(roots, {name for pair in port_examples.pairs() for name in pair})
+
+
 def check_draft(draft, names, modules, specialized=False):
     if names:
         check_coverage(set(port_chunks.theorem_names(draft, None)), names)
     elif not modules or specialized:
         roots = set(port_chunks.theorem_names(draft))
         if not modules:
-            check_coverage(roots)
+            check_full_export(roots)
         check_examples(roots, modules)
     elif modules == ["TextEq", "Transport"]:
         check_coverage(set(port_chunks.theorem_names(draft, modules)), {
@@ -358,7 +365,7 @@ def export_proofs(args, tools, options):
     if not args.theorem and args.specialize:
         roots = set((folder / "roots.txt").read_text().splitlines())
         if not args.module:
-            check_coverage(roots)
+            check_full_export(roots)
         check_examples(roots, args.module)
     manifest = {
         "grammar": args.grammar or args.specialize,

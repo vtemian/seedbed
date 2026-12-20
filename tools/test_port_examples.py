@@ -42,3 +42,21 @@ end Spec.Lexical.Examples
         for text in ("example : True := trivial", "namespace A\nnamespace B\nexample : True := trivial"):
             with self.assertRaisesRegex(ValueError, "namespace"):
                 port_examples.named("Spec.Examples", text)
+
+    def test_keep_both_proofs_under_distinct_names(self):
+        roots = port_proofs.required_proofs()
+        pairs = list(port_examples.pairs())
+        self.assertEqual(len(pairs), 3)
+        roots.update(name for pair in pairs for name in pair)
+        port_proofs.check_full_export(roots)
+        for pair in pairs:
+            for name in pair:
+                with self.assertRaisesRegex(SystemExit, name):
+                    port_proofs.check_full_export(roots - {name})
+        for module, (_, local) in port_examples.REPEATED.items():
+            path = port_proofs.LEAN.joinpath(*module.split(".")).with_suffix(".lean")
+            source = path.read_text()
+            separated = port_examples.separate(module, source)
+            self.assertEqual(separated.replace(f"private theorem {local} ", f"theorem {local} "), source)
+            with self.assertRaises(ValueError):
+                port_examples.separate(module, separated)

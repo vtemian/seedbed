@@ -32,11 +32,10 @@ def inventory(lean):
     for prefix in port_proofs.PREFIXES:
         for path in sorted((lean / prefix).rglob("*.lean")):
             module = ".".join(path.relative_to(lean).with_suffix("").parts)
-            for name in declared(module, path.read_text()):
-                modules = result.setdefault(name, set())
-                if module in modules:
+            for name in declared(module, port_examples.separate(module, path.read_text())):
+                if name in result:
                     raise ValueError(f"duplicate declaration of {name} in {module}")
-                modules.add(module)
+                result[name] = {module}
     for module, names in port_examples.inventory(lean).items():
         for name in names:
             if name in result:

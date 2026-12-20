@@ -320,9 +320,11 @@ python3.14 tools/compare_proofs.py .tools/all-result/out/draft .tools/implementa
 ```
 
 The comparison requires proof terms in the expected modules for all
-5,909 distinct theorem names and 472 examples in `Proofs` and `Spec`.
-This includes private theorems. Three theorem names occur twice in the
-sources. The combined Lean environment keeps one proof under each name.
+5,912 theorem declarations and 472 examples in `Proofs` and `Spec`.
+This includes private theorems. Three names occur in two modules each.
+To preserve both proofs, the exporter marks one declaration in each
+pair private in the temporary Lean sources. It checks that both proof
+terms reach AnTT and that the two declarations have the same type.
 
 The first comparison reads the theorem types in the pinned translator's
 `LNDUMP1` format. It compares elaborated expressions structurally, using
