@@ -54,6 +54,7 @@ fn lex_error(error: LexError) -> (&'static str, usize) {
         LexError::UnterminatedRegex { offset } => ("unterminatedRegex", offset),
         LexError::LeadingZero { offset } => ("leadingZero", offset),
         LexError::MisplacedHashbang { offset } => ("misplacedHashbang", offset),
+        LexError::ConflictMarker { offset } => ("conflictMarker", offset),
     }
 }
 

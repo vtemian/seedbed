@@ -20,7 +20,8 @@ const trivia = {
 }
 const errors = {
   1010: 'unterminatedComment', 1121: 'leadingZero', 1127: 'unexpectedByte',
-  1161: 'unterminatedRegex', 1489: 'leadingZero', 18026: 'misplacedHashbang',
+  1161: 'unterminatedRegex', 1185: 'conflictMarker', 1489: 'leadingZero',
+  18026: 'misplacedHashbang',
 }
 
 function scanner(file, skipTrivia) {
@@ -69,8 +70,9 @@ export function scannerOracle(file, view) {
     s.setTextPos(pos)
     let error
     s.setOnError(({ code }) => {
+      if (error) return
       assert.ok(errors[code], `Unexpected scanner diagnostic TS${code}`)
-      error ??= `error\t${errors[code]}\t${offset(s.getTextPos())}`
+      error = `error\t${errors[code]}\t${offset(s.getTextPos())}`
     })
     let kind = s.scan()
     if (goal === 'normal') kind = s.reScanGreaterToken()

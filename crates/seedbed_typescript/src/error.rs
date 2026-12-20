@@ -7,6 +7,7 @@ pub enum LexError {
     UnterminatedRegex { offset: usize },
     LeadingZero { offset: usize },
     MisplacedHashbang { offset: usize },
+    ConflictMarker { offset: usize },
 }
 
 #[derive(Clone, Copy)]

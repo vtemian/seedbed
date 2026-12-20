@@ -52,7 +52,7 @@ def Token.spans (t : Token) : List Span := t.leading.map Trivia.span ++ [t.span]
 
 inductive DiagnosticKind where
   | invalidPosition | invalidUtf8 | unexpectedByte | unterminatedComment | unterminatedRegex | leadingZero
-  | misplacedHashbang
+  | misplacedHashbang | conflictMarker
   deriving DecidableEq, Repr
 
 structure Diagnostic where

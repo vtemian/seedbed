@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { parse, ts } from './oracle.mjs'
+import { scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
 const k = ts.SyntaxKind
@@ -51,6 +52,18 @@ for (const name of ['conflict.ts', 'conflict.tsx']) {
   assert.deepEqual(diagnostics, spans.map(([pos]) => [1185, pos, pos + 7]))
   for (const [pos, end] of spans) {
     assert.deepEqual(scan(pos), [k.ConflictMarkerTrivia, pos, end, [[1185, pos, pos + 7]]])
+  }
+  for (const [tail, goal] of [
+    ['>>>>>>> b\n/*', 'normal'], ['/unfinished', 'regex'], ['09', 'typeDelimiter'],
+    ['a-b', 'jsxTag'], ['"oops', 'normal'],
+  ]) {
+    const file = parse(name, '/*🍐*/\u2028<<<<<<< a\n' + tail)
+    const oracle = scannerOracle(file, sourceView(file))
+    assert.equal(oracle(8, goal), 'error\tconflictMarker\t11')
+    if (tail === '"oops') {
+      assert.throws(() => oracle(21, goal), /Unexpected scanner diagnostic TS1002/)
+      assert.throws(() => oracle(8, 'invalid'), /Unknown lexical goal/)
+    }
   }
 }
 

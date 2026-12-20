@@ -241,7 +241,7 @@ inductive tree.children.WalkError where
 | InvalidChild : tree.children.WalkError
 
 /-- [seedbed_typescript::error::LexError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-10:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-11:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.LexError where
@@ -252,9 +252,10 @@ inductive error.LexError where
 | UnterminatedRegex : Std.Usize → error.LexError
 | LeadingZero : Std.Usize → error.LexError
 | MisplacedHashbang : Std.Usize → error.LexError
+| ConflictMarker : Std.Usize → error.LexError
 
 /-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 13:0-19:1
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 14:0-20:1
     Visibility: public -/
 @[discriminant isize]
 inductive error.ParseError where
