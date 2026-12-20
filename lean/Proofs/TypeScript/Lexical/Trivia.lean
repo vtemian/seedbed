@@ -1,6 +1,4 @@
-import Proofs.TypeScript.Lexical.Predicates
-import Proofs.TypeScript.Lexical.ScanSpace
-import Proofs.TypeScript.View
+import Proofs.TypeScript.Lexical.Start
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.scanner.trivia
@@ -61,10 +59,10 @@ theorem comment_spec (src : Slice U8) (pos : Usize) :
   | none => exact scan_multi_line_comment_spec src pos
 
 @[step]
-theorem scan_trivia_spec (src : Slice U8) (pos : Usize) :
-    scan_trivia src pos ⦃ r =>
-      specLex (Option.map specTrivia) r = Initial.triviaStep (specSource src) pos.val ⦄ := by
-  unfold scan_trivia Initial.triviaStep
+theorem ordinary_trivia_spec (src : Slice U8) (pos : Usize) :
+    ordinary_trivia src pos ⦃ r =>
+      specLex (Option.map specTrivia) r = Initial.ordinaryTrivia (specSource src) pos.val ⦄ := by
+  unfold ordinary_trivia Initial.ordinaryTrivia
   step as ⟨line, hl⟩
   rw [← hl]
   cases line with
@@ -79,5 +77,17 @@ theorem scan_trivia_spec (src : Slice U8) (pos : Usize) :
       simp [specLex, ht, specTriviaKind, show pos.val < stop.val by scalar_tac]
     · rw [ite_eq_right (show ¬ pos.val < stop.val by scalar_tac)]
       exact comment_spec src pos
+
+@[step]
+theorem scan_trivia_spec (src : Slice U8) (pos : Usize) :
+    scan_trivia src pos ⦃ r =>
+      specLex (Option.map specTrivia) r = Initial.triviaStep (specSource src) pos.val ⦄ := by
+  unfold scan_trivia Initial.triviaStep
+  step as ⟨start, hs⟩
+  rw [← hs]
+  rcases start with ((_ | t) | e) <;>
+    simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, specLex]
+  exact ordinary_trivia_spec src pos
 
 end seedbed_typescript.scanner.trivia

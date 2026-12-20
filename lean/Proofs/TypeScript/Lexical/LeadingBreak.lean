@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Lexical.CommentBreak
+import Proofs.TypeScript.Lexical.StartBreak
 import Spec.TypeScript.Lexical.Scan
 
 namespace Spec.TypeScript
@@ -32,9 +33,9 @@ theorem BreakFlag.iff {src : Source} {pos stop : Nat} {flag : Bool}
 
 namespace Initial
 
-theorem triviaStep_break {src : Source} {pos : Nat} {t : Trivia}
-    (h : triviaStep src pos = .ok (some t)) : BreakFlag src pos t.span.stop t.hasLineBreak := by
-  unfold triviaStep at h
+theorem ordinaryTrivia_break {src : Source} {pos : Nat} {t : Trivia}
+    (h : ordinaryTrivia src pos = .ok (some t)) : BreakFlag src pos t.span.stop t.hasLineBreak := by
+  unfold ordinaryTrivia at h
   split at h
   next stop hs =>
     cases h
@@ -47,6 +48,16 @@ theorem triviaStep_break {src : Source} {pos : Nat} {t : Trivia}
       exact ⟨by simp [Trivia.hasLineBreak], fun _ _ lo hi =>
         (spaceRun_complete src pos).1.no_line lo hi⟩
     · exact comment_line h
+
+theorem triviaStep_break {src : Source} {pos : Nat} {t : Trivia}
+    (h : triviaStep src pos = .ok (some t)) : BreakFlag src pos t.span.stop t.hasLineBreak := by
+  unfold triviaStep at h
+  split at h
+  · exact ordinaryTrivia_break h
+  next item hs =>
+    cases h
+    exact sourceStart_break hs
+  · contradiction
 
 theorem leading_break {src : Source} {pos stop : Nat} {items : List Trivia}
     (h : leading src pos = .ok (items, stop)) :

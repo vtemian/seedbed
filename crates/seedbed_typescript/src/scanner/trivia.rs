@@ -83,7 +83,7 @@ fn comment(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
     }
 }
 
-pub fn scan_trivia(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
+fn ordinary_trivia(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
     if let Some(stop) = scan_line_terminator_sequence(bytes, pos) {
         return Ok(Some(piece(TriviaKind::LineTerminator, pos, stop)));
     }
@@ -92,6 +92,13 @@ pub fn scan_trivia(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError>
         return Ok(Some(piece(TriviaKind::Space, pos, stop)));
     }
     comment(bytes, pos)
+}
+
+pub fn scan_trivia(bytes: &[u8], pos: usize) -> Result<Option<Trivia>, LexError> {
+    if let Some(item) = scan_source_start(bytes, pos)? {
+        return Ok(Some(item));
+    }
+    ordinary_trivia(bytes, pos)
 }
 
 pub fn scan_leading(bytes: &[u8], mut pos: usize) -> Result<(Vec<Trivia>, usize), LexError> {
@@ -157,6 +164,26 @@ mod tests {
             assert!(matches!(scan_source_start(other, 0), Ok(None)));
         }
         assert!(matches!(scan_source_start(bytes, usize::MAX), Ok(None)));
+    }
+
+    #[test]
+    fn hashbang_line_break_and_spaces_stay_separate_in_leading_trivia() {
+        let bytes = "#!//\0\u{85}\r\n\u{feff} x".as_bytes();
+        let Ok((items, stop)) = scan_leading(bytes, 0) else {
+            panic!("expected hashbang and whitespace");
+        };
+        assert_eq!(&bytes[stop..], b"x");
+        assert_eq!(items.len(), 3);
+        assert!(matches!(items[0].kind, TriviaKind::Hashbang));
+        assert!(matches!(items[1].kind, TriviaKind::LineTerminator));
+        assert!(matches!(items[2].kind, TriviaKind::Space));
+        assert_eq!((items[0].span.stop, items[1].span.stop, stop), (7, 9, 13));
+        for (src, pos) in [("\u{feff}#!", 3), ("/*🦊*/#!", 8), ("#!x\n#!", 4)] {
+            assert!(matches!(
+                scan_leading(src.as_bytes(), 0),
+                Err(LexError::MisplacedHashbang { offset }) if offset == pos
+            ));
+        }
     }
 
     #[test]

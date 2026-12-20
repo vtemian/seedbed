@@ -1,11 +1,10 @@
-import Spec.TypeScript.Lexical.Comment
-import Spec.TypeScript.Lexical.Space
+import Spec.TypeScript.Lexical.Start
 
 namespace Spec.TypeScript
 
 namespace Initial
 
-def triviaStep (src : Source) (pos : Nat) : Except Diagnostic (Option Trivia) :=
+def ordinaryTrivia (src : Source) (pos : Nat) : Except Diagnostic (Option Trivia) :=
   match lineTerminatorSequence src pos with
   | some stop => .ok (some ⟨.lineTerminator, ⟨pos, stop⟩⟩)
   | none =>
@@ -13,10 +12,10 @@ def triviaStep (src : Source) (pos : Nat) : Except Diagnostic (Option Trivia) :=
     if pos < stop then .ok (some ⟨.space, ⟨pos, stop⟩⟩)
     else comment src pos
 
-theorem triviaStep_progress {src : Source} {pos : Nat} {t : Trivia}
-    (h : triviaStep src pos = .ok (some t)) :
+theorem ordinaryTrivia_progress {src : Source} {pos : Nat} {t : Trivia}
+    (h : ordinaryTrivia src pos = .ok (some t)) :
     t.span.start = pos ∧ pos < t.span.stop ∧ t.span.stop ≤ src.length := by
-  unfold triviaStep at h
+  unfold ordinaryTrivia at h
   split at h
   next stop hs =>
     cases h
@@ -28,6 +27,29 @@ theorem triviaStep_progress {src : Source} {pos : Nat} {t : Trivia}
       cases h
       exact ⟨rfl, (spaceCursor_bounds src pos).resolve_left (Nat.ne_of_gt hp)⟩
     · exact comment_progress h
+
+def triviaStep (src : Source) (pos : Nat) : Except Diagnostic (Option Trivia) :=
+  match sourceStart src pos with
+  | .ok none => ordinaryTrivia src pos
+  | .ok (some t) => .ok (some t)
+  | .error d => .error d
+
+theorem triviaStep_progress {src : Source} {pos : Nat} {t : Trivia}
+    (h : triviaStep src pos = .ok (some t)) :
+    t.span.start = pos ∧ pos < t.span.stop ∧ t.span.stop ≤ src.length := by
+  unfold triviaStep at h
+  split at h
+  · exact ordinaryTrivia_progress h
+  next item he =>
+    cases h
+    exact (sourceStart_progress he).2
+  · cases h
+
+example : triviaStep [35, 33, 47, 47, 13, 10] 0 =
+    .ok (some ⟨.hashbang, ⟨0, 4⟩⟩) := by rfl
+
+example : triviaStep [47, 42, 42, 47, 35, 33] 4 =
+    .error ⟨.misplacedHashbang, 4⟩ := by rfl
 
 example : triviaStep [120, 9, 11, 12, 32, 13] 1 =
     .ok (some ⟨.space, ⟨1, 5⟩⟩) := by with_unfolding_all rfl

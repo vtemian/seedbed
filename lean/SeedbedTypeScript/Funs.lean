@@ -1467,10 +1467,9 @@ def scanner.space.space_run
   (bytes : Slice Std.U8) (pos : Std.Usize) : Result Std.Usize := do
   scanner.space.space_run_loop pos bytes
 
-/-- [seedbed_typescript::scanner::trivia::scan_trivia]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 86:0-95:1
-    Visibility: public -/
-def scanner.trivia.scan_trivia
+/-- [seedbed_typescript::scanner::trivia::ordinary_trivia]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 86:0-95:1 -/
+def scanner.trivia.ordinary_trivia
   (bytes : Slice Std.U8) (pos : Std.Usize) :
   Result (core.result.Result (Option token.Trivia) error.LexError)
   := do
@@ -1487,8 +1486,69 @@ def scanner.trivia.scan_trivia
     let t ← scanner.trivia.piece token.TriviaKind.LineTerminator pos stop
     ok (core.result.Result.Ok (some t))
 
+/-- [seedbed_typescript::scanner::trivia::bom_end]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 19:0-31:1 -/
+def scanner.trivia.bom_end
+  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
+  let o ← scanner.run.match_pair bytes pos 239#u8 187#u8
+  match o with
+  | none => ok none
+  | some pair =>
+    let o1 ← source.read_byte bytes pair
+    match o1 with
+    | none => ok none
+    | some last => if last.value = 191#u8
+                   then ok (some last.next)
+                   else ok none
+
+/-- [seedbed_typescript::scanner::trivia::scan_source_start]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 33:0-48:1
+    Visibility: public -/
+def scanner.trivia.scan_source_start
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option token.Trivia) error.LexError)
+  := do
+  let o ← scanner.run.match_pair bytes pos 35#u8 33#u8
+  match o with
+  | none =>
+    if pos != 0#usize
+    then ok (core.result.Result.Ok none)
+    else
+      let o1 ← scanner.trivia.bom_end bytes pos
+      match o1 with
+      | none => ok (core.result.Result.Ok none)
+      | some mark =>
+        let i ← scanner.space.space_run bytes mark
+        let t ← scanner.trivia.piece token.TriviaKind.Space pos i
+        ok (core.result.Result.Ok (some t))
+  | some body =>
+    if pos != 0#usize
+    then ok (core.result.Result.Err (error.LexError.MisplacedHashbang pos))
+    else
+      let stop ← scanner.run.scan_run bytes body scanner.run.Run.LineText
+      let t ← scanner.trivia.piece token.TriviaKind.Hashbang pos stop
+      ok (core.result.Result.Ok (some t))
+
+/-- [seedbed_typescript::scanner::trivia::scan_trivia]:
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 97:0-102:1
+    Visibility: public -/
+def scanner.trivia.scan_trivia
+  (bytes : Slice Std.U8) (pos : Std.Usize) :
+  Result (core.result.Result (Option token.Trivia) error.LexError)
+  := do
+  let r ← scanner.trivia.scan_source_start bytes pos
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    match val with
+    | none => scanner.trivia.ordinary_trivia bytes pos
+    | some _ => ok (core.result.Result.Ok val)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      (Option token.Trivia) (core.convert.FromSame error.LexError) residual
+
 /-- [seedbed_typescript::scanner::trivia::scan_leading]: loop 0:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 99:4-104:1
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 106:4-111:1
     Visibility: public -/
 @[rust_loop]
 def scanner.trivia.scan_leading_loop
@@ -1513,7 +1573,7 @@ def scanner.trivia.scan_leading_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::scanner::trivia::scan_leading]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 97:0-104:1
+    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 104:0-111:1
     Visibility: public -/
 @[reducible]
 def scanner.trivia.scan_leading
@@ -3914,49 +3974,6 @@ def scanner.space.scan_line_terminator
       then ok (some step.next)
       else ok none
   | core.result.Result.Err _ => ok none
-
-/-- [seedbed_typescript::scanner::trivia::bom_end]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 19:0-31:1 -/
-def scanner.trivia.bom_end
-  (bytes : Slice Std.U8) (pos : Std.Usize) : Result (Option Std.Usize) := do
-  let o ← scanner.run.match_pair bytes pos 239#u8 187#u8
-  match o with
-  | none => ok none
-  | some pair =>
-    let o1 ← source.read_byte bytes pair
-    match o1 with
-    | none => ok none
-    | some last => if last.value = 191#u8
-                   then ok (some last.next)
-                   else ok none
-
-/-- [seedbed_typescript::scanner::trivia::scan_source_start]:
-    Source: 'crates/seedbed_typescript/src/scanner/trivia.rs', lines 33:0-48:1
-    Visibility: public -/
-def scanner.trivia.scan_source_start
-  (bytes : Slice Std.U8) (pos : Std.Usize) :
-  Result (core.result.Result (Option token.Trivia) error.LexError)
-  := do
-  let o ← scanner.run.match_pair bytes pos 35#u8 33#u8
-  match o with
-  | none =>
-    if pos != 0#usize
-    then ok (core.result.Result.Ok none)
-    else
-      let o1 ← scanner.trivia.bom_end bytes pos
-      match o1 with
-      | none => ok (core.result.Result.Ok none)
-      | some mark =>
-        let i ← scanner.space.space_run bytes mark
-        let t ← scanner.trivia.piece token.TriviaKind.Space pos i
-        ok (core.result.Result.Ok (some t))
-  | some body =>
-    if pos != 0#usize
-    then ok (core.result.Result.Err (error.LexError.MisplacedHashbang pos))
-    else
-      let stop ← scanner.run.scan_run bytes body scanner.run.Run.LineText
-      let t ← scanner.trivia.piece token.TriviaKind.Hashbang pos stop
-      ok (core.result.Result.Ok (some t))
 
 /-- [seedbed_typescript::text::{impl core::clone::Clone for seedbed_typescript::text::Span}::clone]:
     Source: 'crates/seedbed_typescript/src/text.rs', lines 1:9-1:14

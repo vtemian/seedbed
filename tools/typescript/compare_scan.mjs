@@ -74,7 +74,17 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
     [`x;/*\0\u0085${line}\u0085`, 2, `error:unterminatedComment@${9 + Buffer.byteLength(line)}`],
   ])
   for (const suffix of ['ts', 'tsx']) {
-    for (const [text, pos, target] of [
+    for (const [text, pos, target, goal = 'normal'] of [
+      ['#!', 0, 'eof@2:2'],
+      ['#!\0\u0085body', 0, 'eof@9:9'],
+      ['#!\0\u0085body\r\nx;', 0, 'identifier@11:12'],
+      ['#!/🍐\u2028/x/g;', 0, 'regex@10:14', 'regex'],
+      ['#!x\u2029<A/>;', 0, 'less@6:7', 'jsxTag'],
+      ['\uFEFF\uFEFF\u0085x;', 0, 'identifier@8:9'],
+      ['\uFEFF#!x', 0, 'error:misplacedHashbang@3'],
+      ['#!foo\n#!bar', 0, 'error:misplacedHashbang@6'],
+      ['/*🍐*/#!x', 8, 'error:misplacedHashbang@8'],
+      ['/*🍐*/\uFEFF\uFEFF#!x', 8, 'error:misplacedHashbang@14', 'typeDelimiter'],
       ...comments,
       ['x;//\0\u0085x', 2, 'eof@8:8'],
       ['x;/*\0\u0085*/y;', 2, 'identifier@9:10'],
@@ -95,7 +105,7 @@ if (import.meta.main && process.argv[2] === '--fixtures') {
       ['x; /*🍐*/ 09', 2, 'error:leadingZero@12'],
     ]) {
       files.push({ path: `probe${files.length}.${suffix}`, bytes: Buffer.from(text),
-        requests: [[pos, 'normal', target]] })
+        requests: [[pos, goal, target]] })
     }
   }
   for (const [text, pos, tsTarget, tsxTarget] of [
