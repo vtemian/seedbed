@@ -85,6 +85,12 @@ function offset(text, bytes) {
   return pos
 }
 
+const identifierDiagnostics = new Map([
+  ['unexpectedByte', 1127],
+  ['unexpectedEndOfText', 1126],
+  ['unterminatedUnicodeEscape', 1199],
+])
+
 export function treeCases(table, sources, alternatives, only = '') {
   const lines = table.split('\n')
   assert.equal(lines.shift(), 'path\tmode\talternative\texpected\tdiagnostic')
@@ -113,11 +119,16 @@ export function treeCases(table, sources, alternatives, only = '') {
       assert.equal(bounds.length, 2, line)
       assert.ok(offset(bounds[0], bytes) <= offset(bounds[1], bytes), line)
     } else {
-      assert.match(expected, /^(syntaxError|unterminatedRegex|unterminatedComment|leadingZero|misplacedHashbang|conflictMarker)@[0-9]+$/)
-      offset(expected.split('@')[1], bytes)
+      const location = expected.split('@')
+      assert.equal(location.length, 2, line)
+      const [error, pos] = location
+      offset(pos, bytes)
       assert.match(diagnostic, /^[1-9][0-9]*$/)
       code = Number(diagnostic)
       assert.ok(Number.isSafeInteger(code), line)
+      if (identifierDiagnostics.has(error)) assert.equal(code, identifierDiagnostics.get(error), line)
+      else assert.ok(['syntaxError', 'unterminatedRegex', 'unterminatedComment', 'leadingZero',
+        'misplacedHashbang', 'conflictMarker'].includes(error), line)
     }
     if (include) files.push({ path, mode, alternative, expected, code, bytes })
   }

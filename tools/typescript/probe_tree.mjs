@@ -33,6 +33,20 @@ checkConflict(13)
 assert.throws(() => checkConflict(23), /First TS1185/)
 assert.throws(() => checkConflict(13, 1002), /Expected TS1185/)
 
+for (const [source, error, offset, code] of [
+  ['α;#1;', 'unexpectedByte', 3, 1127],
+  ['𐐀\\u{30', 'unexpectedEndOfText', 9, 1126],
+  ['𐐀\\u{30x', 'unterminatedUnicodeEscape', 9, 1199],
+]) {
+  function check(position) {
+    const fixture = { ...fixtures[2], code, bytes: Buffer.from(source), alternative: shared,
+      expected: error + '@' + position }
+    checkTree(fixture, { error, offset: position }, required)
+  }
+  check(offset)
+  assert.throws(() => check(offset - 1), /First scanner diagnostic byte offset/)
+}
+
 const arrow = 'const id = <T,>(x: T) => x;'
 const bare = 'const id = <T>(x: T) => x;'
 const regex = 'if (ok) /x/g.test(s);'

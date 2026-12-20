@@ -56,6 +56,16 @@ const read = (input, only) => treeCases(input, sources, alternatives, only)
 assert.deepEqual(read(trees).map(x => [x.path, x.code]), [[ast, null], [reject, 1161]])
 assert.equal(read(trees, 'expr/primary_expression__1').length, 1)
 assert.deepEqual(read(trees, 'jsx').map(x => x.path), [reject])
+for (const [error, code] of [
+  ['unexpectedByte', 1127], ['unexpectedEndOfText', 1126], ['unterminatedUnicodeEscape', 1199],
+]) {
+  const input = trees.replace('unterminatedRegex', error)
+  const [entry] = read(input.replace('1161', code), 'jsx')
+  assert.deepEqual([entry.expected, entry.code], [`${error}@0`, code])
+  for (const other of [1127, 1126, 1199]) {
+    if (other !== code) assert.throws(() => read(input.replace('1161', other), 'jsx'))
+  }
+}
 assert.throws(() => read(trees, 'missing'))
 assert.throws(() => read(trees + good))
 assert.throws(() => read(trees.replace(good, '')))
@@ -68,7 +78,7 @@ for (const [from, to] of [
   ['primary_expression.name', 'primary_expression.jsx'], ['primary_expression.name', 'primary_expression.bad'],
   ['0:7', '3:7'], ['0:7', '7:6'], ['0:7', '0:9'], ['0:7', '0:01'], ['0:7', '0:1:2'],
   ['\t-\n', '\t1161\n'], ['1161', '-'], ['1161', '0'], ['1161', '9007199254740992'],
-  ['unterminatedRegex', 'unexpectedByte'], ['unterminatedRegex', 'exhausted'], ['@0', '@3'],
+  ['unterminatedRegex', 'unexpectedByte'], ['unterminatedRegex', 'exhausted'], ['@0', '@3'], ['@0', '@0@1'],
 ]) {
   assert.throws(() => read(trees.replace(from, to), 'jsx'))
 }

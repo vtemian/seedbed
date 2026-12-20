@@ -83,6 +83,12 @@ export function checkTree(fixture, result, alternatives) {
       assert.deepEqual(sourceView(file).diagnostic(first), [result.offset, result.offset + 7],
         'First TS1185 must span the seven marker bytes')
     }
+    if (error === 'unexpectedByte' || error === 'unexpectedEndOfText' ||
+        error === 'unterminatedUnicodeEscape') {
+      const [start, stop] = sourceView(file).diagnostic(first)
+      assert.equal(start, result.offset, 'First scanner diagnostic byte offset')
+      if (error !== 'unexpectedByte') assert.equal(stop, start, 'Expected an empty escape diagnostic')
+    }
     return
   }
   assert.ok(path.startsWith('ast/') && code === null, `Invalid acceptance case ${path}`)

@@ -35,6 +35,9 @@ reject/comment/file__1.ts	ts	file.elements	unterminatedComment@26	1010
 reject/conflict/file__1.ts	ts	file.elements	conflictMarker@13	1185
 reject/conflict/file__1.tsx	tsx	file.elements	conflictMarker@8	1185
 reject/file/file__3.ts	ts	file.elements	syntaxError@13	1128
+reject/identifier/primary_expression__1.ts	ts	primary_expression.name	unexpectedByte@11	1127
+reject/identifier/primary_expression__2.tsx	tsx	primary_expression.name	unexpectedEndOfText@19	1126
+reject/identifier/primary_expression__3.ts	ts	primary_expression.name	unterminatedUnicodeEscape@17	1199
 reject/jsx/jsx_attribute__1.tsx	tsx	jsx_attribute.expression	syntaxError@12	1005
 reject/regex/primary_expression__2.ts	ts	primary_expression.regex	unterminatedRegex@8	1161
 reject/space/type_arguments__1.ts	ts	type_arguments.list	syntaxError@12	1109
