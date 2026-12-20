@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>seedbed: post material</title>
+<title>Seedbed · A Python parser verified in Lean</title>
 <style>
   :root {
     --bg: #f6f4ef; --ink: #1c1b19; --muted: #6b675f; --line: #dcd7cc;
@@ -38,9 +38,9 @@
     font: 13.5px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
   pre .d { color: var(--code-dim); }
   pre .k { color: #f0a86b; } pre .t { color: #7fc7a6; } pre .s { color: #8fb7ee; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .cols3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
-  @media (max-width: 800px) { .cols, .cols3 { grid-template-columns: 1fr; } }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .cols3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 800px) { .cols, .cols3 { grid-template-columns: minmax(0, 1fr); } }
   .flow { display: flex; align-items: stretch; flex-wrap: wrap; gap: 0; }
   .box { flex: 1 1 110px; border: 2px solid var(--ink); border-radius: 10px; padding: 10px 8px;
     text-align: center; background: #fff; font-weight: 600; font-size: 15px; }
@@ -60,26 +60,39 @@
   table { border-collapse: collapse; width: 100%; font-size: 15px; }
   th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
   th { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-  .no { color: var(--warn); font-weight: 700; } .yes { color: var(--lean); font-weight: 700; }
+  main a { color: #17684d; text-underline-offset: .15em; }
+  :where(p, td, li, figcaption, .box) { overflow-wrap: anywhere; }
+  @media (max-width: 600px) {
+    main { padding: 28px 14px 60px; }
+    h1 { font-size: 32px; }
+    figure { padding: 12px; }
+    .num { padding: 9px; }
+    .num b { font-size: 22px; }
+    .flow { flex-direction: column; }
+    .box { flex-basis: auto; }
+    .arr { transform: rotate(90deg); }
+    th, td { padding: 6px 4px; }
+  }
   ul { padding-left: 22px; } li { margin: 5px 0; }
 </style>
 </head>
 <body>
 <main>
 
-<h1>seedbed: material for the post</h1>
-<p class="lede">A Python tokenizer and parser written in Rust, translated to Lean by a tool, and proved correct against a grammar specification. Every snippet below is copied from the repo at <code>143c1aa</code>. Each white card is sized to screenshot.</p>
+<h1>A Python parser verified in Lean</h1>
+<p class="lede">Seedbed parses Python in Rust. What does it take to prove that the parser follows the grammar, then change how it works without changing what it accepts?</p>
+<p>The examples follow the Python core at <a href="https://github.com/vtemian/seedbed/tree/5762770c7b19d8559d8eade06d006f7115d2bf6f"><code>5762770c</code></a>. Excerpts omit some proof steps and add reading notes.</p>
 <nav>
   <a href="#one">1 · One sentence</a><a href="#pipe">2 · Pipeline</a><a href="#py">3 · Python in, tree out</a>
   <a href="#rs">4 · Grammar → Rust</a><a href="#lean">5 · Rust → Lean</a><a href="#spec">6 · The spec</a>
-  <a href="#thm">7 · The theorems</a><a href="#proof">8 · A proof</a><a href="#check">9 · What "verified" stops</a>
-  <a href="#cost">10 · Price paid in Rust</a><a href="#nums">11 · Numbers</a><a href="#not">12 · Not proved</a>
+  <a href="#thm">7 · The theorems</a><a href="#proof">8 · A proof</a><a href="#check">9 · Verification checks</a>
+  <a href="#cost">10 · Price paid in Rust</a><a href="#nums">11 · Proofs and tests</a><a href="#not">12 · Limits</a>
 </nav>
 
 <h2 id="one">1 · The one-sentence version</h2>
-<div class="say"><b>Claim you can make:</b> for every byte string, the Rust tokenizer returns exactly the tokens the Lean specification says, and the Rust parser returns a tree only when the specification's grammar produces that same tree, and never panics. This is proved in Lean for all inputs, not tested on some.</div>
-<div class="say"><b>Claim you cannot make:</b> "proved equal to CPython". The specification is a Lean transcription of CPython's grammar and lexical reference. That the transcription matches CPython is tested (against <code>tokenize</code> and <code>ast.parse</code>), not proved.</div>
-<p>Why build it: seedbed will be a single binary that checks code rules fast. Everything sits on the parser, so the parser is the one piece that must not be wrong. No ruff, no tree-sitter underneath.</p>
+<div class="say">Under the <a href="#thm">theorem’s size assumptions</a>, every successful checked parse in the translated Rust program reaches the end of the file, represents the module produced by the Lean grammar and passes all six specified checks.</div>
+<p>The distinction that matters is between two questions. Does the implementation follow our specification? Lean checks the proof. Does our specification agree with CPython? We test that separately against <code>tokenize</code> and <code>ast.parse</code>.</p>
+<p>Seedbed checks rules on source code. Those rules depend on the syntax tree, so we built our own tokenizer and parser and made their behavior the subject of the proofs.</p>
 
 <h2 id="pipe">2 · The pipeline</h2>
 <figure>
@@ -89,7 +102,8 @@
     <div class="box rs">tokenize<small>whole list, up front</small></div><div class="arr">→</div>
     <div class="box rs">tokens<small>kind + byte range</small></div><div class="arr">→</div>
     <div class="box rs">parse<small>one fn per grammar rule</small></div><div class="arr">→</div>
-    <div class="box rs">tree<small>CPython's ASDL nodes</small></div>
+    <div class="box rs">tree<small>ASDL nodes</small></div><div class="arr">→</div>
+    <div class="box rs">check<small>six syntax checks</small></div>
   </div>
   <div class="row-label">How it is verified</div>
   <div class="flow">
@@ -100,18 +114,18 @@
     <div class="box lean">pure Lean functions<small>generated, committed</small></div>
   </div>
   <div class="flow" style="margin-top:10px">
-    <div class="box lean">Spec in Lean<small>hand-written: PEG semantics + python.gram + lexical rules</small></div>
+    <div class="box lean">Spec in Lean<small>PEG semantics, grammar and lexical rules</small></div>
     <div class="arr">+</div>
-    <div class="box lean">Proofs in Lean<small>theorem: generated function = spec</small></div>
+    <div class="box lean">Proofs in Lean<small>connect the translation to the spec</small></div>
     <div class="arr">→</div>
     <div class="box lean">lake build<small>Lean's kernel checks every step</small></div>
   </div>
-  <figcaption>Figure 1. The proofs are about the Lean translation of the real Rust, not about a model somebody rewrote by hand. Change the Rust and <code>make verify</code> fails until the proofs hold again.</figcaption>
+  <figcaption>Figure 1. The proof starts with a translation of the Rust crate. <code>parse_checked</code> combines the last three boxes and lets the parser tell the checker when it can skip a scan for patterns.</figcaption>
 </figure>
 <ul>
-  <li><b>Charon</b> extracts the crate from the Rust compiler. <b>Aeneas</b> turns it into pure functions: a <code>&amp;mut Parser</code> argument becomes "take a Parser, return a new Parser".</li>
-  <li>Three kinds of Lean: <b>generated</b> (<code>lean/SeedbedPython</code>, never edited by hand), <b>specification</b> (<code>lean/Spec</code>), <b>proofs</b> (<code>lean/Proofs</code>).</li>
-  <li>Design differs from ruff in two places to make proofs tractable: tokens are all produced before parsing (lookahead is <code>tokens[i + 1]</code>), and there is no error recovery (first error is returned as a value).</li>
+  <li><b>Charon</b> extracts the crate from the Rust compiler. <b>Aeneas</b> translates it to pure functions. For example, a function taking <code>&amp;mut Parser</code> now takes a parser and returns its updated state.</li>
+  <li>The generated translation lives in <code>lean/SeedbedPython</code>, the specification in <code>lean/Spec</code> and the proofs in <code>lean/Proofs</code>.</li>
+  <li>Seedbed produces the whole token list before parsing. Lookahead becomes an indexed read. A syntax error ends parsing, so the proof can omit error recovery and partial trees.</li>
 </ul>
 
 <h2 id="py">3 · Python in, tree out</h2>
@@ -145,8 +159,9 @@ EndOfFile 27 27</pre></div>
         keywords: [0]
       cause: Name 25..26
         id: e
-        ctx: Load</pre></div>
-    <div><span class="tag py">CPython ast.parse</span>
+        ctx: Load
+  type_ignores: [0]</pre></div>
+    <div><span class="tag py">CPython · ast.dump(ast.parse(…))</span>
 <pre>Module(
  body=[
   Raise(
@@ -160,11 +175,11 @@ EndOfFile 27 27</pre></div>
    cause=Name(id='e',
     ctx=Load()))])</pre></div>
   </div>
-  <figcaption>Figure 2. A token is a kind and a byte range, never text. The tree uses CPython's own node types (generated from <code>Python.asdl</code>), so it can be diffed against <code>ast.parse</code> line by line: <code>make ast</code> does that on 2352 fixture files.</figcaption>
+  <figcaption>Figure 2. The source ends with a newline. A token records its kind and byte range. The tree uses node types generated from <code>Python.asdl</code>. In <code>make ast</code>, 1,897 accepted fixtures matched CPython’s normalized trees and both parsers refused 868 more.</figcaption>
 </figure>
 
 <h2 id="rs">4 · Grammar → Rust</h2>
-<p>The parser is hand-written, one function per rule of CPython's <code>python.gram</code>, alternatives tried in grammar order. 191 of 199 rules are written.</p>
+<p>All 199 rules reachable from <code>file</code> in CPython’s <code>python.gram</code>, excluding the <code>invalid_*</code> diagnostic rules, have Rust implementations and Lean rule proofs. That includes mapping and class patterns.</p>
 <figure>
   <div class="cols">
     <div><span class="tag gram">python.gram (CPython)</span>
@@ -184,7 +199,7 @@ EndOfFile 27 27</pre></div>
     finish(state, NodeKind::Stmt(Stmt::Pass), pos, pos + 1)
 }</pre></div>
   </div>
-  <figcaption>Figure 3. The smallest rule. <code>pos</code> is an index into the token list. <code>Step&lt;T&gt;</code> is <code>Result&lt;Option&lt;Hit&lt;T&gt;&gt;, ParseError&gt;</code>: matched, no match, or hard error. <code>budget</code> is a recursion depth counter; <code>descend</code> returns <code>TooDeep</code> at zero.</figcaption>
+  <figcaption>Figure 3. <code>pos</code> indexes the token list. A <code>Step&lt;T&gt;</code> can return a match, no match or an error. When the recursion budget reaches zero, <code>descend</code> returns <code>TooDeep</code>.</figcaption>
 </figure>
 <figure>
   <div class="cols">
@@ -194,28 +209,27 @@ EndOfFile 27 27</pre></div>
     | a=sum '-' b=term { _PyAST_BinOp(a, Sub, b, EXTRA) }
     | term</pre></div>
     <div><span class="tag rs">Rust · parser/expression.rs</span>
-<pre><span class="k">pub(super) fn</span> parse_sum(source, state, pos, budget) -&gt; Step&lt;NodeId&gt; {
+<pre>#[inline]
+<span class="k">pub(super) fn</span> parse_sum(
+    source: &amp;[u8],
+    state: &amp;<span class="k">mut</span> Parser,
+    pos: usize,
+    budget: usize,
+) -&gt; Step&lt;NodeId&gt; {
     <span class="k">let</span> budget = descend(state, pos, budget)?;
-    left_recursive(source, state, pos, budget, Memoized::Sum)
-}
-
-<span class="k">pub(super) fn</span> sum_raw(source, state, pos, budget) -&gt; Step&lt;NodeId&gt; {
-    <span class="k">let</span> found = binary(source, state, pos, budget, Binary::Add)?;
-    <span class="k">if let</span> Some(hit) = found { <span class="k">return</span> Ok(Some(hit)); }
-    <span class="k">let</span> found = binary(source, state, pos, budget, Binary::Subtract)?;
-    <span class="k">if let</span> Some(hit) = found { <span class="k">return</span> Ok(Some(hit)); }
-    parse_term(source, state, pos, budget)
+    <span class="k">let</span> first = parse_term(source, state, pos, budget)?;
+    binary_more(source, state, (pos, first), budget, BinaryLevel::Sum)
 }</pre></div>
   </div>
-  <figcaption>Figure 4. <code>sum</code> calls itself first, which loops forever in a naive parser. Like CPython's generated parser, <code>left_recursive</code> stores a seed in a memo table and re-runs the body while the match grows. (Argument types shortened here; the real signature is the one in Figure 3.)</figcaption>
+  <figcaption>Figure 4. In the grammar, <code>sum</code> starts by calling itself. The Lean interpreter grows a match from a seed. Rust parses the first term once, then <code>binary_more</code> folds the following operators and terms into the left operand. Both read <code>a - b - c</code> as <code>(a - b) - c</code>.</figcaption>
 </figure>
 
 <h2 id="lean">5 · Rust → Lean (generated)</h2>
-<p><code>make translate</code> runs Charon then Aeneas. Nobody writes this file; it is 29,864 lines for the whole crate.</p>
+<p><code>make translate</code> runs Charon and Aeneas. The Python translation contains 34,910 lines of functions and 1,504 lines of types.</p>
 <figure>
   <span class="tag lean">Lean · lean/SeedbedPython/Funs.lean · generated by Aeneas</span>
 <pre><span class="d">/-- [seedbed_python::parser::statement::parse_pass_stmt]:
-    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 325:0-336:1 -/</span>
+    Source: 'crates/seedbed_python/src/parser/statement.rs', lines 357:0-368:1 -/</span>
 <span class="k">def</span> parser.statement.parse_pass_stmt
   (_source : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize)
   (budget : Std.Usize) :
@@ -234,10 +248,10 @@ EndOfFile 27 27</pre></div>
     <span class="k">else let</span> r1 ← parser.no_match tree.NodeId
          ok (r1, state)
   | core.ops.control_flow.ControlFlow.Break residual =&gt; ...</pre>
-  <figcaption>Figure 5. The same function as Figure 3. Three things to point at: (1) <code>&amp;mut Parser</code> became an input and an output (<code>× parser.Parser</code>); (2) the outer <code>Result</code> is "did Rust panic": <code>pos + 1#usize</code> is a step that can fail on overflow, so proving the function returns <code>ok</code> proves there is no overflow; (3) the <code>?</code> operator became an explicit <code>match</code> on <code>ControlFlow</code>.</figcaption>
+  <figcaption>Figure 5. This is the function from Figure 3. <code>× parser.Parser</code> carries the updated state. The outer <code>Result</code> accounts for failures such as overflow at <code>pos + 1#usize</code>. The proof must rule those out. Rust’s <code>?</code> becomes a match on <code>ControlFlow</code>.</figcaption>
 </figure>
 
-<h2 id="spec">6 · The specification (hand-written Lean)</h2>
+<h2 id="spec">6 · The executable specification</h2>
 <p>The spec says what parsing Python <i>means</i>, with no memo table, no arena, no mutable state. It has three layers.</p>
 <figure>
   <div class="cols">
@@ -269,11 +283,11 @@ EndOfFile 27 27</pre></div>
   [ [ref .sum, tok .Plus, ref .term]
   , [ref .sum, tok .Minus, ref .term]
   , [ref .term] ]</pre>
-    <p style="font-size:14px;color:var(--muted)">Generated by a 485-line script from the same <code>python.gram</code> file. 199 rules.</p></div>
+    <p style="font-size:14px;color:var(--muted)">A 503-line generator reads the same <code>python.gram</code> file and emits all 199 rules.</p></div>
   </div>
   <figcaption>Figure 6. Layer 1 is an interpreter for PEG expressions (ordered choice, lookahead, cut, left-recursion by seed growing). Layer 2 is CPython's grammar as plain data for that interpreter. Layer 3 (<code>Spec/Actions.lean</code>) says which tree node each alternative builds. Compare the <code>sum</code> here with Figure 4.</figcaption>
 </figure>
-<p>The spec is executable, so it can be sanity-checked on small programs before anything is proved. Lean's kernel evaluates it:</p>
+<p>The spec is executable, so it can be sanity-checked on small programs before anything is proved. Here the kernel checks operator precedence.</p>
 <figure>
   <span class="tag lean">Lean · Spec/Examples.lean</span>
 <pre><span class="k">example</span> : (<span class="k">match</span> check <span class="s">"1 + 2 * 3"</span> [(.Number, 0, 1), (.Plus, 2, 3), (.Number, 4, 5),
@@ -284,55 +298,47 @@ EndOfFile 27 27</pre></div>
         ⟨0, 9⟩) ⟨0, 9⟩])) 7) =&gt; true
     | _ =&gt; false) = true := <span class="k">by</span>
   decide +kernel</pre>
-  <figcaption>Figure 7. "The spec parses <code>1 + 2 * 3</code> into <code>1 + (2 * 3)</code> with these byte ranges." <code>decide +kernel</code> means: do not trust me, compute it. 73 such checks for the parser spec, with expected trees taken from <code>ast.parse</code>.</figcaption>
+  <figcaption>Figure 7. The kernel evaluates the specification with <code>decide +kernel</code>. This example checks that multiplication binds more tightly than addition and that each node covers the expected bytes. The specification includes 72 parser examples, 214 lexer examples and 186 examples of the checks.</figcaption>
 </figure>
 
-<h2 id="thm">7 · The theorems (the part to spend words on)</h2>
-<p>Reading aid for people with no Lean: <code>f x ⦃ r =&gt; P r ⦄</code> means "<code>f x</code> finishes without panicking, and its result <code>r</code> satisfies <code>P</code>". The hypotheses in parentheses are the only assumptions.</p>
+<h2 id="thm">7 · Reading the theorems</h2>
+<p>Read <code>f x ⦃ r =&gt; P r ⦄</code> as “the translated function finishes without a modeled panic and its result <code>r</code> satisfies <code>P</code>.” The hypotheses before the conclusion say when that guarantee applies.</p>
 
-<h3>Tokenizer: equality, errors included</h3>
+<h3>Tokenization includes errors</h3>
 <figure>
   <span class="tag lean">Lean · Proofs/Lexical/LineLoop.lean</span>
 <pre><span class="k">theorem</span> tokenize_correct (source : Slice U8) (hsize : 2 * source.length + 2 ≤ Usize.max) :
     tokenize source ⦃ r =&gt; specResult r = Spec.Lexical.tokens (specSrc source) ⦄</pre>
-  <figcaption>Figure 8. For every source that fits in memory twice over, the Rust <code>tokenize</code> returns, and what it returns is exactly what the specification computes: same token kinds, same byte ranges, and on bad input the same error at the same offset. One assumption, a size bound.</figcaption>
+  <figcaption>Figure 8. Under this arithmetic bound on the byte count, token kinds and byte ranges agree with the lexical specification. Lexical errors agree in kind and offset too.</figcaption>
 </figure>
 
-<h3>Parser: a tree only when the grammar gives that tree</h3>
+<h3>From a byte slice to a checked tree</h3>
 <figure>
-  <span class="tag lean">Lean · Proofs/Parser/File.lean</span>
-<pre><span class="k">theorem</span> parse_file_correct (source : Slice U8) (tokens : Slice token.Token)
-    (h32 : U32.max &lt; Usize.max) (hlen : tokens.length + 2 ≤ Usize.max) :
-    parse source tokens ⦃ r =&gt; FileAgrees Spec.noMatchStubs source tokens r ⦄
-
-<span class="k">def</span> FileAgrees ... : Result Tree ParseError → Prop
-  | .Ok t =&gt; ∃ ns e,
-      (∃ n₀, ∀ n, n₀ ≤ n →
-        Spec.parseFile st (specSrc source) (tokens.val.map specTok) n =
-          some (.matched (.node (.module ns)) e)) ∧
-      Means (treeView t) t.root (.module ns) ∧ ...
-  | .Err (.InvalidSyntax _) =&gt; ∃ n₀, ∀ n, n₀ ≤ n →
-      Spec.parseFile ... n = some .noMatch ∨ Spec.parseFile ... n = some .error
-  | .Err (.TooDeep _) =&gt;
-      Spec.parseFile ... (MAX_DEPTH.val / 2) = none
-  | .Err .TooLarge =&gt; True</pre>
-  <figcaption>Figure 9. Read it as four promises, one per possible result.</figcaption>
+  <span class="tag lean">Lean · Proofs/CheckedFileTokenize.lean</span>
+<pre><span class="k">theorem</span> tokenize_then_parse_checked_correct (source : Slice U8) (h32 : U32.max &lt; Usize.max)
+    (hsize : 2 * source.length + 4 ≤ Usize.max) :
+    lexer.tokenize source ⦃ r =&gt;
+      specResult r = Spec.Lexical.tokens (specSrc source) ∧
+      ∀ tokens, r = .Ok tokens →
+        check.parse_checked source (alloc.vec.Vec.deref tokens) ⦃ t =&gt;
+          CheckedAgrees source (alloc.vec.Vec.deref tokens) t ⦄ ⦄</pre>
+  <figcaption>Figure 9. The checked pipeline needs a <code>usize</code> wider than 32 bits and room for twice the source length plus four. If tokenization succeeds, <code>CheckedAgrees</code> in <code>Proofs/CheckedFile.lean</code> describes each possible parser result.</figcaption>
 </figure>
 <table>
-  <tr><th>Rust returns</th><th>What is proved</th></tr>
-  <tr><td><code>Ok(tree)</code></td><td>The grammar's <code>file</code> rule matches this token list and produces a module <code>ns</code>, and the Rust tree <i>means</i> exactly <code>ns</code> (same node kinds, same children, same byte spans).</td></tr>
-  <tr><td><code>Err(InvalidSyntax)</code></td><td>The grammar really does not match (or hits a forced-token error). The parser never rejects valid input by accident.</td></tr>
-  <tr><td><code>Err(TooDeep)</code></td><td>The input nests deeper than half the depth budget (800). An honest escape hatch, see section 12.</td></tr>
-  <tr><td><code>Err(TooLarge)</code></td><td>Nothing (<code>True</code>). Arena outgrew <code>u32</code>.</td></tr>
-  <tr><td>panic, overflow, out-of-bounds, infinite loop</td><td class="yes">Impossible. The <code>⦃ ⦄</code> itself says the function returns.</td></tr>
+  <tr><th>Rust returns</th><th>What the contract says</th></tr>
+  <tr><td><code>Ok(tree)</code></td><td>The grammar produces a module, the tree represents it under <code>Means</code>, the last consumed token is EOF and <code>Spec.check</code> finds no violation.</td></tr>
+  <tr><td><code>Err(InvalidSyntax)</code></td><td>Either the grammar fails or a matched module fails a specified check. This guarantee leaves the parser’s error offset open.</td></tr>
+  <tr><td><code>Err(TooDeep)</code></td><td>The Lean interpreter exhausts its fuel at 400. A valid program can reach this limit.</td></tr>
+  <tr><td><code>Err(TooLarge)</code></td><td>The contract places no further constraint on this result.</td></tr>
 </table>
+<p>The six checks cover mixtures of byte and text literals, conversion flags, escapes, integer digit limits, future features and complex numbers in patterns.</p>
 
-<h3>How the two worlds are connected</h3>
+<h3>How the proof connects the two representations</h3>
 <ul>
-  <li><b><code>Means view id node</code></b>: the Rust tree is an arena of nodes addressed by <code>NodeId(u32)</code>; the spec tree is an ordinary recursive value. <code>Means</code> says "the arena entry <code>id</code>, read recursively, is this spec node".</li>
-  <li><b>Fuel <code>n</code></b>: Lean functions must terminate, so the spec interpreter takes a fuel number. "<code>∃ n₀, ∀ n ≥ n₀</code>" says: with enough fuel the answer is this and stays this. A separate theorem (<code>grammar_fuel_enough</code>) shows <code>(tokens + 1) × 199</code> is always enough.</li>
-  <li><b>Per-rule theorems</b>: the whole-file theorem is assembled from one theorem per grammar rule, <code>parse_&lt;rule&gt;_spec</code>, 191 of them, by induction on the depth budget. Each says four things: the function returns, the arena only grows, the memo table stays correct, the result equals the spec's.</li>
-  <li><b>The memo table is the hard part</b>: the spec has no memo. The proof carries an invariant, <code>MemoCorrect</code>: every cached entry is either unknown or the spec's answer, except the seeds of left-recursive rules currently being grown.</li>
+  <li><b>Trees.</b> Rust stores nodes in an arena and identifies each by a <code>NodeId(u32)</code>. The specification uses recursive values. <code>Means</code> relates an arena entry and its descendants to one such value.</li>
+  <li><b>Fuel.</b> The interpreter takes a step budget to ensure termination. For enough fuel the answer stays fixed. <code>grammar_fuel_enough</code> gives a bound of <code>(significant tokens + 1) × 199</code>.</li>
+  <li><b>Rules.</b> Induction on the depth budget connects the 199 rule proofs. Each step must preserve the arena and the validity of cached results while establishing agreement with the grammar.</li>
+  <li><b>Memoization.</b> Only the implementation caches results. <code>MemoCorrect</code> relates completed entries to the specification and accounts separately for seeds still growing inside left-recursive rules.</li>
 </ul>
 
 <h2 id="proof">8 · What a proof looks like</h2>
@@ -345,85 +351,79 @@ EndOfFile 27 27</pre></div>
   rfl
 
 <span class="d">-- 2. the spec's body for the rule is one token</span>
-<span class="k">theorem</span> pass_body (st : Spec.Stubs) : (Spec.grammar st).body .pass_stmt =
+<span class="k">theorem</span> pass_body : Spec.pythonGrammar.body .pass_stmt =
     .choice ([] ++ [.seq [.tok .KwPass]]) := rfl
 
 <span class="d">-- 3. the node Rust pushes means the node the spec's action builds</span>
 <span class="k">theorem</span> pass_means_prod (l : View) (id : tree.NodeId) (range : text.TextRange)
     (hid : id.val = l.nodes.length) :
-    Means (l.push ⟨.Stmt .Pass, range⟩) id (.pass (specSpan range)) := ...
+    Means (l.push ⟨.Stmt .Pass, range⟩) id (.pass (specSpan range)) := pass_means l _ id range hid rfl
 
 <span class="d">-- 4. so the rule meets its spec at every budget</span>
-<span class="k">theorem</span> parse_pass_stmt_rule_step (st : Spec.Stubs) (toks : Vec Token) (src : Slice U8)
-    (b : Usize) (hr : Room toks) : RuleSpec st toks src .pass_stmt statement.parse_pass_stmt b := <span class="k">by</span>
+<span class="k">theorem</span> parse_pass_stmt_rule_step (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (b : Usize) (hr : Room toks) : RuleSpec toks src .pass_stmt statement.parse_pass_stmt b := <span class="k">by</span>
   rw [parse_pass_stmt_eq]
-  <span class="k">exact</span> desc_rule_step st toks src .pass_stmt passBody b (<span class="k">fun</span> c _ =&gt; pass_raw_step st toks src hr c)</pre>
-  <figcaption>Figure 10. The shape of every rule proof: (1) rewrite the generated function into a shared combinator, (2) state what the grammar says, (3) show the node means the right thing, (4) plug into a reusable lemma for that shape (plain alternatives, memoised, left-recursive, gather, lookahead, cut). Comments added here for the reader; the repo allows none.</figcaption>
+  <span class="k">exact</span> desc_rule_step toks src .pass_stmt passBody b (<span class="k">fun</span> c _ =&gt; pass_raw_step toks src hr c)</pre>
+  <figcaption>Figure 10. Excerpts with annotations. The first equality lets us reason about a shared parser operation. The next steps connect the keyword to the grammar and the new node to its meaning. The final step uses the intervening proof of <code>pass_raw_step</code>.</figcaption>
 </figure>
-<p>The pattern scales by shape, not by rule: once "left-recursive binary operator" was proved once (<code>bin_rule_step</code>), <code>shift_expr</code> took 40 lines.</p>
+<p>Proofs for more complicated rules share work too. The <code>sum</code> and <code>shift_expr</code> proofs both use <code>FastBinary.level_step</code> to justify the loop in Figure 4.</p>
 
-<h2 id="check">9 · What "verified" physically stops</h2>
-<p><code>make verify</code> (also the pre-commit hook) fails when:</p>
+<h2 id="check">9 · What the build checks</h2>
+<p>The pre-commit hook runs <code>make check</code>. Two of its checks protect the proof.</p>
 <ul>
-  <li>a fresh Rust → Lean translation differs from the committed Lean (you changed Rust without redoing proofs);</li>
-  <li>the words <code>sorry</code>, <code>axiom</code>, <code>admit</code> or <code>native_decide</code> appear anywhere in the Lean (no "trust me" holes);</li>
-  <li>any theorem named in <code>theorems.txt</code> (211 names) is gone, or a grammar rule has neither a proof nor an entry in the shrinking <code>pending_proofs.txt</code>;</li>
-  <li><code>lake build --wfail</code> reports any warning.</li>
+  <li><code>make grammar</code> checks rule coverage and protects 262 theorem names. The lists of pending Python implementations and proofs are empty.</li>
+  <li><code>make verify</code> translates the Rust again, checks for drift and builds Lean with warnings as errors. It rejects <code>sorry</code>, <code>axiom</code>, <code>admit</code> and <code>native_decide</code> in the proof, specification and translation directories.</li>
 </ul>
-<p><code>#print axioms</code> on the top theorems lists only Lean's three standard ones: <code>propext</code>, <code>Classical.choice</code>, <code>Quot.sound</code>.</p>
+<p>Separately, we ran <code>#print axioms</code> on 256 declarations, including all 199 assembled rule proofs and the combined checked theorem. The only reported dependencies were <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>.</p>
 
 <h2 id="cost">10 · The price paid in Rust</h2>
-<p>Aeneas only accepts a subset of Rust, and anything it cannot model becomes an axiom, which the build rejects. So the verified crate is written in a deliberately plain dialect:</p>
+<p>We restrict the verified library to Rust constructs the translation and proof tooling can handle. These conventions apply to production code. The tests have more freedom.</p>
 <table>
   <tr><th>Rule</th><th>Why</th></tr>
   <tr><td><code>#![no_std]</code>, zero dependencies</td><td>Every called function needs a Lean model.</td></tr>
-  <tr><td>No closures, no <code>dyn</code>, no iterator adaptors; <code>while</code> with an index</td><td>Dispatch with an enum and <code>match</code>; each loop becomes one recursive Lean function with one invariant.</td></tr>
+  <tr><td>Indexed loops and explicit dispatch</td><td>An enum and <code>match</code> make dispatch explicit. A loop becomes a recursive Lean function with an invariant.</td></tr>
   <tr><td>No loop inside a loop in one function</td><td>One invariant per proof.</td></tr>
-  <tr><td>No <code>unwrap</code>, <code>panic!</code>, <code>as</code> casts, wildcard <code>_</code> match arms</td><td>Each panic site is a proof obligation; each unlisted enum variant is a hole.</td></tr>
-  <tr><td>No <code>Vec::pop</code>, no <code>u8::is_ascii_digit</code>, no <code>?</code> on <code>Option</code></td><td>Observed: no model in the Aeneas library.</td></tr>
+  <tr><td>No <code>unwrap</code>, <code>panic!</code>, <code>as</code> casts, wildcard <code>_</code> match arms</td><td>Every possible panic needs a proof. Exhaustive matches flag new variants.</td></tr>
+  <tr><td>No <code>Vec::pop</code>, no <code>u8::is_ascii_digit</code>, no <code>?</code> on <code>Option</code></td><td>These operations needed models we lacked when writing the library.</td></tr>
   <tr><td>Recursion bounded by a depth budget</td><td>The budget is the termination measure for the whole mutual recursion (over 300 mutually recursive functions).</td></tr>
 </table>
-<p>Small real stories: a variable named <code>lexer</code> broke the generated Lean (it read <code>lexer.push</code> as a field access); a 685-entry Unicode table would not elaborate in Lean and had to be split into chunks of 100.</p>
+<p>Even the Unicode tables shaped the implementation. A single large table exceeded Lean’s elaboration limits, so the generator splits ranges into groups of at most 100.</p>
 
-<h2 id="nums">11 · Numbers</h2>
+<h2 id="nums">11 · Proofs and tests</h2>
 <figure>
   <div class="nums">
-    <div class="num"><b>191 / 199</b><span>grammar rules written and proved (8 stubs left: mapping and class patterns)</span></div>
-    <div class="num"><b>18.7k</b><span>lines of Rust in the verified crate (tests and generated tables included)</span></div>
-    <div class="num"><b>31k</b><span>lines of Lean generated from that Rust</span></div>
-    <div class="num"><b>116k</b><span>lines of hand-written Lean: spec + proofs, 634 files</span></div>
-    <div class="num"><b>211</b><span>named theorems that must stay</span></div>
-    <div class="num"><b>0</b><span><code>sorry</code>, custom axioms, <code>native_decide</code></span></div>
-    <div class="num"><b>1863 / 1870</b><span>CPython stdlib files tokenize identically; the other 7 are refused on purpose or by both</span></div>
-    <div class="num"><b>2352</b><span>fixture files diffed against <code>ast.parse</code> on every check</span></div>
+    <div class="num"><b>199 / 199</b><span>reachable Python rules implemented and proved, including ten left-recursive rules</span></div>
+    <div class="num"><b>14,757</b><span>Rust library lines excluding generated code and test modules</span></div>
+    <div class="num"><b>36,414</b><span>lines of Lean translated from Rust by Aeneas</span></div>
+    <div class="num"><b>127,336</b><span>handwritten Lean lines in 734 specification and proof files</span></div>
+    <div class="num"><b>262</b><span>theorem names protected by the grammar check</span></div>
+    <div class="num"><b>472</b><span>executable examples in the Lean specification</span></div>
+    <div class="num"><b>2,765</b><span>AST fixtures including 868 joint rejections</span></div>
+    <div class="num"><b>1,863</b><span>matching standard-library tree dumps out of 1,870 files</span></div>
   </div>
-  <figcaption>Figure 11. Roughly 6 lines of proof per line of Rust. Toolchain: Aeneas nightly-2026.12.11, Charon 0.1.338, Lean v4.36.0. The code and proofs were written by coding agents working batch by batch; the kernel is what makes that trustworthy.</figcaption>
+  <figcaption>Figure 11. Counts at <code>5762770c</code> include blank lines. Proof modules account for 121,975 lines and handwritten specifications and examples for 5,361. The generated grammar adds 2,431 lines. Including generated Rust and inline tests brings the Rust library to 22,218 lines.</figcaption>
 </figure>
+<p>In the Python 3.14 standard library, the other seven AST cases were four joint refusals and three non-UTF-8 files. The separate token comparison also matched 1,863 streams. Both tokenizers refused three more files, Seedbed refused three non-UTF-8 files and one file failed CPython’s <code>compile</code> check. Neither comparison left an unexplained difference.</p>
+<p>The last three optimizations changed three Rust source files, six Lean proof files and the generated translation. Between <code>293dc587</code> and <code>5762770c</code> the grammar, specification, rule assembly and top-level contracts stayed byte-for-byte identical.</p>
 
-<h2 id="not">12 · What is NOT proved</h2>
+<h2 id="not">12 · Limits of the guarantee</h2>
 <table>
-  <tr><th>Gap</th><th>Detail</th></tr>
-  <tr><td class="no">Spec = CPython</td><td>Tested only: fixtures vs <code>ast.parse</code>, stdlib vs <code>tokenize</code>, random differential runs. A wrong transcription of the grammar would be faithfully implemented.</td></tr>
-  <tr><td class="no">Parts of the spec mirror the Rust</td><td>The tokenizer's main loop, indentation procedure, f-string mode switching and the string-constant folding are "executable mirrors": the Lean was written following the Rust step by step. There the theorem certifies a change of representation, not agreement with an independent description. The token rules (names, numbers, operators, strings as regular expressions from the reference) are independent.</td></tr>
-  <tr><td class="no">TooDeep excuse</td><td>Depth budget is a constant (800). The parser accepts 38 nested parentheses where CPython accepts 200. The theorem allows <code>TooDeep</code> whenever the spec runs out of fuel at 400, so a deep but valid file can be refused.</td></tr>
-  <tr><td class="no">Identifier text</td><td><code>Means</code> checks node kinds, children and byte spans, but not the text of names, number kinds (int/float/complex) or a few fields that are always <code>None</code>.</td></tr>
-  <tr><td class="no">Semantic refusals in CPython's actions</td><td><code>b'a' 'b'</code>, <code>f'{x!z}'</code>, bad <code>__future__</code> imports are accepted; a later verified check pass is planned.</td></tr>
-  <tr><td class="no">8 stub rules</td><td><code>mapping_pattern</code>, <code>class_pattern</code> and their helpers: <code>case {…}</code> and <code>case C(…)</code> do not parse yet. The theorems are generic over stubs, so they stand when the stubs are filled.</td></tr>
-  <tr><td class="no">Trusted base</td><td>rustc, Charon, Aeneas and its Lean model of the standard library, Lean's kernel. Also assumes a <code>usize</code> wider than 32 bits.</td></tr>
-  <tr><td class="no">Performance</td><td>Nothing is proved about speed. UTF-8 only; other source encodings are refused by design.</td></tr>
+  <tr><th>Scope</th><th>What remains open</th></tr>
+  <tr><td>CPython compatibility</td><td>Tests compare normalized tokens and trees. A mistaken grammar transcription could still pass the proof. The six checks cover specific syntax restrictions. Other compiler diagnostics are outside the contract.</td></tr>
+  <tr><td>Independence</td><td>Some lexical definitions follow the Rust implementation closely, including the indentation procedure and f-string mode switches. The two sides also share Unicode identifier data.</td></tr>
+  <tr><td>Resource limits</td><td>Rust starts with a depth budget of 800. The limit depends on the surrounding expression. For example, a standalone <code>x</code> accepts 40 pairs of parentheses, while <code>assert</code> with the same expression accepts 38. <code>TooLarge</code> can also reflect a token or arena limit.</td></tr>
+  <tr><td>Tree details</td><td><code>Means</code> relates node kinds, children and byte spans. It abstracts identifier text and groups integer, float and complex literals under <code>Number</code>.</td></tr>
+  <tr><td>Trusted tools</td><td>The argument relies on rustc, Charon, Aeneas, its library models and Lean’s kernel. The theorem concerns the translated program. It leaves physical stack and heap availability, machine code and timing outside its scope.</td></tr>
 </table>
 
-<h2>Suggested skeleton for the article</h2>
+<h2>Suggested structure for the article</h2>
 <ol>
-  <li>Hook: "The parser cannot panic and cannot disagree with the grammar. Not tested. Proved." + Figure 1.</li>
-  <li>Python in, tree out (Figure 2).</li>
-  <li>Grammar rule → Rust function (Figures 3, 4).</li>
-  <li>Rust → Lean, nobody writes this (Figure 5).</li>
-  <li>The spec: grammar as data (Figures 6, 7).</li>
-  <li>The theorems and how to read them (Figures 8, 9 + the four-promises table). Longest section.</li>
-  <li>One whole proof (Figure 10).</li>
-  <li>What it cost (section 10 + Figure 11).</li>
-  <li>What is not proved (section 12).</li>
+  <li>Start with the checked parser’s promise and its assumptions.</li>
+  <li>Follow one Python statement through the tokenizer and tree (Figures 1 and 2).</li>
+  <li>Show how left recursion becomes a loop (Figures 3 and 4).</li>
+  <li>Contrast the generated translation with the executable grammar (Figures 5–7).</li>
+  <li>Read the contract and walk through a rule proof (Figures 8–10).</li>
+  <li>Explain the engineering cost, the checks and the limits (Figure 11 and section 12).</li>
 </ol>
 
 </main>
