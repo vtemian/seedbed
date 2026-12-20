@@ -384,8 +384,16 @@ that limit, an empty list or a last retained token other than EOF
 guarantees termination with `InvalidSyntax` at offset zero. Setup checks
 only the last retained token for EOF.
 
-On all inputs, `parse`, `parse_rule` and `parse_checked` cannot diverge.
-The contracts still allow a panic in the parser after successful setup.
+Rattle proves termination and panic freedom for `parse`, `parse_rule`
+and `parse_checked` on arbitrary sources and token lists. There is no
+precondition that the tokenizer produced the tokens. Successful setup
+establishes memo validity, and every grammar call preserves it.
+
+The grammar tests in `tests/dispatch.rt` also require totality from a
+caller of the public library. They compose `tokenize` with `parse_rule`,
+with `parse_checked` and with separate calls to `parse` and `check`.
+These safety results assume enough stack and heap. They do not prove
+that every grammar rule constructs the specified tree.
 
 The string parser checks byte and token indices separately. Prefixes
 need no assumption about the supplied token range. Escape and brace

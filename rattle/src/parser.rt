@@ -193,9 +193,8 @@ fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>
     })
 }
 
+#[total]
 pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>
-    total_if { ⊤ }
-    panics_only_if { input.Ready tokens.now }
     ensures entry { input.Entry tokens.now result }
     ensures root {
         (arena : types.tree-Tree) → result ≡ Ok arena → statements.ModuleRoot arena arena.root
@@ -231,13 +230,12 @@ fn refusal(source: &[u8], state: &mut Parser) -> Result<ParseError, ParseError>
     })
 }
 
+#[total]
 pub fn parse_rule(
     source: &[u8],
     tokens: &[Token],
     rule: Rule,
 ) -> Result<Option<RuleMatch>, ParseError>
-    total_if { ⊤ }
-    panics_only_if { input.Ready tokens.now }
     ensures entry { input.Entry tokens.now result }
 {
     let mut state = start_parser(tokens)?;
