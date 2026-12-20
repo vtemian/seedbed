@@ -89,11 +89,11 @@ parse_index_type	composition	derivation=Types.TypeIndex	Child type semantics bey
 infer_bound	composition	derivation=Modules.InferBound	Nonconditional constraint body beyond dispatch
 parse_infer	composition	derivation=Modules.Infer	Nonconditional constraint body beyond dispatch
 parse_operand	composition	derivation=Modules.OperandParse	Incomplete base alternatives, child types in indices and constraints, and lookahead determinism
-parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Types.Tuple,transition=Types.Grouping,run=Types.Literals,rescan=Types.Rescanned	Template, function and non-null branches, unmatched starts and nested type bodies
+parse_base	dispatch	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Types.Tuple,transition=Types.Grouping,run=Types.Literals,rescan=Types.Rescanned	Template and non-null branches, unmatched starts and nested type bodies
 parse_doc_value	composition	derivation=Types.DocValue	Child return type and contextual scanner flags
 parse_doc_path	terminal	transition=Types.DocPath	Ordinary scanner results before and after the raw path
 parse_doc_parameter	composition	derivation=Types.DocParameter	Nested types and JSDoc scanner mode
-parse_jsdoc_function	pending	-	JSDoc-style function signatures
+parse_jsdoc_function	composition	derivation=Types.DocFunction	Child type derivations and leading asterisks on continued lines
 entity_head	terminal	transition=Modules.EntityHead	Caller selection of contextual name mode and missing-name diagnostic
 entity_right	terminal	transition=Modules.EntityRight	Significant scan and same-line lookahead
 entity_name	composition	derivation=Modules.Entity	Caller selection of entity mode and consumption of type arguments

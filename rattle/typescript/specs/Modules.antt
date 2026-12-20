@@ -2,7 +2,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter, Skip, Expect, Reject, Emit, mark, close, issue
 from Rattle.seedbed_typescript.specs.Assignments use Derive, assignment
 from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier, Nth
-from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion, Body, Suffix, TypeIndex
+from Rattle.seedbed_typescript.specs.Types use SameLine, Entry, Arguments, Primitive, Assertion, Body, Suffix, TypeIndex, DocFunction
 from RattleGenerated.Prelude use cond, ℕ, Bool, Ok, Err, true, false, ◌≡◌, ◌⊎◌, ◌≤◌, ◌<◌
 
 abbrev pub AttributeName : Parser → Parser → Step → Type 0
@@ -175,7 +175,7 @@ NamedBase opts m a b r =
     (Primitive k → ¬ (k ≡ 116) → (n : ℕ) × Nth a 1 n ×
         (n ≡ 25 → ref) × (¬ (n ≡ 25) → Emit k a b × r ≡ Ok tt)) ×
     (k ≡ 131 → (n : ℕ) × SameLine a n × (80 ≤ n → Assertion m a b r) × (n < 80 → ref)) ×
-    (k ≡ 100 → (n : ℕ) × Nth a 1 n ×
+    (k ≡ 100 → (n : ℕ) × Nth a 1 n × (n ≡ 21 → DocFunction m a b r) ×
         (¬ (n ≡ 21) → (q : Parser) × Emit 80 a q × b ≡ close m 184 q × r ≡ Ok tt)) ×
     (k ≡ 1 → b ≡ a × r ≡ Err record { code = 1110; offset = a.end })
 

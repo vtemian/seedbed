@@ -370,3 +370,56 @@ pub parser-types-parse_doc_parameter-returns-clause-derivation :
     needs.parser-types-parse_doc_parameter-returns-clause-derivation-goal
 parser-types-parse_doc_parameter-returns-clause-derivation known =
     rule.doc-item {x = known.if-at-2.p} known.prove (grind) (grind)
+
+pub parser-types-parse_jsdoc_function-loop-p-init :
+    needs.parser-types-parse_jsdoc_function-loop-p-init-goal
+parser-types-parse_jsdoc_function-loop-p-init known =
+    (grind, grind with_elements, rule.doc-open {p = known.borrow-bump.new} (grind) (grind) (grind))
+
+pub parser-types-parse_jsdoc_function-loop-p-preserved :
+    needs.parser-types-parse_jsdoc_function-loop-p-preserved-goal
+parser-types-parse_jsdoc_function-loop-p-preserved known =
+    (grind, grind with_elements,
+        rule.doc-more {x = known.borrow-parse_doc_parameter.new} known.loop-p.invariant.2
+            (grind) (grind) (grind) (grind))
+
+pub parser-types-parse_jsdoc_function-prove :
+    needs.parser-types-parse_jsdoc_function-prove-goal
+parser-types-parse_jsdoc_function-prove known =
+    elim known.after-loop-p.branch [
+      | inl done ↦ rule.doc-final known.loop-p.invariant.2 (grind) (grind) (grind)
+      | inr empty ↦ rule.doc-end {b = known.after-loop-p.p} (grind) (grind)
+    ]
+
+pub parser-types-parse_jsdoc_function-returns-in_err-expect-clause-derivation :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-expect-clause-derivation-goal
+parser-types-parse_jsdoc_function-returns-in_err-expect-clause-derivation known =
+    rule.doc-no-open {p = known.borrow-bump.new} (grind) (grind) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-parse_doc_parameter-clause-derivation :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-parse_doc_parameter-clause-derivation-goal
+parser-types-parse_jsdoc_function-returns-in_err-parse_doc_parameter-clause-derivation known =
+    rule.doc-failed known.loop-p.invariant.2 (grind) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-progress-clause-derivation :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-progress-clause-derivation-goal
+parser-types-parse_jsdoc_function-returns-in_err-progress-clause-derivation known =
+    rule.doc-stalled {x = known.borrow-parse_doc_parameter.new} known.loop-p.invariant.2
+        (grind) (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-expect-2-clause-derivation :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-expect-2-clause-derivation-goal
+parser-types-parse_jsdoc_function-returns-in_err-expect-2-clause-derivation known =
+    rule.doc-no-close known.prove (grind)
+
+pub parser-types-parse_jsdoc_function-returns-in_err-parse_return_annotation-clause-derivation :
+    needs.parser-types-parse_jsdoc_function-returns-in_err-parse_return_annotation-clause-derivation-goal
+parser-types-parse_jsdoc_function-returns-in_err-parse_return_annotation-clause-derivation known =
+    rule.doc-result {q = known.borrow-expect-2.new} {x = known.borrow-parse_return_annotation.new}
+        known.prove (grind) (grind) (grind)
+
+pub parser-types-parse_jsdoc_function-returns-clause-derivation :
+    needs.parser-types-parse_jsdoc_function-returns-clause-derivation-goal
+parser-types-parse_jsdoc_function-returns-clause-derivation known =
+    rule.doc-result {q = known.borrow-expect-2.new} {x = known.borrow-parse_return_annotation.new}
+        known.prove (grind) (grind) (grind)

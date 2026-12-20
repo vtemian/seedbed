@@ -405,3 +405,28 @@ pub data DocParameter (a : Parser) : Parser → Step → Type 0 where
         Emit 80 a q → Expect 59 q b (Err e) → DocParameter a b (Err e)
     doc-item : {p x b : Parser} {r : Step} → DocHead a p → DocChild p x r →
         b ≡ elim r [ | Ok _ ↦ close (mark a) 170 x | Err _ ↦ x ] → DocParameter a b r
+
+abbrev pub DocEnd : Parser → Type 0
+DocEnd p = (p.token.kind ≡ 22) ⊎ (p.token.kind ≡ 24) ⊎ (p.token.kind ≡ 1)
+
+pub data DocPrefix (a : Parser) : Parser → Type 0 where
+    doc-open : {p q : Parser} → a.token.kind ≡ 100 → Skip a p → Expect 21 p q (Ok tt) → DocPrefix a q
+    doc-more : {p x b : Parser} → DocPrefix a p → ¬ (DocEnd p) → DocParameter p x (Ok tt) →
+        Separator x b → p.token.start < b.token.start → DocPrefix a b
+
+pub data DocList (a : Parser) : Parser → Type 0 where
+    doc-end : {b : Parser} → DocPrefix a b → DocEnd b → DocList a b
+    doc-final : {p b : Parser} → DocPrefix a p → ¬ (DocEnd p) → DocParameter p b (Ok tt) →
+        ¬ (b.token.kind ≡ 28) → DocList a b
+
+pub data DocFunction (m : Mark) (a : Parser) : Parser → Step → Type 0 where
+    doc-no-open : {p b : Parser} {e : Diagnostic} → a.token.kind ≡ 100 → Skip a p →
+        Expect 21 p b (Err e) → DocFunction m a b (Err e)
+    doc-failed : {p b : Parser} {e : Diagnostic} → DocPrefix a p → ¬ (DocEnd p) →
+        DocParameter p b (Err e) → DocFunction m a b (Err e)
+    doc-stalled : {p x b : Parser} {e : Diagnostic} → DocPrefix a p → ¬ (DocEnd p) →
+        DocParameter p x (Ok tt) → Separator x b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
+        DocFunction m a b (Err e)
+    doc-no-close : {p b : Parser} {e : Diagnostic} → DocList a p → Expect 22 p b (Err e) → DocFunction m a b (Err e)
+    doc-result : {p q x b : Parser} {r : Step} → DocList a p → Expect 22 p q (Ok tt) →
+        Annotation true q x r → b ≡ elim r [ | Ok _ ↦ close m 318 x | Err _ ↦ x ] → DocFunction m a b r

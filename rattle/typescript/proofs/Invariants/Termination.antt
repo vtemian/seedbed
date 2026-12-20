@@ -413,7 +413,7 @@ parser-types-parse_jsdoc_function-size p _ = (256 - p.old.depth) * 14 + 5
 
 abbrev pub parser-types-parse_jsdoc_function {𝓁} : given.parser-types-parse_jsdoc_function-given {𝓁, _}
 parser-types-parse_jsdoc_function = record {
-  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old;
+  loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × ty.DocPrefix now.args.p.old now.p.old;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 
