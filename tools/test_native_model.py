@@ -83,3 +83,17 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("start_model known.args.tokens.now"), 3)
         self.assertIn("returns-then-len-gt1431655765-clause-model-goal", proof)
         self.assertIn("returns-then-not-ends_with_end_of_file-clause-model-goal", proof)
+
+    def test_links_public_parser_rejections_including_propagated_errors(self):
+        source = self.root / "src"
+        original = native_model.link.RATTLE / "src"
+        for file in ("parser.rt", "check.rt"):
+            (source / file).write_text((original / file).read_text())
+        native_model.public_parsers(self.root)
+        proof = self.lib.read_text()
+        for name, kind, paths in (("parser", "Parse", 4), ("check", "Checked", 3)):
+            linked = (source / f"{name}.rt").read_text()
+            self.assertEqual(linked.count(f"ensures model {{ early.{kind} tokens.now result }}"), 1)
+            self.assertEqual(proof.count(f"{kind.lower()}_model known.args.tokens.now"), paths)
+            self.assertEqual(port_runtime.erase(name, (original / f"{name}.rt").read_text()).split(),
+                             port_runtime.erase(name, linked).split())

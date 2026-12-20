@@ -24,6 +24,7 @@ ROOTS = (
     ("SeedbedPython.FunsPart023", "empty-memo"),
     ("SeedbedPython.FunsPart023", "max_tokens-eq_1"),
     ("SeedbedPython.FunsPart023", "start_parser"),
+    ("SeedbedPython.FunsPart024", "parse_checked"),
     ("Proofs.Parser.FileRust", "seedbed_python-parser-is_significant_eq"),
     ("Proofs.Parser.FileRust", "significant_tokens-eq"),
     ("Proofs.Parser.FileRust", "ends_with_eq"),
@@ -93,25 +94,40 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 """)
 
 
-def start_parser(target):
-    module = "Rattle.seedbed_python.specs.Setup"
-    source = target / "src/parser.rt"
-    anchor = "#[total]\nfn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>\n"
-    start = f"ghost {{ use {module} as setup }};\n\n"
+def paths(target, file, function, signature, specs, model, proof, branches):
+    module = f"Rattle.seedbed_python.specs.{specs}"
+    source = target / f"src/{file}.rt"
+    anchor = f"#[total]\n{signature}\n"
+    alias = specs.lower()
+    start = f"ghost {{ use {module} as {alias} }};\n\n"
     text = link.replace_once(source.read_text(), anchor, start + anchor)
     index = text.index("\n{\n", text.index(anchor))
-    source.write_text(text[:index] + "\n    ensures model { setup.Start tokens.now result }" + text[index:])
+    clause = f"\n    ensures model {{ {alias}.{model} tokens.now result }}"
+    source.write_text(text[:index] + clause + text[index:])
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    text = link.replace_once(lib.read_text(), needs, f"from {module} use start_model\n{needs}")
-    for branch in ("-then-len-gt1431655765", "-then-not-ends_with_end_of_file", ""):
-        goal = f"parser-start_parser-returns{branch}-clause-model"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}")
+    for branch in (*branches, ""):
+        goal = f"{file}-{function}-returns{branch}-clause-model"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
 pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
-{goal} known = start_model known.args.tokens.now _ (grind default_tactic)
+{goal} known = {proof} known.args.tokens.now _ (grind default_tactic)
 """
     lib.write_text(text)
+
+
+def start_parser(target):
+    paths(target, "parser", "start_parser", "fn start_parser(tokens: &[Token]) -> Result<Parser, ParseError>",
+          "Setup", "Start", "start_model", ("-then-len-gt1431655765", "-then-not-ends_with_end_of_file"))
+
+
+def public_parsers(target):
+    args = "(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>"
+    paths(target, "parser", "parse", "pub fn parse" + args, "Early", "Parse", "parse_model",
+          ("-in_err-state", "-in_err-found", "-in_err-refusal"))
+    paths(target, "check", "parse_checked", "pub fn parse_checked" + args, "Early", "Checked", "checked_model",
+          ("-in_err-arena", "-in_err-check"))
 
 
 def check_program(source, target):
@@ -137,7 +153,7 @@ def prepare(folder, result, target):
     rows = list(port_chunks.rows(draft / "SeedbedPython.Types.jsonl"))
     specs = target / "specs"
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
-    modules = ("Computation", "Results", "Inputs", "Storage", "Setup")
+    modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early")
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -157,6 +173,7 @@ def prepare(folder, result, target):
     contract(target, "parser", "empty_memo", "count", "memo.Initial count result",
              "Table", "table_model", specs="Storage", reuse=True)
     start_parser(target)
+    public_parsers(target)
     native_cases.attach(target, types, rows, port_chunks.rows(draft / "SeedbedPython.FunsPart001.jsonl"))
     check_program(folder / "implementation/src", target / "src")
 

@@ -710,6 +710,13 @@ entire initial state, including the filtered tokens, empty arena and
 memo table. The count limit also bounds the allocation calculation
 `count + count / 8` on both modeled word sizes.
 
+`linked/Early.antt` follows startup errors through the extracted
+`parse` and `parse_checked` functions. For any source and any token
+slice that fails the size or end marker test, both native public
+functions return the same error as their extracted computations.
+This proof covers the error propagation through `?`. It leaves the
+recursive grammar and subsequent checks on eligible inputs open.
+
 `tools/native_deps.py` follows the declarations referenced by those
 theorems. Before selecting them it reconstructs each source module
 from the draft and compares it with the module in the checked tree.
