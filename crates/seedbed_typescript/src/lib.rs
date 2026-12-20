@@ -52,7 +52,7 @@ pub use crate::scanner::utf8::{
 pub use crate::scanner::{scan, scan_line_terminator_sequence};
 pub use crate::source::{ByteStep, read_byte};
 pub use crate::text::Span;
-pub use crate::token::{Goal, Mode, Token, TokenKind, Trivia, TriviaKind};
+pub use crate::token::{Goal, Mode, Token, TokenFlags, TokenKind, Trivia, TriviaKind};
 pub use crate::trace::Trace;
 pub use crate::tree::children::{Children, WalkError};
 pub use crate::tree::walk::{Event, Walk};

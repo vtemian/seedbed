@@ -29,7 +29,7 @@ private def tree (comma : Bool) : Node → Bool
 private def token (kind : TokenKind) (start stop : Nat) (space := false) : Token :=
   let leading := if space then [⟨.space, ⟨start - 1, start⟩⟩] else []
   let goal := if kind == .less || kind == .greater then Goal.typeDelimiter else Goal.normal
-  ⟨kind, ⟨start, stop⟩, leading, goal⟩
+  ⟨kind, ⟨start, stop⟩, leading, goal, .plain⟩
 
 private def tokens (comma : Bool) : List Token :=
   let d := (!comma).toNat

@@ -73,21 +73,27 @@ def scan (src : Source) (pos : Nat) (goal : Goal) (mode : Mode) : ScanResult :=
     | .ok (items, start) =>
       match lexeme src start goal mode with
       | .error d => .error d
-      | .ok (kind, stop) => .ok ⟨kind, ⟨start, stop⟩, items, goal⟩
+      | .ok (kind, stop) => .ok ⟨kind, ⟨start, stop⟩, items, goal, .plain⟩
 
-example : scan (ascii "/x/g") 0 .normal .ts = .ok ⟨.slash, ⟨0, 1⟩, [], .normal⟩ := by with_unfolding_all rfl
-example : scan (ascii "/x/g") 0 .regex .ts = .ok ⟨.regex, ⟨0, 4⟩, [], .regex⟩ := by with_unfolding_all rfl
+example : scan (ascii "/x/g") 0 .normal .ts =
+    .ok ⟨.slash, ⟨0, 1⟩, [], .normal, .plain⟩ := by with_unfolding_all rfl
+example : scan (ascii "/x/g") 0 .regex .ts =
+    .ok ⟨.regex, ⟨0, 4⟩, [], .regex, .plain⟩ := by with_unfolding_all rfl
 example : scan (ascii "/x\n/") 0 .regex .ts = .error ⟨.unterminatedRegex, 0⟩ := by with_unfolding_all rfl
-example : scan (ascii "T>>") 1 .normal .ts = .ok ⟨.rightShift, ⟨1, 3⟩, [], .normal⟩ := by with_unfolding_all rfl
+example : scan (ascii "T>>") 1 .normal .ts =
+    .ok ⟨.rightShift, ⟨1, 3⟩, [], .normal, .plain⟩ := by with_unfolding_all rfl
 example : scan (ascii "T>>") 1 .typeDelimiter .ts =
-    .ok ⟨.greater, ⟨1, 2⟩, [], .typeDelimiter⟩ := by with_unfolding_all rfl
-example : scan (ascii "<a-b/>") 1 .jsxTag .tsx = .ok ⟨.identifier, ⟨1, 4⟩, [], .jsxTag⟩ := by with_unfolding_all rfl
-example : scan (ascii "=>") 0 .normal .ts = .ok ⟨.arrow, ⟨0, 2⟩, [], .normal⟩ := by with_unfolding_all rfl
-example : scan (ascii "if2") 0 .normal .ts = .ok ⟨.identifier, ⟨0, 3⟩, [], .normal⟩ := by with_unfolding_all rfl
+    .ok ⟨.greater, ⟨1, 2⟩, [], .typeDelimiter, .plain⟩ := by with_unfolding_all rfl
+example : scan (ascii "<a-b/>") 1 .jsxTag .tsx =
+    .ok ⟨.identifier, ⟨1, 4⟩, [], .jsxTag, .plain⟩ := by with_unfolding_all rfl
+example : scan (ascii "=>") 0 .normal .ts =
+    .ok ⟨.arrow, ⟨0, 2⟩, [], .normal, .plain⟩ := by with_unfolding_all rfl
+example : scan (ascii "if2") 0 .normal .ts =
+    .ok ⟨.identifier, ⟨0, 3⟩, [], .normal, .plain⟩ := by with_unfolding_all rfl
 example : scan (ascii "/*a*/12") 0 .normal .ts =
-    .ok ⟨.integer, ⟨5, 7⟩, [⟨.blockComment false, ⟨0, 5⟩⟩], .normal⟩ := by with_unfolding_all rfl
+    .ok ⟨.integer, ⟨5, 7⟩, [⟨.blockComment false, ⟨0, 5⟩⟩], .normal, .plain⟩ := by with_unfolding_all rfl
 example : scan (ascii "//x\n") 0 .normal .ts =
-    .ok ⟨.eof, ⟨4, 4⟩, [⟨.lineComment, ⟨0, 3⟩⟩, ⟨.lineTerminator, ⟨3, 4⟩⟩], .normal⟩ := by with_unfolding_all rfl
+    .ok ⟨.eof, ⟨4, 4⟩, [⟨.lineComment, ⟨0, 3⟩⟩, ⟨.lineTerminator, ⟨3, 4⟩⟩], .normal, .plain⟩ := by with_unfolding_all rfl
 example : scan [] 1 .normal .ts = .error ⟨.invalidPosition, 1⟩ := by with_unfolding_all rfl
 
 example : scan (ascii " 00") 0 .normal .ts = .error ⟨.leadingZero, 1⟩ := by decide +kernel
@@ -95,15 +101,15 @@ example : scan (ascii "x=08") 2 .normal .tsx = .error ⟨.leadingZero, 2⟩ := b
 example : scan (ascii "1.f()") 0 .normal .ts = .error ⟨.unexpectedByte, 1⟩ := by decide +kernel
 example : scan (ascii "10.5") 0 .normal .tsx = .error ⟨.unexpectedByte, 2⟩ := by decide +kernel
 example : scan (ascii "0 .f()") 0 .normal .ts =
-    .ok ⟨.integer, ⟨0, 1⟩, [], .normal⟩ := by decide +kernel
+    .ok ⟨.integer, ⟨0, 1⟩, [], .normal, .plain⟩ := by decide +kernel
 
 example : scan (ascii "<//x\nT>") 0 .typeDelimiter .ts =
-    .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter⟩ := by decide +kernel
+    .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter, .plain⟩ := by decide +kernel
 example : scan (ascii "<//x\nT>") 0 .typeDelimiter .tsx =
-    .ok ⟨.lessSlash, ⟨0, 2⟩, [], .typeDelimiter⟩ := by decide +kernel
+    .ok ⟨.lessSlash, ⟨0, 2⟩, [], .typeDelimiter, .plain⟩ := by decide +kernel
 example : scan (ascii "</*x*/T>") 0 .typeDelimiter .tsx =
-    .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter⟩ := by decide +kernel
+    .ok ⟨.less, ⟨0, 1⟩, [], .typeDelimiter, .plain⟩ := by decide +kernel
 example : scan (ascii "x</") 1 .jsxTag .tsx =
-    .ok ⟨.lessSlash, ⟨1, 3⟩, [], .jsxTag⟩ := by decide +kernel
+    .ok ⟨.lessSlash, ⟨1, 3⟩, [], .jsxTag, .plain⟩ := by decide +kernel
 
 end Spec.TypeScript.Initial

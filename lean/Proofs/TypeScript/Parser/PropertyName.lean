@@ -20,7 +20,7 @@ private theorem eval_property (src : Source) (ctx : Context) (pos : Nat) (goal :
   cases scan src pos goal ctx.mode with
   | error => rfl
   | ok t =>
-    rcases t with ⟨k, span, leading, goal⟩
+    rcases t with ⟨k, span, leading, goal, flags⟩
     cases k <;> rfl
 
 theorem property_name_spec (src : Slice U8) (s : Parser) (pos : Usize) (goal : token.Goal)
@@ -35,7 +35,7 @@ theorem property_name_spec (src : Slice U8) (s : Parser) (pos : Usize) (goal : t
   | Err e => simp [specScan, NodePost, Post, h]
   | Ok x =>
     apply WP.spec_bind (Pₘ := fun pair => pair = (x.kind, accepts (specToken x).kind))
-    · rcases x with ⟨k, span, leading, goal⟩
+    · rcases x with ⟨k, span, leading, goal, flags⟩
       cases k <;> rw [WP.spec_ok] <;> rfl
     rintro _ rfl
     cases hk : accepts (specToken x).kind with

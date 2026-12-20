@@ -139,11 +139,18 @@ pub enum TokenKind {
     Eof,
 }
 
+#[derive(Clone, Copy)]
+pub struct TokenFlags {
+    pub fixed: bool,
+    pub braced: bool,
+}
+
 pub struct Token {
     pub kind: TokenKind,
     pub span: Span,
     pub leading: Vec<Trivia>,
     pub goal: Goal,
+    pub flags: TokenFlags,
 }
 
 impl Token {
@@ -167,7 +174,7 @@ impl Token {
 
 #[cfg(test)]
 mod tests {
-    use super::{Goal, Span, Token, TokenKind, Trivia, TriviaKind};
+    use super::{Goal, Span, Token, TokenFlags, TokenKind, Trivia, TriviaKind};
 
     #[test]
     fn hashbang_needs_a_separate_terminator_for_a_line_break() {
@@ -179,6 +186,10 @@ mod tests {
                 span: Span { start: 0, stop: 2 },
             }],
             goal: Goal::Normal,
+            flags: TokenFlags {
+                fixed: false,
+                braced: false,
+            },
         };
         assert!(!token.preceding_line_break());
         token.leading.push(Trivia {

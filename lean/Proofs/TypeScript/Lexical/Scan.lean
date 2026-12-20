@@ -71,7 +71,7 @@ theorem scan_correct (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : 
         simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, specScan, specLex]
       | Ok pair =>
         obtain ⟨kind, stop⟩ := pair
-        simp [specScan, specLex, specLexeme, specToken, specSpan]
+        simp [specScan, specLex, specLexeme, specToken, specSpan, specFlags, TokenFlags.plain]
 
 theorem scan_valid (src : Slice U8) (pos : Usize) (goal : token.Goal) (mode : token.Mode) :
     scan src pos goal mode ⦃ r => ∀ t, r = .Ok t →

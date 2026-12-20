@@ -31,8 +31,12 @@ def specTokenKind : token.TokenKind → TokenKind := by
 def specLexeme (x : token.TokenKind × Usize) : TokenKind × Nat :=
   (specTokenKind x.1, x.2.val)
 
+def specFlags (flags : token.TokenFlags) : TokenFlags :=
+  ⟨flags.fixed, flags.braced⟩
+
 def specToken (t : token.Token) : Token :=
-  ⟨specTokenKind t.kind, specSpan t.span, t.leading.val.map specTrivia, specGoal t.goal⟩
+  ⟨specTokenKind t.kind, specSpan t.span, t.leading.val.map specTrivia, specGoal t.goal,
+    specFlags t.flags⟩
 
 def specScan : core.result.Result token.Token error.LexError → ScanResult
   | .Ok t => .ok (specToken t)

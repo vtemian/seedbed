@@ -15,7 +15,7 @@ use self::trivia::scan_leading;
 use crate::error::LexError;
 use crate::source::{ByteStep, read_byte};
 use crate::text::Span;
-use crate::token::{Goal, Mode, Token, TokenKind};
+use crate::token::{Goal, Mode, Token, TokenFlags, TokenKind};
 
 #[must_use]
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
@@ -191,6 +191,10 @@ pub fn scan(bytes: &[u8], pos: usize, goal: Goal, mode: Mode) -> Result<Token, L
         span: Span { start, stop },
         leading,
         goal,
+        flags: TokenFlags {
+            fixed: false,
+            braced: false,
+        },
     })
 }
 
@@ -248,6 +252,7 @@ mod tests {
         assert_eq!(discriminant(&token.kind), discriminant(&kind));
         assert_eq!((token.span.start, token.span.stop), (pos, stop));
         assert!(token.leading.is_empty());
+        assert!(!token.flags.fixed && !token.flags.braced);
     }
 
     #[test]
@@ -286,6 +291,7 @@ mod tests {
             panic!("expected EOF");
         };
         assert!(matches!(token.kind, TokenKind::Eof));
+        assert!(!token.flags.fixed && !token.flags.braced);
         assert_eq!((token.span.start, token.span.stop), (7, 7));
         assert_eq!(token.leading.len(), 3);
         assert!(matches!(token.leading[0].kind, TriviaKind::Space));

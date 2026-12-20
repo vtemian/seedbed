@@ -1696,7 +1696,7 @@ def scanner.trivia.scan_leading
   scanner.trivia.scan_leading_loop bytes pos (alloc.vec.Vec.new token.Trivia)
 
 /-- [seedbed_typescript::scanner::scan]:
-    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 183:0-195:1
+    Source: 'crates/seedbed_typescript/src/scanner.rs', lines 183:0-199:1
     Visibility: public -/
 def scanner.scan
   (bytes : Slice Std.U8) (pos : Std.Usize) (goal : token.Goal)
@@ -1718,7 +1718,13 @@ def scanner.scan
       | core.ops.control_flow.ControlFlow.Continue val1 =>
         let (kind, stop) := val1
         ok (core.result.Result.Ok
-          { kind, span := { start, stop }, leading, goal })
+          {
+            kind,
+            span := { start, stop },
+            leading,
+            goal,
+            flags := { fixed := false, braced := false }
+          })
       | core.ops.control_flow.ControlFlow.Break residual =>
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
           token.Token (core.convert.FromSame error.LexError) residual
@@ -1869,7 +1875,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]: loop 0:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 153:8-165:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 160:8-172:5
     Visibility: public -/
 @[rust_loop]
 def token.Token.preceding_line_break_loop
@@ -1895,7 +1901,7 @@ def token.Token.preceding_line_break_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::token::{seedbed_typescript::token::Token}::preceding_line_break]:
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 151:4-165:5
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 158:4-172:5
     Visibility: public -/
 @[reducible]
 def token.Token.preceding_line_break (self : token.Token) : Result Bool := do
@@ -5776,6 +5782,29 @@ def token.TokenKind.Insts.CoreMarkerStructuralPartialEq :
 @[reducible]
 def token.TokenKind.Insts.CoreCmpEq : core.cmp.Eq token.TokenKind := {
   partialEqInst := token.TokenKind.Insts.CoreCmpPartialEqTokenKind
+}
+
+/-- [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}::clone]:
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 142:9-142:14
+    Visibility: public -/
+def token.TokenFlags.Insts.CoreCloneClone.clone
+  (self : token.TokenFlags) : Result token.TokenFlags := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::token::{impl core::clone::Clone for seedbed_typescript::token::TokenFlags}]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 142:9-142:14 -/
+@[reducible]
+def token.TokenFlags.Insts.CoreCloneClone : core.clone.Clone token.TokenFlags
+  := {
+  clone := token.TokenFlags.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::token::{impl core::marker::Copy for seedbed_typescript::token::TokenFlags}]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 142:16-142:20 -/
+@[reducible]
+def token.TokenFlags.Insts.CoreMarkerCopy : core.marker.Copy token.TokenFlags
+  := {
+  cloneInst := token.TokenFlags.Insts.CoreCloneClone
 }
 
 /-- [seedbed_typescript::trace::{seedbed_typescript::trace::Trace}::token]:

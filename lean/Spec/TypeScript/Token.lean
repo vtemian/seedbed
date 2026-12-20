@@ -50,11 +50,19 @@ inductive TokenKind where
   | comma | colon | semicolon | dot | equal | arrow | slash | rightShift | lessSlash | eof
   deriving DecidableEq, Repr
 
+structure TokenFlags where
+  fixed : Bool
+  braced : Bool
+  deriving DecidableEq, Repr
+
+def TokenFlags.plain : TokenFlags := ⟨false, false⟩
+
 structure Token where
   kind : TokenKind
   span : Span
   leading : List Trivia
   goal : Goal
+  flags : TokenFlags
   deriving DecidableEq, Repr
 
 def Token.precedingLineBreak (t : Token) : Bool := t.leading.any Trivia.hasLineBreak
@@ -136,19 +144,20 @@ theorem FileTrace.rebuild {src : Source} {ts : List Token} (h : FileTrace src.le
     Spec.TypeScript.rebuild src ts = src :=
   trace_rebuilds_source src ts h.covers
 
-example : FileTrace 5 0 [⟨.eof, ⟨5, 5⟩, [⟨.blockComment true, ⟨0, 5⟩⟩], .normal⟩] := by
+example : FileTrace 5 0 [⟨.eof, ⟨5, 5⟩, [⟨.blockComment true, ⟨0, 5⟩⟩], .normal, .plain⟩] := by
   apply FileTrace.eof
   · simp [Token.ValidAt, Token.spans, Covers]
   · rfl
 
 example : Token.precedingLineBreak
-    ⟨.eof, ⟨5, 5⟩, [⟨.blockComment true, ⟨0, 5⟩⟩], .normal⟩ = true := by decide
+    ⟨.eof, ⟨5, 5⟩, [⟨.blockComment true, ⟨0, 5⟩⟩], .normal, .plain⟩ = true := by decide
 
 example : Token.precedingLineBreak
-    ⟨.eof, ⟨4, 4⟩, [⟨.blockComment false, ⟨0, 4⟩⟩], .normal⟩ = false := by decide
+    ⟨.eof, ⟨4, 4⟩, [⟨.blockComment false, ⟨0, 4⟩⟩], .normal, .plain⟩ = false := by decide
 
 example : rebuild [120, 10]
-    [⟨.identifier, ⟨0, 1⟩, [], .normal⟩, ⟨.eof, ⟨2, 2⟩, [⟨.lineTerminator, ⟨1, 2⟩⟩], .normal⟩]
+    [⟨.identifier, ⟨0, 1⟩, [], .normal, .plain⟩,
+     ⟨.eof, ⟨2, 2⟩, [⟨.lineTerminator, ⟨1, 2⟩⟩], .normal, .plain⟩]
     = [120, 10] := by decide
 
 example : ¬ Covers 3 0 3 [⟨0, 1⟩, ⟨2, 3⟩] := by simp [Covers]

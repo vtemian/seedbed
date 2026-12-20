@@ -15,7 +15,7 @@ private def probe {α : Type} (src : String) (term : Probe α) (mode : Mode := .
     (depth : Nat := 1) : Reply α :=
   eval (ascii src) (run grammar (ascii src) depth) ⟨mode⟩ 0 term
 
-private def x : Token := ⟨.identifier, ⟨0, 1⟩, [], .normal⟩
+private def x : Token := ⟨.identifier, ⟨0, 1⟩, [], .normal, .plain⟩
 
 private def parsed : Reply Token :=
   .hit x 1 ⟨[x], [⟨.primary_expression, "name", 0, 1⟩]⟩
@@ -62,13 +62,13 @@ private def jsx : Probe Token := .tag ⟨"jsx", by decide⟩ (.tok .normal .less
 example : probe "<" jsx .ts = .fail .miss := by decide +kernel
 
 example : probe "<" jsx .tsx =
-    .hit ⟨.less, ⟨0, 1⟩, [], .normal⟩ 1
-      ⟨[⟨.less, ⟨0, 1⟩, [], .normal⟩], [⟨.primary_expression, "jsx", 0, 1⟩]⟩ := by decide +kernel
+    .hit ⟨.less, ⟨0, 1⟩, [], .normal, .plain⟩ 1
+      ⟨[⟨.less, ⟨0, 1⟩, [], .normal, .plain⟩], [⟨.primary_expression, "jsx", 0, 1⟩]⟩ := by decide +kernel
 
 example : probe "x" (.guard (fun ctx _ => decide (ctx.mode = .ts)) name) .tsx =
     .fail .miss := by decide +kernel
 
-private def last : Token := ⟨.eof, ⟨2, 2⟩, [⟨.space, ⟨1, 2⟩⟩], .normal⟩
+private def last : Token := ⟨.eof, ⟨2, 2⟩, [⟨.space, ⟨1, 2⟩⟩], .normal, .plain⟩
 
 example : runFile grammar (ascii "x ") ⟨.ts⟩ 2 =
     .hit (x, last) 2 ⟨[x, last], [⟨.primary_expression, "name", 0, 1⟩]⟩ := by decide +kernel

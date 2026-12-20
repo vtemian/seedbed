@@ -230,6 +230,13 @@ structure tree.Node where
 structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
 
+/-- [seedbed_typescript::token::TokenFlags]
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 143:0-146:1
+    Visibility: public -/
+structure token.TokenFlags where
+  fixed : Bool
+  braced : Bool
+
 /-- [seedbed_typescript::token::Goal]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 27:0-32:1
     Visibility: public -/
@@ -259,13 +266,14 @@ structure token.Trivia where
   span : text.Span
 
 /-- [seedbed_typescript::token::Token]
-    Source: 'crates/seedbed_typescript/src/token.rs', lines 142:0-147:1
+    Source: 'crates/seedbed_typescript/src/token.rs', lines 148:0-154:1
     Visibility: public -/
 structure token.Token where
   kind : token.TokenKind
   span : text.Span
   leading : alloc.vec.Vec token.Trivia
   goal : token.Goal
+  flags : token.TokenFlags
 
 /-- [seedbed_typescript::trace::Trace]
     Source: 'crates/seedbed_typescript/src/trace.rs', lines 6:0-9:1
