@@ -35,7 +35,7 @@ Unsupported a n =
     let k = a.token.kind in
     ¬ (Leaf k) × ¬ (Bindable k) × ¬ (k ≡ 108) × ¬ (k ≡ 105) × ¬ (k ≡ 21) × ¬ (k ≡ 23) ×
     ¬ (k ≡ 19) × ¬ (k ≡ 100) × ¬ (k ≡ 86) × ¬ (k ≡ 44) × ¬ (k ≡ 69) × ¬ (k ≡ 16) ×
-    ¬ (k ≡ 15) × ¬ (k ≡ 30 × a.tsx ≡ true) ×
+    ¬ (k ≡ 15) × ¬ (k ≡ 60) × ¬ (k ≡ 30 × a.tsx ≡ true) ×
     (k ≡ 102 → Nth a 1 n × ¬ (Import n) × ¬ (n ≡ 25))
 
 abbrev pub Body : Parser → Parser → Step → Type 0
@@ -139,6 +139,8 @@ pub data Primary (a : Parser) : Parser → Step → Type 0 where
     function : {p b : Parser} {r : Step} →
         (a.token.kind ≡ 100) ⊎ (a.token.kind ≡ 134 × SameLine a 100) →
         Take 134 a p → Body p b r → (r ≡ Ok tt → Root (mark a) 219 b) → Primary a b r
+    decorated : {b : Parser} {r : Step} → a.token.kind ≡ 60 → Body a b r →
+        (r ≡ Ok tt → Root (mark a) 232 b) → Primary a b r
     class : {b : Parser} {r : Step} → a.token.kind ≡ 86 → a.depth < 256 →
         Body (enter a) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →
         (r ≡ Ok tt → Root (mark a) 232 b) → Primary a b r

@@ -1,9 +1,10 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Skip, Step, issue, Semicolon, close, mark, Expect, Take, Emit, Reject
+from Rattle.seedbed_typescript.specs.Grammar use Root, enter, Skip, Step, issue, Semicolon, close, mark, Expect, Take, Emit, Reject
 from Rattle.seedbed_typescript.specs.Statements use Derive, block
-from Rattle.seedbed_typescript.specs.Signatures use context, restore, Header, Generics, Parameters, Modifiers, PropertyName
+from Rattle.seedbed_typescript.specs.Signatures use context, restore, Header, Generics, Parameters, Modifiers, Modified, PropertyName
 from RattleGenerated.Prelude use Bool, ℕ, cond, eqb, ◌||◌, ◌<◌, ◌≤◌, true, false, Ok, Err, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.specs.Prediction use Nth, ContextName, Bindable
+from Rattle.seedbed_typescript.specs.Atoms use Body
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Names as names
 
@@ -118,3 +119,26 @@ pub data Property (a : Parser) : Parser → Step → Type 0 where
     value : {p q x b : Parser} {short : Bool} {r : Step} →
         Field a short p → Expect 59 p q (Ok tt) → assign.Derive assign.assignment q x r →
         Exit a (elim r [ | Ok _ ↦ close (mark a) 304 x | Err _ ↦ x ]) b r → Property a b r
+
+abbrev pub MissingClass : Parser → Diagnostic → Type 0
+MissingClass p e = e ≡ record { code = 1109; offset = p.end }
+
+abbrev pub Earlier : Parser → Diagnostic → Type 0
+Earlier p e = p.end < e.offset × ((e.code ≡ 1003) ⊎ (e.code ≡ 1005) ⊎ (e.code ≡ 1109)) ×
+    ¬ (p.token.kind ≡ 86)
+
+abbrev pub ClassStart : Parser → Parser → Type 0
+ClassStart a p = a.token.kind ≡ 60 × Modified a p × p.token.kind ≡ 86
+
+pub data Decorated (a : Parser) : Parser → Step → Type 0 where
+    modifiers-failed : {b : Parser} {e d : Diagnostic} →
+        a.token.kind ≡ 60 → Modifiers a b (Err d) →
+        (Earlier b d → MissingClass b e) → (¬ (Earlier b d) → e ≡ d) → Decorated a b (Err e)
+    absent-class : {b : Parser} {e : Diagnostic} →
+        a.token.kind ≡ 60 → Modified a b → ¬ (b.token.kind ≡ 86) → MissingClass b e → Decorated a b (Err e)
+    class-depth : {p b : Parser} {e : Diagnostic} →
+        ClassStart a p → 256 ≤ p.depth → Reject 2321 p b e → Decorated a b (Err e)
+    expression-class : {p b : Parser} {r : Step} →
+        ClassStart a p → p.depth < 256 →
+        Body (enter p) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →
+        (r ≡ Ok tt → Root (mark a) 232 b) → Decorated a b r

@@ -668,9 +668,12 @@ mod tests {
         let mut nested = Vec::new();
         let mut adjacent = Vec::new();
         let mut invalid = Vec::new();
+        let mut expression = Vec::new();
+        expression.extend_from_slice(b"x = ");
         while nested.len() < 3000 {
             nested.extend_from_slice(b"@function(");
             invalid.extend_from_slice(b"@{");
+            expression.push(b'@');
             adjacent.push(b'@');
             adjacent.push(b'd');
             adjacent.push(b' ');
@@ -680,6 +683,7 @@ mod tests {
         assert!(matches!(parse(&nested, false), Err(e) if e.code == 2321));
         assert!(matches!(parse(&invalid, false), Err(e) if e.code == 1136 && e.offset == 2));
         assert!(parse(&adjacent, false).is_ok());
+        assert!(matches!(parse(&expression, false), Err(e) if e.code == 2321));
     }
 
     #[test]

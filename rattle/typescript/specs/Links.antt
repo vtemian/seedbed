@@ -16,6 +16,7 @@ pub data Goal : Type 0 where
     rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
     unary-expression : Parser → Parser → Step → Goal
     chain : Bool → Bool → Parser → Parser → Step → Goal
+    decorated-class : Parser → Parser → Step → Goal
     property : Parser → Parser → Step → Goal
     operand : Parser → Parser → Step → Goal
     expression : Parser → Parser → Step → Goal
@@ -33,6 +34,7 @@ Local (precedence min a b) = binary.Chain true min a b
 Local (rejected-infix min a b e) = binary.Failure min a b e
 Local (unary-expression a b r) = unary.Derive a b r
 Local (chain ctor heritage a b r) = atoms.Chain ctor heritage a true b r
+Local (decorated-class a b r) = methods.Decorated a b r
 Local (property a b r) = methods.Property a b r
 Local (operand a b r) = assign.Derive assign.assignment a b r
 Local (expression a b r) = forms.Derive forms.expression a b r
@@ -162,6 +164,7 @@ PrimaryCalls (atoms.construct {p} {x} {r} _ _ _ _ _) = one (chain true false p x
 PrimaryCalls (atoms.group _ _ body _) = GroupCalls body
 PrimaryCalls (atoms.collection _ items _) = ListCalls items
 PrimaryCalls (atoms.function _ _ _ _) = empty
+PrimaryCalls {a} (atoms.decorated {b} {r} _ _ _) = one (decorated-class a b r)
 PrimaryCalls (atoms.class _ _ _ _) = empty
 PrimaryCalls (atoms.rescan _ _) = empty
 PrimaryCalls (atoms.reserved _ _) = empty
@@ -247,6 +250,7 @@ Needs (precedence _ _ _) d g = Need (InfixCalls d) g
 Needs (rejected-infix _ _ _ _) d g = Need (FailureCalls d) g
 Needs (unary-expression _ _ _) d g = Need (UnaryCalls d) g
 Needs (chain _ _ _ _ _) d g = Need (ChainCalls d) g
+Needs (decorated-class _ _ _) _ g = Need empty g
 Needs (property _ _ _) d g = Need (PropertyCalls d) g
 Needs (operand _ _ _) d g = Need (Assignment d) g
 Needs (arrow _ _ _ _ _) d g = Body d g
@@ -301,6 +305,9 @@ Group k a b r = (d : expr.Group k a b r) × Satisfied (GroupCalls d)
 
 abbrev pub Primary : Parser → Parser → Step → Type 0
 Primary a b r = (d : atoms.Primary a b r) × Satisfied (PrimaryCalls d)
+
+pub decorated : {a b : Parser} {r : Step} → methods.Decorated a b r → Run (decorated-class a b r)
+decorated d = node d (supply empty tt)
 
 pub group : {a p x b : Parser} {r : Step} → a.token.kind ≡ 21 →
     Skip a p → Group 22 p x r → atoms.End a 218 x b r → Primary a b r

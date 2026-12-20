@@ -231,6 +231,21 @@ function generatedFixtures(test) {
     example('constraint-await-value', 'async function f(){ type X<T extends await x> = T; }', 0)
     example('constraint-yield', 'function* f(){ type X<T extends yield> = T; }', 1)
     example('constraint-yield-value', 'function* f(){ type X<T extends yield x> = T; }', 1)
+    const decoratedClasses = [
+      ['@d class C {}', '@a @b class {}', '@d(1) class C {}', '@a.b class {}',
+        '@1 class {}', '@d abstract class {}', '@d export @b class {}', '@@d class {} class {}',
+        '@d() class<T> {}', '@(d[0]) class {}', '@d?.[0] class {}', '@d(x[0]) class {}',
+        '@d class C { m(x:T) {} }', '@d class extends A {}'],
+      ['@', '@   ', '@@', '@d', '@d   f', '@d  function f() {}', '@d async function f() {}',
+        '@d abstract', '@@d class {}', '@d class C', '@class', '@d(1) x', '@d + 1']
+    ]
+    for (const [bad, list] of decoratedClasses.entries()) {
+      list.forEach((value, i) => {
+        example('class-expression-' + bad + '-' + i, 'x = ' + value + ';', bad)
+        example('class-constraint-' + bad + '-' + i, 'type X<T extends ' + value + '> = T;', bad)
+        example('class-constraint-default-' + bad + '-' + i, 'type X<T extends ' + value + ' = G<U>> = T;', bad)
+      })
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

@@ -43,6 +43,7 @@ parse_chain	composition	derivation=Links.Chain	Rescans, function and class bodie
 grouped	composition	derivation=Links.Group	Caller selection of the delimiter, nested declarations and rescans
 items	composition	derivation=Links.Items	Computed property names, method children and expression rescans
 parse_property	composition	derivation=Links.Property	Computed name operands, signatures and links through method blocks
+decorated_expression	composition	derivation=Methods.Decorated	Class body and decorator expression context
 parse_primary	dispatch	derivation=Links.Primary	Child bodies for functions, classes and rescans, and contextual dispatch differences
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Declaration and import bodies and nested operand links
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Spelling suggestions, labeled child links, function and class bodies and rescans

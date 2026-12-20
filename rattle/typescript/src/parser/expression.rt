@@ -707,6 +707,30 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
 }
 
 #[total]
+fn decorated_expression(p: &mut Parser) -> Step
+    requires { p.old.token.kind ≡ 60 }
+    ensures derivation { methods.Decorated p.old p.new result }
+    ensures form { result ≡ Ok tt → forms.Root (grammar.mark p.old) 232 p.new × length p.old.nodes < length p.new.nodes }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
+{
+    let mark = p.mark();
+    if let Err(error) = parse_modifiers(p) {
+        if p.end < error.offset && matches!(error.code, 1003 | 1005 | 1109) && !p.at(CLASS_KW) {
+            return Err(Diagnostic { code: 1109, offset: p.end });
+        }
+        return Err(error);
+    }
+    if !p.at(CLASS_KW) {
+        return Err(Diagnostic { code: 1109, offset: p.end });
+    }
+    p.enter()?;
+    parse_class(p, mark, true)?;
+    p.leave();
+    Ok(())
+}
+
+#[total]
 pub(super) fn parse_primary(p: &mut Parser) -> Step
     ensures derivation { links.Primary p.old p.new result }
     ensures generator {
@@ -783,6 +807,7 @@ pub(super) fn parse_primary(p: &mut Parser) -> Step
             parse_function(p, m, true, asynchronous, false, false)?;
             return Ok(());
         }
+        AT => return decorated_expression(p),
         CLASS_KW => {
             p.enter()?;
             parse_class(p, m, true)?;
