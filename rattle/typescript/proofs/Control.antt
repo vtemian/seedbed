@@ -179,3 +179,8 @@ parser-statement-expression_statement-returns-clause-derivation known =
       | inr ordinary ↦ rules.bare {p = record known.borrow-parse_sequence.new { no_in = known.args.p.old.no_in }} {x = ordinary.borrow-semi.new}
         (grind with_elements) (grind with_elements) (grind with_elements) (grind) (grind)
     ]
+
+pub parser-statement-parse_statement-returns-clause-nested :
+    needs.parser-statement-parse_statement-returns-clause-nested-goal
+parser-statement-parse_statement-returns-clause-nested known =
+    (grind, grind, grind, grind, grind, grind with_elements)

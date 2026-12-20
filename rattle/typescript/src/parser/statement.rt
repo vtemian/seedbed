@@ -76,7 +76,10 @@ pub(super) fn parse_statement(p: &mut Parser, file: bool) -> Step
         {
             parse_declaration(p)?
         }
-        _ => expression_statement(p)?,
+        _ => {
+            prove! { forms.Ordinary p.old };
+            expression_statement(p)?
+        }
     }
     p.leave();
     Ok(())
