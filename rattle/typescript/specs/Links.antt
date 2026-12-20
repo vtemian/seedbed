@@ -656,20 +656,27 @@ ChainCalls (atoms.rejected pre suffix) = both (ChainCalls pre) (SuffixCalls suff
 ChainCalls (atoms.stalled pre suffix _ _) = both (ChainCalls pre) (SuffixCalls suffix)
 ChainCalls (atoms.done pre _ tail _) = both (ChainCalls pre) (TailCalls tail)
 
+abbrev pub UnaryHeadCalls : {a b : Parser} {k : ℕ} → unary.Head a k b → Calls
+UnaryHeadCalls (unary.operator _ _ _) = empty
+UnaryHeadCalls (unary.assertion {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
+
 abbrev pub UnaryCalls : {a b : Parser} {r : Step} → unary.Derive a b r → Calls
 UnaryCalls (unary.left-error {a} {b} {e} _ _) = one (chain false false false a b (Err e))
 UnaryCalls (unary.bare {a} {b} _ _) = one (chain false false false a b (Ok tt))
 UnaryCalls (unary.postfix {a} {x} _ _ _ _) = one (chain false false false a x (Ok tt))
 UnaryCalls (unary.depth _ _ _ _ _) = empty
-UnaryCalls (unary.type-error _ _ _) = empty
-UnaryCalls (unary.greater-error _ _ _ _) = empty
-UnaryCalls (unary.operand-error {u} {b} {e} _ _) = one (unary-expression u b (Err e))
-UnaryCalls (unary.exponent {u} {b} _ _ _ _) = one (unary-expression u b (Ok tt))
-UnaryCalls (unary.prefix {u} {x} _ _ _ _) = one (unary-expression u x (Ok tt))
+UnaryCalls (unary.type-error {q} {b} {e} _ _ _) = one (typed true q b (Err e))
+UnaryCalls (unary.greater-error {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
+UnaryCalls (unary.operand-error {u} {b} {e} head _) =
+    both (UnaryHeadCalls head) (one (unary-expression u b (Err e)))
+UnaryCalls (unary.exponent {u} {b} head _ _ _) =
+    both (UnaryHeadCalls head) (one (unary-expression u b (Ok tt)))
+UnaryCalls (unary.prefix {u} {x} head _ _ _) =
+    both (UnaryHeadCalls head) (one (unary-expression u x (Ok tt)))
 
 abbrev pub InfixCalls : {done : Bool} {min : ℕ} {a b : Parser} → binary.Chain done min a b → Calls
 InfixCalls (binary.first {a} {b} _) = one (unary-expression (enter a) b (Ok tt))
-InfixCalls (binary.cast pre _ _) = InfixCalls pre
+InfixCalls (binary.cast pre cast _) = both (InfixCalls pre) (one (typed true cast.1 cast.2 (Ok tt)))
 InfixCalls (binary.pair {next} {rhs} {stop} pre _ _ _ _) =
     both (InfixCalls pre) (one (precedence next rhs stop))
 InfixCalls (binary.done pre _) = InfixCalls pre
@@ -677,10 +684,11 @@ InfixCalls (binary.done pre _) = InfixCalls pre
 abbrev pub FailureCalls : {min : ℕ} {a b : Parser} {e : Diagnostic} → binary.Failure min a b e → Calls
 FailureCalls (binary.depth _ _ _) = empty
 FailureCalls (binary.unary {a} {b} {e} _ _) = one (unary-expression (enter a) b (Err e))
-FailureCalls (binary.type-error pre _ _ _ _ _) = InfixCalls pre
+FailureCalls (binary.type-error {rhs} {c} {e} pre _ _ _ _ _) =
+    both (InfixCalls pre) (one (typed true rhs c (Err e)))
 FailureCalls (binary.operand {next} {rhs} {c} {e} pre _ _) =
     both (InfixCalls pre) (one (rejected-infix next rhs c e))
-FailureCalls (binary.cast-stalled pre _ _) = InfixCalls pre
+FailureCalls (binary.cast-stalled pre cast _) = both (InfixCalls pre) (one (typed true cast.1 cast.2 (Ok tt)))
 FailureCalls (binary.pair-stalled {next} {rhs} {stop} pre _ _ _ _) =
     both (InfixCalls pre) (one (precedence next rhs stop))
 
@@ -1229,6 +1237,9 @@ Failure min a b e = binary.Failure min a b e × Run (rejected-infix min a b e)
 pub failure : {min : ℕ} {a b : Parser} {e : Diagnostic} → (d : binary.Failure min a b e) →
     Satisfied (FailureCalls d) → Failure min a b e
 failure d calls = (d, node d (supply (FailureCalls d) calls))
+
+abbrev pub UnaryHead : Parser → ℕ → Parser → Type 0
+UnaryHead a k b = (d : unary.Head a k b) × Satisfied (UnaryHeadCalls d)
 
 abbrev pub Unary : Parser → Parser → Step → Type 0
 Unary a b r = unary.Derive a b r × Run (unary-expression a b r)

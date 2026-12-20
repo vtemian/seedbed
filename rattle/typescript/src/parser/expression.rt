@@ -348,7 +348,7 @@ fn parse_unary(p: &mut Parser) -> Step
     } else {
         p.bump();
     }
-    prove! { unary.Head args.p.old kind p.old };
+    prove! { links.UnaryHead args.p.old kind p.old };
     parse_unary(p)?;
     if p.at(ASTERISK_ASTERISK) && !matches!(op, PLUS_PLUS | MINUS_MINUS) {
         let code = if kind == TYPE_ASSERTION_EXPRESSION {

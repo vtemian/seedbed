@@ -28,34 +28,34 @@ parser-expression-parse_unary-returns-in_err-enter-clause-derivation known =
 pub parser-expression-parse_unary-returns-in_err-parse_type-clause-derivation :
     needs.parser-expression-parse_unary-returns-in_err-parse_type-clause-derivation-goal
 parser-expression-parse_unary-returns-in_err-parse_type-clause-derivation known =
-    links.checked-unary (rule.type-error {q = known.borrow-expect.new} (grind) (grind) (grind with_elements)) tt
+    links.checked-unary (rule.type-error {q = known.borrow-expect.new} (grind) (grind) (grind with_elements)) (grind)
 
 pub parser-expression-parse_unary-returns-in_err-expect-2-clause-derivation :
     needs.parser-expression-parse_unary-returns-in_err-expect-2-clause-derivation-goal
 parser-expression-parse_unary-returns-in_err-expect-2-clause-derivation known =
     links.checked-unary (rule.greater-error {q = known.borrow-expect.new} {x = known.borrow-parse_type.new}
-        (grind) (grind) (grind with_elements) (grind)) tt
+        (grind) (grind) (grind with_elements) (grind)) (grind)
 
 pub parser-expression-parse_unary-prove-2 : needs.parser-expression-parse_unary-prove-2-goal
 parser-expression-parse_unary-prove-2 known =
     elim known.if-kind-eq217.branch [
       | inl angled ↦ rw angled.if-kind-eq217.is
           (rule.assertion {q = angled.borrow-expect.new} {x = angled.borrow-parse_type.new}
-              (grind) (grind) (grind with_elements) (grind))
-      | inr op ↦ rule.operator (grind) (grind) (grind)
+              (grind) (grind) (grind with_elements) (grind), grind)
+      | inr op ↦ (rule.operator (grind) (grind) (grind), tt)
     ]
 
 pub parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation :
     needs.parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation-goal
 parser-expression-parse_unary-returns-in_err-parse_unary-clause-derivation known =
-    links.checked-unary (rule.operand-error known.prove-2 (grind)) (grind)
+    links.checked-unary (rule.operand-error known.prove-2.0 (grind)) (known.prove-2.1, grind)
 
 pub parser-expression-parse_unary-returns-then-not-matches-clause-derivation :
     needs.parser-expression-parse_unary-returns-then-not-matches-clause-derivation-goal
 parser-expression-parse_unary-returns-then-not-matches-clause-derivation known =
-    links.checked-unary (rule.exponent known.prove-2 (grind) (grind) (grind)) (grind)
+    links.checked-unary (rule.exponent known.prove-2.0 (grind) (grind) (grind)) (known.prove-2.1, grind)
 
 pub parser-expression-parse_unary-returns-2-clause-derivation :
     needs.parser-expression-parse_unary-returns-2-clause-derivation-goal
 parser-expression-parse_unary-returns-2-clause-derivation known =
-    links.checked-unary (rule.prefix {x = known.borrow-parse_unary.new} known.prove-2 (grind) (grind) (grind)) (grind)
+    links.checked-unary (rule.prefix {x = known.borrow-parse_unary.new} known.prove-2.0 (grind) (grind) (grind)) (known.prove-2.1, grind)

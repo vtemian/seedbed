@@ -252,7 +252,7 @@ parser-expression-parse_binary-loop-op-preserved known =
     (grind, grind, grind arena, grind with_elements,
       elim known.after-if-op-eq130.branch [
         | inl cast ↦ (binary.cast prefix.0
-            (op, cast.borrow-bump.new, cast.borrow-parse_type.new, grind arena) (grind), prefix.1)
+            (op, cast.borrow-bump.new, cast.borrow-parse_type.new, grind arena) (grind), (prefix.1, grind))
         | inr pair ↦
             let right = pair.parse_binary.ensures.derivation pair.in_ok-parse_binary.is in
             (binary.pair prefix.0 (op, grind arena) right.0 (grind) (grind), (prefix.1, right.1))

@@ -20,7 +20,7 @@ pub parser-expression-parse_binary-returns-in_err-parse_type-clause-failure :
     needs.parser-expression-parse_binary-returns-in_err-parse_type-clause-failure-goal
 parser-expression-parse_binary-returns-in_err-parse_type-clause-failure known =
     links.failure (rule.type-error known.loop-op.invariant.4.0 known.rescan_greater.ensures.scan
-        (grind) (grind) known.bump.ensures.transition (grind with_elements)) known.loop-op.invariant.4.1
+        (grind) (grind) known.bump.ensures.transition (grind with_elements)) (known.loop-op.invariant.4.1, grind)
 
 pub parser-expression-parse_binary-returns-in_err-parse_binary-clause-failure :
     needs.parser-expression-parse_binary-returns-in_err-parse_binary-clause-failure-goal
@@ -36,7 +36,7 @@ parser-expression-parse_binary-returns-in_err-progress-clause-failure known =
     let op = known.borrow-rescan_greater.new in
     elim known.after-if-op-eq130.branch [
       | inl cast ↦ links.failure (rule.cast-stalled prefix.0
-          (op, cast.borrow-bump.new, cast.borrow-parse_type.new, grind with_elements) (grind)) prefix.1
+          (op, cast.borrow-bump.new, cast.borrow-parse_type.new, grind with_elements) (grind)) (prefix.1, grind)
       | inr pair ↦
           let right = pair.parse_binary.ensures.derivation pair.in_ok-parse_binary.is in
           links.failure (rule.pair-stalled prefix.0 (op, grind) right.0 (grind) (grind)) (prefix.1, right.1)

@@ -39,8 +39,8 @@ parse_expr	composition	derivation=Assignments.Derive,run=Links.Run	Context-sensi
 arrow_start	composition	derivation=Arrows.Probe	Generic and annotation bodies, parameter defaults and full TSX ambiguity
 arrow_signature	composition	derivation=Arrows.Signature	Generic parameter and return type bodies, full TSX lookahead
 parse_arrow	composition	derivation=Assignments.Derive,run=Links.Run	Other statement forms and invalid statement starts
-parse_binary	composition	derivation=Links.Binary,failure=Links.Failure	Types after as and satisfies and nested primary bodies
-parse_unary	composition	derivation=Links.Unary	Types in angle assertions and nested primary bodies
+parse_binary	composition	derivation=Links.Binary,failure=Links.Failure	Nested types inside as and satisfies and nested primary bodies
+parse_unary	composition	derivation=Links.Unary	Nested types in assertions and nested primary bodies
 parse_left	composition	derivation=Links.Chain	Rescans, class decorators, nested declarations and inherited optional chains
 parse_heritage	composition	derivation=Links.Base	Linked argument type and template bodies and competing diagnostics on malformed types
 type_args	composition	derivation=Types.Speculate	Child types and caller selection of heritage mode
