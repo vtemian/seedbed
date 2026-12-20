@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { checkNameToken } from './token_roles.mjs'
 
-const primary = new Set(['Identifier', 'NumericLiteral', 'BigIntLiteral', 'RegularExpressionLiteral',
-  'ParenthesizedExpression', 'JsxSelfClosingElement'])
+const primary = new Set(['Identifier', 'NumericLiteral', 'BigIntLiteral', 'StringLiteral',
+  'RegularExpressionLiteral', 'ParenthesizedExpression', 'JsxSelfClosingElement'])
 const lhs = new Set([...primary, 'PropertyAccessExpression', 'CallExpression'])
 const expressions = new Set([...lhs, 'BinaryExpression', 'ArrowFunction'])
 

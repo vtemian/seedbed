@@ -36,6 +36,15 @@ assert.throws(() => checkConflict(23), /First TS1185/)
 assert.throws(() => checkConflict(13, 1002), /Expected TS1185/)
 
 const incompleteExponent = '08e+;'
+const stringFailures = [
+  ['/*🍐*/"x\n"', 'unterminatedString', 10, 1002, 12],
+  ['"\\x1\\8";', 'hexDigitExpected', 4, 1125],
+  ['"\\u{61', 'unexpectedEndOfText', 6, 1126],
+  ['"\\u{61z"', 'unterminatedUnicodeEscape', 6, 1199],
+  ['"\\u{110000', 'unicodeOutOfRange', 4, 1198],
+  ['"\\08\\9";', 'legacyOctalEscape', 1, 1487],
+  ['"\\9\\08";', 'nonOctalDecimalEscape', 1, 1488],
+]
 assert.deepEqual(parse('number.tsx', incompleteExponent).parseDiagnostics.map(d => d.code), [1124, 1489])
 const splitSuffix = parse('number.tsx', 'const name = 1𐐀\\u{61};')
 assert.throws(() => sourceView(splitSuffix).diagnostic(splitSuffix.parseDiagnostics[0]),
@@ -60,6 +69,7 @@ for (const [source, error, offset, code, wrong = offset - 1] of [
   [' 08;', 'leadingZero', 1, 1489],
   ['<A n={1_}/>;', 'numericSeparator', 7, 6188],
   ['1__2;', 'consecutiveNumericSeparators', 2, 6189],
+  ...stringFailures,
 ]) {
   function check(position) {
     const fixture = { ...fixtures[2], code, bytes: Buffer.from(source), alternative: shared,
@@ -127,6 +137,8 @@ const escaped = 'const \\u0061 = obj.\\u0069\\u{66};'
 const thisTag = '<this this={1}/>;'
 const bigints = '/*🍐*/0XFa_BEn / 0b11n >> 1_2n;'
 const bigintTag = '<A bits={0o7_7n}/>;'
+const strings = '/*🍐*/"\\uD800\\u{61}".f(\'\') / "a\\\r\n🍐";'
+const stringTag = '<A text={\'\\x41\\u{DFFF}\'}/>;'
 const trivia = ' //x\r\n/*🍐*/ '
 const multiple = '/*🍐*/ const n = (1); f(); <A />; //α'
 const cases = [
@@ -147,6 +159,11 @@ const cases = [
   ['tsx', '<A n={1.e2} bits={0O7_7} />;'],
   ['ts', bigints],
   ['tsx', bigintTag],
+  ['ts', strings],
+  ['tsx', stringTag],
+  ['tsx', 'const s = "x\0\u2028y";'],
+  ...stringFailures.flatMap(row => [['ts', ...row], ['tsx', ...row]]),
+  ['tsx', '<π x={"\\08\\9"}/>;', 'legacyOctalEscape', 8, 1487],
   ['tsx', '1/*hi*/.f();'],
   ['ts', 'const box: Box<//🍐\u2028T>=value;'],
   ['ts', 'f(ok) / x / g;'],
@@ -363,9 +380,11 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
   const file = parse(`probe${i}.${mode}`, text)
   const result = results[i]
   if (error) {
-    const diagnostic = file.parseDiagnostics.find(d => d.code === code)
-    assert.ok(diagnostic, text)
-    if (code === 17021) assert.equal(sourceView(file).diagnostic(diagnostic)[0], offset, text)
+    const [diagnostic] = file.parseDiagnostics
+    assert.equal(diagnostic?.code, code, text)
+    if (error !== 'syntaxError' || code === 17021) {
+      assert.equal(sourceView(file).diagnostic(diagnostic)[0], offset, text)
+    }
     assert.throws(() => projectTree(file), /Cannot project a recovered tree/)
     assert.deepEqual(result, { error, offset }, text)
     const row = fileRow({ path: file.fileName, mode, bytes: Buffer.from(text) }, result)
@@ -394,16 +413,24 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
   if (text === nested) checkInvocations(result)
   if (text === regex) checkMutations(file, result.trace)
   if (text === escaped) checkNames(file, result)
-  if (text === bigints || text === bigintTag) {
+  if ([bigints, bigintTag, strings, stringTag].includes(text)) {
     const fixture = { path: file.fileName, mode, bytes: Buffer.from(text) }
-    const rows = ruleRows(fixture, result).filter(row => row.id === 'primary_expression.bigint')
-    const raw = text === bigints ? ['0XFa_BEn', '0b11n', '1_2n'] : ['0o7_7n']
-    assert.deepEqual(rows.map(row => row.tree.fields), raw.map(value => [['spelling', value]]))
-    const i = result.trace.findIndex(([, token]) => token.startsWith('bigIntLiteral\t'))
+    const string = text === strings || text === stringTag
+    const id = string ? 'primary_expression.string' : 'primary_expression.bigint'
+    const kind = string ? 'stringLiteral' : 'bigIntLiteral'
+    const rows = ruleRows(fixture, result).filter(row => row.id === id)
+    if (string) {
+      const units = text === strings ? [[0xd800, 97], [], [97, 0xd83c, 0xdf50]] : [[65, 0xdfff]]
+      assert.deepEqual(rows.map(row => Object.fromEntries(row.tree.fields).value), units)
+    } else {
+      const raw = text === bigints ? ['0XFa_BEn', '0b11n', '1_2n'] : ['0o7_7n']
+      assert.deepEqual(rows.map(row => row.tree.fields), raw.map(value => [['spelling', value]]))
+    }
+    const i = result.trace.findIndex(([, token]) => token.startsWith(kind + '\t'))
     const [goal, token] = result.trace[i]
-    for (const bad of [['regex', token], [goal, token.replace('bigIntLiteral', 'numericLiteral')]]) {
+    for (const bad of [['regex', token], [goal, token.replace(kind, 'numericLiteral')]]) {
       const trace = result.trace.with(i, bad)
-      assert.throws(() => ruleRows(fixture, { ...result, trace }), /primary_expression\.bigint/)
+      assert.throws(() => ruleRows(fixture, { ...result, trace }), new RegExp(RegExp.escape(id)))
     }
   }
   if (text === thisTag) {
@@ -424,7 +451,7 @@ for (const [i, [mode, text, error, offset, code]] of cases.entries()) {
       [['arrow_function.generic', 10, text.length - 1]], text)
   }
 }
-assert.equal(kinds.size, 28, 'Missing tree kind')
+assert.equal(kinds.size, 29, 'Missing tree kind')
 const changed = parse('changed.ts', 'const x = 1;')
 changed.statements[0].newField = undefined
 assert.throws(() => projectTree(changed), /VariableStatement fields/)

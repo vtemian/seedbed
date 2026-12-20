@@ -5661,7 +5661,7 @@ def parser.atom.literal
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::atom::primary_atom]:
-    Source: 'crates/seedbed_typescript/src/parser/atom.rs', lines 63:0-89:1
+    Source: 'crates/seedbed_typescript/src/parser/atom.rs', lines 63:0-97:1
     Visibility: public -/
 def parser.atom.primary_atom
   (src : Slice Std.U8) (state : parser.Parser) (pos : Std.Usize) :
@@ -5693,9 +5693,24 @@ def parser.atom.primary_atom
           | core.result.Result.Err pe2 =>
             match pe2 with
             | error.ParseError.Miss =>
-              parser.atom.literal src state3 pos
-                { goal := token.Goal.Regex, kind := token.TokenKind.Regex }
-                tree.NodeKind.RegularExpressionLiteral
+              let (r3, state4) ←
+                parser.atom.literal src state3 pos
+                  {
+                    goal := token.Goal.Normal,
+                    kind := token.TokenKind.StringLiteral
+                  } tree.NodeKind.StringLiteral
+              match r3 with
+              | core.result.Result.Ok _ => ok (r3, state4)
+              | core.result.Result.Err pe3 =>
+                match pe3 with
+                | error.ParseError.Miss =>
+                  parser.atom.literal src state4 pos
+                    { goal := token.Goal.Regex, kind := token.TokenKind.Regex }
+                    tree.NodeKind.RegularExpressionLiteral
+                | error.ParseError.Lexical _ => ok (r3, state4)
+                | error.ParseError.SyntaxError _ => ok (r3, state4)
+                | error.ParseError.Exhausted => ok (r3, state4)
+                | error.ParseError.TooLarge => ok (r3, state4)
             | error.ParseError.Lexical _ => ok (r2, state3)
             | error.ParseError.SyntaxError _ => ok (r2, state3)
             | error.ParseError.Exhausted => ok (r2, state3)

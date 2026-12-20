@@ -29,6 +29,15 @@ example : (match probe " 0xAB_CDn" primaryAtom with
       t.goal == .normal && t.kind == .bigIntLiteral
     | _ => false) = true := by decide +kernel
 
+example : (match probe " '\\uD800'" primaryAtom with
+    | .hit (.mk ⟨1, 9⟩ .stringLiteral) 9 ⟨[t], [⟨.primary_expression, "string", 0, 9⟩]⟩ =>
+      t.goal == .normal && t.kind == .stringLiteral && t.flags.fixed && !t.flags.braced
+    | _ => false) = true := by decide +kernel
+
+example : (match probe "  \"\\9\"" primaryAtom with
+    | .fail (.lexical ⟨.nonOctalDecimalEscape, 3⟩) => true
+    | _ => false) = true := by decide +kernel
+
 private def propertyToken (text : String) (goal : Goal) : Option (TokenKind × Nat) :=
   let owner := if goal == .jsxTag then Rule.jsx_attribute else .left_hand_side
   match probe text (propertyName (r := owner) goal) with

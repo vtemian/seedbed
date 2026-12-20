@@ -166,6 +166,7 @@ primary_expression.integer	ts,tsx	22	initial	normal.numericLiteral
 primary_expression.jsx	tsx	61	initial	jsx_self_closing_element
 primary_expression.name	ts,tsx	22	initial	normal.ordinaryName
 primary_expression.regex	ts,tsx	22	initial	regex.regex
+primary_expression.string	ts,tsx	22	initial	normal.stringLiteral
 private_identifier.hash	ts,tsx	8	lexical	-
 shift.operand	ts,tsx	30	initial	multiplicative
 shift.right	ts,tsx	30	initial	many:normal.rightShift,many:cut:multiplicative

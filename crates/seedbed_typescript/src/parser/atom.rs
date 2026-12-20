@@ -81,6 +81,14 @@ pub fn primary_atom(src: &[u8], state: &mut Parser, pos: usize) -> Result<Parsed
         Err(ParseError::Miss) => {}
         result => return result,
     }
+    let string = Terminal {
+        goal: Goal::Normal,
+        kind: TokenKind::StringLiteral,
+    };
+    match literal(src, state, pos, string, NodeKind::StringLiteral) {
+        Err(ParseError::Miss) => {}
+        result => return result,
+    }
     let regex = Terminal {
         goal: Goal::Regex,
         kind: TokenKind::Regex,

@@ -60,6 +60,12 @@ function typeParameters(nodes, tokens, bytes, label) {
 const exact = kind => (nodes, tokens, _, label) => nodeInRange(kind, nodes, tokens, label)
 const expression = (nodes, tokens, _, label) => expressionTree(nodes, tokens, label)
 
+const normalLiteral = (kind, token) => (nodes, tokens, _, label) => {
+  assert.equal(tokens.length, 1, label)
+  assert.deepEqual([tokens[0].goal, tokens[0].kind], ['normal', token], label)
+  return nodeInRange(kind, nodes, tokens, label)
+}
+
 function conditional(nodes, tokens, _, label) {
   const node = expressionTree(nodes, tokens, label)
   assert.notEqual(node.kind, 'ArrowFunction', label)
@@ -90,12 +96,9 @@ const rules = new Map([
     checkNameToken(tokens[0], 'Ordinary', label)
     return nodeInRange('Identifier', nodes, tokens, label)
   }],
-  ['primary_expression.integer', exact('NumericLiteral')],
-  ['primary_expression.bigint', (nodes, tokens, _, label) => {
-    assert.equal(tokens.length, 1, label)
-    assert.deepEqual([tokens[0].goal, tokens[0].kind], ['normal', 'bigIntLiteral'], label)
-    return nodeInRange('BigIntLiteral', nodes, tokens, label)
-  }],
+  ['primary_expression.integer', normalLiteral('NumericLiteral', 'numericLiteral')],
+  ['primary_expression.bigint', normalLiteral('BigIntLiteral', 'bigIntLiteral')],
+  ['primary_expression.string', normalLiteral('StringLiteral', 'stringLiteral')],
   ['primary_expression.regex', exact('RegularExpressionLiteral')],
   ['primary_expression.group', exact('ParenthesizedExpression')],
   ['primary_expression.jsx', exact('JsxSelfClosingElement')],
@@ -140,7 +143,7 @@ const rules = new Map([
 export function ruleRows({ path, mode, bytes }, { tree, trace, marks }) {
   const nodes = []
   function visit(node) {
-    if (!node || typeof node !== 'object') return
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return
     nodes.push(node)
     for (const [, child] of node.fields ?? []) visit(child)
     for (const child of node.values ?? []) visit(child)

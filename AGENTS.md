@@ -108,7 +108,7 @@ Use the real file suffix under `crates/seedbed_typescript/resources/`. Track sca
 in `scan/cases.tsv` and every `ast/` and `reject/` fixture in `trees.tsv`. An accepted file must
 match the compiler's tree and token boundaries through EOF. Its named alternative and byte
 range must occur in Lean's committed derivation. That range starts before leading trivia.
-Unfiltered `make ts-ast` requires all 63 initial pairs of alternative and dialect across the
+Unfiltered `make ts-ast` requires all 65 initial pairs of alternative and dialect across the
 accepting files. A rejection must match the recorded Lean error and byte offset and
 include the specified compiler parse diagnostic, even if the compiler returns a tree.
 For lexical errors the fixture must pair the scanner's error name with its compiler
@@ -140,11 +140,11 @@ TypeScript proofs. Record the required statement of each completed TypeScript op
 `lean/Proofs/TypeScript/Coverage.lean`. Lake checks the witness against the translated function,
 the defining module and the allowed assumptions.
 
-The parser inventory tracks 36 alternatives across 21 rules. Lean defines 33 in
-`Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 33.
+The parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
+`Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
 Angle assertions, constrained type parameters and block arrow bodies remain pending in all
 three lists. The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
-tracks 203 alternatives across 56 rules, including the lexical rules and the duplicate
+tracks 204 alternatives across 56 rules, including the lexical rules and the duplicate
 JSX attribute check.
 The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
 committed marks in every applicable dialect. It checks the reachable tree and the full
@@ -371,6 +371,12 @@ All four scanner goals read ordinary strings at a quote. A `StringLiteral` token
 keeps the fixed and braced Unicode escape flags. The full literal reader also
 reports hex escapes. A continued line inside a string does not count as a line
 break in its leading trivia. Quoted JSX attribute text needs its own scanner goal.
+
+`primary_expression.string` produces a `StringLiteral` leaf in either dialect,
+including inside JSX expression braces. The tree comparison checks its raw spelling,
+the value as a list of UTF-16 code units, the absent `singleQuote` field and
+`hasExtendedUnicodeEscape`. Run `make ts-scan ONLY=string` for lexical goals and
+`make ts-ast ONLY=string` for complete files.
 
 Keep raw spelling and decoded value available for directives. In the compiler probes
 in `tools/typescript/probe_directives.mjs`, `"use strict"; let eval = 1;` gets TS1100

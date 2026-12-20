@@ -3,9 +3,11 @@ mod tests {
     use std::mem::discriminant;
 
     use seedbed_typescript::Goal::{JsxTag, Normal, Regex};
-    use seedbed_typescript::LexError::{BigintFraction, UnexpectedByte, UnterminatedRegex};
+    use seedbed_typescript::LexError::{
+        BigintFraction, HexDigitExpected, UnexpectedByte, UnterminatedRegex,
+    };
     use seedbed_typescript::NodeKind::{
-        BigIntLiteral, Identifier, NumericLiteral, RegularExpressionLiteral,
+        BigIntLiteral, Identifier, NumericLiteral, RegularExpressionLiteral, StringLiteral,
     };
     use seedbed_typescript::ParseError::{Lexical, Miss};
     use seedbed_typescript::{
@@ -64,6 +66,27 @@ mod tests {
     }
 
     #[test]
+    fn string_atoms_keep_leading_trivia_and_escape_flags() {
+        for (src, fixed, braced) in [
+            ("x\n'plain';", false, false),
+            ("x\n\"\\u0061\\u{62}\";", true, true),
+        ] {
+            let mut parser = Parser::empty(Mode::Tsx);
+            let leaf = primary_atom(src.as_bytes(), &mut parser, 1).ok().unwrap();
+            check_leaf(
+                &parser,
+                &leaf,
+                &StringLiteral,
+                (TokenKind::StringLiteral, Normal),
+                src.len() - 1,
+            );
+            let token = parser.log.token(0).unwrap();
+            assert!(token.preceding_line_break());
+            assert_eq!((token.flags.fixed, token.flags.braced), (fixed, braced));
+        }
+    }
+
+    #[test]
     fn properties_accept_keywords_and_only_join_hyphens_in_jsx() {
         for (src, token, goal, stop) in [
             (&b"x const"[..], TokenKind::KwConst, Normal, 7),
@@ -85,7 +108,7 @@ mod tests {
         for src in [&b"x const"[..], b"x if", b"x (", b"x <", b"x", b"x /*end*/"] {
             assert!(matches!(primary_atom(src, &mut parser, 1), Err(Miss)));
         }
-        for src in [&b"x 3"[..], b"x 3n", b"x (", b"x", b"x /*end*/"] {
+        for src in [&b"x 3"[..], b"x 3n", b"x 'a'", b"x (", b"x", b"x /*end*/"] {
             assert!(matches!(
                 property_name(src, &mut parser, 1, JsxTag),
                 Err(Miss)
@@ -95,6 +118,11 @@ mod tests {
         assert!(matches!(
             fraction,
             Err(Lexical(BigintFraction { offset: 2 }))
+        ));
+        let string = primary_atom(r"x '🍐\xZ';".as_bytes(), &mut parser, 1);
+        assert!(matches!(
+            string,
+            Err(Lexical(HexDigitExpected { offset: 9 }))
         ));
         let regex = primary_atom(b"x  /bad\n", &mut parser, 1);
         assert!(matches!(

@@ -76,7 +76,7 @@ theorem primary_atom_spec (src : Slice U8) (s : Parser) (pos : Usize)
     | Ok => rfl
     | Err e => cases e <;> first | contradiction | rfl
   intro u hu hv _
-  rw [← hu, eval_choice, eval_tag, ite_eq_left (by rfl), eval_tag, ite_eq_left (by rfl)]
+  rw [← hu, eval_choice, eval_tag, ite_eq_left (by rfl)]
   apply Post.choice
   · apply WP.spec_mono (literal_spec src u pos hv h32 call ⟨.Normal, .BigIntLiteral⟩
       .BigIntLiteral .bigIntLiteral (fun _ => rfl))
@@ -88,8 +88,20 @@ theorem primary_atom_spec (src : Slice U8) (s : Parser) (pos : Usize)
     | Ok => rfl
     | Err e => cases e <;> first | contradiction | rfl
   intro v hm' hv' _
-  rw [← hm']
-  apply WP.spec_mono (literal_spec src v pos hv' h32 call ⟨.Regex, .Regex⟩
+  rw [← hm', eval_choice, eval_tag, ite_eq_left (by rfl), eval_tag, ite_eq_left (by rfl)]
+  apply Post.choice
+  · apply WP.spec_mono (literal_spec src v pos hv' h32 call ⟨.Normal, .StringLiteral⟩
+      .StringLiteral .stringLiteral (fun _ => rfl))
+    rintro ⟨_, _⟩ hi
+    apply Post.mark
+    exact hi
+  · intro r w hn
+    cases r with
+    | Ok => rfl
+    | Err e => cases e <;> first | contradiction | rfl
+  intro w hw hw' _
+  rw [← hw]
+  apply WP.spec_mono (literal_spec src w pos hw' h32 call ⟨.Regex, .Regex⟩
     .RegularExpressionLiteral .regularExpressionLiteral (fun _ => rfl))
   rintro ⟨_, _⟩ hi
   apply Post.mark

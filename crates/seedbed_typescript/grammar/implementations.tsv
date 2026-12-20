@@ -165,6 +165,7 @@ primary_expression.integer	seedbed_typescript.parser.postfix.parse_primary_expre
 primary_expression.jsx	seedbed_typescript.parser.postfix.parse_primary_expression
 primary_expression.name	seedbed_typescript.parser.postfix.parse_primary_expression
 primary_expression.regex	seedbed_typescript.parser.postfix.parse_primary_expression
+primary_expression.string	seedbed_typescript.parser.postfix.parse_primary_expression
 private_identifier.hash	seedbed_typescript.scanner.name.scan_private_identifier
 shift.operand	seedbed_typescript.parser.binary.parse_shift
 shift.right	seedbed_typescript.parser.binary.parse_shift

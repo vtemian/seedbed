@@ -36,6 +36,8 @@ ast/start/file__1.tsx	tsx	file.elements	0:16	-
 ast/statement/statement__1.tsx	tsx	statement.if	0:28	-
 ast/statement/statement__2.ts	ts	statement.expression	0:14	-
 ast/statement/variable_statement__1.ts	ts	variable_statement.const	0:47	-
+ast/string/primary_expression__1.ts	ts	primary_expression.string	0:21	-
+ast/string/primary_expression__2.tsx	tsx	primary_expression.string	26:49	-
 ast/types/type_arguments__1.ts	ts	type_arguments.list	14:27	-
 ast/types/type_arguments__3.ts	ts	type_arguments.list	14:40	-
 ast/types/type_arguments__4.tsx	tsx	type_arguments.list	17:45	-
@@ -67,6 +69,8 @@ reject/start/file__1.ts	ts	file.elements	misplacedHashbang@3	18026
 reject/statement/statement__3.tsx	tsx	statement.if	syntaxError@13	1109
 reject/statement/statement__4.ts	ts	statement.expression	syntaxError@10	1005
 reject/statement/variable_statement__2.ts	ts	variable_statement.const	syntaxError@35	1109
+reject/string/primary_expression__1.ts	ts	primary_expression.string	hexDigitExpected@17	1125
+reject/string/primary_expression__2.tsx	tsx	primary_expression.string	unicodeOutOfRange@42	1198
 reject/types/type_arguments__2.ts	ts	type_arguments.list	syntaxError@14	1005
 reject/types/type_arguments__3.ts	ts	type_arguments.list	syntaxError@14	1005
 reject/types/type_arguments__4.tsx	tsx	type_arguments.list	syntaxError@12	1110
