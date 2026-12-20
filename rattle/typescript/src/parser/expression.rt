@@ -4,6 +4,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
 ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
@@ -589,6 +590,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
 
 #[total]
 pub(super) fn parse_primary(p: &mut Parser) -> Step
+    ensures derivation { atoms.Primary p.old p.new result }
     ensures generator {
         p.old.token.kind ≡ 127 → p.old.generator ≡ true →
           result ≡ Err (grammar.issue p.old.token 1109) × p.new ≡ p.old
@@ -598,61 +600,80 @@ pub(super) fn parse_primary(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let m = p.mark();
+    let next = if matches!(p.kind(), IMPORT_KW | NEW_KW | ASYNC_KW) {
+        p.nth(1)
+    } else {
+        0
+    };
+    prove! { atoms.Peek args.p.old next };
     match p.kind() {
         NUMERIC_LITERAL..=STRING_LITERAL
         | THIS_KW
         | TRUE_KW
         | FALSE_KW
         | NULL_KW
-        | PRIVATE_IDENTIFIER => p.leaf(),
+        | PRIVATE_IDENTIFIER => {
+            p.leaf();
+            return Ok(());
+        }
         SUPER_KW => {
             p.leaf();
             if !matches!(p.kind(), OPEN_PAREN | OPEN_BRACKET | DOT | LESS_THAN) {
                 return Err(p.fail(1034));
             }
+            return Ok(());
         }
-        IMPORT_KW | NEW_KW if p.nth(1) == DOT => {
+        IMPORT_KW | NEW_KW if next == DOT => {
             p.bump();
             p.bump();
             p.ident()?;
             p.finish(m, META_PROPERTY);
+            return Ok(());
         }
-        IMPORT_KW if matches!(p.nth(1), OPEN_PAREN | LESS_THAN) => p.leaf(),
+        IMPORT_KW if matches!(next, OPEN_PAREN | LESS_THAN) => {
+            p.leaf();
+            return Ok(());
+        }
         NEW_KW => {
             p.enter()?;
             p.bump();
             parse_chain(p, true, false)?;
             p.finish(m, NEW_EXPRESSION);
             p.leave();
+            return Ok(());
         }
         OPEN_PAREN => {
             p.bump();
             grouped(p, CLOSE_PAREN)?;
             p.finish(m, PARENTHESIZED_EXPRESSION);
+            return Ok(());
         }
         OPEN_BRACKET => {
             items(p, CLOSE_BRACKET)?;
             p.finish(m, ARRAY_LITERAL_EXPRESSION);
+            return Ok(());
         }
         OPEN_BRACE => {
             items(p, CLOSE_BRACE)?;
             p.finish(m, OBJECT_LITERAL_EXPRESSION);
+            return Ok(());
         }
-        ASYNC_KW | FUNCTION_KW if p.at(FUNCTION_KW) || p.nth(1) == FUNCTION_KW => {
+        ASYNC_KW | FUNCTION_KW if p.at(FUNCTION_KW) || next == FUNCTION_KW => {
             let asynchronous = p.take(ASYNC_KW);
             parse_function(p, m, true, asynchronous)?;
+            return Ok(());
         }
         CLASS_KW => {
             p.enter()?;
             parse_class(p, m, true)?;
             p.leave();
+            return Ok(());
         }
-        SLASH | SLASH_EQUALS => parse_regex(p)?,
-        TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL => parse_template(p, false)?,
-        LESS_THAN if p.tsx => parse_jsx(p)?,
+        SLASH | SLASH_EQUALS => return parse_regex(p),
+        TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL => return parse_template(p, false),
+        LESS_THAN if p.tsx => return parse_jsx(p),
         YIELD_KW if p.generator => return Err(p.fail(1109)),
-        IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW => p.ident()?,
+        IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW => return p.ident(),
         _ => return Err(p.fail(1109)),
     }
-    Ok(())
 }

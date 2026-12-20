@@ -3,6 +3,7 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub mod Arguments
 pub mod Arrows
+pub mod Atoms
 pub mod Assignments
 pub mod Blocks
 pub mod Binary

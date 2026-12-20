@@ -284,6 +284,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Links](specs/Links.antt) | A run is an inductive tree with a local derivation and a smaller run for each required child. Its root determines each child's input, output and outcome. Each expression statement needs a sequence run for the state before restoring its enclosing `in` flag. Each additional operand needs the previous sequence prefix and the recursive assignment derivation for that operand. A block requires a run for each statement, including a failed last statement. A nested block recursively carries the same proof. Assignment links descend through a yielded value, a right operand, both branches of a conditional, and either form of arrow body. An arrow block in turn requires each nested statement. Control and declaration bodies and binary operands still use their local contracts |
 | [Sequence derivations](proofs/Sequences.antt) | Success starts with one assignment expression, emits each comma leaf and appends a left-associated binary parent after each right operand. Failure propagates an operand diagnostic or a progress failure. The loop carries a linked derivation for the prefix, including the assignment proof for every successful or failed operand |
 | [Grouped expressions](proofs/Sequences.antt) | A group allows `in` in its sequence, propagates sequence errors and restores the outer flag before checking the closing token. A property name is either a literal property or an opening bracket and a group ending in a closing bracket. Only a successful group produces the computed property parent |
+| [Primary expressions](specs/Atoms.antt) | The first token and one shared lookahead select the primary alternative. Direct literals must emit exactly one leaf of the given kind. Super has a restricted follower. Meta-properties skip two tokens and check the name. A parenthesized expression needs a group derivation. Unsupported starts and generator yield require 1109 subject to scanner errors. Rescans, collection elements, constructor, function and class bodies still have partial contracts |
 | [Expression roots](specs/Roots.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. The rules rely on the current left-hand-side and type contracts |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. Right operands have their own derivations at the specified threshold. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
@@ -339,7 +340,8 @@ corresponding assignment link in the loop initialization proof.
 Requiring an arrow block to disable `in` in the linked proof broke both
 the successful arrow proof and the one for a failed block.
 Clearing the pending scanner error on entry to `parse_left` broke its
-frame proof.
+frame proof. Appending a duplicate literal node with the same kind and
+range broke the exact emission proof for primary expressions.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -377,8 +379,9 @@ in an expression statement at file level or inside a chain of blocks.
 Inside a variable initializer the weaker `Expressions.Assignment` property
 still allows an unexplained failure. The linked proof needs to extend
 through control and declaration bodies and binary operands. For example,
-the left-hand-side contract currently permits a string node on input
-`1;` even though the implementation emits a number.
+the primary rule requires a number leaf for a numeric token, but the
+left-hand-side rule does not yet invoke that proof. The file relation
+still permits a string node for that token.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.
@@ -400,8 +403,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.796 | 16.161 | 0.598 | 16.472 | 38.490 | 301.721 |
-| 2 | 8.810 | 16.168 | 0.598 | 16.474 | 39.149 | 276.030 |
+| 1 | 8.808 | 16.173 | 0.604 | 16.477 | 38.838 | 291.233 |
+| 2 | 8.780 | 16.179 | 0.603 | 16.476 | 38.484 | 299.530 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the

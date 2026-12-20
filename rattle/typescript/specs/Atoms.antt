@@ -1,0 +1,78 @@
+from RattleGenerated.Prelude use ℕ, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Ident, Reject, Emit, mark, close, Frame, Root, enter
+from Rattle.seedbed_typescript.specs.Prediction use Bindable, Nth
+from Rattle.seedbed_typescript.specs.Expressions use Group
+
+abbrev pub Peek : Parser → ℕ → Type 0
+Peek a n =
+    let k = a.token.kind in
+    (k ≡ 102) ⊎ (k ≡ 105) ⊎ (k ≡ 134) → Nth a 1 n
+
+abbrev pub Leaf : ℕ → Type 0
+Leaf k = (9 ≤ k × k ≤ 11) ⊎ (k ≡ 81) ⊎ (k ≡ 97) ⊎ (k ≡ 106) ⊎ (k ≡ 110) ⊎ (k ≡ 112)
+
+abbrev pub Super : ℕ → Type 0
+Super k = (k ≡ 21) ⊎ (k ≡ 23) ⊎ (k ≡ 25) ⊎ (k ≡ 30)
+
+abbrev pub Import : ℕ → Type 0
+Import k = (k ≡ 21) ⊎ (k ≡ 30)
+
+abbrev pub Constructor : Parser → Type 0
+Constructor a = a.token.kind ≡ 105 × (n : ℕ) × Nth a 1 n × ¬ (n ≡ 25)
+
+abbrev pub Name : Parser → ℕ → Type 0
+Name a n =
+    Bindable a.token.kind × ¬ (a.token.kind ≡ 127 × a.generator ≡ true) ×
+    (a.token.kind ≡ 134 → Nth a 1 n × ¬ (n ≡ 100))
+
+abbrev pub Unsupported : Parser → ℕ → Type 0
+Unsupported a n =
+    let k = a.token.kind in
+    ¬ (Leaf k) × ¬ (Bindable k) × ¬ (k ≡ 108) × ¬ (k ≡ 105) × ¬ (k ≡ 21) × ¬ (k ≡ 23) ×
+    ¬ (k ≡ 19) × ¬ (k ≡ 100) × ¬ (k ≡ 86) × ¬ (k ≡ 44) × ¬ (k ≡ 69) × ¬ (k ≡ 16) ×
+    ¬ (k ≡ 15) × ¬ (k ≡ 30 × a.tsx ≡ true) ×
+    (k ≡ 102 → Nth a 1 n × ¬ (Import n) × ¬ (n ≡ 25))
+
+abbrev pub Body : Parser → Parser → Step → Type 0
+Body p q r = Frame p q × (r ≡ Ok tt → q.depth ≡ p.depth)
+
+abbrev pub End : Parser → ℕ → Parser → Parser → Step → Type 0
+End a k p b r = elim r [ | Ok _ ↦ b ≡ close (mark a) k p | Err _ ↦ b ≡ p ]
+
+abbrev pub Delimiters : ℕ → ℕ → Type 0
+Delimiters t k = (t ≡ 23 × k ≡ 210) ⊎ (t ≡ 19 × k ≡ 211)
+
+abbrev pub Rescan : Parser → Type 0
+Rescan a =
+    let k = a.token.kind in
+    (k ≡ 44) ⊎ (k ≡ 69) ⊎ (k ≡ 16) ⊎ (k ≡ 15) ⊎ (k ≡ 30 × a.tsx ≡ true)
+
+pub data Primary (a : Parser) : Parser → Step → Type 0 where
+    literal : {b : Parser} → Leaf a.token.kind → Emit a.token.kind a b → Primary a b (Ok tt)
+    super : {b : Parser} → a.token.kind ≡ 108 → Emit 108 a b → Super b.token.kind → Primary a b (Ok tt)
+    super-error : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 108 → Emit 108 a b →
+        ¬ (Super b.token.kind) → Reject 1034 b b e → Primary a b (Err e)
+    meta : {p q x b : Parser} {r : Step} → (a.token.kind ≡ 102) ⊎ (a.token.kind ≡ 105) →
+        Nth a 1 25 → Skip a p → Skip p q → Ident q x r → End a 237 x b r → Primary a b r
+    dynamic : {n : ℕ} {b : Parser} → a.token.kind ≡ 102 → Nth a 1 n → Import n →
+        Emit 102 a b → Primary a b (Ok tt)
+    depth : {b : Parser} {e : Diagnostic} → Constructor a ⊎ (a.token.kind ≡ 86) →
+        256 ≤ a.depth → Reject 2321 a b e → Primary a b (Err e)
+    construct : {p x b : Parser} {r : Step} → Constructor a → a.depth < 256 → Skip (enter a) p →
+        Body p x r → End a 215 x (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r → Primary a b r
+    group : {p x b : Parser} {r : Step} → a.token.kind ≡ 21 → Skip a p →
+        Group 22 p x r → End a 218 x b r → Primary a b r
+    collection : {k : ℕ} {x b : Parser} {r : Step} → Delimiters a.token.kind k →
+        Body a x r → End a k x b r → Primary a b r
+    function : {p b : Parser} {r : Step} →
+        (a.token.kind ≡ 100) ⊎ (a.token.kind ≡ 134 × Nth a 1 100) →
+        Take 134 a p → Body p b r → (r ≡ Ok tt → Root (mark a) 219 b) → Primary a b r
+    class : {b : Parser} {r : Step} → a.token.kind ≡ 86 → a.depth < 256 →
+        Body (enter a) (elim r [ | Ok _ ↦ enter b | Err _ ↦ b ]) r →
+        (r ≡ Ok tt → Root (mark a) 232 b) → Primary a b r
+    rescan : {b : Parser} {r : Step} → Rescan a → Body a b r → Primary a b r
+    reserved : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 127 → a.generator ≡ true →
+        Reject 1109 a b e → Primary a b (Err e)
+    name : {b : Parser} {r : Step} {n : ℕ} → Name a n → Ident a b r → Primary a b r
+    invalid : {b : Parser} {e : Diagnostic} {n : ℕ} → Unsupported a n → Reject 1109 a b e → Primary a b (Err e)

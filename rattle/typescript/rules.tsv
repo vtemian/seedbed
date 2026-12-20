@@ -41,7 +41,7 @@ parse_chain	pending	-	Member access, optional chains, calls and tagged templates
 grouped	composition	derivation=Expressions.Group	Assignment operands and caller selection of the delimiter
 items	pending	-	Argument or element lists, spread and omissions
 parse_property	pending	-	Object members, methods, accessors and shorthand
-parse_primary	pending	-	Atoms, functions, classes, new, imports, regex, templates and JSX
+parse_primary	dispatch	derivation=Atoms.Primary	Child bodies for new, collections, functions, classes and rescans, and contextual dispatch differences
 parse_statement	dispatch	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected	Declaration and import bodies and nested operand links
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	Assignment children, spelling suggestions and child statement links
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	Assignment children and links through control and declaration bodies

@@ -1,0 +1,142 @@
+from RattleGenerated.Prelude use ThisTarget
+mod Atoms {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Atoms as rule
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use inl, inr
+
+pub parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation-goal
+parser-expression-parse_primary-returns-then-kind-eq81-clause-derivation known =
+    rule.literal (grind) (grind)
+
+pub parser-expression-parse_primary-returns-then-not-matches-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-not-matches-clause-derivation-goal
+parser-expression-parse_primary-returns-then-not-matches-clause-derivation known =
+    rule.super-error (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_primary-returns-in_108-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_108-clause-derivation-goal
+parser-expression-parse_primary-returns-in_108-clause-derivation known =
+    rule.super (grind) (grind) (grind)
+
+pub parser-expression-parse_primary-returns-in_err-ident-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_err-ident-clause-derivation-goal
+parser-expression-parse_primary-returns-in_err-ident-clause-derivation known =
+    rule.meta {p = known.borrow-bump.new} {q = known.borrow-bump-then-next-eq25.new}
+        {x = known.borrow-ident.new} (grind) (grind) (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_primary-returns-then-next-eq25-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-next-eq25-clause-derivation-goal
+parser-expression-parse_primary-returns-then-next-eq25-clause-derivation known =
+    rule.meta {p = known.borrow-bump.new} {q = known.borrow-bump-then-next-eq25.new}
+        {x = known.borrow-ident.new} (grind) (grind) (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_primary-returns-then-matches-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-matches-clause-derivation-goal
+parser-expression-parse_primary-returns-then-matches-clause-derivation known =
+    rule.dynamic {n = known.if-matches.next} (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_primary-returns-in_err-enter-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_err-enter-clause-derivation-goal
+parser-expression-parse_primary-returns-in_err-enter-clause-derivation known =
+    rule.depth (inl (grind, known.if-matches.next, grind, grind)) (grind) (grind)
+
+pub parser-expression-parse_primary-returns-in_err-parse_chain-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_err-parse_chain-clause-derivation-goal
+parser-expression-parse_primary-returns-in_err-parse_chain-clause-derivation known =
+    rule.construct {p = known.borrow-bump-in_105.new} {x = known.borrow-parse_chain.new}
+        (grind, known.if-matches.next, grind, grind) (grind) (grind) (grind with_elements) (grind with_elements)
+
+pub parser-expression-parse_primary-returns-in_105-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_105-clause-derivation-goal
+parser-expression-parse_primary-returns-in_105-clause-derivation known =
+    rule.construct {p = known.borrow-bump-in_105.new} {x = known.borrow-parse_chain.new}
+        (grind, known.if-matches.next, grind, grind) (grind) (grind) (grind with_elements) (grind with_elements)
+
+pub parser-expression-parse_primary-returns-in_err-grouped-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_err-grouped-clause-derivation-goal
+parser-expression-parse_primary-returns-in_err-grouped-clause-derivation known =
+    rule.group {p = known.borrow-bump-in_21.new} {x = known.borrow-grouped.new}
+        (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_primary-returns-in_21-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_21-clause-derivation-goal
+parser-expression-parse_primary-returns-in_21-clause-derivation known =
+    rule.group {p = known.borrow-bump-in_21.new} {x = known.borrow-grouped.new}
+        (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_primary-returns-in_err-items-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_err-items-clause-derivation-goal
+parser-expression-parse_primary-returns-in_err-items-clause-derivation known =
+    rule.collection {k = 210} {x = known.borrow-items.new} (grind) (grind with_elements) (grind)
+
+pub parser-expression-parse_primary-returns-in_23-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_23-clause-derivation-goal
+parser-expression-parse_primary-returns-in_23-clause-derivation known =
+    rule.collection {k = 210} {x = known.borrow-items.new} (grind) (grind with_elements) (grind)
+
+pub parser-expression-parse_primary-returns-in_err-items-2-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_err-items-2-clause-derivation-goal
+parser-expression-parse_primary-returns-in_err-items-2-clause-derivation known =
+    rule.collection {k = 211} {x = known.borrow-items-in_19.new} (grind) (grind with_elements) (grind)
+
+pub parser-expression-parse_primary-returns-in_19-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_19-clause-derivation-goal
+parser-expression-parse_primary-returns-in_19-clause-derivation known =
+    rule.collection {k = 211} {x = known.borrow-items-in_19.new} (grind) (grind with_elements) (grind)
+
+pub parser-expression-parse_primary-returns-in_err-parse_function-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_err-parse_function-clause-derivation-goal
+parser-expression-parse_primary-returns-in_err-parse_function-clause-derivation known =
+    rule.function {p = known.borrow-take.new} (grind) (grind) (grind with_elements) (grind)
+
+pub parser-expression-parse_primary-returns-then-next-eq100-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-next-eq100-clause-derivation-goal
+parser-expression-parse_primary-returns-then-next-eq100-clause-derivation known =
+    rule.function {p = known.borrow-take.new} (grind) (grind) (grind with_elements) (grind)
+
+pub parser-expression-parse_primary-returns-in_err-enter-2-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_err-enter-2-clause-derivation-goal
+parser-expression-parse_primary-returns-in_err-enter-2-clause-derivation known =
+    rule.depth (inr (grind)) (grind) (grind)
+
+pub parser-expression-parse_primary-returns-in_err-parse_class-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_err-parse_class-clause-derivation-goal
+parser-expression-parse_primary-returns-in_err-parse_class-clause-derivation known =
+    rule.class (grind) (grind) (grind with_elements) (grind)
+
+pub parser-expression-parse_primary-returns-in_86-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_86-clause-derivation-goal
+parser-expression-parse_primary-returns-in_86-clause-derivation known =
+    rule.class (grind) (grind) (grind with_elements) (grind)
+
+pub parser-expression-parse_primary-returns-in_44-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_44-clause-derivation-goal
+parser-expression-parse_primary-returns-in_44-clause-derivation known =
+    rule.rescan (grind) (grind with_elements)
+
+pub parser-expression-parse_primary-returns-in_15-clause-derivation :
+    needs.parser-expression-parse_primary-returns-in_15-clause-derivation-goal
+parser-expression-parse_primary-returns-in_15-clause-derivation known =
+    rule.rescan (grind) (grind with_elements)
+
+pub parser-expression-parse_primary-returns-then-tsx-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-tsx-clause-derivation-goal
+parser-expression-parse_primary-returns-then-tsx-clause-derivation known =
+    rule.rescan (grind) (grind with_elements)
+
+pub parser-expression-parse_primary-returns-then-generator-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-generator-clause-derivation-goal
+parser-expression-parse_primary-returns-then-generator-clause-derivation known =
+    rule.reserved (grind) (grind) (grind)
+
+pub parser-expression-parse_primary-returns-then-kind-le166-clause-derivation :
+    needs.parser-expression-parse_primary-returns-then-kind-le166-clause-derivation-goal
+parser-expression-parse_primary-returns-then-kind-le166-clause-derivation known =
+    rule.name {n = known.if-matches.next} (grind) (grind)
+
+pub parser-expression-parse_primary-returns-else-kind-ge119-clause-derivation :
+    needs.parser-expression-parse_primary-returns-else-kind-ge119-clause-derivation-goal
+parser-expression-parse_primary-returns-else-kind-ge119-clause-derivation known =
+    rule.invalid {n = known.if-matches.next} (grind) (grind)

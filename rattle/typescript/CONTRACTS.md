@@ -25,8 +25,8 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | terminal | 4 |
 | composition | 38 |
 | success | 0 |
-| dispatch | 3 |
-| pending | 40 |
+| dispatch | 4 |
+| pending | 39 |
 | All | 85 |
 
 ## [src/ascii.rt](src/ascii.rt)
