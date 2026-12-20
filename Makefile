@@ -9,10 +9,10 @@ TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv source
 TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs
 
 .PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline fmt generate tools translate verify
-.PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-scan-probes ts-scan
+.PHONY: ts-tools ts-oracle ts-inventory ts-grammar ts-generate ts-lexical ts-scan-driver ts-line ts-utf8 ts-unicode ts-words ts-scan-probes ts-scan
 .PHONY: ts-projection ts-tree-probes ts-ast ts-checks ts-limits translate-python translate-ts verify-ts verify-ts-translation
 
-check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-scan-probes ts-scan ts-tree-probes ts-ast ts-checks ts-limits tokens ast verify
+check: toolchain ts-oracle format clippy test core grammar generated ts-line ts-utf8 ts-unicode ts-words ts-scan-probes ts-scan ts-tree-probes ts-ast ts-checks ts-limits tokens ast verify
 	@echo "all checks passed"
 
 toolchain:
@@ -102,7 +102,10 @@ ts-grammar: ts-inventory
 	test -s lean/Proofs/TypeScript/Coverage.lean
 
 ts-lexical: tools
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.Lexical.Projection Spec.TypeScript.Lexical.IdentifierUnit
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Lexical.Scan Spec.TypeScript.Lexical.Projection Spec.TypeScript.Lexical.Keyword
+
+ts-words: ts-lexical
+	node tools/typescript/compare_words.mjs
 
 ts-unicode: ts-lexical ts-scan-driver
 	node tools/typescript/compare_unicode.mjs

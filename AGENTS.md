@@ -43,6 +43,7 @@ make ts-generate # regenerate the TypeScript grammar lists and Unicode lookup ta
 make ts-line     # compare line endings across Lean, Rust and TypeScript
 make ts-utf8     # compare raw byte reads and suffix validation against strict UTF-8 decoding
 make ts-unicode  # compare identifier starts and continuations over all Unicode code points
+make ts-words    # compare the Lean keyword list and escaped spellings with TypeScript
 make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
 make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
 make ts-tree-probes # exercise tree projection and committed token traces
@@ -94,7 +95,7 @@ is a test oracle. Use Node 26.13.1 and run `make ts-tools` before the first `mak
 after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
-`make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
+`make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-words`, `ts-scan-probes`, `ts-scan`, `ts-tree-probes`, `ts-ast`,
 `ts-checks` and `ts-limits`.
 Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
 `make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
@@ -244,6 +245,14 @@ drops the middle letter in `\u0061b\u{63}` and `\u0069z\u{66}`. We expect the id
 `abc` and `izf`. The compiler sees `ac` and the keyword `if`, respectively.
 `tools/typescript/probe_mixed.mjs` checks the compiler results for both files in
 `resources/differences/identifier` and the intact values in string literals.
+
+`Spec.TypeScript.wordTable` lists 36 reserved words, 9 future reserved words and
+39 contextual words. `keyword` covers the first two classes and `contextualWord`
+the third. Both look up the entire decoded name, preserving its span and escapes.
+`make ts-words` exercises the plain spelling and both escape forms on the first
+letter of every word. Compiler probes check property names, bindings and TS1260
+when a production consumes an escaped word as a syntax keyword. The initial Rust
+parser still recognizes only `const`, `if` and `number` as keyword tokens.
 
 `Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
 the executable Lean scanner specification. The kernel checks each sample against both.
