@@ -162,6 +162,20 @@ function generatedFixtures(test) {
         example('arrow-brace-' + mode + '-' + i, 'const f = ' + prefix + head + '{}', 1)
       }
     }
+    const definite = [
+      '() : void', '(this:T)', '(x?)', '(x?=1)', '(x?, y)', '(x?: T)', '(public x)',
+      '(readonly x)', '(x:T)', '(x:T, ...rest: any[])'
+    ]
+    for (const [mode, prefix] of ['', 'async '].entries()) {
+      function probe(name, heads, tails) {
+        heads.forEach((head, i) => tails.forEach(([tail, status], j) =>
+          example(name + '-' + mode + '-' + i + '-' + j, 'const f = ' + prefix + head + tail, status)))
+      }
+      probe('arrow-definite', definite, [['{}', 1], [';', 1], ['=>{}', 0], ['\n{}', 1]])
+      probe('arrow-invalid-type', ['(x:)', '(x: T, y:)', '(x?:)'], [['{}', 1], [';', 1], ['=>{}', 1]])
+      probe('arrow-block', ['(x)', '(x): T', '<T>(x:T)', '(x = 0)', '([x])', '(a,b)'], [['{}', 1], ['\n{}', 1]])
+      probe('arrow-ordinary', ['(readonly as T)', '(x ? a : b)', '(x? y : z)'], [[';', 0], ['\n{}', 0]])
+    }
     const declined = ['(x)', '(x = 0)', '(a,b)', 'async(x)', 'async\n(x)', 'async<T>(x)', 'async\n(x)=>x']
     declined.forEach((rhs, i) => example('arrow-decline-' + i, 'const f = ' + rhs + ';', Number(i === 6)))
     const contexts = [

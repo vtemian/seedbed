@@ -1,6 +1,6 @@
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close, issue, Reject
-from Rattle.seedbed_typescript.specs.Prediction use Nth, Name, Bindable
+from Rattle.seedbed_typescript.specs.Prediction use Nth, Name, Bindable, ModifierKind, ContextName
 from Rattle.seedbed_typescript.specs.Types use Annotation
 from Rattle.seedbed_typescript.specs.Signatures use Generics, Parameters
 from RattleGenerated.Prelude use Bool, ℕ, true, false, Option, None, Some, Result, Ok, Err, ◌↔◌, ◌≡◌, ◌⊎◌
@@ -38,13 +38,24 @@ Prefix a p async =
     (¬ (a.token.kind ≡ 134) → async ≡ false) ×
     (async ≡ true → Emit 134 a p) × (async ≡ false → p ≡ a)
 
+abbrev pub Typed : Parser → ℕ → ℕ → Bool → Type 0
+Typed p head tail sure =
+    let modifier = ModifierKind head × ¬ (head ≡ 134) × ContextName p tail in
+    let name = (head ≡ 110) ⊎ ContextName p head in
+    (modifier → ((sure ≡ true) ↔ ¬ (tail ≡ 130))) ×
+    (¬ modifier → ¬ name → sure ≡ false) ×
+    (¬ modifier → name → ¬ (tail ≡ 58) → ((sure ≡ true) ↔ (tail ≡ 59))) ×
+    (¬ modifier → name → tail ≡ 58 → (k : ℕ) × Nth p 3 k ×
+        ((sure ≡ true) ↔ ((k ≡ 59) ⊎ (k ≡ 28) ⊎ (k ≡ 64) ⊎ (k ≡ 22))))
+
 abbrev pub Definite : Parser → Bool → Type 0
 Definite p sure =
     (¬ (p.token.kind ≡ 21) → sure ≡ false) ×
-    (p.token.kind ≡ 21 → Nth p 1 26 × sure ≡ true ⊎
-        ((n : ℕ) × Nth p 1 n × ¬ (n ≡ 26) ×
-            (¬ (n ≡ 22) → sure ≡ false) ×
-            (n ≡ 22 → (t : ℕ) × Nth p 2 t × ((sure ≡ true) ↔ (t ≡ 19)))))
+    (p.token.kind ≡ 21 → (head : ℕ) × Nth p 1 head ×
+        (head ≡ 26 → sure ≡ true) ×
+        (¬ (head ≡ 26) → (tail : ℕ) × Nth p 2 tail ×
+            (head ≡ 22 → ((sure ≡ true) ↔ ((tail ≡ 39) ⊎ (tail ≡ 59) ⊎ (tail ≡ 19)))) ×
+            (¬ (head ≡ 22) → Typed p head tail sure)))
 
 abbrev pub Single : Parser → Parser → Bool → Type 0
 Single p x ok =
@@ -65,9 +76,13 @@ ResultOfProbe = Result (Option Bool) Diagnostic
 pub data Probe (a : Parser) : Parser → ResultOfProbe → Type 0 where
     absent : Candidate a false → Probe a a (Ok None)
     newline : {p : Parser} → Prefix a p true → p.line ≡ true → Probe a a (Ok None)
+    rejected : {p b : Parser} {async : Bool} {e : Diagnostic} →
+        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p true →
+        Signature p b (Err e) → Probe a b (Err e)
     rollback : {x : Parser} {async sure ok : Bool} → Attempt a x async sure ok →
-        (ok ≡ true → sure ≡ false × ¬ (x.token.kind ≡ 39)) → Probe a a (Ok None)
-    missing : {b : Parser} {async : Bool} {e : Diagnostic} → Attempt a b async true true →
-        ¬ (b.token.kind ≡ 39) → e ≡ issue b.token 1005 → Probe a b (Err e)
+        sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (x.token.kind ≡ 19)) → Probe a a (Ok None)
+    missing : {b : Parser} {async sure : Bool} {e : Diagnostic} → Attempt a b async sure true →
+        ¬ (b.token.kind ≡ 39) → ((sure ≡ true) ⊎ (b.token.kind ≡ 19)) →
+        e ≡ issue b.token 1005 → Probe a b (Err e)
     commit : {x b : Parser} {async sure : Bool} → Attempt a x async sure true →
         x.token.kind ≡ 39 → Emit 39 x b → Probe a b (Ok (Some async))

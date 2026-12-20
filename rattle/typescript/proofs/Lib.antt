@@ -267,7 +267,7 @@ pub parser-expression-arrow_start-returns-clause-derivation {𝓁} :
     parser-expression-arrow_start-returns-clause-derivation-goal {𝓁}
 parser-expression-arrow_start-returns-clause-derivation known =
     rw (parser-expression-arrow_start-returns-clause-rollback known (grind))
-        (arrow.rollback known.prove-2 (grind))
+        (arrow.rollback known.prove-2 (grind) (grind))
 
 pub parser-expression-type_args-returns-clause-rollback {𝓁} : parser-expression-type_args-returns-clause-rollback-goal {𝓁}
 parser-expression-type_args-returns-clause-rollback known = λ _.

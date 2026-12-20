@@ -97,11 +97,11 @@ JSX preserved. The comparison requires matching rows, counts and exit status.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 1,775 | 1,597 | 3,372/3,372 | 3,372/3,372 |
+| Fixtures and generated cases | 1,807 | 1,699 | 3,506/3,506 | 3,506/3,506 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 2,202 | 2,206 | 4,408/4,408 | 4,408/4,408 |
+| Total | 2,234 | 2,308 | 4,542/4,542 | 4,542/4,542 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -183,6 +183,9 @@ Another 103 cases exercise the two remaining keyword labels, `import` and
 The 91 arrow probes cover expression and block bodies, incomplete arrows,
 single identifiers, typed parameters and returns, generics, async line
 breaks, and calls and parenthesized expressions after a rollback.
+Another 134 cases vary typed parameters, modifiers, optional parameters,
+malformed signatures, following blocks and ordinary expressions that could
+look like parameters. The binary at `eb99fef7` disagreed on 94 of them.
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
 excludes MissingDeclaration, SyntheticExpression and ImportTypeAssertionContainer.
@@ -271,7 +274,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Try statements](proofs/Control.antt) | Every try consumes a block and requires catch or finally. An optional parenthesized catch binding must derive a variable with definite assignment disabled. A catch clause appends its own node after its block. An optional final block follows. Failure includes a missing handler, a binding or delimiter error or a failed nested block. All three blocks require the recursive statement relation |
 | [Control statements](proofs/Control.antt) | If, while and with have a parenthesized sequence followed by a recursive statement. An if consumes an else exactly when present after its first child. A do statement takes the child first, then while, a condition and an optional semicolon. All conditions, including the switch discriminant, allow `in` and restore the enclosing flag before checking the closing parenthesis. Failures cover each condition, delimiter and child |
 | [Jump derivations](proofs/Jumps.antt) | Break, continue, debugger, return and throw use the label, sequence or empty operand selected by the keyword and lookahead. A line break after throw emits a zero-width identifier. Both success and failure include operand handling, and a successful operand requires the semicolon rule before the parent can be emitted |
-| [Arrow lookahead](specs/Arrows.antt) | A trace accounts for the head token, optional async modifier and line break, a simple parameter or a signature attempt, and whether a missing arrow must be reported. Success requires emitting the arrow token. A declined attempt restores the entire input state. A compound signature checks the TSX angle guard, generic parameters, a parenthesized parameter list and return annotation. The generic parameter contract and the disambiguation rules remain incomplete |
+| [Arrow lookahead](specs/Arrows.antt) | A trace accounts for the head token, optional async modifier and line break, a simple parameter or a signature attempt, and whether a missing arrow must be reported. A definite parenthesized head commits to a signature, including its errors. After a successful signature, a following block also forces an error if the arrow is missing. Success requires emitting the arrow token. A declined attempt restores the entire input state. A compound signature checks the TSX angle guard, generic parameters, a parenthesized parameter list and return annotation. The generic parameter contract and the disambiguation rules remain incomplete |
 | [Sequence derivations](proofs/Sequences.antt) | Success starts with one assignment expression, emits each comma leaf and appends a left-associated binary parent after each right operand. Failure propagates an operand diagnostic or a progress failure. Assignment expressions still use root, span, depth and frame constraints |
 | [Grouped expressions](proofs/Sequences.antt) | A group allows `in` in its sequence, propagates sequence errors and restores the outer flag before checking the closing token. A property name is either a literal property or an opening bracket and a group ending in a closing bracket. Only a successful group produces the computed property parent |
 | [Expression roots](specs/Roots.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
@@ -378,8 +381,8 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.787 | 16.159 | 0.607 | 16.460 | 38.951 | 292.427 |
-| 2 | 8.806 | 16.161 | 0.596 | 16.473 | 39.213 | 272.503 |
+| 1 | 8.768 | 16.044 | 0.602 | 16.387 | 38.245 | 283.784 |
+| 2 | 8.788 | 16.106 | 0.601 | 16.395 | 39.175 | 275.302 |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
@@ -404,10 +407,9 @@ A modifier can require further lookahead. For example, `export type;` passes
 the single-token start test. This parser then reports 1003 at byte 11,
 where TypeScript reports 1128 at byte 0.
 
-The arrow probe currently requires a following arrow after a rest parameter
-or an empty list followed by a block. Other unambiguous forms need more
-lookahead. For `const f = (x?);` TypeScript reports 1005 at byte 14.
-Rolling back the signature here leads to 1109 at byte 13.
+The TSX arrow guard looks for `>` two tokens past the opening angle.
+It still accepts `const f = <const T>(x:T)=>x;` in TSX, where TypeScript
+reports 17008 at byte 11.
 
 For a missing closing angle before a JSX attribute name, the parser
 recognizes one case where the earlier diagnostic belongs to the tag.

@@ -46,9 +46,15 @@ parser-expression-arrow_start-prove-2 known =
 pub parser-expression-arrow_start-returns-then-take-clause-derivation :
     needs.parser-expression-arrow_start-returns-then-take-clause-derivation-goal
 parser-expression-arrow_start-returns-then-take-clause-derivation known =
-    rule.commit {x = known.after-if-at-2.p} {sure = known.if-at-2.definite} (grind) (grind) (grind)
+    rule.commit {x = known.if-definite.p} {sure = known.definite_arrow-definite.result} (grind) (grind) (grind)
 
-pub parser-expression-arrow_start-returns-then-definite-clause-derivation :
-    needs.parser-expression-arrow_start-returns-then-definite-clause-derivation-goal
-parser-expression-arrow_start-returns-then-definite-clause-derivation known =
-    rule.missing {async = known.after-if-at.asynchronous} (grind) (grind) (grind)
+pub parser-expression-arrow_start-returns-then-at-clause-derivation :
+    needs.parser-expression-arrow_start-returns-then-at-clause-derivation-goal
+parser-expression-arrow_start-returns-then-at-clause-derivation known =
+    rule.missing {async = known.after-if-at.asynchronous} {sure = known.definite_arrow-definite.result}
+        (grind) (grind) (grind) (grind)
+
+pub parser-expression-arrow_start-returns-in_err-arrow_signature-clause-derivation :
+    needs.parser-expression-arrow_start-returns-in_err-arrow_signature-clause-derivation-goal
+parser-expression-arrow_start-returns-in_err-arrow_signature-clause-derivation known =
+    rule.rejected known.prove (grind) (grind) (grind)
