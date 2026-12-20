@@ -1103,6 +1103,13 @@ function generatedFixtures(test, recovery = false) {
         }
       }
     }
+    for (const [i, id] of ['A', 'this', 'A . X', 'a:foo', 'this.Y', 'A.B.C', '𝒜.β', 'x-y', 'this:foo', '#a.B'].entries()) {
+      for (const [j, end] of [' A', 'A ', ' /*c*/ A', ' this', 'A.X', 'A . X', 'A/*1*/.X', 'a : foo', 'a:foo', 'this . Y', 'A.B .C',
+        '𝒜 . β', 'x-y', 'x-z', 'this : foo', '#a.B', '#A.B', 'A:X', 'A.X.Y', 'A.B', 'A.B.D', 'A.𝒜', 'A.β'].entries()) {
+        const same = id.replaceAll(' ', '') === end.replace('/*c*/', '').replace('/*1*/', '').replaceAll(' ', '')
+        example('jsx-close-' + i + '-' + j, 'const x = <' + id + ' x={1}>ok</' + end + '>;', Number(!same), '.tsx')
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',

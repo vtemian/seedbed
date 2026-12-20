@@ -23,7 +23,7 @@ from Rattle.seedbed_typescript.crate.given use parser-types-starts_argument-give
 from Rattle.seedbed_typescript.specs.Signatures use GenericPrefix
 from Rattle.seedbed_typescript.crate.given use name-contains-given
 from Rattle.seedbed_typescript.specs.Atoms use Pattern
-from Rattle.seedbed_typescript.specs.Jsx use Plain, Path as JsxPath, Padding, TextRun
+from Rattle.seedbed_typescript.specs.Jsx use Plain, Path as JsxPath, Padding, TextRun, Bytes, Parts
 from Rattle.seedbed_typescript.crate.given use parser-context-plain_name-given
 from Rattle.seedbed_typescript.specs.Identifier use Search, Decoding, SuffixPrefix, EscapeDigits
 from Rattle.seedbed_typescript.specs.Quoted use HexRun, Fixed, Prefix as QuotedPrefix
@@ -34,6 +34,7 @@ from Rattle.seedbed_typescript.specs.Lexeme use Body, Trail, Leading, Spaces
 from Rattle.seedbed_typescript.specs.Tokens use Run, Same, SingleLine, AttributePrefix, PathPrefix, Back
 from Rattle.seedbed_typescript.crate.given use lexer-marker-given, lexer-conflict-given
 from Rattle.seedbed_typescript.crate.given use parser-types-doc_path_end-given
+from Rattle.seedbed_typescript.crate.given use parser-context-same_spelling-given, parser-context-same_tag-given
 from Rattle.seedbed_typescript.crate.given use parser-context-text_end-given, parser-context-text_start-given, parser-context-suffix-given, parser-context-attribute_end-given
 from Rattle.seedbed_typescript.crate.given use parser-previous_character-given, parser-append_nodes-given, parser-file-given, parser-significant-given, parser-single_line-given, parser-impl-Parser-a-nth-given
 from Rattle.seedbed_typescript.crate.given use
@@ -180,6 +181,18 @@ parser-impl-Parser-a-nth = record {
        now.token.kind ≡ 1 × length now.args.self.now.source.now ≤ now.token.end) ×
       Steps now.args.self.now.source.now now.args.self.now.token now.count now.token;
   loop-count-measure = λ now. now.n - now.count;
+}
+
+abbrev pub parser-context-same_spelling {𝓁} : parser-context-same_spelling-given {𝓁, _}
+parser-context-same_spelling = record {
+  loop-i = λ now. now.i ≤ now.width × Bytes now.s.now now.x now.y now.i;
+  loop-i-measure = λ now. now.width - now.i;
+}
+
+abbrev pub parser-context-same_tag {𝓁} : parser-context-same_tag-given {𝓁, _}
+parser-context-same_tag = record {
+  loop-i = λ now. now.i ≤ now.width × Parts now.p.now now.first now.other now.i;
+  loop-i-measure = λ now. now.width - now.i;
 }
 
 abbrev pub parser-context-text_end {𝓁} : parser-context-text_end-given {𝓁, _}

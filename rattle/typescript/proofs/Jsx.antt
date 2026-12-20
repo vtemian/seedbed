@@ -316,3 +316,10 @@ pub parser-context-children-returns-then-end-start-clause-derivation :
     needs.parser-context-children-returns-then-end-start-clause-derivation-goal
 parser-context-children-returns-then-end-start-clause-derivation known =
     links.jsx-stalled {before = known.loop-start.p.end} (grind) (grind) (grind)
+
+pub parser-context-same_tag-returns-then-not-same_spelling :
+    needs.parser-context-same_tag-returns-then-not-same_spelling-goal
+parser-context-same_tag-returns-then-not-same_spelling known =
+    let fails : ¬ (rule.Equivalent known.args.p.now known.args.first known.args.last known.args.other) =
+        λ h. grind (with_elements, h.4 known.loop-i.i (grind)) in
+    grind

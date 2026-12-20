@@ -441,6 +441,50 @@ fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
 }
 
 #[total]
+fn same_spelling(s: &[u8], x: Node, y: Node) -> bool
+    ensures { (result ≡ true) ↔ jsx.Spelling s.now x y }
+{
+    if x.start > x.end || x.end > s.len() || y.start > y.end || y.end > s.len() {
+        return false;
+    }
+    let width = x.end - x.start;
+    if width != y.end - y.start {
+        return false;
+    }
+    let mut i = 0;
+    while i < width {
+        if byte_at(s, x.start + i) != byte_at(s, y.start + i) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+fn same_tag(p: &Parser, first: usize, last: usize, other: usize) -> bool
+    ensures { (result ≡ true) ↔ jsx.Equivalent p.now first last other }
+{
+    if first >= last || last > other || other > p.nodes.len() {
+        return false;
+    }
+    let width = last - first;
+    if width != p.nodes.len() - other {
+        return false;
+    }
+    let mut i = 0;
+    while i < width {
+        let x = p.nodes[first + i];
+        let y = p.nodes[other + i];
+        if x.kind != y.kind || (x.kind == IDENTIFIER && !same_spelling(p.source, x, y)) {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
 pub(super) fn parse_jsx(p: &mut Parser) -> Step
     ensures form { result ≡ Ok tt → expr.Builds expr.Jsx p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -452,10 +496,11 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
     p.expect(LESS_THAN)?;
     let name = p.token.start;
     let fragment = p.at(GREATER_THAN);
-    let mut name_end = name;
+    let first = p.nodes.len();
+    let mut last = first;
     if !fragment {
         tag_name(p, true)?;
-        name_end = p.end;
+        last = p.nodes.len();
         if p.at(LESS_THAN) {
             if let Err(error) = parse_type_arguments(p) {
                 if error.code == 1005 && is_name(p.kind()) && p.nth(1) == GREATER_THAN
@@ -488,9 +533,10 @@ pub(super) fn parse_jsx(p: &mut Parser) -> Step
     p.expect(LESS_THAN)?;
     p.expect(SLASH)?;
     if !fragment {
-        let start = p.token.start;
+        let start = p.end;
+        let other = p.nodes.len();
         tag_name(p, true)?;
-        if p.source.get(name..name_end) != p.source.get(start..p.end) {
+        if !same_tag(p, first, last, other) {
             return Err(Diagnostic {
                 code: 17002,
                 offset: start,

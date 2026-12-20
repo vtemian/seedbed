@@ -6,7 +6,8 @@ from Rattle.seedbed_typescript.specs.Lexeme use Wide
 from Rattle.seedbed_typescript.specs.Prediction use Nth
 from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
 from native.List use get_or
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Prim.Native.Nat use ◌-◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reset, Reject, Expect, Take, mark, close, issue, IdentifierName
 from Rattle.seedbed_typescript.specs.Tokens use AttributeEnd, Marker
 
@@ -241,3 +242,24 @@ pub data Children (location : ℕ) (fragment : Bool) (a : Parser) : Parser → S
         Children location fragment a b (Err e)
     no-progress : {p b : Parser} {e : Diagnostic} → Forest a p → Child p b (Ok tt) → b.end ≤ p.end →
         e ≡ issue b.token 1128 → Children location fragment a b (Err e)
+
+abbrev pub Bytes : List ℕ → Node → Node → ℕ → Type 0
+Bytes s x y n = (i : ℕ) → i < n → get_or s (x.start + i) 0 ≡ get_or s (y.start + i) 0
+
+abbrev pub Spelling : List ℕ → Node → Node → Type 0
+Spelling s x y =
+    x.start ≤ x.end × x.end ≤ length s × y.start ≤ y.end × y.end ≤ length s ×
+    x.end - x.start ≡ y.end - y.start × Bytes s x y (x.end - x.start)
+
+abbrev pub Part : List ℕ → Node → Node → Type 0
+Part s x y = x.kind ≡ y.kind × (x.kind ≡ 80 → Spelling s x y)
+
+abbrev pub Parts : Parser → ℕ → ℕ → ℕ → Type 0
+Parts p first other n =
+    let absentNode : Node = record { kind = 0; start = 0; end = 0; first = 0 } in
+    (i : ℕ) → i < n → Part p.source.now (get_or p.nodes (first + i) absentNode) (get_or p.nodes (other + i) absentNode)
+
+abbrev pub Equivalent : Parser → ℕ → ℕ → ℕ → Type 0
+Equivalent p first last other =
+    first < last × last ≤ other × other ≤ length p.nodes × last - first ≡ length p.nodes - other ×
+    Parts p first other (last - first)
