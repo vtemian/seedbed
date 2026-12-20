@@ -8,6 +8,7 @@ from native.List use length
 use Rattle.seedbed_typescript.specs.Statements as forms
 from RattleGenerated.Prelude use Ok
 use Rattle.seedbed_typescript.specs.Expressions as expr
+use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.Types as ty
 use Rattle.seedbed_typescript.specs.Signatures as sigs
@@ -215,7 +216,7 @@ parser-expression-parse_chain-size p _ _ = (256 - p.old.depth) * 14 + 9
 
 abbrev pub parser-expression-parse_chain {𝓁} : given.parser-expression-parse_chain-given {𝓁, _}
 parser-expression-parse_chain = record {
-  loop-constructor = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × expr.Builds expr.Left now.args.p.old now.p.old;
+  loop-constructor = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old × expr.Builds expr.Left now.args.p.old now.p.old × atoms.Chain now.constructor now.heritage now.args.p.old false now.p.old (Ok tt);
   loop-constructor-measure = λ now. 18446744073709551616 - now.p.token.start;
 }
 

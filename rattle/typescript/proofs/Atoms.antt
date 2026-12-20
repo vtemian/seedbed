@@ -200,3 +200,90 @@ pub parser-expression-parse_tail-returns-clause-derivation :
     needs.parser-expression-parse_tail-returns-clause-derivation-goal
 parser-expression-parse_tail-returns-clause-derivation known =
     rule.stop {args = known.after-if-heritage.applied} (grind) (grind) (grind) (grind) (grind)
+
+pub parser-expression-parse_chain-returns-in_err-parse_primary-clause-derivation :
+    needs.parser-expression-parse_chain-returns-in_err-parse_primary-clause-derivation-goal
+parser-expression-parse_chain-returns-in_err-parse_primary-clause-derivation known =
+    rule.failed (grind)
+
+pub parser-expression-parse_chain-loop-constructor-init :
+    needs.parser-expression-parse_chain-loop-constructor-init-goal
+parser-expression-parse_chain-loop-constructor-init known =
+    (grind, grind with_elements, grind with_elements, rule.begin (grind))
+
+pub parser-expression-parse_chain-returns-then-at-clause-derivation :
+    needs.parser-expression-parse_chain-returns-then-at-clause-derivation-goal
+parser-expression-parse_chain-returns-then-at-clause-derivation known =
+    rule.rejected known.loop-constructor.invariant.3
+        (rule.optional-new (grind) (grind) (grind))
+
+pub parser-expression-parse_chain-returns-then-at-2-clause-derivation :
+    needs.parser-expression-parse_chain-returns-then-at-2-clause-derivation-goal
+parser-expression-parse_chain-returns-then-at-2-clause-derivation known =
+    rule.rejected known.loop-constructor.invariant.3
+        (rule.private {q = known.borrow-take.new} (grind) (grind) (grind))
+
+pub parser-expression-parse_chain-returns-in_err-ident-clause-derivation :
+    needs.parser-expression-parse_chain-returns-in_err-ident-clause-derivation-goal
+parser-expression-parse_chain-returns-in_err-ident-clause-derivation known =
+    rule.rejected known.loop-constructor.invariant.3
+        (rule.property {opt = known.take-optional.result} {q = known.borrow-take.new}
+            {x = known.after-if-not-optional-2.p} {y = known.borrow-ident.new}
+            (grind) (grind) (grind) (grind) (grind) (grind))
+
+pub parser-expression-parse_chain-returns-then-at-3-clause-derivation :
+    needs.parser-expression-parse_chain-returns-then-at-3-clause-derivation-goal
+parser-expression-parse_chain-returns-then-at-3-clause-derivation known =
+    rule.rejected known.loop-constructor.invariant.3
+        (rule.empty {opt = known.take-optional.result} {q = known.borrow-take.new}
+            {x = known.borrow-eat-else-optional.new} (grind) (grind) (grind) (grind))
+
+pub parser-expression-parse_chain-returns-in_err-grouped-clause-derivation :
+    needs.parser-expression-parse_chain-returns-in_err-grouped-clause-derivation-goal
+parser-expression-parse_chain-returns-in_err-grouped-clause-derivation known =
+    rule.rejected known.loop-constructor.invariant.3
+        (rule.index {opt = known.take-optional.result} {q = known.borrow-take.new}
+                {x = known.borrow-eat-else-optional.new} {y = known.borrow-grouped.new}
+                (grind) (grind) (grind) (grind) (grind))
+
+pub parser-expression-parse_chain-returns-in_err-parse_tail-clause-derivation :
+    needs.parser-expression-parse_chain-returns-in_err-parse_tail-clause-derivation-goal
+parser-expression-parse_chain-returns-in_err-parse_tail-clause-derivation known =
+    rule.rejected known.loop-constructor.invariant.3
+        (rule.continued {opt = known.take-optional.result} {q = known.borrow-take.new} (grind) (grind))
+
+pub parser-expression-parse_chain-prove :
+    needs.parser-expression-parse_chain-prove-goal
+parser-expression-parse_chain-prove known =
+    (known.loop-constructor.p, known.loop-constructor.invariant.3, grind,
+     elim known.after-if-not-optional.branch [
+       | inl prop ↦ rule.property {opt = known.take-optional.result} {q = known.borrow-take.new}
+            {x = prop.after-if-not-optional-2.p} {y = prop.borrow-ident.new}
+            (grind) (grind) (grind) (grind) (grind) (grind)
+       | inr rest ↦ elim rest.if-eat-else-optional.branch [
+           | inl element ↦ rule.index {opt = known.take-optional.result} {q = known.borrow-take.new}
+                {x = rest.borrow-eat-else-optional.new} {y = element.borrow-grouped.new}
+                (grind) (grind) (grind) (grind) (grind)
+           | inr end ↦ elim end.after-if-not-optional-else-eat.branch [
+               | inl bang ↦ rule.non-null {q = known.borrow-take.new} {x = bang.borrow-eat-then-not-line.new}
+                   (grind) (grind) (grind) (grind)
+               | inr tail ↦ rule.continued {opt = known.take-optional.result} {q = known.borrow-take.new} (grind) (grind)
+             ]
+         ]
+     ])
+
+pub parser-expression-parse_chain-returns-in_err-progress-clause-derivation :
+    needs.parser-expression-parse_chain-returns-in_err-progress-clause-derivation-goal
+parser-expression-parse_chain-returns-in_err-progress-clause-derivation known =
+    rw known.end-p (rule.stalled known.prove.1 known.prove.3 (grind) (grind))
+
+pub parser-expression-parse_chain-loop-constructor-preserved :
+    needs.parser-expression-parse_chain-loop-constructor-preserved-goal
+parser-expression-parse_chain-loop-constructor-preserved known =
+    (grind, grind with_elements, grind with_elements, rule.more known.prove.1 known.prove.3 (grind))
+
+pub parser-expression-parse_chain-returns-clause-derivation :
+    needs.parser-expression-parse_chain-returns-clause-derivation-goal
+parser-expression-parse_chain-returns-clause-derivation known =
+    rule.done {q = known.borrow-take.new} {x = known.borrow-parse_tail.new} {opt = known.take-optional.result}
+        known.loop-constructor.invariant.3 (grind) (grind) (grind)

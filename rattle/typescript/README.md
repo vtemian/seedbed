@@ -285,6 +285,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Sequence derivations](proofs/Sequences.antt) | Success starts with one assignment expression, emits each comma leaf and appends a left-associated binary parent after each right operand. Failure propagates an operand diagnostic or a progress failure. The loop carries a linked derivation for the prefix, including the assignment proof for every successful or failed operand |
 | [Grouped expressions](proofs/Sequences.antt) | A group allows `in` in its sequence, propagates sequence errors and restores the outer flag before checking the closing token. A property name is either a literal property or an opening bracket and a group ending in a closing bracket. Only a successful group produces the computed property parent |
 | [Primary expressions](specs/Atoms.antt) | The first token and one shared lookahead select the primary alternative. An async function expression requires a same-line function keyword, including across comments. Direct literals must emit exactly one leaf of the given kind. Super has a restricted follower. Meta-properties skip two tokens and check the name. A parenthesized expression needs a group derivation. Unsupported starts, generator yield and async await in primary position require 1109 subject to scanner errors. Rescans, collection elements, constructor, function and class bodies still have partial contracts |
+| [Left-hand-side chains](proofs/Atoms.antt) | An ordinary chain and a heritage chain start with a primary derivation. Every iteration requires an advancing suffix. A dot or optional name requires the identifier transition, brackets require a nonempty group, and a non-null assertion requires a same-line exclamation mark. Other suffixes require the call and type argument rule. A final step must stop the chain, with an additional root for heritage mode. Failure records a primary, suffix or progress error. The inherited optional-chain context and some constructor cases remain open |
 | [Calls and type arguments](specs/Atoms.antt) | A single opening angle in heritage mode requires the type argument list. Other positions use the speculative rule. The resulting token determines whether to require a tagged template, complete a constructor, consume call arguments, reject a missing optional call or build an instantiation. The ordinary stop case restores the input state. Template and argument bodies still have partial contracts |
 | [Expression roots](specs/Roots.antt) | Successful primary, left-hand-side, unary, binary and assignment expressions and comma sequences add a root in the corresponding category with the input mark and final end. Primary token constraints cover literals, grouped expressions, imports, templates, regex and JSX. A successful sequence stops off comma |
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. The rules rely on the current left-hand-side and type contracts |
@@ -343,6 +344,8 @@ the successful arrow proof and the one for a failed block.
 Clearing the pending scanner error on entry to `parse_left` broke its
 frame proof. Appending a duplicate literal node with the same kind and
 range broke the exact emission proof for primary expressions.
+Changing the parent of a property access to an element access caused the
+last state equality in the property proof to reach the case split limit.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs
@@ -380,9 +383,9 @@ in an expression statement at file level or inside a chain of blocks.
 Inside a variable initializer the weaker `Expressions.Assignment` property
 still allows an unexplained failure. The linked proof needs to extend
 through control and declaration bodies and binary operands. For example,
-the primary rule requires a number leaf for a numeric token, but the
-left-hand-side rule does not yet invoke that proof. The file relation
-still permits a string node for that token.
+the primary and chain rules require a number leaf for a numeric token.
+The unary rule still uses a weaker left-hand-side contract that permits
+a string node for that token.
 
 The reference [tokenizer theorem](../../lean/Proofs/Lexical/LineLoop.lean)
 requires agreement with the lexical specification, including lexical errors.

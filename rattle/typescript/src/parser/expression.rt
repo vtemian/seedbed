@@ -341,6 +341,7 @@ fn parse_unary(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_left(p: &mut Parser) -> Step
+    ensures derivation { atoms.Chain false false p.old true p.new result }
     ensures form { result ≡ Ok tt → expr.Builds expr.Left p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -350,6 +351,7 @@ pub(super) fn parse_left(p: &mut Parser) -> Step
 
 #[total]
 pub(super) fn parse_heritage(p: &mut Parser) -> Step
+    ensures derivation { atoms.Chain false true p.old true p.new result }
     ensures form { result ≡ Ok tt → forms.Root (grammar.mark p.old) 234 p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -481,6 +483,7 @@ fn parse_tail(p: &mut Parser, m: Mark, constructor: bool, heritage: bool, option
 
 #[total]
 fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step
+    ensures derivation { atoms.Chain constructor heritage p.old true p.new result }
     ensures form {
         result ≡ Ok tt → (constructor ≡ false → expr.Builds expr.Left p.old p.new) ×
           (heritage ≡ true → forms.Root (grammar.mark p.old) 234 p.new)
@@ -513,6 +516,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool) -> Step
         } else if !parse_tail(p, m, constructor, heritage, optional)? {
             break;
         }
+        prove! { atoms.Extend constructor heritage args.p.old before p.old };
         p.progress(before)?;
     }
     if heritage {

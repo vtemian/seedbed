@@ -1,6 +1,7 @@
-from RattleGenerated.Prelude use ℕ, Bool, Result, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, ◌↔◌, Result, cond, false, true, Ok, Err, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Ident, Reject, Emit, mark, close, Frame, Root, enter
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue, Skip, Take, Ident, Reject, Emit, mark, close, Frame, Root, enter
+use Rattle.seedbed_typescript.specs.Prediction as predict
 from Rattle.seedbed_typescript.specs.Prediction use Bindable, ContextName, Nth
 from Rattle.seedbed_typescript.specs.Types use SameLine, Speculate, Arguments
 from Rattle.seedbed_typescript.specs.Expressions use Group
@@ -125,3 +126,66 @@ pub data Tail (m : Mark) (ctor heritage optional : Bool) (a : Parser) : Parser �
         b ≡ close m 234 p → Tail m ctor heritage optional a b (Ok true)
     stop : {b : Parser} {args : Bool} → TypeList heritage args a b → Later b → ctor ≡ false →
         optional ≡ false → ¬ (args ≡ true × heritage ≡ false) → Tail m ctor heritage optional a b (Ok false)
+
+abbrev pub Question : Bool → Parser → Bool → Parser → Type 0
+Question ctor p opt q =
+    ¬ (ctor ≡ true × p.token.kind ≡ 29) ×
+    ((opt ≡ true) ↔ (p.token.kind ≡ 29)) × Take 29 p q
+
+abbrev pub Ready : Bool → Parser → Bool → Parser → Type 0
+Ready ctor p opt q = Question ctor p opt q × ¬ (opt ≡ true × q.token.kind ≡ 81)
+
+abbrev pub Dot : Bool → Parser → Type 0
+Dot opt q = (opt ≡ false × q.token.kind ≡ 25) ⊎ (opt ≡ true × predict.Name q.token.kind)
+
+abbrev pub Bracket : Bool → Parser → Parser → Type 0
+Bracket opt q x = ¬ (Dot opt q) × q.token.kind ≡ 23 × Skip q x
+
+abbrev pub Bang : Bool → Parser → Type 0
+Bang opt q = opt ≡ false × q.line ≡ false × q.token.kind ≡ 54
+
+abbrev pub Fallback : Bool → Parser → Bool → Parser → Type 0
+Fallback ctor p opt q =
+    Ready ctor p opt q × ¬ (Dot opt q) × ¬ (q.token.kind ≡ 23) × ¬ (Bang opt q)
+
+abbrev pub Finish : Mark → ℕ → Parser → Parser → Step → Type 0
+Finish m k x b r = elim r [ | Ok _ ↦ b ≡ close m k x | Err _ ↦ b ≡ x ]
+
+pub data Suffix (m : Mark) (ctor heritage : Bool) (p : Parser) : Parser → Step → Type 0 where
+    optional-new : {b : Parser} {e : Diagnostic} → ctor ≡ true → p.token.kind ≡ 29 →
+        Reject 1209 p b e → Suffix m ctor heritage p b (Err e)
+    private : {q b : Parser} {e : Diagnostic} → Question ctor p true q → q.token.kind ≡ 81 →
+        Reject 18030 q b e → Suffix m ctor heritage p b (Err e)
+    property : {opt : Bool} {q x y b : Parser} {r : Step} → Ready ctor p opt q →
+        Dot opt q → (opt ≡ false → Skip q x) → (opt ≡ true → x ≡ q) →
+        Ident x y r → Finish m 212 y b r → Suffix m ctor heritage p b r
+    empty : {opt : Bool} {q x b : Parser} {e : Diagnostic} → Ready ctor p opt q →
+        Bracket opt q x → x.token.kind ≡ 24 → Reject 1011 x b e → Suffix m ctor heritage p b (Err e)
+    index : {opt : Bool} {q x y b : Parser} {r : Step} → Ready ctor p opt q →
+        Bracket opt q x → ¬ (x.token.kind ≡ 24) → Group 24 x y r →
+        Finish m 213 y b r → Suffix m ctor heritage p b r
+    non-null : {q x b : Parser} → Ready ctor p false q → Bang false q → Skip q x →
+        b ≡ close m 236 x → Suffix m ctor heritage p b (Ok tt)
+    continued : {opt : Bool} {q b : Parser} {r : Step} → Fallback ctor p opt q →
+        Tail m ctor heritage opt q b (elim r [ | Ok _ ↦ Ok true | Err e ↦ Err e ]) →
+        Suffix m ctor heritage p b r
+
+pub data Chain (ctor heritage : Bool) (a : Parser) : Bool → Parser → Step → Type 0 where
+    begin : {b : Parser} → Primary a b (Ok tt) → Chain ctor heritage a false b (Ok tt)
+    more : {p b : Parser} → Chain ctor heritage a false p (Ok tt) →
+        Suffix (mark a) ctor heritage p b (Ok tt) → p.token.start < b.token.start →
+        Chain ctor heritage a false b (Ok tt)
+    failed : {b : Parser} {e : Diagnostic} → Primary a b (Err e) → Chain ctor heritage a true b (Err e)
+    rejected : {p b : Parser} {e : Diagnostic} → Chain ctor heritage a false p (Ok tt) →
+        Suffix (mark a) ctor heritage p b (Err e) → Chain ctor heritage a true b (Err e)
+    stalled : {p b : Parser} {e : Diagnostic} → Chain ctor heritage a false p (Ok tt) →
+        Suffix (mark a) ctor heritage p b (Ok tt) → b.token.start ≤ p.token.start →
+        e ≡ issue b.token 1128 → Chain ctor heritage a true b (Err e)
+    done : {p q x b : Parser} {opt : Bool} → Chain ctor heritage a false p (Ok tt) →
+        Fallback ctor p opt q → Tail (mark a) ctor heritage opt q x (Ok false) →
+        b ≡ cond heritage (close (mark a) 234 x) x → Chain ctor heritage a true b (Ok tt)
+
+abbrev pub Extend : Bool → Bool → Parser → ℕ → Parser → Type 0
+Extend ctor heritage a before b =
+    (p : Parser) × Chain ctor heritage a false p (Ok tt) × p.token.start ≡ before ×
+    Suffix (mark a) ctor heritage p b (Ok tt)
