@@ -6,8 +6,6 @@ pub(super) enum Run {
     LineText,
     BeforeBreak,
     BeforeClose,
-    Name(bool),
-    RegexBody,
 }
 
 #[expect(
@@ -20,10 +18,6 @@ pub(super) fn digit(byte: u8) -> bool {
 
 pub(super) fn name_start(byte: u8) -> bool {
     matches!(byte, b'$' | b'_' | b'A'..=b'Z' | b'a'..=b'z')
-}
-
-fn name_part(byte: u8) -> bool {
-    name_start(byte) || digit(byte)
 }
 
 #[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
@@ -44,7 +38,7 @@ pub(super) fn match_pair(bytes: &[u8], pos: usize, first: u8, second: u8) -> Opt
     }
 }
 
-fn keep(bytes: &[u8], pos: usize, byte: u8, run: Run) -> bool {
+fn keep(bytes: &[u8], pos: usize, run: Run) -> bool {
     match run {
         Run::LineText => scan_line_terminator_sequence(bytes, pos).is_none(),
         Run::BeforeBreak => {
@@ -52,17 +46,12 @@ fn keep(bytes: &[u8], pos: usize, byte: u8, run: Run) -> bool {
                 && scan_line_terminator_sequence(bytes, pos).is_none()
         }
         Run::BeforeClose => match_pair(bytes, pos, b'*', b'/').is_none(),
-        Run::Name(jsx) => name_part(byte) || (jsx && byte == b'-'),
-        Run::RegexBody => {
-            !matches!(byte, b'/' | b'\\' | b'[')
-                && scan_line_terminator_sequence(bytes, pos).is_none()
-        }
     }
 }
 
 pub(super) fn scan_run(bytes: &[u8], mut pos: usize, run: Run) -> usize {
     while let Some(step) = read_byte(bytes, pos) {
-        if !keep(bytes, pos, step.value, run) {
+        if !keep(bytes, pos, run) {
             break;
         }
         pos = step.next;

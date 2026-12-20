@@ -175,7 +175,7 @@ for the exact scope, stack measurements and cost of speculative parsing.
 The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
 and all four lexical goals. This covers leading trivia, Unicode names and escapes,
 all 84 words, private names, numeric literals, BigInts, ordinary quoted strings,
-simple regular expressions and all ordinary punctuation. The number scanner takes
+regular expression boundaries and all ordinary punctuation. The number scanner takes
 a leading dot only when the next byte is an ASCII digit. `numberLead_iff` proves
 that this dispatch test and the numeric grammar agree.
 The parser accepts `NumericLiteral` tokens
@@ -230,6 +230,8 @@ properties for the translated Rust reader. `make ts-regex` compares the five
 Lean and Rust readers with the compiler in both dialects. It also tests misses,
 invalid positions, malformed byte sequences and errors deep inside a literal.
 The offset for an unterminated body, class or escape is the opening slash.
+After leading trivia, the `regex` goal uses this reader for both `/` and `/=`.
+The other goals read those bytes as punctuation.
 
 Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
 and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.

@@ -1,5 +1,6 @@
 import Spec.TypeScript.Lexical.NumericStart
 import Spec.TypeScript.Lexical.PunctuatorSpans
+import Spec.TypeScript.Lexical.RegexpLiteralValid
 import Spec.TypeScript.Lexical.Scan
 
 namespace Spec.TypeScript.Initial
@@ -23,22 +24,15 @@ theorem numberLexeme_valid {src : Source} {pos stop : Nat} {kind : TokenKind}
     cases h
     exact ⟨by split <;> decide, numericLiteral_progress hn⟩
 
-theorem simpleRegex_valid {src : Source} {pos body stop : Nat} {kind : TokenKind}
-    (hp : pos < body) (hb : body ≤ src.length)
-    (h : simpleRegex src pos body = .ok (kind, stop)) :
+theorem regexpLexeme_valid {src : Source} {pos stop : Nat} {kind : TokenKind}
+    (h : regexpLexeme src pos = .ok (kind, stop)) :
     kind ≠ .eof ∧ pos < stop ∧ stop ≤ src.length := by
-  unfold simpleRegex at h
-  dsimp only at h
-  split at h
-  · rename_i last hlast
-    obtain ⟨hl, hh⟩ := readByte_progress hlast
-    split at h
-    · cases h
-      have hbody : body < last.next := Nat.lt_of_le_of_lt (runEnd_bounds hb).1 hl
-      exact ⟨by decide, Nat.lt_of_lt_of_le (Nat.lt_trans hp hbody) (runEnd_bounds hh).1,
-        (runEnd_bounds hh).2⟩
-    · split at h <;> contradiction
-  · contradiction
+  unfold regexpLexeme at h
+  split at h <;> try contradiction
+  next r hr =>
+    cases h
+    obtain ⟨_, hb, hf, he⟩ := regexpLiteral_valid hr
+    exact ⟨by decide, Nat.lt_trans (Nat.lt_trans (Nat.lt_succ_self _) hb) hf, he⟩
 
 theorem symbol_valid {src : Source} {pos stop : Nat} {first : ByteStep} {goal : Goal} {mode : Mode}
     {kind : TokenKind} (hb : readByte src pos = some first)
@@ -46,7 +40,7 @@ theorem symbol_valid {src : Source} {pos stop : Nat} {first : ByteStep} {goal : 
     kind ≠ .eof ∧ pos < stop ∧ stop ≤ src.length := by
   unfold symbol at h
   split at h
-  · exact simpleRegex_valid (readByte_progress hb).1 (readByte_progress hb).2 h
+  · exact regexpLexeme_valid h
   split at h
   next hit he =>
     cases h

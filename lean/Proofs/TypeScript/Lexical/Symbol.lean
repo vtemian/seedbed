@@ -1,10 +1,20 @@
-import Proofs.TypeScript.Lexical.Literal
 import Proofs.TypeScript.Lexical.PunctuatorContext
+import Proofs.TypeScript.Lexical.RegexpLiteral
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.scanner
 
 open Spec.TypeScript
+
+@[step]
+theorem regexp_lexeme_spec (src : Slice U8) (pos : Usize) :
+    regexp_lexeme src pos ⦃ r =>
+      specLex specLexeme r = Initial.regexpLexeme (specSource src) pos.val ⦄ := by
+  unfold regexp_lexeme Initial.regexpLexeme
+  step as ⟨hit, hh⟩
+  rw [← hh]
+  rcases hit with (_ | re) | err <;>
+    simp [specLex, specLexeme, specTokenKind, specLexError, regexp.specLiteral, specSpan]
 
 @[step]
 theorem symbol_spec (src : Slice U8) (pos : Usize) (first : source.ByteStep)
@@ -17,7 +27,7 @@ theorem symbol_spec (src : Slice U8) (pos : Usize) (first : source.ByteStep)
   split <;> rename_i hs <;> simp [hs]
   case' isTrue =>
     cases goal <;> simp [specGoal]
-    case Regex => exact simple_regex_spec src pos first.next
+    case Regex => exact regexp_lexeme_spec src pos
   all_goals
     step as ⟨hit, hh⟩
     simp [specByteStep, *] at hh

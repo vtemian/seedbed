@@ -20,15 +20,6 @@ theorem name_start_spec (byte : U8) : name_start byte ⦃ r => r = Initial.nameS
   all_goals simp_all [Initial.nameStart, u8_eq_iff]
   all_goals first | decide | exact ⟨by assumption, by assumption⟩
 
-@[step]
-theorem name_part_spec (byte : U8) : name_part byte ⦃ r => r = Initial.namePart byte.val ⦄ := by
-  unfold name_part Initial.namePart
-  step as ⟨b, hb⟩
-  rw [← hb]
-  cases b
-  · simpa using digit_spec byte
-  · simp
-
 theorem matchBytes_append (src : Source) (pos : Nat) (xs ys : Source) :
     matchBytes src pos (xs ++ ys) =
       (matchBytes src pos xs).bind fun mid => matchBytes src mid ys := by
@@ -60,12 +51,10 @@ def runP : Run → Continue
   | .LineText => beforeLine
   | .BeforeBreak => fun b bs => beforeClose b bs && beforeLine b bs
   | .BeforeClose => beforeClose
-  | .Name jsx => fun b _ => Initial.namePart b || (jsx && b == 45)
-  | .RegexBody => fun b bs => b != 47 && b != 92 && b != 91 && beforeLine b bs
 
 theorem keep_spec (src : Slice U8) (pos : Usize) (s : source.ByteStep) (run : Run)
     (h : readByte (specSource src) pos.val = some (specByteStep s)) :
-    keep src pos s.value run ⦃ r => r = runP run s.value.val ((specSource src).drop s.next.val) ⦄ := by
+    keep src pos run ⦃ r => r = runP run s.value.val ((specSource src).drop s.next.val) ⦄ := by
   have hd := byte_suffix h
   dsimp only [specByteStep] at hd
   have hl : beforeLine s.value.val ((specSource src).drop s.next.val) =
@@ -89,17 +78,6 @@ theorem keep_spec (src : Slice U8) (pos : Usize) (s : source.ByteStep) (run : Ru
     · simp_all
   · step as ⟨x, hx⟩
     simp [← hx]
-  · step as ⟨b, hb⟩
-    rw [← hb]
-    split_ifs <;> simp_all [u8_eq_iff]
-    exact Bool.eq_iff_iff.mpr (by simp)
-  · split <;> simp_all [u8_eq_iff]
-    · exact fun h => (h rfl).elim
-    · exact fun _ h => (h rfl).elim
-    · exact fun _ _ h => (h rfl).elim
-    step as ⟨x, hx⟩
-    simp [← hx]
-    exact fun _ => ⟨by assumption, by assumption, by assumption⟩
 
 theorem scan_run_loop_spec (pos : Usize) (src : Slice U8) (run : Run) :
     scan_run_loop pos src run ⦃ r =>

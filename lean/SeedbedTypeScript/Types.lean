@@ -467,15 +467,12 @@ structure scanner.utf8.ScalarStep where
   value : Std.U32
   next : Std.Usize
 
-/-- [seedbed_typescript::scanner::run::Run]
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-11:1 -/
-@[discriminant isize]
-inductive scanner.run.Run where
-| LineText : scanner.run.Run
-| BeforeBreak : scanner.run.Run
-| BeforeClose : scanner.run.Run
-| Name : Bool → scanner.run.Run
-| RegexBody : scanner.run.Run
+/-- [seedbed_typescript::scanner::regexp::RegexpLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 7:0-10:1
+    Visibility: public -/
+structure scanner.regexp.RegexpLiteral where
+  span : text.Span
+  close : Std.Usize
 
 /-- [seedbed_typescript::scanner::identifier::Place]
     Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 50:0-53:1 -/
@@ -658,6 +655,14 @@ inductive scanner.keyword.WordClass where
 | FutureReserved : scanner.keyword.WordClass
 | Contextual : scanner.keyword.WordClass
 
+/-- [seedbed_typescript::scanner::run::Run]
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-9:1 -/
+@[discriminant isize]
+inductive scanner.run.Run where
+| LineText : scanner.run.Run
+| BeforeBreak : scanner.run.Run
+| BeforeClose : scanner.run.Run
+
 /-- [seedbed_typescript::parser::Terminal]
     Source: 'crates/seedbed_typescript/src/parser.rs', lines 24:0-27:1
     Visibility: public -/
@@ -710,13 +715,6 @@ structure scanner.keyword.WordHit where
   identifier : scanner.name.IdentifierName
   kind : token.TokenKind
   category : scanner.keyword.WordClass
-
-/-- [seedbed_typescript::scanner::regexp::RegexpLiteral]
-    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 7:0-10:1
-    Visibility: public -/
-structure scanner.regexp.RegexpLiteral where
-  span : text.Span
-  close : Std.Usize
 
 /-- [seedbed_typescript::scanner::string::Utf16Units]
     Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 106:0-110:1

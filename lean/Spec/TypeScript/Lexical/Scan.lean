@@ -3,6 +3,7 @@ import Spec.TypeScript.Lexical.Leading
 import Spec.TypeScript.Lexical.NameToken
 import Spec.TypeScript.Lexical.NumericLiteral
 import Spec.TypeScript.Lexical.Punctuator
+import Spec.TypeScript.Lexical.RegexpLiteral
 import Spec.TypeScript.Lexical.StringToken
 
 namespace Spec.TypeScript.Initial
@@ -23,17 +24,14 @@ def numberLexeme (src : Source) (pos : Nat) : Lexeme :=
   | .ok none => .error ⟨.unexpectedByte, pos⟩
   | .ok (some n) => .ok (if n.bigint then .bigIntLiteral else .numericLiteral, n.stop)
 
-def simpleRegex (src : Source) (pos body : Nat) : Lexeme :=
-  let stop := runEnd (fun b bs => b != 47 && b != 92 && b != 91 && beforeLine b bs) src body
-  match readByte src stop with
-  | some last =>
-    if last.value = 47 then .ok (.regex, runEnd (fun b _ => namePart b) src last.next)
-    else if last.value = 92 ∨ last.value = 91 then .error ⟨.unexpectedByte, stop⟩
-    else .error ⟨.unterminatedRegex, pos⟩
-  | none => .error ⟨.unterminatedRegex, pos⟩
+def regexpLexeme (src : Source) (pos : Nat) : Lexeme :=
+  match regexpLiteral src pos with
+  | .error d => .error d
+  | .ok none => .error ⟨.unexpectedByte, pos⟩
+  | .ok (some r) => .ok (.regex, r.span.stop)
 
 def symbol (src : Source) (pos : Nat) (first : ByteStep) (goal : Goal) (mode : Mode) : Lexeme :=
-  if first.value = 47 ∧ goal = .regex then simpleRegex src pos first.next
+  if first.value = 47 ∧ goal = .regex then regexpLexeme src pos
   else match (punctuatorAfter src first mode).map (contextualHit first.next goal) with
     | some hit => .ok hit
     | none => .error ⟨.unexpectedByte, pos⟩
@@ -61,6 +59,14 @@ example : scan (ascii "/x/g") 0 .normal .ts =
 example : scan (ascii "/x/g") 0 .regex .ts =
     .ok ⟨.regex, ⟨0, 4⟩, [], .regex, .plain⟩ := by with_unfolding_all rfl
 example : scan (ascii "/x\n/") 0 .regex .ts = .error ⟨.unterminatedRegex, 0⟩ := by with_unfolding_all rfl
+example : scan (ascii "/*x*/ /=x/g;") 0 .normal .ts =
+    .ok ⟨.slashAssign, ⟨6, 8⟩, [⟨.blockComment false, ⟨0, 5⟩⟩, ⟨.space, ⟨5, 6⟩⟩], .normal, .plain⟩ := by decide +kernel
+example : scan (ascii "/*x*/ /=x/g;") 0 .regex .ts =
+    .ok ⟨.regex, ⟨6, 11⟩, [⟨.blockComment false, ⟨0, 5⟩⟩, ⟨.space, ⟨5, 6⟩⟩], .regex, .plain⟩ := by decide +kernel
+example : scan (ascii "/[/]\\/b/i") 0 .regex .tsx =
+    .ok ⟨.regex, ⟨0, 9⟩, [], .regex, .plain⟩ := by decide +kernel
+example : scan (ascii "x=/[/") 2 .regex .tsx =
+    .error ⟨.unterminatedRegex, 2⟩ := by decide +kernel
 example : scan (ascii "T>>") 1 .normal .ts =
     .ok ⟨.rightShift, ⟨1, 3⟩, [], .normal, .plain⟩ := by with_unfolding_all rfl
 example : scan (ascii "T>>") 1 .typeDelimiter .ts =

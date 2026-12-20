@@ -20,7 +20,7 @@ mod words;
 
 use self::keyword::lookup_word;
 use self::name::{IdentifierName, read_name};
-use self::run::{Run, digit, name_start, scan_run};
+use self::run::{digit, name_start};
 use self::trivia::scan_leading;
 use crate::error::LexError;
 use crate::source::{ByteStep, read_byte};
@@ -145,26 +145,17 @@ fn number_lexeme(bytes: &[u8], pos: usize) -> Lexeme {
     }
 }
 
-fn simple_regex(bytes: &[u8], pos: usize, body: usize) -> Lexeme {
-    let stop = scan_run(bytes, body, Run::RegexBody);
-    let Some(last) = read_byte(bytes, stop) else {
-        return Err(LexError::UnterminatedRegex { offset: pos });
-    };
-    if last.value == b'/' {
-        return Ok((
-            TokenKind::Regex,
-            scan_run(bytes, last.next, Run::Name(false)),
-        ));
+fn regexp_lexeme(bytes: &[u8], pos: usize) -> Lexeme {
+    match regexp::scan_regexp_literal(bytes, pos) {
+        Err(error) => Err(error),
+        Ok(None) => Err(LexError::UnexpectedByte { offset: pos }),
+        Ok(Some(r)) => Ok((TokenKind::Regex, r.span.stop)),
     }
-    if last.value == b'\\' || last.value == b'[' {
-        return Err(LexError::UnexpectedByte { offset: stop });
-    }
-    Err(LexError::UnterminatedRegex { offset: pos })
 }
 
 fn symbol(bytes: &[u8], pos: usize, first: &ByteStep, goal: Goal, mode: Mode) -> Lexeme {
     if first.value == b'/' && matches!(goal, Goal::Regex) {
-        return simple_regex(bytes, pos, first.next);
+        return regexp_lexeme(bytes, pos);
     }
     match punctuator::contextual_after(bytes, first, goal, mode) {
         Some(hit) => Ok(hit),
@@ -283,6 +274,33 @@ mod tests {
             (TokenKind::LessSlash, 2),
         );
         check(b"</*x*/T>", 0, TypeDelimiter, Tsx, (TokenKind::Less, 1));
+    }
+
+    #[test]
+    fn regex_goal_rescans_the_slash_after_trivia() {
+        let bytes = r"/*🍐*/ /=[/]\/b/π𐐀;".as_bytes();
+        for (goal, kind, stop) in [
+            (Normal, TokenKind::SlashAssign, 11),
+            (Regex, TokenKind::Regex, bytes.len() - 1),
+        ] {
+            let Ok(token) = scan(bytes, 0, goal, Tsx) else {
+                panic!("expected token after trivia");
+            };
+            assert!(token.kind == kind);
+            assert_eq!((token.span.start, token.span.stop), (9, stop));
+            assert_eq!(token.leading.len(), 2);
+        }
+        assert!(matches!(
+            scan(b"/*x*/ /[/", 0, Regex, Ts),
+            Err(LexError::UnterminatedRegex { offset: 6 })
+        ));
+    }
+
+    #[test]
+    fn regex_class_ends_at_the_first_unescaped_closing_bracket() {
+        let bytes = b"/[[a]/b]/v";
+        check(bytes, 0, Regex, Ts, (TokenKind::Regex, 7));
+        check(bytes, 7, Normal, Ts, (TokenKind::RightBracket, 8));
     }
 
     #[test]
