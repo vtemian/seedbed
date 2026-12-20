@@ -114,3 +114,23 @@ pub parser-types-mapped_parameter-returns-clause-derivation :
 parser-types-mapped_parameter-returns-clause-derivation known =
     rule.constraint {p = known.borrow-identifier_name.new} {q = known.borrow-expect.new}
         {x = known.borrow-parse_type.new} (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_tuple_type-returns-in_err-parse_type-clause-derivation :
+    needs.parser-types-parse_tuple_type-returns-in_err-parse_type-clause-derivation-goal
+parser-types-parse_tuple_type-returns-in_err-parse_type-clause-derivation known =
+    rule.rest {p = known.borrow-eat.new} {x = known.borrow-parse_type.new} (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_tuple_type-returns-then-eat-clause-derivation :
+    needs.parser-types-parse_tuple_type-returns-then-eat-clause-derivation-goal
+parser-types-parse_tuple_type-returns-then-eat-clause-derivation known =
+    rule.rest {p = known.borrow-eat.new} {x = known.borrow-parse_type.new} (grind) (grind) (grind) (grind)
+
+pub parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-derivation :
+    needs.parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-derivation-goal
+parser-types-parse_tuple_type-returns-in_err-parse_type-2-clause-derivation known =
+    rule.element-error (grind) (grind)
+
+pub parser-types-parse_tuple_type-returns-clause-derivation :
+    needs.parser-types-parse_tuple_type-returns-clause-derivation-goal
+parser-types-parse_tuple_type-returns-clause-derivation known =
+    rule.element {x = known.borrow-parse_type-2.new} (grind) (grind) (grind with_elements)

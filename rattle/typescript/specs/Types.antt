@@ -2,6 +2,8 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Frame, Span, mark, last, Step, Split, Skip, Expect, issue, Emit, close, Reject, Take, IdentifierName
 from Rattle.seedbed_typescript.specs.Prediction use Argument, Instantiation, Function, Nth, ContextName
 from Rattle.seedbed_typescript.specs.Lexeme use Look
+from native.List use set
+from Prim.Native.Nat use ◌-◌
 from RattleGenerated.Prelude use ℕ, cond, eqb, Bool, true, false, Ok, Err, length, ◌+◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub Primitive : ℕ → Type 0
@@ -24,7 +26,7 @@ abbrev pub Syntax : ℕ → Type 0
 Syntax k = Operand k ⊎ (185 ≤ k × k ≤ 186) ⊎ (193 ≤ k × k ≤ 195)
 
 abbrev pub TupleItem : ℕ → Type 0
-TupleItem k = Syntax k ⊎ (k ≡ 191)
+TupleItem k = Syntax k ⊎ (k ≡ 191) ⊎ (k ≡ 192)
 
 abbrev pub Member : ℕ → Type 0
 Member k = (k ≡ 172) ⊎ (k ≡ 174) ⊎ (178 ≤ k × k ≤ 182)
@@ -185,3 +187,20 @@ pub data MappedParameter (a : Parser) : Parser → Step → Type 0 where
         Expect 103 p b (Err e) → MappedParameter a b (Err e)
     constraint : {p q x b : Parser} {r : Step} → IdentifierName a p (Ok tt) → Expect 103 p q (Ok tt) →
         Entry q x r → b ≡ elim r [ | Ok _ ↦ close (mark a) 169 x | Err _ ↦ x ] → MappedParameter a b r
+
+abbrev pub OptionalRoot : Parser → Parser → Type 0
+OptionalRoot a x = ¬ (a.token.kind ≡ 58) × ¬ (a.token.kind ≡ 61) × (last x).kind ≡ 315
+
+abbrev pub OptionalItem : Parser → Parser → Parser → Type 0
+OptionalItem a x b =
+    (OptionalRoot a x → b ≡ record x {
+        nodes = set x.nodes (length x.nodes - 1) (record (last x) { kind = 191 })
+    }) × (¬ (OptionalRoot a x) → b ≡ x)
+
+pub data TupleValue (a : Parser) : Parser → Step → Type 0 where
+    rest : {p x b : Parser} {r : Step} → a.token.kind ≡ 26 → Skip a p → Entry p x r →
+        b ≡ elim r [ | Ok _ ↦ close (mark a) 192 x | Err _ ↦ x ] → TupleValue a b r
+    element-error : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 26) →
+        Entry a b (Err e) → TupleValue a b (Err e)
+    element : {x b : Parser} → ¬ (a.token.kind ≡ 26) → Entry a x (Ok tt) →
+        OptionalItem a x b → TupleValue a b (Ok tt)

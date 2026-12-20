@@ -322,6 +322,9 @@ smoke build at `9b0c3fb8` disagreed on both plain queries with `<<`.
 The 180 required type cases distinguish keyword names, private names,
 bare `function` and missing types at EOF. A local smoke build at
 `443de601` disagreed on 126.
+The 105 tuple element cases exercise rest, optional and nullable types
+in ordinary and named elements. A local smoke build at `e4ad78a5`
+disagreed on 40.
 
 Valid files in `fixtures/pass` exercise
 139 of the 142 kinds from FirstNode through SourceFile. The coverage guard
@@ -434,6 +437,7 @@ with the correct span. Its contents and reasons for failure still need proofs.
 | [Unary](specs/Unary.antt) | Recursive prefix and postfix selection, contextual await, angle assertion delimiters, exponentiation restrictions and diagnostics 17006 and 17007. A plain or postfix operand or a rejected left-hand side requires a chain run in ordinary mode. Each prefix operator requires a recursive unary run, even when the operand fails or the following exponent is disallowed. The type assertion body relies on the type entry rule |
 | [Binary](specs/Binary.antt) | Every successful precedence climb has a finite derivation. It starts with a unary operand, applies eligible operators and type conversions, and stops on an ineligible lookahead. The loop retains the run of its initial unary operand and a recursive run for each right operand at the specified threshold, including a failed operand. Failure records depth exhaustion, a rejected unary or type operand, failed precedence recursion, or a stalled cast or infix step. Type operands use the type entry rule on success and failure |
 | [Type arguments](proofs/Arguments.antt) | Splitting a nonempty `<<` changes only the token kind and end. After the opening angle, every additional comma requires a predicted and parsed type and forward progress. A missing delimiter, rejected type or stalled step explains failure. Empty and trailing-comma lists reach the same closing-angle check. Each attempted type must satisfy the type entry rule |
+| [Tuple values](specs/Types.antt) | A leading ellipsis wraps the whole child in a rest node. An ordinary value changes only the last node’s kind to 191 when the child root is a nullable type and the first token was neither `?` nor `??`. Every other ordinary result keeps the child state. Both branches require a type entry proof, including on failure |
 | [Required type names](specs/Modules.antt) | When a base type is required, remaining identifier names including reserved words and private names must have a reference derivation. Primitive keywords other than `void` do so only before a dot. The `asserts` alternative depends on a same-line name. Bare `function` without parentheses builds a single identifier reference. Missing types at EOF report 1110 at the preceding end. These rules apply after type selection, which has separate lookahead |
 | [References and queries](specs/Modules.antt) | The rule consumes optional `typeof`, then an import with a type argument in parentheses and optional options, or an ordinary name. Only imports allow omission of the qualifier. A type argument list must start on the same line. A query without import requires a single less-than token. The result uses 184, 187 or 206 and the original mark. Import options require linked attribute proofs. Type arguments still depend on the partial type entry contract |
 | [Qualified names](specs/Modules.antt) | The first token is a contextual identifier for import aliases or an identifier name for types. A missing first name at EOF reports the previous token end. Every dotted suffix appends kind 167 with the first name’s mark. After a dot, a newline followed by two names reports the dot end. A private suffix reports its own end. A dot before a single `<` ends the name without adding a suffix node. Callers still select the name mode and any following type arguments |
@@ -593,6 +597,8 @@ Changing the private suffix error offset from its own end to the end of
 the preceding dot broke the proof of the right side of a qualified name.
 Allowing a shift token to start type arguments in a plain query broke
 the reference proof on both successful and failing argument lists.
+Retagging a nullable tuple element as rest instead of optional passed
+the root category check but failed the exact node update proof.
 
 **Open obligations.** Span coverage does not specify every token kind, decoding
 result or lexical error. The parser lacks a complete grammar relation, proofs

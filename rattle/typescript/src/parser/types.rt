@@ -829,9 +829,6 @@ fn parse_tuple(p: &mut Parser, mark: Mark) -> Step
             p.bump();
             parse_tuple_type(p)?;
             p.finish(item, NAMED_TUPLE_MEMBER);
-        } else if p.eat(DOT_DOT_DOT) {
-            parse_type(p)?;
-            p.finish(item, REST_TYPE);
         } else {
             parse_tuple_type(p)?;
         }
@@ -847,10 +844,17 @@ fn parse_tuple(p: &mut Parser, mark: Mark) -> Step
 
 #[total]
 fn parse_tuple_type(p: &mut Parser) -> Step
+    ensures derivation { ty.TupleValue p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds ty.TupleItem p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
+    let item = p.mark();
+    if p.eat(DOT_DOT_DOT) {
+        parse_type(p)?;
+        p.finish(item, REST_TYPE);
+        return Ok(());
+    }
     let prefix = p.at(QUESTION) || p.at(QUESTION_QUESTION);
     let first = p.nodes.len();
     parse_type(p)?;

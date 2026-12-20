@@ -699,6 +699,13 @@ function generatedFixtures(test) {
         example('required-eof-' + i + '-' + tail.length, lead + tail, 1)
       }
     }
+    const elementTypes = ['T', 'T?', '?T', '?T?', 'A.B?', 'T! ?', 'T[U]?', '(T | U)?', '[T?]?',
+      '...T', '...T?', '...T[]', '...T[U]?', '...?T', '...if', '...#x', '...(T | U)?', '...', '...?', 'T??', 'T? ?']
+    for (const [i, label] of ['', 'x: ', 'x?: ', '...x: ', '...x?: '].entries()) {
+      for (const [j, value] of elementTypes.entries()) {
+        example('tuple-value-' + i + '-' + j, 'type T = [' + label + value + '];', Number(j >= 17))
+      }
+    }
     const headers = [
       'function f', 'async function f', 'function* f', 'async function* f', 'export function f',
       'export default async function f', 'export function* f', 'export default async function* f',
