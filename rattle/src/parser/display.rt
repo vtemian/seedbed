@@ -92,6 +92,7 @@ pub(super) fn parse_double_starred_kvpairs(
     matched((sequence.keys, sequence.values), end)
 }
 
+#[total]
 pub(super) fn singleton_optional(key: Option<NodeId>) -> Vec<Option<NodeId>> {
     let mut keys = Vec::new();
     keys.push(key);

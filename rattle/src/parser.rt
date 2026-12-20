@@ -247,6 +247,7 @@ pub fn parse_rule(
     }
 }
 
+#[total]
 fn from_node(step: Step<NodeId>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Node(hit.value), hit.end),
@@ -254,6 +255,7 @@ fn from_node(step: Step<NodeId>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_lookahead(step: Step<()>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Lookahead, hit.end),
@@ -261,6 +263,7 @@ fn from_lookahead(step: Step<()>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_operator(step: Step<Operator>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Operator(hit.value), hit.end),
@@ -268,6 +271,7 @@ fn from_operator(step: Step<Operator>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_nodes(step: Step<Vec<NodeId>>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Nodes(hit.value), hit.end),
@@ -275,6 +279,7 @@ fn from_nodes(step: Step<Vec<NodeId>>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_comparison(step: Step<(CmpOperator, NodeId)>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Comparison(hit.value.0, hit.value.1), hit.end),
@@ -282,6 +287,7 @@ fn from_comparison(step: Step<(CmpOperator, NodeId)>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_arguments(step: Step<(Vec<NodeId>, Vec<NodeId>)>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Arguments(hit.value.0, hit.value.1), hit.end),
@@ -289,6 +295,7 @@ fn from_arguments(step: Step<(Vec<NodeId>, Vec<NodeId>)>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_pair(step: Step<(Option<NodeId>, NodeId)>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Pair(hit.value.0, hit.value.1), hit.end),
@@ -296,6 +303,7 @@ fn from_pair(step: Step<(Option<NodeId>, NodeId)>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_pairs(step: Step<(Vec<Option<NodeId>>, Vec<NodeId>)>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Pairs(hit.value.0, hit.value.1), hit.end),
@@ -303,6 +311,7 @@ fn from_pairs(step: Step<(Vec<Option<NodeId>>, Vec<NodeId>)>) -> Step<RuleValue>
     }
 }
 
+#[total]
 fn from_parameter(step: Step<NameDefaultPair>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::Parameter(hit.value), hit.end),
@@ -310,6 +319,7 @@ fn from_parameter(step: Step<NameDefaultPair>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_slash_defaults(step: Step<SlashWithDefault>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::SlashDefaults(hit.value), hit.end),
@@ -317,6 +327,7 @@ fn from_slash_defaults(step: Step<SlashWithDefault>) -> Step<RuleValue> {
     }
 }
 
+#[total]
 fn from_star_parameters(step: Step<StarEtc>) -> Step<RuleValue> {
     match step? {
         Some(hit) => matched(RuleValue::StarParameters(hit.value), hit.end),
@@ -699,6 +710,11 @@ fn remember(
     found: Option<Hit<NodeId>>,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
+    total_if { ⊤ }
+    panics_only_if {
+        (length state.old.memo.extra < (memo.row state.old.memo pos).extra) ⊎
+        (4294967295 < length state.old.memo.extra)
+    }
 {
     let Some(hit) = found else {
         memo_put(state, pos, rule, Memo::NoMatch);
@@ -713,6 +729,7 @@ fn remember(
 }
 
 #[inline]
+#[total]
 fn memo_found(entry: Memo) -> Step<NodeId> {
     match entry {
         Memo::Matched { node, end } => matched(node, end),
@@ -816,6 +833,7 @@ fn first_round(
     }
 }
 
+#[total]
 fn stop_growth(state: &Parser, rule: Memoized, pos: usize, end: usize) -> bool {
     if end == pos {
         return false;
@@ -872,6 +890,7 @@ fn memo_dispatch(
     }
 }
 
+#[total]
 fn separator(which: Separated) -> TokenKind {
     match which {
         Separated::CommaStarExpression | Separated::CommaExpression => TokenKind::Comma,
@@ -921,6 +940,7 @@ fn separated_item(
     }
 }
 
+#[total]
 fn first_item(value: NodeId, end: usize) -> Sequence {
     Sequence {
         items: action::singleton_seq(value),

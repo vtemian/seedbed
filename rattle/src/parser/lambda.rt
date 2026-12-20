@@ -18,6 +18,7 @@ enum Follow {
 }
 
 impl Follow {
+    #[total]
     fn width(self) -> usize {
         match self {
             Self::Comma => 1,
@@ -26,6 +27,7 @@ impl Follow {
     }
 }
 
+#[total]
 fn follows(state: &Parser, pos: usize, follow: Follow) -> bool {
     match follow {
         Follow::Comma => at(state, pos, TokenKind::Comma),
@@ -201,6 +203,7 @@ fn star_parameters(source: &[u8], state: &mut Parser, pos: usize, budget: usize)
     finish_parameters(state, parts, pos, star.end)
 }
 
+#[total]
 fn finish_parameters(
     state: &mut Parser,
     parts: ArgumentParts,

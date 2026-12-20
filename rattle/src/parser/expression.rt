@@ -133,7 +133,10 @@ pub(super) fn parse_expression(
 }
 
 #[inline]
-fn can_try_primary(state: &Parser, pos: usize, budget: usize) -> bool {
+#[total]
+fn can_try_primary(state: &Parser, pos: usize, budget: usize) -> bool
+    ensures progress { result ≡ true → 16 ≤ budget }
+{
     budget >= 16
         && !at(state, pos, TokenKind::KwAwait)
         && !at(state, pos, TokenKind::KwNot)
@@ -143,6 +146,7 @@ fn can_try_primary(state: &Parser, pos: usize, budget: usize) -> bool {
 }
 
 #[inline]
+#[total]
 fn ends_expression(state: &Parser, pos: usize) -> bool {
     at(state, pos, TokenKind::Comma)
         || at(state, pos, TokenKind::Rpar)
@@ -348,6 +352,7 @@ fn bool_operand(
     }
 }
 
+#[total]
 fn bool_separator(op: BoolOperator) -> Separated {
     match op {
         BoolOperator::And => Separated::AndInversion,
@@ -414,6 +419,7 @@ pub(super) fn inversion_raw(
     parse_comparison(source, state, pos, budget)
 }
 
+#[total]
 fn unary_token(which: Unary) -> TokenKind {
     match which {
         Unary::Not => TokenKind::KwNot,
@@ -423,6 +429,7 @@ fn unary_token(which: Unary) -> TokenKind {
     }
 }
 
+#[total]
 fn unary_operator(which: Unary) -> UnaryOperator {
     match which {
         Unary::Not => UnaryOperator::Not,
@@ -543,6 +550,7 @@ fn compare_tail(
     )
 }
 
+#[total]
 fn finish_compare(
     state: &mut Parser,
     left: NodeId,
@@ -598,6 +606,7 @@ pub(crate) enum Compare {
     Is,
 }
 
+#[total]
 fn compare_first_token(which: Compare) -> TokenKind {
     match which {
         Compare::Eq => TokenKind::EqEqual,
@@ -612,6 +621,7 @@ fn compare_first_token(which: Compare) -> TokenKind {
     }
 }
 
+#[total]
 fn compare_second_token(which: Compare) -> Option<TokenKind> {
     match which {
         Compare::NotIn => Some(TokenKind::KwIn),
@@ -627,6 +637,7 @@ fn compare_second_token(which: Compare) -> Option<TokenKind> {
     }
 }
 
+#[total]
 fn compare_operator(which: Compare) -> CmpOperator {
     match which {
         Compare::Eq => CmpOperator::Eq,
@@ -642,7 +653,10 @@ fn compare_operator(which: Compare) -> CmpOperator {
     }
 }
 
-fn compare_operand_start(state: &Parser, pos: usize, which: Compare) -> Option<usize> {
+#[total]
+fn compare_operand_start(state: &Parser, pos: usize, which: Compare) -> Option<usize>
+    requires { pos < length state.now.tokens }
+{
     match compare_second_token(which) {
         None => Some(pos + 1),
         Some(second) if at(state, pos + 1, second) => Some(pos + 2),
@@ -684,6 +698,7 @@ enum BinaryLevel {
 }
 
 #[inline]
+#[total]
 fn next_operator(state: &Parser, pos: usize, level: BinaryLevel) -> Option<Operator> {
     match level {
         BinaryLevel::BitwiseOr => {

@@ -57,6 +57,7 @@ pub(super) fn add_name(
 ) -> Result<NodeId, ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
 {
     let range = node_range(state, pos, pos + 1);
     let kind = NodeKind::Expr(Expr::Name { id: range, ctx });
@@ -66,6 +67,7 @@ pub(super) fn add_name(
 pub(super) fn add_constant(state: &mut Parser, literal: LiteralKind, pos: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
 {
     let range = node_range(state, pos, pos + 1);
     push_constant(
@@ -81,6 +83,7 @@ pub(super) fn add_constant(state: &mut Parser, literal: LiteralKind, pos: usize)
 pub(super) fn add_number(source: &[u8], state: &mut Parser, pos: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
 {
     let range = node_range(state, pos, pos + 1);
     let kind = number_kind(source, range);
@@ -90,6 +93,7 @@ pub(super) fn add_number(source: &[u8], state: &mut Parser, pos: usize) -> Step<
 fn push_constant(state: &mut Parser, value: Literal, pos: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
 {
     let range = value.range;
     let kind = NodeKind::Expr(Expr::Constant { value, kind: None });
@@ -119,29 +123,28 @@ pub(super) fn add_list(state: &mut Parser, items: &[NodeId]) -> Result<NodeList,
     state.arena.push_list(items)
 }
 
+#[total]
 pub(super) fn add_optional_list(
     state: &mut Parser,
     items: &[Option<NodeId>],
 ) -> Result<OptionalNodeList, ParseError>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
 {
     state.arena.push_optional_list(items)
 }
 
+#[total]
 pub(super) fn add_cmp_operators(
     state: &mut Parser,
     items: &[CmpOperator],
 ) -> Result<CmpOperatorList, ParseError>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
 {
     state.arena.push_cmp_operators(items)
 }
 
-fn number_kind(source: &[u8], range: TextRange) -> LiteralKind
-    total_if { ⊤ }
-{
+#[total]
+fn number_kind(source: &[u8], range: TextRange) -> LiteralKind {
     if range.end <= range.start || range.end > source.len() {
         return LiteralKind::Int;
     }
@@ -167,9 +170,8 @@ fn number_kind(source: &[u8], range: TextRange) -> LiteralKind
     LiteralKind::Int
 }
 
-fn has_float_mark(source: &[u8], start: usize, end: usize) -> bool
-    total_if { ⊤ }
-{
+#[total]
+fn has_float_mark(source: &[u8], start: usize, end: usize) -> bool {
     let mut index = start;
     while index < end && index < source.len() {
         let byte = source[index];
@@ -202,6 +204,7 @@ pub(super) fn finish(state: &mut Parser, kind: NodeKind, start: usize, end: usiz
     matched(node, end)
 }
 
+#[total]
 pub(super) fn finish_solid(
     state: &mut Parser,
     kind: NodeKind,
@@ -209,7 +212,6 @@ pub(super) fn finish_solid(
     end: usize,
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
 {
     let range = TextRange {
         start: start_offset(state, start),
@@ -222,29 +224,27 @@ pub(super) fn finish_solid(
 pub(super) fn store_name(state: &mut Parser, pos: usize) -> Result<NodeId, ParseError>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
 {
     add_name(state, ExprContext::Store, pos)
 }
 
-pub(super) fn singleton_seq(node: NodeId) -> Vec<NodeId>
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn singleton_seq(node: NodeId) -> Vec<NodeId> {
     let mut items = Vec::new();
     items.push(node);
     items
 }
 
-pub(super) fn singleton_range(range: TextRange) -> Vec<TextRange>
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn singleton_range(range: TextRange) -> Vec<TextRange> {
     let mut items = Vec::new();
     items.push(range);
     items
 }
 
-pub(super) fn seq_extend(items: Vec<NodeId>, more: &[NodeId]) -> Vec<NodeId>
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn seq_extend(items: Vec<NodeId>, more: &[NodeId]) -> Vec<NodeId> {
     let mut items = items;
     let mut index = 0;
     while index < more.len() {
@@ -254,9 +254,8 @@ pub(super) fn seq_extend(items: Vec<NodeId>, more: &[NodeId]) -> Vec<NodeId>
     items
 }
 
-pub(super) fn seq_insert_in_front(first: NodeId, rest: &[NodeId]) -> Vec<NodeId>
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn seq_insert_in_front(first: NodeId, rest: &[NodeId]) -> Vec<NodeId> {
     seq_extend(singleton_seq(first), rest)
 }
 
@@ -273,9 +272,8 @@ pub(crate) fn widen(value: u32) -> usize
     value as usize
 }
 
-pub(super) fn shape_of(state: &Parser, id: NodeId) -> Shape
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn shape_of(state: &Parser, id: NodeId) -> Shape {
     let index = widen(id.0);
     if index >= state.arena.nodes.len() {
         return Shape::Other;
@@ -295,9 +293,8 @@ pub(super) fn shape_of(state: &Parser, id: NodeId) -> Shape
     Shape::Other
 }
 
-pub(super) fn template_list(state: &Parser, id: NodeId) -> Option<NodeList>
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn template_list(state: &Parser, id: NodeId) -> Option<NodeList> {
     let index = widen(id.0);
     if index >= state.arena.nodes.len() {
         return None;
@@ -308,9 +305,8 @@ pub(super) fn template_list(state: &Parser, id: NodeId) -> Option<NodeList>
     None
 }
 
-pub(super) fn list_items(state: &Parser, list: NodeList) -> Vec<NodeId>
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn list_items(state: &Parser, list: NodeList) -> Vec<NodeId> {
     let start = widen(list.start);
     let count = widen(list.len);
     let mut items = Vec::new();
@@ -322,24 +318,24 @@ pub(super) fn list_items(state: &Parser, list: NodeList) -> Vec<NodeId>
     items
 }
 
+#[total]
 pub(super) fn add_with_range(
     state: &mut Parser,
     kind: NodeKind,
     range: TextRange,
 ) -> Result<NodeId, ParseError>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
 {
     state.arena.push(Node { kind, range })
 }
 
+#[total]
 pub(super) fn add_literal(
     state: &mut Parser,
     literal: Literal,
     unicode: Option<Literal>,
 ) -> Result<NodeId, ParseError>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
 {
     let kind = NodeKind::Expr(Expr::Constant {
         value: literal,
@@ -348,9 +344,8 @@ pub(super) fn add_literal(
     add_with_range(state, kind, literal.range)
 }
 
-pub(super) fn node_start(state: &Parser, id: NodeId) -> usize
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn node_start(state: &Parser, id: NodeId) -> usize {
     let index = widen(id.0);
     if index >= state.arena.nodes.len() {
         return 0;
@@ -358,9 +353,8 @@ pub(super) fn node_start(state: &Parser, id: NodeId) -> usize
     state.arena.nodes[index].range.start
 }
 
-pub(super) fn node_text_range(state: &Parser, id: NodeId) -> TextRange
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn node_text_range(state: &Parser, id: NodeId) -> TextRange {
     let index = widen(id.0);
     if index >= state.arena.nodes.len() {
         return TextRange { start: 0, end: 0 };
@@ -376,31 +370,28 @@ pub(super) struct ArgumentParts {
     pub(super) star_etc: Option<StarEtc>,
 }
 
-pub(super) fn name_default_pair(arg: NodeId, value: Option<NodeId>) -> NameDefaultPair
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn name_default_pair(arg: NodeId, value: Option<NodeId>) -> NameDefaultPair {
     NameDefaultPair { arg, value }
 }
 
+#[total]
 pub(super) fn slash_with_default(
     plain_names: Vec<NodeId>,
     names_with_defaults: Vec<NameDefaultPair>,
-) -> SlashWithDefault
-    total_if { ⊤ }
-{
+) -> SlashWithDefault {
     SlashWithDefault {
         plain_names,
         names_with_defaults,
     }
 }
 
+#[total]
 pub(super) fn star_etc(
     vararg: Option<NodeId>,
     kwonlyargs: Vec<NameDefaultPair>,
     kwarg: Option<NodeId>,
-) -> StarEtc
-    total_if { ⊤ }
-{
+) -> StarEtc {
     StarEtc {
         vararg,
         kwonlyargs,
@@ -408,9 +399,8 @@ pub(super) fn star_etc(
     }
 }
 
-pub(super) fn empty_parts() -> ArgumentParts
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn empty_parts() -> ArgumentParts {
     ArgumentParts {
         slash_without_default: Vec::new(),
         slash_with_default: None,
@@ -420,9 +410,8 @@ pub(super) fn empty_parts() -> ArgumentParts
     }
 }
 
-pub(super) fn pair_names(pairs: &[NameDefaultPair]) -> Vec<NodeId>
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn pair_names(pairs: &[NameDefaultPair]) -> Vec<NodeId> {
     let mut names = Vec::new();
     let mut index = 0;
     while index < pairs.len() {
@@ -432,9 +421,8 @@ pub(super) fn pair_names(pairs: &[NameDefaultPair]) -> Vec<NodeId>
     names
 }
 
-pub(super) fn pair_defaults(pairs: &[NameDefaultPair]) -> Vec<NodeId>
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn pair_defaults(pairs: &[NameDefaultPair]) -> Vec<NodeId> {
     let mut values = Vec::new();
     let mut index = 0;
     while index < pairs.len() {
@@ -447,9 +435,8 @@ pub(super) fn pair_defaults(pairs: &[NameDefaultPair]) -> Vec<NodeId>
     values
 }
 
-pub(super) fn pair_optional_defaults(pairs: &[NameDefaultPair]) -> Vec<Option<NodeId>>
-    total_if { ⊤ }
-{
+#[total]
+pub(super) fn pair_optional_defaults(pairs: &[NameDefaultPair]) -> Vec<Option<NodeId>> {
     let mut values = Vec::new();
     let mut index = 0;
     while index < pairs.len() {
@@ -459,12 +446,11 @@ pub(super) fn pair_optional_defaults(pairs: &[NameDefaultPair]) -> Vec<Option<No
     values
 }
 
+#[total]
 fn split_slash(
     without_default: Vec<NodeId>,
     with_default: Option<SlashWithDefault>,
-) -> (Vec<NodeId>, Vec<NodeId>)
-    total_if { ⊤ }
-{
+) -> (Vec<NodeId>, Vec<NodeId>) {
     match with_default {
         Some(slash) => (
             seq_extend(
@@ -477,6 +463,7 @@ fn split_slash(
     }
 }
 
+#[total]
 pub(super) fn make_arguments(
     state: &mut Parser,
     parts: ArgumentParts,
@@ -484,7 +471,6 @@ pub(super) fn make_arguments(
     end: usize,
 ) -> Result<NodeId, ParseError>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
 {
     let ArgumentParts {
         slash_without_default,
@@ -522,9 +508,9 @@ pub(super) fn make_arguments(
     add_node(state, kind, start, end)
 }
 
+#[total]
 pub(super) fn empty_arguments(state: &mut Parser, pos: usize) -> Result<NodeId, ParseError>
     ensures frame { specs.Preserves state.old state.new }
-    total_if { ⊤ }
 {
     make_arguments(state, empty_parts(), pos, pos)
 }
@@ -537,6 +523,7 @@ pub(super) fn add_annotated_arg(
 ) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
 {
     let name = node_range(state, pos, pos + 1);
     let kind = NodeKind::Arg(Arg {
@@ -550,6 +537,7 @@ pub(super) fn add_annotated_arg(
 pub(super) fn add_arg(state: &mut Parser, pos: usize) -> Step<NodeId>
     ensures frame { specs.Preserves state.old state.new }
     total_if { ⊤ }
+    panics_only_if { length state.old.tokens ≤ pos }
 {
     let name = node_range(state, pos, pos + 1);
     let kind = NodeKind::Arg(Arg {

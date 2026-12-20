@@ -252,13 +252,16 @@ fn comma_keyword_item(
     keyword_item(source, state, pos + 1, budget, which)
 }
 
+#[total]
 fn add_keyword_item(
     state: &Parser,
     sequence: KeywordGather,
     item_pos: usize,
     value: NodeId,
     end: usize,
-) -> KeywordGather {
+) -> KeywordGather
+    ensures progress { result.end ≡ end }
+{
     let mut sequence = sequence;
     if at(state, item_pos, TokenKind::Star) {
         sequence.starred.push(value);
