@@ -74,19 +74,135 @@
     th, td { padding: 6px 4px; }
   }
   ul { padding-left: 22px; } li { margin: 5px 0; }
+  .lede strong { color: #155e47; }
+  .scale { font-variant-numeric: tabular-nums; }
+  .scale h2 { font-size: 23px; margin: 0; }
+  .scale-head, .scale-total { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  .scale select { font: inherit; font-size: 14px; padding: 8px; color: var(--ink); background: white;
+    border: 1px solid #aaa59d; border-radius: 6px; }
+  .scale ol { list-style: none; padding: 0; margin: 12px 0 0; }
+  .scale li { display: grid; grid-template-columns: 226px 1fr 105px 60px; gap: 14px; align-items: center;
+    border-top: 1px solid #ece9e3; padding: 9px 0; margin: 0; }
+  .scale li a { color: var(--ink); font-weight: 650; text-decoration-color: var(--line); }
+  .scale li a:hover { text-decoration-color: currentColor; }
+  .scale small, .scale li div span { color: var(--muted); font-size: 13px; }
+  .scale li div span { display: block; }
+  .scale li b, .scale li > span { text-align: right; white-space: nowrap; }
+  .scale li b, .scale-total { color: #14684f; }
+  .scale li > span { font-size: 15px; }
+  .track { height: 16px; background: #eeece7; }
+  .track i { display: block; height: 100%; background: #14684f; }
+  .scale-total { background: #e5efe9; padding: 10px 12px; font-size: 16px; font-weight: 650; }
+  .scale-total b { font-size: 20px; }
+  .scale figcaption, .study figcaption { color: #56534d; font-size: 14px; }
+  .study { overflow: hidden; padding: 0; }
+  .study img { display: block; width: 100%; height: auto; }
+  .study figcaption { padding: 12px 18px; margin: 0; border-top: 1px solid var(--line); }
+  .method { padding: 16px 20px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  .method summary { cursor: pointer; font-weight: 650; }
+  .method p { font-size: 15px; }
+  @media (max-width: 720px) {
+    .scale li { grid-template-columns: minmax(0, 1fr) max-content; gap: 6px 10px; }
+    .scale li div:first-child { grid-column: 1; grid-row: 1 / 3; }
+    .scale li b { grid-column: 2; grid-row: 1; }
+    .scale li > span { grid-column: 2; grid-row: 2; font-size: 13px; }
+    .track { grid-column: 1 / -1; height: 10px; }
+    .scale select { min-height: 44px; font-size: 16px; }
+    .scale-total { font-size: 14px; }
+    .scale-total b { font-size: 17px; }
+    .study figcaption { padding: 10px 12px; }
+  }
+  @media print { .scale, .study { break-inside: avoid; print-color-adjust: exact; } }
 </style>
 </head>
 <body>
 <main>
 
 <h1>A Python parser verified in Lean</h1>
-<p class="lede">Seedbed parses Python in Rust. What does it take to prove that the parser follows the grammar, then change how it works without changing what it accepts?</p>
+<p class="lede">Lean proofs cover all 199 reachable rules in Seedbed’s Python grammar. Across six projects and 6.87 million lines of Python on Linux, this Rust parser used <strong>26.4% less CPU time</strong> than the parser shared by Ruff and ty.</p>
+<p>Seedbed used about 20.7% less CPU time on both Django and PyTorch. On Django’s 488,184 lines, that saved 47 ms per pass. On PyTorch’s two million lines, it saved 204 ms.</p>
+
+<figure class="scale" id="projects">
+  <div class="scale-head">
+    <h2>CPU time saved by project</h2>
+    <select id="passes" aria-label="Number of full passes over each project" hidden>
+      <option value="1">1 pass · measured</option>
+      <option value="10">10 passes · estimate</option>
+      <option value="100">100 passes · estimate</option>
+      <option value="1000">1,000 passes · estimate</option>
+    </select>
+  </div>
+  <ol>
+    <li>
+      <div><a href="https://github.com/ansible/ansible/tree/82529e534dd3edd84aba03d86b337f88c58b9982">Ansible</a> <small>2.19.0</small>
+        <span>265,474 lines · 1,765 files</span></div>
+      <div class="track" aria-hidden="true"><i style="width:8.5684%"></i></div>
+      <b data-ms="29.9895">30.0 ms</b><span>24.0%</span>
+    </li>
+    <li>
+      <div><a href="https://github.com/django/django/tree/bc833e8883db4a333a6485d91637b78c85e2b13b">Django</a> <small>5.2.1</small>
+        <span>488,184 lines · 2,817 files</span></div>
+      <div class="track" aria-hidden="true"><i style="width:13.4133%"></i></div>
+      <b data-ms="46.9465">46.9 ms</b><span>20.7%</span>
+    </li>
+    <li>
+      <div><a href="https://github.com/pandas-dev/pandas/tree/9c8bc3e55188c8aff37207a74f1dd144980b8874">pandas</a> <small>2.3.3</small>
+        <span>612,953 lines · 1,416 files</span></div>
+      <div class="track" aria-hidden="true"><i style="width:25.4391%"></i></div>
+      <b data-ms="89.037">89.0 ms</b><span>27.0%</span>
+    </li>
+    <li>
+      <div><a href="https://github.com/sympy/sympy/tree/fe935ceb303891d1f8bea4c03b19fd9ec9464b02">SymPy</a> <small>1.14.0</small>
+        <span>759,846 lines · 1,572 files</span></div>
+      <div class="track" aria-hidden="true"><i style="width:50.2350%"></i></div>
+      <b data-ms="175.8225">175.8 ms</b><span>36.3%</span>
+    </li>
+    <li>
+      <div><a href="https://github.com/pytorch/pytorch/tree/0fabc3ba44823f257e70ce397d989c8de5e362c1">PyTorch</a> <small>2.9.0</small>
+        <span>2,015,980 lines · 3,985 files</span></div>
+      <div class="track" aria-hidden="true"><i style="width:58.2367%"></i></div>
+      <b data-ms="203.8285">203.8 ms</b><span>20.7%</span>
+    </li>
+    <li>
+      <div><a href="https://github.com/home-assistant/core/tree/9a29cc53efb842b4c6f7a066ee2dd412fc56e1aa">Home Assistant</a> <small>2025.10.0</small>
+        <span>2,730,520 lines · 15,078 files</span></div>
+      <div class="track" aria-hidden="true"><i style="width:97.3380%"></i></div>
+      <b data-ms="340.683">340.7 ms</b><span>28.2%</span>
+    </li>
+  </ol>
+  <div class="scale-total" aria-live="polite" aria-atomic="true">
+    <span id="scope">All six projects · one full pass</span><b data-ms="886.307">886.3 ms</b>
+  </div>
+  <figcaption>Linux, one thread, source already in memory. Bars share a scale and show CPU time saved against Ruff’s parser. Percentages compare one pass. <span id="assumption">Each median covers 36 passes.</span> <a href="#bench">Benchmark details</a> · <a href="assets/2026-12-15-post-material/projects.csv" download>Project data (CSV)</a></figcaption>
+</figure>
+<script>
+  const passes = document.getElementById("passes");
+  function showSavings() {
+    const count = Number(passes.value);
+    const measured = count === 1;
+    for (const value of document.querySelectorAll("#projects [data-ms]")) {
+      const ms = Number(value.dataset.ms) * count;
+      value.textContent = measured ? ms.toFixed(1) + " ms" : (ms / 1000).toFixed(2) + " s";
+    }
+    document.getElementById("scope").textContent = measured
+      ? "All six projects · one full pass"
+      : "All six · " + count.toLocaleString("en-US") + " passes each · estimate";
+    document.getElementById("assumption").textContent = measured
+      ? "Each median covers 36 passes."
+      : "Estimates multiply one pass by the selected count. They assume every file is parsed every time without caching.";
+  }
+  passes.hidden = false;
+  passes.addEventListener("change", showSavings);
+  showSavings();
+</script>
+<p>Across these six projects, the more lines we parsed, the more CPU time we saved. PyTorch and Home Assistant alone accounted for <strong>61.4% of the CPU time saved</strong>. SymPy had the largest percentage reduction at 36.3%. Project size alone can’t predict that percentage.</p>
 <p>The examples follow the Python core at <a href="https://github.com/vtemian/seedbed/tree/5762770c7b19d8559d8eade06d006f7115d2bf6f"><code>5762770c</code></a>. Excerpts omit some proof steps and add reading notes.</p>
 <nav>
+  <a href="#projects">Project sizes</a>
   <a href="#one">1 · One sentence</a><a href="#pipe">2 · Pipeline</a><a href="#py">3 · Python in, tree out</a>
   <a href="#rs">4 · Grammar → Rust</a><a href="#lean">5 · Rust → Lean</a><a href="#spec">6 · The spec</a>
   <a href="#thm">7 · The theorems</a><a href="#proof">8 · A proof</a><a href="#check">9 · Verification checks</a>
-  <a href="#cost">10 · Price paid in Rust</a><a href="#nums">11 · Proofs and tests</a><a href="#not">12 · Limits</a>
+  <a href="#cost">10 · Price paid in Rust</a><a href="#nums">11 · Proofs and tests</a><a href="#not">12 · Limits</a><a href="#bench">13 · Performance</a>
 </nav>
 
 <h2 id="one">1 · The one-sentence version</h2>
@@ -416,14 +532,79 @@ EndOfFile 27 27</pre></div>
   <tr><td>Trusted tools</td><td>The argument relies on rustc, Charon, Aeneas, its library models and Lean’s kernel. The theorem concerns the translated program. It leaves physical stack and heap availability, machine code and timing outside its scope.</td></tr>
 </table>
 
+<h2 id="bench">13 · Measuring the difference</h2>
+<p>What does a single parse cost? We preloaded every accepted Python file in six open-source projects and measured tokenization, parsing, syntax checks and cleanup. The timer excludes disk reads, command startup, linting and type inference. Ruff and ty share a Python parser, so there is one comparison column.</p>
+
+<h3>Six codebases, six different workloads</h3>
+<p>Home Assistant contributed more than half the files. Leaving it out still gave Seedbed a 25.4% CPU reduction. When we removed each project in turn, the reduction ranged from 24.7% to 28.8%. Giving the six projects equal weight yielded 26.2%.</p>
+<figure class="study">
+  <a href="assets/2026-12-15-post-material/01-cpu.svg" aria-label="Open the full-size chart. CPU savings ranged from 20.7% on Django and PyTorch to 36.3% on SymPy.">
+    <img src="assets/2026-12-15-post-material/01-cpu.svg" width="1200" height="730" alt="CPU savings ranged from 20.7% on Django and PyTorch to 36.3% on SymPy.">
+  </a>
+  <figcaption>Benchmark 1. Summing the six project medians gives 2.471 CPU seconds for Seedbed and 3.357 for Ruff’s parser. That is 1.36× the throughput on these inputs. Open any chart for the full-size figure.</figcaption>
+</figure>
+<p>Seedbed used less CPU in all 216 matched rounds. These are repeated measurements on a shared machine. The <a href="#projects">project comparison</a> shows why the time saved on a specific codebase can be more useful than one average percentage.</p>
+
+<details class="method">
+  <summary>Inputs, versions and timing method</summary>
+  <p>Each project name in the <a href="#projects">opening chart</a> links to the exact source revision. Of 26,634 regular <code>.py</code> files, both parsers refused the same intentional syntax error in a Django test. All other paths counted once, including tests and generated sources. The timed set contained 240,797,280 bytes, 6,872,957 physical lines including comments and blanks, and 42,585,561 Seedbed tokens.</p>
+  <p>We ran on Ubuntu 24.04.2 with an AMD Ryzen 5 3600. Each single-threaded batch ran on one logical CPU. Seedbed <code>5762770c</code> ran <code>tokenize</code> and <code>parse_checked</code>. The <a href="https://github.com/astral-sh/ruff/tree/68ee7e86ace3143d849d0b76b1e62da668a8dc91/crates/ruff_python_parser">Ruff parser</a> path validated UTF-8, called <code>parse_unchecked</code> targeting Python 3.14 and checked for syntax errors. Both paths dropped their results inside the timed interval.</p>
+  <p>Both parsers and the previous Seedbed revision shared one binary built with Rust <code>nightly-2026-11-25</code>, full link-time optimization and one code generation unit. Profile-guided optimization (PGO) used 11 Python tools with no content overlap with the measured inputs.</p>
+  <p>Two batches each discarded a warmup per candidate and cycled through all six candidate orders three times. For each project we took the median of 36 process CPU times, including user and system time. The overall saving is one minus the ratio of sums of project medians. Elapsed time gave a similar 26.42% reduction. The <a href="assets/2026-12-15-post-material/projects.csv" download>data table</a> includes both clocks.</p>
+</details>
+
+<h3>What happens to an individual file?</h3>
+<p>A separate Linux run put a timer around each file. Seedbed had the lower median on 26,134 files (98.13%). Ruff’s parser led on 494, and five tied. Of the 494 files where Ruff led, 292 were under 1 KiB. Small differences here are sensitive to timer overhead.</p>
+<figure class="study">
+  <a href="assets/2026-12-15-post-material/02-latency.svg" aria-label="Open the full-size chart. Median file times were 24.0 and 33.1 microseconds for Seedbed and Ruff. At p99 the times were 711 and 973 microseconds.">
+    <img src="assets/2026-12-15-post-material/02-latency.svg" width="1200" height="730" alt="Median file times were 24.0 and 33.1 microseconds for Seedbed and Ruff. At p99 the times were 711 and 973 microseconds.">
+  </a>
+  <figcaption>Benchmark 2. Each file contributes its median elapsed time over 12 timed passes per parser. Each parser’s percentiles rank files separately. The 99th percentile was 711 µs for Seedbed and 973 µs for Ruff’s parser.</figcaption>
+</figure>
+<p>We repeated the run with files from all six projects mixed together, reversing their order halfway through. Seedbed led on the same 26,082 files in both experiments (97.93%). Counting each distinct file content once in the original run left 25,444 inputs and a 98.11% win rate.</p>
+<figure class="study">
+  <a href="assets/2026-12-15-post-material/03-size.svg" aria-label="Open the full-size chart. Files at least 64 KiB accounted for 2.1% of files and 29.2% of Seedbed’s summed per-file medians.">
+    <img src="assets/2026-12-15-post-material/03-size.svg" width="1200" height="730" alt="Files at least 64 KiB accounted for 2.1% of files and 29.2% of Seedbed’s summed per-file medians.">
+  </a>
+  <figcaption>Benchmark 3. Just 547 files were at least 64 KiB. They contained 29.3% of all bytes. Seedbed had a lower median on 539 of them. The time shares here use per-file measurements, separate from the whole-project CPU timer.</figcaption>
+</figure>
+
+<h3>What does a token cost?</h3>
+<p>Our standalone Seedbed release processed 119.1 MB/s, or 21.1 million tokens per second. That works out to 47.5 ns per token. This was a separate Rust 1.96.0 release build with its own PGO profile. In the shared benchmark, Seedbed and Ruff’s parser processed 97.4 and 71.7 MB per CPU second respectively.</p>
+<figure class="study">
+  <a href="assets/2026-12-15-post-material/04-stages.svg" aria-label="Open the full-size chart. Isolated timings split into 38.2% tokenization, 54.7% parsing and 7.1% checking.">
+    <img src="assets/2026-12-15-post-material/04-stages.svg" width="1200" height="730" alt="Isolated timings split into 38.2% tokenization, 54.7% parsing and 7.1% checking.">
+  </a>
+  <figcaption>Benchmark 4. Parsing was the largest of the three isolated stages on all six projects. The percentages use the sum of those timers. The combined pipeline has its own timer because <code>parse_checked</code> can skip a scan that standalone <code>check</code> performs.</figcaption>
+</figure>
+<p>By bytes, Ansible was faster to process than SymPy (141.7 versus 108.4 MB/s). Per token, the order reversed. SymPy took 42.3 ns and Ansible took 48.4 ns. SymPy fits 218 tokens into every 1,000 bytes of source, compared with 146 for Ansible.</p>
+
+<h3>Where the last optimization helped</h3>
+<p>Between <code>293dc587</code> and <code>5762770c</code> we changed initial buffer sizes and reused expressions when parsing subscripts. The revised parser avoided 615,103 lookups that had returned cached expressions. The number of full expression parses stayed at 9,249,921.</p>
+<p>The buffers for nodes, lists of node IDs and extra memo entries grew 248 times after initial allocation, down from 164,947. Summing their final capacities across files gave a 23.25% reduction. To see the process’s actual peak memory footprint, we measured that separately.</p>
+<figure class="study">
+  <a href="assets/2026-12-15-post-material/05-memory.svg" aria-label="Open the full-size chart. Peak resident memory declined on five projects and rose from 24.11 to 30.43 MiB on SymPy.">
+    <img src="assets/2026-12-15-post-material/05-memory.svg" width="1200" height="730" alt="Peak resident memory declined on five projects and rose from 24.11 to 30.43 MiB on SymPy.">
+  </a>
+  <figcaption>Benchmark 5. Peak resident memory in separate streaming runs of the two Seedbed revisions. Each value is the median of four fresh Linux processes reading one file at a time, built with Rust 1.96.0 without PGO.</figcaption>
+</figure>
+<p>SymPy was the exception. One file, <code>sympy/polys/benchmarks/bench_solvers.py</code>, exceeded the node reservation and doubled that buffer. Excluding it brought the two project peaks to 23.71 and 21.19 MiB. On its own the file peaked near 20.6 MiB in both versions.</p>
+<p>Comparing the two Seedbed revisions, CPU time fell 1.89% in the shared nightly build and rose 1.35% in a separate four-version stable build. Standalone releases used 0.68% less elapsed time after the changes. The larger <strong>26.4%</strong> figure compares the entire parser against Ruff’s.</p>
+<p>Across 28,497 inputs including the standard-library control and the rejected file, the two Seedbed revisions produced identical reachable tree dumps and errors.</p>
+
+<h3>Does the result carry over to macOS?</h3>
+<p>We ran the same 1,863 Python 3.14.7 standard-library inputs on both machines. Against Ruff’s parser, Seedbed used 24.01% less CPU on Linux (351.0 versus 461.9 ms over 36 rounds) and 15.87% less on an Apple M1 Max (224.9 versus 267.3 ms over 144 rounds). Those times are medians. The six-project comparison ran only on Linux.</p>
+
 <h2>Suggested structure for the article</h2>
 <ol>
-  <li>Start with the checked parser’s promise and its assumptions.</li>
+  <li>Open with Django and PyTorch. The same 20.7% reduction saves over four times as much CPU time on PyTorch.</li>
+  <li>State the checked parser’s promise and its assumptions.</li>
   <li>Follow one Python statement through the tokenizer and tree (Figures 1 and 2).</li>
   <li>Show how left recursion becomes a loop (Figures 3 and 4).</li>
   <li>Contrast the generated translation with the executable grammar (Figures 5–7).</li>
   <li>Read the contract and walk through a rule proof (Figures 8–10).</li>
   <li>Explain the engineering cost, the checks and the limits (Figure 11 and section 12).</li>
+  <li>Return to the six projects. Show the largest files, the time spent parsing and the SymPy memory tradeoff (benchmark charts 1–5).</li>
 </ol>
 
 </main>

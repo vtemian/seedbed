@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="730" viewBox="0 0 1200 730" role="img" aria-labelledby="title description" font-family="Helvetica Neue,Helvetica,Arial,sans-serif"><title id="title">2% of files accounted for 29% of the time</title><desc id="description">Grouped by file size. The smallest files contribute little to the total time. Seedbed led on 539 of the 547 files in the largest size band.</desc>
+<rect x="0" y="0" width="1200" height="730" rx="0" fill="#faf9f5"/>
+<text x="50" y="53" font-size="17" fill="#14684f" font-weight="700" text-anchor="start" letter-spacing="2">SEEDBED    /    PYTHON</text>
+<text x="1150" y="53" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="1.8">FILE SIZE     /     03</text>
+<path d="M 50 73 L 1150 73" stroke="#dcd7cc" stroke-width="1"/>
+<text x="50" y="135" font-size="44" fill="#1c1b19" font-weight="700" text-anchor="start" letter-spacing="-0.7">2% of files accounted for 29% of the time</text>
+<text x="50" y="175" font-size="23" fill="#625f58" font-weight="400" text-anchor="start" letter-spacing="0">The 547 files at least 64 KiB in size contained 29.3% of all source bytes.</text>
+<text x="50" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="start" letter-spacing="0.5">SOURCE SIZE</text>
+<text x="299" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="0.5">FILES</text>
+<text x="1000" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="0.5">SEEDBED</text>
+<text x="1150" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="0.5">RUFF / TY</text>
+<rect x="342" y="216" width="20" height="14" rx="2" fill="#35679b"/>
+<text x="370" y="230" font-size="18" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Share of files</text>
+<rect x="555" y="216" width="20" height="14" rx="2" fill="#14684f"/>
+<text x="583" y="230" font-size="18" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Share of Seedbed time</text>
+<text x="50" y="277" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Empty</text>
+<text x="299" y="277" font-size="21" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">1,083</text>
+<rect x="342" y="251" width="52.04971276236248" height="17" rx="1" fill="#35679b"/>
+<text x="404.0497127623625" y="266" font-size="18" fill="#35679b" font-weight="600" text-anchor="start" letter-spacing="0">4.1%</text>
+<rect x="342" y="275" width="0.17136408509514378" height="17" rx="1" fill="#14684f"/>
+<text x="352.17136408509515" y="290" font-size="18" fill="#14684f" font-weight="600" text-anchor="start" letter-spacing="0">&lt;0.1%</text>
+<text x="1000" y="277" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">0.185 µs</text>
+<text x="1150" y="277" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">0.920 µs</text>
+<text x="50" y="338" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">1–1,023 B</text>
+<text x="299" y="338" font-size="21" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">5,546</text>
+<rect x="342" y="312" width="266.5445124469643" height="17" rx="1" fill="#35679b"/>
+<text x="618.5445124469643" y="327" font-size="18" fill="#35679b" font-weight="600" text-anchor="start" letter-spacing="0">20.8%</text>
+<rect x="342" y="336" width="15.793584171859823" height="17" rx="1" fill="#14684f"/>
+<text x="367.79358417185983" y="351" font-size="18" fill="#14684f" font-weight="600" text-anchor="start" letter-spacing="0">1.2%</text>
+<text x="1000" y="338" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">3.62 µs</text>
+<text x="1150" y="338" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">6.01 µs</text>
+<text x="50" y="399" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">1 to &lt;4 KiB</text>
+<text x="299" y="399" font-size="21" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">8,715</text>
+<rect x="342" y="373" width="418.8487966057147" height="17" rx="1" fill="#35679b"/>
+<text x="770.8487966057147" y="388" font-size="18" fill="#35679b" font-weight="600" text-anchor="start" letter-spacing="0">32.7%</text>
+<rect x="342" y="397" width="118.82541449296212" height="17" rx="1" fill="#14684f"/>
+<text x="470.8254144929621" y="412" font-size="18" fill="#14684f" font-weight="600" text-anchor="start" letter-spacing="0">9.3%</text>
+<text x="1000" y="399" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">17.92 µs</text>
+<text x="1150" y="399" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">24.72 µs</text>
+<text x="50" y="460" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">4 to &lt;16 KiB</text>
+<text x="299" y="460" font-size="21" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">8,020</text>
+<rect x="342" y="434" width="385.44662636578687" height="17" rx="1" fill="#35679b"/>
+<text x="737.4466263657869" y="449" font-size="18" fill="#35679b" font-weight="600" text-anchor="start" letter-spacing="0">30.1%</text>
+<rect x="342" y="458" width="345.7551821318459" height="17" rx="1" fill="#14684f"/>
+<text x="697.7551821318459" y="473" font-size="18" fill="#14684f" font-weight="600" text-anchor="start" letter-spacing="0">27.0%</text>
+<text x="1000" y="460" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">52.86 µs</text>
+<text x="1150" y="460" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">71.59 µs</text>
+<text x="50" y="521" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">16 to &lt;64 KiB</text>
+<text x="299" y="521" font-size="21" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">2,722</text>
+<rect x="342" y="495" width="130.82116171666732" height="17" rx="1" fill="#35679b"/>
+<text x="482.82116171666735" y="510" font-size="18" fill="#35679b" font-weight="600" text-anchor="start" letter-spacing="0">10.2%</text>
+<rect x="342" y="519" width="425.4034917932237" height="17" rx="1" fill="#14684f"/>
+<text x="777.4034917932237" y="534" font-size="18" fill="#14684f" font-weight="600" text-anchor="start" letter-spacing="0">33.2%</text>
+<text x="1000" y="521" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">185.07 µs</text>
+<text x="1150" y="521" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">258.56 µs</text>
+<rect x="35" y="547" width="1130" height="57" rx="6" fill="#e5efe9"/>
+<text x="50" y="582" font-size="22" fill="#1c1b19" font-weight="700" text-anchor="start" letter-spacing="0">64+ KiB</text>
+<text x="299" y="582" font-size="21" fill="#1c1b19" font-weight="700" text-anchor="end" letter-spacing="0">547</text>
+<rect x="342" y="556" width="26.28919010250441" height="17" rx="1" fill="#35679b"/>
+<text x="378.2891901025044" y="571" font-size="18" fill="#35679b" font-weight="600" text-anchor="start" letter-spacing="0">2.1%</text>
+<rect x="342" y="580" width="374.0509633250134" height="17" rx="1" fill="#14684f"/>
+<text x="726.0509633250134" y="595" font-size="18" fill="#14684f" font-weight="600" text-anchor="start" letter-spacing="0">29.2%</text>
+<text x="1000" y="582" font-size="20" fill="#1c1b19" font-weight="700" text-anchor="end" letter-spacing="0">693.95 µs</text>
+<text x="1150" y="582" font-size="20" fill="#1c1b19" font-weight="700" text-anchor="end" letter-spacing="0">932.93 µs</text>
+<path d="M 50 635 L 1150 635" stroke="#dcd7cc" stroke-width="1"/>
+<text x="50" y="672" font-size="19" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Time shares use the sum of per-file medians. The two columns at right give the median file time in each size band.</text>
+<text x="50" y="702" font-size="17" fill="#625f58" font-weight="400" text-anchor="start" letter-spacing="0">Linux  ·  26,633 files  ·  12 timed passes per file and parser  ·  Seedbed had a lower median on 539 of the 547 largest files</text>
+</svg>

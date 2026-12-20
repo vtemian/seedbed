@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="730" viewBox="0 0 1200 730" role="img" aria-labelledby="title description" font-family="Helvetica Neue,Helvetica,Arial,sans-serif"><title id="title">Parsing took the largest share in every project</title><desc id="description">Across six projects tokenization accounted for 38.2 percent of the isolated sum, parsing for 54.7 percent and checking for 7.1 percent.</desc>
+<rect x="0" y="0" width="1200" height="730" rx="0" fill="#faf9f5"/>
+<text x="50" y="53" font-size="17" fill="#14684f" font-weight="700" text-anchor="start" letter-spacing="2">SEEDBED    /    PYTHON</text>
+<text x="1150" y="53" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="1.8">RELEASE PROFILE     /     04</text>
+<path d="M 50 73 L 1150 73" stroke="#dcd7cc" stroke-width="1"/>
+<text x="50" y="135" font-size="44" fill="#1c1b19" font-weight="700" text-anchor="start" letter-spacing="-0.7">Parsing took the largest share in every project</text>
+<text x="50" y="175" font-size="23" fill="#625f58" font-weight="400" text-anchor="start" letter-spacing="0">Each bar divides the sum of three separately timed stages in the Seedbed release.</text>
+<rect x="280" y="210" width="21" height="14" rx="2" fill="#35679b"/>
+<text x="310" y="224" font-size="18" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Tokenize</text>
+<rect x="498" y="210" width="21" height="14" rx="2" fill="#14684f"/>
+<text x="528" y="224" font-size="18" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Parse</text>
+<rect x="660" y="210" width="21" height="14" rx="2" fill="#ac4f25"/>
+<text x="690" y="224" font-size="18" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Check</text>
+<text x="50" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="start" letter-spacing="0.5">PROJECT</text>
+<text x="1018" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="0.5">MB/s</text>
+<text x="1150" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="0.5">ns/token</text>
+<text x="50" y="275" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">SymPy</text>
+<rect x="280" y="250" width="229.67566738" height="34" rx="0" fill="#35679b"/>
+<text x="394.83783369" y="273" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">36.6%</text>
+<rect x="509.67566738" y="250" width="352.78910577600004" height="34" rx="0" fill="#14684f"/>
+<text x="686.070220268" y="273" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">56.2%</text>
+<rect x="862.4647731560001" y="250" width="45.535227472" height="34" rx="0" fill="#ac4f25"/>
+<text x="885.2323868920001" y="273" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">7.3%</text>
+<text x="1018" y="275" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">108.4</text>
+<text x="1150" y="275" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">42.3</text>
+<text x="50" y="326" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">PyTorch</text>
+<rect x="280" y="301" width="233.31085668400002" height="34" rx="0" fill="#35679b"/>
+<text x="396.655428342" y="324" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">37.2%</text>
+<rect x="513.310856684" y="301" width="352.497548612" height="34" rx="0" fill="#14684f"/>
+<text x="689.55963099" y="324" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">56.1%</text>
+<rect x="865.808405296" y="301" width="42.191594704" height="34" rx="0" fill="#ac4f25"/>
+<text x="886.904202648" y="324" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">6.7%</text>
+<text x="1018" y="326" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">113.8</text>
+<text x="1150" y="326" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">50.2</text>
+<text x="50" y="377" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">pandas</text>
+<rect x="280" y="352" width="230.29703193200004" height="34" rx="0" fill="#35679b"/>
+<text x="395.148515966" y="375" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">36.7%</text>
+<rect x="510.29703193200004" y="352" width="351.12009969200005" height="34" rx="0" fill="#14684f"/>
+<text x="685.8570817780001" y="375" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">55.9%</text>
+<rect x="861.4171316240001" y="352" width="46.582868376" height="34" rx="0" fill="#ac4f25"/>
+<text x="884.7085658120002" y="375" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">7.4%</text>
+<text x="1018" y="377" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">106.1</text>
+<text x="1150" y="377" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">48.2</text>
+<text x="50" y="428" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Django</text>
+<rect x="280" y="403" width="233.35637098400002" height="34" rx="0" fill="#35679b"/>
+<text x="396.678185492" y="426" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">37.2%</text>
+<rect x="513.356370984" y="403" width="348.23914404" height="34" rx="0" fill="#14684f"/>
+<text x="687.475943004" y="426" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">55.5%</text>
+<rect x="861.595515024" y="403" width="46.404485604" height="34" rx="0" fill="#ac4f25"/>
+<text x="884.797757826" y="426" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">7.4%</text>
+<text x="1018" y="428" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">130.4</text>
+<text x="1150" y="428" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">45.1</text>
+<text x="50" y="479" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Ansible</text>
+<rect x="280" y="454" width="245.46825342000002" height="34" rx="0" fill="#35679b"/>
+<text x="402.73412671" y="477" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">39.1%</text>
+<rect x="525.46825342" y="454" width="336.059314516" height="34" rx="0" fill="#14684f"/>
+<text x="693.4979106779999" y="477" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">53.5%</text>
+<rect x="861.527567936" y="454" width="46.472432064" height="34" rx="0" fill="#ac4f25"/>
+<text x="884.763783968" y="477" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">7.4%</text>
+<text x="1018" y="479" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">141.7</text>
+<text x="1150" y="479" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">48.4</text>
+<text x="50" y="530" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Home Assistant</text>
+<rect x="280" y="505" width="252.174814256" height="34" rx="0" fill="#35679b"/>
+<text x="406.087407128" y="528" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">40.2%</text>
+<rect x="532.174814256" y="505" width="330.06199804" height="34" rx="0" fill="#14684f"/>
+<text x="697.205813276" y="528" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">52.6%</text>
+<rect x="862.2368122959999" y="505" width="45.763187704" height="34" rx="0" fill="#ac4f25"/>
+<text x="885.118406148" y="528" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">7.3%</text>
+<text x="1018" y="530" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">126.8</text>
+<text x="1150" y="530" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">47.2</text>
+<rect x="35" y="558" width="1130" height="51" rx="6" fill="#e5efe9"/>
+<text x="50" y="592" font-size="22" fill="#1c1b19" font-weight="700" text-anchor="start" letter-spacing="0">All six</text>
+<rect x="280" y="567" width="239.60293877600003" height="34" rx="0" fill="#35679b"/>
+<text x="399.801469388" y="590" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">38.2%</text>
+<rect x="519.602938776" y="567" width="343.682478404" height="34" rx="0" fill="#14684f"/>
+<text x="691.444177978" y="590" font-size="17" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">54.7%</text>
+<rect x="863.28541718" y="567" width="44.714583448" height="34" rx="0" fill="#ac4f25"/>
+<text x="885.642708904" y="590" font-size="14" fill="#ffffff" font-weight="600" text-anchor="middle" letter-spacing="0">7.1%</text>
+<text x="1018" y="592" font-size="22" fill="#1c1b19" font-weight="700" text-anchor="end" letter-spacing="0">119.1</text>
+<text x="1150" y="592" font-size="22" fill="#1c1b19" font-weight="700" text-anchor="end" letter-spacing="0">47.5</text>
+<path d="M 50 635 L 1150 635" stroke="#dcd7cc" stroke-width="1"/>
+<text x="50" y="672" font-size="19" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Rates use a separate end-to-end timer. The combined parser can skip work that standalone checks do.</text>
+<text x="50" y="702" font-size="17" fill="#625f58" font-weight="400" text-anchor="start" letter-spacing="0">Seedbed 5762770c  ·  Linux  ·  Rust 1.96.0 with PGO  ·  16 samples per project  ·  Decimal MB  ·  All emitted tokens</text>
+</svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="730" viewBox="0 0 1200 730" role="img" aria-labelledby="title description" font-family="Helvetica Neue,Helvetica,Arial,sans-serif"><title id="title">Peak memory fell in five projects and rose in SymPy</title><desc id="description">The largest increase was in SymPy, from 24.11 to 30.43 MiB. The largest decrease was in PyTorch, from 31.13 to 28.97 MiB.</desc>
+<rect x="0" y="0" width="1200" height="730" rx="0" fill="#faf9f5"/>
+<text x="50" y="53" font-size="17" fill="#14684f" font-weight="700" text-anchor="start" letter-spacing="2">SEEDBED    /    PYTHON</text>
+<text x="1150" y="53" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="1.8">PEAK RESIDENT MEMORY     /     05</text>
+<path d="M 50 73 L 1150 73" stroke="#dcd7cc" stroke-width="1"/>
+<text x="50" y="135" font-size="44" fill="#1c1b19" font-weight="700" text-anchor="start" letter-spacing="-0.7">Peak memory fell in five projects and rose in SymPy</text>
+<text x="50" y="175" font-size="23" fill="#625f58" font-weight="400" text-anchor="start" letter-spacing="0">Fresh Linux processes reading one file at a time. Lower peak resident memory is better.</text>
+<text x="50" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="start" letter-spacing="0.5">PROJECT</text>
+<text x="278" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="start" letter-spacing="0.5">PEAK MEMORY IN MiB</text>
+<text x="890" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="0.5">BEFORE</text>
+<text x="1020" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="0.5">AFTER</text>
+<text x="1150" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="0.5">CHANGE</text>
+<text x="50" y="280" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">PyTorch</text>
+<rect x="278" y="257" width="476.3021484375" height="12" rx="2" fill="#8a8882"/>
+<rect x="278" y="273" width="443.3115234375" height="12" rx="2" fill="#14684f"/>
+<text x="890" y="280" font-size="21" fill="#625f58" font-weight="500" text-anchor="end" letter-spacing="0">31.13</text>
+<text x="1020" y="280" font-size="21" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">28.97</text>
+<text x="1150" y="280" font-size="22" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">−6.9%</text>
+<text x="50" y="340" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Home Assistant</text>
+<rect x="278" y="317" width="162.1142578125" height="12" rx="2" fill="#8a8882"/>
+<rect x="278" y="333" width="150.25078125000002" height="12" rx="2" fill="#14684f"/>
+<text x="890" y="340" font-size="21" fill="#625f58" font-weight="500" text-anchor="end" letter-spacing="0">10.60</text>
+<text x="1020" y="340" font-size="21" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">9.82</text>
+<text x="1150" y="340" font-size="22" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">−7.3%</text>
+<text x="50" y="400" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Django</text>
+<rect x="278" y="377" width="165.2220703125" height="12" rx="2" fill="#8a8882"/>
+<rect x="278" y="393" width="159.036328125" height="12" rx="2" fill="#14684f"/>
+<text x="890" y="400" font-size="21" fill="#625f58" font-weight="500" text-anchor="end" letter-spacing="0">10.80</text>
+<text x="1020" y="400" font-size="21" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">10.39</text>
+<text x="1150" y="400" font-size="22" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">−3.7%</text>
+<text x="50" y="460" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">pandas</text>
+<rect x="278" y="437" width="125.32851562500001" height="12" rx="2" fill="#8a8882"/>
+<rect x="278" y="453" width="122.2505859375" height="12" rx="2" fill="#14684f"/>
+<text x="890" y="460" font-size="21" fill="#625f58" font-weight="500" text-anchor="end" letter-spacing="0">8.19</text>
+<text x="1020" y="460" font-size="21" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">7.99</text>
+<text x="1150" y="460" font-size="22" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">−2.5%</text>
+<text x="50" y="520" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Ansible</text>
+<rect x="278" y="497" width="83.04433593750001" height="12" rx="2" fill="#8a8882"/>
+<rect x="278" y="513" width="81.10195312500001" height="12" rx="2" fill="#14684f"/>
+<text x="890" y="520" font-size="21" fill="#625f58" font-weight="500" text-anchor="end" letter-spacing="0">5.43</text>
+<text x="1020" y="520" font-size="21" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">5.30</text>
+<text x="1150" y="520" font-size="22" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">−2.3%</text>
+<rect x="35" y="546" width="1130" height="51" rx="6" fill="#f8e9df"/>
+<text x="50" y="580" font-size="22" fill="#1c1b19" font-weight="700" text-anchor="start" letter-spacing="0">SymPy</text>
+<rect x="278" y="557" width="368.84355468750005" height="12" rx="2" fill="#8a8882"/>
+<rect x="278" y="573" width="465.57421875" height="12" rx="2" fill="#ad2f24"/>
+<text x="890" y="580" font-size="21" fill="#625f58" font-weight="700" text-anchor="end" letter-spacing="0">24.11</text>
+<text x="1020" y="580" font-size="21" fill="#1c1b19" font-weight="700" text-anchor="end" letter-spacing="0">30.43</text>
+<text x="1150" y="580" font-size="22" fill="#ad2f24" font-weight="700" text-anchor="end" letter-spacing="0">+26.2%</text>
+<path d="M 50 635 L 1150 635" stroke="#dcd7cc" stroke-width="1"/>
+<text x="50" y="672" font-size="19" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">The top bar is the previous revision. The lower bar is the optimized revision. All bars start at zero.</text>
+<text x="50" y="702" font-size="17" fill="#625f58" font-weight="400" text-anchor="start" letter-spacing="0">Seedbed 293dc587 → 5762770c  ·  Median of four Linux VmHWM readings per revision  ·  Rust 1.96.0, optimized without PGO</text>
+</svg>

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="730" viewBox="0 0 1200 730" role="img" aria-labelledby="title description" font-family="Helvetica Neue,Helvetica,Arial,sans-serif"><title id="title">Seedbed used 26.4% less CPU time</title><desc id="description">Percentage of CPU time saved against the Python parser shared by Ruff and ty. SymPy had the largest reduction at 36.3%.</desc>
+<rect x="0" y="0" width="1200" height="730" rx="0" fill="#faf9f5"/>
+<text x="50" y="53" font-size="17" fill="#14684f" font-weight="700" text-anchor="start" letter-spacing="2">SEEDBED    /    PYTHON</text>
+<text x="1150" y="53" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="1.8">PROCESS CPU     /     01</text>
+<path d="M 50 73 L 1150 73" stroke="#dcd7cc" stroke-width="1"/>
+<text x="50" y="135" font-size="44" fill="#1c1b19" font-weight="700" text-anchor="start" letter-spacing="-0.7">Seedbed used 26.4% less CPU time</text>
+<text x="50" y="175" font-size="23" fill="#625f58" font-weight="400" text-anchor="start" letter-spacing="0">Compared with the parser shared by Ruff and ty on 26,633 files from six projects on Linux.</text>
+<text x="50" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="start" letter-spacing="0.5">PROJECT</text>
+<text x="278" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="start" letter-spacing="0.5">CPU TIME SAVED</text>
+<text x="882" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="0.5">SEEDBED</text>
+<text x="1026" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="0.5">RUFF / TY</text>
+<text x="1150" y="232" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="0.5">SAVED</text>
+<text x="50" y="277" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">SymPy</text>
+<rect x="278" y="260" width="448" height="16" rx="2" fill="#e7e5df"/>
+<rect x="278" y="260" width="407.0465841430152" height="16" rx="2" fill="#14684f"/>
+<text x="882" y="277" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">308.0 ms</text>
+<text x="1026" y="277" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">483.8 ms</text>
+<text x="1150" y="277" font-size="23" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">36.3%</text>
+<text x="50" y="328" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Home Assistant</text>
+<rect x="278" y="311" width="448" height="16" rx="2" fill="#e7e5df"/>
+<rect x="278" y="311" width="316.3219717223971" height="16" rx="2" fill="#14684f"/>
+<text x="882" y="328" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">865.6 ms</text>
+<text x="1026" y="328" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">1,206.3 ms</text>
+<text x="1150" y="328" font-size="23" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">28.2%</text>
+<text x="50" y="379" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">pandas</text>
+<rect x="278" y="362" width="448" height="16" rx="2" fill="#e7e5df"/>
+<rect x="278" y="362" width="302.7972817868789" height="16" rx="2" fill="#14684f"/>
+<text x="882" y="379" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">240.3 ms</text>
+<text x="1026" y="379" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">329.3 ms</text>
+<text x="1150" y="379" font-size="23" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">27.0%</text>
+<text x="50" y="430" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Ansible</text>
+<rect x="278" y="413" width="448" height="16" rx="2" fill="#e7e5df"/>
+<rect x="278" y="413" width="268.5458666634686" height="16" rx="2" fill="#14684f"/>
+<text x="882" y="430" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">95.1 ms</text>
+<text x="1026" y="430" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">125.1 ms</text>
+<text x="1150" y="430" font-size="23" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">24.0%</text>
+<text x="50" y="481" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">PyTorch</text>
+<rect x="278" y="464" width="448" height="16" rx="2" fill="#e7e5df"/>
+<rect x="278" y="464" width="231.5758336866836" height="16" rx="2" fill="#14684f"/>
+<text x="882" y="481" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">782.0 ms</text>
+<text x="1026" y="481" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">985.8 ms</text>
+<text x="1150" y="481" font-size="23" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">20.7%</text>
+<text x="50" y="532" font-size="22" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Django</text>
+<rect x="278" y="515" width="448" height="16" rx="2" fill="#e7e5df"/>
+<rect x="278" y="515" width="231.39534525514856" height="16" rx="2" fill="#14684f"/>
+<text x="882" y="532" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">180.3 ms</text>
+<text x="1026" y="532" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="end" letter-spacing="0">227.2 ms</text>
+<text x="1150" y="532" font-size="23" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">20.7%</text>
+<rect x="35" y="560" width="1130" height="51" rx="6" fill="#e5efe9"/>
+<text x="50" y="594" font-size="22" fill="#1c1b19" font-weight="700" text-anchor="start" letter-spacing="0">All six</text>
+<rect x="278" y="577" width="448" height="16" rx="2" fill="#e7e5df"/>
+<rect x="278" y="577" width="295.65771793190515" height="16" rx="2" fill="#14684f"/>
+<text x="882" y="594" font-size="20" fill="#1c1b19" font-weight="700" text-anchor="end" letter-spacing="0">2,471.2 ms</text>
+<text x="1026" y="594" font-size="20" fill="#1c1b19" font-weight="700" text-anchor="end" letter-spacing="0">3,357.5 ms</text>
+<text x="1150" y="594" font-size="23" fill="#14684f" font-weight="700" text-anchor="end" letter-spacing="0">26.4%</text>
+<path d="M 50 635 L 1150 635" stroke="#dcd7cc" stroke-width="1"/>
+<text x="50" y="672" font-size="19" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Each bar starts at zero and the track ends at 40%. The total uses the sum of six project medians.</text>
+<text x="50" y="702" font-size="17" fill="#625f58" font-weight="400" text-anchor="start" letter-spacing="0">36 rounds per project  ·  In-memory parsing with PGO  ·  Seedbed 5762770c  ·  Ruff parser 68ee7e86  ·  No linting or type inference</text>
+</svg>

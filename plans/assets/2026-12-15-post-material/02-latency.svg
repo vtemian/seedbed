@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="730" viewBox="0 0 1200 730" role="img" aria-labelledby="title description" font-family="Helvetica Neue,Helvetica,Arial,sans-serif"><title id="title">Half the files took about 24 µs or less</title><desc id="description">Seedbed and the Ruff parser have median file times of 24 and 33 microseconds. The 99th percentiles are 711 and 973 microseconds.</desc>
+<rect x="0" y="0" width="1200" height="730" rx="0" fill="#faf9f5"/>
+<text x="50" y="53" font-size="17" fill="#14684f" font-weight="700" text-anchor="start" letter-spacing="2">SEEDBED    /    PYTHON</text>
+<text x="1150" y="53" font-size="17" fill="#625f58" font-weight="600" text-anchor="end" letter-spacing="1.8">PER-FILE LATENCY     /     02</text>
+<path d="M 50 73 L 1150 73" stroke="#dcd7cc" stroke-width="1"/>
+<text x="50" y="135" font-size="44" fill="#1c1b19" font-weight="700" text-anchor="start" letter-spacing="-0.7">Half the files took about 24 µs or less</text>
+<text x="50" y="175" font-size="23" fill="#625f58" font-weight="400" text-anchor="start" letter-spacing="0">Elapsed time in microseconds, measured separately for each file on Linux.</text>
+<rect x="52" y="210" width="22" height="14" rx="2" fill="#14684f"/>
+<text x="84" y="224" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Seedbed</text>
+<rect x="215" y="210" width="22" height="14" rx="2" fill="#35679b"/>
+<text x="247" y="224" font-size="20" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Ruff / ty</text>
+<path d="M 200 258 L 200 587" stroke="#dcd7cc" stroke-width="1"/>
+<text x="200" y="613" font-size="17" fill="#625f58" font-weight="400" text-anchor="middle" letter-spacing="0">0</text>
+<path d="M 409 258 L 409 587" stroke="#dcd7cc" stroke-width="1"/>
+<text x="409" y="613" font-size="17" fill="#625f58" font-weight="400" text-anchor="middle" letter-spacing="0">250</text>
+<path d="M 618 258 L 618 587" stroke="#dcd7cc" stroke-width="1"/>
+<text x="618" y="613" font-size="17" fill="#625f58" font-weight="400" text-anchor="middle" letter-spacing="0">500</text>
+<path d="M 827 258 L 827 587" stroke="#dcd7cc" stroke-width="1"/>
+<text x="827" y="613" font-size="17" fill="#625f58" font-weight="400" text-anchor="middle" letter-spacing="0">750</text>
+<path d="M 1036 258 L 1036 587" stroke="#dcd7cc" stroke-width="1"/>
+<text x="1036" y="613" font-size="17" fill="#625f58" font-weight="400" text-anchor="middle" letter-spacing="0">1,000</text>
+<text x="50" y="302" font-size="23" fill="#1c1b19" font-weight="600" text-anchor="start" letter-spacing="0">Median</text>
+<rect x="200" y="273" width="20.05146" height="20" rx="2" fill="#14684f"/>
+<text x="230.05146" y="290" font-size="20" fill="#14684f" font-weight="600" text-anchor="start" letter-spacing="0">24.0</text>
+<rect x="200" y="300" width="27.70504" height="20" rx="2" fill="#35679b"/>
+<text x="237.70504" y="317" font-size="20" fill="#35679b" font-weight="600" text-anchor="start" letter-spacing="0">33.1</text>
+<text x="50" y="388" font-size="23" fill="#1c1b19" font-weight="600" text-anchor="start" letter-spacing="0">p90</text>
+<rect x="200" y="359" width="118.050724" height="20" rx="2" fill="#14684f"/>
+<text x="328.050724" y="376" font-size="20" fill="#14684f" font-weight="600" text-anchor="start" letter-spacing="0">141.2</text>
+<rect x="200" y="386" width="157.61776799999996" height="20" rx="2" fill="#35679b"/>
+<text x="367.61776799999996" y="403" font-size="20" fill="#35679b" font-weight="600" text-anchor="start" letter-spacing="0">188.5</text>
+<text x="50" y="474" font-size="23" fill="#1c1b19" font-weight="600" text-anchor="start" letter-spacing="0">p95</text>
+<rect x="200" y="445" width="210.81829999999937" height="20" rx="2" fill="#14684f"/>
+<text x="420.81829999999934" y="462" font-size="20" fill="#14684f" font-weight="600" text-anchor="start" letter-spacing="0">252.2</text>
+<rect x="200" y="472" width="290.1145719999993" height="20" rx="2" fill="#35679b"/>
+<text x="500.1145719999993" y="489" font-size="20" fill="#35679b" font-weight="600" text-anchor="start" letter-spacing="0">347.0</text>
+<text x="50" y="560" font-size="23" fill="#1c1b19" font-weight="600" text-anchor="start" letter-spacing="0">p99</text>
+<rect x="200" y="531" width="594.5120368" height="20" rx="2" fill="#14684f"/>
+<text x="804.5120368" y="548" font-size="20" fill="#14684f" font-weight="600" text-anchor="start" letter-spacing="0">711.1</text>
+<rect x="200" y="558" width="813.0931820000001" height="20" rx="2" fill="#35679b"/>
+<text x="1023.0931820000001" y="575" font-size="20" fill="#35679b" font-weight="600" text-anchor="start" letter-spacing="0">972.6</text>
+<path d="M 50 635 L 1150 635" stroke="#dcd7cc" stroke-width="1"/>
+<text x="50" y="672" font-size="19" fill="#1c1b19" font-weight="500" text-anchor="start" letter-spacing="0">Each file contributes one median from 12 timed passes per parser. Each parser’s percentiles are calculated separately.</text>
+<text x="50" y="702" font-size="17" fill="#625f58" font-weight="400" text-anchor="start" letter-spacing="0">26,633 accepted files  ·  Includes tokenization, parsing, syntax checks and cleanup  ·  Excludes file reads  ·  Ryzen 5 3600</text>
+</svg>
